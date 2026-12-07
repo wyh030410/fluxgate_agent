@@ -1,0 +1,170 @@
+// Recovered mechanically from the shipped esbuild artifact.
+// @ts-nocheck
+import { ATTACHMENT_MAX_BYTES, ATTACHMENT_NAME_MAX } from "../contracts/attachments";
+import { isUuid } from "../contracts/common";
+import { WorkbenchError } from "../errors";
+import { info } from "../ssh/errors";
+
+import { randomUUID as randomUUID17 } from "node:crypto";
+import syncFs, { promises as fs43 } from "node:fs";
+import path56 from "node:path";
+function safeName(input2) {
+  let name40 = path56.basename(input2.replace(/\\/g, "/")).replace(/[\0-\x1f]/g, "").trim() || "attachment";
+  if (name40.length <= ATTACHMENT_NAME_MAX) return name40;
+  let ext = path56.extname(name40).slice(0, 32);
+  return `${name40.slice(0, ATTACHMENT_NAME_MAX - ext.length)}${ext}`;
+}
+function detect(data, name40) {
+  if (data.length === 0) throw new WorkbenchError("ATTACHMENT_CORRUPT", "attachment is empty");
+  if (data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return { kind: "image", mimeType: "image/png" };
+  if (data[0] === 255 && data[1] === 216 && data[2] === 255) return { kind: "image", mimeType: "image/jpeg" };
+  if (data.subarray(0, 6).toString("ascii").match(/^GIF8[79]a$/)) return { kind: "image", mimeType: "image/gif" };
+  if (data.subarray(0, 4).toString("ascii") === "RIFF" && data.subarray(8, 12).toString("ascii") === "WEBP") return { kind: "image", mimeType: "image/webp" };
+  if (data.subarray(0, 5).toString("ascii") === "%PDF-") return { kind: "pdf", mimeType: "application/pdf" };
+  if (name40.toLowerCase().endsWith(".docx")) {
+    if (data.subarray(0, 2).toString("hex") !== "504b") throw new WorkbenchError("ATTACHMENT_CORRUPT", "document is not a valid DOCX file");
+    return { kind: "document", mimeType: DOCX_MIME };
+  }
+  if (/\.pdf$/i.test(name40) && data.subarray(0, 5).toString("ascii") !== "%PDF-") throw new WorkbenchError("ATTACHMENT_CORRUPT", "PDF signature is invalid");
+  if (TEXT_EXT.test(name40) && !data.subarray(0, Math.min(data.length, 8192)).includes(0)) {
+    try {
+      new TextDecoder("utf-8", { fatal: !0 }).decode(data);
+    } catch {
+      throw new WorkbenchError("ATTACHMENT_CORRUPT", "text is not valid UTF-8");
+    }
+    return { kind: "text", mimeType: "text/plain" };
+  }
+  return { kind: "other", mimeType: "application/octet-stream" };
+}
+let import_mammoth, WorkbenchAttachmentService, DOCX_MIME, ALLOWED_IMAGE_READ_MIMES, TEXT_EXT;
+
+    import_mammoth = __toESM(require_lib6(), 1);
+
+
+
+    WorkbenchAttachmentService = class {
+      records = /* @__PURE__ */ new Map();
+      storageDir;
+      sessionBelongsToAccount;
+      maxBytes;
+      constructor(options4) {
+        this.storageDir = path56.resolve(options4.storageDir), this.sessionBelongsToAccount = options4.sessionBelongsToAccount, this.maxBytes = Math.min(options4.maxBytes ?? ATTACHMENT_MAX_BYTES, ATTACHMENT_MAX_BYTES);
+      }
+      async upload(accountId, file4, sessionId2 = null) {
+        if (sessionId2 && !this.sessionBelongsToAccount(accountId, sessionId2)) throw new WorkbenchError("SESSION_NOT_FOUND", "session does not belong to this account");
+        if (!file4.name.trim()) throw new WorkbenchError("INVALID_COMMAND", "attachment name is required");
+        if (file4.data.length > this.maxBytes) throw new WorkbenchError("ATTACHMENT_TOO_LARGE", "attachment exceeds the configured size limit");
+        let detected = detect(file4.data, file4.name), id = randomUUID17(), name40 = safeName(file4.name), info2 = { attachmentId: id, name: name40, mimeType: detected.mimeType, size: file4.data.length, kind: detected.kind };
+        await fs43.mkdir(path56.dirname(this.filePath(accountId, id)), { recursive: !0 });
+        try {
+          await fs43.writeFile(this.filePath(accountId, id), file4.data, { flag: "wx" }), await fs43.writeFile(this.metaPath(accountId, id), JSON.stringify({ sessionId: sessionId2, info: info2 }), { flag: "wx" });
+        } catch (err) {
+          throw await Promise.all([
+            fs43.rm(this.filePath(accountId, id), { force: !0 }),
+            fs43.rm(this.metaPath(accountId, id), { force: !0 })
+          ]), err;
+        }
+        return this.records.set(id, { accountId, sessionId: sessionId2, info: info2, data: Buffer.from(file4.data) }), info2;
+      }
+      /** Session ids that have at least one uploaded attachment for this account. */
+      sessionIdsWithAttachments(accountId) {
+        let out2 = /* @__PURE__ */ new Set();
+        for (let item of this.records.values())
+          item.accountId === accountId && item.sessionId && out2.add(item.sessionId);
+        let dir = path56.join(this.storageDir, Buffer.from(accountId).toString("hex"));
+        try {
+          for (let name40 of syncFs.readdirSync(dir))
+            if (name40.endsWith(".json"))
+              try {
+                let parsed = JSON.parse(syncFs.readFileSync(path56.join(dir, name40), "utf8"));
+                typeof parsed.sessionId == "string" && parsed.sessionId && out2.add(parsed.sessionId);
+              } catch {
+              }
+        } catch {
+        }
+        return out2;
+      }
+      async resolve(accountId, sessionId2, ids2) {
+        let refs = [], blocks = [];
+        for (let id of ids2) {
+          let item = await this.getStored(accountId, id);
+          if (!item || item.sessionId && item.sessionId !== sessionId2)
+            throw new WorkbenchError("ATTACHMENT_NOT_FOUND", "attachment was not found for this account");
+          let { info: info2, data } = item;
+          if (refs.push(info2), info2.kind === "image") blocks.push({ type: "image", mediaType: info2.mimeType, dataBase64: data.toString("base64") });
+          else if (info2.kind === "pdf") blocks.push({ type: "document", mediaType: "application/pdf", dataBase64: data.toString("base64"), name: info2.name });
+          else if (info2.kind === "text") blocks.push({ type: "text", text: `
+--- ${info2.name} ---
+${data.toString("utf8")}` });
+          else if (info2.kind === "document" && info2.mimeType === DOCX_MIME)
+            try {
+              let result2 = await import_mammoth.default.extractRawText({ buffer: data });
+              blocks.push({ type: "text", text: `
+--- ${info2.name} ---
+${result2.value}` });
+            } catch (err) {
+              throw new WorkbenchError("ATTACHMENT_CORRUPT", "document could not be converted", { detail: err instanceof Error ? err.message : String(err) });
+            }
+          else if (info2.kind === "other")
+            throw new WorkbenchError("ATTACHMENT_UNSUPPORTED", "attachment type cannot be sent to the model", { hint: "unsupported_type" });
+        }
+        return { refs, blocks };
+      }
+      async remove(accountId, id) {
+        if (!await this.getStored(accountId, id)) throw new WorkbenchError("ATTACHMENT_NOT_FOUND", "attachment was not found for this account");
+        this.records.delete(id), await fs43.rm(this.filePath(accountId, id), { force: !0 }), await fs43.rm(this.metaPath(accountId, id), { force: !0 });
+      }
+      /**
+       * OB-A7: read-only image retrieval for sent-message thumbnails and lightbox preview.
+       * Accepts only strict UUIDs registered by this service, owned by `accountId`, within `maxBytes`,
+       * and matching the png / jpeg / webp / gif allowlist (SVG and non-images are rejected).
+       */
+      async readImage(accountId, rawId) {
+        if (!isUuid(rawId)) throw new WorkbenchError("INVALID_COMMAND", "invalid attachment id");
+        let id = rawId, binPath = this.filePath(accountId, id), metaPath = this.metaPath(accountId, id), accountDir = path56.dirname(binPath), rel = path56.relative(accountDir, binPath);
+        if (!rel || rel.startsWith("..") || path56.isAbsolute(rel))
+          throw new WorkbenchError("INVALID_COMMAND", "invalid attachment path");
+        let rawMeta, data;
+        try {
+          [rawMeta, data] = await Promise.all([fs43.readFile(metaPath, "utf8"), fs43.readFile(binPath)]);
+        } catch (err) {
+          throw err.code === "ENOENT" ? (this.records.delete(id), new WorkbenchError("ATTACHMENT_NOT_FOUND", "attachment was not found for this account")) : new WorkbenchError("ATTACHMENT_CORRUPT", "stored attachment could not be read");
+        }
+        let parsed;
+        try {
+          parsed = JSON.parse(rawMeta);
+        } catch {
+          throw new WorkbenchError("ATTACHMENT_CORRUPT", "stored attachment metadata is invalid");
+        }
+        if (!parsed?.info || typeof parsed.info.name != "string")
+          throw new WorkbenchError("ATTACHMENT_CORRUPT", "stored attachment metadata is invalid");
+        if (data.length === 0) throw new WorkbenchError("ATTACHMENT_CORRUPT", "attachment is empty");
+        if (data.length > this.maxBytes) throw new WorkbenchError("ATTACHMENT_TOO_LARGE", "attachment exceeds the configured size limit");
+        if (parsed.info.kind !== "image" || !ALLOWED_IMAGE_READ_MIMES.has(parsed.info.mimeType))
+          throw new WorkbenchError("ATTACHMENT_UNSUPPORTED", "only png, jpeg, webp, and gif images can be read");
+        let detected = detect(data, parsed.info.name);
+        if (detected.kind !== "image" || !ALLOWED_IMAGE_READ_MIMES.has(detected.mimeType))
+          throw new WorkbenchError("ATTACHMENT_UNSUPPORTED", "only png, jpeg, webp, and gif images can be read");
+        return { data, mimeType: detected.mimeType, name: parsed.info.name };
+      }
+      async getStored(accountId, id) {
+        let cached3 = this.records.get(id);
+        if (cached3?.accountId === accountId) return cached3;
+        try {
+          let [raw2, data] = await Promise.all([fs43.readFile(this.metaPath(accountId, id), "utf8"), fs43.readFile(this.filePath(accountId, id))]), parsed = JSON.parse(raw2), stored = { accountId, sessionId: parsed.sessionId, info: parsed.info, data };
+          return this.records.set(id, stored), stored;
+        } catch (err) {
+          if (err.code === "ENOENT") return null;
+          throw new WorkbenchError("ATTACHMENT_CORRUPT", "stored attachment metadata is invalid");
+        }
+      }
+      filePath(accountId, id) {
+        let accountKey = Buffer.from(accountId).toString("hex");
+        return path56.join(this.storageDir, accountKey, `${id}.bin`);
+      }
+      metaPath(accountId, id) {
+        return this.filePath(accountId, id).replace(/\.bin$/, ".json");
+      }
+    }, DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ALLOWED_IMAGE_READ_MIMES = /* @__PURE__ */ new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]), TEXT_EXT = /\.(txt|md|markdown|csv|json|ya?ml|xml|html?|css|js|jsx|ts|tsx|py|rs|go|java|c|cc|cpp|h|hpp|sh|ps1|sql|toml|ini)$/i;
+
+export { ALLOWED_IMAGE_READ_MIMES, DOCX_MIME, TEXT_EXT, WorkbenchAttachmentService, detect, import_mammoth, safeName };

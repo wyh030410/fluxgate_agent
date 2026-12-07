@@ -1,0 +1,685 @@
+// Recovered mechanically from the shipped esbuild artifact.
+// @ts-nocheck
+import { newUuid } from "../contracts/common";
+import { EFFORT_LEVELS, parsePermissionRule } from "../contracts/permissions";
+import { ENGINE_ENV_OVERRIDE_KEYS, engineDirectories } from "../contracts/runner";
+import { buildEngineEnv, checkProjectLocalSettings, engineEnvPins, sanitizeEngineConfigDir } from "../env";
+import { WorkbenchError, redactSecrets } from "../errors";
+import { assessToolCall, preToolUseDecision } from "../guards";
+import { leaseEngineAuth } from "../keyproxy/engine-auth";
+import { describeOverrides, managedSettingsInspector } from "../managed-settings";
+import { engineOwnedReadable } from "../read-boundary";
+import { AUTOMATION_TOOLS, automationToolAllowed } from "./automation";
+import { localAutoModeAvailability } from "./capabilities";
+import { AsyncChannel } from "./channel";
+import { hostHookCallbacks } from "./host-hooks";
+import { killProcessTree2, resolveClaudeExecutable, waitForExit } from "./process-tree";
+import { SdkEventMapper, contextReportEvent } from "./sdk-mapping";
+import { ToolTreeGuard } from "./tool-tree-guard";
+import { toolPolicyDecision } from "../tool-policy";
+import { releaseWriteLeases, writeLeaseDecision } from "../write-lease";
+
+import { spawn as spawn5 } from "node:child_process";
+import fs32 from "node:fs";
+import path37 from "node:path";
+import { performance as performance3 } from "node:perf_hooks";
+function mergeMcpServers(session, host) {
+  let servers = { ...session ?? {} }, overridden = [];
+  for (let [name40, config2] of Object.entries(host ?? {}))
+    Object.prototype.hasOwnProperty.call(servers, name40) && overridden.push(name40), servers[name40] = config2;
+  return { servers, overridden };
+}
+function normalizeMemoryPath(p) {
+  let r = path37.resolve(p);
+  return process.platform === "win32" ? r.toLowerCase() : r;
+}
+function expectedStartupMemory(cwd, configDir, claudeMd, localMd) {
+  let candidates = [path37.join(configDir, "CLAUDE.md")];
+  return claudeMd && candidates.push(path37.join(cwd, "CLAUDE.md"), path37.join(cwd, ".claude", "CLAUDE.md")), localMd && candidates.push(path37.join(cwd, "CLAUDE.local.md")), candidates.filter((f) => {
+    try {
+      return fs32.statSync(f).isFile();
+    } catch {
+      return !1;
+    }
+  });
+}
+function engineDisallowedTools(spec) {
+  let extra = Array.isArray(spec.disallowedTools) ? spec.disallowedTools.filter((t2) => typeof t2 == "string" && t2.trim().length > 0).map((t2) => t2.trim()) : [];
+  return [.../* @__PURE__ */ new Set([...ENGINE_DISALLOWED_TOOLS, ...extra])];
+}
+function validAutoMemoryDir(dir, configSanitizedInWsl) {
+  if (!dir || configSanitizedInWsl || dir !== dir.trim() || dir.includes("\0") || !path37.isAbsolute(dir) || dir.split(/[\\/]+/).includes("..")) return null;
+  let resolved = path37.resolve(dir);
+  return /^[A-Za-z]:[\\/]?$/.test(resolved) || resolved === "/" ? null : resolved;
+}
+let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLICY, ENGINE_DISALLOWED_TOOLS, FROZEN_CONFIG_SOURCES, LocalClaudeRunner, LocalClaudeSession;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    TASK_OUTPUT_TAIL_BYTES = 64 * 1024, READY_HOLD_MAX_MS = 2e3, STDERR_TAIL = 4096;
+    DEFAULT_MEMORY_POLICY = { claudeMd: !0, localMd: !1 }, ENGINE_DISALLOWED_TOOLS = ["CronCreate", "CronDelete", "CronList", "ScheduleWakeup", "RemoteTrigger"];
+    FROZEN_CONFIG_SOURCES = /* @__PURE__ */ new Set(["user_settings", "project_settings", "local_settings"]);
+    LocalClaudeRunner = class {
+      kind = "local-claude";
+      opts;
+      sdkPromise = null;
+      constructor(opts = {}) {
+        this.opts = opts;
+      }
+      /** A4: non-blocking SDK pre-import so the first session boot skips cold module loading. */
+      warmup() {
+        return this.sdkPromise ??= (this.opts.loadSdk ?? (() => Promise.resolve().then(() => (init_sdk(), sdk_exports))))();
+      }
+      capabilities() {
+        let autoReasons = localAutoModeAvailability({ model: null, authMode: "trans" }).reasons;
+        return {
+          kind: this.kind,
+          permissionModes: ["default", "acceptEdits", "plan", "auto", "bypassPermissions"],
+          efforts: [...EFFORT_LEVELS],
+          steerPriorities: ["next", "now"],
+          resume: !0,
+          fork: !0,
+          setModel: !0,
+          setEffort: !0,
+          contextReport: !0,
+          attachments: { images: !0, pdf: !0 },
+          remote: !1,
+          ...autoReasons.length > 0 ? { unavailable: { auto: autoReasons } } : {}
+        };
+      }
+      /** PERM-04: per-session `auto` mode availability (Claude model check; diagnostic reasons). */
+      autoModeAvailability(opts) {
+        return localAutoModeAvailability(opts);
+      }
+      async start(spec) {
+        if (spec.automation && (spec.permissionMode === "auto" || spec.permissionMode === "bypassPermissions"))
+          throw new WorkbenchError("FORBIDDEN", "automation permission ceiling");
+        if (spec.permissionMode === "auto" && !localAutoModeAvailability({ model: spec.model, authMode: spec.auth.mode }).available)
+          throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "permission mode auto is unavailable", { hint: "auto_mode_unavailable" });
+        let session = new LocalClaudeSession(spec, { ...this.opts, loadSdk: () => this.warmup() });
+        return await session.boot(), session;
+      }
+    }, LocalClaudeSession = class _LocalClaudeSession {
+      kind = "local-claude";
+      engineSessionId;
+      events = new AsyncChannel();
+      spec;
+      opts;
+      engine = null;
+      bootMode;
+      permissionMode;
+      model;
+      effort;
+      pending = /* @__PURE__ */ new Map();
+      stderrTail = "";
+      closed = !1;
+      sdk = null;
+      stopGuard;
+      /** PreToolUse verdicts that forced an approval card, by tool use id (adds risk to the card). */
+      forcedAsks = /* @__PURE__ */ new Map();
+      memory = [];
+      /** Flag-layer permissions of the running engine (SDK applyFlagSettings replaces `permissions` as a whole). */
+      flagPermissions = {};
+      /** OB-C1: server-computed autoMemoryDirectory active in flagSettings (preserved across applyFlagSettings). */
+      flagAutoMemoryDirectory = null;
+      settingSources = ["user"];
+      /** Start-up memory files that exist and that the engine always loads under this start's policy. */
+      expectedMemory = [];
+      /** Finished report of the last stop (tests, diagnostics). */
+      lastStop = null;
+      /** Finished report of the last single-task stop (PANEL-14; tests, diagnostics). */
+      lastTaskStop = null;
+      constructor(spec, opts) {
+        this.spec = spec, this.opts = opts, this.engineSessionId = spec.engineSession.engineSessionId, this.bootMode = spec.engineSession, this.permissionMode = spec.permissionMode, this.model = spec.model, this.effort = spec.effort, this.stopGuard = opts.stopGuard === !1 ? null : new ToolTreeGuard({ log: opts.log, ...opts.stopGuard ?? {} });
+      }
+      get blockWrites() {
+        return this.opts.blockWritesOutsideWorkspace !== !1;
+      }
+      /**
+       * EXT-16 `engine.ready.memoryFiles`: Claude Code reports the files it loads at start through the
+       * InstructionsLoaded hook, usually before system/init but not always (under load the hook call
+       * was seen to land after it). So engine.ready, and everything after it to keep the order, is
+       * held until the engine's next message (normally `status: requesting`, a few ms later, by which
+       * time the start-up files are loaded) or READY_HOLD_MAX_MS. Files loaded later (nested folders)
+       * are only in memoryFiles().
+       */
+      held = null;
+      heldTimer = null;
+      emit(event) {
+        if ((event.kind === "turn.completed" || event.kind === "engine.exited") && releaseWriteLeases(this.spec.sessionId), this.held) {
+          this.held.push(event);
+          return;
+        }
+        if (event.kind === "engine.ready" && event.payload.memoryFiles === void 0) {
+          this.held = [event], this.heldTimer = setTimeout(() => this.releaseHeld(), READY_HOLD_MAX_MS), this.heldTimer.unref?.();
+          return;
+        }
+        this.deliver(event);
+      }
+      releaseHeld() {
+        let held2 = this.held;
+        if (held2) {
+          this.held = null, this.heldTimer && clearTimeout(this.heldTimer), this.heldTimer = null;
+          for (let e10 of held2) {
+            if (e10.kind !== "engine.ready") {
+              this.deliver(e10);
+              continue;
+            }
+            let files = this.memoryFiles(), seen = new Set(files.map((f) => normalizeMemoryPath(f.path))), missed = this.expectedMemory.filter((f) => !seen.has(normalizeMemoryPath(f)));
+            missed.length > 0 ? (this.log(`engine did not report ${missed.length} start-up memory file(s) it loads (InstructionsLoaded raced the engine start); engine.ready.memoryFiles left out`), this.deliver(e10)) : this.deliver({ kind: "engine.ready", payload: { ...e10.payload, memoryFiles: files } });
+          }
+        }
+      }
+      deliver(event) {
+        this.stopGuard?.observe(event), this.events.push(event);
+      }
+      /** Messages that do not end the engine.ready hold: bookkeeping around the init itself. */
+      static keepsReadyHold(message) {
+        let m = message;
+        return m.type === "command_lifecycle" || m.type === "system" && (m.subtype === "init" || typeof m.subtype == "string" && m.subtype.startsWith("hook_"));
+      }
+      log(message) {
+        this.opts.log?.(redactSecrets(message));
+      }
+      alive() {
+        return !!(this.engine && !this.engine.exited);
+      }
+      /** EXT-16: memory files the engine actually loaded (InstructionsLoaded), newest engine start. */
+      memoryFiles() {
+        return this.memory.map((m) => ({ ...m }));
+      }
+      /** Setting sources of the current engine start (EXT-16 diagnostics). */
+      activeSettingSources() {
+        return [...this.settingSources];
+      }
+      async boot() {
+        if (this.closed) throw new WorkbenchError("SESSION_NOT_FOUND", "runner session closed");
+        if (this.alive()) return;
+        let tTotal = performance3.now(), tManaged = performance3.now();
+        await this.checkManagedSettings();
+        let managedMs = performance3.now() - tManaged, tSdk = performance3.now();
+        this.sdk ??= await (this.opts.loadSdk ?? (() => Promise.resolve().then(() => (init_sdk(), sdk_exports))))();
+        let sdkMs = performance3.now() - tSdk, tExe = performance3.now(), exe2 = (this.opts.resolveExecutable ?? resolveClaudeExecutable)(), exeMs = performance3.now() - tExe, sanitized = this.opts.configSanitizedInWsl ? { files: [] } : sanitizeEngineConfigDir(this.spec.auth.configDir);
+        if (sanitized.files.length > 0) {
+          let keys2 = [...new Set(sanitized.files.flatMap((f) => f.removedKeys))].join(", ");
+          this.log(`engine settings quarantined before start: ${keys2}`), this.emit({ kind: "notification", payload: { level: "warning", key: "engine_settings_quarantined", text: `Removed settings that could change the model endpoint or run commands: ${keys2}`, source: "host" } });
+        }
+        let policy = this.spec.projectMemory ?? await (this.opts.projectMemory?.(this.spec) ?? DEFAULT_MEMORY_POLICY), sources = ["user"];
+        if (policy.localMd) {
+          let check3 = checkProjectLocalSettings(this.spec.cwd);
+          if (check3.safe)
+            sources.push("local");
+          else {
+            let files = check3.findings.filter((f) => f.disallowedKeys.length > 0).map((f) => f.file).join(", ");
+            this.log(`CLAUDE.local.md not loaded: project settings.local.json has keys that could change the endpoint or run commands (${files})`), this.emit({ kind: "notification", payload: { level: "warning", key: "project_local_memory_blocked", text: `CLAUDE.local.md was not loaded because .claude/settings.local.json contains settings the workbench does not allow: ${files}`, source: "host" } });
+          }
+        }
+        this.settingSources = sources, this.memory = [], this.expectedMemory = expectedStartupMemory(this.spec.cwd, this.spec.auth.configDir, policy.claudeMd, sources.includes("local"));
+        let tLease = performance3.now(), { auth, lease } = await leaseEngineAuth(this.opts.keyProxy, this.spec), leaseMs = performance3.now() - tLease, env2;
+        try {
+          env2 = buildEngineEnv({
+            // C4 (W4-ENVIRONMENTS): the session's pinned environment snapshot replaces the process environment (same scrubbing).
+            base: this.spec.envBase ?? this.opts.baseEnv,
+            auth,
+            gitBashPath: this.opts.gitBashPath,
+            packaged: this.opts.packaged,
+            mainModel: this.model,
+            projectMemory: policy.claudeMd,
+            ownsEndpoint: this.opts.ownsEndpoint
+          }), Object.assign(env2, this.opts.toolEnv?.(this.spec));
+          for (let key of ENGINE_ENV_OVERRIDE_KEYS) {
+            let value = this.spec.engineEnv?.[key];
+            typeof value == "string" && /^\d{1,7}$/.test(value) && (env2[key] = value);
+          }
+        } catch (err) {
+          throw lease?.revoke("boot_failed"), err;
+        }
+        let input2 = new AsyncChannel(), mapper = new SdkEventMapper({ authMode: this.spec.auth.mode }), engine = {
+          query: null,
+          input: input2,
+          mapper,
+          child: null,
+          pid: null,
+          spawnedAt: null,
+          exited: !1,
+          stopping: !1,
+          pump: Promise.resolve(),
+          lease
+        }, spawnClaudeCodeProcess = (o) => {
+          let child = spawn5(o.command, o.args, { cwd: o.cwd, env: o.env, stdio: ["pipe", "pipe", "pipe"], windowsHide: !0, signal: o.signal });
+          return engine.spawnedAt = Date.now(), engine.child = child, engine.pid = child.pid ?? null, child.stderr?.on("data", (chunk2) => this.appendStderr(chunk2.toString("utf8"))), child.on("exit", () => {
+            engine.exited = !0, engine.lease?.revoke("engine_exited");
+          }), child.on("error", () => {
+            engine.exited = !0, engine.lease?.revoke("engine_exited");
+          }), child;
+        }, mode = this.bootMode, sessionOptions = mode.mode === "new" ? { sessionId: mode.engineSessionId } : mode.mode === "resume" ? { resume: mode.engineSessionId } : { resume: mode.fromEngineSessionId, forkSession: !0, sessionId: mode.engineSessionId, ...mode.atEngineRef ? { resumeSessionAt: mode.atEngineRef } : {} }, permissions = {};
+        this.spec.allowRules.length > 0 && (permissions.allow = [...this.spec.allowRules]), this.blockWrites && (permissions.blockWritesOutsideWorkingDirectories = !0), this.flagPermissions = permissions;
+        let autoMemoryDirectory = this.spec.automation ? null : validAutoMemoryDir(this.spec.autoMemoryDirectory, this.opts.configSanitizedInWsl);
+        this.flagAutoMemoryDirectory = autoMemoryDirectory;
+        let hostHooks = hostHookCallbacks(this.spec.automation ? [] : this.spec.hooks, { cwd: this.spec.cwd, gitBashPath: this.opts.gitBashPath, baseEnv: this.spec.envBase ?? this.opts.baseEnv, log: (m) => this.log(m) }), tMcp = performance3.now(), merged = mergeMcpServers(this.spec.mcpServers, await this.opts.mcpServers?.(this.spec)), mcpMs = performance3.now() - tMcp;
+        merged.overridden.length > 0 && this.log(`MCP server name(s) given by both the session and the host, host entry used: ${merged.overridden.join(", ")}`);
+        let mcpServers = this.spec.automation ? {} : merged.servers, allowedTools = this.spec.automation ? [...AUTOMATION_TOOLS] : [.../* @__PURE__ */ new Set([...this.spec.allowedTools ?? [], ...this.opts.allowedTools?.(this.spec, mcpServers) ?? []])], options4 = {
+          cwd: this.spec.cwd,
+          additionalDirectories: engineDirectories(this.spec.cwd, this.spec.additionalDirectories),
+          env: env2,
+          pathToClaudeCodeExecutable: exe2.path,
+          spawnClaudeCodeProcess,
+          // `user` is our isolated CLAUDE_CONFIG_DIR, never the user's ~/.claude (T2a P3).
+          settingSources: this.spec.automation ? [] : sources,
+          // Flag settings outrank the isolated user settings: pin the endpoint / timeout (no secrets here).
+          // C4: output style (W4-SETTINGS-BEHAVIOR item 10) sits next to env / permissions in the flag settings.
+          // OB-C1: autoMemoryDirectory (server-computed per account+project) outranks repo/local/user settings.
+          settings: {
+            env: engineEnvPins(auth),
+            permissions,
+            ...this.spec.outputStyle ? { outputStyle: this.spec.outputStyle } : {},
+            ...autoMemoryDirectory ? { autoMemoryDirectory } : {},
+            crossSessionInbound: "refuse"
+          },
+          // S-27: the engine's own scheduler / wake-up / cloud trigger tools never reach the model; always
+          // present, unioned with the spec's list (C4 W4-SETTINGS-BEHAVIOR item 6 / W5-ORCH).
+          disallowedTools: engineDisallowedTools(this.spec),
+          ...allowedTools.length ? { allowedTools } : {},
+          ...this.spec.automation ? { tools: [...AUTOMATION_TOOLS] } : {},
+          // C4 (S-05): generated plugin directories only (approved skills / agents).
+          ...!this.spec.automation && this.spec.plugins?.length ? { plugins: this.spec.plugins.map((p) => ({ type: "local", path: p.path })) } : {},
+          // Only MCP servers the host passes; never .mcp.json, user settings or plugin MCP (T2a item 7).
+          strictMcpConfig: !0,
+          ...Object.keys(mcpServers).length > 0 ? { mcpServers } : {},
+          // MCP server env / headers (secrets) go over stdin in the initialize request, never on
+          // claude.exe's command line where other local processes can read them (SDK default 'argv').
+          mcpServersDelivery: "initialize",
+          hooks: {
+            // Host-run hook commands the user enabled (C4); the runner's own guard stays first.
+            ...hostHooks,
+            // A role tool policy (D6) or a write lease group (0.6.2 B6) keeps the hook even when the guard is switched off.
+            PreToolUse: [...!this.guardActive() && !this.spec.writeLeaseGroup ? [] : [{ hooks: [this.preToolUse] }], ...hostHooks.PreToolUse ?? []],
+            ConfigChange: [{ hooks: [this.configChange] }, ...hostHooks.ConfigChange ?? []],
+            InstructionsLoaded: [{ hooks: [this.instructionsLoaded] }, ...hostHooks.InstructionsLoaded ?? []]
+          },
+          systemPrompt: this.spec.promptAppend ? { type: "preset", preset: "claude_code", append: this.spec.promptAppend } : { type: "preset", preset: "claude_code" },
+          permissionMode: this.permissionMode,
+          allowDangerouslySkipPermissions: this.spec.allowBypassPermissions || this.permissionMode === "bypassPermissions",
+          canUseTool: this.canUseTool,
+          includePartialMessages: !0,
+          // PANEL-14: we stop background tasks one at a time (stopTask), so a turn stop spares running
+          // background agents / workflows instead of killing them (SDK Options.perTaskStopAffordance).
+          perTaskStopAffordance: !0,
+          // C3 (CHAT-08 / CHAT-10): next-prompt suggestions only when the account setting allows the extra request.
+          promptSuggestions: this.spec.promptSuggestions === !0,
+          stderr: (data) => this.appendStderr(data),
+          ...this.model ? { model: this.model } : {},
+          ...this.effort ? { effort: this.effort } : {},
+          ...sessionOptions
+        }, query, tQuery = performance3.now();
+        try {
+          query = this.sdk.query({ prompt: input2, options: options4 });
+        } catch (err) {
+          throw lease?.revoke("boot_failed"), new WorkbenchError("ENGINE_START_FAILED", "engine failed to start", { detail: redactSecrets(String(err?.message ?? err)).slice(0, 300), cause: err });
+        }
+        let queryMs = performance3.now() - tQuery;
+        this.log(`[timing] boot managedSettings=${managedMs.toFixed(1)}ms sdk=${sdkMs.toFixed(1)}ms exe=${exeMs.toFixed(1)}ms lease=${leaseMs.toFixed(1)}ms mcp=${mcpMs.toFixed(1)}ms query=${queryMs.toFixed(1)}ms total=${(performance3.now() - tTotal).toFixed(1)}ms`), engine.query = query, this.engine = engine, engine.pump = this.pump(engine), this.bootMode = { mode: "resume", engineSessionId: this.engineSessionId };
+      }
+      /**
+       * S-38 (lead decision): Claude Code reads its managed settings (C:\Program Files\ClaudeCode,
+       * HKLM / HKCU Software\Policies\ClaudeCode) above everything we pass. When they move the model
+       * endpoint or bring a credential, a `trans` engine does not start (ENGINE_SETTINGS_OVERRIDDEN,
+       * fail closed, also when the check itself fails); the other sign-in modes only log it (their
+       * traffic carries no Trans key: anthropic_key goes through the local key proxy, official is the
+       * user's own sign-in).
+       */
+      async checkManagedSettings() {
+        let inspect = this.opts.managedSettings === void 0 ? managedSettingsInspector() : this.opts.managedSettings;
+        if (!inspect) return;
+        let trans = this.spec.auth.mode === "trans", report;
+        try {
+          report = await inspect();
+        } catch (err) {
+          if (this.log(`managed settings check failed: ${String(err?.message ?? err).slice(0, 200)}`), trans) throw new WorkbenchError("ENGINE_SETTINGS_OVERRIDDEN", "Claude Code managed settings could not be checked", { hint: "managed_settings_unchecked", detail: "check failed" });
+          return;
+        }
+        if (report.overrides.length === 0) return;
+        let detail = describeOverrides(report);
+        if (this.log(`Claude Code managed settings change the model endpoint or credential (${this.spec.auth.mode}): ${detail}`), trans) throw new WorkbenchError("ENGINE_SETTINGS_OVERRIDDEN", "Claude Code managed settings on this computer change the model endpoint or credentials", { hint: "managed_settings_override", detail });
+      }
+      engineReadable = null;
+      /** The guard / automation / role policy part of the PreToolUse hook applies (unchanged since 0.6.1). */
+      guardActive() {
+        return this.opts.toolGuard !== !1 || !!this.spec.automation || !!this.spec.toolPolicy;
+      }
+      /**
+       * PERM-09 in every permission mode: deny catastrophic commands, force a card for dangerous ones.
+       * S-75: reads outside the workspace get a card in every mode but bypassPermissions (plan mode in
+       * Claude Code 2.1.329 runs them without asking), or are refused with `readBoundary: 'workspace'`.
+       * The mode is the one the engine reports for this very call (subagents, EnterPlanMode), else ours.
+       */
+      preToolUse = async (input2) => {
+        if (input2.hook_event_name !== "PreToolUse") return {};
+        let policy = toolPolicyDecision(this.spec.toolPolicy, input2.tool_name, input2.tool_input);
+        if (policy)
+          return this.log(`tool policy: deny ${input2.tool_name} (${this.spec.toolPolicy})`), { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: policy.reason } };
+        let lease = writeLeaseDecision(this.spec, input2.tool_name, input2.tool_input);
+        if (lease)
+          return this.log(`write lease: deny ${input2.tool_name}`), { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: lease.reason } };
+        if (!this.guardActive()) return {};
+        if (this.spec.confirmOrchestratorStart && input2.tool_name === "mcp__trans_sessions__start_session")
+          return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "Confirm collaborating session start" } };
+        if (this.spec.automation && !automationToolAllowed(input2.tool_name))
+          return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "Automation repair allows file tools only; command execution and push are disabled." } };
+        try {
+          let strictReads = this.spec.readBoundary === "workspace";
+          this.engineReadable ??= engineOwnedReadable({ configDir: this.spec.auth.configDir, engineSessionId: this.engineSessionId });
+          let call = {
+            toolName: input2.tool_name,
+            input: input2.tool_input,
+            cwd: this.spec.cwd,
+            additionalDirectories: this.spec.additionalDirectories,
+            ...this.opts.guardPaths ?? {},
+            strictReads,
+            ...strictReads ? {} : { readAllowed: this.engineReadable }
+          }, assessment = assessToolCall(call), readRoots = strictReads ? [] : this.spec.readRoots ?? [];
+          if (readRoots.length > 0 && assessment.risk === "outside_workspace" && assessment.access === "read" && assessToolCall({ ...call, readRoots }).risk === "normal")
+            return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow", permissionDecisionReason: "Read inside the git repository of this session (read-only)." } };
+          let permissionMode = typeof input2.permission_mode == "string" && input2.permission_mode ? input2.permission_mode : this.permissionMode, decision = preToolUseDecision(assessment, { engineBlocksOutsideWrites: this.blockWrites, permissionMode, readBoundary: this.spec.readBoundary ?? "ask" });
+          return decision ? (decision.decision === "ask" && this.forcedAsks.set(input2.tool_use_id, assessment), this.log(`tool guard: ${decision.decision} ${input2.tool_name} (${assessment.reason ?? assessment.risk})`), { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: decision.decision, permissionDecisionReason: decision.reason } }) : {};
+        } catch (err) {
+          return this.log(`tool guard failed: ${String(err?.message ?? err)}`), {};
+        }
+      };
+      /** AUTH-05: settings files cannot be hot-reloaded into a running engine (endpoint, env, helpers). */
+      configChange = async (input2) => input2.hook_event_name !== "ConfigChange" || !FROZEN_CONFIG_SOURCES.has(input2.source) ? {} : (this.log(`blocked settings change at runtime: ${input2.source}`), { decision: "block", reason: "The workbench fixes engine settings for the whole session." });
+      /** EXT-16: record which memory files the engine really loaded. */
+      instructionsLoaded = async (input2) => (input2.hook_event_name === "InstructionsLoaded" && this.memory.push({ path: input2.file_path, memoryType: input2.memory_type, loadReason: input2.load_reason }), {});
+      async pump(engine) {
+        let failure2 = null;
+        try {
+          for await (let message of engine.query) {
+            this.held && !_LocalClaudeSession.keepsReadyHold(message) && this.releaseHeld();
+            for (let event of engine.mapper.map(message)) this.emit(event);
+          }
+        } catch (err) {
+          failure2 = err;
+        }
+        this.releaseHeld(), engine.exited = !0, engine.lease?.revoke("engine_exited");
+        let expected = engine.stopping || this.closed;
+        for (let event of engine.mapper.abortOpenTurn(expected ? "ENGINE_PROTOCOL_ERROR" : "ENGINE_CRASHED")) this.emit(event);
+        if (this.cancelPending("session_closed"), failure2 && !expected) {
+          let detail = redactSecrets(String(failure2?.message ?? failure2)).slice(0, 300), enoent = /ENOENT/.test(detail);
+          this.emit({
+            kind: "error",
+            payload: {
+              code: enoent ? "ENGINE_BINARY_MISSING" : "ENGINE_CRASHED",
+              message: "engine stopped unexpectedly",
+              detail,
+              retryable: !enoent,
+              hint: null,
+              scope: "engine"
+            }
+          });
+        }
+        let child = engine.child;
+        this.emit({
+          kind: "engine.exited",
+          payload: {
+            reason: expected ? engine.stopping && !this.closed ? "killed" : "closed" : "crashed",
+            exitCode: child?.exitCode ?? null,
+            signal: child?.signalCode ?? null
+          }
+        }), this.engine === engine && (this.engine = null);
+      }
+      appendStderr(text9) {
+        this.stderrTail = (this.stderrTail + text9).slice(-STDERR_TAIL);
+      }
+      canUseTool = (toolName, input2, opts) => new Promise((resolve10) => {
+        let requestId = newUuid();
+        this.pending.set(requestId, { resolve: resolve10, input: input2 });
+        let suggestions = [];
+        for (let s of opts.suggestions ?? [])
+          if (s.type === "addRules" && s.behavior === "allow")
+            for (let r of s.rules) suggestions.push(r.ruleContent ? `${r.toolName}(${r.ruleContent})` : r.toolName);
+        let forced = opts.toolUseID ? this.forcedAsks.get(opts.toolUseID) : void 0;
+        opts.toolUseID && this.forcedAsks.delete(opts.toolUseID), this.emit({
+          kind: "permission.requested",
+          payload: {
+            requestId,
+            kind: toolName === "AskUserQuestion" ? "question" : toolName === "ExitPlanMode" ? "plan" : "tool",
+            toolName,
+            toolUseId: opts.toolUseID ?? null,
+            input: input2,
+            title: opts.title ?? null,
+            description: opts.description ?? null,
+            blockedPath: opts.blockedPath ?? null,
+            decisionReason: opts.decisionReason ?? null,
+            suggestions,
+            // The runner's own guard forced this card: carry its verdict (the service guard may refine it).
+            ...forced && forced.risk !== "normal" ? { risk: forced.risk, ...forced.reason ? { riskReason: forced.reason } : {} } : {}
+          }
+        }), opts.signal.addEventListener("abort", () => {
+          this.pending.delete(requestId) && (this.emitCancelled(requestId, "engine_cancelled"), resolve10({ behavior: "deny", message: "The request was cancelled." }));
+        }, { once: !0 });
+      });
+      emitCancelled(requestId, reason) {
+        this.emit({
+          kind: "permission.resolved",
+          payload: {
+            requestId,
+            decision: "cancelled",
+            scope: null,
+            resolvedBy: { clientId: null, kind: "system" },
+            resolvedAt: (/* @__PURE__ */ new Date()).toISOString(),
+            reason,
+            rules: [],
+            message: null
+          }
+        });
+      }
+      cancelPending(reason) {
+        for (let [requestId, p] of this.pending)
+          this.pending.delete(requestId), this.emitCancelled(requestId, reason), p.resolve({ behavior: "deny", message: "The request was cancelled.", interrupt: !0 });
+      }
+      toSdkUserMessage(msg, priority) {
+        return {
+          type: "user",
+          message: { role: "user", content: msg.blocks.map((b) => b.type === "text" ? { type: "text", text: b.text } : b.type === "image" ? { type: "image", source: { type: "base64", media_type: b.mediaType, data: b.dataBase64 } } : b.mediaType === "application/pdf" ? { type: "document", title: b.name, source: { type: "base64", media_type: "application/pdf", data: b.dataBase64 } } : { type: "document", title: b.name, source: { type: "text", media_type: "text/plain", data: Buffer.from(b.dataBase64, "base64").toString("utf8") } }) },
+          parent_tool_use_id: null,
+          origin: msg.origin?.kind === "automation" ? { kind: "task-notification" } : msg.origin ? { ...msg.origin } : { kind: "human" },
+          uuid: msg.messageId,
+          ...priority ? { priority } : {}
+        };
+      }
+      static isCompactCommand(msg) {
+        let first2 = msg.blocks.find((b) => b.type === "text");
+        return first2?.type === "text" && /^\/compact(\s|$)/.test(first2.text.trim());
+      }
+      async send(message) {
+        await this.boot();
+        let engine = this.engine;
+        _LocalClaudeSession.isCompactCommand(message) && engine.mapper.markManualCompact(), engine.mapper.markTurnRequested("user", message.messageId), engine.input.push(this.toSdkUserMessage(message));
+      }
+      async steer(message, priority) {
+        await this.boot();
+        let engine = this.engine;
+        if (!engine.mapper.busy) {
+          engine.mapper.markTurnRequested("steer", message.messageId), engine.input.push(this.toSdkUserMessage(message));
+          return;
+        }
+        engine.mapper.markSteerQueued(message.messageId, priority), engine.input.push(this.toSdkUserMessage(message, priority === "now" ? "now" : void 0));
+      }
+      async interrupt() {
+        let engine = this.engine;
+        if (!engine || engine.exited || !engine.mapper.busy) return;
+        if (engine.mapper.markInterruptRequested(), this.cancelPending("interrupted"), this.stopGuard) {
+          let guard = this.stopGuard.beginStop(engine.pid, engine.spawnedAt);
+          this.lastStop = guard.done, await guard.ready;
+        }
+        let timeoutMs = this.opts.interruptTimeoutMs ?? 2e3;
+        if (!await Promise.race([
+          engine.query.interrupt().then(() => !0, () => !1),
+          new Promise((resolve10) => setTimeout(() => resolve10(!1), timeoutMs))
+        ]) && !engine.exited) {
+          await this.hardStop(engine);
+          return;
+        }
+        if (!engine.mapper.turnActive) for (let event of engine.mapper.cancelRequestedTurn()) this.emit(event);
+      }
+      async setPermissionMode(mode) {
+        if (this.spec.automation && (mode === "auto" || mode === "bypassPermissions")) throw new WorkbenchError("FORBIDDEN", "automation permission ceiling");
+        if (mode === "auto" && !localAutoModeAvailability({ model: this.model, authMode: this.spec.auth.mode }).available)
+          throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "permission mode auto is unavailable", { hint: "auto_mode_unavailable" });
+        if (mode === "bypassPermissions" && !this.spec.allowBypassPermissions)
+          throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "bypassPermissions is not enabled for this account", { hint: "allow_bypass_setting" });
+        this.alive() && await this.engine.query.setPermissionMode(mode), this.permissionMode = mode;
+      }
+      async setModel(model) {
+        this.alive() && await this.engine.query.setModel(model ?? void 0), this.model = model;
+      }
+      /**
+       * C4 (SESS-06): widen the running engine's working folders. The flag-layer `permissions` object is
+       * replaced as a whole by the SDK, so the current one (allow rules, write block) is kept. The guard
+       * and the next restart use the new list too.
+       */
+      async addDirectories(directories) {
+        let dirs = engineDirectories(this.spec.cwd, directories).slice(1);
+        if (this.alive()) {
+          let permissions = { ...this.flagPermissions, additionalDirectories: dirs };
+          await this.engine.query.applyFlagSettings({
+            permissions,
+            ...this.flagAutoMemoryDirectory ? { autoMemoryDirectory: this.flagAutoMemoryDirectory } : {}
+          }), this.flagPermissions = permissions;
+        }
+        this.spec.additionalDirectories = dirs;
+      }
+      /**
+       * OB-D2 (C report §3.2 ⑤): append newly confirmed "Always allow" rules to this running session's
+       * flag-layer permissions via `applyFlagSettings`, preserving existing allow rules, write block,
+       * additionalDirectories and autoMemoryDirectory. Automation sessions are never widened.
+       */
+      async addApprovalRules(rules) {
+        if (this.spec.automation) return;
+        let added = rules.map((r) => r.trim()).filter(Boolean);
+        if (added.length === 0) return;
+        let current = Array.isArray(this.flagPermissions.allow) ? this.flagPermissions.allow : [...this.spec.allowRules], merged = [.../* @__PURE__ */ new Set([...current, ...added])];
+        if (merged.length === current.length && current.every((r, i) => r === merged[i])) {
+          this.spec.allowRules = merged;
+          return;
+        }
+        if (this.alive()) {
+          let permissions = { ...this.flagPermissions, allow: merged };
+          await this.engine.query.applyFlagSettings({
+            permissions,
+            ...this.flagAutoMemoryDirectory ? { autoMemoryDirectory: this.flagAutoMemoryDirectory } : {}
+          }), this.flagPermissions = permissions;
+        }
+        this.spec.allowRules = merged;
+      }
+      async setEffort(effort) {
+        this.alive() && await this.engine.query.applyFlagSettings({ effortLevel: effort }), this.effort = effort;
+      }
+      async respondPermission(requestId, response) {
+        let pending = this.pending.get(requestId);
+        if (!pending) return !1;
+        if (this.pending.delete(requestId), response.decision === "allow") {
+          let updates = [];
+          if (response.scope === "always") {
+            let rules = response.rules.map(parsePermissionRule).filter((r) => r !== null).map((r) => r.ruleContent ? { toolName: r.toolName, ruleContent: r.ruleContent } : { toolName: r.toolName });
+            if (rules.length > 0 && updates.push({ type: "addRules", rules, behavior: "allow", destination: "session" }), response.rules.length > 0) {
+              let current = Array.isArray(this.flagPermissions.allow) ? this.flagPermissions.allow : [...this.spec.allowRules], merged = [.../* @__PURE__ */ new Set([...current, ...response.rules])];
+              this.flagPermissions = { ...this.flagPermissions, allow: merged }, this.spec.allowRules = merged;
+            }
+          }
+          pending.resolve({ behavior: "allow", updatedInput: response.updatedInput ?? pending.input, ...updates.length ? { updatedPermissions: updates } : {} });
+        } else
+          pending.resolve({ behavior: "deny", message: response.message, ...response.interrupt ? { interrupt: !0 } : {} });
+        return !0;
+      }
+      /** Models of this engine's channel (control request, no model call). null when the engine is not up. */
+      async supportedModels() {
+        return this.alive() ? (await this.engine.query.supportedModels()).map((m) => ({
+          id: m.value,
+          label: m.displayName || m.value,
+          efforts: m.supportsEffort === !1 ? [] : [...m.supportedEffortLevels ?? []],
+          isDefault: m.value === "default"
+        })) : null;
+      }
+      /**
+       * PANEL-14 / C2: stop ONE background task (background command, workflow or background subagent)
+       * through the engine's own `stop_task` control request. The engine ends that task's process tree
+       * and reports it as `background.task` / `subagent.ended` with status `stopped`; the main turn and
+       * other tasks continue. For a background shell command the stop guard additionally ends, after
+       * its grace period, whatever of THAT task's verified process tree is still alive (same
+       * never-over-kill rules as the turn stop). False = engine not running, task unknown, not a
+       * background task, already ended, or the engine refused.
+       */
+      async stopTask(taskId) {
+        let engine = this.engine;
+        if (!engine || engine.exited || typeof taskId != "string" || !taskId) return !1;
+        let task = engine.mapper.task(taskId);
+        if (!task || task.ended || !task.reported || !task.background) return !1;
+        let guard = this.stopGuard && task.kind === "background" && task.taskType === "shell" ? this.stopGuard.beginTaskStop(task.toolUseId, engine.pid, engine.spawnedAt) : null;
+        guard && (this.lastTaskStop = guard.done, await guard.ready);
+        let timeoutMs = this.opts.interruptTimeoutMs ?? 2e3, timer, ok3 = await Promise.race([
+          engine.query.stopTask(taskId).then(() => !0, (err) => (this.log(`stopTask ${taskId} refused by the engine: ${String(err?.message ?? err).slice(0, 200)}`), !1)),
+          new Promise((resolve10) => {
+            timer = setTimeout(() => resolve10(!1), timeoutMs);
+          })
+        ]);
+        return clearTimeout(timer), ok3 ? !0 : (guard?.cancel(), !1);
+      }
+      /**
+       * PANEL-14: the end (at most `maxBytes`, default 64 KiB) of a background shell task's output,
+       * read from the output file the engine announced for that very task (see sdk-mapping
+       * backgroundOutputFile). null = unknown task, no file announced, or unreadable. Read-only.
+       */
+      async readTaskOutput(taskId, maxBytes = TASK_OUTPUT_TAIL_BYTES) {
+        let file4 = this.engine?.mapper.task(taskId)?.outputFile;
+        if (!file4) return null;
+        let limit = Math.max(1, Math.min(Math.floor(maxBytes), 1024 * 1024)), fh2 = null;
+        try {
+          if (!(await fs32.promises.lstat(file4)).isFile()) return null;
+          fh2 = await fs32.promises.open(file4, "r");
+          let size2 = (await fh2.stat()).size, start = Math.max(0, size2 - limit), buf = Buffer.alloc(size2 - start), { bytesRead } = await fh2.read(buf, 0, buf.length, start);
+          return { text: buf.subarray(0, bytesRead).toString("utf8").replace(start > 0 ? /^\uFFFD+/ : /^$/, ""), totalBytes: size2, truncated: start > 0, file: file4 };
+        } catch {
+          return null;
+        } finally {
+          await fh2?.close().catch(() => {
+          });
+        }
+      }
+      async requestContextUsage() {
+        if (!this.alive()) return;
+        let report = await this.engine.query.getContextUsage(), event = contextReportEvent(report);
+        event && this.emit(event);
+      }
+      async hardStop(engine) {
+        engine.stopping = !0, engine.input.close(), engine.pid && !engine.exited && await killProcessTree2(engine.pid, { child: engine.child, log: (m) => this.log(m) }), await waitForExit(engine.child, 2e3), await Promise.race([engine.pump, new Promise((resolve10) => setTimeout(resolve10, 2e3))]);
+      }
+      async close() {
+        if (this.closed) return;
+        this.closed = !0;
+        let engine = this.engine;
+        engine && !engine.exited && (engine.stopping = !0, engine.mapper.busy && (engine.mapper.markInterruptRequested(), await Promise.race([engine.query.interrupt().catch(() => {
+        }), new Promise((resolve10) => setTimeout(resolve10, 500))])), engine.input.close(), !await waitForExit(engine.child, this.opts.closeGraceMs ?? 1e3) && engine.pid && await killProcessTree2(engine.pid, { child: engine.child, log: (m) => this.log(m) }), await waitForExit(engine.child, 2e3), await Promise.race([engine.pump, new Promise((resolve10) => setTimeout(resolve10, 2e3))])), engine?.lease?.revoke("session_closed"), releaseWriteLeases(this.spec.sessionId), this.cancelPending("session_closed"), this.releaseHeld(), this.stopGuard?.dispose(), this.events.close();
+      }
+      diagnostics() {
+        return { pid: this.engine?.pid ?? null, alive: this.alive(), stderrTail: redactSecrets(this.stderrTail) };
+      }
+    };
+
+export { DEFAULT_MEMORY_POLICY, ENGINE_DISALLOWED_TOOLS, FROZEN_CONFIG_SOURCES, LocalClaudeRunner, LocalClaudeSession, READY_HOLD_MAX_MS, STDERR_TAIL, TASK_OUTPUT_TAIL_BYTES, engineDisallowedTools, expectedStartupMemory, mergeMcpServers, normalizeMemoryPath, validAutoMemoryDir };

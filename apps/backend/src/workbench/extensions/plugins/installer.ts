@@ -1,0 +1,359 @@
+// Recovered mechanically from the shipped esbuild artifact.
+// @ts-nocheck
+import { PLUGIN_COMPONENT_NAME_RE } from "../../contracts/plugins";
+import { WorkbenchError } from "../../errors";
+import { isInside2, readRegularFileNoFollow } from "./snapshot";
+
+import crypto11 from "node:crypto";
+import fs63 from "node:fs";
+import path80 from "node:path";
+function invalid4(message, hint = "plugin_manifest_invalid") {
+  return new WorkbenchError("INVALID_COMMAND", message, { hint });
+}
+function isValidComponentName(name40) {
+  return typeof name40 == "string" && PLUGIN_COMPONENT_NAME_RE.test(name40) && !WIN_RESERVED_RE2.test(name40) && !/[. ]$/.test(name40);
+}
+function pluginHookId(event, matcher2, command) {
+  return crypto11.createHash("sha256").update(`${event}\0${matcher2 ?? ""}\0${command}`).digest("hex");
+}
+function assessHookRisk(command) {
+  return CHAIN_RE.test(command) || HIGH_RE.test(command) ? "high" : LOW_RE.test(command) ? "low" : "medium";
+}
+function lstatOrNull2(p) {
+  try {
+    return fs63.lstatSync(p);
+  } catch {
+    return null;
+  }
+}
+function isFile3(p) {
+  let st2 = lstatOrNull2(p);
+  return !!st2 && st2.isFile() && !st2.isSymbolicLink();
+}
+function isDir(p) {
+  let st2 = lstatOrNull2(p);
+  return !!st2 && st2.isDirectory() && !st2.isSymbolicLink();
+}
+function readText(p, max3) {
+  return readRegularFileNoFollow(p, max3).toString("utf8").replace(/^﻿/, "");
+}
+function readJson3(p, max3) {
+  let text9 = readText(p, max3);
+  try {
+    return JSON.parse(text9);
+  } catch {
+    throw invalid4(`invalid JSON: ${path80.basename(p)}`);
+  }
+}
+function resolveInside(root2, rel) {
+  if (typeof rel != "string" || !rel || path80.isAbsolute(rel) || /^[\\/]/.test(rel) || /^[A-Za-z]:/.test(rel)) return null;
+  let full = path80.resolve(root2, rel);
+  return isInside2(full, root2) ? full : null;
+}
+function relPosix(root2, full) {
+  return path80.relative(root2, full).split(path80.sep).join("/");
+}
+function isObject5(v10) {
+  return typeof v10 == "object" && v10 !== null && !Array.isArray(v10);
+}
+function str12(v10, max3 = 500) {
+  return typeof v10 == "string" && v10 ? v10.slice(0, max3) : void 0;
+}
+function markdownProblem(full) {
+  let text9;
+  try {
+    text9 = readText(full, MAX_MARKDOWN_BYTES);
+  } catch {
+    return { problem: "unreadable" };
+  }
+  if (!text9.startsWith("---")) return {};
+  let end = text9.indexOf(`
+---`, 3), fm2 = end === -1 ? text9 : text9.slice(0, end);
+  if (/^\s*(hooks|mcpServers|mcp_servers)\s*:/m.test(fm2)) return { problem: "frontmatter_hooks" };
+  let d = /^description\s*:\s*(.+)$/m.exec(fm2);
+  return d ? { description: d[1].trim().replace(/^["']|["']$/g, "").slice(0, 300) } : {};
+}
+function addUnknown(c10, name40, reason) {
+  let list = c10.components.unknown ??= [];
+  list.length < MAX_LISTED && list.push({ name: name40.slice(0, 200), reason });
+}
+function pushHook(c10, h) {
+  let hooks2 = c10.components.hooks ??= [];
+  if (hooks2.length >= MAX_HOOKS) throw invalid4("too many hooks", "plugin_too_large");
+  hooks2.push(h);
+}
+function parseHooksObject(c10, obj2, origin) {
+  if (!isObject5(obj2)) {
+    addUnknown(c10, origin, "invalid_hooks");
+    return;
+  }
+  let map3 = isObject5(obj2.hooks) ? obj2.hooks : obj2;
+  for (let [event, groups] of Object.entries(map3))
+    if (Array.isArray(groups)) {
+      if (!/^[A-Za-z]{1,64}$/.test(event)) {
+        addUnknown(c10, `${origin}:${event}`, "invalid_hook_event");
+        continue;
+      }
+      for (let group2 of groups) {
+        if (!isObject5(group2)) continue;
+        let matcher2 = str12(group2.matcher), list = Array.isArray(group2.hooks) ? group2.hooks : [group2];
+        for (let h of list) {
+          if (!isObject5(h)) continue;
+          let type = typeof h.type == "string" ? h.type : "command";
+          if (type !== "command" || typeof h.command != "string" || !h.command.trim()) {
+            addUnknown(c10, `${origin}:${event}:${type}`, "hook_type_not_supported");
+            continue;
+          }
+          if (h.command.length > MAX_COMMAND_CHARS) {
+            addUnknown(c10, `${origin}:${event}`, "hook_command_too_long");
+            continue;
+          }
+          let timeout = typeof h.timeout == "number" && Number.isFinite(h.timeout) ? Math.min(600, Math.max(1, Math.round(h.timeout))) : void 0;
+          pushHook(c10, { event, ...matcher2 ? { matcher: matcher2 } : {}, command: h.command, ...timeout ? { timeoutSec: timeout } : {} });
+        }
+      }
+    }
+}
+function readHooksFile(c10, full) {
+  let rel = relPosix(c10.root, full);
+  if (!c10.readFiles.has(rel)) {
+    if (c10.readFiles.add(rel), !isFile3(full)) {
+      addUnknown(c10, rel, "missing_file");
+      return;
+    }
+    parseHooksObject(c10, readJson3(full, MAX_CONFIG_BYTES), rel);
+  }
+}
+function mergeMcpServers2(c10, obj2, origin) {
+  if (!isObject5(obj2)) {
+    addUnknown(c10, origin, "invalid_mcp_config");
+    return;
+  }
+  let map3 = isObject5(obj2.mcpServers) ? obj2.mcpServers : obj2;
+  for (let [name40, entry2] of Object.entries(map3)) {
+    if (!isObject5(entry2)) {
+      addUnknown(c10, `${origin}:${name40}`, "invalid_mcp_entry");
+      continue;
+    }
+    if (Object.keys(c10.mcpServers).length >= MAX_MCP_SERVERS) {
+      addUnknown(c10, `${origin}:${name40}`, "too_many_mcp_servers");
+      continue;
+    }
+    if (Object.prototype.hasOwnProperty.call(c10.mcpServers, name40)) {
+      addUnknown(c10, `${origin}:${name40}`, "duplicate_mcp_server");
+      continue;
+    }
+    c10.mcpServers[name40] = entry2;
+    let type = typeof entry2.type == "string" ? entry2.type : "", transport = type === "sse" ? "sse" : typeof entry2.url == "string" || type === "http" || type === "streamable-http" ? "http" : "stdio";
+    (c10.components.mcp ??= []).push({
+      name: name40.slice(0, 64),
+      transport,
+      ...transport === "stdio" && typeof entry2.command == "string" ? { command: entry2.command.slice(0, 500) } : {},
+      ...transport !== "stdio" && typeof entry2.url == "string" ? { url: entry2.url.slice(0, 500) } : {}
+    });
+  }
+}
+function readMcpFile(c10, full) {
+  let rel = relPosix(c10.root, full);
+  if (!c10.readFiles.has(rel)) {
+    if (c10.readFiles.add(rel), !isFile3(full)) {
+      addUnknown(c10, rel, "missing_file");
+      return;
+    }
+    mergeMcpServers2(c10, readJson3(full, MAX_CONFIG_BYTES), rel);
+  }
+}
+function collectCommon(c10) {
+  isFile3(path80.join(c10.root, "hooks", "hooks.json")) && readHooksFile(c10, path80.join(c10.root, "hooks", "hooks.json")), isFile3(path80.join(c10.root, ".mcp.json")) && readMcpFile(c10, path80.join(c10.root, ".mcp.json"));
+  let lspFile = path80.join(c10.root, ".lsp.json");
+  if (isFile3(lspFile)) {
+    let lsp = null;
+    try {
+      lsp = readJson3(lspFile, MAX_CONFIG_BYTES);
+    } catch {
+    }
+    if (isObject5(lsp))
+      for (let [name40, entry2] of Object.entries(lsp).slice(0, MAX_LISTED)) {
+        let langs = isObject5(entry2) && isObject5(entry2.extensionToLanguage) ? Object.values(entry2.extensionToLanguage) : [];
+        (c10.components.lsp ??= []).push({ name: name40.slice(0, 64), language: typeof langs[0] == "string" ? langs[0] : "unknown" });
+      }
+    else addUnknown(c10, ".lsp.json", "lsp_not_supported");
+  }
+  let commandsDir = path80.join(c10.root, "commands");
+  if (isDir(commandsDir))
+    for (let f of fs63.readdirSync(commandsDir).sort().slice(0, MAX_LISTED)) {
+      let full = path80.join(commandsDir, f);
+      if (isFile3(full) && f.endsWith(".md")) {
+        let name40 = f.slice(0, -3);
+        isValidComponentName(name40) ? (c10.components.commands ??= []).push({ name: name40 }) : addUnknown(c10, `commands/${f}`, "invalid_name");
+      } else isDir(full) && addUnknown(c10, `commands/${f}`, "commands_not_supported");
+    }
+  for (let entry2 of ["bin", "output-styles", "settings.json", "monitors"])
+    lstatOrNull2(path80.join(c10.root, entry2)) && addUnknown(c10, entry2, "not_supported");
+}
+function markdownComponent(c10, name40, rel, description) {
+  let label = typeof name40 == "string" ? name40.slice(0, 200) : String(name40);
+  if (!isValidComponentName(name40)) return { name: label, ...description ? { description } : {}, path: null, problem: "invalid_name" };
+  let full = path80.join(c10.root, ...rel(name40).split("/"));
+  if (!isInside2(full, c10.root) || !isFile3(full)) return { name: name40, ...description ? { description } : {}, path: null, problem: "missing_file" };
+  let md2 = markdownProblem(full), desc2 = description ?? md2.description;
+  return { name: name40, ...desc2 ? { description: desc2 } : {}, path: md2.problem ? null : rel(name40), ...md2.problem ? { problem: md2.problem } : {} };
+}
+function readOfficial(root2) {
+  let raw2 = readJson3(path80.join(root2, ".claude-plugin", "plugin.json"), MAX_MANIFEST_BYTES2);
+  if (!isObject5(raw2)) throw invalid4("plugin.json must be an object");
+  if (typeof raw2.name != "string" || !raw2.name.trim()) throw invalid4("plugin.json name required");
+  let c10 = { root: root2, components: {}, mcpServers: {}, readFiles: /* @__PURE__ */ new Set() };
+  for (let [key, value] of Object.entries(raw2))
+    if (!OFFICIAL_META.has(key))
+      if (key === "hooks")
+        if (typeof value == "string") {
+          let full = resolveInside(root2, value);
+          full ? readHooksFile(c10, full) : addUnknown(c10, "plugin.json:hooks", "path_outside_plugin");
+        } else parseHooksObject(c10, value, "plugin.json:hooks");
+      else if (key === "mcpServers")
+        if (typeof value == "string") {
+          let full = resolveInside(root2, value);
+          full ? readMcpFile(c10, full) : addUnknown(c10, "plugin.json:mcpServers", "path_outside_plugin");
+        } else mergeMcpServers2(c10, value, "plugin.json:mcpServers");
+      else key === "commands" || key === "agents" || key === "skills" ? addUnknown(c10, `plugin.json:${key}`, "custom_path_not_supported") : key === "lspServers" ? addUnknown(c10, "plugin.json:lspServers", "lsp_not_supported") : addUnknown(c10, `plugin.json:${key}`, "unknown_manifest_field");
+  let skillsDir = path80.join(root2, "skills");
+  if (isDir(skillsDir))
+    for (let d of fs63.readdirSync(skillsDir).sort().slice(0, MAX_LISTED))
+      isDir(path80.join(skillsDir, d)) && (c10.components.skills ??= []).push(markdownComponent(c10, d, (n) => `skills/${n}/SKILL.md`));
+  let agentsDir = path80.join(root2, "agents");
+  if (isDir(agentsDir))
+    for (let f of fs63.readdirSync(agentsDir).sort().slice(0, MAX_LISTED))
+      !f.endsWith(".md") || !isFile3(path80.join(agentsDir, f)) || (c10.components.agents ??= []).push(markdownComponent(c10, f.slice(0, -3), (n) => `agents/${n}.md`));
+  collectCommon(c10);
+  let author = typeof raw2.author == "string" ? raw2.author : isObject5(raw2.author) ? str12(raw2.author.name) : void 0;
+  return {
+    name: raw2.name.trim().slice(0, 128),
+    version: str12(raw2.version, 64) ?? "0.0.0",
+    description: str12(raw2.description, 1e3),
+    author: author?.slice(0, 200),
+    license: str12(raw2.license, 100),
+    format: "claude-code",
+    permissions: [],
+    components: c10.components,
+    ...Object.keys(c10.mcpServers).length ? { mcpServers: c10.mcpServers } : {}
+  };
+}
+function readWorkbench(root2, raw2) {
+  if (!isObject5(raw2)) throw invalid4("manifest must be an object");
+  if (typeof raw2.name != "string" || !raw2.name) throw invalid4("manifest.name required");
+  if (typeof raw2.version != "string" || !raw2.version) throw invalid4("manifest.version required");
+  let comps = isObject5(raw2.components) ? raw2.components : {}, c10 = { root: root2, components: {}, mcpServers: {}, readFiles: /* @__PURE__ */ new Set() }, listed = (v10) => Array.isArray(v10) ? v10.filter(isObject5).slice(0, MAX_LISTED) : [];
+  for (let s of listed(comps.skills))
+    s.name !== void 0 && (c10.components.skills ??= []).push(markdownComponent(c10, s.name, (n) => `skills/${n}.md`, str12(s.description)));
+  for (let a of listed(comps.agents))
+    a.name !== void 0 && (c10.components.agents ??= []).push(markdownComponent(c10, a.name, (n) => `agents/${n}.md`, str12(a.description)));
+  let mcpMap = {};
+  for (let m of listed(comps.mcp))
+    typeof m.name != "string" || !m.name || (mcpMap[m.name] = m.transport === "http" || m.transport === "sse" ? { type: m.transport, url: typeof m.url == "string" ? m.url : "" } : { command: typeof m.command == "string" ? m.command : "", ...Array.isArray(m.args) ? { args: m.args.filter((x2) => typeof x2 == "string") } : {} });
+  Object.keys(mcpMap).length && mergeMcpServers2(c10, mcpMap, "claude-plugin.json:mcp");
+  for (let l2 of listed(comps.lsp))
+    typeof l2.name == "string" && l2.name && typeof l2.language == "string" && l2.language && (c10.components.lsp ??= []).push({ name: l2.name.slice(0, 64), language: l2.language.slice(0, 64) });
+  for (let h of listed(comps.hooks)) {
+    if (typeof h.event != "string" || !h.event || typeof h.command != "string" || !h.command) continue;
+    if (!/^[A-Za-z]{1,64}$/.test(h.event)) {
+      addUnknown(c10, `hook:${h.event}`, "invalid_hook_event");
+      continue;
+    }
+    if (h.command.length > MAX_COMMAND_CHARS) {
+      addUnknown(c10, `hook:${h.event}`, "hook_command_too_long");
+      continue;
+    }
+    let matcher2 = str12(h.matcher), timeout = typeof h.timeout == "number" && Number.isFinite(h.timeout) ? Math.min(600, Math.max(1, Math.round(h.timeout))) : void 0;
+    pushHook(c10, { event: h.event, ...matcher2 ? { matcher: matcher2 } : {}, command: h.command, ...timeout ? { timeoutSec: timeout } : {} });
+  }
+  return collectCommon(c10), {
+    name: raw2.name.slice(0, 128),
+    version: raw2.version.slice(0, 64),
+    description: str12(raw2.description, 1e3),
+    author: str12(raw2.author, 200),
+    license: str12(raw2.license, 100),
+    format: "workbench",
+    permissions: Array.isArray(raw2.permissions) ? raw2.permissions.filter((p) => typeof p == "string").slice(0, 100) : [],
+    components: c10.components,
+    ...Object.keys(c10.mcpServers).length ? { mcpServers: c10.mcpServers } : {}
+  };
+}
+function readPluginManifest(dir) {
+  if (isFile3(path80.join(dir, ".claude-plugin", "plugin.json"))) return readOfficial(dir);
+  let claudePlugin = path80.join(dir, "claude-plugin.json");
+  if (isFile3(claudePlugin)) return readWorkbench(dir, readJson3(claudePlugin, MAX_MANIFEST_BYTES2));
+  let pkgPath = path80.join(dir, "package.json");
+  if (isFile3(pkgPath)) {
+    let pkg2 = readJson3(pkgPath, MAX_MANIFEST_BYTES2);
+    if (isObject5(pkg2) && isObject5(pkg2.claudePlugin)) {
+      let author = typeof pkg2.author == "string" ? pkg2.author : isObject5(pkg2.author) ? pkg2.author.name : void 0;
+      return readWorkbench(dir, { name: pkg2.name, version: pkg2.version, description: pkg2.description, author, license: pkg2.license, ...pkg2.claudePlugin });
+    }
+  }
+  throw new WorkbenchError("INVALID_COMMAND", "no plugin manifest found (.claude-plugin/plugin.json, claude-plugin.json or package.json claudePlugin)", { hint: "plugin_manifest_missing" });
+}
+function buildComponents(manifest) {
+  let out2 = [], c10 = manifest.components ?? {};
+  for (let s of c10.skills ?? []) {
+    let ok3 = !s.problem && typeof s.path == "string";
+    out2.push({ kind: "skill", name: s.name, description: s.description, supported: ok3, ...ok3 ? {} : { reason: s.problem ?? "not_loadable" } });
+  }
+  for (let a of c10.agents ?? []) {
+    let ok3 = !a.problem && typeof a.path == "string";
+    out2.push({ kind: "agent", name: a.name, description: a.description, supported: ok3, ...ok3 ? {} : { reason: a.problem ?? "not_loadable" } });
+  }
+  for (let m of c10.mcp ?? [])
+    out2.push({ kind: "mcp", name: m.name, transport: m.transport ?? "stdio", command: m.command, url: m.url, description: m.description, supported: !0 });
+  for (let l2 of c10.lsp ?? [])
+    out2.push({ kind: "lsp", name: l2.name, language: l2.language, supported: !1 });
+  for (let h of c10.hooks ?? [])
+    out2.push({
+      kind: "hook",
+      id: pluginHookId(h.event, h.matcher, h.command),
+      event: h.event,
+      ...h.matcher ? { matcher: h.matcher } : {},
+      command: h.command,
+      ...h.timeoutSec ? { timeoutSec: h.timeoutSec } : {},
+      riskLevel: assessHookRisk(h.command),
+      supported: !0
+    });
+  for (let cmd of c10.commands ?? []) out2.push({ kind: "command", name: cmd.name, supported: !1, reason: "commands_not_supported" });
+  for (let u2 of c10.unknown ?? []) out2.push({ kind: "unknown", name: u2.name, supported: !1, reason: u2.reason });
+  return out2;
+}
+function duplicateHookIds(components) {
+  let seen = /* @__PURE__ */ new Set(), dup = /* @__PURE__ */ new Set();
+  for (let c10 of components)
+    c10.kind === "hook" && (seen.has(c10.id) && dup.add(c10.id), seen.add(c10.id));
+  return [...dup];
+}
+function previewWarnings(manifest, components) {
+  let w = [];
+  return (components.some((c10) => c10.kind === "lsp") || (manifest.components.unknown ?? []).some((u2) => u2.reason === "lsp_not_supported")) && w.push("lsp_not_supported"), components.some((c10) => c10.kind === "hook") && w.push("hooks_require_enablement"), components.some((c10) => c10.kind === "mcp") && w.push("mcp_requires_approval"), components.some((c10) => c10.kind === "command") && w.push("commands_not_supported"), components.some((c10) => (c10.kind === "skill" || c10.kind === "agent" || c10.kind === "unknown") && !c10.supported) && w.push("unsupported_components"), duplicateHookIds(components).length && w.push("duplicate_hook_ids"), w;
+}
+function previewFromSnapshot(snapshotDir, source, contentHash) {
+  let manifest = readPluginManifest(snapshotDir), components = buildComponents(manifest);
+  return {
+    source,
+    version: manifest.version,
+    name: manifest.name,
+    description: manifest.description,
+    author: manifest.author,
+    license: manifest.license,
+    permissions: manifest.permissions ?? [],
+    components,
+    warnings: previewWarnings(manifest, components),
+    contentHash
+  };
+}
+let MAX_MANIFEST_BYTES2, MAX_CONFIG_BYTES, MAX_MARKDOWN_BYTES, MAX_HOOKS, MAX_MCP_SERVERS, MAX_LISTED, MAX_COMMAND_CHARS, WIN_RESERVED_RE2, CHAIN_RE, HIGH_RE, LOW_RE, OFFICIAL_META;
+
+
+
+    MAX_MANIFEST_BYTES2 = 64 * 1024, MAX_CONFIG_BYTES = 256 * 1024, MAX_MARKDOWN_BYTES = 1024 * 1024, MAX_HOOKS = 200, MAX_MCP_SERVERS = 50, MAX_LISTED = 500, MAX_COMMAND_CHARS = 4e3;
+    WIN_RESERVED_RE2 = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
+    CHAIN_RE = /[&|;<>`\r\n]|\$\(/, HIGH_RE = /\b(curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod|invoke-expression|iex|start-process|bitsadmin|certutil|rm|rmdir|rd|del|erase|remove-item|format|mkfs|dd|shutdown|reboot|sudo|runas|chmod|chown|reg|regedit|schtasks|setx)\b|https?:\/\/|-enc(odedcommand)?\b/i, LOW_RE = /^\s*(echo|printf|true|notify-send|osascript|logger)\b/i;
+    OFFICIAL_META = /* @__PURE__ */ new Set(["$schema", "name", "version", "description", "author", "homepage", "repository", "license", "keywords"]);
+
+export { CHAIN_RE, HIGH_RE, LOW_RE, MAX_COMMAND_CHARS, MAX_CONFIG_BYTES, MAX_HOOKS, MAX_LISTED, MAX_MANIFEST_BYTES2, MAX_MARKDOWN_BYTES, MAX_MCP_SERVERS, OFFICIAL_META, WIN_RESERVED_RE2, addUnknown, assessHookRisk, buildComponents, collectCommon, duplicateHookIds, invalid4, isDir, isFile3, isObject5, isValidComponentName, lstatOrNull2, markdownComponent, markdownProblem, mergeMcpServers2, parseHooksObject, pluginHookId, previewFromSnapshot, previewWarnings, pushHook, readHooksFile, readJson3, readMcpFile, readOfficial, readPluginManifest, readText, readWorkbench, relPosix, resolveInside, str12 };

@@ -1,0 +1,284 @@
+// Recovered mechanically from the shipped esbuild artifact.
+// @ts-nocheck
+import { folderHandle } from "./contracts/commands";
+import { WORKBENCH_ERRORS } from "./contracts/errors";
+import { WorkbenchError } from "./errors";
+import { fieldErrorsOf } from "./extensions/mcp/manager";
+import { prepareThinkingLaunch } from "./models/thinking";
+
+import { createHash as createHash29 } from "node:crypto";
+import fs73 from "node:fs";
+import path90 from "node:path";
+function payloadOf(cmd) {
+  let { v: _v2, commandId: _c2, clientId: _ci, clientKind: _ck, ...rest2 } = cmd;
+  return rest2;
+}
+function unavailable(what) {
+  return new WorkbenchError("CAPABILITY_UNAVAILABLE", `${what} is not available`, { hint: `${what}_unavailable` });
+}
+function domainError(error48) {
+  let code = error48?.code && Object.hasOwn(WORKBENCH_ERRORS, error48.code) ? error48.code : "INVALID_COMMAND";
+  return new WorkbenchError(code, error48?.message ?? "command failed", { hint: error48?.hint ?? null });
+}
+async function withMcpFields(run3) {
+  try {
+    return await run3();
+  } catch (err) {
+    let fields = fieldErrorsOf(err);
+    throw fields && err instanceof WorkbenchError ? new WorkbenchError(err.code, err.message, { detail: err.detail, hint: err.hint, fields }) : err;
+  }
+}
+function engineProjectDirName(cwd) {
+  return path90.resolve(cwd).replace(/[^a-zA-Z0-9]/g, "-");
+}
+function createDomainCommandHandler(deps) {
+  let need = (get3, what) => {
+    if (!get3) throw unavailable(what);
+    return get3();
+  };
+  return {
+    async run(accountId, cmd, ctx) {
+      let p = payloadOf(cmd);
+      switch (cmd.type) {
+        case "shell.run": {
+          let r = await need(deps.cliImport, "shell").runShellCommand(accountId, { commandId: cmd.commandId, sessionId: cmd.sessionId, command: cmd.command }), { duplicate: _d2, ...event } = r;
+          return event;
+        }
+        case "mcp.add":
+        case "mcp.update":
+        case "mcp.remove":
+        case "mcp.set_enabled":
+        case "mcp.test":
+        case "mcp.install":
+        case "mcp.import_desktop":
+        case "mcp.project_decide": {
+          let mcp3 = need(deps.mcp, "mcp");
+          return withMcpFields(() => mcp3.dispatch(accountId, { type: cmd.type, ...p }));
+        }
+        case "skill.import": {
+          let skills2 = need(deps.skills, "skill");
+          if (!deps.resolveFolder) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "folder authorization is not available", { hint: "folder_authorization_unavailable" });
+          let { folderHandle: folderHandle2, ...request } = cmd.request, sourceDir = await deps.resolveFolder(accountId, folderHandle2), r = skills2.dispatch(accountId, { type: "skill.import", commandId: cmd.commandId, request: { ...request, sourceDir } });
+          if (!r.ok) throw domainError(r.error);
+          return { record: r.record ?? null };
+        }
+        case "skill.remove":
+        case "skill.hook_toggle": {
+          let r = need(deps.skills, "skill").dispatch(accountId, { type: cmd.type, commandId: cmd.commandId, ...p });
+          if (!r.ok) throw domainError(r.error);
+          return { record: r.record ?? null };
+        }
+        case "plugin.install": {
+          let plugins2 = need(deps.plugins, "plugin"), source = cmd.source;
+          if (cmd.folderHandle !== void 0) {
+            if (!deps.resolveFolder) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "folder authorization is not available", { hint: "folder_authorization_unavailable" });
+            source = await deps.resolveFolder(accountId, cmd.folderHandle);
+          }
+          let r = plugins2.dispatch(accountId, {
+            type: "plugin.install",
+            commandId: cmd.commandId,
+            source,
+            version: cmd.version,
+            scope: cmd.scope,
+            projectId: cmd.projectId ?? null,
+            expectedContentHash: cmd.expectedContentHash
+          });
+          if (!r.ok) throw domainError(r.error);
+          return { plugin: r.plugin ?? null };
+        }
+        case "plugin.set_enabled":
+        case "plugin.uninstall":
+        case "plugin.set_hook_enabled": {
+          let r = need(deps.plugins, "plugin").dispatch(accountId, { type: cmd.type, commandId: cmd.commandId, ...p });
+          if (!r.ok) throw domainError(r.error);
+          return { plugin: r.plugin ?? null };
+        }
+        case "plugin.adopt_mcp": {
+          let plugins2 = need(deps.plugins, "plugin"), mcp3 = need(deps.mcp, "mcp"), input2 = plugins2.mcpCandidateInput(accountId, cmd.pluginId, cmd.serverName, cmd.name);
+          return withMcpFields(() => mcp3.dispatch(accountId, { type: "mcp.add", server: { ...input2, enabled: !1 } }));
+        }
+        case "review.run": {
+          let snap = await need(deps.review, "review").runCodeReview(accountId, {
+            sessionId: cmd.sessionId,
+            args: cmd.args,
+            findings: cmd.findings,
+            assistantText: cmd.assistantText,
+            // A fresh id for the inner message.send: the outer commandId is still running (it would wait for itself).
+            clientId: cmd.clientId,
+            clientKind: cmd.clientKind
+          });
+          return {
+            reviewId: snap.id,
+            status: snap.status,
+            isEmptyDiff: snap.isEmptyDiff,
+            counts: snap.counts,
+            originDiffVersion: snap.originDiffVersion,
+            latestDiffVersion: snap.latestDiffVersion
+          };
+        }
+        case "review.finding.dismiss":
+        case "review.finding.reopen": {
+          let review2 = need(deps.review, "review"), res = cmd.type === "review.finding.dismiss" ? await review2.dismissFinding(accountId, cmd.sessionId, cmd.reviewId, cmd.findingId) : await review2.reopenFinding(accountId, cmd.sessionId, cmd.reviewId, cmd.findingId);
+          return { reviewId: res.review.id, findingId: res.finding.id, status: res.finding.status, counts: res.review.counts };
+        }
+        case "review.finding.fix": {
+          let res = await need(deps.review, "review").fixFinding(accountId, cmd.sessionId, cmd.reviewId, cmd.findingId, { clientId: cmd.clientId, clientKind: cmd.clientKind });
+          return {
+            reviewId: res.review.id,
+            findingId: res.finding.id,
+            status: res.finding.status,
+            messageId: res.messageId,
+            delivery: res.delivery,
+            previousDiffVersion: res.previousDiffVersion,
+            newDiffVersion: res.newDiffVersion
+          };
+        }
+        case "review.apply_fixes": {
+          let res = await need(deps.review, "review").applyFixes(accountId, cmd.sessionId, cmd.reviewId, { clientId: cmd.clientId, clientKind: cmd.clientKind });
+          return {
+            reviewId: res.review.id,
+            submittedCount: res.submittedCount,
+            fixedFindingIds: res.fixedFindings.map((f) => f.id),
+            skippedFindingIds: res.skippedFindings.map((f) => f.id),
+            messageId: res.messageId,
+            delivery: res.delivery,
+            previousDiffVersion: res.previousDiffVersion,
+            newDiffVersion: res.newDiffVersion
+          };
+        }
+        case "folders.pin":
+        case "folders.remove": {
+          let folders = need(deps.behaviors, "behaviors").folders;
+          if (!folders) throw unavailable("behaviors");
+          if (!(cmd.type === "folders.pin" ? folders.pin(accountId, cmd.path, cmd.pinned) : folders.remove(accountId, cmd.path))) throw new WorkbenchError("INVALID_COMMAND", "not a folder of this account's projects or sessions", { hint: "folder_unknown" });
+          return cmd.type === "folders.pin" ? { path: cmd.path, pinned: cmd.pinned } : { path: cmd.path };
+        }
+        case "auto_archive.run": {
+          let archiver = need(deps.behaviors, "behaviors").autoArchive;
+          if (!archiver) throw unavailable("behaviors");
+          let report = await archiver.runOnce();
+          return { archived: report.archived, skipped: Math.max(0, report.checked - report.archived) };
+        }
+        case "task.start_offered": {
+          let r = await need(deps.behaviors, "behaviors").startOfferedTask(accountId, cmd.sessionId, cmd.taskId);
+          return { newSessionId: r.newSessionId, permissionMode: r.permissionMode, duplicate: r.duplicate };
+        }
+        case "task.dismiss_offered":
+          return need(deps.behaviors, "behaviors").dismissOfferedTask(accountId, cmd.sessionId, cmd.taskId), { dismissed: !0 };
+      }
+      throw new WorkbenchError("INVALID_COMMAND", `not a domain command: ${cmd.type}`, { detail: ctx.session?.id ?? null });
+    },
+    async cliImport(accountId, cmd, session) {
+      let r = await need(deps.cliImport, "cli_import").importCli(accountId, { commandId: cmd.commandId, sessionId: cmd.sessionId, cliSessionId: cmd.cliSessionId, projectHash: cmd.projectHash });
+      if (deps.configDirFor) {
+        let configDir = deps.configDirFor(accountId, session.authMode), from = path90.join(configDir, "projects", cmd.projectHash, `${r.engineSessionId}.jsonl`), dirName = engineProjectDirName(session.cwd), to2 = path90.join(configDir, "projects", dirName, `${r.engineSessionId}.jsonl`);
+        dirName !== cmd.projectHash && fs73.existsSync(from) && !fs73.existsSync(to2) && (fs73.mkdirSync(path90.dirname(to2), { recursive: !0 }), fs73.copyFileSync(from, to2, fs73.constants.COPYFILE_EXCL));
+      }
+      return { engineSessionId: r.engineSessionId };
+    }
+  };
+}
+function withSessionExtras(runner, extras) {
+  return {
+    kind: runner.kind,
+    capabilities: () => runner.capabilities(),
+    async start(spec) {
+      let more = await extras(spec);
+      return runner.start({ ...spec, ...more });
+    }
+  };
+}
+function environmentHook(env2) {
+  return {
+    resolve(accountId, environmentId) {
+      let resolved = env2().session(accountId, environmentId);
+      return {
+        projectId: resolved.projectId ?? null,
+        cwd: resolved.cwd ?? null,
+        additionalDirectories: [...resolved.additionalDirectories ?? []],
+        worktree: typeof resolved.worktree == "boolean" ? resolved.worktree : null
+      };
+    },
+    pin(accountId, sessionId2, environmentId) {
+      let svc = env2();
+      svc.pinSession(accountId, sessionId2, svc.session(accountId, environmentId ?? void 0), environmentId);
+    },
+    forget(accountId, sessionId2) {
+      env2().forgetSession(accountId, sessionId2);
+    }
+  };
+}
+function thinkingCheck(reviewed) {
+  return {
+    async check(req2) {
+      let list = await reviewed({ accountId: req2.accountId, authMode: req2.authMode, runnerKind: req2.runnerKind }), subject = list?.find((m) => m.id === req2.model) ?? (req2.model === null ? list?.find((m) => m.isDefault) : void 0) ?? {
+        id: req2.model ?? "default",
+        efforts: [],
+        capabilities: { vision: null, pdf: null, auto: null, thinking: { kind: "unknown" } },
+        review: null
+      };
+      if (!subject.review && req2.selection.mode !== "default") return { ok: !1, reason: "capability_unknown" };
+      let plan = prepareThinkingLaunch(subject, req2.selection, { engineStarted: req2.engineStarted, current: req2.current ?? void 0 });
+      return plan.ok ? { ok: !0, env: plan.env } : { ok: !1, reason: plan.reason };
+    }
+  };
+}
+async function thinkingEnvFor(check3, record4, log2) {
+  let selection = record4.thinking;
+  if (!selection || selection.mode === "default") return null;
+  let verdict = await check3.check({
+    accountId: record4.accountId,
+    authMode: record4.authMode,
+    runnerKind: record4.runnerKind,
+    model: record4.model,
+    selection,
+    engineStarted: !1,
+    current: null
+  });
+  return verdict.ok ? Object.keys(verdict.env).length > 0 ? verdict.env : null : (log2?.(`thinking choice of session ${record4.id} not applied at engine start: ${verdict.reason}`), null);
+}
+function skillsPluginDir(root2, accountId, projectId, entries, log2) {
+  if (entries.length === 0) return null;
+  let dir = path90.join(root2, createHash29("sha256").update(`${accountId}\0${projectId ?? ""}`).digest("hex").slice(0, 24)), staging = `${dir}.tmp-${process.pid}-${Date.now()}`;
+  fs73.rmSync(staging, { recursive: !0, force: !0 }), fs73.mkdirSync(path90.join(staging, ".claude-plugin"), { recursive: !0 }), fs73.writeFileSync(path90.join(staging, ".claude-plugin", "plugin.json"), JSON.stringify({ name: "trans-skills", version: "1.0.0", description: "Skills and agents imported into the Trans workbench" }, null, 2));
+  let count4 = 0;
+  for (let e10 of entries) {
+    let name40 = path90.basename(e10.filePath).replace(/\.md$/i, "");
+    if (!SKILL_NAME_RE.test(name40)) continue;
+    let text9;
+    try {
+      if (!fs73.lstatSync(e10.filePath).isFile()) continue;
+      text9 = fs73.readFileSync(e10.filePath, "utf8");
+    } catch {
+      continue;
+    }
+    if (FRONTMATTER_EXTRAS_RE.test(text9)) {
+      log2?.(`imported ${e10.kind} ${name40} not loaded: its frontmatter declares hooks or MCP servers`);
+      continue;
+    }
+    let target = e10.kind === "skill" ? path90.join(staging, "skills", name40, "SKILL.md") : path90.join(staging, "agents", `${name40}.md`);
+    fs73.mkdirSync(path90.dirname(target), { recursive: !0 }), fs73.writeFileSync(target, text9), count4++;
+  }
+  return count4 === 0 ? (fs73.rmSync(staging, { recursive: !0, force: !0 }), null) : (fs73.rmSync(dir, { recursive: !0, force: !0 }), fs73.renameSync(staging, dir), dir);
+}
+function engineHookCommands(pluginHooks, importedHooks) {
+  let out2 = pluginHooks.map((h) => ({ id: h.id, event: h.event, matcher: h.matcher ?? null, command: h.command, timeoutSec: h.timeoutSec ?? null, pluginRoot: h.pluginRoot }));
+  for (let h of importedHooks)
+    out2.push({ id: createHash29("sha256").update(`${h.event}\0\0${h.command}`).digest("hex"), event: h.event, matcher: null, command: h.command, timeoutSec: null, pluginRoot: null });
+  return out2;
+}
+function sessionOf(service2, accountId, sessionId2) {
+  try {
+    return service2().getSession(accountId, sessionId2);
+  } catch {
+    return null;
+  }
+}
+let SKILL_NAME_RE, FRONTMATTER_EXTRAS_RE;
+
+
+
+
+    SKILL_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/, FRONTMATTER_EXTRAS_RE = /^---\r?\n[\s\S]*?^(?:hooks|mcpServers)\s*:/m;
+
+export { FRONTMATTER_EXTRAS_RE, SKILL_NAME_RE, createDomainCommandHandler, domainError, engineHookCommands, engineProjectDirName, environmentHook, payloadOf, sessionOf, skillsPluginDir, thinkingCheck, thinkingEnvFor, unavailable, withMcpFields, withSessionExtras };

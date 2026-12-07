@@ -1,0 +1,43 @@
+// Recovered mechanically from the shipped esbuild artifact.
+// @ts-nocheck
+import { AliyunWanVideoAdapter } from "./aliyun-wan-video";
+import { GeminiImageAdapter } from "./gemini-image";
+import { MiniMaxVideoAdapter } from "./minimax-video";
+import { MuseImageAdapter, MuseVideoAdapter } from "./muse";
+import { OpenAIImageAdapter } from "./openai-image";
+import { TransMediaImageAdapter, TransMediaVideoAdapter } from "./trans-media";
+import { VolcEngineImageAdapter } from "./volcengine-image";
+import { VolcEngineVideoAdapter } from "./volcengine-video";
+import { isProviderLocked } from "../../utils/provider-lock";
+
+var imageAdapters = {
+  openai: new OpenAIImageAdapter(),
+  gemini: new GeminiImageAdapter(),
+  volcengine: new VolcEngineImageAdapter(),
+  muse: new MuseImageAdapter(),
+  trans: new TransMediaImageAdapter()
+}, videoAdapters = {
+  volcengine: new VolcEngineVideoAdapter(),
+  minimax: new MiniMaxVideoAdapter(),
+  aliyun: new AliyunWanVideoAdapter(),
+  muse: new MuseVideoAdapter(),
+  trans: new TransMediaVideoAdapter()
+};
+function getImageAdapter(provider2) {
+  let key = (provider2 || "").toLowerCase();
+  if (isProviderLocked() && key !== "trans")
+    throw new Error(`Provider locked: unsupported image provider ${provider2}`);
+  let adapter = imageAdapters[key];
+  if (!adapter) throw new Error(`Unsupported image provider: ${provider2}`);
+  return adapter;
+}
+function getVideoAdapter(provider2) {
+  let key = (provider2 || "").toLowerCase();
+  if (isProviderLocked() && key !== "trans")
+    throw new Error(`Provider locked: unsupported video provider ${provider2}`);
+  let adapter = videoAdapters[key];
+  if (!adapter) throw new Error(`Unsupported video provider: ${provider2}`);
+  return adapter;
+}
+
+export { getImageAdapter, getVideoAdapter, imageAdapters, videoAdapters };

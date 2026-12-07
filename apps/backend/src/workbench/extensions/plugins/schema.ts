@@ -1,0 +1,30 @@
+// Recovered mechanically from the shipped esbuild artifact.
+// @ts-nocheck
+function initPluginsSchema(db3) {
+  for (let statement of PLUGINS_TABLES) db3.exec(statement);
+  db3.prepare("PRAGMA table_info(workbench_plugins)").all().some((c10) => c10.name === "content_hash") || db3.exec("ALTER TABLE workbench_plugins ADD COLUMN content_hash TEXT NOT NULL DEFAULT ''");
+}
+let PLUGINS_TABLES;
+
+    PLUGINS_TABLES = [
+      `CREATE TABLE IF NOT EXISTS workbench_plugins (
+    id TEXT PRIMARY KEY,
+    account_id TEXT NOT NULL,
+    scope TEXT NOT NULL,
+    project_id TEXT,
+    source TEXT NOT NULL,
+    name TEXT NOT NULL,
+    version TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    enabled_hook_ids_json TEXT NOT NULL DEFAULT '[]',
+    install_dir TEXT NOT NULL,
+    content_hash TEXT NOT NULL DEFAULT '',
+    manifest_json TEXT NOT NULL,
+    installed_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+      "CREATE INDEX IF NOT EXISTS idx_workbench_plugins_account ON workbench_plugins (account_id, project_id)",
+      "CREATE UNIQUE INDEX IF NOT EXISTS idx_workbench_plugins_source ON workbench_plugins (account_id, scope, IFNULL(project_id, ''), source)"
+    ];
+
+export { PLUGINS_TABLES, initPluginsSchema };

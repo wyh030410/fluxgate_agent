@@ -1,0 +1,13 @@
+{
+  "name": "@fluxgate/backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/login-flow.test.mjs"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.4.1",
+    "sharp": "^0.34.5"
+  }
+}

@@ -1,0 +1,4335 @@
+[
+  {
+    "target": "desktop-main",
+    "source": "app-menu.ts",
+    "output": "apps/desktop/src/app-menu.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "login-window.ts",
+    "output": "apps/desktop/src/login-window.ts",
+    "exports": 13,
+    "imports": 2
+  },
+  {
+    "target": "desktop-main",
+    "source": "main.ts",
+    "output": "apps/desktop/src/main.ts",
+    "exports": 149,
+    "imports": 39
+  },
+  {
+    "target": "desktop-main",
+    "source": "runtime-resources.ts",
+    "output": "apps/desktop/src/runtime-resources.ts",
+    "exports": 23,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "startup.ts",
+    "output": "apps/desktop/src/startup.ts",
+    "exports": 4,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "trans-site.ts",
+    "output": "apps/desktop/src/fluxgate-site.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "updater-util.ts",
+    "output": "apps/desktop/src/updater-util.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "updater.ts",
+    "output": "apps/desktop/src/updater.ts",
+    "exports": 44,
+    "imports": 3
+  },
+  {
+    "target": "desktop-main",
+    "source": "window-state.ts",
+    "output": "apps/desktop/src/window-state.ts",
+    "exports": 4,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "window-theme.ts",
+    "output": "apps/desktop/src/window-theme.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/app-csp.ts",
+    "output": "apps/desktop/src/workbench/app-csp.ts",
+    "exports": 10,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/app-port.ts",
+    "output": "apps/desktop/src/workbench/app-port.ts",
+    "exports": 9,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/app-window-guard.ts",
+    "output": "apps/desktop/src/workbench/app-window-guard.ts",
+    "exports": 12,
+    "imports": 1
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/browser.ts",
+    "output": "apps/desktop/src/workbench/browser.ts",
+    "exports": 57,
+    "imports": 1
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/canonical-path.ts",
+    "output": "apps/desktop/src/workbench/canonical-path.ts",
+    "exports": 12,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/clear-data.ts",
+    "output": "apps/desktop/src/workbench/clear-data.ts",
+    "exports": 26,
+    "imports": 1
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/computer-use.ts",
+    "output": "apps/desktop/src/workbench/computer-use.ts",
+    "exports": 12,
+    "imports": 1
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/data-dir.ts",
+    "output": "apps/desktop/src/workbench/data-dir.ts",
+    "exports": 43,
+    "imports": 1
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/deeplink-host.ts",
+    "output": "apps/desktop/src/workbench/deeplink-host.ts",
+    "exports": 3,
+    "imports": 1
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/deeplink.ts",
+    "output": "apps/desktop/src/workbench/deeplink.ts",
+    "exports": 23,
+    "imports": 2
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/desktop-prefs.ts",
+    "output": "apps/desktop/src/workbench/desktop-prefs.ts",
+    "exports": 5,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/diagnostics.ts",
+    "output": "apps/desktop/src/workbench/diagnostics.ts",
+    "exports": 4,
+    "imports": 1
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/exit.ts",
+    "output": "apps/desktop/src/workbench/exit.ts",
+    "exports": 21,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/extension-bridge.ts",
+    "output": "apps/desktop/src/workbench/extension-bridge.ts",
+    "exports": 7,
+    "imports": 1
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/folders.ts",
+    "output": "apps/desktop/src/workbench/folders.ts",
+    "exports": 6,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/frontend-integrity.ts",
+    "output": "apps/desktop/src/workbench/frontend-integrity.ts",
+    "exports": 6,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/host-events.ts",
+    "output": "apps/desktop/src/workbench/host-events.ts",
+    "exports": 4,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/keep-awake.ts",
+    "output": "apps/desktop/src/workbench/keep-awake.ts",
+    "exports": 5,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/launch-guard.ts",
+    "output": "apps/desktop/src/workbench/launch-guard.ts",
+    "exports": 6,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/launch-recovery.ts",
+    "output": "apps/desktop/src/workbench/launch-recovery.ts",
+    "exports": 15,
+    "imports": 1
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/notify-host.ts",
+    "output": "apps/desktop/src/workbench/notify-host.ts",
+    "exports": 12,
+    "imports": 3
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/notify.ts",
+    "output": "apps/desktop/src/workbench/notify.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/open-in.ts",
+    "output": "apps/desktop/src/workbench/open-in.ts",
+    "exports": 14,
+    "imports": 1
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/package-delta.ts",
+    "output": "apps/desktop/src/workbench/package-delta.ts",
+    "exports": 8,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/preload-deeplink.ts",
+    "output": "apps/desktop/src/workbench/preload-deeplink.ts",
+    "exports": 3,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/preview-automation.ts",
+    "output": "apps/desktop/src/workbench/preview-automation.ts",
+    "exports": 19,
+    "imports": 1
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/preview-protocol.ts",
+    "output": "apps/desktop/src/workbench/preview-protocol.ts",
+    "exports": 25,
+    "imports": 2
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/remote-attention.ts",
+    "output": "apps/desktop/src/workbench/remote-attention.ts",
+    "exports": 5,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/runtime-manifest.ts",
+    "output": "apps/desktop/src/workbench/runtime-manifest.ts",
+    "exports": 17,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/tool-constants.ts",
+    "output": "apps/desktop/src/workbench/tool-constants.ts",
+    "exports": 5,
+    "imports": 1
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/tool-downloader.ts",
+    "output": "apps/desktop/src/workbench/tool-downloader.ts",
+    "exports": 15,
+    "imports": 2
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/tool-state.ts",
+    "output": "apps/desktop/src/workbench/tool-state.ts",
+    "exports": 11,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/unload-guard.ts",
+    "output": "apps/desktop/src/workbench/unload-guard.ts",
+    "exports": 3,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/update-sources.ts",
+    "output": "apps/desktop/src/workbench/update-sources.ts",
+    "exports": 25,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/voice-permissions.ts",
+    "output": "apps/desktop/src/workbench/voice-permissions.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "desktop-main",
+    "source": "workbench/windows.ts",
+    "output": "apps/desktop/src/workbench/windows.ts",
+    "exports": 24,
+    "imports": 4
+  },
+  {
+    "target": "desktop-main",
+    "source": "workspace-template.ts",
+    "output": "apps/desktop/src/workspace-template.ts",
+    "exports": 7,
+    "imports": 0
+  },
+  {
+    "target": "desktop-preload",
+    "source": "preload.ts",
+    "output": "apps/desktop/src/preload.ts",
+    "exports": 2,
+    "imports": 10
+  },
+  {
+    "target": "desktop-preload",
+    "source": "workbench/preload-browser.ts",
+    "output": "apps/desktop/src/workbench/preload-browser.ts",
+    "exports": 3,
+    "imports": 0
+  },
+  {
+    "target": "desktop-preload",
+    "source": "workbench/preload-clear-data.ts",
+    "output": "apps/desktop/src/workbench/preload-clear-data.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "desktop-preload",
+    "source": "workbench/preload-computer-use.ts",
+    "output": "apps/desktop/src/workbench/preload-computer-use.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "desktop-preload",
+    "source": "workbench/preload-deeplink.ts",
+    "output": "apps/desktop/src/workbench/preload-deeplink.ts",
+    "exports": 4,
+    "imports": 0
+  },
+  {
+    "target": "desktop-preload",
+    "source": "workbench/preload-extension-bridge.ts",
+    "output": "apps/desktop/src/workbench/preload-extension-bridge.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "desktop-preload",
+    "source": "workbench/preload-notify.ts",
+    "output": "apps/desktop/src/workbench/preload-notify.ts",
+    "exports": 6,
+    "imports": 0
+  },
+  {
+    "target": "desktop-preload",
+    "source": "workbench/preload-preview-automation.ts",
+    "output": "apps/desktop/src/workbench/preload-preview-automation.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "desktop-preload",
+    "source": "workbench/preload-preview.ts",
+    "output": "apps/desktop/src/workbench/preload-preview.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "desktop-preload",
+    "source": "workbench/preload-windows.ts",
+    "output": "apps/desktop/src/workbench/preload-windows.ts",
+    "exports": 14,
+    "imports": 0
+  },
+  {
+    "target": "desktop-preload",
+    "source": "workbench/preload-workbench.ts",
+    "output": "apps/desktop/src/workbench/preload-workbench.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "agents/context.ts",
+    "output": "apps/backend/src/agents/context.ts",
+    "exports": 14,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "agents/fragments/shootability-rewrite.ts",
+    "output": "apps/backend/src/agents/fragments/shootability-rewrite.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "agents/fragments/shootability-storyboard.ts",
+    "output": "apps/backend/src/agents/fragments/shootability-storyboard.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "agents/fragments/shot-language.ts",
+    "output": "apps/backend/src/agents/fragments/shot-language.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "agents/fragments/video-prompt-refined.ts",
+    "output": "apps/backend/src/agents/fragments/video-prompt-refined.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "agents/index.ts",
+    "output": "apps/backend/src/agents/index.ts",
+    "exports": 25,
+    "imports": 24
+  },
+  {
+    "target": "backend",
+    "source": "agents/language.ts",
+    "output": "apps/backend/src/agents/language.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "agents/pipeline-fragments.ts",
+    "output": "apps/backend/src/agents/pipeline-fragments.ts",
+    "exports": 3,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "agents/prompts.ts",
+    "output": "apps/backend/src/agents/prompts.ts",
+    "exports": 9,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "agents/runners.ts",
+    "output": "apps/backend/src/agents/runners.ts",
+    "exports": 32,
+    "imports": 17
+  },
+  {
+    "target": "backend",
+    "source": "agents/skills.ts",
+    "output": "apps/backend/src/agents/skills.ts",
+    "exports": 15,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "agents/tools/extract-tools.ts",
+    "output": "apps/backend/src/agents/tools/extract-tools.ts",
+    "exports": 15,
+    "imports": 7
+  },
+  {
+    "target": "backend",
+    "source": "agents/tools/guards.ts",
+    "output": "apps/backend/src/agents/tools/guards.ts",
+    "exports": 1,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "agents/tools/image-prompt-tools.ts",
+    "output": "apps/backend/src/agents/tools/image-prompt-tools.ts",
+    "exports": 7,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "agents/tools/planning-tools.ts",
+    "output": "apps/backend/src/agents/tools/planning-tools.ts",
+    "exports": 10,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "agents/tools/review-tools.ts",
+    "output": "apps/backend/src/agents/tools/review-tools.ts",
+    "exports": 7,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "agents/tools/revision-tools.ts",
+    "output": "apps/backend/src/agents/tools/revision-tools.ts",
+    "exports": 2,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "agents/tools/script-tools.ts",
+    "output": "apps/backend/src/agents/tools/script-tools.ts",
+    "exports": 4,
+    "imports": 9
+  },
+  {
+    "target": "backend",
+    "source": "agents/tools/storyboard-plan-tools.ts",
+    "output": "apps/backend/src/agents/tools/storyboard-plan-tools.ts",
+    "exports": 2,
+    "imports": 7
+  },
+  {
+    "target": "backend",
+    "source": "agents/tools/storyboard-tools.ts",
+    "output": "apps/backend/src/agents/tools/storyboard-tools.ts",
+    "exports": 16,
+    "imports": 9
+  },
+  {
+    "target": "backend",
+    "source": "agents/voice-reference-instructions.ts",
+    "output": "apps/backend/src/agents/voice-reference-instructions.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "capture-host-secrets.ts",
+    "output": "apps/backend/src/capture-host-secrets.ts",
+    "exports": 0,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "db/cover-templates.json",
+    "output": "apps/backend/src/db/cover-templates.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "db/index.ts",
+    "output": "apps/backend/src/db/index.ts",
+    "exports": 8,
+    "imports": 6
+  },
+  {
+    "target": "backend",
+    "source": "db/schema.ts",
+    "output": "apps/backend/src/db/schema.ts",
+    "exports": 52,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "db/sqlite-schema.ts",
+    "output": "apps/backend/src/db/sqlite-schema.ts",
+    "exports": 22,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "db/style-catalog.json",
+    "output": "apps/backend/src/db/style-catalog.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "host-secrets.ts",
+    "output": "apps/backend/src/host-secrets.ts",
+    "exports": 4,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "index.ts",
+    "output": "apps/backend/src/index.ts",
+    "exports": 8,
+    "imports": 53
+  },
+  {
+    "target": "backend",
+    "source": "integration/client-identity.ts",
+    "output": "apps/backend/src/integration/client-identity.ts",
+    "exports": 6,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "integration/gateway-errors.ts",
+    "output": "apps/backend/src/integration/gateway-errors.ts",
+    "exports": 6,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "integration/platform-session.ts",
+    "output": "apps/backend/src/integration/platform-session.ts",
+    "exports": 14,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "integration/trans-crypto.ts",
+    "output": "apps/backend/src/integration/fluxgate-crypto.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "integration/trans-workbench-key.ts",
+    "output": "apps/backend/src/integration/fluxgate-workbench-key.ts",
+    "exports": 17,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "integration/trans.ts",
+    "output": "apps/backend/src/integration/fluxgate.ts",
+    "exports": 90,
+    "imports": 13
+  },
+  {
+    "target": "backend",
+    "source": "mastra/index.ts",
+    "output": "apps/backend/src/mastra/index.ts",
+    "exports": 1,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "middleware/logger.ts",
+    "output": "apps/backend/src/middleware/logger.ts",
+    "exports": 10,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "middleware/security.ts",
+    "output": "apps/backend/src/middleware/security.ts",
+    "exports": 14,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "routes/activity.ts",
+    "output": "apps/backend/src/routes/activity.ts",
+    "exports": 8,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "routes/agent.ts",
+    "output": "apps/backend/src/routes/agent.ts",
+    "exports": 4,
+    "imports": 10
+  },
+  {
+    "target": "backend",
+    "source": "routes/aiConfigs.ts",
+    "output": "apps/backend/src/routes/aiConfigs.ts",
+    "exports": 14,
+    "imports": 8
+  },
+  {
+    "target": "backend",
+    "source": "routes/asset-media.ts",
+    "output": "apps/backend/src/routes/asset-media.ts",
+    "exports": 8,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "routes/assets.ts",
+    "output": "apps/backend/src/routes/assets.ts",
+    "exports": 8,
+    "imports": 11
+  },
+  {
+    "target": "backend",
+    "source": "routes/assistant.ts",
+    "output": "apps/backend/src/routes/assistant.ts",
+    "exports": 3,
+    "imports": 10
+  },
+  {
+    "target": "backend",
+    "source": "routes/characters.ts",
+    "output": "apps/backend/src/routes/characters.ts",
+    "exports": 4,
+    "imports": 13
+  },
+  {
+    "target": "backend",
+    "source": "routes/covers.ts",
+    "output": "apps/backend/src/routes/covers.ts",
+    "exports": 9,
+    "imports": 6
+  },
+  {
+    "target": "backend",
+    "source": "routes/director-flow.ts",
+    "output": "apps/backend/src/routes/director-flow.ts",
+    "exports": 8,
+    "imports": 12
+  },
+  {
+    "target": "backend",
+    "source": "routes/director.ts",
+    "output": "apps/backend/src/routes/director.ts",
+    "exports": 11,
+    "imports": 21
+  },
+  {
+    "target": "backend",
+    "source": "routes/dramas.ts",
+    "output": "apps/backend/src/routes/dramas.ts",
+    "exports": 2,
+    "imports": 8
+  },
+  {
+    "target": "backend",
+    "source": "routes/episodes.ts",
+    "output": "apps/backend/src/routes/episodes.ts",
+    "exports": 3,
+    "imports": 13
+  },
+  {
+    "target": "backend",
+    "source": "routes/episodeText.ts",
+    "output": "apps/backend/src/routes/episodeText.ts",
+    "exports": 13,
+    "imports": 10
+  },
+  {
+    "target": "backend",
+    "source": "routes/integration.ts",
+    "output": "apps/backend/src/routes/integration.ts",
+    "exports": 6,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "routes/merge.ts",
+    "output": "apps/backend/src/routes/merge.ts",
+    "exports": 2,
+    "imports": 7
+  },
+  {
+    "target": "backend",
+    "source": "routes/pipeline/index.ts",
+    "output": "apps/backend/src/routes/pipeline/index.ts",
+    "exports": 2,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "routes/pipeline/review.ts",
+    "output": "apps/backend/src/routes/pipeline/review.ts",
+    "exports": 6,
+    "imports": 9
+  },
+  {
+    "target": "backend",
+    "source": "routes/pipeline/risk.ts",
+    "output": "apps/backend/src/routes/pipeline/risk.ts",
+    "exports": 7,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "routes/pipeline/video.ts",
+    "output": "apps/backend/src/routes/pipeline/video.ts",
+    "exports": 2,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "routes/planning.ts",
+    "output": "apps/backend/src/routes/planning.ts",
+    "exports": 6,
+    "imports": 10
+  },
+  {
+    "target": "backend",
+    "source": "routes/prompts.ts",
+    "output": "apps/backend/src/routes/prompts.ts",
+    "exports": 6,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "routes/props.ts",
+    "output": "apps/backend/src/routes/props.ts",
+    "exports": 4,
+    "imports": 11
+  },
+  {
+    "target": "backend",
+    "source": "routes/quick.ts",
+    "output": "apps/backend/src/routes/quick.ts",
+    "exports": 9,
+    "imports": 13
+  },
+  {
+    "target": "backend",
+    "source": "routes/scenes.ts",
+    "output": "apps/backend/src/routes/scenes.ts",
+    "exports": 2,
+    "imports": 10
+  },
+  {
+    "target": "backend",
+    "source": "routes/serverUpdate.ts",
+    "output": "apps/backend/src/routes/serverUpdate.ts",
+    "exports": 2,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "routes/settings.ts",
+    "output": "apps/backend/src/routes/settings.ts",
+    "exports": 4,
+    "imports": 12
+  },
+  {
+    "target": "backend",
+    "source": "routes/skills.ts",
+    "output": "apps/backend/src/routes/skills.ts",
+    "exports": 7,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "routes/storage.ts",
+    "output": "apps/backend/src/routes/storage.ts",
+    "exports": 6,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "routes/storyboardPlans.ts",
+    "output": "apps/backend/src/routes/storyboardPlans.ts",
+    "exports": 4,
+    "imports": 11
+  },
+  {
+    "target": "backend",
+    "source": "routes/storyboards.ts",
+    "output": "apps/backend/src/routes/storyboards.ts",
+    "exports": 7,
+    "imports": 6
+  },
+  {
+    "target": "backend",
+    "source": "routes/stylePresets.ts",
+    "output": "apps/backend/src/routes/stylePresets.ts",
+    "exports": 5,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "routes/tasks.ts",
+    "output": "apps/backend/src/routes/tasks.ts",
+    "exports": 5,
+    "imports": 12
+  },
+  {
+    "target": "backend",
+    "source": "routes/textJobs.ts",
+    "output": "apps/backend/src/routes/textJobs.ts",
+    "exports": 6,
+    "imports": 9
+  },
+  {
+    "target": "backend",
+    "source": "routes/thumbs.ts",
+    "output": "apps/backend/src/routes/thumbs.ts",
+    "exports": 8,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "routes/upload.ts",
+    "output": "apps/backend/src/routes/upload.ts",
+    "exports": 7,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/app.ts",
+    "output": "apps/backend/src/routes/workbench/app.ts",
+    "exports": 1,
+    "imports": 39
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/approvals.ts",
+    "output": "apps/backend/src/routes/workbench/approvals.ts",
+    "exports": 1,
+    "imports": 6
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/attachments.ts",
+    "output": "apps/backend/src/routes/workbench/attachments.ts",
+    "exports": 2,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/auth.ts",
+    "output": "apps/backend/src/routes/workbench/auth.ts",
+    "exports": 5,
+    "imports": 6
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/browser.ts",
+    "output": "apps/backend/src/routes/workbench/browser.ts",
+    "exports": 1,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/chrome.ts",
+    "output": "apps/backend/src/routes/workbench/chrome.ts",
+    "exports": 1,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/cli-import.ts",
+    "output": "apps/backend/src/routes/workbench/cli-import.ts",
+    "exports": 6,
+    "imports": 6
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/commands.ts",
+    "output": "apps/backend/src/routes/workbench/commands.ts",
+    "exports": 1,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/computer-use.ts",
+    "output": "apps/backend/src/routes/workbench/computer-use.ts",
+    "exports": 6,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/deep-review.ts",
+    "output": "apps/backend/src/routes/workbench/deep-review.ts",
+    "exports": 1,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/deps.ts",
+    "output": "apps/backend/src/routes/workbench/deps.ts",
+    "exports": 1,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/diagnostics.ts",
+    "output": "apps/backend/src/routes/workbench/diagnostics.ts",
+    "exports": 1,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/diff.ts",
+    "output": "apps/backend/src/routes/workbench/diff.ts",
+    "exports": 1,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/environments.ts",
+    "output": "apps/backend/src/routes/workbench/environments.ts",
+    "exports": 1,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/events.ts",
+    "output": "apps/backend/src/routes/workbench/events.ts",
+    "exports": 3,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/files-query.ts",
+    "output": "apps/backend/src/routes/workbench/files-query.ts",
+    "exports": 1,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/files.ts",
+    "output": "apps/backend/src/routes/workbench/files.ts",
+    "exports": 10,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/index.ts",
+    "output": "apps/backend/src/routes/workbench/index.ts",
+    "exports": 5,
+    "imports": 10
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/local-data.ts",
+    "output": "apps/backend/src/routes/workbench/local-data.ts",
+    "exports": 1,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/mcp.ts",
+    "output": "apps/backend/src/routes/workbench/mcp.ts",
+    "exports": 2,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/orchestrator.ts",
+    "output": "apps/backend/src/routes/workbench/orchestrator.ts",
+    "exports": 7,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/plugins.ts",
+    "output": "apps/backend/src/routes/workbench/plugins.ts",
+    "exports": 3,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/policies.ts",
+    "output": "apps/backend/src/routes/workbench/policies.ts",
+    "exports": 1,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/preview-servers.ts",
+    "output": "apps/backend/src/routes/workbench/preview-servers.ts",
+    "exports": 7,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/pull-requests.ts",
+    "output": "apps/backend/src/routes/workbench/pull-requests.ts",
+    "exports": 5,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/queries.ts",
+    "output": "apps/backend/src/routes/workbench/queries.ts",
+    "exports": 1,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/review.ts",
+    "output": "apps/backend/src/routes/workbench/review.ts",
+    "exports": 1,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/scheduler.ts",
+    "output": "apps/backend/src/routes/workbench/scheduler.ts",
+    "exports": 2,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/settings-behaviors.ts",
+    "output": "apps/backend/src/routes/workbench/settings-behaviors.ts",
+    "exports": 5,
+    "imports": 6
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/skills.ts",
+    "output": "apps/backend/src/routes/workbench/skills.ts",
+    "exports": 2,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/ssh-network.ts",
+    "output": "apps/backend/src/routes/workbench/ssh-network.ts",
+    "exports": 4,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/ssh-remote.ts",
+    "output": "apps/backend/src/routes/workbench/ssh-remote.ts",
+    "exports": 3,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/ssh.ts",
+    "output": "apps/backend/src/routes/workbench/ssh.ts",
+    "exports": 4,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/terminal.ts",
+    "output": "apps/backend/src/routes/workbench/terminal.ts",
+    "exports": 2,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/w4-compat.ts",
+    "output": "apps/backend/src/routes/workbench/w4-compat.ts",
+    "exports": 4,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "routes/workbench/worktrees.ts",
+    "output": "apps/backend/src/routes/workbench/worktrees.ts",
+    "exports": 2,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "services/adapters/aliyun-wan-video.ts",
+    "output": "apps/backend/src/services/adapters/aliyun-wan-video.ts",
+    "exports": 13,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "services/adapters/gemini-image.ts",
+    "output": "apps/backend/src/services/adapters/gemini-image.ts",
+    "exports": 1,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "services/adapters/minimax-video.ts",
+    "output": "apps/backend/src/services/adapters/minimax-video.ts",
+    "exports": 7,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "services/adapters/muse.ts",
+    "output": "apps/backend/src/services/adapters/muse.ts",
+    "exports": 18,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "services/adapters/openai-image.ts",
+    "output": "apps/backend/src/services/adapters/openai-image.ts",
+    "exports": 1,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "services/adapters/registry.ts",
+    "output": "apps/backend/src/services/adapters/registry.ts",
+    "exports": 4,
+    "imports": 9
+  },
+  {
+    "target": "backend",
+    "source": "services/adapters/trans-media.ts",
+    "output": "apps/backend/src/services/adapters/trans-media.ts",
+    "exports": 11,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "services/adapters/url.ts",
+    "output": "apps/backend/src/services/adapters/url.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "services/adapters/volcengine-image.ts",
+    "output": "apps/backend/src/services/adapters/volcengine-image.ts",
+    "exports": 1,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "services/adapters/volcengine-video.ts",
+    "output": "apps/backend/src/services/adapters/volcengine-video.ts",
+    "exports": 5,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "services/ai.ts",
+    "output": "apps/backend/src/services/ai.ts",
+    "exports": 16,
+    "imports": 8
+  },
+  {
+    "target": "backend",
+    "source": "services/app-settings.ts",
+    "output": "apps/backend/src/services/app-settings.ts",
+    "exports": 22,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "services/asset-cache-limit-override.ts",
+    "output": "apps/backend/src/services/asset-cache-limit-override.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "services/asset-cache.ts",
+    "output": "apps/backend/src/services/asset-cache.ts",
+    "exports": 35,
+    "imports": 6
+  },
+  {
+    "target": "backend",
+    "source": "services/asset-sync.ts",
+    "output": "apps/backend/src/services/asset-sync.ts",
+    "exports": 18,
+    "imports": 6
+  },
+  {
+    "target": "backend",
+    "source": "services/asset-trash.ts",
+    "output": "apps/backend/src/services/asset-trash.ts",
+    "exports": 17,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "services/character-voice-references.ts",
+    "output": "apps/backend/src/services/character-voice-references.ts",
+    "exports": 3,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "services/continuity.ts",
+    "output": "apps/backend/src/services/continuity.ts",
+    "exports": 8,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "services/copilot/context.ts",
+    "output": "apps/backend/src/services/copilot/context.ts",
+    "exports": 27,
+    "imports": 7
+  },
+  {
+    "target": "backend",
+    "source": "services/copilot/edits.ts",
+    "output": "apps/backend/src/services/copilot/edits.ts",
+    "exports": 22,
+    "imports": 6
+  },
+  {
+    "target": "backend",
+    "source": "services/copilot/guards.ts",
+    "output": "apps/backend/src/services/copilot/guards.ts",
+    "exports": 2,
+    "imports": 6
+  },
+  {
+    "target": "backend",
+    "source": "services/copilot/platform.ts",
+    "output": "apps/backend/src/services/copilot/platform.ts",
+    "exports": 22,
+    "imports": 12
+  },
+  {
+    "target": "backend",
+    "source": "services/copilot/runner.ts",
+    "output": "apps/backend/src/services/copilot/runner.ts",
+    "exports": 17,
+    "imports": 10
+  },
+  {
+    "target": "backend",
+    "source": "services/copilot/store.ts",
+    "output": "apps/backend/src/services/copilot/store.ts",
+    "exports": 36,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "services/copilot/targets.ts",
+    "output": "apps/backend/src/services/copilot/targets.ts",
+    "exports": 21,
+    "imports": 9
+  },
+  {
+    "target": "backend",
+    "source": "services/cover.ts",
+    "output": "apps/backend/src/services/cover.ts",
+    "exports": 3,
+    "imports": 6
+  },
+  {
+    "target": "backend",
+    "source": "services/director-flow.ts",
+    "output": "apps/backend/src/services/director-flow.ts",
+    "exports": 35,
+    "imports": 8
+  },
+  {
+    "target": "backend",
+    "source": "services/director-image.ts",
+    "output": "apps/backend/src/services/director-image.ts",
+    "exports": 7,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "services/director-path.ts",
+    "output": "apps/backend/src/services/director-path.ts",
+    "exports": 4,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "services/director.ts",
+    "output": "apps/backend/src/services/director.ts",
+    "exports": 11,
+    "imports": 12
+  },
+  {
+    "target": "backend",
+    "source": "services/episode-lock.ts",
+    "output": "apps/backend/src/services/episode-lock.ts",
+    "exports": 4,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "services/episode-plan.ts",
+    "output": "apps/backend/src/services/episode-plan.ts",
+    "exports": 64,
+    "imports": 8
+  },
+  {
+    "target": "backend",
+    "source": "services/extraction.ts",
+    "output": "apps/backend/src/services/extraction.ts",
+    "exports": 7,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "services/ffmpeg-merge.ts",
+    "output": "apps/backend/src/services/ffmpeg-merge.ts",
+    "exports": 4,
+    "imports": 7
+  },
+  {
+    "target": "backend",
+    "source": "services/final-prompt.ts",
+    "output": "apps/backend/src/services/final-prompt.ts",
+    "exports": 4,
+    "imports": 6
+  },
+  {
+    "target": "backend",
+    "source": "services/generation.ts",
+    "output": "apps/backend/src/services/generation.ts",
+    "exports": 31,
+    "imports": 15
+  },
+  {
+    "target": "backend",
+    "source": "services/global-revision.ts",
+    "output": "apps/backend/src/services/global-revision.ts",
+    "exports": 15,
+    "imports": 6
+  },
+  {
+    "target": "backend",
+    "source": "services/image-concurrency.ts",
+    "output": "apps/backend/src/services/image-concurrency.ts",
+    "exports": 6,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "services/image-polish.ts",
+    "output": "apps/backend/src/services/image-polish.ts",
+    "exports": 4,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "services/live-stream.ts",
+    "output": "apps/backend/src/services/live-stream.ts",
+    "exports": 21,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "services/my-asset-import.ts",
+    "output": "apps/backend/src/services/my-asset-import.ts",
+    "exports": 32,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "services/my-assets.ts",
+    "output": "apps/backend/src/services/my-assets.ts",
+    "exports": 18,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "services/overview.ts",
+    "output": "apps/backend/src/services/overview.ts",
+    "exports": 3,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "services/pipeline-options.ts",
+    "output": "apps/backend/src/services/pipeline-options.ts",
+    "exports": 4,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "services/prompt-lint.ts",
+    "output": "apps/backend/src/services/prompt-lint.ts",
+    "exports": 25,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "services/quick-media.ts",
+    "output": "apps/backend/src/services/quick-media.ts",
+    "exports": 20,
+    "imports": 14
+  },
+  {
+    "target": "backend",
+    "source": "services/quick-workflow.ts",
+    "output": "apps/backend/src/services/quick-workflow.ts",
+    "exports": 46,
+    "imports": 7
+  },
+  {
+    "target": "backend",
+    "source": "services/quick.ts",
+    "output": "apps/backend/src/services/quick.ts",
+    "exports": 16,
+    "imports": 15
+  },
+  {
+    "target": "backend",
+    "source": "services/reasoning-effort.ts",
+    "output": "apps/backend/src/services/reasoning-effort.ts",
+    "exports": 43,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "services/reference-audio.ts",
+    "output": "apps/backend/src/services/reference-audio.ts",
+    "exports": 6,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "services/server-update.ts",
+    "output": "apps/backend/src/services/server-update.ts",
+    "exports": 10,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "services/shot-risk.ts",
+    "output": "apps/backend/src/services/shot-risk.ts",
+    "exports": 21,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "services/source-text.ts",
+    "output": "apps/backend/src/services/source-text.ts",
+    "exports": 4,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "services/stage-progress.ts",
+    "output": "apps/backend/src/services/stage-progress.ts",
+    "exports": 3,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "services/stage-reference.ts",
+    "output": "apps/backend/src/services/stage-reference.ts",
+    "exports": 6,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "services/story-review.ts",
+    "output": "apps/backend/src/services/story-review.ts",
+    "exports": 26,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "services/storyboard-plan.ts",
+    "output": "apps/backend/src/services/storyboard-plan.ts",
+    "exports": 26,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "services/style-catalog-core.ts",
+    "output": "apps/backend/src/services/style-catalog-core.ts",
+    "exports": 12,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "services/style-catalog.ts",
+    "output": "apps/backend/src/services/style-catalog.ts",
+    "exports": 24,
+    "imports": 6
+  },
+  {
+    "target": "backend",
+    "source": "services/style-preset.ts",
+    "output": "apps/backend/src/services/style-preset.ts",
+    "exports": 1,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "services/style-realistic.ts",
+    "output": "apps/backend/src/services/style-realistic.ts",
+    "exports": 3,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "services/text-context.ts",
+    "output": "apps/backend/src/services/text-context.ts",
+    "exports": 34,
+    "imports": 8
+  },
+  {
+    "target": "backend",
+    "source": "services/text-jobs.ts",
+    "output": "apps/backend/src/services/text-jobs.ts",
+    "exports": 57,
+    "imports": 17
+  },
+  {
+    "target": "backend",
+    "source": "services/video-download.ts",
+    "output": "apps/backend/src/services/video-download.ts",
+    "exports": 3,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "services/video-model-catalog.ts",
+    "output": "apps/backend/src/services/video-model-catalog.ts",
+    "exports": 10,
+    "imports": 6
+  },
+  {
+    "target": "backend",
+    "source": "services/video-prompts.ts",
+    "output": "apps/backend/src/services/video-prompts.ts",
+    "exports": 5,
+    "imports": 7
+  },
+  {
+    "target": "backend",
+    "source": "utils/asset-facets.ts",
+    "output": "apps/backend/src/utils/asset-facets.ts",
+    "exports": 9,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "utils/asset-media-url.ts",
+    "output": "apps/backend/src/utils/asset-media-url.ts",
+    "exports": 4,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "utils/audio-upload.ts",
+    "output": "apps/backend/src/utils/audio-upload.ts",
+    "exports": 5,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "utils/clip-order.ts",
+    "output": "apps/backend/src/utils/clip-order.ts",
+    "exports": 9,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "utils/dirsize.ts",
+    "output": "apps/backend/src/utils/dirsize.ts",
+    "exports": 4,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "utils/ffmpeg.ts",
+    "output": "apps/backend/src/utils/ffmpeg.ts",
+    "exports": 9,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "utils/flow/connection-role.ts",
+    "output": "apps/backend/src/utils/flow/connection-role.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "utils/flow/edge-rules.ts",
+    "output": "apps/backend/src/utils/flow/edge-rules.ts",
+    "exports": 2,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "utils/flow/send-plan.ts",
+    "output": "apps/backend/src/utils/flow/send-plan.ts",
+    "exports": 5,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "utils/flow/workflow-graph.ts",
+    "output": "apps/backend/src/utils/flow/workflow-graph.ts",
+    "exports": 3,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "utils/image-size.ts",
+    "output": "apps/backend/src/utils/image-size.ts",
+    "exports": 5,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "utils/media-capabilities.ts",
+    "output": "apps/backend/src/utils/media-capabilities.ts",
+    "exports": 20,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "utils/media-filename.ts",
+    "output": "apps/backend/src/utils/media-filename.ts",
+    "exports": 13,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "utils/paths.ts",
+    "output": "apps/backend/src/utils/paths.ts",
+    "exports": 4,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "utils/provider-lock.ts",
+    "output": "apps/backend/src/utils/provider-lock.ts",
+    "exports": 8,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "utils/response.ts",
+    "output": "apps/backend/src/utils/response.ts",
+    "exports": 7,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "utils/storage.ts",
+    "output": "apps/backend/src/utils/storage.ts",
+    "exports": 18,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "utils/task-logger.ts",
+    "output": "apps/backend/src/utils/task-logger.ts",
+    "exports": 15,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "utils/transform.ts",
+    "output": "apps/backend/src/utils/transform.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "utils/video-duration.ts",
+    "output": "apps/backend/src/utils/video-duration.ts",
+    "exports": 1,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "utils/video-frames.ts",
+    "output": "apps/backend/src/utils/video-frames.ts",
+    "exports": 2,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "utils/video-poster.ts",
+    "output": "apps/backend/src/utils/video-poster.ts",
+    "exports": 3,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/account.ts",
+    "output": "apps/backend/src/workbench/account.ts",
+    "exports": 2,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/always-rules.ts",
+    "output": "apps/backend/src/workbench/always-rules.ts",
+    "exports": 9,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/approvals/commands.ts",
+    "output": "apps/backend/src/workbench/approvals/commands.ts",
+    "exports": 7,
+    "imports": 6
+  },
+  {
+    "target": "backend",
+    "source": "workbench/approvals/host-policy.ts",
+    "output": "apps/backend/src/workbench/approvals/host-policy.ts",
+    "exports": 3,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/approvals/index.ts",
+    "output": "apps/backend/src/workbench/approvals/index.ts",
+    "exports": 2,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/approvals/pending.ts",
+    "output": "apps/backend/src/workbench/approvals/pending.ts",
+    "exports": 2,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/approvals/plan.ts",
+    "output": "apps/backend/src/workbench/approvals/plan.ts",
+    "exports": 6,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/approvals/questions.ts",
+    "output": "apps/backend/src/workbench/approvals/questions.ts",
+    "exports": 5,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/approvals/rules.ts",
+    "output": "apps/backend/src/workbench/approvals/rules.ts",
+    "exports": 3,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/approvals/types.ts",
+    "output": "apps/backend/src/workbench/approvals/types.ts",
+    "exports": 0,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/attachments/service.ts",
+    "output": "apps/backend/src/workbench/attachments/service.ts",
+    "exports": 7,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/auth.ts",
+    "output": "apps/backend/src/workbench/auth.ts",
+    "exports": 15,
+    "imports": 6
+  },
+  {
+    "target": "backend",
+    "source": "workbench/browser/gate.ts",
+    "output": "apps/backend/src/workbench/browser/gate.ts",
+    "exports": 6,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/browser/sensitive.ts",
+    "output": "apps/backend/src/workbench/browser/sensitive.ts",
+    "exports": 11,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/browser/site-policy.ts",
+    "output": "apps/backend/src/workbench/browser/site-policy.ts",
+    "exports": 17,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/browser/site-store.ts",
+    "output": "apps/backend/src/workbench/browser/site-store.ts",
+    "exports": 3,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/canonical-path.ts",
+    "output": "apps/backend/src/workbench/canonical-path.ts",
+    "exports": 9,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/chrome/bridge.ts",
+    "output": "apps/backend/src/workbench/chrome/bridge.ts",
+    "exports": 20,
+    "imports": 6
+  },
+  {
+    "target": "backend",
+    "source": "workbench/chrome/index.ts",
+    "output": "apps/backend/src/workbench/chrome/index.ts",
+    "exports": 1,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/chrome/mcp.ts",
+    "output": "apps/backend/src/workbench/chrome/mcp.ts",
+    "exports": 15,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/chrome/policy.ts",
+    "output": "apps/backend/src/workbench/chrome/policy.ts",
+    "exports": 14,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/chrome/protocol.ts",
+    "output": "apps/backend/src/workbench/chrome/protocol.ts",
+    "exports": 19,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/chrome/store.ts",
+    "output": "apps/backend/src/workbench/chrome/store.ts",
+    "exports": 5,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/chrome/ws.ts",
+    "output": "apps/backend/src/workbench/chrome/ws.ts",
+    "exports": 8,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/cli-import/flag-help.ts",
+    "output": "apps/backend/src/workbench/cli-import/flag-help.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/cli-import/import-prepare.ts",
+    "output": "apps/backend/src/workbench/cli-import/import-prepare.ts",
+    "exports": 3,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/cli-import/paths.ts",
+    "output": "apps/backend/src/workbench/cli-import/paths.ts",
+    "exports": 8,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/cli-import/scanner.ts",
+    "output": "apps/backend/src/workbench/cli-import/scanner.ts",
+    "exports": 19,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/cli-import/service.ts",
+    "output": "apps/backend/src/workbench/cli-import/service.ts",
+    "exports": 4,
+    "imports": 8
+  },
+  {
+    "target": "backend",
+    "source": "workbench/cli-import/shell-cmd.ts",
+    "output": "apps/backend/src/workbench/cli-import/shell-cmd.ts",
+    "exports": 12,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/cli-import/writer-lock.ts",
+    "output": "apps/backend/src/workbench/cli-import/writer-lock.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/collab/child-approval.ts",
+    "output": "apps/backend/src/workbench/collab/child-approval.ts",
+    "exports": 3,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/collab/index.ts",
+    "output": "apps/backend/src/workbench/collab/index.ts",
+    "exports": 6,
+    "imports": 8
+  },
+  {
+    "target": "backend",
+    "source": "workbench/collab/mcp.ts",
+    "output": "apps/backend/src/workbench/collab/mcp.ts",
+    "exports": 16,
+    "imports": 8
+  },
+  {
+    "target": "backend",
+    "source": "workbench/collab/roster.ts",
+    "output": "apps/backend/src/workbench/collab/roster.ts",
+    "exports": 12,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/collab/routes.ts",
+    "output": "apps/backend/src/workbench/collab/routes.ts",
+    "exports": 1,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/collab/schema.ts",
+    "output": "apps/backend/src/workbench/collab/schema.ts",
+    "exports": 3,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/collab/service.ts",
+    "output": "apps/backend/src/workbench/collab/service.ts",
+    "exports": 16,
+    "imports": 10
+  },
+  {
+    "target": "backend",
+    "source": "workbench/collab/store.ts",
+    "output": "apps/backend/src/workbench/collab/store.ts",
+    "exports": 8,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/collab/write-lease.ts",
+    "output": "apps/backend/src/workbench/collab/write-lease.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/computer-use/activity.ts",
+    "output": "apps/backend/src/workbench/computer-use/activity.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/computer-use/apps.ts",
+    "output": "apps/backend/src/workbench/computer-use/apps.ts",
+    "exports": 23,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/computer-use/driver.ts",
+    "output": "apps/backend/src/workbench/computer-use/driver.ts",
+    "exports": 5,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/computer-use/index.ts",
+    "output": "apps/backend/src/workbench/computer-use/index.ts",
+    "exports": 5,
+    "imports": 6
+  },
+  {
+    "target": "backend",
+    "source": "workbench/computer-use/mcp-server.ts",
+    "output": "apps/backend/src/workbench/computer-use/mcp-server.ts",
+    "exports": 5,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/computer-use/policy.ts",
+    "output": "apps/backend/src/workbench/computer-use/policy.ts",
+    "exports": 13,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/computer-use/schema.ts",
+    "output": "apps/backend/src/workbench/computer-use/schema.ts",
+    "exports": 4,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/computer-use/service.ts",
+    "output": "apps/backend/src/workbench/computer-use/service.ts",
+    "exports": 7,
+    "imports": 7
+  },
+  {
+    "target": "backend",
+    "source": "workbench/computer-use/store.ts",
+    "output": "apps/backend/src/workbench/computer-use/store.ts",
+    "exports": 5,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/computer-use/system.ts",
+    "output": "apps/backend/src/workbench/computer-use/system.ts",
+    "exports": 6,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/computer-use/types.ts",
+    "output": "apps/backend/src/workbench/computer-use/types.ts",
+    "exports": 0,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/computer-use/windows-driver.ts",
+    "output": "apps/backend/src/workbench/computer-use/windows-driver.ts",
+    "exports": 20,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/approvals.ts",
+    "output": "apps/backend/src/workbench/contracts/approvals.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/attachments.ts",
+    "output": "apps/backend/src/workbench/contracts/attachments.ts",
+    "exports": 11,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/auth.ts",
+    "output": "apps/backend/src/workbench/contracts/auth.ts",
+    "exports": 5,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/behaviors.ts",
+    "output": "apps/backend/src/workbench/contracts/behaviors.ts",
+    "exports": 23,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/chrome.ts",
+    "output": "apps/backend/src/workbench/contracts/chrome.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/collab.ts",
+    "output": "apps/backend/src/workbench/contracts/collab.ts",
+    "exports": 58,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/commands.ts",
+    "output": "apps/backend/src/workbench/contracts/commands.ts",
+    "exports": 25,
+    "imports": 15
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/common.ts",
+    "output": "apps/backend/src/workbench/contracts/common.ts",
+    "exports": 12,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/computer-use.ts",
+    "output": "apps/backend/src/workbench/contracts/computer-use.ts",
+    "exports": 12,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/deep-review.ts",
+    "output": "apps/backend/src/workbench/contracts/deep-review.ts",
+    "exports": 11,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/errors.ts",
+    "output": "apps/backend/src/workbench/contracts/errors.ts",
+    "exports": 6,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/events.ts",
+    "output": "apps/backend/src/workbench/contracts/events.ts",
+    "exports": 33,
+    "imports": 10
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/mcp.ts",
+    "output": "apps/backend/src/workbench/contracts/mcp.ts",
+    "exports": 7,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/models.ts",
+    "output": "apps/backend/src/workbench/contracts/models.ts",
+    "exports": 23,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/orchestrator.ts",
+    "output": "apps/backend/src/workbench/contracts/orchestrator.ts",
+    "exports": 6,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/permissions.ts",
+    "output": "apps/backend/src/workbench/contracts/permissions.ts",
+    "exports": 10,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/plugins.ts",
+    "output": "apps/backend/src/workbench/contracts/plugins.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/policy.ts",
+    "output": "apps/backend/src/workbench/contracts/policy.ts",
+    "exports": 21,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/review.ts",
+    "output": "apps/backend/src/workbench/contracts/review.ts",
+    "exports": 9,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/runner.ts",
+    "output": "apps/backend/src/workbench/contracts/runner.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/scheduler.ts",
+    "output": "apps/backend/src/workbench/contracts/scheduler.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/settings.ts",
+    "output": "apps/backend/src/workbench/contracts/settings.ts",
+    "exports": 29,
+    "imports": 7
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/site-urls.ts",
+    "output": "apps/backend/src/workbench/contracts/site-urls.ts",
+    "exports": 9,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/skills.ts",
+    "output": "apps/backend/src/workbench/contracts/skills.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/ssh-network.ts",
+    "output": "apps/backend/src/workbench/contracts/ssh-network.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/ssh-provision.ts",
+    "output": "apps/backend/src/workbench/contracts/ssh-provision.ts",
+    "exports": 0,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/terminal.ts",
+    "output": "apps/backend/src/workbench/contracts/terminal.ts",
+    "exports": 7,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/voice.ts",
+    "output": "apps/backend/src/workbench/contracts/voice.ts",
+    "exports": 4,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/wave5.ts",
+    "output": "apps/backend/src/workbench/contracts/wave5.ts",
+    "exports": 16,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/wave6.ts",
+    "output": "apps/backend/src/workbench/contracts/wave6.ts",
+    "exports": 8,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/contracts/workspace.ts",
+    "output": "apps/backend/src/workbench/contracts/workspace.ts",
+    "exports": 4,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/credentials/account-migration.ts",
+    "output": "apps/backend/src/workbench/credentials/account-migration.ts",
+    "exports": 3,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "workbench/credentials/anthropic-key.ts",
+    "output": "apps/backend/src/workbench/credentials/anthropic-key.ts",
+    "exports": 9,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "workbench/credentials/channel-closing.ts",
+    "output": "apps/backend/src/workbench/credentials/channel-closing.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/credentials/crypto.ts",
+    "output": "apps/backend/src/workbench/credentials/crypto.ts",
+    "exports": 6,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/credentials/data-handling.ts",
+    "output": "apps/backend/src/workbench/credentials/data-handling.ts",
+    "exports": 6,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/credentials/network-check.ts",
+    "output": "apps/backend/src/workbench/credentials/network-check.ts",
+    "exports": 3,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/credentials/official-login.ts",
+    "output": "apps/backend/src/workbench/credentials/official-login.ts",
+    "exports": 9,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "workbench/credentials/recovery.ts",
+    "output": "apps/backend/src/workbench/credentials/recovery.ts",
+    "exports": 3,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/credentials/schema.ts",
+    "output": "apps/backend/src/workbench/credentials/schema.ts",
+    "exports": 3,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/credentials/store.ts",
+    "output": "apps/backend/src/workbench/credentials/store.ts",
+    "exports": 1,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/credentials/wiring.ts",
+    "output": "apps/backend/src/workbench/credentials/wiring.ts",
+    "exports": 1,
+    "imports": 10
+  },
+  {
+    "target": "backend",
+    "source": "workbench/deep-review/dedup.ts",
+    "output": "apps/backend/src/workbench/deep-review/dedup.ts",
+    "exports": 13,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/deep-review/index.ts",
+    "output": "apps/backend/src/workbench/deep-review/index.ts",
+    "exports": 0,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/deep-review/read-boundary.ts",
+    "output": "apps/backend/src/workbench/deep-review/read-boundary.ts",
+    "exports": 18,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/deep-review/schema.ts",
+    "output": "apps/backend/src/workbench/deep-review/schema.ts",
+    "exports": 7,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/deep-review/service.ts",
+    "output": "apps/backend/src/workbench/deep-review/service.ts",
+    "exports": 3,
+    "imports": 7
+  },
+  {
+    "target": "backend",
+    "source": "workbench/deep-review/subagent-runner.ts",
+    "output": "apps/backend/src/workbench/deep-review/subagent-runner.ts",
+    "exports": 6,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/deep-review/subagents.ts",
+    "output": "apps/backend/src/workbench/deep-review/subagents.ts",
+    "exports": 11,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "workbench/deep-review/types.ts",
+    "output": "apps/backend/src/workbench/deep-review/types.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/dev-switches.ts",
+    "output": "apps/backend/src/workbench/dev-switches.ts",
+    "exports": 5,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/diagnostics.ts",
+    "output": "apps/backend/src/workbench/diagnostics.ts",
+    "exports": 6,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/diff/parser.ts",
+    "output": "apps/backend/src/workbench/diff/parser.ts",
+    "exports": 10,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/diff/schema.ts",
+    "output": "apps/backend/src/workbench/diff/schema.ts",
+    "exports": 4,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/diff/service.ts",
+    "output": "apps/backend/src/workbench/diff/service.ts",
+    "exports": 11,
+    "imports": 6
+  },
+  {
+    "target": "backend",
+    "source": "workbench/diff/types.ts",
+    "output": "apps/backend/src/workbench/diff/types.ts",
+    "exports": 5,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/domain-events.ts",
+    "output": "apps/backend/src/workbench/domain-events.ts",
+    "exports": 1,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/env.ts",
+    "output": "apps/backend/src/workbench/env.ts",
+    "exports": 20,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/environments/projects.ts",
+    "output": "apps/backend/src/workbench/environments/projects.ts",
+    "exports": 1,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/environments/schema.ts",
+    "output": "apps/backend/src/workbench/environments/schema.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/environments/service.ts",
+    "output": "apps/backend/src/workbench/environments/service.ts",
+    "exports": 3,
+    "imports": 8
+  },
+  {
+    "target": "backend",
+    "source": "workbench/environments/settings.ts",
+    "output": "apps/backend/src/workbench/environments/settings.ts",
+    "exports": 1,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/environments/variables.ts",
+    "output": "apps/backend/src/workbench/environments/variables.ts",
+    "exports": 4,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/errors.ts",
+    "output": "apps/backend/src/workbench/errors.ts",
+    "exports": 5,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/mcp/config-file.ts",
+    "output": "apps/backend/src/workbench/extensions/mcp/config-file.ts",
+    "exports": 21,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/mcp/engine-config.ts",
+    "output": "apps/backend/src/workbench/extensions/mcp/engine-config.ts",
+    "exports": 7,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/mcp/index.ts",
+    "output": "apps/backend/src/workbench/extensions/mcp/index.ts",
+    "exports": 2,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/mcp/installer.ts",
+    "output": "apps/backend/src/workbench/extensions/mcp/installer.ts",
+    "exports": 9,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/mcp/launcher.ts",
+    "output": "apps/backend/src/workbench/extensions/mcp/launcher.ts",
+    "exports": 7,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/mcp/manager.ts",
+    "output": "apps/backend/src/workbench/extensions/mcp/manager.ts",
+    "exports": 6,
+    "imports": 12
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/mcp/probe.ts",
+    "output": "apps/backend/src/workbench/extensions/mcp/probe.ts",
+    "exports": 27,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/mcp/schema.ts",
+    "output": "apps/backend/src/workbench/extensions/mcp/schema.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/mcp/spawn-plan.ts",
+    "output": "apps/backend/src/workbench/extensions/mcp/spawn-plan.ts",
+    "exports": 10,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/mcp/store.ts",
+    "output": "apps/backend/src/workbench/extensions/mcp/store.ts",
+    "exports": 3,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/mcp/types.ts",
+    "output": "apps/backend/src/workbench/extensions/mcp/types.ts",
+    "exports": 0,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/mcp/validate.ts",
+    "output": "apps/backend/src/workbench/extensions/mcp/validate.ts",
+    "exports": 15,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/plugins/index.ts",
+    "output": "apps/backend/src/workbench/extensions/plugins/index.ts",
+    "exports": 1,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/plugins/installer.ts",
+    "output": "apps/backend/src/workbench/extensions/plugins/installer.ts",
+    "exports": 41,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/plugins/manager.ts",
+    "output": "apps/backend/src/workbench/extensions/plugins/manager.ts",
+    "exports": 3,
+    "imports": 6
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/plugins/mcp-handoff.ts",
+    "output": "apps/backend/src/workbench/extensions/plugins/mcp-handoff.ts",
+    "exports": 6,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/plugins/schema.ts",
+    "output": "apps/backend/src/workbench/extensions/plugins/schema.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/plugins/snapshot.ts",
+    "output": "apps/backend/src/workbench/extensions/plugins/snapshot.ts",
+    "exports": 11,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/plugins/store.ts",
+    "output": "apps/backend/src/workbench/extensions/plugins/store.ts",
+    "exports": 2,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/plugins/types.ts",
+    "output": "apps/backend/src/workbench/extensions/plugins/types.ts",
+    "exports": 0,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/skills/index.ts",
+    "output": "apps/backend/src/workbench/extensions/skills/index.ts",
+    "exports": 1,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/skills/manager.ts",
+    "output": "apps/backend/src/workbench/extensions/skills/manager.ts",
+    "exports": 1,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/skills/scanner.ts",
+    "output": "apps/backend/src/workbench/extensions/skills/scanner.ts",
+    "exports": 19,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/skills/schema.ts",
+    "output": "apps/backend/src/workbench/extensions/skills/schema.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/skills/store.ts",
+    "output": "apps/backend/src/workbench/extensions/skills/store.ts",
+    "exports": 2,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/extensions/skills/types.ts",
+    "output": "apps/backend/src/workbench/extensions/skills/types.ts",
+    "exports": 0,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/guards.ts",
+    "output": "apps/backend/src/workbench/guards.ts",
+    "exports": 31,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/integration-w4.ts",
+    "output": "apps/backend/src/workbench/integration-w4.ts",
+    "exports": 15,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "workbench/integration-w5.ts",
+    "output": "apps/backend/src/workbench/integration-w5.ts",
+    "exports": 5,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "workbench/integration-w6.ts",
+    "output": "apps/backend/src/workbench/integration-w6.ts",
+    "exports": 4,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/integration.ts",
+    "output": "apps/backend/src/workbench/integration.ts",
+    "exports": 13,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "workbench/keyproxy/engine-auth.ts",
+    "output": "apps/backend/src/workbench/keyproxy/engine-auth.ts",
+    "exports": 4,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/keyproxy/index.ts",
+    "output": "apps/backend/src/workbench/keyproxy/index.ts",
+    "exports": 0,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/keyproxy/policy.ts",
+    "output": "apps/backend/src/workbench/keyproxy/policy.ts",
+    "exports": 24,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/keyproxy/proxy.ts",
+    "output": "apps/backend/src/workbench/keyproxy/proxy.ts",
+    "exports": 6,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/known-folders.ts",
+    "output": "apps/backend/src/workbench/known-folders.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/lifecycle.ts",
+    "output": "apps/backend/src/workbench/lifecycle.ts",
+    "exports": 16,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/local-data.ts",
+    "output": "apps/backend/src/workbench/local-data.ts",
+    "exports": 9,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/managed-settings.ts",
+    "output": "apps/backend/src/workbench/managed-settings.ts",
+    "exports": 17,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/models/capabilities.ts",
+    "output": "apps/backend/src/workbench/models/capabilities.ts",
+    "exports": 8,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/models/index.ts",
+    "output": "apps/backend/src/workbench/models/index.ts",
+    "exports": 0,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/models/thinking.ts",
+    "output": "apps/backend/src/workbench/models/thinking.ts",
+    "exports": 1,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/models/usage.ts",
+    "output": "apps/backend/src/workbench/models/usage.ts",
+    "exports": 3,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/orchestrator/envelope.ts",
+    "output": "apps/backend/src/workbench/orchestrator/envelope.ts",
+    "exports": 15,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/orchestrator/inbound.ts",
+    "output": "apps/backend/src/workbench/orchestrator/inbound.ts",
+    "exports": 7,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/orchestrator/index.ts",
+    "output": "apps/backend/src/workbench/orchestrator/index.ts",
+    "exports": 1,
+    "imports": 9
+  },
+  {
+    "target": "backend",
+    "source": "workbench/orchestrator/lead-routes.ts",
+    "output": "apps/backend/src/workbench/orchestrator/lead-routes.ts",
+    "exports": 8,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/orchestrator/lead-status.ts",
+    "output": "apps/backend/src/workbench/orchestrator/lead-status.ts",
+    "exports": 9,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/orchestrator/lead-store.ts",
+    "output": "apps/backend/src/workbench/orchestrator/lead-store.ts",
+    "exports": 4,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/orchestrator/lead.ts",
+    "output": "apps/backend/src/workbench/orchestrator/lead.ts",
+    "exports": 5,
+    "imports": 9
+  },
+  {
+    "target": "backend",
+    "source": "workbench/orchestrator/mcp.ts",
+    "output": "apps/backend/src/workbench/orchestrator/mcp.ts",
+    "exports": 14,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/orchestrator/scheduler.ts",
+    "output": "apps/backend/src/workbench/orchestrator/scheduler.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/orchestrator/schema.ts",
+    "output": "apps/backend/src/workbench/orchestrator/schema.ts",
+    "exports": 3,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/orchestrator/service.ts",
+    "output": "apps/backend/src/workbench/orchestrator/service.ts",
+    "exports": 5,
+    "imports": 8
+  },
+  {
+    "target": "backend",
+    "source": "workbench/orchestrator/store.ts",
+    "output": "apps/backend/src/workbench/orchestrator/store.ts",
+    "exports": 5,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/orchestrator/transcript.ts",
+    "output": "apps/backend/src/workbench/orchestrator/transcript.ts",
+    "exports": 14,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/orchestrator/types.ts",
+    "output": "apps/backend/src/workbench/orchestrator/types.ts",
+    "exports": 3,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/policies/evaluator.ts",
+    "output": "apps/backend/src/workbench/policies/evaluator.ts",
+    "exports": 10,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/policies/known-folder.ts",
+    "output": "apps/backend/src/workbench/policies/known-folder.ts",
+    "exports": 4,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/policies/provider.ts",
+    "output": "apps/backend/src/workbench/policies/provider.ts",
+    "exports": 3,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/policies/reader.ts",
+    "output": "apps/backend/src/workbench/policies/reader.ts",
+    "exports": 11,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/policies/schema.ts",
+    "output": "apps/backend/src/workbench/policies/schema.ts",
+    "exports": 0,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/preview-servers/automation.ts",
+    "output": "apps/backend/src/workbench/preview-servers/automation.ts",
+    "exports": 17,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/preview-servers/browser-host.ts",
+    "output": "apps/backend/src/workbench/preview-servers/browser-host.ts",
+    "exports": 6,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/preview-servers/detect.ts",
+    "output": "apps/backend/src/workbench/preview-servers/detect.ts",
+    "exports": 11,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/preview-servers/index.ts",
+    "output": "apps/backend/src/workbench/preview-servers/index.ts",
+    "exports": 1,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/preview-servers/jsonc.ts",
+    "output": "apps/backend/src/workbench/preview-servers/jsonc.ts",
+    "exports": 6,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/preview-servers/launch-config.ts",
+    "output": "apps/backend/src/workbench/preview-servers/launch-config.ts",
+    "exports": 30,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/preview-servers/launch-plan.ts",
+    "output": "apps/backend/src/workbench/preview-servers/launch-plan.ts",
+    "exports": 5,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/preview-servers/manager.ts",
+    "output": "apps/backend/src/workbench/preview-servers/manager.ts",
+    "exports": 10,
+    "imports": 8
+  },
+  {
+    "target": "backend",
+    "source": "workbench/preview-servers/mcp-tools.ts",
+    "output": "apps/backend/src/workbench/preview-servers/mcp-tools.ts",
+    "exports": 26,
+    "imports": 11
+  },
+  {
+    "target": "backend",
+    "source": "workbench/preview-servers/ports.ts",
+    "output": "apps/backend/src/workbench/preview-servers/ports.ts",
+    "exports": 19,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/preview-servers/schema.ts",
+    "output": "apps/backend/src/workbench/preview-servers/schema.ts",
+    "exports": 7,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/preview-servers/spawn.ts",
+    "output": "apps/backend/src/workbench/preview-servers/spawn.ts",
+    "exports": 13,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/preview-servers/types.ts",
+    "output": "apps/backend/src/workbench/preview-servers/types.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/projects/activity.ts",
+    "output": "apps/backend/src/workbench/projects/activity.ts",
+    "exports": 5,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/projects/defaults.ts",
+    "output": "apps/backend/src/workbench/projects/defaults.ts",
+    "exports": 19,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/projects/files.ts",
+    "output": "apps/backend/src/workbench/projects/files.ts",
+    "exports": 6,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/projects/operations.ts",
+    "output": "apps/backend/src/workbench/projects/operations.ts",
+    "exports": 2,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/projects/session-service.ts",
+    "output": "apps/backend/src/workbench/projects/session-service.ts",
+    "exports": 1,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/projects/settings.ts",
+    "output": "apps/backend/src/workbench/projects/settings.ts",
+    "exports": 4,
+    "imports": 9
+  },
+  {
+    "target": "backend",
+    "source": "workbench/prompt-additions.ts",
+    "output": "apps/backend/src/workbench/prompt-additions.ts",
+    "exports": 7,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/pull-requests/auto-fix.ts",
+    "output": "apps/backend/src/workbench/pull-requests/auto-fix.ts",
+    "exports": 16,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/pull-requests/gh.ts",
+    "output": "apps/backend/src/workbench/pull-requests/gh.ts",
+    "exports": 9,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/pull-requests/index.ts",
+    "output": "apps/backend/src/workbench/pull-requests/index.ts",
+    "exports": 1,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/pull-requests/issues.ts",
+    "output": "apps/backend/src/workbench/pull-requests/issues.ts",
+    "exports": 9,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/pull-requests/schema.ts",
+    "output": "apps/backend/src/workbench/pull-requests/schema.ts",
+    "exports": 4,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/pull-requests/service.ts",
+    "output": "apps/backend/src/workbench/pull-requests/service.ts",
+    "exports": 11,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/pull-requests/store.ts",
+    "output": "apps/backend/src/workbench/pull-requests/store.ts",
+    "exports": 3,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/read-boundary.ts",
+    "output": "apps/backend/src/workbench/read-boundary.ts",
+    "exports": 20,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/repo-read-roots.ts",
+    "output": "apps/backend/src/workbench/repo-read-roots.ts",
+    "exports": 4,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/review/parser.ts",
+    "output": "apps/backend/src/workbench/review/parser.ts",
+    "exports": 16,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/review/schema.ts",
+    "output": "apps/backend/src/workbench/review/schema.ts",
+    "exports": 5,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/review/service.ts",
+    "output": "apps/backend/src/workbench/review/service.ts",
+    "exports": 1,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/review/types.ts",
+    "output": "apps/backend/src/workbench/review/types.ts",
+    "exports": 0,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/runner-table.ts",
+    "output": "apps/backend/src/workbench/runner-table.ts",
+    "exports": 1,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/runners/automation.ts",
+    "output": "apps/backend/src/workbench/runners/automation.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/runners/capabilities.ts",
+    "output": "apps/backend/src/workbench/runners/capabilities.ts",
+    "exports": 3,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/runners/channel.ts",
+    "output": "apps/backend/src/workbench/runners/channel.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/runners/error-map.ts",
+    "output": "apps/backend/src/workbench/runners/error-map.ts",
+    "exports": 7,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/runners/fake.ts",
+    "output": "apps/backend/src/workbench/runners/fake.ts",
+    "exports": 8,
+    "imports": 7
+  },
+  {
+    "target": "backend",
+    "source": "workbench/runners/host-hooks.ts",
+    "output": "apps/backend/src/workbench/runners/host-hooks.ts",
+    "exports": 4,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/runners/local-claude.ts",
+    "output": "apps/backend/src/workbench/runners/local-claude.ts",
+    "exports": 13,
+    "imports": 18
+  },
+  {
+    "target": "backend",
+    "source": "workbench/runners/process-snapshot.ts",
+    "output": "apps/backend/src/workbench/runners/process-snapshot.ts",
+    "exports": 15,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/runners/process-tree.ts",
+    "output": "apps/backend/src/workbench/runners/process-tree.ts",
+    "exports": 8,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/runners/sdk-mapping.ts",
+    "output": "apps/backend/src/workbench/runners/sdk-mapping.ts",
+    "exports": 10,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/runners/tool-tree-guard.ts",
+    "output": "apps/backend/src/workbench/runners/tool-tree-guard.ts",
+    "exports": 11,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/runtime-package.ts",
+    "output": "apps/backend/src/workbench/runtime-package.ts",
+    "exports": 4,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/runtime-w5.ts",
+    "output": "apps/backend/src/workbench/runtime-w5.ts",
+    "exports": 21,
+    "imports": 19
+  },
+  {
+    "target": "backend",
+    "source": "workbench/runtime-w6.ts",
+    "output": "apps/backend/src/workbench/runtime-w6.ts",
+    "exports": 10,
+    "imports": 14
+  },
+  {
+    "target": "backend",
+    "source": "workbench/runtime.ts",
+    "output": "apps/backend/src/workbench/runtime.ts",
+    "exports": 89,
+    "imports": 70
+  },
+  {
+    "target": "backend",
+    "source": "workbench/scheduler/clock.ts",
+    "output": "apps/backend/src/workbench/scheduler/clock.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/scheduler/cron.ts",
+    "output": "apps/backend/src/workbench/scheduler/cron.ts",
+    "exports": 12,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/scheduler/index.ts",
+    "output": "apps/backend/src/workbench/scheduler/index.ts",
+    "exports": 1,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/scheduler/schema.ts",
+    "output": "apps/backend/src/workbench/scheduler/schema.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/scheduler/service.ts",
+    "output": "apps/backend/src/workbench/scheduler/service.ts",
+    "exports": 4,
+    "imports": 7
+  },
+  {
+    "target": "backend",
+    "source": "workbench/scheduler/store.ts",
+    "output": "apps/backend/src/workbench/scheduler/store.ts",
+    "exports": 4,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/scheduler/types.ts",
+    "output": "apps/backend/src/workbench/scheduler/types.ts",
+    "exports": 0,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/scheduler/validate.ts",
+    "output": "apps/backend/src/workbench/scheduler/validate.ts",
+    "exports": 12,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/scratch.ts",
+    "output": "apps/backend/src/workbench/scratch.ts",
+    "exports": 9,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/service.ts",
+    "output": "apps/backend/src/workbench/service.ts",
+    "exports": 27,
+    "imports": 22
+  },
+  {
+    "target": "backend",
+    "source": "workbench/settings-behaviors/activity.ts",
+    "output": "apps/backend/src/workbench/settings-behaviors/activity.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/settings-behaviors/auto-archive.ts",
+    "output": "apps/backend/src/workbench/settings-behaviors/auto-archive.ts",
+    "exports": 3,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/settings-behaviors/blocks.ts",
+    "output": "apps/backend/src/workbench/settings-behaviors/blocks.ts",
+    "exports": 0,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/settings-behaviors/core.ts",
+    "output": "apps/backend/src/workbench/settings-behaviors/core.ts",
+    "exports": 3,
+    "imports": 16
+  },
+  {
+    "target": "backend",
+    "source": "workbench/settings-behaviors/directory.ts",
+    "output": "apps/backend/src/workbench/settings-behaviors/directory.ts",
+    "exports": 12,
+    "imports": 6
+  },
+  {
+    "target": "backend",
+    "source": "workbench/settings-behaviors/engine-options.ts",
+    "output": "apps/backend/src/workbench/settings-behaviors/engine-options.ts",
+    "exports": 10,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/settings-behaviors/events.ts",
+    "output": "apps/backend/src/workbench/settings-behaviors/events.ts",
+    "exports": 0,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/settings-behaviors/folders.ts",
+    "output": "apps/backend/src/workbench/settings-behaviors/folders.ts",
+    "exports": 5,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/settings-behaviors/index.ts",
+    "output": "apps/backend/src/workbench/settings-behaviors/index.ts",
+    "exports": 2,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/settings-behaviors/prompt-entries.ts",
+    "output": "apps/backend/src/workbench/settings-behaviors/prompt-entries.ts",
+    "exports": 2,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/settings-behaviors/runner.ts",
+    "output": "apps/backend/src/workbench/settings-behaviors/runner.ts",
+    "exports": 3,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/settings-behaviors/schema.ts",
+    "output": "apps/backend/src/workbench/settings-behaviors/schema.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/settings-behaviors/settings.ts",
+    "output": "apps/backend/src/workbench/settings-behaviors/settings.ts",
+    "exports": 9,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/settings-behaviors/status.ts",
+    "output": "apps/backend/src/workbench/settings-behaviors/status.ts",
+    "exports": 10,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/settings-behaviors/store.ts",
+    "output": "apps/backend/src/workbench/settings-behaviors/store.ts",
+    "exports": 4,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/settings-behaviors/summary.ts",
+    "output": "apps/backend/src/workbench/settings-behaviors/summary.ts",
+    "exports": 6,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/settings-behaviors/wellbeing.ts",
+    "output": "apps/backend/src/workbench/settings-behaviors/wellbeing.ts",
+    "exports": 3,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/side/index.ts",
+    "output": "apps/backend/src/workbench/side/index.ts",
+    "exports": 4,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/askpass-native.ts",
+    "output": "apps/backend/src/workbench/ssh/askpass-native.ts",
+    "exports": 5,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/askpass.ts",
+    "output": "apps/backend/src/workbench/ssh/askpass.ts",
+    "exports": 8,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/builtin-client.ts",
+    "output": "apps/backend/src/workbench/ssh/builtin-client.ts",
+    "exports": 1,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/classify.ts",
+    "output": "apps/backend/src/workbench/ssh/classify.ts",
+    "exports": 9,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/client-detect.ts",
+    "output": "apps/backend/src/workbench/ssh/client-detect.ts",
+    "exports": 8,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/connect-flow.ts",
+    "output": "apps/backend/src/workbench/ssh/connect-flow.ts",
+    "exports": 2,
+    "imports": 11
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/connection-form.ts",
+    "output": "apps/backend/src/workbench/ssh/connection-form.ts",
+    "exports": 9,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/engine-install.ts",
+    "output": "apps/backend/src/workbench/ssh/engine-install.ts",
+    "exports": 16,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/engine-manifest.ts",
+    "output": "apps/backend/src/workbench/ssh/engine-manifest.ts",
+    "exports": 6,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/errors.ts",
+    "output": "apps/backend/src/workbench/ssh/errors.ts",
+    "exports": 7,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/folder-policy.ts",
+    "output": "apps/backend/src/workbench/ssh/folder-policy.ts",
+    "exports": 6,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/known-hosts.ts",
+    "output": "apps/backend/src/workbench/ssh/known-hosts.ts",
+    "exports": 9,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/network/container.ts",
+    "output": "apps/backend/src/workbench/ssh/network/container.ts",
+    "exports": 7,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/network/index.ts",
+    "output": "apps/backend/src/workbench/ssh/network/index.ts",
+    "exports": 1,
+    "imports": 8
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/network/match-host.ts",
+    "output": "apps/backend/src/workbench/ssh/network/match-host.ts",
+    "exports": 8,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/network/port-forward.ts",
+    "output": "apps/backend/src/workbench/ssh/network/port-forward.ts",
+    "exports": 16,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/network/probe-diagnosis.ts",
+    "output": "apps/backend/src/workbench/ssh/network/probe-diagnosis.ts",
+    "exports": 7,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/network/proxy.ts",
+    "output": "apps/backend/src/workbench/ssh/network/proxy.ts",
+    "exports": 3,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/network/remote-diag.ts",
+    "output": "apps/backend/src/workbench/ssh/network/remote-diag.ts",
+    "exports": 8,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/network/shell-env.ts",
+    "output": "apps/backend/src/workbench/ssh/network/shell-env.ts",
+    "exports": 10,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/network/windows-matrix.ts",
+    "output": "apps/backend/src/workbench/ssh/network/windows-matrix.ts",
+    "exports": 6,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/node-install.ts",
+    "output": "apps/backend/src/workbench/ssh/node-install.ts",
+    "exports": 30,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/node-manifest.ts",
+    "output": "apps/backend/src/workbench/ssh/node-manifest.ts",
+    "exports": 14,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/preflight.ts",
+    "output": "apps/backend/src/workbench/ssh/preflight.ts",
+    "exports": 9,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/prompts.ts",
+    "output": "apps/backend/src/workbench/ssh/prompts.ts",
+    "exports": 7,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/provision/allowlist.ts",
+    "output": "apps/backend/src/workbench/ssh/provision/allowlist.ts",
+    "exports": 12,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/provision/deactivate.ts",
+    "output": "apps/backend/src/workbench/ssh/provision/deactivate.ts",
+    "exports": 2,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/provision/deeplink.ts",
+    "output": "apps/backend/src/workbench/ssh/provision/deeplink.ts",
+    "exports": 17,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/provision/host-commands.ts",
+    "output": "apps/backend/src/workbench/ssh/provision/host-commands.ts",
+    "exports": 19,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/provision/routes.ts",
+    "output": "apps/backend/src/workbench/ssh/provision/routes.ts",
+    "exports": 3,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/provision/schema.ts",
+    "output": "apps/backend/src/workbench/ssh/provision/schema.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/provision/service.ts",
+    "output": "apps/backend/src/workbench/ssh/provision/service.ts",
+    "exports": 3,
+    "imports": 13
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/provision/team-config.ts",
+    "output": "apps/backend/src/workbench/ssh/provision/team-config.ts",
+    "exports": 3,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/provision/types.ts",
+    "output": "apps/backend/src/workbench/ssh/provision/types.ts",
+    "exports": 0,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/remote/attribution.ts",
+    "output": "apps/backend/src/workbench/ssh/remote/attribution.ts",
+    "exports": 3,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/remote/capabilities.ts",
+    "output": "apps/backend/src/workbench/ssh/remote/capabilities.ts",
+    "exports": 5,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/remote/helper/process-info.ts",
+    "output": "apps/backend/src/workbench/ssh/remote/helper/process-info.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/remote/host-policy.ts",
+    "output": "apps/backend/src/workbench/ssh/remote/host-policy.ts",
+    "exports": 1,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/remote/install-helper.ts",
+    "output": "apps/backend/src/workbench/ssh/remote/install-helper.ts",
+    "exports": 8,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/remote/layout.ts",
+    "output": "apps/backend/src/workbench/ssh/remote/layout.ts",
+    "exports": 7,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/remote/lease.ts",
+    "output": "apps/backend/src/workbench/ssh/remote/lease.ts",
+    "exports": 3,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/remote/lifecycle.ts",
+    "output": "apps/backend/src/workbench/ssh/remote/lifecycle.ts",
+    "exports": 3,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/remote/link.ts",
+    "output": "apps/backend/src/workbench/ssh/remote/link.ts",
+    "exports": 3,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/remote/model-tunnel.ts",
+    "output": "apps/backend/src/workbench/ssh/remote/model-tunnel.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/remote/preview.ts",
+    "output": "apps/backend/src/workbench/ssh/remote/preview.ts",
+    "exports": 8,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/remote/protocol.ts",
+    "output": "apps/backend/src/workbench/ssh/remote/protocol.ts",
+    "exports": 5,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/remote/read-helper.ts",
+    "output": "apps/backend/src/workbench/ssh/remote/read-helper.ts",
+    "exports": 1,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/remote/reconnect.ts",
+    "output": "apps/backend/src/workbench/ssh/remote/reconnect.ts",
+    "exports": 4,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/remote/remote-runner.ts",
+    "output": "apps/backend/src/workbench/ssh/remote/remote-runner.ts",
+    "exports": 5,
+    "imports": 8
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/remote/remote-spec.ts",
+    "output": "apps/backend/src/workbench/ssh/remote/remote-spec.ts",
+    "exports": 4,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/remote/remote-workspace.ts",
+    "output": "apps/backend/src/workbench/ssh/remote/remote-workspace.ts",
+    "exports": 2,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/remote/service.ts",
+    "output": "apps/backend/src/workbench/ssh/remote/service.ts",
+    "exports": 2,
+    "imports": 29
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/remote/store.ts",
+    "output": "apps/backend/src/workbench/ssh/remote/store.ts",
+    "exports": 4,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/remote/terminal.ts",
+    "output": "apps/backend/src/workbench/ssh/remote/terminal.ts",
+    "exports": 1,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/remote/worktree-location.ts",
+    "output": "apps/backend/src/workbench/ssh/remote/worktree-location.ts",
+    "exports": 5,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/runner-wire.ts",
+    "output": "apps/backend/src/workbench/ssh/runner-wire.ts",
+    "exports": 3,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/runner.ts",
+    "output": "apps/backend/src/workbench/ssh/runner.ts",
+    "exports": 10,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/schema.ts",
+    "output": "apps/backend/src/workbench/ssh/schema.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/service.ts",
+    "output": "apps/backend/src/workbench/ssh/service.ts",
+    "exports": 2,
+    "imports": 15
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/sftp.ts",
+    "output": "apps/backend/src/workbench/ssh/sftp.ts",
+    "exports": 6,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/ssh-args.ts",
+    "output": "apps/backend/src/workbench/ssh/ssh-args.ts",
+    "exports": 5,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/ssh-config.ts",
+    "output": "apps/backend/src/workbench/ssh/ssh-config.ts",
+    "exports": 13,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/store.ts",
+    "output": "apps/backend/src/workbench/ssh/store.ts",
+    "exports": 6,
+    "imports": 5
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/tgz.ts",
+    "output": "apps/backend/src/workbench/ssh/tgz.ts",
+    "exports": 3,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/timeouts.ts",
+    "output": "apps/backend/src/workbench/ssh/timeouts.ts",
+    "exports": 3,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/transport.ts",
+    "output": "apps/backend/src/workbench/ssh/transport.ts",
+    "exports": 4,
+    "imports": 7
+  },
+  {
+    "target": "backend",
+    "source": "workbench/ssh/types.ts",
+    "output": "apps/backend/src/workbench/ssh/types.ts",
+    "exports": 0,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/static-sandbox.ts",
+    "output": "apps/backend/src/workbench/static-sandbox.ts",
+    "exports": 4,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/store.ts",
+    "output": "apps/backend/src/workbench/store.ts",
+    "exports": 15,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/support/index.ts",
+    "output": "apps/backend/src/workbench/support/index.ts",
+    "exports": 0,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/support/logs.ts",
+    "output": "apps/backend/src/workbench/support/logs.ts",
+    "exports": 4,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/support/network.ts",
+    "output": "apps/backend/src/workbench/support/network.ts",
+    "exports": 5,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/support/redaction.ts",
+    "output": "apps/backend/src/workbench/support/redaction.ts",
+    "exports": 6,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/support/routes.ts",
+    "output": "apps/backend/src/workbench/support/routes.ts",
+    "exports": 1,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/support/service.ts",
+    "output": "apps/backend/src/workbench/support/service.ts",
+    "exports": 4,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/support/zip.ts",
+    "output": "apps/backend/src/workbench/support/zip.ts",
+    "exports": 2,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/terminal/env.ts",
+    "output": "apps/backend/src/workbench/terminal/env.ts",
+    "exports": 6,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/terminal/index.ts",
+    "output": "apps/backend/src/workbench/terminal/index.ts",
+    "exports": 2,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/terminal/manager.ts",
+    "output": "apps/backend/src/workbench/terminal/manager.ts",
+    "exports": 3,
+    "imports": 6
+  },
+  {
+    "target": "backend",
+    "source": "workbench/terminal/protocol.ts",
+    "output": "apps/backend/src/workbench/terminal/protocol.ts",
+    "exports": 0,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/terminal/pty.ts",
+    "output": "apps/backend/src/workbench/terminal/pty.ts",
+    "exports": 7,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/terminal/shell.ts",
+    "output": "apps/backend/src/workbench/terminal/shell.ts",
+    "exports": 5,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/terminal/tickets.ts",
+    "output": "apps/backend/src/workbench/terminal/tickets.ts",
+    "exports": 2,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/terminal/upgrade.ts",
+    "output": "apps/backend/src/workbench/terminal/upgrade.ts",
+    "exports": 4,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/terminal/ws.ts",
+    "output": "apps/backend/src/workbench/terminal/ws.ts",
+    "exports": 10,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/tool-policy.ts",
+    "output": "apps/backend/src/workbench/tool-policy.ts",
+    "exports": 13,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/voice/index.ts",
+    "output": "apps/backend/src/workbench/voice/index.ts",
+    "exports": 9,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/voice/routes.ts",
+    "output": "apps/backend/src/workbench/voice/routes.ts",
+    "exports": 3,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/workspace/local.ts",
+    "output": "apps/backend/src/workbench/workspace/local.ts",
+    "exports": 4,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/worktree/errors.ts",
+    "output": "apps/backend/src/workbench/worktree/errors.ts",
+    "exports": 2,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/worktree/fsutil.ts",
+    "output": "apps/backend/src/workbench/worktree/fsutil.ts",
+    "exports": 9,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/worktree/git.ts",
+    "output": "apps/backend/src/workbench/worktree/git.ts",
+    "exports": 19,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/worktree/include.ts",
+    "output": "apps/backend/src/workbench/worktree/include.ts",
+    "exports": 5,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/worktree/index.ts",
+    "output": "apps/backend/src/workbench/worktree/index.ts",
+    "exports": 5,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/worktree/schema.ts",
+    "output": "apps/backend/src/workbench/worktree/schema.ts",
+    "exports": 3,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/worktree/service.ts",
+    "output": "apps/backend/src/workbench/worktree/service.ts",
+    "exports": 14,
+    "imports": 9
+  },
+  {
+    "target": "backend",
+    "source": "workbench/worktree/status.ts",
+    "output": "apps/backend/src/workbench/worktree/status.ts",
+    "exports": 4,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/worktree/store.ts",
+    "output": "apps/backend/src/workbench/worktree/store.ts",
+    "exports": 3,
+    "imports": 2
+  },
+  {
+    "target": "backend",
+    "source": "workbench/worktree/trust.ts",
+    "output": "apps/backend/src/workbench/worktree/trust.ts",
+    "exports": 12,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/write-lease.ts",
+    "output": "apps/backend/src/workbench/write-lease.ts",
+    "exports": 9,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/wsl/claude-runner.ts",
+    "output": "apps/backend/src/workbench/wsl/claude-runner.ts",
+    "exports": 3,
+    "imports": 9
+  },
+  {
+    "target": "backend",
+    "source": "workbench/wsl/detect.ts",
+    "output": "apps/backend/src/workbench/wsl/detect.ts",
+    "exports": 5,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/wsl/host.ts",
+    "output": "apps/backend/src/workbench/wsl/host.ts",
+    "exports": 6,
+    "imports": 3
+  },
+  {
+    "target": "backend",
+    "source": "workbench/wsl/index.ts",
+    "output": "apps/backend/src/workbench/wsl/index.ts",
+    "exports": 1,
+    "imports": 4
+  },
+  {
+    "target": "backend",
+    "source": "workbench/wsl/kill.ts",
+    "output": "apps/backend/src/workbench/wsl/kill.ts",
+    "exports": 6,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/wsl/launch-env.ts",
+    "output": "apps/backend/src/workbench/wsl/launch-env.ts",
+    "exports": 13,
+    "imports": 1
+  },
+  {
+    "target": "backend",
+    "source": "workbench/wsl/path-convert.ts",
+    "output": "apps/backend/src/workbench/wsl/path-convert.ts",
+    "exports": 4,
+    "imports": 0
+  },
+  {
+    "target": "backend",
+    "source": "workbench/wsl/prepare.ts",
+    "output": "apps/backend/src/workbench/wsl/prepare.ts",
+    "exports": 10,
+    "imports": 6
+  },
+  {
+    "target": "backend",
+    "source": "workbench/wsl/runner.ts",
+    "output": "apps/backend/src/workbench/wsl/runner.ts",
+    "exports": 3,
+    "imports": 3
+  }
+]

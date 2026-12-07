@@ -1,0 +1,1 @@
+{"name":"@fluxgate/desktop","private":true,"type":"commonjs","main":"dist/main.js","scripts":{"build":"node scripts/build.mjs"},"build":{"appId":"com.fluxgate.agent","productName":"Fluxgate Agent","files":["dist/**","starting.html","assets/**"]}}

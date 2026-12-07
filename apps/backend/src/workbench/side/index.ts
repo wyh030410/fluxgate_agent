@@ -1,0 +1,254 @@
+// Recovered mechanically from the shipped esbuild artifact.
+// @ts-nocheck
+import { newUuid, nowIso } from "../contracts/common";
+import { SIDE_OUTPUT_KINDS } from "../contracts/events";
+import { engineDirectories } from "../contracts/runner";
+import { WorkbenchError } from "../errors";
+
+import { EventEmitter as EventEmitter8 } from "node:events";
+function createSideQuestionService(deps) {
+  return new SideQuestionService(deps);
+}
+function sideQuestionHandler(side2, store2) {
+  return {
+    async ask(accountId, main, cmd) {
+      let sideId = cmd.sideId;
+      if (sideId) {
+        if (side2.mainOf(accountId, sideId) !== main.id) throw new WorkbenchError("SESSION_NOT_FOUND", "side question not found", { hint: "side_not_found" });
+      } else {
+        let at2 = cmd.atMessageId;
+        if (!at2) {
+          let last2 = store2.listEvents(accountId, main.id, { afterSeq: 0, limit: 2e4, kinds: ["message.user", "assistant.message"] }).at(-1);
+          at2 = last2 ? last2.payload.messageId : void 0;
+        }
+        if (!at2) throw new WorkbenchError("INVALID_COMMAND", "nothing to ask about yet", { hint: "empty_session" });
+        sideId = (await side2.open(accountId, main.id, at2, cmd.title)).sideId;
+      }
+      try {
+        let { messageId } = await side2.send(accountId, sideId, cmd.text);
+        return { sideId, messageId };
+      } catch (err) {
+        throw err instanceof WorkbenchError ? err : new WorkbenchError("ENGINE_START_FAILED", "the side question could not start", { detail: String(err?.message ?? err).slice(0, 300), hint: "side_engine_failed" });
+      }
+    },
+    close: (accountId, main, sideId) => side2.mainOf(accountId, sideId) === main.id ? side2.close(accountId, sideId, "user") : Promise.resolve(!1),
+    closeForSession: (accountId, sessionId2) => side2.closeForSession(accountId, sessionId2)
+  };
+}
+let SIDE_APPROVAL_DENIED, SideQuestionService;
+
+
+
+
+    SIDE_APPROVAL_DENIED = "This is a side question: actions that need approval are not available here. Answer from what you already know.", SideQuestionService = class {
+      constructor(deps) {
+        this.deps = deps;
+      }
+      deps;
+      sessions = /* @__PURE__ */ new Map();
+      /**
+       * Open a side question at `atMessageId` in the main session.
+       * Captures a snapshot of the main session context (READ-ONLY from store).
+       * Returns sideId immediately; no runner is started yet (lazy start on first send).
+       */
+      async open(accountId, mainSessionId, atMessageId, title2) {
+        let allEvents = this.deps.store.listEvents(accountId, mainSessionId, { afterSeq: 0, limit: 2e4 }), cutIndex = allEvents.findIndex(
+          (e10) => (e10.kind === "message.user" || e10.kind === "assistant.message") && e10.payload.messageId === atMessageId
+        );
+        if (cutIndex < 0)
+          throw new WorkbenchError("INVALID_COMMAND", "message not found in this session", { hint: "message_not_found" });
+        let contextSnapshot = allEvents.slice(0, cutIndex + 1), mainRecord = this.deps.store.getSession(accountId, mainSessionId), runnerMeta = null;
+        if (mainRecord) {
+          let cut3 = allEvents[cutIndex], atEngineRef = cut3.kind === "assistant.message" ? cut3.payload.engineRef : cut3.payload.messageId;
+          runnerMeta = {
+            cwd: mainRecord.cwd,
+            model: mainRecord.model,
+            effort: mainRecord.effort,
+            permissionMode: mainRecord.permissionMode,
+            authMode: mainRecord.authMode,
+            runnerKind: mainRecord.runnerKind,
+            additionalDirectories: [...mainRecord.additionalDirectories],
+            promptAppend: mainRecord.promptAppend,
+            engineSessionId: newUuid(),
+            // fresh engine session for the side question
+            fromEngineSessionId: mainRecord.engineSessionId && mainRecord.engineVersion ? mainRecord.engineSessionId : null,
+            atEngineRef: atEngineRef ?? null
+          };
+        }
+        let sideId = newUuid(), session = {
+          sideId,
+          accountId,
+          mainSessionId,
+          atMessageId,
+          title: title2?.trim() || "\u4FA7\u95EE",
+          state: "idle",
+          seq: 0,
+          events: [],
+          contextSnapshot,
+          runnerMeta,
+          runner: null,
+          pumpPromise: null,
+          emitter: new EventEmitter8()
+        };
+        return this.sessions.set(sideId, session), this.emit(session, "side.created", {
+          mainSessionId,
+          atMessageId,
+          title: session.title
+        }), { sideId, snapshotSize: contextSnapshot.length };
+      }
+      /**
+       * Send a user message to the side question.
+       * Starts the runner lazily on the first send.
+       */
+      async send(accountId, sideId, text9) {
+        let session = this.getSession(accountId, sideId);
+        if (session.state === "closed") throw new Error(`side session ${sideId} is already closed`);
+        session.runner || await this.startRunner(session), this.setState(session, "running");
+        let messageId = newUuid(), msg = {
+          messageId,
+          blocks: [{ type: "text", text: text9 }]
+        };
+        return this.publishContract(session, "side.message", { sideId: session.sideId, messageId, text: text9 }), await session.runner.send(msg), { messageId };
+      }
+      /**
+       * Close the side question and discard all in-memory data.
+       * After close(), the sideId is no longer valid (SESS-15).
+       */
+      async close(accountId, sideId, reason = "user") {
+        let session = this.sessions.get(sideId);
+        return !session || session.accountId !== accountId || session.state === "closed" ? !1 : (session.runner && (await session.runner.interrupt().catch(() => {
+        }), await session.runner.close().catch(() => {
+        }), session.runner = null), session.pumpPromise && (await session.pumpPromise.catch(() => {
+        }), session.pumpPromise = null), this.emit(session, "side.closed", { reason }), session.state = "closed", this.sessions.delete(sideId), !0);
+      }
+      /** C3: the main session was archived — its side questions end (`main_archived`). */
+      async closeForSession(accountId, mainSessionId) {
+        let ids2 = [...this.sessions.values()].filter((s) => s.accountId === accountId && s.mainSessionId === mainSessionId).map((s) => s.sideId);
+        await Promise.all(ids2.map((id) => this.close(accountId, id, "main_archived")));
+      }
+      /** Main session a side question belongs to (null = unknown / closed / other account). */
+      mainOf(accountId, sideId) {
+        let s = this.sessions.get(sideId);
+        return s && s.accountId === accountId && s.state !== "closed" ? s.mainSessionId : null;
+      }
+      /**
+       * Subscribe to events from a side session.
+       * Replays all events emitted so far, then notifies on new ones.
+       * Returns an unsubscribe function.
+       */
+      subscribe(accountId, sideId, callback) {
+        let session = this.getSession(accountId, sideId);
+        for (let e10 of session.events) callback(e10);
+        let handler = (e10) => callback(e10);
+        return session.emitter.on("event", handler), () => {
+          session.emitter.off("event", handler);
+        };
+      }
+      /**
+       * List currently open side sessions for an account.
+       * Only the sideId, mainSessionId, title, and state are returned (no text — SESS-15).
+       */
+      listOpen(accountId) {
+        let out2 = [];
+        for (let s of this.sessions.values())
+          s.accountId === accountId && s.state !== "closed" && out2.push({ sideId: s.sideId, mainSessionId: s.mainSessionId, title: s.title, state: s.state, snapshotSize: s.contextSnapshot.length });
+        return out2;
+      }
+      /**
+       * Shut down the service: interrupt all runners and discard all in-memory data.
+       * Called at app exit (SESS-15: data is not recoverable after app close).
+       */
+      async shutdown() {
+        let all = [...this.sessions.values()];
+        for (let s of all) this.publishContract(s, "side.closed", { sideId: s.sideId, reason: "app_exit" });
+        this.sessions.clear(), await Promise.all(all.map(async (s) => {
+          s.runner && (await s.runner.interrupt().catch(() => {
+          }), await s.runner.close().catch(() => {
+          }));
+        }));
+      }
+      // ---------------------------------------------------------------------------
+      // Private helpers
+      // ---------------------------------------------------------------------------
+      getSession(accountId, sideId) {
+        let session = this.sessions.get(sideId);
+        if (!session) throw new Error(`side session not found: ${sideId}`);
+        if (session.accountId !== accountId) throw new Error(`side session not found: ${sideId}`);
+        return session;
+      }
+      setState(session, state2) {
+        if (session.state === state2) return;
+        let previous = session.state;
+        session.state = state2, this.emit(session, "side.state", { state: state2, previous });
+      }
+      /** Emit a SideEvent in memory. Never touches the DB. */
+      emit(session, kind, payload) {
+        session.seq += 1;
+        let event = {
+          kind,
+          sideId: session.sideId,
+          seq: session.seq,
+          ts: nowIso(),
+          payload
+        };
+        if (session.events.push(event), session.emitter.emit("event", event), kind === "side.created") {
+          let p = payload;
+          this.publishContract(session, "side.created", { sideId: session.sideId, atMessageId: p.atMessageId, title: p.title.slice(0, 200) || "\u4FA7\u95EE" });
+        } else if (kind === "side.state") {
+          let p = payload;
+          this.publishContract(session, "side.state", { sideId: session.sideId, state: p.state, previous: p.previous });
+        } else if (kind === "side.closed")
+          this.publishContract(session, "side.closed", { sideId: session.sideId, reason: payload.reason });
+        else if (kind.startsWith("side.runner.")) {
+          let inner = kind.slice(12);
+          SIDE_OUTPUT_KINDS.includes(inner) && this.publishContract(session, "side.output", { sideId: session.sideId, kind: inner, payload });
+        }
+      }
+      publishContract(session, kind, payload) {
+        if (this.deps.publish)
+          try {
+            this.deps.publish(session.accountId, session.mainSessionId, kind, payload);
+          } catch {
+          }
+      }
+      /** Start a runner session for the side question (lazy, called on first send). */
+      async startRunner(session) {
+        let meta3 = session.runnerMeta;
+        if (!meta3) throw new Error("side session has no runner metadata (main session record not found)");
+        let kind = meta3.runnerKind || this.deps.defaultRunnerKind, runner = this.deps.runners[kind];
+        if (!runner) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", `runner ${kind} not available`, { hint: "side_unavailable" });
+        let auth = await this.deps.auth.resolve(meta3.authMode, {
+          accountId: session.accountId,
+          model: meta3.model
+        }), engineSession = meta3.fromEngineSessionId ? { mode: "fork", engineSessionId: meta3.engineSessionId, fromEngineSessionId: meta3.fromEngineSessionId, atEngineRef: meta3.atEngineRef } : { mode: "new", engineSessionId: meta3.engineSessionId }, spec = {
+          sessionId: session.sideId,
+          accountId: session.accountId,
+          cwd: meta3.cwd,
+          additionalDirectories: engineDirectories(meta3.cwd, meta3.additionalDirectories, this.deps.platform).slice(1),
+          model: meta3.model,
+          effort: meta3.effort,
+          // Side questions never ask: manual mode, no saved rules, every approval request is refused below.
+          permissionMode: "default",
+          allowBypassPermissions: !1,
+          auth,
+          // Same system prompt as the main session (forked transcript, warm prompt cache).
+          promptAppend: meta3.promptAppend,
+          allowRules: [],
+          engineSession,
+          promptSuggestions: !1
+        }, rs = await runner.start(spec);
+        session.runner = rs, session.pumpPromise = this.pumpRunner(session, rs);
+      }
+      /** Drain runner events into in-memory SideEvents. */
+      async pumpRunner(session, rs) {
+        try {
+          for await (let event of rs.events) {
+            if (session.state === "closed") break;
+            this.emit(session, `side.runner.${event.kind}`, event.payload), event.kind === "permission.requested" && rs.respondPermission(event.payload.requestId, { decision: "deny", message: SIDE_APPROVAL_DENIED }).catch(() => !1), event.kind === "turn.started" ? session.state !== "running" && this.setState(session, "running") : (event.kind === "turn.completed" || event.kind === "engine.exited") && session.state === "running" && this.setState(session, "idle");
+          }
+        } catch {
+        }
+      }
+    };
+
+export { SIDE_APPROVAL_DENIED, SideQuestionService, createSideQuestionService, sideQuestionHandler };

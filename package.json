@@ -1,0 +1,18 @@
+{
+  "name": "fluxgate_agent",
+  "version": "0.6.2",
+  "private": true,
+  "workspaces": ["apps/*"],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run test --workspace @fluxgate/backend"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "acorn": "^8.14.1",
+    "acorn-walk": "^8.3.4",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.7.0"
+  }
+}
