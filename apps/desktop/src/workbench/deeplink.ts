@@ -3,7 +3,7 @@
 import { isWorkbenchSender } from "./folders";
 import { DEEPLINK_CONSUME_CHANNEL, DEEPLINK_PEEK_CHANNEL, DEEPLINK_PUSH_CHANNEL } from "./preload-deeplink";
 
-var WORKBENCH_DEEPLINK_SCHEME = "trans";
+var WORKBENCH_DEEPLINK_SCHEME = "fluxgate";
 var WORKBENCH_DEEPLINK_HOST = "code";
 var WORKBENCH_DEEPLINK_PATH = "/new";
 var ALLOWED_DEEPLINK_PARAMS = /* @__PURE__ */ new Set(["ssh_host", "ssh_port", "ssh_folder", "q"]);
@@ -72,7 +72,7 @@ function parseSshDeepLink(rawUrl) {
   const normPath2 = parsed.pathname.replace(/\/+$/, "") || "/";
   const isCodeNew = hostPart === WORKBENCH_DEEPLINK_HOST && normPath2 === WORKBENCH_DEEPLINK_PATH || hostPart === "" && normPath2 === `/${WORKBENCH_DEEPLINK_HOST}${WORKBENCH_DEEPLINK_PATH}`;
   if (!isCodeNew) {
-    return fail("wrong_target", "Deep link target must be trans://code/new");
+    return fail("wrong_target", "Deep link target must be fluxgate://code/new");
   }
   const seenKeys = /* @__PURE__ */ new Set();
   for (const [key, value] of parsed.searchParams.entries()) {

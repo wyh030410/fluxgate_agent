@@ -6,6 +6,11 @@ import { stylePresetSeeds } from "../db/sqlite-schema";
 import { style_catalog_default } from "../db/style-catalog";
 import { CatalogSchema, StyleEntrySchema, canonicalJson, catalogSigningPayload, compareVersions, isValidCatalogVersion, parseCatalogObject, parseCatalogVersion, signCatalog, verifyCatalogSignature } from "./style-catalog-core";
 import { now } from "../utils/response";
+import { and, eq, isNull, notInArray } from "drizzle-orm";
+
+function __export(target, all) {
+  for (const name in all) Object.defineProperty(target, name, { enumerable: true, get: all[name] });
+}
 
 var style_catalog_exports = {};
 __export(style_catalog_exports, {

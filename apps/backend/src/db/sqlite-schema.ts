@@ -225,7 +225,7 @@ let sqliteSchemaStatements, stylePresetSeeds, LEGACY_SEED_PROMPTS, REMOVED_SEED_
     updated_at TEXT NOT NULL,
     UNIQUE (value)
   )`,
-      // ── Fluxgate Agent 新增表（见 docs/trans/DESIGN.md §3）──
+      // ── Fluxgate Agent 新增表（见 docs/fluxgate/DESIGN.md §3）──
       // 剧情结构：每部剧 5 个固定阶段（setup/rising/turn/climax/resolution），记录 AI 规划占比与用户目标占比
       `CREATE TABLE IF NOT EXISTS story_phases (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -5,7 +5,7 @@ import { GeminiImageAdapter } from "./gemini-image";
 import { MiniMaxVideoAdapter } from "./minimax-video";
 import { MuseImageAdapter, MuseVideoAdapter } from "./muse";
 import { OpenAIImageAdapter } from "./openai-image";
-import { TransMediaImageAdapter, TransMediaVideoAdapter } from "./trans-media";
+import { FluxgateMediaImageAdapter, FluxgateMediaVideoAdapter } from "./fluxgate-media";
 import { VolcEngineImageAdapter } from "./volcengine-image";
 import { VolcEngineVideoAdapter } from "./volcengine-video";
 import { isProviderLocked } from "../../utils/provider-lock";
@@ -15,17 +15,17 @@ var imageAdapters = {
   gemini: new GeminiImageAdapter(),
   volcengine: new VolcEngineImageAdapter(),
   muse: new MuseImageAdapter(),
-  trans: new TransMediaImageAdapter()
+  fluxgate: new FluxgateMediaImageAdapter()
 }, videoAdapters = {
   volcengine: new VolcEngineVideoAdapter(),
   minimax: new MiniMaxVideoAdapter(),
   aliyun: new AliyunWanVideoAdapter(),
   muse: new MuseVideoAdapter(),
-  trans: new TransMediaVideoAdapter()
+  fluxgate: new FluxgateMediaVideoAdapter()
 };
 function getImageAdapter(provider2) {
   let key = (provider2 || "").toLowerCase();
-  if (isProviderLocked() && key !== "trans")
+  if (isProviderLocked() && key !== "fluxgate")
     throw new Error(`Provider locked: unsupported image provider ${provider2}`);
   let adapter = imageAdapters[key];
   if (!adapter) throw new Error(`Unsupported image provider: ${provider2}`);
@@ -33,7 +33,7 @@ function getImageAdapter(provider2) {
 }
 function getVideoAdapter(provider2) {
   let key = (provider2 || "").toLowerCase();
-  if (isProviderLocked() && key !== "trans")
+  if (isProviderLocked() && key !== "fluxgate")
     throw new Error(`Provider locked: unsupported video provider ${provider2}`);
   let adapter = videoAdapters[key];
   if (!adapter) throw new Error(`Unsupported video provider: ${provider2}`);

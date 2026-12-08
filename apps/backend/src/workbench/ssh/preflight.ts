@@ -58,7 +58,7 @@ async function runPreflight(transport, host) {
 let REMOTE_BASE, REQUIRED_BYTES, HARD_MIN_BYTES, MIN_GLIBC, PREFLIGHT_SCRIPT;
 
 
-    REMOTE_BASE = "~/.trans/remote", REQUIRED_BYTES = 1024 ** 3, HARD_MIN_BYTES = 512 * 1024 ** 2, MIN_GLIBC = [2, 17], PREFLIGHT_SCRIPT = `echo FLUXGATE_READY
+    REMOTE_BASE = "~/.fluxgate/remote", REQUIRED_BYTES = 1024 ** 3, HARD_MIN_BYTES = 512 * 1024 ** 2, MIN_GLIBC = [2, 17], PREFLIGHT_SCRIPT = `echo FLUXGATE_READY
 set +e
 umask 077
 os=$(uname -s 2>/dev/null)
@@ -76,7 +76,7 @@ if [ "$os" = Linux ]; then
     echo "FLUXGATE_PF glibc=$v"
   fi
 fi
-base="$HOME/.trans/remote"
+base="$HOME/.fluxgate/remote"
 if mkdir -p "$base" 2>/dev/null; then echo "FLUXGATE_PF mkdir=ok"; else echo "FLUXGATE_PF mkdir=fail"; fi
 df -Pk "$base" 2>/dev/null | awk 'NR==2 {print "FLUXGATE_PF free_kb=" $4}'
 df -Pk /tmp 2>/dev/null | awk 'NR==2 {print "FLUXGATE_PF tmp_free_kb=" $4}'

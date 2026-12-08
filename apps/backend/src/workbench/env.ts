@@ -48,9 +48,9 @@ function isLoopbackUrl(raw2) {
 function assertModelEndpoint(mode, baseUrl, opts = {}) {
   let packaged = opts.packaged ?? isPackagedRelease();
   if (!(mode !== "official" && baseUrl && (isKeyProxyBaseUrl(baseUrl) || isLoopbackUrl(baseUrl) && opts.ownsEndpoint?.(baseUrl) === !0))) {
-    if (mode === "trans") {
-      if (baseUrl === AUTH_ENDPOINTS.trans || baseUrl && !packaged && isLoopbackUrl(baseUrl)) return;
-      throw new WorkbenchError("FORBIDDEN", "model endpoint not allowed for trans mode", { detail: baseUrl ? safeOrigin(baseUrl) : "missing" });
+    if (mode === "fluxgate") {
+      if (baseUrl === AUTH_ENDPOINTS.fluxgate || baseUrl && !packaged && isLoopbackUrl(baseUrl)) return;
+      throw new WorkbenchError("FORBIDDEN", "model endpoint not allowed for fluxgate mode", { detail: baseUrl ? safeOrigin(baseUrl) : "missing" });
     }
     if (baseUrl !== null) {
       if (mode === "anthropic_key" && !packaged && isLoopbackUrl(baseUrl)) return;
@@ -74,7 +74,7 @@ function buildEngineEnv(opts) {
   let { env: env2 } = stripEngineEnv(opts.base ?? process.env);
   switch (Object.assign(env2, fixedEngineEnv(auth.configDir, { projectMemory: opts.projectMemory })), opts.gitBashPath && (env2.CLAUDE_CODE_GIT_BASH_PATH = opts.gitBashPath), auth.baseUrl && (env2.ANTHROPIC_BASE_URL = auth.baseUrl), auth.credential.kind) {
     case "bearer":
-      if (auth.mode !== "trans") throw new WorkbenchError("INTERNAL", "bearer credential only for trans mode");
+      if (auth.mode !== "fluxgate") throw new WorkbenchError("INTERNAL", "bearer credential only for fluxgate mode");
       env2.ANTHROPIC_AUTH_TOKEN = auth.credential.token;
       break;
     case "api_key":

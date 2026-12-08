@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trans</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="head">
+    <img class="mark" src="icons/icon32.png" alt="" width="20" height="20">
+    <span class="brand" data-i18n="extShortName"></span>
+    <span class="conn" id="conn" data-state="idle"><span class="dot"></span><span id="connText"></span></span>
+  </header>
+
+  <section id="pairView" class="view" hidden>
+    <p class="lead" data-i18n="pairLead"></p>
+    <label class="field">
+      <span class="sr" data-i18n="pairCodeLabel"></span>
+      <input id="pairCode" type="text" autocomplete="off" spellcheck="false" data-i18n-placeholder="pairCodePlaceholder">
+    </label>
+    <button id="pairBtn" class="primary" type="button" data-i18n="pairButton"></button>
+    <p id="pairError" class="error" role="alert" hidden></p>
+  </section>
+
+  <section id="mainView" class="view" hidden>
+    <p id="mainError" class="error" role="alert" hidden></p>
+    <h2 class="sub" data-i18n="tabsHeading"></h2>
+    <ul id="tabs" class="tabs"></ul>
+    <p id="noTabs" class="muted" data-i18n="noOperableTabs" hidden></p>
+    <p class="note" data-i18n="grantNote"></p>
+    <div class="foot">
+      <button id="reconnectBtn" class="ghost" type="button" data-i18n="reconnectButton" hidden></button>
+      <button id="unpairBtn" class="ghost danger" type="button" data-i18n="unpairButton"></button>
+    </div>
+  </section>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

@@ -11,7 +11,7 @@ let PROBE_PATH, NetworkChecker;
 
 
     PROBE_PATH = {
-      trans: "/api/v1/settings/public",
+      fluxgate: "/api/v1/settings/public",
       official: "/v1/models",
       anthropic_key: "/v1/models"
     };
@@ -21,14 +21,14 @@ let PROBE_PATH, NetworkChecker;
         this.opts = opts;
       }
       targetFor(mode) {
-        if (mode === "trans") {
-          let origin = (this.opts.transOrigin?.() ?? AUTH_ENDPOINTS.trans).replace(/\/+$/, "");
-          return assertModelEndpoint("trans", origin, { packaged: this.opts.packaged }), origin;
+        if (mode === "fluxgate") {
+          let origin = (this.opts.fluxgateOrigin?.() ?? AUTH_ENDPOINTS.fluxgate).replace(/\/+$/, "");
+          return assertModelEndpoint("fluxgate", origin, { packaged: this.opts.packaged }), origin;
         }
         return this.opts.anthropicTestOrigin ? (assertModelEndpoint("anthropic_key", this.opts.anthropicTestOrigin, { packaged: this.opts.packaged }), new URL(this.opts.anthropicTestOrigin).origin) : AUTH_ENDPOINTS.anthropic_key;
       }
       async check(mode) {
-        let target = this.targetFor(mode), needsOverseasNetwork = mode !== "trans", started = Date.now();
+        let target = this.targetFor(mode), needsOverseasNetwork = mode !== "fluxgate", started = Date.now();
         try {
           let res = await (this.opts.fetch ?? fetch)(`${target}${PROBE_PATH[mode]}`, {
             method: "GET",

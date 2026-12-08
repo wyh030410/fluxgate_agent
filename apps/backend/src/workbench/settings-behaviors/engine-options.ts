@@ -7,7 +7,7 @@ function isOutputStyleChoice(value) {
   return typeof value == "string" && OUTPUT_STYLE_CHOICES2.includes(value);
 }
 function customStyleName(text9) {
-  return `trans-custom-${createHash28("sha256").update(text9, "utf8").digest("hex").slice(0, 12)}`;
+  return `fluxgate-custom-${createHash28("sha256").update(text9, "utf8").digest("hex").slice(0, 12)}`;
 }
 function customStyleFileContent(name40, text9) {
   return [

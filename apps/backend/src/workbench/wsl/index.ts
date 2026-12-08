@@ -10,7 +10,7 @@ import path44 from "node:path";
 function createWslRunner(opts = {}) {
   let host = new WslHost({ executable: opts.wslExecutable, baseEnv: opts.baseEnv, log: opts.log }), preparer = new WslPreparer({
     host,
-    cacheDir: opts.cacheDir ?? path44.join(os9.tmpdir(), "trans-workbench"),
+    cacheDir: opts.cacheDir ?? path44.join(os9.tmpdir(), "fluxgate-workbench"),
     engineManifest: opts.engineManifest,
     install: opts.install,
     onProgress: opts.onPrepareProgress,

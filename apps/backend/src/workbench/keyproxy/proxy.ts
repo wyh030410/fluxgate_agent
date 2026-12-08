@@ -60,7 +60,7 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
       ownAgents;
       constructor(opts) {
         this.resolveCredential = opts.resolveCredential, this.logLine = opts.log ?? (() => {
-        }), this.packaged = opts.packaged ?? isPackagedRelease(), this.wantPort = opts.port ?? 0, this.interfaces = opts.networkInterfaces ?? networkInterfaces, this.modes = new Set(opts.modes ?? ["trans", "anthropic_key"]), this.httpsAgent = opts.agents?.https ?? new https.Agent({ keepAlive: !0 }), this.httpAgent = opts.agents?.http ?? new http.Agent({ keepAlive: !0 }), this.ownAgents = [
+        }), this.packaged = opts.packaged ?? isPackagedRelease(), this.wantPort = opts.port ?? 0, this.interfaces = opts.networkInterfaces ?? networkInterfaces, this.modes = new Set(opts.modes ?? ["fluxgate", "anthropic_key"]), this.httpsAgent = opts.agents?.https ?? new https.Agent({ keepAlive: !0 }), this.httpAgent = opts.agents?.http ?? new http.Agent({ keepAlive: !0 }), this.ownAgents = [
           ...opts.agents?.https ? [] : [this.httpsAgent],
           ...opts.agents?.http ? [] : [this.httpAgent]
         ];
@@ -255,7 +255,7 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
           this.reject(res, 401, "authentication_error", "The workbench sign-in is not available (signed out, revoked or expired). Reconnect in Settings.", !1);
           return;
         }
-        let wantKind = rec.info.mode === "trans" ? "bearer" : "api_key", base7 = cred.credential.kind === wantKind ? checkUpstream(rec.info.mode, cred.baseUrl, this.packaged) : null;
+        let wantKind = rec.info.mode === "fluxgate" ? "bearer" : "api_key", base7 = cred.credential.kind === wantKind ? checkUpstream(rec.info.mode, cred.baseUrl, this.packaged) : null;
         if (!base7) {
           this.reject(res, 403, "permission_error", "The model endpoint is not allowed for this sign-in.", !1);
           return;

@@ -17,6 +17,7 @@ import { FLUXGATE_PURCHASE_URL, FLUXGATE_SITE_ORIGIN } from "../workbench/contra
 import { createServer } from "node:http";
 import { createHash as createHash2, randomBytes as randomBytes2 } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
+import { eq } from "drizzle-orm";
 function getGatewayBase() {
   return resolveGatewayBaseUrl(DEFAULT_GATEWAY);
 }
@@ -34,7 +35,7 @@ function getSecretKey() {
 }
 function encryptValue(plaintext) {
   let key = getSecretKey();
-  return key ? encryptAes256Gcm(plaintext, key) : (logTaskWarn("TransIntegration", "encrypt-no-key", { hint: "falling back to plaintext" }), `plain:${plaintext}`);
+  return key ? encryptAes256Gcm(plaintext, key) : (logTaskWarn("FluxgateIntegration", "encrypt-no-key", { hint: "falling back to plaintext" }), `plain:${plaintext}`);
 }
 function decryptValue(stored) {
   if (stored.startsWith("plain:"))
@@ -59,7 +60,7 @@ function loadSession() {
   if (!stored) return null;
   let decrypted = decryptValue(stored);
   if (!decrypted)
-    return logTaskWarn("TransIntegration", "session-decrypt-failed", { hint: "treating as logged out" }), null;
+    return logTaskWarn("FluxgateIntegration", "session-decrypt-failed", { hint: "treating as logged out" }), null;
   try {
     return JSON.parse(decrypted);
   } catch {
@@ -123,8 +124,8 @@ async function refreshAccessToken() {
   let session = loadSession();
   if (!session) return !1;
   if (/* @__PURE__ */ new Date() > new Date(session.sessionExpiry))
-    return logTaskWarn("TransIntegration", "refresh-session-expired", {}), clearSession(), _accessToken = null, _account = null, await disablePlatformConfigs(), !1;
-  logTaskProgress("TransIntegration", "refresh-start", { refreshToken: redactToken(session.refreshToken) });
+    return logTaskWarn("FluxgateIntegration", "refresh-session-expired", {}), clearSession(), _accessToken = null, _account = null, await disablePlatformConfigs(), !1;
+  logTaskProgress("FluxgateIntegration", "refresh-start", { refreshToken: redactToken(session.refreshToken) });
   let result2 = await gatewayFetch("/api/v1/desktop/token", {
     method: "POST",
     body: {
@@ -134,10 +135,10 @@ async function refreshAccessToken() {
     }
   });
   if (!result2.ok)
-    return logTaskWarn("TransIntegration", "refresh-failed", { status: result2.status, body: result2.body }), result2.status === 401 && (clearSession(), _accessToken = null, _account = null, await disablePlatformConfigs()), !1;
+    return logTaskWarn("FluxgateIntegration", "refresh-failed", { status: result2.status, body: result2.body }), result2.status === 401 && (clearSession(), _accessToken = null, _account = null, await disablePlatformConfigs()), !1;
   let data = result2.body?.data || result2.body, accessToken = data?.access_token, accessExpiry = data?.access_expires_at, newRefresh = data?.refresh_token, sessionExpiry = data?.session_expires_at;
   if (!accessToken)
-    return logTaskWarn("TransIntegration", "refresh-no-token", { body: result2.body }), !1;
+    return logTaskWarn("FluxgateIntegration", "refresh-no-token", { body: result2.body }), !1;
   _accessToken = {
     token: accessToken,
     expiresAt: accessExpiry ? new Date(accessExpiry) : new Date(Date.now() + 900 * 1e3)
@@ -151,7 +152,7 @@ async function refreshAccessToken() {
   }), newRefresh && saveSession({
     refreshToken: newRefresh,
     sessionExpiry: sessionExpiry || session.sessionExpiry
-  }), logTaskProgress("TransIntegration", "refresh-ok", { accessToken: redactToken(accessToken) }), !0;
+  }), logTaskProgress("FluxgateIntegration", "refresh-ok", { accessToken: redactToken(accessToken) }), !0;
 }
 async function getAccessToken() {
   return _accessToken && /* @__PURE__ */ new Date() < new Date(_accessToken.expiresAt.getTime() - 60 * 1e3) ? _accessToken.token : (_refreshPromise || (_refreshPromise = refreshAccessToken().finally(() => {
@@ -185,7 +186,7 @@ async function ensureClientKeyInternal(accessToken, kind) {
         body: { client_kind: kind }
       });
     } catch (e10) {
-      logTaskWarn("TransIntegration", "client-key-network-error", { kind, error: e10.message });
+      logTaskWarn("FluxgateIntegration", "client-key-network-error", { kind, error: e10.message });
       let cached3 = loadClientKeys()[kind] ?? null;
       return { key: cached3, issue: cached3 ? void 0 : "NETWORK_ERROR" };
     }
@@ -193,19 +194,19 @@ async function ensureClientKeyInternal(accessToken, kind) {
       let d = result2.body?.data || result2.body, key = typeof d?.key == "string" ? d.key.trim() : "";
       if (key) {
         let nextMap = loadClientKeys();
-        return nextMap[kind] = key, saveClientKeys(nextMap), delete _keyIssues[kind], logTaskProgress("TransIntegration", "client-key-ensured", { kind, keyId: d?.key_id }), { key };
+        return nextMap[kind] = key, saveClientKeys(nextMap), delete _keyIssues[kind], logTaskProgress("FluxgateIntegration", "client-key-ensured", { kind, keyId: d?.key_id }), { key };
       }
     }
     if (result2.status === 429 && attempt === 0) {
       let waitMs = parseRetryAfterMs(result2.headers);
-      logTaskWarn("TransIntegration", "client-key-rate-limited-retry", { kind, waitMs }), await sleep(waitMs);
+      logTaskWarn("FluxgateIntegration", "client-key-rate-limited-retry", { kind, waitMs }), await sleep(waitMs);
       continue;
     }
     let reason = String(
       result2.body?.reason || result2.body?.error?.code || (typeof result2.body?.code == "string" ? result2.body.code : "") || `HTTP_${result2.status}`
     );
     if (result2.status === 409) {
-      if (_keyIssues[kind] = reason, logTaskWarn("TransIntegration", "client-key-unavailable", { kind, status: 409, reason }), reason === "DESKTOP_KEY_UNAVAILABLE") {
+      if (_keyIssues[kind] = reason, logTaskWarn("FluxgateIntegration", "client-key-unavailable", { kind, status: 409, reason }), reason === "DESKTOP_KEY_UNAVAILABLE") {
         let nextMap = loadClientKeys();
         delete nextMap[kind], saveClientKeys(nextMap);
       }
@@ -214,9 +215,9 @@ async function ensureClientKeyInternal(accessToken, kind) {
     if (result2.status >= 500) {
       let cached3 = loadClientKeys()[kind] ?? null;
       if (cached3)
-        return logTaskWarn("TransIntegration", "client-key-5xx-fallback-cache", { kind, status: result2.status }), { key: cached3 };
+        return logTaskWarn("FluxgateIntegration", "client-key-5xx-fallback-cache", { kind, status: result2.status }), { key: cached3 };
     }
-    return _keyIssues[kind] = reason, logTaskWarn("TransIntegration", "client-key-failed", { kind, status: result2.status, reason }), { key: null, issue: reason };
+    return _keyIssues[kind] = reason, logTaskWarn("FluxgateIntegration", "client-key-failed", { kind, status: result2.status, reason }), { key: null, issue: reason };
   }
   return { key: null, issue: "RATE_LIMITED" };
 }
@@ -231,9 +232,9 @@ async function ensureClientKey(accessToken, kind) {
 async function fetchCatalog(accessToken) {
   try {
     let result2 = await gatewayFetch("/api/v1/desktop/studio/catalog", { accessToken });
-    return result2.ok ? result2.body?.data || result2.body : (logTaskWarn("TransIntegration", "catalog-fetch-failed", { status: result2.status }), null);
+    return result2.ok ? result2.body?.data || result2.body : (logTaskWarn("FluxgateIntegration", "catalog-fetch-failed", { status: result2.status }), null);
   } catch (e10) {
-    return logTaskWarn("TransIntegration", "catalog-fetch-error", { error: e10.message }), null;
+    return logTaskWarn("FluxgateIntegration", "catalog-fetch-error", { error: e10.message }), null;
   }
 }
 function computeRequiredClientKinds(catalog) {
@@ -284,7 +285,7 @@ async function syncPlatformConfigs(catalog, keysByKind) {
       let isDefault2 = !!(catalog.defaults?.image && entry2.id === catalog.defaults.image), cnyNum = parsePriceNumber(entry2.price_cny);
       desired.push({
         serviceType: "image",
-        provider: "trans",
+        provider: "fluxgate",
         name: entry2.label || entry2.id,
         baseUrl: mediaBaseUrl,
         apiKey: mediaKey,
@@ -312,7 +313,7 @@ async function syncPlatformConfigs(catalog, keysByKind) {
       let isDefault2 = !!(catalog.defaults?.video && entry2.id === catalog.defaults.video), cnyNum = parsePriceNumber(entry2.price_cny);
       desired.push({
         serviceType: "video",
-        provider: "trans",
+        provider: "fluxgate",
         name: entry2.label || entry2.id,
         baseUrl: mediaBaseUrl,
         apiKey: mediaKey,
@@ -386,7 +387,7 @@ async function syncPlatformConfigs(catalog, keysByKind) {
         updatedAt: ts2
       });
   }
-  logTaskProgress("TransIntegration", "catalog-synced", {
+  logTaskProgress("FluxgateIntegration", "catalog-synced", {
     platformTextEnabled: textEnabled,
     platformText: textEnabled && catalog.platform_text?.length || 0,
     image: mediaEnabled && catalog.image?.length || 0,
@@ -430,7 +431,7 @@ async function disablePlatformConfigs() {
   }), ts2 = now();
   for (let row of platformRows)
     row.isActive && await db.update(schema_exports.aiServiceConfigs).set({ isActive: !1, updatedAt: ts2 }).where(eq(schema_exports.aiServiceConfigs.id, row.id));
-  logTaskProgress("TransIntegration", "platform-configs-disabled", { count: platformRows.length });
+  logTaskProgress("FluxgateIntegration", "platform-configs-disabled", { count: platformRows.length });
 }
 async function reensurePlatformKeyOn401(kind) {
   let existing = _recoverKeyInflight.get(kind);
@@ -450,14 +451,14 @@ async function reensurePlatformKeyOn401(kind) {
         (s.client_kind || (row.serviceType === "image" || row.serviceType === "video" ? "studio" : row.provider === "anthropic" ? "studio_claude" : "studio_openai")) === kind && await db.update(schema_exports.aiServiceConfigs).set({ apiKey: outcome.key, updatedAt: ts2 }).where(eq(schema_exports.aiServiceConfigs.id, row.id));
       } catch {
       }
-    return logTaskProgress("TransIntegration", "client-key-recovered-401", { kind }), outcome.key;
+    return logTaskProgress("FluxgateIntegration", "client-key-recovered-401", { kind }), outcome.key;
   })().finally(() => {
     _recoverKeyInflight.get(kind) === p && _recoverKeyInflight.delete(kind);
   });
   return _recoverKeyInflight.set(kind, p), p;
 }
 function triggerCatalogRefreshOnModelDenied() {
-  return refreshCatalogAndSync(!0).catch((e10) => (logTaskWarn("TransIntegration", "model-denied-refresh-failed", { error: e10.message }), !1));
+  return refreshCatalogAndSync(!0).catch((e10) => (logTaskWarn("FluxgateIntegration", "model-denied-refresh-failed", { error: e10.message }), !1));
 }
 async function markPlatformTextDisabledByGateway() {
   _platformTextEnabled = !1;
@@ -476,14 +477,14 @@ async function fetchOverview(fresh = !1) {
   if (!token) return null;
   let result2 = await gatewayFetch("/api/v1/desktop/studio/overview", { accessToken: token });
   if (!result2.ok)
-    return logTaskWarn("TransIntegration", "overview-fetch-failed", { status: result2.status }), null;
+    return logTaskWarn("FluxgateIntegration", "overview-fetch-failed", { status: result2.status }), null;
   let data = result2.body?.data || result2.body;
   return _overviewCache = { data, fetchedAt: Date.now() }, data;
 }
 async function fetchDesktopAuthed(pathWithQuery, options4 = {}) {
   let token = await getAccessToken();
   if (!token)
-    return { ok: !1, status: 401, message: "\u672A\u767B\u5F55 Trans AI" };
+    return { ok: !1, status: 401, message: "\u672A\u767B\u5F55 Fluxgate Agent" };
   let accountId = _account?.id, result2 = await gatewayFetch(pathWithQuery, { ...options4, accessToken: token });
   if (result2.status === 401) {
     if (_accessToken = null, token = await getAccessToken(), !token)
@@ -494,7 +495,7 @@ async function fetchDesktopAuthed(pathWithQuery, options4 = {}) {
   }
   if (!result2.ok) {
     let msg = result2.body?.message || result2.body?.error || `\u7F51\u5173\u8BF7\u6C42\u5931\u8D25\uFF08${result2.status}\uFF09`;
-    return logTaskWarn("TransIntegration", "desktop-authed-fetch-failed", {
+    return logTaskWarn("FluxgateIntegration", "desktop-authed-fetch-failed", {
       path: pathWithQuery.split("?")[0],
       status: result2.status
     }), { ok: !1, status: result2.status, message: String(msg) };
@@ -559,10 +560,10 @@ async function fetchSupport() {
       };
       _supportCache = { data, fetchedAt: Date.now() };
       let diskData = JSON.stringify({ ...data, community_qr_image: data.community_qr_image ? "[data]" : void 0 });
-      return logTaskProgress("TransIntegration", "support-cached", { size: diskData.length }), writeSetting(KEY_SUPPORT_CACHE, JSON.stringify(data)), data;
+      return logTaskProgress("FluxgateIntegration", "support-cached", { size: diskData.length }), writeSetting(KEY_SUPPORT_CACHE, JSON.stringify(data)), data;
     }
   } catch (e10) {
-    logTaskWarn("TransIntegration", "support-fetch-failed", { error: e10.message });
+    logTaskWarn("FluxgateIntegration", "support-fetch-failed", { error: e10.message });
   }
   if (_supportCache) return _supportCache.data;
   let disk = readSetting(KEY_SUPPORT_CACHE);
@@ -618,7 +619,7 @@ async function resolveLoginCallbackOutcome(params) {
   };
 }
 function desktopInstallIdHash(id = installationId()) {
-  return createHash2("sha256").update(`trans-desktop-auth|${id}`).digest("hex");
+  return createHash2("sha256").update(`fluxgate-desktop-auth|${id}`).digest("hex");
 }
 async function startLogin() {
   let state2 = randomBytes2(32).toString("base64url"), codeVerifier = randomBytes2(64).toString("base64url").slice(0, 128), codeChallenge = buildCodeChallenge(codeVerifier), pending = {
@@ -633,7 +634,7 @@ async function startLogin() {
     }
     let url2 = new URL(req2.url, "http://127.0.0.1"), returnedState = url2.searchParams.get("state"), code = url2.searchParams.get("code"), error48 = url2.searchParams.get("error"), pre2 = await resolveLoginCallbackOutcome({ expectedState: state2, returnedState, code, error: error48 });
     if (!pre2.ok) {
-      returnedState !== state2 && logTaskWarn("TransIntegration", "login-state-mismatch", { expected: state2.slice(0, 8), got: returnedState?.slice(0, 8) }), pending.status = "failed", pending.error = pre2.pendingError, res.writeHead(pre2.statusCode, { "Content-Type": "text/html; charset=utf-8" }), res.end(renderLoginCallbackHtml(pre2)), server2.close();
+      returnedState !== state2 && logTaskWarn("FluxgateIntegration", "login-state-mismatch", { expected: state2.slice(0, 8), got: returnedState?.slice(0, 8) }), pending.status = "failed", pending.error = pre2.pendingError, res.writeHead(pre2.statusCode, { "Content-Type": "text/html; charset=utf-8" }), res.end(renderLoginCallbackHtml(pre2)), server2.close();
       return;
     }
     try {
@@ -653,8 +654,8 @@ async function startLogin() {
   setTimeout(() => {
     pending.status === "pending" && (pending.status = "expired", pending.error = "\u767B\u5F55\u8D85\u65F6\uFF085 \u5206\u949F\u672A\u5B8C\u6210\uFF09", server2.close());
   }, LOGIN_TIMEOUT_MS).unref?.();
-  let gatewayBase = getGatewayBase(), redirectUri = encodeURIComponent(`http://127.0.0.1:${port3}${CALLBACK_PATH}`), installHash = desktopInstallIdHash(), osLabel = getStudioOsLabel(), appVersion = encodeURIComponent(getStudioVersion()), authorizeUrl = `${gatewayBase}/oauth/desktop/authorize?client_id=${CLIENT_ID}&redirect_uri=${redirectUri}&code_challenge=${encodeURIComponent(codeChallenge)}&code_challenge_method=S256&state=${encodeURIComponent(state2)}&install_id_hash=${installHash}&device_name=Trans+Studio&os=${osLabel}&app_version=${appVersion}`;
-  return logTaskProgress("TransIntegration", "login-started", { state: state2.slice(0, 8), port: port3 }), { authorize_url: authorizeUrl, state: state2 };
+  let gatewayBase = getGatewayBase(), redirectUri = encodeURIComponent(`http://127.0.0.1:${port3}${CALLBACK_PATH}`), installHash = desktopInstallIdHash(), osLabel = getStudioOsLabel(), appVersion = encodeURIComponent(getStudioVersion()), authorizeUrl = `${gatewayBase}/oauth/desktop/authorize?client_id=${CLIENT_ID}&redirect_uri=${redirectUri}&code_challenge=${encodeURIComponent(codeChallenge)}&code_challenge_method=S256&state=${encodeURIComponent(state2)}&install_id_hash=${installHash}&device_name=Fluxgate+Agent&os=${osLabel}&app_version=${appVersion}`;
+  return logTaskProgress("FluxgateIntegration", "login-started", { state: state2.slice(0, 8), port: port3 }), { authorize_url: authorizeUrl, state: state2 };
 }
 async function exchangeCode(pending, code, server2) {
   try {
@@ -669,12 +670,12 @@ async function exchangeCode(pending, code, server2) {
       }
     });
     if (!result2.ok) {
-      pending.status = "failed", pending.error = `\u4EE4\u724C\u4EA4\u6362\u5931\u8D25\uFF08${result2.status}\uFF09`, logTaskWarn("TransIntegration", "login-exchange-failed", { status: result2.status });
+      pending.status = "failed", pending.error = `\u4EE4\u724C\u4EA4\u6362\u5931\u8D25\uFF08${result2.status}\uFF09`, logTaskWarn("FluxgateIntegration", "login-exchange-failed", { status: result2.status });
       return;
     }
     let data = result2.body?.data || result2.body, accessToken = data?.access_token, refreshToken = data?.refresh_token, accessExpiry = data?.access_expires_at, sessionExpiry = data?.session_expires_at;
     if (!accessToken || !refreshToken) {
-      pending.status = "failed", pending.error = "\u4EE4\u724C\u54CD\u5E94\u683C\u5F0F\u9519\u8BEF", logTaskWarn("TransIntegration", "login-exchange-no-tokens", { body: result2.body });
+      pending.status = "failed", pending.error = "\u4EE4\u724C\u54CD\u5E94\u683C\u5F0F\u9519\u8BEF", logTaskWarn("FluxgateIntegration", "login-exchange-no-tokens", { body: result2.body });
       return;
     }
     _accessToken = {
@@ -692,13 +693,13 @@ async function exchangeCode(pending, code, server2) {
       sessionExpiry: sessionExpiry || new Date(Date.now() + 2160 * 60 * 60 * 1e3).toISOString()
     });
     let me = await fetchMe(accessToken);
-    me && (_account = me), await refreshCatalogAndSync(!0, accessToken), pending.status = "done", notifyTransLoginReady(), logTaskProgress("TransIntegration", "login-complete", {
+    me && (_account = me), await refreshCatalogAndSync(!0, accessToken), pending.status = "done", notifyFluxgateLoginReady(), logTaskProgress("FluxgateIntegration", "login-complete", {
       userId: _account?.id,
       platformTextEnabled: _platformTextEnabled,
       keyIssues: Object.keys(_keyIssues)
     }), startCatalogRefresh();
   } catch (e10) {
-    pending.status = "failed", pending.error = `\u767B\u5F55\u5F02\u5E38\uFF1A${e10.message}`, logTaskError("TransIntegration", "login-exchange-error", { error: e10.message }), server2.close();
+    pending.status = "failed", pending.error = `\u767B\u5F55\u5F02\u5E38\uFF1A${e10.message}`, logTaskError("FluxgateIntegration", "login-exchange-error", { error: e10.message }), server2.close();
   }
 }
 function pollLogin(state2) {
@@ -706,7 +707,7 @@ function pollLogin(state2) {
   return p ? (Date.now() > p.expiresAt && p.status === "pending" && (p.status = "expired"), p.status !== "pending" && setTimeout(() => pendingLogins.delete(state2), 3e4).unref?.(), { status: p.status, error: p.error }) : { status: "expired", error: "\u65E0\u6548\u7684 state \u6216\u5DF2\u8FC7\u671F" };
 }
 async function redeemHandoffCode(code) {
-  logTaskProgress("TransIntegration", "handoff-start", { code: redactToken(code) });
+  logTaskProgress("FluxgateIntegration", "handoff-start", { code: redactToken(code) });
   let result2 = await gatewayFetch("/api/v1/desktop/token", {
     method: "POST",
     body: {
@@ -742,23 +743,23 @@ async function redeemHandoffCode(code) {
     sessionExpiry: sessionExpiry || new Date(Date.now() + 2160 * 60 * 60 * 1e3).toISOString()
   });
   let me = await fetchMe(accessToken);
-  return me && (_account = me), await refreshCatalogAndSync(!0, accessToken), notifyTransLoginReady(), logTaskProgress("TransIntegration", "handoff-complete", {
+  return me && (_account = me), await refreshCatalogAndSync(!0, accessToken), notifyFluxgateLoginReady(), logTaskProgress("FluxgateIntegration", "handoff-complete", {
     userId: _account?.id,
     platformTextEnabled: _platformTextEnabled
   }), startCatalogRefresh(), { ok: !0 };
 }
 async function logout() {
   let token = await getAccessToken();
-  token && gatewayFetch("/api/v1/desktop/revoke", { method: "POST", accessToken: token }).catch((e10) => logTaskWarn("TransIntegration", "revoke-failed", { error: e10.message })), _accessToken = null, _account = null, _overviewCache = null, _catalogVersion = null, _platformTextEnabled = !0, _platformTextRequiresPaid = !0, _purchaseUrl = DEFAULT_PURCHASE_URL, _keyIssues = {}, clearSession(), await disablePlatformConfigs(), _catalogRefreshTimer && (clearInterval(_catalogRefreshTimer), _catalogRefreshTimer = null), logTaskProgress("TransIntegration", "logout-complete", {});
+  token && gatewayFetch("/api/v1/desktop/revoke", { method: "POST", accessToken: token }).catch((e10) => logTaskWarn("FluxgateIntegration", "revoke-failed", { error: e10.message })), _accessToken = null, _account = null, _overviewCache = null, _catalogVersion = null, _platformTextEnabled = !0, _platformTextRequiresPaid = !0, _purchaseUrl = DEFAULT_PURCHASE_URL, _keyIssues = {}, clearSession(), await disablePlatformConfigs(), _catalogRefreshTimer && (clearInterval(_catalogRefreshTimer), _catalogRefreshTimer = null), logTaskProgress("FluxgateIntegration", "logout-complete", {});
 }
 function startCatalogRefresh() {
   _catalogRefreshTimer || (_catalogRefreshTimer = setInterval(() => {
     refreshCatalogAndSync(!1).catch((e10) => {
-      logTaskWarn("TransIntegration", "catalog-refresh-error", { error: e10.message });
+      logTaskWarn("FluxgateIntegration", "catalog-refresh-error", { error: e10.message });
     });
   }, CATALOG_REFRESH_INTERVAL_MS), _catalogRefreshTimer.unref?.());
 }
-function getTransStatus() {
+function getFluxgateStatus() {
   let loggedIn = !!_account;
   return {
     enabled: !0,
@@ -796,12 +797,12 @@ function isPlatformTextEnabled() {
 function getStudioKey(kind = "studio") {
   return loadClientKeys()[kind] ?? null;
 }
-function onTransLoginReady(listener) {
+function onFluxgateLoginReady(listener) {
   return _loginReadyListeners.add(listener), () => {
     _loginReadyListeners.delete(listener);
   };
 }
-function notifyTransLoginReady() {
+function notifyFluxgateLoginReady() {
   for (let listener of _loginReadyListeners)
     try {
       listener();
@@ -811,27 +812,27 @@ function notifyTransLoginReady() {
 async function tryRestoreSession() {
   let handoffCode = hostSecret("FLUXGATE_STUDIO_HANDOFF_CODE")?.trim();
   if (handoffCode) {
-    logTaskProgress("TransIntegration", "handoff-env", { code: redactToken(handoffCode) });
+    logTaskProgress("FluxgateIntegration", "handoff-env", { code: redactToken(handoffCode) });
     let result2 = await redeemHandoffCode(handoffCode);
     if (result2.ok) {
-      logTaskProgress("TransIntegration", "handoff-env-ok", {});
+      logTaskProgress("FluxgateIntegration", "handoff-env-ok", {});
       return;
     }
-    logTaskWarn("TransIntegration", "handoff-env-failed", { error: result2.error });
+    logTaskWarn("FluxgateIntegration", "handoff-env-failed", { error: result2.error });
   }
   if (!loadSession()) {
-    logTaskProgress("TransIntegration", "restore-no-session", {}), await disablePlatformConfigs();
+    logTaskProgress("FluxgateIntegration", "restore-no-session", {}), await disablePlatformConfigs();
     return;
   }
-  if (logTaskProgress("TransIntegration", "restore-start", {}), !await refreshAccessToken()) {
-    logTaskProgress("TransIntegration", "restore-refresh-failed", {}), await disablePlatformConfigs();
+  if (logTaskProgress("FluxgateIntegration", "restore-start", {}), !await refreshAccessToken()) {
+    logTaskProgress("FluxgateIntegration", "restore-refresh-failed", {}), await disablePlatformConfigs();
     return;
   }
   if (_accessToken) {
     let me = await fetchMe(_accessToken.token);
     me && (_account = me);
   }
-  _accessToken && (await refreshCatalogAndSync(!0, _accessToken.token), startCatalogRefresh()), logTaskProgress("TransIntegration", "restore-complete", { userId: _account?.id });
+  _accessToken && (await refreshCatalogAndSync(!0, _accessToken.token), startCatalogRefresh()), logTaskProgress("FluxgateIntegration", "restore-complete", { userId: _account?.id });
 }
 let DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, CLIENT_ID, CALLBACK_PATH, LOGIN_TIMEOUT_MS, CATALOG_REFRESH_INTERVAL_MS, KEY_SESSION, KEY_CLIENT_KEYS, KEY_STUDIO_KEY, KEY_SUPPORT_CACHE, VALID_TEXT_CLIENT_KINDS, _clientKeysMem, _accessToken, _account, _refreshPromise, _catalogVersion, _catalogRefreshTimer, _platformTextEnabled, _platformTextRequiresPaid, _purchaseUrl, _keyIssues, _keyEnsureInflight, _catalogSyncInflight, _recoverKeyInflight, _overviewCache, OVERVIEW_CACHE_TTL_MS, _supportCache, SUPPORT_CACHE_TTL_MS, pendingLogins, _loginReadyListeners;
 
@@ -846,7 +847,7 @@ let DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, CLIENT_ID, CALLBACK_PATH, LOGIN_TIMEO
 
 
 
-    DEFAULT_GATEWAY = FLUXGATE_SITE_ORIGIN, DEFAULT_PURCHASE_URL = FLUXGATE_PURCHASE_URL, CLIENT_ID = "trans-studio", CALLBACK_PATH = "/callback", LOGIN_TIMEOUT_MS = 300 * 1e3, CATALOG_REFRESH_INTERVAL_MS = 3600 * 1e3, KEY_SESSION = "trans:session", KEY_CLIENT_KEYS = "trans:client_keys", KEY_STUDIO_KEY = "trans:studio_key", KEY_SUPPORT_CACHE = "trans:support_cache", VALID_TEXT_CLIENT_KINDS = /* @__PURE__ */ new Set(["studio_claude", "studio_openai"]);
+    DEFAULT_GATEWAY = FLUXGATE_SITE_ORIGIN, DEFAULT_PURCHASE_URL = FLUXGATE_PURCHASE_URL, CLIENT_ID = "fluxgate-agent", CALLBACK_PATH = "/callback", LOGIN_TIMEOUT_MS = 300 * 1e3, CATALOG_REFRESH_INTERVAL_MS = 3600 * 1e3, KEY_SESSION = "fluxgate:session", KEY_CLIENT_KEYS = "fluxgate:client_keys", KEY_STUDIO_KEY = "fluxgate:studio_key", KEY_SUPPORT_CACHE = "fluxgate:support_cache", VALID_TEXT_CLIENT_KINDS = /* @__PURE__ */ new Set(["studio_claude", "studio_openai"]);
     _clientKeysMem = null;
     _accessToken = null, _account = null, _refreshPromise = null, _catalogVersion = null, _catalogRefreshTimer = null, _platformTextEnabled = !0, _platformTextRequiresPaid = !0, _purchaseUrl = DEFAULT_PURCHASE_URL, _keyIssues = {};
     _keyEnsureInflight = /* @__PURE__ */ new Map();
@@ -857,4 +858,4 @@ let DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, CLIENT_ID, CALLBACK_PATH, LOGIN_TIMEO
     pendingLogins = /* @__PURE__ */ new Map();
     _loginReadyListeners = /* @__PURE__ */ new Set();
 
-export { CALLBACK_PATH, CATALOG_REFRESH_INTERVAL_MS, CLIENT_ID, DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, KEY_CLIENT_KEYS, KEY_SESSION, KEY_STUDIO_KEY, KEY_SUPPORT_CACHE, LOGIN_TIMEOUT_MS, OVERVIEW_CACHE_TTL_MS, SUPPORT_CACHE_TTL_MS, VALID_TEXT_CLIENT_KINDS, _accessToken, _account, _catalogRefreshTimer, _catalogSyncInflight, _catalogVersion, _clientKeysMem, _keyEnsureInflight, _keyIssues, _loginReadyListeners, _overviewCache, _platformTextEnabled, _platformTextRequiresPaid, _purchaseUrl, _recoverKeyInflight, _refreshPromise, _supportCache, buildCodeChallenge, cancelPendingLogins, clearSession, computeRequiredClientKinds, decryptValue, deleteSetting, desktopBillingFallback, desktopInstallIdHash, disablePlatformConfigs, encryptValue, ensureClientKey, ensureClientKeyInternal, escapeCallbackHtml, exchangeCode, fetchCatalog, fetchDesktopAuthed, fetchDesktopSubscriptions, fetchDesktopUsageLogs, fetchDesktopUsageModels, fetchDesktopUsageSummary, fetchDesktopUsageTrend, fetchMe, fetchOverview, fetchSupport, gatewayFetch, getAccessToken, getGatewayBase, getSecretKey, getStudioKey, getTransStatus, isLocalGatewayAllowed, isLoggedIn, isPlatformTextEnabled, loadClientKeys, loadSession, logout, markPlatformTextDisabledByGateway, normalizeSupportContacts, notifyTransLoginReady, onTransLoginReady, parsePriceNumber, parseRetryAfterMs, pendingLogins, pollLogin, probeGatewayReachable, readSetting, redactToken, redeemHandoffCode, reensurePlatformKeyOn401, refreshAccessToken, refreshCatalogAndSync, renderLoginCallbackHtml, resolveLoginCallbackOutcome, saveClientKeys, saveSession, startCatalogRefresh, startLogin, syncPlatformConfigs, triggerCatalogRefreshOnModelDenied, tryRestoreSession, writeSetting };
+export { CALLBACK_PATH, CATALOG_REFRESH_INTERVAL_MS, CLIENT_ID, DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, KEY_CLIENT_KEYS, KEY_SESSION, KEY_STUDIO_KEY, KEY_SUPPORT_CACHE, LOGIN_TIMEOUT_MS, OVERVIEW_CACHE_TTL_MS, SUPPORT_CACHE_TTL_MS, VALID_TEXT_CLIENT_KINDS, _accessToken, _account, _catalogRefreshTimer, _catalogSyncInflight, _catalogVersion, _clientKeysMem, _keyEnsureInflight, _keyIssues, _loginReadyListeners, _overviewCache, _platformTextEnabled, _platformTextRequiresPaid, _purchaseUrl, _recoverKeyInflight, _refreshPromise, _supportCache, buildCodeChallenge, cancelPendingLogins, clearSession, computeRequiredClientKinds, decryptValue, deleteSetting, desktopBillingFallback, desktopInstallIdHash, disablePlatformConfigs, encryptValue, ensureClientKey, ensureClientKeyInternal, escapeCallbackHtml, exchangeCode, fetchCatalog, fetchDesktopAuthed, fetchDesktopSubscriptions, fetchDesktopUsageLogs, fetchDesktopUsageModels, fetchDesktopUsageSummary, fetchDesktopUsageTrend, fetchMe, fetchOverview, fetchSupport, gatewayFetch, getAccessToken, getGatewayBase, getSecretKey, getStudioKey, getFluxgateStatus, isLocalGatewayAllowed, isLoggedIn, isPlatformTextEnabled, loadClientKeys, loadSession, logout, markPlatformTextDisabledByGateway, normalizeSupportContacts, notifyFluxgateLoginReady, onFluxgateLoginReady, parsePriceNumber, parseRetryAfterMs, pendingLogins, pollLogin, probeGatewayReachable, readSetting, redactToken, redeemHandoffCode, reensurePlatformKeyOn401, refreshAccessToken, refreshCatalogAndSync, renderLoginCallbackHtml, resolveLoginCallbackOutcome, saveClientKeys, saveSession, startCatalogRefresh, startLogin, syncPlatformConfigs, triggerCatalogRefreshOnModelDenied, tryRestoreSession, writeSetting };

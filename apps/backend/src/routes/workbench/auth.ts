@@ -33,7 +33,7 @@ function publicLoginState(s) {
 function authRoutes(deps) {
   let app36 = new Hono2(), currentMode = (accountId) => {
     let v10 = deps.service().getSettings(accountId).machine["auth.mode"];
-    return isAuthMode(v10) ? v10 : "trans";
+    return isAuthMode(v10) ? v10 : "fluxgate";
   }, runningSessions = (accountId) => deps.service().listSessions(accountId, { archived: !1 }).filter((s) => s.live.engineAlive || BUSY_STATES2.includes(s.live.state)).map((s) => ({ sessionId: s.id, title: s.title, authMode: s.authMode, state: s.live.state, engineAlive: s.live.engineAlive }));
   app36.get("/overview", async (c10) => {
     try {
@@ -69,7 +69,7 @@ function authRoutes(deps) {
     } catch (err) {
       return errorResponse(c10, err);
     }
-  }), app36.post("/trans/connect", async (c10) => {
+  }), app36.post("/fluxgate/connect", async (c10) => {
     try {
       return await readBody(c10, []), c10.json({ ok: !0, data: await deps.auth().connectTrans() });
     } catch (err) {
@@ -164,7 +164,7 @@ function authRoutes(deps) {
   return app36.get("/migration", (c10) => {
     try {
       let { migrator, from, to: to2 } = migrationPair();
-      return to2.startsWith("trans:") ? c10.json({ ok: !0, data: migrator.plan(from, to2) }) : c10.json({ ok: !0, data: { from, to: to2, prompt: !1, reason: "not_signed_in" } });
+      return to2.startsWith("fluxgate:") ? c10.json({ ok: !0, data: migrator.plan(from, to2) }) : c10.json({ ok: !0, data: { from, to: to2, prompt: !1, reason: "not_signed_in" } });
     } catch (err) {
       return errorResponse(c10, err);
     }

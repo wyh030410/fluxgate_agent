@@ -291,7 +291,7 @@ let READ_TOOLS2, EDIT_TOOLS5, FAKE_PLAN_TEXT, ALWAYS_ASK_TOOLS, demoScript, Fake
       }
       needsPermission(name40, input2) {
         if (ALWAYS_ASK_TOOLS.has(name40)) return "ask";
-        if (name40.startsWith("mcp__trans_collab__") || this.allowRules.some((rule) => ruleMatches2(rule, name40, primaryInput(name40, input2)))) return "allow";
+        if (name40.startsWith("mcp__fluxgate_collab__") || this.allowRules.some((rule) => ruleMatches2(rule, name40, primaryInput(name40, input2)))) return "allow";
         switch (this.permissionMode) {
           case "bypassPermissions":
             return "allow";

@@ -19,7 +19,7 @@ function parseClientMessage(text9) {
 }
 let TERMINAL_WS_PATH, TERMINAL_WS_PROTOCOL, TERMINAL_TICKET_PATTERN, TERMINAL_CLOSE_CODES;
 
-    TERMINAL_WS_PATH = "/api/v1/workbench/terminal/socket", TERMINAL_WS_PROTOCOL = "trans-terminal.v1", TERMINAL_TICKET_PATTERN = /^[A-Za-z0-9_-]{43}$/, TERMINAL_CLOSE_CODES = {
+    TERMINAL_WS_PATH = "/api/v1/workbench/terminal/socket", TERMINAL_WS_PROTOCOL = "fluxgate-terminal.v1", TERMINAL_TICKET_PATTERN = /^[A-Za-z0-9_-]{43}$/, TERMINAL_CLOSE_CODES = {
       normal: 1e3,
       goingAway: 1001,
       protocolError: 1002,

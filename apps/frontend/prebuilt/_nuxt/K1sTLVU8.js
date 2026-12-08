@@ -1,0 +1,1 @@
+import{d as s,A as t,B as r,ag as d,T as n}from"./qfC2JFMx.js";const l=s({name:"WbKbd",inheritAttrs:!1,__name:"WbKbd",props:{variant:{default:"default"},size:{default:"sm"}},setup(e){return(a,o)=>(t(),r("kbd",d({class:["wb-kbd",[`wb-kbd--${e.variant}`,e.size==="xs"&&"wb-kbd--size-xs"]],"data-slot":"kbd"},a.$attrs),[n(a.$slots,"default")],16))}});export{l as _};

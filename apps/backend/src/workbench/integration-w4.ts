@@ -240,7 +240,7 @@ async function thinkingEnvFor(check3, record4, log2) {
 function skillsPluginDir(root2, accountId, projectId, entries, log2) {
   if (entries.length === 0) return null;
   let dir = path90.join(root2, createHash29("sha256").update(`${accountId}\0${projectId ?? ""}`).digest("hex").slice(0, 24)), staging = `${dir}.tmp-${process.pid}-${Date.now()}`;
-  fs73.rmSync(staging, { recursive: !0, force: !0 }), fs73.mkdirSync(path90.join(staging, ".claude-plugin"), { recursive: !0 }), fs73.writeFileSync(path90.join(staging, ".claude-plugin", "plugin.json"), JSON.stringify({ name: "trans-skills", version: "1.0.0", description: "Skills and agents imported into the Trans workbench" }, null, 2));
+  fs73.rmSync(staging, { recursive: !0, force: !0 }), fs73.mkdirSync(path90.join(staging, ".claude-plugin"), { recursive: !0 }), fs73.writeFileSync(path90.join(staging, ".claude-plugin", "plugin.json"), JSON.stringify({ name: "fluxgate-skills", version: "1.0.0", description: "Skills and agents imported into the Trans workbench" }, null, 2));
   let count4 = 0;
   for (let e10 of entries) {
     let name40 = path90.basename(e10.filePath).replace(/\.md$/i, "");

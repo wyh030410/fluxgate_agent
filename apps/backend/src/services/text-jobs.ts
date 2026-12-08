@@ -337,7 +337,7 @@ function createTextJob(dramaId, body6, extra = {}) {
       throw new StudioServiceError({
         status: 401,
         reason: "AUTH_REQUIRED",
-        message: "\u8BF7\u5148\u767B\u5F55 Trans AI \u8D26\u53F7\u540E\u518D\u4F7F\u7528\u6587\u672C\u5904\u7406\u529F\u80FD\u3002"
+        message: "\u8BF7\u5148\u767B\u5F55 Fluxgate Agent \u8D26\u53F7\u540E\u518D\u4F7F\u7528\u6587\u672C\u5904\u7406\u529F\u80FD\u3002"
       });
     if (!isPlatformTextEnabled())
       throw new StudioServiceError({

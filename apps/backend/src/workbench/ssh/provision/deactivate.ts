@@ -66,7 +66,7 @@ function buildDeactivateMachinePlan(input2) {
     }),
     cloudControl: {
       supported: !1,
-      grayReason: "trans_cloud_not_configured"
+      grayReason: "fluxgate_cloud_not_configured"
     }
   };
 }

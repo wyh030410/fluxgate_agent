@@ -206,7 +206,7 @@ function writeJsonAtomic(fs19, file, value) {
   fs19.renameSync(tmp, file);
 }
 function newClearRequest(o) {
-  return { v: 1, kind: "trans-workbench-clear", id: (0, import_node_crypto10.randomUUID)(), requestedAt: (/* @__PURE__ */ new Date()).toISOString(), ...o };
+  return { v: 1, kind: "fluxgate-workbench-clear", id: (0, import_node_crypto10.randomUUID)(), requestedAt: (/* @__PURE__ */ new Date()).toISOString(), ...o };
 }
 function writeClearRequest(userDataDir2, request3, fs19 = nodeFs2) {
   writeJsonAtomic(fs19, import_node_path13.default.join(userDataDir2, CLEAR_REQUEST_FILE), request3);
@@ -220,11 +220,11 @@ function readClearRequest(userDataDir2, fs19 = nodeFs2) {
     return null;
   }
   const r = raw;
-  if (!r || r.v !== 1 || r.kind !== "trans-workbench-clear" || typeof r.id !== "string" || !UUID_RE2.test(r.id)) return null;
+  if (!r || r.v !== 1 || r.kind !== "fluxgate-workbench-clear" || typeof r.id !== "string" || !UUID_RE2.test(r.id)) return null;
   if (typeof r.dataDir !== "string" || !import_node_path13.default.isAbsolute(r.dataDir)) return null;
   return {
     v: 1,
-    kind: "trans-workbench-clear",
+    kind: "fluxgate-workbench-clear",
     id: r.id,
     requestedAt: String(r.requestedAt ?? ""),
     dataDir: r.dataDir,

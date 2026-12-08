@@ -63,7 +63,7 @@ function createCollab(opts) {
       startedBySessionId: req2.parentSession.id,
       // A collaborator / worker never leads its own collaboration: without this the account
       // default (enabled once the user turned collab on anywhere) would give the child the
-      // trans_collab tools and the collab-mode prompt, so it could consult / dispatch again.
+      // fluxgate_collab tools and the collab-mode prompt, so it could consult / dispatch again.
       collabConfig: { enabled: !1 },
       rememberMode: !1
     };

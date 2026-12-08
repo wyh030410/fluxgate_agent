@@ -116,7 +116,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
-public static class TransWbProcSnap {
+public static class FluxgateWbProcSnap {
   [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
   struct PROCESSENTRY32W { public uint dwSize; public uint cntUsage; public uint th32ProcessID; public IntPtr th32DefaultHeapID; public uint th32ModuleID; public uint cntThreads; public uint th32ParentProcessID; public int pcPriClassBase; public uint dwFlags; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string szExeFile; }
   [StructLayout(LayoutKind.Sequential)]
@@ -227,9 +227,9 @@ while ($true) {
   $out = '[]';
   try {
     if ($parts.Length -ge 3 -and $parts[1] -eq 'tree') {
-      if ($mode -eq 'toolhelp') { $out = [TransWbProcSnap]::Tree($parts[2]); } else { $out = Get-CimTree $parts[2]; };
+      if ($mode -eq 'toolhelp') { $out = [FluxgateWbProcSnap]::Tree($parts[2]); } else { $out = Get-CimTree $parts[2]; };
     } elseif ($parts.Length -ge 3 -and $parts[1] -eq 'kill') {
-      if ($mode -eq 'toolhelp') { $out = [TransWbProcSnap]::Kill($parts[2]); } else { $out = 'ERR'; };
+      if ($mode -eq 'toolhelp') { $out = [FluxgateWbProcSnap]::Kill($parts[2]); } else { $out = 'ERR'; };
     };
   } catch { $out = 'ERR'; };
   [Console]::Out.WriteLine($parts[0] + ' ' + $out);

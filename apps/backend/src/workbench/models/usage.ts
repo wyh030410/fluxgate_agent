@@ -12,17 +12,17 @@ function createAccountUsageReader(options4) {
   return async (request) => {
     let context2 = { ...request }, clock = options4.now ?? Date.now, now5 = clock(), empty = {
       ...context2,
-      source: context2.authMode === "trans" ? "trans_platform" : context2.authMode === "official" ? "official_unavailable" : "api_key_unavailable",
+      source: context2.authMode === "fluxgate" ? "fluxgate_platform" : context2.authMode === "official" ? "official_unavailable" : "api_key_unavailable",
       status: "unavailable",
       asOf: null,
       checkedAt: new Date(now5).toISOString(),
       balance: null,
       usage: null
     };
-    if (context2.authMode !== "trans") return empty;
+    if (context2.authMode !== "fluxgate") return empty;
     let raw2;
     try {
-      raw2 = await options4.transUsage({ ...context2 });
+      raw2 = await options4.fluxgateUsage({ ...context2 });
     } catch {
       return { ...empty, status: "error", checkedAt: new Date(clock()).toISOString() };
     }

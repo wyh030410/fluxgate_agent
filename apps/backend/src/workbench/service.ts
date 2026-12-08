@@ -2186,7 +2186,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, DOMAIN_
        * stay in the old account's config dirs: the caller (W1-AUTH) copies them using the returned list.
        */
       async migrateAccount(from, to2) {
-        if (!isAccountId(from) || !isAccountId(to2) || !from.startsWith("local:") || !to2.startsWith("trans:"))
+        if (!isAccountId(from) || !isAccountId(to2) || !from.startsWith("local:") || !to2.startsWith("fluxgate:"))
           throw new WorkbenchError("FORBIDDEN", "only a local account can be moved to a Trans account", { hint: "migration_direction" });
         let sessions = this.store.listSessions(from, { limit: 2e3 }).map((s) => ({ sessionId: s.id, authMode: s.authMode, engineSessionId: s.engineSessionId }));
         return await this.releaseAccount(from), { counts: this.store.reassignAccount(from, to2), sessions };

@@ -1,6 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { sign as cryptoSign, verify as cryptoVerify } from "node:crypto";
+import { z as external_exports } from "zod";
 function parseCatalogVersion(v10) {
   if (typeof v10 != "string") return null;
   let m = VERSION_RE.exec(v10);

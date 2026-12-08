@@ -1,0 +1,1 @@
+import{d as o,u as t,o as s,K as a,A as n,B as c}from"./qfC2JFMx.js";const r={class:"account-route-shim","aria-hidden":"true"},p=o({__name:"account",setup(u){const e=t();return s(()=>{a("usage"),e.replace("/")}),(i,_)=>(n(),c("div",r))}});export{p as default};

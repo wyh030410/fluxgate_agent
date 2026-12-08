@@ -19,7 +19,7 @@ function isThinkingCapability(v10) {
   return record3(v10) ? v10.kind === "unknown" || v10.kind === "unsupported" ? !0 : v10.kind !== "fixed" && v10.kind !== "adaptive" || typeof v10.canDisable != "boolean" || typeof v10.requiresNewSession != "boolean" ? !1 : v10.kind === "adaptive" || Number.isSafeInteger(v10.minBudget) && Number.isSafeInteger(v10.maxBudget) && v10.minBudget > 0 && v10.maxBudget >= v10.minBudget : !1;
 }
 function isCapabilityReview(v10) {
-  return record3(v10) ? text8(v10.modelId) && typeof v10.authMode == "string" && ["trans", "official", "anthropic_key"].includes(v10.authMode) && text8(v10.runnerKind) && typeof v10.source == "string" && ["gateway_directory", "verification"].includes(v10.source) && text8(v10.revision) && text8(v10.evidence) && date5(v10.reviewedAt) && date5(v10.expiresAt) && Date.parse(v10.expiresAt) > Date.parse(v10.reviewedAt) && flag(v10.vision) && flag(v10.pdf) && flag(v10.auto) && isThinkingCapability(v10.thinking) && Array.isArray(v10.efforts) && v10.efforts.every((e10) => EFFORT_LEVELS.includes(e10)) : !1;
+  return record3(v10) ? text8(v10.modelId) && typeof v10.authMode == "string" && ["fluxgate", "official", "anthropic_key"].includes(v10.authMode) && text8(v10.runnerKind) && typeof v10.source == "string" && ["gateway_directory", "verification"].includes(v10.source) && text8(v10.revision) && text8(v10.evidence) && date5(v10.reviewedAt) && date5(v10.expiresAt) && Date.parse(v10.expiresAt) > Date.parse(v10.reviewedAt) && flag(v10.vision) && flag(v10.pdf) && flag(v10.auto) && isThinkingCapability(v10.thinking) && Array.isArray(v10.efforts) && v10.efforts.every((e10) => EFFORT_LEVELS.includes(e10)) : !1;
 }
 function intersect2(flag2, runner) {
   return runner ? flag2 : !1;

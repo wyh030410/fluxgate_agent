@@ -87,7 +87,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         return this.sdkPromise ??= (this.opts.loadSdk ?? (() => Promise.resolve().then(() => (init_sdk(), sdk_exports))))();
       }
       capabilities() {
-        let autoReasons = localAutoModeAvailability({ model: null, authMode: "trans" }).reasons;
+        let autoReasons = localAutoModeAvailability({ model: null, authMode: "fluxgate" }).reasons;
         return {
           kind: this.kind,
           permissionModes: ["default", "acceptEdits", "plan", "auto", "bypassPermissions"],
@@ -339,24 +339,24 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       /**
        * S-38 (lead decision): Claude Code reads its managed settings (C:\Program Files\ClaudeCode,
        * HKLM / HKCU Software\Policies\ClaudeCode) above everything we pass. When they move the model
-       * endpoint or bring a credential, a `trans` engine does not start (ENGINE_SETTINGS_OVERRIDDEN,
+       * endpoint or bring a credential, a `fluxgate` engine does not start (ENGINE_SETTINGS_OVERRIDDEN,
        * fail closed, also when the check itself fails); the other sign-in modes only log it (their
-       * traffic carries no Trans key: anthropic_key goes through the local key proxy, official is the
+       * traffic carries no Fluxgate key: anthropic_key goes through the local key proxy, official is the
        * user's own sign-in).
        */
       async checkManagedSettings() {
         let inspect = this.opts.managedSettings === void 0 ? managedSettingsInspector() : this.opts.managedSettings;
         if (!inspect) return;
-        let trans = this.spec.auth.mode === "trans", report;
+        let fluxgate = this.spec.auth.mode === "fluxgate", report;
         try {
           report = await inspect();
         } catch (err) {
-          if (this.log(`managed settings check failed: ${String(err?.message ?? err).slice(0, 200)}`), trans) throw new WorkbenchError("ENGINE_SETTINGS_OVERRIDDEN", "Claude Code managed settings could not be checked", { hint: "managed_settings_unchecked", detail: "check failed" });
+          if (this.log(`managed settings check failed: ${String(err?.message ?? err).slice(0, 200)}`), fluxgate) throw new WorkbenchError("ENGINE_SETTINGS_OVERRIDDEN", "Claude Code managed settings could not be checked", { hint: "managed_settings_unchecked", detail: "check failed" });
           return;
         }
         if (report.overrides.length === 0) return;
         let detail = describeOverrides(report);
-        if (this.log(`Claude Code managed settings change the model endpoint or credential (${this.spec.auth.mode}): ${detail}`), trans) throw new WorkbenchError("ENGINE_SETTINGS_OVERRIDDEN", "Claude Code managed settings on this computer change the model endpoint or credentials", { hint: "managed_settings_override", detail });
+        if (this.log(`Claude Code managed settings change the model endpoint or credential (${this.spec.auth.mode}): ${detail}`), fluxgate) throw new WorkbenchError("ENGINE_SETTINGS_OVERRIDDEN", "Claude Code managed settings on this computer change the model endpoint or credentials", { hint: "managed_settings_override", detail });
       }
       engineReadable = null;
       /** The guard / automation / role policy part of the PreToolUse hook applies (unchanged since 0.6.1). */
@@ -378,7 +378,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         if (lease)
           return this.log(`write lease: deny ${input2.tool_name}`), { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: lease.reason } };
         if (!this.guardActive()) return {};
-        if (this.spec.confirmOrchestratorStart && input2.tool_name === "mcp__trans_sessions__start_session")
+        if (this.spec.confirmOrchestratorStart && input2.tool_name === "mcp__fluxgate_sessions__start_session")
           return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "Confirm collaborating session start" } };
         if (this.spec.automation && !automationToolAllowed(input2.tool_name))
           return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "Automation repair allows file tools only; command execution and push are disabled." } };

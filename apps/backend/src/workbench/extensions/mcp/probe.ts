@@ -394,7 +394,7 @@ let MCP_PROTOCOL_VERSION, CLIENT_INFO, LOG_TAIL, MAX_TOOLS, MAX_TOOL_PAGES, AUTH
 
 
 
-    MCP_PROTOCOL_VERSION = "2025-06-18", CLIENT_INFO = { name: "trans-workbench-mcp-check", version: "1.0.0" }, LOG_TAIL = 16 * 1024, MAX_TOOLS = 500, MAX_TOOL_PAGES = 20, AUTH_RE = /\b(unauthori[sz]ed|forbidden|authenticat\w*|invalid (api )?key|api key|access denied|401|403)\b/i, ProbeFailure = class extends Error {
+    MCP_PROTOCOL_VERSION = "2025-06-18", CLIENT_INFO = { name: "fluxgate-workbench-mcp-check", version: "1.0.0" }, LOG_TAIL = 16 * 1024, MAX_TOOLS = 500, MAX_TOOL_PAGES = 20, AUTH_RE = /\b(unauthori[sz]ed|forbidden|authenticat\w*|invalid (api )?key|api key|access denied|401|403)\b/i, ProbeFailure = class extends Error {
       constructor(kind, message, detail = null) {
         super(message);
         this.kind = kind;

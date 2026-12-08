@@ -100,7 +100,7 @@ function sshRemoteRoutes(deps) {
   }), app36.post("/ssh/remote/hosts/:id/skills/sync", async (c10) => {
     try {
       let b = await body5(c10), approved = Array.isArray(b.approved) ? b.approved.filter((x2) => !!x2 && typeof x2.name == "string" && typeof x2.sha256 == "string") : [];
-      return ok3(c10, await remote2().syncSkills(acc(), c10.req.param("id"), b.authMode === "anthropic_key" ? "anthropic_key" : "trans", approved));
+      return ok3(c10, await remote2().syncSkills(acc(), c10.req.param("id"), b.authMode === "anthropic_key" ? "anthropic_key" : "fluxgate", approved));
     } catch (e10) {
       return fail9(c10, e10);
     }

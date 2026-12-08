@@ -33,7 +33,7 @@ let AutomationError, CONSOLE_MAX, WORLD_NAME, HELPERS, SNAPSHOT_SCRIPT, TARGET_S
         this.code = code;
       }
       code;
-    }, CONSOLE_MAX = 500, WORLD_NAME = "trans-preview-tools", HELPERS = String.raw`
+    }, CONSOLE_MAX = 500, WORLD_NAME = "fluxgate-preview-tools", HELPERS = String.raw`
 const T = globalThis.__transPreview || (globalThis.__transPreview = { refs: new Map(), n: 0 });
 const clip = (s, n) => { s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 const visible = (el) => {

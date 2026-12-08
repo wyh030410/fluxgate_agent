@@ -32,6 +32,6 @@ function openSecret(sealed, key, aad) {
 }
 let SEAL_VERSION, HKDF_SALT;
 
-    SEAL_VERSION = "wb1", HKDF_SALT = "trans-workbench-credentials";
+    SEAL_VERSION = "wb1", HKDF_SALT = "fluxgate-workbench-credentials";
 
 export { HKDF_SALT, SEAL_VERSION, derivePurposeKey, envSecretKeyProvider, openSecret, sealSecret };

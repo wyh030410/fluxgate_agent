@@ -20,7 +20,7 @@ function parseWslFacts(stdout) {
 }
 function wslConfigDir(home, accountId, mode) {
   if (!/^[a-z_]+$/.test(mode)) throw new WorkbenchError("INTERNAL", "invalid sign-in mode");
-  return `${home.replace(/\/+$/, "")}/.trans/claude-config/${accountId.replace(/[^A-Za-z0-9_-]/g, "-")}/${mode}`;
+  return `${home.replace(/\/+$/, "")}/.fluxgate/claude-config/${accountId.replace(/[^A-Za-z0-9_-]/g, "-")}/${mode}`;
 }
 function configReadScript(relDir) {
   if (relDir.startsWith("/") || relDir.split("/").includes("..")) throw new WorkbenchError("INTERNAL", "config folder must be relative to the Linux home");
@@ -29,7 +29,7 @@ echo FLUXGATE_READY
 umask 077
 d="$HOME"/${shQuote(relDir)}
 mkdir -p "$d" 2>/dev/null || { echo FLUXGATE_ERR=SERVER_NOT_RUNNABLE; exit 3; }
-chmod 700 "$HOME/.trans" "$HOME/.trans/claude-config" "$(dirname "$d")" "$d" 2>/dev/null
+chmod 700 "$HOME/.fluxgate" "$HOME/.fluxgate/claude-config" "$(dirname "$d")" "$d" 2>/dev/null
 for f in ${CONFIG_FILES.join(" ")}; do
   if [ -f "$d/$f" ]; then echo "FLUXGATE_FILE $f $(base64 < "$d/$f" | tr -d '\\n')"; fi
 done
@@ -61,7 +61,7 @@ command -v kill >/dev/null 2>&1 && echo "FLUXGATE_WSL kill=1"
 echo FLUXGATE_WSL_END
 `, IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
     CONFIG_FILES = ["settings.json", "settings.local.json", ".claude.json", "config.json"];
-    WRITE_FILE_SCRIPT = 'cd "$HOME" || exit 3; umask 077; cat > "$1.trans-new" && mv -f "$1.trans-new" "$1"', MOVE_FILE_SCRIPT = 'cd "$HOME" || exit 3; mv -f "$1" "$2"';
+    WRITE_FILE_SCRIPT = 'cd "$HOME" || exit 3; umask 077; cat > "$1.fluxgate-new" && mv -f "$1.fluxgate-new" "$1"', MOVE_FILE_SCRIPT = 'cd "$HOME" || exit 3; mv -f "$1" "$2"';
     WslPreparer = class {
       opts;
       ready = /* @__PURE__ */ new Map();

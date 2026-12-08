@@ -21,7 +21,7 @@ if [ -f "$dir/claude" ]; then echo "FLUXGATE_SUM=$(sum "$dir/claude")"; else ech
 `;
 }
 function lockScript(version4) {
-  return `${header("lock")}base="$HOME/.trans/remote/engine"
+  return `${header("lock")}base="$HOME/.fluxgate/remote/engine"
 mkdir -p "$base" 2>/dev/null || { echo FLUXGATE_ERR=SERVER_NOT_RUNNABLE; exit 3; }
 lock="$base/.lock-${version4}"
 find "$lock" -maxdepth 0 -mmin +15 -exec rmdir {} \\; 2>/dev/null
@@ -29,7 +29,7 @@ if mkdir "$lock" 2>/dev/null; then echo FLUXGATE_LOCK_OK; else echo FLUXGATE_LOC
 `;
 }
 function unlockScript(version4) {
-  return `${header("unlock")}rmdir "$HOME/.trans/remote/engine/.lock-${version4}" 2>/dev/null
+  return `${header("unlock")}rmdir "$HOME/.fluxgate/remote/engine/.lock-${version4}" 2>/dev/null
 echo FLUXGATE_UNLOCKED
 `;
 }
@@ -69,7 +69,7 @@ echo FLUXGATE_INSTALLED
 `;
 }
 function uploadReceiveCommand(version4) {
-  return `/bin/sh -c 'echo FLUXGATE_READY; umask 077; mkdir -p "$HOME/.trans/remote/engine/${version4}" && exec cat > "$HOME/.trans/remote/engine/${version4}/.upload.tmp"'`;
+  return `/bin/sh -c 'echo FLUXGATE_READY; umask 077; mkdir -p "$HOME/.fluxgate/remote/engine/${version4}" && exec cat > "$HOME/.fluxgate/remote/engine/${version4}/.upload.tmp"'`;
 }
 function uploadFinishScript(dir, expected) {
   return `${header("upload_finish")}dir=${shPath(dir)}
@@ -287,12 +287,12 @@ ${res.stdout}`;
         let res = await this.run(verifyScript(dir), { timeoutMs: this.o.verifyTimeoutMs }), check3 = remoteCheckCommand(version4);
         if (res.timedOut || res.exitCode === null) {
           let f = this.fail("CLI_UNRESPONSIVE", "the engine did not answer --version in time", res, { seconds: Math.round(this.o.verifyTimeoutMs / 1e3) });
-          throw f.commands = [{ label: "remote_check", command: check3 }, { label: "remote_log", command: "ls -la ~/.trans/remote/run/" }], f;
+          throw f.commands = [{ label: "remote_check", command: check3 }, { label: "remote_log", command: "ls -la ~/.fluxgate/remote/run/" }], f;
         }
         let rc2 = Number(/^FLUXGATE_RC=(\d+)$/m.exec(res.stdout)?.[1] ?? "-1"), out2 = [...res.stdout.matchAll(/^FLUXGATE_OUT=(.*)$/gm)].map((m) => m[1]).join(`
 `);
-        if (rc2 === 126 || /permission denied|cannot execute/i.test(out2)) throw this.fail("SETUP_DIR_NOEXEC", "the engine cannot be executed from our folder", res, { folder: "~/.trans/remote" });
-        if (rc2 === 127 || rc2 === -1) throw this.fail("SERVER_NOT_RUNNABLE", "the engine could not start on this machine", res, { folder: "~/.trans/remote" });
+        if (rc2 === 126 || /permission denied|cannot execute/i.test(out2)) throw this.fail("SETUP_DIR_NOEXEC", "the engine cannot be executed from our folder", res, { folder: "~/.fluxgate/remote" });
+        if (rc2 === 127 || rc2 === -1) throw this.fail("SERVER_NOT_RUNNABLE", "the engine could not start on this machine", res, { folder: "~/.fluxgate/remote" });
         if (rc2 !== 0 || !out2.includes(version4)) {
           let f = this.fail("CLI_UNRESPONSIVE", "the engine did not report the expected version", res, { expected: version4 });
           throw f.commands = [{ label: "remote_check", command: check3 }], f;

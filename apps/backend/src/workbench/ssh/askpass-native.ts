@@ -19,7 +19,7 @@ async function buildNativeAskpass(dir, opts = {}) {
   if (fs40.existsSync(exe2) && fs40.statSync(exe2).size > 0) return { kind: "executable", path: exe2, env: {} };
   let env2 = opts.env ?? process.env, csc = opts.csc ?? cscCandidates(env2).find((p) => fs40.existsSync(p));
   if (!csc) throw new SshFailure("ASKPASS_UNAVAILABLE", "no C# compiler (.NET Framework 4.x) to build the askpass launcher", { params: { platform: "win32" } });
-  let src = path51.join(dir, `trans-askpass-${NATIVE_ASKPASS_VERSION}.cs`), tmpExe = path51.join(dir, `trans-askpass-${NATIVE_ASKPASS_VERSION}.${process.pid}.tmp.exe`);
+  let src = path51.join(dir, `fluxgate-askpass-${NATIVE_ASKPASS_VERSION}.cs`), tmpExe = path51.join(dir, `fluxgate-askpass-${NATIVE_ASKPASS_VERSION}.${process.pid}.tmp.exe`);
   fs40.writeFileSync(src, NATIVE_ASKPASS_SOURCE, { mode: 384 });
   let childEnv = {};
   for (let k2 of ["SystemRoot", "SYSTEMROOT", "windir", "TEMP", "TMP", "PATH", "Path", "USERPROFILE"]) env2[k2] !== void 0 && (childEnv[k2] = env2[k2]);
@@ -47,7 +47,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 
-static class TransAskpass {
+static class FluxgateAskpass {
   static int Main(string[] args) {
     try {
       string portText = Environment.GetEnvironmentVariable("FLUXGATE_SSH_ASKPASS_PORT");
@@ -150,6 +150,6 @@ static class TransAskpass {
     return answer;
   }
 }
-`, NATIVE_ASKPASS_VERSION = createHash18("sha256").update(NATIVE_ASKPASS_SOURCE).digest("hex").slice(0, 12), NATIVE_ASKPASS_EXE = `trans-askpass-${NATIVE_ASKPASS_VERSION}.exe`;
+`, NATIVE_ASKPASS_VERSION = createHash18("sha256").update(NATIVE_ASKPASS_SOURCE).digest("hex").slice(0, 12), NATIVE_ASKPASS_EXE = `fluxgate-askpass-${NATIVE_ASKPASS_VERSION}.exe`;
 
 export { NATIVE_ASKPASS_EXE, NATIVE_ASKPASS_SOURCE, NATIVE_ASKPASS_VERSION, buildNativeAskpass, cscCandidates };

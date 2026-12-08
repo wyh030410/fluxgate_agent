@@ -135,7 +135,7 @@ function browserExtensionMcpServers(deps, spec) {
 let MCP_SERVER_NAME, MCP_TOOL_NAMES, ENGINE_TOOL_NAMES, TAB_PROP, TARGET_PROPS, TOOL_DEFS, DEFAULT_TIMEOUTS, BrowserMcpServer;
 
 
-    MCP_SERVER_NAME = "trans-browser", MCP_TOOL_NAMES = ["list_tabs", "read_page", "navigate", "click", "fill"], ENGINE_TOOL_NAMES = MCP_TOOL_NAMES.map((t2) => `mcp__${MCP_SERVER_NAME}__${t2}`), TAB_PROP = { type: "string", description: 'Tab id from list_tabs, e.g. "edge:123".', pattern: "^[a-z]{2,16}[0-9]{0,3}:[0-9]{1,10}$" }, TARGET_PROPS = {
+    MCP_SERVER_NAME = "fluxgate-browser", MCP_TOOL_NAMES = ["list_tabs", "read_page", "navigate", "click", "fill"], ENGINE_TOOL_NAMES = MCP_TOOL_NAMES.map((t2) => `mcp__${MCP_SERVER_NAME}__${t2}`), TAB_PROP = { type: "string", description: 'Tab id from list_tabs, e.g. "edge:123".', pattern: "^[a-z]{2,16}[0-9]{0,3}:[0-9]{1,10}$" }, TARGET_PROPS = {
       ref: { type: "string", description: 'Element ref from the latest read_page (e.g. "e12"). Preferred.', pattern: "^e[0-9]{1,5}$" },
       selector: { type: "string", description: "CSS selector, used when no ref is given.", maxLength: 500 }
     }, TOOL_DEFS = [

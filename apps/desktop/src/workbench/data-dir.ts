@@ -8,7 +8,7 @@ import * as import_node_fs8 from "node:fs";
 import * as import_promises6 from "node:fs/promises";
 import * as import_node_os from "node:os";
 import * as import_node_path12 from "node:path";
-var DATA_MARKER_FILE = ".trans-data.json";
+var DATA_MARKER_FILE = ".fluxgate-data.json";
 var DATA_POINTER_FILE = "data-location.txt";
 var SQLITE_FILE = "studio.sqlite3";
 var SPACE_MARGIN_BYTES = 256 * 1024 * 1024;
@@ -154,7 +154,7 @@ async function checkTarget(i) {
   else if ((await import_promises6.default.readdir(target)).length > 0) throw bad("not_empty");
   const again = realTargetPath(target);
   if ("problem" in again || normPath(again.path) !== normPath(target)) throw bad("not_writable");
-  const probe = import_node_path12.default.join(target, `.trans-probe-${process.pid}-${Date.now()}`);
+  const probe = import_node_path12.default.join(target, `.fluxgate-probe-${process.pid}-${Date.now()}`);
   try {
     await import_promises6.default.writeFile(probe, "probe");
     await import_promises6.default.rm(probe, { force: true });
@@ -248,14 +248,14 @@ function compareManifests(a, b) {
 function readMarker(dir) {
   try {
     const m = JSON.parse(import_node_fs8.default.readFileSync(import_node_path12.default.join(dir, DATA_MARKER_FILE), "utf8"));
-    return m && m.kind === "trans-studio-data" && m.v === 1 ? m : null;
+    return m && m.kind === "fluxgate-agent-data" && m.v === 1 ? m : null;
   } catch {
     return null;
   }
 }
 function writeMarker(dir, appVersion, extra = {}) {
   const prev = readMarker(dir);
-  const marker = { kind: "trans-studio-data", v: 1, createdAt: prev?.createdAt ?? (/* @__PURE__ */ new Date()).toISOString(), appVersion, ...extra };
+  const marker = { kind: "fluxgate-agent-data", v: 1, createdAt: prev?.createdAt ?? (/* @__PURE__ */ new Date()).toISOString(), appVersion, ...extra };
   if (!extra.retired) delete marker.retired;
   const file = import_node_path12.default.join(dir, DATA_MARKER_FILE);
   import_node_fs8.default.writeFileSync(`${file}.tmp`, JSON.stringify(marker, null, 2));

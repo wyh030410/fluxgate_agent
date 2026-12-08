@@ -44,7 +44,7 @@ function isAllowedSubframeUrl(raw, appOrigin) {
   } catch {
     return false;
   }
-  if (u.protocol === "trans-preview:" || u.protocol === "blob:" || u.protocol === "data:") return true;
+  if (u.protocol === "fluxgate-preview:" || u.protocol === "blob:" || u.protocol === "data:") return true;
   return isAppRouteUrl(raw, appOrigin);
 }
 function inPreview(frame) {

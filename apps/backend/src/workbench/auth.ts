@@ -27,7 +27,7 @@ function devTransOverride(env2 = process.env) {
   } catch {
     return null;
   }
-  return { baseUrl, token: env2.FLUXGATE_WORKBENCH_DEV_TOKEN?.trim() || "trans-workbench-dev-token" };
+  return { baseUrl, token: env2.FLUXGATE_WORKBENCH_DEV_TOKEN?.trim() || "fluxgate-workbench-dev-token" };
 }
 function isManagedKeyStore(store2) {
   let s = store2;
@@ -99,19 +99,19 @@ let PendingTransTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, Def
     };
     DefaultAuthResolver = class {
       dataRoot;
-      trans;
+      fluxgate;
       anthropicKey;
       official;
       defaultSmallModel;
-      transEndpoint;
+      fluxgateEndpoint;
       constructor(opts = {}) {
-        this.dataRoot = opts.dataRoot ?? DATA_ROOT, this.trans = opts.trans ?? new PendingTransTokenSource(), this.anthropicKey = opts.anthropicKey ?? new EmptyAnthropicKeyStore(), this.official = opts.official ?? new FileOfficialLoginProbe(), this.defaultSmallModel = opts.defaultNonClaudeSmallModel ?? null, this.transEndpoint = opts.transEndpoint ?? (() => devTransOverride()?.baseUrl ?? AUTH_ENDPOINTS.trans);
+        this.dataRoot = opts.dataRoot ?? DATA_ROOT, this.fluxgate = opts.fluxgate ?? new PendingTransTokenSource(), this.anthropicKey = opts.anthropicKey ?? new EmptyAnthropicKeyStore(), this.official = opts.official ?? new FileOfficialLoginProbe(), this.defaultSmallModel = opts.defaultNonClaudeSmallModel ?? null, this.fluxgateEndpoint = opts.fluxgateEndpoint ?? (() => devTransOverride()?.baseUrl ?? AUTH_ENDPOINTS.fluxgate);
       }
       configDirFor(accountId, mode) {
         return engineConfigDir(this.dataRoot, accountId, mode);
       }
       async status(accountId) {
-        let trans = await this.trans.status(), officialReady = await this.official.isLoggedIn(this.configDirFor(accountId, "official")), keyReady, keyIdentity;
+        let fluxgate = await this.fluxgate.status(), officialReady = await this.official.isLoggedIn(this.configDirFor(accountId, "official")), keyReady, keyIdentity;
         if (isManagedKeyStore(this.anthropicKey)) {
           let s = this.anthropicKey.status();
           keyReady = s.saved, keyIdentity = s.label;
@@ -120,24 +120,24 @@ let PendingTransTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, Def
           keyReady = !!key, keyIdentity = key ? `\u2026${key.slice(-4)}` : null;
         }
         return [
-          { mode: "trans", ...trans },
+          { mode: "fluxgate", ...fluxgate },
           { mode: "official", ready: officialReady, reason: officialReady ? null : "official_login_required", identity: null, expiresAt: null },
           { mode: "anthropic_key", ready: keyReady, reason: keyReady ? null : "key_missing", identity: keyIdentity, expiresAt: null }
         ];
       }
       async resolve(mode, opts) {
         let configDir = this.configDirFor(opts.accountId, mode);
-        if (fs18.mkdirSync(configDir, { recursive: !0 }), mode === "trans") {
-          let token = await this.trans.getToken();
+        if (fs18.mkdirSync(configDir, { recursive: !0 }), mode === "fluxgate") {
+          let token = await this.fluxgate.getToken();
           if (!token) {
-            let st2 = await this.trans.status().catch(() => null);
-            throw new WorkbenchError("AUTH_REQUIRED", "trans workbench key unavailable", { hint: st2?.reason ?? "workbench_key_missing" });
+            let st2 = await this.fluxgate.status().catch(() => null);
+            throw new WorkbenchError("AUTH_REQUIRED", "fluxgate workbench key unavailable", { hint: st2?.reason ?? "workbench_key_missing" });
           }
           let nonClaude = !!opts.model && !/^claude/i.test(opts.model ?? "");
           return {
             mode,
             configDir,
-            baseUrl: this.transEndpoint(),
+            baseUrl: this.fluxgateEndpoint(),
             credential: { kind: "bearer", token: token.token },
             smallModel: nonClaude ? token.smallModelForNonClaude ?? this.defaultSmallModel : null
           };
@@ -153,7 +153,7 @@ let PendingTransTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, Def
       }
     };
     WorkbenchAuthManager = class extends DefaultAuthResolver {
-      transKeys;
+      fluxgateKeys;
       officialLogin;
       credentials;
       network;
@@ -162,11 +162,11 @@ let PendingTransTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, Def
       constructor(opts = {}) {
         super({
           ...opts,
-          trans: opts.trans ?? opts.transKeys ?? void 0,
+          fluxgate: opts.fluxgate ?? opts.fluxgateKeys ?? void 0,
           official: opts.official ?? opts.officialLogin ?? void 0
-        }), this.transKeys = opts.transKeys ?? null, this.officialLogin = opts.officialLogin ?? null, this.credentials = opts.credentials ?? null, this.network = opts.network ?? null, this.unsubscribe = this.transKeys?.onEvent((event) => {
+        }), this.fluxgateKeys = opts.fluxgateKeys ?? null, this.officialLogin = opts.officialLogin ?? null, this.credentials = opts.credentials ?? null, this.network = opts.network ?? null, this.unsubscribe = this.fluxgateKeys?.onEvent((event) => {
           let reason = { revoked: "revoked", expired: "expired", signed_out: "signed_out", account_changed: "account_changed" }[event.type];
-          !reason || event.userId === null || this.emitClosed({ accountId: `trans:${event.userId}`, mode: "trans", reason });
+          !reason || event.userId === null || this.emitClosed({ accountId: `fluxgate:${event.userId}`, mode: "fluxgate", reason });
         }) ?? null;
       }
       /** Listener that stops engines of a closed channel (wired to the session service by INTEG). */
@@ -180,7 +180,7 @@ let PendingTransTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, Def
         let modes = (await this.status(accountId)).map((s) => ({
           ...s,
           endpoint: MODE_ENDPOINT_LABEL[s.mode],
-          needsOverseasNetwork: s.mode !== "trans",
+          needsOverseasNetwork: s.mode !== "fluxgate",
           configDir: this.configDirFor(accountId, s.mode)
         })), official = this.officialLogin ? await this.officialLogin.status(this.configDirFor(accountId, "official")) : null;
         if (official) {
@@ -199,17 +199,17 @@ let PendingTransTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, Def
       /**
        * Sign out of one channel only (UI-SPEC §2.19). Engines still holding this channel's
        * credential are stopped first, so the old channel sends no further request:
-       *   trans: revoke the workbench key (the desktop Trans sign-in stays; that is the app menu);
+       *   fluxgate: revoke the workbench key (the desktop Trans sign-in stays; that is the app menu);
        *   anthropic_key: delete the sealed key;
        *   official: `claude auth logout` in this account's official config dir.
        */
       async logout(accountId, mode) {
         let result2 = { ok: !0, hint: null };
-        return mode === "trans" ? this.transKeys && await this.transKeys.signOut() : mode === "anthropic_key" ? isManagedKeyStore(this.anthropicKey) && this.anthropicKey.clear() : result2 = this.officialLogin ? await this.officialLogin.logout(this.configDirFor(accountId, "official")) : { ok: !1, hint: "official_unavailable" }, await this.emitClosed({ accountId: mode === "anthropic_key" ? null : accountId, mode, reason: "logout" }), result2;
+        return mode === "fluxgate" ? this.fluxgateKeys && await this.fluxgateKeys.signOut() : mode === "anthropic_key" ? isManagedKeyStore(this.anthropicKey) && this.anthropicKey.clear() : result2 = this.officialLogin ? await this.officialLogin.logout(this.configDirFor(accountId, "official")) : { ok: !1, hint: "official_unavailable" }, await this.emitClosed({ accountId: mode === "anthropic_key" ? null : accountId, mode, reason: "logout" }), result2;
       }
       /** Explicit reconnect of the Trans channel (new workbench key after revoke / disconnect). */
       async connectTrans() {
-        return this.transKeys ? this.transKeys.connect() : this.trans.status();
+        return this.fluxgateKeys ? this.fluxgateKeys.connect() : this.fluxgate.status();
       }
       async saveAnthropicKey(raw2, opts = {}) {
         if (!isManagedKeyStore(this.anthropicKey)) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "key store not available", { hint: "secret_store_unavailable" });
@@ -242,7 +242,7 @@ let PendingTransTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, Def
        * asks the gateway whether the key was revoked, so the card offers the right action.
        */
       async recovery(accountId, input2) {
-        input2.mode === "trans" && input2.code === "AUTH_INVALID" && this.transKeys && await this.transKeys.checkRevocation().catch(() => !1);
+        input2.mode === "fluxgate" && input2.code === "AUTH_INVALID" && this.fluxgateKeys && await this.fluxgateKeys.checkRevocation().catch(() => !1);
         let status2 = (await this.status(accountId)).find((s) => s.mode === input2.mode);
         return buildAuthRecovery(input2, status2);
       }
@@ -255,7 +255,7 @@ let PendingTransTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, Def
         for (let mode of modes) await this.emitClosed({ accountId, mode, reason });
       }
       dispose() {
-        this.unsubscribe?.(), this.transKeys?.dispose?.(), this.officialLogin?.dispose?.(), this.listeners.clear();
+        this.unsubscribe?.(), this.fluxgateKeys?.dispose?.(), this.officialLogin?.dispose?.(), this.listeners.clear();
       }
     }, AUTH_RECOVERY_CODES = [
       "AUTH_REQUIRED",

@@ -6,7 +6,7 @@ import * as import_node_child_process6 from "node:child_process";
 import * as import_node_path15 from "node:path";
 var STARTUP_DEADLINE_MS = 3e4;
 var RENDER_POLL_MS = 500;
-var RECOVERY_SCHEME = "trans-recovery:";
+var RECOVERY_SCHEME = "fluxgate-recovery:";
 function createLaunchWatchdog(o) {
   const now = o.now ?? Date.now;
   const setTimer = o.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
@@ -232,7 +232,7 @@ function recoveryPageUrl(html) {
   return `data:text/html;charset=utf-8;base64,${Buffer.from(html, "utf8").toString("base64")}`;
 }
 function parseRecoveryAction(url) {
-  const m = /^trans-recovery:\/\/(retry|open-logs|event-viewer|quit)\/?$/i.exec(url.trim());
+  const m = /^fluxgate-recovery:\/\/(retry|open-logs|event-viewer|quit)\/?$/i.exec(url.trim());
   return m ? m[1].toLowerCase() : null;
 }
 function openEventViewer() {

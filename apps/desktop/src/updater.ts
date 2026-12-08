@@ -98,7 +98,7 @@ function rememberVerifiedFeed(feed) {
 }
 function artifactFileName(version, url) {
   const ext = (/\.(exe|zip|dmg)$/i.exec(new URL(url).pathname)?.[0] ?? ".bin").toLowerCase();
-  return `trans-studio-${version.replace(/[^A-Za-z0-9.-]/g, "_")}-${platformKey()}${ext}`;
+  return `fluxgate-agent-${version.replace(/[^A-Za-z0-9.-]/g, "_")}-${platformKey()}${ext}`;
 }
 function describeSourceError(err) {
   if (err instanceof UpdateSourceError) {
@@ -330,13 +330,13 @@ async function doApply() {
   }
   if (process.platform === "darwin") {
     const bundle = installedAppBundle();
-    const tmpExtract = path6.join(import_electron.app.getPath("temp"), `trans-studio-update-extract-${Date.now()}`);
+    const tmpExtract = path6.join(import_electron.app.getPath("temp"), `fluxgate-agent-update-extract-${Date.now()}`);
     try {
       await new Promise((resolve4, reject) => {
         (0, import_child_process.execFile)("unzip", ["-q", "-o", file, "-d", tmpExtract], (err) => err ? reject(err) : resolve4());
       });
-      const newApp = path6.join(tmpExtract, "TransDramaStudio.app");
-      if (!fs4.existsSync(newApp)) throw new Error("\u66F4\u65B0\u5305\u5185\u5BB9\u5F02\u5E38\uFF08\u672A\u627E\u5230 TransDramaStudio.app\uFF09");
+      const newApp = path6.join(tmpExtract, "FluxgateDramaStudio.app");
+      if (!fs4.existsSync(newApp)) throw new Error("\u66F4\u65B0\u5305\u5185\u5BB9\u5F02\u5E38\uFF08\u672A\u627E\u5230 FluxgateDramaStudio.app\uFF09");
       const oldBundle = `${bundle}.old`;
       fs4.rmSync(oldBundle, { recursive: true, force: true });
       fs4.renameSync(bundle, oldBundle);

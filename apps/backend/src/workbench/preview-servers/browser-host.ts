@@ -115,7 +115,7 @@ let BrowserUnavailableError, NO_BROWSER_HOST, PREVIEW_BRIDGE_CHANNEL, BridgeErro
       attach: async () => {
         throw new BrowserUnavailableError();
       }
-    }, PREVIEW_BRIDGE_CHANNEL = "trans.workbench.preview.v1", BridgeError = class extends Error {
+    }, PREVIEW_BRIDGE_CHANNEL = "fluxgate.workbench.preview.v1", BridgeError = class extends Error {
       constructor(code, message) {
         super(message);
         this.code = code;

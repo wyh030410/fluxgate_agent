@@ -1,2 +1,71 @@
 import { createServer } from "node:http";
-export async function startMockGateway(){let refreshes=0;const server=createServer(async(req,res)=>{let body="";for await(const c of req)body+=c;const send=(v,status=200)=>{res.writeHead(status,{"content-type":"application/json"});res.end(JSON.stringify({data:v}));};const u=new URL(req.url,"http://x");if(u.pathname==="/api/v1/desktop/token"){const p=JSON.parse(body||"{}");if(p.grant_type==="authorization_code")return send({access_token:"access-1",refresh_token:"refresh-1",access_expires_at:new Date(Date.now()+3600000).toISOString(),session_expires_at:new Date(Date.now()+86400000).toISOString(),user:{id:"u1",username:"Ada",email:"a***@example.test"}});if(p.grant_type==="refresh_token"){refreshes++;return send({access_token:"access-r"+refreshes,refresh_token:"refresh-r"+refreshes,access_expires_at:new Date(Date.now()+3600000).toISOString(),session_expires_at:new Date(Date.now()+86400000).toISOString(),user:{id:"u1",username:"Ada",email:"a***@example.test"}});}}if(u.pathname==="/api/v1/desktop/me")return send({user:{id:"u1",username:"Ada",email:"a***@example.test"}});if(u.pathname==="/api/v1/desktop/keys/ensure"){const k=JSON.parse(body).client_kind;return send({key:`key-${k}`,key_id:`id-${k}`});}if(u.pathname==="/api/v1/desktop/studio/catalog")return send({version:"1",enabled:true,gateway_base_url:`http://${req.headers.host}`,image:[{id:"image-a",label:"Image A"}],video:[{id:"video-a",label:"Video A"}],platform_text:[{id:"claude-a",protocol:"anthropic",client_kind:"studio_claude",model:"claude-a"},{id:"openai-a",protocol:"openai",client_kind:"studio_openai",model:"openai-a"}]});if(u.pathname==="/api/v1/desktop/revoke")return send({ok:true});send({error:"not_found"},404);});await new Promise(ok=>server.listen(0,"127.0.0.1",ok));return {base:`http://127.0.0.1:${server.address().port}`,close:()=>new Promise(ok=>server.close(ok))};}
+
+export async function startMockGateway({ ensureResponses = {} } = {}) {
+  const requests = [];
+  const ensureCalls = new Map();
+  let refreshes = 0;
+  const server = createServer(async (req, res) => {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const parsedBody = body ? JSON.parse(body) : {};
+    const url = new URL(req.url, "http://gateway.invalid");
+    requests.push({ method: req.method, path: url.pathname, body: parsedBody });
+    const send = (value, status = 200, headers = {}) => {
+      res.writeHead(status, { "content-type": "application/json", ...headers });
+      res.end(JSON.stringify({ data: value }));
+    };
+    const sendRaw = (value, status = 200, headers = {}) => {
+      res.writeHead(status, { "content-type": "application/json", ...headers });
+      res.end(JSON.stringify(value));
+    };
+
+    if (url.pathname === "/api/v1/desktop/token") {
+      if (parsedBody.grant_type === "authorization_code") {
+        return send(tokenPayload("access-1", "refresh-1"));
+      }
+      if (parsedBody.grant_type === "refresh_token") {
+        refreshes += 1;
+        return send(tokenPayload(`access-r${refreshes}`, `refresh-r${refreshes}`));
+      }
+    }
+    if (url.pathname === "/api/v1/desktop/me") return send({ user: user() });
+    if (url.pathname === "/api/v1/desktop/keys/ensure") {
+      const kind = parsedBody.client_kind;
+      const call = (ensureCalls.get(kind) || 0) + 1;
+      ensureCalls.set(kind, call);
+      const next = ensureResponses[kind]?.shift();
+      if (next) return next.raw ? sendRaw(next.body ?? { reason: next.reason }, next.status, next.headers) : send(next.body ?? { reason: next.reason }, next.status, next.headers);
+      return send({ key: `key-${kind}-${call}`, key_id: `id-${kind}-${call}` });
+    }
+    if (url.pathname === "/api/v1/desktop/studio/catalog") {
+      return send({
+        version: "1", enabled: true, platform_text_enabled: true,
+        gateway_base_url: `http://${req.headers.host}`,
+        image: [{ id: "image-a", label: "Image A" }],
+        video: [{ id: "video-a", label: "Video A" }],
+        platform_text: [
+          { id: "claude-a", protocol: "anthropic", client_kind: "studio_claude", model: "claude-a" },
+          { id: "openai-a", protocol: "openai", client_kind: "studio_openai", model: "openai-a" }
+        ]
+      });
+    }
+    if (url.pathname === "/api/v1/desktop/revoke") return send({ ok: true });
+    return send({ error: "not_found" }, 404);
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return {
+    base: `http://127.0.0.1:${server.address().port}`,
+    requests,
+    ensureCalls,
+    ensureResponses,
+    close: () => {
+      server.closeAllConnections();
+      return new Promise((resolve) => server.close(resolve));
+    }
+  };
+}
+
+function user() { return { id: "u1", username: "Ada", email: "a***@example.test" }; }
+function tokenPayload(access_token, refresh_token) {
+  return { access_token, refresh_token, access_expires_at: new Date(Date.now() + 3_600_000).toISOString(), session_expires_at: new Date(Date.now() + 86_400_000).toISOString(), user: user() };
+}

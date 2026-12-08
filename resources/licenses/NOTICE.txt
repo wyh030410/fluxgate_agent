@@ -1,0 +1,92 @@
+Trans Agent — third-party notices for the 3D 摆位 (3D staging) feature
+
+================================================================================
+1. dsh-imagegen-video (Apache License 2.0)
+================================================================================
+
+The 3D staging logic (mannequin rig, stage model, 3D / 2D stage rendering) is
+ported from dsh-imagegen-video v1.33.0 (commit e9128ff),
+https://github.com/q253595422/dsh-imagegen-video, with modifications by Trans
+(2026-11). The modified files carry a header naming their origin; the list of
+files and changes is in docs/trans/PORTED-FROM-DSH.md of the Trans source tree.
+The licence text is in LICENSE-Apache-2.0.txt next to this file.
+
+The NOTICE file of dsh-imagegen-video is reproduced verbatim below:
+
+--------------------------------------------------------------------------------
+dsh-imagegen-video
+Copyright 2026 q253595422
+
+This product includes code from dsh-imagegen:
+
+    dsh-imagegen
+    Copyright dickpy
+    https://github.com/dickpy/dsh-imagegen
+    Licensed under the Apache License, Version 2.0
+
+That attribution covers every part of this product that derives from that
+project, whichever release it came from. Changes made here are this project's
+own and are recorded in CHANGELOG.md.
+
+Third-party components bundled or referenced by this project are listed in
+THIRD_PARTY_NOTICES.md.
+--------------------------------------------------------------------------------
+
+================================================================================
+2. three.js 0.187.0 (MIT License)
+================================================================================
+
+The MIT License
+
+Copyright © 2010-2026 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+================================================================================
+3. @lobehub/icons-static-svg (lobe-icons) 1.106.0 (MIT License)
+================================================================================
+
+The provider brand icons embedded in frontend/app/components/workbench/ui/WbProviderIcon.vue
+(claude-color.svg, openai.svg, gemini-color.svg) are from @lobehub/icons-static-svg v1.106.0
+(https://github.com/lobehub/lobe-icons), licensed under the MIT License:
+
+The MIT License (MIT)
+
+Copyright (c) 2023 LobeHub
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+The marks are trademarks of Anthropic, OpenAI, and Google, used solely to
+identify the model provider a role or session runs on.

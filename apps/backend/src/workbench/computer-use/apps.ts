@@ -276,7 +276,7 @@ let LEVEL_RANK2, NAMES, INDEX, FLUXGATE_EXE_NAMES, INSTALL_DIRS, FLUXGATE_SURFAC
     }, INDEX = /* @__PURE__ */ new Map();
     for (let [category, names] of Object.entries(NAMES))
       for (let name40 of names) INDEX.set(name40, category);
-    FLUXGATE_EXE_NAMES = /* @__PURE__ */ new Set(["trans agent", "fluxgate-agent", "trans video studio", "trans studio", "trans ai", "trans workbench", "trans-workbench", "trans-video-studio"]), INSTALL_DIRS = [
+    FLUXGATE_EXE_NAMES = /* @__PURE__ */ new Set(["fluxgate agent", "fluxgate-agent", "fluxgate video studio", "fluxgate studio", "fluxgate ai", "fluxgate workbench", "fluxgate-workbench", "fluxgate-video-studio"]), INSTALL_DIRS = [
       [/\\google\\chrome( beta| dev| sxs)?\\application\\/, "browser"],
       [/\\microsoft\\edge( beta| dev| sxs)?\\application\\/, "browser"],
       [/\\bravesoftware\\brave-browser( beta| nightly)?\\application\\/, "browser"],
@@ -287,7 +287,7 @@ let LEVEL_RANK2, NAMES, INDEX, FLUXGATE_EXE_NAMES, INSTALL_DIRS, FLUXGATE_SURFAC
       [/\\powershell\\[67](-preview)?\\/, "terminal"],
       [/\\git\\(usr\\)?bin\\/, "terminal"],
       [/\\windowsapps\\microsoft\.windowsterminal/, "terminal"]
-    ], FLUXGATE_SURFACE_TITLE_RE = /^\s*trans\s*$|^\s*trans\s+[-\u2013\u2014|\u00b7]\s|^\s*trans ai\b|trans\s*(?:\u5de5\u4f5c\u53f0|workbench|video studio|agent)/i;
+    ], FLUXGATE_SURFACE_TITLE_RE = /^\s*fluxgate\s*$|^\s*fluxgate\s+[-\u2013\u2014|\u00b7]\s|^\s*fluxgate ai\b|fluxgate\s*(?:\u5de5\u4f5c\u53f0|workbench|video studio|agent)/i;
     STRICTNESS = {
       self: 100,
       protected: 90,

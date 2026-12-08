@@ -35,7 +35,7 @@ function askpassEnv(launcher, registration, platform2 = process.platform) {
     SSH_ASKPASS: launcher.path,
     SSH_ASKPASS_REQUIRE: "force",
     // OpenSSH < 8.4 ignores SSH_ASKPASS_REQUIRE and only uses askpass when DISPLAY is set.
-    DISPLAY: process.env.DISPLAY || "trans-workbench:0",
+    DISPLAY: process.env.DISPLAY || "fluxgate-workbench:0",
     ...launcher.kind === "executable" ? launcher.env : {},
     ...registration.env
   };

@@ -38,10 +38,10 @@ function endpointForWsl(url2, net7) {
 }
 let WSL_MARKER_ENV, WSL_EXEC_NAME, WSL_ENGINE_PATH, WSL_PRE_SHELL_UNSET, WSL_KEEP_FIXED, WSL_ENGINE_EXEC_SCRIPT, WINDOWS_ONLY, ENGINE_VAR;
 
-    WSL_MARKER_ENV = "FLUXGATE_WSL_SESSION", WSL_EXEC_NAME = "trans-wsl-exec", WSL_ENGINE_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", WSL_PRE_SHELL_UNSET = ["BASH_ENV", "ENV", "LD_PRELOAD", "LD_LIBRARY_PATH"], WSL_KEEP_FIXED = ["HOME", "PATH", "LANG", "USER", "LOGNAME", "SHELL", "WSL_DISTRO_NAME"], WSL_ENGINE_EXEC_SCRIPT = [
+    WSL_MARKER_ENV = "FLUXGATE_WSL_SESSION", WSL_EXEC_NAME = "fluxgate-wsl-exec", WSL_ENGINE_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", WSL_PRE_SHELL_UNSET = ["BASH_ENV", "ENV", "LD_PRELOAD", "LD_LIBRARY_PATH"], WSL_KEEP_FIXED = ["HOME", "PATH", "LANG", "USER", "LOGNAME", "SHELL", "WSL_DISTRO_NAME"], WSL_ENGINE_EXEC_SCRIPT = [
       ": FLUXGATE_SCRIPT=wsl_engine_exec",
       "IFS=' '",
-      `for __trans_n in $(env | sed -n 's/^\\([A-Za-z_][A-Za-z0-9_]*\\)=.*/\\1/p' | tr '\\n' ' '); do case " ${WSL_KEEP_FIXED.join(" ")} $2 " in *" $__trans_n "*) ;; *) unset "$__trans_n" 2>/dev/null;; esac; done`,
+      `for __fluxgate_n in $(env | sed -n 's/^\\([A-Za-z_][A-Za-z0-9_]*\\)=.*/\\1/p' | tr '\\n' ' '); do case " ${WSL_KEEP_FIXED.join(" ")} $2 " in *" $__fluxgate_n "*) ;; *) unset "$__fluxgate_n" 2>/dev/null;; esac; done`,
       'HOME="$1"',
       `PATH=${WSL_ENGINE_PATH}`,
       "LANG=C.UTF-8",

@@ -7,14 +7,14 @@ function getStudioOsLabel(platform2 = process.platform) {
   return platform2 === "darwin" ? "macos" : platform2 === "linux" ? "linux" : "windows";
 }
 function getStudioClientHeaderValue() {
-  return `trans-studio/${getStudioVersion()}`;
+  return `fluxgate-agent/${getStudioVersion()}`;
 }
 function getStudioUserAgent() {
   return `FluxgateAgent/${getStudioVersion()} (${process.platform}; ${process.arch})`;
 }
 function getStudioClientHeaders() {
   return {
-    "X-Trans-Client": getStudioClientHeaderValue(),
+    "X-Fluxgate-Client": getStudioClientHeaderValue(),
     "User-Agent": getStudioUserAgent()
   };
 }

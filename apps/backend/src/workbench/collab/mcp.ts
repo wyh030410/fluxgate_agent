@@ -194,7 +194,7 @@ let COLLAB_MCP_SERVER_NAME, COLLAB_TOOL_NAMES, COLLAB_AUTO_ALLOWED_TOOLS, COLLAB
 
 
 
-    COLLAB_MCP_SERVER_NAME = "trans_collab", COLLAB_TOOL_NAMES = [
+    COLLAB_MCP_SERVER_NAME = "fluxgate_collab", COLLAB_TOOL_NAMES = [
       "consult_collaborator",
       "dispatch_worker",
       "grant_role_permission",

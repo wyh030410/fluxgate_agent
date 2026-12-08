@@ -316,7 +316,7 @@ function createSshRemoteService(opts) {
           await h.link.ensureConnected();
         },
         hello: () => h.link.hello,
-        authMode: "trans"
+        authMode: "fluxgate"
       });
     },
     async processes(accountId, connectionId) {
@@ -337,7 +337,7 @@ ps -u "$(id -un)" -o pid=,ppid=,user=,args= 2>/dev/null
 `)), lo2 = leftoverProcesses(ps2, null, /* @__PURE__ */ new Set()), others = Number(/FLUXGATE_OTHERS=(\d+)/.exec(await remoteExec(h, [
         "echo FLUXGATE_READY",
         "n=0",
-        `for f in "$HOME"/.trans/remote/run/*/daemon.json; do [ -f "$f" ] || continue; case "$f" in */${store2.clientId()}/*) continue;; esac`,
+        `for f in "$HOME"/.fluxgate/remote/run/*/daemon.json; do [ -f "$f" ] || continue; case "$f" in */${store2.clientId()}/*) continue;; esac`,
         `  p=$(sed -n 's/.*"pid":\\([0-9]*\\).*/\\1/p' "$f"); if [ -n "$p" ] && kill -0 "$p" 2>/dev/null; then n=$((n+1)); fi`,
         "done",
         "echo FLUXGATE_OTHERS=$n",

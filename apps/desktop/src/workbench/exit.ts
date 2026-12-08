@@ -3,7 +3,7 @@
 import * as import_node_child_process5 from "node:child_process";
 import * as import_node_path14 from "node:path";
 /* ---- */
-var LIFECYCLE_CHANNEL = "trans.lifecycle";
+var LIFECYCLE_CHANNEL = "fluxgate.lifecycle";
 var LIFECYCLE_VERSION = 1;
 var EXIT_BUDGET_MS = 5e3;
 var BACKEND_SHUTDOWN_BUDGET_MS = 3300;

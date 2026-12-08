@@ -5,7 +5,7 @@ function tarballUrl(source, artifact, version4) {
   return `${source.registry.replace(/\/+$/, "")}/${artifact.package}/-/${name40}-${version4}.tgz`;
 }
 function remoteEngineDir(version4) {
-  return `~/.trans/remote/engine/${version4}`;
+  return `~/.fluxgate/remote/engine/${version4}`;
 }
 function isValidSha256(v10) {
   return typeof v10 == "string" && /^[0-9a-f]{64}$/.test(v10);

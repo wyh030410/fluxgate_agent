@@ -131,7 +131,7 @@ import_electron.contextBridge.exposeInMainWorld("studioDesktop", {
   // ---- AI 工作台（W1-DESKTOP；第 2 波 W2-INTEG） ----
   /**
    * pickFolder()：原生选目录，返回签名的 folderHandle（给 project.create）；getDiagnostics()：本机 node / npm / git 诊断；
-   * openPreview / readPreview / revokePreview：输出文件预览句柄（W2-PREVIEW，trans-preview://）；
+   * openPreview / readPreview / revokePreview：输出文件预览句柄（W2-PREVIEW，fluxgate-preview://）；
    * setVisibleSession / onOpenSession / onNotifyStatus：系统通知（W2-PANELS-UI）；
    * preview.pickElement / cancelPick / validateElement：在浏览器标签里选元素带进输入框（W3-PREVIEW-SERVERS BROWSER-16）；
    * openSessionWindow / contentRead / projectUnread / projectMode / openIn / revealLogs：会话窗口、内容已读、项目未读与通知模式、

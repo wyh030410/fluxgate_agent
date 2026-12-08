@@ -117,7 +117,7 @@ let PREVIEW_MCP_SERVER_NAME, PREVIEW_TOOL_NAMES, PREVIEW_AUTO_ALLOWED, PREVIEW_A
 
 
 
-    PREVIEW_MCP_SERVER_NAME = "trans_preview", PREVIEW_TOOL_NAMES = [
+    PREVIEW_MCP_SERVER_NAME = "fluxgate_preview", PREVIEW_TOOL_NAMES = [
       "preview_start",
       "preview_stop",
       "preview_list",
@@ -242,7 +242,7 @@ let PREVIEW_MCP_SERVER_NAME, PREVIEW_TOOL_NAMES, PREVIEW_AUTO_ALLOWED, PREVIEW_A
       }
       /**
        * Runner `mcpServers` option: the session's user MCP servers (RunnerSpec.mcpServers, W4-MCP) plus
-       * a fresh `trans_preview` server for this engine start (one McpServer per connection).
+       * a fresh `fluxgate_preview` server for this engine start (one McpServer per connection).
        */
       mcpServersFor(spec) {
         let base7 = { ...spec.mcpServers ?? {} }, fallback = Object.keys(base7).length > 0 ? base7 : void 0;

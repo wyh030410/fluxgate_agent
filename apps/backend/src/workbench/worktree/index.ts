@@ -51,7 +51,7 @@ function worktreeSettingsFromService(service2) {
     let s = service2.getSettings(accountId), root2 = s.machine["worktree.root"], prefix = s.account["worktree.branchPrefix"];
     return {
       enabledByDefault: s.account["worktree.enabledByDefault"] !== !1,
-      branchPrefix: typeof prefix == "string" ? prefix : "trans/",
+      branchPrefix: typeof prefix == "string" ? prefix : "fluxgate/",
       root: typeof root2 == "string" && root2.trim() ? root2 : null
     };
   };

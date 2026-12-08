@@ -9,7 +9,7 @@ function defaultMachinePolicyPath() {
   return machinePolicyPath();
 }
 function defaultUserPolicyPath() {
-  return process.platform === "win32" ? path48.join(process.env.APPDATA ?? path48.join(process.env.USERPROFILE ?? "C:\\Users\\Default", "AppData", "Roaming"), "Trans", "workbench-policy.json") : path48.join(process.env.HOME ?? "/tmp", ".config", "trans", "workbench-policy.json");
+  return process.platform === "win32" ? path48.join(process.env.APPDATA ?? path48.join(process.env.USERPROFILE ?? "C:\\Users\\Default", "AppData", "Roaming"), "Trans", "workbench-policy.json") : path48.join(process.env.HOME ?? "/tmp", ".config", "fluxgate", "workbench-policy.json");
 }
 function defaultReadFile2(filePath) {
   try {

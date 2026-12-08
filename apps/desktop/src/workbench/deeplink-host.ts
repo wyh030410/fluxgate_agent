@@ -71,7 +71,7 @@ function createDeepLinkGate(deps) {
         source: "saved"
       });
     }
-    return { signedIn: accountId.startsWith("trans:"), dialogOpen: deps.dialogOpen(), sshDisabled: overview.sshSessions.disabled, connections };
+    return { signedIn: accountId.startsWith("fluxgate:"), dialogOpen: deps.dialogOpen(), sshDisabled: overview.sshSessions.disabled, connections };
   };
 }
 

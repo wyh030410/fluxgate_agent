@@ -521,7 +521,7 @@ let TRANSIENT_ERROR_CODES, NON_RETRYABLE_ERROR_CODES, CollabService;
           return null;
         }
       }
-      /** Live trans_collab tool descriptions follow roster changes (createCollabEngineBinding). */
+      /** Live fluxgate_collab tool descriptions follow roster changes (createCollabEngineBinding). */
       onRosterChanged(listener) {
         return this.rosterListeners.add(listener), () => {
           this.rosterListeners.delete(listener);

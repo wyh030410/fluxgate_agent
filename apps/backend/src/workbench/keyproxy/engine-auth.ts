@@ -8,7 +8,7 @@ function proxiedRunnerAuth(auth, issued) {
   return {
     ...auth,
     baseUrl: issued.lease.baseUrl,
-    credential: auth.mode === "trans" ? { kind: "bearer", token: issued.token } : { kind: "api_key", key: issued.token }
+    credential: auth.mode === "fluxgate" ? { kind: "bearer", token: issued.token } : { kind: "api_key", key: issued.token }
   };
 }
 async function leaseEngineAuth(broker, spec) {

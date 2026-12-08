@@ -1,0 +1,1 @@
+import{d as o,W as n,u as r,o as a,X as c,K as u,A as i,B as _}from"./qfC2JFMx.js";const d={class:"settings-route-shim","aria-hidden":"true"},g=o({__name:"settings",setup(p){const t=n(),s=r();return a(()=>{const e=c("/settings",t.query?.tab)??"general";u(e),s.replace("/")}),(e,l)=>(i(),_("div",d))}});export{g as default};

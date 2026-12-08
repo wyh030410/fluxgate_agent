@@ -7,7 +7,7 @@ import { AsyncChannel } from "../runners/channel";
 import { WireClient } from "./runner-wire";
 
 function remoteConfigDir(accountId, mode) {
-  return `~/.trans/remote/config/${accountId.replace(/[^A-Za-z0-9_-]/g, "-")}/${mode}`;
+  return `~/.fluxgate/remote/config/${accountId.replace(/[^A-Za-z0-9_-]/g, "-")}/${mode}`;
 }
 function remoteMcpServers(servers) {
   if (!servers) return servers;
@@ -40,8 +40,8 @@ let REMOTE_HOST_COMMAND, LEASE_TOKEN_RE, LEASE_BASE_URL_RE, REMOTE_MCP_REF_TYPE,
 
 
 
-    REMOTE_HOST_COMMAND = '"$HOME/.trans/remote/bin/trans-remote-host" --stdio';
-    LEASE_TOKEN_RE = /^wblp_[A-Za-z0-9_-]{43}$/, LEASE_BASE_URL_RE = /^http:\/\/127\.0\.0\.1:(\d{1,5})\/s\/([A-Za-z0-9_-]{16,64})$/, REMOTE_MCP_REF_TYPE = "trans-remote-ref", REMOTE_MCP_ALLOWED_TYPE = "trans-remote-allowed";
+    REMOTE_HOST_COMMAND = '"$HOME/.fluxgate/remote/bin/fluxgate-remote-host" --stdio';
+    LEASE_TOKEN_RE = /^wblp_[A-Za-z0-9_-]{43}$/, LEASE_BASE_URL_RE = /^http:\/\/127\.0\.0\.1:(\d{1,5})\/s\/([A-Za-z0-9_-]{16,64})$/, REMOTE_MCP_REF_TYPE = "fluxgate-remote-ref", REMOTE_MCP_ALLOWED_TYPE = "fluxgate-remote-allowed";
     SshRunner = class {
       constructor(opts) {
         this.opts = opts;

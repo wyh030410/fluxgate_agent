@@ -5,7 +5,7 @@ function sessionHref(sessionId2) {
   return `#wb-session:${sessionId2}`;
 }
 function stableUuid(name40) {
-  let h = createHash13("sha256").update(`trans-workbench-orchestrator\0${name40}`).digest();
+  let h = createHash13("sha256").update(`fluxgate-workbench-orchestrator\0${name40}`).digest();
   h[6] = h[6] & 15 | 80, h[8] = h[8] & 63 | 128;
   let hex3 = h.subarray(0, 16).toString("hex");
   return `${hex3.slice(0, 8)}-${hex3.slice(8, 12)}-${hex3.slice(12, 16)}-${hex3.slice(16, 20)}-${hex3.slice(20, 32)}`;

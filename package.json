@@ -2,7 +2,9 @@
   "name": "fluxgate_agent",
   "version": "0.6.2",
   "private": true,
-  "workspaces": ["apps/*"],
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -14,5 +16,9 @@
     "acorn-walk": "^8.3.4",
     "esbuild": "^0.25.0",
     "typescript": "^5.7.0"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.11",
+    "hono": "4.13.23"
   }
 }

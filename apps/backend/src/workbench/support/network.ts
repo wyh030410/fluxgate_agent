@@ -119,7 +119,7 @@ function createSupportNetworkDiagnostics(options4) {
       v: 1,
       mode,
       checkedAt: new Date((options4.now ?? Date.now)()).toISOString(),
-      needsOverseasNetwork: mode !== "trans",
+      needsOverseasNetwork: mode !== "fluxgate",
       proxy: { configured: !!profile.proxyUrl, protocol: proxy ? proxy.protocol : null, credentialsExposed: !1, inheritedEnvironment: !1 },
       ca: { source: profile.ca ? "custom" : "system", verificationRequired: !0 },
       mtls: { supported: !0, configured: !!profile.clientCertificate, engineParity: profile.engineParity },
@@ -133,7 +133,7 @@ function createSupportNetworkDiagnostics(options4) {
 let DIAGNOSTIC_TARGETS;
 
     DIAGNOSTIC_TARGETS = {
-      trans: [{ host: FLUXGATE_SITE_HOST, path: "/api/v1/settings/public", purpose: "gateway" }],
+      fluxgate: [{ host: FLUXGATE_SITE_HOST, path: "/api/v1/settings/public", purpose: "gateway" }],
       anthropic_key: [{ host: "api.anthropic.com", path: "/v1/models", purpose: "model" }],
       official: [
         { host: "api.anthropic.com", path: "/v1/models", purpose: "model" },

@@ -4,7 +4,7 @@ import { redactSecrets } from "../../errors";
 import { LOG_NAME, LOG_OLD_NAME, runDirFor } from "./layout";
 
 function attribution(input2) {
-  let users = [...new Set(input2.processes.filter((p) => p.command.includes("/.trans/remote/")).map((p) => p.user))];
+  let users = [...new Set(input2.processes.filter((p) => p.command.includes("/.fluxgate/remote/")).map((p) => p.user))];
   return {
     sshUser: input2.endpoint.user,
     sshHost: input2.endpoint.hostname,

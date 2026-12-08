@@ -120,7 +120,7 @@ app35.use("/static/*", staticSandboxHeaders());
 app35.use("/static/*", serveStatic({ root: DATA_ROOT }));
 app35.route("/static-thumb", thumbs_default);
 app35.route(ASSET_MEDIA_PREFIX, asset_media_default);
-var distPath = process.env.FRONTEND_DIST || path106.join(projectRoot, "frontend", "dist");
+var distPath = process.env.FRONTEND_DIST || path106.join(projectRoot, "frontend", "prebuilt");
 app35.use("*", serveStatic({ root: distPath }));
 app35.get("*", serveStatic({ root: distPath, path: "index.html" }));
 console.log(`\u{1F680} Fluxgate Agent server on http://${LISTEN_HOST}:${port2}`);

@@ -47,7 +47,7 @@ function defaultModel() {
   return null;
 }
 function resolveChannel(model) {
-  if (!isLoggedIn()) throw new CopilotError("\u8BF7\u5148\u767B\u5F55 Trans AI \u8D26\u53F7\u540E\u518D\u4F7F\u7528\u5BF9\u8BDD\u52A9\u624B\u3002", 401, "AUTH_REQUIRED");
+  if (!isLoggedIn()) throw new CopilotError("\u8BF7\u5148\u767B\u5F55 Fluxgate Agent \u8D26\u53F7\u540E\u518D\u4F7F\u7528\u5BF9\u8BDD\u52A9\u624B\u3002", 401, "AUTH_REQUIRED");
   if (!isPlatformTextEnabled()) throw new CopilotError("\u5E73\u53F0\u6587\u672C\u6A21\u578B\u6682\u672A\u5F00\u653E\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002", 503, "STUDIO_SERVICE_DISABLED");
   let wanted = model || defaultModel(), row = wanted ? platformTextRows().find((r) => rowModels(r).includes(wanted)) : void 0;
   if (!row || !wanted)

@@ -255,7 +255,7 @@ async function publishResources(raw, resourcesPath, temporary, directory, signat
 async function stageRuntimeResources(resourcesPath, options) {
   const raw = getRawFs();
   const identity = (0, import_node_crypto6.createHash)("sha256").update(`${resourcesPath}\0${options.userDataDir}`).digest("hex").slice(0, 16);
-  const candidates = [import_node_path6.default.join(options.localAppDataDir, "TransDramaStudio", "runtime")].filter(isAsciiPath);
+  const candidates = [import_node_path6.default.join(options.localAppDataDir, "FluxgateDramaStudio", "runtime")].filter(isAsciiPath);
   let lastError = null;
   for (const base of candidates) {
     const directory = import_node_path6.default.join(base, `resources-${identity}`);

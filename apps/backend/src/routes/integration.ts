@@ -2,7 +2,7 @@
 // @ts-nocheck
 import { db } from "../db/index";
 import { schema_exports } from "../db/schema";
-import { cancelPendingLogins, desktopBillingFallback, fetchDesktopSubscriptions, fetchDesktopUsageLogs, fetchDesktopUsageModels, fetchDesktopUsageSummary, fetchDesktopUsageTrend, fetchOverview, fetchSupport, getTransStatus, logout, pollLogin, probeGatewayReachable, redeemHandoffCode, startLogin } from "../integration/fluxgate";
+import { cancelPendingLogins, desktopBillingFallback, fetchDesktopSubscriptions, fetchDesktopUsageLogs, fetchDesktopUsageModels, fetchDesktopUsageSummary, fetchDesktopUsageTrend, fetchOverview, fetchSupport, getFluxgateStatus, logout, pollLogin, probeGatewayReachable, redeemHandoffCode, startLogin } from "../integration/fluxgate";
 import { badRequest, serverError, success } from "../utils/response";
 
 var SUMMARY_RANGES = /* @__PURE__ */ new Set(["today", "7d", "30d", "month"]), TREND_RANGES = /* @__PURE__ */ new Set(["7d", "30d"]), CLIENT_KIND_RE = /^[a-z0-9_]{1,32}$/, app22 = new Hono2();
@@ -11,7 +11,7 @@ function sendGatewayResult(c10, result2) {
   let status2 = result2.status >= 400 && result2.status < 600 ? result2.status : 502;
   return c10.json({ code: status2, message: result2.message }, status2);
 }
-app22.get("/status", (c10) => success(c10, getTransStatus()));
+app22.get("/status", (c10) => success(c10, getFluxgateStatus()));
 app22.get("/reachability", async (c10) => {
   let result2 = await probeGatewayReachable();
   return success(c10, result2);

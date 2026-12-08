@@ -85,7 +85,7 @@ let WSL_UNAVAILABLE, WslRunner, WslRunnerSession;
           cwd: convert(spec.cwd, "session cwd"),
           additionalDirectories: spec.additionalDirectories.map((d, i) => convert(d, `additionalDirectories[${i}]`)),
           // configDir is not converted here: the inner runner places the isolated config inside the
-          // distro (~/.trans/claude-config/<account>/<mode>, wsl/claude-runner.ts).
+          // distro (~/.fluxgate/claude-config/<account>/<mode>, wsl/claude-runner.ts).
           auth: { ...spec.auth }
         };
       }

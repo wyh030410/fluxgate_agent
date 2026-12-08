@@ -25,6 +25,6 @@ let REMOTE_MCP_REF_TYPE2, REMOTE_MCP_ALLOWED_TYPE2;
 
 
 
-    REMOTE_MCP_REF_TYPE2 = "trans-remote-ref", REMOTE_MCP_ALLOWED_TYPE2 = "trans-remote-allowed";
+    REMOTE_MCP_REF_TYPE2 = "fluxgate-remote-ref", REMOTE_MCP_ALLOWED_TYPE2 = "fluxgate-remote-allowed";
 
 export { REMOTE_MCP_ALLOWED_TYPE2, REMOTE_MCP_REF_TYPE2, remoteMcpServers2, remoteSessionSpec };

@@ -138,7 +138,7 @@ function createWindowsOfflineRecognizer(options4) {
 }
 function createVoiceRecognitionService(options4) {
   let recognizers = {
-    trans_gateway: options4.recognizers?.trans_gateway ?? createTransGatewayRecognizer(options4),
+    fluxgate_gateway: options4.recognizers?.fluxgate_gateway ?? createTransGatewayRecognizer(options4),
     windows_offline: options4.recognizers?.windows_offline ?? createWindowsOfflineRecognizer(options4)
   }, timeoutMs = options4.timeoutMs ?? VOICE_RECOGNITION_TIMEOUT_MS;
   return {
@@ -148,7 +148,7 @@ function createVoiceRecognitionService(options4) {
         if (request.signal?.aborted) throw new VoiceRecognitionError("VOICE_CANCELLED");
         if (validateWav(request.audio), !Object.hasOwn(recognizers, request.provider))
           throw new VoiceRecognitionError("VOICE_PROVIDER_UNAVAILABLE");
-        if (request.provider === VOICE_PROVIDER.transGateway && request.remoteConfirmed !== !0)
+        if (request.provider === VOICE_PROVIDER.fluxgateGateway && request.remoteConfirmed !== !0)
           throw new VoiceRecognitionError("VOICE_CONSENT_REQUIRED");
         let timeout = new AbortController();
         timer = setTimeout(() => timeout.abort(new VoiceRecognitionError("VOICE_TIMEOUT")), timeoutMs);

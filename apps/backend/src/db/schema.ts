@@ -1,5 +1,10 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+
+function __export(target, all) {
+  for (const name in all) Object.defineProperty(target, name, { enumerable: true, get: all[name] });
+}
 var schema_exports = {};
 __export(schema_exports, {
   aiServiceConfigs: () => aiServiceConfigs,

@@ -22,7 +22,7 @@ function buildTerminalEnv(opts = {}) {
 }
 function engineOnlyVariables(authMode) {
   let out2 = [];
-  if (authMode === "trans")
+  if (authMode === "fluxgate")
     out2.push({ name: "ANTHROPIC_AUTH_TOKEN", reason: "engine_credential" }, { name: "ANTHROPIC_BASE_URL", reason: "engine_credential" });
   else if (authMode === "anthropic_key")
     out2.push({ name: "ANTHROPIC_API_KEY", reason: "engine_credential" });

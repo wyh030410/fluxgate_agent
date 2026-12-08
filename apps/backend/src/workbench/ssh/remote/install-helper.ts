@@ -10,8 +10,8 @@ function launcherScript(version4) {
     "#!/bin/sh",
     "# Trans remote helper launcher (generated; do not edit).",
     `V=${version4}`,
-    'H="$HOME/.trans/remote/helper/$V/host.mjs"',
-    'for R in "$HOME/.trans/remote/runtime/node/bin/node" "$(command -v node 2>/dev/null)"; do',
+    'H="$HOME/.fluxgate/remote/helper/$V/host.mjs"',
+    'for R in "$HOME/.fluxgate/remote/runtime/node/bin/node" "$(command -v node 2>/dev/null)"; do',
     `  if [ -n "$R" ] && [ -x "$R" ] && "$R" -e 'process.exit(Number(process.versions.node.split(".")[0])>=18?0:1)' >/dev/null 2>&1; then`,
     '    exec "$R" "$H" "$@"',
     "  fi",
@@ -27,12 +27,12 @@ function helperCheckScript(version4) {
     "# FLUXGATE_SCRIPT=helper_check",
     "echo FLUXGATE_READY",
     "umask 077",
-    `F="$HOME/.trans/remote/helper/${version4}/host.mjs"`,
+    `F="$HOME/.fluxgate/remote/helper/${version4}/host.mjs"`,
     `sum() { ${SHA}; }`,
     'if [ -f "$F" ]; then echo "FLUXGATE_HELPER_SUM=$(sum "$F")"; else echo FLUXGATE_HELPER_SUM=none; fi',
-    'L="$HOME/.trans/remote/bin/trans-remote-host"',
+    'L="$HOME/.fluxgate/remote/bin/fluxgate-remote-host"',
     'if [ -x "$L" ]; then echo "FLUXGATE_LAUNCHER_SUM=$(sum "$L")"; else echo FLUXGATE_LAUNCHER_SUM=none; fi',
-    'N=""; for R in "$HOME/.trans/remote/runtime/node/bin/node" "$(command -v node 2>/dev/null)"; do',
+    'N=""; for R in "$HOME/.fluxgate/remote/runtime/node/bin/node" "$(command -v node 2>/dev/null)"; do',
     '  if [ -n "$R" ] && [ -x "$R" ]; then N=$("$R" -e "process.stdout.write(process.versions.node)" 2>/dev/null) && break; fi',
     "done",
     'echo "FLUXGATE_RUNTIME=${N:-none}"',
@@ -41,7 +41,7 @@ function helperCheckScript(version4) {
 `);
 }
 function helperReceiveCommand(version4) {
-  return `umask 077; mkdir -p "$HOME/.trans/remote/helper/${version4}" "$HOME/.trans/remote/bin" && echo FLUXGATE_READY && cat > "$HOME/.trans/remote/helper/${version4}/host.mjs.part"`;
+  return `umask 077; mkdir -p "$HOME/.fluxgate/remote/helper/${version4}" "$HOME/.fluxgate/remote/bin" && echo FLUXGATE_READY && cat > "$HOME/.fluxgate/remote/helper/${version4}/host.mjs.part"`;
 }
 function helperFinishScript(version4, sha2566, launcher) {
   if (!/^[0-9a-f]{64}$/.test(sha2566)) throw new Error("invalid sha256");
@@ -49,16 +49,16 @@ function helperFinishScript(version4, sha2566, launcher) {
     "# FLUXGATE_SCRIPT=helper_finish",
     "echo FLUXGATE_READY",
     "umask 077",
-    `D="$HOME/.trans/remote/helper/${version4}"`,
+    `D="$HOME/.fluxgate/remote/helper/${version4}"`,
     `sum() { ${SHA}; }`,
     `if [ "$(sum "$D/host.mjs.part")" != "${sha2566}" ]; then rm -f "$D/host.mjs.part"; echo FLUXGATE_ERR=HELPER_CHECKSUM_MISMATCH; exit 0; fi`,
     'mv -f "$D/host.mjs.part" "$D/host.mjs" && chmod 600 "$D/host.mjs"',
-    'L="$HOME/.trans/remote/bin/trans-remote-host"',
+    'L="$HOME/.fluxgate/remote/bin/fluxgate-remote-host"',
     `cat > "$L.part" <<'FLUXGATE_LAUNCHER_EOF'`,
     launcher.trimEnd(),
     "FLUXGATE_LAUNCHER_EOF",
     'chmod 700 "$L.part" && mv -f "$L.part" "$L"',
-    'chmod 700 "$HOME/.trans" "$HOME/.trans/remote" "$HOME/.trans/remote/bin" "$HOME/.trans/remote/helper" 2>/dev/null',
+    'chmod 700 "$HOME/.fluxgate" "$HOME/.fluxgate/remote" "$HOME/.fluxgate/remote/bin" "$HOME/.fluxgate/remote/helper" 2>/dev/null',
     "echo FLUXGATE_HELPER_INSTALLED",
     ""
   ].join(`
@@ -93,7 +93,7 @@ let SHA, REMOVE_REMOTE_FOLDER_SCRIPT;
     REMOVE_REMOTE_FOLDER_SCRIPT = [
       "# FLUXGATE_SCRIPT=remove_remote_folder",
       "echo FLUXGATE_READY",
-      'if [ -d "$HOME/.trans/remote" ]; then rm -rf "$HOME/.trans/remote" && echo FLUXGATE_REMOVED; else echo FLUXGATE_NOTHING; fi',
+      'if [ -d "$HOME/.fluxgate/remote" ]; then rm -rf "$HOME/.fluxgate/remote" && echo FLUXGATE_REMOVED; else echo FLUXGATE_NOTHING; fi',
       ""
     ].join(`
 `);

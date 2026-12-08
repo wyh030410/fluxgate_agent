@@ -57,7 +57,7 @@ function indicatorHtml(snap, nonce, locale) {
   const line = active ? active.action === "screenshot" ? t.viewing(clip(active.appName, 40)) : t.controlling(clip(active.appName, 40)) : "";
   const sub = active ? clip(active.windowTitle, 60) : "";
   const activePath = active?.exePath ? clipStart(active.exePath, 64) : "";
-  const link = (action, extra = "") => `trans-cu://${action}/${nonce}${extra ? `/${encodeURIComponent(extra)}` : ""}`;
+  const link = (action, extra = "") => `fluxgate-cu://${action}/${nonce}${extra ? `/${encodeURIComponent(extra)}` : ""}`;
   const promptHtml = prompt ? `
     <div class="prompt">
       <div class="q">${escapeHtml(t.ask(clip(prompt.appName, 40)))} <span class="lvl">${escapeHtml(t.level[prompt.level])}</span>${prompt.broadReach ? ` <span class="warn">${escapeHtml(t.broad)}</span>` : ""}</div>
@@ -184,7 +184,7 @@ function registerComputerUse(ctx) {
   };
   const onNavigate = (event, url) => {
     event.preventDefault();
-    const m = /^trans-cu:\/\/(stop|allow|deny)\/([0-9a-f]{32})(?:\/([^/]+))?$/.exec(url);
+    const m = /^fluxgate-cu:\/\/(stop|allow|deny)\/([0-9a-f]{32})(?:\/([^/]+))?$/.exec(url);
     if (!m || m[2] !== nonce) return;
     const [, action, , arg] = m;
     if (action === "stop") {

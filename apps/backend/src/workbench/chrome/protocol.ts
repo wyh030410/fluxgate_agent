@@ -54,15 +54,15 @@ function isB64urlToken(value, minLen = 16, maxLen = 128) {
 }
 let BRIDGE_PATH, BRIDGE_PORTS, DEV_EXTENSION_ID, KNOWN_EXTENSION_IDS, MAC_LABELS, BRIDGE_ACTIONS;
 
-    BRIDGE_PATH = "/trans-workbench/extension/v1", BRIDGE_PORTS = [47830, 47831, 47832, 47833, 47834, 47835, 47836, 47837], DEV_EXTENSION_ID = "lnceplghbmmlaalmmoakggiahfcaalol", KNOWN_EXTENSION_IDS = [DEV_EXTENSION_ID], MAC_LABELS = {
-      auth: "trans-wb-ext/v1/auth",
-      pair: "trans-wb-ext/v1/pair",
-      key: "trans-wb-ext/v1/key",
-      welcome: "trans-wb-ext/v1/welcome",
-      session: "trans-wb-ext/v1/session",
-      frame: "trans-wb-ext/v1/frame",
-      revoked: "trans-wb-ext/v1/revoked",
-      denied: "trans-wb-ext/v1/denied"
+    BRIDGE_PATH = "/fluxgate-workbench/extension/v1", BRIDGE_PORTS = [47830, 47831, 47832, 47833, 47834, 47835, 47836, 47837], DEV_EXTENSION_ID = "lnceplghbmmlaalmmoakggiahfcaalol", KNOWN_EXTENSION_IDS = [DEV_EXTENSION_ID], MAC_LABELS = {
+      auth: "fluxgate-wb-ext/v1/auth",
+      pair: "fluxgate-wb-ext/v1/pair",
+      key: "fluxgate-wb-ext/v1/key",
+      welcome: "fluxgate-wb-ext/v1/welcome",
+      session: "fluxgate-wb-ext/v1/session",
+      frame: "fluxgate-wb-ext/v1/frame",
+      revoked: "fluxgate-wb-ext/v1/revoked",
+      denied: "fluxgate-wb-ext/v1/denied"
     }, BRIDGE_ACTIONS = ["list_tabs", "read_page", "navigate", "click", "fill"];
 
 export { BRIDGE_ACTIONS, BRIDGE_PATH, BRIDGE_PORTS, DEV_EXTENSION_ID, KNOWN_EXTENSION_IDS, MAC_LABELS, b64url, derivePairedKey, deriveSessionKey, formatPairingCode, frameAad, frameIv, hmac, isB64urlToken, macEquals, openFrame, randomToken, revocationKey, sealFrame };

@@ -53,8 +53,8 @@ import * as path24 from "path";
 var studioApiToken = crypto11.randomBytes(32).toString("hex");
 var workbenchFolderIssuer = createFolderHandleIssuer();
 var studioSecretKey = "";
-var handoffArgRaw = process.argv.find((arg) => arg.startsWith("--trans-handoff="));
-var handoffCode = handoffArgRaw ? handoffArgRaw.slice("--trans-handoff=".length) : "";
+var handoffArgRaw = process.argv.find((arg) => arg.startsWith("--fluxgate-handoff="));
+var handoffCode = handoffArgRaw ? handoffArgRaw.slice("--fluxgate-handoff=".length) : "";
 var DESKTOP_ROOT = path24.resolve(__dirname, "..");
 var REPO_ROOT = path24.resolve(DESKTOP_ROOT, "..");
 var BACKEND_BUNDLE = path24.join(DESKTOP_ROOT, "build", "backend.mjs");
@@ -130,7 +130,7 @@ function startFlush() {
 }
 var userDataDir = process.env.FLUXGATE_STUDIO_USER_DATA || path24.join(
   import_electron2.app.getPath("appData"),
-  import_electron2.app.isPackaged ? "TransDramaStudio" : "TransDramaStudio-Dev"
+  import_electron2.app.isPackaged ? "FluxgateDramaStudio" : "FluxgateDramaStudio-Dev"
 );
 try {
   fs18.mkdirSync(userDataDir, { recursive: true });
@@ -154,7 +154,7 @@ var debugLaunchRefused = refuseDebugLaunch({
   }
 });
 if (handoffCode) {
-  startupLog.write(`trans-handoff received: code length=${handoffCode.length}`);
+  startupLog.write(`fluxgate-handoff received: code length=${handoffCode.length}`);
 }
 function failStartup(error) {
   if (fatalReported || quitting) return;
@@ -287,9 +287,9 @@ if (debugLaunchRefused) {
     startupLog.write("second-instance: showing existing window");
     showMainWindow();
     receiveDeepLinkArgv(argv);
-    const hArg = (Array.isArray(argv) ? argv : []).find((a) => typeof a === "string" && a.startsWith("--trans-handoff="));
+    const hArg = (Array.isArray(argv) ? argv : []).find((a) => typeof a === "string" && a.startsWith("--fluxgate-handoff="));
     if (hArg && backendPort && backendReady) {
-      const code = hArg.slice("--trans-handoff=".length);
+      const code = hArg.slice("--fluxgate-handoff=".length);
       const url = `http://127.0.0.1:${backendPort}/api/v1/integration/handoff`;
       const body = JSON.stringify({ code });
       try {
@@ -419,7 +419,7 @@ function startBackend() {
     FRONTEND_DIST: currentFrontendDist,
     // 本次启动随机口令（§12.1）；后端校验 X-Studio-Token 请求头
     FLUXGATE_STUDIO_API_TOKEN: studioApiToken,
-    // 应用加密密钥（§19.1）；用于后端加密 Trans AI 会话 token
+    // 应用加密密钥（§19.1）；用于后端加密 Fluxgate Agent 会话 token
     FLUXGATE_STUDIO_SECRET_KEY: studioSecretKey,
     // 应用版本（供后端日志/兼容检查）
     FLUXGATE_STUDIO_VERSION: import_electron2.app.getVersion(),
@@ -429,11 +429,11 @@ function startBackend() {
     FLUXGATE_WORKBENCH_FOLDER_PUBLIC_KEY: workbenchFolderIssuer.publicKey,
     // Empty (not inherited) when unresolved: the backend then runs its own Shell32 lookup and fails closed.
     FLUXGATE_WORKBENCH_MACHINE_POLICY_PATH: machinePolicyFile,
-    FLUXGATE_WORKBENCH_CU_HELPER_PATH: import_electron2.app.isPackaged ? path24.join(resources, "workbench-w5", "trans-cu-helper.ps1") : path24.resolve(__dirname, "../../backend/src/workbench/computer-use/helper/trans-cu-helper.ps1"),
+    FLUXGATE_WORKBENCH_CU_HELPER_PATH: import_electron2.app.isPackaged ? path24.join(resources, "workbench-w5", "fluxgate-cu-helper.ps1") : path24.resolve(__dirname, "../../backend/src/workbench/computer-use/helper/fluxgate-cu-helper.ps1"),
     FLUXGATE_WORKBENCH_VOICE_HELPER_PATH: import_electron2.app.isPackaged ? path24.join(resources, "workbench-w5", "recognize-windows.ps1") : path24.resolve(__dirname, "../../backend/src/workbench/voice/recognize-windows.ps1"),
-    // W6-SSH-REMOTE: the remote helper bundle (built next to backend.mjs; packaged: extraResources trans-remote-host).
-    FLUXGATE_WORKBENCH_REMOTE_HELPER: path24.join(import_electron2.app.isPackaged ? resources : path24.join(DESKTOP_ROOT, "build"), "trans-remote-host", "host.mjs"),
-    FLUXGATE_WORKBENCH_SSH_ASKPASS_PATH: import_electron2.app.isPackaged && process.platform === "win32" ? path24.join(resources, "workbench-w5", "trans-ssh-askpass.exe") : ""
+    // W6-SSH-REMOTE: the remote helper bundle (built next to backend.mjs; packaged: extraResources fluxgate-remote-host).
+    FLUXGATE_WORKBENCH_REMOTE_HELPER: path24.join(import_electron2.app.isPackaged ? resources : path24.join(DESKTOP_ROOT, "build"), "fluxgate-remote-host", "host.mjs"),
+    FLUXGATE_WORKBENCH_SSH_ASKPASS_PATH: import_electron2.app.isPackaged && process.platform === "win32" ? path24.join(resources, "workbench-w5", "fluxgate-ssh-askpass.exe") : ""
   };
   if (import_electron2.app.isPackaged || true) {
     delete env.FLUXGATE_STUDIO_DEV_UNLOCK;
@@ -760,7 +760,7 @@ async function bootstrap() {
     currentWorkspaceDir = import_electron2.app.isPackaged ? path24.join(userData, "workspace") : templateDir;
     startupLog.write("preparing workspace");
     if (import_electron2.app.isPackaged) syncWorkspaceTemplate2(templateDir, currentWorkspaceDir);
-    currentFrontendDist = import_electron2.app.isPackaged ? path24.join(runtimeResourcesDir, "frontend") : path24.join(REPO_ROOT, "frontend", ".output", "public");
+  currentFrontendDist = import_electron2.app.isPackaged ? path24.join(runtimeResourcesDir, "frontend") : path24.join(REPO_ROOT, "apps", "frontend", "prebuilt");
     if (!import_electron2.app.isPackaged) allowToolSourceOverrideForTests(true);
     const r2Opts = {
       resourcesPath: runtimeResourcesDir,

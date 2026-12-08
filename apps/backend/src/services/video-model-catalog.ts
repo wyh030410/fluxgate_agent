@@ -142,7 +142,7 @@ function fromCapability(c10, lang) {
 function listVideoModelCandidates(lang = "zh") {
   let locked = isProviderLocked();
   if (locked && !isLoggedIn()) return [];
-  let configs = db.select().from(schema_exports.aiServiceConfigs).where(eq(schema_exports.aiServiceConfigs.serviceType, "video")).all().filter((c10) => c10.isActive !== !1 && (!locked || isPlatformConfigSettings(c10.settings) && norm(c10.provider) === "trans")).sort((a, b) => (b.priority || 0) - (a.priority || 0) || a.id - b.id), out2 = [], seen = /* @__PURE__ */ new Set();
+  let configs = db.select().from(schema_exports.aiServiceConfigs).where(eq(schema_exports.aiServiceConfigs.serviceType, "video")).all().filter((c10) => c10.isActive !== !1 && (!locked || isPlatformConfigSettings(c10.settings) && norm(c10.provider) === "fluxgate")).sort((a, b) => (b.priority || 0) - (a.priority || 0) || a.id - b.id), out2 = [], seen = /* @__PURE__ */ new Set();
   for (let cfg of configs) {
     let priceMeta = null;
     try {

@@ -3,7 +3,7 @@
 import { ProcessSnapshotter } from "./runners/process-snapshot";
 import { killProcessTree2 } from "./runners/process-tree";
 
-var LIFECYCLE_CHANNEL = "trans.lifecycle", LIFECYCLE_VERSION = 1, BACKEND_SHUTDOWN_BUDGET_MS = 3300, REASONS = /* @__PURE__ */ new Set(["quit", "migrate", "restart", "signal"]), ID_RE = /^[A-Za-z0-9_.:-]{1,64}$/;
+var LIFECYCLE_CHANNEL = "fluxgate.lifecycle", LIFECYCLE_VERSION = 1, BACKEND_SHUTDOWN_BUDGET_MS = 3300, REASONS = /* @__PURE__ */ new Set(["quit", "migrate", "restart", "signal"]), ID_RE = /^[A-Za-z0-9_.:-]{1,64}$/;
 function parseLifecycleRequest(raw2) {
   if (!raw2 || typeof raw2 != "object") return null;
   let m = raw2;

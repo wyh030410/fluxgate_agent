@@ -42,19 +42,19 @@ let DATA_HANDLING_VERSION, COMMON_ITEMS, MODE_ITEMS, ackKey;
         en: "Logs never contain keys, tokens or file contents."
       }
     ], MODE_ITEMS = {
-      trans: {
+      fluxgate: {
         host: FLUXGATE_SITE_HOST,
         operatorZh: "Trans \u5E73\u53F0\u7F51\u5173",
         operatorEn: "Trans platform gateway",
         items: [
           {
-            id: "trans_gateway",
+            id: "fluxgate_gateway",
             // Retention wording beyond "usage for billing" needs the owner's confirmation (report: open issues).
             zh: `\u6A21\u578B\u8BF7\u6C42\u53EA\u53D1\u5F80 ${FLUXGATE_SITE_HOST}\uFF0C\u7531 Trans \u7F51\u5173\u8F6C\u53D1\u7ED9\u4E0A\u6E38\u6A21\u578B\u670D\u52A1\u5546\uFF08Claude \u6216 GPT \u7B49\uFF09\uFF0C\u6309\u5E73\u53F0\u4EF7\u683C\u8BA1\u8D39\uFF1B\u7F51\u5173\u8BB0\u5F55\u7528\u91CF\u4FE1\u606F\uFF08\u65F6\u95F4\u3001\u6A21\u578B\u3001token \u6570\uFF09\u7528\u4E8E\u8BA1\u8D39\u3002`,
             en: `Model requests go only to ${FLUXGATE_SITE_HOST}; the Trans gateway forwards them to the upstream model provider (Claude, GPT, \u2026) and bills at platform prices. The gateway records usage (time, model, tokens) for billing.`
           },
           {
-            id: "trans_key",
+            id: "fluxgate_key",
             zh: "\u5DE5\u4F5C\u53F0\u4F7F\u7528\u77ED\u671F\u3001\u53EA\u9650\u5DE5\u4F5C\u53F0\u5206\u7EC4\u7684\u4E13\u7528 Key\uFF0C\u53EF\u5728\u7F51\u7AD9\u4E0A\u540A\u9500\uFF1B\u4E0D\u4F7F\u7528\u4F60\u7684\u957F\u671F\u5E73\u53F0 Key\u3002",
             en: "The workbench uses a short-lived key limited to the workbench group, which you can revoke on the website; your long-term platform keys are not used."
           }

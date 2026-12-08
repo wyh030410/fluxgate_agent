@@ -1,2 +1,2 @@
 import { build } from "esbuild";
-await build({entryPoints:["src/index.ts"],bundle:true,platform:"node",format:"esm",outfile:"build/backend.mjs",target:"node20"});
+await build({entryPoints:["src/index.ts"],bundle:true,platform:"node",format:"esm",outfile:"build/backend.mjs",target:"node20",external:["better-sqlite3","dotenv","sharp","zod","hono","@hono/node-server","@hono/node-server/serve-static"],banner:{js:"import { z as external_exports } from 'zod'; import { Hono as Hono2 } from 'hono'; import { serve } from '@hono/node-server'; import { serveStatic } from '@hono/node-server/serve-static'; var __export = (target, all) => { for (const name in all) Object.defineProperty(target, name, { enumerable: true, get: all[name], configurable: true }); };"}});

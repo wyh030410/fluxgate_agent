@@ -45,7 +45,7 @@ function getLocalData() {
     // Official sign-in tokens live in the engine config folder, which main deletes at the next start.
     signOut: async () => {
       let out2 = [], account2 = currentAccountId();
-      return await bounded(() => getWorkbenchAuth().logout(account2, "trans")) && out2.push("trans"), await bounded(() => getWorkbenchAuth().logout(account2, "anthropic_key")) && out2.push("anthropic_key"), await bounded(() => logout()) && out2.push("trans_desktop"), out2;
+      return await bounded(() => getWorkbenchAuth().logout(account2, "fluxgate")) && out2.push("fluxgate"), await bounded(() => getWorkbenchAuth().logout(account2, "anthropic_key")) && out2.push("anthropic_key"), await bounded(() => logout()) && out2.push("fluxgate_desktop"), out2;
     },
     db: db.$client,
     log: (line) => console.log(line)

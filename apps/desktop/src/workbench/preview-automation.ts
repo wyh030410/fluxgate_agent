@@ -3,7 +3,7 @@
 import { isWorkbenchSender } from "./folders";
 
 import * as import_node_crypto14 from "node:crypto";
-var PREVIEW_BRIDGE_CHANNEL = "trans.workbench.preview.v1";
+var PREVIEW_BRIDGE_CHANNEL = "fluxgate.workbench.preview.v1";
 var PREVIEW_CDP_METHODS = [
   "Page.enable",
   "Page.getFrameTree",

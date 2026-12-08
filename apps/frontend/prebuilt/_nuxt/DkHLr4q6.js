@@ -1,0 +1,1 @@
+function a(t){return!t||!t.includes("/static/")||!/\.(png|jpe?g|webp|gif)$/i.test(t)?t:t.replace(/\.[^./]+$/,"_thumb.webp")}function s(t,n){const e=t.target;!e||e.dataset.fbk||!n||(e.dataset.fbk="1",e.src=n)}function i(t){return!t||!t.includes("/static/")||!/\.(mp4|webm|mov)$/i.test(t)?"":t.replace(/\.[^./]+$/,"_poster.jpg")}export{a,i as p,s as t};

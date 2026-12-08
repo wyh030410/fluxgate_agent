@@ -69,22 +69,22 @@ function parseWorkbenchGrant(raw2, now5 = Date.now()) {
   };
 }
 function statusReasonFor(err) {
-  return err.reason === "not_signed_in" ? "not_signed_in" : err.code === "AUTH_INVALID" || err.code === "AUTH_REQUIRED" ? "trans_session_invalid" : err.code === "NETWORK_ERROR" ? "network_error" : err.code === "INSUFFICIENT_BALANCE" ? "insufficient_balance" : err.code === "GATEWAY_FORBIDDEN" ? err.reason ? `gateway_${err.reason.toLowerCase()}` : "gateway_forbidden" : err.code === "FORBIDDEN" ? err.reason ?? "invalid_grant" : err.code === "RATE_LIMITED" ? "rate_limited" : "workbench_key_unavailable";
+  return err.reason === "not_signed_in" ? "not_signed_in" : err.code === "AUTH_INVALID" || err.code === "AUTH_REQUIRED" ? "fluxgate_session_invalid" : err.code === "NETWORK_ERROR" ? "network_error" : err.code === "INSUFFICIENT_BALANCE" ? "insufficient_balance" : err.code === "GATEWAY_FORBIDDEN" ? err.reason ? `gateway_${err.reason.toLowerCase()}` : "gateway_forbidden" : err.code === "FORBIDDEN" ? err.reason ?? "invalid_grant" : err.code === "RATE_LIMITED" ? "rate_limited" : "workbench_key_unavailable";
 }
 function workbenchGatewayBase(getGatewayBase2, packaged = isPackagedRelease()) {
-  return packaged ? AUTH_ENDPOINTS.trans : devTransOverride()?.baseUrl ?? getGatewayBase2();
+  return packaged ? AUTH_ENDPOINTS.fluxgate : devTransOverride()?.baseUrl ?? getGatewayBase2();
 }
 function workbenchInstallId(installationId2) {
-  return createHash21("sha256").update(`trans-workbench|${installationId2}`).digest("hex").slice(0, 32);
+  return createHash21("sha256").update(`fluxgate-workbench|${installationId2}`).digest("hex").slice(0, 32);
 }
 function createTransWorkbenchKeyManager(deps, opts = {}) {
-  let client = new TransWorkbenchKeyClient({ baseUrl: () => workbenchGatewayBase(() => deps.getGatewayBase()) });
-  return new TransWorkbenchKeyManager({
+  let client = new FluxgateWorkbenchKeyClient({ baseUrl: () => workbenchGatewayBase(() => deps.getGatewayBase()) });
+  return new FluxgateWorkbenchKeyManager({
     client,
     session: {
       accessToken: () => deps.getAccessToken(),
       async account() {
-        let s = deps.getTransStatus(), id = s.logged_in ? s.account?.id : null;
+        let s = deps.getFluxgateStatus(), id = s.logged_in ? s.account?.id : null;
         return typeof id == "number" && Number.isSafeInteger(id) ? { id, emailMasked: s.account?.email_masked ?? null } : null;
       }
     },
@@ -93,7 +93,7 @@ function createTransWorkbenchKeyManager(deps, opts = {}) {
     devToken: () => process.env.FLUXGATE_WORKBENCH_DEV_ISSUE === "1" ? null : devTransOverride()?.token ?? null
   });
 }
-let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, WORKBENCH_KEY_CLIENT, TransWorkbenchKeyClient, BLOCK_STATUS_REASON, TransWorkbenchKeyManager;
+let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, WORKBENCH_KEY_CLIENT, FluxgateWorkbenchKeyClient, BLOCK_STATUS_REASON, FluxgateWorkbenchKeyManager;
 
 
 
@@ -103,8 +103,8 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
       issue: "/api/v1/desktop/workbench/keys",
       renew: "/api/v1/desktop/workbench/keys/renew",
       revoke: "/api/v1/desktop/workbench/keys/revoke"
-    }, WORKBENCH_KEY_REQUESTED_TTL_S = 12 * 3600, WORKBENCH_KEY_MAX_TTL_MS = 168 * 3600 * 1e3, WORKBENCH_KEY_CLIENT = "trans-studio-workbench";
-    TransWorkbenchKeyClient = class {
+    }, WORKBENCH_KEY_REQUESTED_TTL_S = 12 * 3600, WORKBENCH_KEY_MAX_TTL_MS = 168 * 3600 * 1e3, WORKBENCH_KEY_CLIENT = "fluxgate-agent-workbench";
+    FluxgateWorkbenchKeyClient = class {
       baseUrl;
       fetchImpl;
       timeoutMs;
@@ -116,7 +116,7 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
       /** The origin calls go to, after the endpoint policy check (throws FORBIDDEN otherwise). */
       origin() {
         let base7 = this.baseUrl().replace(/\/+$/, "");
-        return assertModelEndpoint("trans", base7, { packaged: this.packaged }), base7;
+        return assertModelEndpoint("fluxgate", base7, { packaged: this.packaged }), base7;
       }
       async request(method, path107, bearer, body6) {
         let url2 = `${this.origin()}${path107}`;
@@ -210,7 +210,7 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
         return { ok: !1, error: { code: errorCodeFor(r.status), status: r.status, reason: why } };
       }
     }, BLOCK_STATUS_REASON = { revoked: "workbench_key_revoked", signed_out: "workbench_disconnected" };
-    TransWorkbenchKeyManager = class {
+    FluxgateWorkbenchKeyManager = class {
       client;
       session;
       installId;
@@ -429,4 +429,4 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
       }
     };
 
-export { BLOCK_STATUS_REASON, TransWorkbenchKeyClient, TransWorkbenchKeyManager, WORKBENCH_KEY_API, WORKBENCH_KEY_CLIENT, WORKBENCH_KEY_MAX_TTL_MS, WORKBENCH_KEY_REQUESTED_TTL_S, createTransWorkbenchKeyManager, errorCodeFor, parseCatalogModels, parseCatalogSnapshot, parseWorkbenchGrant, reasonOf, statusReasonFor, str11, workbenchGatewayBase, workbenchInstallId };
+export { BLOCK_STATUS_REASON, FluxgateWorkbenchKeyClient, FluxgateWorkbenchKeyManager, WORKBENCH_KEY_API, WORKBENCH_KEY_CLIENT, WORKBENCH_KEY_MAX_TTL_MS, WORKBENCH_KEY_REQUESTED_TTL_S, createTransWorkbenchKeyManager, errorCodeFor, parseCatalogModels, parseCatalogSnapshot, parseWorkbenchGrant, reasonOf, statusReasonFor, str11, workbenchGatewayBase, workbenchInstallId };

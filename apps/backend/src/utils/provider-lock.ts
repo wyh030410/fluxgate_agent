@@ -30,7 +30,7 @@ function parsePlatformClientKind(settingsRaw, serviceType, provider2) {
   if (!settingsRaw) return null;
   try {
     let parsed = JSON.parse(settingsRaw);
-    return !parsed || typeof parsed != "object" || parsed.platform !== !0 ? null : typeof parsed.client_kind == "string" && VALID_CLIENT_KINDS.has(parsed.client_kind) ? parsed.client_kind : serviceType === "image" || serviceType === "video" || provider2 === "trans" ? "studio" : serviceType === "text" ? (provider2 || "").toLowerCase() === "anthropic" ? "studio_claude" : "studio_openai" : null;
+    return !parsed || typeof parsed != "object" || parsed.platform !== !0 ? null : typeof parsed.client_kind == "string" && VALID_CLIENT_KINDS.has(parsed.client_kind) ? parsed.client_kind : serviceType === "image" || serviceType === "video" || provider2 === "fluxgate" ? "studio" : serviceType === "text" ? (provider2 || "").toLowerCase() === "anthropic" ? "studio_claude" : "studio_openai" : null;
   } catch {
     return null;
   }

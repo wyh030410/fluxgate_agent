@@ -184,7 +184,7 @@ let MAX_SCAN_BYTES, MAX_FILE_BYTES2, MAX_PREVIEW_CHARS, MAX_ITEMS, SENSITIVE_PAT
       /sk-ant-/i,
       /sk-[A-Za-z0-9]{16,}/,
       /bearer\s/i,
-      /trans86\.com/i,
+      /fluxgate\.com/i,
       /localhost/i,
       /127\.0\.0\.1/i,
       /::1/

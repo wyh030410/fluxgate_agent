@@ -56,7 +56,7 @@ function getSshRemote() {
       let port3 = getWorkbenchKeyProxy().port;
       return port3 ? { port: port3 } : null;
     },
-    // The desktop passes the bundled helper (resources/trans-remote-host/host.mjs, built by
+    // The desktop passes the bundled helper (resources/fluxgate-remote-host/host.mjs, built by
     // desktop/scripts/build-backend.mjs); without it nothing is installed on remote machines.
     helperBundle: async () => {
       let file4 = process.env.FLUXGATE_WORKBENCH_REMOTE_HELPER, bundle = file4 && path102.isAbsolute(file4) && readHelperBundle(file4);

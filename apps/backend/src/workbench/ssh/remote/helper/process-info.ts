@@ -8,7 +8,7 @@ function parsePs(text9) {
   }
   return out2;
 }
-function leftoverProcesses(procs, user, live, marker40 = "/.trans/remote/") {
+function leftoverProcesses(procs, user, live, marker40 = "/.fluxgate/remote/") {
   let mineAll = procs.filter((p) => !user || p.user === user), ours = mineAll.filter((p) => p.command.includes(marker40) && !live.has(p.pid) && p.pid !== process.pid), others = mineAll.filter((p) => !p.command.includes(marker40));
   return { ours, others };
 }

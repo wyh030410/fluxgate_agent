@@ -142,7 +142,7 @@ let GIT_REPOSITORY_ENV_KEYS, GitCommandError, GIT_FIXED_ENV, GIT_NO_EXTERNAL_DIF
       LC_ALL: "C",
       LANGUAGE: "C"
     };
-    GIT_NO_EXTERNAL_DIFF = ["--no-ext-diff", "--no-textconv"], DEFAULT_EMPTY_HOOKS_DIR = "trans-workbench-git-no-hooks", DEFAULT_TIMEOUT_MS = 6e4;
+    GIT_NO_EXTERNAL_DIFF = ["--no-ext-diff", "--no-textconv"], DEFAULT_EMPTY_HOOKS_DIR = "fluxgate-workbench-git-no-hooks", DEFAULT_TIMEOUT_MS = 6e4;
     GitClient = class {
       opts;
       cached = null;

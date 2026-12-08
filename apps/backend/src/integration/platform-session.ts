@@ -5,6 +5,7 @@ import { schema_exports } from "../db/schema";
 import { now } from "../utils/response";
 
 import { createHash, randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 function installationId() {
   if (cachedInstallationId) return cachedInstallationId;
   let key = "copilot_installation_id", row = db.select().from(schema_exports.appSettings).where(eq(schema_exports.appSettings.key, key)).get();

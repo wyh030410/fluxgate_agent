@@ -107,7 +107,7 @@ let PROJECT_WORKTREE_DIR, DEFAULT_RETENTION_DAYS, DAY_MS2, LIST_LIMIT, LOW_SPACE
 
 
 
-    PROJECT_WORKTREE_DIR = ".trans/worktrees", DEFAULT_RETENTION_DAYS = 30, DAY_MS2 = 1440 * 60 * 1e3, LIST_LIMIT = 200, LOW_SPACE_BYTES = 2 * 1024 * 1024 * 1024, KeyedMutex = class {
+    PROJECT_WORKTREE_DIR = ".fluxgate/worktrees", DEFAULT_RETENTION_DAYS = 30, DAY_MS2 = 1440 * 60 * 1e3, LIST_LIMIT = 200, LOW_SPACE_BYTES = 2 * 1024 * 1024 * 1024, KeyedMutex = class {
       tails = /* @__PURE__ */ new Map();
       run(key, fn) {
         let next = (this.tails.get(key) ?? Promise.resolve()).then(fn, fn), tail2 = next.catch(() => {
@@ -157,7 +157,7 @@ let PROJECT_WORKTREE_DIR, DEFAULT_RETENTION_DAYS, DAY_MS2, LIST_LIMIT, LOW_SPACE
         let s = await this.opts.settings(accountId);
         return {
           enabledByDefault: s.enabledByDefault !== !1,
-          branchPrefix: typeof s.branchPrefix == "string" ? s.branchPrefix : "trans/",
+          branchPrefix: typeof s.branchPrefix == "string" ? s.branchPrefix : "fluxgate/",
           root: typeof s.root == "string" && s.root.trim() ? s.root.trim() : null
         };
       }
@@ -469,7 +469,7 @@ let PROJECT_WORKTREE_DIR, DEFAULT_RETENTION_DAYS, DAY_MS2, LIST_LIMIT, LOW_SPACE
             }
         };
         try {
-          let probe = path94.join(loc.container, `.trans-write-probe-${randomBytes13(4).toString("hex")}`);
+          let probe = path94.join(loc.container, `.fluxgate-write-probe-${randomBytes13(4).toString("hex")}`);
           fs77.writeFileSync(probe, ""), fs77.unlinkSync(probe), await this.opts.faults?.onStage?.("location_ready");
         } catch (err) {
           throw rollbackDirs(), isWorktreeError(err) ? err : worktreeError("worktree_location_unwritable", "the worktree location cannot be written", { detail: summarizePath(loc.container), cause: err });

@@ -45,7 +45,7 @@ function parseSshDeepLink(rawUrl) {
     return fail12("url_has_credentials", "Deep link must not contain embedded URL credentials");
   let hostPart = parsed.hostname.toLowerCase(), normPath = parsed.pathname.replace(/\/+$/, "") || "/";
   if (!(hostPart === WORKBENCH_DEEPLINK_HOST && normPath === WORKBENCH_DEEPLINK_PATH || hostPart === "" && normPath === `/${WORKBENCH_DEEPLINK_HOST}${WORKBENCH_DEEPLINK_PATH}`))
-    return fail12("wrong_target", "Deep link target must be trans://code/new");
+    return fail12("wrong_target", "Deep link target must be fluxgate://code/new");
   let seenKeys = /* @__PURE__ */ new Set();
   for (let [key, value] of parsed.searchParams.entries()) {
     if (SENSITIVE_DEEPLINK_PARAM_RE.test(key))
@@ -251,6 +251,6 @@ let WORKBENCH_DEEPLINK_SCHEME, WORKBENCH_DEEPLINK_HOST, WORKBENCH_DEEPLINK_PATH,
 
 
 
-    WORKBENCH_DEEPLINK_SCHEME = "trans", WORKBENCH_DEEPLINK_HOST = "code", WORKBENCH_DEEPLINK_PATH = "/new", ALLOWED_DEEPLINK_PARAMS = /* @__PURE__ */ new Set(["ssh_host", "ssh_port", "ssh_folder", "q"]), SENSITIVE_DEEPLINK_PARAM_RE = /^(?:pass(?:word|phrase)?|pwd|secret|token|auth|api[_-]?key|key|ssh[_-]?key|identity[_-]?file|sshidentityfile|private[_-]?key|cert(?:ificate)?|otp|code|cmd|command|exec|proxy[_-]?command|proxycommand|script|hook)$/i, PRIVATE_KEY_MARKER_RE = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/i, CONTROL_NO_WHITESPACE_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/, CONTROL_ANY_RE = /[\u0000-\u001f\u007f]/, DEEPLINK_USER_RE = /^[A-Za-z0-9._][A-Za-z0-9._-]{0,63}$/, DEEPLINK_HOST_RE = /^[A-Za-z0-9._:][A-Za-z0-9._:-]{0,252}$/, DEEPLINK_IPV6_RE = /^\[[0-9A-Fa-f:.]+\]$/;
+    WORKBENCH_DEEPLINK_SCHEME = "fluxgate", WORKBENCH_DEEPLINK_HOST = "code", WORKBENCH_DEEPLINK_PATH = "/new", ALLOWED_DEEPLINK_PARAMS = /* @__PURE__ */ new Set(["ssh_host", "ssh_port", "ssh_folder", "q"]), SENSITIVE_DEEPLINK_PARAM_RE = /^(?:pass(?:word|phrase)?|pwd|secret|token|auth|api[_-]?key|key|ssh[_-]?key|identity[_-]?file|sshidentityfile|private[_-]?key|cert(?:ificate)?|otp|code|cmd|command|exec|proxy[_-]?command|proxycommand|script|hook)$/i, PRIVATE_KEY_MARKER_RE = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/i, CONTROL_NO_WHITESPACE_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/, CONTROL_ANY_RE = /[\u0000-\u001f\u007f]/, DEEPLINK_USER_RE = /^[A-Za-z0-9._][A-Za-z0-9._-]{0,63}$/, DEEPLINK_HOST_RE = /^[A-Za-z0-9._:][A-Za-z0-9._:-]{0,252}$/, DEEPLINK_IPV6_RE = /^\[[0-9A-Fa-f:.]+\]$/;
 
 export { ALLOWED_DEEPLINK_PARAMS, CONTROL_ANY_RE, CONTROL_NO_WHITESPACE_RE, DEEPLINK_HOST_RE, DEEPLINK_IPV6_RE, DEEPLINK_USER_RE, PRIVATE_KEY_MARKER_RE, SENSITIVE_DEEPLINK_PARAM_RE, WORKBENCH_DEEPLINK_HOST, WORKBENCH_DEEPLINK_PATH, WORKBENCH_DEEPLINK_SCHEME, assertProposalConfirmable, buildDeepLinkProposal, findMatchingConnectionForLink, parseSshDeepLink, splitDeepLinkSshHost, validateDeepLinkSshHost };

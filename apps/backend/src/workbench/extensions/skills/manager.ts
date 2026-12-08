@@ -155,7 +155,7 @@ let SkillsManager;
           /sk-ant-/,
           /sk-[A-Za-z0-9]{16,}/,
           /https?:\/\/api\.anthropic\.com/i,
-          /trans86\.com/i
+          /fluxgate\.com/i
         ];
         for (let h of data.enabledHookCommands)
           for (let re6 of LEAK_PATTERNS)

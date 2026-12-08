@@ -135,9 +135,9 @@ function voiceForAccount(accountId) {
   return createVoiceRecognitionService({
     windowsScriptPath: process.env.FLUXGATE_WORKBENCH_VOICE_HELPER_PATH,
     async getWorkbenchKey() {
-      if (!accountId.startsWith("trans:") || currentAccountId() !== accountId) throw new VoiceRecognitionError("VOICE_PROVIDER_UNAVAILABLE");
-      let auth = await getWorkbenchAuth().resolve("trans", { accountId, model: null });
-      if (currentAccountId() !== accountId || auth.mode !== "trans" || auth.credential.kind !== "bearer") throw new VoiceRecognitionError("VOICE_PROVIDER_UNAVAILABLE");
+      if (!accountId.startsWith("fluxgate:") || currentAccountId() !== accountId) throw new VoiceRecognitionError("VOICE_PROVIDER_UNAVAILABLE");
+      let auth = await getWorkbenchAuth().resolve("fluxgate", { accountId, model: null });
+      if (currentAccountId() !== accountId || auth.mode !== "fluxgate" || auth.credential.kind !== "bearer") throw new VoiceRecognitionError("VOICE_PROVIDER_UNAVAILABLE");
       return auth.credential.token;
     }
   });

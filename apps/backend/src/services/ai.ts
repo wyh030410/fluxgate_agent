@@ -72,7 +72,7 @@ async function getActiveConfig(serviceType) {
       throw new StudioServiceError({
         status: 401,
         reason: "AUTH_REQUIRED",
-        message: "\u8BF7\u5148\u767B\u5F55 Trans AI \u8D26\u53F7\u540E\u518D\u4F7F\u7528\u5BF9\u8BDD\u3001\u56FE\u7247\u4E0E\u89C6\u9891\u751F\u6210\u529F\u80FD\u3002"
+        message: "\u8BF7\u5148\u767B\u5F55 Fluxgate Agent \u8D26\u53F7\u540E\u518D\u4F7F\u7528\u5BF9\u8BDD\u3001\u56FE\u7247\u4E0E\u89C6\u9891\u751F\u6210\u529F\u80FD\u3002"
       });
     if (serviceType === "text" && !isPlatformTextEnabled())
       throw new StudioServiceError({
@@ -145,7 +145,7 @@ async function getConfigById(id, serviceType) {
     throw new StudioServiceError({
       status: 401,
       reason: "AUTH_REQUIRED",
-      message: "\u8BF7\u5148\u767B\u5F55 Trans AI \u8D26\u53F7\u540E\u518D\u4F7F\u7528\u5BF9\u8BDD\u3001\u56FE\u7247\u4E0E\u89C6\u9891\u751F\u6210\u529F\u80FD\u3002"
+      message: "\u8BF7\u5148\u767B\u5F55 Fluxgate Agent \u8D26\u53F7\u540E\u518D\u4F7F\u7528\u5BF9\u8BDD\u3001\u56FE\u7247\u4E0E\u89C6\u9891\u751F\u6210\u529F\u80FD\u3002"
     });
   let [row] = await db.select().from(schema_exports.aiServiceConfigs).where(eq(schema_exports.aiServiceConfigs.id, id));
   if (!row || !row.isActive || serviceType && row.serviceType !== serviceType)
@@ -185,12 +185,12 @@ let DEFAULT_MODEL_KEY_PREFIX, officialProviders, lockedPlatformProviders, lastLo
     DEFAULT_MODEL_KEY_PREFIX = "default_model:";
     officialProviders = {
       text: ["openai", "gemini", "volcengine", "anthropic"],
-      image: ["openai", "gemini", "volcengine", "muse", "trans"],
-      video: ["volcengine", "minimax", "aliyun", "muse", "trans"]
+      image: ["openai", "gemini", "volcengine", "muse", "fluxgate"],
+      video: ["volcengine", "minimax", "aliyun", "muse", "fluxgate"]
     }, lockedPlatformProviders = {
       text: ["anthropic", "openai"],
-      image: ["trans"],
-      video: ["trans"]
+      image: ["fluxgate"],
+      video: ["fluxgate"]
     };
     lastLoggedActiveConfigKey = /* @__PURE__ */ new Map(), lastLoggedConfigByIdKey = /* @__PURE__ */ new Map();
 

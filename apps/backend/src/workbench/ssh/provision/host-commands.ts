@@ -417,7 +417,7 @@ function buildMachineCostWarning(input2) {
     cleanupGuidance: `Check your provisioning tool for any running machine created by "${input2.entry.command}"${hostNote} and delete it with your tool when you no longer need it.`,
     cloudReservation: {
       available: !1,
-      reason: "trans_cloud_not_configured"
+      reason: "fluxgate_cloud_not_configured"
     }
   };
 }
@@ -435,7 +435,7 @@ function buildWindowsWrapperCmd(toolExePath, args = ["create"]) {
     "@echo off",
     "setlocal",
     'set "host="',
-    'set "out=%TEMP%\\trans-host-%RANDOM%.txt"',
+    'set "out=%TEMP%\\fluxgate-host-%RANDOM%.txt"',
     `call "${parsed.executable}"${argTail} > "%out%"`,
     'set "code=%ERRORLEVEL%"',
     'for /f "usebackq delims=" %%L in ("%out%") do set "host=%%L"',

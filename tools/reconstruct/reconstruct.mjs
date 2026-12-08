@@ -13,15 +13,15 @@ import path from "node:path";
 import ts from "typescript";
 
 const repo = path.resolve(import.meta.dirname, "../..");
-const extract = "F:/trans/_trans_extract";
+const extract = "F:/fluxgate/_trans_extract";
 const BRAND_REPLACEMENTS = [
-  [/Trans Agent/g, "Fluxgate Agent"], [/trans_agent/g, "fluxgate_agent"],
-  [/trans-agent/g, "fluxgate-agent"], [/Trans86/g, "Fluxgate"],
-  [/TRANS_/g, "FLUXGATE_"], [/TransStudio/g, "FluxgateAgent"],
-  [/Trans Studio/g, "Fluxgate Agent"], [/trans-login/g, "fluxgate-login"],
-  [/TransAgentLogin/g, "FluxgateAgentLogin"], [/trans-drama-studio-desktop/g, "fluxgate-agent-desktop"],
-  [/com\.trans\.drama\.studio/g, "com.fluxgate.agent"],
-  [/trans86\.com/g, "fluxgate.example"]
+  [/Fluxgate Agent/g, "Fluxgate Agent"], [/fluxgate_agent/g, "fluxgate_agent"],
+  [/fluxgate-agent/g, "fluxgate-agent"], [/Trans86/g, "Fluxgate"],
+  [/FLUXGATE_/g, "FLUXGATE_"], [/FluxgateStudio/g, "FluxgateAgent"],
+  [/Fluxgate Agent/g, "Fluxgate Agent"], [/fluxgate-login/g, "fluxgate-login"],
+  [/FluxgateAgentLogin/g, "FluxgateAgentLogin"], [/fluxgate-drama-studio-desktop/g, "fluxgate-agent-desktop"],
+  [/com\.fluxgate\.drama\.studio/g, "com.fluxgate.agent"],
+  [/fluxgate\.com/g, "fluxgate.example"]
 ];
 const targets = [
   { name: "desktop-main", input: path.join(extract, "split/main/src"), output: path.join(repo, "apps/desktop/src"), entry: "main.ts" },
@@ -58,10 +58,10 @@ function unwrapEsm(raw) {
 }
 function fluxgatePath(file) {
   return file
-    .replace(/trans-workbench-key/g, "fluxgate-workbench-key")
-    .replace(/trans-crypto/g, "fluxgate-crypto")
-    .replace(/trans-site/g, "fluxgate-site")
-    .replace(/(^|\/)trans(\.[jt]sx?)$/g, "$1fluxgate$2");
+    .replace(/fluxgate-workbench-key/g, "fluxgate-workbench-key")
+    .replace(/fluxgate-crypto/g, "fluxgate-crypto")
+    .replace(/fluxgate-site/g, "fluxgate-site")
+    .replace(/(^|\/)fluxgate(\.[jt]sx?)$/g, "$1fluxgate$2");
 }
 function normalizeEsbuildScaffolding(code) {
   // CJS entrypoint export glue is an artifact of esbuild, not source code.
@@ -80,8 +80,8 @@ function rebrand(code) {
   for (const [from, to] of BRAND_REPLACEMENTS) out = out.replace(from, to);
   // Gateway resolution is deliberately config based, including the legacy
   // constant recovered from the bundle.
-  out = out.replace(/\bTRANS_SITE_ORIGIN\b/g, "FLUXGATE_SITE_ORIGIN");
-  out = out.replace(/\bTRANS_PURCHASE_URL\b/g, "FLUXGATE_PURCHASE_URL");
+  out = out.replace(/\bFLUXGATE_SITE_ORIGIN\b/g, "FLUXGATE_SITE_ORIGIN");
+  out = out.replace(/\bFLUXGATE_PURCHASE_URL\b/g, "FLUXGATE_PURCHASE_URL");
   return out;
 }
 function declarations(code, fileName) {

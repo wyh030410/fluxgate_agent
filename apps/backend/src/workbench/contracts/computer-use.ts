@@ -2,7 +2,7 @@
 // @ts-nocheck
 let CU_SERVER_NAME, CU_ACCESS, CU_LEVELS, CU_CATEGORIES, CU_MOUSE_ACTIONS, CU_KEYBOARD_ACTIONS, CU_INPUT_MODES, CU_SYSTEM_PERMISSIONS, CU_PERMISSION_STATES, CU_DEFAULT_SETTINGS, CU_ACCESS_DECISIONS, CU_STOP_SOURCES;
 
-    CU_SERVER_NAME = "trans-computer", CU_ACCESS = ["deny", "ask", "allow"], CU_LEVELS = ["view", "click", "full"], CU_CATEGORIES = [
+    CU_SERVER_NAME = "fluxgate-computer", CU_ACCESS = ["deny", "ask", "allow"], CU_LEVELS = ["view", "click", "full"], CU_CATEGORIES = [
       "self",
       "protected",
       "password_manager",

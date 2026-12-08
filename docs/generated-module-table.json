@@ -36,7 +36,7 @@
   },
   {
     "target": "desktop-main",
-    "source": "trans-site.ts",
+    "source": "fluxgate-site.ts",
     "output": "apps/desktop/src/fluxgate-site.ts",
     "exports": 2,
     "imports": 0
@@ -631,21 +631,21 @@
   },
   {
     "target": "backend",
-    "source": "integration/trans-crypto.ts",
+    "source": "integration/fluxgate-crypto.ts",
     "output": "apps/backend/src/integration/fluxgate-crypto.ts",
     "exports": 2,
     "imports": 0
   },
   {
     "target": "backend",
-    "source": "integration/trans-workbench-key.ts",
+    "source": "integration/fluxgate-workbench-key.ts",
     "output": "apps/backend/src/integration/fluxgate-workbench-key.ts",
     "exports": 17,
     "imports": 5
   },
   {
     "target": "backend",
-    "source": "integration/trans.ts",
+    "source": "integration/fluxgate.ts",
     "output": "apps/backend/src/integration/fluxgate.ts",
     "exports": 90,
     "imports": 13
@@ -1212,8 +1212,8 @@
   },
   {
     "target": "backend",
-    "source": "services/adapters/trans-media.ts",
-    "output": "apps/backend/src/services/adapters/trans-media.ts",
+    "source": "services/adapters/fluxgate-media.ts",
+    "output": "apps/backend/src/services/adapters/fluxgate-media.ts",
     "exports": 11,
     "imports": 3
   },

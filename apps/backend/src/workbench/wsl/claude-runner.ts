@@ -54,7 +54,7 @@ let WslClaudeRunner, WslClaudeSession;
           throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "official sign-in is not available in WSL sessions", { hint: "wsl_official_login_unsupported" });
         if (!spec.cwd.startsWith("/")) throw new WorkbenchError("PROJECT_DIR_INVALID", "WSL sessions need a Linux working directory", { hint: "wsl_path_unsupported", detail: spec.cwd });
         let prepared = await preparer.ensure(distro.name), configDir = wslConfigDir(prepared.facts.home, spec.accountId, spec.auth.mode);
-        if (!configDir.startsWith(`${prepared.facts.home}/.trans/`) || configDir.startsWith("/mnt/") || configDir === spec.cwd || configDir.startsWith(`${spec.cwd.replace(/\/+$/, "")}/`))
+        if (!configDir.startsWith(`${prepared.facts.home}/.fluxgate/`) || configDir.startsWith("/mnt/") || configDir === spec.cwd || configDir.startsWith(`${spec.cwd.replace(/\/+$/, "")}/`))
           throw new WorkbenchError("ENGINE_START_FAILED", "the engine settings folder would be outside the WSL home", { hint: "wsl_config_dir_failed", detail: configDir });
         let notices = [], cleaned = await preparer.prepareConfigDir(distro.name, prepared.facts.home, configDir);
         if (cleaned.length > 0) {

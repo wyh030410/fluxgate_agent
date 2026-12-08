@@ -103,7 +103,7 @@ function parseGatewayError(httpStatus, rawBody, headers, context2 = "text") {
   }) : upperCodes.has("USER_INACTIVE") || upperCodes.has("DESKTOP_SESSION_REVOKED") ? new StudioServiceError({
     status: 401,
     reason: "SESSION_EXPIRED",
-    message: "\u767B\u5F55\u72B6\u6001\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u91CD\u65B0\u767B\u5F55 Trans AI\u3002",
+    message: "\u767B\u5F55\u72B6\u6001\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u91CD\u65B0\u767B\u5F55 Fluxgate Agent\u3002",
     rawCode
   }) : upperCodes.has("API_KEY_DISABLED") || upperCodes.has("API_KEY_EXPIRED") || upperCodes.has("DESKTOP_KEY_UNAVAILABLE") || upperCodes.has("GROUP_NOT_ALLOWED") || upperCodes.has("GROUP_DISABLED") || upperCodes.has("GROUP_DELETED") ? new StudioServiceError({
     status: 403,
@@ -113,7 +113,7 @@ function parseGatewayError(httpStatus, rawBody, headers, context2 = "text") {
   }) : httpStatus === 401 || upperCodes.has("INVALID_API_KEY") ? new StudioServiceError({
     status: 401,
     reason: "INVALID_API_KEY",
-    message: "\u5E73\u53F0\u5BC6\u94A5\u5DF2\u5931\u6548\uFF0C\u8BF7\u91CD\u8BD5\u6216\u91CD\u65B0\u767B\u5F55 Trans AI\u3002",
+    message: "\u5E73\u53F0\u5BC6\u94A5\u5DF2\u5931\u6548\uFF0C\u8BF7\u91CD\u8BD5\u6216\u91CD\u65B0\u767B\u5F55 Fluxgate Agent\u3002",
     rawCode: rawCode || "INVALID_API_KEY"
   }) : new StudioServiceError({
     status: httpStatus || 502,

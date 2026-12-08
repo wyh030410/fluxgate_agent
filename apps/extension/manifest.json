@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_extName__",
+  "short_name": "__MSG_extShortName__",
+  "description": "__MSG_extDescription__",
+  "version": "0.1.0",
+  "default_locale": "zh_CN",
+  "minimum_chrome_version": "116",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwvBv82yFsMjc/VdJ6wKlIpnPP8dN8RS8tIUmN+9jv6RqtPs61d5phB+wwCP0FootcU5gkCbBEXh/IbKLqPfJyR4Vx43L2oypkAiO/jPKnLSWYXZD9hs6VpqaRIz2XYW6CpxQisOk0LUSxuuZgjf2YDBxhAyBSTdfLW6+zQlwyaqeaegUEpECMstkpdhir9ItyfJqyhzVUYzMTN5qSC5EkWr59c3y4E1WkLR16r8p7HGAMrFSoMPT02mQQ9QLVA3MY7IulZpjuSDNXqZ4TEEqrda71wImub1AiwII/D4cB8eyk2r3aN6p6ML1GXE04apoODUBieUQcWKBH/CfHyDmiwIDAQAB",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "__MSG_actionTitle__",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": ["storage", "scripting", "alarms"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "externally_connectable": { "ids": [] },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; connect-src ws://127.0.0.1:*"
+  }
+}

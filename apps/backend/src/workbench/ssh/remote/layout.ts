@@ -12,7 +12,7 @@ function layoutDescription(clientId) {
 }
 let REMOTE_ROOT, REMOTE_LAYOUT, SOCKET_NAME, LOG_NAME, LOG_OLD_NAME;
 
-    REMOTE_ROOT = "~/.trans/remote", REMOTE_LAYOUT = [
+    REMOTE_ROOT = "~/.fluxgate/remote", REMOTE_LAYOUT = [
       { id: "bin", path: `${REMOTE_ROOT}/bin`, mode: 448 },
       { id: "helper", path: `${REMOTE_ROOT}/helper`, mode: 448 },
       { id: "engine", path: `${REMOTE_ROOT}/engine`, mode: 448 },
@@ -21,6 +21,6 @@ let REMOTE_ROOT, REMOTE_LAYOUT, SOCKET_NAME, LOG_NAME, LOG_OLD_NAME;
       { id: "config", path: `${REMOTE_ROOT}/config`, mode: 448 },
       { id: "plugins", path: `${REMOTE_ROOT}/plugins`, mode: 448 },
       { id: "uploads", path: `${REMOTE_ROOT}/uploads`, mode: 448 }
-    ], SOCKET_NAME = "rpc.sock", LOG_NAME = "trans-remote-host.log", LOG_OLD_NAME = "trans-remote-host.log.old";
+    ], SOCKET_NAME = "rpc.sock", LOG_NAME = "fluxgate-remote-host.log", LOG_OLD_NAME = "fluxgate-remote-host.log.old";
 
 export { LOG_NAME, LOG_OLD_NAME, REMOTE_LAYOUT, REMOTE_ROOT, SOCKET_NAME, layoutDescription, runDirFor };

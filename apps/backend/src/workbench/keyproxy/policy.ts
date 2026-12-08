@@ -4,7 +4,7 @@ import { AUTH_ENDPOINTS } from "../contracts/auth";
 
 import { createHash as createHash12, randomBytes as randomBytes3, timingSafeEqual as timingSafeEqual2 } from "node:crypto";
 function isProxiedAuthMode(mode) {
-  return mode === "trans" || mode === "anthropic_key";
+  return mode === "fluxgate" || mode === "anthropic_key";
 }
 function newLeaseToken() {
   return `${LEASE_TOKEN_PREFIX}${randomBytes3(LEASE_TOKEN_BYTES).toString("base64url")}`;

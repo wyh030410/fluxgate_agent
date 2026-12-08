@@ -5,7 +5,7 @@ import { resolveVideoCapabilities } from "../../utils/media-capabilities";
 import { FLUXGATE_SITE_ORIGIN } from "../../workbench/contracts/site-urls";
 
 var STUDIO_PATH = "/studio/v1";
-function transHeaders(config2, json3) {
+function fluxgateHeaders(config2, json3) {
   let h = {
     Authorization: `Bearer ${config2.apiKey}`,
     ...getStudioClientHeaders()
@@ -76,8 +76,8 @@ function taskStatus(raw2) {
   let s = raw2.toLowerCase();
   return s === "succeeded" || s === "completed" ? "completed" : s === "failed" ? "failed" : s === "pending" ? "pending" : "processing";
 }
-var TransMediaImageAdapter = class {
-  provider = "trans";
+var FluxgateMediaImageAdapter = class {
+  provider = "fluxgate";
   buildGenerateRequest(config2, record4) {
     let model = config2.model || record4.model || "", prompt = (record4.prompt || "").trim(), idempotencyKey = `studio-${record4.id}`, baseUrl = `${base2(config2)}${STUDIO_PATH}/media/tasks`, extra = {};
     record4.size && (extra.size = record4.size), record4.aspectRatio && (extra.aspect_ratio = record4.aspectRatio), record4.resolution && (extra.resolution = record4.resolution), record4.quality && (extra.quality = record4.quality);
@@ -93,7 +93,7 @@ var TransMediaImageAdapter = class {
     return remoteRefs.length && (body6.image_urls = remoteRefs), {
       url: baseUrl,
       method: "POST",
-      headers: { ...transHeaders(config2, !0), "Idempotency-Key": idempotencyKey },
+      headers: { ...fluxgateHeaders(config2, !0), "Idempotency-Key": idempotencyKey },
       body: body6
     };
   }
@@ -110,7 +110,7 @@ var TransMediaImageAdapter = class {
     return {
       url: `${base2(config2)}${STUDIO_PATH}/media/tasks/${encodeURIComponent(taskId)}`,
       method: "GET",
-      headers: transHeaders(config2, !1),
+      headers: fluxgateHeaders(config2, !1),
       body: void 0
     };
   }
@@ -132,8 +132,8 @@ var TransMediaImageAdapter = class {
   extractImageBase64() {
     return null;
   }
-}, TransMediaVideoAdapter = class {
-  provider = "trans";
+}, FluxgateMediaVideoAdapter = class {
+  provider = "fluxgate";
   buildGenerateRequest(config2, record4) {
     let model = config2.model || record4.model || "", prompt = (record4.prompt || "").trim(), idempotencyKey = `studio-${record4.id}`, baseUrl = `${base2(config2)}${STUDIO_PATH}/media/tasks`, extra = {};
     record4.duration && (extra.duration = record4.duration), record4.aspectRatio && (extra.aspect_ratio = record4.aspectRatio), record4.resolution && (extra.resolution = record4.resolution);
@@ -142,7 +142,7 @@ var TransMediaImageAdapter = class {
       return {
         url: baseUrl,
         method: "POST",
-        headers: withRoles.multipart ? { Authorization: `Bearer ${config2.apiKey}`, "Idempotency-Key": idempotencyKey, ...getStudioClientHeaders() } : { ...transHeaders(config2, !0), "Idempotency-Key": idempotencyKey },
+        headers: withRoles.multipart ? { Authorization: `Bearer ${config2.apiKey}`, "Idempotency-Key": idempotencyKey, ...getStudioClientHeaders() } : { ...fluxgateHeaders(config2, !0), "Idempotency-Key": idempotencyKey },
         body: withRoles.body
       };
     let first2 = (record4.firstFrameUrl || record4.imageUrl || "").trim(), refImages = parseList2(record4.referenceImageUrls), allImages = Array.from(new Set([first2, ...refImages].filter(Boolean))), multipart = allImages.length ? buildWithImages2(model, prompt, allImages, extra) : null;
@@ -156,7 +156,7 @@ var TransMediaImageAdapter = class {
     return remoteImages.length && (body6.image_urls = remoteImages), {
       url: baseUrl,
       method: "POST",
-      headers: { ...transHeaders(config2, !0), "Idempotency-Key": idempotencyKey },
+      headers: { ...fluxgateHeaders(config2, !0), "Idempotency-Key": idempotencyKey },
       body: body6
     };
   }
@@ -173,7 +173,7 @@ var TransMediaImageAdapter = class {
     return {
       url: `${base2(config2)}${STUDIO_PATH}/media/tasks/${encodeURIComponent(taskId)}`,
       method: "GET",
-      headers: transHeaders(config2, !1),
+      headers: fluxgateHeaders(config2, !1),
       body: void 0
     };
   }
@@ -194,4 +194,4 @@ var TransMediaImageAdapter = class {
   }
 };
 
-export { STUDIO_PATH, TransMediaImageAdapter, TransMediaVideoAdapter, base2, buildVideoRequestWithRoles, buildWithImages2, mapTransError, parseDataUrl3, parseList2, taskStatus, transHeaders };
+export { STUDIO_PATH, FluxgateMediaImageAdapter, FluxgateMediaVideoAdapter, base2, buildVideoRequestWithRoles, buildWithImages2, mapTransError, parseDataUrl3, parseList2, taskStatus, fluxgateHeaders };

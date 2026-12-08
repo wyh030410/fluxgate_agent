@@ -1,7 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { db } from "../db/index";
-import { fetchOverview, isLoggedIn, onTransLoginReady } from "../integration/fluxgate";
+import { fetchOverview, isLoggedIn, onFluxgateLoginReady } from "../integration/fluxgate";
 import { setChatReasoningEffortServerDefault } from "../services/reasoning-effort";
 import { DATA_ROOT } from "../utils/paths";
 import { isPackagedRelease } from "../utils/provider-lock";
@@ -217,10 +217,10 @@ function getPackagedRuntime() {
 function getWorkbenchKeyProxy() {
   return keyProxy ??= createKeyProxy({
     resolveCredential: credentialResolverFromAuth(authWiring().auth, {
-      // The Trans key belongs to the signed-in user: a lease of another account gets nothing.
-      sameAccount: (lease) => lease.mode !== "trans" || lease.accountId === currentAccountId()
+      // The Fluxgate key belongs to the signed-in user: a lease of another account gets nothing.
+      sameAccount: (lease) => lease.mode !== "fluxgate" || lease.accountId === currentAccountId()
     }),
-    modes: ["trans", "anthropic_key"],
+    modes: ["fluxgate", "anthropic_key"],
     log: log("workbench-keyproxy")
   });
 }
@@ -462,7 +462,7 @@ function getSupportService() {
       };
     },
     network: () => createSupportNetworkDiagnostics({
-      currentMode: () => getWorkbenchService().getSettings(currentAccountId()).machine["auth.mode"] ?? "trans",
+      currentMode: () => getWorkbenchService().getSettings(currentAccountId()).machine["auth.mode"] ?? "fluxgate",
       // Only our own proxy setting so far; custom CA / mTLS storage is not built yet, so the report says it does not mirror the engine.
       profile: () => ({ proxyUrl: machineProxyUrl(), engineParity: !1 })
     })(),
@@ -485,10 +485,10 @@ function reviewFallbackDirectory(req2) {
   return rows.length > 0 ? rows.map((r) => ({ id: r.modelId, label: r.modelId, efforts: [], isDefault: !1 })) : null;
 }
 async function readAccountUsage(accountId) {
-  let authMode = getWorkbenchService().getSettings(accountId).machine["auth.mode"] ?? "trans", connectionId = createHashHex(`${accountId}\0${authMode}`);
+  let authMode = getWorkbenchService().getSettings(accountId).machine["auth.mode"] ?? "fluxgate", connectionId = createHashHex(`${accountId}\0${authMode}`);
   return createAccountUsageReader({
-    transUsage: async (ctx) => {
-      if (ctx.accountId !== currentAccountId() || !ctx.accountId.startsWith("trans:")) return null;
+    fluxgateUsage: async (ctx) => {
+      if (ctx.accountId !== currentAccountId() || !ctx.accountId.startsWith("fluxgate:")) return null;
       let data = await fetchOverview(!0);
       return !data || currentAccountId() !== ctx.accountId ? null : { accountId: ctx.accountId, connectionId: ctx.connectionId, asOf: data.as_of, balance: { amount: data.balance.available, currency: data.balance.currency }, usage: null };
     }
@@ -499,7 +499,7 @@ function createHashHex(text9) {
 }
 async function reviewedModels(accountId, authMode) {
   if (getWorkbenchService(), !reviewedCatalog) return null;
-  let mode = authMode ?? getWorkbenchService().getSettings(accountId).machine["auth.mode"] ?? "trans";
+  let mode = authMode ?? getWorkbenchService().getSettings(accountId).machine["auth.mode"] ?? "fluxgate";
   return reviewedCatalog({ accountId, authMode: mode, runnerKind: getWorkbenchService().capabilities().kind });
 }
 function getProjectStore() {
@@ -546,7 +546,7 @@ function getWorkbenchService() {
       }), await collabEngineBinding.loadSdk(), Object.assign(merged, collabEngineBinding.mcpServers(spec) ?? {}), Object.keys(merged).length > 0 ? merged : void 0;
     },
     allowedTools: (spec, servers) => {
-      let browser = servers["trans-browser"], writes = browser?.type === "sdk" && browser.instance instanceof BrowserMcpServer ? ["navigate", "click", "fill"].map((tool4) => "mcp__trans-browser__" + tool4) : [], orchestrationTools = getWorkbenchService().getSettings(spec.accountId).account["orchestrator.enabled"] === !1 || !servers.trans_sessions ? [] : [...ORCH_AUTO_ALLOWED_TOOLS].filter((name40) => !spec.confirmOrchestratorStart || !name40.endsWith("__start_session")), collabTools = servers.trans_collab ? [...COLLAB_AUTO_ALLOWED_TOOLS] : [];
+      let browser = servers["fluxgate-browser"], writes = browser?.type === "sdk" && browser.instance instanceof BrowserMcpServer ? ["navigate", "click", "fill"].map((tool4) => "mcp__trans-browser__" + tool4) : [], orchestrationTools = getWorkbenchService().getSettings(spec.accountId).account["orchestrator.enabled"] === !1 || !servers.fluxgate_sessions ? [] : [...ORCH_AUTO_ALLOWED_TOOLS].filter((name40) => !spec.confirmOrchestratorStart || !name40.endsWith("__start_session")), collabTools = servers.fluxgate_collab ? [...COLLAB_AUTO_ALLOWED_TOOLS] : [];
       return [...writes, ...orchestrationTools, ...collabTools];
     }
   }), extras = async (spec) => {
@@ -626,7 +626,7 @@ function getWorkbenchService() {
       if (!validRemoteNetwork(network)) throw new WorkbenchError("INVALID_COMMAND", "Invalid remote network configuration");
       return runner.start({ ...spec, remoteNetwork: network });
     } }
-  }, runners = Object.fromEntries(Object.entries(baseRunners).map(([k2, r]) => [k2, getBehaviors().wrapRunner(r)])), { auth, transKeys } = authWiring();
+  }, runners = Object.fromEntries(Object.entries(baseRunners).map(([k2, r]) => [k2, getBehaviors().wrapRunner(r)])), { auth, fluxgateKeys } = authWiring();
   deepReview = new WorkbenchDeepReviewService({
     service: getWorkbenchService,
     diff: getDiffService,
@@ -637,11 +637,11 @@ function getWorkbenchService() {
     subagentRunners: { "local-claude": createDeepReviewSubagentRunner(localOptions) }
   }), deepReview.onDeepReviewUpdated((e10) => service?.emitHostEvent(e10.accountId, e10.sessionId, "deep_review.updated", e10.payload));
   let worktreeHooks = () => createWorktreeHooks(getWorktreeService()), st2 = workbenchStore(), catalog = createModelCatalog({
-    transGrant: () => transKeys.grantInfo(),
-    refreshTransGrant: ({ force } = {}) => transKeys.ensureGrantReady(force),
+    fluxgateGrant: () => fluxgateKeys.grantInfo(),
+    refreshTransGrant: ({ force } = {}) => fluxgateKeys.ensureGrantReady(force),
     engineModels: (accountId, authMode) => getWorkbenchService().engineModels(accountId, authMode)
   });
-  return setChatReasoningEffortServerDefault(() => parseCatalogWorkbenchConfig(transKeys.grantInfo()?.workbenchConfig ?? null).defaultEffort ?? null), reviewedCatalog = createReviewedModelCatalog({
+  return setChatReasoningEffortServerDefault(() => parseCatalogWorkbenchConfig(fluxgateKeys.grantInfo()?.workbenchConfig ?? null).defaultEffort ?? null), reviewedCatalog = createReviewedModelCatalog({
     // Without a channel catalog (e.g. the development gateway key has no model list) an unpackaged
     // build may list the reviewed models themselves (FLUXGATE_WORKBENCH_MODEL_REVIEWS; never in packaged builds).
     directory: async (req2) => await catalog(req2) ?? reviewFallbackDirectory(req2),
@@ -759,10 +759,10 @@ function initWorkbench() {
     let cleanedEmpty = workbench2.cleanupEmptySessions({
       isSideSession: (acc, id) => isProtectedChildOrSideSession(getOrchestration().lead, acc, id)
     });
-    unwireTransLogin?.(), unwireTransLogin = onTransLoginReady(() => {
-      authWiring().transKeys.ensureGrantReady(!0).catch(() => {
+    unwireTransLogin?.(), unwireTransLogin = onFluxgateLoginReady(() => {
+      authWiring().fluxgateKeys.ensureGrantReady(!0).catch(() => {
       });
-    }), isLoggedIn() && authWiring().transKeys.ensureGrantReady().catch(() => {
+    }), isLoggedIn() && authWiring().fluxgateKeys.ensureGrantReady().catch(() => {
     }), recovered > 0 && console.log(`[workbench] recovered ${recovered} interrupted session(s)`), cleanedEmpty > 0 && console.log(`[workbench] cleaned ${cleanedEmpty} empty session(s) on startup`), getWorktreeService().startCleanup(), diffRefresher ??= createDiffStatsRefresher({ service: getWorkbenchService, diff: getDiffService, log: log("workbench-diff") }), diffRefresher.start(), getBehaviors().autoArchive?.start(), getReviewService(), getChrome().start(), getScheduler().startup().catch((err) => console.warn("[workbench-scheduler] startup failed", err)), getComputerUse().prepare().catch((err) => console.warn("[workbench-cu] preparation failed", err)), getPreviewServers().toolkit.loadSdk().catch(() => {
     }), managedSettingsInspector()().catch(() => {
     }), gitLfsAvailable(getGitClient()).catch(() => {

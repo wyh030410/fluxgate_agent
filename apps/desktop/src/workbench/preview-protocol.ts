@@ -9,7 +9,7 @@ import * as import_promises5 from "node:fs/promises";
 import * as import_node_path10 from "node:path";
 import * as import_node_stream from "node:stream";
 /* ---- */
-var WORKBENCH_PREVIEW_SCHEME = "trans-preview";
+var WORKBENCH_PREVIEW_SCHEME = "fluxgate-preview";
 var OPEN_WORKBENCH_PREVIEW = "studio:workbench:preview-open";
 var READ_WORKBENCH_PREVIEW = "studio:workbench:preview-read";
 var REVOKE_WORKBENCH_PREVIEW = "studio:workbench:preview-revoke";

@@ -50,7 +50,7 @@ if [ -n "$n" ] && [ -x "$n" ]; then
   echo "FLUXGATE_NP system_node=$n"
   echo "FLUXGATE_NP system_node_version=$nv"
 fi
-base="$HOME/.trans/remote"
+base="$HOME/.fluxgate/remote"
 l="$base/runtime/node"
 if [ -L "$l" ]; then
   t=$(readlink "$l")
@@ -66,7 +66,7 @@ d="$base/node/${version4}"
 if [ -f "$d/bin/node" ]; then
   echo "FLUXGATE_NP pinned=1"
   echo "FLUXGATE_NP pinned_sum=$(sum "$d/bin/node")"
-  echo "FLUXGATE_NP pinned_recorded=$(sed -n 's/^sha256=//p' "$d/.trans-node" 2>/dev/null)"
+  echo "FLUXGATE_NP pinned_recorded=$(sed -n 's/^sha256=//p' "$d/.fluxgate-node" 2>/dev/null)"
 fi
 for t in curl wget tar xz gzip; do command -v $t >/dev/null 2>&1 && echo "FLUXGATE_NP $t=1"; done
 if command -v sha256sum >/dev/null 2>&1 || command -v shasum >/dev/null 2>&1; then echo "FLUXGATE_NP sha256=1"; fi
@@ -110,7 +110,7 @@ function planNodeRuntime(p, m = PINNED_NODE) {
   let platform2 = nodePlatformFor(p);
   if (p.pinned.present && p.pinned.sum && p.pinned.sum === p.pinned.recorded && p.runtimeLink !== "other") return { action: "existing", platform: platform2 };
   if (p.runtimeLink === "other")
-    return { action: "unsupported", reason: "runtime_path_taken", hint: "ssh_node_runtime_path_taken", detail: `~/.trans/remote/runtime/node exists and is not ours (${p.runtimeLinkTarget ?? "not a symlink"}); it does not run Node ${m.minSystemMajor}+` };
+    return { action: "unsupported", reason: "runtime_path_taken", hint: "ssh_node_runtime_path_taken", detail: `~/.fluxgate/remote/runtime/node exists and is not ours (${p.runtimeLinkTarget ?? "not a symlink"}); it does not run Node ${m.minSystemMajor}+` };
   if (p.os === "windows" || p.os === "unknown") return { action: "unsupported", reason: "os", hint: "ssh_node_unsupported_platform", detail: `no official Node.js build is installed automatically on ${p.rawOs || "this system"}` };
   if (p.arch === "unsupported") return { action: "unsupported", reason: "arch", hint: "ssh_node_unsupported_platform", detail: `no official Node.js build for processor ${p.rawArch || "?"}` };
   if (p.os === "linux") {
@@ -134,7 +134,7 @@ n="$tmp/x/${top}/bin/node"
 if [ ! -f "$n" ] || [ -L "$n" ]; then echo "FLUXGATE_DL_FAIL reason=extract"; fail 4; fi
 chmod 700 "$n"
 bs=$(sum "$n")
-printf 'version=%s\\nplatform=%s\\narchive=%s\\narchive_sha256=%s\\nsha256=%s\\n' ${version4} ${platform2} ${shQuote(`${top}.${format}`)} ${archiveSha} "$bs" > "$tmp/x/${top}/.trans-node" || { echo FLUXGATE_ERR=ENOSPC; fail 3; }
+printf 'version=%s\\nplatform=%s\\narchive=%s\\narchive_sha256=%s\\nsha256=%s\\n' ${version4} ${platform2} ${shQuote(`${top}.${format}`)} ${archiveSha} "$bs" > "$tmp/x/${top}/.fluxgate-node" || { echo FLUXGATE_ERR=ENOSPC; fail 3; }
 place "$tmp/x/${top}"
 echo "FLUXGATE_NODE_SUM=$bs"
 echo FLUXGATE_NODE_INSTALLED
@@ -152,7 +152,7 @@ function placeFn(version4) {
 }
 function prologue(version4, tmpName) {
   return `umask 077
-base="$HOME/.trans/remote/node"
+base="$HOME/.fluxgate/remote/node"
 ${SHA256_FN}
 ${CLASSIFY_FN2}
 mkdir -p "$base" 2>/dev/null || { echo FLUXGATE_ERR=SERVER_NOT_RUNNABLE; exit 3; }
@@ -187,7 +187,7 @@ if [ "$got" != "$expected" ]; then rm -rf "$tmp"; echo "FLUXGATE_ERR=NODE_CHECKS
 ${installTail(version4, platform2, format, expected)}`;
 }
 function nodeReceiveCommand(version4) {
-  return assertVersion(version4), `/bin/sh -c 'echo FLUXGATE_READY; umask 077; mkdir -p "$HOME/.trans/remote/node" && exec cat > "$HOME/.trans/remote/node/.upload-${version4}.tmp"'`;
+  return assertVersion(version4), `/bin/sh -c 'echo FLUXGATE_READY; umask 077; mkdir -p "$HOME/.fluxgate/remote/node" && exec cat > "$HOME/.fluxgate/remote/node/.upload-${version4}.tmp"'`;
 }
 function nodeArchiveFinishScript(version4, platform2, format, expected) {
   return assertVersion(version4), assertPlatform(platform2), assertFormat(format), assertSha(expected), `${header4("node_upload_archive")}${prologue(version4, ".partial.$$")}up="$base/.upload-${version4}.tmp"
@@ -209,19 +209,19 @@ if [ "$got" != ${binarySha} ]; then rm -f "$up"; echo "FLUXGATE_ERR=NODE_CHECKSU
 rm -rf "$tmp"
 mkdir -p "$tmp/x/${top}/bin" 2>/dev/null || { rm -f "$up"; echo FLUXGATE_ERR=ENOSPC; exit 3; }
 mv -f "$up" "$tmp/x/${top}/bin/node" && chmod 700 "$tmp/x/${top}/bin/node" || { rm -f "$up"; echo FLUXGATE_ERR=SERVER_NOT_RUNNABLE; fail 3; }
-printf 'version=%s\\nplatform=%s\\narchive=%s\\narchive_sha256=%s\\nsha256=%s\\n' ${version4} ${platform2} ${shQuote(archive.file)} ${archive.sha256} ${binarySha} > "$tmp/x/${top}/.trans-node" || { echo FLUXGATE_ERR=ENOSPC; fail 3; }
+printf 'version=%s\\nplatform=%s\\narchive=%s\\narchive_sha256=%s\\nsha256=%s\\n' ${version4} ${platform2} ${shQuote(archive.file)} ${archive.sha256} ${binarySha} > "$tmp/x/${top}/.fluxgate-node" || { echo FLUXGATE_ERR=ENOSPC; fail 3; }
 place "$tmp/x/${top}"
 echo "FLUXGATE_NODE_SUM=${binarySha}"
 echo FLUXGATE_NODE_INSTALLED
 `;
 }
 function nodeUploadCleanupScript(version4) {
-  return assertVersion(version4), `${header4("node_upload_cleanup")}rm -f "$HOME/.trans/remote/node/.upload-${version4}.tmp"
+  return assertVersion(version4), `${header4("node_upload_cleanup")}rm -f "$HOME/.fluxgate/remote/node/.upload-${version4}.tmp"
 echo FLUXGATE_CLEANED
 `;
 }
 function nodeLockScript(version4) {
-  return assertVersion(version4), `${header4("node_lock")}base="$HOME/.trans/remote/node"
+  return assertVersion(version4), `${header4("node_lock")}base="$HOME/.fluxgate/remote/node"
 mkdir -p "$base" 2>/dev/null || { echo FLUXGATE_ERR=SERVER_NOT_RUNNABLE; exit 3; }
 lock="$base/.lock-${version4}"
 find "$lock" -maxdepth 0 -mmin +15 -exec rmdir {} \\; 2>/dev/null
@@ -229,12 +229,12 @@ if mkdir "$lock" 2>/dev/null; then echo FLUXGATE_LOCK_OK; else echo FLUXGATE_LOC
 `;
 }
 function nodeUnlockScript(version4) {
-  return assertVersion(version4), `${header4("node_unlock")}rmdir "$HOME/.trans/remote/node/.lock-${version4}" 2>/dev/null
+  return assertVersion(version4), `${header4("node_unlock")}rmdir "$HOME/.fluxgate/remote/node/.lock-${version4}" 2>/dev/null
 echo FLUXGATE_UNLOCKED
 `;
 }
 function nodeVerifyScript(version4) {
-  return assertVersion(version4), `${header4("node_verify")}out=$("$HOME/.trans/remote/node/${version4}/bin/node" --version 2>&1)
+  return assertVersion(version4), `${header4("node_verify")}out=$("$HOME/.fluxgate/remote/node/${version4}/bin/node" --version 2>&1)
 rc=$?
 echo "FLUXGATE_RC=$rc"
 printf '%s\\n' "$out" | head -n 3 | sed 's/^/FLUXGATE_OUT=/'
@@ -242,7 +242,7 @@ printf '%s\\n' "$out" | head -n 3 | sed 's/^/FLUXGATE_OUT=/'
 }
 function nodeLinkScript(version4) {
   return assertVersion(version4), `${header4("node_link")}umask 077
-base="$HOME/.trans/remote"
+base="$HOME/.fluxgate/remote"
 mkdir -p "$base/runtime" 2>/dev/null || { echo FLUXGATE_ERR=SERVER_NOT_RUNNABLE; exit 3; }
 chmod 700 "$base/runtime" 2>/dev/null
 l="$base/runtime/node"
@@ -279,7 +279,7 @@ let SHA256_FN, CLASSIFY_FN2, NODE_UNLINK_SCRIPT, BusyError, NodeRuntimeInstaller
 
 
     SHA256_FN = `sum() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}'; else shasum -a 256 "$1" | awk '{print $1}'; fi; }`, CLASSIFY_FN2 = `classify() { if grep -qi 'quota exceeded' "$1" 2>/dev/null; then echo FLUXGATE_ERR=EDQUOT; return 0; fi; if grep -qi 'no space left' "$1" 2>/dev/null; then echo FLUXGATE_ERR=ENOSPC; return 0; fi; return 1; }`;
-    NODE_UNLINK_SCRIPT = `${header4("node_unlink")}base="$HOME/.trans/remote"
+    NODE_UNLINK_SCRIPT = `${header4("node_unlink")}base="$HOME/.fluxgate/remote"
 l="$base/runtime/node"
 if [ -L "$l" ]; then
   case "$(readlink "$l")" in "$base/node/"*) rm -f "$l" && echo FLUXGATE_NODE_UNLINKED;; *) echo FLUXGATE_NODE_LINK_OTHER;; esac
@@ -316,7 +316,7 @@ ${res.stdout.replace(/^FLUXGATE_READY$/m, "")}`.trim().slice(-400) : "", parts =
         let marker40 = /^FLUXGATE_ERR=([A-Z_]+)(?:[ \t]+(.*))?$/m.exec(res.stdout);
         if (marker40) {
           let [, code, info2] = marker40;
-          throw code === "ENOSPC" || code === "EDQUOT" ? this.err("ssh_enospc", `remote disk full while preparing Node.js (${code})`, "folder ~/.trans/remote/node", res) : code === "NODE_CHECKSUM_MISMATCH" ? this.err("ssh_node_checksum_mismatch", "downloaded Node.js does not match the pinned checksum; the file was deleted", info2 ?? null, res) : code === "NODE_RUNTIME_PATH_TAKEN" ? this.err("ssh_node_runtime_path_taken", "~/.trans/remote/runtime/node is not ours; it was left untouched", null, res) : code === "DOWNLOAD_BUSY" ? new BusyError(info2 ?? "busy") : this.err("ssh_node_folder_not_writable", `remote reported ${code}`, "folder ~/.trans/remote/node", res);
+          throw code === "ENOSPC" || code === "EDQUOT" ? this.err("ssh_enospc", `remote disk full while preparing Node.js (${code})`, "folder ~/.fluxgate/remote/node", res) : code === "NODE_CHECKSUM_MISMATCH" ? this.err("ssh_node_checksum_mismatch", "downloaded Node.js does not match the pinned checksum; the file was deleted", info2 ?? null, res) : code === "NODE_RUNTIME_PATH_TAKEN" ? this.err("ssh_node_runtime_path_taken", "~/.fluxgate/remote/runtime/node is not ours; it was left untouched", null, res) : code === "DOWNLOAD_BUSY" ? new BusyError(info2 ?? "busy") : this.err("ssh_node_folder_not_writable", `remote reported ${code}`, "folder ~/.fluxgate/remote/node", res);
         }
         return res;
       }
@@ -331,12 +331,12 @@ ${res.stdout.replace(/^FLUXGATE_READY$/m, "")}`.trim().slice(-400) : "", parts =
       async ensure() {
         let problems = validateNodeManifest(this.m);
         if (problems.length) throw new WorkbenchError("INTERNAL", `invalid node manifest: ${problems.join("; ")}`);
-        let probe = await this.probe(), plan = planNodeRuntime(probe, this.m), version4 = this.m.version, ours = `~/.trans/remote/node/${version4}/bin/node`;
+        let probe = await this.probe(), plan = planNodeRuntime(probe, this.m), version4 = this.m.version, ours = `~/.fluxgate/remote/node/${version4}/bin/node`;
         switch (plan.action) {
           case "system":
             return probe.runtimeLink === "ours" && await this.run(NODE_UNLINK_SCRIPT), this.progress({ step: "done" }), { source: "system", version: plan.version, path: plan.path, platform: null, format: null };
           case "runtime_present":
-            return this.progress({ step: "done" }), { source: "runtime_present", version: plan.version, path: "~/.trans/remote/runtime/node/bin/node", platform: null, format: null };
+            return this.progress({ step: "done" }), { source: "runtime_present", version: plan.version, path: "~/.fluxgate/remote/runtime/node/bin/node", platform: null, format: null };
           case "unsupported":
             throw this.err(plan.hint, "no Node.js runtime for the remote helper", plan.detail);
           case "existing":

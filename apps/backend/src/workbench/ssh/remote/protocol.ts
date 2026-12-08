@@ -5,7 +5,7 @@ function helperSupports(hello, feature) {
 }
 function remoteHostCommand(clientId) {
   if (!/^[0-9a-f]{16}$/.test(clientId)) throw new Error("invalid client id");
-  return `"$HOME/.trans/remote/bin/trans-remote-host" --stdio --client ${clientId}`;
+  return `"$HOME/.fluxgate/remote/bin/fluxgate-remote-host" --stdio --client ${clientId}`;
 }
 let HELPER_VERSION, OUTPUT_BUFFER_BYTES, LONG_ABSENCE_MS;
 

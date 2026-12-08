@@ -190,7 +190,7 @@ async function processTask(id, config2) {
     let url2, method, headers, body6;
     if (type === "image") {
       let adapter2 = getImageAdapter(config2.provider), resolvedReferenceImages = await normalizeReferenceImages(params.referenceImages);
-      if (config2.provider === "trans" && params.referenceImages?.length && !resolvedReferenceImages.length)
+      if (config2.provider === "fluxgate" && params.referenceImages?.length && !resolvedReferenceImages.length)
         throw new Error("\u53C2\u8003\u56FE\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u6DFB\u52A0\u540E\u518D\u751F\u6210");
       ({ url: url2, method, headers, body: body6 } = adapter2.buildGenerateRequest(config2, {
         id: record4.id,
@@ -250,7 +250,7 @@ async function processTask(id, config2) {
       body: isMultipart ? body6 : JSON.stringify(body6),
       signal: AbortSignal.timeout(6e5)
     });
-    if (config2.provider === "trans" && resp.status === 401) {
+    if (config2.provider === "fluxgate" && resp.status === 401) {
       let errPeek = await resp.clone().text().catch(() => "");
       if (parseGatewayError(401, errPeek, resp.headers, "media").reason === "INVALID_API_KEY") {
         let freshKey = await reensurePlatformKeyOn401("studio");
@@ -265,7 +265,7 @@ async function processTask(id, config2) {
     let gatewayTaskId = resp.headers.get("X-Trans-Task-Id");
     if (type === "video" && gatewayTaskId && (await markPolling(id, gatewayTaskId), record4.taskId = gatewayTaskId), !resp.ok) {
       let rawErrText = await resp.text();
-      if (config2.provider === "trans") {
+      if (config2.provider === "fluxgate") {
         let gwErr = parseGatewayError(resp.status, rawErrText, resp.headers, "media");
         throw gwErr.reason === "STUDIO_MODEL_NOT_ALLOWED" && triggerCatalogRefreshOnModelDenied(), gwErr;
       }
@@ -339,7 +339,7 @@ async function pollTask(record4, config2, taskId) {
         signal: AbortSignal.timeout(remainingMs)
       });
       if (!resp.ok) {
-        if (config2.provider === "trans") {
+        if (config2.provider === "fluxgate") {
           let pollErrText = await resp.text().catch(() => ""), gwErr = parseGatewayError(resp.status, pollErrText, resp.headers, "media");
           if (gwErr.reason === "INVALID_API_KEY") {
             let freshKey = await reensurePlatformKeyOn401("studio");
