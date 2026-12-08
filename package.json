@@ -11,7 +11,8 @@
     "test": "npm run test --workspace @fluxgate/backend",
     "fix-imports": "node tools/fix-imports.mjs",
     "smoke:backend": "node tools/smoke/backend.mjs",
-    "smoke:electron": "node tools/smoke/electron.mjs"
+    "smoke:electron": "node tools/smoke/electron.mjs",
+    "dist:win": "node tools/package-win/build.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
