@@ -1,3 +1,4 @@
+import { createTool } from "@mastra/core/tools";
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { getDramaId, getEpisodeId, notifyToolSaved, setRCValue } from "../context";
