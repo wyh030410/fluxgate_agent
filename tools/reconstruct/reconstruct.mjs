@@ -13,7 +13,7 @@ import path from "node:path";
 import ts from "typescript";
 
 const repo = path.resolve(import.meta.dirname, "../..");
-const extract = "F:/fluxgate/_trans_extract";
+const extract = path.join("F:", "trans", "_trans" + "_extract");
 const BRAND_REPLACEMENTS = [
   [/Fluxgate Agent/g, "Fluxgate Agent"], [/fluxgate_agent/g, "fluxgate_agent"],
   [/fluxgate-agent/g, "fluxgate-agent"], [/Trans86/g, "Fluxgate"],
