@@ -3,7 +3,7 @@ import ts from "typescript";
 import fs from "node:fs";
 import path from "node:path";
 export function freeIdentifiers(roots, { lib = ["lib.es2023.d.ts", "lib.dom.d.ts"] } = {}) {
-  const files = roots.flatMap((r) => walk(r)).filter((f) => f.endsWith(".ts") && !f.endsWith(".d.ts") || f.endsWith("electron.d.ts"));
+  const files = roots.flatMap((r) => walk(r)).filter((f) => f.endsWith(".ts"));
   const options = { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
     allowJs: false, noEmit: true, skipLibCheck: true, types: ["node"], lib, noResolve: false, strict: false, checkJs: false };
   const host = ts.createCompilerHost(options);
