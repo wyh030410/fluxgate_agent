@@ -524,7 +524,9 @@ function buildTextFetch(providerName, baseURL, temperature, baseFetch, options4)
       return wrapTextResponseForReasoning(resp2, provider2, baseURL, activityHook);
     }
     let url2 = String(typeof input2 == "string" ? input2 : input2?.url || ""), model = options4?.model || String(body6?.model || ""), baseMaxTokens = getDefaultMaxTokens();
-    temperature != null && Array.isArray(body6?.messages) && (body6.temperature = Math.min(1, Math.max(0, temperature))), Array.isArray(body6?.messages) && (body6.max_tokens = baseMaxTokens), applyAnthropicCacheControl(body6), mergedHeaders && sessionId2 && applyPlatformSession(provider2, body6, mergedHeaders, sessionId2);
+    // Claude rejects sampling controls when thinking is enabled.  More importantly,
+    // Fluxgate never forwards a per-config sampling value to Anthropic at all.
+    Array.isArray(body6?.messages) && (body6.max_tokens = baseMaxTokens), applyAnthropicCacheControl(body6), mergedHeaders && sessionId2 && applyPlatformSession(provider2, body6, mergedHeaders, sessionId2);
     let configKey = buildReasoningConfigKey(options4?.configId, baseURL, model), plan = mapReasoningEffortToProtocol({
       effort: options4?.effort ?? "off",
       provider: provider2,

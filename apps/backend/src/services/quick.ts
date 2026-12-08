@@ -134,10 +134,21 @@ function createQuickIdleGuard(callerSignal, timeoutMs) {
     }
   };
 }
+function sanitizeQuickAnthropicBody(provider2, body6) {
+  if ((provider2 || "").toLowerCase() !== "anthropic" || !body6 || typeof body6 != "object") return body6;
+  delete body6.temperature;
+  delete body6.top_p;
+  delete body6.topP;
+  if (body6.thinking || body6.enable_thinking) {
+    delete body6.top_k;
+    delete body6.topK;
+  }
+  return body6;
+}
 async function fetchWithReasoningFallback(args) {
   let effectiveHeaders = args.isPlatform ? { ...args.headers, ...getStudioClientHeaders() } : args.headers;
   args.isPlatform && args.sessionId && applyPlatformSession(args.provider, args.body, effectiveHeaders, args.sessionId);
-  let activeBody = args.body, resp = await globalThis.fetch(args.endpoint, {
+  let activeBody = sanitizeQuickAnthropicBody(args.provider, args.body), resp = await globalThis.fetch(args.endpoint, {
     method: "POST",
     headers: effectiveHeaders,
     body: JSON.stringify(activeBody),
@@ -150,10 +161,10 @@ async function fetchWithReasoningFallback(args) {
       model: args.model,
       status: resp.status,
       reason: errText
-    }), activeBody = stripReasoningFromBody(args.provider, args.body, {
+    }), activeBody = sanitizeQuickAnthropicBody(args.provider, stripReasoningFromBody(args.provider, args.body, {
       baseMaxTokens: args.baseMaxTokens,
       baseTemperature: args.baseTemperature
-    }), resp = await globalThis.fetch(args.endpoint, {
+    })), resp = await globalThis.fetch(args.endpoint, {
       method: "POST",
       headers: effectiveHeaders,
       body: JSON.stringify(activeBody),
@@ -185,8 +196,7 @@ function buildQuickAnthropicBody(args) {
     system: args.systemPrompt,
     messages: args.messages.map((m) => ({ role: m.role, content: [{ type: "text", text: m.content }] })),
     max_tokens: args.maxTokens,
-    stream: !0,
-    ...args.temperature !== null ? { temperature: Math.min(1, Math.max(0, args.temperature)) } : {}
+    stream: !0
   };
   return applyConversationCacheBreakpoints(body6), body6;
 }

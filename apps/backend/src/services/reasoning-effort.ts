@@ -109,6 +109,17 @@ function shouldFallbackStripReasoning(status2, errBodyText) {
   let text9 = (errBodyText || "").toLowerCase();
   return !/insufficient|quota|balance|rate.?limit|unauthorized|invalid.?api.?key|context_length|too many tokens|maximum context|prompt is too long|context.?window|余额|限流|鉴权|密钥/.test(text9);
 }
+function sanitizeAnthropicRequestBody(body6) {
+  if (!body6 || typeof body6 != "object") return body6;
+  delete body6.temperature;
+  delete body6.top_p;
+  delete body6.topP;
+  if (body6.thinking || body6.enable_thinking) {
+    delete body6.top_k;
+    delete body6.topK;
+  }
+  return body6;
+}
 function isAnthropicAdaptiveModel(model) {
   return /claude-(?:sonnet|opus|haiku)-5-5|claude-fable-5/i.test(model || "");
 }
@@ -180,12 +191,20 @@ function applyReasoningPlanToBody(provider2, body6, plan) {
       changed = !0;
     }
     plan.stripSampling && ("temperature" in body6 && (delete body6.temperature, changed = !0), "top_p" in body6 && (delete body6.top_p, changed = !0), "top_k" in body6 && (delete body6.top_k, changed = !0)), plan.effectiveMaxTokens !== void 0 && body6.max_tokens !== void 0 && (body6.max_tokens = plan.effectiveMaxTokens, changed = !0);
+    // This is the final body guard for every Anthropic Messages request path.
+    // Configs may still store temperature for backwards-compatible API reads, but
+    // no sampling control may reach Claude.  Anthropic also forbids top_k with
+    // thinking, so remove either spelling whenever thinking is present.
+    if ((provider2 || "").toLowerCase() === "anthropic") {
+      ("temperature" in body6 || "top_p" in body6 || "topP" in body6 || (body6.thinking || body6.enable_thinking) && ("top_k" in body6 || "topK" in body6)) && (changed = !0);
+      sanitizeAnthropicRequestBody(body6);
+    }
   }
   return changed;
 }
 function stripReasoningFromBody(provider2, body6, opts = {}) {
   let clone3 = JSON.parse(JSON.stringify(body6)), p = (provider2 || "").toLowerCase();
-  return (delete clone3.reasoning_effort, delete clone3.thinking, delete clone3.enable_thinking, clone3.output_config && typeof clone3.output_config == "object" && (delete clone3.output_config.effort, Object.keys(clone3.output_config).length === 0 && delete clone3.output_config), opts.baseMaxTokens !== void 0 && clone3.max_tokens !== void 0 && (clone3.max_tokens = opts.baseMaxTokens), opts.baseTemperature !== void 0 && opts.baseTemperature !== null && (clone3.temperature = p === "anthropic" ? Math.min(1, Math.max(0, opts.baseTemperature)) : opts.baseTemperature), clone3);
+  return (delete clone3.reasoning_effort, delete clone3.thinking, delete clone3.enable_thinking, clone3.output_config && typeof clone3.output_config == "object" && (delete clone3.output_config.effort, Object.keys(clone3.output_config).length === 0 && delete clone3.output_config), opts.baseMaxTokens !== void 0 && clone3.max_tokens !== void 0 && (clone3.max_tokens = opts.baseMaxTokens), p !== "anthropic" && opts.baseTemperature !== void 0 && opts.baseTemperature !== null && (clone3.temperature = opts.baseTemperature), p === "anthropic" && sanitizeAnthropicRequestBody(clone3), clone3);
 }
 let upstreamActivityStorage, REASONING_EFFORTS, DEFAULT_CHAT_REASONING_EFFORT, DEFAULT_TEXT_REASONING_EFFORT, CHAT_REASONING_EFFORT_KEY, TEXT_REASONING_EFFORT_KEY, EFFORT_RANK, ANTHROPIC_THINKING_BUDGETS, REASONING_IDLE_TIMEOUT_MS, UNSUPPORTED_TEXT_REASONING_TASKS, serverChatEffortSource, UNSUPPORTED_MODEL_PATTERNS, unsupportedReasoningConfigs;
 
