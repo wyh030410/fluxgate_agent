@@ -1,5 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { logAgentRunUsage } from "../agents/run-usage";
 import { buildAgentRequestContext } from "../agents/context";
 import { db } from "../db/index";
 import { schema_exports } from "../db/schema";
@@ -25,7 +26,7 @@ async function runPromptAgent(episodeId, dramaId, message, opts) {
     requestContext,
     abortSignal: opts.abortSignal,
     live: opts.live
-  }) : await agent.generate([{ role: "user", content: message }], { maxSteps: 12, requestContext });
+  }) : logAgentRunUsage("prompt_generator", await agent.generate([{ role: "user", content: message }], { maxSteps: 12, requestContext }));
 }
 async function ensureCharacterFinalPrompt(char, episodeId, force = !1, opts) {
   if (char.finalPrompt && !force) return char.finalPrompt;

@@ -15,6 +15,7 @@ import { runAgentStream } from "../services/live-stream";
 import { checkStoryboardsMatchPlan, getAiPlan, normalizeSegmentLimits, renderAiPlanForBreaker } from "../services/storyboard-plan";
 import { TextPipelineError, buildEpisodeContext, buildRevisionContext, buildSharedContext, episodeContentHash } from "../services/text-context";
 import { findCatalogModel, listVideoModelCandidates } from "../services/video-model-catalog";
+import { logAgentRunUsage } from "./run-usage";
 import { logTaskError, logTaskPayload, logTaskProgress, logTaskStart, logTaskSuccess } from "../utils/task-logger";
 import { shared } from "../workbench/managed-settings";
 import { and, asc, eq, isNull } from "drizzle-orm";
@@ -152,11 +153,11 @@ async function prepareEpisodePlanner(input2) {
         requestContext,
         abortSignal: activeSignal,
         live: activeLive
-      }) : await agent.generate([{ role: "user", content }], {
+      }) : logAgentRunUsage(agent.id || agent.name || "agent", await agent.generate([{ role: "user", content }], {
         maxSteps: 14,
         requestContext,
         ...activeSignal ? { abortSignal: activeSignal } : {}
-      }), elapsedSeconds = ((performance.now() - started) / 1e3).toFixed(1), summary = summarizeAgentResult(result2), plan = getRCValue(requestContext, "planResult"), attempts = getRCValue(requestContext, "planAttempts") || [];
+      })), elapsedSeconds = ((performance.now() - started) / 1e3).toFixed(1), summary = summarizeAgentResult(result2), plan = getRCValue(requestContext, "planResult"), attempts = getRCValue(requestContext, "planAttempts") || [];
       if (!plan) {
         let lastErrors = attempts.length ? attempts[attempts.length - 1].errors : [];
         throw logTaskError("Agent", "episode_planner", { elapsedSeconds, reason: "plan not saved", attempts: attempts.length }), new AgentRunError(
@@ -299,12 +300,12 @@ async function prepareEpisodeAgent(input2) {
         onStepFinish: input2.onStepFinish,
         abortSignal: activeSignal,
         live: activeLive
-      }) : await agent.generate([{ role: "user", content }], {
+      }) : logAgentRunUsage(agent.id || agent.name || "agent", await agent.generate([{ role: "user", content }], {
         maxSteps: 20,
         requestContext,
         ...input2.onStepFinish ? { onStepFinish: input2.onStepFinish } : {},
         ...activeSignal ? { abortSignal: activeSignal } : {}
-      }), elapsedSeconds = ((performance.now() - started) / 1e3).toFixed(1), summary = summarizeAgentResult(result2);
+      })), elapsedSeconds = ((performance.now() - started) / 1e3).toFixed(1), summary = summarizeAgentResult(result2);
       logTaskProgress("Agent", "tool-summary", {
         agentType,
         toolCalls: summary.toolCalls.map((tc2) => tc2.toolName),
@@ -390,11 +391,11 @@ async function prepareStoryboardAdvisor(input2) {
         requestContext,
         abortSignal: activeSignal,
         live: activeLive
-      }) : await agent.generate([{ role: "user", content }], {
+      }) : logAgentRunUsage(agent.id || agent.name || "agent", await agent.generate([{ role: "user", content }], {
         maxSteps: 8,
         requestContext,
         ...activeSignal ? { abortSignal: activeSignal } : {}
-      }), elapsedSeconds = ((performance.now() - started) / 1e3).toFixed(1), plan = getRCValue(requestContext, "advisorPlan");
+      })), elapsedSeconds = ((performance.now() - started) / 1e3).toFixed(1), plan = getRCValue(requestContext, "advisorPlan");
       if (!plan)
         throw logTaskError("Agent", "storyboard_advisor", { elapsedSeconds, reason: "plan not saved" }), new AgentRunError(tr7(lang, "\u6A21\u578B\u6CA1\u6709\u4FDD\u5B58\u5206\u955C\u5EFA\u8BAE\u65B9\u6848\uFF0C\u8BF7\u91CD\u8BD5\u6216\u6362\u4E00\u4E2A\u6587\u672C\u6A21\u578B", "The model did not save a storyboard plan; retry or switch the text model"), 422, "plan_not_saved");
       return logTaskProgress("Agent", "storyboard_advisor-plan", { episodeId: ep2.id, segments: plan.segment_count, total: plan.total_duration }), logTaskSuccess("Agent", "storyboard_advisor", { elapsedSeconds }), { type: "done", ...summarizeAgentResult(result2), plan, limits };
@@ -446,11 +447,11 @@ async function prepareStoryReviewer(input2) {
         requestContext,
         abortSignal: activeSignal,
         live: activeLive
-      }) : await agent.generate([{ role: "user", content }], {
+      }) : logAgentRunUsage(agent.id || agent.name || "agent", await agent.generate([{ role: "user", content }], {
         maxSteps: 6,
         requestContext,
         ...activeSignal ? { abortSignal: activeSignal } : {}
-      }), elapsedSeconds = ((performance.now() - started) / 1e3).toFixed(1), review2 = getRCValue(requestContext, REVIEW_RESULT_KEY);
+      })), elapsedSeconds = ((performance.now() - started) / 1e3).toFixed(1), review2 = getRCValue(requestContext, REVIEW_RESULT_KEY);
       if (!review2) {
         let attempts = getRCValue(requestContext, REVIEW_ATTEMPTS_KEY) || [], lastErrors = attempts.length ? attempts[attempts.length - 1].errors : [];
         throw logTaskError("Agent", "story_reviewer", { elapsedSeconds, reason: "review not saved", attempts: attempts.length }), new AgentRunError(
@@ -498,11 +499,11 @@ async function prepareGlobalRevision(input2) {
         requestContext,
         abortSignal: activeSignal,
         live: activeLive
-      }) : await agent.generate([{ role: "user", content }], {
+      }) : logAgentRunUsage(agent.id || agent.name || "agent", await agent.generate([{ role: "user", content }], {
         maxSteps: 8,
         requestContext,
         ...activeSignal ? { abortSignal: activeSignal } : {}
-      }), elapsedSeconds = ((performance.now() - started) / 1e3).toFixed(1), proposal = getRCValue(requestContext, "revisionResult");
+      })), elapsedSeconds = ((performance.now() - started) / 1e3).toFixed(1), proposal = getRCValue(requestContext, "revisionResult");
       if (!proposal)
         throw logTaskError("Agent", "global_reviser", { elapsedSeconds, reason: "revision not saved" }), new AgentRunError(tr7(lang, "\u6A21\u578B\u6CA1\u6709\u7ED9\u51FA\u6709\u6548\u7684\u5168\u5267\u6539\u52A8\uFF0C\u8BF7\u91CD\u8BD5\u6216\u6362\u4E00\u4E2A\u6587\u672C\u6A21\u578B", "The model did not save a valid revision; retry or switch the text model"), 422, "revision_not_saved");
       let row = saveRevision(input2.dramaId, instruction, proposal, await resolveModelLabel(input2.model, input2.configId));

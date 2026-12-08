@@ -17,7 +17,7 @@ import { getVoiceReferenceInstructions } from "./voice-reference-instructions";
 import { getStudioClientHeaders } from "../integration/client-identity";
 import { markPlatformTextDisabledByGateway, reensurePlatformKeyOn401, triggerCatalogRefreshOnModelDenied } from "../integration/fluxgate";
 import { parseGatewayError } from "../integration/gateway-errors";
-import { ANTHROPIC_MAX_CACHE_BREAKPOINTS, ONE_OFF_SESSION_SCOPE, applyPlatformSession, countCacheControl, dramaSessionScope, platformSessionId } from "../integration/platform-session";
+import { ANTHROPIC_MAX_CACHE_BREAKPOINTS, CACHEABLE_BLOCK_TYPES, ONE_OFF_SESSION_SCOPE, applyPlatformSession, countCacheControl, dramaSessionScope, platformSessionId } from "../integration/platform-session";
 import { getConfigById, getTextConfig, getTextProviderBaseUrl } from "../services/ai";
 import { getPipelineOptions } from "../services/pipeline-options";
 import { UNSUPPORTED_TEXT_REASONING_TASKS, applyReasoningPlanToBody, buildReasoningConfigKey, getTextReasoningEffort, isConfigReasoningUnsupported, mapReasoningEffortToProtocol, markConfigReasoningUnsupported, parseReasoningConfigMeta, shouldFallbackStripReasoning, stripReasoningFromBody, upstreamActivityStorage } from "../services/reasoning-effort";
@@ -398,6 +398,28 @@ function getDefaultMaxTokens() {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 16384;
 }
 var ANTHROPIC_CACHE_CONTROL = { type: "ephemeral" };
+// Prompt-cache breakpoints for pipeline (Mastra / @ai-sdk/anthropic) requests. Cache prefix order is
+// tools -> system -> messages, and at most ANTHROPIC_MAX_CACHE_BREAKPOINTS markers are allowed, so
+// existing markers are counted first. Breakpoints, in priority order:
+//   1. the system prompt (covers tools + system),
+//   2. the last tool definition (tools stay cached even if the system prompt changes),
+//   3. the first user message's shared-context text (the first of >= 2 text parts; stable across runs),
+//   4. the latest message (moves every step, so a multi-step maxSteps run re-reads its own prefix).
+// Nothing volatile is placed before a breakpoint: tools and system are static per agent, the shared
+// context is the first text part, and the moving breakpoint sits at the very end.
+function markLastCacheableBlock(message) {
+  if (!message || typeof message != "object") return !1;
+  if (typeof message.content == "string")
+    return message.content ? (message.content = [{ type: "text", text: message.content, cache_control: ANTHROPIC_CACHE_CONTROL }], !0) : !1;
+  if (!Array.isArray(message.content)) return !1;
+  for (let i = message.content.length - 1; i >= 0; i--) {
+    let block = message.content[i];
+    if (!block || typeof block != "object" || !CACHEABLE_BLOCK_TYPES.has(block.type)) continue;
+    if (block.type === "text" && !block.text) continue;
+    return block.cache_control ? !1 : (block.cache_control = ANTHROPIC_CACHE_CONTROL, !0);
+  }
+  return !1;
+}
 function applyAnthropicCacheControl(body6) {
   if (!Array.isArray(body6?.messages)) return !1;
   let budget = ANTHROPIC_MAX_CACHE_BREAKPOINTS - countCacheControl(body6), changed = !1;
@@ -409,11 +431,16 @@ function applyAnthropicCacheControl(body6) {
       last2 && typeof last2 == "object" && !last2.cache_control && (last2.cache_control = ANTHROPIC_CACHE_CONTROL, budget--, changed = !0);
     }
   }
+  if (budget > 0 && Array.isArray(body6.tools) && body6.tools.length && !body6.tools.some((t) => t?.cache_control)) {
+    let lastTool = body6.tools[body6.tools.length - 1];
+    lastTool && typeof lastTool == "object" && (lastTool.cache_control = ANTHROPIC_CACHE_CONTROL, budget--, changed = !0);
+  }
   let firstUser = body6.messages.find((m) => m?.role === "user");
   if (budget > 0 && Array.isArray(firstUser?.content)) {
     let texts = firstUser.content.filter((p) => p?.type === "text");
-    texts.length >= 2 && !texts[0].cache_control && (texts[0].cache_control = ANTHROPIC_CACHE_CONTROL, changed = !0);
+    texts.length >= 2 && !texts[0].cache_control && (texts[0].cache_control = ANTHROPIC_CACHE_CONTROL, budget--, changed = !0);
   }
+  budget > 0 && markLastCacheableBlock(body6.messages[body6.messages.length - 1]) && (budget--, changed = !0);
   return changed;
 }
 // Claude-only: the response is always an Anthropic Messages stream. The wrapper only reports
@@ -661,4 +688,4 @@ var agentRegistry = Object.fromEntries(
   ])
 );
 
-export { AGENT_TOOLS, AI_PLAN_DIRECTIVE, ANTHROPIC_CACHE_CONTROL, DEFAULT_FRAGMENTS, DEFAULT_PROMPTS, DRAMA_LEVEL_AGENTS, DURATION_RULES_FRAGMENT, IMPORT_FRAGMENT, agentRegistry, anthropicBaseUrl, applyAnthropicCacheControl, buildAgentInstructions, buildInstructions, buildModel, buildTextFetch, byToolId, createTextModel, getDefaultMaxTokens, getModel, lastLoggedTextEndpointKey, loadFragment, mergeHeaders, replaceAuthKeyInHeaders, validAgentTypes, wrapTextResponseForReasoning };
+export { AGENT_TOOLS, AI_PLAN_DIRECTIVE, ANTHROPIC_CACHE_CONTROL, DEFAULT_FRAGMENTS, DEFAULT_PROMPTS, DRAMA_LEVEL_AGENTS, DURATION_RULES_FRAGMENT, IMPORT_FRAGMENT, agentRegistry, anthropicBaseUrl, applyAnthropicCacheControl, buildAgentInstructions, markLastCacheableBlock, buildInstructions, buildModel, buildTextFetch, byToolId, createTextModel, getDefaultMaxTokens, getModel, lastLoggedTextEndpointKey, loadFragment, mergeHeaders, replaceAuthKeyInHeaders, validAgentTypes, wrapTextResponseForReasoning };

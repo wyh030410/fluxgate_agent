@@ -1,5 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { logAgentRunUsage } from "../agents/run-usage";
 import { ON_TOOL_SAVED_KEY, setRCValue } from "../agents/context";
 import { extractStudioServiceError } from "../integration/gateway-errors";
 import { UNSUPPORTED_TEXT_REASONING_TASKS, getTextReasoningEffort, idleTimeoutMsForEffort, upstreamActivityStorage } from "./reasoning-effort";
@@ -686,7 +687,7 @@ async function runAgentStream(opts) {
       throw new IdleStreamTimeoutError(idleTimeoutMs);
     if (callerSignal?.aborted)
       throw callerSignal.reason ?? new DOMException("The operation was aborted.", "AbortError");
-    return fullOutput;
+    return logAgentRunUsage(agentName, fullOutput);
   } catch (err) {
     if (clearIdleTimer(), idleTimedOut)
       throw new IdleStreamTimeoutError(idleTimeoutMs);
@@ -703,7 +704,7 @@ async function runAgentStream(opts) {
         ...onStepFinish ? { onStepFinish } : {},
         abortSignal: fallbackSignal
       });
-      return proseMode === "text-only" && typeof genOutput?.text == "string" && genOutput.text && emitText(genOutput.text, !1), genOutput;
+      return proseMode === "text-only" && typeof genOutput?.text == "string" && genOutput.text && emitText(genOutput.text, !1), logAgentRunUsage(agentName, genOutput);
     }
     throw err;
   } finally {
