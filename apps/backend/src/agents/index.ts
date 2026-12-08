@@ -20,7 +20,7 @@ import { parseGatewayError } from "../integration/gateway-errors";
 import { ANTHROPIC_MAX_CACHE_BREAKPOINTS, ONE_OFF_SESSION_SCOPE, applyPlatformSession, countCacheControl, dramaSessionScope, platformSessionId } from "../integration/platform-session";
 import { getConfigById, getTextConfig, getTextProviderBaseUrl } from "../services/ai";
 import { getPipelineOptions } from "../services/pipeline-options";
-import { UNSUPPORTED_TEXT_REASONING_TASKS, applyReasoningPlanToBody, buildReasoningConfigKey, getTextReasoningEffort, isConfigReasoningUnsupported, isOfficialOpenAIHost, mapReasoningEffortToProtocol, markConfigReasoningUnsupported, parseReasoningConfigMeta, recordToolCallReasoning, replayOpenAiToolReasoningInBody, shouldFallbackStripReasoning, stripReasoningFromBody, upstreamActivityStorage } from "../services/reasoning-effort";
+import { UNSUPPORTED_TEXT_REASONING_TASKS, applyReasoningPlanToBody, buildReasoningConfigKey, getTextReasoningEffort, isConfigReasoningUnsupported, mapReasoningEffortToProtocol, markConfigReasoningUnsupported, parseReasoningConfigMeta, shouldFallbackStripReasoning, stripReasoningFromBody, upstreamActivityStorage } from "../services/reasoning-effort";
 import { stripRulePlanFormulas } from "../services/storyboard-plan";
 import { isPlatformConfigSettings, parsePlatformClientKind } from "../utils/provider-lock";
 import { logTaskProgress } from "../utils/task-logger";
@@ -34,9 +34,7 @@ import { retryUpstream } from "../integration/upstream-retry";
 
 
 
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createAnthropic } from "@ai-sdk/anthropic";
-import { createOpenAI } from "@ai-sdk/openai";
 import { Agent } from "@mastra/core/agent";
 
 /* ---- */
@@ -418,26 +416,11 @@ function applyAnthropicCacheControl(body6) {
   }
   return changed;
 }
+// Claude-only: the response is always an Anthropic Messages stream. The wrapper only reports
+// stream activity (thinking vs. text vs. ping) to the idle watchdog.
 async function wrapTextResponseForReasoning(resp, provider2, baseURL, activityHook) {
-  if (!resp.ok) return resp;
-  let captureOpenAiReasoning = provider2 !== "anthropic" && provider2 !== "gemini" && !isOfficialOpenAIHost(baseURL);
-  if ((resp.headers.get("content-type") || "").toLowerCase().includes("application/json") && captureOpenAiReasoning) {
-    let rawText = await resp.text();
-    try {
-      let msg = JSON.parse(rawText)?.choices?.[0]?.message;
-      if (msg && typeof msg == "object" && "reasoning_content" in msg && typeof msg.reasoning_content == "string")
-        for (let tc2 of msg.tool_calls || [])
-          typeof tc2?.id == "string" && tc2.id && recordToolCallReasoning(baseURL, tc2.id, msg.reasoning_content);
-    } catch {
-    }
-    return new Response(rawText, {
-      status: resp.status,
-      statusText: resp.statusText,
-      headers: resp.headers
-    });
-  }
-  if (!resp.body || !activityHook && !captureOpenAiReasoning) return resp;
-  let decoder2 = new TextDecoder(), lineBuf = "", sawReasoningField = !1, reasoningBuf = "", toolCallIds = [], processLine = (line) => {
+  if (!resp.ok || !resp.body || !activityHook) return resp;
+  let decoder2 = new TextDecoder(), lineBuf = "", processLine = (line) => {
     let trimmed = line.trim();
     if (!trimmed) return null;
     if (trimmed.startsWith(":") || trimmed === "event: ping") return "heartbeat";
@@ -446,20 +429,7 @@ async function wrapTextResponseForReasoning(resp, provider2, baseURL, activityHo
     if (!raw2 || raw2 === "[DONE]") return "chunk";
     try {
       let ev3 = JSON.parse(raw2);
-      if (captureOpenAiReasoning) {
-        let delta = ev3?.choices?.[0]?.delta;
-        if (delta && typeof delta == "object") {
-          if ("reasoning_content" in delta && typeof delta.reasoning_content == "string" && (sawReasoningField = !0, reasoningBuf += delta.reasoning_content), Array.isArray(delta.tool_calls))
-            for (let tc2 of delta.tool_calls)
-              typeof tc2?.id == "string" && tc2.id && !toolCallIds.includes(tc2.id) && toolCallIds.push(tc2.id);
-          if (typeof delta.reasoning_content == "string" && delta.reasoning_content.length > 0)
-            return "reasoning";
-        }
-      }
       if (ev3?.delta?.type === "thinking_delta" || ev3?.delta?.type === "signature_delta")
-        return "reasoning";
-      let gemParts = ev3?.candidates?.[0]?.content?.parts;
-      if (Array.isArray(gemParts) && gemParts.some((p) => p?.thought === !0 && !p?.functionCall))
         return "reasoning";
     } catch {
     }
@@ -477,16 +447,7 @@ async function wrapTextResponseForReasoning(resp, provider2, baseURL, activityHo
           let detected = processLine(l2);
           detected === "reasoning" ? kind = "reasoning" : detected === "heartbeat" && kind !== "reasoning" && (kind = "heartbeat");
         }
-        activityHook?.onActivity(kind);
-      },
-      flush() {
-        let tail2 = lineBuf + decoder2.decode();
-        if (tail2)
-          for (let l2 of tail2.split(`
-`)) processLine(l2);
-        if (captureOpenAiReasoning && sawReasoningField && toolCallIds.length > 0)
-          for (let id of toolCallIds)
-            recordToolCallReasoning(baseURL, id, reasoningBuf);
+        activityHook.onActivity(kind);
       }
     })
   );
@@ -535,8 +496,8 @@ function buildTextFetch(providerName, baseURL, temperature, baseFetch, options4)
       let resp2 = await network(input2, baseInit);
       return wrapTextResponseForReasoning(resp2, provider2, baseURL, activityHook);
     }
-    let url2 = String(typeof input2 == "string" ? input2 : input2?.url || ""), model = options4?.model || String(body6?.model || ""), baseMaxTokens = provider2 !== "anthropic" && (isOfficialOpenAIHost(baseURL) || isPlatform && provider2 === "openai") ? void 0 : getDefaultMaxTokens();
-    temperature != null && (provider2 === "gemini" && Array.isArray(body6?.contents) ? body6.generationConfig = { ...body6.generationConfig || {}, temperature } : Array.isArray(body6?.messages) && (body6.temperature = provider2 === "anthropic" ? Math.min(1, Math.max(0, temperature)) : temperature)), baseMaxTokens !== void 0 && (provider2 === "gemini" && Array.isArray(body6?.contents) ? body6.generationConfig = { ...body6.generationConfig || {}, maxOutputTokens: baseMaxTokens } : Array.isArray(body6?.messages) && (body6.max_tokens = baseMaxTokens)), provider2 === "anthropic" && applyAnthropicCacheControl(body6), mergedHeaders && sessionId2 && applyPlatformSession(provider2, body6, mergedHeaders, sessionId2), provider2 !== "anthropic" && provider2 !== "gemini" && replayOpenAiToolReasoningInBody(baseURL, body6);
+    let url2 = String(typeof input2 == "string" ? input2 : input2?.url || ""), model = options4?.model || String(body6?.model || ""), baseMaxTokens = getDefaultMaxTokens();
+    temperature != null && Array.isArray(body6?.messages) && (body6.temperature = Math.min(1, Math.max(0, temperature))), Array.isArray(body6?.messages) && (body6.max_tokens = baseMaxTokens), applyAnthropicCacheControl(body6), mergedHeaders && sessionId2 && applyPlatformSession(provider2, body6, mergedHeaders, sessionId2);
     let configKey = buildReasoningConfigKey(options4?.configId, baseURL, model), plan = mapReasoningEffortToProtocol({
       effort: options4?.effort ?? "off",
       provider: provider2,
@@ -548,8 +509,7 @@ function buildTextFetch(providerName, baseURL, temperature, baseFetch, options4)
       meta: options4?.meta,
       configUnsupported: isConfigReasoningUnsupported(configKey),
       hasTools: options4?.hasTools ?? (Array.isArray(body6?.tools) && body6.tools.length > 0),
-      disableThinkingEnv: process.env.AI_DISABLE_THINKING,
-      thinkingOffPatchEnv: process.env.AI_THINKING_OFF_PATCH
+      disableThinkingEnv: process.env.AI_DISABLE_THINKING
     });
     applyReasoningPlanToBody(provider2, body6, plan);
     let requestUpstream = (requestInit) => retryUpstream(() => network(input2, requestInit), { signal: requestInit?.signal, scope: "Pipeline" }), activeBodyStr = JSON.stringify(body6), activeInit = { ...baseInit, body: activeBodyStr }, resp = await requestUpstream(activeInit);
@@ -593,7 +553,11 @@ function anthropicBaseUrl(url2) {
   return /\/v1$/.test(trimmed) ? trimmed : `${trimmed}/v1`;
 }
 function createTextModel(textConfig, modelName, baseFetch, options4) {
-  let providerName = textConfig.provider.toLowerCase(), resolvedBaseURL = providerName === "anthropic" ? anthropicBaseUrl(getTextProviderBaseUrl(textConfig)) : getTextProviderBaseUrl(textConfig), temperature = textConfig.temperature ?? null, effort = options4?.effort ?? getTextReasoningEffort(), meta3 = parseReasoningConfigMeta(textConfig.settings, modelName), endpointKey = `${providerName}|${resolvedBaseURL}|${modelName}|t=${temperature ?? "default"}|e=${effort}`;
+  let providerName = textConfig.provider.toLowerCase();
+  // Claude-only: text configs come from services/ai.ts, which only admits Anthropic platform rows.
+  if (providerName !== "anthropic")
+    throw new Error(`Unsupported text provider: ${textConfig.provider} (Fluxgate Agent is Claude-only)`);
+  let resolvedBaseURL = anthropicBaseUrl(getTextProviderBaseUrl(textConfig)), temperature = textConfig.temperature ?? null, effort = options4?.effort ?? getTextReasoningEffort(), meta3 = parseReasoningConfigMeta(textConfig.settings, modelName), endpointKey = `${providerName}|${resolvedBaseURL}|${modelName}|t=${temperature ?? "default"}|e=${effort}`;
   endpointKey !== lastLoggedTextEndpointKey && (lastLoggedTextEndpointKey = endpointKey, logTaskProgress("AIConfig", "text-model-endpoint", {
     provider: textConfig.provider,
     baseUrl: resolvedBaseURL,
@@ -611,19 +575,11 @@ function createTextModel(textConfig, modelName, baseFetch, options4) {
     clientKind,
     sessionScope: options4?.sessionScope
   });
-  return providerName === "gemini" ? createGoogleGenerativeAI({
-    apiKey: textConfig.apiKey,
-    baseURL: resolvedBaseURL,
-    fetch: fetchImpl
-  })(modelName) : providerName === "anthropic" ? createAnthropic({
+  return createAnthropic({
     baseURL: resolvedBaseURL,
     apiKey: textConfig.apiKey,
     fetch: fetchImpl
-  })(modelName) : createOpenAI({
-    baseURL: resolvedBaseURL,
-    apiKey: textConfig.apiKey,
-    fetch: fetchImpl
-  }).chat(modelName);
+  })(modelName);
 }
 async function getModel(fileModel, modelOverride, textConfigId, agentType, sessionScope) {
   let textConfig = (textConfigId ? await getConfigById(textConfigId) : null) || await getTextConfig(), modelName = modelOverride || fileModel || textConfig.model, effort = agentType && UNSUPPORTED_TEXT_REASONING_TASKS.includes(agentType) ? "off" : getTextReasoningEffort();

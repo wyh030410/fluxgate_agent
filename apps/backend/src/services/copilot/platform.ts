@@ -14,7 +14,6 @@ import { applyReasoningPlanToBody, buildReasoningConfigKey, getChatReasoningEffo
 import { isPlatformConfigSettings, parsePlatformClientKind } from "../../utils/provider-lock";
 import { retryUpstream } from "../../integration/upstream-retry";
 
-import { randomUUID as randomUUID9 } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 
 /* ---- */
@@ -65,7 +64,8 @@ function resolveChannel(model) {
     model: wanted,
     label: row.name || wanted,
     baseUrl,
-    endpoint: provider2 === "anthropic" ? `${baseUrl}/messages` : `${baseUrl}/chat/completions`,
+    // Claude-only: platformTextRows() only returns Anthropic studio_claude rows.
+    endpoint: `${baseUrl}/messages`,
     apiKey: row.apiKey,
     clientKind: parsePlatformClientKind(row.settings, "text", provider2),
     settings: row.settings,
@@ -96,7 +96,7 @@ var FALLBACK_RATE_MULTIPLIER = 2, FALLBACK_USD_PER_MTOK = [
 };
 function addUsage(total2, raw2, channel) {
   let usage = raw2 || {}, input2, read, write2, write1h = 0, output;
-  channel.provider === "anthropic" ? (input2 = num(usage.input_tokens), read = num(usage.cache_read_input_tokens), write2 = num(usage.cache_creation_input_tokens), write1h = Math.min(write2, num(usage.cache_creation?.ephemeral_1h_input_tokens)), output = num(usage.output_tokens)) : (read = num(usage.prompt_tokens_details?.cached_tokens), write2 = num(usage.prompt_tokens_details?.cache_creation_tokens), input2 = Math.max(0, num(usage.prompt_tokens) - read - write2), output = num(usage.completion_tokens));
+  input2 = num(usage.input_tokens), read = num(usage.cache_read_input_tokens), write2 = num(usage.cache_creation_input_tokens), write1h = Math.min(write2, num(usage.cache_creation?.ephemeral_1h_input_tokens)), output = num(usage.output_tokens);
   let write5m = write2 - write1h;
   total2.input_tokens += input2, total2.cache_read_tokens += read, total2.cache_creation_tokens += write2, total2.cache_creation_5m_tokens += write5m, total2.cache_creation_1h_tokens += write1h, total2.output_tokens += output, total2.requests += 1;
   let allInput = total2.input_tokens + total2.cache_read_tokens + total2.cache_creation_tokens;
@@ -119,38 +119,20 @@ function prefixTtl(system, snapshotText) {
   return forced === "5m" || forced === "1h" ? forced : estimateTokens2(JSON.stringify(COPILOT_TOOLS) + system + snapshotText) >= LONG_TTL_MIN_PREFIX_TOKENS ? "1h" : "5m";
 }
 var cacheControl = (ttl) => ttl === "1h" ? { type: "ephemeral", ttl: "1h" } : { type: "ephemeral" };
-function toOpenAiMessages(messages) {
-  let out2 = [];
-  for (let message of messages) {
-    if (message.role === "assistant") {
-      let text10 = message.content.filter((b) => b.type === "text").map((b) => b.text).join(""), calls = message.content.filter((b) => b.type === "tool_use").map((b) => ({ id: b.id, type: "function", function: { name: b.name, arguments: JSON.stringify(b.input ?? {}) } }));
-      if (!text10 && !calls.length) continue;
-      out2.push({ role: "assistant", content: text10 || null, ...calls.length ? { tool_calls: calls } : {} });
-      continue;
-    }
-    for (let block of message.content)
-      block.type === "tool_result" && out2.push({ role: "tool", tool_call_id: block.tool_use_id, content: block.content });
-    let text9 = message.content.filter((b) => b.type === "text").map((b) => b.text).join(`
-
-`);
-    text9 && out2.push({ role: "user", content: text9 });
-  }
-  return out2;
-}
 function buildRequest(channel, thread, snapshotText, conversation, opts = {}) {
   let system = systemPrompt(thread.stageKey), effort = normalizeReasoningEffort(thread.reasoningEffort, getChatReasoningEffort()), reasoningKey = buildReasoningConfigKey(channel.configId, channel.baseUrl, channel.model), plan = mapReasoningEffortToProtocol({
     effort,
     provider: channel.provider,
     model: channel.model,
     baseURL: channel.baseUrl,
-    maxTokens: channel.provider === "anthropic" ? BASE_MAX_TOKENS : void 0,
+    maxTokens: BASE_MAX_TOKENS,
     meta: parseReasoningConfigMeta(channel.settings, channel.model),
     configUnsupported: isConfigReasoningUnsupported(reasoningKey),
     hasTools: !0,
     // 思考块连同签名原样落库并回传，带工具时也可以开思考
     anthropicToolThinkingSupported: !0
   }), headers = { "Content-Type": "application/json", ...getStudioClientHeaders() }, body6;
-  if (channel.provider === "anthropic") {
+  {
     let ttl = prefixTtl(system, snapshotText), messages = [
       { role: "user", content: [{ type: "text", text: snapshotText, cache_control: cacheControl(ttl) }] },
       { role: "assistant", content: [{ type: "text", text: SNAPSHOT_ACK }] },
@@ -165,46 +147,28 @@ function buildRequest(channel, thread, snapshotText, conversation, opts = {}) {
       ...opts.forbidTools ? { tool_choice: { type: "none" } } : {},
       messages
     }, headers["x-api-key"] = channel.apiKey, headers["anthropic-version"] = "2023-06-01", ttl === "1h" && (headers["anthropic-beta"] = EXTENDED_TTL_BETA);
-  } else
-    body6 = {
-      model: channel.model,
-      stream: !0,
-      stream_options: { include_usage: !0 },
-      tools: COPILOT_TOOLS.map((tool4) => ({ type: "function", function: { name: tool4.name, description: tool4.description, parameters: tool4.input_schema } })),
-      ...opts.forbidTools ? { tool_choice: "none" } : {},
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: snapshotText },
-        { role: "assistant", content: SNAPSHOT_ACK },
-        ...toOpenAiMessages(conversation)
-      ]
-    }, headers.Authorization = `Bearer ${channel.apiKey}`;
+  }
   return applyPlatformSession(channel.provider, body6, headers, thread.providerSessionSeed), applyReasoningPlanToBody(channel.provider, body6, plan), {
     body: body6,
     headers,
-    plainBody: plan.injectedReasoning ? stripReasoningFromBody(channel.provider, body6, { baseMaxTokens: channel.provider === "anthropic" ? BASE_MAX_TOKENS : void 0 }) : null,
+    plainBody: plan.injectedReasoning ? stripReasoningFromBody(channel.provider, body6, { baseMaxTokens: BASE_MAX_TOKENS }) : null,
     reasoningKey,
     effort: plan.effectiveEffort
   };
 }
 function buildSummaryRequest(channel, thread, transcript) {
   let system = "\u4F60\u5728\u5E2E\u4E00\u4E2A\u521B\u4F5C\u52A9\u624B\u6574\u7406\u8F83\u65E9\u7684\u5BF9\u8BDD\u3002\u628A\u4E0B\u9762\u7684\u5BF9\u8BDD\u6574\u7406\u6210\u4E0D\u8D85\u8FC7 600 \u5B57\u7684\u51B3\u7B56\u6458\u8981\uFF1A\u5DF2\u7ECF\u5B9A\u4E0B\u6765\u7684\u4FEE\u6539\u65B9\u5411\u3001\u88AB\u5426\u51B3\u7684\u65B9\u6848\u3001\u5C1A\u672A\u89E3\u51B3\u7684\u95EE\u9898\u3002\u5DF2\u7ECF\u660E\u786E\u5199\u6210\u300C\u8981\u6C42\u300D\u7684\u5185\u5BB9\u4E0D\u7528\u91CD\u590D\u3002\u53EA\u8F93\u51FA\u6458\u8981\u6B63\u6587\u3002", headers = { "Content-Type": "application/json", ...getStudioClientHeaders() }, body6;
-  return channel.provider === "anthropic" ? (body6 = {
+  return body6 = {
     model: channel.model,
     max_tokens: 2048,
     stream: !0,
     system,
     messages: [{ role: "user", content: [{ type: "text", text: transcript }] }]
-  }, headers["x-api-key"] = channel.apiKey, headers["anthropic-version"] = "2023-06-01") : (body6 = {
-    model: channel.model,
-    stream: !0,
-    stream_options: { include_usage: !0 },
-    messages: [{ role: "system", content: system }, { role: "user", content: transcript }]
-  }, headers.Authorization = `Bearer ${channel.apiKey}`), applyPlatformSession(channel.provider, body6, headers, thread.providerSessionSeed), { body: body6, headers, plainBody: null, reasoningKey: "", effort: "off" };
+  }, headers["x-api-key"] = channel.apiKey, headers["anthropic-version"] = "2023-06-01", applyPlatformSession(channel.provider, body6, headers, thread.providerSessionSeed), { body: body6, headers, plainBody: null, reasoningKey: "", effort: "off" };
 }
 async function post(channel, request, body6, apiKey, signal) {
   let headers = { ...request.headers };
-  return channel.provider === "anthropic" ? headers["x-api-key"] = apiKey : headers.Authorization = `Bearer ${apiKey}`, retryUpstream(() => fetch(channel.endpoint, { method: "POST", headers, body: JSON.stringify(body6), signal }), { signal, scope: "Copilot" });
+  return headers["x-api-key"] = apiKey, retryUpstream(() => fetch(channel.endpoint, { method: "POST", headers, body: JSON.stringify(body6), signal }), { signal, scope: "Copilot" });
 }
 async function callUpstream(channel, request, signal, handlers = {}) {
   let idle = new AbortController(), idleMs = idleTimeoutMsForEffort(request.effort), timer, touch = () => {
@@ -235,7 +199,7 @@ async function callUpstream(channel, request, signal, handlers = {}) {
   }
 }
 async function readStream(provider2, stream2, touch, handlers) {
-  let reader = stream2.getReader(), decoder2 = new TextDecoder(), anthropicBlocks = [], partialJson = /* @__PURE__ */ new Map(), openAiCalls = /* @__PURE__ */ new Map(), malformedToolCalls = /* @__PURE__ */ new Set(), usage = {}, text9 = "", finished = !1, thinkingAnnounced = !1, parseArgs = (id, raw2) => {
+  let reader = stream2.getReader(), decoder2 = new TextDecoder(), anthropicBlocks = [], partialJson = /* @__PURE__ */ new Map(), malformedToolCalls = /* @__PURE__ */ new Set(), usage = {}, text9 = "", finished = !1, thinkingAnnounced = !1, parseArgs = (id, raw2) => {
     if (!raw2.trim()) return {};
     try {
       return JSON.parse(raw2);
@@ -255,7 +219,7 @@ async function readStream(provider2, stream2, touch, handlers) {
     }
     if (event?.type === "error" || event?.error)
       throw new CopilotError(event.error?.message || "\u5E73\u53F0\u6D41\u5F0F\u54CD\u5E94\u51FA\u9519", 503, "UPSTREAM_ERROR");
-    if (provider2 === "anthropic") {
+    {
       switch (event.type) {
         case "message_start":
           usage = { ...event.message?.usage ?? {} };
@@ -285,15 +249,6 @@ async function readStream(provider2, stream2, touch, handlers) {
       }
       return;
     }
-    event.usage && (usage = event.usage);
-    let delta = event.choices?.[0]?.delta;
-    if (delta) {
-      (delta.reasoning_content || delta.reasoning) && !thinkingAnnounced && (thinkingAnnounced = !0, handlers.onPhase?.("thinking")), typeof delta.content == "string" && delta.content && (text9 += delta.content, handlers.onText?.(delta.content));
-      for (let call of delta.tool_calls ?? []) {
-        let index = call.index ?? 0, current = openAiCalls.get(index) ?? { id: "", name: "", args: "" };
-        !current.name && call.function?.name && handlers.onPhase?.("tool", call.function.name), current.id += call.id ?? "", current.name += call.function?.name ?? "", current.args += call.function?.arguments ?? "", openAiCalls.set(index, current);
-      }
-    }
   }, buffer = "";
   try {
     for (; ; ) {
@@ -314,17 +269,8 @@ async function readStream(provider2, stream2, touch, handlers) {
     });
   }
   if (!finished) throw new CopilotError("\u5E73\u53F0\u54CD\u5E94\u4E2D\u65AD\uFF0C\u672C\u6B21\u56DE\u590D\u672A\u5B8C\u6210\u3002", 503, "UPSTREAM_INTERRUPTED");
-  let blocks;
-  if (provider2 === "anthropic")
-    blocks = anthropicBlocks.filter((b) => !!b && !(b.type === "text" && !b.text));
-  else {
-    blocks = [], text9 && blocks.push({ type: "text", text: text9 });
-    for (let call of [...openAiCalls.entries()].sort((a, b) => a[0] - b[0]).map((entry2) => entry2[1])) {
-      let id = call.id || `call_${randomUUID9().slice(0, 12)}`;
-      blocks.push({ type: "tool_use", id, name: call.name, input: parseArgs(id, call.args) });
-    }
-  }
+  let blocks = anthropicBlocks.filter((b) => !!b && !(b.type === "text" && !b.text));
   return { blocks, text: text9, usage, malformedToolCalls };
 }
 
-export { BASE_MAX_TOKENS, EXTENDED_TTL_BETA, FALLBACK_RATE_MULTIPLIER, FALLBACK_USD_PER_MTOK, LONG_TTL_MIN_PREFIX_TOKENS, UNSUITABLE_MODEL, addUsage, buildRequest, buildSummaryRequest, cacheControl, callUpstream, defaultModel, emptyUsage, listAssistantModels, num, platformTextRows, post, prefixTtl, readStream, resolveChannel, rowModels, toOpenAiMessages };
+export { BASE_MAX_TOKENS, EXTENDED_TTL_BETA, FALLBACK_RATE_MULTIPLIER, FALLBACK_USD_PER_MTOK, LONG_TTL_MIN_PREFIX_TOKENS, UNSUITABLE_MODEL, addUsage, buildRequest, buildSummaryRequest, cacheControl, callUpstream, defaultModel, emptyUsage, listAssistantModels, num, platformTextRows, post, prefixTtl, readStream, resolveChannel, rowModels };

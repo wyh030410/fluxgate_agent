@@ -11,8 +11,8 @@ import { getTextProviderBaseUrl } from "./ai";
 import { onTaskCompletion } from "./generation";
 import { IdleStreamTimeoutError } from "./live-stream";
 import { isWorkflowMessageParams } from "./quick-workflow";
-import { applyReasoningPlanToBody, buildReasoningConfigKey, getChatReasoningEffort, idleTimeoutMsForEffort, isConfigReasoningUnsupported, isOfficialOpenAIHost, mapReasoningEffortToProtocol, markConfigReasoningUnsupported, parseReasoningConfigMeta, shouldFallbackStripReasoning, stripReasoningFromBody } from "./reasoning-effort";
-import { isPlatformConfigSettings, isProviderLocked, parsePlatformClientKind } from "../utils/provider-lock";
+import { applyReasoningPlanToBody, buildReasoningConfigKey, getChatReasoningEffort, idleTimeoutMsForEffort, isConfigReasoningUnsupported, mapReasoningEffortToProtocol, markConfigReasoningUnsupported, parseReasoningConfigMeta, shouldFallbackStripReasoning, stripReasoningFromBody } from "./reasoning-effort";
+import { isPlatformConfigSettings, parsePlatformClientKind } from "../utils/provider-lock";
 import { now } from "../utils/response";
 import { posterPathFor } from "../utils/video-poster";
 import { eq } from "drizzle-orm";
@@ -179,69 +179,6 @@ async function fetchWithReasoningFallback(args) {
   }
   return resp;
 }
-async function streamOpenAICompat(apiKey, baseUrl, endpoint, model, temperature, plan, configKey, systemPrompt2, messages, guard, onDelta, onThinking, isPlatform = !1, clientKind = null, sessionId2 = "") {
-  let baseMaxTokens = isOfficialOpenAIHost(baseUrl) || isPlatform ? void 0 : getDefaultMaxTokens(), allMsgs = [{ role: "system", content: systemPrompt2 }, ...messages], body6 = {
-    model,
-    messages: allMsgs,
-    stream: !0,
-    ...baseMaxTokens !== void 0 ? { max_tokens: baseMaxTokens } : {},
-    ...temperature !== null ? { temperature } : {}
-  };
-  applyReasoningPlanToBody("openai", body6, plan), guard.reset();
-  let resp = await fetchWithReasoningFallback({
-    provider: "openai",
-    endpoint,
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`
-    },
-    body: body6,
-    plan,
-    configKey,
-    model,
-    baseMaxTokens,
-    baseTemperature: temperature,
-    signal: guard.signal,
-    isPlatform,
-    clientKind,
-    sessionId: sessionId2
-  });
-  if (!resp.ok) {
-    let errText = await resp.text().catch(() => "");
-    throw new Error(`Provider error ${resp.status}: ${errText.slice(0, 300)}`);
-  }
-  if (!resp.body) throw new Error("No response body");
-  let reader = resp.body.getReader(), decoder2 = new TextDecoder(), buf = "", usage = null;
-  try {
-    for (; ; ) {
-      let { done, value } = await reader.read();
-      if (done) break;
-      guard.reset(), buf += decoder2.decode(value, { stream: !0 });
-      let lines = buf.split(`
-`);
-      buf = lines.pop() ?? "";
-      for (let line of lines) {
-        let trimmed = line.trim();
-        if (!trimmed || trimmed.startsWith(":") || !line.startsWith("data: ")) continue;
-        let raw2 = line.slice(6).trim();
-        if (raw2 !== "[DONE]")
-          try {
-            let ev3 = JSON.parse(raw2), d = ev3.choices?.[0]?.delta, reasoningDelta = d?.reasoning_content;
-            typeof reasoningDelta == "string" && reasoningDelta && await onThinking?.();
-            let delta = d?.content;
-            typeof delta == "string" && delta && await onDelta(delta), ev3.usage && (usage = {
-              input_tokens: ev3.usage.prompt_tokens ?? 0,
-              output_tokens: ev3.usage.completion_tokens ?? 0
-            });
-          } catch {
-          }
-      }
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  return { usage };
-}
 function buildQuickAnthropicBody(args) {
   let body6 = {
     model: args.model,
@@ -315,80 +252,16 @@ async function streamAnthropic(apiKey, endpoint, model, temperature, plan, confi
   }
   return { usage };
 }
-async function streamGemini(apiKey, endpoint, model, temperature, plan, configKey, systemPrompt2, messages, guard, onDelta, onThinking) {
-  let baseMaxTokens = getDefaultMaxTokens(), body6 = {
-    contents: messages.map((m) => ({
-      role: m.role === "assistant" ? "model" : "user",
-      parts: [{ text: m.content }]
-    })),
-    ...systemPrompt2 ? { systemInstruction: { parts: [{ text: systemPrompt2 }] } } : {},
-    generationConfig: {
-      maxOutputTokens: baseMaxTokens,
-      ...temperature !== null ? { temperature } : {}
-    }
-  };
-  applyReasoningPlanToBody("gemini", body6, plan), guard.reset();
-  let resp = await fetchWithReasoningFallback({
-    provider: "gemini",
-    endpoint,
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": apiKey
-    },
-    body: body6,
-    plan,
-    configKey,
-    model,
-    baseMaxTokens,
-    baseTemperature: temperature,
-    signal: guard.signal
-  });
-  if (!resp.ok) {
-    let errText = await resp.text().catch(() => "");
-    throw new Error(`Gemini error ${resp.status}: ${errText.slice(0, 300)}`);
-  }
-  if (!resp.body) throw new Error("No response body");
-  let reader = resp.body.getReader(), decoder2 = new TextDecoder(), buf = "", usage = null;
-  try {
-    for (; ; ) {
-      let { done, value } = await reader.read();
-      if (done) break;
-      guard.reset(), buf += decoder2.decode(value, { stream: !0 });
-      let lines = buf.split(`
-`);
-      buf = lines.pop() ?? "";
-      for (let line of lines) {
-        let trimmed = line.trim();
-        if (!trimmed || trimmed.startsWith(":") || !line.startsWith("data:")) continue;
-        let raw2 = line.slice(5).trim();
-        if (!(!raw2 || raw2 === "[DONE]"))
-          try {
-            let ev3 = JSON.parse(raw2), parts = ev3.candidates?.[0]?.content?.parts;
-            if (Array.isArray(parts))
-              for (let p of parts)
-                p?.thought === !0 ? await onThinking?.() : typeof p?.text == "string" && p.text && await onDelta(p.text);
-            ev3.usageMetadata && (usage = {
-              input_tokens: ev3.usageMetadata.promptTokenCount ?? 0,
-              output_tokens: ev3.usageMetadata.candidatesTokenCount ?? 0
-            });
-          } catch {
-          }
-      }
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  return { usage };
-}
 async function streamQuickChat(config2, messages, systemPrompt2, signal, onDelta, options4) {
   let provider2 = config2.provider.toLowerCase();
-  if (isProviderLocked() && provider2 === "gemini")
+  // Claude-only: services/ai.ts only resolves Anthropic platform rows; refuse anything else.
+  if (provider2 !== "anthropic")
     throw new StudioServiceError({
       status: 403,
       reason: "PROVIDER_LOCKED",
       message: "\u5F53\u524D\u7248\u672C\u4EC5\u652F\u6301\u4F7F\u7528 Fluxgate \u5E73\u53F0\u6587\u672C\u6A21\u578B"
     });
-  let isPlatform = isPlatformConfigSettings(config2.settings), clientKind = parsePlatformClientKind(config2.settings, "text", provider2), sessionId2 = isPlatform && options4?.sessionScope ? platformSessionId(options4.sessionScope) : "", rawBaseUrl = getTextProviderBaseUrl(config2), resolvedBaseUrl = provider2 === "anthropic" ? anthropicBaseUrl(rawBaseUrl) : rawBaseUrl, endpoint = provider2 === "anthropic" ? `${resolvedBaseUrl}/messages` : provider2 === "gemini" ? `${resolvedBaseUrl}/models/${encodeURIComponent(config2.model)}:streamGenerateContent?alt=sse` : `${resolvedBaseUrl}/chat/completions`, requestedEffort = options4?.reasoningEffort ?? getChatReasoningEffort(), temperature = config2.temperature ?? null, baseMaxTokens = provider2 !== "anthropic" && provider2 !== "gemini" && (isOfficialOpenAIHost(resolvedBaseUrl) || isPlatform && provider2 === "openai") ? void 0 : getDefaultMaxTokens(), configKey = buildReasoningConfigKey(config2.id ?? null, resolvedBaseUrl, config2.model), meta3 = parseReasoningConfigMeta(config2.settings, config2.model), plan = mapReasoningEffortToProtocol({
+  let isPlatform = isPlatformConfigSettings(config2.settings), clientKind = parsePlatformClientKind(config2.settings, "text", provider2), sessionId2 = isPlatform && options4?.sessionScope ? platformSessionId(options4.sessionScope) : "", rawBaseUrl = getTextProviderBaseUrl(config2), resolvedBaseUrl = anthropicBaseUrl(rawBaseUrl), endpoint = `${resolvedBaseUrl}/messages`, requestedEffort = options4?.reasoningEffort ?? getChatReasoningEffort(), temperature = config2.temperature ?? null, baseMaxTokens = getDefaultMaxTokens(), configKey = buildReasoningConfigKey(config2.id ?? null, resolvedBaseUrl, config2.model), meta3 = parseReasoningConfigMeta(config2.settings, config2.model), plan = mapReasoningEffortToProtocol({
     effort: requestedEffort,
     provider: provider2,
     model: config2.model,
@@ -399,40 +272,11 @@ async function streamQuickChat(config2, messages, systemPrompt2, signal, onDelta
     meta: meta3,
     configUnsupported: isConfigReasoningUnsupported(configKey),
     hasTools: !1,
-    disableThinkingEnv: process.env.AI_DISABLE_THINKING,
-    thinkingOffPatchEnv: process.env.AI_THINKING_OFF_PATCH
+    disableThinkingEnv: process.env.AI_DISABLE_THINKING
   }), idleTimeoutMs = options4?.idleTimeoutMs ?? idleTimeoutMsForEffort(plan.effectiveEffort), guard = createQuickIdleGuard(signal, idleTimeoutMs);
   try {
-    return provider2 === "anthropic" ? await streamAnthropic(
+    return await streamAnthropic(
       config2.apiKey,
-      endpoint,
-      config2.model,
-      temperature,
-      plan,
-      configKey,
-      systemPrompt2,
-      messages,
-      guard,
-      onDelta,
-      options4?.onThinking,
-      isPlatform,
-      clientKind,
-      sessionId2
-    ) : provider2 === "gemini" ? await streamGemini(
-      config2.apiKey,
-      endpoint,
-      config2.model,
-      temperature,
-      plan,
-      configKey,
-      systemPrompt2,
-      messages,
-      guard,
-      onDelta,
-      options4?.onThinking
-    ) : await streamOpenAICompat(
-      config2.apiKey,
-      resolvedBaseUrl,
       endpoint,
       config2.model,
       temperature,
@@ -454,4 +298,4 @@ async function streamQuickChat(config2, messages, systemPrompt2, signal, onDelta
   }
 }
 
-export { MAX_CONTEXT_CHARS, MAX_CONTEXT_MESSAGES, SYSTEM_PROMPT_EN, SYSTEM_PROMPT_ZH, TRIM_TO_CHARS, TRIM_TO_MESSAGES, buildQuickAnthropicBody, createQuickIdleGuard, fetchWithReasoningFallback, pickSystemPrompt, resumeQuickMessages, streamAnthropic, streamGemini, streamOpenAICompat, streamQuickChat, trimContext };
+export { MAX_CONTEXT_CHARS, MAX_CONTEXT_MESSAGES, SYSTEM_PROMPT_EN, SYSTEM_PROMPT_ZH, TRIM_TO_CHARS, TRIM_TO_MESSAGES, buildQuickAnthropicBody, createQuickIdleGuard, fetchWithReasoningFallback, pickSystemPrompt, resumeQuickMessages, streamAnthropic, streamQuickChat, trimContext };

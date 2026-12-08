@@ -7,28 +7,6 @@ import { logTaskWarn } from "../utils/task-logger";
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { eq } from "drizzle-orm";
-function recordToolCallReasoning(baseURL, toolCallId, reasoningContent) {
-  if (!toolCallId) return;
-  let key = `${(baseURL || "").replace(/\/+$/, "")}|${toolCallId}`;
-  if (toolReasoningReplayMap.has(key) && toolReasoningReplayMap.delete(key), toolReasoningReplayMap.set(key, reasoningContent), toolReasoningReplayMap.size > MAX_REASONING_REPLAY_ENTRIES) {
-    let oldest = toolReasoningReplayMap.keys().next().value;
-    oldest !== void 0 && toolReasoningReplayMap.delete(oldest);
-  }
-}
-function replayOpenAiToolReasoningInBody(baseURL, body6) {
-  if (!Array.isArray(body6?.messages) || isOfficialOpenAIHost(baseURL)) return !1;
-  let changed = !1, prefix = `${(baseURL || "").replace(/\/+$/, "")}|`;
-  for (let msg of body6.messages)
-    if (!(msg?.role !== "assistant" || !Array.isArray(msg.tool_calls) || msg.tool_calls.length === 0) && !("reasoning_content" in msg))
-      for (let tc2 of msg.tool_calls) {
-        let id = tc2?.id;
-        if (typeof id == "string" && toolReasoningReplayMap.has(prefix + id)) {
-          msg.reasoning_content = toolReasoningReplayMap.get(prefix + id), changed = !0;
-          break;
-        }
-      }
-  return changed;
-}
 function isReasoningEffort(v10) {
   return typeof v10 == "string" && REASONING_EFFORTS.includes(v10);
 }
@@ -131,34 +109,11 @@ function shouldFallbackStripReasoning(status2, errBodyText) {
   let text9 = (errBodyText || "").toLowerCase();
   return !/insufficient|quota|balance|rate.?limit|unauthorized|invalid.?api.?key|context_length|too many tokens|maximum context|余额|限流|鉴权|密钥/.test(text9);
 }
-function isOfficialTextHost(baseURL) {
-  return /api\.openai\.com|generativelanguage\.googleapis\.com/i.test(baseURL || "");
-}
-function isOfficialOpenAIHost(baseURL) {
-  return /api\.openai\.com/i.test(baseURL || "");
-}
 function isAnthropicAdaptiveModel(model) {
   return /claude-(?:sonnet|opus|haiku)-5-5|claude-fable-5/i.test(model || "");
 }
-function isGemini3Model(model, url2 = "") {
-  return /gemini-3/i.test(url2) || /gemini-3/i.test(model || "");
-}
-function parseOpenaiThinkingOffPatch(rawEnv) {
-  let fallback = {
-    thinking: { type: "disabled" },
-    enable_thinking: !1,
-    reasoning_effort: "none"
-  };
-  if (!rawEnv) return fallback;
-  try {
-    let parsed = JSON.parse(rawEnv);
-    return parsed && typeof parsed == "object" && !Array.isArray(parsed) ? parsed : fallback;
-  } catch {
-    return fallback;
-  }
-}
 function mapReasoningEffortToProtocol(input2) {
-  let provider2 = (input2.provider || "").toLowerCase(), rawDisable = input2.disableThinkingEnv, forceDisable = rawDisable !== void 0 && ["true", "1", "yes"].includes(rawDisable.trim().toLowerCase()), thinkingOffWhenOff = (rawDisable ?? "true").trim().toLowerCase() !== "false", anthropicToolBlocked = provider2 === "anthropic" && !!input2.hasTools && input2.anthropicToolThinkingSupported === !1;
+  let provider2 = (input2.provider || "").toLowerCase(), rawDisable = input2.disableThinkingEnv, forceDisable = rawDisable !== void 0 && ["true", "1", "yes"].includes(rawDisable.trim().toLowerCase()), anthropicToolBlocked = provider2 === "anthropic" && !!input2.hasTools && input2.anthropicToolThinkingSupported === !1;
   if (input2.configUnsupported)
     return {
       effectiveEffort: "off",
@@ -202,73 +157,18 @@ function mapReasoningEffortToProtocol(input2) {
       }
     };
   }
-  if (provider2 === "gemini") {
-    let gem3 = isGemini3Model(input2.model, input2.url);
-    if (effectiveEffort === "off") {
-      let offConfig = thinkingOffWhenOff && !isOfficialTextHost(input2.baseURL) ? gem3 ? { thinkingLevel: "low" } : { thinkingBudget: 0, includeThoughts: !1 } : void 0;
-      return {
-        effectiveEffort: "off",
-        injectedReasoning: !1,
-        stripSampling: !1,
-        effectiveMaxTokens: input2.maxTokens,
-        bodyPatch: {},
-        ...offConfig ? { geminiThinkingConfig: offConfig } : {}
-      };
-    }
-    if (gem3)
-      return {
-        effectiveEffort,
-        injectedReasoning: !0,
-        stripSampling: !1,
-        effectiveMaxTokens: input2.maxTokens,
-        bodyPatch: {},
-        geminiThinkingConfig: {
-          thinkingLevel: effectiveEffort,
-          includeThoughts: !0
-        }
-      };
-    let budget = GEMINI2_THINKING_BUDGETS[effectiveEffort];
-    return {
-      effectiveEffort,
-      injectedReasoning: !0,
-      stripSampling: !1,
-      effectiveMaxTokens: input2.maxTokens !== void 0 ? Math.max(input2.maxTokens, budget + 8192) : void 0,
-      bodyPatch: {},
-      geminiThinkingConfig: {
-        thinkingBudget: budget,
-        includeThoughts: !0
-      }
-    };
-  }
-  let isPlatformOpenAi = !!input2.meta?.platform && provider2 === "openai";
-  if (effectiveEffort === "off") {
-    let offPatch = thinkingOffWhenOff && !isOfficialTextHost(input2.baseURL) && !isPlatformOpenAi ? parseOpenaiThinkingOffPatch(input2.thinkingOffPatchEnv) : {};
-    return {
-      effectiveEffort: "off",
-      injectedReasoning: !1,
-      stripSampling: !1,
-      effectiveMaxTokens: input2.maxTokens,
-      bodyPatch: offPatch
-    };
-  }
-  let shortModel = (input2.model || "").trim().split("/").pop() || "", isOpenAiReasoningSeries = /^(?:o\d|gpt-(?:[5-9]|\d{2}))/i.test(shortModel);
+  // Claude-only: every text config is an Anthropic platform row (see utils/provider-lock.ts and
+  // services/ai.ts isAllowedConfigRow), so other protocols get no reasoning patch.
   return {
-    effectiveEffort,
-    injectedReasoning: !0,
-    stripSampling: isOpenAiReasoningSeries,
+    effectiveEffort: "off",
+    injectedReasoning: !1,
+    stripSampling: !1,
     effectiveMaxTokens: input2.maxTokens,
-    bodyPatch: {
-      reasoning_effort: effectiveEffort
-    }
+    bodyPatch: {}
   };
 }
 function applyReasoningPlanToBody(provider2, body6, plan) {
-  let p = (provider2 || "").toLowerCase(), changed = !1;
-  if (p === "gemini" && Array.isArray(body6?.contents))
-    return plan.geminiThinkingConfig && (body6.generationConfig = {
-      ...body6.generationConfig || {},
-      thinkingConfig: plan.geminiThinkingConfig
-    }, changed = !0), plan.effectiveMaxTokens !== void 0 && body6.generationConfig?.maxOutputTokens !== void 0 && (body6.generationConfig.maxOutputTokens = plan.effectiveMaxTokens, changed = !0), changed;
+  let changed = !1;
   if (Array.isArray(body6?.messages)) {
     if (plan.injectedReasoning && (delete body6.enable_thinking, delete body6.thinking, delete body6.reasoning_effort), Object.keys(plan.bodyPatch).length > 0) {
       if (plan.bodyPatch.output_config && body6.output_config && typeof body6.output_config == "object") {
@@ -285,14 +185,14 @@ function applyReasoningPlanToBody(provider2, body6, plan) {
 }
 function stripReasoningFromBody(provider2, body6, opts = {}) {
   let clone3 = JSON.parse(JSON.stringify(body6)), p = (provider2 || "").toLowerCase();
-  return p === "gemini" ? (clone3.generationConfig && typeof clone3.generationConfig == "object" && (delete clone3.generationConfig.thinkingConfig, opts.baseMaxTokens !== void 0 && clone3.generationConfig.maxOutputTokens !== void 0 && (clone3.generationConfig.maxOutputTokens = opts.baseMaxTokens)), clone3) : (delete clone3.reasoning_effort, delete clone3.thinking, delete clone3.enable_thinking, clone3.output_config && typeof clone3.output_config == "object" && (delete clone3.output_config.effort, Object.keys(clone3.output_config).length === 0 && delete clone3.output_config), opts.baseMaxTokens !== void 0 && clone3.max_tokens !== void 0 && (clone3.max_tokens = opts.baseMaxTokens), opts.baseTemperature !== void 0 && opts.baseTemperature !== null && (clone3.temperature = p === "anthropic" ? Math.min(1, Math.max(0, opts.baseTemperature)) : opts.baseTemperature), clone3);
+  return (delete clone3.reasoning_effort, delete clone3.thinking, delete clone3.enable_thinking, clone3.output_config && typeof clone3.output_config == "object" && (delete clone3.output_config.effort, Object.keys(clone3.output_config).length === 0 && delete clone3.output_config), opts.baseMaxTokens !== void 0 && clone3.max_tokens !== void 0 && (clone3.max_tokens = opts.baseMaxTokens), opts.baseTemperature !== void 0 && opts.baseTemperature !== null && (clone3.temperature = p === "anthropic" ? Math.min(1, Math.max(0, opts.baseTemperature)) : opts.baseTemperature), clone3);
 }
-let upstreamActivityStorage, MAX_REASONING_REPLAY_ENTRIES, toolReasoningReplayMap, REASONING_EFFORTS, DEFAULT_CHAT_REASONING_EFFORT, DEFAULT_TEXT_REASONING_EFFORT, CHAT_REASONING_EFFORT_KEY, TEXT_REASONING_EFFORT_KEY, EFFORT_RANK, ANTHROPIC_THINKING_BUDGETS, GEMINI2_THINKING_BUDGETS, REASONING_IDLE_TIMEOUT_MS, UNSUPPORTED_TEXT_REASONING_TASKS, serverChatEffortSource, UNSUPPORTED_MODEL_PATTERNS, unsupportedReasoningConfigs;
+let upstreamActivityStorage, REASONING_EFFORTS, DEFAULT_CHAT_REASONING_EFFORT, DEFAULT_TEXT_REASONING_EFFORT, CHAT_REASONING_EFFORT_KEY, TEXT_REASONING_EFFORT_KEY, EFFORT_RANK, ANTHROPIC_THINKING_BUDGETS, REASONING_IDLE_TIMEOUT_MS, UNSUPPORTED_TEXT_REASONING_TASKS, serverChatEffortSource, UNSUPPORTED_MODEL_PATTERNS, unsupportedReasoningConfigs;
 
 
 
 
-    upstreamActivityStorage = new AsyncLocalStorage(), MAX_REASONING_REPLAY_ENTRIES = 512, toolReasoningReplayMap = /* @__PURE__ */ new Map();
+    upstreamActivityStorage = new AsyncLocalStorage();
     REASONING_EFFORTS = ["off", "low", "medium", "high"], DEFAULT_CHAT_REASONING_EFFORT = "medium", DEFAULT_TEXT_REASONING_EFFORT = "off", CHAT_REASONING_EFFORT_KEY = "chat_reasoning_effort", TEXT_REASONING_EFFORT_KEY = "text_reasoning_effort", EFFORT_RANK = Object.freeze({
       off: 0,
       low: 1,
@@ -301,10 +201,6 @@ let upstreamActivityStorage, MAX_REASONING_REPLAY_ENTRIES, toolReasoningReplayMa
     }), ANTHROPIC_THINKING_BUDGETS = Object.freeze({
       low: 4096,
       medium: 10240,
-      high: 24576
-    }), GEMINI2_THINKING_BUDGETS = Object.freeze({
-      low: 2048,
-      medium: 8192,
       high: 24576
     }), REASONING_IDLE_TIMEOUT_MS = Object.freeze({
       off: 12e4,
@@ -329,4 +225,4 @@ let upstreamActivityStorage, MAX_REASONING_REPLAY_ENTRIES, toolReasoningReplayMa
     ];
     unsupportedReasoningConfigs = /* @__PURE__ */ new Set();
 
-export { ANTHROPIC_THINKING_BUDGETS, CHAT_REASONING_EFFORT_KEY, DEFAULT_CHAT_REASONING_EFFORT, DEFAULT_TEXT_REASONING_EFFORT, EFFORT_RANK, GEMINI2_THINKING_BUDGETS, MAX_REASONING_REPLAY_ENTRIES, REASONING_EFFORTS, REASONING_IDLE_TIMEOUT_MS, TEXT_REASONING_EFFORT_KEY, UNSUPPORTED_MODEL_PATTERNS, UNSUPPORTED_TEXT_REASONING_TASKS, applyReasoningPlanToBody, buildReasoningConfigKey, chatEffortFromServerDefault, clampReasoningEffort, defaultChatReasoningEffort, getChatReasoningEffort, getTextReasoningEffort, idleTimeoutMsForEffort, isAnthropicAdaptiveModel, isConfigReasoningUnsupported, isGemini3Model, isOfficialOpenAIHost, isOfficialTextHost, isReasoningEffort, mapReasoningEffortToProtocol, markConfigReasoningUnsupported, normalizeReasoningEffort, parseOpenaiThinkingOffPatch, parseReasoningConfigMeta, recordToolCallReasoning, replayOpenAiToolReasoningInBody, serverChatEffortSource, setChatReasoningEffort, setChatReasoningEffortServerDefault, setTextReasoningEffort, shouldFallbackStripReasoning, stripReasoningFromBody, supportsReasoningEffort, toolReasoningReplayMap, unsupportedReasoningConfigs, upstreamActivityStorage };
+export { ANTHROPIC_THINKING_BUDGETS, CHAT_REASONING_EFFORT_KEY, DEFAULT_CHAT_REASONING_EFFORT, DEFAULT_TEXT_REASONING_EFFORT, EFFORT_RANK, REASONING_EFFORTS, REASONING_IDLE_TIMEOUT_MS, TEXT_REASONING_EFFORT_KEY, UNSUPPORTED_MODEL_PATTERNS, UNSUPPORTED_TEXT_REASONING_TASKS, applyReasoningPlanToBody, buildReasoningConfigKey, chatEffortFromServerDefault, clampReasoningEffort, defaultChatReasoningEffort, getChatReasoningEffort, getTextReasoningEffort, idleTimeoutMsForEffort, isAnthropicAdaptiveModel, isConfigReasoningUnsupported, isReasoningEffort, mapReasoningEffortToProtocol, markConfigReasoningUnsupported, normalizeReasoningEffort, parseReasoningConfigMeta, serverChatEffortSource, setChatReasoningEffort, setChatReasoningEffortServerDefault, setTextReasoningEffort, shouldFallbackStripReasoning, stripReasoningFromBody, supportsReasoningEffort, unsupportedReasoningConfigs, upstreamActivityStorage };

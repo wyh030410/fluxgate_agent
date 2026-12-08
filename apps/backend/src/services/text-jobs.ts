@@ -194,8 +194,7 @@ async function resolveEstimateReasoningEffort(configId, modelOverride, agentName
       meta: meta3,
       configUnsupported: isConfigReasoningUnsupported(configKey),
       hasTools: !0,
-      disableThinkingEnv: process.env.AI_DISABLE_THINKING,
-      thinkingOffPatchEnv: process.env.AI_THINKING_OFF_PATCH
+      disableThinkingEnv: process.env.AI_DISABLE_THINKING
     }).effectiveEffort;
   } catch {
     return configured;
