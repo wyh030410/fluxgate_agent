@@ -72,3 +72,23 @@ Dependencies are inferred as TypeScript, esbuild, Electron, Hono, Drizzle ORM an
 - Packaging (electron-builder, `build/frontend-manifest.json` hash manifest for the integrity check, unpacked
   native modules, claude-agent-sdk native binary) is not set up.
 - Gateway: Ivan's server must implement the desktop endpoints (LOGIN-FLOW.md) and send `X-Fluxgate-Task-Id`.
+
+## Pass 6 (Claude Code) — Claude-only
+
+Ivan's decision: Fluxgate Agent offers only Claude. This intentionally diverges from the original app, which provisioned
+three desktop key kinds (`studio` for image/video, `studio_claude`, `studio_openai`).
+
+- `utils/provider-lock.ts`: `PLATFORM_CLIENT_KIND = "studio_claude"`; `parsePlatformClientKind` returns it only for
+  Anthropic text platform rows (explicit `client_kind` studio_claude or none), else `null`.
+- `integration/fluxgate.ts`: `SUPPORTED_CLIENT_KINDS = ["studio_claude"]`; `computeRequiredClientKinds`, `syncPlatformConfigs`
+  (Claude entries only, media blocks removed), `ensureClientKey` / `reensurePlatformKeyOn401` / `getStudioKey` (other kinds
+  → null, no request), key cache load/save; new `disableRemovedKindPlatformRows()` (startup in `tryRestoreSession` + each
+  sync) disables and blanks stale `studio`/`studio_openai` platform rows. Legacy `fluxgate:studio_key` no longer migrated.
+- Routing: `services/ai.ts` locked platform providers `text:["anthropic"], image:[], video:[]` and rows must resolve to a
+  platform kind; `copilot/platform.ts` channel list = studio_claude rows only; `video-model-catalog.ts` lists no platform
+  video models; `generation.ts` media 401 re-ensure removed; `asset-sync.ts` platform asset sync disabled (it used the
+  media key and must not receive the Claude key).
+- Not changed: the prebuilt SPA still has a usage-log filter/label for `client_kind==="studio"` (display only, no Vue
+  source); workbench keys use their own `/desktop/workbench/keys/*` endpoints (no client kinds).
+- Tests: mock gateway rejects removed kinds (400); login test seeds stale image/video/openai platform rows + a user row and
+  asserts only `studio_claude` is ensured, stale rows disabled with blank keys, user row untouched.

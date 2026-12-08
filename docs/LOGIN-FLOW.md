@@ -2,7 +2,25 @@
 
 `POST /api/v1/desktop/token` accepts either `{ "grant_type":"authorization_code", "client_id":"fluxgate-agent", "code", "code_verifier", "redirect_uri" }` or `{ "grant_type":"refresh_token", "client_id":"fluxgate-agent", "refresh_token" }`. It returns `{ "data": { "access_token", "refresh_token", "access_expires_at", "session_expires_at", "user": { "id", "username", "email", "avatar_url" } } }`.
 
-The desktop opens `${FLUXGATE_SITE_ORIGIN}/oauth/desktop/authorize` with a loopback `redirect_uri`, state, and S256 PKCE challenge. It then calls `GET /api/v1/desktop/me` with a bearer token, expecting `{data:{user}}`; `GET /api/v1/desktop/studio/catalog`; and `POST /api/v1/desktop/keys/ensure` with `{ "client_kind":"studio"|"studio_claude"|"studio_openai" }`, expecting `{data:{key,key_id}}`.
+The desktop opens `${FLUXGATE_SITE_ORIGIN}/oauth/desktop/authorize` with a loopback `redirect_uri`, state, and S256 PKCE challenge. It then calls `GET /api/v1/desktop/me` with a bearer token, expecting `{data:{user}}`; `GET /api/v1/desktop/studio/catalog`; and `POST /api/v1/desktop/keys/ensure` with `{ "client_kind":"studio_claude" }`, expecting `{data:{key,key_id}}`.
+
+## Claude-only key provisioning (Ivan's decision, 2026-12)
+
+Fluxgate Agent offers **only Claude**. The single client kind is `studio_claude`; the original app's `studio`
+(image/video media) and `studio_openai` (OpenAI-protocol text) kinds were removed and are never requested.
+
+- Ensure is called for `studio_claude` only, and only when the catalog has `platform_text_enabled` and at least one
+  `platform_text` entry with `client_kind:"studio_claude"` and `protocol:"anthropic"` (or no protocol).
+- Catalog sync writes "platform" rows into `aiServiceConfigs` only for those entries: `serviceType:"text"`,
+  `provider:"anthropic"`, `settings:{platform:true, catalog_id, client_kind:"studio_claude", …}`. Catalog `image`,
+  `video` and non-Claude `platform_text` entries are ignored — no platform key and no platform row; image/video and
+  other providers behave as user-configured (or none, while the provider lock is on).
+- Migration: on startup and on every catalog sync, stored platform rows whose kind is not `studio_claude` (explicit
+  `client_kind` `studio`/`studio_openai`, or legacy rows without `client_kind` that are not Anthropic text) are set
+  `isActive=false` with `apiKey=""`. Cached keys for removed kinds in `fluxgate:client_keys` are ignored and dropped on
+  the next write; the legacy `fluxgate:studio_key` is no longer migrated.
+- 401 re-ensure applies only to `studio_claude` rows. Platform asset-library sync (`/studio/v1/assets/*`, which used
+  the media key) is disabled. The gateway may reject other kinds (the mock answers `400 CLIENT_KIND_UNSUPPORTED`).
 
 Key ensure retries one 429 according to `Retry-After`; retains a cached key for 5xx; removes a cached key on `409 DESKTOP_KEY_UNAVAILABLE`; and logout calls `POST /api/v1/desktop/revoke`, clears encrypted settings, and disables all platform rows.
 

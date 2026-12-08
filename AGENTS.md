@@ -47,8 +47,9 @@ renamed to **fluxgate_agent** everywhere.
      PKCE S256 + state, authorize URL `${gateway}/oauth/desktop/authorize?client_id&redirect_uri&code_challenge&
      code_challenge_method=S256&state&install_id_hash&device_name=Fluxgate+Agent&os&app_version`,
      `POST /api/v1/desktop/token` (authorization_code + refresh_token grants), `GET /api/v1/desktop/me`,
-     `POST /api/v1/desktop/keys/ensure {client_kind: studio|studio_claude|studio_openai}` -> `{key,key_id}`,
-     writing "platform" rows into `aiServiceConfigs` (image/video -> studio, anthropic -> studio_claude, else studio_openai),
+     `POST /api/v1/desktop/keys/ensure {client_kind: studio_claude}` -> `{key,key_id}` (SUPERSEDED: the original also had
+     `studio` and `studio_openai`; Ivan's later decision makes the app Claude-only — see docs/LOGIN-FLOW.md),
+     writing "platform" rows into `aiServiceConfigs` (Anthropic text -> studio_claude only),
      429 retry-after once, 409 DESKTOP_KEY_UNAVAILABLE drops cached key, 5xx falls back to cache, 401 re-ensure,
      logout -> disablePlatformConfigs, session + keys encrypted in appSettings with the safeStorage-protected secret.
    - Document the exact server contract in `docs/LOGIN-FLOW.md` (request/response JSON shapes) so Ivan's Fluxgate

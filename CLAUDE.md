@@ -14,8 +14,9 @@ SAME behavior.
 configures that user's API keys. Full contract in `docs/LOGIN-FLOW.md`. Summary: loopback server `127.0.0.1:<rand>/callback`,
 login window → `${FLUXGATE_SITE_ORIGIN}/oauth/desktop/authorize` (PKCE S256 + state + install_id_hash/device/os/version),
 `POST /api/v1/desktop/token` (authorization_code / refresh_token), `GET /api/v1/desktop/me`,
-`POST /api/v1/desktop/keys/ensure {client_kind: studio|studio_claude|studio_openai}` → `{key,key_id}` → "platform" rows in
-SQLite `aiServiceConfigs` (image/video→studio, anthropic→studio_claude, else studio_openai); 429 retry once, 409
+`POST /api/v1/desktop/keys/ensure {client_kind: studio_claude}` (Claude-only — `studio`/`studio_openai` removed) →
+`{key,key_id}` → "platform" rows in SQLite `aiServiceConfigs` for Anthropic text only (no media/OpenAI platform rows;
+stale removed-kind rows are disabled on startup/sync); 429 retry once, 409
 DESKTOP_KEY_UNAVAILABLE drops cache, 5xx uses cache, 401 re-ensure, logout disables platform rows; session+keys encrypted in
 `appSettings` with a safeStorage-protected secret (`userData/secret.bin`).
 
@@ -49,8 +50,12 @@ DESKTOP_KEY_UNAVAILABLE drops cache, 5xx uses cache, 401 re-ensure, logout disab
   backend starts; Electron app launches end-to-end; typecheck restored (+ tools/check-imports.mjs); rename finished with
   tools/rebrand.mjs. Commits 8301f74, 144df01, d45005e, b8b6ccc (+ docs). Details: docs/RECONSTRUCTION-NOTES.md "Pass 5".
 
-## Current status (after pass 5)
-- `npm run build` ✅  `npm test` ✅ (login flow vs mock gateway)  `npm run typecheck` ✅ (tsc + free-identifier scan).
+- Pass 6 (Claude Code): Claude-only — removed the `studio` and `studio_openai` client kinds (key cache, ensure, catalog
+  sync, routing/provider lock, 401 re-ensure, media re-ensure, asset sync); stale platform rows of removed kinds are
+  disabled + key blanked. Mock gateway + login test updated. See docs/LOGIN-FLOW.md "Claude-only key provisioning".
+
+## Current status (after pass 6)
+- `npm run build` ✅  `npm test` ✅ (login flow vs mock gateway; asserts only `studio_claude` is ensured)  `npm run typecheck` ✅ (tsc + free-identifier scan).
 - `npm run smoke:backend` ✅ — backend launched like main.ts startBackend (temp data dir, random port): health,
   integration/status (login state), 401 without X-Studio-Token, prebuilt SPA index.
 - `npm run smoke:electron -- --seconds 25 --electron-sqlite <electron-ABI better_sqlite3.node>` ✅ — Electron 37.10.3
