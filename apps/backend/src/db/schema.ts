@@ -18,6 +18,7 @@ __export(schema_exports, {
   assets: () => assets,
   assistantMessages: () => assistantMessages,
   assistantProposals: () => assistantProposals,
+  copilotCompactions: () => copilotCompactions,
   assistantThreads: () => assistantThreads,
   characters: () => characters,
   contentVersions: () => contentVersions,
@@ -59,7 +60,7 @@ __export(schema_exports, {
   textJobs: () => textJobs,
   videoMerges: () => videoMerges
 });
-let dramas, episodes, characters, episodeCharacters, episodeScenes, episodeProps, scenes, storyboards, storyboardCharacters, storyboardProps, aiServiceConfigs, aiServiceProviders, stylePresets, sysTask, videoMerges, props, assets, appSettings, storyPhases, dramaStyleRecommendations, dramaModelRecommendations, storyboardPlans, episodeReviews, textJobs, textJobItems, directorProjects, directorScenes, directorShots, directorTakes, directorNodes, directorEdges, directorExports, imageProjects, imageItems, imageResults, episodeCovers, quickSessions, quickMessages, projectMemos, assistantThreads, assistantMessages, assistantProposals, contentVersions, assetLibraries, assetSources, assetItems, assetItemTombstones, myAssets, myAssetPacks, myAssetImportResults, assetCacheLru;
+let dramas, episodes, characters, episodeCharacters, episodeScenes, episodeProps, scenes, storyboards, storyboardCharacters, storyboardProps, aiServiceConfigs, aiServiceProviders, stylePresets, sysTask, videoMerges, props, assets, appSettings, storyPhases, dramaStyleRecommendations, dramaModelRecommendations, storyboardPlans, episodeReviews, textJobs, textJobItems, directorProjects, directorScenes, directorShots, directorTakes, directorNodes, directorEdges, directorExports, imageProjects, imageItems, imageResults, episodeCovers, quickSessions, quickMessages, projectMemos, assistantThreads, assistantMessages, assistantProposals, copilotCompactions, contentVersions, assetLibraries, assetSources, assetItems, assetItemTombstones, myAssets, myAssetPacks, myAssetImportResults, assetCacheLru;
 
     dramas = sqliteTable("dramas", {
       id: integer("id").primaryKey({ autoIncrement: !0 }),
@@ -723,6 +724,20 @@ let dramas, episodes, characters, episodeCharacters, episodeScenes, episodeProps
       syncedToModel: integer("synced_to_model").notNull().default(0),
       decidedAt: text("decided_at"),
       createdAt: text("created_at").notNull().$defaultFn(() => (/* @__PURE__ */ new Date()).toISOString())
+    }), copilotCompactions = sqliteTable("copilot_compactions", {
+      id: integer("id").primaryKey({ autoIncrement: !0 }).notNull(),
+      threadId: integer("thread_id").notNull(),
+      fromMsgId: integer("from_msg_id").notNull(),
+      toMsgId: integer("to_msg_id").notNull(),
+      shadowedMsgIdsJson: text("shadowed_msg_ids_json").notNull().default("[]"),
+      tokenEstimate: integer("token_estimate").notNull().default(0),
+      summary: text("summary"),
+      model: text("model"),
+      usageJson: text("usage_json"),
+      trigger: text("trigger").notNull(),
+      error: text("error"),
+      createdAt: text("created_at").notNull().$defaultFn(() => (/* @__PURE__ */ new Date()).toISOString()),
+      finishedAt: text("finished_at")
     }), contentVersions = sqliteTable("content_versions", {
       id: integer("id").primaryKey({ autoIncrement: !0 }).notNull(),
       projectType: text("project_type").notNull(),
@@ -823,4 +838,4 @@ let dramas, episodes, characters, episodeCharacters, episodeScenes, episodeProps
       pk: primaryKey({ columns: [t2.sha256, t2.library] })
     }));
 
-export { aiServiceConfigs, aiServiceProviders, appSettings, assetCacheLru, assetItemTombstones, assetItems, assetLibraries, assetSources, assets, assistantMessages, assistantProposals, assistantThreads, characters, contentVersions, directorEdges, directorExports, directorNodes, directorProjects, directorScenes, directorShots, directorTakes, dramaModelRecommendations, dramaStyleRecommendations, dramas, episodeCharacters, episodeCovers, episodeProps, episodeReviews, episodeScenes, episodes, imageItems, imageProjects, imageResults, myAssetImportResults, myAssetPacks, myAssets, projectMemos, props, quickMessages, quickSessions, scenes, schema_exports, storyPhases, storyboardCharacters, storyboardPlans, storyboardProps, storyboards, stylePresets, sysTask, textJobItems, textJobs, videoMerges };
+export { aiServiceConfigs, aiServiceProviders, appSettings, assetCacheLru, assetItemTombstones, assetItems, assetLibraries, assetSources, assets, assistantMessages, assistantProposals, assistantThreads, characters, copilotCompactions, contentVersions, directorEdges, directorExports, directorNodes, directorProjects, directorScenes, directorShots, directorTakes, dramaModelRecommendations, dramaStyleRecommendations, dramas, episodeCharacters, episodeCovers, episodeProps, episodeReviews, episodeScenes, episodes, imageItems, imageProjects, imageResults, myAssetImportResults, myAssetPacks, myAssets, projectMemos, props, quickMessages, quickSessions, scenes, schema_exports, storyPhases, storyboardCharacters, storyboardPlans, storyboardProps, storyboards, stylePresets, sysTask, textJobItems, textJobs, videoMerges };

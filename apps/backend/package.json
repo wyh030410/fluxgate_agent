@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test test/login-flow.test.mjs test/upstream-retry.test.mjs test/tool-result-pruning.test.mjs test/pipeline-cache.test.mjs test/copilot-context.test.mjs"
+    "test": "node --test test/login-flow.test.mjs test/upstream-retry.test.mjs test/tool-result-pruning.test.mjs test/pipeline-cache.test.mjs test/copilot-context.test.mjs test/copilot-compaction.test.mjs test/copilot-compaction-db.test.mjs"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "3.0.142",

@@ -106,7 +106,7 @@ function listScopeThreads(scopeKey) {
 }
 function deleteThread(id) {
   db.transaction(() => {
-    db.delete(schema_exports.assistantProposals).where(eq(schema_exports.assistantProposals.threadId, id)).run(), db.delete(schema_exports.assistantMessages).where(eq(schema_exports.assistantMessages.threadId, id)).run(), db.delete(schema_exports.assistantThreads).where(eq(schema_exports.assistantThreads.id, id)).run();
+    db.delete(schema_exports.assistantProposals).where(eq(schema_exports.assistantProposals.threadId, id)).run(), db.delete(schema_exports.assistantMessages).where(eq(schema_exports.assistantMessages.threadId, id)).run(), db.delete(schema_exports.copilotCompactions).where(eq(schema_exports.copilotCompactions.threadId, id)).run(), db.delete(schema_exports.assistantThreads).where(eq(schema_exports.assistantThreads.id, id)).run();
   });
 }
 function listMessages(threadId, afterId = 0) {

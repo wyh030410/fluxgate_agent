@@ -3,15 +3,17 @@
 import { db } from "../../db/index";
 import { schema_exports } from "../../db/schema";
 import { isStudioServiceError } from "../../integration/gateway-errors";
-import { memoHash, planTurn, prepareTurn, readEpisodeContext } from "./context";
+import { activeRows, estimatePromptTokens, memoHash, planTurn, prepareTurn, readEpisodeContext, rebuildAfterCompaction } from "./context";
 import { EDIT_TOOLS, createMemoProposal, createTextProposal } from "./edits";
-import { addUsage, buildRequest, buildSummaryRequest, callUpstream, emptyUsage, resolveChannel } from "./platform";
-import { CopilotError, applyMemoOps, assertThreadIdle, assertThreadWritable, getThread, getThreadMemo, refreshThreadCounts, saveThreadMemo } from "./store";
+import { BASE_MAX_TOKENS, addUsage, buildRequest, callUpstream, emptyUsage, resolveChannel } from "./platform";
+import { CopilotError, applyMemoOps, assertThreadIdle, assertThreadWritable, getThread, getThreadMemo, listMessages, refreshThreadCounts, saveThreadMemo } from "./store";
 import { resolveTarget2, sha256 } from "./targets";
 import { now } from "../../utils/response";
 import { logTaskWarn } from "../../utils/task-logger";
 import { pruneToolResults } from "./tool-result-pruning";
-import { contextUsageFrom } from "./context-window";
+import { contextUsageFrom, contextWindowFor } from "./context-window";
+import { runCompaction } from "./compaction";
+import { COMPACTION_PRESSURE_RETRIES, MAX_OVERFLOW_RETRIES, isContextOverflowError, selectCompactableRange } from "./compaction-plan";
 
 import { EventEmitter as EventEmitter5 } from "node:events";
 import { randomUUID as randomUUID10 } from "node:crypto";
@@ -56,7 +58,7 @@ function startTurn(threadId, input2) {
   runs.set(threadId, run3), runTurn(getThread(threadId), channel, run3, { text: text9, focus, quote });
 }
 async function runTurn(thread, channel, run3, input2) {
-  let threadId = thread.id, signal = AbortSignal.any([run3.controller.signal, AbortSignal.timeout(TURN_TIMEOUT_MS)]), usage = emptyUsage(), turn = [], prepared = null, messageId = 0, stepText = "", lastPersist = 0, failure2, persist = (force = !1) => {
+  let threadId = thread.id, contextBase = thread.compressedUptoMsgId ?? 0, signal = AbortSignal.any([run3.controller.signal, AbortSignal.timeout(TURN_TIMEOUT_MS)]), usage = emptyUsage(), turn = [], prepared = null, messageId = 0, stepText = "", lastPersist = 0, failure2, persist = (force = !1) => {
     if (!messageId) return;
     let at2 = Date.now();
     !force && at2 - lastPersist < PERSIST_INTERVAL_MS || (lastPersist = at2, db.update(schema_exports.assistantMessages).set({ content: run3.live.content, blocksJson: JSON.stringify(turn), usageJson: JSON.stringify(usage) }).where(eq(schema_exports.assistantMessages.id, messageId)).run());
@@ -66,23 +68,32 @@ async function runTurn(thread, channel, run3, input2) {
     // Data-only for the current frontend: it ignores unknown SSE events, and extra live fields are
     // merged into thread.live without being rendered.
     let context = contextUsageFrom(raw2, channel.model);
-    context && (run3.live.context = context, emit(threadId, { event: "context", data: { message_id: messageId, model: channel.model, ...context } }));
+    context && (usage.context = { ...context, compressed_upto_msg_id: contextBase }, run3.live.context = context, emit(threadId, { event: "context", data: { message_id: messageId, model: channel.model, ...context } }));
   }, onRetry = () => setPhase("retrying"), appendText = (delta) => {
     run3.live.content += delta, emit(threadId, { event: "delta", data: { message_id: messageId, text: delta } }), persist();
   };
   try {
-    let plan = planTurn(thread), summary;
-    if (plan.needsSummary && plan.olderTranscript) {
+    // Token-measured compaction (compaction-plan.ts). The output reservation O is the max_tokens the
+    // request will actually carry (the reasoning plan can raise it above BASE_MAX_TOKENS).
+    let window = contextWindowFor(channel.model), maxOutput = Number(buildRequest(channel, thread, "", [{ role: "user", content: [{ type: "text", text: "." }] }]).body.max_tokens) || BASE_MAX_TOKENS, plan = planTurn(thread, { window, maxOutput }), compaction = null, compact = async (range, trigger, base, previousSummary) => {
       setPhase("compacting");
-      let transcript = [thread.compressedSummary ? `\u6B64\u524D\u7684\u6458\u8981\uFF1A
-${thread.compressedSummary}` : "", plan.olderTranscript].filter(Boolean).join(`
-
-`), summarized = await callUpstream(channel, buildSummaryRequest(channel, thread, transcript), signal, { onRetry });
-      addUsage(usage, summarized.usage, channel), summary = summarized.text.trim().slice(0, 900), setPhase("starting");
+      let done = await runCompaction({ thread: base, channel, range, trigger, window, previousSummary, signal, usage, onRetry });
+      return setPhase("starting"), done;
+    };
+    plan.needsSummary && (compaction = await compact(plan.range, plan.trigger, thread, thread.compressedSummary));
+    let ready = prepareTurn(thread, input2, compaction ? { summary: compaction.summary, cutoff: compaction.cutoff, plan } : { plan });
+    // Harness compactionRetries = 1: one extra compaction (maximal head reduction) if pressure remains.
+    for (let attempt = 0; compaction && attempt < COMPACTION_PRESSURE_RETRIES && estimatePromptTokens(thread, ready) >= plan.threshold; attempt++) {
+      let range = selectCompactableRange(activeRows(thread).filter((m) => m.id > compaction.cutoff), 0), again = range ? await compact(range, plan.trigger, thread, compaction.summary) : null;
+      if (!again) {
+        logTaskWarn("Copilot", "compaction-pressure-remains", { threadId, threshold: plan.threshold });
+        break;
+      }
+      compaction = again, ready = prepareTurn(thread, input2, { summary: again.summary, cutoff: again.cutoff, plan });
     }
-    let ready = prepareTurn(thread, input2, { summary });
+    let userMsgId = 0, overflowRetries = 0;
     db.transaction(() => {
-      ready.commit(), messageId = Number(db.insert(schema_exports.assistantMessages).values({
+      userMsgId = ready.commit(), messageId = Number(db.insert(schema_exports.assistantMessages).values({
         threadId,
         role: "assistant",
         kind: "chat",
@@ -90,12 +101,14 @@ ${thread.compressedSummary}` : "", plan.olderTranscript].filter(Boolean).join(`
         model: channel.model,
         createdAt: now()
       }).run().lastInsertRowid), refreshThreadCounts(threadId);
-    }), prepared = ready, run3.live.message_id = messageId, emit(threadId, { event: "refresh", data: null });
+    }), prepared = ready, contextBase = ready.cutoff || 0, run3.live.message_id = messageId, emit(threadId, { event: "refresh", data: null });
     let toolErrors = 0;
     for (let step = 0; step < MAX_STEPS; step++) {
       let forbidTools = toolErrors > MAX_TOOL_ERRORS || step === MAX_STEPS - 1;
       stepText = "";
-      let conversation = pruneToolResults([...ready.history, ready.user, ...turn]), request = buildRequest(channel, thread, ready.snapshotText, conversation, { forbidTools }), answer = await callUpstream(channel, request, signal, {
+      let conversation = pruneToolResults([...ready.history, ready.user, ...turn]), request = buildRequest(channel, thread, ready.snapshotText, conversation, { forbidTools }), answer;
+      try {
+        answer = await callUpstream(channel, request, signal, {
         onText(delta) {
           !stepText && run3.live.content && appendText(`
 
@@ -103,7 +116,18 @@ ${thread.compressedSummary}` : "", plan.olderTranscript].filter(Boolean).join(`
         },
         onPhase: (phase, tool4) => setPhase(phase, tool4),
         onRetry
-      });
+        });
+      } catch (e10) {
+        // Harness maxOverflowRetries = 1: on a confirmed context overflow, compact everything before the
+        // current turn (retain 0) and retry this step exactly once.
+        if (signal.aborted || overflowRetries >= MAX_OVERFLOW_RETRIES || !isContextOverflowError(e10)) throw e10;
+        overflowRetries++;
+        let fresh = getThread(threadId), range = selectCompactableRange(listMessages(threadId, fresh.compressedUptoMsgId ?? 0).filter((m) => m.id <= userMsgId), 0), recovered = range ? await compact(range, "overflow", fresh, fresh.compressedSummary) : null;
+        if (!recovered) throw e10;
+        let rebuilt = rebuildAfterCompaction(fresh, recovered.summary, recovered.cutoff, userMsgId);
+        ready.snapshotText = rebuilt.snapshotText, ready.history = rebuilt.history, contextBase = recovered.cutoff, thread = getThread(threadId), step--;
+        continue;
+      }
       addUsage(usage, answer.usage, channel), reportContext(answer.usage), stepText = "";
       let blocks = forbidTools ? answer.blocks.filter((block) => block.type !== "tool_use") : answer.blocks, calls = blocks.filter((block) => block.type === "tool_use");
       if (blocks.length && turn.push({ role: "assistant", content: blocks }), !calls.length) break;

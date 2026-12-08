@@ -9,6 +9,7 @@ import { outlineLine, storyBibleJson } from "../text-context";
 import { now } from "../../utils/response";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { pruneToolResults } from "./tool-result-pruning";
+import { compactionThreshold, decideCompaction, measuredContextTokens, retainBudget, selectByTurns, selectCompactableRange } from "./compaction-plan";
 
 var TARGET_SCHEMA = {
   type: "object",
@@ -301,28 +302,27 @@ function cutoffKeeping(rows, keepTurns, fallback) {
   let starts = rows.filter(isTurnStart);
   return starts.length <= keepTurns ? fallback : starts[starts.length - keepTurns].id - 1;
 }
-function planTurn(thread) {
-  let rows = activeRows(thread), snapshot = parseJson(thread.snapshotJson, null);
-  if (!snapshot) {
-    let needsSummary = rows.filter(isTurnStart).length > REBUILD_LIMITS.turns;
-    return { rebuild: !0, needsSummary, olderTranscript: needsSummary ? olderTranscript(rows, cutoffKeeping(rows, REBUILD_LIMITS.keepTurnsAfterCompaction, 0)) : "" };
-  }
-  let turns = rows.filter(isTurnStart).length, historyChars = rows.reduce((sum2, m) => sum2 + (m.blocksJson?.length ?? 0), 0), long = turns >= REBUILD_LIMITS.turns || estimateTokens2(snapshot.text) + Math.ceil(historyChars / 1.5) > REBUILD_LIMITS.contextTokens, events2 = rows.map((m) => parseJson(m.contextEventsJson, null)).filter((e10) => !!e10), changes = events2.reduce((sum2, e10) => sum2 + e10.changes, 0), eventChars = events2.reduce((sum2, e10) => sum2 + e10.text.length, 0), bloated = changes >= REBUILD_LIMITS.contentChanges || changes > 0 && eventChars > Math.max(REBUILD_LIMITS.eventMinChars, snapshot.text.length * REBUILD_LIMITS.eventRatio);
-  if (long) {
-    let cutoff = cutoffKeeping(rows, REBUILD_LIMITS.keepTurnsAfterCompaction, thread.compressedUptoMsgId ?? 0);
-    return { rebuild: !0, needsSummary: !0, olderTranscript: olderTranscript(rows, cutoff) };
-  }
-  return { rebuild: bloated, needsSummary: !1, olderTranscript: "" };
+// Compaction is decided on measured tokens (the latest response's usage) against the model window;
+// see compaction-plan.ts. `limits` = { window, maxOutput }; without it the 200k / 16k defaults apply.
+// Snapshot rebuilds for accumulated content changes ("bloated") are unchanged.
+function planTurn(thread, limits = {}) {
+  let rows = activeRows(thread), snapshot = parseJson(thread.snapshotJson, null), window = limits.window ?? 2e5, maxOutput = limits.maxOutput ?? 16384, threshold = compactionThreshold(window, maxOutput), turns = rows.filter(isTurnStart).length, historyChars = rows.reduce((sum2, m) => sum2 + (m.blocksJson?.length ?? 0), 0), estimate = estimateTokens2(snapshot?.text ?? "") + Math.ceil(historyChars / 1.5), measured = measuredContextTokens(rows, thread.compressedUptoMsgId ?? 0), trigger = decideCompaction({ measured, estimate, turns, threshold }), range = trigger === "turns" ? selectByTurns(rows, REBUILD_LIMITS.keepTurnsAfterCompaction) : trigger ? selectCompactableRange(rows, retainBudget(window, maxOutput)) : null, base = { trigger: range ? trigger : null, range, threshold, measured, estimate, window, maxOutput };
+  if (!snapshot)
+    return { ...base, rebuild: !0, needsSummary: !!range };
+  if (range)
+    return { ...base, rebuild: !0, needsSummary: !0 };
+  let events2 = rows.map((m) => parseJson(m.contextEventsJson, null)).filter((e10) => !!e10), changes = events2.reduce((sum2, e10) => sum2 + e10.changes, 0), eventChars = events2.reduce((sum2, e10) => sum2 + e10.text.length, 0), bloated = changes >= REBUILD_LIMITS.contentChanges || changes > 0 && eventChars > Math.max(REBUILD_LIMITS.eventMinChars, snapshot.text.length * REBUILD_LIMITS.eventRatio);
+  return { ...base, rebuild: bloated, needsSummary: !1 };
 }
 function olderTranscript(rows, cutoff) {
   return rows.filter((m) => m.id <= cutoff && m.kind === "chat" && m.content.trim()).map((m) => `${m.role === "user" ? "\u7528\u6237" : "\u52A9\u624B"}\uFF1A${m.content.trim().slice(0, 1200)}`).join(`
 `);
 }
 function prepareTurn(thread, input2, opts = {}) {
-  let plan = planTurn(thread), targets = stageTargets(thread), rows = activeRows(thread), projectMemo = getProjectMemo(thread.projectId), threadMemo = getThreadMemo(thread), current = Object.fromEntries(targets.map((t2) => [t2.key, t2.content])), decided = listProposals(thread.id).filter((p) => p.decidedAt && !p.syncedToModel), snapshot = parseJson(thread.snapshotJson, null), cutoff = thread.compressedUptoMsgId ?? 0, summary = thread.compressedSummary ?? "", events2 = null, rebuilt = plan.rebuild || !snapshot;
+  let plan = opts.plan ?? planTurn(thread), targets = stageTargets(thread), rows = activeRows(thread), projectMemo = getProjectMemo(thread.projectId), threadMemo = getThreadMemo(thread), current = Object.fromEntries(targets.map((t2) => [t2.key, t2.content])), decided = listProposals(thread.id).filter((p) => p.decidedAt && !p.syncedToModel), snapshot = parseJson(thread.snapshotJson, null), cutoff = thread.compressedUptoMsgId ?? 0, summary = thread.compressedSummary ?? "", events2 = null, rebuilt = plan.rebuild || !snapshot || opts.summary !== void 0;
   if (rebuilt) {
     let compact2 = opts.summary !== void 0;
-    compact2 && (summary = opts.summary.trim()), compact2 && (cutoff = cutoffKeeping(rows, REBUILD_LIMITS.keepTurnsAfterCompaction, cutoff));
+    compact2 && (summary = opts.summary.trim()), compact2 && (cutoff = opts.cutoff ?? cutoffKeeping(rows, REBUILD_LIMITS.keepTurnsAfterCompaction, cutoff));
     let midConversation = rows.some((m) => m.id > cutoff && isTurnStart(m));
     snapshot = {
       text: buildSnapshotText(thread, targets, summary, midConversation),
@@ -361,6 +361,7 @@ ${input2.quote.text}
     history,
     user,
     rebuilt,
+    cutoff,
     commit() {
       let ts2 = now();
       db.update(schema_exports.assistantThreads).set({
@@ -391,6 +392,33 @@ ${input2.quote.text}
     }
   };
 }
+/** Estimated prompt tokens for a prepared turn (tools + system + snapshot + history + user). */
+function estimatePromptTokens(thread, ready) {
+  return estimateTokens2(JSON.stringify(COPILOT_TOOLS) + systemPrompt(thread.stageKey) + ready.snapshotText + JSON.stringify(ready.history) + JSON.stringify(ready.user));
+}
+/**
+ * Mid-turn rebuild after an overflow compaction: new snapshot with the summary, history from rows after
+ * `cutoff` and before the current turn's user message (which is already in the request). Updates the
+ * thread's compatibility fields (compressedSummary / compressedUptoMsgId). Original messages stay.
+ */
+function rebuildAfterCompaction(thread, summary, cutoff, currentUserMsgId) {
+  let targets = stageTargets(thread), projectMemo = getProjectMemo(thread.projectId), threadMemo = getThreadMemo(thread), current = Object.fromEntries(targets.map((t2) => [t2.key, t2.content])), rows = listMessages(thread.id, cutoff).filter((m) => m.id < currentUserMsgId), snapshot = {
+    text: buildSnapshotText(thread, targets, summary, !0),
+    project_memo_version: projectMemo.version,
+    created_at: now()
+  };
+  db.update(schema_exports.assistantThreads).set({
+    snapshotJson: JSON.stringify(snapshot),
+    snapshotVersion: thread.snapshotVersion + 1,
+    syncedProjectMemoVersion: projectMemo.version,
+    syncedThreadMemoHash: memoHash(threadMemo),
+    syncedContentHashesJson: JSON.stringify(current),
+    compressedUptoMsgId: cutoff || null,
+    compressedSummary: summary || null,
+    updatedAt: now()
+  }).where(eq(schema_exports.assistantThreads.id, thread.id)).run();
+  return { snapshotText: snapshot.text, history: pruneToolResults(replayHistory(rows, thread.model), !1) };
+}
 function replayHistory(rows, currentModel) {
   let out2 = [];
   for (let row of rows) {
@@ -419,4 +447,4 @@ function readEpisodeContext(projectId, input2) {
   return result2;
 }
 
-export { COPILOT_TOOLS, HUNK_DECISION_LABEL, MAX_TARGET_VIEW_CHARS, READ_LIMIT, REBUILD_LIMITS, SNAPSHOT_ACK, STAGE_GUIDE, SYSTEM_COMMON, TARGET_SCHEMA, activeRows, buildSnapshotText, clip2, cutoffKeeping, describeContentChange, describeProposal, estimateTokens2, isTurnStart, lineDiff, memoHash, memoLines, olderTranscript, planTurn, prepareTurn, readEpisodeContext, replayHistory, systemPrompt, targetBlock };
+export { estimatePromptTokens, rebuildAfterCompaction, COPILOT_TOOLS, HUNK_DECISION_LABEL, MAX_TARGET_VIEW_CHARS, READ_LIMIT, REBUILD_LIMITS, SNAPSHOT_ACK, STAGE_GUIDE, SYSTEM_COMMON, TARGET_SCHEMA, activeRows, buildSnapshotText, clip2, cutoffKeeping, describeContentChange, describeProposal, estimateTokens2, isTurnStart, lineDiff, memoHash, memoLines, olderTranscript, planTurn, prepareTurn, readEpisodeContext, replayHistory, systemPrompt, targetBlock };

@@ -54,8 +54,13 @@ DESKTOP_KEY_UNAVAILABLE drops cache, 5xx uses cache, 401 re-ensure, logout disab
   sync, routing/provider lock, 401 re-ensure, media re-ensure, asset sync); stale platform rows of removed kinds are
   disabled + key blanked. Mock gateway + login test updated. See docs/LOGIN-FLOW.md "Claude-only key provisioning".
 
-## Current status (after pass 6)
-- `npm run build` ✅  `npm test` ✅ (login flow vs mock gateway; asserts only `studio_claude` is ensured)  `npm run typecheck` ✅ (tsc + free-identifier scan).
+- Pass 7 (Claude Code): removed unreachable OpenAI/Gemini reasoning paths; pipeline Anthropic cache breakpoints + per-run
+  usage logging; Copilot `context` SSE event + `retrying`/`compacting` phases; token-measured, non-destructive Copilot
+  compaction (new table `copilot_compactions`, overflow retry; adapted from DeepSeek Harness, MIT). See docs/TOOLS.md.
+
+## Current status (after pass 7)
+- `npm run build` ✅  `npm test` ✅ (login flow vs mock gateway; asserts only `studio_claude` is ensured; plus upstream retry,
+  tool-result pruning, pipeline cache, copilot context/compaction tests)  `npm run typecheck` ✅ (tsc + free-identifier scan).
 - `npm run smoke:backend` ✅ — backend launched like main.ts startBackend (temp data dir, random port): health,
   integration/status (login state), 401 without X-Studio-Token, prebuilt SPA index.
 - `npm run smoke:electron -- --seconds 25 --electron-sqlite <electron-ABI better_sqlite3.node>` ✅ — Electron 37.10.3

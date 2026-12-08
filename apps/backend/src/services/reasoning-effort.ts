@@ -107,7 +107,7 @@ function markConfigReasoningUnsupported(key, info2) {
 function shouldFallbackStripReasoning(status2, errBodyText) {
   if (status2 !== 400 && status2 !== 422) return !1;
   let text9 = (errBodyText || "").toLowerCase();
-  return !/insufficient|quota|balance|rate.?limit|unauthorized|invalid.?api.?key|context_length|too many tokens|maximum context|余额|限流|鉴权|密钥/.test(text9);
+  return !/insufficient|quota|balance|rate.?limit|unauthorized|invalid.?api.?key|context_length|too many tokens|maximum context|prompt is too long|context.?window|余额|限流|鉴权|密钥/.test(text9);
 }
 function isAnthropicAdaptiveModel(model) {
   return /claude-(?:sonnet|opus|haiku)-5-5|claude-fable-5/i.test(model || "");

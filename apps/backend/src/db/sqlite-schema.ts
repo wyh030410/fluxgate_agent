@@ -685,6 +685,27 @@ let sqliteSchemaStatements, stylePresetSeeds, LEGACY_SEED_PROMPTS, REMOVED_SEED_
 )`,
       "CREATE INDEX IF NOT EXISTS idx_assistant_proposals_thread_status ON assistant_proposals (thread_id, status)",
       "CREATE INDEX IF NOT EXISTS idx_assistant_proposals_target_pending ON assistant_proposals (target_type, target_id, status)",
+      // Copilot compaction log (non-destructive): original messages stay; each row records one compaction.
+      `CREATE TABLE IF NOT EXISTS copilot_compactions (
+  id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+  thread_id integer NOT NULL REFERENCES assistant_threads(id) ON DELETE CASCADE,
+  from_msg_id integer NOT NULL,
+  to_msg_id integer NOT NULL,
+  shadowed_msg_ids_json text NOT NULL DEFAULT '[]',
+  token_estimate integer NOT NULL DEFAULT 0,
+  summary text,
+  model text,
+  usage_json text,
+  trigger text NOT NULL,
+  error text,
+  created_at text NOT NULL DEFAULT (datetime('now')),
+  finished_at text
+)`,
+      "CREATE INDEX IF NOT EXISTS idx_copilot_compactions_thread ON copilot_compactions (thread_id, id)",
+      // Separate trigger so databases created before this table also clean up compaction rows.
+      `CREATE TRIGGER IF NOT EXISTS copilot_compactions_thread_delete AFTER DELETE ON assistant_threads BEGIN
+  DELETE FROM copilot_compactions WHERE thread_id = OLD.id;
+END`,
       `CREATE TABLE IF NOT EXISTS content_versions (
   id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
   project_type text NOT NULL,
