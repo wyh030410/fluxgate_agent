@@ -11,6 +11,7 @@ import { resolveTarget2, sha256 } from "./targets";
 import { now } from "../../utils/response";
 import { logTaskWarn } from "../../utils/task-logger";
 import { pruneToolResults } from "./tool-result-pruning";
+import { contextUsageFrom } from "./context-window";
 
 import { EventEmitter as EventEmitter5 } from "node:events";
 import { randomUUID as randomUUID10 } from "node:crypto";
@@ -61,17 +62,23 @@ async function runTurn(thread, channel, run3, input2) {
     !force && at2 - lastPersist < PERSIST_INTERVAL_MS || (lastPersist = at2, db.update(schema_exports.assistantMessages).set({ content: run3.live.content, blocksJson: JSON.stringify(turn), usageJson: JSON.stringify(usage) }).where(eq(schema_exports.assistantMessages.id, messageId)).run());
   }, setPhase = (phase, tool4) => {
     run3.live.phase === phase && run3.live.tool === tool4 || (run3.live.phase = phase, run3.live.tool = tool4, emit(threadId, { event: "phase", data: { ...run3.live } }));
-  }, appendText = (delta) => {
+  }, reportContext = (raw2) => {
+    // Data-only for the current frontend: it ignores unknown SSE events, and extra live fields are
+    // merged into thread.live without being rendered.
+    let context = contextUsageFrom(raw2, channel.model);
+    context && (run3.live.context = context, emit(threadId, { event: "context", data: { message_id: messageId, model: channel.model, ...context } }));
+  }, onRetry = () => setPhase("retrying"), appendText = (delta) => {
     run3.live.content += delta, emit(threadId, { event: "delta", data: { message_id: messageId, text: delta } }), persist();
   };
   try {
     let plan = planTurn(thread), summary;
     if (plan.needsSummary && plan.olderTranscript) {
+      setPhase("compacting");
       let transcript = [thread.compressedSummary ? `\u6B64\u524D\u7684\u6458\u8981\uFF1A
 ${thread.compressedSummary}` : "", plan.olderTranscript].filter(Boolean).join(`
 
-`), summarized = await callUpstream(channel, buildSummaryRequest(channel, thread, transcript), signal);
-      addUsage(usage, summarized.usage, channel), summary = summarized.text.trim().slice(0, 900);
+`), summarized = await callUpstream(channel, buildSummaryRequest(channel, thread, transcript), signal, { onRetry });
+      addUsage(usage, summarized.usage, channel), summary = summarized.text.trim().slice(0, 900), setPhase("starting");
     }
     let ready = prepareTurn(thread, input2, { summary });
     db.transaction(() => {
@@ -94,9 +101,10 @@ ${thread.compressedSummary}` : "", plan.olderTranscript].filter(Boolean).join(`
 
 `), stepText += delta, setPhase("writing"), appendText(delta);
         },
-        onPhase: (phase, tool4) => setPhase(phase, tool4)
+        onPhase: (phase, tool4) => setPhase(phase, tool4),
+        onRetry
       });
-      addUsage(usage, answer.usage, channel), stepText = "";
+      addUsage(usage, answer.usage, channel), reportContext(answer.usage), stepText = "";
       let blocks = forbidTools ? answer.blocks.filter((block) => block.type !== "tool_use") : answer.blocks, calls = blocks.filter((block) => block.type === "tool_use");
       if (blocks.length && turn.push({ role: "assistant", content: blocks }), !calls.length) break;
       let results = calls.map((call) => {

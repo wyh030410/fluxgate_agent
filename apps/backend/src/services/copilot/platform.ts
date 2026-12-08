@@ -166,9 +166,9 @@ function buildSummaryRequest(channel, thread, transcript) {
     messages: [{ role: "user", content: [{ type: "text", text: transcript }] }]
   }, headers["x-api-key"] = channel.apiKey, headers["anthropic-version"] = "2023-06-01", applyPlatformSession(channel.provider, body6, headers, thread.providerSessionSeed), { body: body6, headers, plainBody: null, reasoningKey: "", effort: "off" };
 }
-async function post(channel, request, body6, apiKey, signal) {
+async function post(channel, request, body6, apiKey, signal, onRetry) {
   let headers = { ...request.headers };
-  return headers["x-api-key"] = apiKey, retryUpstream(() => fetch(channel.endpoint, { method: "POST", headers, body: JSON.stringify(body6), signal }), { signal, scope: "Copilot" });
+  return headers["x-api-key"] = apiKey, retryUpstream(() => fetch(channel.endpoint, { method: "POST", headers, body: JSON.stringify(body6), signal }), { signal, scope: "Copilot", onRetry });
 }
 async function callUpstream(channel, request, signal, handlers = {}) {
   let idle = new AbortController(), idleMs = idleTimeoutMsForEffort(request.effort), timer, touch = () => {
@@ -176,16 +176,16 @@ async function callUpstream(channel, request, signal, handlers = {}) {
   }, combined = AbortSignal.any([signal, idle.signal]);
   touch();
   try {
-    let body6 = request.body, apiKey = channel.apiKey, response = await post(channel, request, body6, apiKey, combined);
+    let body6 = request.body, apiKey = channel.apiKey, response = await post(channel, request, body6, apiKey, combined, handlers.onRetry);
     if (!response.ok && request.plainBody && (response.status === 400 || response.status === 422)) {
       let text9 = await response.clone().text().catch(() => "");
-      !/STUDIO_MODEL_NOT_ALLOWED/i.test(text9) && shouldFallbackStripReasoning(response.status, text9) && (markConfigReasoningUnsupported(request.reasoningKey, { provider: channel.provider, model: channel.model, status: response.status, reason: text9 }), body6 = request.plainBody, response = await post(channel, request, body6, apiKey, combined));
+      !/STUDIO_MODEL_NOT_ALLOWED/i.test(text9) && shouldFallbackStripReasoning(response.status, text9) && (markConfigReasoningUnsupported(request.reasoningKey, { provider: channel.provider, model: channel.model, status: response.status, reason: text9 }), body6 = request.plainBody, response = await post(channel, request, body6, apiKey, combined, handlers.onRetry));
     }
     if (!response.ok) {
       let text9 = await response.text().catch(() => ""), error48 = parseGatewayError(response.status, text9, response.headers);
       if (error48.reason === "INVALID_API_KEY") {
         let fresh = await reensurePlatformKeyOn401(channel.clientKind);
-        fresh && (apiKey = fresh, response = await post(channel, request, body6, apiKey, combined), response.ok || (text9 = await response.text().catch(() => ""), error48 = parseGatewayError(response.status, text9, response.headers)));
+        fresh && (apiKey = fresh, response = await post(channel, request, body6, apiKey, combined, handlers.onRetry), response.ok || (text9 = await response.text().catch(() => ""), error48 = parseGatewayError(response.status, text9, response.headers)));
       }
       if (!response.ok)
         throw error48.reason === "STUDIO_MODEL_NOT_ALLOWED" ? triggerCatalogRefreshOnModelDenied() : error48.reason === "STUDIO_SERVICE_DISABLED" && markPlatformTextDisabledByGateway(), error48;

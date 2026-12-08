@@ -74,3 +74,19 @@ test("aborting during backoff cancels the retry wait", async () => {
   controller.abort(reason);
   await assert.rejects(result, reason);
 });
+
+test("onRetry is called before each backoff and its errors are ignored", async () => {
+  const { retryUpstream } = await helper();
+  const seen = [];
+  let calls = 0;
+  const response = await retryUpstream(() => Promise.resolve(++calls < 3 ? new Response("", { status: 529 }) : new Response("ok")), {
+    random: () => 0.5,
+    sleep: async () => {},
+    onRetry: (info) => {
+      seen.push(info);
+      throw new Error("ignored");
+    }
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(seen.map((s) => [s.attempt, s.status]), [[1, 529], [2, 529]]);
+});

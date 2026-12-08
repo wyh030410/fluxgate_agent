@@ -40,6 +40,8 @@ type RetryOptions = {
   now?: () => number;
   random?: () => number;
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+  /** Called before each backoff wait (e.g. to show a "retrying" phase). Errors are ignored. */
+  onRetry?: (info: { attempt: number; delayMs: number; status: number | "network" }) => void;
 };
 
 async function retryUpstream<T extends Response>(call: () => Promise<T>, options: RetryOptions = {}): Promise<T> {
@@ -71,6 +73,11 @@ async function retryUpstream<T extends Response>(call: () => Promise<T>, options
     }
     const delayMs = headerDelay ?? Math.round(1_000 * 2 ** attempt * (0.8 + random() * 0.4));
     logTaskWarn(scope, "upstream-retry", { status: response?.status ?? "network", attempt: attempt + 1, delayMs });
+    try {
+      options.onRetry?.({ attempt: attempt + 1, delayMs, status: response?.status ?? "network" });
+    } catch {
+      // A status callback must not change retry behavior.
+    }
     await sleep(delayMs, options.signal);
   }
 }
