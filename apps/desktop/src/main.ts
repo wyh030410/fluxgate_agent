@@ -57,8 +57,11 @@ var studioSecretKey = "";
 var handoffArgRaw = process.argv.find((arg) => arg.startsWith("--fluxgate-handoff="));
 var handoffCode = handoffArgRaw ? handoffArgRaw.slice("--fluxgate-handoff=".length) : "";
 var DESKTOP_ROOT = path24.resolve(__dirname, "..");
-var REPO_ROOT = path24.resolve(DESKTOP_ROOT, "..");
-var BACKEND_BUNDLE = path24.join(DESKTOP_ROOT, "build", "backend.mjs");
+// Monorepo layout (dev): <repo>/apps/desktop/dist/main.js, <repo>/apps/backend/build/backend.mjs,
+// <repo>/apps/frontend/prebuilt, <repo>/apps/remote-host, <repo>/resources/*.
+// Packaged builds resolve everything from process.resourcesPath instead.
+var REPO_ROOT = path24.resolve(DESKTOP_ROOT, "..", "..");
+var BACKEND_BUNDLE = path24.join(REPO_ROOT, "apps", "backend", "build", "backend.mjs");
 var backendBundle = BACKEND_BUNDLE;
 var runtimeResourcesDir = "";
 var machinePolicyFile = "";
@@ -430,10 +433,10 @@ function startBackend() {
     FLUXGATE_WORKBENCH_FOLDER_PUBLIC_KEY: workbenchFolderIssuer.publicKey,
     // Empty (not inherited) when unresolved: the backend then runs its own Shell32 lookup and fails closed.
     FLUXGATE_WORKBENCH_MACHINE_POLICY_PATH: machinePolicyFile,
-    FLUXGATE_WORKBENCH_CU_HELPER_PATH: import_electron2.app.isPackaged ? path24.join(resources, "workbench-w5", "fluxgate-cu-helper.ps1") : path24.resolve(__dirname, "../../backend/src/workbench/computer-use/helper/fluxgate-cu-helper.ps1"),
-    FLUXGATE_WORKBENCH_VOICE_HELPER_PATH: import_electron2.app.isPackaged ? path24.join(resources, "workbench-w5", "recognize-windows.ps1") : path24.resolve(__dirname, "../../backend/src/workbench/voice/recognize-windows.ps1"),
+    FLUXGATE_WORKBENCH_CU_HELPER_PATH: import_electron2.app.isPackaged ? path24.join(resources, "workbench-w5", "fluxgate-cu-helper.ps1") : path24.join(REPO_ROOT, "resources", "workbench-w5", "fluxgate-cu-helper.ps1"),
+    FLUXGATE_WORKBENCH_VOICE_HELPER_PATH: import_electron2.app.isPackaged ? path24.join(resources, "workbench-w5", "recognize-windows.ps1") : path24.join(REPO_ROOT, "resources", "workbench-w5", "recognize-windows.ps1"),
     // W6-SSH-REMOTE: the remote helper bundle (built next to backend.mjs; packaged: extraResources fluxgate-remote-host).
-    FLUXGATE_WORKBENCH_REMOTE_HELPER: path24.join(import_electron2.app.isPackaged ? resources : path24.join(DESKTOP_ROOT, "build"), "fluxgate-remote-host", "host.mjs"),
+    FLUXGATE_WORKBENCH_REMOTE_HELPER: import_electron2.app.isPackaged ? path24.join(resources, "fluxgate-remote-host", "host.mjs") : path24.join(REPO_ROOT, "apps", "remote-host", "host.mjs"),
     FLUXGATE_WORKBENCH_SSH_ASKPASS_PATH: import_electron2.app.isPackaged && process.platform === "win32" ? path24.join(resources, "workbench-w5", "fluxgate-ssh-askpass.exe") : ""
   };
   if (import_electron2.app.isPackaged || true) {
@@ -757,7 +760,7 @@ async function bootstrap() {
         startupLog.write(`machine policy: known folder unavailable: ${err.message}`);
       }
     }
-    const templateDir = import_electron2.app.isPackaged ? path24.join(runtimeResourcesDir, "workspace-template") : path24.join(REPO_ROOT, "backend", "workspace");
+    const templateDir = import_electron2.app.isPackaged ? path24.join(runtimeResourcesDir, "workspace-template") : path24.join(REPO_ROOT, "resources", "workspace-template");
     currentWorkspaceDir = import_electron2.app.isPackaged ? path24.join(userData, "workspace") : templateDir;
     startupLog.write("preparing workspace");
     if (import_electron2.app.isPackaged) syncWorkspaceTemplate2(templateDir, currentWorkspaceDir);

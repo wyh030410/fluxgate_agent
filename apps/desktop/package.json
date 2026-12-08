@@ -1,10 +1,18 @@
 {
   "name": "@fluxgate/desktop",
+  "productName": "Fluxgate Agent",
+  "version": "0.6.2",
   "private": true,
+  "description": "Fluxgate Agent desktop (Electron shell)",
+  "author": "Fluxgate",
   "type": "commonjs",
   "main": "dist/main.js",
   "scripts": {
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "37.10.3"
   },
   "build": {
     "appId": "com.fluxgate.agent",
@@ -14,8 +22,5 @@
       "starting.html",
       "assets/**"
     ]
-  },
-  "devDependencies": {
-    "electron": "37.10.3"
   }
 }

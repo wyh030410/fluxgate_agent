@@ -20,3 +20,8 @@ await Promise.all([
   build({ ...common, entryPoints: ["src/main.ts"], outfile: "dist/main.js" }),
   build({ ...common, entryPoints: ["src/preload.ts"], outfile: "dist/preload.js" })
 ]);
+
+// Runtime assets main.js loads from its own directory.
+import fs from "node:fs";
+fs.copyFileSync(path.join(root, "starting.html"), path.join(root, "dist", "starting.html"));
+for (const f of fs.readdirSync(path.join(root, "assets"))) fs.copyFileSync(path.join(root, "assets", f), path.join(root, "dist", f));
