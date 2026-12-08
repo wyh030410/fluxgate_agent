@@ -1,11 +1,11 @@
-import test from "node:test";
+﻿import test from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
 import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-const generated = path.resolve("test/.generated");
+const generated = path.resolve("test/.generated/upstream-retry");
 const output = path.join(generated, "upstream-retry.mjs");
 
 async function helper() {

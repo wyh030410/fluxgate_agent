@@ -1,11 +1,11 @@
-import test from "node:test";
+﻿import test from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
 import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-const generated = path.resolve("test/.generated");
+const generated = path.resolve("test/.generated/tool-result-pruning");
 const output = path.join(generated, "tool-result-pruning.mjs");
 
 async function helper() {
@@ -31,7 +31,7 @@ test("prunes historical oversized tool results without changing fresh results or
   const oldResult = request[1].content[0];
   assert.equal(oldResult.tool_use_id, "old-call");
   assert.equal(oldResult.is_error, true);
-  assert.equal(oldResult.content, `${historical.slice(0, TOOL_RESULT_HISTORY_PREFIX)}\n?[trimmed 4525 chars; call the tool again if you need the full output]`);
+  assert.equal(oldResult.content, `${historical.slice(0, TOOL_RESULT_HISTORY_PREFIX)}\n[trimmed 4525 chars; call the tool again if you need the full output]`);
   assert.equal(request[0].content[1], thinking, "thinking blocks and signatures are retained");
   assert.equal(request[3].content[0].content, fresh, "the most recent user tool result is fresh");
   assert.equal(messages[1].content[0].content, historical, "stored/request source data is never mutated");

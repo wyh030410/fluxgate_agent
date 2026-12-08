@@ -12,7 +12,7 @@ function pruneToolResults(messages: ConversationMessage[], preserveLatestUser = 
       if (block?.type !== "tool_result" || typeof block.content !== "string" || block.content.length <= TOOL_RESULT_HISTORY_LIMIT) return block;
       changed = true;
       const trimmed = block.content.length - TOOL_RESULT_HISTORY_PREFIX;
-      return { ...block, content: `${block.content.slice(0, TOOL_RESULT_HISTORY_PREFIX)}\n?[trimmed ${trimmed} chars; call the tool again if you need the full output]` };
+      return { ...block, content: `${block.content.slice(0, TOOL_RESULT_HISTORY_PREFIX)}\n[trimmed ${trimmed} chars; call the tool again if you need the full output]` };
     });
     return changed ? { ...message, content } : message;
   });
