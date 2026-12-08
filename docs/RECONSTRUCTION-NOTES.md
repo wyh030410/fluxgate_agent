@@ -14,3 +14,61 @@ Dependencies are inferred as TypeScript, esbuild, Electron, Hono, Drizzle ORM an
 - Restored and rebranded the extracted prebuilt SPA, extension, remote host, workspace template, workbench helpers, and licenses into their target layout. Development desktop and backend static paths now point at `apps/frontend/prebuilt`.
 - The built backend smoke launch still stops before binding a port because several mechanically split workbench/agent modules retain missing third-party imports (first unresolved runtime symbol: `Workspace` in `src/agents/skills.ts`). This is a reconstruction gap, not a gateway/login failure; do not ship until those original imports have been restored.
 - `@ts-nocheck` is still present in mechanically recovered backend integration/db/routes modules. The repository-level typecheck passes because those files are explicitly exempt; restoring their declarations remains a follow-up reconstruction task.
+
+## Pass 5 (Claude Code)
+
+### Imports restored — `tools/fix-imports.mjs`
+- Free identifiers are found with the TypeScript checker ("Cannot find name", @ts-nocheck disabled;
+  `tools/fix-imports/free-idents.mjs`). Each one is looked up in the original bundle: esbuild keeps top-level
+  names unique, so the `// path` section that declares it identifies the owner (acorn index of
+  `build/backend.mjs`, `dist/main.js`, `dist/preload.js`; diagnostic: `tools/fix-imports/bundle-defs.mjs`).
+  - app module → relative import, export added in the owner (declarations that only survived in another bundle,
+    e.g. `appRestartDecision` in `ssh/remote/lifecycle.ts`, are copied from `split/main`);
+  - `node_modules/<pkg>` → package import; the public subpath/export name is probed from the installed package's
+    `exports` map (e.g. `Hono2`→`hono#Hono`, `streamSSE`→`hono/streaming`, `Agent`→`@mastra/core/agent`,
+    `RequestContext`→`@mastra/core/di`, `createOpenAI2`→`@ai-sdk/openai#createOpenAI`); overrides only for
+    `external_exports`→`zod#z` and `v4_default`→`uuid#v4`. Renamed bindings are renamed back where safe.
+  - esbuild runtime patterns: `Promise.resolve().then(() => (init_x(), x_exports))` → `import("…")`;
+    `__toESM(require_x(), 1)` → `import * as x_module`; unused `x_exports` namespace objects removed.
+- Result: 142 files updated, 0 unresolved. `apps/backend/src/workbench/known-folders.ts` was merged by hand with the
+  Electron-bundle copy (`resolveWindowsKnownFolder`, `queryKnownFolder`).
+- Dependency versions taken from the bundle (VERSION constants / paths): drizzle-orm 0.45.1, zod 4.6.2 (zod/v4 core
+  version 4.6.2), @ai-sdk/openai 3.0.48, @ai-sdk/anthropic 3.0.142, @ai-sdk/google 3.0.53,
+  @anthropic-ai/claude-agent-sdk 0.3.329, @mastra/core 1.87.0, hono 4.13.23, @hono/node-server 2.1.11; electron 37.10.3
+  (from the original exe). **Guesses**: uuid 13.0.0 (bundle has `uuid/dist-node`, i.e. ≥13), diff 8.0.2 (`libesm`
+  layout, 8.x/9.x), mammoth 1.11.0, fluent-ffmpeg 2.1.3 (no version string in the bundle).
+- Build: the backend bundles all pure-JS deps like the original (only better-sqlite3/sharp external) with the same
+  createRequire banner; the old banner hacks (`Hono2`, `external_exports`, `__export`) are gone. Desktop update
+  feed / Ed25519 keys are esbuild `define`s fed from `FLUXGATE_UPDATE_SOURCES_JSON` / `FLUXGATE_UPDATE_PUBLIC_KEYS_JSON`
+  (unset → updater disabled).
+
+### Verified
+- `npm run build` ✅, `npm test` ✅ (login → token → me → keys/ensure → platform rows, refresh, 429/401/409, logout),
+  `npm run typecheck` ✅ (tsc + `tools/check-imports.mjs` free-identifier scan over all reconstructed modules).
+- `npm run smoke:backend` ✅: backend launched with the env `startBackend()` uses (temp data dir, random port, API
+  token, secret key, packaged mode): `/api/v1/health` 200, `/api/v1/integration/status` 200 (logged_in=false),
+  same without `X-Studio-Token` → 401, `/` serves the prebuilt SPA.
+- `npm run smoke:electron -- --seconds 25 --electron-sqlite <electron build of better_sqlite3.node>` ✅: Electron 37
+  starts, safeStorage secret generated, backend forked via utilityProcess and healthy, SPA loaded and rendered, all
+  frontend API calls 200, no errors in stdout/stderr/startup.log.
+  - Electron-ABI better-sqlite3: `cd node_modules/better-sqlite3 && node ../prebuild-install/bin.js --runtime
+    electron --target 37.10.3` (back up the Node build first; the smoke script swaps and restores it).
+  - npm's install-script policy skipped `electron`'s postinstall and its `extract-zip` silently fails on Node 26:
+    the binary was extracted manually with `tar -xf <electron cache zip> -C node_modules/electron/dist` plus
+    `path.txt` = `electron.exe`.
+- Desktop dev paths now follow the monorepo (backend bundle `apps/backend/build`, templates/helpers in `resources/`,
+  remote host `apps/remote-host`); desktop build copies `starting.html` and tray icons into `dist/`.
+
+### Rename — `tools/rebrand.mjs`
+- Ordered word-boundary rules over sources, extension, remote host, prebuilt frontend, resources (337 product-name
+  strings, 46 identifiers, header `X-Fluxgate-Task-Id`, tool prefix `mcp__fluxgate-browser__`, `__fluxgate*` page
+  globals, `FLUXGATE` env-prefix filters, `FluxgateAgent` data dir). `node tools/rebrand.mjs --check` reports 0.
+- Fixed along the way: the browser MCP server was already `fluxgate-browser` while the tool prefix said
+  `trans-browser`; the prebuilt `fluxgate-stage-host.*.css` was referenced but still named `trans-*`.
+- Left verbatim on purpose: `resources/licenses` (third-party attribution), docs describing the original app.
+
+### Still open
+- Reconstructed modules keep `// @ts-nocheck`; typecheck guards resolution/free identifiers, not types.
+- Packaging (electron-builder, `build/frontend-manifest.json` hash manifest for the integrity check, unpacked
+  native modules, claude-agent-sdk native binary) is not set up.
+- Gateway: Ivan's server must implement the desktop endpoints (LOGIN-FLOW.md) and send `X-Fluxgate-Task-Id`.

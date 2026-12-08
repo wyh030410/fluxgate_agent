@@ -45,31 +45,31 @@ DESKTOP_KEY_UNAVAILABLE drops cache, 5xx uses cache, 401 re-ensure, logout disab
 - Pass 4 (Codex, hit usage limit early) + manual: added `@mastra/core` dep, `import { LocalFilesystem, Workspace } from
   "@mastra/core/workspace"` in agents/skills.ts, `import { createTool } from "@mastra/core/tools"` in 8 agents/tools/*.ts,
   marked those external in apps/backend/scripts/build.mjs. Commit 4020b84.
+- Pass 5 (Claude Code): tools/fix-imports.mjs restored all dropped imports (0 unresolved); deps pinned from the bundle;
+  backend starts; Electron app launches end-to-end; typecheck restored (+ tools/check-imports.mjs); rename finished with
+  tools/rebrand.mjs. Commits 8301f74, 144df01, d45005e, b8b6ccc (+ docs). Details: docs/RECONSTRUCTION-NOTES.md "Pass 5".
 
-## Current status (at handoff)
-- `npm run build` ✅  `npm test` ✅ (1/1, login→token→me→keys/ensure→platform rows, refresh, 429/401/409, logout)
-- `npm run typecheck` ❌ — e.g. `apps/backend/src/agents/tools/storyboard-tools.ts: Cannot find name 'eq'` (drizzle) and more.
-- Built backend crashes at startup: `ReferenceError: Agent is not defined` (next missing import after Workspace/createTool).
-  Expect many more: the converter dropped cross-module imports and esbuild-renamed third-party bindings (eq, and, Agent,
-  z, tool, generateText, …). Fix them SYSTEMATICALLY, not one by one.
-- Desktop (Electron) app never launched yet.
-- Rename residue: ~145 bare "Trans" in 64 files (mostly Chinese user-facing strings/comments like "Trans 网关"),
-  header `X-Trans-Task-Id`, `createTransWorkbenchKeyManager`, tool prefix `mcp__trans-browser__`. (Words like
-  transport/transform/transcript are fine.) Rename rules live in tools/reconstruct.
-- Server side: Ivan's gateway (private repo wyh030410/fluxgate-server) must implement the 4 desktop endpoints; default
-  `FLUXGATE_SITE_ORIGIN` is placeholder `https://fluxgate.example`. Update-signing public key is a placeholder. Out of scope here.
+## Current status (after pass 5)
+- `npm run build` ✅  `npm test` ✅ (login flow vs mock gateway)  `npm run typecheck` ✅ (tsc + free-identifier scan).
+- `npm run smoke:backend` ✅ — backend launched like main.ts startBackend (temp data dir, random port): health,
+  integration/status (login state), 401 without X-Studio-Token, prebuilt SPA index.
+- `npm run smoke:electron -- --seconds 25 --electron-sqlite <electron-ABI better_sqlite3.node>` ✅ — Electron 37.10.3
+  starts, forks backend, renders the SPA, all API calls 200, no errors. Needs the Electron binary in
+  node_modules/electron/dist (npm skips its postinstall; extract-zip fails on Node 26 → extract the cached zip with tar)
+  and an Electron build of better-sqlite3 (prebuild-install --runtime electron --target 37.10.3); see notes.
+- Rename: `node tools/rebrand.mjs --check` → 0 residue (licenses/docs about the original intentionally untouched).
+- Reconstructed modules still carry `// @ts-nocheck` (types not restored). After regenerating with tools/reconstruct,
+  run `npm run fix-imports` and `node tools/rebrand.mjs`.
+- Server side: Ivan's gateway (private repo wyh030410/fluxgate-server) must implement the desktop endpoints and send
+  `X-Fluxgate-Task-Id` for platform video tasks; default `FLUXGATE_SITE_ORIGIN` is placeholder `https://fluxgate.example`;
+  update feed/public keys are build-time env (FLUXGATE_UPDATE_SOURCES_JSON / FLUXGATE_UPDATE_PUBLIC_KEYS_JSON). Out of scope.
 
 ## Prioritized next steps
-1. Write `tools/fix-imports.mjs` (acorn/TS compiler API): for every module in apps/backend/src and apps/desktop/src, find
-   free identifiers; resolve each to (a) a top-level export of another app module → add relative import (+ export it there),
-   or (b) a third-party package binding — determine the package by locating the identifier's defining section in the
-   original bundle (`// ../node_modules/<pkg>/…` markers in F:\trans\_trans_extract\app\build\backend.mjs) → add the package
-   import, dependency in package.json (pin to the version in the bundle), and either bundle it or mark external.
-   Iterate until esbuild bundling + a static free-identifier scan show nothing unresolved and `node build/backend.mjs` starts.
-2. Smoke test backend the way dist/main.js spawns it (same env vars, temp data dir, random port): health/status endpoint,
-   login-status endpoint, prebuilt frontend index. Then launch Electron (`npx electron apps/desktop`) ~20s, capture logs, kill.
-3. Restore `npm run typecheck`.
-4. Finish rename (strings, comments, header, identifiers, tool prefix) consistently across backend/desktop/frontend/extension.
-5. Keep `npm test` green; update docs/RECONSTRUCTION-NOTES.md; commit after each milestone. Never commit secrets/.env,
-   node_modules, build outputs, binaries. Do NOT push (the orchestrator pushes). Stay inside F:\trans\fluxgate_agent
-   (write) and F:\trans\_trans_extract (read).
+1. Packaging: electron-builder config (asar + unpacked better-sqlite3/sharp/claude-agent-sdk native, extraResources for
+   frontend/workspace-template/workbench-w5/fluxgate-remote-host), generate build/frontend-manifest.json for the
+   frontend integrity check, `@electron/rebuild` instead of the manual better-sqlite3 swap.
+2. Exercise the login flow inside Electron against tools/mock-gateway (FLUXGATE_SITE_ORIGIN=http://127.0.0.1:<port>).
+3. Gradually drop `// @ts-nocheck` (start with integration/*, db/*) and restore types.
+4. Keep `npm test`, `npm run typecheck`, smoke scripts green; commit per milestone; never commit secrets/.env,
+   node_modules, build outputs, binaries. Do NOT push (the orchestrator pushes). Stay inside F:	ransluxgate_agent
+   (write) and F:	rans_trans_extract (read).
