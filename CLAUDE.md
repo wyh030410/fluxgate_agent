@@ -71,5 +71,5 @@ DESKTOP_KEY_UNAVAILABLE drops cache, 5xx uses cache, 401 re-ensure, logout disab
 2. Exercise the login flow inside Electron against tools/mock-gateway (FLUXGATE_SITE_ORIGIN=http://127.0.0.1:<port>).
 3. Gradually drop `// @ts-nocheck` (start with integration/*, db/*) and restore types.
 4. Keep `npm test`, `npm run typecheck`, smoke scripts green; commit per milestone; never commit secrets/.env,
-   node_modules, build outputs, binaries. Do NOT push (the orchestrator pushes). Stay inside F:	ransluxgate_agent
-   (write) and F:	rans_trans_extract (read).
+   node_modules, build outputs, binaries. Do NOT push (the orchestrator pushes). Stay inside F:\trans\fluxgate_agent
+   (write) and F:\trans\_trans_extract (read).
