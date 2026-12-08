@@ -78,3 +78,8 @@ DESKTOP_KEY_UNAVAILABLE drops cache, 5xx uses cache, 401 re-ensure, logout disab
 4. Keep `npm test`, `npm run typecheck`, smoke scripts green; commit per milestone; never commit secrets/.env,
    node_modules, build outputs, binaries. Do NOT push (the orchestrator pushes). Stay inside F:\trans\fluxgate_agent
    (write) and F:\trans\_trans_extract (read).
+
+## Workbench tools
+The local Claude runner exposes the Claude Code tool surface, managed MCP servers, browser automation, and computer use.
+See `docs/TOOLS.md` for the code-backed inventory, permissions, filesystem boundaries, MCP routes, and known gateway caveat
+for Anthropic server-side `WebSearch`. Copilot chat and pipeline/domain agents are intentionally separate from this surface.
