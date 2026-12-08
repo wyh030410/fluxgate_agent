@@ -2,6 +2,7 @@
 // @ts-nocheck
 import { VOICE_AUDIO_MAX_BYTES, VOICE_PROVIDER } from "../contracts/voice";
 import { VoiceRecognitionError } from "./index";
+import { Hono } from "hono";
 
 var MAX_JSON_BYTES = Math.ceil(VOICE_AUDIO_MAX_BYTES / 3) * 4 + 1024;
 async function readJson4(request) {
@@ -30,7 +31,7 @@ async function readJson4(request) {
   }
 }
 function voiceRoutes(deps) {
-  let app36 = new Hono2();
+  let app36 = new Hono();
   return app36.post("/transcriptions", async (c10) => {
     c10.header("Cache-Control", "no-store");
     let audio;

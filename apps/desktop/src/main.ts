@@ -49,6 +49,7 @@ import * as net2 from "net";
 import * as fs18 from "fs";
 import * as fsp9 from "fs/promises";
 import * as path24 from "path";
+import { resolveWindowsKnownFolder } from "../../backend/src/workbench/known-folders";
 /* ---- */
 var studioApiToken = crypto11.randomBytes(32).toString("hex");
 var workbenchFolderIssuer = createFolderHandleIssuer();

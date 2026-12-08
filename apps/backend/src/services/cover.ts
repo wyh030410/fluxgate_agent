@@ -6,6 +6,7 @@ import { schema_exports } from "../db/schema";
 import { onTaskCompletion } from "./generation";
 import { getDramaStylePrompt } from "./style-preset";
 import { now } from "../utils/response";
+import { and, eq } from "drizzle-orm";
 
 /* ---- */
 var coverTemplates = cover_templates_default;

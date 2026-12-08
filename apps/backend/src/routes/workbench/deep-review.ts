@@ -1,9 +1,10 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { errorResponse } from "./deps";
+import { Hono } from "hono";
 
 function deepReviewRoutes(deps) {
-  let app36 = new Hono2();
+  let app36 = new Hono();
   return app36.get("/sessions/:sessionId/deep-reviews", async (c10) => {
     try {
       let accountId = deps.accountId(), sessionId2 = c10.req.param("sessionId"), deepReviews = await deps.deepReview().listDeepReviews(accountId, sessionId2);

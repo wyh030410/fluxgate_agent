@@ -2,6 +2,7 @@
 // @ts-nocheck
 import { db } from "../db/index";
 import { schema_exports } from "../db/schema";
+import { and, eq, isNull } from "drizzle-orm";
 
 var voiceToken = /#[^\s#@，。！？；、：,.!?;:「」“”"'（）()[\]{}<>]{1,100}/u;
 function resolveVoiceMentions(prompt, characters2, existingAudio = []) {

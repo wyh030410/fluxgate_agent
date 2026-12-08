@@ -15,11 +15,14 @@ import { logTaskError, logTaskStart, logTaskSuccess } from "../utils/task-logger
 import { toSnakeCase2 } from "../utils/transform";
 
 import fs11 from "node:fs/promises";
+import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { and, eq, isNull } from "drizzle-orm";
 
 /* ---- */
 
 
-var app5 = new Hono2(), CHARACTER_IMAGE_SIZE = "1920x1080";
+var app5 = new Hono(), CHARACTER_IMAGE_SIZE = "1920x1080";
 app5.post("/:id/voice", bodyLimit({
   maxSize: AUDIO_MAX_BYTES + 64 * 1024,
   onError: (c10) => badRequest(c10, "\u97F3\u9891\u6587\u4EF6\u5927\u5C0F\u4E0D\u80FD\u8D85\u8FC7 20MB")

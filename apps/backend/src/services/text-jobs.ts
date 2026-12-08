@@ -17,6 +17,7 @@ import { TextPipelineError, describeSharedContext, invalidateTextContext, isScri
 import { isProviderLocked } from "../utils/provider-lock";
 import { now } from "../utils/response";
 import { logTaskError, logTaskProgress, logTaskStart, logTaskSuccess } from "../utils/task-logger";
+import { and, asc, desc, eq, inArray, isNull, lt, ne } from "drizzle-orm";
 
 var textJobChannelKey = (jobId) => `job:${jobId}`, TEXT_JOB_TYPES = ["rewrite", "extract", "storyboard", "advisor", "review"], TEXT_JOB_CONCURRENCY_KEY = "text_job_concurrency", DEFAULT_TEXT_JOB_CONCURRENCY = 4, MIN_TEXT_JOB_CONCURRENCY = 1, MAX_TEXT_JOB_CONCURRENCY = 6, TEXT_JOB_MAX_ATTEMPTS = 2, MAX_JOB_INSTRUCTION_CHARS = 2e3, ACTIVE_STATUSES = ["queued", "running"], AGENT_OF = {
   rewrite: "script_rewriter",

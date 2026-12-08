@@ -4,9 +4,11 @@ import { errorResponse } from "./deps";
 import { INBOUND_POLICIES } from "../../workbench/contracts/orchestrator";
 import { EFFORT_LEVELS, PERMISSION_MODES } from "../../workbench/contracts/permissions";
 import { WorkbenchError } from "../../workbench/errors";
+import { Hono } from "hono";
+import { z } from "zod";
 
 function orchestratorRoutes(deps) {
-  let app36 = new Hono2(), answered = /* @__PURE__ */ new Map();
+  let app36 = new Hono(), answered = /* @__PURE__ */ new Map();
   return app36.get("/orchestrator/sessions/:id", (c10) => {
     try {
       let orch = deps.orchestrator(), accountId = deps.accountId(), id = c10.req.param("id");
@@ -70,23 +72,23 @@ let uuid5, options3, base4, COMMAND2, REMEMBER2;
 
 
 
-    uuid5 = external_exports.string().uuid(), options3 = external_exports.object({
-      model: external_exports.string().min(1).max(200).nullable().optional(),
-      effort: external_exports.enum(EFFORT_LEVELS).nullable().optional(),
-      permissionMode: external_exports.enum(PERMISSION_MODES).optional(),
-      worktree: external_exports.enum(["auto", "project_dir"]).optional()
+    uuid5 = z.string().uuid(), options3 = z.object({
+      model: z.string().min(1).max(200).nullable().optional(),
+      effort: z.enum(EFFORT_LEVELS).nullable().optional(),
+      permissionMode: z.enum(PERMISSION_MODES).optional(),
+      worktree: z.enum(["auto", "project_dir"]).optional()
     }).strict(), base4 = {
       commandId: uuid5.optional(),
-      clientId: external_exports.string().min(1).max(200),
-      clientKind: external_exports.enum(["desktop", "web", "remote"])
-    }, COMMAND2 = external_exports.discriminatedUnion("type", [
-      external_exports.object({ ...base4, type: external_exports.literal("task.start"), proposalId: uuid5, options: options3.optional() }),
-      external_exports.object({ ...base4, type: external_exports.literal("task.start_all"), groupId: uuid5, options: options3.optional() }),
-      external_exports.object({ ...base4, type: external_exports.literal("task.do_here"), proposalId: uuid5 }),
-      external_exports.object({ ...base4, type: external_exports.literal("task.dismiss"), proposalId: uuid5 }),
-      external_exports.object({ ...base4, type: external_exports.literal("message.release"), messageId: uuid5 }),
-      external_exports.object({ ...base4, type: external_exports.literal("message.discard"), messageId: uuid5 }),
-      external_exports.object({ ...base4, type: external_exports.literal("inbound.set"), sessionId: uuid5, policy: external_exports.enum(INBOUND_POLICIES).nullable() })
+      clientId: z.string().min(1).max(200),
+      clientKind: z.enum(["desktop", "web", "remote"])
+    }, COMMAND2 = z.discriminatedUnion("type", [
+      z.object({ ...base4, type: z.literal("task.start"), proposalId: uuid5, options: options3.optional() }),
+      z.object({ ...base4, type: z.literal("task.start_all"), groupId: uuid5, options: options3.optional() }),
+      z.object({ ...base4, type: z.literal("task.do_here"), proposalId: uuid5 }),
+      z.object({ ...base4, type: z.literal("task.dismiss"), proposalId: uuid5 }),
+      z.object({ ...base4, type: z.literal("message.release"), messageId: uuid5 }),
+      z.object({ ...base4, type: z.literal("message.discard"), messageId: uuid5 }),
+      z.object({ ...base4, type: z.literal("inbound.set"), sessionId: uuid5, policy: z.enum(INBOUND_POLICIES).nullable() })
     ]), REMEMBER2 = 500;
 
 export { COMMAND2, REMEMBER2, base4, options3, orchestratorRoutes, runOrchestratorCommand, uuid5 };

@@ -71,6 +71,10 @@ import { GitClient, gitLfsAvailable, packagedGitOptions } from "./worktree/git";
 import { createWorktreeCommandHandlers, createWorktreeHooks, createWorktreeService, worktreeSessionsFromService, worktreeSettingsFromService } from "./worktree/index";
 import { createWslRunner } from "./wsl/index";
 
+
+function __export(target, all) {
+  for (const name in all) Object.defineProperty(target, name, { enumerable: true, get: all[name] });
+}
 var runtime_exports = {};
 __export(runtime_exports, {
   getApprovalsDomain: () => getApprovalsDomain,

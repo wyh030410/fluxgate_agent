@@ -3,6 +3,8 @@
 import { errorResponse } from "./deps";
 import { EVENT_KINDS } from "../../workbench/contracts/events";
 import { WorkbenchError } from "../../workbench/errors";
+import { Hono } from "hono";
+import { streamSSE } from "hono/streaming";
 
 var HEARTBEAT_MS = 15e3;
 function cursor(raw2) {
@@ -10,7 +12,7 @@ function cursor(raw2) {
   return Number.isSafeInteger(n) && n >= 0 ? n : 0;
 }
 function eventRoutes(deps) {
-  let app36 = new Hono2();
+  let app36 = new Hono();
   return app36.get("/sessions/:id/events", (c10) => {
     let sessionId2 = c10.req.param("id"), after2 = cursor(c10.req.query("after") ?? c10.req.header("Last-Event-ID")), accountId = deps.accountId(), service2 = deps.service();
     if (!(c10.req.header("Accept") ?? "").includes("text/event-stream"))

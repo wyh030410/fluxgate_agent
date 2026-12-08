@@ -2,9 +2,11 @@
 // @ts-nocheck
 import { CHROME_CHANGED } from "../../workbench/contracts/chrome";
 import { makeErrorBody } from "../../workbench/contracts/errors";
+import { Hono } from "hono";
+import { streamSSE } from "hono/streaming";
 
 function chromeRoutes(deps) {
-  let app36 = new Hono2(), guard = (c10) => {
+  let app36 = new Hono(), guard = (c10) => {
     if (!deps.accountId()) return c10.json({ ok: !1, error: makeErrorBody("AUTH_REQUIRED", "authentication required") }, 401);
     let bridge = deps.bridge();
     return bridge || c10.json({ ok: !1, error: makeErrorBody("CAPABILITY_UNAVAILABLE", "browser extension bridge is not running", { hint: "browser_bridge_unavailable" }) }, 400);

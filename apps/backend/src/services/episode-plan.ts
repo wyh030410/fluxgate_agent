@@ -2,12 +2,14 @@
 // @ts-nocheck
 import { db } from "../db/index";
 import { schema_exports } from "../db/schema";
-import { ai_exports, getActiveConfigId } from "./ai";
+import { getActiveConfigId } from "./ai";
 import { buildContinuityContext } from "./continuity";
 import { isEpisodeLocked } from "./episode-lock";
 import { countEffectiveChars, joinParagraphRange, renderNumberedParagraphs, splitSourceParagraphs } from "./source-text";
 import { clearEpisodeStoryboards, markEpisodePlansStale } from "./storyboard-plan";
 import { now } from "../utils/response";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
 
 var tr2 = (lang, zh2, en) => lang === "en" ? en : zh2, PHASE_KEYS = ["setup", "rising", "turn", "climax", "resolution"], PHASE_LABELS = {
   zh: { setup: "\u5F00\u7AEF", rising: "\u53D1\u5C55", turn: "\u8F6C\u6298", climax: "\u9AD8\u6F6E", resolution: "\u7ED3\u5C40" },
@@ -479,7 +481,7 @@ function validateEpisodePlan(state2, input2, options4, lang = "zh") {
 }
 async function activeConfigIds() {
   try {
-    let { getActiveConfigId: getActiveConfigId2 } = await Promise.resolve().then(() => (init_ai(), ai_exports));
+    let { getActiveConfigId: getActiveConfigId2 } = await import("./ai");
     return { image: await getActiveConfigId2("image"), video: await getActiveConfigId2("video") };
   } catch {
     return { image: null, video: null };
@@ -871,28 +873,28 @@ function buildPlanningRunContext(state2, options4, lang = "zh") {
 function buildPlanningContext(state2, options4, lang = "zh") {
   return { ...buildPlanningSharedContext(state2, lang), ...buildPlanningRunContext(state2, options4, lang) };
 }
-var bibleText = (d) => external_exports.string().describe(d), storyBibleSchema = external_exports.object({
+var bibleText = (d) => z.string().describe(d), storyBibleSchema = z.object({
   logline: bibleText("One-sentence logline of the whole story"),
-  world: external_exports.object({
+  world: z.object({
     era: bibleText("Era / time period"),
     setting: bibleText("Main places"),
-    rules: external_exports.array(external_exports.string()).describe("World rules or key premises (may be empty)")
+    rules: z.array(z.string()).describe("World rules or key premises (may be empty)")
   }),
   tone: bibleText("Overall tone and style in one sentence"),
-  characters: external_exports.array(external_exports.object({
+  characters: z.array(z.object({
     name: bibleText("Character name as used in the story"),
     identity: bibleText("Identity / role in the story"),
-    traits: external_exports.array(external_exports.string()).describe("Personality and visible traits"),
+    traits: z.array(z.string()).describe("Personality and visible traits"),
     relationships: bibleText("Relationships with other characters, one sentence"),
     arc: bibleText("How the character changes over the drama")
   })),
-  threads: external_exports.array(external_exports.string()).describe("Main plot line and foreshadowing threads, one sentence each"),
-  episode_outline: external_exports.array(external_exports.object({
-    number: external_exports.number().int().describe("Episode number (including locked episodes)"),
+  threads: z.array(z.string()).describe("Main plot line and foreshadowing threads, one sentence each"),
+  episode_outline: z.array(z.object({
+    number: z.number().int().describe("Episode number (including locked episodes)"),
     title: bibleText("Episode title"),
-    phase: external_exports.enum(PHASE_KEYS).describe("Story phase"),
+    phase: z.enum(PHASE_KEYS).describe("Story phase"),
     summary: bibleText("Episode synopsis"),
-    key_events: external_exports.array(external_exports.string()).describe("Key events of the episode"),
+    key_events: z.array(z.string()).describe("Key events of the episode"),
     ending_hook: bibleText("Cliffhanger / hook at the end of the episode")
   }))
 }), STORY_BIBLE_MAX_CHARS = 2e4;

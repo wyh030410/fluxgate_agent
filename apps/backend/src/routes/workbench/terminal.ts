@@ -3,6 +3,7 @@
 import { errorResponse } from "./deps";
 import { TERMINAL_WS_PATH, TERMINAL_WS_PROTOCOL } from "../../workbench/contracts/terminal";
 import { WorkbenchError } from "../../workbench/errors";
+import { Hono } from "hono";
 
 async function jsonBody6(c10) {
   let text9 = await c10.req.text();
@@ -17,7 +18,7 @@ async function jsonBody6(c10) {
   return parsed;
 }
 function terminalRoutes(deps) {
-  let app36 = new Hono2();
+  let app36 = new Hono();
   return app36.get("/sessions/:sessionId", async (c10) => {
     try {
       let accountId = deps.accountId(), svc = deps.terminals(), ctx = await svc.sessions(accountId, c10.req.param("sessionId")), data = {

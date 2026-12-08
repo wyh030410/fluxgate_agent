@@ -4,8 +4,9 @@ import { DEFAULT_PROMPTS, validAgentTypes } from "../agents/index";
 import { loadAgentPromptFile, promptFilePath, serializePromptFile } from "../agents/prompts";
 import { skillsManagerWorkspace } from "../agents/skills";
 import { badRequest, success } from "../utils/response";
+import { Hono } from "hono";
 
-var app10 = new Hono2(), fsm2 = () => skillsManagerWorkspace.filesystem, checkType = (type) => validAgentTypes.includes(type), LANGS = ["zh", "en"], normalizeLang = (v10) => v10 && LANGS.includes(v10) ? v10 : "zh";
+var app10 = new Hono(), fsm2 = () => skillsManagerWorkspace.filesystem, checkType = (type) => validAgentTypes.includes(type), LANGS = ["zh", "en"], normalizeLang = (v10) => v10 && LANGS.includes(v10) ? v10 : "zh";
 app10.get("/", async (c10) => {
   let list = await Promise.all(validAgentTypes.map(async (type) => {
     let file4 = await loadAgentPromptFile(type);

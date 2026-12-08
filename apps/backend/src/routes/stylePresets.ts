@@ -5,8 +5,10 @@ import { schema_exports } from "../db/schema";
 import { applyCatalog, getCatalogStatus, parseCatalogJson, setCatalogPubkey, setCatalogUrl, syncRemoteCatalog, validateCatalogWithPubkey } from "../services/style-catalog";
 import { badRequest, conflict, created, notFound, now, success } from "../utils/response";
 import { toSnakeCase2 } from "../utils/transform";
+import { Hono } from "hono";
+import { eq } from "drizzle-orm";
 
-var app9 = new Hono2();
+var app9 = new Hono();
 function generateCustomValue() {
   let chars = "abcdefghijklmnopqrstuvwxyz0123456789";
   return `custom-${Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join("")}`;

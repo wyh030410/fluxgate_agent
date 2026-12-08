@@ -1,9 +1,10 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { errorResponse } from "./deps";
+import { Hono } from "hono";
 
 function filesQueryRoutes(deps) {
-  let app36 = new Hono2(), open2 = (c10) => deps.workspace(deps.accountId(), c10.req.query("projectId") ?? "", c10.req.query("sessionId") || null);
+  let app36 = new Hono(), open2 = (c10) => deps.workspace(deps.accountId(), c10.req.query("projectId") ?? "", c10.req.query("sessionId") || null);
   return app36.get("/files", async (c10) => {
     try {
       let workspace = await open2(c10);

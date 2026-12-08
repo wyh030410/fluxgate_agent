@@ -6,6 +6,7 @@ import { AUTH_MODES, OFFICIAL_LOGIN_METHODS } from "../../workbench/contracts/au
 import { newUuid } from "../../workbench/contracts/common";
 import { WORKBENCH_ERRORS } from "../../workbench/contracts/errors";
 import { WorkbenchError } from "../../workbench/errors";
+import { Hono } from "hono";
 
 var BUSY_STATES2 = ["starting", "running", "waiting_approval", "stopping"];
 async function readBody(c10, allowed) {
@@ -31,7 +32,7 @@ function publicLoginState(s) {
   return rest2;
 }
 function authRoutes(deps) {
-  let app36 = new Hono2(), currentMode = (accountId) => {
+  let app36 = new Hono(), currentMode = (accountId) => {
     let v10 = deps.service().getSettings(accountId).machine["auth.mode"];
     return isAuthMode(v10) ? v10 : "fluxgate";
   }, runningSessions = (accountId) => deps.service().listSessions(accountId, { archived: !1 }).filter((s) => s.live.engineAlive || BUSY_STATES2.includes(s.live.state)).map((s) => ({ sessionId: s.id, title: s.title, authMode: s.authMode, state: s.live.state, engineAlive: s.live.engineAlive }));

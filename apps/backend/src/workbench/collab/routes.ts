@@ -4,9 +4,10 @@ import { buildDefaultCollabMembers } from "../contracts/collab";
 import { isUuid } from "../contracts/common";
 import { errorInfo } from "../contracts/errors";
 import { WorkbenchError, toErrorBody } from "../errors";
+import { Hono } from "hono";
 
 function createCollabRoutes(deps) {
-  let app36 = new Hono2(), handle = (fn) => async (c10) => {
+  let app36 = new Hono(), handle = (fn) => async (c10) => {
     try {
       return await fn(c10);
     } catch (err) {

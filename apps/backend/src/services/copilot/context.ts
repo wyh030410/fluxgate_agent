@@ -7,6 +7,7 @@ import { CopilotError, STAGES, addTimelineEvent, getProjectMemo, getThreadMemo, 
 import { sha256, stageReference, stageTargets } from "./targets";
 import { outlineLine, storyBibleJson } from "../text-context";
 import { now } from "../../utils/response";
+import { and, asc, eq, isNull } from "drizzle-orm";
 
 var TARGET_SCHEMA = {
   type: "object",

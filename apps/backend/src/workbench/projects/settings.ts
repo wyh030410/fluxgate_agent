@@ -13,6 +13,7 @@ import { SqliteWorkbenchStore } from "../store";
 import fs24 from "node:fs";
 import path27 from "node:path";
 import { randomUUID as randomUUID13 } from "node:crypto";
+import { z } from "zod";
 let ids, projectFields, PROJECT_SETTINGS, ProjectSettingsStore;
 
 
@@ -23,15 +24,15 @@ let ids, projectFields, PROJECT_SETTINGS, ProjectSettingsStore;
 
 
 
-    ids = external_exports.array(external_exports.string().min(1).max(200)).max(64), projectFields = external_exports.object({
-      title: external_exports.string().trim().min(1).max(200).optional(),
-      icon: external_exports.enum(["folder", "book", "code", "layers", "star"]).optional(),
-      goal: external_exports.string().max(8e3).optional(),
-      instructions: external_exports.string().max(16e3).optional(),
-      lifecycleDays: external_exports.union([external_exports.literal(0), external_exports.literal(3), external_exports.literal(7), external_exports.literal(14)]).optional(),
-      autoContinue: external_exports.boolean().optional(),
-      environmentId: external_exports.string().min(1).max(200).nullable().optional(),
-      useWorktree: external_exports.boolean().nullable().optional(),
+    ids = z.array(z.string().min(1).max(200)).max(64), projectFields = z.object({
+      title: z.string().trim().min(1).max(200).optional(),
+      icon: z.enum(["folder", "book", "code", "layers", "star"]).optional(),
+      goal: z.string().max(8e3).optional(),
+      instructions: z.string().max(16e3).optional(),
+      lifecycleDays: z.union([z.literal(0), z.literal(3), z.literal(7), z.literal(14)]).optional(),
+      autoContinue: z.boolean().optional(),
+      environmentId: z.string().min(1).max(200).nullable().optional(),
+      useWorktree: z.boolean().nullable().optional(),
       pluginIds: ids.optional()
     }).strict(), PROJECT_SETTINGS = {
       icon: "folder",

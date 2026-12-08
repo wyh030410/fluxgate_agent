@@ -4,6 +4,7 @@ import { db } from "../db/index";
 import { schema_exports } from "../db/schema";
 import { countEffectiveChars } from "./source-text";
 import { now } from "../utils/response";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 
 /* ---- */
 

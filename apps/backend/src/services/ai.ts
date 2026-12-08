@@ -8,7 +8,12 @@ import { joinProviderUrl } from "./adapters/url";
 import { isPlatformConfigSettings, isProviderLocked } from "../utils/provider-lock";
 import { now } from "../utils/response";
 import { logTaskProgress, logTaskWarn } from "../utils/task-logger";
+import { eq } from "drizzle-orm";
 
+
+function __export(target, all) {
+  for (const name in all) Object.defineProperty(target, name, { enumerable: true, get: all[name] });
+}
 var ai_exports = {};
 __export(ai_exports, {
   DEFAULT_MODEL_KEY_PREFIX: () => DEFAULT_MODEL_KEY_PREFIX,

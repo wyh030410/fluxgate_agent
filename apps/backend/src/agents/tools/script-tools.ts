@@ -10,12 +10,14 @@ import { EpisodeLockedError, isEpisodeLocked } from "../../services/episode-lock
 import { markEpisodePlansStale } from "../../services/storyboard-plan";
 import { episodeContentHash } from "../../services/text-context";
 import { now } from "../../utils/response";
+import { z } from "zod";
+import { eq } from "drizzle-orm";
 
 /* ---- */
 var readEpisodeScript = createTool({
   id: "read_episode_script",
   description: "Read the script content of the current episode.",
-  inputSchema: external_exports.object({}),
+  inputSchema: z.object({}),
   execute: async (_input, context2) => {
     let episodeId = getEpisodeId(context2?.requestContext);
     if (!episodeId) return { error: "Missing episodeId in request context" };
@@ -27,8 +29,8 @@ var readEpisodeScript = createTool({
 }), rewriteToScreenplay = createTool({
   id: "rewrite_to_screenplay",
   description: "Read the original content for AI rewriting. Returns the source text with formatting instructions.",
-  inputSchema: external_exports.object({
-    instructions: external_exports.string().optional().describe("Additional rewrite instructions")
+  inputSchema: z.object({
+    instructions: z.string().optional().describe("Additional rewrite instructions")
   }),
   execute: async ({ instructions: instructions2 }, context2) => {
     let episodeId = getEpisodeId(context2?.requestContext);
@@ -55,8 +57,8 @@ ${source}`
 }), saveScript = createTool({
   id: "save_script",
   description: "Save the rewritten screenplay content to the current episode.",
-  inputSchema: external_exports.object({
-    content: external_exports.string().describe("The formatted screenplay content to save")
+  inputSchema: z.object({
+    content: z.string().describe("The formatted screenplay content to save")
   }),
   execute: async ({ content }, context2) => {
     let rc2 = context2?.requestContext, episodeId = getEpisodeId(rc2);

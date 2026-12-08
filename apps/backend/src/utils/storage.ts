@@ -5,18 +5,19 @@ import { STORAGE_ROOT } from "./paths";
 import fs6 from "fs";
 import path7 from "path";
 import sharp from "sharp";
+import { v4 } from "uuid";
 async function downloadFile(url2, subDir) {
   let dir = path7.join(STORAGE_ROOT, subDir);
   fs6.mkdirSync(dir, { recursive: !0 });
   let resp = await fetch(url2);
   if (!resp.ok) throw new Error(`Download failed: ${resp.status}`);
-  let buffer = Buffer.from(await resp.arrayBuffer()), ext = resolveFileExt(url2, resp.headers.get("content-type"), buffer), filename = `${v4_default()}${ext}`, filePath = path7.join(dir, filename);
+  let buffer = Buffer.from(await resp.arrayBuffer()), ext = resolveFileExt(url2, resp.headers.get("content-type"), buffer), filename = `${v4()}${ext}`, filePath = path7.join(dir, filename);
   return fs6.writeFileSync(filePath, buffer), `static/${subDir}/${filename}`;
 }
 async function saveUploadedFile(data, subDir, originalName) {
   let dir = path7.join(STORAGE_ROOT, subDir);
   fs6.mkdirSync(dir, { recursive: !0 });
-  let ext = path7.extname(originalName) || ".bin", filename = `${v4_default()}${ext}`, filePath = path7.join(dir, filename);
+  let ext = path7.extname(originalName) || ".bin", filename = `${v4()}${ext}`, filePath = path7.join(dir, filename);
   return fs6.writeFileSync(filePath, Buffer.from(data)), `static/${subDir}/${filename}`;
 }
 function sniffMediaExt(buf) {
@@ -54,7 +55,7 @@ function getAbsolutePath2(relativePath) {
 async function saveBase64Image(base64Data, mimeType, subDir) {
   let dir = path7.join(STORAGE_ROOT, subDir);
   fs6.mkdirSync(dir, { recursive: !0 });
-  let buffer = Buffer.from(base64Data, "base64"), ext = sniffMediaExt(buffer) || mimeTypeToExt(mimeType), filename = `${v4_default()}${ext}`, filePath = path7.join(dir, filename);
+  let buffer = Buffer.from(base64Data, "base64"), ext = sniffMediaExt(buffer) || mimeTypeToExt(mimeType), filename = `${v4()}${ext}`, filePath = path7.join(dir, filename);
   return fs6.writeFileSync(filePath, buffer), `static/${subDir}/${filename}`;
 }
 function thumbPathFor(relativePath) {

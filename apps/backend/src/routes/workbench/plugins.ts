@@ -2,10 +2,11 @@
 // @ts-nocheck
 import { errorResponse } from "./deps";
 import { WorkbenchError } from "../../workbench/errors";
+import { Hono } from "hono";
 
 var PLUGIN_COMMAND_TYPES = ["plugin.install", "plugin.set_enabled", "plugin.uninstall", "plugin.set_hook_enabled"], COMMAND_CACHE_MAX3 = 200;
 function pluginsRoutes(deps) {
-  let app36 = new Hono2(), done = /* @__PURE__ */ new Map(), fail12 = (c10, err) => errorResponse(c10, err), account2 = () => {
+  let app36 = new Hono(), done = /* @__PURE__ */ new Map(), fail12 = (c10, err) => errorResponse(c10, err), account2 = () => {
     let id = deps.accountId();
     if (!id) throw new WorkbenchError("AUTH_REQUIRED", "authentication required");
     return id;

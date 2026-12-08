@@ -14,6 +14,7 @@ import { applyReasoningPlanToBody, buildReasoningConfigKey, getChatReasoningEffo
 import { isPlatformConfigSettings, parsePlatformClientKind } from "../../utils/provider-lock";
 
 import { randomUUID as randomUUID9 } from "node:crypto";
+import { and, eq } from "drizzle-orm";
 
 /* ---- */
 var UNSUITABLE_MODEL = /codex|nano|luna|flash|(?:^|[-_])lite(?:$|[-_])/i;

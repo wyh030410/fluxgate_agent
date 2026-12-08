@@ -10,6 +10,7 @@ import fsp5 from "node:fs/promises";
 import path20 from "node:path";
 import crypto7 from "node:crypto";
 import sharp4 from "sharp";
+import { and, eq } from "drizzle-orm";
 var MAX_MANIFEST_BYTES = 5 * 1024 * 1024, MAX_FILE_BYTES = 10 * 1024 * 1024, MAX_MANIFEST_ENTRIES = 2e3, MAX_STORED_NON_CREATED = 500, DEFAULT_THUMB_SIZE = 480, _runningImportId = null;
 function getRunningImportId() {
   return _runningImportId;

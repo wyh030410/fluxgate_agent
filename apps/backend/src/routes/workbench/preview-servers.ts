@@ -4,6 +4,7 @@ import { errorResponse } from "./deps";
 import { WorkbenchError } from "../../workbench/errors";
 import { detectAndWrite, detectPreviewServers } from "../../workbench/preview-servers/detect";
 import { LaunchWriteError, readLaunchFile, writeAutoVerify } from "../../workbench/preview-servers/launch-config";
+import { Hono } from "hono";
 
 var UUID_RE3 = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function bad2(message) {
@@ -40,7 +41,7 @@ function publicConfig(state2) {
   };
 }
 function previewServerRoutes(deps) {
-  let app36 = new Hono2(), session = (sessionId2, opts = {}) => {
+  let app36 = new Hono(), session = (sessionId2, opts = {}) => {
     let record4 = deps.service().getSession(deps.accountId(), sessionId2);
     if (opts.live && record4.archivedAt) throw new WorkbenchError("SESSION_ARCHIVED", "session is archived");
     return record4;

@@ -34,4 +34,11 @@ let UPDATE_MAX_WAIT_MS;
 
     UPDATE_MAX_WAIT_MS = 4320 * 60 * 1e3;
 
-export { UPDATE_MAX_WAIT_MS, helperUpgradePlan, runLongTaskCheck };
+function appRestartDecision(i) {
+  if (i.runningRemoteTasks === 0) return "restart_now";
+  const waited = i.waitingSinceMs === null ? 0 : i.nowMs - i.waitingSinceMs;
+  if (waited < (i.maxWaitMs ?? UPDATE_MAX_WAIT_MS)) return "wait";
+  return i.canRejoinAfterRestart ? "restart_rejoin" : "wait_and_ask";
+}
+
+export { appRestartDecision, helperUpgradePlan, runLongTaskCheck, UPDATE_MAX_WAIT_MS };

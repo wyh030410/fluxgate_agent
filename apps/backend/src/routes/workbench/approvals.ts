@@ -6,9 +6,10 @@ import { assertSessionId } from "../../workbench/approvals/pending";
 import { isUuid } from "../../workbench/contracts/common";
 import { makeErrorBody } from "../../workbench/contracts/errors";
 import { WorkbenchError } from "../../workbench/errors";
+import { Hono } from "hono";
 
 function approvalsRoutes(deps) {
-  let app36 = new Hono2();
+  let app36 = new Hono();
   return app36.get("/approvals", (c10) => {
     try {
       let projectId = c10.req.query("projectId") || null;

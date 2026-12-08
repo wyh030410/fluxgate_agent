@@ -4,6 +4,7 @@ import { errorResponse } from "./deps";
 import { commandHttpStatus } from "../../workbench/contracts/commands";
 import { newUuid } from "../../workbench/contracts/common";
 import { WorkbenchError } from "../../workbench/errors";
+import { Hono } from "hono";
 
 var NPM_NAME_RE2 = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/;
 function gone(c10) {
@@ -21,7 +22,7 @@ async function body4(c10) {
   }
 }
 function w4CompatRoutes(deps) {
-  let app36 = new Hono2(), account2 = () => {
+  let app36 = new Hono(), account2 = () => {
     let id = deps.accountId();
     if (!id) throw new WorkbenchError("AUTH_REQUIRED", "authentication required");
     return id;

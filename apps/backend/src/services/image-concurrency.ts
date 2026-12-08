@@ -3,6 +3,7 @@
 import { db } from "../db/index";
 import { schema_exports } from "../db/schema";
 import { now } from "../utils/response";
+import { eq } from "drizzle-orm";
 
 var IMAGE_BATCH_CONCURRENCY_KEY = "image_batch_concurrency", DEFAULT_IMAGE_BATCH_CONCURRENCY = 4, MIN_IMAGE_BATCH_CONCURRENCY = 1, MAX_IMAGE_BATCH_CONCURRENCY = 8;
 function getImageBatchConcurrency() {

@@ -4,6 +4,7 @@ import { db } from "../db/index";
 import { schema_exports } from "../db/schema";
 import { isEpisodeLocked } from "./episode-lock";
 import { now } from "../utils/response";
+import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 
 /* ---- */
 

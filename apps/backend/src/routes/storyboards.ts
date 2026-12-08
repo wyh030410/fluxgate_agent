@@ -6,8 +6,10 @@ import { EpisodeLockedError, assertEpisodeUnlocked, assertStoryboardEpisodeUnloc
 import { badRequest, conflict, created, now, success } from "../utils/response";
 import { logTaskPayload, logTaskStart, logTaskSuccess } from "../utils/task-logger";
 import { toSnakeCase2 } from "../utils/transform";
+import { Hono } from "hono";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 
-var app3 = new Hono2();
+var app3 = new Hono();
 async function syncStoryboardCharacters2(storyboardId, characterIds) {
   await db.delete(schema_exports.storyboardCharacters).where(eq(schema_exports.storyboardCharacters.storyboardId, storyboardId));
   let uniqueIds = [...new Set((characterIds || []).filter(Boolean))];

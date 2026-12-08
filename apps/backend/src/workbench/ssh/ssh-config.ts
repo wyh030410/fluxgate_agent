@@ -3,6 +3,10 @@
 import { splitSshHost } from "./connection-form";
 import { SshFailure } from "./errors";
 
+
+function __export(target, all) {
+  for (const name in all) Object.defineProperty(target, name, { enumerable: true, get: all[name] });
+}
 var ssh_config_exports = {};
 __export(ssh_config_exports, {
   builtinEndpoint: () => builtinEndpoint,

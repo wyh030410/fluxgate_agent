@@ -7,6 +7,7 @@ import { mastra } from "../mastra/index";
 import { liveStreamRegistry, runAgentStream } from "./live-stream";
 import { getPipelineOptions } from "./pipeline-options";
 import { logTaskError, logTaskProgress, logTaskStart, logTaskSuccess } from "../utils/task-logger";
+import { eq } from "drizzle-orm";
 
 var episodeVideoPromptsChannelKey = (episodeId) => `ep-vp:${episodeId}`;
 function buildVideoPromptBatchMessage(sb2, videoLabel, style = "simple") {

@@ -10,6 +10,7 @@ import { invalid2, parseVariables, resolveVariables } from "./variables";
 import { WorkbenchError } from "../errors";
 
 import { randomUUID as randomUUID19 } from "node:crypto";
+import { z } from "zod";
 function createEnvironmentService(opts) {
   let { db: db3 } = opts;
   initEnvironmentSchema(db3);
@@ -142,17 +143,17 @@ let input, pickerInput;
 
 
 
-    input = external_exports.object({
-      name: external_exports.string().trim().min(1).max(120),
-      projectIds: external_exports.array(external_exports.string().regex(UUID_RE)).min(1).max(ADDITIONAL_DIRECTORIES_MAX + 1),
-      worktree: external_exports.boolean(),
-      variables: external_exports.string().max(65536).optional(),
-      revision: external_exports.number().int().positive().optional(),
-      creationId: external_exports.string().regex(UUID_RE).optional()
+    input = z.object({
+      name: z.string().trim().min(1).max(120),
+      projectIds: z.array(z.string().regex(UUID_RE)).min(1).max(ADDITIONAL_DIRECTORIES_MAX + 1),
+      worktree: z.boolean(),
+      variables: z.string().max(65536).optional(),
+      revision: z.number().int().positive().optional(),
+      creationId: z.string().regex(UUID_RE).optional()
     }).strict(), pickerInput = input.omit({ projectIds: !0 }).extend({
-      folders: external_exports.array(external_exports.union([
-        external_exports.object({ projectId: external_exports.string().regex(UUID_RE) }).strict(),
-        external_exports.object({ folderHandle: external_exports.string().min(1).max(49152) }).strict()
+      folders: z.array(z.union([
+        z.object({ projectId: z.string().regex(UUID_RE) }).strict(),
+        z.object({ folderHandle: z.string().min(1).max(49152) }).strict()
       ])).min(1).max(ADDITIONAL_DIRECTORIES_MAX + 1)
     });
 

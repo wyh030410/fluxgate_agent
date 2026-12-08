@@ -6,6 +6,7 @@ import { assertTargetEditable } from "./guards";
 import { CopilotError, addTimelineEvent, applyMemoOps, assertThreadWritable, getProjectMemo, getProposal, getThread, normalizeMemoItems, parseJson, refreshThreadCounts, saveProjectMemo } from "./store";
 import { ensureBaselineVersion, getVersion, recordVersion, resolveTarget2, sha256, writeTarget } from "./targets";
 import { now } from "../../utils/response";
+import { eq } from "drizzle-orm";
 
 /* ---- */
 var EDIT_TOOLS = ["propose_edits", "propose_insert", "propose_replace_section"], MAX_EDITS_PER_CALL = 12, MAX_SECTION_CHARS = 4e3;

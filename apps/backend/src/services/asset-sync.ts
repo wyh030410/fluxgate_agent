@@ -6,6 +6,7 @@ import { getStudioClientHeaders } from "../integration/client-identity";
 import { getGatewayBase, getStudioKey, isLoggedIn } from "../integration/fluxgate";
 import { deleteCachedFile } from "./asset-cache";
 import { isProviderLocked } from "../utils/provider-lock";
+import { eq } from "drizzle-orm";
 
 /* ---- */
 var LIBRARY_KEYS = ["people", "clothing", "pose", "templates", "props3d"], MAX_INDEX_BYTES = 5 * 1024 * 1024, SYNC_INTERVAL_MS = 360 * 60 * 1e3, STARTUP_DELAY_MS = 3e3, syncPromise = null, syncTimer = null;

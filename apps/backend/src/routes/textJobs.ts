@@ -9,8 +9,9 @@ import { applyGlobalRevision, cancelTextJob, createTextJob, dramaTextStatus, est
 import { badRequest, success } from "../utils/response";
 import { logTaskError } from "../utils/task-logger";
 import { status } from "../workbench/computer-use/system";
+import { Hono } from "hono";
 
-var app20 = new Hono2();
+var app20 = new Hono();
 function intParam2(c10, name40) {
   let n = Number(c10.req.param(name40));
   return Number.isInteger(n) && n > 0 ? n : null;

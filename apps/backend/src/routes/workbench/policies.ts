@@ -1,9 +1,10 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { makeErrorBody } from "../../workbench/contracts/errors";
+import { Hono } from "hono";
 
 function policyRoutes(deps) {
-  let app36 = new Hono2();
+  let app36 = new Hono();
   return app36.get("/policies", (c10) => {
     if ([...new URL(c10.req.url).searchParams].length)
       return c10.json({ ok: !1, error: makeErrorBody("INVALID_COMMAND", "policy diagnostics do not accept query parameters") }, 400);

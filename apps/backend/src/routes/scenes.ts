@@ -10,10 +10,12 @@ import { serveDirectRunSse, wantsEventStream } from "../services/live-stream";
 import { getDramaStylePrompt } from "../services/style-preset";
 import { badRequest, conflict, created, notFound, now, success } from "../utils/response";
 import { logTaskError, logTaskStart, logTaskSuccess } from "../utils/task-logger";
+import { Hono } from "hono";
+import { and, eq } from "drizzle-orm";
 
 /* ---- */
 
-var app4 = new Hono2();
+var app4 = new Hono();
 app4.post("/", async (c10) => {
   let body6 = await c10.req.json();
   if (!body6.drama_id) return badRequest(c10, "drama_id \u5FC5\u586B");

@@ -12,9 +12,12 @@ import { isReasoningEffort } from "../services/reasoning-effort";
 import { now, success } from "../utils/response";
 
 import { randomUUID as randomUUID11 } from "node:crypto";
+import { Hono } from "hono";
+import { eq } from "drizzle-orm";
+import { streamSSE } from "hono/streaming";
 
 /* ---- */
-var app25 = new Hono2();
+var app25 = new Hono();
 app25.onError((err, c10) => err instanceof CopilotError ? c10.json({ code: err.status, message: err.message, reason: err.reason }, err.status) : isStudioServiceError(err) ? c10.json(err.toJSON(), err.status) : (console.error("[assistant]", err), c10.json({ code: 500, message: "\u5BF9\u8BDD\u52A9\u624B\u51FA\u9519\u4E86\uFF0C\u8BF7\u91CD\u8BD5", reason: "ASSISTANT_ERROR" }, 500)));
 var body = async (c10) => {
   let parsed = await c10.req.json().catch(() => null);

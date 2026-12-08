@@ -10,9 +10,12 @@ import { markEpisodePlansStale } from "../services/storyboard-plan";
 import { episodeContentHash, isScriptStale } from "../services/text-context";
 import { badRequest, notFound, now, success } from "../utils/response";
 import { status } from "../workbench/computer-use/system";
+import { Hono } from "hono";
+import { eq } from "drizzle-orm";
+import { bodyLimit } from "hono/body-limit";
 
 /* ---- */
-var app21 = new Hono2(), MAX_SCRIPT_BYTES2 = 1024 * 1024, SCRIPT_EXTENSIONS = /* @__PURE__ */ new Set([".txt", ".md", ".markdown"]), tr9 = (zh2, en) => currentAgentLanguage() === "en" ? en : zh2;
+var app21 = new Hono(), MAX_SCRIPT_BYTES2 = 1024 * 1024, SCRIPT_EXTENSIONS = /* @__PURE__ */ new Set([".txt", ".md", ".markdown"]), tr9 = (zh2, en) => currentAgentLanguage() === "en" ? en : zh2;
 function intParam3(c10) {
   let n = Number(c10.req.param("id"));
   return Number.isInteger(n) && n > 0 ? n : null;

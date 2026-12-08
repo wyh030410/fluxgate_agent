@@ -6,6 +6,7 @@ import { now } from "../utils/response";
 import { logTaskWarn } from "../utils/task-logger";
 
 import { AsyncLocalStorage } from "node:async_hooks";
+import { eq } from "drizzle-orm";
 function recordToolCallReasoning(baseURL, toolCallId, reasoningContent) {
   if (!toolCallId) return;
   let key = `${(baseURL || "").replace(/\/+$/, "")}|${toolCallId}`;

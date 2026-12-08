@@ -4,8 +4,10 @@ import { db } from "../db/index";
 import { schema_exports } from "../db/schema";
 import { cancelPendingLogins, desktopBillingFallback, fetchDesktopSubscriptions, fetchDesktopUsageLogs, fetchDesktopUsageModels, fetchDesktopUsageSummary, fetchDesktopUsageTrend, fetchOverview, fetchSupport, getFluxgateStatus, logout, pollLogin, probeGatewayReachable, redeemHandoffCode, startLogin } from "../integration/fluxgate";
 import { badRequest, serverError, success } from "../utils/response";
+import { Hono } from "hono";
+import { and, eq, gte } from "drizzle-orm";
 
-var SUMMARY_RANGES = /* @__PURE__ */ new Set(["today", "7d", "30d", "month"]), TREND_RANGES = /* @__PURE__ */ new Set(["7d", "30d"]), CLIENT_KIND_RE = /^[a-z0-9_]{1,32}$/, app22 = new Hono2();
+var SUMMARY_RANGES = /* @__PURE__ */ new Set(["today", "7d", "30d", "month"]), TREND_RANGES = /* @__PURE__ */ new Set(["7d", "30d"]), CLIENT_KIND_RE = /^[a-z0-9_]{1,32}$/, app22 = new Hono();
 function sendGatewayResult(c10, result2) {
   if (result2.ok) return success(c10, result2.data);
   let status2 = result2.status >= 400 && result2.status < 600 ? result2.status : 502;

@@ -2,6 +2,7 @@
 // @ts-nocheck
 import { WorkbenchError, toErrorBody } from "../../workbench/errors";
 import { isSshFailure } from "../../workbench/ssh/errors";
+import { Hono } from "hono";
 
 function fail9(c10, err) {
   let wb2 = isSshFailure(err) ? err.toWorkbenchError() : err, status2 = wb2 instanceof WorkbenchError ? wb2.http : 500;
@@ -16,7 +17,7 @@ async function body5(c10) {
   }
 }
 function sshRemoteRoutes(deps) {
-  let app36 = new Hono2(), acc = () => {
+  let app36 = new Hono(), acc = () => {
     let id = deps.accountId();
     if (!id) throw new WorkbenchError("AUTH_REQUIRED", "authentication required");
     return id;

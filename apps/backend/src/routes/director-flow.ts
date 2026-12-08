@@ -12,6 +12,7 @@ import { safeTaskError } from "../services/video-download";
 import { appendWiredTexts } from "../utils/flow/send-plan";
 import { resolveImageCapabilities } from "../utils/media-capabilities";
 import { badRequest, created, notFound, now, success } from "../utils/response";
+import { and, desc, eq, isNull } from "drizzle-orm";
 
 /* ---- */
 var shotMediaOf = (shot) => shot.media === "image" ? "image" : "video";

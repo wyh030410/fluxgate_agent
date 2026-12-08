@@ -10,6 +10,8 @@ import { getPipelineOptions } from "../../services/pipeline-options";
 import { checkSegmentAgainstPlan, checkStoryboardsMatchPlan, getAiPlan, markAiPlanApplied, markRulePlanApplied } from "../../services/storyboard-plan";
 import { now } from "../../utils/response";
 import { logTaskProgress, logTaskSuccess } from "../../utils/task-logger";
+import { and, eq, isNull } from "drizzle-orm";
+import { z } from "zod";
 
 /* ---- */
 function normShotType(v10) {
@@ -112,7 +114,7 @@ function requireIds2(context2) {
 var readStoryboardContext = createTool({
   id: "read_storyboard_context",
   description: "Read the screenplay, characters, scenes, and props for storyboard breakdown.",
-  inputSchema: external_exports.object({}),
+  inputSchema: z.object({}),
   execute: async (_input, context2) => {
     let ids2 = requireIds2(context2);
     if ("error" in ids2) return ids2;
@@ -184,31 +186,31 @@ var readStoryboardContext = createTool({
       scriptLength: script.length
     }), payload;
   }
-}), storyboardFields = external_exports.object({
-  shot_number: external_exports.number(),
-  title: external_exports.string().optional(),
-  shot_type: external_exports.string().optional(),
-  angle: external_exports.string().optional(),
-  movement: external_exports.string().optional(),
-  location: external_exports.string().optional(),
-  time: external_exports.string().optional(),
-  description: external_exports.string().optional(),
-  result: external_exports.string().optional(),
-  atmosphere: external_exports.string().optional(),
-  image_prompt: external_exports.string().optional(),
-  video_prompt: external_exports.string().optional(),
-  bgm_prompt: external_exports.string().optional(),
-  sound_effect: external_exports.string().optional(),
-  duration: external_exports.number().optional(),
-  scene_id: external_exports.number().nullable().optional(),
-  character_ids: external_exports.array(external_exports.number()).optional(),
-  prop_ids: external_exports.array(external_exports.number()).optional()
+}), storyboardFields = z.object({
+  shot_number: z.number(),
+  title: z.string().optional(),
+  shot_type: z.string().optional(),
+  angle: z.string().optional(),
+  movement: z.string().optional(),
+  location: z.string().optional(),
+  time: z.string().optional(),
+  description: z.string().optional(),
+  result: z.string().optional(),
+  atmosphere: z.string().optional(),
+  image_prompt: z.string().optional(),
+  video_prompt: z.string().optional(),
+  bgm_prompt: z.string().optional(),
+  sound_effect: z.string().optional(),
+  duration: z.number().optional(),
+  scene_id: z.number().nullable().optional(),
+  character_ids: z.array(z.number()).optional(),
+  prop_ids: z.array(z.number()).optional()
 }), saveStoryboards = createTool({
   id: "save_storyboards",
   description: "Save storyboards for this episode. Call in batches of at most 8 storyboards: the first batch must set replace_existing: true (clears all old storyboards for the episode, then writes), every following batch omits replace_existing (appends). Rows are upserted by shot_number, so overlapping batches and retries never create duplicates. When an AI storyboard plan is being applied, shot_number and duration must match the plan segment by segment.",
-  inputSchema: external_exports.object({
-    replace_existing: external_exports.boolean().optional(),
-    storyboards: external_exports.array(storyboardFields)
+  inputSchema: z.object({
+    replace_existing: z.boolean().optional(),
+    storyboards: z.array(storyboardFields)
   }),
   execute: async ({ storyboards: storyboards2, replace_existing }, context2) => {
     let ids2 = requireIds2(context2);
@@ -332,25 +334,25 @@ var readStoryboardContext = createTool({
 }), updateStoryboard = createTool({
   id: "update_storyboard",
   description: "Update a specific storyboard shot.",
-  inputSchema: external_exports.object({
-    storyboard_id: external_exports.number(),
-    title: external_exports.string().optional(),
-    shot_type: external_exports.string().optional(),
-    angle: external_exports.string().optional(),
-    movement: external_exports.string().optional(),
-    location: external_exports.string().optional(),
-    time: external_exports.string().optional(),
-    result: external_exports.string().optional(),
-    atmosphere: external_exports.string().optional(),
-    image_prompt: external_exports.string().optional(),
-    video_prompt: external_exports.string().optional(),
-    bgm_prompt: external_exports.string().optional(),
-    sound_effect: external_exports.string().optional(),
-    description: external_exports.string().optional(),
-    scene_id: external_exports.number().nullable().optional(),
-    character_ids: external_exports.array(external_exports.number()).optional(),
-    prop_ids: external_exports.array(external_exports.number()).optional(),
-    duration: external_exports.number().optional()
+  inputSchema: z.object({
+    storyboard_id: z.number(),
+    title: z.string().optional(),
+    shot_type: z.string().optional(),
+    angle: z.string().optional(),
+    movement: z.string().optional(),
+    location: z.string().optional(),
+    time: z.string().optional(),
+    result: z.string().optional(),
+    atmosphere: z.string().optional(),
+    image_prompt: z.string().optional(),
+    video_prompt: z.string().optional(),
+    bgm_prompt: z.string().optional(),
+    sound_effect: z.string().optional(),
+    description: z.string().optional(),
+    scene_id: z.number().nullable().optional(),
+    character_ids: z.array(z.number()).optional(),
+    prop_ids: z.array(z.number()).optional(),
+    duration: z.number().optional()
   }),
   execute: async ({ storyboard_id, ...fields }, context2) => {
     let ids2 = requireIds2(context2);

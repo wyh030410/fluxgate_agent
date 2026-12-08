@@ -1,6 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { createHash as createHash14 } from "node:crypto";
+import { createTwoFilesPatch, structuredPatch } from "diff";
 function getFileLang(filePath) {
   if (!filePath || filePath === "/dev/null") return null;
   let ext = filePath.split(".").pop()?.toLowerCase() || "";

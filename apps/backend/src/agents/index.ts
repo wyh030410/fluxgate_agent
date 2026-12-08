@@ -34,6 +34,10 @@ import { logTaskProgress } from "../utils/task-logger";
 
 
 import { setTimeout as sleep2 } from "node:timers/promises";
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { createAnthropic } from "@ai-sdk/anthropic";
+import { createOpenAI } from "@ai-sdk/openai";
+import { Agent } from "@mastra/core/agent";
 
 /* ---- */
 var DEFAULT_PROMPTS = {
@@ -607,15 +611,15 @@ function createTextModel(textConfig, modelName, baseFetch, options4) {
     clientKind,
     sessionScope: options4?.sessionScope
   });
-  return providerName === "gemini" ? createGoogleGenerativeAI2({
+  return providerName === "gemini" ? createGoogleGenerativeAI({
     apiKey: textConfig.apiKey,
     baseURL: resolvedBaseURL,
     fetch: fetchImpl
-  })(modelName) : providerName === "anthropic" ? createAnthropic2({
+  })(modelName) : providerName === "anthropic" ? createAnthropic({
     baseURL: resolvedBaseURL,
     apiKey: textConfig.apiKey,
     fetch: fetchImpl
-  })(modelName) : createOpenAI2({
+  })(modelName) : createOpenAI({
     baseURL: resolvedBaseURL,
     apiKey: textConfig.apiKey,
     fetch: fetchImpl

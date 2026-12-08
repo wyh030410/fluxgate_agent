@@ -15,7 +15,7 @@ import { createRegExeRegistryReader, defaultMachinePolicyPath } from "./policies
 import { ProcessGhClient } from "./pull-requests/gh";
 import { createPrService } from "./pull-requests/index";
 import { getSshProvision, proxyCommandEnv } from "./runtime-w6";
-import { getProjectStore, getWorkbenchAuth, getWorkbenchService, getWorktreeService, runtime_exports } from "./runtime";
+import { getProjectStore, getWorkbenchAuth, getWorkbenchService, getWorktreeService } from "./runtime";
 import { registerScheduler } from "./scheduler/index";
 import { createSshService } from "./ssh/service";
 import { VoiceRecognitionError, createVoiceRecognitionService } from "./voice/index";
@@ -65,7 +65,7 @@ function getPullRequests() {
       getWorkbenchService().triggerAutomation(account2, id, message).catch((error48) => console.warn("[workbench-pr] repair refused", error48 instanceof WorkbenchError ? error48.code : "INTERNAL"));
     },
     async autoArchive(account2, id) {
-      let { getWorktreeService: getWorktreeService2 } = await Promise.resolve().then(() => (init_runtime(), runtime_exports));
+      let { getWorktreeService: getWorktreeService2 } = await import("./runtime");
       await getWorktreeService2().recordArchiveDecision(account2, id, { decision: "keep" });
       let result2 = await getWorkbenchService().dispatch(account2, { v: 1, type: "session.archive", commandId: newUuid(), clientId: "pr-archive", clientKind: "desktop", sessionId: id });
       if (!result2.ok) throw new WorkbenchError(result2.error.code, result2.error.message);

@@ -2,9 +2,10 @@
 // @ts-nocheck
 import { errorResponse } from "./deps";
 import { WorkbenchError } from "../../workbench/errors";
+import { Hono } from "hono";
 
 function diffRoutes(deps) {
-  let app36 = new Hono2();
+  let app36 = new Hono();
   return app36.get("/sessions/:sessionId/diff", async (c10) => {
     try {
       let accountId = deps.accountId(), sessionId2 = c10.req.param("sessionId"), contextLines = c10.req.query("context") ? Number(c10.req.query("context")) : void 0, data = await deps.diff().getSessionDiff(accountId, sessionId2, { contextLines });

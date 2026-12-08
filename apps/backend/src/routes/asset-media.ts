@@ -4,6 +4,8 @@ import { db } from "../db/index";
 import { schema_exports } from "../db/schema";
 import { getOrFetchCacheFile, isValidLibraryKey, readCacheFile } from "../services/asset-cache";
 import { readMyAssetFile, readMyAssetThumb } from "../services/my-assets";
+import { eq } from "drizzle-orm";
+import { Hono } from "hono";
 
 var SHA256_RE2 = /^[a-f0-9]{64}$/, MY_ASSET_ID_RE = /^[0-9a-f-]{36}$/;
 function parseFiles(s) {
@@ -51,7 +53,7 @@ async function serveMyAsset(c10, id, which) {
   let result2 = which === "file" ? await readMyAssetFile(id) : await readMyAssetThumb(id);
   return result2 ? sendImage(c10, result2.data, result2.mime, "public, max-age=86400") : c10.json({ code: 404, message: "\u7D20\u6750\u4E0D\u5B58\u5728" }, 404);
 }
-var app33 = new Hono2();
+var app33 = new Hono();
 app33.use("*", async (c10, next) => c10.req.method !== "GET" && c10.req.method !== "HEAD" ? c10.json({ code: 405, message: "Method Not Allowed" }, 405) : (c10.req.header("sec-fetch-site") || "").toLowerCase() === "cross-site" ? c10.json({ code: 403, message: "\u8DE8\u7AD9\u8BF7\u6C42\u88AB\u62D2\u7EDD / Cross-site request rejected", reason: "forbidden_origin" }, 403) : next());
 app33.get("/library/:library/:sha256", (c10) => serveLibraryFile(c10, c10.req.param("library"), c10.req.param("sha256")));
 app33.get("/mine/:id/file", (c10) => serveMyAsset(c10, c10.req.param("id"), "file"));

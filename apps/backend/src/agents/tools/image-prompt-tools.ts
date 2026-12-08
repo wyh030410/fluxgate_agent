@@ -6,12 +6,14 @@ import { db } from "../../db/index";
 import { schema_exports } from "../../db/schema";
 import { getDramaStylePrompt } from "../../services/style-preset";
 import { now } from "../../utils/response";
+import { z } from "zod";
+import { eq } from "drizzle-orm";
 
 /* ---- */
 var readCharacters = createTool({
   id: "read_characters",
   description: "\u8BFB\u53D6\u5F53\u524D\u5267\u96C6\u4E2D\u7684\u6240\u6709\u89D2\u8272\u4FE1\u606F\uFF0C\u7528\u4E8E\u751F\u6210\u89D2\u8272\u4E09\u89C6\u56FE\u6700\u7EC8\u63D0\u793A\u8BCD\u3002",
-  inputSchema: external_exports.object({}),
+  inputSchema: z.object({}),
   execute: async (_input, context2) => {
     let dramaId = getDramaId(context2?.requestContext);
     return dramaId ? {
@@ -29,9 +31,9 @@ var readCharacters = createTool({
 }), saveCharacterFinalPrompt = createTool({
   id: "save_character_final_prompt",
   description: "\u4FDD\u5B58\u4E3A\u89D2\u8272\u521B\u4F5C\u7684\u4E09\u89C6\u56FE\u6700\u7EC8\u63D0\u793A\u8BCD\u3002\u9879\u76EE\u89C6\u89C9\u98CE\u683C\u4F1A\u7531\u5DE5\u5177\u81EA\u52A8\u62FC\u63A5\uFF0Cprompt \u53C2\u6570\u4E2D\u4E0D\u8981\u5305\u542B\u98CE\u683C\u8BCD\u3002",
-  inputSchema: external_exports.object({
-    character_id: external_exports.number(),
-    prompt: external_exports.string().describe("\u89D2\u8272\u4E09\u89C6\u56FE\u6700\u7EC8\u63D0\u793A\u8BCD\uFF08\u4F7F\u7528\u4F1A\u8BDD\u8BED\u8A00\u6307\u4EE4\u6307\u5B9A\u7684\u76EE\u6807\u8BED\u8A00\uFF0C\u4E0D\u542B\u98CE\u683C\u8BCD\uFF09")
+  inputSchema: z.object({
+    character_id: z.number(),
+    prompt: z.string().describe("\u89D2\u8272\u4E09\u89C6\u56FE\u6700\u7EC8\u63D0\u793A\u8BCD\uFF08\u4F7F\u7528\u4F1A\u8BDD\u8BED\u8A00\u6307\u4EE4\u6307\u5B9A\u7684\u76EE\u6807\u8BED\u8A00\uFF0C\u4E0D\u542B\u98CE\u683C\u8BCD\uFF09")
   }),
   execute: async ({ character_id, prompt }, context2) => {
     let dramaId = getDramaId(context2?.requestContext);
@@ -49,7 +51,7 @@ var readCharacters = createTool({
 }), readScenes = createTool({
   id: "read_scenes",
   description: "\u8BFB\u53D6\u5F53\u524D\u5267\u96C6\u4E2D\u7684\u6240\u6709\u573A\u666F\u4FE1\u606F\uFF0C\u7528\u4E8E\u751F\u6210\u573A\u666F\u56FA\u5B9A\u89C6\u89D2\u6700\u7EC8\u63D0\u793A\u8BCD\u3002",
-  inputSchema: external_exports.object({}),
+  inputSchema: z.object({}),
   execute: async (_input, context2) => {
     let dramaId = getDramaId(context2?.requestContext);
     return dramaId ? {
@@ -66,9 +68,9 @@ var readCharacters = createTool({
 }), saveSceneFinalPrompt = createTool({
   id: "save_scene_final_prompt",
   description: "\u4FDD\u5B58\u4E3A\u573A\u666F\u521B\u4F5C\u7684\u56FA\u5B9A\u89C6\u89D2\uFF08\u524D\u666F/\u4E2D\u666F/\u540E\u666F\uFF09\u6700\u7EC8\u63D0\u793A\u8BCD\u3002\u9879\u76EE\u89C6\u89C9\u98CE\u683C\u4F1A\u7531\u5DE5\u5177\u81EA\u52A8\u62FC\u63A5\uFF0Cprompt \u53C2\u6570\u4E2D\u4E0D\u8981\u5305\u542B\u98CE\u683C\u8BCD\u3002",
-  inputSchema: external_exports.object({
-    scene_id: external_exports.number(),
-    prompt: external_exports.string().describe("\u573A\u666F\u56FA\u5B9A\u89C6\u89D2\u6700\u7EC8\u63D0\u793A\u8BCD\uFF08\u4F7F\u7528\u4F1A\u8BDD\u8BED\u8A00\u6307\u4EE4\u6307\u5B9A\u7684\u76EE\u6807\u8BED\u8A00\uFF0C\u4E0D\u542B\u98CE\u683C\u8BCD\uFF09")
+  inputSchema: z.object({
+    scene_id: z.number(),
+    prompt: z.string().describe("\u573A\u666F\u56FA\u5B9A\u89C6\u89D2\u6700\u7EC8\u63D0\u793A\u8BCD\uFF08\u4F7F\u7528\u4F1A\u8BDD\u8BED\u8A00\u6307\u4EE4\u6307\u5B9A\u7684\u76EE\u6807\u8BED\u8A00\uFF0C\u4E0D\u542B\u98CE\u683C\u8BCD\uFF09")
   }),
   execute: async ({ scene_id, prompt }, context2) => {
     let dramaId = getDramaId(context2?.requestContext);
@@ -86,7 +88,7 @@ var readCharacters = createTool({
 }), readProps = createTool({
   id: "read_props",
   description: "\u8BFB\u53D6\u5F53\u524D\u5267\u96C6\u9879\u76EE\u4E2D\u7684\u6240\u6709\u9053\u5177\u4FE1\u606F\uFF0C\u7528\u4E8E\u751F\u6210\u9053\u5177\u767D\u5E95\u5355\u54C1\u6700\u7EC8\u63D0\u793A\u8BCD\u3002",
-  inputSchema: external_exports.object({}),
+  inputSchema: z.object({}),
   execute: async (_input, context2) => {
     let dramaId = getDramaId(context2?.requestContext);
     return dramaId ? {
@@ -102,9 +104,9 @@ var readCharacters = createTool({
 }), savePropFinalPrompt = createTool({
   id: "save_prop_final_prompt",
   description: "\u4FDD\u5B58\u4E3A\u9053\u5177\u521B\u4F5C\u7684\u767D\u5E95\u5355\u54C1\u6700\u7EC8\u63D0\u793A\u8BCD\u3002\u9879\u76EE\u89C6\u89C9\u98CE\u683C\u4F1A\u7531\u5DE5\u5177\u81EA\u52A8\u62FC\u63A5\uFF0Cprompt \u53C2\u6570\u4E2D\u4E0D\u8981\u5305\u542B\u98CE\u683C\u8BCD\u3002",
-  inputSchema: external_exports.object({
-    prop_id: external_exports.number(),
-    prompt: external_exports.string().describe("\u9053\u5177\u767D\u5E95\u5355\u54C1\u6700\u7EC8\u63D0\u793A\u8BCD\uFF08\u4F7F\u7528\u4F1A\u8BDD\u8BED\u8A00\u6307\u4EE4\u6307\u5B9A\u7684\u76EE\u6807\u8BED\u8A00\uFF0C\u4E0D\u542B\u98CE\u683C\u8BCD\uFF09")
+  inputSchema: z.object({
+    prop_id: z.number(),
+    prompt: z.string().describe("\u9053\u5177\u767D\u5E95\u5355\u54C1\u6700\u7EC8\u63D0\u793A\u8BCD\uFF08\u4F7F\u7528\u4F1A\u8BDD\u8BED\u8A00\u6307\u4EE4\u6307\u5B9A\u7684\u76EE\u6807\u8BED\u8A00\uFF0C\u4E0D\u542B\u98CE\u683C\u8BCD\uFF09")
   }),
   execute: async ({ prop_id, prompt }, context2) => {
     let dramaId = getDramaId(context2?.requestContext);

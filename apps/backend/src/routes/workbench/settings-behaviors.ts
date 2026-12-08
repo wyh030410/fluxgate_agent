@@ -6,6 +6,7 @@ import { WorkbenchError } from "../../workbench/errors";
 import { BEHAVIOR_COSTS } from "../../workbench/settings-behaviors/index";
 import { BEHAVIOR_PROMPT_ADDITIONS } from "../../workbench/settings-behaviors/prompt-entries";
 import { BEHAVIOR_SETTINGS, BEHAVIOR_SETTING_KEYS } from "../../workbench/settings-behaviors/settings";
+import { Hono } from "hono";
 
 var KEEP_AWAKE_MAX_WAIT_MS = 25e3;
 async function jsonBody7(ctx, shape) {
@@ -25,7 +26,7 @@ function uuidParam3(value, name40) {
 }
 var PATH_SHAPE = c3.string({ min: 1, max: 1e3 });
 function settingsBehaviorRoutes(deps) {
-  let app36 = new Hono2(), b = () => deps.behaviors(), ownSession = (accountId, id) => {
+  let app36 = new Hono(), b = () => deps.behaviors(), ownSession = (accountId, id) => {
     let sessionId2 = uuidParam3(id, "sessionId");
     return deps.service().getSession(accountId, sessionId2), sessionId2;
   }, need = (value, what) => {

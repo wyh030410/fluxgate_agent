@@ -17,6 +17,7 @@ import { TextPipelineError, buildEpisodeContext, buildRevisionContext, buildShar
 import { findCatalogModel, listVideoModelCandidates } from "../services/video-model-catalog";
 import { logTaskError, logTaskPayload, logTaskProgress, logTaskStart, logTaskSuccess } from "../utils/task-logger";
 import { shared } from "../workbench/managed-settings";
+import { and, asc, eq, isNull } from "drizzle-orm";
 
 /* ---- */
 

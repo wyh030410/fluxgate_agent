@@ -6,7 +6,7 @@ import { hostSecret } from "../host-secrets";
 import { getStudioClientHeaders, getStudioOsLabel, getStudioVersion } from "./client-identity";
 import { decryptAes256Gcm, encryptAes256Gcm } from "./fluxgate-crypto";
 import { installationId } from "./platform-session";
-import { app_settings_exports, setServerModuleDefaults } from "../services/app-settings";
+import { setServerModuleDefaults } from "../services/app-settings";
 import { getCatalogUrl } from "../services/style-catalog";
 import { pickCatalogCapabilities } from "../utils/media-capabilities";
 import { isLocalGatewayUrlAllowed, resolveGatewayBaseUrl } from "../utils/provider-lock";
@@ -411,7 +411,7 @@ async function refreshCatalogAndSync(force = !1, explicitToken) {
     }
     if (await syncPlatformConfigs(catalog, keysByKind), Array.isArray(catalog.default_modules) && catalog.default_modules.length > 0)
       try {
-        let { setServerModuleDefaults: setServerModuleDefaults2 } = await Promise.resolve().then(() => (init_app_settings(), app_settings_exports));
+        let { setServerModuleDefaults: setServerModuleDefaults2 } = await import("../services/app-settings");
         setServerModuleDefaults2(catalog.default_modules);
       } catch {
       }

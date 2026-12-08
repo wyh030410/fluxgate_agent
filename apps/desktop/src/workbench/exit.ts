@@ -2,6 +2,8 @@
 // @ts-nocheck
 import * as import_node_child_process5 from "node:child_process";
 import * as import_node_path14 from "node:path";
+import { ProcessSnapshotter } from "../../../backend/src/workbench/runners/process-snapshot";
+import { appRestartDecision, UPDATE_MAX_WAIT_MS } from "../../../backend/src/workbench/ssh/remote/lifecycle";
 /* ---- */
 var LIFECYCLE_CHANNEL = "fluxgate.lifecycle";
 var LIFECYCLE_VERSION = 1;

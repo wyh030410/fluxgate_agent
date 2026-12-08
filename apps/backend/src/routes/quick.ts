@@ -12,12 +12,15 @@ import { WorkflowRequestError, cancelWorkflowRun, isQuickWorkflowKind, parseWork
 import { pickSystemPrompt, streamQuickChat, trimContext } from "../services/quick";
 import { REASONING_EFFORTS, getChatReasoningEffort, isReasoningEffort } from "../services/reasoning-effort";
 import { badRequest, conflict, created, notFound, now, serverError, success } from "../utils/response";
-import { posterPathFor, video_poster_exports } from "../utils/video-poster";
+import { posterPathFor } from "../utils/video-poster";
+import { Hono } from "hono";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { streamSSE } from "hono/streaming";
 
 /* ---- */
 
 
-var app26 = new Hono2(), MAX_BATCH_LINES = 20, toInt3 = (v10) => {
+var app26 = new Hono(), MAX_BATCH_LINES = 20, toInt3 = (v10) => {
   let n = Number(v10);
   return Number.isInteger(n) && n > 0 ? n : void 0;
 };
@@ -468,7 +471,7 @@ app26.get("/sessions/:id/progress", async (c10) => {
         let posterUrl = null;
         if (msg.kind === "video")
           try {
-            let { posterPathFor: posterPathFor2 } = await Promise.resolve().then(() => (init_video_poster(), video_poster_exports));
+            let { posterPathFor: posterPathFor2 } = await import("../utils/video-poster");
             posterUrl = posterPathFor2(task.localPath);
           } catch {
           }

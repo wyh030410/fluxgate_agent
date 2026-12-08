@@ -2,6 +2,7 @@
 // @ts-nocheck
 import { db } from "../db/index";
 import { schema_exports } from "../db/schema";
+import { and, eq, isNull } from "drizzle-orm";
 
 function computeEpisodeStatus(ep2, storyboardCount, videoDoneCount) {
   return ep2.completedAt ? "completed" : ep2.scriptContent?.trim() || storyboardCount > 0 || videoDoneCount > 0 || ep2.videoUrl ? "in_progress" : "not_started";

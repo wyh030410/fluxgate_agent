@@ -3,9 +3,10 @@
 import { errorResponse } from "./deps";
 import { isSiteKey } from "../../workbench/browser/site-policy";
 import { WorkbenchError } from "../../workbench/errors";
+import { Hono } from "hono";
 
 function browserRoutes(deps) {
-  let app36 = new Hono2();
+  let app36 = new Hono();
   return app36.get("/browser/sites", (c10) => {
     try {
       return c10.json({ ok: !0, sites: deps.sites().list(deps.accountId()) });

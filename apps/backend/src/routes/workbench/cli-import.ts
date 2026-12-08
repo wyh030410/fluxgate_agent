@@ -6,6 +6,7 @@ import { AUTH_MODES } from "../../workbench/contracts/auth";
 import { isUuid } from "../../workbench/contracts/common";
 import { WorkbenchError } from "../../workbench/errors";
 import { sessionId } from "../../workbench/orchestrator/mcp";
+import { Hono } from "hono";
 
 /* ---- */
 
@@ -26,7 +27,7 @@ function clientPathField(body6) {
   return CLIENT_PATH_FIELDS.find((k2) => Object.prototype.hasOwnProperty.call(body6, k2)) ?? null;
 }
 function cliImportRoutes(deps) {
-  let app36 = new Hono2();
+  let app36 = new Hono();
   return app36.get("/cli-sessions", (c10) => {
     try {
       let q10 = String(c10.req.query("q") ?? "").slice(0, QUERY_MAX), limitRaw = Number(c10.req.query("limit") ?? 50), limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(limitRaw, 200) : 50, sessions = deps.cliImport().searchSessions({ query: q10 || void 0, limit });

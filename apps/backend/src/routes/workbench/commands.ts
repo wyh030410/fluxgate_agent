@@ -2,9 +2,10 @@
 // @ts-nocheck
 import { makeErrorBody } from "../../workbench/contracts/errors";
 import { SessionService } from "../../workbench/service";
+import { Hono } from "hono";
 
 function commandRoutes(deps) {
-  let app36 = new Hono2();
+  let app36 = new Hono();
   return app36.post("/", async (c10) => {
     let body6;
     try {

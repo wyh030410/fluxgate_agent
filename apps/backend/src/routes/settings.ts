@@ -12,6 +12,8 @@ import { DEFAULT_TEXT_JOB_CONCURRENCY, MAX_TEXT_JOB_CONCURRENCY, MIN_TEXT_JOB_CO
 import { resolveImageCapabilities, resolveMediaPrice, resolveVideoCapabilities } from "../utils/media-capabilities";
 import { isProviderLocked } from "../utils/provider-lock";
 import { badRequest, success } from "../utils/response";
+import { Hono } from "hono";
+import { eq } from "drizzle-orm";
 
 /* ---- */
 
@@ -19,7 +21,7 @@ import { badRequest, success } from "../utils/response";
 
 
 
-var app15 = new Hono2();
+var app15 = new Hono();
 app15.get("/content-language", async (c10) => success(c10, { language: await getContentLanguage() }));
 app15.put("/content-language", async (c10) => {
   let language = (await c10.req.json().catch(() => null))?.language;

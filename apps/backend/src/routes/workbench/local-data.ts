@@ -1,9 +1,10 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { errorResponse } from "./deps";
+import { Hono } from "hono";
 
 function localDataRoutes(deps) {
-  let app36 = new Hono2();
+  let app36 = new Hono();
   return app36.get("/", async (c10) => {
     try {
       return c10.header("Cache-Control", "no-store"), c10.json({ ok: !0, data: await deps.localData().plan() });

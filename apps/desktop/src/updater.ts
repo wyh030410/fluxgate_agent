@@ -11,13 +11,13 @@ import * as path6 from "path";
 import * as import_crypto from "crypto";
 import * as import_child_process from "child_process";
 /* ---- */
-var COMPILED_SOURCES = typeof define_FLUXGATE_UPDATE_SOURCES_default !== "undefined" ? define_FLUXGATE_UPDATE_SOURCES_default : { sources: [] };
+var COMPILED_SOURCES = typeof __FLUXGATE_UPDATE_SOURCES__ !== "undefined" ? __FLUXGATE_UPDATE_SOURCES__ : { sources: [] };
 var SOURCES = resolveUpdateSources({
   compiled: COMPILED_SOURCES,
   envFeed: process.env.FLUXGATE_STUDIO_UPDATE_FEED || null,
   packaged: import_electron.app.isPackaged
 });
-var PUBLIC_KEYS = parseUpdatePublicKeys(typeof define_FLUXGATE_UPDATE_PUBLIC_KEYS_default !== "undefined" ? define_FLUXGATE_UPDATE_PUBLIC_KEYS_default : { keys: [] });
+var PUBLIC_KEYS = parseUpdatePublicKeys(typeof __FLUXGATE_UPDATE_PUBLIC_KEYS__ !== "undefined" ? __FLUXGATE_UPDATE_PUBLIC_KEYS__ : { keys: [] });
 var UPDATER_ENABLED = SOURCES.length > 0 && PUBLIC_KEYS.length > 0;
 var PACKAGED = import_electron.app.isPackaged === true;
 var state = {

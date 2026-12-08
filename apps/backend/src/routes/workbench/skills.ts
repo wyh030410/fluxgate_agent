@@ -3,12 +3,13 @@
 import { errorResponse } from "./deps";
 import { SKILLS_COMMAND_TYPES } from "../../workbench/contracts/skills";
 import { WorkbenchError } from "../../workbench/errors";
+import { Hono } from "hono";
 
 /* ---- */
 
 var COMMAND_CACHE_MAX2 = 200;
 function skillsRoutes(deps) {
-  let app36 = new Hono2(), done = /* @__PURE__ */ new Map(), fail12 = (c10, err) => errorResponse(c10, err), account2 = () => {
+  let app36 = new Hono(), done = /* @__PURE__ */ new Map(), fail12 = (c10, err) => errorResponse(c10, err), account2 = () => {
     let id = deps.accountId();
     if (!id) throw new WorkbenchError("AUTH_REQUIRED", "authentication required");
     return id;

@@ -3,6 +3,10 @@
 import { checkFfmpegSuite, import_fluent_ffmpeg } from "./ffmpeg";
 import { getAbsolutePath2 } from "./storage";
 
+
+function __export(target, all) {
+  for (const name in all) Object.defineProperty(target, name, { enumerable: true, get: all[name] });
+}
 var video_poster_exports = {};
 __export(video_poster_exports, {
   extractVideoPoster: () => extractVideoPoster,

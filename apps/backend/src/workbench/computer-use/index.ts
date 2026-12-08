@@ -30,7 +30,7 @@ function createComputerUse(opts = {}) {
     } catch {
     }
   }, loadSdk = () => sdk ? Promise.resolve(sdk) : (loading2 ??= (opts.loadSdk ?? (async () => {
-    let m = await Promise.resolve().then(() => (init_sdk(), sdk_exports));
+    let m = await import("@anthropic-ai/claude-agent-sdk");
     return { createSdkMcpServer: m.createSdkMcpServer, tool: m.tool };
   }))().then((m) => (sdk = m, m), (err) => (log2(`computer use: SDK failed to load: ${String(err?.message ?? err).slice(0, 200)}`), loading2 = null, null)), loading2), service2 = new ComputerUseService({
     ...opts,

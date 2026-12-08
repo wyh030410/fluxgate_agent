@@ -39,6 +39,7 @@ import { projectLeadRoutes } from "../../workbench/orchestrator/lead-routes";
 import { sshProvisionRoutes } from "../../workbench/ssh/provision/routes";
 import { supportRoutes } from "../../workbench/support/routes";
 import { voiceRoutes } from "../../workbench/voice/routes";
+import { Hono } from "hono";
 
 /* ---- */
 
@@ -49,7 +50,7 @@ import { voiceRoutes } from "../../workbench/voice/routes";
 
 /* ---- */
 function createWorkbenchRoutes(deps) {
-  let app36 = new Hono2();
+  let app36 = new Hono();
   app36.route("/commands", commandRoutes(deps)), deps.authManager && app36.route("/auth", authRoutes({
     service: deps.service,
     accountId: deps.accountId,

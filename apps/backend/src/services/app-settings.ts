@@ -3,7 +3,7 @@
 import { db } from "../db/index";
 import { schema_exports } from "../db/schema";
 import { now } from "../utils/response";
-import { eq } from "drizzle-orm";
+import { eq, isNull } from "drizzle-orm";
 
 function __export(target, all) {
   for (const name in all) Object.defineProperty(target, name, { enumerable: true, get: all[name] });

@@ -84,7 +84,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       }
       /** A4: non-blocking SDK pre-import so the first session boot skips cold module loading. */
       warmup() {
-        return this.sdkPromise ??= (this.opts.loadSdk ?? (() => Promise.resolve().then(() => (init_sdk(), sdk_exports))))();
+        return this.sdkPromise ??= (this.opts.loadSdk ?? (() => import("@anthropic-ai/claude-agent-sdk")))();
       }
       capabilities() {
         let autoReasons = localAutoModeAvailability({ model: null, authMode: "fluxgate" }).reasons;
@@ -214,7 +214,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         let tTotal = performance3.now(), tManaged = performance3.now();
         await this.checkManagedSettings();
         let managedMs = performance3.now() - tManaged, tSdk = performance3.now();
-        this.sdk ??= await (this.opts.loadSdk ?? (() => Promise.resolve().then(() => (init_sdk(), sdk_exports))))();
+        this.sdk ??= await (this.opts.loadSdk ?? (() => import("@anthropic-ai/claude-agent-sdk")))();
         let sdkMs = performance3.now() - tSdk, tExe = performance3.now(), exe2 = (this.opts.resolveExecutable ?? resolveClaudeExecutable)(), exeMs = performance3.now() - tExe, sanitized = this.opts.configSanitizedInWsl ? { files: [] } : sanitizeEngineConfigDir(this.spec.auth.configDir);
         if (sanitized.files.length > 0) {
           let keys2 = [...new Set(sanitized.files.flatMap((f) => f.removedKeys))].join(", ");

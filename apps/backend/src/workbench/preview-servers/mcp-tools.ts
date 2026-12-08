@@ -11,6 +11,7 @@ import { createLaunchFile, effectivePortOf, isLocalPreviewHost, launchFilePath, 
 import { previewStartCard } from "./launch-plan";
 import { stripAnsi2 } from "./manager";
 import { createMemoryPreviewApprovalStore } from "./schema";
+import { z } from "zod";
 
 function engineToolName(tool4) {
   return `mcp__${PREVIEW_MCP_SERVER_NAME}__${tool4}`;
@@ -131,37 +132,37 @@ let PREVIEW_MCP_SERVER_NAME, PREVIEW_TOOL_NAMES, PREVIEW_AUTO_ALLOWED, PREVIEW_A
       "preview_fetch"
     ], PREVIEW_AUTO_ALLOWED = PREVIEW_TOOL_NAMES.filter((t2) => t2 !== "preview_fetch"), PREVIEW_ALLOW_RULES = PREVIEW_AUTO_ALLOWED.map((t2) => engineToolName(t2));
     ok2 = (text9) => ({ content: [{ type: "text", text: text9 }] }), fail7 = (text9) => ({ content: [{ type: "text", text: text9 }], isError: !0 }), HOST_OWNED_MESSAGE = "That address belongs to the workbench itself and cannot be opened by the preview tools.", SHAPES = {
-      preview_start: { name: external_exports.string().min(1).max(200).optional().describe("Configuration name from .claude/launch.json; omit when there is only one") },
-      preview_stop: { name: external_exports.string().min(1).max(200).describe("Configuration name of the running server") },
+      preview_start: { name: z.string().min(1).max(200).optional().describe("Configuration name from .claude/launch.json; omit when there is only one") },
+      preview_stop: { name: z.string().min(1).max(200).describe("Configuration name of the running server") },
       preview_list: {},
       preview_logs: {
-        name: external_exports.string().min(1).max(200).describe("Configuration name"),
-        lines: external_exports.number().int().min(1).max(500).optional().describe("How many recent lines (default 100)"),
-        search: external_exports.string().max(200).optional().describe("Only lines containing this text"),
-        errorsOnly: external_exports.boolean().optional().describe("Only stderr and lines that look like errors")
+        name: z.string().min(1).max(200).describe("Configuration name"),
+        lines: z.number().int().min(1).max(500).optional().describe("How many recent lines (default 100)"),
+        search: z.string().max(200).optional().describe("Only lines containing this text"),
+        errorsOnly: z.boolean().optional().describe("Only stderr and lines that look like errors")
       },
       preview_screenshot: {},
       preview_snapshot: {},
       preview_click: {
-        ref: external_exports.string().max(20).optional().describe("Element ref from preview_snapshot, e.g. e12"),
-        selector: external_exports.string().max(500).optional().describe("CSS selector, when there is no ref")
+        ref: z.string().max(20).optional().describe("Element ref from preview_snapshot, e.g. e12"),
+        selector: z.string().max(500).optional().describe("CSS selector, when there is no ref")
       },
       preview_fill: {
-        ref: external_exports.string().max(20).optional().describe("Element ref from preview_snapshot"),
-        selector: external_exports.string().max(500).optional().describe("CSS selector, when there is no ref"),
-        value: external_exports.string().max(1e4).describe("Text to type, option value / label for a select, true / false for a checkbox"),
-        submit: external_exports.boolean().optional().describe("Press Enter after typing")
+        ref: z.string().max(20).optional().describe("Element ref from preview_snapshot"),
+        selector: z.string().max(500).optional().describe("CSS selector, when there is no ref"),
+        value: z.string().max(1e4).describe("Text to type, option value / label for a select, true / false for a checkbox"),
+        submit: z.boolean().optional().describe("Press Enter after typing")
       },
-      preview_navigate: { url: external_exports.string().min(1).max(4e3).describe("Absolute URL, a path on the current page's origin (/settings), or back / forward / reload") },
+      preview_navigate: { url: z.string().min(1).max(4e3).describe("Absolute URL, a path on the current page's origin (/settings), or back / forward / reload") },
       preview_console: {
-        errorsOnly: external_exports.boolean().optional().describe("Only errors and uncaught exceptions"),
-        limit: external_exports.number().int().min(1).max(200).optional()
+        errorsOnly: z.boolean().optional().describe("Only errors and uncaught exceptions"),
+        limit: z.number().int().min(1).max(200).optional()
       },
       preview_fetch: {
-        url: external_exports.string().min(1).max(4e3).describe("URL on a server this session started with preview_start, e.g. http://localhost:3000/health"),
-        method: external_exports.enum(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]).optional(),
-        headers: external_exports.record(external_exports.string(), external_exports.string()).optional(),
-        body: external_exports.string().max(1e6).optional()
+        url: z.string().min(1).max(4e3).describe("URL on a server this session started with preview_start, e.g. http://localhost:3000/health"),
+        method: z.enum(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]).optional(),
+        headers: z.record(z.string(), z.string()).optional(),
+        body: z.string().max(1e6).optional()
       }
     };
     READ_ONLY = /* @__PURE__ */ new Set(["preview_list", "preview_logs", "preview_screenshot", "preview_snapshot", "preview_console"]), HEADER_ALLOW = ["content-type", "content-length", "location", "cache-control", "set-cookie", "access-control-allow-origin", "www-authenticate", "server", "x-powered-by"], FETCH_BODY_MAX = 2e4;
@@ -238,7 +239,7 @@ let PREVIEW_MCP_SERVER_NAME, PREVIEW_TOOL_NAMES, PREVIEW_AUTO_ALLOWED, PREVIEW_A
        * calls synchronously right after loading). Usage: `new LocalClaudeRunner({ loadSdk: () => toolkit.loadSdk(), mcpServers: s => toolkit.mcpServersFor(s) })`.
        */
       async loadSdk() {
-        return this.sdk ??= await (this.opts.importSdk ?? (() => Promise.resolve().then(() => (init_sdk(), sdk_exports))))(), this.sdk;
+        return this.sdk ??= await (this.opts.importSdk ?? (() => import("@anthropic-ai/claude-agent-sdk")))(), this.sdk;
       }
       /**
        * Runner `mcpServers` option: the session's user MCP servers (RunnerSpec.mcpServers, W4-MCP) plus

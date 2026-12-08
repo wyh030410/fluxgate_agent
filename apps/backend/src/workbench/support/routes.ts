@@ -1,9 +1,11 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { SupportInputError } from "./service";
+import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 
 function supportRoutes(options4) {
-  let app36 = new Hono2();
+  let app36 = new Hono();
   app36.use("*", bodyLimit({ maxSize: 4096, onError: (context2) => context2.json({ ok: !1, error: "invalid_input" }, 413) })), app36.use("*", async (context2, next) => {
     if (context2.header("Cache-Control", "no-store"), context2.header("X-Content-Type-Options", "nosniff"), context2.req.method === "POST" && !/^application\/json(?:;|$)/i.test(context2.req.header("content-type") ?? ""))
       return context2.json({ ok: !1, error: "json_required" }, 415);

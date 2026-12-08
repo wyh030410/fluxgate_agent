@@ -1,6 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { WorkbenchError } from "../../workbench/errors";
+import { Hono } from "hono";
 
 function fail11(c10, err) {
   let isWb = err instanceof WorkbenchError, body6 = isWb ? { code: err.code, message: err.message } : { code: "INTERNAL_ERROR", message: String(err) };
@@ -16,7 +17,7 @@ async function jsonBody9(c10) {
 }
 var str15 = (v10) => v10 == null ? null : typeof v10 == "string" ? v10 : String(v10);
 function sshNetworkRoutes(deps) {
-  let app36 = new Hono2();
+  let app36 = new Hono();
   return app36.get("/ssh-network/windows-matrix", (c10) => {
     try {
       let matrix = deps.network.getWindowsMatrix();

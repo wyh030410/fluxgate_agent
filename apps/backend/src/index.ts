@@ -56,6 +56,9 @@ import { attachTerminalUpgrade } from "./workbench/terminal/upgrade";
 
 import path106 from "path";
 import { fileURLToPath as fileURLToPath9 } from "url";
+import { Hono } from "hono";
+import { serveStatic } from "@hono/node-server/serve-static";
+import { serve } from "@hono/node-server";
 
 /* ---- */
 
@@ -70,7 +73,7 @@ import { fileURLToPath as fileURLToPath9 } from "url";
 
 
 /* ---- */
-var __dirname5 = path106.dirname(fileURLToPath9(import.meta.url)), projectRoot = path106.resolve(__dirname5, "../.."), app35 = new Hono2(), port2 = Number(process.env.PORT || 5679), LISTEN_HOST = "127.0.0.1";
+var __dirname5 = path106.dirname(fileURLToPath9(import.meta.url)), projectRoot = path106.resolve(__dirname5, "../.."), app35 = new Hono(), port2 = Number(process.env.PORT || 5679), LISTEN_HOST = "127.0.0.1";
 installSecurity(app35, securityOptionsFromEnv(process.env, port2));
 app35.use("*", requestLogger);
 app35.use("*", errorHandler2);
@@ -79,7 +82,7 @@ app35.get("/api/v1/health", (c10) => c10.json({
   version: process.env.FLUXGATE_STUDIO_VERSION || void 0,
   timestamp: (/* @__PURE__ */ new Date()).toISOString()
 }));
-var api = new Hono2();
+var api = new Hono();
 api.route("/dramas", dramas_default);
 api.route("/episodes", episodes_default);
 api.route("/storyboards", storyboards_default);

@@ -24,6 +24,9 @@ import { extractVideoPoster } from "../utils/video-poster";
 
 import path15 from "path";
 import fs15 from "fs";
+import { Hono } from "hono";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { v4 } from "uuid";
 
 /* ---- */
 
@@ -34,7 +37,7 @@ import fs15 from "fs";
 
 
 /* ---- */
-var app23 = new Hono2();
+var app23 = new Hono();
 function toAbsPath3(relativePath) {
   return path15.isAbsolute(relativePath) ? relativePath : relativePath.startsWith("static/") ? path15.join(DATA_ROOT, relativePath) : path15.join(STORAGE_ROOT, relativePath);
 }
@@ -112,7 +115,7 @@ function takeToApi(t2) {
 async function buildProjectSummary(project2) {
   let shots = (await db.select().from(schema_exports.directorShots).where(and(eq(schema_exports.directorShots.projectId, project2.id), isNull(schema_exports.directorShots.deletedAt)))).filter((s) => shotMediaOf(s) === "video"), selectedTakeIds = shots.map((s) => s.selectedTakeId).filter((id) => id != null), takesMap = /* @__PURE__ */ new Map();
   if (selectedTakeIds.length > 0) {
-    let { inArray: inArray4 } = await Promise.resolve().then(() => (init_drizzle_orm(), drizzle_orm_exports)), rows = await db.select().from(schema_exports.directorTakes).where(inArray4(schema_exports.directorTakes.id, selectedTakeIds));
+    let { inArray: inArray4 } = await import("drizzle-orm"), rows = await db.select().from(schema_exports.directorTakes).where(inArray4(schema_exports.directorTakes.id, selectedTakeIds));
     for (let t2 of rows) takesMap.set(t2.id, t2);
   }
   let shotCount = shots.length, doneCount = 0, coverUrl = null;
@@ -135,7 +138,7 @@ async function buildProjectSummary(project2) {
 async function buildProjectDetail(projectId) {
   let [project2] = await db.select().from(schema_exports.directorProjects).where(and(eq(schema_exports.directorProjects.id, projectId), isNull(schema_exports.directorProjects.deletedAt)));
   if (!project2) return null;
-  let scenes2 = await db.select().from(schema_exports.directorScenes).where(eq(schema_exports.directorScenes.projectId, projectId)).orderBy(asc(schema_exports.directorScenes.sortOrder), asc(schema_exports.directorScenes.id)), shotsRaw = await db.select().from(schema_exports.directorShots).where(and(eq(schema_exports.directorShots.projectId, projectId), isNull(schema_exports.directorShots.deletedAt))).orderBy(asc(schema_exports.directorShots.sortOrder), asc(schema_exports.directorShots.id)), { inArray: inArray4 } = await Promise.resolve().then(() => (init_drizzle_orm(), drizzle_orm_exports)), allTakesRaw = shotsRaw.length > 0 ? await db.select().from(schema_exports.directorTakes).where(inArray4(schema_exports.directorTakes.shotId, shotsRaw.map((s) => s.id))).orderBy(desc(schema_exports.directorTakes.id)) : [], takesByShot = /* @__PURE__ */ new Map();
+  let scenes2 = await db.select().from(schema_exports.directorScenes).where(eq(schema_exports.directorScenes.projectId, projectId)).orderBy(asc(schema_exports.directorScenes.sortOrder), asc(schema_exports.directorScenes.id)), shotsRaw = await db.select().from(schema_exports.directorShots).where(and(eq(schema_exports.directorShots.projectId, projectId), isNull(schema_exports.directorShots.deletedAt))).orderBy(asc(schema_exports.directorShots.sortOrder), asc(schema_exports.directorShots.id)), { inArray: inArray4 } = await import("drizzle-orm"), allTakesRaw = shotsRaw.length > 0 ? await db.select().from(schema_exports.directorTakes).where(inArray4(schema_exports.directorTakes.shotId, shotsRaw.map((s) => s.id))).orderBy(desc(schema_exports.directorTakes.id)) : [], takesByShot = /* @__PURE__ */ new Map();
   for (let t2 of allTakesRaw)
     takesByShot.has(t2.shotId) || takesByShot.set(t2.shotId, []), takesByShot.get(t2.shotId).push(t2);
   let shots = shotsRaw.map((shot) => {
@@ -338,7 +341,7 @@ app23.delete("/shots/:id", async (c10) => {
       for (let c11 of children)
         toDelete.has(c11.id) || (toDelete.add(c11.id), queue.push(c11.id));
     }
-    let { inArray: inArray4 } = await Promise.resolve().then(() => (init_drizzle_orm(), drizzle_orm_exports));
+    let { inArray: inArray4 } = await import("drizzle-orm");
     await db.update(schema_exports.directorShots).set({ deletedAt: ts2, updatedAt: ts2 }).where(inArray4(schema_exports.directorShots.id, [...toDelete])), await removeEdgesOfShots([...toDelete]);
   } else {
     let directChildren = await db.select().from(schema_exports.directorShots).where(and(eq(schema_exports.directorShots.parentShotId, id), isNull(schema_exports.directorShots.deletedAt)));
@@ -351,7 +354,7 @@ app23.delete("/shots/:id", async (c10) => {
 app23.post("/shots/:id/activate", async (c10) => {
   let id = Number(c10.req.param("id")), ts2 = now(), [shot] = await db.select().from(schema_exports.directorShots).where(and(eq(schema_exports.directorShots.id, id), isNull(schema_exports.directorShots.deletedAt)));
   if (!shot) return notFound(c10, "\u955C\u5934\u4E0D\u5B58\u5728");
-  let groupRoot = shot.variantOf ?? shot.id, { inArray: inArray4 } = await Promise.resolve().then(() => (init_drizzle_orm(), drizzle_orm_exports)), sameGroup = (await db.select().from(schema_exports.directorShots).where(and(
+  let groupRoot = shot.variantOf ?? shot.id, { inArray: inArray4 } = await import("drizzle-orm"), sameGroup = (await db.select().from(schema_exports.directorShots).where(and(
     isNull(schema_exports.directorShots.deletedAt),
     eq(schema_exports.directorShots.sceneId, shot.sceneId)
   ))).filter((s) => (s.variantOf ?? s.id) === groupRoot);
@@ -475,7 +478,7 @@ app23.post("/shots/:id/generate", async (c10) => {
       await db.update(schema_exports.directorTakes).set({ status: "failed", error: safeTaskError(err), updatedAt: now() }).where(eq(schema_exports.directorTakes.id, takeId));
     }
   }
-  let { inArray: inArray4 } = await Promise.resolve().then(() => (init_drizzle_orm(), drizzle_orm_exports)), affectedIds = affectedShots.map((s) => s.id), allNewTakes = await db.select().from(schema_exports.directorTakes).where(inArray4(schema_exports.directorTakes.shotId, affectedIds)).orderBy(desc(schema_exports.directorTakes.id)), takesByShotNew = /* @__PURE__ */ new Map();
+  let { inArray: inArray4 } = await import("drizzle-orm"), affectedIds = affectedShots.map((s) => s.id), allNewTakes = await db.select().from(schema_exports.directorTakes).where(inArray4(schema_exports.directorTakes.shotId, affectedIds)).orderBy(desc(schema_exports.directorTakes.id)), takesByShotNew = /* @__PURE__ */ new Map();
   for (let t2 of allNewTakes)
     takesByShotNew.has(t2.shotId) || takesByShotNew.set(t2.shotId, []), takesByShotNew.get(t2.shotId).push(t2);
   let [refreshedOrig] = await db.select().from(schema_exports.directorShots).where(eq(schema_exports.directorShots.id, shotId)), shotsApi = affectedShots.map((s) => {
@@ -487,7 +490,7 @@ app23.post("/shots/:id/generate", async (c10) => {
 app23.get("/projects/:id/progress", async (c10) => {
   let projectId = Number(c10.req.param("id")), shotRows = await db.select({ id: schema_exports.directorShots.id }).from(schema_exports.directorShots).where(and(eq(schema_exports.directorShots.projectId, projectId), isNull(schema_exports.directorShots.deletedAt)));
   if (!shotRows.length) return success(c10, { active: 0, takes: [] });
-  let { inArray: inArray4 } = await Promise.resolve().then(() => (init_drizzle_orm(), drizzle_orm_exports)), shotIds = shotRows.map((r) => r.id), allTakes = await db.select().from(schema_exports.directorTakes).where(inArray4(schema_exports.directorTakes.shotId, shotIds)), cutoff = new Date(Date.now() - 6e4).toISOString(), activeTakes = allTakes.filter(
+  let { inArray: inArray4 } = await import("drizzle-orm"), shotIds = shotRows.map((r) => r.id), allTakes = await db.select().from(schema_exports.directorTakes).where(inArray4(schema_exports.directorTakes.shotId, shotIds)), cutoff = new Date(Date.now() - 6e4).toISOString(), activeTakes = allTakes.filter(
     (t2) => t2.status === "pending" || t2.status === "processing" || (t2.status === "completed" || t2.status === "failed") && t2.updatedAt >= cutoff
   ), activeTakesApi = activeTakes.map((t2) => ({
     id: t2.id,
@@ -624,7 +627,7 @@ app23.post("/projects/:id/export", async (c10) => {
       scenes2.map((sc2) => ({ id: sc2.id, sort_order: sc2.sortOrder ?? 0 }))
     );
   }
-  let shotById = new Map(allShots.map((s) => [s.id, s])), selectedTakeIds = orderedShotIds.map((id) => shotById.get(id)?.selectedTakeId).filter((id) => id != null), { inArray: inArray4 } = await Promise.resolve().then(() => (init_drizzle_orm(), drizzle_orm_exports)), takesArr = selectedTakeIds.length > 0 ? await db.select().from(schema_exports.directorTakes).where(inArray4(schema_exports.directorTakes.id, selectedTakeIds)) : [], takeById = new Map(takesArr.map((t2) => [t2.id, t2])), clips = [];
+  let shotById = new Map(allShots.map((s) => [s.id, s])), selectedTakeIds = orderedShotIds.map((id) => shotById.get(id)?.selectedTakeId).filter((id) => id != null), { inArray: inArray4 } = await import("drizzle-orm"), takesArr = selectedTakeIds.length > 0 ? await db.select().from(schema_exports.directorTakes).where(inArray4(schema_exports.directorTakes.id, selectedTakeIds)) : [], takeById = new Map(takesArr.map((t2) => [t2.id, t2])), clips = [];
   for (let id of orderedShotIds) {
     let shot = shotById.get(id);
     if (!shot?.selectedTakeId) continue;
@@ -652,7 +655,7 @@ app23.post("/projects/:id/export", async (c10) => {
 async function doExport(exportId, projectId, clips) {
   let listDir = path15.join(STORAGE_ROOT, "temp");
   fs15.mkdirSync(listDir, { recursive: !0 });
-  let listPath = path15.join(listDir, `director-export-${v4_default()}.txt`), inputs = [], filterParts = [], totalStreams = clips.length;
+  let listPath = path15.join(listDir, `director-export-${v4()}.txt`), inputs = [], filterParts = [], totalStreams = clips.length;
   for (let i = 0; i < clips.length; i++)
     inputs.push(toAbsPath3(clips[i].videoUrl)), filterParts.push(
       `[${i}:v]scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,fps=24,setsar=1[v${i}]`,
@@ -665,7 +668,7 @@ async function doExport(exportId, projectId, clips) {
     `${aConcat}concat=n=${totalStreams}:v=0:a=1[aout]`
   ].join(";"), outputDir = path15.join(STORAGE_ROOT, "director-exports");
   fs15.mkdirSync(outputDir, { recursive: !0 });
-  let outputFilename = `${v4_default()}.mp4`, outputPath = path15.join(outputDir, outputFilename);
+  let outputFilename = `${v4()}.mp4`, outputPath = path15.join(outputDir, outputFilename);
   await new Promise((resolve10, reject3) => {
     let cmd = (0, import_fluent_ffmpeg.default)();
     for (let input2 of inputs) cmd = cmd.input(input2);
@@ -703,7 +706,7 @@ app23.post("/projects/:id/compose", async (c10) => {
   let suite = await checkFfmpegSuite();
   if (!suite.ffmpeg || !suite.ffprobe)
     return badRequest(c10, "\u672C\u673A ffmpeg \u4E0D\u53EF\u7528\uFF0C\u65E0\u6CD5\u62FC\u63A5\uFF08\u8BF7\u786E\u4FDD ffmpeg \u5DF2\u6B63\u786E\u5B89\u88C5\uFF09");
-  let { inArray: inArray4 } = await Promise.resolve().then(() => (init_drizzle_orm(), drizzle_orm_exports)), candidateShots = await db.select().from(schema_exports.directorShots).where(and(
+  let { inArray: inArray4 } = await import("drizzle-orm"), candidateShots = await db.select().from(schema_exports.directorShots).where(and(
     eq(schema_exports.directorShots.projectId, projectId),
     inArray4(schema_exports.directorShots.id, clientShotIds),
     isNull(schema_exports.directorShots.deletedAt)

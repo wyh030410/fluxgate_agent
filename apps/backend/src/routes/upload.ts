@@ -3,8 +3,10 @@
 import { AUDIO_MAX_BYTES, AudioUploadError, saveAudioUpload } from "../utils/audio-upload";
 import { badRequest, success } from "../utils/response";
 import { generateImageThumb, saveUploadedFile } from "../utils/storage";
+import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 
-var app7 = new Hono2();
+var app7 = new Hono();
 app7.post("/image", async (c10) => {
   let file4 = (await c10.req.parseBody()).file;
   if (!file4 || !(file4 instanceof File))

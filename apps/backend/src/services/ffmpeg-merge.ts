@@ -10,6 +10,8 @@ import { extractVideoPoster } from "../utils/video-poster";
 
 import fs12 from "fs";
 import path11 from "path";
+import { eq } from "drizzle-orm";
+import { v4 } from "uuid";
 function toAbsPath(relativePath) {
   return path11.isAbsolute(relativePath) ? relativePath : relativePath.startsWith("static/") ? path11.join(DATA_ROOT, relativePath) : path11.join(STORAGE_ROOT, relativePath);
 }
@@ -48,12 +50,12 @@ async function mergeEpisodeVideos(episodeId, dramaId, storyboardIds) {
 async function doMerge(mergeId, episodeId, videos) {
   let listDir = path11.join(STORAGE_ROOT, "temp");
   fs12.mkdirSync(listDir, { recursive: !0 });
-  let listPath = path11.join(listDir, `${v4_default()}.txt`), listContent = videos.map((v10) => `file '${toAbsPath(v10)}'`).join(`
+  let listPath = path11.join(listDir, `${v4()}.txt`), listContent = videos.map((v10) => `file '${toAbsPath(v10)}'`).join(`
 `);
   fs12.writeFileSync(listPath, listContent, "utf-8");
   let outputDir = path11.join(STORAGE_ROOT, "merged");
   fs12.mkdirSync(outputDir, { recursive: !0 });
-  let outputFilename = `${v4_default()}.mp4`, outputPath = path11.join(outputDir, outputFilename);
+  let outputFilename = `${v4()}.mp4`, outputPath = path11.join(outputDir, outputFilename);
   await new Promise((resolve10, reject3) => {
     (0, import_fluent_ffmpeg.default)().input(listPath).inputOptions(["-f", "concat", "-safe", "0"]).outputOptions([
       "-fflags",

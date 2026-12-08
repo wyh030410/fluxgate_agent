@@ -9,10 +9,14 @@ import { badRequest, notFound, now, success } from "../utils/response";
 
 import fs16 from "node:fs";
 import path16 from "node:path";
+import { Hono } from "hono";
+import { v4 } from "uuid";
+import { and, desc, eq } from "drizzle-orm";
+import { bodyLimit } from "hono/body-limit";
 
 /* ---- */
 
-var app24 = new Hono2(), IMAGE_EXTS = /* @__PURE__ */ new Set([".png", ".jpg", ".jpeg", ".webp"]), IMAGE_MIMES = /* @__PURE__ */ new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]), COVER_MAX_BYTES = 15 * 1024 * 1024, COVERS_SUBDIR = "covers";
+var app24 = new Hono(), IMAGE_EXTS = /* @__PURE__ */ new Set([".png", ".jpg", ".jpeg", ".webp"]), IMAGE_MIMES = /* @__PURE__ */ new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]), COVER_MAX_BYTES = 15 * 1024 * 1024, COVERS_SUBDIR = "covers";
 function extOf2(name40) {
   let i = name40.lastIndexOf(".");
   return i >= 0 ? name40.slice(i).toLowerCase() : "";
@@ -24,7 +28,7 @@ function isImageFile(file4) {
 async function saveCoverFile(buffer) {
   let dir = path16.join(STORAGE_ROOT, COVERS_SUBDIR);
   fs16.mkdirSync(dir, { recursive: !0 });
-  let filename = `${v4_default()}.png`, filePath = path16.join(dir, filename);
+  let filename = `${v4()}.png`, filePath = path16.join(dir, filename);
   return fs16.writeFileSync(filePath, Buffer.from(buffer)), `static/${COVERS_SUBDIR}/${filename}`;
 }
 app24.get("/templates", (c10) => success(c10, coverTemplates));

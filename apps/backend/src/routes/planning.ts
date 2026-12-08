@@ -10,8 +10,9 @@ import { listVideoModelRecommendations } from "../services/video-model-catalog";
 import { badRequest, success } from "../utils/response";
 import { logTaskError } from "../utils/task-logger";
 import { status } from "../workbench/computer-use/system";
+import { Hono } from "hono";
 
-var app18 = new Hono2();
+var app18 = new Hono();
 function dramaIdOf(c10) {
   let id = Number(c10.req.param("id"));
   return Number.isInteger(id) && id > 0 ? id : null;

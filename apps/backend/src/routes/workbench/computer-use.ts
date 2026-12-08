@@ -5,6 +5,7 @@ import { isPermissionState } from "../../workbench/computer-use/system";
 import { c3, isPlainObject5 } from "../../workbench/contracts/common";
 import { CU_ACCESS, CU_ACCESS_DECISIONS, CU_INPUT_MODES, CU_LEVELS, CU_STOP_SOURCES } from "../../workbench/contracts/computer-use";
 import { makeErrorBody } from "../../workbench/contracts/errors";
+import { Hono } from "hono";
 
 var APP_ID_RE = /^[\p{L}\p{N} ._+()-]{1,100}(?:@[0-9a-f]{12})?$/u, MAX_WAIT_MS = 25e3;
 function bad(c10, message) {
@@ -30,7 +31,7 @@ function state(host) {
   };
 }
 function computerUseRoutes(deps) {
-  let app36 = new Hono2();
+  let app36 = new Hono();
   return app36.use("*", async (c10, next) => {
     if (!deps.accountId()) return c10.json({ ok: !1, error: makeErrorBody("AUTH_REQUIRED", "authentication required") }, 401);
     await next();

@@ -4,6 +4,7 @@ import { ON_TOOL_SAVED_KEY, setRCValue } from "../agents/context";
 import { extractStudioServiceError } from "../integration/gateway-errors";
 import { UNSUPPORTED_TEXT_REASONING_TASKS, getTextReasoningEffort, idleTimeoutMsForEffort, upstreamActivityStorage } from "./reasoning-effort";
 import { logTaskWarn } from "../utils/task-logger";
+import { streamSSE } from "hono/streaming";
 
 var MAX_BUFFER_BYTES = 200 * 1024, DEFAULT_BUFFER_TTL_MS = 6e4;
 var MAX_RECENT_ITEMS = 60, PROSE_TOOL_FIELDS = Object.freeze({

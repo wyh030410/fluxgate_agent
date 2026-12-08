@@ -3,9 +3,11 @@
 import { errorResponse } from "../../routes/workbench/deps";
 import { RESOLVED_SUMMARY_MAX } from "../contracts/orchestrator";
 import { WorkbenchError } from "../errors";
+import { Hono } from "hono";
+import { z } from "zod";
 
 function projectLeadRoutes(deps) {
-  let app36 = new Hono2(), answered = /* @__PURE__ */ new Map(), inFlight4 = /* @__PURE__ */ new Map();
+  let app36 = new Hono(), answered = /* @__PURE__ */ new Map(), inFlight4 = /* @__PURE__ */ new Map();
   return app36.get("/lead/sessions/:id", (c10) => {
     try {
       let id = c10.req.param("id");
@@ -137,25 +139,25 @@ let uuid3, base3, project, file3, COMMAND, REMEMBER;
 
 
 
-    uuid3 = external_exports.string().uuid(), base3 = {
+    uuid3 = z.string().uuid(), base3 = {
       commandId: uuid3.optional(),
-      clientId: external_exports.string().min(1).max(200),
-      clientKind: external_exports.enum(["desktop", "web", "remote"])
-    }, project = { ...base3, projectId: uuid3 }, file3 = { ...project, name: external_exports.string().min(1).max(200) }, COMMAND = external_exports.discriminatedUnion("type", [
-      external_exports.object({ ...project, type: external_exports.literal("project.initialize"), goal: external_exports.string().max(8e3), defaults: external_exports.record(external_exports.string(), external_exports.unknown()) }),
-      external_exports.object({ ...project, type: external_exports.literal("project.update"), patch: external_exports.record(external_exports.string(), external_exports.unknown()) }),
-      external_exports.object({ ...project, type: external_exports.enum(["project.pause", "project.resume", "project.archive", "project.unarchive", "session.lead.restart", "project.folder.reveal"]) }),
-      external_exports.object({ ...project, type: external_exports.literal("project.delete"), confirm: external_exports.literal(!0) }),
-      external_exports.object({ ...project, type: external_exports.literal("project.folder.add"), folderHandle: external_exports.string().min(1).max(8192) }),
-      external_exports.object({ ...project, type: external_exports.literal("project.folder.remove"), path: external_exports.string().min(1).max(2e3) }),
-      external_exports.object({ ...file3, type: external_exports.literal("project.memory.write"), text: external_exports.string().max(1048576) }),
-      external_exports.object({ ...file3, type: external_exports.literal("project.memory.delete") }),
-      external_exports.object({ ...file3, type: external_exports.literal("project.library.upload"), base64: external_exports.string().max(22369624).regex(/^(?:[A-Za-z0-9+/]*={0,2})$/) }),
-      external_exports.object({ ...base3, type: external_exports.literal("session.set_role"), sessionId: uuid3, role: external_exports.enum(["lead", "normal"]) }),
-      external_exports.object({ ...base3, type: external_exports.literal("session.mark_resolved"), sessionId: uuid3, summary: external_exports.string().max(RESOLVED_SUMMARY_MAX).optional() }),
-      external_exports.object({ ...base3, type: external_exports.literal("session.reopen"), sessionId: uuid3 }),
+      clientId: z.string().min(1).max(200),
+      clientKind: z.enum(["desktop", "web", "remote"])
+    }, project = { ...base3, projectId: uuid3 }, file3 = { ...project, name: z.string().min(1).max(200) }, COMMAND = z.discriminatedUnion("type", [
+      z.object({ ...project, type: z.literal("project.initialize"), goal: z.string().max(8e3), defaults: z.record(z.string(), z.unknown()) }),
+      z.object({ ...project, type: z.literal("project.update"), patch: z.record(z.string(), z.unknown()) }),
+      z.object({ ...project, type: z.enum(["project.pause", "project.resume", "project.archive", "project.unarchive", "session.lead.restart", "project.folder.reveal"]) }),
+      z.object({ ...project, type: z.literal("project.delete"), confirm: z.literal(!0) }),
+      z.object({ ...project, type: z.literal("project.folder.add"), folderHandle: z.string().min(1).max(8192) }),
+      z.object({ ...project, type: z.literal("project.folder.remove"), path: z.string().min(1).max(2e3) }),
+      z.object({ ...file3, type: z.literal("project.memory.write"), text: z.string().max(1048576) }),
+      z.object({ ...file3, type: z.literal("project.memory.delete") }),
+      z.object({ ...file3, type: z.literal("project.library.upload"), base64: z.string().max(22369624).regex(/^(?:[A-Za-z0-9+/]*={0,2})$/) }),
+      z.object({ ...base3, type: z.literal("session.set_role"), sessionId: uuid3, role: z.enum(["lead", "normal"]) }),
+      z.object({ ...base3, type: z.literal("session.mark_resolved"), sessionId: uuid3, summary: z.string().max(RESOLVED_SUMMARY_MAX).optional() }),
+      z.object({ ...base3, type: z.literal("session.reopen"), sessionId: uuid3 }),
       // `defaults` is checked by the domain (projects/defaults.ts checkPatch) so the rules live in one place.
-      external_exports.object({ ...base3, type: external_exports.literal("project.update_defaults"), projectId: uuid3, defaults: external_exports.record(external_exports.string(), external_exports.unknown()) })
+      z.object({ ...base3, type: z.literal("project.update_defaults"), projectId: uuid3, defaults: z.record(z.string(), z.unknown()) })
     ]), REMEMBER = 500;
 
 export { COMMAND, REMEMBER, base3, file3, project, projectLeadRoutes, runProjectLeadCommand, uuid3 };

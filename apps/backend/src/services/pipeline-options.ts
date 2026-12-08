@@ -2,6 +2,7 @@
 // @ts-nocheck
 import { db } from "../db/index";
 import { schema_exports } from "../db/schema";
+import { eq } from "drizzle-orm";
 
 var DEFAULT_PIPELINE_OPTIONS = Object.freeze({
   shootability: !1,

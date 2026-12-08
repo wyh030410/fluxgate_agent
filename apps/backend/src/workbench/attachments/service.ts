@@ -8,6 +8,7 @@ import { info } from "../ssh/errors";
 import { randomUUID as randomUUID17 } from "node:crypto";
 import syncFs, { promises as fs43 } from "node:fs";
 import path56 from "node:path";
+import * as mammoth_module from "mammoth";
 function safeName(input2) {
   let name40 = path56.basename(input2.replace(/\\/g, "/")).replace(/[\0-\x1f]/g, "").trim() || "attachment";
   if (name40.length <= ATTACHMENT_NAME_MAX) return name40;
@@ -38,7 +39,7 @@ function detect(data, name40) {
 }
 let import_mammoth, WorkbenchAttachmentService, DOCX_MIME, ALLOWED_IMAGE_READ_MIMES, TEXT_EXT;
 
-    import_mammoth = __toESM(require_lib6(), 1);
+    import_mammoth = mammoth_module;
 
 
 

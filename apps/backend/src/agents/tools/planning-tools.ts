@@ -6,6 +6,7 @@ import { episodes } from "../../db/schema";
 import { PHASE_KEYS, applyEpisodePlan, buildPlanningContext, checkStoryBible, listAvailableStyles, loadPlanningState, readDramaPlanSettings, resolvePlanOptions, saveStoryBible, saveStyleRecommendations, storyBibleSchema, validateEpisodePlan, validateStyleRecommendations } from "../../services/episode-plan";
 import { listVideoModelCandidates, saveVideoModelRecommendations, validateVideoModelRecommendations } from "../../services/video-model-catalog";
 import { logTaskProgress, logTaskSuccess } from "../../utils/task-logger";
+import { z } from "zod";
 
 /* ---- */
 
@@ -23,7 +24,7 @@ function currentPlanInput(context2, drama) {
 var readPlanningContext = createTool({
   id: "read_planning_context",
   description: "Optional: re-read the planning materials that are already included in the first user message (numbered source paragraphs of the unlocked regions, locked anchor episodes, planning regions with their fixed episode counts, the plan mode rule, target phase episode counts, available visual styles, video model candidates, continuity notes). Not required before saving.",
-  inputSchema: external_exports.object({}),
+  inputSchema: z.object({}),
   execute: async (_input, context2) => {
     let dramaId = requireDrama(context2), lang = getAgentLanguage(context2?.requestContext), state2 = loadPlanningState(dramaId, lang), input2 = currentPlanInput(context2, state2.drama), { options: options4, problems } = resolvePlanOptions(state2, input2, lang), payload = { ...buildPlanningContext(state2, options4, lang), video_model_candidates: listVideoModelCandidates(lang) };
     return logTaskSuccess("PlanningTool", "read-context", {
@@ -34,24 +35,24 @@ var readPlanningContext = createTool({
       mode: options4.mode
     }), problems.length ? { ...payload, problems } : payload;
   }
-}), episodeSchema = external_exports.object({
-  episode_number: external_exports.number().int().describe("Episode number; together with the locked episodes, numbers run continuously from 1"),
-  title: external_exports.string().describe('Episode title (no "Episode N" prefix)'),
-  summary: external_exports.string().describe("1\u20133 sentence synopsis of the episode"),
-  phase_key: external_exports.enum(PHASE_KEYS).describe("Story phase of the episode"),
-  source_from: external_exports.number().int().describe("First source paragraph index of the episode (inclusive, 0-based)"),
-  source_to: external_exports.number().int().describe("Last source paragraph index of the episode (inclusive)"),
-  target_duration_sec: external_exports.number().optional().describe("Target length in seconds (optional; estimated from character count when omitted)")
-}), phaseSchema = external_exports.object({
-  phase_key: external_exports.enum(PHASE_KEYS),
-  title: external_exports.string().describe("Phase title, e.g. a short name for this part of the story"),
-  summary: external_exports.string().describe("What happens in this phase")
+}), episodeSchema = z.object({
+  episode_number: z.number().int().describe("Episode number; together with the locked episodes, numbers run continuously from 1"),
+  title: z.string().describe('Episode title (no "Episode N" prefix)'),
+  summary: z.string().describe("1\u20133 sentence synopsis of the episode"),
+  phase_key: z.enum(PHASE_KEYS).describe("Story phase of the episode"),
+  source_from: z.number().int().describe("First source paragraph index of the episode (inclusive, 0-based)"),
+  source_to: z.number().int().describe("Last source paragraph index of the episode (inclusive)"),
+  target_duration_sec: z.number().optional().describe("Target length in seconds (optional; estimated from character count when omitted)")
+}), phaseSchema = z.object({
+  phase_key: z.enum(PHASE_KEYS),
+  title: z.string().describe("Phase title, e.g. a short name for this part of the story"),
+  summary: z.string().describe("What happens in this phase")
 }), saveEpisodePlan = createTool({
   id: "save_episode_plan",
   description: "Save the episode plan for the whole drama in one call. Submit only the UNLOCKED episodes (locked episodes are fixed anchors). The paragraphs of every region must be covered completely, continuously and without overlap. If validation fails, the error lists every problem; fix them and call this tool again.",
-  inputSchema: external_exports.object({
-    episodes: external_exports.array(episodeSchema),
-    phases: external_exports.array(phaseSchema).describe("Title and summary for every phase used by the submitted episodes")
+  inputSchema: z.object({
+    episodes: z.array(episodeSchema),
+    phases: z.array(phaseSchema).describe("Title and summary for every phase used by the submitted episodes")
   }),
   execute: async ({ episodes: episodes2, phases }, context2) => {
     let dramaId = requireDrama(context2), rc2 = context2?.requestContext, lang = getAgentLanguage(rc2), state2 = loadPlanningState(dramaId, lang), input2 = currentPlanInput(context2, state2.drama), { options: options4, problems } = resolvePlanOptions(state2, input2, lang);
@@ -89,11 +90,11 @@ var readPlanningContext = createTool({
 }), saveStyleRecommendationsTool = createTool({
   id: "save_style_recommendations",
   description: "Save 3\u20135 recommended visual styles for this drama with a match score each (scores are normalized to add up to 100) and a one-sentence reason. style_value must be one of the value fields from available_styles.",
-  inputSchema: external_exports.object({
-    recommendations: external_exports.array(external_exports.object({
-      style_value: external_exports.string().describe("value of a style from available_styles"),
-      score: external_exports.number().describe("Match score (positive number)"),
-      reason: external_exports.string().describe("One sentence on why it fits this story")
+  inputSchema: z.object({
+    recommendations: z.array(z.object({
+      style_value: z.string().describe("value of a style from available_styles"),
+      score: z.number().describe("Match score (positive number)"),
+      reason: z.string().describe("One sentence on why it fits this story")
     }))
   }),
   execute: async ({ recommendations }, context2) => {
@@ -108,12 +109,12 @@ var readPlanningContext = createTool({
 }), saveVideoModelRecommendationsTool = createTool({
   id: "save_video_model_recommendations",
   description: "Save 1\u20133 recommended video models for this drama (advisory only; nothing is switched). provider and model must be copied from video_model_candidates. Give a match score each (normalized to add up to 100) and a one-sentence reason (segment-length limits, style fit, character consistency / reference-image support, speed or cost).",
-  inputSchema: external_exports.object({
-    recommendations: external_exports.array(external_exports.object({
-      provider: external_exports.string().describe("provider of a candidate in video_model_candidates"),
-      model: external_exports.string().describe("model of that candidate"),
-      score: external_exports.number().describe("Match score (positive number)"),
-      reason: external_exports.string().describe("One sentence on why it fits this drama")
+  inputSchema: z.object({
+    recommendations: z.array(z.object({
+      provider: z.string().describe("provider of a candidate in video_model_candidates"),
+      model: z.string().describe("model of that candidate"),
+      score: z.number().describe("Match score (positive number)"),
+      reason: z.string().describe("One sentence on why it fits this drama")
     }))
   }),
   execute: async ({ recommendations }, context2) => {

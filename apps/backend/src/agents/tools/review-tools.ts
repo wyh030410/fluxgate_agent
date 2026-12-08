@@ -6,6 +6,8 @@ import { db } from "../../db/index";
 import { schema_exports } from "../../db/schema";
 import { REVIEW_KINDS, REVIEW_SEVERITIES, REVIEW_VERDICTS, reviewScriptHash, reviewView, saveStoryReview, validateStoryReview } from "../../services/story-review";
 import { logTaskProgress, logTaskSuccess } from "../../utils/task-logger";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
 
 /* ---- */
 
@@ -21,7 +23,7 @@ async function currentScript(rc2) {
 var readEpisodeScript2 = createTool({
   id: "read_episode_script",
   description: "Read the formatted script of the episode under review (the same text as in the user message). Nothing else about the drama is available.",
-  inputSchema: external_exports.object({}),
+  inputSchema: z.object({}),
   execute: async (_input, context2) => {
     let cur = await currentScript(context2?.requestContext);
     return cur ? cur.script.trim() ? { episode_number: cur.episodeNumber, title: cur.title, script: cur.script } : { error: "This episode has no script" } : { error: "Episode not found" };
@@ -29,22 +31,22 @@ var readEpisodeScript2 = createTool({
 }), saveStoryReviewTool = createTool({
   id: "save_story_review",
   description: "Save the review of this episode script (replaces the previous review). Only point out problems with concrete fixes; never rewrite the script. If validation fails, fix every listed problem and call again.",
-  inputSchema: external_exports.object({
-    one_line: external_exports.string().describe("The one-sentence story of this episode as you understood it"),
-    hook: external_exports.object({
-      opening: external_exports.string().describe("What the audience sees/hears in the first seconds"),
-      strong: external_exports.boolean().describe("Whether the opening grabs attention"),
-      note: external_exports.string().optional().describe("One-sentence comment; how to strengthen it when weak")
+  inputSchema: z.object({
+    one_line: z.string().describe("The one-sentence story of this episode as you understood it"),
+    hook: z.object({
+      opening: z.string().describe("What the audience sees/hears in the first seconds"),
+      strong: z.boolean().describe("Whether the opening grabs attention"),
+      note: z.string().optional().describe("One-sentence comment; how to strengthen it when weak")
     }),
-    issues: external_exports.array(external_exports.object({
-      scene: external_exports.string().describe("Scene number copied from the scene heading, e.g. S03; whole episode: \u5168\u96C6 / ALL"),
-      kind: external_exports.enum(REVIEW_KINDS),
-      severity: external_exports.enum(REVIEW_SEVERITIES),
-      certain: external_exports.boolean().describe("false when unsure"),
-      problem: external_exports.string().describe("What is wrong (1\u20132 sentences, point to the line or action)"),
-      suggestion: external_exports.string().describe("Concrete fix (1\u20132 sentences)")
+    issues: z.array(z.object({
+      scene: z.string().describe("Scene number copied from the scene heading, e.g. S03; whole episode: \u5168\u96C6 / ALL"),
+      kind: z.enum(REVIEW_KINDS),
+      severity: z.enum(REVIEW_SEVERITIES),
+      certain: z.boolean().describe("false when unsure"),
+      problem: z.string().describe("What is wrong (1\u20132 sentences, point to the line or action)"),
+      suggestion: z.string().describe("Concrete fix (1\u20132 sentences)")
     })).describe("Problems ordered from most to least serious; empty array when there are none"),
-    verdict: external_exports.enum(REVIEW_VERDICTS)
+    verdict: z.enum(REVIEW_VERDICTS)
   }),
   execute: async (input2, context2) => {
     let rc2 = context2?.requestContext, lang = getAgentLanguage(rc2), cur = await currentScript(rc2);

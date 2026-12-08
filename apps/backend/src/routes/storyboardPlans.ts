@@ -11,8 +11,10 @@ import { assertEpisodeNotInActiveJob } from "../services/text-jobs";
 import { badRequest, conflict, notFound, success } from "../utils/response";
 import { logTaskError } from "../utils/task-logger";
 import { status } from "../workbench/computer-use/system";
+import { Hono } from "hono";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 
-var app19 = new Hono2();
+var app19 = new Hono();
 function intParam(c10, name40) {
   let n = Number(c10.req.param(name40));
   return Number.isInteger(n) && n > 0 ? n : null;

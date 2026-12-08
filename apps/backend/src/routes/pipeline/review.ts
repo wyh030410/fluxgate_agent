@@ -9,8 +9,9 @@ import { assertEpisodeNotInActiveJob } from "../../services/text-jobs";
 import { badRequest, success } from "../../utils/response";
 import { logTaskError } from "../../utils/task-logger";
 import { status } from "../../workbench/computer-use/system";
+import { Hono } from "hono";
 
-var app30 = new Hono2();
+var app30 = new Hono();
 function intParam4(c10, name40) {
   let n = Number(c10.req.param(name40));
   return Number.isInteger(n) && n > 0 ? n : null;

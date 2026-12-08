@@ -79,7 +79,7 @@ let WslClaudeRunner, WslClaudeSession;
           windowsCwd: windowsCwd && /^[A-Za-z]:\\/.test(windowsCwd) ? windowsCwd : void 0
         };
         spec.auth.baseUrl && endpointForWsl(spec.auth.baseUrl, launch.network);
-        let loadSdk = this.opts.loadSdk ?? (() => Promise.resolve().then(() => (init_sdk(), sdk_exports))), guardPaths = { scratchDirs: ["/tmp", "/dev/null"], homeDir: prepared.facts.home, platform: "linux", realpath: () => null };
+        let loadSdk = this.opts.loadSdk ?? (() => import("@anthropic-ai/claude-agent-sdk")), guardPaths = { scratchDirs: ["/tmp", "/dev/null"], homeDir: prepared.facts.home, platform: "linux", realpath: () => null };
         this.opts.onGuardPaths?.(spec, prepared.facts.home);
         let network = prepared.facts.network;
         if (this.opts.wslBroker && network.mode !== "mirrored" && (!network.hostIp || network.mode === "none"))

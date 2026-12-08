@@ -7,6 +7,7 @@ import { normalizeWorkspacePath } from "../../workbench/contracts/workspace";
 import { WorkbenchError } from "../../workbench/errors";
 
 import path103 from "node:path";
+import { Hono } from "hono";
 function workspaceTarget(roots, input2, platform2 = process.platform) {
   let P2 = platform2 === "win32" ? path103.win32 : path103.posix;
   if (!P2.isAbsolute(input2)) return { root: "cwd", path: input2 };
@@ -19,7 +20,7 @@ function workspaceTarget(roots, input2, platform2 = process.platform) {
   return null;
 }
 function attachmentRoutes(deps) {
-  let app36 = new Hono2();
+  let app36 = new Hono();
   return app36.post("/", async (c10) => {
     try {
       let body6 = await c10.req.parseBody({ all: !0 }), raw2 = body6[ATTACHMENT_UPLOAD_FIELDS.file];

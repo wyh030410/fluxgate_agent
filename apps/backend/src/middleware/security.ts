@@ -3,6 +3,7 @@
 import { hostSecret } from "../host-secrets";
 
 import { timingSafeEqual } from "node:crypto";
+import { cors } from "hono/cors";
 function securityOptionsFromEnv(env2, port3) {
   let token = hostSecret("FLUXGATE_STUDIO_API_TOKEN", env2)?.trim() || null;
   return { port: port3, token, desktop: env2.FLUXGATE_STUDIO_DESKTOP === "1" };

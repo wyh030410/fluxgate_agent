@@ -5,6 +5,7 @@ import { UUID_RE, c3, runCheck } from "../../workbench/contracts/common";
 import { WorkbenchError } from "../../workbench/errors";
 import { GithubIssuesService } from "../../workbench/pull-requests/issues";
 import { PrError } from "../../workbench/pull-requests/service";
+import { Hono } from "hono";
 
 function uuidParam(value, name40) {
   if (!value || !UUID_RE.test(value)) throw new WorkbenchError("INVALID_COMMAND", `${name40} must be a UUID`);
@@ -29,7 +30,7 @@ function prErrorResponse(ctx, err) {
   return errorResponse(ctx, err);
 }
 function githubIssuesRoutes(deps) {
-  let app36 = new Hono2(), fallbackIssues = null, issuesService = () => deps.githubIssues?.() ?? (fallbackIssues ??= new GithubIssuesService());
+  let app36 = new Hono(), fallbackIssues = null, issuesService = () => deps.githubIssues?.() ?? (fallbackIssues ??= new GithubIssuesService());
   async function resolveAuthorizedIssuesCwd(ctx) {
     let accountId = deps.accountId(), sessionId2 = ctx.req.query("sessionId");
     if (sessionId2) {
@@ -59,7 +60,7 @@ function githubIssuesRoutes(deps) {
   }), app36;
 }
 function pullRequestRoutes(deps) {
-  let app36 = new Hono2();
+  let app36 = new Hono();
   return app36.get("/pull-requests/:sessionId", async (ctx) => {
     try {
       let accountId = deps.accountId(), sessionId2 = uuidParam(ctx.req.param("sessionId"), "sessionId"), record4 = deps.prService().getPr(accountId, sessionId2);

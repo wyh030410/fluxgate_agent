@@ -2,6 +2,7 @@
 // @ts-nocheck
 import { db } from "../db/index";
 import { schema_exports } from "../db/schema";
+import { and, eq } from "drizzle-orm";
 
 async function getDramaStylePrompt(dramaId) {
   if (!dramaId) return "";

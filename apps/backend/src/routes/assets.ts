@@ -11,9 +11,11 @@ import { facetCounts, facetsFor, hasFacetSelection, matchesFacetSelection, norma
 import { libraryFileUrl } from "../utils/asset-media-url";
 import { badRequest, notFound, success } from "../utils/response";
 import { title } from "../workbench/contracts/commands";
+import { Hono } from "hono";
+import { and, asc, eq } from "drizzle-orm";
 
 /* ---- */
-var app34 = new Hono2(), SHA256_RE3 = /^[a-f0-9]{64}$/;
+var app34 = new Hono(), SHA256_RE3 = /^[a-f0-9]{64}$/;
 function parseJsonArray(s) {
   if (!s) return [];
   try {
@@ -192,7 +194,7 @@ app34.put("/cache/settings", async (c10) => {
     return badRequest(c10, err.message);
   }
 });
-var assets_default = app34, myAssetsApp = new Hono2();
+var assets_default = app34, myAssetsApp = new Hono();
 myAssetsApp.get("/", (c10) => {
   let kind = c10.req.query("kind");
   if (kind && !MY_ASSET_KINDS.includes(kind))

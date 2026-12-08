@@ -6,6 +6,7 @@ import { resolveMediaAbsPath } from "./quick-media";
 import { now } from "../utils/response";
 
 import sharp2 from "sharp";
+import { eq } from "drizzle-orm";
 
 /* ---- */
 var pollIntervalMs2 = 800;

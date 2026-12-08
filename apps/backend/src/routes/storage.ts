@@ -4,10 +4,11 @@ import { dbPath } from "../db/index";
 import { dirUsage, volumeFreeBytes } from "../utils/dirsize";
 import { DATA_ROOT, STORAGE_ROOT } from "../utils/paths";
 import { success } from "../utils/response";
+import { Hono } from "hono";
 
 /* ---- */
 
-var app16 = new Hono2(), USAGE_TTL_MS = 6e4, cache = { usage: null, computedAt: null, computing: !1 };
+var app16 = new Hono(), USAGE_TTL_MS = 6e4, cache = { usage: null, computedAt: null, computing: !1 };
 async function computeUsage() {
   if (!cache.computing) {
     cache.computing = !0;

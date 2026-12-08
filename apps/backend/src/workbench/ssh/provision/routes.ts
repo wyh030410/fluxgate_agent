@@ -3,6 +3,7 @@
 import { WorkbenchError, toErrorBody } from "../../errors";
 import { isSshFailure } from "../errors";
 import { SshFormInvalid } from "../store";
+import { Hono } from "hono";
 
 function fail10(c10, err) {
   if (err instanceof SshFormInvalid) return c10.json({ ok: !1, error: err.toBody(), fields: err.errors }, 400);
@@ -18,7 +19,7 @@ async function jsonBody8(c10) {
   }
 }
 function sshProvisionRoutes(deps) {
-  let app36 = new Hono2(), provision2 = () => typeof deps.provision == "function" ? deps.provision() : deps.provision, account2 = () => {
+  let app36 = new Hono(), provision2 = () => typeof deps.provision == "function" ? deps.provision() : deps.provision, account2 = () => {
     let id = deps.accountId();
     if (!id) throw new WorkbenchError("AUTH_REQUIRED", "authentication required");
     return id;

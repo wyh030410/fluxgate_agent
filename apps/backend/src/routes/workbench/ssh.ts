@@ -4,6 +4,7 @@ import { makeErrorBody } from "../../workbench/contracts/errors";
 import { WorkbenchError, toErrorBody } from "../../workbench/errors";
 import { isSshFailure } from "../../workbench/ssh/errors";
 import { SshFormInvalid } from "../../workbench/ssh/store";
+import { Hono } from "hono";
 
 function fail8(c10, err) {
   if (err instanceof SshFormInvalid) return c10.json({ ok: !1, error: err.toBody(), fields: err.errors }, 400);
@@ -20,7 +21,7 @@ async function jsonBody5(c10) {
 }
 var str14 = (v10) => v10 === void 0 ? void 0 : v10 === null ? null : typeof v10 == "string" || typeof v10 == "number" ? String(v10) : void 0;
 function sshRoutes(deps) {
-  let app36 = new Hono2(), account2 = () => {
+  let app36 = new Hono(), account2 = () => {
     let id = deps.accountId();
     if (!id) throw new WorkbenchError("AUTH_REQUIRED", "authentication required");
     return id;

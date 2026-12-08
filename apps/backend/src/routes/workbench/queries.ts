@@ -4,9 +4,10 @@ import { errorResponse } from "./deps";
 import { AUTH_MODES } from "../../workbench/contracts/auth";
 import { WorkbenchError } from "../../workbench/errors";
 import { PROMPT_ADDITIONS, PROMPT_ADDITIONS_VERSION, buildPromptAppend } from "../../workbench/prompt-additions";
+import { Hono } from "hono";
 
 function queryRoutes(deps) {
-  let app36 = new Hono2();
+  let app36 = new Hono();
   return app36.get("/info", (c10) => {
     try {
       let service2 = deps.service(), accountId = deps.accountId(), settings = service2.getSettings(accountId), preview2 = buildPromptAppend({

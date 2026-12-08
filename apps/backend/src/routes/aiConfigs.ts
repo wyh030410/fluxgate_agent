@@ -8,8 +8,10 @@ import { isProviderLocked } from "../utils/provider-lock";
 import { badRequest, created, notFound, now, success } from "../utils/response";
 import { logTaskError, logTaskProgress, logTaskSuccess, redactUrl } from "../utils/task-logger";
 import { toSnakeCase2 } from "../utils/transform";
+import { Hono } from "hono";
+import { eq } from "drizzle-orm";
 
-var app8 = new Hono2(), providerLockedWriteGuard = async (c10, next) => {
+var app8 = new Hono(), providerLockedWriteGuard = async (c10, next) => {
   let method = c10.req.method.toUpperCase();
   if (isProviderLocked() && method !== "GET" && method !== "OPTIONS" && method !== "HEAD")
     return c10.json({
@@ -260,7 +262,7 @@ app8.delete("/:id", async (c10) => {
   let id = Number(c10.req.param("id")), [existing] = await db.select().from(schema_exports.aiServiceConfigs).where(eq(schema_exports.aiServiceConfigs.id, id));
   return existing ? isPlatformConfig(existing) ? c10.json({ code: 403, message: "\u5E73\u53F0\u914D\u7F6E\u4E0D\u80FD\u5220\u9664", reason: "platform_config" }, 403) : (await db.delete(schema_exports.aiServiceConfigs).where(eq(schema_exports.aiServiceConfigs.id, id)), success(c10)) : success(c10);
 });
-var aiProviders = new Hono2();
+var aiProviders = new Hono();
 aiProviders.use("*", providerLockedWriteGuard);
 aiProviders.get("/", async (c10) => {
   let parsed = (await db.select().from(schema_exports.aiServiceProviders)).map((r) => ({

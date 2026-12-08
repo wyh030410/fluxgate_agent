@@ -12,6 +12,8 @@ import { now } from "../utils/response";
 import { measureVideoSeconds } from "../utils/video-duration";
 import { extractVideoLastFrame } from "../utils/video-frames";
 import { posterPathFor } from "../utils/video-poster";
+import { asc, eq } from "drizzle-orm";
+import { Agent } from "@mastra/core/agent";
 
 /* ---- */
 

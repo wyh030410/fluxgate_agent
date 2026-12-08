@@ -14,7 +14,8 @@ import { isWorkflowMessageParams } from "./quick-workflow";
 import { applyReasoningPlanToBody, buildReasoningConfigKey, getChatReasoningEffort, idleTimeoutMsForEffort, isConfigReasoningUnsupported, isOfficialOpenAIHost, mapReasoningEffortToProtocol, markConfigReasoningUnsupported, parseReasoningConfigMeta, shouldFallbackStripReasoning, stripReasoningFromBody } from "./reasoning-effort";
 import { isPlatformConfigSettings, isProviderLocked, parsePlatformClientKind } from "../utils/provider-lock";
 import { now } from "../utils/response";
-import { posterPathFor, video_poster_exports } from "../utils/video-poster";
+import { posterPathFor } from "../utils/video-poster";
+import { eq } from "drizzle-orm";
 
 /* ---- */
 
@@ -32,7 +33,7 @@ onTaskCompletion(async (sysTaskId, result2) => {
         let posterUrl = null;
         if (msg.kind === "video")
           try {
-            let { posterPathFor: posterPathFor2 } = await Promise.resolve().then(() => (init_video_poster(), video_poster_exports));
+            let { posterPathFor: posterPathFor2 } = await import("../utils/video-poster");
             posterUrl = posterPathFor2(result2.localPath);
           } catch {
           }
@@ -83,7 +84,7 @@ async function resumeQuickMessages() {
       let posterUrl = null;
       if (msg.kind === "video")
         try {
-          let { posterPathFor: posterPathFor2 } = await Promise.resolve().then(() => (init_video_poster(), video_poster_exports));
+          let { posterPathFor: posterPathFor2 } = await import("../utils/video-poster");
           posterUrl = posterPathFor2(task.localPath);
         } catch {
         }

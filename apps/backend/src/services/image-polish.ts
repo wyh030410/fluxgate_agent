@@ -5,6 +5,7 @@ import { getActiveConfig } from "./ai";
 import { getContentLanguage } from "./app-settings";
 import { runAgentStream } from "./live-stream";
 import { UNSUPPORTED_TEXT_REASONING_TASKS, getTextReasoningEffort, idleTimeoutMsForEffort } from "./reasoning-effort";
+import { Agent } from "@mastra/core/agent";
 
 var POLISH_PROMPT_ZH = `\u4F60\u662F\u4E13\u4E1A\u7684\u6587\u751F\u56FE\u63D0\u793A\u8BCD\u4F18\u5316\u5E08\u3002\u7528\u6237\u63D0\u4F9B\u4E00\u6BB5\u56FE\u7247\u63CF\u8FF0\uFF0C\u4F60\u9700\u8981\uFF1A
 1. \u4FDD\u7559\u7528\u6237\u7684\u4E3B\u4F53\u4E0E\u610F\u56FE\uFF0C\u4E0D\u5F15\u5165\u65B0\u60C5\u8282

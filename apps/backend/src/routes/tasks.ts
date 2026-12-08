@@ -12,10 +12,12 @@ import { isRealisticStyle } from "../services/style-realistic";
 import { safeTaskError } from "../services/video-download";
 import { badRequest, conflict, created, success } from "../utils/response";
 import { logTaskError, logTaskPayload, logTaskStart, logTaskSuccess } from "../utils/task-logger";
+import { Hono } from "hono";
+import { and, desc, eq } from "drizzle-orm";
 
 /* ---- */
 
-var app6 = new Hono2();
+var app6 = new Hono();
 app6.post("/:id/recover", async (c10) => {
   try {
     return await recoverVideoTask(Number(c10.req.param("id"))), success(c10, { id: Number(c10.req.param("id")) });

@@ -2,6 +2,10 @@
 // @ts-nocheck
 import { WorkbenchError } from "../../errors";
 
+
+function __export(target, all) {
+  for (const name in all) Object.defineProperty(target, name, { enumerable: true, get: all[name] });
+}
 var remote_diag_exports = {};
 __export(remote_diag_exports, {
   PROXY_VAR_NAMES: () => PROXY_VAR_NAMES,

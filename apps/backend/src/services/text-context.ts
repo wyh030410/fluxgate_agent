@@ -10,6 +10,7 @@ import { PHASE_LABELS, PlanningError, isPhaseKey } from "./episode-plan";
 import { countEffectiveChars, renderNumberedParagraphs, splitSourceParagraphs } from "./source-text";
 
 import { createHash as createHash7 } from "node:crypto";
+import { and, asc, eq, isNull } from "drizzle-orm";
 
 /* ---- */
 var TextPipelineError = class extends PlanningError {

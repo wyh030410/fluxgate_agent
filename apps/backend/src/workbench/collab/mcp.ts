@@ -8,6 +8,7 @@ import { DEFAULT_COLLAB_RUNTIME_CONFIG, clampMaxParallelWorkers } from "../contr
 import { EFFORT_LEVELS } from "../contracts/permissions";
 import { toErrorBody } from "../errors";
 import { updateSdkMcpToolDescription } from "../orchestrator/mcp";
+import { z } from "zod";
 
 function consultCollaboratorToolDescription(roster) {
   return [
@@ -83,14 +84,14 @@ function buildCollabSdkMcpServer(sdk, collab, caller, opts = {}) {
         "consult_collaborator",
         consultCollaboratorToolDescription(roster),
         {
-          question: external_exports.string().optional().describe("Specific question for the collaborator."),
-          background: external_exports.string().optional().describe("Objective factual background (do NOT include your own draft proposal)."),
-          collaborator: external_exports.string().optional().describe('Configured collaborator member ID (e.g. "collaborator-1"); required when more than one collaborator is configured.'),
-          model: external_exports.string().optional().describe("Optional: the model of a configured collaborator (models outside the configuration are refused)."),
-          effort: external_exports.string().optional().describe("Ignored for collaborators: they always run at the highest effort of their model."),
-          round: external_exports.number().optional().describe("Discussion round number (1 or 2)."),
-          topic: external_exports.string().optional().describe("Short discussion topic title."),
-          new_thread: external_exports.boolean().optional().describe("Start a new discussion in a fresh collaborator session (default false: continue the existing conversation with this collaborator).")
+          question: z.string().optional().describe("Specific question for the collaborator."),
+          background: z.string().optional().describe("Objective factual background (do NOT include your own draft proposal)."),
+          collaborator: z.string().optional().describe('Configured collaborator member ID (e.g. "collaborator-1"); required when more than one collaborator is configured.'),
+          model: z.string().optional().describe("Optional: the model of a configured collaborator (models outside the configuration are refused)."),
+          effort: z.string().optional().describe("Ignored for collaborators: they always run at the highest effort of their model."),
+          round: z.number().optional().describe("Discussion round number (1 or 2)."),
+          topic: z.string().optional().describe("Short discussion topic title."),
+          new_thread: z.boolean().optional().describe("Start a new discussion in a fresh collaborator session (default false: continue the existing conversation with this collaborator).")
         },
         async (args, extra) => {
           let toolUseId = typeof extra?.toolUseId == "string" ? extra.toolUseId : null;
@@ -101,18 +102,18 @@ function buildCollabSdkMcpServer(sdk, collab, caller, opts = {}) {
         "dispatch_worker",
         dispatchWorkerToolDescription(roster),
         {
-          title: external_exports.string().optional().describe("Short task title."),
-          task: external_exports.string().optional().describe("Self-contained task specification with clear boundaries."),
-          files: external_exports.array(external_exports.string()).optional().describe("Target file paths or module directories."),
-          acceptance: external_exports.string().optional().describe("Acceptance criteria and verification commands."),
-          worker: external_exports.string().optional().describe('Configured worker member ID (e.g. "worker-1"); required when more than one worker is configured.'),
-          model: external_exports.string().optional().describe("Optional: the model of a configured worker (models outside the configuration are refused)."),
-          effort: external_exports.string().optional().describe("Thinking effort: low | medium | high | xhigh | max."),
-          kind: external_exports.string().optional().describe('"work" (default) or "review".'),
-          review_round: external_exports.number().optional().describe('Review round number (1 or 2) when kind is "review".'),
-          target_call_id: external_exports.string().optional().describe("Call ID of the worker output being reviewed."),
-          wait: external_exports.boolean().optional().describe("Whether to wait synchronously for worker completion."),
-          task_id: external_exports.string().optional().describe("taskId of an earlier dispatch to add to or rework: continues the same worker session and worktree. Omit for an independent task.")
+          title: z.string().optional().describe("Short task title."),
+          task: z.string().optional().describe("Self-contained task specification with clear boundaries."),
+          files: z.array(z.string()).optional().describe("Target file paths or module directories."),
+          acceptance: z.string().optional().describe("Acceptance criteria and verification commands."),
+          worker: z.string().optional().describe('Configured worker member ID (e.g. "worker-1"); required when more than one worker is configured.'),
+          model: z.string().optional().describe("Optional: the model of a configured worker (models outside the configuration are refused)."),
+          effort: z.string().optional().describe("Thinking effort: low | medium | high | xhigh | max."),
+          kind: z.string().optional().describe('"work" (default) or "review".'),
+          review_round: z.number().optional().describe('Review round number (1 or 2) when kind is "review".'),
+          target_call_id: z.string().optional().describe("Call ID of the worker output being reviewed."),
+          wait: z.boolean().optional().describe("Whether to wait synchronously for worker completion."),
+          task_id: z.string().optional().describe("taskId of an earlier dispatch to add to or rework: continues the same worker session and worktree. Omit for an independent task.")
         },
         async (args, extra) => {
           let toolUseId = typeof extra?.toolUseId == "string" ? extra.toolUseId : null;
@@ -123,10 +124,10 @@ function buildCollabSdkMcpServer(sdk, collab, caller, opts = {}) {
         "grant_role_permission",
         "Request or grant higher permissions for a collaborator or worker (`read_only`, `edit_worktree`, `edit_and_command`, `follow_leader`). Auto-approves at or below the session ceiling; prompts the user above the ceiling.",
         {
-          target: external_exports.string().optional().describe('Target member ID (e.g. "collaborator-1", "worker-1") or role ("collaborator", "worker").'),
-          permission: external_exports.string().optional().describe("Target permission: read_only | edit_worktree | edit_and_command | follow_leader."),
-          reason: external_exports.string().optional().describe("Concise explanation of why the elevated permission is needed."),
-          scope: external_exports.string().optional().describe('"session" (default) or "once".')
+          target: z.string().optional().describe('Target member ID (e.g. "collaborator-1", "worker-1") or role ("collaborator", "worker").'),
+          permission: z.string().optional().describe("Target permission: read_only | edit_worktree | edit_and_command | follow_leader."),
+          reason: z.string().optional().describe("Concise explanation of why the elevated permission is needed."),
+          scope: z.string().optional().describe('"session" (default) or "once".')
         },
         async (args, extra) => {
           let toolUseId = typeof extra?.toolUseId == "string" ? extra.toolUseId : null;
@@ -137,9 +138,9 @@ function buildCollabSdkMcpServer(sdk, collab, caller, opts = {}) {
         "report_decisions",
         "Output the mandatory structured decision checklist table after every collaborator discussion. Pending user decisions (`pending_user`) are automatically pinned to the top for user selection.",
         {
-          title: external_exports.string().optional().describe("Discussion report title."),
-          topic: external_exports.string().optional().describe("Discussion topic title (alias for title)."),
-          items: external_exports.array(external_exports.any()).optional().describe('Decision items: `{ id?, topic (or point), leader_view?, collaborator_view, conclusion?, status (or leader_decision): "agreed" | "adopted_collaborator" | "rejected" | "verified" | "pending_user", reason, option_a?, option_b? }`.')
+          title: z.string().optional().describe("Discussion report title."),
+          topic: z.string().optional().describe("Discussion topic title (alias for title)."),
+          items: z.array(z.any()).optional().describe('Decision items: `{ id?, topic (or point), leader_view?, collaborator_view, conclusion?, status (or leader_decision): "agreed" | "adopted_collaborator" | "rejected" | "verified" | "pending_user", reason, option_a?, option_b? }`.')
         },
         async (args, extra) => {
           let toolUseId = typeof extra?.toolUseId == "string" ? extra.toolUseId : null;
@@ -157,7 +158,7 @@ function safeRoster(collab, accountId, sessionId2) {
   }
 }
 function createCollabEngineBinding(collab, opts = {}) {
-  let sdk = null, load = opts.loadSdk ?? (() => Promise.resolve().then(() => (init_sdk(), sdk_exports))), activeServers = /* @__PURE__ */ new Map(), refresh = (entry2) => {
+  let sdk = null, load = opts.loadSdk ?? (() => import("@anthropic-ai/claude-agent-sdk")), activeServers = /* @__PURE__ */ new Map(), refresh = (entry2) => {
     let roster = safeRoster(collab, entry2.accountId, entry2.sessionId);
     updateSdkMcpToolDescription(entry2.server, "consult_collaborator", consultCollaboratorToolDescription(roster)), updateSdkMcpToolDescription(entry2.server, "dispatch_worker", dispatchWorkerToolDescription(roster));
   };

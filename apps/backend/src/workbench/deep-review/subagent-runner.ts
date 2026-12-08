@@ -33,7 +33,7 @@ function withSubagentReadBoundaryOptions(options4, hookOptions = {}) {
   let o = { ...options4 ?? {} }, cwd = typeof o.cwd == "string" && o.cwd ? o.cwd : null, dirs = Array.isArray(o.additionalDirectories) ? o.additionalDirectories.filter((d) => typeof d == "string" && !!d) : [], hook = createSubagentReadBoundaryHook(cwd ? { ...hookOptions, cwd, additionalDirectories: dirs } : null), existing = o.hooks?.PreToolUse ?? [];
   return o.hooks = { ...o.hooks ?? {}, PreToolUse: [{ hooks: [hook] }, ...existing] }, delete o.mcpServers, o;
 }
-function withSubagentReadBoundary(load = () => Promise.resolve().then(() => (init_sdk(), sdk_exports)), hookOptions = {}) {
+function withSubagentReadBoundary(load = () => import("@anthropic-ai/claude-agent-sdk"), hookOptions = {}) {
   return async () => {
     let real2 = await load();
     return { ...real2, query: (params) => real2.query({ ...params, options: withSubagentReadBoundaryOptions(params.options, hookOptions) }) };

@@ -5,7 +5,8 @@ import { DATA_ROOT } from "../utils/paths";
 import path17 from "node:path";
 import fs17 from "node:fs/promises";
 import crypto4 from "node:crypto";
-var app28 = new Hono2(), ALLOWED_WIDTHS = /* @__PURE__ */ new Set([160, 320, 480, 640, 960]), IMAGE_EXTS2 = /* @__PURE__ */ new Set([".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif", ".tiff", ".tif"]), STATIC_ROOT = path17.join(DATA_ROOT, "static"), CACHE_DIR2 = path17.join(DATA_ROOT, "cache", "thumbs"), inFlight2 = /* @__PURE__ */ new Map();
+import { Hono } from "hono";
+var app28 = new Hono(), ALLOWED_WIDTHS = /* @__PURE__ */ new Set([160, 320, 480, 640, 960]), IMAGE_EXTS2 = /* @__PURE__ */ new Set([".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif", ".tiff", ".tif"]), STATIC_ROOT = path17.join(DATA_ROOT, "static"), CACHE_DIR2 = path17.join(DATA_ROOT, "cache", "thumbs"), inFlight2 = /* @__PURE__ */ new Map();
 async function generateThumb(srcPath, w) {
   let stat3 = await fs17.stat(srcPath), hash2 = crypto4.createHash("sha1").update(`${srcPath}:${w}:${stat3.mtimeMs}:${stat3.size}`).digest("hex"), cacheFile = path17.join(CACHE_DIR2, `${hash2}.webp`);
   try {

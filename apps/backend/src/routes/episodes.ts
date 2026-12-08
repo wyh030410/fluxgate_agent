@@ -13,9 +13,11 @@ import { assertEpisodeNotInActiveJob } from "../services/text-jobs";
 import { episodeVideoPromptsChannelKey, getVideoPromptBatchStatus, startVideoPromptBatch } from "../services/video-prompts";
 import { badRequest, conflict, notFound, now, success } from "../utils/response";
 import { toSnakeCase2, toSnakeCaseArray } from "../utils/transform";
+import { Hono } from "hono";
+import { and, eq, isNull } from "drizzle-orm";
 
 /* ---- */
-var app2 = new Hono2();
+var app2 = new Hono();
 function episodeJobConflict(c10, episodeId) {
   try {
     return assertEpisodeNotInActiveJob(episodeId), null;

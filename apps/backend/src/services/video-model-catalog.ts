@@ -6,6 +6,7 @@ import { isLoggedIn } from "../integration/fluxgate";
 import { largestRemainder } from "./episode-plan";
 import { isPlatformConfigSettings, isProviderLocked } from "../utils/provider-lock";
 import { now } from "../utils/response";
+import { and, eq } from "drizzle-orm";
 
 var tr4 = (lang, zh2, en) => lang === "en" ? en : zh2;
 var VIDEO_MODEL_CATALOG = [

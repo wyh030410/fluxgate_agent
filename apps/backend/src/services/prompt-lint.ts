@@ -4,6 +4,7 @@ import { db } from "../db/index";
 import { schema_exports } from "../db/schema";
 import { getPipelineOptions } from "./pipeline-options";
 import { segments } from "../workbench/guards";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 
 var PROMPT_SOFT_LIMIT = { chars: 800, words: 500 }, NUM = String.raw`(\d+(?:\.\d+)?)`, DASH = String.raw`\s*[-–—~～至到]\s*`, SEC = String.raw`\s*(?:秒|s|sec|secs|seconds)?\s*`, SHOT_LINE = new RegExp(String.raw`^\s*[【\[]\s*(?:镜头|Shot)\s*(\d+)\s*[｜|]\s*` + NUM + DASH + NUM + SEC + String.raw`(?:[｜|][^】\]]*)?[】\]]`, "i"), TIME_LINE = new RegExp(String.raw`^\s*` + NUM + DASH + NUM + SEC + String.raw`[：:]`, "i"), HEADER_LINE = /^\s*(?:出场人物|出场|Cast|Characters)\s*[：:]/i, CONSTRAINT_LINE = /^\s*(?:【约束】|\[Constraints?\]|约束\s*[：:]|Constraints?\s*:)/i, SOUND_LINE = /^\s*(?:【声音】|\[Sound\]|声音\s*[：:]|Sound\s*:)/i, NEGATIVE_ZH = /不要|禁止|不能|避免|不得|切勿|严禁|请勿|不可以|不准/g, NEGATIVE_EN = /\b(?:don't|do not|never|avoid|must not|mustn't)\b/gi, QUOTE = /「([^」\n]*)」|“([^”\n]*)”|"([^"\n]*)"/g, SPEAKER_HINT = /[@#]|旁白|画外音|独白|内心|广播|电话|电视|收音机|众人|齐声|narrat|voice-over|\bV\.?O\b|\bO\.?S\b|radio|phone|\bTV\b|together/i, NAME_STOP = /[，。、；：,.;:!?！？（）()「」“”"'【】[\]｜|]/, CJK = /[㐀-鿿豈-﫿]/g;
 function cut2(s, max3) {

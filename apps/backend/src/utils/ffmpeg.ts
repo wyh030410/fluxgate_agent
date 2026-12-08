@@ -3,6 +3,7 @@
 import { spawn } from "child_process";
 import fs8 from "fs";
 import { createRequire as createRequire3 } from "module";
+import * as fluent_ffmpeg_module from "fluent-ffmpeg";
 function resolveStatic(moduleName) {
   try {
     let mod = req(moduleName);
@@ -34,7 +35,7 @@ async function checkFfmpegSuite() {
 }
 let import_fluent_ffmpeg, req, ffmpegPath, ffprobePath, okCache, warned;
 
-    import_fluent_ffmpeg = __toESM(require_fluent_ffmpeg2(), 1), req = createRequire3(import.meta.url);
+    import_fluent_ffmpeg = fluent_ffmpeg_module, req = createRequire3(import.meta.url);
     ffmpegPath = process.env.FFMPEG_BIN || resolveStatic("ffmpeg-static"), ffprobePath = process.env.FFPROBE_BIN || resolveStatic("ffprobe-static");
     ffmpegPath && import_fluent_ffmpeg.default.setFfmpegPath(ffmpegPath);
     ffprobePath && import_fluent_ffmpeg.default.setFfprobePath(ffprobePath);

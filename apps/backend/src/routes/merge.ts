@@ -7,10 +7,12 @@ import { mergeEpisodeVideos } from "../services/ffmpeg-merge";
 import { badRequest, conflict, success } from "../utils/response";
 import { logTaskError, logTaskStart, logTaskSuccess } from "../utils/task-logger";
 import { toSnakeCase2 } from "../utils/transform";
+import { Hono } from "hono";
+import { and, eq, isNull } from "drizzle-orm";
 
 /* ---- */
 
-var app12 = new Hono2();
+var app12 = new Hono();
 app12.post("/episodes/:id/merge", async (c10) => {
   let episodeId = Number(c10.req.param("id")), ep2;
   try {

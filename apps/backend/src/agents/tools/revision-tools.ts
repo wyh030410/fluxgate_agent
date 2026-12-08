@@ -4,17 +4,18 @@ import { createTool } from "@mastra/core/tools";
 import { getAgentLanguage, getDramaId, notifyToolSaved, setRCValue } from "../context";
 import { storyBibleSchema } from "../../services/episode-plan";
 import { checkGlobalRevision } from "../../services/global-revision";
+import { z } from "zod";
 
 /* ---- */
 var saveGlobalRevision = createTool({
   id: "save_global_revision",
   description: "Submit the whole-drama revision once: bible_patch (top-level story bible fields to replace, or null) and affected_episodes (unlocked episodes that must change, each with reason and a concrete rewrite instruction in change). Locked episodes are reference only and are rejected. Nothing is written until the user confirms.",
-  inputSchema: external_exports.object({
+  inputSchema: z.object({
     bible_patch: storyBibleSchema.partial().nullable().optional().describe("Story bible fields to replace as a whole (logline / world / tone / characters / threads / episode_outline); omit unchanged fields; null when the bible needs no change. characters and episode_outline must be complete arrays when given."),
-    affected_episodes: external_exports.array(external_exports.object({
-      episode_id: external_exports.number().int().describe("episode_id from the unlocked episode list"),
-      reason: external_exports.string().describe("Why this episode is affected (one sentence)"),
-      change: external_exports.string().describe("Concrete instruction for the script rewrite of this episode (1\u20133 sentences)")
+    affected_episodes: z.array(z.object({
+      episode_id: z.number().int().describe("episode_id from the unlocked episode list"),
+      reason: z.string().describe("Why this episode is affected (one sentence)"),
+      change: z.string().describe("Concrete instruction for the script rewrite of this episode (1\u20133 sentences)")
     })).describe("Only episodes that really need changes; [] when none")
   }),
   execute: async (input2, context2) => {

@@ -7,6 +7,7 @@ import { enqueueQuickMediaJobs, resolveMediaAbsPath, resolveQuickMediaParams } f
 import { resolveImageCapabilities } from "../utils/media-capabilities";
 import { now } from "../utils/response";
 import { sessionId } from "../workbench/orchestrator/mcp";
+import { and, eq, isNull } from "drizzle-orm";
 
 var QUICK_WORKFLOW_KINDS = ["ecom", "outfit"];
 function isQuickWorkflowKind(v10) {

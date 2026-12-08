@@ -8,6 +8,8 @@ import { characters, props, scenes, schema_exports } from "../../db/schema";
 import { getExclusionList, normalizeForExclusion } from "../../services/asset-trash";
 import { now } from "../../utils/response";
 import { logTaskProgress, logTaskSuccess } from "../../utils/task-logger";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
 
 async function linkCharToEpisode(episodeId, characterId) {
   let ts2 = now();
@@ -38,7 +40,7 @@ function requireIds(context2) {
 var readScriptForExtraction = createTool({
   id: "read_script_for_extraction",
   description: "Read the formatted screenplay for character/scene extraction.",
-  inputSchema: external_exports.object({}),
+  inputSchema: z.object({}),
   execute: async (_input, context2) => {
     let ids2 = requireIds(context2);
     if ("error" in ids2) return ids2;
@@ -50,7 +52,7 @@ var readScriptForExtraction = createTool({
 }), readExistingCharacters = createTool({
   id: "read_existing_characters",
   description: "Read all characters already existing in this drama project (for deduplication).",
-  inputSchema: external_exports.object({}),
+  inputSchema: z.object({}),
   execute: async (_input, context2) => {
     let ids2 = requireIds(context2);
     if ("error" in ids2) return ids2;
@@ -77,7 +79,7 @@ var readScriptForExtraction = createTool({
 }), readExistingScenes = createTool({
   id: "read_existing_scenes",
   description: "Read all scenes already existing in this drama project (for deduplication).",
-  inputSchema: external_exports.object({}),
+  inputSchema: z.object({}),
   execute: async (_input, context2) => {
     let ids2 = requireIds(context2);
     if ("error" in ids2) return ids2;
@@ -104,13 +106,13 @@ var readScriptForExtraction = createTool({
 }), saveDedupCharacters = createTool({
   id: "save_dedup_characters",
   description: "Save extracted characters with deduplication. Existing characters (same name) are merged/updated; new ones are created. All are linked to the current episode.",
-  inputSchema: external_exports.object({
-    characters: external_exports.array(external_exports.object({
-      name: external_exports.string(),
-      role: external_exports.string().optional(),
-      description: external_exports.string().optional(),
-      appearance: external_exports.string().optional(),
-      styling: external_exports.string().optional()
+  inputSchema: z.object({
+    characters: z.array(z.object({
+      name: z.string(),
+      role: z.string().optional(),
+      description: z.string().optional(),
+      appearance: z.string().optional(),
+      styling: z.string().optional()
     }))
   }),
   execute: async ({ characters: characters2 }, context2) => {
@@ -160,13 +162,13 @@ var readScriptForExtraction = createTool({
 }), saveDedupScenes = createTool({
   id: "save_dedup_scenes",
   description: "Save extracted scenes with deduplication. Existing scenes (same location+time) are reused; new ones are created. All are linked to the current episode.",
-  inputSchema: external_exports.object({
-    scenes: external_exports.array(external_exports.object({
-      location: external_exports.string(),
-      time: external_exports.string().optional(),
-      prompt: external_exports.string().optional(),
-      description: external_exports.string().optional(),
-      lighting: external_exports.string().optional()
+  inputSchema: z.object({
+    scenes: z.array(z.object({
+      location: z.string(),
+      time: z.string().optional(),
+      prompt: z.string().optional(),
+      description: z.string().optional(),
+      lighting: z.string().optional()
     }))
   }),
   execute: async ({ scenes: scenes2 }, context2) => {
@@ -213,7 +215,7 @@ var readScriptForExtraction = createTool({
 }), readExistingProps = createTool({
   id: "read_existing_props",
   description: "Read all props already existing in this drama project (for deduplication).",
-  inputSchema: external_exports.object({}),
+  inputSchema: z.object({}),
   execute: async (_input, context2) => {
     let ids2 = requireIds(context2);
     if ("error" in ids2) return ids2;
@@ -239,13 +241,13 @@ var readScriptForExtraction = createTool({
 }), saveDedupProps = createTool({
   id: "save_dedup_props",
   description: "Save the props of the current episode with deduplication. Existing props (same name) are merged/updated; new ones are created. All are linked to the current episode together with their importance in this episode (5 core: drives the main plot; 4 key; 3 important; 2 ordinary; 1 background) and a one-sentence importance_reason.",
-  inputSchema: external_exports.object({
-    props: external_exports.array(external_exports.object({
-      name: external_exports.string(),
-      type: external_exports.string().optional(),
-      description: external_exports.string().optional(),
-      importance: external_exports.number().describe("Importance of this prop in the current episode, integer 1\u20135 (5 core, 4 key, 3 important, 2 ordinary, 1 background)"),
-      importance_reason: external_exports.string().describe("One sentence explaining the importance in this episode")
+  inputSchema: z.object({
+    props: z.array(z.object({
+      name: z.string(),
+      type: z.string().optional(),
+      description: z.string().optional(),
+      importance: z.number().describe("Importance of this prop in the current episode, integer 1\u20135 (5 core, 4 key, 3 important, 2 ordinary, 1 background)"),
+      importance_reason: z.string().describe("One sentence explaining the importance in this episode")
     }))
   }),
   execute: async ({ props: props2 }, context2) => {

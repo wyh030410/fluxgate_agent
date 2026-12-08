@@ -17,6 +17,7 @@ import { logTaskError, logTaskPayload, logTaskProgress, logTaskStart, logTaskSuc
 import { extractVideoPoster } from "../utils/video-poster";
 
 import fs10 from "node:fs";
+import { and, desc, eq, gt } from "drizzle-orm";
 
 /* ---- */
 

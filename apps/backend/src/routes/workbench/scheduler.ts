@@ -1,12 +1,13 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { ScheduleConfigError } from "../../workbench/scheduler/validate";
+import { Hono } from "hono";
 
 function errorBody2(e10) {
   return e10 instanceof ScheduleConfigError ? { ok: !1, error: { message: e10.message, code: e10.code } } : { ok: !1, error: { message: String(e10) } };
 }
 function schedulerRoutes(deps) {
-  let app36 = new Hono2();
+  let app36 = new Hono();
   return app36.get("/", (c10) => {
     try {
       let data = deps.scheduler().listSchedules(deps.accountId());

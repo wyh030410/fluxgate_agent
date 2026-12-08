@@ -8,6 +8,7 @@ import { LocalWorkspace } from "../../workbench/workspace/local";
 
 import { createHash as createHash34 } from "node:crypto";
 import path105 from "node:path";
+import { Hono } from "hono";
 
 /* ---- */
 
@@ -49,7 +50,7 @@ function createSessionFileResolver(opts) {
   };
 }
 function filesRoutes(deps) {
-  let app36 = new Hono2();
+  let app36 = new Hono();
   async function scope(sessionId2, projectId) {
     if (typeof sessionId2 != "string" || !sessionId2 || sessionId2.length > ID_MAX) throw new WorkbenchError("INVALID_COMMAND", "sessionId is required");
     let resolved = await deps.sessionFiles(deps.accountId(), sessionId2);

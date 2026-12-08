@@ -6,6 +6,7 @@ import { isEpisodeLocked } from "./episode-lock";
 import { checkStoryBible, getDrama } from "./episode-plan";
 import { TextPipelineError } from "./text-context";
 import { now } from "../utils/response";
+import { and, asc, eq, isNull } from "drizzle-orm";
 
 var REVISION_JOB_TYPE = "revision", BIBLE_PATCH_KEYS = ["logline", "world", "tone", "characters", "threads", "episode_outline"], tr5 = (lang, zh2, en) => lang === "en" ? en : zh2, MAX_REPORTED = 30;
 function liveEpisodes3(dramaId) {

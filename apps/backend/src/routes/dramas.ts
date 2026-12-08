@@ -8,9 +8,11 @@ import { mergePipelineOptions, normalizePipelineOptions } from "../services/pipe
 import { getDramaStageProgress } from "../services/stage-progress";
 import { badRequest, created, notFound, now, success } from "../utils/response";
 import { toSnakeCase2, toSnakeCaseArray } from "../utils/transform";
+import { Hono } from "hono";
+import { and, desc, eq, isNull } from "drizzle-orm";
 
 /* ---- */
-var app = new Hono2();
+var app = new Hono();
 app.get("/", async (c10) => {
   let page = Number(c10.req.query("page") || 1), pageSize = Number(c10.req.query("page_size") || 20), status2 = c10.req.query("status"), keyword = c10.req.query("keyword"), filtered = await db.select().from(schema_exports.dramas).where(isNull(schema_exports.dramas.deletedAt)).orderBy(desc(schema_exports.dramas.updatedAt));
   status2 && (filtered = filtered.filter((d) => d.status === status2)), keyword && (filtered = filtered.filter((d) => d.title.includes(keyword)));

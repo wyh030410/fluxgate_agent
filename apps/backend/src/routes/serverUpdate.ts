@@ -2,10 +2,11 @@
 // @ts-nocheck
 import { checkServerUpdate, getServerUpdateState, triggerWatchtowerUpdate } from "../services/server-update";
 import { badRequest, success } from "../utils/response";
+import { Hono } from "hono";
 
 /* ---- */
 
-var app17 = new Hono2();
+var app17 = new Hono();
 app17.get("/state", (c10) => success(c10, getServerUpdateState()));
 app17.post("/check", async (c10) => success(c10, await checkServerUpdate()));
 app17.post("/apply", async (c10) => {

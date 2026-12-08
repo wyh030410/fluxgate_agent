@@ -10,8 +10,9 @@ import { assertEpisodeNotInActiveJob, assertPlanningAllowed, runExclusivePlannin
 import { badRequest, success } from "../utils/response";
 import { logTaskError, logTaskPayload, logTaskStart } from "../utils/task-logger";
 import { status } from "../workbench/computer-use/system";
+import { Hono } from "hono";
 
-var app11 = new Hono2(), toInt = (v10) => {
+var app11 = new Hono(), toInt = (v10) => {
   let n = Number(v10);
   return Number.isInteger(n) && n > 0 ? n : void 0;
 }, optText = (v10) => typeof v10 == "string" && v10.trim() ? v10 : void 0;

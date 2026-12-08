@@ -7,6 +7,7 @@ import { TextPipelineError } from "./text-context";
 import { now } from "../utils/response";
 
 import { createHash as createHash8 } from "node:crypto";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 var REVIEW_KINDS = ["logic", "reaction", "hook", "clarity", "hard_to_shoot"], REVIEW_SEVERITIES = ["major", "minor"], REVIEW_VERDICTS = ["pass", "revise"], MAX_REVIEW_ISSUES = 20, MAX_TEXT = 600, MAX_SCENE = 24, INSTRUCTION_ITEM_CHARS = 300, tr6 = (lang, zh2, en) => lang === "en" ? en : zh2;
 function reviewScriptHash(script) {
   return createHash8("sha256").update(script || "", "utf8").digest("hex");

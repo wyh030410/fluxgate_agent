@@ -5,6 +5,7 @@ import { schema_exports } from "../../db/schema";
 import { now } from "../../utils/response";
 
 import { randomUUID as randomUUID8 } from "node:crypto";
+import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
 var CopilotError = class extends Error {
   constructor(message, status2 = 400, reason = "INVALID_REQUEST") {
     super(message);

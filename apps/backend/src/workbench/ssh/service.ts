@@ -10,7 +10,7 @@ import { ConnectAttempt } from "./connect-flow";
 import { SshFailure, isSshFailure } from "./errors";
 import { FOLDER_RESTRICTED_HINT, normalizeFolderAllowlist, remoteFolderVerdict } from "./folder-policy";
 import { removeKnownHostLine } from "./known-hosts";
-import { REMOTE_DIAG_COMMAND, parseRemoteProxyVars, remoteProxyDiagScript, remote_diag_exports } from "./network/remote-diag";
+import { REMOTE_DIAG_COMMAND, parseRemoteProxyVars, remoteProxyDiagScript } from "./network/remote-diag";
 import { REMOTE_HOST_COMMAND, SshRunner } from "./runner";
 import { execSshG } from "./ssh-config";
 import { SshStore } from "./store";
@@ -129,7 +129,7 @@ function createSshService(opts) {
     async diagnoseRemoteProxy(accountId, connectionId) {
       let transport = [...attempts.values()].find((x2) => x2.accountId === accountId && x2.attempt.state.connectionId === connectionId && x2.attempt.state.phase === "ready")?.attempt.activeTransport;
       if (!transport) throw new WorkbenchError("SESSION_BUSY", "connect to the machine first", { hint: "ssh_not_ready" });
-      let { REMOTE_DIAG_COMMAND: REMOTE_DIAG_COMMAND2, remoteProxyDiagScript: remoteProxyDiagScript2, parseRemoteProxyVars: parseRemoteProxyVars2 } = await Promise.resolve().then(() => (init_remote_diag(), remote_diag_exports)), result2 = await transport.exec(REMOTE_DIAG_COMMAND2, { stdin: remoteProxyDiagScript2(), timeoutMs: 1e4, phase: "command" });
+      let { REMOTE_DIAG_COMMAND: REMOTE_DIAG_COMMAND2, remoteProxyDiagScript: remoteProxyDiagScript2, parseRemoteProxyVars: parseRemoteProxyVars2 } = await import("./network/remote-diag"), result2 = await transport.exec(REMOTE_DIAG_COMMAND2, { stdin: remoteProxyDiagScript2(), timeoutMs: 1e4, phase: "command" });
       if (result2.exitCode !== 0) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "remote proxy diagnosis failed");
       return parseRemoteProxyVars2(result2.stdout);
     },

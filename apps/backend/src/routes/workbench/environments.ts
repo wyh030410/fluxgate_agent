@@ -1,9 +1,10 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { WorkbenchError } from "../../workbench/errors";
+import { Hono } from "hono";
 
 function environmentsRoutes(deps) {
-  let app36 = new Hono2(), service2 = () => typeof deps.environments == "function" ? deps.environments() : deps.environments;
+  let app36 = new Hono(), service2 = () => typeof deps.environments == "function" ? deps.environments() : deps.environments;
   return app36.use("*", async (c10, next) => {
     c10.header("Cache-Control", "no-store"), await next();
   }), app36.onError((err, c10) => err instanceof WorkbenchError ? c10.json({ ok: !1, error: err.toBody() }, err.http) : err instanceof SyntaxError ? c10.json({ ok: !1, error: { hint: "invalid_environment" } }, 400) : c10.json({ ok: !1, error: { hint: "environment_failed" } }, 500)), app36.get("/", (c10) => c10.json({ ok: !0, data: service2().list(deps.accountId()) })), app36.get("/sources", (c10) => c10.json({ ok: !0, data: service2().session(deps.accountId(), c10.req.query("id")).sources })), app36.get("/sessions/:sessionId/sources", (c10) => {

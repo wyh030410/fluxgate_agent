@@ -2,8 +2,9 @@
 // @ts-nocheck
 import { refreshSkillWorkspaces, skillsManagerWorkspace } from "../agents/skills";
 import { badRequest, success } from "../utils/response";
+import { Hono } from "hono";
 
-var app13 = new Hono2(), fsm3 = () => skillsManagerWorkspace.filesystem, LANGS2 = ["zh", "en"], normalizeLang2 = (v10) => v10 && LANGS2.includes(v10) ? v10 : "zh", skillFile = (id, lang) => `skills/${id}/SKILL${lang && lang !== "zh" ? `.${lang}` : ""}.md`, SKILL_ID_SEGMENT = /^[a-z0-9-]+$/;
+var app13 = new Hono(), fsm3 = () => skillsManagerWorkspace.filesystem, LANGS2 = ["zh", "en"], normalizeLang2 = (v10) => v10 && LANGS2.includes(v10) ? v10 : "zh", skillFile = (id, lang) => `skills/${id}/SKILL${lang && lang !== "zh" ? `.${lang}` : ""}.md`, SKILL_ID_SEGMENT = /^[a-z0-9-]+$/;
 app13.get("/", async (c10) => {
   let lang = normalizeLang2(c10.req.query("lang")), metas = await skillsManagerWorkspace.skills?.list() || [], out2 = [];
   for (let meta3 of metas) {

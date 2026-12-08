@@ -6,6 +6,7 @@ import { schema_exports } from "../db/schema";
 import { mastra } from "../mastra/index";
 import { runAgentStream } from "./live-stream";
 import { logTaskError, logTaskProgress } from "../utils/task-logger";
+import { eq } from "drizzle-orm";
 
 async function runPromptAgent(episodeId, dramaId, message, opts) {
   let agent = mastra.getAgent("prompt_generator");

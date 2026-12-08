@@ -3,9 +3,10 @@
 import { review_default } from "./review";
 import { risk_default } from "./risk";
 import { video_default } from "./video";
+import { Hono } from "hono";
 
 /* ---- */
-var app32 = new Hono2();
+var app32 = new Hono();
 app32.route("/", video_default);
 app32.route("/", review_default);
 app32.route("/", risk_default);

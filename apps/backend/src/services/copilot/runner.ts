@@ -13,6 +13,7 @@ import { logTaskWarn } from "../../utils/task-logger";
 
 import { EventEmitter as EventEmitter5 } from "node:events";
 import { randomUUID as randomUUID10 } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
 var MAX_STEPS = 8, MAX_TOOL_ERRORS = 2, MAX_MESSAGE_CHARS = 8e3, MAX_QUOTE_CHARS = 1500, TURN_TIMEOUT_MS = 600 * 1e3, PERSIST_INTERVAL_MS = 400, runs = /* @__PURE__ */ new Map(), copilotEvents = new EventEmitter5();
 copilotEvents.setMaxListeners(0);
 var emit = (threadId, payload) => copilotEvents.emit(`thread:${threadId}`, payload);

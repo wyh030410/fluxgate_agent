@@ -11,7 +11,7 @@ import { assertProposalConfirmable, buildDeepLinkProposal } from "./deeplink";
 import { WINDOWS_WRAPPER_CMD_EXAMPLE, buildMachineCostWarning, buildWindowsWrapperCmd, executeHostCommandProcess, parseHostCommand, parseHostCommandOutput } from "./host-commands";
 import { initSshProvisionSchema } from "./schema";
 import { evaluateTeamProvision } from "./team-config";
-import { execSshG, ssh_config_exports } from "../ssh-config";
+import { execSshG } from "../ssh-config";
 import { sshChildEnv } from "../transport";
 
 import fs83 from "node:fs";
@@ -127,7 +127,7 @@ function createSshProvisionService(opts) {
     try {
       let diag = await opts.ssh.clientDiagnostics();
       if (!diag.chosen) return null;
-      let { execSshG: execSshG2 } = await Promise.resolve().then(() => (init_ssh_config(), ssh_config_exports));
+      let { execSshG: execSshG2 } = await import("../ssh-config");
       return execSshG2(diag.chosen.path, sshChildEnv(process.env));
     } catch {
       return null;

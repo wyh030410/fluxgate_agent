@@ -3,10 +3,11 @@
 import { errorResponse } from "./deps";
 import { WorkbenchError } from "../../workbench/errors";
 import { fieldErrorsOf } from "../../workbench/extensions/mcp/manager";
+import { Hono } from "hono";
 
 var COMMAND_CACHE_MAX = 500;
 function mcpRoutes(deps) {
-  let app36 = new Hono2(), done = /* @__PURE__ */ new Map(), fail12 = (c10, err) => {
+  let app36 = new Hono(), done = /* @__PURE__ */ new Map(), fail12 = (c10, err) => {
     let fields = fieldErrorsOf(err);
     return fields && err instanceof WorkbenchError ? c10.json({ ok: !1, error: err.toBody(), fields }, err.http) : errorResponse(c10, err);
   }, account2 = () => {

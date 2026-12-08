@@ -5,6 +5,8 @@ import * as import_node_fs4 from "node:fs";
 import * as import_promises4 from "node:fs/promises";
 import * as import_node_path6 from "node:path";
 import * as import_node_crypto6 from "node:crypto";
+import { snapshotHelperLaunch } from "../../backend/src/workbench/runners/process-snapshot";
+import { resolveWindowsKnownFolder } from "../../backend/src/workbench/known-folders";
 /* ---- */
 var READY_FILE = "runtime-ready.json";
 var MANIFEST_VERSION = 2;

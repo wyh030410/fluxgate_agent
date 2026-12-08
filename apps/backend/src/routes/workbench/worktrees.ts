@@ -3,13 +3,14 @@
 import { errorResponse } from "./deps";
 import { UUID_RE } from "../../workbench/contracts/common";
 import { WorkbenchError } from "../../workbench/errors";
+import { Hono } from "hono";
 
 function uuidParam2(value, name40) {
   if (!value || !UUID_RE.test(value)) throw new WorkbenchError("INVALID_COMMAND", `${name40} must be a uuid`);
   return value;
 }
 function worktreeRoutes(deps) {
-  let app36 = new Hono2(), projectRoot2 = (accountId, projectId) => deps.service().getProject(accountId, uuidParam2(projectId, "projectId")).rootPath, session = (accountId, sessionId2) => deps.service().getSession(accountId, uuidParam2(sessionId2, "sessionId"));
+  let app36 = new Hono(), projectRoot2 = (accountId, projectId) => deps.service().getProject(accountId, uuidParam2(projectId, "projectId")).rootPath, session = (accountId, sessionId2) => deps.service().getSession(accountId, uuidParam2(sessionId2, "sessionId"));
   return app36.get("/worktrees/probe", async (ctx) => {
     try {
       let accountId = deps.accountId();
