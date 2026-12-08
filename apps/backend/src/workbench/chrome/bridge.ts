@@ -35,7 +35,7 @@ function failureText(code) {
     case "browser_unpaired":
       return "this browser was unpaired from the workbench";
     case "origin_changed":
-      return "this tab left the site it was handed over for; ask the user to hand it over again in the Trans extension";
+      return "this tab left the site it was handed over for; ask the user to hand it over again in the Fluxgate extension";
     default:
       return code;
   }

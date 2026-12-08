@@ -24,7 +24,7 @@ let DATA_HANDLING_VERSION, COMMON_ITEMS, MODE_ITEMS, ackKey;
       {
         id: "runs_locally",
         zh: "\u5DE5\u4F5C\u53F0\u5728\u8FD9\u53F0\u7535\u8111\u4E0A\u8FD0\u884C Claude Code\uFF1A\u8BFB\u5199\u6587\u4EF6\u3001\u6267\u884C\u547D\u4EE4\u90FD\u5728\u672C\u673A\u5B8C\u6210\uFF0CTrans \u670D\u52A1\u5668\u4E0D\u8FD0\u884C\u4F60\u7684\u4EE3\u7801\u3001\u4E0D\u4FDD\u5B58\u4F60\u7684\u9879\u76EE\u6587\u4EF6\u3002",
-        en: "The workbench runs Claude Code on this computer: files are read and written and commands run locally. Trans servers do not run your code or keep your project files."
+        en: "The workbench runs Claude Code on this computer: files are read and written and commands run locally. Fluxgate servers do not run your code or keep your project files."
       },
       {
         id: "sent_to_model",
@@ -44,14 +44,14 @@ let DATA_HANDLING_VERSION, COMMON_ITEMS, MODE_ITEMS, ackKey;
     ], MODE_ITEMS = {
       fluxgate: {
         host: FLUXGATE_SITE_HOST,
-        operatorZh: "Trans \u5E73\u53F0\u7F51\u5173",
-        operatorEn: "Trans platform gateway",
+        operatorZh: "Fluxgate \u5E73\u53F0\u7F51\u5173",
+        operatorEn: "Fluxgate platform gateway",
         items: [
           {
             id: "fluxgate_gateway",
             // Retention wording beyond "usage for billing" needs the owner's confirmation (report: open issues).
-            zh: `\u6A21\u578B\u8BF7\u6C42\u53EA\u53D1\u5F80 ${FLUXGATE_SITE_HOST}\uFF0C\u7531 Trans \u7F51\u5173\u8F6C\u53D1\u7ED9\u4E0A\u6E38\u6A21\u578B\u670D\u52A1\u5546\uFF08Claude \u6216 GPT \u7B49\uFF09\uFF0C\u6309\u5E73\u53F0\u4EF7\u683C\u8BA1\u8D39\uFF1B\u7F51\u5173\u8BB0\u5F55\u7528\u91CF\u4FE1\u606F\uFF08\u65F6\u95F4\u3001\u6A21\u578B\u3001token \u6570\uFF09\u7528\u4E8E\u8BA1\u8D39\u3002`,
-            en: `Model requests go only to ${FLUXGATE_SITE_HOST}; the Trans gateway forwards them to the upstream model provider (Claude, GPT, \u2026) and bills at platform prices. The gateway records usage (time, model, tokens) for billing.`
+            zh: `\u6A21\u578B\u8BF7\u6C42\u53EA\u53D1\u5F80 ${FLUXGATE_SITE_HOST}\uFF0C\u7531 Fluxgate \u7F51\u5173\u8F6C\u53D1\u7ED9\u4E0A\u6E38\u6A21\u578B\u670D\u52A1\u5546\uFF08Claude \u6216 GPT \u7B49\uFF09\uFF0C\u6309\u5E73\u53F0\u4EF7\u683C\u8BA1\u8D39\uFF1B\u7F51\u5173\u8BB0\u5F55\u7528\u91CF\u4FE1\u606F\uFF08\u65F6\u95F4\u3001\u6A21\u578B\u3001token \u6570\uFF09\u7528\u4E8E\u8BA1\u8D39\u3002`,
+            en: `Model requests go only to ${FLUXGATE_SITE_HOST}; the Fluxgate gateway forwards them to the upstream model provider (Claude, GPT, \u2026) and bills at platform prices. The gateway records usage (time, model, tokens) for billing.`
           },
           {
             id: "fluxgate_key",

@@ -134,7 +134,7 @@ function startFlush() {
 }
 var userDataDir = process.env.FLUXGATE_STUDIO_USER_DATA || path24.join(
   import_electron2.app.getPath("appData"),
-  import_electron2.app.isPackaged ? "FluxgateDramaStudio" : "FluxgateDramaStudio-Dev"
+  import_electron2.app.isPackaged ? "FluxgateAgent" : "FluxgateAgent-Dev"
 );
 try {
   fs18.mkdirSync(userDataDir, { recursive: true });
@@ -755,7 +755,7 @@ async function bootstrap() {
     if (import_electron2.app.isPackaged) backendBundle = path24.join(runtimeResourcesDir, "app.asar", "build", "backend.mjs");
     if (process.platform === "win32") {
       try {
-        machinePolicyFile = path24.win32.join(await resolveWindowsKnownFolder("programData"), "Trans", "workbench-policy.json");
+        machinePolicyFile = path24.win32.join(await resolveWindowsKnownFolder("programData"), "Fluxgate", "workbench-policy.json");
       } catch (err) {
         startupLog.write(`machine policy: known folder unavailable: ${err.message}`);
       }

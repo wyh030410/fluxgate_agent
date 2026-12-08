@@ -23,7 +23,7 @@ var TEXT = {
     source_changed: "\u8FC1\u79FB\u8FC7\u7A0B\u4E2D\u539F\u76EE\u5F55\u88AB\u6539\u52A8\uFF08{detail}\uFF09\uFF0C\u5DF2\u53D6\u6D88\u8FC1\u79FB\uFF0C\u539F\u6570\u636E\u672A\u6539\u52A8\u3002",
     switch_failed: "\u5207\u6362\u6570\u636E\u76EE\u5F55\u5931\u8D25\uFF1A{detail}\u3002\u5DF2\u56DE\u5230\u539F\u76EE\u5F55\u3002",
     restart_failed: "\u65B0\u6570\u636E\u76EE\u5F55\u4E0A\u540E\u53F0\u670D\u52A1\u6CA1\u80FD\u542F\u52A8\uFF08{detail}\uFF09\uFF0C\u5DF2\u56DE\u5230\u539F\u76EE\u5F55\uFF0C\u539F\u6570\u636E\u672A\u6539\u52A8\u3002",
-    not_a_data_dir: "\u8FD9\u4E2A\u6587\u4EF6\u5939\u4E0D\u662F Trans \u7684\u6570\u636E\u76EE\u5F55\uFF08\u7F3A\u5C11\u6807\u8BB0\u6216\u6570\u636E\u5E93\uFF09\u3002",
+    not_a_data_dir: "\u8FD9\u4E2A\u6587\u4EF6\u5939\u4E0D\u662F Fluxgate \u7684\u6570\u636E\u76EE\u5F55\uFF08\u7F3A\u5C11\u6807\u8BB0\u6216\u6570\u636E\u5E93\uFF09\u3002",
     verifying: "\u6B63\u5728\u6821\u9A8C {done} / {total}",
     problems: {
       not_absolute: "\u5FC5\u987B\u662F\u5B8C\u6574\u8DEF\u5F84",
@@ -49,7 +49,7 @@ var TEXT = {
     source_changed: "The old folder changed during the migration ({detail}). Migration cancelled; your data is unchanged.",
     switch_failed: "Switching the data folder failed: {detail}. The old folder is in use again.",
     restart_failed: "The background service did not start on the new folder ({detail}). The old folder is in use again; your data is unchanged.",
-    not_a_data_dir: "This folder is not a Trans data folder (marker or database missing).",
+    not_a_data_dir: "This folder is not a Fluxgate data folder (marker or database missing).",
     verifying: "Verifying {done} / {total}",
     problems: {
       not_absolute: "it must be a full path",
@@ -282,7 +282,7 @@ function markerRefusal(dir, o = {}) {
   }
   if (entries.length === 0) return null;
   if (entries.includes(SQLITE_FILE)) return null;
-  return "not empty and no Trans database";
+  return "not empty and no Fluxgate database";
 }
 function ensureDataMarker(dir, appVersion, o = {}) {
   try {

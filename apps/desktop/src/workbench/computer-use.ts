@@ -20,7 +20,7 @@ var COPY = {
     viewing: (app3) => `\u6B63\u5728\u67E5\u770B\u300C${app3}\u300D`,
     escHint: "\u6309 Esc \u505C\u6B62",
     stop: "\u505C\u6B62",
-    ask: (app3) => `\u5141\u8BB8 Trans \u64CD\u4F5C\u300C${app3}\u300D\u5417\uFF1F`,
+    ask: (app3) => `\u5141\u8BB8 Fluxgate \u64CD\u4F5C\u300C${app3}\u300D\u5417\uFF1F`,
     allow: "\u5141\u8BB8\u672C\u6B21\u4F1A\u8BDD",
     deny: "\u62D2\u7EDD",
     level: { view: "\u4EC5\u67E5\u770B", click: "\u4EC5\u70B9\u51FB\u548C\u6EDA\u52A8", full: "\u5B8C\u5168\u63A7\u5236" },
@@ -31,7 +31,7 @@ var COPY = {
     viewing: (app3) => `Viewing ${app3}`,
     escHint: "Press Esc to stop",
     stop: "Stop",
-    ask: (app3) => `Allow Trans to control ${app3}?`,
+    ask: (app3) => `Allow Fluxgate to control ${app3}?`,
     allow: "Allow for this session",
     deny: "Deny",
     level: { view: "View only", click: "Click and scroll only", full: "Full control" },
@@ -212,7 +212,7 @@ function registerComputerUse(ctx) {
       skipTaskbar: true,
       alwaysOnTop: true,
       hasShadow: false,
-      title: "Trans",
+      title: "Fluxgate",
       webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false, webgl: false, spellcheck: false }
     });
     win.setAlwaysOnTop(true, "screen-saver");

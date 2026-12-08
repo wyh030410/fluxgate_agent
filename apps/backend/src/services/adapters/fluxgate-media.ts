@@ -69,7 +69,7 @@ function buildVideoRequestWithRoles(config2, record4, model, prompt, extra) {
   }
   return { body: { model, prompt, ...extra, image_urls: usable.map((i) => i.url), image_roles: roles }, multipart: !1 };
 }
-function mapTransError(status2, message) {
+function mapFluxgateError(status2, message) {
   return status2 === 402 ? `\u4F59\u989D\u4E0D\u8DB3\uFF1A${message || "\u8BF7\u5145\u503C\u540E\u7EE7\u7EED"}` : status2 === 429 ? "\u8BF7\u6C42\u8FC7\u591A\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5" : status2 === 503 ? "\u670D\u52A1\u6682\u505C\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5" : message || `\u670D\u52A1\u9519\u8BEF\uFF08${status2}\uFF09`;
 }
 function taskStatus(raw2) {
@@ -100,10 +100,10 @@ var FluxgateMediaImageAdapter = class {
   parseGenerateResponse(result2) {
     if (result2?.error) {
       let code = result2.error.code, msg = result2.error.message || String(result2.error);
-      throw new Error(mapTransError(0, msg));
+      throw new Error(mapFluxgateError(0, msg));
     }
     let id = result2?.id;
-    if (!id) throw new Error("Trans \u7F51\u5173\u672A\u8FD4\u56DE\u4EFB\u52A1 ID");
+    if (!id) throw new Error("Fluxgate \u7F51\u5173\u672A\u8FD4\u56DE\u4EFB\u52A1 ID");
     return { isAsync: !0, taskId: String(id) };
   }
   buildPollRequest(config2, taskId) {
@@ -117,12 +117,12 @@ var FluxgateMediaImageAdapter = class {
   parsePollResponse(result2) {
     if (result2?.error) {
       let status2 = result2.status || 0;
-      return { status: "failed", error: mapTransError(status2, result2.error.message || String(result2.error)) };
+      return { status: "failed", error: mapFluxgateError(status2, result2.error.message || String(result2.error)) };
     }
     let s = taskStatus(result2?.status || "");
     if (s === "completed") {
       let url2 = result2?.result?.url;
-      return url2 ? { status: "completed", imageUrl: url2 } : { status: "failed", error: "Trans \u4EFB\u52A1\u5B8C\u6210\u4F46\u672A\u8FD4\u56DE\u56FE\u7247 URL" };
+      return url2 ? { status: "completed", imageUrl: url2 } : { status: "failed", error: "Fluxgate \u4EFB\u52A1\u5B8C\u6210\u4F46\u672A\u8FD4\u56DE\u56FE\u7247 URL" };
     }
     return s === "failed" ? { status: "failed", error: result2?.error?.message || result2?.error_message || "\u4EFB\u52A1\u5931\u8D25" } : { status: s };
   }
@@ -163,10 +163,10 @@ var FluxgateMediaImageAdapter = class {
   parseGenerateResponse(result2) {
     if (result2?.error) {
       let msg = result2.error.message || String(result2.error);
-      throw new Error(mapTransError(0, msg));
+      throw new Error(mapFluxgateError(0, msg));
     }
     let id = result2?.id;
-    if (!id) throw new Error("Trans \u7F51\u5173\u672A\u8FD4\u56DE\u4EFB\u52A1 ID");
+    if (!id) throw new Error("Fluxgate \u7F51\u5173\u672A\u8FD4\u56DE\u4EFB\u52A1 ID");
     return { isAsync: !0, taskId: String(id) };
   }
   buildPollRequest(config2, taskId) {
@@ -180,12 +180,12 @@ var FluxgateMediaImageAdapter = class {
   parsePollResponse(result2) {
     if (result2?.error) {
       let status2 = result2.status || 0;
-      return { status: "failed", error: mapTransError(status2, result2.error.message || String(result2.error)) };
+      return { status: "failed", error: mapFluxgateError(status2, result2.error.message || String(result2.error)) };
     }
     let s = taskStatus(result2?.status || "");
     if (s === "completed") {
       let url2 = result2?.result?.url;
-      return url2 ? { status: "completed", videoUrl: url2 } : { status: "failed", error: "Trans \u4EFB\u52A1\u5B8C\u6210\u4F46\u672A\u8FD4\u56DE\u89C6\u9891 URL" };
+      return url2 ? { status: "completed", videoUrl: url2 } : { status: "failed", error: "Fluxgate \u4EFB\u52A1\u5B8C\u6210\u4F46\u672A\u8FD4\u56DE\u89C6\u9891 URL" };
     }
     return s === "failed" ? { status: "failed", error: result2?.error?.message || result2?.error_message || "\u4EFB\u52A1\u5931\u8D25" } : { status: s };
   }
@@ -194,4 +194,4 @@ var FluxgateMediaImageAdapter = class {
   }
 };
 
-export { STUDIO_PATH, FluxgateMediaImageAdapter, FluxgateMediaVideoAdapter, base2, buildVideoRequestWithRoles, buildWithImages2, mapTransError, parseDataUrl3, parseList2, taskStatus, fluxgateHeaders };
+export { STUDIO_PATH, FluxgateMediaImageAdapter, FluxgateMediaVideoAdapter, base2, buildVideoRequestWithRoles, buildWithImages2, mapFluxgateError, parseDataUrl3, parseList2, taskStatus, fluxgateHeaders };

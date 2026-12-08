@@ -101,7 +101,7 @@ let SettingsBehaviorsStore;
         this.db.prepare(`INSERT INTO workbench_settings_behaviors_folders (id, account_id, path_key, path, pinned_at, hidden_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(account_id, path_key) DO UPDATE SET path = excluded.path, pinned_at = excluded.pinned_at, hidden_at = excluded.hidden_at, updated_at = excluded.updated_at`).run(newUuid(), accountId, pathKey2, folderPath, pinnedAt, hiddenAt, now5);
       }
-      // Local -> Trans account migration (DECISIONS 19) needs nothing here: LocalAccountMigrator moves
+      // Local -> Fluxgate account migration (DECISIONS 19) needs nothing here: LocalAccountMigrator moves
       // every `workbench_*` table with an account_id column, these domain tables included.
     };
 

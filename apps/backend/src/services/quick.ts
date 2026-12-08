@@ -386,7 +386,7 @@ async function streamQuickChat(config2, messages, systemPrompt2, signal, onDelta
     throw new StudioServiceError({
       status: 403,
       reason: "PROVIDER_LOCKED",
-      message: "\u5F53\u524D\u7248\u672C\u4EC5\u652F\u6301\u4F7F\u7528 Trans \u5E73\u53F0\u6587\u672C\u6A21\u578B"
+      message: "\u5F53\u524D\u7248\u672C\u4EC5\u652F\u6301\u4F7F\u7528 Fluxgate \u5E73\u53F0\u6587\u672C\u6A21\u578B"
     });
   let isPlatform = isPlatformConfigSettings(config2.settings), clientKind = parsePlatformClientKind(config2.settings, "text", provider2), sessionId2 = isPlatform && options4?.sessionScope ? platformSessionId(options4.sessionScope) : "", rawBaseUrl = getTextProviderBaseUrl(config2), resolvedBaseUrl = provider2 === "anthropic" ? anthropicBaseUrl(rawBaseUrl) : rawBaseUrl, endpoint = provider2 === "anthropic" ? `${resolvedBaseUrl}/messages` : provider2 === "gemini" ? `${resolvedBaseUrl}/models/${encodeURIComponent(config2.model)}:streamGenerateContent?alt=sse` : `${resolvedBaseUrl}/chat/completions`, requestedEffort = options4?.reasoningEffort ?? getChatReasoningEffort(), temperature = config2.temperature ?? null, baseMaxTokens = provider2 !== "anthropic" && provider2 !== "gemini" && (isOfficialOpenAIHost(resolvedBaseUrl) || isPlatform && provider2 === "openai") ? void 0 : getDefaultMaxTokens(), configKey = buildReasoningConfigKey(config2.id ?? null, resolvedBaseUrl, config2.model), meta3 = parseReasoningConfigMeta(config2.settings, config2.model), plan = mapReasoningEffortToProtocol({
     effort: requestedEffort,

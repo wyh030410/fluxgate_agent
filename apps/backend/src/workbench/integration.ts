@@ -109,14 +109,14 @@ function parseCatalogMetadata(grant) {
 }
 function createModelCatalog(src) {
   let ttl = src.engineTtlMs ?? 6e5, fluxgateCooldown = src.fluxgateErrorCooldownMs ?? 5e3, now5 = src.now ?? Date.now, cache2 = /* @__PURE__ */ new Map(), engineInFlight = /* @__PURE__ */ new Map(), fluxgateInFlight = null, fluxgateErrorAt = null, refreshTrans = async (force) => {
-    if (src.refreshTransGrant && !(!force && fluxgateErrorAt !== null && now5() - fluxgateErrorAt < fluxgateCooldown)) {
+    if (src.refreshFluxgateGrant && !(!force && fluxgateErrorAt !== null && now5() - fluxgateErrorAt < fluxgateCooldown)) {
       if (fluxgateInFlight) {
         await fluxgateInFlight;
         return;
       }
       fluxgateInFlight = (async () => {
         try {
-          await src.refreshTransGrant({ force }), fluxgateErrorAt = null;
+          await src.refreshFluxgateGrant({ force }), fluxgateErrorAt = null;
         } catch (err) {
           fluxgateErrorAt = now5(), console.warn("[workbench] fluxgate catalog refresh failed; keeping cached models", err?.message ?? String(err));
         } finally {

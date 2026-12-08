@@ -14,14 +14,18 @@ import ts from "typescript";
 
 const repo = path.resolve(import.meta.dirname, "../..");
 const extract = path.join("F:", "trans", "_trans" + "_extract");
+// Source brand spelled indirectly so repository-wide renames cannot rewrite this table
+// (an earlier global rename turned it into identity rules).  The remaining generic
+// "Trans" -> "Fluxgate" rules (strings, identifiers, header, tool prefix) live in
+// tools/rebrand.mjs; run it, then tools/fix-imports.mjs, after regenerating.
+const T = "Tr" + "ans", t = "tr" + "ans";
+const re = (s, flags = "g") => new RegExp(s, flags);
 const BRAND_REPLACEMENTS = [
-  [/Fluxgate Agent/g, "Fluxgate Agent"], [/fluxgate_agent/g, "fluxgate_agent"],
-  [/fluxgate-agent/g, "fluxgate-agent"], [/Trans86/g, "Fluxgate"],
-  [/FLUXGATE_/g, "FLUXGATE_"], [/FluxgateStudio/g, "FluxgateAgent"],
-  [/Fluxgate Agent/g, "Fluxgate Agent"], [/fluxgate-login/g, "fluxgate-login"],
-  [/FluxgateAgentLogin/g, "FluxgateAgentLogin"], [/fluxgate-drama-studio-desktop/g, "fluxgate-agent-desktop"],
-  [/com\.fluxgate\.drama\.studio/g, "com.fluxgate.agent"],
-  [/fluxgate\.com/g, "fluxgate.example"]
+  [re(`${T} Agent`), "Fluxgate Agent"], [re(`${t}_agent`), "fluxgate_agent"],
+  [re(`${t}-agent`), "fluxgate-agent"], [re(`${T}86`), "Fluxgate"], [re(`${t}86\\.com`), "fluxgate.example"],
+  [re(`${T.toUpperCase()}_`), "FLUXGATE_"], [re(`${T}DramaStudio`), "FluxgateAgent"], [re(`${T}Studio`), "FluxgateAgent"],
+  [re(`${t}-login`), "fluxgate-login"], [re(`${T}AgentLogin`), "FluxgateAgentLogin"],
+  [re(`${t}-drama-studio-desktop`), "fluxgate-agent-desktop"], [re(`com\\.${t}\\.drama\\.studio`), "com.fluxgate.agent"]
 ];
 const targets = [
   { name: "desktop-main", input: path.join(extract, "split/main/src"), output: path.join(repo, "apps/desktop/src"), entry: "main.ts" },
@@ -57,11 +61,8 @@ function unwrapEsm(raw) {
   return raw;
 }
 function fluxgatePath(file) {
-  return file
-    .replace(/fluxgate-workbench-key/g, "fluxgate-workbench-key")
-    .replace(/fluxgate-crypto/g, "fluxgate-crypto")
-    .replace(/fluxgate-site/g, "fluxgate-site")
-    .replace(/(^|\/)fluxgate(\.[jt]sx?)$/g, "$1fluxgate$2");
+  // integration/<brand>.ts, <brand>-crypto.ts, <brand>-workbench-key.ts, <brand>-site.ts, <brand>-media.ts ...
+  return file.replace(re(`(^|[/-])${t}(?=[-./])`), "$1fluxgate");
 }
 function normalizeEsbuildScaffolding(code) {
   // CJS entrypoint export glue is an artifact of esbuild, not source code.

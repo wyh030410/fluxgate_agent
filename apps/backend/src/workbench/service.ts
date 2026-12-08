@@ -2180,19 +2180,19 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, DOMAIN_
         await this.ensureRunner(live, live.busy ? live.state === "waiting_approval" ? live.state : "running" : "idle");
       }
       /**
-       * Explicit move of a local account's workbench data to a Trans account (ARCH-CLOUD-04,
+       * Explicit move of a local account's workbench data to a Fluxgate account (ARCH-CLOUD-04,
        * DECISIONS 19: only after the user confirms; never automatic). Refused while one of the local
        * account's sessions is busy; idle engines of that account are closed first. Engine transcripts
        * stay in the old account's config dirs: the caller (W1-AUTH) copies them using the returned list.
        */
       async migrateAccount(from, to2) {
         if (!isAccountId(from) || !isAccountId(to2) || !from.startsWith("local:") || !to2.startsWith("fluxgate:"))
-          throw new WorkbenchError("FORBIDDEN", "only a local account can be moved to a Trans account", { hint: "migration_direction" });
+          throw new WorkbenchError("FORBIDDEN", "only a local account can be moved to a Fluxgate account", { hint: "migration_direction" });
         let sessions = this.store.listSessions(from, { limit: 2e3 }).map((s) => ({ sessionId: s.id, authMode: s.authMode, engineSessionId: s.engineSessionId }));
         return await this.releaseAccount(from), { counts: this.store.reassignAccount(from, to2), sessions };
       }
       /**
-       * Before an account's rows move to another account (the explicit local -> Trans migration;
+       * Before an account's rows move to another account (the explicit local -> Fluxgate migration;
        * W1-AUTH LocalAccountMigrator `beforeMigrate`): refused while one of its sessions is busy
        * (SESSION_BUSY hint `migration_busy`); otherwise its idle engines are closed, their last events
        * written, and its in-memory sessions forgotten so the next read loads them under the new owner.

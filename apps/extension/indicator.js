@@ -1,9 +1,9 @@
-// In-page indicator for a tab handed over to the Trans workbench (W6-CHROME security floor:
+// In-page indicator for a tab handed over to the Fluxgate workbench (W6-CHROME security floor:
 // visible on the page, revocable at any time). Injected by the service worker into granted tabs
 // only, isolated world, top frame. Classic script; safe to inject more than once per document.
 (() => {
   const TAG = 'fluxgate-workbench-indicator'
-  const G = '__transWorkbenchIndicator'
+  const G = '__fluxgateWorkbenchIndicator'
   if (globalThis[G]) {
     globalThis[G].ensure()
     return

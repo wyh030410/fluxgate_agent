@@ -30,7 +30,7 @@ async function withAbort(operation, signal) {
     signal.removeEventListener("abort", onAbort);
   }
 }
-function createTransGatewayRecognizer(options4) {
+function createFluxgateGatewayRecognizer(options4) {
   let fetchImpl = options4.fetchImpl ?? fetch;
   return {
     async recognize(audio, signal) {
@@ -138,7 +138,7 @@ function createWindowsOfflineRecognizer(options4) {
 }
 function createVoiceRecognitionService(options4) {
   let recognizers = {
-    fluxgate_gateway: options4.recognizers?.fluxgate_gateway ?? createTransGatewayRecognizer(options4),
+    fluxgate_gateway: options4.recognizers?.fluxgate_gateway ?? createFluxgateGatewayRecognizer(options4),
     windows_offline: options4.recognizers?.windows_offline ?? createWindowsOfflineRecognizer(options4)
   }, timeoutMs = options4.timeoutMs ?? VOICE_RECOGNITION_TIMEOUT_MS;
   return {
@@ -178,4 +178,4 @@ let VoiceRecognitionError, WINDOWS_RECOGNIZER_ARGUMENTS;
     };
     WINDOWS_RECOGNIZER_ARGUMENTS = ["-NoProfile", "-NonInteractive", "-File"];
 
-export { VoiceRecognitionError, WINDOWS_RECOGNIZER_ARGUMENTS, abortError, createTransGatewayRecognizer, createVoiceRecognitionService, createWindowsOfflineRecognizer, runWindowsSpeechRecognizer, validateWav, withAbort };
+export { VoiceRecognitionError, WINDOWS_RECOGNIZER_ARGUMENTS, abortError, createFluxgateGatewayRecognizer, createVoiceRecognitionService, createWindowsOfflineRecognizer, runWindowsSpeechRecognizer, validateWav, withAbort };

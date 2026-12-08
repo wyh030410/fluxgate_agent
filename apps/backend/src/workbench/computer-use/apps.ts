@@ -7,7 +7,7 @@ function levelRank(level) {
 function minLevel(a, b) {
   return LEVEL_RANK2[a] <= LEVEL_RANK2[b] ? a : b;
 }
-function isTransSurfaceTitle(title2) {
+function isFluxgateSurfaceTitle(title2) {
   return typeof title2 == "string" && FLUXGATE_SURFACE_TITLE_RE.test(title2);
 }
 function appIdFromExe(exe2) {
@@ -49,7 +49,7 @@ function nameCategory(name40) {
   return FLUXGATE_EXE_NAMES.has(n) ? "self" : INDEX.get(n) ?? "other";
 }
 function classifyApp(app36, opts = {}) {
-  if (app36.pid !== void 0 && opts.selfPids?.includes(app36.pid) || app36.exePath && opts.selfExePaths?.some((p) => samePath2(p, app36.exePath)) || isTransSurfaceTitle(app36.title)) return "self";
+  if (app36.pid !== void 0 && opts.selfPids?.includes(app36.pid) || app36.exePath && opts.selfExePaths?.some((p) => samePath2(p, app36.exePath)) || isFluxgateSurfaceTitle(app36.title)) return "self";
   if (app36.appId === "unknown") return "protected";
   let category = nameCategory(app36.exePath ? appIdFromExe(app36.exePath) : appNameOf(app36.appId));
   if (category = stricter(category, nameCategory(app36.originalName)), app36.exePath) {
@@ -313,4 +313,4 @@ let LEVEL_RANK2, NAMES, INDEX, FLUXGATE_EXE_NAMES, INSTALL_DIRS, FLUXGATE_SURFAC
       other: { access: "ask", level: "full", cap: "full", configurable: !0, broadReach: !1 }
     };
 
-export { DEFAULTS, FLUXGATE_EXE_NAMES, FLUXGATE_SURFACE_TITLE_RE, INDEX, INSTALL_DIRS, LEVEL_RANK2, NAMES, STRICTNESS, appIdFromExe, appIdentityKey, appNameOf, appView, classifyApp, displayNameFromExe, isPathIdentityKey, isTransSurfaceTitle, keyName, levelRank, minLevel, nameCategory, normalizeExePath, samePath2, stricter };
+export { DEFAULTS, FLUXGATE_EXE_NAMES, FLUXGATE_SURFACE_TITLE_RE, INDEX, INSTALL_DIRS, LEVEL_RANK2, NAMES, STRICTNESS, appIdFromExe, appIdentityKey, appNameOf, appView, classifyApp, displayNameFromExe, isPathIdentityKey, isFluxgateSurfaceTitle, keyName, levelRank, minLevel, nameCategory, normalizeExePath, samePath2, stricter };

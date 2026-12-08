@@ -263,7 +263,7 @@ async function processTask(id, config2) {
         }));
       }
     }
-    let gatewayTaskId = resp.headers.get("X-Trans-Task-Id");
+    let gatewayTaskId = resp.headers.get("X-Fluxgate-Task-Id");
     if (type === "video" && gatewayTaskId && (await markPolling(id, gatewayTaskId), record4.taskId = gatewayTaskId), !resp.ok) {
       let rawErrText = await resp.text();
       if (config2.provider === "fluxgate") {

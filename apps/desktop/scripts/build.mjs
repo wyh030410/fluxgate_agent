@@ -1,8 +1,8 @@
 // Builds dist/main.js + dist/preload.js (CJS, electron external) like the shipped app.
 //
 // Update channel: the original build injected the update feed and the Ed25519 update
-// signing public keys through esbuild `define` (__TRANS_UPDATE_SOURCES__ /
-// __TRANS_UPDATE_PUBLIC_KEYS__).  They are configuration here:
+// signing public keys through esbuild `define` (__FLUXGATE_UPDATE_SOURCES__ /
+// __FLUXGATE_UPDATE_PUBLIC_KEYS__).  They are configuration here:
 //   FLUXGATE_UPDATE_SOURCES_JSON      e.g. {"sources":[{"id":"fluxgate","baseUrl":"https://…/","feedUrl":"https://…/latest.json"}]}
 //   FLUXGATE_UPDATE_PUBLIC_KEYS_JSON  e.g. {"keys":[{"spki":"<base64 SPKI>"}]}
 // When unset the constants are left undefined and the updater stays disabled.

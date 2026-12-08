@@ -1,4 +1,4 @@
-// Wire protocol v1 between this extension and the Trans workbench bridge (127.0.0.1 WebSocket).
+// Wire protocol v1 between this extension and the Fluxgate workbench bridge (127.0.0.1 WebSocket).
 // Mirror of backend/src/workbench/chrome/protocol.ts; backend test
 // workbench-chrome-extension.test.ts checks that both sides compute the same MACs.
 // Plain ES module: runs in the service worker, extension pages and Node 24 (WebCrypto).

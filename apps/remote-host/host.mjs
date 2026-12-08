@@ -41,7 +41,7 @@ var init_errors = __esm({
       ENGINE_CRASHED: { http: 500, retryable: true, action: "resume", category: "engine" },
       ENGINE_PROTOCOL_ERROR: { http: 500, retryable: true, action: "resume", category: "engine" },
       ENGINE_VERSION_BLOCKED: { http: 403, retryable: false, action: "contact_support", category: "engine" },
-      /** W3-SECURITY-B (S-38): Claude Code managed settings on this computer change the model endpoint / credential; the Trans sign-in refuses to start the engine. detail = source and key names. */
+      /** W3-SECURITY-B (S-38): Claude Code managed settings on this computer change the model endpoint / credential; the Fluxgate sign-in refuses to start the engine. detail = source and key names. */
       ENGINE_SETTINGS_OVERRIDDEN: { http: 403, retryable: false, action: "contact_support", category: "engine" },
       TURN_FAILED: { http: 500, retryable: true, action: "retry", category: "engine" },
       // sessions and commands
@@ -505,7 +505,7 @@ var init_env = __esm({
     init_keyproxy();
     init_provider_lock();
     STRIP_ENV_PATTERNS = [
-      /^(ANTHROPIC|CLAUDE|OPENAI|AWS|GOOGLE|AZURE|GEMINI|VERTEX|BEDROCK|TRANS|HUOBAO|ELECTRON|OTEL|SENTRY|BUN)_/i,
+      /^(ANTHROPIC|CLAUDE|OPENAI|AWS|GOOGLE|AZURE|GEMINI|VERTEX|BEDROCK|FLUXGATE|HUOBAO|ELECTRON|OTEL|SENTRY|BUN)_/i,
       /^CLAUDECODE$/i,
       /_PROXY$/i,
       /^NODE_OPTIONS$/i,
@@ -45160,7 +45160,7 @@ var HelperDaemon = class {
       const timer = setTimeout(() => {
         const i = this.tunnelQueue.findIndex((q2) => q2.socket === socket);
         if (i >= 0) this.tunnelQueue.splice(i, 1);
-        socket.end(TUNNEL_REFUSE(503, "The connection to the computer running Trans is down."));
+        socket.end(TUNNEL_REFUSE(503, "The connection to the computer running Fluxgate is down."));
       }, this.o.tunnelWaitMs ?? 3e4);
       timer.unref?.();
       this.tunnelQueue.push({ socket, initial, timer });

@@ -371,7 +371,7 @@ let PROJECT_WORKTREE_DIR, DEFAULT_RETENTION_DAYS, DAY_MS2, LIST_LIMIT, LOW_SPACE
           if (repo = await this.repoInfo(projectRoot2), !repo) throw worktreeError("worktree_create_failed", "git init did not create a repository", { detail: summarizePath(projectRoot2) });
         }
         let identity2 = [], name40 = (await this.git.run(["config", "--get", "user.name"], { cwd: repo.top, okCodes: [1] })).stdout.trim(), email3 = (await this.git.run(["config", "--get", "user.email"], { cwd: repo.top, okCodes: [1] })).stdout.trim();
-        name40 || identity2.push("-c", "user.name=Trans Workbench"), email3 || identity2.push("-c", "user.email=workbench@localhost");
+        name40 || identity2.push("-c", "user.name=Fluxgate Workbench"), email3 || identity2.push("-c", "user.email=workbench@localhost");
         try {
           await this.git.run(["add", "-A"], { cwd: repo.top, timeoutMs: 3e5 }), await this.git.run([...identity2, "-c", "commit.gpgsign=false", "commit", "--no-verify", "--allow-empty", "-q", "-m", "Initial commit"], { cwd: repo.top, timeoutMs: 3e5 });
         } catch (err) {
@@ -560,7 +560,7 @@ let PROJECT_WORKTREE_DIR, DEFAULT_RETENTION_DAYS, DAY_MS2, LIST_LIMIT, LOW_SPACE
           if (current.split(/\r?\n/).some((l2) => l2.trim() === line)) return;
           fs77.mkdirSync(path94.dirname(file4), { recursive: !0 }), fs77.appendFileSync(file4, `${current && !current.endsWith(`
 `) ? `
-` : ""}# Trans workbench session worktrees
+` : ""}# Fluxgate workbench session worktrees
 ${line}
 `);
         } catch (err) {

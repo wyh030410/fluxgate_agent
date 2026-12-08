@@ -1,4 +1,4 @@
-# Trans workbench computer-use helper (W5-CU, CU-03 / CU-04).
+# Fluxgate workbench computer-use helper (W5-CU, CU-03 / CU-04).
 #
 # Started by backend/src/workbench/computer-use/windows-driver.ts with
 #   powershell.exe -NoProfile -NonInteractive -Command <bootstrap>
@@ -22,7 +22,7 @@
 # version-resource OriginalFilename (app identity, review S-48; WinVerifyTrust without revocation or
 # network). Mouse / keyboard requests may carry "strict":true (browsers): input then only lands on
 # the target window itself, never on another top-level window of that process (extension popups,
-# permission bubbles). Windows titled like a Trans surface are never targets and never receive
+# permission bubbles). Windows titled like a Fluxgate surface are never targets and never receive
 # input (review S-49).
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -284,7 +284,7 @@ namespace FluxgateWbCu {
       } finally { N.CloseHandle(p); }
     }
 
-    // ---------- app identity (security review S-48) and Trans surfaces (S-49) ----------
+    // ---------- app identity (security review S-48) and Fluxgate surfaces (S-49) ----------
     // Verified signer + version-resource OriginalFilename per executable, cached by path, size and write time.
     static readonly Dictionary<string, string[]> IdentityCache = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
 
@@ -326,17 +326,17 @@ namespace FluxgateWbCu {
       } catch { return null; } finally { Marshal.DestroyStructure(pFile, typeof(N.WINTRUST_FILE_INFO)); Marshal.FreeHGlobal(pFile); }
     }
 
-    // Window titles of Trans surfaces (main window, indicator, the browser extension popup and its page
+    // Window titles of Fluxgate surfaces (main window, indicator, the browser extension popup and its page
     // in a tab, pages naming the extension / workbench). Mirrors apps.ts FLUXGATE_SURFACE_TITLE_RE.
     static readonly Regex FluxgateTitle = new Regex(@"^\s*fluxgate\s*$|^\s*fluxgate\s+[-\u2013\u2014|\u00b7]\s|^\s*fluxgate ai\b|fluxgate\s*(?:\u5de5\u4f5c\u53f0|workbench|video studio|agent)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    public static bool IsTransSurfaceTitle(string title) { return title != null && FluxgateTitle.IsMatch(title); }
+    public static bool IsFluxgateSurfaceTitle(string title) { return title != null && FluxgateTitle.IsMatch(title); }
 
     // Input may land on the top-level window under the point only when it is the target itself, or
-    // (non-strict) another window of the same process that is not a Trans surface (menus, dropdowns).
+    // (non-strict) another window of the same process that is not a Fluxgate surface (menus, dropdowns).
     // Strict (browsers): never another top-level window, so extension popups and bubbles are refused.
     public static string HitVerdict(bool rootIsTarget, bool sameProcess, bool strict, string rootTitle) {
       if (rootIsTarget) return null;
-      if (IsTransSurfaceTitle(rootTitle)) return "forbidden";
+      if (IsFluxgateSurfaceTitle(rootTitle)) return "forbidden";
       if (strict || !sameProcess) return "point_covered";
       return null;
     }
@@ -345,7 +345,7 @@ namespace FluxgateWbCu {
     public static bool ForegroundOk(bool fgIsTarget, bool sameProcess, bool strict, string fgTitle) {
       if (fgIsTarget) return true;
       if (strict || !sameProcess) return false;
-      return !IsTransSurfaceTitle(fgTitle);
+      return !IsFluxgateSurfaceTitle(fgTitle);
     }
 
     static N.RECT Frame(IntPtr h) {
@@ -412,8 +412,8 @@ namespace FluxgateWbCu {
       if (!N.IsWindowVisible(h)) throw new CuError("window_hidden", "the window is not visible");
       var w = Describe(h, N.GetForegroundWindow());
       if (w.Pid == selfPid) throw new CuError("forbidden", "not allowed");
-      // Second line of defence behind the backend's check: Trans surfaces are never targets.
-      if (IsTransSurfaceTitle(w.Title)) throw new CuError("forbidden", "not allowed");
+      // Second line of defence behind the backend's check: Fluxgate surfaces are never targets.
+      if (IsFluxgateSurfaceTitle(w.Title)) throw new CuError("forbidden", "not allowed");
       // The backend passes the pid it authorised; a recycled handle must not redirect input.
       int pid = Int(req, "pid", -1);
       if (pid >= 0 && (uint)pid != w.Pid) throw new CuError("window_changed", "the window belongs to another process now");
@@ -501,7 +501,7 @@ namespace FluxgateWbCu {
     }
 
     // Foreground mode: the point must belong to the target app, never to another window on top, never
-    // to a Trans surface; strict (browsers): only to the target window itself (HitVerdict).
+    // to a Fluxgate surface; strict (browsers): only to the target window itself (HitVerdict).
     static void CheckHit(Win w, N.POINT p, bool strict) {
       IntPtr hit = N.WindowFromPoint(p);
       if (hit == IntPtr.Zero) throw new CuError("point_covered", "another window covers this point");

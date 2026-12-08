@@ -140,7 +140,7 @@ function getChrome() {
       approveSite: (account2, site) => getBrowserGate().approveSite(account2, site),
       async ask(req2) {
         let result2 = await getWorkbenchService().requestHostApproval(req2, {
-          toolName: "mcp__trans-browser__" + req2.action,
+          toolName: "mcp__fluxgate-browser__" + req2.action,
           input: { tab: req2.tab, url: req2.url },
           title: req2.summary,
           description: req2.url,
@@ -203,7 +203,7 @@ function authWiring() {
       let v10 = service?.getSettings(currentAccountId()).machine["network.proxyUrl"];
       return typeof v10 == "string" && v10.trim() ? v10.trim() : null;
     },
-    // Explicit local -> Trans migration: stop that account's engines and forget its cached sessions first.
+    // Explicit local -> Fluxgate migration: stop that account's engines and forget its cached sessions first.
     beforeMigrate: async (from) => {
       await getWorkbenchService().releaseAccount(from);
     }
@@ -550,7 +550,7 @@ function getWorkbenchService() {
       }), await collabEngineBinding.loadSdk(), Object.assign(merged, collabEngineBinding.mcpServers(spec) ?? {}), Object.keys(merged).length > 0 ? merged : void 0;
     },
     allowedTools: (spec, servers) => {
-      let browser = servers["fluxgate-browser"], writes = browser?.type === "sdk" && browser.instance instanceof BrowserMcpServer ? ["navigate", "click", "fill"].map((tool4) => "mcp__trans-browser__" + tool4) : [], orchestrationTools = getWorkbenchService().getSettings(spec.accountId).account["orchestrator.enabled"] === !1 || !servers.fluxgate_sessions ? [] : [...ORCH_AUTO_ALLOWED_TOOLS].filter((name40) => !spec.confirmOrchestratorStart || !name40.endsWith("__start_session")), collabTools = servers.fluxgate_collab ? [...COLLAB_AUTO_ALLOWED_TOOLS] : [];
+      let browser = servers["fluxgate-browser"], writes = browser?.type === "sdk" && browser.instance instanceof BrowserMcpServer ? ["navigate", "click", "fill"].map((tool4) => "mcp__fluxgate-browser__" + tool4) : [], orchestrationTools = getWorkbenchService().getSettings(spec.accountId).account["orchestrator.enabled"] === !1 || !servers.fluxgate_sessions ? [] : [...ORCH_AUTO_ALLOWED_TOOLS].filter((name40) => !spec.confirmOrchestratorStart || !name40.endsWith("__start_session")), collabTools = servers.fluxgate_collab ? [...COLLAB_AUTO_ALLOWED_TOOLS] : [];
       return [...writes, ...orchestrationTools, ...collabTools];
     }
   }), extras = async (spec) => {
@@ -642,7 +642,7 @@ function getWorkbenchService() {
   }), deepReview.onDeepReviewUpdated((e10) => service?.emitHostEvent(e10.accountId, e10.sessionId, "deep_review.updated", e10.payload));
   let worktreeHooks = () => createWorktreeHooks(getWorktreeService()), st2 = workbenchStore(), catalog = createModelCatalog({
     fluxgateGrant: () => fluxgateKeys.grantInfo(),
-    refreshTransGrant: ({ force } = {}) => fluxgateKeys.ensureGrantReady(force),
+    refreshFluxgateGrant: ({ force } = {}) => fluxgateKeys.ensureGrantReady(force),
     engineModels: (accountId, authMode) => getWorkbenchService().engineModels(accountId, authMode)
   });
   return setChatReasoningEffortServerDefault(() => parseCatalogWorkbenchConfig(fluxgateKeys.grantInfo()?.workbenchConfig ?? null).defaultEffort ?? null), reviewedCatalog = createReviewedModelCatalog({
@@ -763,7 +763,7 @@ function initWorkbench() {
     let cleanedEmpty = workbench2.cleanupEmptySessions({
       isSideSession: (acc, id) => isProtectedChildOrSideSession(getOrchestration().lead, acc, id)
     });
-    unwireTransLogin?.(), unwireTransLogin = onFluxgateLoginReady(() => {
+    unwireFluxgateLogin?.(), unwireFluxgateLogin = onFluxgateLoginReady(() => {
       authWiring().fluxgateKeys.ensureGrantReady(!0).catch(() => {
       });
     }), isLoggedIn() && authWiring().fluxgateKeys.ensureGrantReady().catch(() => {
@@ -803,7 +803,7 @@ async function shutdownWorkbench(timeoutMs = 4e3) {
   })), preview && ends.push(preview.shutdown().catch(() => {
   })), service && ends.push(service.shutdown().catch(() => {
   })), terminals && ends.push(terminals.shutdown(timeoutMs).catch(() => {
-  })), ends.length > 0 && await Promise.race([Promise.all(ends), new Promise((resolve10) => setTimeout(resolve10, timeoutMs))]), await disposeRemote(), unwireChannels?.(), unwireTransLogin?.(), unwireTransLogin = null;
+  })), ends.length > 0 && await Promise.race([Promise.all(ends), new Promise((resolve10) => setTimeout(resolve10, timeoutMs))]), await disposeRemote(), unwireChannels?.(), unwireFluxgateLogin?.(), unwireFluxgateLogin = null;
   try {
     await keyProxy?.close();
   } catch {
@@ -828,7 +828,7 @@ function mcpSessionInfo(accountId, sessionId2) {
 function processTreeOf(pid) {
   return sharedProcessSnapshotter().tree(pid);
 }
-let service, store, wiring, attachments, diagnostics, unwireChannels, unwireTransLogin, worktrees, terminals, diff, diffRefresher, keyProxy, packagedRuntime, git, browserSites, browserGate, preview, approvals, side, environments, mcp2, skills, plugins, cliImport, deepReview, chrome2, review, behaviors, support, reviewedCatalog, thinking, unwireReview, orchestration, collabWiring, collabEngineBinding, log;
+let service, store, wiring, attachments, diagnostics, unwireChannels, unwireFluxgateLogin, worktrees, terminals, diff, diffRefresher, keyProxy, packagedRuntime, git, browserSites, browserGate, preview, approvals, side, environments, mcp2, skills, plugins, cliImport, deepReview, chrome2, review, behaviors, support, reviewedCatalog, thinking, unwireReview, orchestration, collabWiring, collabEngineBinding, log;
 
 
 
@@ -889,8 +889,8 @@ let service, store, wiring, attachments, diagnostics, unwireChannels, unwireTran
 
 
 
-    service = null, store = null, wiring = null, attachments = null, diagnostics = null, unwireChannels = null, unwireTransLogin = null, worktrees = null, terminals = null, diff = null, diffRefresher = null, keyProxy = null, packagedRuntime = null, git = null, browserSites = null, browserGate = null, preview = null, approvals = null, side = null, environments = null, mcp2 = null, skills = null, plugins = null, cliImport = null;
+    service = null, store = null, wiring = null, attachments = null, diagnostics = null, unwireChannels = null, unwireFluxgateLogin = null, worktrees = null, terminals = null, diff = null, diffRefresher = null, keyProxy = null, packagedRuntime = null, git = null, browserSites = null, browserGate = null, preview = null, approvals = null, side = null, environments = null, mcp2 = null, skills = null, plugins = null, cliImport = null;
     review = null, behaviors = null, support = null, reviewedCatalog = null, thinking = null, unwireReview = null, orchestration = null, collabWiring = null, collabEngineBinding = null;
     log = (scope) => (message) => console.log(`[${scope}] ${message}`);
 
-export { approvals, attachments, authWiring, behaviors, browserEnabled, browserGate, browserSites, chrome2, cliConfigDir, cliImport, collabEngineBinding, collabWiring, createHashHex, deepReview, diagnostics, diff, diffRefresher, environments, getApprovalsDomain, getBehaviors, getBrowserGate, getBrowserSites, getChrome, getCliImport, getCollab, getCollabWiring, getDeepReview, getDiffService, getEnvironments, getGitClient, getMcpService, getOrchestration, getOrchestrator, getPackagedRuntime, getPluginsService, getPreviewServers, getProjectLead, getProjectStore, getReviewService, getSkillsService, getSupportService, getTerminalService, getWorkbenchAttachments, getWorkbenchAuth, getWorkbenchDiagnostics, getWorkbenchKeyProxy, getWorkbenchMigrator, getWorkbenchService, getWorktreeService, git, hostOwnedPorts, initWorkbench, isProtectedChildOrSideSession, keyProxy, loadModelReviews, log, machineProxyUrl, mcp2, mcpSessionInfo, orchestration, packagedRuntime, plugins, preview, previewEventPayload, processTreeOf, projectRootOf, projectWorkspace, readAccountUsage, resolveFolderHandle, review, reviewFallbackDirectory, reviewedCatalog, reviewedModels, revokeBrowserSite, runtime_exports, service, shutdownWorkbench, side, skills, store, support, terminals, thinking, unwireChannels, unwireReview, unwireTransLogin, wiring, workbenchStore, worktrees };
+export { approvals, attachments, authWiring, behaviors, browserEnabled, browserGate, browserSites, chrome2, cliConfigDir, cliImport, collabEngineBinding, collabWiring, createHashHex, deepReview, diagnostics, diff, diffRefresher, environments, getApprovalsDomain, getBehaviors, getBrowserGate, getBrowserSites, getChrome, getCliImport, getCollab, getCollabWiring, getDeepReview, getDiffService, getEnvironments, getGitClient, getMcpService, getOrchestration, getOrchestrator, getPackagedRuntime, getPluginsService, getPreviewServers, getProjectLead, getProjectStore, getReviewService, getSkillsService, getSupportService, getTerminalService, getWorkbenchAttachments, getWorkbenchAuth, getWorkbenchDiagnostics, getWorkbenchKeyProxy, getWorkbenchMigrator, getWorkbenchService, getWorktreeService, git, hostOwnedPorts, initWorkbench, isProtectedChildOrSideSession, keyProxy, loadModelReviews, log, machineProxyUrl, mcp2, mcpSessionInfo, orchestration, packagedRuntime, plugins, preview, previewEventPayload, processTreeOf, projectRootOf, projectWorkspace, readAccountUsage, resolveFolderHandle, review, reviewFallbackDirectory, reviewedCatalog, reviewedModels, revokeBrowserSite, runtime_exports, service, shutdownWorkbench, side, skills, store, support, terminals, thinking, unwireChannels, unwireReview, unwireFluxgateLogin, wiring, workbenchStore, worktrees };

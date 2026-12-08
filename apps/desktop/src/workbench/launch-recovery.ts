@@ -141,7 +141,7 @@ function watchRenderer(wc, o) {
 }
 var RECOVERY_TEXT = {
   zh: {
-    title: "Trans \u6CA1\u80FD\u6B63\u5E38\u6253\u5F00",
+    title: "Fluxgate \u6CA1\u80FD\u6B63\u5E38\u6253\u5F00",
     problems: {
       backend_timeout: "\u540E\u53F0\u670D\u52A1\u5728 30 \u79D2\u5185\u6CA1\u6709\u5C31\u7EEA\u3002",
       backend_exited: "\u540E\u53F0\u670D\u52A1\u542F\u52A8\u65F6\u610F\u5916\u9000\u51FA\u3002",
@@ -160,7 +160,7 @@ var RECOVERY_TEXT = {
     quit: "\u9000\u51FA"
   },
   en: {
-    title: "Trans did not open properly",
+    title: "Fluxgate did not open properly",
     problems: {
       backend_timeout: "The background service was not ready within 30 seconds.",
       backend_exited: "The background service exited while starting.",

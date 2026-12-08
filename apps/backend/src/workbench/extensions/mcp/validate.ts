@@ -153,7 +153,7 @@ let MCP_LIMITS, MCP_RESERVED_ENV_RE, ENV_KEY_RE, HEADER_KEY_RE, RESERVED_HEADERS
       configBytes: 128 * 1024,
       minToolTimeoutMs: 1e3,
       maxToolTimeoutMs: 36e5
-    }, MCP_RESERVED_ENV_RE = /^(?:(?:ANTHROPIC|CLAUDE|TRANS|HUOBAO)_.*|CLAUDECODE)$/i, ENV_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/, HEADER_KEY_RE = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/, RESERVED_HEADERS = /* @__PURE__ */ new Set(["host", "content-length", "content-type", "accept", "connection", "transfer-encoding", "mcp-session-id", "mcp-protocol-version", "last-event-id"]), SECRET_KEY_RE2 = /(KEY|TOKEN|SECRET|PASSWORD|PASSWD|PASS|AUTH|CREDENTIAL|PRIVATE|COOKIE|SESSION|SIGNATURE)/i;
+    }, MCP_RESERVED_ENV_RE = /^(?:(?:ANTHROPIC|CLAUDE|FLUXGATE|HUOBAO)_.*|CLAUDECODE)$/i, ENV_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/, HEADER_KEY_RE = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/, RESERVED_HEADERS = /* @__PURE__ */ new Set(["host", "content-length", "content-type", "accept", "connection", "transfer-encoding", "mcp-session-id", "mcp-protocol-version", "last-event-id"]), SECRET_KEY_RE2 = /(KEY|TOKEN|SECRET|PASSWORD|PASSWD|PASS|AUTH|CREDENTIAL|PRIVATE|COOKIE|SESSION|SIGNATURE)/i;
     MODEL_HOST_SUFFIXES = [FLUXGATE_SITE_HOST, "anthropic.com", "claude.ai", "claude.com"], MODEL_API_PATH_RE = /\/v1(?:beta)?\/(?:messages|chat\/completions|completions|responses|models|embeddings)(?:\/|$)/i;
 
 export { ENV_KEY_RE, HEADER_KEY_RE, MCP_LIMITS, MCP_RESERVED_ENV_RE, MODEL_API_PATH_RE, MODEL_HOST_SUFFIXES, RESERVED_HEADERS, SECRET_KEY_RE2, checkMcpUrl, hostMatches, isLoopbackHost3, looksSecret, maskSecret, normalizePairs, normalizeServerInput };

@@ -101,7 +101,7 @@ import_electron.contextBridge.exposeInMainWorld("studioDesktop", {
   /** 在系统浏览器中打开外链（主进程白名单：https + 官网域名或子域名） */
   openExternal: (url) => import_electron.ipcRenderer.invoke("studio:open-external", url),
   /**
-   * 0.6.2 S2: Trans sign-in in an in-app window (modal child of the main window). Resolves when that
+   * 0.6.2 S2: Fluxgate sign-in in an in-app window (modal child of the main window). Resolves when that
    * window closes: { ok: true, outcome: 'callback' | 'closed' | 'replaced' } or
    * { ok: false, error: 'invalid_url' | 'load_failed' | 'unavailable', detail? }.
    */

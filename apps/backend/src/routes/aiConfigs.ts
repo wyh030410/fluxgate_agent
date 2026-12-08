@@ -18,7 +18,7 @@ var app8 = new Hono(), providerLockedWriteGuard = async (c10, next) => {
       code: 403,
       status: 403,
       reason: "PROVIDER_LOCKED",
-      message: "\u5F53\u524D\u7248\u672C\u4EC5\u652F\u6301\u4F7F\u7528 Trans \u5E73\u53F0\u6A21\u578B"
+      message: "\u5F53\u524D\u7248\u672C\u4EC5\u652F\u6301\u4F7F\u7528 Fluxgate \u5E73\u53F0\u6A21\u578B"
     }, 403);
   await next();
 };

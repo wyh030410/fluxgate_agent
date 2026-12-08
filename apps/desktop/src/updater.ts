@@ -335,8 +335,8 @@ async function doApply() {
       await new Promise((resolve4, reject) => {
         (0, import_child_process.execFile)("unzip", ["-q", "-o", file, "-d", tmpExtract], (err) => err ? reject(err) : resolve4());
       });
-      const newApp = path6.join(tmpExtract, "FluxgateDramaStudio.app");
-      if (!fs4.existsSync(newApp)) throw new Error("\u66F4\u65B0\u5305\u5185\u5BB9\u5F02\u5E38\uFF08\u672A\u627E\u5230 FluxgateDramaStudio.app\uFF09");
+      const newApp = path6.join(tmpExtract, "FluxgateAgent.app");
+      if (!fs4.existsSync(newApp)) throw new Error("\u66F4\u65B0\u5305\u5185\u5BB9\u5F02\u5E38\uFF08\u672A\u627E\u5230 FluxgateAgent.app\uFF09");
       const oldBundle = `${bundle}.old`;
       fs4.rmSync(oldBundle, { recursive: true, force: true });
       fs4.renameSync(bundle, oldBundle);

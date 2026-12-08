@@ -39,7 +39,7 @@ async function buildNativeAskpass(dir, opts = {}) {
 }
 let NATIVE_ASKPASS_SOURCE, NATIVE_ASKPASS_VERSION, NATIVE_ASKPASS_EXE;
 
-    NATIVE_ASKPASS_SOURCE = String.raw`// Trans workbench SSH askpass launcher (generated from backend/src/workbench/ssh/askpass-native.ts).
+    NATIVE_ASKPASS_SOURCE = String.raw`// Fluxgate workbench SSH askpass launcher (generated from backend/src/workbench/ssh/askpass-native.ts).
 // Forwards one ssh prompt to the workbench backend over 127.0.0.1 and prints the answer.
 using System;
 using System.IO;

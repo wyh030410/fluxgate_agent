@@ -2,7 +2,7 @@
 // @ts-nocheck
 import { getStudioClientHeaders } from "./client-identity";
 import { isPackagedRelease } from "../utils/provider-lock";
-import { acceptTokenFor, devTransOverride } from "../workbench/auth";
+import { acceptTokenFor, devFluxgateOverride } from "../workbench/auth";
 import { AUTH_ENDPOINTS, TOKEN_AUDIENCES } from "../workbench/contracts/auth";
 import { assertModelEndpoint } from "../workbench/env";
 
@@ -72,12 +72,12 @@ function statusReasonFor(err) {
   return err.reason === "not_signed_in" ? "not_signed_in" : err.code === "AUTH_INVALID" || err.code === "AUTH_REQUIRED" ? "fluxgate_session_invalid" : err.code === "NETWORK_ERROR" ? "network_error" : err.code === "INSUFFICIENT_BALANCE" ? "insufficient_balance" : err.code === "GATEWAY_FORBIDDEN" ? err.reason ? `gateway_${err.reason.toLowerCase()}` : "gateway_forbidden" : err.code === "FORBIDDEN" ? err.reason ?? "invalid_grant" : err.code === "RATE_LIMITED" ? "rate_limited" : "workbench_key_unavailable";
 }
 function workbenchGatewayBase(getGatewayBase2, packaged = isPackagedRelease()) {
-  return packaged ? AUTH_ENDPOINTS.fluxgate : devTransOverride()?.baseUrl ?? getGatewayBase2();
+  return packaged ? AUTH_ENDPOINTS.fluxgate : devFluxgateOverride()?.baseUrl ?? getGatewayBase2();
 }
 function workbenchInstallId(installationId2) {
   return createHash21("sha256").update(`fluxgate-workbench|${installationId2}`).digest("hex").slice(0, 32);
 }
-function createTransWorkbenchKeyManager(deps, opts = {}) {
+function createFluxgateWorkbenchKeyManager(deps, opts = {}) {
   let client = new FluxgateWorkbenchKeyClient({ baseUrl: () => workbenchGatewayBase(() => deps.getGatewayBase()) });
   return new FluxgateWorkbenchKeyManager({
     client,
@@ -90,7 +90,7 @@ function createTransWorkbenchKeyManager(deps, opts = {}) {
     },
     installId: () => workbenchInstallId(deps.installationId()),
     tickMs: opts.tickMs,
-    devToken: () => process.env.FLUXGATE_WORKBENCH_DEV_ISSUE === "1" ? null : devTransOverride()?.token ?? null
+    devToken: () => process.env.FLUXGATE_WORKBENCH_DEV_ISSUE === "1" ? null : devFluxgateOverride()?.token ?? null
   });
 }
 let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, WORKBENCH_KEY_CLIENT, FluxgateWorkbenchKeyClient, BLOCK_STATUS_REASON, FluxgateWorkbenchKeyManager;
@@ -377,7 +377,7 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
         let acct = await this.syncAccount();
         return acct && (this.blocked = null, this.lastError = null, (!this.grant || this.expired(this.grant)) && await this.issue(acct)), this.status();
       }
-      /** Sign the workbench out of the Trans channel: revoke the key; stays off until connect(). */
+      /** Sign the workbench out of the Fluxgate channel: revoke the key; stays off until connect(). */
       async signOut() {
         let acct = await this.syncAccount(), g = this.grant;
         if (this.grant = null, this.stopTimer(), acct && (this.blocked = { userId: acct.id, reason: "signed_out" }), g) {
@@ -414,7 +414,7 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
           }), this.renewing;
       }
       /**
-       * After the engine reported an authentication failure on the Trans channel: ask the gateway
+       * After the engine reported an authentication failure on the Fluxgate channel: ask the gateway
        * whether the key was revoked. Returns true when it was (key dropped, re-sign-in required).
        */
       async checkRevocation() {
@@ -429,4 +429,4 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
       }
     };
 
-export { BLOCK_STATUS_REASON, FluxgateWorkbenchKeyClient, FluxgateWorkbenchKeyManager, WORKBENCH_KEY_API, WORKBENCH_KEY_CLIENT, WORKBENCH_KEY_MAX_TTL_MS, WORKBENCH_KEY_REQUESTED_TTL_S, createTransWorkbenchKeyManager, errorCodeFor, parseCatalogModels, parseCatalogSnapshot, parseWorkbenchGrant, reasonOf, statusReasonFor, str11, workbenchGatewayBase, workbenchInstallId };
+export { BLOCK_STATUS_REASON, FluxgateWorkbenchKeyClient, FluxgateWorkbenchKeyManager, WORKBENCH_KEY_API, WORKBENCH_KEY_CLIENT, WORKBENCH_KEY_MAX_TTL_MS, WORKBENCH_KEY_REQUESTED_TTL_S, createFluxgateWorkbenchKeyManager, errorCodeFor, parseCatalogModels, parseCatalogSnapshot, parseWorkbenchGrant, reasonOf, statusReasonFor, str11, workbenchGatewayBase, workbenchInstallId };

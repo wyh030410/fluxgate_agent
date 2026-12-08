@@ -57,7 +57,7 @@ async function installNpmPackage(req2, opts) {
   if ("missing" in tools) throw new InstallFailure(tools.missing, tools.missing === "node_missing" ? "Node.js is not installed (node not on PATH)" : "npm is not installed");
   fs58.mkdirSync(opts.rootDir, { recursive: !0 });
   let finalDir = path75.join(opts.rootDir, req2.serverId), staging = path75.join(opts.rootDir, `.staging-${req2.serverId}-${randomBytes12(4).toString("hex")}`);
-  fs58.mkdirSync(staging, { recursive: !0 }), fs58.writeFileSync(path75.join(staging, "package.json"), JSON.stringify({ name: `fluxgate-mcp-${req2.serverId.slice(0, 8)}`, private: !0, description: "Installed by Trans workbench for one MCP server" }, null, 2));
+  fs58.mkdirSync(staging, { recursive: !0 }), fs58.writeFileSync(path75.join(staging, "package.json"), JSON.stringify({ name: `fluxgate-mcp-${req2.serverId.slice(0, 8)}`, private: !0, description: "Installed by Fluxgate workbench for one MCP server" }, null, 2));
   let userconfig = path75.join(staging, ".npmrc");
   fs58.writeFileSync(userconfig, "");
   let cacheDir2 = path75.join(opts.rootDir, ".npm-cache"), npmArgs = [

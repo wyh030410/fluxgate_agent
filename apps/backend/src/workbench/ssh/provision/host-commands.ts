@@ -413,7 +413,7 @@ function buildMachineCostWarning(input2) {
     entryName: input2.entry.name,
     command: input2.entry.command,
     printedHost,
-    message: `Trans Workbench does not stop or delete remote machines. A machine created by "${input2.entry.name}"${hostNote} may still be running and costing money.`,
+    message: `Fluxgate Workbench does not stop or delete remote machines. A machine created by "${input2.entry.name}"${hostNote} may still be running and costing money.`,
     cleanupGuidance: `Check your provisioning tool for any running machine created by "${input2.entry.command}"${hostNote} and delete it with your tool when you no longer need it.`,
     cloudReservation: {
       available: !1,

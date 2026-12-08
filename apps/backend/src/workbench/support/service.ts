@@ -34,7 +34,7 @@ function createSupportService(options4) {
       if (!Array.isArray(selectedLogs) || selectedLogs.length > SUPPORT_LOG_IDS.length || new Set(selectedLogs).size !== selectedLogs.length || selectedLogs.some((id) => !SUPPORT_LOG_IDS.includes(id))) throw new SupportInputError("invalid_input");
       let metadata = await metadataFor(accountId), logs = selectedLogs.length ? await previewSupportLogs(options4.logDirectory, selectedLogs, options4.secrets?.()) : [], report = {
         v: 1,
-        application: "Trans",
+        application: "Fluxgate",
         ...metadata,
         os: { platform: os14.platform(), release: os14.release(), arch: os14.arch() },
         createdAt: new Date(now5()).toISOString(),
@@ -50,7 +50,7 @@ function createSupportService(options4) {
       if (!item || item.accountId !== accountId) throw new SupportInputError("preview_expired");
       let value = item.value, bytes = createSupportZip([
         { name: "report.json", text: value.reportText },
-        { name: "README.txt", text: `Trans local support bundle. Nothing was uploaded.
+        { name: "README.txt", text: `Fluxgate local support bundle. Nothing was uploaded.
 Only operational log metadata is retained; arbitrary messages and project content are omitted.
 Review filenames and usernames before sharing. Remote helper logs are not included.
 ` },

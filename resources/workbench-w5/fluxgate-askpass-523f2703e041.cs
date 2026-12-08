@@ -1,4 +1,4 @@
-// Trans workbench SSH askpass launcher (generated from backend/src/workbench/ssh/askpass-native.ts).
+// Fluxgate workbench SSH askpass launcher (generated from backend/src/workbench/ssh/askpass-native.ts).
 // Forwards one ssh prompt to the workbench backend over 127.0.0.1 and prints the answer.
 using System;
 using System.IO;

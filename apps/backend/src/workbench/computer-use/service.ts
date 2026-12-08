@@ -142,7 +142,7 @@ let KNOWN_APPS_MAX, DEFAULT_SHOT, Cancelled, DRIVER_TEXT, ComputerUseService;
       }
       /**
        * App view for a window. `windowLevel` (default) also applies the per-window checks: a window
-       * showing a Trans surface (extension popup, Trans page in a browser tab) is `self` (S-49).
+       * showing a Fluxgate surface (extension popup, Fluxgate page in a browser tab) is `self` (S-49).
        */
       appFor(w, windowLevel = !0) {
         let id = this.identify(w);

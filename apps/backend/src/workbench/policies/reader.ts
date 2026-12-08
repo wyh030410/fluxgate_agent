@@ -9,7 +9,7 @@ function defaultMachinePolicyPath() {
   return machinePolicyPath();
 }
 function defaultUserPolicyPath() {
-  return process.platform === "win32" ? path48.join(process.env.APPDATA ?? path48.join(process.env.USERPROFILE ?? "C:\\Users\\Default", "AppData", "Roaming"), "Trans", "workbench-policy.json") : path48.join(process.env.HOME ?? "/tmp", ".config", "fluxgate", "workbench-policy.json");
+  return process.platform === "win32" ? path48.join(process.env.APPDATA ?? path48.join(process.env.USERPROFILE ?? "C:\\Users\\Default", "AppData", "Roaming"), "Fluxgate", "workbench-policy.json") : path48.join(process.env.HOME ?? "/tmp", ".config", "fluxgate", "workbench-policy.json");
 }
 function defaultReadFile2(filePath) {
   try {
@@ -132,7 +132,7 @@ function readPolicySources(opts = {}) {
 }
 let POLICY_REGISTRY_KEY_PATH, POLICY_REGISTRY_VALUE_NAME, REGISTRY_KEY_PATH;
 
-    POLICY_REGISTRY_KEY_PATH = "SOFTWARE\\Policies\\Trans\\Workbench", POLICY_REGISTRY_VALUE_NAME = "Settings";
+    POLICY_REGISTRY_KEY_PATH = "SOFTWARE\\Policies\\Fluxgate\\Workbench", POLICY_REGISTRY_VALUE_NAME = "Settings";
     REGISTRY_KEY_PATH = POLICY_REGISTRY_KEY_PATH;
 
 export { POLICY_REGISTRY_KEY_PATH, POLICY_REGISTRY_VALUE_NAME, REGISTRY_KEY_PATH, createRegExeRegistryReader, defaultMachinePolicyPath, defaultReadFile2, defaultReadRegistry, defaultUserPolicyPath, readPolicyFile, readPolicySources, readRegistrySources };

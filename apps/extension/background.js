@@ -1,4 +1,4 @@
-// Trans workbench extension, service worker (Manifest V3). W6-CHROME, SPEC CHROME-01..04.
+// Fluxgate workbench extension, service worker (Manifest V3). W6-CHROME, SPEC CHROME-01..04.
 //
 // Security floor:
 // - Talks only to the local workbench bridge on 127.0.0.1 (CSP connect-src), after mutual
@@ -487,7 +487,7 @@ async function runCommand(msg) {
     const tab = await chrome.tabs.get(tabId).catch(() => null)
     if (!tab) return { ok: false, code: 'tab_closed', message: 'this tab was closed' }
     if (!isOperablePageUrl(tab.url ?? '')) return { ok: false, code: 'page_restricted', message: 'browser-internal, store and extension pages cannot be operated' }
-    if (!withinGrant(grants[tabId], tab.url)) return { ok: false, code: 'origin_changed', message: 'this tab left the site it was handed over for; the user must hand it over again in the Trans extension' }
+    if (!withinGrant(grants[tabId], tab.url)) return { ok: false, code: 'origin_changed', message: 'this tab left the site it was handed over for; the user must hand it over again in the Fluxgate extension' }
     await chrome.tabs.sendMessage(tabId, { type: 'fluxgate-indicator', state: 'working', text: chrome.i18n.getMessage(ACTION_TEXT[action]) }).catch(() => {})
     let result
     try {

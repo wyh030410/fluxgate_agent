@@ -30,7 +30,7 @@ function machinePolicyPath(platform2 = process.platform, resolve10 = windowsKnow
   if (platform2 !== "win32") return "/etc/fluxgate/workbench-policy.json";
   let folder = resolve10();
   if (!/^[A-Za-z]:[\\/]/.test(folder) || /[\x00-\x1f]/.test(folder)) throw new Error("Known Folder resolution failed");
-  return path47.win32.join(folder, "Trans", "workbench-policy.json");
+  return path47.win32.join(folder, "Fluxgate", "workbench-policy.json");
 }
 let commonApplicationData;
 

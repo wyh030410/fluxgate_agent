@@ -44,7 +44,7 @@ let ASKPASS_CLIENT_SOURCE, ASKPASS_MAX_PROMPTS_PER_TOKEN, AskpassBroker, RESERVE
 
 
     ASKPASS_CLIENT_SOURCE = `'use strict'
-// Trans workbench SSH askpass client: forwards one ssh prompt to the workbench backend.
+// Fluxgate workbench SSH askpass client: forwards one ssh prompt to the workbench backend.
 // argv = [runtime, this script, ...prompt arguments]; ssh passes exactly one prompt argument.
 const net = require('net')
 function run(argv, env, done, skip) {

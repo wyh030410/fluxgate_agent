@@ -7,7 +7,7 @@
 // returns { ok: true, data } | { ok: false, code, message }
 
 export function fluxgatePageAction(op, opts) {
-  const NS = '__transWorkbench'
+  const NS = '__fluxgateWorkbench'
   const MAX_ELEMENTS = 300
   const state = globalThis[NS] || (globalThis[NS] = { refs: new Map(), seq: 0 })
   const host = document.querySelector(opts.hostTag)

@@ -20,7 +20,7 @@ function initDb() {
     SELECT 'anthropic', 'Anthropic Claude', 'text', 'anthropic',
            'https://api.anthropic.com',
            '["claude-sonnet-5-5","claude-opus-5-5","claude-haiku-5-5"]',
-           '\u9884\u7559 Trans \u7F51\u5173\uFF1A\u5C06\u5730\u5740\u66FF\u6362\u4E3A ${FLUXGATE_SITE_HOST} \u5E76\u586B\u5165 Fluxgate Key \u5373\u53EF\u63A5\u5165\uFF08DESIGN \xA711\uFF09',
+           '\u9884\u7559 Fluxgate \u7F51\u5173\uFF1A\u5C06\u5730\u5740\u66FF\u6362\u4E3A ${FLUXGATE_SITE_HOST} \u5E76\u586B\u5165 Fluxgate Key \u5373\u53EF\u63A5\u5165\uFF08DESIGN \xA711\uFF09',
            1, ?, ?
     WHERE NOT EXISTS (SELECT 1 FROM ai_service_providers WHERE provider = 'anthropic' AND service_type = 'text')
   `).run(ts2, ts2);

@@ -1,6 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
-import { createTransWorkbenchKeyManager, workbenchGatewayBase } from "../../integration/fluxgate-workbench-key";
+import { createFluxgateWorkbenchKeyManager, workbenchGatewayBase } from "../../integration/fluxgate-workbench-key";
 import { getAccessToken, getGatewayBase, getFluxgateStatus } from "../../integration/fluxgate";
 import { installationId } from "../../integration/platform-session";
 import { DATA_ROOT } from "../../utils/paths";
@@ -12,7 +12,7 @@ import { OfficialLoginController } from "./official-login";
 import { CredentialStore } from "./store";
 
 function createWorkbenchAuth(opts) {
-  let dataRoot = opts.dataRoot ?? DATA_ROOT, credentials = new CredentialStore(opts.sqlite), fluxgateKeys = createTransWorkbenchKeyManager({ getAccessToken, getFluxgateStatus, getGatewayBase, installationId }), fluxgateOrigin = () => workbenchGatewayBase(getGatewayBase), auth = new WorkbenchAuthManager({
+  let dataRoot = opts.dataRoot ?? DATA_ROOT, credentials = new CredentialStore(opts.sqlite), fluxgateKeys = createFluxgateWorkbenchKeyManager({ getAccessToken, getFluxgateStatus, getGatewayBase, installationId }), fluxgateOrigin = () => workbenchGatewayBase(getGatewayBase), auth = new WorkbenchAuthManager({
     dataRoot,
     fluxgateKeys,
     fluxgateEndpoint: fluxgateOrigin,

@@ -129,7 +129,7 @@ let SETTING_SCOPES, BRANCH_PREFIX_EXAMPLE_SUFFIX, numberIn, OUTPUT_STYLE_CHOICES
     });
     WORKBENCH_SETTINGS = {
       // account scope: preferences
-      "promptAdditions.enabled": { scope: "account", default: !0, check: c3.boolean(), doc: "Trans \u8865\u5145\u6307\u4EE4\u5F00\u5173\uFF08DECISIONS 7\uFF09\uFF0C\u5173\u6389\u540E\u8BF7\u6C42\u4E0E\u547D\u4EE4\u884C\u975E\u4EA4\u4E92\u6A21\u5F0F\u4E00\u81F4" },
+      "promptAdditions.enabled": { scope: "account", default: !0, check: c3.boolean(), doc: "Fluxgate \u8865\u5145\u6307\u4EE4\u5F00\u5173\uFF08DECISIONS 7\uFF09\uFF0C\u5173\u6389\u540E\u8BF7\u6C42\u4E0E\u547D\u4EE4\u884C\u975E\u4EA4\u4E92\u6A21\u5F0F\u4E00\u81F4" },
       customInstructions: { scope: "account", default: "", check: c3.string({ max: 2e4 }), doc: "\u7528\u6237\u81EA\u5DF1\u5199\u7684\u81EA\u5B9A\u4E49\u6307\u4EE4\uFF0C\u9ED8\u8BA4\u7A7A" },
       "defaults.model": { scope: "account", default: null, check: c3.nullable(c3.string({ min: 1, max: 200 })), doc: "\u65B0\u4F1A\u8BDD\u9ED8\u8BA4\u6A21\u578B\uFF08\u7A7A = \u5F15\u64CE\u9ED8\u8BA4\uFF09" },
       "defaults.effort": { scope: "account", default: null, check: c3.nullable(c3.oneOf(EFFORT_LEVELS)), doc: "\u65B0\u4F1A\u8BDD\u9ED8\u8BA4\u601D\u8003\u5F3A\u5EA6" },
@@ -193,7 +193,7 @@ let SETTING_SCOPES, BRANCH_PREFIX_EXAMPLE_SUFFIX, numberIn, OUTPUT_STYLE_CHOICES
       "voice.provider": { scope: "machine", default: "fluxgate_gateway", check: c3.oneOf(["fluxgate_gateway", "windows_offline"]), doc: "\u8BED\u97F3\u8F93\u5165\u65B9\u5F0F\uFF08W5-VOICE\uFF09" },
       "desktop.launchOnStartup": { scope: "machine", default: !1, check: c3.boolean(), doc: "\u5F00\u673A\u542F\u52A8\uFF08\u684C\u9762\u4E3B\u8FDB\u7A0B\uFF09" },
       "desktop.minimizeToTray": { scope: "machine", default: !0, check: c3.boolean(), doc: "\u5173\u95ED\u7A97\u53E3\u65F6\u6700\u5C0F\u5316\u5230\u6258\u76D8\uFF08\u684C\u9762\u4E3B\u8FDB\u7A0B\uFF09" },
-      "desktop.autoUpdate": { scope: "machine", default: !0, check: c3.boolean(), doc: "\u81EA\u52A8\u66F4\u65B0\uFF08Trans \u66F4\u65B0\u901A\u9053\uFF0C\u4ECE\u4E0D\u66F4\u65B0\u968F\u9644\u7684 Claude Code\uFF09" },
+      "desktop.autoUpdate": { scope: "machine", default: !0, check: c3.boolean(), doc: "\u81EA\u52A8\u66F4\u65B0\uFF08Fluxgate \u66F4\u65B0\u901A\u9053\uFF0C\u4ECE\u4E0D\u66F4\u65B0\u968F\u9644\u7684 Claude Code\uFF09" },
       // project (C4): W5-PROJECT-LEAD keys + per-project notifications
       "project.defaults.lead.model": { scope: "project", default: null, check: c3.nullable(c3.string({ min: 1, max: 200 })), doc: "\u9879\u76EE\u4E3B\u5BFC\u4F1A\u8BDD\u7684\u9ED8\u8BA4\u6A21\u578B\uFF08W5-PROJECT-LEAD\uFF1B\u7A7A = \u8D26\u53F7\u9ED8\u8BA4\uFF09" },
       "project.defaults.lead.effort": { scope: "project", default: null, check: c3.nullable(c3.oneOf(EFFORT_LEVELS)), doc: "\u9879\u76EE\u4E3B\u5BFC\u4F1A\u8BDD\u7684\u9ED8\u8BA4\u601D\u8003\u5F3A\u5EA6" },

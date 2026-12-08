@@ -17,7 +17,7 @@ function accountDirName(accountId) {
 function engineConfigDir(root2, accountId, mode) {
   return path21.join(root2, "workbench", "engine", accountDirName(accountId), mode, "claude-config");
 }
-function devTransOverride(env2 = process.env) {
+function devFluxgateOverride(env2 = process.env) {
   if (isPackagedRelease()) return null;
   let baseUrl = env2.FLUXGATE_WORKBENCH_DEV_GATEWAY?.trim();
   if (!baseUrl) return null;
@@ -73,20 +73,20 @@ function isAuthMode(value) {
 function acceptTokenFor(entry2, token, now5 = Date.now()) {
   return ACTIVE_TOKEN_PURPOSES.includes(entry2) ? token.purpose !== entry2 ? { ok: !1, reason: "wrong_purpose" } : token.audience !== TOKEN_AUDIENCES[entry2] ? { ok: !1, reason: "wrong_audience" } : token.revoked ? { ok: !1, reason: "revoked" } : token.expiresAt && Date.parse(token.expiresAt) <= now5 ? { ok: !1, reason: "expired" } : { ok: !0 } : { ok: !1, reason: "entry_not_active" };
 }
-let PendingTransTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, DefaultAuthResolver, WorkbenchAuthManager, AUTH_RECOVERY_CODES;
+let PendingFluxgateTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, DefaultAuthResolver, WorkbenchAuthManager, AUTH_RECOVERY_CODES;
 
 
 
 
 
 
-    PendingTransTokenSource = class {
+    PendingFluxgateTokenSource = class {
       async getToken() {
-        let dev = devTransOverride();
+        let dev = devFluxgateOverride();
         return dev ? { token: dev.token, expiresAt: null } : null;
       }
       async status() {
-        return devTransOverride() ? { ready: !0, reason: null, identity: "dev-gateway", expiresAt: null } : { ready: !1, reason: "workbench_key_missing", identity: null, expiresAt: null };
+        return devFluxgateOverride() ? { ready: !0, reason: null, identity: "dev-gateway", expiresAt: null } : { ready: !1, reason: "workbench_key_missing", identity: null, expiresAt: null };
       }
     }, EmptyAnthropicKeyStore = class {
       async get() {
@@ -105,7 +105,7 @@ let PendingTransTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, Def
       defaultSmallModel;
       fluxgateEndpoint;
       constructor(opts = {}) {
-        this.dataRoot = opts.dataRoot ?? DATA_ROOT, this.fluxgate = opts.fluxgate ?? new PendingTransTokenSource(), this.anthropicKey = opts.anthropicKey ?? new EmptyAnthropicKeyStore(), this.official = opts.official ?? new FileOfficialLoginProbe(), this.defaultSmallModel = opts.defaultNonClaudeSmallModel ?? null, this.fluxgateEndpoint = opts.fluxgateEndpoint ?? (() => devTransOverride()?.baseUrl ?? AUTH_ENDPOINTS.fluxgate);
+        this.dataRoot = opts.dataRoot ?? DATA_ROOT, this.fluxgate = opts.fluxgate ?? new PendingFluxgateTokenSource(), this.anthropicKey = opts.anthropicKey ?? new EmptyAnthropicKeyStore(), this.official = opts.official ?? new FileOfficialLoginProbe(), this.defaultSmallModel = opts.defaultNonClaudeSmallModel ?? null, this.fluxgateEndpoint = opts.fluxgateEndpoint ?? (() => devFluxgateOverride()?.baseUrl ?? AUTH_ENDPOINTS.fluxgate);
       }
       configDirFor(accountId, mode) {
         return engineConfigDir(this.dataRoot, accountId, mode);
@@ -199,7 +199,7 @@ let PendingTransTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, Def
       /**
        * Sign out of one channel only (UI-SPEC §2.19). Engines still holding this channel's
        * credential are stopped first, so the old channel sends no further request:
-       *   fluxgate: revoke the workbench key (the desktop Trans sign-in stays; that is the app menu);
+       *   fluxgate: revoke the workbench key (the desktop Fluxgate sign-in stays; that is the app menu);
        *   anthropic_key: delete the sealed key;
        *   official: `claude auth logout` in this account's official config dir.
        */
@@ -207,7 +207,7 @@ let PendingTransTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, Def
         let result2 = { ok: !0, hint: null };
         return mode === "fluxgate" ? this.fluxgateKeys && await this.fluxgateKeys.signOut() : mode === "anthropic_key" ? isManagedKeyStore(this.anthropicKey) && this.anthropicKey.clear() : result2 = this.officialLogin ? await this.officialLogin.logout(this.configDirFor(accountId, "official")) : { ok: !1, hint: "official_unavailable" }, await this.emitClosed({ accountId: mode === "anthropic_key" ? null : accountId, mode, reason: "logout" }), result2;
       }
-      /** Explicit reconnect of the Trans channel (new workbench key after revoke / disconnect). */
+      /** Explicit reconnect of the Fluxgate channel (new workbench key after revoke / disconnect). */
       async connectTrans() {
         return this.fluxgateKeys ? this.fluxgateKeys.connect() : this.fluxgate.status();
       }
@@ -238,7 +238,7 @@ let PendingTransTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, Def
         return this.dataHandling(mode);
       }
       /**
-       * Data for the authentication-failure card (ERR-02). On the Trans channel an AUTH_INVALID also
+       * Data for the authentication-failure card (ERR-02). On the Fluxgate channel an AUTH_INVALID also
        * asks the gateway whether the key was revoked, so the card offers the right action.
        */
       async recovery(accountId, input2) {
@@ -266,4 +266,4 @@ let PendingTransTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, Def
       "FORBIDDEN"
     ];
 
-export { AUTH_RECOVERY_CODES, DefaultAuthResolver, EmptyAnthropicKeyStore, FileOfficialLoginProbe, PendingTransTokenSource, WorkbenchAuthManager, acceptTokenFor, accountDirName, copyEngineTranscript, countFiles, devTransOverride, engineConfigDir, isAuthMode, isManagedKeyStore, relocateEngineTranscript };
+export { AUTH_RECOVERY_CODES, DefaultAuthResolver, EmptyAnthropicKeyStore, FileOfficialLoginProbe, PendingFluxgateTokenSource, WorkbenchAuthManager, acceptTokenFor, accountDirName, copyEngineTranscript, countFiles, devFluxgateOverride, engineConfigDir, isAuthMode, isManagedKeyStore, relocateEngineTranscript };

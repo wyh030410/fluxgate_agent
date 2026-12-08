@@ -8,7 +8,7 @@ function launcherScript(version4) {
   if (!/^\d+\.\d+\.\d+$/.test(version4)) throw new Error("invalid helper version");
   return [
     "#!/bin/sh",
-    "# Trans remote helper launcher (generated; do not edit).",
+    "# Fluxgate remote helper launcher (generated; do not edit).",
     `V=${version4}`,
     'H="$HOME/.fluxgate/remote/helper/$V/host.mjs"',
     'for R in "$HOME/.fluxgate/remote/runtime/node/bin/node" "$(command -v node 2>/dev/null)"; do',

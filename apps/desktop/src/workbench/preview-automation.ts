@@ -237,7 +237,7 @@ function createPreviewAutomationHost(opts) {
   };
 }
 var PICKER_SCRIPT = String.raw`(() => new Promise((resolve) => {
-  if (window.__transPick) window.__transPick.cancel();
+  if (window.__fluxgatePick) window.__fluxgatePick.cancel();
   const clip = (s, n) => { s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   const unique = (sel) => { try { return document.querySelectorAll(sel).length === 1; } catch (e) { return false; } };
   const selectorOf = (el) => {
@@ -295,7 +295,7 @@ var PICKER_SCRIPT = String.raw`(() => new Promise((resolve) => {
     window.removeEventListener('keydown', onKey, true);
     box.remove();
     clearTimeout(timer);
-    window.__transPick = null;
+    window.__fluxgatePick = null;
     resolve(value);
   };
   window.addEventListener('mousemove', onMove, true);
@@ -305,9 +305,9 @@ var PICKER_SCRIPT = String.raw`(() => new Promise((resolve) => {
   window.addEventListener('click', onClick, true);
   window.addEventListener('keydown', onKey, true);
   const timer = setTimeout(() => done(null), 120000);
-  window.__transPick = { cancel: () => done(null) };
+  window.__fluxgatePick = { cancel: () => done(null) };
 }))()`;
-var CANCEL_PICK_SCRIPT = "(() => { if (window.__transPick) window.__transPick.cancel(); return true })()";
+var CANCEL_PICK_SCRIPT = "(() => { if (window.__fluxgatePick) window.__fluxgatePick.cancel(); return true })()";
 function validateScript(ref) {
   return String.raw`(() => {
   if (String(performance.timeOrigin) !== ${JSON.stringify(ref.documentToken)}) return { valid: false, reason: 'navigated' };

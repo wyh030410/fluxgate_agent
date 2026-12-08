@@ -34,7 +34,7 @@ let WORKBENCH_ERRORS, WORKBENCH_ERROR_CODES, WORKTREE_ERROR_REASONS;
       ENGINE_CRASHED: { http: 500, retryable: !0, action: "resume", category: "engine" },
       ENGINE_PROTOCOL_ERROR: { http: 500, retryable: !0, action: "resume", category: "engine" },
       ENGINE_VERSION_BLOCKED: { http: 403, retryable: !1, action: "contact_support", category: "engine" },
-      /** W3-SECURITY-B (S-38): Claude Code managed settings on this computer change the model endpoint / credential; the Trans sign-in refuses to start the engine. detail = source and key names. */
+      /** W3-SECURITY-B (S-38): Claude Code managed settings on this computer change the model endpoint / credential; the Fluxgate sign-in refuses to start the engine. detail = source and key names. */
       ENGINE_SETTINGS_OVERRIDDEN: { http: 403, retryable: !1, action: "contact_support", category: "engine" },
       TURN_FAILED: { http: 500, retryable: !0, action: "retry", category: "engine" },
       // sessions and commands

@@ -10,7 +10,7 @@ import fs37 from "node:fs";
 import path46 from "node:path";
 function assertPair(from, to2) {
   if (!isAccountId(from) || !from.startsWith("local:")) throw new WorkbenchError("INVALID_COMMAND", "migration source must be the local account");
-  if (!isAccountId(to2) || !to2.startsWith("fluxgate:")) throw new WorkbenchError("AUTH_REQUIRED", "sign in to Trans first", { hint: "not_signed_in" });
+  if (!isAccountId(to2) || !to2.startsWith("fluxgate:")) throw new WorkbenchError("AUTH_REQUIRED", "sign in to Fluxgate first", { hint: "not_signed_in" });
 }
 let answerKey, LocalAccountMigrator;
 
@@ -18,7 +18,7 @@ let answerKey, LocalAccountMigrator;
 
 
 
-    answerKey = (from, to2) => `migration.local_to_trans:${from}->${to2}`;
+    answerKey = (from, to2) => `migration.local_to_fluxgate:${from}->${to2}`;
     LocalAccountMigrator = class {
       db;
       dataRoot;

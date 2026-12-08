@@ -17,7 +17,7 @@ async function callBrowserTool(opts, name40, rawArgs) {
   if (tool4 === "list_tabs") {
     let r2 = await opts.bridge.execute({ commandId, action: "list_tabs", handle: null, timeoutMs });
     if (!r2.ok) return errorResult(r2.code, r2.message);
-    let tabs = (r2.data?.tabs ?? []).filter((t2) => policyAllows(t2.url, "read")).map((t2) => ({ tab: t2.handle, browser: t2.browser, title: t2.title, url: t2.url, ...t2.suspended ? { suspended: !0 } : {} })), note = tabs.length === 0 ? 'No tab is handed over. Ask the user to open the Trans extension on the tab they want to share and choose "Hand over to workbench".' : tabs.some((t2) => "suspended" in t2) ? "Suspended tabs left the site they were handed over for; ask the user to hand them over again in the Trans extension before using them." : void 0;
+    let tabs = (r2.data?.tabs ?? []).filter((t2) => policyAllows(t2.url, "read")).map((t2) => ({ tab: t2.handle, browser: t2.browser, title: t2.title, url: t2.url, ...t2.suspended ? { suspended: !0 } : {} })), note = tabs.length === 0 ? 'No tab is handed over. Ask the user to open the Fluxgate extension on the tab they want to share and choose "Hand over to workbench".' : tabs.some((t2) => "suspended" in t2) ? "Suspended tabs left the site they were handed over for; ask the user to hand them over again in the Fluxgate extension before using them." : void 0;
     return jsonResult({ tabs, ...note ? { note } : {} });
   }
   let handle = typeof args.tab == "string" ? args.tab.trim() : "";
@@ -86,7 +86,7 @@ async function approveWrite(opts, action, handle, targetUrl, forward) {
     return t2 ? { ok: !0, url: t2.url, suspended: !!t2.suspended } : { ok: !1, code: "tab_not_granted", message: "this tab was not handed over to the workbench" };
   })();
   if (!state2.ok) return errorResult(state2.code, state2.message);
-  if (state2.suspended) return errorResult("origin_changed", "this tab left the site it was handed over for; ask the user to hand it over again in the Trans extension");
+  if (state2.suspended) return errorResult("origin_changed", "this tab left the site it was handed over for; ask the user to hand it over again in the Fluxgate extension");
   let url2 = targetUrl ?? state2.url, site = siteKeyOf(url2);
   if (!site) return errorResult("site_denied", "the page has no site to approve");
   let { accountId, sessionId: sessionId2 } = opts.context;
@@ -141,7 +141,7 @@ let MCP_SERVER_NAME, MCP_TOOL_NAMES, ENGINE_TOOL_NAMES, TAB_PROP, TARGET_PROPS, 
     }, TOOL_DEFS = [
       {
         name: "list_tabs",
-        description: 'List the browser tabs the user handed over to the Trans workbench through the Trans browser extension (Chrome / Edge). Only these tabs can be read or operated; other tabs, other extensions, passwords and cookies are never accessible. If the list is empty, ask the user to open the Trans extension on the tab and choose "Hand over to workbench".',
+        description: 'List the browser tabs the user handed over to the Fluxgate workbench through the Fluxgate browser extension (Chrome / Edge). Only these tabs can be read or operated; other tabs, other extensions, passwords and cookies are never accessible. If the list is empty, ask the user to open the Fluxgate extension on the tab and choose "Hand over to workbench".',
         inputSchema: { type: "object", properties: {}, additionalProperties: !1 },
         annotations: { title: "List handed-over tabs", readOnlyHint: !0, openWorldHint: !1 }
       },
