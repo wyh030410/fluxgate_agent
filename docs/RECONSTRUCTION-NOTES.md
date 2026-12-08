@@ -9,7 +9,7 @@ Dependencies are inferred as TypeScript, esbuild, Electron, Hono, Drizzle ORM an
 ## Pass 3
 
 - Replaced the obsolete stub-only login test with a test bundle of the reconstructed integration modules.  It exercises loopback PKCE callback, authorization-code exchange, `/me`, catalog sync, `aiServiceConfigs` platform rows, refresh, 429 retry, 401 key re-ensure, 409 cached-key removal, and logout disablement against `tools/mock-gateway`.
-- `FLUXGATE_SITE_ORIGIN` now configures the site/gateway origin (default: `https://fluxgate.example`), and the test asserts that it controls the authorization URL.
+- `FLUXGATE_SITE_ORIGIN` now configures the site/gateway origin (default: `https://fluxgate.tech`), and the test asserts that it controls the authorization URL.
 - Added real `drizzle-orm`, `dotenv`, `zod`, Hono, and Hono Node-server package declarations needed by the recovered database and build paths.  `npm run typecheck`, `npm test`, and `npm run build` pass on this checkout.
 - Restored and rebranded the extracted prebuilt SPA, extension, remote host, workspace template, workbench helpers, and licenses into their target layout. Development desktop and backend static paths now point at `apps/frontend/prebuilt`.
 - The built backend smoke launch still stops before binding a port because several mechanically split workbench/agent modules retain missing third-party imports (first unresolved runtime symbol: `Workspace` in `src/agents/skills.ts`). This is a reconstruction gap, not a gateway/login failure; do not ship until those original imports have been restored.

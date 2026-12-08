@@ -61,7 +61,7 @@ DESKTOP_KEY_UNAVAILABLE drops cache, 5xx uses cache, 401 re-ensure, logout disab
 - Reconstructed modules still carry `// @ts-nocheck` (types not restored). After regenerating with tools/reconstruct,
   run `npm run fix-imports` and `node tools/rebrand.mjs`.
 - Server side: Ivan's gateway (private repo wyh030410/fluxgate-server) must implement the desktop endpoints and send
-  `X-Fluxgate-Task-Id` for platform video tasks; default `FLUXGATE_SITE_ORIGIN` is placeholder `https://fluxgate.example`;
+  `X-Fluxgate-Task-Id` for platform video tasks; default `FLUXGATE_SITE_ORIGIN` is `https://fluxgate.tech`;
   update feed/public keys are build-time env (FLUXGATE_UPDATE_SOURCES_JSON / FLUXGATE_UPDATE_PUBLIC_KEYS_JSON). Out of scope.
 
 ## Prioritized next steps

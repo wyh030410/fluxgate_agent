@@ -34,7 +34,7 @@ renamed to **fluxgate_agent** everywhere.
 2. Rename branding everywhere: Trans Agent -> Fluxgate Agent, trans_agent/trans-agent -> fluxgate_agent/fluxgate-agent,
    Trans -> Fluxgate, TRANS_ -> FLUXGATE_, "trans-drama-studio-desktop" -> "fluxgate-agent-desktop", productName
    "Fluxgate Agent", appId com.fluxgate.agent, Trans86 -> Fluxgate, login partition/UA marks, extension names/locales,
-   tray text, window titles, docs. Site origin: make it config (`FLUXGATE_SITE_ORIGIN`, default `https://fluxgate.example`
+   tray text, window titles, docs. Site origin: make it config (`FLUXGATE_SITE_ORIGIN`, default `https://fluxgate.tech`
    placeholder — Ivan will set his real Fluxgate gateway URL); no hard-coded trans86.com anywhere.
    Keep third-party attribution (dsh-imagegen-video NOTICE, three.js MIT) intact.
 3. No secrets: never commit keys/tokens/.env. Public keys (update signing SPKI) become config with a placeholder
