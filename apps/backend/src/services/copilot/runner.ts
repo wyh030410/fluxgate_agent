@@ -10,6 +10,7 @@ import { CopilotError, applyMemoOps, assertThreadIdle, assertThreadWritable, get
 import { resolveTarget2, sha256 } from "./targets";
 import { now } from "../../utils/response";
 import { logTaskWarn } from "../../utils/task-logger";
+import { pruneToolResults } from "./tool-result-pruning";
 
 import { EventEmitter as EventEmitter5 } from "node:events";
 import { randomUUID as randomUUID10 } from "node:crypto";
@@ -87,7 +88,7 @@ ${thread.compressedSummary}` : "", plan.olderTranscript].filter(Boolean).join(`
     for (let step = 0; step < MAX_STEPS; step++) {
       let forbidTools = toolErrors > MAX_TOOL_ERRORS || step === MAX_STEPS - 1;
       stepText = "";
-      let request = buildRequest(channel, thread, ready.snapshotText, [...ready.history, ready.user, ...turn], { forbidTools }), answer = await callUpstream(channel, request, signal, {
+      let conversation = pruneToolResults([...ready.history, ready.user, ...turn]), request = buildRequest(channel, thread, ready.snapshotText, conversation, { forbidTools }), answer = await callUpstream(channel, request, signal, {
         onText(delta) {
           !stepText && run3.live.content && appendText(`
 

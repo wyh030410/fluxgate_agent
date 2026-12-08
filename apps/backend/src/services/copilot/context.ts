@@ -8,6 +8,7 @@ import { sha256, stageReference, stageTargets } from "./targets";
 import { outlineLine, storyBibleJson } from "../text-context";
 import { now } from "../../utils/response";
 import { and, asc, eq, isNull } from "drizzle-orm";
+import { pruneToolResults } from "./tool-result-pruning";
 
 var TARGET_SCHEMA = {
   type: "object",
@@ -354,6 +355,7 @@ ${input2.quote.text}
   let user = { role: "user", content: [{ type: "text", text: parts.join(`
 
 `) }] }, history = replayHistory(rows.filter((m) => m.id > cutoff), thread.model);
+  history = pruneToolResults(history, !1);
   return {
     snapshotText: snapshot.text,
     history,
