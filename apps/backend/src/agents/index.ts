@@ -24,6 +24,7 @@ import { UNSUPPORTED_TEXT_REASONING_TASKS, applyReasoningPlanToBody, buildReason
 import { stripRulePlanFormulas } from "../services/storyboard-plan";
 import { isPlatformConfigSettings, parsePlatformClientKind } from "../utils/provider-lock";
 import { logTaskProgress } from "../utils/task-logger";
+import { retryUpstream } from "../integration/upstream-retry";
 
 /* ---- */
 
@@ -33,7 +34,6 @@ import { logTaskProgress } from "../utils/task-logger";
 
 
 
-import { setTimeout as sleep2 } from "node:timers/promises";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createOpenAI } from "@ai-sdk/openai";
@@ -552,7 +552,7 @@ function buildTextFetch(providerName, baseURL, temperature, baseFetch, options4)
       thinkingOffPatchEnv: process.env.AI_THINKING_OFF_PATCH
     });
     applyReasoningPlanToBody(provider2, body6, plan);
-    let activeBodyStr = JSON.stringify(body6), activeInit = { ...baseInit, body: activeBodyStr }, resp = await network(input2, activeInit);
+    let requestUpstream = (requestInit) => retryUpstream(() => network(input2, requestInit), { signal: requestInit?.signal, scope: "Pipeline" }), activeBodyStr = JSON.stringify(body6), activeInit = { ...baseInit, body: activeBodyStr }, resp = await requestUpstream(activeInit);
     if (plan.injectedReasoning && (resp.status === 400 || resp.status === 422)) {
       let errText = await resp.clone().text().catch(() => "");
       if (!/STUDIO_MODEL_NOT_ALLOWED/i.test(errText) && shouldFallbackStripReasoning(resp.status, errText)) {
@@ -566,7 +566,7 @@ function buildTextFetch(providerName, baseURL, temperature, baseFetch, options4)
           baseMaxTokens,
           baseTemperature: temperature
         });
-        activeBodyStr = JSON.stringify(fallbackBody), activeInit = { ...baseInit, body: activeBodyStr }, resp = await network(input2, activeInit);
+        activeBodyStr = JSON.stringify(fallbackBody), activeInit = { ...baseInit, body: activeBodyStr }, resp = await requestUpstream(activeInit);
       }
     }
     if (isPlatform && !resp.ok) {
@@ -579,9 +579,9 @@ function buildTextFetch(providerName, baseURL, temperature, baseFetch, options4)
             provider2,
             freshKey
           );
-          resp = await network(input2, { ...activeInit, headers: retryHeaders }), resp.ok || (errText = await resp.text().catch(() => ""), gwErr = parseGatewayError(resp.status, errText, resp.headers));
+          resp = await requestUpstream({ ...activeInit, headers: retryHeaders }), resp.ok || (errText = await resp.text().catch(() => ""), gwErr = parseGatewayError(resp.status, errText, resp.headers));
         }
-      } else gwErr.reason === "STUDIO_RPM_LIMITED" && (gwErr.retryAfter ?? 5) <= 15 && !activeInit?.signal?.aborted && (await sleep2((gwErr.retryAfter ?? 1) * 1e3), resp = await network(input2, activeInit), resp.ok || (errText = await resp.text().catch(() => ""), gwErr = parseGatewayError(resp.status, errText, resp.headers)));
+      }
       if (!resp.ok)
         throw gwErr.reason === "STUDIO_MODEL_NOT_ALLOWED" ? triggerCatalogRefreshOnModelDenied() : gwErr.reason === "STUDIO_SERVICE_DISABLED" && markPlatformTextDisabledByGateway(), gwErr;
     }

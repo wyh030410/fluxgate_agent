@@ -12,6 +12,7 @@ import { COPILOT_TOOLS, SNAPSHOT_ACK, estimateTokens2, systemPrompt } from "./co
 import { CopilotError, parseJson } from "./store";
 import { applyReasoningPlanToBody, buildReasoningConfigKey, getChatReasoningEffort, idleTimeoutMsForEffort, isConfigReasoningUnsupported, mapReasoningEffortToProtocol, markConfigReasoningUnsupported, normalizeReasoningEffort, parseReasoningConfigMeta, shouldFallbackStripReasoning, stripReasoningFromBody } from "../reasoning-effort";
 import { isPlatformConfigSettings, parsePlatformClientKind } from "../../utils/provider-lock";
+import { retryUpstream } from "../../integration/upstream-retry";
 
 import { randomUUID as randomUUID9 } from "node:crypto";
 import { and, eq } from "drizzle-orm";
@@ -203,7 +204,7 @@ function buildSummaryRequest(channel, thread, transcript) {
 }
 async function post(channel, request, body6, apiKey, signal) {
   let headers = { ...request.headers };
-  return channel.provider === "anthropic" ? headers["x-api-key"] = apiKey : headers.Authorization = `Bearer ${apiKey}`, fetch(channel.endpoint, { method: "POST", headers, body: JSON.stringify(body6), signal });
+  return channel.provider === "anthropic" ? headers["x-api-key"] = apiKey : headers.Authorization = `Bearer ${apiKey}`, retryUpstream(() => fetch(channel.endpoint, { method: "POST", headers, body: JSON.stringify(body6), signal }), { signal, scope: "Copilot" });
 }
 async function callUpstream(channel, request, signal, handlers = {}) {
   let idle = new AbortController(), idleMs = idleTimeoutMsForEffort(request.effort), timer, touch = () => {
