@@ -5,7 +5,7 @@ import { schema_exports } from "../db/schema";
 import { isLoggedIn, isPlatformTextEnabled } from "../integration/fluxgate";
 import { StudioServiceError } from "../integration/gateway-errors";
 import { joinProviderUrl } from "./adapters/url";
-import { isPlatformConfigSettings, isProviderLocked } from "../utils/provider-lock";
+import { isPlatformConfigSettings, isProviderLocked, parsePlatformClientKind } from "../utils/provider-lock";
 import { now } from "../utils/response";
 import { logTaskProgress, logTaskWarn } from "../utils/task-logger";
 import { eq } from "drizzle-orm";
@@ -65,7 +65,7 @@ function isOfficialProvider(serviceType, provider2) {
 }
 function isAllowedConfigRow(serviceType, row) {
   let p = (row.provider || "").toLowerCase();
-  return isProviderLocked() ? isPlatformConfigSettings(row.settings) ? lockedPlatformProviders[serviceType].includes(p) : !1 : isOfficialProvider(serviceType, p);
+  return isProviderLocked() ? isPlatformConfigSettings(row.settings) ? lockedPlatformProviders[serviceType].includes(p) && parsePlatformClientKind(row.settings, serviceType, p) !== null : !1 : isOfficialProvider(serviceType, p);
 }
 function getTextProviderBaseUrl(config2) {
   let provider2 = config2.provider.toLowerCase();
@@ -193,9 +193,10 @@ let DEFAULT_MODEL_KEY_PREFIX, officialProviders, lockedPlatformProviders, lastLo
       image: ["openai", "gemini", "volcengine", "muse", "fluxgate"],
       video: ["volcengine", "minimax", "aliyun", "muse", "fluxgate"]
     }, lockedPlatformProviders = {
-      text: ["anthropic", "openai"],
-      image: ["fluxgate"],
-      video: ["fluxgate"]
+      // Claude-only: platform rows exist only for Anthropic text (client_kind studio_claude).
+      text: ["anthropic"],
+      image: [],
+      video: []
     };
     lastLoggedActiveConfigKey = /* @__PURE__ */ new Map(), lastLoggedConfigByIdKey = /* @__PURE__ */ new Map();
 

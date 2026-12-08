@@ -3,7 +3,9 @@
 import { db } from "../db/index";
 import { schema_exports } from "../db/schema";
 import { getStudioClientHeaders } from "../integration/client-identity";
-import { getGatewayBase, getStudioKey, isLoggedIn } from "../integration/fluxgate";
+import { getGatewayBase, isLoggedIn } from "../integration/fluxgate";
+// Platform asset-library sync belonged to the removed "studio" (media) client kind.
+const PLATFORM_MEDIA_ASSETS_ENABLED = false;
 import { deleteCachedFile } from "./asset-cache";
 import { isProviderLocked } from "../utils/provider-lock";
 import { eq } from "drizzle-orm";
@@ -65,8 +67,10 @@ function getAllowedOrigins() {
   return /* @__PURE__ */ new Set([base7]);
 }
 function makeHeaders(extraEtag) {
-  let key = getStudioKey("studio");
-  if (!key) throw new Error("\u672A\u83B7\u53D6\u5230 studio key");
+  // Claude-only build: asset libraries were fetched with the removed "studio" (media) platform
+  // key. The studio_claude key must not be sent here, so there is no key; runSync() is a no-op.
+  let key = null;
+  if (!key) throw new Error("\u672A\u83B7\u53D6\u5230\u5E73\u53F0 key");
   let h = {
     Authorization: `Bearer ${key}`,
     Accept: "application/json",
@@ -224,7 +228,7 @@ function scheduleFilesForDeletion(libraryKey, filesJson) {
   }
 }
 async function runSync() {
-  if (!isLoggedIn()) return;
+  if (!isLoggedIn() || !PLATFORM_MEDIA_ASSETS_ENABLED) return;
   ensureLibrarySeeds();
   let libs = db.select().from(schema_exports.assetLibraries).all(), libsEtag = null;
   libsEtag = db.select().from(schema_exports.assetLibraries).where(eq(schema_exports.assetLibraries.key, "__meta__")).get()?.etag ?? null;

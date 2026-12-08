@@ -26,17 +26,23 @@ function isPlatformConfigSettings(settingsRaw) {
     return !1;
   }
 }
+// Fluxgate Agent is Claude-only: the only platform client kind is "studio_claude", used by
+// Anthropic text rows. Platform rows of the removed kinds ("studio" image/video, "studio_openai"
+// text) resolve to null, so they never get a platform key or 401 re-ensure.
 function parsePlatformClientKind(settingsRaw, serviceType, provider2) {
   if (!settingsRaw) return null;
   try {
     let parsed = JSON.parse(settingsRaw);
-    return !parsed || typeof parsed != "object" || parsed.platform !== !0 ? null : typeof parsed.client_kind == "string" && VALID_CLIENT_KINDS.has(parsed.client_kind) ? parsed.client_kind : serviceType === "image" || serviceType === "video" || provider2 === "fluxgate" ? "studio" : serviceType === "text" ? (provider2 || "").toLowerCase() === "anthropic" ? "studio_claude" : "studio_openai" : null;
+    if (!parsed || typeof parsed != "object" || parsed.platform !== !0) return null;
+    if (serviceType !== "text" || (provider2 || "").toLowerCase() !== "anthropic") return null;
+    return parsed.client_kind == null || parsed.client_kind === PLATFORM_CLIENT_KIND ? PLATFORM_CLIENT_KIND : null;
   } catch {
     return null;
   }
 }
-let VALID_CLIENT_KINDS;
+let PLATFORM_CLIENT_KIND, VALID_CLIENT_KINDS;
 
-    VALID_CLIENT_KINDS = /* @__PURE__ */ new Set(["studio", "studio_claude", "studio_openai"]);
+    PLATFORM_CLIENT_KIND = "studio_claude";
+    VALID_CLIENT_KINDS = /* @__PURE__ */ new Set([PLATFORM_CLIENT_KIND]);
 
-export { VALID_CLIENT_KINDS, isCustomProvidersUnlocked, isLocalGatewayUrlAllowed, isPackagedRelease, isPlatformConfigSettings, isProviderLocked, parsePlatformClientKind, resolveGatewayBaseUrl };
+export { PLATFORM_CLIENT_KIND, VALID_CLIENT_KINDS, isCustomProvidersUnlocked, isLocalGatewayUrlAllowed, isPackagedRelease, isPlatformConfigSettings, isProviderLocked, parsePlatformClientKind, resolveGatewayBaseUrl };

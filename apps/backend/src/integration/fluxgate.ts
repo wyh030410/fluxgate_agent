@@ -8,8 +8,7 @@ import { decryptAes256Gcm, encryptAes256Gcm } from "./fluxgate-crypto";
 import { installationId } from "./platform-session";
 import { setServerModuleDefaults } from "../services/app-settings";
 import { getCatalogUrl } from "../services/style-catalog";
-import { pickCatalogCapabilities } from "../utils/media-capabilities";
-import { isLocalGatewayUrlAllowed, resolveGatewayBaseUrl } from "../utils/provider-lock";
+import { PLATFORM_CLIENT_KIND, isLocalGatewayUrlAllowed, parsePlatformClientKind, resolveGatewayBaseUrl } from "../utils/provider-lock";
 import { now } from "../utils/response";
 import { logTaskError, logTaskProgress, logTaskWarn } from "../utils/task-logger";
 import { FLUXGATE_PURCHASE_URL, FLUXGATE_SITE_ORIGIN } from "../workbench/contracts/site-urls";
@@ -76,23 +75,20 @@ function loadClientKeys() {
       try {
         let parsed = JSON.parse(dec);
         if (parsed && typeof parsed == "object")
-          for (let k2 of ["studio", "studio_claude", "studio_openai"])
+          // Fluxgate Agent is Claude-only: cached keys for the removed "studio" (media) and
+          // "studio_openai" kinds are ignored; the next saveClientKeys() drops them from storage.
+          for (let k2 of SUPPORTED_CLIENT_KINDS)
             typeof parsed[k2] == "string" && parsed[k2].trim() && (out2[k2] = parsed[k2].trim());
       } catch {
       }
   }
-  if (!out2.studio) {
-    let legacy = readSetting(KEY_STUDIO_KEY);
-    if (legacy) {
-      let decLegacy = decryptValue(legacy);
-      decLegacy && decLegacy.trim() && (out2.studio = decLegacy.trim());
-    }
-  }
+  // The legacy single "studio" key (KEY_STUDIO_KEY) belonged to the removed media kind; it is
+  // no longer migrated and is deleted by clearSession().
   return _clientKeysMem = { ...out2 }, out2;
 }
 function saveClientKeys(map3) {
   let clean3 = {};
-  for (let k2 of ["studio", "studio_claude", "studio_openai"])
+  for (let k2 of SUPPORTED_CLIENT_KINDS)
     typeof map3[k2] == "string" && map3[k2].trim() && (clean3[k2] = map3[k2].trim());
   _clientKeysMem = { ...clean3 }, writeSetting(KEY_CLIENT_KEYS, encryptValue(JSON.stringify(clean3)));
 }
@@ -222,6 +218,8 @@ async function ensureClientKeyInternal(accessToken, kind) {
   return { key: null, issue: "RATE_LIMITED" };
 }
 async function ensureClientKey(accessToken, kind) {
+  if (!isSupportedClientKind(kind))
+    return logTaskWarn("FluxgateIntegration", "client-kind-unsupported", { kind }), { key: null, issue: "CLIENT_KIND_UNSUPPORTED" };
   let existing = _keyEnsureInflight.get(kind);
   if (existing) return existing;
   let p = ensureClientKeyInternal(accessToken, kind).finally(() => {
@@ -237,16 +235,32 @@ async function fetchCatalog(accessToken) {
     return logTaskWarn("FluxgateIntegration", "catalog-fetch-error", { error: e10.message }), null;
   }
 }
+function isSupportedClientKind(kind) {
+  return typeof kind == "string" && SUPPORTED_CLIENT_KINDS.includes(kind);
+}
+// Claude-only: a catalog text entry is provisioned only if it is an Anthropic-protocol entry
+// for the studio_claude client kind. Media (image/video) and OpenAI-protocol entries are ignored.
+function isClaudeCatalogEntry(entry2) {
+  return !!entry2?.id && entry2.client_kind === PLATFORM_CLIENT_KIND && (entry2.protocol ?? "anthropic") === "anthropic";
+}
 function computeRequiredClientKinds(catalog) {
-  let kinds = [];
-  if (catalog.enabled !== !1 && ((catalog.image?.length ?? 0) > 0 || (catalog.video?.length ?? 0) > 0) && kinds.push("studio"), catalog.platform_text_enabled && Array.isArray(catalog.platform_text)) {
-    let seen = /* @__PURE__ */ new Set();
-    for (let item of catalog.platform_text) {
-      let ck2 = item?.client_kind;
-      ck2 && VALID_TEXT_CLIENT_KINDS.has(ck2) && !seen.has(ck2) && (seen.add(ck2), kinds.push(ck2));
+  return catalog.platform_text_enabled && Array.isArray(catalog.platform_text) && catalog.platform_text.some(isClaudeCatalogEntry) ? [PLATFORM_CLIENT_KIND] : [];
+}
+// Platform rows written by older builds for the removed kinds ("studio" image/video rows,
+// "studio_openai" text rows): disable them and blank their key so nothing routes to them.
+async function disableRemovedKindPlatformRows() {
+  let rows = await db.select().from(schema_exports.aiServiceConfigs), ts2 = now(), count = 0;
+  for (let row of rows) {
+    let s;
+    try {
+      s = row.settings ? JSON.parse(row.settings) : null;
+    } catch {
+      continue;
     }
+    if (!s || s.platform !== !0 || parsePlatformClientKind(row.settings, row.serviceType, row.provider) === PLATFORM_CLIENT_KIND) continue;
+    (row.isActive || row.apiKey) && (await db.update(schema_exports.aiServiceConfigs).set({ isActive: !1, apiKey: "", updatedAt: ts2 }).where(eq(schema_exports.aiServiceConfigs.id, row.id)), count++);
   }
-  return kinds;
+  return count && logTaskProgress("FluxgateIntegration", "removed-kind-platform-rows-disabled", { count }), count;
 }
 function parsePriceNumber(v10) {
   if (v10 == null || v10 === "") return;
@@ -254,20 +268,21 @@ function parsePriceNumber(v10) {
   return Number.isFinite(n) ? n : void 0;
 }
 async function syncPlatformConfigs(catalog, keysByKind) {
-  let gatewayBase = getGatewayBase(), localGw = isLocalGatewayAllowed(), textEnabled = !!catalog.platform_text_enabled, mediaEnabled = catalog.enabled !== !1, desired = [];
+  let gatewayBase = getGatewayBase(), localGw = isLocalGatewayAllowed(), textEnabled = !!catalog.platform_text_enabled, desired = [];
+  await disableRemovedKindPlatformRows();
   if (textEnabled && Array.isArray(catalog.platform_text))
     for (let entry2 of catalog.platform_text) {
-      if (!entry2?.id || !VALID_TEXT_CLIENT_KINDS.has(entry2.client_kind)) continue;
-      let provider2 = entry2.protocol === "anthropic" ? "anthropic" : "openai", baseUrl = localGw ? gatewayBase : (entry2.base_url?.trim() || catalog.gateway_base_url?.trim() || DEFAULT_GATEWAY).replace(/\/+$/, ""), key = keysByKind[entry2.client_kind] || "", isDefault2 = !!(catalog.platform_text_default && entry2.id === catalog.platform_text_default);
+      if (!isClaudeCatalogEntry(entry2)) continue;
+      let baseUrl = localGw ? gatewayBase : (entry2.base_url?.trim() || catalog.gateway_base_url?.trim() || DEFAULT_GATEWAY).replace(/\/+$/, ""), key = keysByKind[PLATFORM_CLIENT_KIND] || "", isDefault2 = !!(catalog.platform_text_default && entry2.id === catalog.platform_text_default);
       desired.push({
         serviceType: "text",
-        provider: provider2,
+        provider: "anthropic",
         name: entry2.label || entry2.id,
         baseUrl,
         apiKey: key,
         model: [entry2.model || entry2.id],
         catalogId: entry2.id,
-        clientKind: entry2.client_kind,
+        clientKind: PLATFORM_CLIENT_KIND,
         pricingCnyPerMtok: entry2.pricing_cny_per_mtok,
         family: entry2.family,
         tier: entry2.tier,
@@ -278,63 +293,6 @@ async function syncPlatformConfigs(catalog, keysByKind) {
         isActive: !!key
       });
     }
-  if (mediaEnabled && Array.isArray(catalog.image)) {
-    let mediaKey = keysByKind.studio || "", mediaBaseUrl = localGw ? gatewayBase : (catalog.gateway_base_url?.trim() || gatewayBase).replace(/\/+$/, "");
-    for (let entry2 of catalog.image) {
-      if (!entry2?.id) continue;
-      let isDefault2 = !!(catalog.defaults?.image && entry2.id === catalog.defaults.image), cnyNum = parsePriceNumber(entry2.price_cny);
-      desired.push({
-        serviceType: "image",
-        provider: "fluxgate",
-        name: entry2.label || entry2.id,
-        baseUrl: mediaBaseUrl,
-        apiKey: mediaKey,
-        model: [entry2.id],
-        catalogId: entry2.id,
-        clientKind: "studio",
-        price: {
-          unit: entry2.unit,
-          cny: cnyNum ?? entry2.price_cny,
-          with_refs_cny: entry2.price_with_refs_cny,
-          price_matrix: entry2.price_matrix,
-          ref_surcharge_cny: entry2.ref_surcharge_cny,
-          max_refs: entry2.max_refs
-        },
-        capabilities: pickCatalogCapabilities(entry2),
-        priority: isDefault2 ? 110 : 100,
-        isActive: !!mediaKey
-      });
-    }
-  }
-  if (mediaEnabled && Array.isArray(catalog.video)) {
-    let mediaKey = keysByKind.studio || "", mediaBaseUrl = localGw ? gatewayBase : (catalog.gateway_base_url?.trim() || gatewayBase).replace(/\/+$/, "");
-    for (let entry2 of catalog.video) {
-      if (!entry2?.id) continue;
-      let isDefault2 = !!(catalog.defaults?.video && entry2.id === catalog.defaults.video), cnyNum = parsePriceNumber(entry2.price_cny);
-      desired.push({
-        serviceType: "video",
-        provider: "fluxgate",
-        name: entry2.label || entry2.id,
-        baseUrl: mediaBaseUrl,
-        apiKey: mediaKey,
-        model: [entry2.id],
-        catalogId: entry2.id,
-        clientKind: "studio",
-        price: {
-          unit: entry2.unit,
-          cny: cnyNum ?? entry2.price_cny,
-          with_refs_cny: entry2.price_with_refs_cny,
-          min_seconds: entry2.min_seconds,
-          max_seconds: entry2.max_seconds,
-          default_seconds: entry2.default_seconds,
-          max_refs: entry2.max_refs
-        },
-        capabilities: pickCatalogCapabilities(entry2),
-        priority: isDefault2 ? 110 : 100,
-        isActive: !!mediaKey
-      });
-    }
-  }
   let ts2 = now(), platformRows = (await db.select().from(schema_exports.aiServiceConfigs)).filter((r) => {
     try {
       return r.settings && JSON.parse(r.settings)?.platform === !0;
@@ -389,9 +347,7 @@ async function syncPlatformConfigs(catalog, keysByKind) {
   }
   logTaskProgress("FluxgateIntegration", "catalog-synced", {
     platformTextEnabled: textEnabled,
-    platformText: textEnabled && catalog.platform_text?.length || 0,
-    image: mediaEnabled && catalog.image?.length || 0,
-    video: mediaEnabled && catalog.video?.length || 0
+    platformText: desired.length
   });
 }
 async function refreshCatalogAndSync(force = !1, explicitToken) {
@@ -403,7 +359,7 @@ async function refreshCatalogAndSync(force = !1, explicitToken) {
     if (!catalog) return !1;
     if (_platformTextEnabled = !!catalog.platform_text_enabled, _platformTextRequiresPaid = catalog.platform_text_requires_paid ?? !0, catalog.links?.purchase && (_purchaseUrl = catalog.links.purchase), !force && _catalogVersion && catalog.version === _catalogVersion)
       return !0;
-    let requiredKinds = computeRequiredClientKinds(catalog), keysByKind = { ...loadClientKeys() };
+    let requiredKinds = computeRequiredClientKinds(catalog), keysByKind = loadClientKeys();
     _keyIssues = {};
     for (let kind of requiredKinds) {
       let outcome = await ensureClientKey(token, kind);
@@ -434,6 +390,7 @@ async function disablePlatformConfigs() {
   logTaskProgress("FluxgateIntegration", "platform-configs-disabled", { count: platformRows.length });
 }
 async function reensurePlatformKeyOn401(kind) {
+  if (!isSupportedClientKind(kind)) return null;
   let existing = _recoverKeyInflight.get(kind);
   if (existing) return existing;
   let p = (async () => {
@@ -448,7 +405,7 @@ async function reensurePlatformKeyOn401(kind) {
       try {
         let s = row.settings ? JSON.parse(row.settings) : null;
         if (!s || s.platform !== !0) continue;
-        (s.client_kind || (row.serviceType === "image" || row.serviceType === "video" ? "studio" : row.provider === "anthropic" ? "studio_claude" : "studio_openai")) === kind && await db.update(schema_exports.aiServiceConfigs).set({ apiKey: outcome.key, updatedAt: ts2 }).where(eq(schema_exports.aiServiceConfigs.id, row.id));
+        parsePlatformClientKind(row.settings, row.serviceType, row.provider) === kind && await db.update(schema_exports.aiServiceConfigs).set({ apiKey: outcome.key, updatedAt: ts2 }).where(eq(schema_exports.aiServiceConfigs.id, row.id));
       } catch {
       }
     return logTaskProgress("FluxgateIntegration", "client-key-recovered-401", { kind }), outcome.key;
@@ -794,8 +751,8 @@ function isLoggedIn() {
 function isPlatformTextEnabled() {
   return _account ? _platformTextEnabled : !0;
 }
-function getStudioKey(kind = "studio") {
-  return loadClientKeys()[kind] ?? null;
+function getStudioKey(kind = PLATFORM_CLIENT_KIND) {
+  return isSupportedClientKind(kind) ? loadClientKeys()[kind] ?? null : null;
 }
 function onFluxgateLoginReady(listener) {
   return _loginReadyListeners.add(listener), () => {
@@ -820,7 +777,7 @@ async function tryRestoreSession() {
     }
     logTaskWarn("FluxgateIntegration", "handoff-env-failed", { error: result2.error });
   }
-  if (!loadSession()) {
+  if (await disableRemovedKindPlatformRows().catch((e10) => logTaskWarn("FluxgateIntegration", "removed-kind-cleanup-failed", { error: e10.message })), !loadSession()) {
     logTaskProgress("FluxgateIntegration", "restore-no-session", {}), await disablePlatformConfigs();
     return;
   }
@@ -834,7 +791,7 @@ async function tryRestoreSession() {
   }
   _accessToken && (await refreshCatalogAndSync(!0, _accessToken.token), startCatalogRefresh()), logTaskProgress("FluxgateIntegration", "restore-complete", { userId: _account?.id });
 }
-let DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, CLIENT_ID, CALLBACK_PATH, LOGIN_TIMEOUT_MS, CATALOG_REFRESH_INTERVAL_MS, KEY_SESSION, KEY_CLIENT_KEYS, KEY_STUDIO_KEY, KEY_SUPPORT_CACHE, VALID_TEXT_CLIENT_KINDS, _clientKeysMem, _accessToken, _account, _refreshPromise, _catalogVersion, _catalogRefreshTimer, _platformTextEnabled, _platformTextRequiresPaid, _purchaseUrl, _keyIssues, _keyEnsureInflight, _catalogSyncInflight, _recoverKeyInflight, _overviewCache, OVERVIEW_CACHE_TTL_MS, _supportCache, SUPPORT_CACHE_TTL_MS, pendingLogins, _loginReadyListeners;
+let DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, CLIENT_ID, CALLBACK_PATH, LOGIN_TIMEOUT_MS, CATALOG_REFRESH_INTERVAL_MS, KEY_SESSION, KEY_CLIENT_KEYS, KEY_STUDIO_KEY, KEY_SUPPORT_CACHE, VALID_TEXT_CLIENT_KINDS, SUPPORTED_CLIENT_KINDS, _clientKeysMem, _accessToken, _account, _refreshPromise, _catalogVersion, _catalogRefreshTimer, _platformTextEnabled, _platformTextRequiresPaid, _purchaseUrl, _keyIssues, _keyEnsureInflight, _catalogSyncInflight, _recoverKeyInflight, _overviewCache, OVERVIEW_CACHE_TTL_MS, _supportCache, SUPPORT_CACHE_TTL_MS, pendingLogins, _loginReadyListeners;
 
 
 
@@ -847,7 +804,7 @@ let DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, CLIENT_ID, CALLBACK_PATH, LOGIN_TIMEO
 
 
 
-    DEFAULT_GATEWAY = FLUXGATE_SITE_ORIGIN, DEFAULT_PURCHASE_URL = FLUXGATE_PURCHASE_URL, CLIENT_ID = "fluxgate-agent", CALLBACK_PATH = "/callback", LOGIN_TIMEOUT_MS = 300 * 1e3, CATALOG_REFRESH_INTERVAL_MS = 3600 * 1e3, KEY_SESSION = "fluxgate:session", KEY_CLIENT_KEYS = "fluxgate:client_keys", KEY_STUDIO_KEY = "fluxgate:studio_key", KEY_SUPPORT_CACHE = "fluxgate:support_cache", VALID_TEXT_CLIENT_KINDS = /* @__PURE__ */ new Set(["studio_claude", "studio_openai"]);
+    DEFAULT_GATEWAY = FLUXGATE_SITE_ORIGIN, DEFAULT_PURCHASE_URL = FLUXGATE_PURCHASE_URL, CLIENT_ID = "fluxgate-agent", CALLBACK_PATH = "/callback", LOGIN_TIMEOUT_MS = 300 * 1e3, CATALOG_REFRESH_INTERVAL_MS = 3600 * 1e3, KEY_SESSION = "fluxgate:session", KEY_CLIENT_KEYS = "fluxgate:client_keys", KEY_STUDIO_KEY = "fluxgate:studio_key", KEY_SUPPORT_CACHE = "fluxgate:support_cache", VALID_TEXT_CLIENT_KINDS = /* @__PURE__ */ new Set([PLATFORM_CLIENT_KIND]), SUPPORTED_CLIENT_KINDS = [PLATFORM_CLIENT_KIND];
     _clientKeysMem = null;
     _accessToken = null, _account = null, _refreshPromise = null, _catalogVersion = null, _catalogRefreshTimer = null, _platformTextEnabled = !0, _platformTextRequiresPaid = !0, _purchaseUrl = DEFAULT_PURCHASE_URL, _keyIssues = {};
     _keyEnsureInflight = /* @__PURE__ */ new Map();
@@ -858,4 +815,4 @@ let DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, CLIENT_ID, CALLBACK_PATH, LOGIN_TIMEO
     pendingLogins = /* @__PURE__ */ new Map();
     _loginReadyListeners = /* @__PURE__ */ new Set();
 
-export { CALLBACK_PATH, CATALOG_REFRESH_INTERVAL_MS, CLIENT_ID, DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, KEY_CLIENT_KEYS, KEY_SESSION, KEY_STUDIO_KEY, KEY_SUPPORT_CACHE, LOGIN_TIMEOUT_MS, OVERVIEW_CACHE_TTL_MS, SUPPORT_CACHE_TTL_MS, VALID_TEXT_CLIENT_KINDS, _accessToken, _account, _catalogRefreshTimer, _catalogSyncInflight, _catalogVersion, _clientKeysMem, _keyEnsureInflight, _keyIssues, _loginReadyListeners, _overviewCache, _platformTextEnabled, _platformTextRequiresPaid, _purchaseUrl, _recoverKeyInflight, _refreshPromise, _supportCache, buildCodeChallenge, cancelPendingLogins, clearSession, computeRequiredClientKinds, decryptValue, deleteSetting, desktopBillingFallback, desktopInstallIdHash, disablePlatformConfigs, encryptValue, ensureClientKey, ensureClientKeyInternal, escapeCallbackHtml, exchangeCode, fetchCatalog, fetchDesktopAuthed, fetchDesktopSubscriptions, fetchDesktopUsageLogs, fetchDesktopUsageModels, fetchDesktopUsageSummary, fetchDesktopUsageTrend, fetchMe, fetchOverview, fetchSupport, gatewayFetch, getAccessToken, getGatewayBase, getSecretKey, getStudioKey, getFluxgateStatus, isLocalGatewayAllowed, isLoggedIn, isPlatformTextEnabled, loadClientKeys, loadSession, logout, markPlatformTextDisabledByGateway, normalizeSupportContacts, notifyFluxgateLoginReady, onFluxgateLoginReady, parsePriceNumber, parseRetryAfterMs, pendingLogins, pollLogin, probeGatewayReachable, readSetting, redactToken, redeemHandoffCode, reensurePlatformKeyOn401, refreshAccessToken, refreshCatalogAndSync, renderLoginCallbackHtml, resolveLoginCallbackOutcome, saveClientKeys, saveSession, startCatalogRefresh, startLogin, syncPlatformConfigs, triggerCatalogRefreshOnModelDenied, tryRestoreSession, writeSetting };
+export { CALLBACK_PATH, CATALOG_REFRESH_INTERVAL_MS, CLIENT_ID, DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, KEY_CLIENT_KEYS, KEY_SESSION, KEY_STUDIO_KEY, KEY_SUPPORT_CACHE, LOGIN_TIMEOUT_MS, OVERVIEW_CACHE_TTL_MS, SUPPORTED_CLIENT_KINDS, SUPPORT_CACHE_TTL_MS, VALID_TEXT_CLIENT_KINDS, _accessToken, _account, _catalogRefreshTimer, _catalogSyncInflight, _catalogVersion, _clientKeysMem, _keyEnsureInflight, _keyIssues, _loginReadyListeners, _overviewCache, _platformTextEnabled, _platformTextRequiresPaid, _purchaseUrl, _recoverKeyInflight, _refreshPromise, _supportCache, buildCodeChallenge, cancelPendingLogins, clearSession, computeRequiredClientKinds, decryptValue, deleteSetting, desktopBillingFallback, desktopInstallIdHash, disablePlatformConfigs, disableRemovedKindPlatformRows, encryptValue, ensureClientKey, ensureClientKeyInternal, escapeCallbackHtml, exchangeCode, fetchCatalog, fetchDesktopAuthed, fetchDesktopSubscriptions, fetchDesktopUsageLogs, fetchDesktopUsageModels, fetchDesktopUsageSummary, fetchDesktopUsageTrend, fetchMe, fetchOverview, fetchSupport, gatewayFetch, getAccessToken, getGatewayBase, getSecretKey, getStudioKey, getFluxgateStatus, isLocalGatewayAllowed, isClaudeCatalogEntry, isLoggedIn, isPlatformTextEnabled, isSupportedClientKind, loadClientKeys, loadSession, logout, markPlatformTextDisabledByGateway, normalizeSupportContacts, notifyFluxgateLoginReady, onFluxgateLoginReady, parsePriceNumber, parseRetryAfterMs, pendingLogins, pollLogin, probeGatewayReachable, readSetting, redactToken, redeemHandoffCode, reensurePlatformKeyOn401, refreshAccessToken, refreshCatalogAndSync, renderLoginCallbackHtml, resolveLoginCallbackOutcome, saveClientKeys, saveSession, startCatalogRefresh, startLogin, syncPlatformConfigs, triggerCatalogRefreshOnModelDenied, tryRestoreSession, writeSetting };

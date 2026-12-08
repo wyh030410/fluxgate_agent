@@ -2,7 +2,7 @@
 // @ts-nocheck
 import { db, getInsertId } from "../db/index";
 import { schema_exports } from "../db/schema";
-import { reensurePlatformKeyOn401, triggerCatalogRefreshOnModelDenied } from "../integration/fluxgate";
+import { triggerCatalogRefreshOnModelDenied } from "../integration/fluxgate";
 import { parseGatewayError } from "../integration/gateway-errors";
 import { getImageAdapter, getVideoAdapter } from "./adapters/registry";
 import { getActiveConfig, getConfigById } from "./ai";
@@ -251,18 +251,8 @@ async function processTask(id, config2) {
       body: isMultipart ? body6 : JSON.stringify(body6),
       signal: AbortSignal.timeout(6e5)
     });
-    if (config2.provider === "fluxgate" && resp.status === 401) {
-      let errPeek = await resp.clone().text().catch(() => "");
-      if (parseGatewayError(401, errPeek, resp.headers, "media").reason === "INVALID_API_KEY") {
-        let freshKey = await reensurePlatformKeyOn401("studio");
-        freshKey && (config2.apiKey = freshKey, headers = { ...headers, Authorization: `Bearer ${freshKey}` }, resp = await fetch(url2, {
-          method,
-          headers,
-          body: isMultipart ? body6 : JSON.stringify(body6),
-          signal: AbortSignal.timeout(6e5)
-        }));
-      }
-    }
+    // Claude-only build: the platform "studio" (media) client kind was removed, so a 401 from a
+    // "fluxgate" media config no longer triggers a platform key re-ensure.
     let gatewayTaskId = resp.headers.get("X-Fluxgate-Task-Id");
     if (type === "video" && gatewayTaskId && (await markPolling(id, gatewayTaskId), record4.taskId = gatewayTaskId), !resp.ok) {
       let rawErrText = await resp.text();
@@ -342,11 +332,6 @@ async function pollTask(record4, config2, taskId) {
       if (!resp.ok) {
         if (config2.provider === "fluxgate") {
           let pollErrText = await resp.text().catch(() => ""), gwErr = parseGatewayError(resp.status, pollErrText, resp.headers, "media");
-          if (gwErr.reason === "INVALID_API_KEY") {
-            let freshKey = await reensurePlatformKeyOn401("studio");
-            freshKey && (config2.apiKey = freshKey);
-            continue;
-          }
           if (gwErr.reason === "INSUFFICIENT_BALANCE") {
             await failTask(record4.id, gwErr.message, "INSUFFICIENT_BALANCE");
             return;

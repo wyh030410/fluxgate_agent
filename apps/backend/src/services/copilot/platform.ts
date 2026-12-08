@@ -19,7 +19,7 @@ import { and, eq } from "drizzle-orm";
 /* ---- */
 var UNSUITABLE_MODEL = /codex|nano|luna|flash|(?:^|[-_])lite(?:$|[-_])/i;
 function platformTextRows() {
-  return db.select().from(schema_exports.aiServiceConfigs).where(and(eq(schema_exports.aiServiceConfigs.serviceType, "text"), eq(schema_exports.aiServiceConfigs.isActive, !0))).all().filter((row) => isPlatformConfigSettings(row.settings) && ["anthropic", "openai"].includes((row.provider || "").toLowerCase()) && !!row.apiKey).sort((a, b) => (b.priority || 0) - (a.priority || 0) || a.id - b.id);
+  return db.select().from(schema_exports.aiServiceConfigs).where(and(eq(schema_exports.aiServiceConfigs.serviceType, "text"), eq(schema_exports.aiServiceConfigs.isActive, !0))).all().filter((row) => isPlatformConfigSettings(row.settings) && parsePlatformClientKind(row.settings, "text", row.provider) !== null && !!row.apiKey).sort((a, b) => (b.priority || 0) - (a.priority || 0) || a.id - b.id);
 }
 function rowModels(row) {
   let parsed = parseJson(row.model, null);
@@ -66,7 +66,7 @@ function resolveChannel(model) {
     baseUrl,
     endpoint: provider2 === "anthropic" ? `${baseUrl}/messages` : `${baseUrl}/chat/completions`,
     apiKey: row.apiKey,
-    clientKind: parsePlatformClientKind(row.settings, "text", provider2) ?? (provider2 === "anthropic" ? "studio_claude" : "studio_openai"),
+    clientKind: parsePlatformClientKind(row.settings, "text", provider2),
     settings: row.settings,
     pricing: settings.pricing_cny_per_mtok && typeof settings.pricing_cny_per_mtok == "object" ? settings.pricing_cny_per_mtok : null
   };

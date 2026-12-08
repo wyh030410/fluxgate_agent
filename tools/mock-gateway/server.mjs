@@ -1,5 +1,9 @@
 import { createServer } from "node:http";
 
+// Fluxgate Agent is Claude-only: the gateway only issues desktop keys for "studio_claude".
+// Requests for the removed kinds ("studio", "studio_openai") are recorded and rejected.
+export const SUPPORTED_CLIENT_KINDS = ["studio_claude"];
+
 export async function startMockGateway({ ensureResponses = {} } = {}) {
   const requests = [];
   const ensureCalls = new Map();
@@ -33,12 +37,15 @@ export async function startMockGateway({ ensureResponses = {} } = {}) {
       const kind = parsedBody.client_kind;
       const call = (ensureCalls.get(kind) || 0) + 1;
       ensureCalls.set(kind, call);
+      if (!SUPPORTED_CLIENT_KINDS.includes(kind)) return sendRaw({ reason: "CLIENT_KIND_UNSUPPORTED" }, 400);
       const next = ensureResponses[kind]?.shift();
       if (next) return next.raw ? sendRaw(next.body ?? { reason: next.reason }, next.status, next.headers) : send(next.body ?? { reason: next.reason }, next.status, next.headers);
       return send({ key: `key-${kind}-${call}`, key_id: `id-${kind}-${call}` });
     }
     if (url.pathname === "/api/v1/desktop/studio/catalog") {
       return send({
+        // The catalog still advertises media and OpenAI entries (as an older gateway would) so the
+        // test can assert the desktop ignores them and only provisions the Claude entry.
         version: "1", enabled: true, platform_text_enabled: true,
         gateway_base_url: `http://${req.headers.host}`,
         image: [{ id: "image-a", label: "Image A" }],
