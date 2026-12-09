@@ -177,9 +177,11 @@ The server layout comes from fluxgate-server `deploy/nginx/fluxgate`:
 
 Uploads go over SSH, the same way as the Windows installer (fluxgate-server PR #5 and its README "Publish a static page"). Upload the files **before** changing the page.
 
+The operator uses the release host they have already verified: an SSH config alias whose host key is in `known_hosts`. The examples call that alias `lightsail`. Keep strict host key checking on: never pass `StrictHostKeyChecking=no` or `UserKnownHostsFile=/dev/null`, and never accept a changed host key without checking it. The alias lives in the operator's own `~/.ssh/config`; don't copy its key path or address into scripts, logs or this file.
+
 ```sh
-scp R/Fluxgate-<ver>-mac-arm64.dmg R/Fluxgate-<ver>-mac-x64.dmg fluxgate:/tmp/
-ssh fluxgate
+scp R/Fluxgate-<ver>-mac-arm64.dmg R/Fluxgate-<ver>-mac-x64.dmg lightsail:/tmp/
+ssh lightsail
   D=/var/www/fluxgate/download; TS=$(date +%Y%m%d-%H%M%S)
   sudo cp $D/SHA256SUMS.txt /home/ubuntu/backups/SHA256SUMS.txt.$TS
   sudo cp /var/www/fluxgate/home.html /home/ubuntu/backups/home.html.$TS
@@ -211,8 +213,8 @@ ssh fluxgate
 
 Deploy after review:
 ```sh
-scp web/home.html fluxgate:/tmp/fluxgate-home.html
-ssh fluxgate 'sudo install -m 644 /tmp/fluxgate-home.html /var/www/fluxgate/home.html'
+scp web/home.html lightsail:/tmp/fluxgate-home.html
+ssh lightsail 'sudo install -m 644 /tmp/fluxgate-home.html /var/www/fluxgate/home.html'
 ```
 
 No nginx change is required: `.dmg` downloads as octet-stream, and the links carry `download`. Optionally, later, extend the `.exe` attachment rule to `\.(exe|dmg)$` (run `nginx -t` before reloading).
@@ -248,12 +250,12 @@ done
 
 - **Links first.** Restore the previous page; the files can then stay or go.
   ```sh
-  ssh fluxgate 'sudo install -m 644 /home/ubuntu/backups/home.html.<TS> /var/www/fluxgate/home.html'
+  ssh lightsail 'sudo install -m 644 /home/ubuntu/backups/home.html.<TS> /var/www/fluxgate/home.html'
   ```
   Or revert the fluxgate-server PR and redeploy `web/home.html`.
 - **Files.** Move, don't delete, so the release can be restored:
   ```sh
-  ssh fluxgate 'D=/var/www/fluxgate/download; sudo mkdir -p /home/ubuntu/backups/mac-<ver> && \
+  ssh lightsail 'D=/var/www/fluxgate/download; sudo mkdir -p /home/ubuntu/backups/mac-<ver> && \
     sudo mv $D/Fluxgate-<ver>-mac-*.dmg $D/Fluxgate-latest-mac-*.dmg /home/ubuntu/backups/mac-<ver>/ && \
     sudo install -m 644 /home/ubuntu/backups/SHA256SUMS.txt.<TS> $D/SHA256SUMS.txt'
   ```
