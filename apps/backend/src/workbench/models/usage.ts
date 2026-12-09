@@ -29,15 +29,24 @@ function createAccountUsageReader(options4) {
     if (now5 = clock(), empty.checkedAt = new Date(now5).toISOString(), raw2 == null) return empty;
     if (typeof raw2 != "object" || Array.isArray(raw2)) return { ...empty, status: "error" };
     let r = raw2;
-    if (r.accountId !== context2.accountId || r.connectionId !== context2.connectionId || !date6(r.asOf) || Date.parse(r.asOf) > now5 + 3e5 || r.balance !== null && !money(r.balance, !0)) return { ...empty, status: "error" };
+    if (r.accountId !== context2.accountId || r.connectionId !== context2.connectionId || !date6(r.asOf) || Date.parse(r.asOf) > now5 + 3e5) return { ...empty, status: "error" };
+    let balance = r.balance;
+    // Desktop overview sends a JSON number. Workbench snapshots use plain decimal strings.
+    if (typeof balance?.amount === "number" && Number.isFinite(balance.amount)) {
+      balance = {
+        amount: balance.amount.toLocaleString("en-US", { useGrouping: false, maximumSignificantDigits: 21 }),
+        currency: balance.currency
+      };
+    }
+    if (balance !== null && !money(balance, !0)) return { ...empty, status: "error" };
     let u2 = r.usage;
     return u2 !== null && (!money(u2) || !date6(u2.periodStart) || !date6(u2.periodEnd) || Date.parse(u2.periodStart) >= Date.parse(u2.periodEnd)) ? { ...empty, status: "error" } : {
       ...empty,
-      status: r.balance === null && u2 === null ? "unavailable" : "ready",
+      status: balance === null && u2 === null ? "unavailable" : "ready",
       asOf: r.asOf,
-      balance: r.balance === null ? null : {
-        amount: r.balance.amount,
-        currency: r.balance.currency
+      balance: balance === null ? null : {
+        amount: balance.amount,
+        currency: balance.currency
       },
       usage: u2 === null ? null : {
         amount: u2.amount,
