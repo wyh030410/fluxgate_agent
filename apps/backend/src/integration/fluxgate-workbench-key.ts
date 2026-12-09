@@ -310,8 +310,13 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
       issue(acct) {
         return this.issuing ? this.issuing : (this.issuing = (async () => {
           let accessToken = await this.session.accessToken().catch(() => null);
-          if (!accessToken)
-            return this.lastError = { error: { code: "AUTH_REQUIRED", status: null, reason: "not_signed_in" }, at: this.now(), userId: acct.id }, null;
+          if (!accessToken) {
+            // No access token. The desktop refresh only ends the sign-in on a 401 / ended session (it then
+            // clears the account); offline, timeout or a 5xx leave the account signed in. Only the former
+            // is "not signed in"; the latter is a temporary failure and must not ask the user to sign in.
+            let still = await this.session.account().catch(() => null);
+            return this.lastError = still && still.id === acct.id ? { error: { code: "NETWORK_ERROR", status: null, reason: "access_token_unavailable" }, at: this.now(), userId: acct.id } : { error: { code: "AUTH_REQUIRED", status: null, reason: "not_signed_in" }, at: this.now(), userId: acct.id }, null;
+          }
           let r;
           try {
             r = await this.client.issue(accessToken, { installId: this.installId() });

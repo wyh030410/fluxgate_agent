@@ -8,30 +8,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
-import { mkdir, readFile, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { loadSpaCards } from "./helpers/spa-cards.mjs";
 
 const generated = path.resolve("test/.generated/workbench-key-local-expiry");
-const SPA_BUNDLE = path.resolve("../frontend/prebuilt/_nuxt/qfC2JFMx.js");
 let mod;
-let spa;
-
-/** The JSON object `"key":{firstEntry...}` in the SPA bundle (first occurrence = zh-CN locale). */
-function objectAt(src, key, firstEntry) {
-  const at = src.indexOf(`"${key}":{${firstEntry}`);
-  assert.ok(at >= 0, `"${key}" table not found in SPA bundle`);
-  const start = at + key.length + 3;
-  let depth = 0, inStr = false;
-  for (let i = start; i < src.length; i++) {
-    const ch = src[i];
-    if (inStr) { if (ch === "\\") i++; else if (ch === '"') inStr = false; continue; }
-    if (ch === '"') inStr = true;
-    else if (ch === "{") depth++;
-    else if (ch === "}" && --depth === 0) return JSON.parse(src.slice(start, i + 1));
-  }
-  throw new Error(`unbalanced "${key}" table`);
-}
+let spa, chatCard, settingsLine;
 
 test.before(async () => {
   await rm(generated, { recursive: true, force: true });
@@ -40,42 +24,9 @@ test.before(async () => {
   await build({ entryPoints: ["test/workbench-key-local-expiry-entry.ts"], bundle: true, platform: "node", format: "esm", outfile, target: "node20", logLevel: "error", packages: "external" });
   mod = await import(pathToFileURL(outfile).href);
 
-  const src = await readFile(SPA_BUNDLE, "utf8");
-  const statusList = src.match(/s=(\["not_signed_in"[^\]]*\])/);
-  const providerStatus = src.match(/providerStatus:\{(signedOut:"[^"]*"(?:,[A-Za-z_]+:"[^"]*")*)\}/);
-  spa = {
-    errors: objectAt(src, "errors", '"AUTH_REQUIRED":{"title"'),
-    hints: objectAt(src, "errorHints", '"managed_settings_override"'),
-    labels: objectAt(src, "recovery", '"none":""'),
-    actionOf(code) {
-      const m = src.match(new RegExp(`[{,]${code}:\\{http:\\d+,retryable:!?[01],action:"([a-z_]+)"`));
-      assert.ok(m, `SPA error registry has no entry for ${code}`);
-      return m[1];
-    },
-    settingsReasons: JSON.parse(statusList[1]),
-    providerStatus: Object.fromEntries(providerStatus[1].split(/,(?=[A-Za-z_]+:")/).map((kv) => { const i = kv.indexOf(":"); return [kv.slice(0, i), JSON.parse(kv.slice(i + 1))]; }))
-  };
+  ({ spa, chatCard, settingsLine } = await loadSpaCards());
 });
 test.after(() => rm(generated, { recursive: true, force: true }));
-
-/** What WorkbenchErrorCard renders (zh-CN) for an error item, per the SPA's own logic. */
-function chatCard({ code, hint }) {
-  const e = spa.errors[code];
-  const action = spa.actionOf(code);
-  return {
-    title: e?.title ?? code,
-    reason: (hint && spa.hints[hint]) || e?.reason,
-    next: e?.next ?? "",
-    button: action === "none" ? null : spa.labels[action],
-    action
-  };
-}
-/** What the Settings provider card shows (zh-CN) for the fluxgate status. */
-function settingsLine(status) {
-  if (status.ready) return spa.providerStatus.connected;
-  const key = status.reason && spa.settingsReasons.includes(status.reason) ? status.reason : "signedOut";
-  return spa.providerStatus[key];
-}
 
 const HOUR = 3600e3;
 const SESSION_BODY = { success: false, reason: "DESKTOP_TOKEN_EXPIRED", error: "invalid_token", message: "desktop access token has expired" };
