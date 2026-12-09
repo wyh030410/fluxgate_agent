@@ -4,6 +4,8 @@
 // "Failed query: <sql>\nparams: <bound values>", and the bound values can contain prompts, keys,
 // or user data. Every backend log line that describes an unexpected error goes through here.
 
+import { redactFreeText, toSingleLine } from "./redact-text";
+
 type ErrorSummary = { name: string; code?: string; status?: number; message?: string };
 
 const MAX_MESSAGE_CHARS = 200;
@@ -18,11 +20,18 @@ function safeGet(obj: any, key: string): unknown {
     return undefined;
   }
 }
+// Error names are attacker-controllable too (e.name = "x\nrefresh_token=..."): first line only,
+// redacted like messages, length-capped.
+function cleanName(name: string): string {
+  return redactFreeText(toSingleLine(name, "first")).trim().slice(0, 64);
+}
 function safeName(e: any): string {
   const name = safeGet(e, "name");
-  if (typeof name === "string" && name) return name.slice(0, 64);
+  const cleaned = typeof name === "string" ? cleanName(name) : "";
+  if (cleaned) return cleaned;
   const ctorName = safeGet(safeGet(e, "constructor"), "name");
-  return typeof ctorName === "string" && ctorName ? ctorName.slice(0, 64) : "Object";
+  const ctorCleaned = typeof ctorName === "string" ? cleanName(ctorName) : "";
+  return ctorCleaned || "Object";
 }
 function* causeChain(err: any) {
   for (let e = err, depth = 0; e && typeof e === "object" && depth < 5; e = safeGet(e, "cause"), depth++) yield e;
@@ -47,8 +56,8 @@ function firstCode(err: any): string | undefined {
   return undefined;
 }
 
-// Single-line, length-capped message with URL credentials (user:pass@), bearer tokens, sk-style
-// keys and secret-looking query/assignment values masked.
+// Single-line, length-capped message (first line only; every line terminator counts) with secrets
+// masked by the shared free-text redactor (utils/redact-text.ts, also used by task-logger).
 function sanitizeErrorMessage(message: unknown): string {
   let text: string;
   try {
@@ -56,12 +65,7 @@ function sanitizeErrorMessage(message: unknown): string {
   } catch {
     return "[unprintable]";
   }
-  text = text.split(/\r?\n/, 1)[0];
-  text = text
-    .replace(/\b([a-z][a-z0-9+.-]*:\/\/)[^\s\/?#@]+@/gi, "$1***@")
-    .replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]+/gi, "$1***")
-    .replace(/\b(sk|rk|pk)-[A-Za-z0-9_-]{8,}/g, "$1-***")
-    .replace(/([?&;\s"'](?:[a-z_-]*(?:key|token|secret|password|sig|signature|credential)[a-z_-]*)["']?\s*[=:]\s*["']?)[^&\s"',;]+/gi, "$1***");
+  text = redactFreeText(toSingleLine(text, "first"));
   return text.length > MAX_MESSAGE_CHARS ? `${text.slice(0, MAX_MESSAGE_CHARS)}…` : text;
 }
 

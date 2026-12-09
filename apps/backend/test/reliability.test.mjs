@@ -334,3 +334,120 @@ test("lifecycle requests are validated and shutdown budgets are clamped", async 
   assert.equal(m.parseLifecycleRequest({ ...base, type: "shutdown", reason: "quit", budgetMs: 1e9 }).budgetMs, 3e4);
   assert.equal(m.parseLifecycleRequest({ ...base, type: "shutdown", reason: "quit", budgetMs: Number.NaN }).budgetMs, m.BACKEND_SHUTDOWN_BUDGET_MS);
 });
+
+test("free-text redaction is shared by error summaries and task-logger: every leak shape is masked in both", async () => {
+  const m = await load();
+  const shapes = [
+    ["refresh_token at line start", "refresh_token=rt-LINESTART-1 was rejected", /rt-LINESTART-1/],
+    ["refresh_token after a newline (task-logger keeps all lines)", "first line\nrefresh_token: rt-NEWLINE-2", /rt-NEWLINE-2/],
+    ["JSON credentials after a prefix", 'body: {"refresh_token":"rt-JSON-3","access_token":"at-JSON-3","ok":1}', /rt-JSON-3|at-JSON-3/],
+    ["JSON value with spaces and escaped quotes", 'resp {"password":"pw with \\"quote\\" SPACE-4"}', /SPACE-4|quote/],
+    ["JSON escaped inside a string", 'payload "{\\"client_secret\\":\\"cs-ESC-5\\"}"', /cs-ESC-5/],
+    ["single-quoted assignment", "cfg {'api_key': 'ak-SQ-6'}", /ak-SQ-6/],
+    ["Basic credentials", "Authorization: Basic dXNlcjpQQVNTLTc=", /dXNlcjpQQVNTLTc/],
+    ["dashed header name", "x-api-key: XK-DASH-8", /XK-DASH-8/]
+  ];
+  for (const [label, text, leak] of shapes) {
+    const lineStart = text.startsWith("first line") ? text.split("\n")[1] : text;
+    assert.doesNotMatch(m.describeError(new Error(lineStart)), leak, `describeError: ${label}`);
+    assert.doesNotMatch(m.describeError(lineStart), leak, `describeError(string): ${label}`);
+    assert.doesNotMatch(m.formatMeta({ error: text }), leak, `formatMeta: ${label}`);
+    assert.doesNotMatch(JSON.stringify(m.sanitizeValue({ error: text })), leak, `sanitizeValue: ${label}`);
+    assert.equal(m.redactFreeText(text), m.redactFreeText(m.redactFreeText(text)), `idempotent: ${label}`);
+  }
+  // Non-secrets stay readable.
+  const keep = m.describeError(new Error("HTTP 500 maxTokens=4096 key_id=kid-1 status: failed body: {\"error\":\"overloaded\"}"));
+  assert.match(keep, /maxTokens=4096/);
+  assert.match(keep, /key_id=kid-1/);
+  assert.match(keep, /"error":"overloaded"/);
+  assert.match(m.formatMeta({ error: "token: abcd…wxyz" }), /abcd…wxyz/, "pre-masked fingerprints are kept");
+});
+
+test("error summaries and log lines are always single-line (name and message), whatever the line terminator", async () => {
+  const m = await load();
+  for (const sep of ["\n", "\r\n", "\r", "\u2028", "\u2029", "\u0085", "\v", "\f"]) {
+    const e = new Error(`visible${sep}refresh_token=rt-MSG-SECRET`);
+    e.name = `Custom${sep}refresh_token=rt-NAME-SECRET`;
+    const d = m.describeError(e);
+    assert.doesNotMatch(d, /[\r\n\u2028\u2029\u0085\v\f]/, `single line for ${JSON.stringify(sep)}`);
+    assert.doesNotMatch(d, /rt-MSG-SECRET|rt-NAME-SECRET/);
+    assert.match(d, /^Custom: visible/);
+    const meta = m.formatMeta({ error: `a${sep}refresh_token=rt-META-SECRET`, [`k${sep}x`]: 1 });
+    assert.doesNotMatch(meta, /[\r\n\u2028\u2029\u0085\v\f]/, `meta single line for ${JSON.stringify(sep)}`);
+    assert.doesNotMatch(meta, /rt-META-SECRET/);
+  }
+  // A name that is only a secret assignment is masked, not dropped into the log.
+  const onlySecret = Object.assign(new Error("m"), { name: "refresh_token=rt-ONLY" });
+  assert.doesNotMatch(m.describeError(onlySecret), /rt-ONLY/);
+  // Constructor names are cleaned the same way.
+  const ctorLike = { constructor: { name: "Ctor\nrefresh_token=rt-CTOR" } };
+  assert.doesNotMatch(m.describeError(ctorLike), /rt-CTOR|\n/);
+  // logTask action text cannot forge a second line either.
+  const out = [];
+  const orig = console.log;
+  console.log = (...a) => out.push(a.join(" "));
+  try { m.logTaskWarn("Scope", "act\nrefresh_token=rt-ACTION", { error: "x" }); } finally { console.log = orig; }
+  assert.equal(out.length, 1);
+  assert.doesNotMatch(out[0], /\n|rt-ACTION/);
+});
+
+// Field names main protected before the shared redactor: error-summary's free-text pattern (any key
+// containing key | token | secret | password | sig | signature | credential) and task-logger's
+// SENSITIVE_LOG_KEYS, plus common variants. Values are synthetic placeholders.
+const PREVIOUSLY_COVERED_FIELDS = [
+  // task-logger SENSITIVE_LOG_KEYS
+  "authorization", "proxy_authorization", "cookie", "set-cookie", "key", "apiKey", "api_key", "x-api-key", "x-goog-api-key",
+  "token", "access_token", "refresh_token", "id_token", "session_token", "bearer_token", "x-studio-token", "studio_key",
+  "secret", "client_secret", "secret_key", "password", "passwd", "private_key", "credential", "credentials",
+  // error-summary substring coverage (…key…, …secret…, …password…, …sig…, …credential…)
+  "signing_key", "access_key", "access_key_id_secret", "api_secret", "aws_secret_access_key", "encryption_key", "master_key",
+  "webhook_secret", "app_secret", "db_password", "user_password", "signature", "sig", "x-amz-signature", "x_amz_sig",
+  "aws_credentials", "service_account_credential", "accessKey", "secretKey", "signingKey", "privateKey", "apiSecret",
+  "api_keys", "signing_key_pem", "token_value", "csrfToken", "code_verifier"
+];
+
+test("free-text redaction covers every field main covered before (free text, JSON, prefixed JSON, key=value)", async () => {
+  const m = await load();
+  PREVIOUSLY_COVERED_FIELDS.forEach((field, i) => {
+    const v = `PLACEHOLDER${i}x`;
+    const forms = {
+      "key=value": `${field}=${v}`,
+      "key: value in a sentence": `request failed (${field}: ${v}) retrying`,
+      JSON: `{"${field}":"${v}","n":1}`,
+      "prefixed JSON": `body: {"${field}": "${v}"}`,
+      "escaped JSON": `payload "{\\"${field}\\":\\"${v}\\"}"`,
+      "line start after newline": `ok\n${field}=${v}`
+    };
+    assert.equal(m.isSensitiveTextKey(field), true, `${field} is a sensitive free-text key`);
+    for (const [form, text] of Object.entries(forms)) {
+      assert.doesNotMatch(m.redactFreeText(text), new RegExp(v), `${field} / ${form}: redactFreeText`);
+      assert.doesNotMatch(m.formatMeta({ detail: text }), new RegExp(v), `${field} / ${form}: formatMeta`);
+      assert.doesNotMatch(JSON.stringify(m.sanitizeValue({ detail: text })), new RegExp(v), `${field} / ${form}: sanitizeValue`);
+      if (form !== "line start after newline")
+        assert.doesNotMatch(m.describeError(new Error(text)), new RegExp(v), `${field} / ${form}: describeError`);
+    }
+  });
+});
+
+test("free-text redaction leaves ordinary logs unchanged (no over-redaction)", async () => {
+  const m = await load();
+  for (const field of ["maxTokens", "max_tokens", "inputTokens", "input_tokens", "output_tokens", "tokens_used", "tokenCount", "token_count", "token_type",
+    "tokenizer", "key_id", "keyId", "keyIds", "key_count", "keyIssues", "apiKeyLast4", "keyword", "keyframe", "keyboard", "status", "kind", "provider",
+    "model", "message", "session", "auth", "pass", "design", "assignee", "count"])
+    assert.equal(m.isSensitiveTextKey(field), false, `${field} is not a secret`);
+  const ordinary = [
+    "catalog-synced platformTextEnabled=true platformText=3",
+    "usage: maxTokens=4096 input_tokens=120 output_tokens=80 tokens_used=200 tokenCount=5",
+    "client-key-ensured kind=studio_claude key_id=kid-1 keyIssues: none",
+    'upstream 500 body: {"error":"overloaded","model":"claude-a","usage":{"input_tokens":10}}',
+    "keyword: storyboard, keyframe=12, token_type: Bearer-less, design: draft, auth: failed, session: 3",
+    "The key point is that the token budget was exceeded; password reset is not involved.",
+    "restore-degraded attempt=2 me=false synced=true",
+    "GET https://h.test/api/v1/desktop/me?page=2 -> 200"
+  ];
+  for (const text of ordinary) {
+    assert.equal(m.redactFreeText(text), text, `unchanged: ${text}`);
+    assert.equal(m.formatMeta({ detail: text }), ` | detail=${text}`, `formatMeta unchanged: ${text}`);
+    assert.equal(m.describeError(new Error(text)), `Error: ${text}`, `describeError unchanged: ${text}`);
+  }
+});
