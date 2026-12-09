@@ -1,0 +1,15 @@
+# gitleaks config (CI job "secrets"). Default rules plus allowlists for known false positives.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Vendored prebuilt bundles and public identifiers"
+paths = [
+  # Rebranded prebuilt Nuxt SPA: minified i18n keys such as labelKey:"..." trip generic-api-key.
+  '''^apps/frontend/prebuilt/_nuxt/''',
+]
+regexTarget = "line"
+regexes = [
+  # Chrome extension manifest "key" is the extension's public key (pins the extension ID), not a secret.
+  '''"key":\s*"MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA''',
+]

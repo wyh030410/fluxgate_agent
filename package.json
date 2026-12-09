@@ -5,6 +5,9 @@
   "workspaces": [
     "apps/*"
   ],
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "typecheck": "tsc -p tsconfig.json --noEmit && node tools/check-imports.mjs",
@@ -12,7 +15,8 @@
     "fix-imports": "node tools/fix-imports.mjs",
     "smoke:backend": "node tools/smoke/backend.mjs",
     "smoke:electron": "node tools/smoke/electron.mjs",
-    "dist:win": "node tools/package-win/build.mjs"
+    "dist:win": "node tools/package-win/build.mjs",
+    "check:contract": "node tools/contract/check-desktop-contract.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
