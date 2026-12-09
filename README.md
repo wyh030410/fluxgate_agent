@@ -14,6 +14,8 @@ without the Electron binary, `ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci` is enough 
 Packaging (manual, `--publish never`): `npm run dist:win` builds the unsigned NSIS installer on Windows;
 `npm run dist:mac` builds `FluxgateAgent.app` as dmg + zip per arch (`-- --arch arm64|x64`) on a Mac, ad-hoc
 signed unless `FLUXGATE_MAC_IDENTITY` (and `FLUXGATE_MAC_NOTARIZE=1`) are set; see `tools/package-mac/build.mjs`.
+The macOS release checklist (signing, notarization, cold start, upload to fluxgate.tech/download) is
+`docs/RELEASE-MACOS.md`.
 
 | Command | What it checks |
 | --- | --- |
