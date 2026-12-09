@@ -89,7 +89,7 @@ function Start-App([string]$Profile = '') {
         $env:FLUXGATE_STUDIO_USER_DATA = Join-Path $env:RUNNER_TEMP "qa-$Label-$Profile"
         $script:log = Join-Path $env:FLUXGATE_STUDIO_USER_DATA 'logs/startup.log'
     }
-    Start-Process $app -ArgumentList '--force-renderer-accessibility' | Out-Null
+    Start-Process $app -ArgumentList @('--force-renderer-accessibility', '--no-proxy-server') | Out-Null
     for ($i = 0; $i -lt 24; $i++) {
         Start-Sleep -Seconds 2
         if ((Test-Path $log) -and (Select-String -Path $log -Pattern 'backend healthy|backend ready' -Quiet)) { return }
@@ -167,7 +167,7 @@ try {
 } finally {
     if (Test-Path $log) {
         Get-Content $log | Where-Object {
-            $_ -match 'backend (forked|spawned|exited|healthy|ready|stderr)|workbench runtime:|KnownFolder|ETIMEDOUT|Error:'
+            $_ -match 'backend (forked|spawned|exited|healthy|ready|stderr)|workbench runtime:|KnownFolder|ETIMEDOUT|Error:|login window|launch recovery|machine policy'
         } | ForEach-Object {
             $_ -replace [regex]::Escape($env:RUNNER_TEMP), '<runner-temp>' -replace [regex]::Escape($env:LOCALAPPDATA), '<local-appdata>'
         } | Set-Content (Join-Path $evidence 'startup.txt')

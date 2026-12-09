@@ -94,6 +94,7 @@ jobs:
           "OFFICIAL_EXE=$official" >> $env:GITHUB_ENV
           "CANDIDATE_EXE=$candidate" >> $env:GITHUB_ENV
       - name: Official v0.6.3 packaged UI
+        if: ${{ false }}
         continue-on-error: true
         run: .github/windows-loopback/ui.ps1 -Label official -Installer $env:OFFICIAL_EXE
       - name: Candidate v0.6.3 packaged UI

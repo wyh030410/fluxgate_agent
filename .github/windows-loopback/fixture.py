@@ -49,6 +49,7 @@ class Proxy(http.server.BaseHTTPRequestHandler):
             self.respond(400)
             return
         if parsed.path == "/oauth/desktop/authorize":
+            print(self.command, parsed.path, flush=True)
             query = dict(urllib.parse.parse_qsl(parsed.query))
             if self.command == "GET":
                 target = html.escape(self.path, quote=True)
@@ -90,7 +91,7 @@ class Proxy(http.server.BaseHTTPRequestHandler):
             upstream.request(self.command, self.path, body=body, headers=headers)
             response = upstream.getresponse()
             raw = response.read()
-            if parsed.path.startswith("/api/v1/desktop/"):
+            if parsed.path.startswith("/api/"):
                 print(self.command, parsed.path, response.status, response.getheader("Cache-Control"), flush=True)
             self.respond(response.status, raw, **{
                 k: v for k, v in response.getheaders() if k.lower() not in
