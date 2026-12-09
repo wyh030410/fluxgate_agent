@@ -145,7 +145,7 @@ function voiceForAccount(accountId) {
 async function shutdownWave5() {
   scheduler?.shutdown(), pr2?.dispose(), await Promise.allSettled([computer?.shutdown(), ssh?.dispose()]);
 }
-let scheduler, pr2, ssh, computer, journal, policyCache, passwordPolicy, policyOptions, provider, policyDiagnostics, observeWave5Session;
+let scheduler, pr2, ssh, computer, journal, policyCache, passwordPolicy, policyOptions, provider, policyDiagnostics, observeWave5Session, machinePolicyPathOverride;
 
 
 
@@ -164,8 +164,15 @@ let scheduler, pr2, ssh, computer, journal, policyCache, passwordPolicy, policyO
 
 
     scheduler = null, pr2 = null, ssh = null, computer = null, journal = null, policyCache = null, passwordPolicy = /* @__PURE__ */ new Map(), policyOptions = {
-      // Set by the desktop from the Windows Known Folder API, never from %ProgramData%.
-      machinePolicyPath: process.env.FLUXGATE_WORKBENCH_MACHINE_POLICY_PATH || defaultMachinePolicyPath(),
+      // Set by the desktop from the Windows Known Folder API. Without it the path is resolved
+      // lazily on first policy read (never at module init), so importing this module cannot
+      // block on or fail from the PowerShell Known Folder query.
+      get machinePolicyPath() {
+        return machinePolicyPathOverride ??= process.env.FLUXGATE_WORKBENCH_MACHINE_POLICY_PATH || defaultMachinePolicyPath();
+      },
+      set machinePolicyPath(value) {
+        machinePolicyPathOverride = value;
+      },
       readRegistry: createRegExeRegistryReader(),
       engineVersion: process.env.FLUXGATE_WORKBENCH_ENGINE_VERSION
     }, provider = createManagedPolicyProvider(policyOptions), policyDiagnostics = createPolicyDiagnosticsFn(policyOptions);
