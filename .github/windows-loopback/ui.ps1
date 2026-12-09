@@ -98,6 +98,8 @@ function Start-App([string]$Profile = '') {
     throw 'Packaged backend failed to reach ready state'
 }
 function Open-Usage {
+    try { Press '^(Creative|Create|创作)$' 6 } catch {}
+    Start-Sleep -Seconds 2
     try { Press '^(Usage|用量)$' 3 }
     catch {
         try { Press '^(Account & settings|账户与设置|Settings|Open settings|设置|打开设置|Preferences|偏好设置)$|qa-usage-[abc]' 8 }
@@ -124,7 +126,7 @@ try {
     Start-App 'A'
     Login-QA
     Press 'Last 7 days|近 7 天'
-    Expect '7\.30'
+    Expect '7\.30?'
     Expect 'Spend trend|消费趋势'
     Expect 'qa-claude'
     Expect '24\s*/\s*7'

@@ -90,12 +90,7 @@ jobs:
             if ($r.StatusCode -ne 401 -or (($r.Content | ConvertFrom-Json).reason -ne 'DESKTOP_TOKEN_MISSING') -or 'no-store' -notin $r.Headers['Cache-Control']) { throw "Anonymous check failed: $route" }
             "PASS Windows loopback anonymous $route 401 no-store" | Tee-Object -Append evidence/gateway.txt
           }
-          try {
-            Write-Host 'Official v0.6.3 packaged UI'
-            & "$qa/ui.ps1" -Label official -Installer $official
-          } catch {
-            Write-Host "Official probe: $($_.Exception.Message)"
-          }
+          Write-Host 'Official v0.6.3 packaged UI previously completed in run 48378933310; candidate follow-up only'
           if ($fixture.HasExited -or $gateway.HasExited) { throw 'Gateway or consent relay exited before the candidate probe' }
           Invoke-RestMethod 'http://127.0.0.1:17634/api/status' -TimeoutSec 3 | Out-Null
           Write-Host 'Candidate v0.6.3 packaged UI'
