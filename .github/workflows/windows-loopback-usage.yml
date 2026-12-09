@@ -1,0 +1,102 @@
+name: Windows loopback usage QA
+on:
+  push:
+    branches: [qa/windows-loopback-usage]
+    paths:
+      - '.github/workflows/windows-loopback-usage.yml'
+      - '.github/windows-loopback/**'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  usage:
+    runs-on: windows-latest
+    timeout-minutes: 24
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      OFFICIAL_SHA: 302651cc50250360b7e8f437db60522eedd29025cfe75a984082d5bbe400a2c5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: fluxgate-win-installer
+          path: candidate
+          run-id: "48372012809"
+          github-token: ${{ github.token }}
+      - name: Verify inputs, lock down test processes and start SQLite gateway
+        run: |
+          New-Item evidence -ItemType Directory | Out-Null
+          $qa = Join-Path $pwd '.github/windows-loopback'
+          $exe = Join-Path $env:RUNNER_TEMP 'gateway.exe'
+          python -c "import gzip, shutil,sys; s=gzip.open(sys.argv[1]); d=open(sys.argv[2],'wb'); shutil.copyfileobj(s,d); d.close()" "$qa/gateway.exe.gz" $exe
+          if ($LASTEXITCODE) { throw 'Failed to extract gateway' }
+          $actual = (Get-FileHash $exe).Hash.ToLower()
+          $expected = ((Get-Content "$qa/checksums.txt")[0] -split '\s+')[0]
+          if ($actual -ne $expected) { throw 'Gateway SHA-256 mismatch' }
+          "Candidate gateway PE SHA-256 $actual"
+          $official = Join-Path $env:RUNNER_TEMP 'official.exe'
+          Invoke-WebRequest 'https://fluxgate.tech/download/Fluxgate-Setup-0.6.3-x64.exe' -OutFile $official
+          if ((Get-FileHash $official).Hash.ToLower() -ne $env:OFFICIAL_SHA) { throw 'Official SHA-256 mismatch' }
+          $candidate = (Get-ChildItem candidate -Recurse -Filter 'Fluxgate-Setup-*-x64.exe' | Select-Object -First 1).FullName
+          $candidateExpected = ((Get-ChildItem candidate -Recurse -Filter SHA256SUMS.candidate.txt | Get-Content | Select-Object -First 1) -split '\s+')[0].ToLower()
+          if ((Get-FileHash $candidate).Hash.ToLower() -ne $candidateExpected) { throw 'Candidate SHA-256 mismatch' }
+          "Official installer SHA-256 $env:OFFICIAL_SHA"
+          "Candidate installer SHA-256 $candidateExpected"
+          $app = Join-Path $env:LOCALAPPDATA 'Programs/Fluxgate/Fluxgate.exe'
+          $python = (Get-Command python.exe).Source
+          $i = 0
+          foreach ($program in @($exe, $app, $python, $official, $candidate)) {
+            New-NetFirewallRule -DisplayName "QA usage no external $i" -Direction Outbound -Action Block -Program $program -RemoteAddress @('0.0.0.0-126.255.255.255','128.0.0.0-255.255.255.255','::/0') -ErrorAction Stop | Out-Null
+            $i++
+          }
+          $env:HOST = '127.0.0.1'
+          $env:PORT = '17635'
+          $env:SQLITE_PATH = Join-Path $env:RUNNER_TEMP 'usage-fixture.db'
+          $env:SESSION_SECRET = [guid]::NewGuid().ToString('N')
+          $env:QA_ACCOUNT = Join-Path $env:RUNNER_TEMP 'qa-account.txt'
+          $env:FLUXGATE_SITE_ORIGIN = 'http://127.0.0.1:17634'
+          $env:SERVER_ADDRESS = $env:FLUXGATE_SITE_ORIGIN
+          $env:GIN_MODE = 'release'
+          $gateway = Start-Process $exe -WorkingDirectory $env:RUNNER_TEMP -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP/gateway-out.txt" -RedirectStandardError "$env:RUNNER_TEMP/gateway-err.txt"
+          $status = $null
+          for ($i = 0; $i -lt 40; $i++) {
+            if ($gateway.HasExited) {
+              Get-Content "$env:RUNNER_TEMP/gateway-out.txt","$env:RUNNER_TEMP/gateway-err.txt" | Select-Object -Last 25
+              throw "Gateway process exited $($gateway.ExitCode)"
+            }
+            try { $status = Invoke-RestMethod 'http://127.0.0.1:17635/api/status' -TimeoutSec 2; break } catch { Start-Sleep 1 }
+          }
+          if (!$status.success) { throw 'Candidate health failed' }
+          "Windows gateway version $($status.data.version); exchange $($status.data.usd_exchange_rate)" | Tee-Object evidence/gateway.txt
+          Set-Content $env:QA_ACCOUNT '401'
+          $fixtureArgs = @(('"{0}/fixture.py"' -f $qa), ('"{0}"' -f $env:SQLITE_PATH), ('"{0}"' -f $env:QA_ACCOUNT))
+          $fixture = Start-Process $python -ArgumentList $fixtureArgs -PassThru -RedirectStandardOutput "$pwd/evidence/fixture.txt" -RedirectStandardError "$env:RUNNER_TEMP/fixture-err.txt"
+          Start-Sleep 3
+          if ($fixture.HasExited) { Get-Content "$env:RUNNER_TEMP/fixture-err.txt"; throw 'Fixture failed' }
+          foreach ($port in 17634,17635) {
+            $listeners = @(Get-NetTCPConnection -State Listen -LocalPort $port)
+            if ($listeners.Count -ne 1 -or $listeners[0].LocalAddress -ne '127.0.0.1') { throw "Unexpected binding on $port" }
+          }
+          foreach ($route in 'summary','trend','models','logs') {
+            $r = Invoke-WebRequest "http://127.0.0.1:17634/api/v1/desktop/usage/$route" -SkipHttpErrorCheck
+            if ($r.StatusCode -ne 401 -or (($r.Content | ConvertFrom-Json).reason -ne 'DESKTOP_TOKEN_MISSING') -or 'no-store' -notin $r.Headers['Cache-Control']) { throw "Anonymous check failed: $route" }
+            "PASS Windows loopback anonymous $route 401 no-store" | Tee-Object -Append evidence/gateway.txt
+          }
+          "QA_ACCOUNT=$env:QA_ACCOUNT" >> $env:GITHUB_ENV
+          "OFFICIAL_EXE=$official" >> $env:GITHUB_ENV
+          "CANDIDATE_EXE=$candidate" >> $env:GITHUB_ENV
+      - name: Official v0.6.3 packaged UI
+        continue-on-error: true
+        run: .github/windows-loopback/ui.ps1 -Label official -Installer $env:OFFICIAL_EXE
+      - name: Candidate v0.6.3 packaged UI
+        run: .github/windows-loopback/ui.ps1 -Label candidate -Installer $env:CANDIDATE_EXE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-loopback-usage-evidence
+          path: evidence/
+          retention-days: 7

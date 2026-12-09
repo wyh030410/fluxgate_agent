@@ -1,0 +1,4 @@
+957b5ba617e62e7001c08f2f1b9678f07786343398f238ae8c18dc21987a63e0  gateway.exe
+9506f23bf2e8c2c3ba906470018605a89abf9a37911c7fd14f1070834dd633ea  gateway.exe.gz
+347a3e12929be2700ba32469458b6d49fbea5fce14ad031d4b4f473f2aef64c8  ../source/src/new-api/controller/desktop_usage.go
+e9ca93148de719cc3741fafd3b618d059fd7856144b261441a657517b93fb581  ../source/src/new-api/router/desktop-router.go
