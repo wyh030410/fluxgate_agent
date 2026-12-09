@@ -1,7 +1,7 @@
 name: Windows loopback usage QA
 on:
   push:
-    branches: [qa/windows-loopback-usage]
+    branches: [qa/windows-workbench-usage-r1]
     paths:
       - '.github/workflows/windows-loopback-usage.yml'
       - '.github/windows-loopback/**'
@@ -16,7 +16,7 @@ jobs:
       run:
         shell: pwsh
     env:
-      OFFICIAL_SHA: 302651cc50250360b7e8f437db60522eedd29025cfe75a984082d5bbe400a2c5
+      OFFICIAL_SHA: 40e6dd3c45036b4832651ec9b1d2e13abc1654b296bed1304a5671bc8bb890bd
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,7 +28,7 @@ jobs:
           run-id: "48372012809"
           github-token: ${{ github.token }}
       - name: Start and keep the isolated SQLite gateway alive for the packaged UI probes
-        timeout-minutes: 6
+        timeout-minutes: 15
         run: |
           New-Item evidence -ItemType Directory | Out-Null
           $qa = Join-Path $pwd '.github/windows-loopback'
@@ -40,7 +40,7 @@ jobs:
           if ($actual -ne $expected) { throw 'Gateway SHA-256 mismatch' }
           "Candidate gateway PE SHA-256 $actual"
           $official = Join-Path $env:RUNNER_TEMP 'official.exe'
-          Invoke-WebRequest 'https://fluxgate.tech/download/Fluxgate-Setup-0.6.3-x64.exe' -OutFile $official
+          Invoke-WebRequest 'https://fluxgate.tech/download/Fluxgate-Setup-0.6.3-r1-x64.exe' -OutFile $official
           if ((Get-FileHash $official).Hash.ToLower() -ne $env:OFFICIAL_SHA) { throw 'Official SHA-256 mismatch' }
           $candidate = (Get-ChildItem candidate -Recurse -Filter 'Fluxgate-Setup-*-x64.exe' | Select-Object -First 1).FullName
           $candidateExpected = ((Get-ChildItem candidate -Recurse -Filter SHA256SUMS.candidate.txt | Get-Content | Select-Object -First 1) -split '\s+')[0].ToLower()
@@ -91,11 +91,10 @@ jobs:
             if ($r.StatusCode -ne 401 -or (($r.Content | ConvertFrom-Json).reason -ne 'DESKTOP_TOKEN_MISSING') -or 'no-store' -notin $r.Headers['Cache-Control']) { throw "Anonymous check failed: $route" }
             "PASS Windows loopback anonymous $route 401 no-store" | Tee-Object -Append evidence/gateway.txt
           }
-          Write-Host 'Official v0.6.3 packaged UI previously completed in run 48378933310; candidate follow-up only'
           if ($fixture.HasExited -or $gateway.HasExited) { throw 'Gateway or consent relay exited before the candidate probe' }
           Invoke-RestMethod 'http://127.0.0.1:17634/api/status' -TimeoutSec 3 | Out-Null
           Write-Host 'Candidate v0.6.3 packaged UI'
-          & "$qa/ui.ps1" -Label candidate -Installer $candidate -RestartOnly
+          & "$qa/ui.ps1" -Label r1 -Installer $candidate -Workbench
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -93,6 +93,8 @@ class Proxy(http.server.BaseHTTPRequestHandler):
             raw = response.read()
             if parsed.path.startswith("/api/"):
                 print(self.command, parsed.path, response.status, response.getheader("Cache-Control"), flush=True)
+            if parsed.path == "/api/v1/desktop/studio/overview":
+                print("Synthetic overview raw response:", raw.decode("utf-8", errors="replace"), flush=True)
             self.respond(response.status, raw, **{
                 k: v for k, v in response.getheaders() if k.lower() not in
                 {"server", "date", "content-length", "connection", "transfer-encoding"}

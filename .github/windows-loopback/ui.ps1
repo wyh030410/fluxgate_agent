@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Label, [Parameter(Mandatory)][string]$Installer, [switch]$RestartOnly)
+param([Parameter(Mandatory)][string]$Label, [Parameter(Mandatory)][string]$Installer, [switch]$RestartOnly, [switch]$Workbench)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
 Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public static class QaMouse { [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, int data, System.UIntPtr extra); }'
@@ -130,11 +130,24 @@ function Open-Usage {
         if ((Tree) -notmatch 'Your usage|你的用量') { Press '^(Usage|用量)$' }
     }
 }
+function Open-WorkbenchUsage {
+    try { Press '^(Close settings|关闭设置)$' 2 } catch {}
+    Press '^(Code|Coding|编程|编程模式)$' 15
+    Expect 'Coding sessions|编程会话|New coding project|新建编程项目'
+    Save-UI 'coding-mode'
+    try { Press '^(Account & settings|Settings|Open settings|设置|打开设置|Preferences|偏好设置)$|qa-usage-[abc]' 8 }
+    catch { Press '^(Account|账号|账户)$' 5 }
+    Press '^(Usage|使用情况)$'
+    Expect 'View token usage|查看 Token 使用量'
+    Start-Sleep -Seconds 2
+    Save-UI "workbench-usage-$((Get-Content $env:QA_ACCOUNT).Trim())"
+}
 function Login-QA {
     try { Press '^Log in$' 8 }
     catch { Press '^(Sign in|登录)( to Fluxgate( Agent)?| Fluxgate( Agent)?)?$' }
     Press '^Approve QA account$'
     Start-Sleep -Seconds 3
+    if ($Workbench) { Open-WorkbenchUsage }
     Open-Usage
     Expect 'Last 7 days|近 7 天'
 }
@@ -156,7 +169,7 @@ try {
     Expect '13\s*/\s*4'
     Expect '11\s*/\s*3'
     Save-UI 'A-7d'
-    if (!$RestartOnly) { Capture-Trend }
+    if (!$RestartOnly -and !$Workbench) { Capture-Trend }
     Press 'Last 30 days|近 30 天'
     Expect '24\s*/\s*7'
     Save-UI 'A-30d'
@@ -166,19 +179,20 @@ try {
     if ((Tree) -match 'qa-old|13\s*/\s*4') { throw 'Studio filter still shows other-client rows' }
     Save-UI 'A-studio'
     Stop-App
-    $remaining = if ($RestartOnly) { @() } else { ,@(@('B','402'), @('C','403')) }
+    $remaining = if ($RestartOnly) { @() } else { @('B:402', 'C:403') }
     foreach ($case in $remaining) {
-        Set-Content $env:QA_ACCOUNT $case[1]
-        Start-App $case[0]
+        $name, $id = $case.Split(':')
+        Set-Content $env:QA_ACCOUNT $id
+        Start-App $name
         Login-QA
-        if ($case[0] -eq 'B') {
+        if ($name -eq 'B') {
             Expect 'qa-private-b'
             if ((Tree) -match 'qa-claude|qa-old') { throw 'A usage visible in B' }
         } else {
             Expect 'No usage logs yet|暂无调用记录'
             Expect 'No model usage in this period|暂无模型调用记录'
         }
-        Save-UI $case[0]
+        Save-UI $name
         Stop-App
     }
     Start-App 'A'
