@@ -1,6 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
-import { redactFreeText, redactUrl, redactUrlsInText, toSingleLine } from "./redact-text";
+import { isSensitiveTextKey, redactFreeText, redactUrl, redactUrlsInText, toSingleLine } from "./redact-text";
 function colorFor(level) {
   return level === "SUCCESS" ? C.green : level === "WARN" ? C.yellow : level === "ERROR" ? C.red : C.cyan;
 }
@@ -21,7 +21,8 @@ function safeValue(value) {
 var SENSITIVE_LOG_KEYS = /* @__PURE__ */ new Set(["authorization", "proxyauthorization", "cookie", "setcookie", "key", "apikey", "xapikey", "xgoogapikey", "token", "accesstoken", "refreshtoken", "idtoken", "sessiontoken", "bearertoken", "xstudiotoken", "studiokey", "secret", "clientsecret", "secretkey", "password", "passwd", "privatekey", "credential", "credentials"]);
 function isSensitiveLogKey(key) {
   let k2 = String(key).toLowerCase().replace(/[^a-z0-9]/g, "");
-  return SENSITIVE_LOG_KEYS.has(k2) || k2.endsWith("apikey") || k2.endsWith("secret") || k2.endsWith("password") || k2.endsWith("authorization") || k2.endsWith("token");
+  // Same field coverage as free text (signing_key, secret_key, api_secret, ... — redact-text.ts).
+  return SENSITIVE_LOG_KEYS.has(k2) || k2.endsWith("apikey") || k2.endsWith("secret") || k2.endsWith("password") || k2.endsWith("authorization") || k2.endsWith("token") || isSensitiveTextKey(String(key));
 }
 // Values already masked by the caller (redactToken's "abcd\u2026wxyz", "[REDACTED]", "***") are kept
 // so their fingerprint stays useful for debugging.

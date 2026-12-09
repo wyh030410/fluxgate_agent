@@ -4,7 +4,7 @@ export { installSecurity, localGuard, securityOptionsFromEnv } from "../src/midd
 export { installProcessGuards, onUnhandledRejection, runStartupStep } from "../src/utils/startup.js";
 export { describeError, isDatabaseError, sanitizeErrorMessage, summarizeError } from "../src/utils/error-summary.js";
 export { formatMeta, isSensitiveLogKey, logTaskWarn, redactSensitive, redactUrl, sanitizeValue } from "../src/utils/task-logger.js";
-export { redactFreeText, toSingleLine } from "../src/utils/redact-text.js";
+export { isSensitiveTextKey, redactFreeText, toSingleLine } from "../src/utils/redact-text.js";
 export { parseLifecycleRequest, BACKEND_SHUTDOWN_BUDGET_MS } from "../src/workbench/lifecycle.js";
 export { StudioServiceError } from "../src/integration/gateway-errors.js";
 export { Hono } from "hono";

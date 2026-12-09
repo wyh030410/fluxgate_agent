@@ -20,17 +20,35 @@ const PREFIXED_KEY_RE = /\b(sk|rk|pk)-[A-Za-z0-9_-]{8,}/g;
 // key (optionally quoted, also with JSON-escaped quotes) + separator + value (quoted or bare).
 const ASSIGNMENT_RE = /(?<![A-Za-z0-9_])(\\?["']?)([A-Za-z][A-Za-z0-9_.-]{0,63})\1(\s*[=:]\s*)(\\"(?:[^\\]|\\(?!"))*?\\"|"(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?|[^\s&,;"'}\]\\]+)/g;
 
-const SENSITIVE_KEY_EXACT = new Set(["authorization", "proxyauthorization", "cookie", "setcookie", "key", "token", "secret", "password", "passwd", "pwd", "credential", "credentials", "sig", "signature", "privatekey", "codeverifier"]);
+// Free-text key coverage is a superset of what main covered before the shared redactor:
+// - error-summary's old pattern: any key containing key | token | secret | password | credential |
+//   sig/signature (secret_key, signing_key, private_key, access_key, api_secret, ...);
+// - task-logger's SENSITIVE_LOG_KEYS (authorization, cookie, x-goog-api-key, x-studio-token, ...).
+// Only non-secret metadata about keys/tokens is exempt, so counters (maxTokens, input_tokens,
+// tokenCount), ids (key_id, keyId) and similar stay readable.
+const SENSITIVE_KEY_EXACT = new Set(["authorization", "proxyauthorization", "cookie", "setcookie", "key", "token", "secret", "password", "passwd", "pwd", "passphrase", "credential", "credentials", "sig", "signature", "codeverifier"]);
+const SENSITIVE_KEY_PARTS = ["secret", "password", "passwd", "passphrase", "credential", "privatekey", "signature", "authorization", "cookie"];
+// What may follow "key"/"token" in a secret field name (signing_key, api_keys, token_value,
+// private_key_pem). Anything else is metadata or an ordinary word: key_id, keyCount, keyword,
+// keyframe, tokenizer, token_type.
+const SECRET_SUFFIX_RE = /^(?:|s|value|values|data|material|pair|hash|b64|base64|hex|pem|der|raw|str|string|text|plain|plaintext|bytes|blob|json)$/;
 
-// Normalizes case and separators (api_key / apiKey / X-Api-Key) like task-logger's key check;
-// counters such as maxTokens / inputTokens / tokenCount and ids such as key_id are not secrets.
+// Normalizes case and separators (api_key / apiKey / X-Api-Key) like task-logger's key check.
 function isSensitiveTextKey(key: string): boolean {
   const k = key.toLowerCase().replace(/[^a-z0-9]/g, "");
   if (!k) return false;
   if (SENSITIVE_KEY_EXACT.has(k)) return true;
-  return k.endsWith("token") || k.endsWith("apikey") || k.endsWith("secret") || k.endsWith("password") ||
-    k.endsWith("authorization") || k.endsWith("credential") || k.endsWith("credentials") || k.endsWith("signature") ||
-    k.endsWith("privatekey") || k.endsWith("cookie");
+  if (SENSITIVE_KEY_PARTS.some((part) => k.includes(part))) return true;
+  if (k.endsWith("sig")) return true;
+  for (const word of ["key", "token"]) {
+    const at = k.lastIndexOf(word);
+    if (at < 0) continue;
+    const rest = k.slice(at + word.length);
+    // "tokens" (plural) is a counter: maxTokens, input_tokens, tokens_used.
+    if (word === "token" && rest.startsWith("s")) continue;
+    if (SECRET_SUFFIX_RE.test(rest)) return true;
+  }
+  return false;
 }
 
 // Values a caller already masked (redactToken's "abcd…wxyz", "[REDACTED]", "***") stay as they are.

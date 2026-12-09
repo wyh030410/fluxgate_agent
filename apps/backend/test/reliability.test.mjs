@@ -390,3 +390,64 @@ test("error summaries and log lines are always single-line (name and message), w
   assert.equal(out.length, 1);
   assert.doesNotMatch(out[0], /\n|rt-ACTION/);
 });
+
+// Field names main protected before the shared redactor: error-summary's free-text pattern (any key
+// containing key | token | secret | password | sig | signature | credential) and task-logger's
+// SENSITIVE_LOG_KEYS, plus common variants. Values are synthetic placeholders.
+const PREVIOUSLY_COVERED_FIELDS = [
+  // task-logger SENSITIVE_LOG_KEYS
+  "authorization", "proxy_authorization", "cookie", "set-cookie", "key", "apiKey", "api_key", "x-api-key", "x-goog-api-key",
+  "token", "access_token", "refresh_token", "id_token", "session_token", "bearer_token", "x-studio-token", "studio_key",
+  "secret", "client_secret", "secret_key", "password", "passwd", "private_key", "credential", "credentials",
+  // error-summary substring coverage (…key…, …secret…, …password…, …sig…, …credential…)
+  "signing_key", "access_key", "access_key_id_secret", "api_secret", "aws_secret_access_key", "encryption_key", "master_key",
+  "webhook_secret", "app_secret", "db_password", "user_password", "signature", "sig", "x-amz-signature", "x_amz_sig",
+  "aws_credentials", "service_account_credential", "accessKey", "secretKey", "signingKey", "privateKey", "apiSecret",
+  "api_keys", "signing_key_pem", "token_value", "csrfToken", "code_verifier"
+];
+
+test("free-text redaction covers every field main covered before (free text, JSON, prefixed JSON, key=value)", async () => {
+  const m = await load();
+  PREVIOUSLY_COVERED_FIELDS.forEach((field, i) => {
+    const v = `PLACEHOLDER${i}x`;
+    const forms = {
+      "key=value": `${field}=${v}`,
+      "key: value in a sentence": `request failed (${field}: ${v}) retrying`,
+      JSON: `{"${field}":"${v}","n":1}`,
+      "prefixed JSON": `body: {"${field}": "${v}"}`,
+      "escaped JSON": `payload "{\\"${field}\\":\\"${v}\\"}"`,
+      "line start after newline": `ok\n${field}=${v}`
+    };
+    assert.equal(m.isSensitiveTextKey(field), true, `${field} is a sensitive free-text key`);
+    for (const [form, text] of Object.entries(forms)) {
+      assert.doesNotMatch(m.redactFreeText(text), new RegExp(v), `${field} / ${form}: redactFreeText`);
+      assert.doesNotMatch(m.formatMeta({ detail: text }), new RegExp(v), `${field} / ${form}: formatMeta`);
+      assert.doesNotMatch(JSON.stringify(m.sanitizeValue({ detail: text })), new RegExp(v), `${field} / ${form}: sanitizeValue`);
+      if (form !== "line start after newline")
+        assert.doesNotMatch(m.describeError(new Error(text)), new RegExp(v), `${field} / ${form}: describeError`);
+    }
+  });
+});
+
+test("free-text redaction leaves ordinary logs unchanged (no over-redaction)", async () => {
+  const m = await load();
+  for (const field of ["maxTokens", "max_tokens", "inputTokens", "input_tokens", "output_tokens", "tokens_used", "tokenCount", "token_count", "token_type",
+    "tokenizer", "key_id", "keyId", "keyIds", "key_count", "keyIssues", "apiKeyLast4", "keyword", "keyframe", "keyboard", "status", "kind", "provider",
+    "model", "message", "session", "auth", "pass", "design", "assignee", "count"])
+    assert.equal(m.isSensitiveTextKey(field), false, `${field} is not a secret`);
+  const ordinary = [
+    "catalog-synced platformTextEnabled=true platformText=3",
+    "usage: maxTokens=4096 input_tokens=120 output_tokens=80 tokens_used=200 tokenCount=5",
+    "client-key-ensured kind=studio_claude key_id=kid-1 keyIssues: none",
+    'upstream 500 body: {"error":"overloaded","model":"claude-a","usage":{"input_tokens":10}}',
+    "keyword: storyboard, keyframe=12, token_type: Bearer-less, design: draft, auth: failed, session: 3",
+    "The key point is that the token budget was exceeded; password reset is not involved.",
+    "restore-degraded attempt=2 me=false synced=true",
+    "GET https://h.test/api/v1/desktop/me?page=2 -> 200"
+  ];
+  for (const text of ordinary) {
+    assert.equal(m.redactFreeText(text), text, `unchanged: ${text}`);
+    assert.equal(m.formatMeta({ detail: text }), ` | detail=${text}`, `formatMeta unchanged: ${text}`);
+    assert.equal(m.describeError(new Error(text)), `Error: ${text}`, `describeError unchanged: ${text}`);
+  }
+});
