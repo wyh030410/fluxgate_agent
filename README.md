@@ -9,7 +9,11 @@ Set `FLUXGATE_SITE_ORIGIN` to the Fluxgate gateway before running a desktop buil
 
 Use Node 22 (`.nvmrc`; Electron 37 ships Node 22 and the backend bundle targets `node22`). On a machine
 without the Electron binary, `ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci` is enough for everything except
-`smoke:electron` and `dist:win`.
+`smoke:electron`, `dist:win` and `dist:mac`.
+
+Packaging (manual, `--publish never`): `npm run dist:win` builds the unsigned NSIS installer on Windows;
+`npm run dist:mac` builds `FluxgateAgent.app` as dmg + zip per arch (`-- --arch arm64|x64`) on a Mac, ad-hoc
+signed unless `FLUXGATE_MAC_IDENTITY` (and `FLUXGATE_MAC_NOTARIZE=1`) are set; see `tools/package-mac/build.mjs`.
 
 | Command | What it checks |
 | --- | --- |
