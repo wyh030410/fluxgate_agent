@@ -38,7 +38,12 @@ async function appWithErrors() {
     const raw = c.req.param("n");
     throw Object.assign(new Error(`boom ${raw}`), { status: /^\d+$/.test(raw) ? Number(raw) : raw });
   });
-  sub.get("/plain", () => { throw new Error("plain failure"); });
+  sub.get("/plain", () => { throw new Error("plain failure at /Users/someone/secret/path"); });
+  sub.get("/db", () => {
+    const cause = Object.assign(new Error("UNIQUE constraint failed: ai_service_configs.name"), { name: "SqliteError", code: "SQLITE_CONSTRAINT_UNIQUE" });
+    throw Object.assign(new Error("Failed query: insert into \"ai_service_configs\" (\"api_key\") values (?)\nparams: sk-live-SECRET123456"), { name: "DrizzleQueryError", cause });
+  });
+  sub.get("/db400", () => { throw Object.assign(new Error("Failed query: select 1\nparams: hunter2"), { name: "DrizzleQueryError", status: 400 }); });
   sub.get("/studio", () => { throw new m.StudioServiceError({ status: 402, reason: "INSUFFICIENT_BALANCE", message: "no balance", retryAfter: 5 }); });
   sub.get("/http", () => { throw new m.HTTPException(413, { message: "too large" }); });
   app.route("/api", sub);
@@ -47,11 +52,11 @@ async function appWithErrors() {
 
 test("app.onError maps thrown errors to JSON (middleware try/catch alone never sees them)", async () => {
   const app = await appWithErrors();
-  const { v: results } = await quietConsole(async () => {
+  const { v: results, lines } = await quietConsole(async () => {
     const out = {};
-    for (const p of ["/api/status/404", "/api/status/409", "/api/plain", "/api/studio", "/api/http"]) {
-      const r = await app.request(p);
-      out[p] = { status: r.status, type: r.headers.get("content-type") || "", body: await r.text() };
+    for (const p of ["/api/status/404", "/api/status/409", "/api/plain", "/api/studio", "/api/http", "/api/db", "/api/db400"]) {
+      const r = await app.request(p, { headers: p === "/api/db" ? { "x-request-id": "req-db-1" } : {} });
+      out[p] = { status: r.status, type: r.headers.get("content-type") || "", requestId: r.headers.get("x-request-id"), body: await r.text() };
     }
     return out;
   });
@@ -59,7 +64,18 @@ test("app.onError maps thrown errors to JSON (middleware try/catch alone never s
   assert.deepEqual(JSON.parse(results["/api/status/404"].body), { code: 404, message: "boom 404" });
   assert.equal(results["/api/status/409"].status, 409);
   assert.equal(results["/api/plain"].status, 500);
-  assert.deepEqual(JSON.parse(results["/api/plain"].body), { code: 500, message: "plain failure" });
+  const plain = JSON.parse(results["/api/plain"].body);
+  assert.deepEqual(Object.keys(plain).sort(), ["code", "message", "request_id"], "5xx body is generic");
+  assert.equal(plain.code, 500);
+  assert.equal(plain.message, "Internal Server Error", "raw exception message is not exposed");
+  assert.equal(plain.request_id, results["/api/plain"].requestId);
+  assert.equal(results["/api/db"].status, 500);
+  assert.deepEqual(JSON.parse(results["/api/db"].body), { code: 500, message: "Internal Server Error", request_id: "req-db-1" });
+  assert.deepEqual(JSON.parse(results["/api/db400"].body), { code: 400, message: "Request failed" }, "DB details never reach 4xx bodies either");
+  const log = lines.join("\n");
+  assert.match(log, /GET \/api\/db 500 request_id=req-db-1 DrizzleQueryError: \[database error details omitted\] \(code=SQLITE_CONSTRAINT_UNIQUE\)/);
+  assert.doesNotMatch(log, /insert into|params:|sk-live-SECRET|hunter2|UNIQUE constraint/, "no SQL or bound values in logs");
+  assert.doesNotMatch(log, /\n\s+at /, "no stack traces in logs");
   assert.equal(results["/api/studio"].status, 402);
   assert.deepEqual(JSON.parse(results["/api/studio"].body), { code: 402, status: 402, reason: "INSUFFICIENT_BALANCE", message: "no balance", retry_after: 5 });
   assert.equal(results["/api/http"].status, 413, "HTTPException keeps its own response");
@@ -113,8 +129,9 @@ test("installProcessGuards logs unhandled rejections instead of terminating", as
   target.emit("unhandledRejection", new Error("stray"), Promise.resolve());
   target.emit("unhandledRejection", { code: "E_OBJ" }, Promise.resolve());
   assert.match(logged[0], /unhandled promise rejection: Error: stray/);
-  assert.match(logged[1], /\{"code":"E_OBJ"\}/);
-  assert.equal(m.describeError("text"), "text");
+  assert.match(logged[1], /Object \(code=E_OBJ\)/);
+  assert.doesNotMatch(logged.join("\n"), /\n\s+at /, "no stack traces");
+  assert.equal(m.describeError("text"), "string: text");
 });
 
 test("log redaction: sensitive keys are masked, counters and pre-masked fingerprints stay visible", async () => {
@@ -137,6 +154,143 @@ test("log redaction: sensitive keys are masked, counters and pre-masked fingerpr
   assert.equal(sanitized.usage.inputTokens, 10);
   assert.match(sanitized.url, /key=\*\*\*/);
   assert.match(sanitized.url, /ok=1/);
+});
+
+test("summarizeError: name/code only for DB errors, sanitized single-line messages otherwise", async () => {
+  const m = await load();
+  const drizzle = Object.assign(new Error("Failed query: update users set password = ?\nparams: pw"), { name: "DrizzleQueryError", cause: { name: "SqliteError", code: "SQLITE_BUSY" } });
+  assert.deepEqual(m.summarizeError(drizzle), { name: "DrizzleQueryError", code: "SQLITE_BUSY", message: "[database error details omitted]" });
+  assert.equal(m.isDatabaseError(Object.assign(new Error("near \"x\": syntax error"), { name: "SqliteError", code: "SQLITE_ERROR" })), true);
+  assert.equal(m.isDatabaseError(new TypeError("fetch failed")), false);
+  const net = Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } });
+  assert.equal(m.describeError(net), "TypeError: fetch failed (code=ECONNREFUSED)");
+  const leaky = new Error("upstream said Authorization: Bearer abc.def.ghi for https://h/x?api_key=SEKRET&ok=1 with sk-ant-0123456789abc\nsecond line");
+  const d = m.describeError(leaky);
+  assert.doesNotMatch(d, /abc\.def\.ghi|SEKRET|0123456789abc|second line/);
+  assert.match(d, /ok=1/);
+  assert.ok(m.describeError(new Error("x".repeat(1000))).length < 260, "messages are length-capped");
+  assert.equal(m.describeError(undefined), "undefined");
+});
+
+test("log redaction recurses into nested objects/arrays and keeps URL redaction (generation.ts media URL shape)", async () => {
+  const m = await load();
+  const signed = "https://cdn.example.test/out/abc.png?X-Amz-Algorithm=AWS4&X-Amz-Credential=AKIAXXX%2F20261208&X-Amz-Signature=deadbeefcafe&X-Amz-Security-Token=tokSECRET&sig=s1g&Expires=1700000000";
+  // services/generation.ts poll-complete: logTaskSuccess(label, "poll-complete", { id, taskId, imageUrl })
+  const meta = m.formatMeta({ id: 7, taskId: "t-1", imageUrl: signed });
+  assert.doesNotMatch(meta, /AKIAXXX|deadbeefcafe|tokSECRET|s1g/);
+  assert.match(meta, /id=7 taskId=t-1 imageUrl=https:\/\/cdn\.example\.test\/out\/abc\.png\?/);
+  assert.match(meta, /Expires=1700000000/, "non-secret params stay for debugging");
+  const nested = m.formatMeta({ result: { data: [{ url: signed, b: { videoUrls: [signed], token: "t0p" } }] }, error: `download failed for ${signed}` });
+  assert.doesNotMatch(nested, /AKIAXXX|deadbeefcafe|tokSECRET|t0p/);
+  const userinfo = m.formatMeta({ endpoint: "https://user:pass@h.test/p?key=k3y" });
+  assert.doesNotMatch(userinfo, /user:pass|k3y/);
+
+  // logTaskPayload("... response payload", { id, provider, result }) with the same nesting.
+  const sanitized = m.sanitizeValue({ id: 1, result: { output: { images: [{ image_url: signed }], video: { url: signed } }, list: [[signed]], note: `see ${signed}` }, headers: { Authorization: "Bearer x" } });
+  const text = JSON.stringify(sanitized);
+  assert.doesNotMatch(text, /AKIAXXX|deadbeefcafe|tokSECRET|Bearer x/);
+  assert.equal(sanitized.headers.Authorization, "***");
+  assert.match(sanitized.result.output.images[0].image_url, /X-Amz-Signature=\*\*\*/);
+  assert.match(sanitized.result.list[0][0], /X-Amz-Credential=\*\*\*/);
+  assert.equal(m.redactUrl("https://h.test/a.png"), "https://h.test/a.png", "clean URLs are left byte-identical");
+  assert.equal(m.redactUrl("data:image/png;base64,AAAA"), "data:image/png;base64,<omitted>");
+  const cyclic = { a: 1 }; cyclic.self = cyclic;
+  assert.doesNotThrow(() => m.formatMeta({ cyclic }));
+  assert.doesNotThrow(() => m.sanitizeValue(cyclic));
+});
+
+test("redaction: deep credentials, signed URLs and JSON strings in data fields; shared refs are not cycles", async () => {
+  const m = await load();
+  const signed = "https://cdn.example.test/v.mp4?X-Amz-Credential=AKIADEEP&X-Amz-Signature=sigDEEP";
+  // Deeper than the depth cap: the subtree is cut, never returned raw.
+  let deep = { api_key: "sk-deep-0000SECRET" };
+  for (let i = 0; i < 40; i++) deep = { data: deep };
+  for (const out of [m.formatMeta({ deep }), JSON.stringify(m.sanitizeValue({ deep }))]) {
+    assert.doesNotMatch(out, /SECRET/);
+    assert.match(out, /MaxDepth/);
+  }
+  // `data` strings: signed URLs near the end and JSON-encoded credentials (truncation keeps both edges).
+  const longSigned = `${"x".repeat(300)} ${signed}`;
+  const payload = { data: longSigned, b64_json: JSON.stringify({ access_token: "tokDEEP", nested: { password: "pwDEEP" }, url: signed }), result: { data: { items: [{ data: JSON.stringify({ refresh_token: "rtDEEP" }) }] } } };
+  for (const out of [JSON.stringify(m.sanitizeValue(payload)), m.formatMeta(payload)]) {
+    assert.doesNotMatch(out, /AKIADEEP|sigDEEP|tokDEEP|pwDEEP|rtDEEP/, out);
+  }
+  assert.doesNotMatch(m.formatMeta({ note: "Authorization: Bearer abc.def.ghi with sk-ant-123456789XYZ" }), /abc\.def\.ghi|123456789XYZ/);
+  // Shared (non-cyclic) references are redacted at every occurrence, not replaced by [Circular].
+  const shared = { url: signed, key: "k-SHARED", ok: 1 };
+  const sv = m.sanitizeValue({ a: shared, b: shared, list: [shared, shared] });
+  for (const v of [sv.a, sv.b, ...sv.list]) {
+    assert.equal(v.key, "***");
+    assert.equal(v.ok, 1);
+    assert.match(v.url, /X-Amz-Signature=\*\*\*/);
+  }
+  const fm = m.redactSensitive({ a: shared, b: [shared] });
+  assert.equal(fm.b[0].ok, 1, "formatMeta walker: shared ref is not a cycle");
+  assert.doesNotMatch(JSON.stringify(fm), /k-SHARED|sigDEEP/);
+  // Real cycles are still safe.
+  const cyc = { name: "c", token: "tCYC" }; cyc.self = cyc; cyc.arr = [cyc];
+  const cs = m.sanitizeValue(cyc);
+  assert.equal(cs.self, "[Circular]");
+  assert.equal(cs.arr[0], "[Circular]");
+  assert.doesNotMatch(m.formatMeta({ cyc }), /tCYC/);
+});
+
+test("hostile errors and objects: throwing getters never break summaries, logging, the rejection guard or onError", async () => {
+  const m = await load();
+  const boom = () => { throw new Error("getter exploded"); };
+  const g = { get: boom, enumerable: true };
+  const hostile = Object.defineProperties({}, { name: g, message: g, code: g, status: g, cause: g, constructor: g, token: g });
+  const proxy = new Proxy({}, { get: boom, ownKeys: boom, getPrototypeOf: boom, has: boom });
+  const badToString = { toString: boom, [Symbol.toPrimitive]: boom };
+  for (const v of [hostile, proxy, badToString, Symbol("s"), Object.create(null), 10n]) {
+    assert.doesNotThrow(() => m.describeError(v));
+    assert.equal(typeof m.describeError(v), "string");
+    assert.doesNotThrow(() => m.formatMeta({ v, nested: { v } }));
+    assert.doesNotThrow(() => m.sanitizeValue({ v, list: [v] }));
+  }
+  assert.match(m.formatMeta({ x: hostile }), /\[Unreadable\]/);
+  // Rejection guard with a hostile reason, and with a logger that throws, must not throw.
+  const target = new EventEmitter();
+  const seen = [];
+  m.installProcessGuards(target, { error: (msg) => seen.push(msg) });
+  assert.doesNotThrow(() => target.emit("unhandledRejection", hostile, Promise.resolve()));
+  assert.doesNotThrow(() => target.emit("unhandledRejection", proxy, Promise.resolve()));
+  assert.equal(seen.length, 2);
+  assert.doesNotThrow(() => m.onUnhandledRejection(hostile, { error: () => { throw new Error("logger down"); } }));
+  // onError with a hostile thrown value still yields the generic 500.
+  const app = new m.Hono();
+  app.onError(m.handleAppError);
+  // Hono only routes Error instances to onError, so the thrown value is an Error with hostile getters;
+  // the proxy (whose getPrototypeOf throws) is passed to handleAppError directly.
+  const hostileError = Object.defineProperties(new Error("x"), { name: g, message: g, code: g, status: g, cause: g, stack: g });
+  app.get("/hostile", () => { throw hostileError; });
+  app.get("/proxy", (c) => m.handleAppError(proxy, c));
+  const { v } = await quietConsole(async () => Promise.all(["/hostile", "/proxy"].map(async (p) => { const r = await app.request(p); return { status: r.status, body: await r.json() }; })));
+  for (const r of v) {
+    assert.equal(r.status, 500);
+    assert.equal(r.body.message, "Internal Server Error");
+  }
+});
+
+test("URL credentials (user:pass@) are redacted in error summaries and logs", async () => {
+  const m = await load();
+  const err = new Error("connect failed to postgres://admin:hunter2@db.internal:5432/app and https://bob:pw123@h.test/x?token=t0k");
+  const d = m.describeError(err);
+  assert.doesNotMatch(d, /admin|hunter2|bob|pw123|t0k/);
+  assert.match(d, /postgres:\/\/\*\*\*@db\.internal/);
+  assert.match(d, /https:\/\/\*\*\*@h\.test/);
+  assert.doesNotMatch(m.describeError("proxy http://u:p@proxy.local:8080 refused"), /u:p@/);
+  assert.doesNotMatch(m.formatMeta({ error: "GET https://user:secretpw@h.test/a failed" }), /secretpw/);
+});
+
+test("production entry registers app.onError and the unhandled-rejection guard", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const src = await readFile("src/index.ts", "utf8");
+  // Strip comments so a commented-out registration does not count.
+  const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  assert.match(code, /^installProcessGuards\(\);?$/m, "index.ts installs the process guards at top level");
+  assert.match(code, /^app35\.onError\(handleAppError\);?$/m, "index.ts registers handleAppError via app.onError");
+  // Behavioral coverage of the same registrations: startup-resilience.test.mjs runs the built backend.
 });
 
 test("security guard: host, origin, token and content-type checks", async () => {
