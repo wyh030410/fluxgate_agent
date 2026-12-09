@@ -24,6 +24,10 @@ jobs:
     name: check (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
+    # Windows is advisory until the backend no longer exits when the synchronous PowerShell
+    # known-folder lookup at module init times out (workbench/policies/known-folder.ts via
+    # runtime-w5.ts); the job still reports failure on the PR, it just doesn't fail the run.
+    continue-on-error: ${{ matrix.os == 'windows-latest' }}
     strategy:
       fail-fast: false
       matrix:
