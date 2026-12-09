@@ -50,7 +50,9 @@ jobs:
           $python = (Get-Command python.exe).Source
           $i = 0
           foreach ($program in @($exe, $app, $python, $official, $candidate)) {
-            New-NetFirewallRule -DisplayName "QA usage no external $i" -Direction Outbound -Action Block -Program $program -RemoteAddress @('0.0.0.0-126.255.255.255','128.0.0.0-255.255.255.255','::/0') -ErrorAction Stop | Out-Null
+            $externalV4 = @('0.0.0.0/2','64.0.0.0/3','96.0.0.0/4','112.0.0.0/5','120.0.0.0/6','124.0.0.0/7','126.0.0.0/8','128.0.0.0/1')
+            $externalV6 = @('2000::/3','fc00::/7','fe80::/10','ff00::/8')
+            New-NetFirewallRule -DisplayName "QA usage no external $i" -Direction Outbound -Action Block -Program $program -RemoteAddress ($externalV4 + $externalV6) -ErrorAction Stop | Out-Null
             $i++
           }
           $env:HOST = '127.0.0.1'
