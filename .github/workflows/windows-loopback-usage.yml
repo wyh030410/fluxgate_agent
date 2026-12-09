@@ -1,4 +1,4 @@
-name: Windows loopback usage QA
+name: Windows r1 in-place upgrade QA
 on:
   push:
     branches: [qa/windows-workbench-usage-r1]
@@ -9,30 +9,30 @@ permissions:
   contents: read
   actions: read
 jobs:
-  usage:
-    strategy:
-      fail-fast: false
-      matrix:
-        account: ["401", "402", "403"]
+  upgrade:
     runs-on: windows-latest
     timeout-minutes: 24
     defaults:
       run:
         shell: pwsh
     env:
+      CANDIDATE_ARTIFACT: "16326979696"
+      CANDIDATE_SHA: 9063e751c9ce059e905bfb9784d91fc25a3fc002cdc31b4e8c238ef1d98fe785
       OFFICIAL_SHA: 40e6dd3c45036b4832651ec9b1d2e13abc1654b296bed1304a5671bc8bb890bd
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: fluxgate-win-installer
-          path: candidate
-          run-id: "48387473137"
-          github-token: ${{ github.token }}
-      - name: Start and keep the isolated SQLite gateway alive for the packaged UI probes
-        timeout-minutes: 7
+      - name: Download the exact original candidate artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP candidate.zip
+          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/$env:CANDIDATE_ARTIFACT/zip" > $zip
+          if ($LASTEXITCODE) { throw "Cannot download candidate artifact $env:CANDIDATE_ARTIFACT" }
+          Expand-Archive -LiteralPath $zip -DestinationPath candidate
+      - name: Install r1 and verify the original candidate in place on the same runner
+        timeout-minutes: 20
         run: |
           New-Item evidence -ItemType Directory | Out-Null
           $qa = Join-Path $pwd '.github/windows-loopback'
@@ -44,13 +44,13 @@ jobs:
           if ($actual -ne $expected) { throw 'Gateway SHA-256 mismatch' }
           "Candidate gateway PE SHA-256 $actual"
           $official = Join-Path $env:RUNNER_TEMP 'official.exe'
-          Invoke-WebRequest 'https://fluxgate.tech/download/Fluxgate-Setup-0.6.3-r1-x64.exe' -OutFile $official
+          Invoke-WebRequest 'https://fluxgate.tech/download/Fluxgate-Setup-0.6.3-r1-x64.exe' -OutFile $official -MaximumRetryCount 3 -RetryIntervalSec 3
           if ((Get-FileHash $official).Hash.ToLower() -ne $env:OFFICIAL_SHA) { throw 'Official SHA-256 mismatch' }
-          $candidate = (Get-ChildItem candidate -Recurse -Filter 'Fluxgate-Setup-*-x64.exe' | Select-Object -First 1).FullName
-          $candidateExpected = ((Get-ChildItem candidate -Recurse -Filter SHA256SUMS.candidate.txt | Get-Content | Select-Object -First 1) -split '\s+')[0].ToLower()
-          if ((Get-FileHash $candidate).Hash.ToLower() -ne $candidateExpected) { throw 'Candidate SHA-256 mismatch' }
-          "Official installer SHA-256 $env:OFFICIAL_SHA"
-          "Candidate installer SHA-256 $candidateExpected"
+          $installers = @(Get-ChildItem candidate -Recurse -File -Filter "Fluxgate-Setup-*-x64.exe")
+          if ($installers.Count -ne 1) { throw "Expected one candidate installer" }
+          $candidate = $installers[0].FullName
+          if ((Get-FileHash $candidate).Hash.ToLower() -ne $env:CANDIDATE_SHA) { throw "Candidate SHA-256 mismatch" }
+          @("Official installer SHA-256 $env:OFFICIAL_SHA", "Candidate artifact $env:CANDIDATE_ARTIFACT installer SHA-256 $env:CANDIDATE_SHA") | Tee-Object evidence/installers.txt
           $app = Join-Path $env:LOCALAPPDATA 'Programs/Fluxgate/Fluxgate.exe'
           $python = (Get-Command python.exe).Source
           $i = 0
@@ -97,12 +97,10 @@ jobs:
           }
           if ($fixture.HasExited -or $gateway.HasExited) { throw 'Gateway or consent relay exited before the candidate probe' }
           Invoke-RestMethod 'http://127.0.0.1:17634/api/status' -TimeoutSec 3 | Out-Null
-          if ($candidateExpected -eq $env:OFFICIAL_SHA) { throw 'Fix artifact matches the unpatched r1' }
-          Write-Host 'Fix candidate packaged UI'
-          & "$qa/ui.ps1" -Label fixed -Installer $candidate -Workbench -WorkbenchExpected ready -OnlyAccount ${{ matrix.account }}
+          & "$qa/ui.ps1" -Label in-place-upgrade -Installer $official -UpgradeInstaller $candidate -Workbench -WorkbenchExpected ready -OnlyAccount 401
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: windows-loopback-usage-evidence-${{ matrix.account }}
+          name: windows-r1-in-place-upgrade-evidence
           path: evidence/
           retention-days: 7

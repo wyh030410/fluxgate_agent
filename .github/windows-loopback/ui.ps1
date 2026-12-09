@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Label, [Parameter(Mandatory)][string]$Installer, [switch]$RestartOnly, [switch]$Workbench, [ValidateSet("error","ready")][string]$WorkbenchExpected = "error", [ValidateSet("401","402","403")][string]$OnlyAccount)
+param([Parameter(Mandatory)][string]$Label, [Parameter(Mandatory)][string]$Installer, [string]$UpgradeInstaller, [switch]$RestartOnly, [switch]$Workbench, [ValidateSet("error","ready")][string]$WorkbenchExpected = "error", [ValidateSet("401","402","403")][string]$OnlyAccount)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
 Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public static class QaMouse { [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, int data, System.UIntPtr extra); }'
@@ -66,7 +66,10 @@ function Tree {
     (Elements | ForEach-Object { "$($_.Current.ControlType.ProgrammaticName) $($_.Current.Name)" }) -join [Environment]::NewLine
 }
 function Save-UI([string]$Name) {
-    try { Tree | Set-Content -Encoding utf8 (Join-Path $evidence "$Name.txt") } catch {}
+    try {
+        (Tree) -replace [regex]::Escape($env:RUNNER_TEMP), '<runner-temp>' -replace [regex]::Escape($env:LOCALAPPDATA), '<local-appdata>' |
+            Set-Content -Encoding utf8 (Join-Path $evidence "$Name.txt")
+    } catch {}
     try {
         $window = App-Windows | Sort-Object { $_.Current.BoundingRectangle.Width * $_.Current.BoundingRectangle.Height } -Descending | Select-Object -First 1
         if (!$window) { return }
@@ -115,12 +118,14 @@ function Start-App([string]$Profile = '') {
         $env:FLUXGATE_STUDIO_USER_DATA = Join-Path $env:RUNNER_TEMP "qa-$Label-$Profile"
         $script:log = Join-Path $env:FLUXGATE_STUDIO_USER_DATA 'logs/startup.log'
     }
-    $script:trace = Join-Path $env:RUNNER_TEMP "qa-$Label-$Profile-stdout.txt"
-    Start-Process $app -ArgumentList @('--force-renderer-accessibility', '--no-proxy-server') -RedirectStandardOutput $trace | Out-Null
+    $script:trace = Join-Path $env:RUNNER_TEMP "qa-$Label-$Profile-$([guid]::NewGuid().ToString('N'))-stdout.txt"
+    $script:startupOffset = if (Test-Path $log) { @(Get-Content $log).Count } else { 0 }
+    $script:appProcess = Start-Process $app -ArgumentList @('--force-renderer-accessibility', '--no-proxy-server') -RedirectStandardOutput $trace -PassThru
     for ($i = 0; $i -lt 24; $i++) {
         Start-Sleep -Seconds 2
-        if ((Test-Path $log) -and (Select-String -Path $log -Pattern 'backend healthy|backend ready' -Quiet)) { return }
-        if ((Test-Path $log) -and (Select-String -Path $log -Pattern 'backend exited code=' -Quiet)) { break }
+        $startup = if (Test-Path $log) { Get-Content $log | Select-Object -Skip $script:startupOffset }
+        if ($startup -match 'backend healthy|backend ready') { return }
+        if ($script:appProcess.HasExited -or $startup -match 'backend exited code=') { break }
     }
     throw 'Packaged backend failed to reach ready state'
 }
@@ -136,16 +141,16 @@ function Open-Usage {
         if ((Tree) -notmatch 'Your usage|你的用量') { Press '^(Usage|用量)$' }
     }
 }
-function Open-WorkbenchUsage {
+function Open-CodingSettings {
     try { Press '^(Close settings|关闭设置)$' 2 } catch {}
     Press '^(Code|Coding|编程|编程模式)$' 15
     Expect 'Coding sessions|编程会话|New coding project|新建编程项目|新会话|New session'
-    Save-UI 'coding-mode'
     try { Press '^(Account & settings|Settings|Open settings|设置|打开设置|Preferences|偏好设置)$|qa-usage-[abc]' 8 }
     catch { Press '^(Account|账号|账户)$' 5 }
-    Save-UI 'coding-account-menu'
     Press '^(Settings|设置)( Ctrl\+,)?$'
-    Save-UI 'coding-settings'
+}
+function Open-WorkbenchUsage {
+    Open-CodingSettings
     Press '^(Usage|使用情况)$'
     Expect 'View token usage|查看 Token 使用量'
     $accountId = (Get-Content $env:QA_ACCOUNT).Trim()
@@ -170,7 +175,138 @@ function Login-QA {
     Open-Usage
     Expect 'Last 7 days|近 7 天'
 }
+function Record([string]$Message) {
+    $Message | Tee-Object -FilePath (Join-Path $evidence 'assertions.txt') -Append | Write-Host
+}
+function Install-Packaged([string]$Phase, [string]$Path) {
+    $installerLog = Join-Path $evidence "installer-$Phase.txt"
+    "UTC=$([DateTime]::UtcNow.ToString('o')) silent NSIS /S; SHA-256=$((Get-FileHash -LiteralPath $Path).Hash.ToLower())" |
+        Set-Content $installerLog
+    $result = Start-Process $Path -ArgumentList '/S' -Wait -PassThru
+    "UTC=$([DateTime]::UtcNow.ToString('o')) exit=$($result.ExitCode)" | Add-Content $installerLog
+    if ($result.ExitCode -ne 0 -or !(Test-Path -LiteralPath $app -PathType Leaf)) {
+        throw "Installer phase $Phase failed or expected executable is absent"
+    }
+    $asar = Join-Path (Split-Path $app) 'resources/app.asar'
+    $version = & node -e "const b=require('fs').readFileSync(process.argv[1]);const j=JSON.parse(b.subarray(16,16+b.readUInt32LE(12)));const f=j.files['package.json'];const base=8+b.readUInt32LE(4)+Number(f.offset);console.log(JSON.parse(b.subarray(base,base+f.size)).version)" $asar
+    if ($LASTEXITCODE -or !$version) { throw "Could not identify installed package for $Phase" }
+    $hash = (Get-FileHash -LiteralPath $asar).Hash.ToLower()
+    "Installed package version=$version; app.asar SHA-256=$hash; Fluxgate.exe SHA-256=$((Get-FileHash -LiteralPath $app).Hash.ToLower())" |
+        Add-Content $installerLog
+    return $hash
+}
+function Assert-RunningInstalledApp([string]$Phase) {
+    if ($script:appProcess.HasExited -or $script:appProcess.Path -ne $app) { throw "Unexpected running executable for $Phase" }
+    Record "PASS $Phase launched the installed Fluxgate.exe (PID $($script:appProcess.Id)); fresh backend ready"
+}
+function Find-Control([string]$Name, $Type) {
+    $end = (Get-Date).AddSeconds(15)
+    do {
+        $control = Elements | Where-Object { $_.Current.ControlType -eq $Type -and $_.Current.Name -match $Name } | Select-Object -First 1
+        if ($control) { return $control }
+        Start-Sleep 1
+    } while ((Get-Date) -lt $end)
+    throw "Control unavailable: $Name"
+}
+function Prefix-Input {
+    $edit = Find-Control '^(fluxgate/|qa-r1-upgrade/|Branch prefix|分支前缀)$' ([Windows.Automation.ControlType]::Edit)
+    return $edit
+}
+function Prefix-Value {
+    $edit = Prefix-Input
+    return $edit.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value
+}
+function Detailed-TranscriptSelected {
+    $radio = Find-Control '^(详细|Detailed|Verbose)$' ([Windows.Automation.ControlType]::RadioButton)
+    $selection = $null
+    if ($radio.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern, [ref]$selection)) {
+        return $selection.Current.IsSelected
+    }
+    $legacy = $radio.GetCurrentPattern([Windows.Automation.LegacyIAccessiblePattern]::Pattern)
+    return [bool]($legacy.Current.State -band 0x12)
+}
+function Open-CodePreferences {
+    Open-CodingSettings
+    Press '^Code$'
+    Expect '分支前缀|Branch prefix'
+}
+function Assert-Preferences([string]$Phase) {
+    if ((Prefix-Value) -ne 'qa-r1-upgrade/') { throw "$Phase branch prefix was not saved" }
+    Record "PASS $Phase branch prefix qa-r1-upgrade/"
+    if (!(Detailed-TranscriptSelected)) { throw "$Phase detailed transcript preference was not selected" }
+    Record "PASS $Phase default transcript view Detailed"
+    Save-UI "$Phase-code-preferences"
+}
+function Close-AppNormally {
+    $window = App-Windows | Sort-Object { $_.Current.BoundingRectangle.Width } -Descending | Select-Object -First 1
+    $window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close()
+    if (!$script:appProcess.WaitForExit(45000)) { throw 'The r1 app did not exit after normal window close' }
+    if ($script:appProcess.ExitCode -ne 0 -or (Get-Process Fluxgate -ErrorAction SilentlyContinue)) { throw 'The r1 app did not exit cleanly' }
+    if (!(Get-Content $log | Select-Object -Skip $script:startupOffset | Select-String 'backend stopped cleanly')) {
+        throw 'The r1 startup log did not confirm clean backend shutdown'
+    }
+    Record 'PASS normal r1 window close and clean backend shutdown before installing candidate'
+}
+function Run-Upgrade {
+    if (Test-Path $env:FLUXGATE_STUDIO_USER_DATA) { throw 'The initial isolated profile already exists' }
+    if (Test-Path $app) { throw 'Fluxgate is already installed on the initial runner' }
+    $principal = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $runner = $env:COMPUTERNAME
+    $officialHash = Install-Packaged 'r1' $Installer
+    Start-App
+    Assert-RunningInstalledApp 'r1'
+    try { Press '^Log in$' 8 }
+    catch { Press '^(Sign in|登录)( to Fluxgate( Agent)?| Fluxgate( Agent)?)?$' }
+    Press '^Approve QA account$'
+    Expect 'qa-usage-a' 45
+    Record 'PASS baseline displayed synthetic account qa-usage-a (401)'
+    Open-CodePreferences
+    if ((Prefix-Value) -eq 'qa-r1-upgrade/' -or (Detailed-TranscriptSelected)) { throw 'Expected the fresh defaults before setting preferences' }
+    $edit = Prefix-Input
+    $edit.SetFocus()
+    [Windows.Forms.SendKeys]::SendWait('^a')
+    [Windows.Forms.SendKeys]::SendWait('qa-r1-upgrade/')
+    [Windows.Forms.SendKeys]::SendWait('{TAB}')
+    Press '^(详细|Detailed|Verbose)$'
+    Start-Sleep 3
+    Press '^(Close settings|关闭设置)$'
+    Open-CodePreferences
+    Assert-Preferences 'before'
+    $profile = Get-Item -LiteralPath $env:FLUXGATE_STUDIO_USER_DATA
+    Close-AppNormally
+    if (!(Test-Path -LiteralPath $app)) { throw 'The r1 executable disappeared before the upgrade' }
+    $candidateHash = Install-Packaged 'candidate' $UpgradeInstaller
+    if ($officialHash -eq $candidateHash) { throw 'The installed app.asar still matches r1' }
+    Record 'PASS candidate replaced the installed application payload at the same path'
+    $currentProfile = Get-Item -LiteralPath $env:FLUXGATE_STUDIO_USER_DATA
+    if ($currentProfile.FullName -ne $profile.FullName -or $currentProfile.CreationTimeUtc -ne $profile.CreationTimeUtc -or
+        [Security.Principal.WindowsIdentity]::GetCurrent().User.Value -ne $principal -or $env:COMPUTERNAME -ne $runner) {
+        throw 'Runner, Windows user, or profile changed during upgrade'
+    }
+    Record 'PASS both installs used the same runner, Windows user, installation path and existing profile'
+    Start-App
+    Assert-RunningInstalledApp 'candidate'
+    Expect 'qa-usage-a' 45
+    Record 'PASS candidate displayed the existing synthetic account qa-usage-a (401)'
+    Open-CodePreferences
+    Assert-Preferences 'after'
+    Open-WorkbenchUsage
+    Record 'PASS candidate Coding > Settings > Usage rendered USD 10 for synthetic account 401'
+    $requests = Get-Content "$PWD/evidence/fixture.txt"
+    if (@($requests -match '^Synthetic consent approved 401$').Count -ne 1 -or
+        @($requests -match '^GET /oauth/desktop/authorize$').Count -ne 1 -or
+        @($requests -match '^Desktop token grant: authorization_code$').Count -ne 1 -or
+        !($requests -match '^Desktop session account: 401$')) {
+        throw 'The relay did not observe exactly one synthetic login and account 401'
+    }
+    Record 'PASS gateway observed exactly one OAuth authorization and code exchange across both launches'
+}
 try {
+    if ($UpgradeInstaller) {
+        Run-Upgrade
+        'In-place upgrade assertions passed' | Set-Content (Join-Path $evidence 'result.txt')
+        return
+    }
     Stop-App
     $installResult = Start-Process $Installer -ArgumentList '/S' -Wait -PassThru
     if ($installResult.ExitCode -ne 0) { throw "Installer exit $($installResult.ExitCode)" }

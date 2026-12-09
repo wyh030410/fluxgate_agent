@@ -84,6 +84,13 @@ class Proxy(http.server.BaseHTTPRequestHandler):
                 {"code": code, "state": query["state"]}), Cache_Control="no-store")
             return
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        if self.command == "POST" and parsed.path == "/api/v1/desktop/token":
+            try:
+                grant = json.loads(body).get("grant_type")
+                print("Desktop token grant:", grant if grant in
+                      ("authorization_code", "refresh_token") else "other", flush=True)
+            except (ValueError, AttributeError):
+                print("Desktop token grant: unrecognized", flush=True)
         upstream = http.client.HTTPConnection("127.0.0.1", 17635, timeout=20)
         try:
             headers = {k: v for k, v in self.headers.items() if k.lower() not in
@@ -103,8 +110,6 @@ class Proxy(http.server.BaseHTTPRequestHandler):
                 print("Desktop session account:", json.loads(raw)["data"]["user"]["id"], flush=True)
             if parsed.path == "/api/v1/desktop/workbench/keys" and response.status == 200:
                 print("Workbench key grant account:", json.loads(raw)["data"]["user_id"], flush=True)
-            if parsed.path == "/api/v1/desktop/studio/overview":
-                print("Synthetic overview raw response:", raw.decode("utf-8", errors="replace"), flush=True)
             self.respond(response.status, raw, **{
                 k: v for k, v in response.getheaders() if k.lower() not in
                 {"server", "date", "content-length", "connection", "transfer-encoding"}
