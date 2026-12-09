@@ -10,6 +10,11 @@ $env:FLUXGATE_STUDIO_USER_DATA = Join-Path $env:RUNNER_TEMP "qa-$Label"
 $log = Join-Path $env:FLUXGATE_STUDIO_USER_DATA 'logs/startup.log'
 function Stop-App {
     Get-Process Fluxgate -ErrorAction SilentlyContinue | Stop-Process -Force
+    if ($script:trace -and (Test-Path $script:trace)) {
+        Get-Content $script:trace | ForEach-Object { $_ -replace '\x1b\[[0-9;]*m', '' } |
+            Where-Object { $_ -match '^\[backend\] .* GET /api/v1/(workbench/(usage|info|settings)|integration/(status|usage/(summary|trend|models|logs)))( \d{3} \d+ms)?$' } |
+            Add-Content (Join-Path $evidence 'local-request-boundary.txt')
+    }
 }
 function App-Windows {
     $root = [Windows.Automation.AutomationElement]::RootElement
@@ -110,7 +115,8 @@ function Start-App([string]$Profile = '') {
         $env:FLUXGATE_STUDIO_USER_DATA = Join-Path $env:RUNNER_TEMP "qa-$Label-$Profile"
         $script:log = Join-Path $env:FLUXGATE_STUDIO_USER_DATA 'logs/startup.log'
     }
-    Start-Process $app -ArgumentList @('--force-renderer-accessibility', '--no-proxy-server') | Out-Null
+    $script:trace = Join-Path $env:RUNNER_TEMP "qa-$Label-$Profile-stdout.txt"
+    Start-Process $app -ArgumentList @('--force-renderer-accessibility', '--no-proxy-server') -RedirectStandardOutput $trace | Out-Null
     for ($i = 0; $i -lt 24; $i++) {
         Start-Sleep -Seconds 2
         if ((Test-Path $log) -and (Select-String -Path $log -Pattern 'backend healthy|backend ready' -Quiet)) { return }
@@ -133,13 +139,13 @@ function Open-Usage {
 function Open-WorkbenchUsage {
     try { Press '^(Close settings|关闭设置)$' 2 } catch {}
     Press '^(Code|Coding|编程|编程模式)$' 15
-    Expect 'Coding sessions|编程会话|New coding project|新建编程项目'
+    Expect 'Coding sessions|编程会话|New coding project|新建编程项目|新会话|New session'
     Save-UI 'coding-mode'
     try { Press '^(Account & settings|Settings|Open settings|设置|打开设置|Preferences|偏好设置)$|qa-usage-[abc]' 8 }
     catch { Press '^(Account|账号|账户)$' 5 }
     Press '^(Usage|使用情况)$'
     Expect 'View token usage|查看 Token 使用量'
-    Start-Sleep -Seconds 2
+    Expect '账号用量加载失败|Account usage could not be loaded|平台用量|Platform usage|暂无平台余额与用量数据|No platform balance'
     Save-UI "workbench-usage-$((Get-Content $env:QA_ACCOUNT).Trim())"
 }
 function Login-QA {

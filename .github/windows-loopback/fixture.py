@@ -14,10 +14,10 @@ db = pathlib.Path(sys.argv[1]).resolve()
 assert db.name == "usage-fixture.db" and db.is_file()
 account = pathlib.Path(sys.argv[2])
 with sqlite3.connect(db) as conn:
-    for uid, name in [(401, "qa-usage-a"), (402, "qa-usage-b"), (403, "qa-usage-c")]:
+    for uid, name, quota in [(401, "qa-usage-a", 5000000), (402, "qa-usage-b", 10000000), (403, "qa-usage-c", 0)]:
         conn.execute(
             "INSERT INTO users(id,username,password,status,role,auth_version,quota) "
-            "VALUES(?,?,'disabled-fixture-login',1,1,0,5000000)", (uid, name))
+            "VALUES(?,?,'disabled-fixture-login',1,1,0,?)", (uid, name, quota))
     now = int(time.time())
     conn.executemany(
         "INSERT INTO logs(user_id,type,created_at,model_name,quota,prompt_tokens,completion_tokens,token_name,other) "
@@ -92,7 +92,12 @@ class Proxy(http.server.BaseHTTPRequestHandler):
             response = upstream.getresponse()
             raw = response.read()
             if parsed.path.startswith("/api/"):
-                print(self.command, parsed.path, response.status, response.getheader("Cache-Control"), flush=True)
+                print(self.command, parsed.path, response.status, response.getheader("Cache-Control"),
+                      "bearer-present" if self.headers.get("Authorization") else "anonymous", flush=True)
+            if parsed.path == "/api/v1/desktop/me" and response.status == 200:
+                print("Desktop session account:", json.loads(raw)["data"]["user"]["id"], flush=True)
+            if parsed.path == "/api/v1/desktop/workbench/keys" and response.status == 200:
+                print("Workbench key grant account:", json.loads(raw)["data"]["user_id"], flush=True)
             if parsed.path == "/api/v1/desktop/studio/overview":
                 print("Synthetic overview raw response:", raw.decode("utf-8", errors="replace"), flush=True)
             self.respond(response.status, raw, **{
