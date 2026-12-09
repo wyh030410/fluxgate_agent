@@ -28,6 +28,7 @@ jobs:
           run-id: "48372012809"
           github-token: ${{ github.token }}
       - name: Start and keep the isolated SQLite gateway alive for the packaged UI probes
+        timeout-minutes: 6
         run: |
           New-Item evidence -ItemType Directory | Out-Null
           $qa = Join-Path $pwd '.github/windows-loopback'

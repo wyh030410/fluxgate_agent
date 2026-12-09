@@ -156,7 +156,7 @@ try {
     Expect '13\s*/\s*4'
     Expect '11\s*/\s*3'
     Save-UI 'A-7d'
-    Capture-Trend
+    if (!$RestartOnly) { Capture-Trend }
     Press 'Last 30 days|近 30 天'
     Expect '24\s*/\s*7'
     Save-UI 'A-30d'
