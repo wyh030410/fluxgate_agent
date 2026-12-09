@@ -57,7 +57,7 @@ function Press([string]$Pattern, [int]$Seconds = 18) {
     throw "UI control unavailable: $Pattern"
 }
 function Tree {
-    (Elements | ForEach-Object { "$($_.Current.ControlType.ProgrammaticName) $($_.Current.Name)" }) -join "\n"
+    (Elements | ForEach-Object { "$($_.Current.ControlType.ProgrammaticName) $($_.Current.Name)" }) -join [Environment]::NewLine
 }
 function Save-UI([string]$Name) {
     try { Tree | Set-Content -Encoding utf8 (Join-Path $evidence "$Name.txt") } catch {}
@@ -100,15 +100,18 @@ function Start-App([string]$Profile = '') {
 function Open-Usage {
     try { Press '^(Usage|用量)$' 3 }
     catch {
-        try { Press '^(Account & settings|账户与设置|Settings|Open settings|设置|打开设置|Preferences|偏好设置)$' 5 }
+        try { Press '^(Account & settings|账户与设置|Settings|Open settings|设置|打开设置|Preferences|偏好设置)$|qa-usage-[abc]' 8 }
         catch { Press '^(Account & Usage|账户与用量|Account|账号|账户)$' 5 }
-        try { Press '^(Account & Usage|账户与用量)$' 2 } catch {}
-        Press '^(Usage|用量)$'
+        try { Press '^(Account & Usage|账户与用量)$' 3 } catch {}
+        if ((Tree) -notmatch 'Your usage|你的用量') { Press '^(Usage|用量)$' }
     }
 }
 function Login-QA {
-    Press '^(Sign in|Log in|登录)( to Fluxgate( Agent)?| Fluxgate( Agent)?)?$'
+    try { Press '^Log in$' 8 }
+    catch { Press '^(Sign in|登录)( to Fluxgate( Agent)?| Fluxgate( Agent)?)?$' }
     Press '^Approve QA account$'
+    Start-Sleep -Seconds 3
+    Open-Usage
     Expect 'Last 7 days|近 7 天'
 }
 try {
@@ -119,7 +122,6 @@ try {
     if ($LASTEXITCODE) { throw 'Could not read installed package version' }
     Set-Content $env:QA_ACCOUNT '401'
     Start-App 'A'
-    Open-Usage
     Login-QA
     Press 'Last 7 days|近 7 天'
     Expect '7\.30'
@@ -142,7 +144,6 @@ try {
     foreach ($case in @(@('B','402'), @('C','403'))) {
         Set-Content $env:QA_ACCOUNT $case[1]
         Start-App $case[0]
-        Open-Usage
         Login-QA
         if ($case[0] -eq 'B') {
             Expect 'qa-private-b'
