@@ -1,6 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { extractStudioServiceError } from "../integration/gateway-errors";
+import { HTTPException } from "hono/http-exception";
 
 var colors = {
   reset: "\x1B[0m",
@@ -49,15 +50,25 @@ var requestLogger = async (c10, next) => {
   let ms2 = (performance.now() - start).toFixed(0), status2 = c10.res.status, sc2 = statusColor(status2);
   console.log(`${colors.dim}${time3}${colors.reset} ${colors.cyan}${method}${colors.reset} ${path107} ${sc2}${status2}${colors.reset} ${colors.dim}${ms2}ms${colors.reset}`);
 }, errorHandler2 = async (c10, next) => {
+  // Kept for compatibility. Hono's compose() catches handler errors and hands them to
+  // app.onError before an outer middleware's try/catch can see them, so the effective
+  // handler is handleAppError registered via app.onError (see index.ts).
   try {
     await next();
   } catch (err) {
-    let studioErr = extractStudioServiceError(err);
-    if (studioErr)
-      return c10.json(studioErr.toJSON(), studioErr.status);
-    let status2 = err.status || 500;
-    return console.error(`${colors.red}[ERROR]${colors.reset} ${c10.req.method} ${c10.req.path}`), console.error(err.stack || err.message || err), c10.json({ code: status2, message: err.message || "Internal Server Error" }, status2);
+    return handleAppError(err, c10);
   }
 };
+function normalizeErrorStatus(status2) {
+  return Number.isInteger(status2) && status2 >= 400 && status2 <= 599 ? status2 : 500;
+}
+function handleAppError(err, c10) {
+  if (err instanceof HTTPException) return err.getResponse();
+  let studioErr = extractStudioServiceError(err);
+  if (studioErr)
+    return c10.json(studioErr.toJSON(), normalizeErrorStatus(studioErr.status));
+  let status2 = normalizeErrorStatus(err?.status);
+  return console.error(`${colors.red}[ERROR]${colors.reset} ${c10.req.method} ${c10.req.path}`), console.error(err?.stack || err?.message || err), c10.json({ code: status2, message: err?.message || "Internal Server Error" }, status2);
+}
 
-export { REDACTED, SENSITIVE_KEYS_SRC, SENSITIVE_KEY_RE, colors, errorHandler2, formatTime, redactBodyForLog, redactValue, requestLogger, statusColor };
+export { REDACTED, SENSITIVE_KEYS_SRC, SENSITIVE_KEY_RE, colors, errorHandler2, formatTime, handleAppError, normalizeErrorStatus, redactBodyForLog, redactValue, requestLogger, statusColor };

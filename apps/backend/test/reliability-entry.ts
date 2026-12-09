@@ -1,0 +1,9 @@
+// Test-only bundle entry for the backend reliability helpers (no database import).
+export { handleAppError, normalizeErrorStatus, errorHandler2 } from "../src/middleware/logger.js";
+export { installSecurity, localGuard, securityOptionsFromEnv } from "../src/middleware/security.js";
+export { describeError, installProcessGuards, onUnhandledRejection, runStartupStep } from "../src/utils/startup.js";
+export { formatMeta, isSensitiveLogKey, redactSensitive, sanitizeValue } from "../src/utils/task-logger.js";
+export { parseLifecycleRequest, BACKEND_SHUTDOWN_BUDGET_MS } from "../src/workbench/lifecycle.js";
+export { StudioServiceError } from "../src/integration/gateway-errors.js";
+export { Hono } from "hono";
+export { HTTPException } from "hono/http-exception";

@@ -2,7 +2,7 @@
 // @ts-nocheck
 import { db } from "./db/index";
 import { tryRestoreSession } from "./integration/fluxgate";
-import { errorHandler2, requestLogger } from "./middleware/logger";
+import { errorHandler2, handleAppError, requestLogger } from "./middleware/logger";
 import { installSecurity, securityOptionsFromEnv } from "./middleware/security";
 import { activity_default } from "./routes/activity";
 import { agent_default } from "./routes/agent";
@@ -47,6 +47,7 @@ import { resumeQuickMessages } from "./services/quick";
 import { recoverInterruptedTextJobs } from "./services/text-jobs";
 import { ASSET_MEDIA_PREFIX } from "./utils/asset-media-url";
 import { DATA_ROOT } from "./utils/paths";
+import { installProcessGuards, runStartupStep } from "./utils/startup";
 import { currentAccountId } from "./workbench/account";
 import { countActivity, installBackendLifecycle } from "./workbench/lifecycle";
 import { remoteUserActive } from "./workbench/runtime-w6";
@@ -73,10 +74,13 @@ import { serve } from "@hono/node-server";
 
 
 /* ---- */
+installProcessGuards();
 var __dirname5 = path106.dirname(fileURLToPath9(import.meta.url)), projectRoot = path106.resolve(__dirname5, "../.."), app35 = new Hono(), port2 = Number(process.env.PORT || 5679), LISTEN_HOST = "127.0.0.1";
 installSecurity(app35, securityOptionsFromEnv(process.env, port2));
 app35.use("*", requestLogger);
 app35.use("*", errorHandler2);
+// Hono routes handler errors to app.onError (middleware try/catch never sees them).
+app35.onError(handleAppError);
 app35.get("/api/v1/health", (c10) => c10.json({
   status: "ok",
   version: process.env.FLUXGATE_STUDIO_VERSION || void 0,
@@ -127,17 +131,18 @@ var distPath = process.env.FRONTEND_DIST || path106.join(projectRoot, "frontend"
 app35.use("*", serveStatic({ root: distPath }));
 app35.get("*", serveStatic({ root: distPath, path: "index.html" }));
 console.log(`\u{1F680} Fluxgate Agent server on http://${LISTEN_HOST}:${port2}`);
-await resumeInterruptedTasks();
-await resumeDirectorTakes();
-recoverInterruptedTurns();
-await resumeQuickMessages();
-await recoverWorkflowRuns();
-recoverInterruptedTextJobs();
-await tryRestoreSession();
-startAssetSyncScheduler();
-startCacheLruFlusher();
-initImportService();
-initWorkbench();
+// Each boot step is isolated: a failure is logged and the server still starts.
+await runStartupStep("resumeInterruptedTasks", resumeInterruptedTasks);
+await runStartupStep("resumeDirectorTakes", resumeDirectorTakes);
+await runStartupStep("recoverInterruptedTurns", recoverInterruptedTurns);
+await runStartupStep("resumeQuickMessages", resumeQuickMessages);
+await runStartupStep("recoverWorkflowRuns", recoverWorkflowRuns);
+await runStartupStep("recoverInterruptedTextJobs", recoverInterruptedTextJobs);
+await runStartupStep("tryRestoreSession", tryRestoreSession);
+await runStartupStep("startAssetSyncScheduler", startAssetSyncScheduler);
+await runStartupStep("startCacheLruFlusher", startCacheLruFlusher);
+await runStartupStep("initImportService", initImportService);
+await runStartupStep("initWorkbench", initWorkbench);
 installBackendLifecycle({
   onUserActive: remoteUserActive,
   shutdownWorkbench,

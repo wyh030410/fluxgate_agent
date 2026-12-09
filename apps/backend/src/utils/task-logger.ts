@@ -14,9 +14,30 @@ function safeValue(value) {
     return String(value);
   }
 }
+// Key-based secret detection shared by formatMeta and sanitizeValue. Normalizes case and
+// separators, so apiKey / api_key / x-api-key / X-Api-Key all match, while counters such as
+// maxTokens / inputTokens / tokenCount stay visible.
+var SENSITIVE_LOG_KEYS = /* @__PURE__ */ new Set(["authorization", "proxyauthorization", "cookie", "setcookie", "key", "apikey", "xapikey", "xgoogapikey", "token", "accesstoken", "refreshtoken", "idtoken", "sessiontoken", "bearertoken", "xstudiotoken", "studiokey", "secret", "clientsecret", "secretkey", "password", "passwd", "privatekey", "credential", "credentials"]);
+function isSensitiveLogKey(key) {
+  let k2 = String(key).toLowerCase().replace(/[^a-z0-9]/g, "");
+  return SENSITIVE_LOG_KEYS.has(k2) || k2.endsWith("apikey") || k2.endsWith("secret") || k2.endsWith("password") || k2.endsWith("authorization") || k2.endsWith("token");
+}
+// Values already masked by the caller (redactToken's "abcd\u2026wxyz", "[REDACTED]", "***") are kept
+// so their fingerprint stays useful for debugging.
+function isAlreadyRedacted(value) {
+  return typeof value == "string" && (value === "***" || value === "[REDACTED]" || /^[^\s]{0,4}\u2026[^\s]{0,4}$/.test(value));
+}
+function redactSensitive(value, depth = 0) {
+  if (depth > 20 || value === null || typeof value != "object") return value;
+  if (Array.isArray(value)) return value.map((v10) => redactSensitive(v10, depth + 1));
+  let out2 = {};
+  for (let [k2, v10] of Object.entries(value))
+    out2[k2] = isSensitiveLogKey(k2) && v10 != null && v10 !== "" && !isAlreadyRedacted(v10) ? "***" : redactSensitive(v10, depth + 1);
+  return out2;
+}
 function formatMeta(meta3) {
   if (!meta3) return "";
-  let entries = Object.entries(meta3).filter(([, value]) => value !== void 0).map(([key, value]) => `${key}=${safeValue(value)}`);
+  let entries = Object.entries(redactSensitive(meta3)).filter(([, value]) => value !== void 0).map(([key, value]) => `${key}=${safeValue(value)}`);
   return entries.length ? ` | ${entries.join(" ")}` : "";
 }
 function redactUrl(rawUrl) {
@@ -40,7 +61,7 @@ function sanitizeValue(value) {
     let out2 = {};
     for (let [key, raw2] of Object.entries(value)) {
       let lower = key.toLowerCase();
-      if (["authorization", "api_key", "apikey", "apiKey", "token", "access_token"].includes(key) || lower.includes("authorization") || lower.includes("token") || lower.includes("apikey") || lower.includes("api_key")) {
+      if (isSensitiveLogKey(key)) {
         out2[key] = "***";
         continue;
       }
@@ -102,4 +123,4 @@ let C;
       blue: "\x1B[34m"
     };
 
-export { C, colorFor, formatMeta, logTask, logTaskError, logTaskPayload, logTaskProgress, logTaskStart, logTaskSuccess, logTaskWarn, redactUrl, safeValue, sanitizeValue, timeText, truncateString };
+export { C, SENSITIVE_LOG_KEYS, colorFor, formatMeta, isAlreadyRedacted, isSensitiveLogKey, redactSensitive, logTask, logTaskError, logTaskPayload, logTaskProgress, logTaskStart, logTaskSuccess, logTaskWarn, redactUrl, safeValue, sanitizeValue, timeText, truncateString };
