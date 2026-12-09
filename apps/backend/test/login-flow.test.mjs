@@ -15,7 +15,7 @@ test("login provisions only the Claude platform key/configs and handles refresh,
   const gateway = await startMockGateway({
     ensureResponses: { studio_claude: [{ status: 429, body: { reason: "RATE_LIMITED" }, headers: { "retry-after": "0.001" } }] }
   });
-  const generated = path.resolve("test/.generated");
+  const generated = path.resolve("test/.generated/login-flow");
   const output = path.join(generated, "integration.mjs");
   const prior = { site: process.env.FLUXGATE_SITE_ORIGIN, sqlite: process.env.SQLITE_PATH };
   let integration;
