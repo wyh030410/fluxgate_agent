@@ -99,7 +99,7 @@ function createFluxgateWorkbenchKeyManager(deps, opts = {}) {
     devToken: () => process.env.FLUXGATE_WORKBENCH_DEV_ISSUE === "1" ? null : devFluxgateOverride()?.token ?? null
   });
 }
-let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, WORKBENCH_KEY_CLIENT, FluxgateWorkbenchKeyClient, BLOCK_STATUS_REASON, FluxgateWorkbenchKeyManager;
+let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, WORKBENCH_KEY_CLIENT, FluxgateWorkbenchKeyClient, BLOCK_STATUS_REASON, FluxgateWorkbenchKeyManager, LOCAL_EXPIRY_ERROR;
 
 
 
@@ -216,6 +216,9 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
         return { ok: !1, error: { code: errorCodeFor(r.status, why), status: r.status, reason: why } };
       }
     }, BLOCK_STATUS_REASON = { revoked: "workbench_key_revoked", signed_out: "workbench_disconnected" };
+    // The key ran out by the local clock (sleep / long offline) without a gateway answer. Same notice as a
+    // gateway 410 WORKBENCH_KEY_EXPIRED: the desktop sign-in is untouched, a new key is issued on next use.
+    LOCAL_EXPIRY_ERROR = { code: "WORKBENCH_KEY_EXPIRED", status: null, reason: "local_clock" };
     FluxgateWorkbenchKeyManager = class {
       client;
       session;
@@ -229,8 +232,8 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
       blocked = null;
       lastError = null;
       /**
-       * Set when the gateway said the key itself expired (410 WORKBENCH_KEY_EXPIRED on renew or catalog
-       * refresh). The desktop sign-in is still valid, so status() reports `workbench_key_expired` (recovery
+       * Set when the key itself expired: the gateway said so (410 WORKBENCH_KEY_EXPIRED on renew or catalog
+       * refresh) or the local clock passed its expiry (sleep / offline). The desktop sign-in is still valid, so status() reports `workbench_key_expired` (recovery
        * card: reconnect, no sign-in dialog) until a new key is issued. Unlike lastError it never delays
        * re-issuing a key.
        */
@@ -307,8 +310,13 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
       issue(acct) {
         return this.issuing ? this.issuing : (this.issuing = (async () => {
           let accessToken = await this.session.accessToken().catch(() => null);
-          if (!accessToken)
-            return this.lastError = { error: { code: "AUTH_REQUIRED", status: null, reason: "not_signed_in" }, at: this.now(), userId: acct.id }, null;
+          if (!accessToken) {
+            // No access token. The desktop refresh only ends the sign-in on a 401 / ended session (it then
+            // clears the account); offline, timeout or a 5xx leave the account signed in. Only the former
+            // is "not signed in"; the latter is a temporary failure and must not ask the user to sign in.
+            let still = await this.session.account().catch(() => null);
+            return this.lastError = still && still.id === acct.id ? { error: { code: "NETWORK_ERROR", status: null, reason: "access_token_unavailable" }, at: this.now(), userId: acct.id } : { error: { code: "AUTH_REQUIRED", status: null, reason: "not_signed_in" }, at: this.now(), userId: acct.id }, null;
+          }
           let r;
           try {
             r = await this.client.issue(accessToken, { installId: this.installId() });
@@ -340,7 +348,7 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
         if (!acct || this.blocked?.userId === acct.id) return null;
         if (this.grant && !this.expired(this.grant) && (this.now() >= this.renewAt(this.grant) && await this.renewIfDue(), this.grant && !this.expired(this.grant)))
           return this.toToken(this.grant);
-        if (this.grant && this.expired(this.grant) && (this.drop(null), this.emit({ type: "expired", userId: acct.id })), this.blocked?.userId === acct.id) return null;
+        if (this.grant && this.expired(this.grant) && this.markKeyExpired(this.grant, LOCAL_EXPIRY_ERROR), this.blocked?.userId === acct.id) return null;
         let g = await this.issue(acct);
         return g ? this.toToken(g) : null;
       }
@@ -377,7 +385,7 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
           if (refreshed) return refreshed;
           if (this.blocked?.userId === acct.id) return null;
         }
-        if (this.grant && this.expired(this.grant) && (this.drop(null), this.emit({ type: "expired", userId: acct.id })), force) this.lastError = null;
+        if (this.grant && this.expired(this.grant) && this.markKeyExpired(this.grant, LOCAL_EXPIRY_ERROR), force) this.lastError = null;
         else if (this.lastError && this.now() - this.lastError.at < this.retryAfterErrorMs) return null;
         return this.issue(acct);
       }
@@ -387,7 +395,7 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
         let acct = await this.syncAccount();
         if (!acct) return { ready: !1, reason: "not_signed_in", identity: null, expiresAt: null };
         let identity2 = acct.emailMasked;
-        return this.blocked?.userId === acct.id ? { ready: !1, reason: BLOCK_STATUS_REASON[this.blocked.reason], identity: identity2, expiresAt: null } : this.grant && !this.expired(this.grant) ? { ready: !0, reason: null, identity: identity2, expiresAt: this.grant.expiresAt } : this.lastError && this.now() - this.lastError.at < this.retryAfterErrorMs ? { ready: !1, reason: statusReasonFor(this.lastError.error), identity: identity2, expiresAt: null } : this.keyExpired?.userId === acct.id ? (this.issue(acct), { ready: !1, reason: statusReasonFor(this.keyExpired.error), identity: identity2, expiresAt: null }) : (this.issue(acct), { ready: !1, reason: "workbench_key_pending", identity: identity2, expiresAt: null });
+        return this.blocked?.userId === acct.id ? { ready: !1, reason: BLOCK_STATUS_REASON[this.blocked.reason], identity: identity2, expiresAt: null } : this.grant && !this.expired(this.grant) ? { ready: !0, reason: null, identity: identity2, expiresAt: this.grant.expiresAt } : this.lastError && this.now() - this.lastError.at < this.retryAfterErrorMs ? { ready: !1, reason: this.keyExpired?.userId === acct.id && this.lastError.error.code === "NETWORK_ERROR" ? "workbench_key_expired_offline" : statusReasonFor(this.lastError.error), identity: identity2, expiresAt: null } : this.keyExpired?.userId === acct.id ? (this.issue(acct), { ready: !1, reason: statusReasonFor(this.keyExpired.error), identity: identity2, expiresAt: null }) : (this.issue(acct), { ready: !1, reason: "workbench_key_pending", identity: identity2, expiresAt: null });
       }
       /** Explicit "connect" (Settings / recovery card): lifts a block and issues a key now. */
       async connect() {
@@ -413,7 +421,7 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
         if (g && !(!force && this.now() < this.renewAt(g)))
           return this.renewing = (async () => {
             if (this.expired(g)) {
-              this.grant === g && (this.drop(null), this.emit({ type: "expired", userId: g.userId }));
+              this.grant === g && this.markKeyExpired(g, LOCAL_EXPIRY_ERROR);
               return;
             }
             let accessToken = await this.session.accessToken().catch(() => null);
@@ -446,4 +454,4 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
       }
     };
 
-export { BLOCK_STATUS_REASON, FluxgateWorkbenchKeyClient, FluxgateWorkbenchKeyManager, WORKBENCH_KEY_API, WORKBENCH_KEY_CLIENT, WORKBENCH_KEY_MAX_TTL_MS, WORKBENCH_KEY_REQUESTED_TTL_S, createFluxgateWorkbenchKeyManager, errorCodeFor, parseCatalogModels, parseCatalogSnapshot, parseWorkbenchGrant, reasonOf, statusReasonFor, str11, workbenchGatewayBase, workbenchInstallId };
+export { BLOCK_STATUS_REASON, FluxgateWorkbenchKeyClient, LOCAL_EXPIRY_ERROR, FluxgateWorkbenchKeyManager, WORKBENCH_KEY_API, WORKBENCH_KEY_CLIENT, WORKBENCH_KEY_MAX_TTL_MS, WORKBENCH_KEY_REQUESTED_TTL_S, createFluxgateWorkbenchKeyManager, errorCodeFor, parseCatalogModels, parseCatalogSnapshot, parseWorkbenchGrant, reasonOf, statusReasonFor, str11, workbenchGatewayBase, workbenchInstallId };

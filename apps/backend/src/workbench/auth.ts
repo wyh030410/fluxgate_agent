@@ -17,6 +17,16 @@ function accountDirName(accountId) {
 function engineConfigDir(root2, accountId, mode) {
   return path21.join(root2, "workbench", "engine", accountDirName(accountId), mode, "claude-config");
 }
+/**
+ * Error code for "no Fluxgate workbench key" by the key status reason. Only a missing or invalid
+ * Fluxgate sign-in (and a channel the user disconnected / a revoked key) asks to sign in
+ * (AUTH_REQUIRED); a signed-in user whose key expired, or whose new key could not be fetched
+ * (offline, gateway error, rate limit, balance), gets the matching non-login code so the chat card
+ * does not say "no account is signed in".
+ */
+function fluxgateKeyErrorCode(reason) {
+  return (Object.hasOwn(FLUXGATE_KEY_REASON_CODES, reason) ? FLUXGATE_KEY_REASON_CODES[reason] : null) ?? (reason.startsWith("gateway_") ? "GATEWAY_FORBIDDEN" : "AUTH_REQUIRED");
+}
 function devFluxgateOverride(env2 = process.env) {
   if (isPackagedRelease()) return null;
   let baseUrl = env2.FLUXGATE_WORKBENCH_DEV_GATEWAY?.trim();
@@ -73,7 +83,7 @@ function isAuthMode(value) {
 function acceptTokenFor(entry2, token, now5 = Date.now()) {
   return ACTIVE_TOKEN_PURPOSES.includes(entry2) ? token.purpose !== entry2 ? { ok: !1, reason: "wrong_purpose" } : token.audience !== TOKEN_AUDIENCES[entry2] ? { ok: !1, reason: "wrong_audience" } : token.revoked ? { ok: !1, reason: "revoked" } : token.expiresAt && Date.parse(token.expiresAt) <= now5 ? { ok: !1, reason: "expired" } : { ok: !0 } : { ok: !1, reason: "entry_not_active" };
 }
-let PendingFluxgateTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, DefaultAuthResolver, WorkbenchAuthManager, AUTH_RECOVERY_CODES;
+let PendingFluxgateTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, DefaultAuthResolver, WorkbenchAuthManager, FLUXGATE_KEY_REASON_CODES, AUTH_RECOVERY_CODES;
 
 
 
@@ -130,8 +140,8 @@ let PendingFluxgateTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, 
         if (fs18.mkdirSync(configDir, { recursive: !0 }), mode === "fluxgate") {
           let token = await this.fluxgate.getToken();
           if (!token) {
-            let st2 = await this.fluxgate.status().catch(() => null);
-            throw new WorkbenchError("AUTH_REQUIRED", "fluxgate workbench key unavailable", { hint: st2?.reason ?? "workbench_key_missing" });
+            let st2 = await this.fluxgate.status().catch(() => null), hint = st2?.reason ?? "workbench_key_missing";
+            throw new WorkbenchError(fluxgateKeyErrorCode(hint), "fluxgate workbench key unavailable", { hint });
           }
           let nonClaude = !!opts.model && !/^claude/i.test(opts.model ?? "");
           return {
@@ -257,6 +267,13 @@ let PendingFluxgateTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, 
       dispose() {
         this.unsubscribe?.(), this.fluxgateKeys?.dispose?.(), this.officialLogin?.dispose?.(), this.listeners.clear();
       }
+    }, FLUXGATE_KEY_REASON_CODES = {
+      network_error: "NETWORK_ERROR",
+      workbench_key_expired_offline: "NETWORK_ERROR",
+      workbench_key_expired: "UPSTREAM_ERROR",
+      workbench_key_unavailable: "UPSTREAM_ERROR",
+      rate_limited: "RATE_LIMITED",
+      insufficient_balance: "INSUFFICIENT_BALANCE"
     }, AUTH_RECOVERY_CODES = [
       "AUTH_REQUIRED",
       "AUTH_INVALID",
@@ -266,4 +283,4 @@ let PendingFluxgateTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, 
       "FORBIDDEN"
     ];
 
-export { AUTH_RECOVERY_CODES, DefaultAuthResolver, EmptyAnthropicKeyStore, FileOfficialLoginProbe, PendingFluxgateTokenSource, WorkbenchAuthManager, acceptTokenFor, accountDirName, copyEngineTranscript, countFiles, devFluxgateOverride, engineConfigDir, isAuthMode, isManagedKeyStore, relocateEngineTranscript };
+export { AUTH_RECOVERY_CODES, DefaultAuthResolver, FLUXGATE_KEY_REASON_CODES, EmptyAnthropicKeyStore, FileOfficialLoginProbe, PendingFluxgateTokenSource, WorkbenchAuthManager, acceptTokenFor, accountDirName, copyEngineTranscript, countFiles, devFluxgateOverride, engineConfigDir, fluxgateKeyErrorCode, isAuthMode, isManagedKeyStore, relocateEngineTranscript };
