@@ -27,7 +27,7 @@ jobs:
           path: candidate
           run-id: "48372012809"
           github-token: ${{ github.token }}
-      - name: Verify inputs, lock down test processes and start SQLite gateway
+      - name: Start and keep the isolated SQLite gateway alive for the packaged UI probes
         run: |
           New-Item evidence -ItemType Directory | Out-Null
           $qa = Join-Path $pwd '.github/windows-loopback'
@@ -90,15 +90,16 @@ jobs:
             if ($r.StatusCode -ne 401 -or (($r.Content | ConvertFrom-Json).reason -ne 'DESKTOP_TOKEN_MISSING') -or 'no-store' -notin $r.Headers['Cache-Control']) { throw "Anonymous check failed: $route" }
             "PASS Windows loopback anonymous $route 401 no-store" | Tee-Object -Append evidence/gateway.txt
           }
-          "QA_ACCOUNT=$env:QA_ACCOUNT" >> $env:GITHUB_ENV
-          "OFFICIAL_EXE=$official" >> $env:GITHUB_ENV
-          "CANDIDATE_EXE=$candidate" >> $env:GITHUB_ENV
-      - name: Official v0.6.3 packaged UI
-        if: ${{ false }}
-        continue-on-error: true
-        run: .github/windows-loopback/ui.ps1 -Label official -Installer $env:OFFICIAL_EXE
-      - name: Candidate v0.6.3 packaged UI
-        run: .github/windows-loopback/ui.ps1 -Label candidate -Installer $env:CANDIDATE_EXE
+          try {
+            Write-Host 'Official v0.6.3 packaged UI'
+            & "$qa/ui.ps1" -Label official -Installer $official
+          } catch {
+            Write-Host "Official probe: $($_.Exception.Message)"
+          }
+          if ($fixture.HasExited -or $gateway.HasExited) { throw 'Gateway or consent relay exited before the candidate probe' }
+          Invoke-RestMethod 'http://127.0.0.1:17634/api/status' -TimeoutSec 3 | Out-Null
+          Write-Host 'Candidate v0.6.3 packaged UI'
+          & "$qa/ui.ps1" -Label candidate -Installer $candidate
       - uses: actions/upload-artifact@v4
         if: always()
         with:
