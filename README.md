@@ -4,3 +4,22 @@ Reconstruction of the Fluxgate Agent desktop application from its shipped bundle
 
 Install dependencies with `npm install`, then run `npm run typecheck`, `npm run build`, and `npm test`.
 Set `FLUXGATE_SITE_ORIGIN` to the Fluxgate gateway before running a desktop build. The frontend is intentionally pending reconstruction; the desktop serves the rebranded prebuilt frontend when it is supplied.
+
+## Development
+
+Use Node 22 (`.nvmrc`; Electron 37 ships Node 22 and the backend bundle targets `node22`). On a machine
+without the Electron binary, `ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci` is enough for everything except
+`smoke:electron` and `dist:win`.
+
+| Command | What it checks |
+| --- | --- |
+| `npm run typecheck` | `tsc` plus the free-identifier scan (`tools/check-imports.mjs`) |
+| `npm run build` | esbuild bundles for backend and desktop |
+| `npm test` | every `apps/backend/test/*.test.mjs` (login flow against the mock gateway, contract, retry, pruning) |
+| `npm run check:contract` | agent ↔ gateway contract (`contracts/desktop-api.json`); add `-- --server <fluxgate-server dir>` to diff against the server routes |
+| `npm run smoke:backend` | starts the built backend like Electron does and probes health, auth and the SPA |
+| `node tools/rebrand.mjs --check` | no leftover pre-rename identifiers |
+| `node tools/check-nocheck-ratchet.mjs` | the number of `// @ts-nocheck` modules does not grow |
+
+CI (`.github/workflows/ci.yml`) runs all of these on Ubuntu and Windows, plus gitleaks over the full
+history and a report-only `npm audit`. See `docs/TESTING.md` for the test layers.
