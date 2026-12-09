@@ -10,8 +10,14 @@ import { createHash as createHash21 } from "node:crypto";
 function str11(v10) {
   return typeof v10 == "string" && v10.trim() ? v10.trim() : null;
 }
-function errorCodeFor(status2) {
-  return status2 === 401 ? "AUTH_INVALID" : status2 === 402 ? "INSUFFICIENT_BALANCE" : status2 === 403 ? "GATEWAY_FORBIDDEN" : status2 === 404 || status2 === 410 ? "AUTH_INVALID" : status2 === 409 ? "GATEWAY_FORBIDDEN" : status2 === 429 ? "RATE_LIMITED" : status2 >= 500 ? "UPSTREAM_ERROR" : "INTERNAL";
+/**
+ * Gateway HTTP status (+ reason code) -> workbench error code. A 410 whose reason is
+ * WORKBENCH_KEY_EXPIRED (fluxgate-server RenewDesktopWorkbenchKey) only means the short-lived
+ * workbench key ran out: the desktop session is fine, so it must not read as AUTH_INVALID.
+ * Every other 404/410 keeps the original AUTH_INVALID mapping.
+ */
+function errorCodeFor(status2, reason = null) {
+  return status2 === 410 && reason === "WORKBENCH_KEY_EXPIRED" ? "WORKBENCH_KEY_EXPIRED" : status2 === 401 ? "AUTH_INVALID" : status2 === 402 ? "INSUFFICIENT_BALANCE" : status2 === 403 ? "GATEWAY_FORBIDDEN" : status2 === 404 || status2 === 410 ? "AUTH_INVALID" : status2 === 409 ? "GATEWAY_FORBIDDEN" : status2 === 429 ? "RATE_LIMITED" : status2 >= 500 ? "UPSTREAM_ERROR" : "INTERNAL";
 }
 function reasonOf(body6) {
   let r = body6?.reason ?? body6?.error?.code ?? body6?.error?.type ?? (typeof body6?.code == "string" ? body6.code : null);
@@ -69,7 +75,7 @@ function parseWorkbenchGrant(raw2, now5 = Date.now()) {
   };
 }
 function statusReasonFor(err) {
-  return err.reason === "not_signed_in" ? "not_signed_in" : err.code === "AUTH_INVALID" || err.code === "AUTH_REQUIRED" ? "fluxgate_session_invalid" : err.code === "NETWORK_ERROR" ? "network_error" : err.code === "INSUFFICIENT_BALANCE" ? "insufficient_balance" : err.code === "GATEWAY_FORBIDDEN" ? err.reason ? `gateway_${err.reason.toLowerCase()}` : "gateway_forbidden" : err.code === "FORBIDDEN" ? err.reason ?? "invalid_grant" : err.code === "RATE_LIMITED" ? "rate_limited" : "workbench_key_unavailable";
+  return err.reason === "not_signed_in" ? "not_signed_in" : err.code === "WORKBENCH_KEY_EXPIRED" ? "workbench_key_expired" : err.code === "AUTH_INVALID" || err.code === "AUTH_REQUIRED" ? "fluxgate_session_invalid" : err.code === "NETWORK_ERROR" ? "network_error" : err.code === "INSUFFICIENT_BALANCE" ? "insufficient_balance" : err.code === "GATEWAY_FORBIDDEN" ? err.reason ? `gateway_${err.reason.toLowerCase()}` : "gateway_forbidden" : err.code === "FORBIDDEN" ? err.reason ?? "invalid_grant" : err.code === "RATE_LIMITED" ? "rate_limited" : "workbench_key_unavailable";
 }
 function workbenchGatewayBase(getGatewayBase2, packaged = isPackagedRelease()) {
   return packaged ? AUTH_ENDPOINTS.fluxgate : devFluxgateOverride()?.baseUrl ?? getGatewayBase2();
@@ -161,7 +167,7 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
         if (!r) return { ok: !1, error: { code: "NETWORK_ERROR", status: null, reason: "network" } };
         if (r.status < 200 || r.status >= 300) {
           let reason = reasonOf(r.body);
-          return { ok: !1, error: { code: errorCodeFor(r.status), status: r.status, reason } };
+          return { ok: !1, error: { code: errorCodeFor(r.status, reason), status: r.status, reason } };
         }
         let parsed = parseWorkbenchGrant(r.body);
         if (!parsed.ok) {
@@ -176,7 +182,7 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
         if (!r) return { ok: !1, error: { code: "NETWORK_ERROR", status: null, reason: "network" } };
         if (r.status < 200 || r.status >= 300) {
           let reason = reasonOf(r.body);
-          return { ok: !1, error: { code: errorCodeFor(r.status), status: r.status, reason } };
+          return { ok: !1, error: { code: errorCodeFor(r.status, reason), status: r.status, reason } };
         }
         let d = r.body;
         return !d || typeof d != "object" || Array.isArray(d) || !Array.isArray(d.data) && !Array.isArray(d.models) ? { ok: !1, error: { code: "FORBIDDEN", status: r.status, reason: "invalid_catalog" } } : { ok: !0, value: parseCatalogSnapshot(d) };
@@ -186,7 +192,7 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
         if (!r) return { ok: !1, error: { code: "NETWORK_ERROR", status: null, reason: "network" } };
         if (r.status < 200 || r.status >= 300) {
           let reason = reasonOf(r.body);
-          return { ok: !1, error: { code: errorCodeFor(r.status), status: r.status, reason } };
+          return { ok: !1, error: { code: errorCodeFor(r.status, reason), status: r.status, reason } };
         }
         let d = r.body?.data ?? r.body, expiresAt = str11(d?.expires_at);
         if (!expiresAt || Number.isNaN(Date.parse(expiresAt)) || Date.parse(expiresAt) - Date.now() > WORKBENCH_KEY_MAX_TTL_MS)
@@ -207,7 +213,7 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
         if (!r) return { ok: !1, error: { code: "NETWORK_ERROR", status: null, reason: "network" } };
         if (r.status >= 200 && r.status < 300 || r.status === 404 || r.status === 410) return { ok: !0, value: null };
         let why = reasonOf(r.body);
-        return { ok: !1, error: { code: errorCodeFor(r.status), status: r.status, reason: why } };
+        return { ok: !1, error: { code: errorCodeFor(r.status, why), status: r.status, reason: why } };
       }
     }, BLOCK_STATUS_REASON = { revoked: "workbench_key_revoked", signed_out: "workbench_disconnected" };
     FluxgateWorkbenchKeyManager = class {
