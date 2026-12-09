@@ -26,7 +26,7 @@ function sha256File2(file) {
 function embeddedEngineLock() {
   try {
     if (false) return null;
-    const v = JSON.parse('{"version":"2.1.329","sha256":"527162bb4578e3dc36319fa913a530d5dc1f752115a6a4fd139981702bf282d0","size":384179872}');
+    const v = JSON.parse('{"version":"2.1.337","sha256":"22c67de30d21ccd540329b9c81d045f023338be79ebfbce700be8656bae44a9a","size":381035680}');
     return v && typeof v.version === "string" && HEX64.test(v.sha256) && Number.isInteger(v.size) ? v : null;
   } catch {
     return null;

@@ -1,0 +1,56 @@
+name: package-win
+
+# Builds the Windows NSIS installer and runs the packaged engine check (tools/package-win/engine.mjs):
+# engine-lock.json, package-lock.json, the embedded lock, build/runtime-manifest.json in app.asar and the
+# unpacked claude.exe must all agree, or the job fails. The installer is uploaded as a CI artifact only.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - tools/package-win/**
+      - apps/desktop/src/workbench/runtime-manifest.ts
+      - apps/backend/src/workbench/runtime-package.ts
+      - apps/backend/src/workbench/runners/process-tree.ts
+      - package-lock.json
+      - .github/workflows/package-win.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-win-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      npm_config_audit: "false"
+      npm_config_fund: "false"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: dist:win (includes the packaged engine check)
+        run: npm run dist:win
+      - name: installer checksum
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem release/win/release/Fluxgate-Setup-*-x64.exe | Select-Object -First 1
+          $h = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
+          "$h  $($exe.Name)" | Tee-Object -FilePath release/win/release/SHA256SUMS.candidate.txt
+          "size: $($exe.Length)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fluxgate-win-installer
+          path: |
+            release/win/release/Fluxgate-Setup-*-x64.exe
+            release/win/release/SHA256SUMS.candidate.txt
+            release/win/app/build/runtime-manifest.json
+          retention-days: 14
+          if-no-files-found: error

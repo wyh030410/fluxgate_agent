@@ -6,6 +6,11 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
+      # The Claude Agent SDK pins the bundled Windows engine (claude.exe). A bump needs a hand edit of
+      # tools/package-win/engine-lock.json and embeddedEngineLock() (docs/RELEASE-WINDOWS.md), so it gets
+      # its own PR and does not hold back the weekly group; CI fails until the trusted values are updated.
+      claude-agent-sdk:
+        patterns: ["@anthropic-ai/claude-agent-sdk*"]
       # One PR per week for non-breaking bumps; majors come one by one.
       minor-and-patch:
         update-types: [minor, patch]

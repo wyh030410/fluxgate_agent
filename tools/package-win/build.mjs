@@ -7,12 +7,17 @@
 // network access for npm / prebuild-install / electron-builder tool downloads.
 // Output: release/win/release/Fluxgate-Setup-<version>-x64.exe  (override the base dir with FLUXGATE_PACKAGE_DIR).
 //
+// Bundled engine: @anthropic-ai/claude-agent-sdk-win32-x64 (claude.exe), pinned by tools/package-win/engine-lock.json and
+// the root package-lock.json, verified against both before staging; build/runtime-manifest.json is generated for the
+// start-up integrity check and the final output is re-verified (tools/package-win/engine.mjs, docs/RELEASE-WINDOWS.md).
+//
 // The packaged app is staged in <out>/app (dist + build/backend.mjs + production node_modules) so the
 // native modules better-sqlite3 (Electron ABI via prebuild-install) and sharp can be unpacked from the asar.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { buildRuntimeManifest, checkPackageLock, readEngineLock, tarballUrl, unpackVerifiedTarball, verifyDist, assertEngineBinary, extractEmbeddedLock, embeddedLockProblems } from "./engine.mjs";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
 const require = createRequire(path.join(root, "package.json"));
@@ -27,12 +32,30 @@ for (const f of ["apps/desktop/dist/main.js", "apps/backend/build/backend.mjs", 
   if (!fs.existsSync(path.join(root, f))) throw new Error(`${f} missing - run npm run build first`);
 }
 
+// Trust chain checks before anything is staged: engine-lock.json <-> package-lock.json <-> embedded lock.
+const engineLock = readEngineLock();
+const lockProblems = [
+  ...checkPackageLock(JSON.parse(fs.readFileSync(path.join(root, "package-lock.json"), "utf8")), engineLock),
+  ...embeddedLockProblems(extractEmbeddedLock(fs.readFileSync(path.join(root, "apps/desktop/dist/main.js"), "utf8")), engineLock)
+];
+if (lockProblems.length) throw new Error(`engine lock disagrees:\n  ${lockProblems.join("\n  ")}`);
+
 const run = (cmd, args, opts = {}) => {
   const r = spawnSync(cmd, args, { stdio: "inherit", shell: process.platform === "win32", ...opts });
   if (r.status !== 0) throw new Error(`${cmd} ${args.join(" ")} failed (${r.status})`);
 };
 
 fs.rmSync(stage, { recursive: true, force: true });
+// Fetch the exact locked tarball, check its npm integrity and the engine sha256/size, keep it for `npm install`.
+const engineWork = path.join(out, "engine");
+fs.mkdirSync(engineWork, { recursive: true });
+const engineTgz = path.join(engineWork, path.basename(new URL(tarballUrl(engineLock)).pathname));
+if (!fs.existsSync(engineTgz)) {
+  const res = await fetch(tarballUrl(engineLock), { redirect: "error" });
+  if (!res.ok) throw new Error(`engine tarball download failed: HTTP ${res.status}`);
+  fs.writeFileSync(engineTgz, Buffer.from(await res.arrayBuffer()));
+}
+unpackVerifiedTarball(engineTgz, engineLock, path.join(engineWork, "unpacked"));
 fs.mkdirSync(path.join(stage, "build"), { recursive: true });
 fs.cpSync(path.join(root, "apps/desktop/dist"), path.join(stage, "dist"), { recursive: true });
 fs.copyFileSync(path.join(root, "apps/backend/build/backend.mjs"), path.join(stage, "build/backend.mjs"));
@@ -49,7 +72,12 @@ const pkg = {
   description: "Fluxgate desktop client",
   author: "Fluxgate",
   main: "dist/main.js",
-  dependencies: { "better-sqlite3": pkgVersion("better-sqlite3"), sharp: pkgVersion("sharp") },
+  dependencies: {
+    "better-sqlite3": pkgVersion("better-sqlite3"),
+    sharp: pkgVersion("sharp"),
+    // The verified local tarball (integrity checked above), so npm cannot substitute another build.
+    [engineLock.package]: `file:${path.relative(stage, engineTgz).split(path.sep).join("/")}`
+  },
   devDependencies: { "electron-builder": "26.18.0", electron: electronVersion },
   build: {
     appId: "com.fluxgate.agent",
@@ -60,7 +88,7 @@ const pkg = {
     directories: { output: path.join(out, "release"), buildResources: path.dirname(icon) },
     files: ["dist/**", "build/**", "package.json", "node_modules/**"],
     asar: true,
-    asarUnpack: ["node_modules/better-sqlite3/**", "node_modules/sharp/**", "node_modules/@img/**"],
+    asarUnpack: ["node_modules/better-sqlite3/**", "node_modules/sharp/**", "node_modules/@img/**", `node_modules/${engineLock.package}/**`],
     npmRebuild: false,
     extraResources: [
       { from: path.join(root, "apps/frontend/prebuilt"), to: "frontend" },
@@ -87,10 +115,18 @@ const pkg = {
 };
 fs.writeFileSync(path.join(stage, "package.json"), JSON.stringify(pkg, null, 2));
 
-run("npm", ["install", "--no-audit", "--no-fund"], { cwd: stage, env: { ...process.env, ELECTRON_SKIP_BINARY_DOWNLOAD: "1" } });
+run("npm", ["install", "--no-audit", "--no-fund", "--os", "win32", "--cpu", "x64"], { cwd: stage, env: { ...process.env, ELECTRON_SKIP_BINARY_DOWNLOAD: "1" } });
+// Re-check the installed engine and generate the start-up integrity manifest from it.
+const stagedEngine = path.join(stage, "node_modules", ...engineLock.package.split("/"));
+assertEngineBinary(path.join(stagedEngine, engineLock.engine.file), engineLock);
+fs.writeFileSync(path.join(stage, "build", "runtime-manifest.json"), JSON.stringify(buildRuntimeManifest(stagedEngine, engineLock), null, 2));
 // better-sqlite3 must be the Electron-ABI build inside the backend utilityProcess.
 run("node", [path.join("..", "prebuild-install", "bin.js"), "--runtime", "electron", "--target", electronVersion, "--arch", "x64", "--platform", "win32"], {
   cwd: path.join(stage, "node_modules", "better-sqlite3")
 });
 run("npx", ["electron-builder", "--win", "nsis", "--x64", "--publish", "never"], { cwd: stage, env: { ...process.env, CSC_IDENTITY_AUTO_DISCOVERY: "false" } });
+// Post-build: manifest in app.asar, embedded lock, engine-lock.json and the unpacked files must agree.
+const distProblems = verifyDist(path.join(out, "release", "win-unpacked", "resources"), engineLock);
+if (distProblems.length) throw new Error(`packaged engine check failed:\n  ${distProblems.join("\n  ")}`);
+console.log("packaged engine check: ok");
 console.log(`\nInstaller: ${path.join(out, "release", `Fluxgate-Setup-${version}-x64.exe`)}`);

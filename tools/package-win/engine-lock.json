@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "package": "@anthropic-ai/claude-agent-sdk-win32-x64",
+  "packageVersion": "0.3.337",
+  "npmIntegrity": "sha512-QLeMa2J8jke/8XHxwlmW1GSu9c2IAIqb3ToWhKeV809AyFLhyr2ilFrO6uwbj8E5N1PX9VhFHJYnLAixC9Xnwg==",
+  "engine": {
+    "version": "2.1.337",
+    "file": "claude.exe",
+    "sha256": "22c67de30d21ccd540329b9c81d045f023338be79ebfbce700be8656bae44a9a",
+    "size": 381035680
+  },
+  "provenance": {
+    "npmTarball": "https://registry.npmjs.org/@anthropic-ai/claude-agent-sdk-win32-x64/-/claude-agent-sdk-win32-x64-0.3.337.tgz",
+    "upstreamReleaseManifest": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.337/manifest.json",
+    "note": "engine.sha256/size are platforms[\"win32-x64\"].checksum/size of the upstream Claude Code 2.1.337 release manifest; @anthropic-ai/claude-agent-sdk@0.3.337 declares claudeCodeVersion 2.1.337. Update this file and embeddedEngineLock() in apps/desktop/src/workbench/runtime-manifest.ts together, by hand, when the SDK is bumped."
+  }
+}
