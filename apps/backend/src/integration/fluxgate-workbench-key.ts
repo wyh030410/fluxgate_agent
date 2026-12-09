@@ -10,8 +10,14 @@ import { createHash as createHash21 } from "node:crypto";
 function str11(v10) {
   return typeof v10 == "string" && v10.trim() ? v10.trim() : null;
 }
-function errorCodeFor(status2) {
-  return status2 === 401 ? "AUTH_INVALID" : status2 === 402 ? "INSUFFICIENT_BALANCE" : status2 === 403 ? "GATEWAY_FORBIDDEN" : status2 === 404 || status2 === 410 ? "AUTH_INVALID" : status2 === 409 ? "GATEWAY_FORBIDDEN" : status2 === 429 ? "RATE_LIMITED" : status2 >= 500 ? "UPSTREAM_ERROR" : "INTERNAL";
+/**
+ * Gateway HTTP status (+ reason code) -> workbench error code. A 410 whose reason is
+ * WORKBENCH_KEY_EXPIRED (fluxgate-server RenewDesktopWorkbenchKey) only means the short-lived
+ * workbench key ran out: the desktop session is fine, so it must not read as AUTH_INVALID.
+ * Every other 404/410 keeps the original AUTH_INVALID mapping.
+ */
+function errorCodeFor(status2, reason = null) {
+  return status2 === 410 && reason === "WORKBENCH_KEY_EXPIRED" ? "WORKBENCH_KEY_EXPIRED" : status2 === 401 ? "AUTH_INVALID" : status2 === 402 ? "INSUFFICIENT_BALANCE" : status2 === 403 ? "GATEWAY_FORBIDDEN" : status2 === 404 || status2 === 410 ? "AUTH_INVALID" : status2 === 409 ? "GATEWAY_FORBIDDEN" : status2 === 429 ? "RATE_LIMITED" : status2 >= 500 ? "UPSTREAM_ERROR" : "INTERNAL";
 }
 function reasonOf(body6) {
   let r = body6?.reason ?? body6?.error?.code ?? body6?.error?.type ?? (typeof body6?.code == "string" ? body6.code : null);
@@ -69,7 +75,7 @@ function parseWorkbenchGrant(raw2, now5 = Date.now()) {
   };
 }
 function statusReasonFor(err) {
-  return err.reason === "not_signed_in" ? "not_signed_in" : err.code === "AUTH_INVALID" || err.code === "AUTH_REQUIRED" ? "fluxgate_session_invalid" : err.code === "NETWORK_ERROR" ? "network_error" : err.code === "INSUFFICIENT_BALANCE" ? "insufficient_balance" : err.code === "GATEWAY_FORBIDDEN" ? err.reason ? `gateway_${err.reason.toLowerCase()}` : "gateway_forbidden" : err.code === "FORBIDDEN" ? err.reason ?? "invalid_grant" : err.code === "RATE_LIMITED" ? "rate_limited" : "workbench_key_unavailable";
+  return err.reason === "not_signed_in" ? "not_signed_in" : err.code === "WORKBENCH_KEY_EXPIRED" ? "workbench_key_expired" : err.code === "AUTH_INVALID" || err.code === "AUTH_REQUIRED" ? "fluxgate_session_invalid" : err.code === "NETWORK_ERROR" ? "network_error" : err.code === "INSUFFICIENT_BALANCE" ? "insufficient_balance" : err.code === "GATEWAY_FORBIDDEN" ? err.reason ? `gateway_${err.reason.toLowerCase()}` : "gateway_forbidden" : err.code === "FORBIDDEN" ? err.reason ?? "invalid_grant" : err.code === "RATE_LIMITED" ? "rate_limited" : "workbench_key_unavailable";
 }
 function workbenchGatewayBase(getGatewayBase2, packaged = isPackagedRelease()) {
   return packaged ? AUTH_ENDPOINTS.fluxgate : devFluxgateOverride()?.baseUrl ?? getGatewayBase2();
@@ -161,7 +167,7 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
         if (!r) return { ok: !1, error: { code: "NETWORK_ERROR", status: null, reason: "network" } };
         if (r.status < 200 || r.status >= 300) {
           let reason = reasonOf(r.body);
-          return { ok: !1, error: { code: errorCodeFor(r.status), status: r.status, reason } };
+          return { ok: !1, error: { code: errorCodeFor(r.status, reason), status: r.status, reason } };
         }
         let parsed = parseWorkbenchGrant(r.body);
         if (!parsed.ok) {
@@ -176,7 +182,7 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
         if (!r) return { ok: !1, error: { code: "NETWORK_ERROR", status: null, reason: "network" } };
         if (r.status < 200 || r.status >= 300) {
           let reason = reasonOf(r.body);
-          return { ok: !1, error: { code: errorCodeFor(r.status), status: r.status, reason } };
+          return { ok: !1, error: { code: errorCodeFor(r.status, reason), status: r.status, reason } };
         }
         let d = r.body;
         return !d || typeof d != "object" || Array.isArray(d) || !Array.isArray(d.data) && !Array.isArray(d.models) ? { ok: !1, error: { code: "FORBIDDEN", status: r.status, reason: "invalid_catalog" } } : { ok: !0, value: parseCatalogSnapshot(d) };
@@ -186,7 +192,7 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
         if (!r) return { ok: !1, error: { code: "NETWORK_ERROR", status: null, reason: "network" } };
         if (r.status < 200 || r.status >= 300) {
           let reason = reasonOf(r.body);
-          return { ok: !1, error: { code: errorCodeFor(r.status), status: r.status, reason } };
+          return { ok: !1, error: { code: errorCodeFor(r.status, reason), status: r.status, reason } };
         }
         let d = r.body?.data ?? r.body, expiresAt = str11(d?.expires_at);
         if (!expiresAt || Number.isNaN(Date.parse(expiresAt)) || Date.parse(expiresAt) - Date.now() > WORKBENCH_KEY_MAX_TTL_MS)
@@ -207,7 +213,7 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
         if (!r) return { ok: !1, error: { code: "NETWORK_ERROR", status: null, reason: "network" } };
         if (r.status >= 200 && r.status < 300 || r.status === 404 || r.status === 410) return { ok: !0, value: null };
         let why = reasonOf(r.body);
-        return { ok: !1, error: { code: errorCodeFor(r.status), status: r.status, reason: why } };
+        return { ok: !1, error: { code: errorCodeFor(r.status, why), status: r.status, reason: why } };
       }
     }, BLOCK_STATUS_REASON = { revoked: "workbench_key_revoked", signed_out: "workbench_disconnected" };
     FluxgateWorkbenchKeyManager = class {
@@ -222,6 +228,13 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
       grant = null;
       blocked = null;
       lastError = null;
+      /**
+       * Set when the gateway said the key itself expired (410 WORKBENCH_KEY_EXPIRED on renew or catalog
+       * refresh). The desktop sign-in is still valid, so status() reports `workbench_key_expired` (recovery
+       * card: reconnect, no sign-in dialog) until a new key is issued. Unlike lastError it never delays
+       * re-issuing a key.
+       */
+      keyExpired = null;
       issuing = null;
       renewing = null;
       refreshingCatalog = null;
@@ -289,7 +302,7 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
           acct = null;
         }
         let holder = this.grant?.userId ?? null;
-        return holder !== null && (!acct || acct.id !== holder) && (this.drop(acct ? "account_changed" : "sign_out"), this.emit({ type: acct ? "account_changed" : "signed_out", userId: holder })), this.blocked && (!acct || acct.id !== this.blocked.userId) && (this.blocked = null), this.lastError && (!acct || acct.id !== this.lastError.userId) && (this.lastError = null), acct;
+        return holder !== null && (!acct || acct.id !== holder) && (this.drop(acct ? "account_changed" : "sign_out"), this.emit({ type: acct ? "account_changed" : "signed_out", userId: holder })), this.blocked && (!acct || acct.id !== this.blocked.userId) && (this.blocked = null), this.lastError && (!acct || acct.id !== this.lastError.userId) && (this.lastError = null), this.keyExpired && (!acct || acct.id !== this.keyExpired.userId) && (this.keyExpired = null), acct;
       }
       issue(acct) {
         return this.issuing ? this.issuing : (this.issuing = (async () => {
@@ -307,10 +320,14 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
             return this.lastError = { error: r.error, at: this.now(), userId: acct.id }, null;
           let g = r.value, current = await this.session.account().catch(() => null);
           return g.userId !== acct.id || !current || current.id !== acct.id ? (this.client.revoke(g.key, g.keyId, g.userId !== acct.id ? "invalid_grant" : "account_changed").catch(() => {
-          }), this.lastError = { error: { code: "FORBIDDEN", status: null, reason: "grant_user_mismatch" }, at: this.now(), userId: acct.id }, null) : (this.grant = g, this.lastError = null, this.startTimer(), this.emit({ type: "issued", userId: g.userId }), g);
+          }), this.lastError = { error: { code: "FORBIDDEN", status: null, reason: "grant_user_mismatch" }, at: this.now(), userId: acct.id }, null) : (this.grant = g, this.lastError = null, this.keyExpired = null, this.startTimer(), this.emit({ type: "issued", userId: g.userId }), g);
         })().finally(() => {
           this.issuing = null;
         }), this.issuing);
+      }
+      /** The gateway reported the key expired: forget it, keep the sign-in, remember why for status(). */
+      markKeyExpired(g, error) {
+        this.drop(null), this.keyExpired = { error: { ...error, code: "WORKBENCH_KEY_EXPIRED" }, at: this.now(), userId: g.userId }, this.emit({ type: "expired", userId: g.userId });
       }
       toToken(g) {
         return { token: g.key, expiresAt: g.expiresAt, smallModelForNonClaude: g.smallModelForNonClaude };
@@ -340,7 +357,7 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
             channels: r.value.channels,
             collabDefaults: r.value.collabDefaults,
             workbenchConfig: r.value.workbenchConfig
-          }, this.grant) : r.error.reason === "WORKBENCH_KEY_REVOKED" ? (this.drop(null), this.blocked = { userId: g.userId, reason: "revoked" }, this.emit({ type: "revoked", userId: g.userId }), null) : r.error.reason === "WORKBENCH_KEY_EXPIRED" ? (this.drop(null), this.emit({ type: "expired", userId: g.userId }), null) : (console.warn("[workbench-key] catalog refresh failed; keeping cached model list", r.error.code, r.error.reason ?? "unknown"), this.grant) : (console.warn("[workbench-key] catalog refresh failed; keeping cached model list"), this.grant);
+          }, this.grant) : r.error.reason === "WORKBENCH_KEY_REVOKED" ? (this.drop(null), this.blocked = { userId: g.userId, reason: "revoked" }, this.emit({ type: "revoked", userId: g.userId }), null) : r.error.reason === "WORKBENCH_KEY_EXPIRED" ? (this.markKeyExpired(g, r.error), null) : (console.warn("[workbench-key] catalog refresh failed; keeping cached model list", r.error.code, r.error.reason ?? "unknown"), this.grant) : (console.warn("[workbench-key] catalog refresh failed; keeping cached model list"), this.grant);
         })().finally(() => {
           this.refreshingCatalog = null;
         }), this.refreshingCatalog);
@@ -370,7 +387,7 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
         let acct = await this.syncAccount();
         if (!acct) return { ready: !1, reason: "not_signed_in", identity: null, expiresAt: null };
         let identity2 = acct.emailMasked;
-        return this.blocked?.userId === acct.id ? { ready: !1, reason: BLOCK_STATUS_REASON[this.blocked.reason], identity: identity2, expiresAt: null } : this.grant && !this.expired(this.grant) ? { ready: !0, reason: null, identity: identity2, expiresAt: this.grant.expiresAt } : this.lastError && this.now() - this.lastError.at < this.retryAfterErrorMs ? { ready: !1, reason: statusReasonFor(this.lastError.error), identity: identity2, expiresAt: null } : (this.issue(acct), { ready: !1, reason: "workbench_key_pending", identity: identity2, expiresAt: null });
+        return this.blocked?.userId === acct.id ? { ready: !1, reason: BLOCK_STATUS_REASON[this.blocked.reason], identity: identity2, expiresAt: null } : this.grant && !this.expired(this.grant) ? { ready: !0, reason: null, identity: identity2, expiresAt: this.grant.expiresAt } : this.lastError && this.now() - this.lastError.at < this.retryAfterErrorMs ? { ready: !1, reason: statusReasonFor(this.lastError.error), identity: identity2, expiresAt: null } : this.keyExpired?.userId === acct.id ? (this.issue(acct), { ready: !1, reason: statusReasonFor(this.keyExpired.error), identity: identity2, expiresAt: null }) : (this.issue(acct), { ready: !1, reason: "workbench_key_pending", identity: identity2, expiresAt: null });
       }
       /** Explicit "connect" (Settings / recovery card): lifts a block and issues a key now. */
       async connect() {
@@ -407,7 +424,7 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
                 g.expiresAt = r.value.expiresAt, g.renewAfter = r.value.renewAfter, g.issuedAt = new Date(this.now()).toISOString(), this.emit({ type: "renewed", userId: g.userId });
                 return;
               }
-              r.error.reason === "WORKBENCH_KEY_REVOKED" ? (this.drop(null), this.blocked = { userId: g.userId, reason: "revoked" }, this.emit({ type: "revoked", userId: g.userId })) : r.error.reason === "WORKBENCH_KEY_EXPIRED" && (this.drop(null), this.emit({ type: "expired", userId: g.userId }));
+              r.error.reason === "WORKBENCH_KEY_REVOKED" ? (this.drop(null), this.blocked = { userId: g.userId, reason: "revoked" }, this.emit({ type: "revoked", userId: g.userId })) : r.error.reason === "WORKBENCH_KEY_EXPIRED" && this.markKeyExpired(g, r.error);
             }
           })().finally(() => {
             this.renewing = null;
