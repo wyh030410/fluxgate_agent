@@ -94,7 +94,7 @@ jobs:
           if ($fixture.HasExited -or $gateway.HasExited) { throw 'Gateway or consent relay exited before the candidate probe' }
           Invoke-RestMethod 'http://127.0.0.1:17634/api/status' -TimeoutSec 3 | Out-Null
           Write-Host 'Candidate v0.6.3 packaged UI'
-          & "$qa/ui.ps1" -Label candidate -Installer $candidate
+          & "$qa/ui.ps1" -Label candidate -Installer $candidate -RestartOnly
       - uses: actions/upload-artifact@v4
         if: always()
         with:

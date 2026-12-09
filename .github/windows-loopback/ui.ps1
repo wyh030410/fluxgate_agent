@@ -1,6 +1,7 @@
-param([Parameter(Mandatory)][string]$Label, [Parameter(Mandatory)][string]$Installer)
+param([Parameter(Mandatory)][string]$Label, [Parameter(Mandatory)][string]$Installer, [switch]$RestartOnly)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public static class QaMouse { [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, int data, System.UIntPtr extra); }'
 $evidence = Join-Path $PWD "evidence/$Label"
 New-Item $evidence -ItemType Directory -Force | Out-Null
 $app = Join-Path $env:LOCALAPPDATA 'Programs\Fluxgate\Fluxgate.exe'
@@ -84,6 +85,26 @@ function Expect([string]$Pattern, [int]$Seconds = 15) {
     } while ((Get-Date) -lt $end)
     throw "Rendered text missing: $Pattern"
 }
+function Capture-Trend {
+    $window = App-Windows | Sort-Object { $_.Current.BoundingRectangle.Width } -Descending | Select-Object -First 1
+    if (!$window) { return }
+    $rect = $window.Current.BoundingRectangle
+    [Windows.Forms.Cursor]::Position = [Drawing.Point]::new([int]($rect.X + $rect.Width * 0.75), [int]($rect.Y + $rect.Height * 0.74))
+    [QaMouse]::mouse_event(0x800, 0, 0, -600, [UIntPtr]::Zero)
+    Start-Sleep -Seconds 1
+    Save-UI 'A-7d-trend-and-models'
+    $axis = @(Elements | Where-Object { $_.Current.Name -match '^\d{2}-\d{2}$' } |
+        ForEach-Object { $_.Current.BoundingRectangle } | Where-Object { !$_.IsEmpty -and $_.Y -gt 0 } |
+        Sort-Object X -Unique)
+    if ($axis.Count -ne 2) { return }
+    $left = $axis[0].X
+    $width = $axis[1].Right - $left
+    foreach ($point in @(0.25, 0.75)) {
+        [Windows.Forms.Cursor]::Position = [Drawing.Point]::new([int]($left + $width * $point), [int]($axis[0].Y - 26))
+        Start-Sleep -Seconds 2
+        Save-UI "A-7d-trend-point-$point"
+    }
+}
 function Start-App([string]$Profile = '') {
     if ($Profile) {
         $env:FLUXGATE_STUDIO_USER_DATA = Join-Path $env:RUNNER_TEMP "qa-$Label-$Profile"
@@ -98,7 +119,8 @@ function Start-App([string]$Profile = '') {
     throw 'Packaged backend failed to reach ready state'
 }
 function Open-Usage {
-    try { Press '^(Creative|Create|创作)$' 6 } catch {}
+    try { Press '^(Close settings|关闭设置)$' 2 } catch {}
+    Press '^(Creative|Create|创作)$' 22
     Start-Sleep -Seconds 2
     try { Press '^(Usage|用量)$' 3 }
     catch {
@@ -134,6 +156,7 @@ try {
     Expect '13\s*/\s*4'
     Expect '11\s*/\s*3'
     Save-UI 'A-7d'
+    Capture-Trend
     Press 'Last 30 days|近 30 天'
     Expect '24\s*/\s*7'
     Save-UI 'A-30d'
@@ -143,7 +166,8 @@ try {
     if ((Tree) -match 'qa-old|13\s*/\s*4') { throw 'Studio filter still shows other-client rows' }
     Save-UI 'A-studio'
     Stop-App
-    foreach ($case in @(@('B','402'), @('C','403'))) {
+    $remaining = if ($RestartOnly) { @() } else { ,@(@('B','402'), @('C','403')) }
+    foreach ($case in $remaining) {
         Set-Content $env:QA_ACCOUNT $case[1]
         Start-App $case[0]
         Login-QA
@@ -158,6 +182,7 @@ try {
         Stop-App
     }
     Start-App 'A'
+    Expect 'qa-usage-a' 30
     Open-Usage
     Expect 'qa-claude'
     Save-UI 'A-restart'
