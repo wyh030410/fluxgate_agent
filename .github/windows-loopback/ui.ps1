@@ -10,44 +10,45 @@ $log = Join-Path $env:FLUXGATE_STUDIO_USER_DATA 'logs/startup.log'
 function Stop-App {
     Get-Process Fluxgate -ErrorAction SilentlyContinue | Stop-Process -Force
 }
-function Elements {
+function App-Windows {
     $root = [Windows.Automation.AutomationElement]::RootElement
-    foreach ($proc in (Get-Process Fluxgate -ErrorAction SilentlyContinue)) {
-        if (!$proc.MainWindowHandle) { continue }
+    $pids = @(Get-Process Fluxgate -ErrorAction SilentlyContinue | ForEach-Object Id)
+    if (!$pids.Count) { return }
+    foreach ($window in $root.FindAll([Windows.Automation.TreeScope]::Children, [Windows.Automation.Condition]::TrueCondition)) {
         try {
-            $window = [Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
+            if ($window.Current.ProcessId -in $pids) { $window }
+        } catch {}
+    }
+}
+function Elements {
+    foreach ($window in (App-Windows)) {
+        try {
             foreach ($item in $window.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)) {
                 if ($item.Current.Name) { $item }
             }
-        } catch [Windows.Automation.ElementNotAvailableException] {}
-    }
-    foreach ($window in $root.FindAll([Windows.Automation.TreeScope]::Children, [Windows.Automation.Condition]::TrueCondition)) {
-        if ($window.Current.Name -notmatch 'Fluxgate|Isolated QA consent') { continue }
-        if ((Get-Process -Id $window.Current.ProcessId -ErrorAction SilentlyContinue).ProcessName -ne 'Fluxgate') { continue }
-        foreach ($item in $window.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)) {
-            if ($item.Current.Name) { $item }
-        }
+        } catch {}
     }
 }
 function Press([string]$Pattern, [int]$Seconds = 18) {
     $end = (Get-Date).AddSeconds($Seconds)
     do {
         foreach ($item in (Elements)) {
-            if ($item.Current.Name -notmatch $Pattern) { continue }
+            try { $name = $item.Current.Name } catch { continue }
+            if ($name -notmatch $Pattern) { continue }
             foreach ($patternType in @([Windows.Automation.InvokePattern]::Pattern, [Windows.Automation.SelectionItemPattern]::Pattern, [Windows.Automation.TogglePattern]::Pattern)) {
                 $patternObject = $null
                 if ($item.TryGetCurrentPattern($patternType, [ref]$patternObject)) {
                     if ($patternObject -is [Windows.Automation.InvokePattern]) { $patternObject.Invoke() }
                     elseif ($patternObject -is [Windows.Automation.SelectionItemPattern]) { $patternObject.Select() }
                     else { $patternObject.Toggle() }
-                    Write-Host "UIA invoked $($item.Current.Name)"
+                    Write-Host "UIA invoked $name"
                     return
                 }
             }
             try {
                 $item.SetFocus()
                 [Windows.Forms.SendKeys]::SendWait('{ENTER}')
-                Write-Host "UIA focused $($item.Current.Name)"
+                Write-Host "UIA focused $name"
                 return
             } catch {}
         }
@@ -59,11 +60,11 @@ function Tree {
     (Elements | ForEach-Object { "$($_.Current.ControlType.ProgrammaticName) $($_.Current.Name)" }) -join "\n"
 }
 function Save-UI([string]$Name) {
-    Tree | Set-Content -Encoding utf8 (Join-Path $evidence "$Name.txt")
+    try { Tree | Set-Content -Encoding utf8 (Join-Path $evidence "$Name.txt") } catch {}
     try {
-        $proc = Get-Process Fluxgate | Where-Object MainWindowHandle | Select-Object -First 1
-        if (!$proc) { return }
-        $rect = [Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle).Current.BoundingRectangle
+        $window = App-Windows | Sort-Object { $_.Current.BoundingRectangle.Width * $_.Current.BoundingRectangle.Height } -Descending | Select-Object -First 1
+        if (!$window) { return }
+        $rect = $window.Current.BoundingRectangle
         $windowBounds = [Drawing.Rectangle]::new([int]$rect.X, [int]$rect.Y, [int]$rect.Width, [int]$rect.Height)
         $bounds = [Drawing.Rectangle]::Intersect($windowBounds, [Windows.Forms.Screen]::PrimaryScreen.Bounds)
         if ($bounds.IsEmpty) { return }
@@ -165,7 +166,7 @@ try {
 } finally {
     if (Test-Path $log) {
         Get-Content $log | Where-Object {
-            $_ -match 'backend (forked|spawned|exited|healthy|ready)|workbench runtime:|KnownFolder|ETIMEDOUT|Error:'
+            $_ -match 'backend (forked|spawned|exited|healthy|ready|stderr)|workbench runtime:|KnownFolder|ETIMEDOUT|Error:'
         } | ForEach-Object {
             $_ -replace [regex]::Escape($env:RUNNER_TEMP), '<runner-temp>' -replace [regex]::Escape($env:LOCALAPPDATA), '<local-appdata>'
         } | Set-Content (Join-Path $evidence 'startup.txt')
