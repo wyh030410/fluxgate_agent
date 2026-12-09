@@ -27,19 +27,103 @@ function isSensitiveLogKey(key) {
 function isAlreadyRedacted(value) {
   return typeof value == "string" && (value === "***" || value === "[REDACTED]" || /^[^\s]{0,4}\u2026[^\s]{0,4}$/.test(value));
 }
-// Recursive log redaction shared by formatMeta and sanitizeValue: walks nested objects and
-// arrays (depth-capped, cycle-safe), masks values under sensitive keys, and redacts secrets in
-// every URL it meets — URL-ish keys (imageUrl, videoUrls[]) and URLs embedded in free text alike.
-function redactSensitive(value, depth = 0, seen = /* @__PURE__ */ new WeakSet()) {
-  if (typeof value == "string") return redactUrlsInText(value);
-  if (depth > 20 || value === null || typeof value != "object") return value;
-  if (seen.has(value)) return "[Circular]";
-  seen.add(value);
-  if (Array.isArray(value)) return value.map((v10) => redactSensitive(v10, depth + 1, seen));
-  let out2 = {};
-  for (let [k2, v10] of Object.entries(value))
-    out2[k2] = isSensitiveLogKey(k2) && v10 != null && v10 !== "" && !isAlreadyRedacted(v10) ? "***" : redactSensitive(v10, depth + 1, seen);
-  return out2;
+// Recursive log redaction shared by formatMeta and sanitizeValue (one walker, see walkRedact):
+// - masks values under sensitive keys at any depth (past MAX_REDACT_DEPTH a subtree is replaced
+//   by "[MaxDepth]", never returned raw);
+// - redacts secrets in every string: URLs (query secrets, user:pass@) anywhere in the text,
+//   Bearer tokens, sk-style keys, and JSON-encoded payloads ('{"api_key":"..."}') which are parsed
+//   and walked like objects;
+// - detects real cycles by ancestor tracking, so an object referenced twice (shared, not cyclic)
+//   is redacted both times instead of being replaced by "[Circular]";
+// - never throws: throwing getters / hostile proxies become "[Unreadable]".
+var MAX_REDACT_DEPTH = 20, MAX_JSON_PARSE_CHARS = 1e6;
+function readEntries(value) {
+  let keys;
+  try {
+    keys = Object.keys(value);
+  } catch {
+    return null;
+  }
+  return keys.map((k2) => {
+    try {
+      return [k2, value[k2]];
+    } catch {
+      return [k2, "[Unreadable]"];
+    }
+  });
+}
+function walkRedact(value, opts, depth = 0, ancestors = /* @__PURE__ */ new Set(), key = "") {
+  if (typeof value == "string") return redactStringForLog(value, opts, depth, ancestors, key);
+  if (value === null || typeof value != "object") return typeof value == "function" || typeof value == "symbol" ? `[${typeof value}]` : value;
+  if (depth > MAX_REDACT_DEPTH) return "[MaxDepth]";
+  if (ancestors.has(value)) return "[Circular]";
+  ancestors.add(value);
+  try {
+    let isArr;
+    try {
+      isArr = Array.isArray(value);
+    } catch {
+      return "[Unreadable]";
+    }
+    if (isArr) {
+      let len = 0;
+      try {
+        len = value.length >>> 0;
+      } catch {
+        return "[Unreadable]";
+      }
+      let out3 = [];
+      for (let i = 0; i < len; i++) {
+        let item;
+        try {
+          item = value[i];
+        } catch {
+          item = "[Unreadable]";
+        }
+        out3.push(walkRedact(item, opts, depth + 1, ancestors, key));
+      }
+      return out3;
+    }
+    let entries = readEntries(value);
+    if (!entries) return "[Unreadable]";
+    let out2 = {};
+    for (let [k2, v10] of entries) {
+      if (isSensitiveLogKey(k2)) {
+        out2[k2] = opts.keepFingerprints && (v10 == null || v10 === "" || isAlreadyRedacted(v10)) ? v10 : "***";
+        continue;
+      }
+      out2[k2] = walkRedact(v10, opts, depth + 1, ancestors, k2);
+    }
+    return out2;
+  } finally {
+    ancestors.delete(value);
+  }
+}
+function isBulkDataKey(key) {
+  let lower = String(key).toLowerCase();
+  return lower === "data" || lower === "b64_json" || lower.includes("base64") || lower.includes("audiohex") || lower.includes("inline");
+}
+function redactStringForLog(text9, opts, depth, ancestors, key) {
+  let trimmed = text9.trimStart();
+  if ((trimmed.startsWith("{") || trimmed.startsWith("[")) && text9.length <= MAX_JSON_PARSE_CHARS) {
+    let parsed;
+    try {
+      parsed = JSON.parse(text9);
+    } catch {
+    }
+    if (parsed !== void 0 && typeof parsed == "object" && parsed !== null) {
+      let json = JSON.stringify(walkRedact(parsed, opts, depth + 1, ancestors, key));
+      return opts.truncate ? truncateString(json, isBulkDataKey(key) ? 48 : 120) : json;
+    }
+  }
+  let safe2 = redactSecretsInText(text9);
+  return opts.truncate ? truncateString(safe2, isBulkDataKey(key) || text9.startsWith("data:image/") ? 48 : 120) : safe2;
+}
+function redactSecretsInText(text9) {
+  return redactUrlsInText(text9).replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]+/gi, "$1***").replace(/\b(sk|rk|pk)-[A-Za-z0-9_-]{8,}/g, "$1-***");
+}
+function redactSensitive(value) {
+  return walkRedact(value, { keepFingerprints: !0, truncate: !1 });
 }
 var URL_IN_TEXT_RE = /\b(?:https?|wss?):\/\/[^\s"'<>]+/gi;
 function redactUrlsInText(text9) {
@@ -48,7 +132,9 @@ function redactUrlsInText(text9) {
 }
 function formatMeta(meta3) {
   if (!meta3) return "";
-  let entries = Object.entries(redactSensitive(meta3)).filter(([, value]) => value !== void 0).map(([key, value]) => `${key}=${safeValue(value)}`);
+  let safe2 = redactSensitive(meta3);
+  if (safe2 === null || typeof safe2 != "object") return ` | ${safeValue(safe2)}`;
+  let entries = Object.entries(safe2).filter(([, value]) => value !== void 0).map(([key, value]) => `${key}=${safeValue(value)}`);
   return entries.length ? ` | ${entries.join(" ")}` : "";
 }
 var SENSITIVE_QUERY_KEY_RE = /key|token|sign|sig$|credential|secret|password|auth|session|policy/i;
@@ -63,45 +149,20 @@ function redactUrl(rawUrl) {
     return rawUrl.replace(/([?&](?:[^=&#]*(?:key|token|sign|credential|secret|password|auth|session|policy)[^=&#]*|sig)=)[^&#]+/gi, "$1***");
   }
 }
-function sanitizeValue(value, depth = 0, seen = /* @__PURE__ */ new WeakSet()) {
-  if (value == null) return value;
-  if (typeof value == "string") return truncateString(redactUrlsInText(value));
-  if (typeof value == "number" || typeof value == "boolean") return value;
-  if (typeof value == "object") {
-    if (depth > 20) return "[MaxDepth]";
-    if (seen.has(value)) return "[Circular]";
-    seen.add(value);
-  }
-  if (Array.isArray(value))
-    return value.map((item) => sanitizeValue(item, depth + 1, seen));
-  if (typeof value == "object") {
-    let out2 = {};
-    for (let [key, raw2] of Object.entries(value)) {
-      let lower = key.toLowerCase();
-      if (isSensitiveLogKey(key)) {
-        out2[key] = "***";
-        continue;
-      }
-      if (typeof raw2 == "string" && (lower === "data" || lower === "b64_json" || lower.includes("base64") || lower.includes("audiohex") || lower.includes("inline") || raw2.startsWith("data:image/"))) {
-        out2[key] = truncateString(raw2.startsWith("data:") ? redactUrl(raw2) : raw2, 48);
-        continue;
-      }
-      out2[key] = sanitizeValue(raw2, depth + 1, seen);
-    }
-    return out2;
-  }
-  try {
-    return JSON.parse(JSON.stringify(value));
-  } catch {
-    return String(value);
-  }
+function sanitizeValue(value) {
+  return walkRedact(value, { keepFingerprints: !1, truncate: !0 });
 }
 function truncateString(value, edge = 120) {
   return value.length <= edge * 2 + 24 ? value : `${value.slice(0, edge)}...<trimmed ${value.length} chars>...${value.slice(-edge)}`;
 }
 function logTask(scope, action, meta3, level = "INFO") {
-  let color = colorFor(level);
-  console.log(`${C.dim}${timeText()}${C.reset} ${color}[${scope}]${C.reset} ${action}${formatMeta(meta3)}`);
+  let color = colorFor(level), meta4;
+  try {
+    meta4 = formatMeta(meta3);
+  } catch {
+    meta4 = " | [meta unprintable]";
+  }
+  console.log(`${C.dim}${timeText()}${C.reset} ${color}[${scope}]${C.reset} ${action}${meta4}`);
 }
 function logTaskStart(scope, action, meta3) {
   logTask(scope, `START ${action}`, meta3, "INFO");
@@ -136,4 +197,4 @@ let C;
       blue: "\x1B[34m"
     };
 
-export { C, SENSITIVE_LOG_KEYS, colorFor, formatMeta, isAlreadyRedacted, isSensitiveLogKey, redactSensitive, redactUrlsInText, logTask, logTaskError, logTaskPayload, logTaskProgress, logTaskStart, logTaskSuccess, logTaskWarn, redactUrl, safeValue, sanitizeValue, timeText, truncateString };
+export { C, SENSITIVE_LOG_KEYS, colorFor, formatMeta, isAlreadyRedacted, isSensitiveLogKey, redactSecretsInText, redactSensitive, redactUrlsInText, walkRedact, logTask, logTaskError, logTaskPayload, logTaskProgress, logTaskStart, logTaskSuccess, logTaskWarn, redactUrl, safeValue, sanitizeValue, timeText, truncateString };

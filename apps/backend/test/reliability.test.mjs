@@ -199,6 +199,90 @@ test("log redaction recurses into nested objects/arrays and keeps URL redaction 
   assert.doesNotThrow(() => m.sanitizeValue(cyclic));
 });
 
+test("redaction: deep credentials, signed URLs and JSON strings in data fields; shared refs are not cycles", async () => {
+  const m = await load();
+  const signed = "https://cdn.example.test/v.mp4?X-Amz-Credential=AKIADEEP&X-Amz-Signature=sigDEEP";
+  // Deeper than the depth cap: the subtree is cut, never returned raw.
+  let deep = { api_key: "sk-deep-0000SECRET" };
+  for (let i = 0; i < 40; i++) deep = { data: deep };
+  for (const out of [m.formatMeta({ deep }), JSON.stringify(m.sanitizeValue({ deep }))]) {
+    assert.doesNotMatch(out, /SECRET/);
+    assert.match(out, /MaxDepth/);
+  }
+  // `data` strings: signed URLs near the end and JSON-encoded credentials (truncation keeps both edges).
+  const longSigned = `${"x".repeat(300)} ${signed}`;
+  const payload = { data: longSigned, b64_json: JSON.stringify({ access_token: "tokDEEP", nested: { password: "pwDEEP" }, url: signed }), result: { data: { items: [{ data: JSON.stringify({ refresh_token: "rtDEEP" }) }] } } };
+  for (const out of [JSON.stringify(m.sanitizeValue(payload)), m.formatMeta(payload)]) {
+    assert.doesNotMatch(out, /AKIADEEP|sigDEEP|tokDEEP|pwDEEP|rtDEEP/, out);
+  }
+  assert.doesNotMatch(m.formatMeta({ note: "Authorization: Bearer abc.def.ghi with sk-ant-123456789XYZ" }), /abc\.def\.ghi|123456789XYZ/);
+  // Shared (non-cyclic) references are redacted at every occurrence, not replaced by [Circular].
+  const shared = { url: signed, key: "k-SHARED", ok: 1 };
+  const sv = m.sanitizeValue({ a: shared, b: shared, list: [shared, shared] });
+  for (const v of [sv.a, sv.b, ...sv.list]) {
+    assert.equal(v.key, "***");
+    assert.equal(v.ok, 1);
+    assert.match(v.url, /X-Amz-Signature=\*\*\*/);
+  }
+  const fm = m.redactSensitive({ a: shared, b: [shared] });
+  assert.equal(fm.b[0].ok, 1, "formatMeta walker: shared ref is not a cycle");
+  assert.doesNotMatch(JSON.stringify(fm), /k-SHARED|sigDEEP/);
+  // Real cycles are still safe.
+  const cyc = { name: "c", token: "tCYC" }; cyc.self = cyc; cyc.arr = [cyc];
+  const cs = m.sanitizeValue(cyc);
+  assert.equal(cs.self, "[Circular]");
+  assert.equal(cs.arr[0], "[Circular]");
+  assert.doesNotMatch(m.formatMeta({ cyc }), /tCYC/);
+});
+
+test("hostile errors and objects: throwing getters never break summaries, logging, the rejection guard or onError", async () => {
+  const m = await load();
+  const boom = () => { throw new Error("getter exploded"); };
+  const g = { get: boom, enumerable: true };
+  const hostile = Object.defineProperties({}, { name: g, message: g, code: g, status: g, cause: g, constructor: g, token: g });
+  const proxy = new Proxy({}, { get: boom, ownKeys: boom, getPrototypeOf: boom, has: boom });
+  const badToString = { toString: boom, [Symbol.toPrimitive]: boom };
+  for (const v of [hostile, proxy, badToString, Symbol("s"), Object.create(null), 10n]) {
+    assert.doesNotThrow(() => m.describeError(v));
+    assert.equal(typeof m.describeError(v), "string");
+    assert.doesNotThrow(() => m.formatMeta({ v, nested: { v } }));
+    assert.doesNotThrow(() => m.sanitizeValue({ v, list: [v] }));
+  }
+  assert.match(m.formatMeta({ x: hostile }), /\[Unreadable\]/);
+  // Rejection guard with a hostile reason, and with a logger that throws, must not throw.
+  const target = new EventEmitter();
+  const seen = [];
+  m.installProcessGuards(target, { error: (msg) => seen.push(msg) });
+  assert.doesNotThrow(() => target.emit("unhandledRejection", hostile, Promise.resolve()));
+  assert.doesNotThrow(() => target.emit("unhandledRejection", proxy, Promise.resolve()));
+  assert.equal(seen.length, 2);
+  assert.doesNotThrow(() => m.onUnhandledRejection(hostile, { error: () => { throw new Error("logger down"); } }));
+  // onError with a hostile thrown value still yields the generic 500.
+  const app = new m.Hono();
+  app.onError(m.handleAppError);
+  // Hono only routes Error instances to onError, so the thrown value is an Error with hostile getters;
+  // the proxy (whose getPrototypeOf throws) is passed to handleAppError directly.
+  const hostileError = Object.defineProperties(new Error("x"), { name: g, message: g, code: g, status: g, cause: g, stack: g });
+  app.get("/hostile", () => { throw hostileError; });
+  app.get("/proxy", (c) => m.handleAppError(proxy, c));
+  const { v } = await quietConsole(async () => Promise.all(["/hostile", "/proxy"].map(async (p) => { const r = await app.request(p); return { status: r.status, body: await r.json() }; })));
+  for (const r of v) {
+    assert.equal(r.status, 500);
+    assert.equal(r.body.message, "Internal Server Error");
+  }
+});
+
+test("URL credentials (user:pass@) are redacted in error summaries and logs", async () => {
+  const m = await load();
+  const err = new Error("connect failed to postgres://admin:hunter2@db.internal:5432/app and https://bob:pw123@h.test/x?token=t0k");
+  const d = m.describeError(err);
+  assert.doesNotMatch(d, /admin|hunter2|bob|pw123|t0k/);
+  assert.match(d, /postgres:\/\/\*\*\*@db\.internal/);
+  assert.match(d, /https:\/\/\*\*\*@h\.test/);
+  assert.doesNotMatch(m.describeError("proxy http://u:p@proxy.local:8080 refused"), /u:p@/);
+  assert.doesNotMatch(m.formatMeta({ error: "GET https://user:secretpw@h.test/a failed" }), /secretpw/);
+});
+
 test("production entry registers app.onError and the unhandled-rejection guard", async () => {
   const { readFile } = await import("node:fs/promises");
   const src = await readFile("src/index.ts", "utf8");

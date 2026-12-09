@@ -17,15 +17,24 @@ async function runStartupStep<T>(name: string, step: () => T | Promise<T>, logge
   try {
     return { ok: true, value: await step() };
   } catch (error) {
-    logger.error(`[startup] step "${name}" failed; continuing without it: ${describeError(error)}`);
+    try {
+      logger.error(`[startup] step "${name}" failed; continuing without it: ${describeError(error)}`);
+    } catch {}
     return { ok: false, error };
   }
 }
 
 let guardsInstalled = false;
 
+// Must never throw: a throwing listener would itself become an uncaught exception.
 function onUnhandledRejection(reason: unknown, logger: Logger = console) {
-  logger.error(`[process] unhandled promise rejection: ${describeError(reason)}`);
+  try {
+    logger.error(`[process] unhandled promise rejection: ${describeError(reason)}`);
+  } catch {
+    try {
+      process.stderr.write("[process] unhandled promise rejection (unprintable)\n");
+    } catch {}
+  }
 }
 
 function installProcessGuards(target: Pick<NodeJS.Process, "on"> = process, logger: Logger = console): boolean {

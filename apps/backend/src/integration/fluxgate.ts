@@ -117,8 +117,24 @@ async function gatewayFetch(path107, opts = {}) {
   }
   return { status: resp.status, body: body6, ok: resp.ok, headers: resp.headers };
 }
+// Auth epoch: bumped by every login, handoff and logout. Async auth work (refresh, restore, catalog
+// sync, key ensure) captures it before awaiting and drops its result if it changed meanwhile, so a
+// late response can never overwrite newer state or resurrect a logged-out session.
+function bumpAuthEpoch(reason) {
+  return _authEpoch++, cancelRestoreRetry(), logTaskProgress("FluxgateIntegration", "auth-epoch", { reason, epoch: _authEpoch }), _authEpoch;
+}
+function currentAuthEpoch() {
+  return _authEpoch;
+}
+// Refresh tokens rotate: two concurrent refreshes with the same token make the second one fail
+// with 401, which would clear the session. Every refresh therefore goes through this single-flight.
+function refreshAccessTokenShared() {
+  return _refreshPromise || (_refreshPromise = refreshAccessToken().finally(() => {
+    _refreshPromise = null;
+  })), _refreshPromise;
+}
 async function refreshAccessToken() {
-  let session = loadSession();
+  let epoch = _authEpoch, session = loadSession();
   if (!session) return !1;
   if (/* @__PURE__ */ new Date() > new Date(session.sessionExpiry))
     return logTaskWarn("FluxgateIntegration", "refresh-session-expired", {}), clearSession(), _accessToken = null, _account = null, await disablePlatformConfigs(), !1;
@@ -131,6 +147,8 @@ async function refreshAccessToken() {
       refresh_token: session.refreshToken
     }
   });
+  if (epoch !== _authEpoch || storedRefreshToken() !== session.refreshToken)
+    return logTaskProgress("FluxgateIntegration", "refresh-superseded", { status: result2.status }), !!_accessToken;
   if (!result2.ok)
     return logTaskWarn("FluxgateIntegration", "refresh-failed", { status: result2.status, body: result2.body }), result2.status === 401 && (clearSession(), _accessToken = null, _account = null, await disablePlatformConfigs()), !1;
   let data = result2.body?.data || result2.body, accessToken = data?.access_token, accessExpiry = data?.access_expires_at, newRefresh = data?.refresh_token, sessionExpiry = data?.session_expires_at;
@@ -151,10 +169,15 @@ async function refreshAccessToken() {
     sessionExpiry: sessionExpiry || session.sessionExpiry
   }), logTaskProgress("FluxgateIntegration", "refresh-ok", { accessToken: redactToken(accessToken) }), !0;
 }
+function storedRefreshToken() {
+  try {
+    return loadSession()?.refreshToken ?? null;
+  } catch {
+    return null;
+  }
+}
 async function getAccessToken() {
-  return _accessToken && /* @__PURE__ */ new Date() < new Date(_accessToken.expiresAt.getTime() - 60 * 1e3) ? _accessToken.token : (_refreshPromise || (_refreshPromise = refreshAccessToken().finally(() => {
-    _refreshPromise = null;
-  })), await _refreshPromise && _accessToken ? _accessToken.token : null);
+  return _accessToken && /* @__PURE__ */ new Date() < new Date(_accessToken.expiresAt.getTime() - 60 * 1e3) ? _accessToken.token : await refreshAccessTokenShared() && _accessToken ? _accessToken.token : null;
 }
 async function fetchMe(accessToken) {
   let result2 = await gatewayFetch("/api/v1/desktop/me", { accessToken });
@@ -174,6 +197,7 @@ function parseRetryAfterMs(headers) {
   return !Number.isFinite(sec) || sec <= 0 ? 1e3 : Math.min(Math.ceil(sec * 1e3), 5e3);
 }
 async function ensureClientKeyInternal(accessToken, kind) {
+  let epoch = _authEpoch;
   for (let attempt = 0; attempt < 2; attempt++) {
     let result2;
     try {
@@ -182,7 +206,10 @@ async function ensureClientKeyInternal(accessToken, kind) {
         accessToken,
         body: { client_kind: kind }
       });
+      if (epoch !== _authEpoch)
+        return logTaskProgress("FluxgateIntegration", "client-key-superseded", { kind }), { key: null, issue: "SUPERSEDED" };
     } catch (e10) {
+      if (epoch !== _authEpoch) return { key: null, issue: "SUPERSEDED" };
       logTaskWarn("FluxgateIntegration", "client-key-network-error", { kind, error: e10.message });
       let cached3 = loadClientKeys()[kind] ?? null;
       return { key: cached3, issue: cached3 ? void 0 : "NETWORK_ERROR" };
@@ -222,11 +249,11 @@ async function ensureClientKey(accessToken, kind) {
   if (!isSupportedClientKind(kind))
     return logTaskWarn("FluxgateIntegration", "client-kind-unsupported", { kind }), { key: null, issue: "CLIENT_KIND_UNSUPPORTED" };
   let existing = _keyEnsureInflight.get(kind);
-  if (existing) return existing;
+  if (existing && existing.epoch === _authEpoch) return existing;
   let p = ensureClientKeyInternal(accessToken, kind).finally(() => {
     _keyEnsureInflight.get(kind) === p && _keyEnsureInflight.delete(kind);
   });
-  return _keyEnsureInflight.set(kind, p), p;
+  return p.epoch = _authEpoch, _keyEnsureInflight.set(kind, p), p;
 }
 async function fetchCatalog(accessToken) {
   try {
@@ -352,31 +379,33 @@ async function syncPlatformConfigs(catalog, keysByKind) {
   });
 }
 async function refreshCatalogAndSync(force = !1, explicitToken) {
-  if (_catalogSyncInflight) return _catalogSyncInflight;
-  let run3 = (async () => {
+  if (_catalogSyncInflight && _catalogSyncInflight.epoch === _authEpoch) return _catalogSyncInflight;
+  let epoch = _authEpoch, superseded = () => epoch !== _authEpoch && (logTaskProgress("FluxgateIntegration", "catalog-sync-superseded", {}), !0), run3 = (async () => {
     let token = explicitToken || await getAccessToken();
-    if (!token) return !1;
+    if (!token || superseded()) return !1;
     let catalog = await fetchCatalog(token);
-    if (!catalog) return !1;
+    if (!catalog || superseded()) return !1;
     if (_platformTextEnabled = !!catalog.platform_text_enabled, _platformTextRequiresPaid = catalog.platform_text_requires_paid ?? !0, catalog.links?.purchase && (_purchaseUrl = catalog.links.purchase), !force && _catalogVersion && catalog.version === _catalogVersion)
       return !0;
     let requiredKinds = computeRequiredClientKinds(catalog), keysByKind = loadClientKeys();
     _keyIssues = {};
     for (let kind of requiredKinds) {
       let outcome = await ensureClientKey(token, kind);
+      if (superseded()) return !1;
       outcome.key ? keysByKind[kind] = outcome.key : (outcome.issue === "DESKTOP_KEY_UNAVAILABLE" || outcome.issue === "DESKTOP_GROUP_UNAVAILABLE") && delete keysByKind[kind];
     }
+    if (superseded()) return !1;
     if (await syncPlatformConfigs(catalog, keysByKind), Array.isArray(catalog.default_modules) && catalog.default_modules.length > 0)
       try {
         let { setServerModuleDefaults: setServerModuleDefaults2 } = await import("../services/app-settings");
         setServerModuleDefaults2(catalog.default_modules);
       } catch {
       }
-    return _catalogVersion = catalog.version, !0;
+    return superseded() ? !1 : (_catalogVersion = catalog.version, !0);
   })().finally(() => {
-    _catalogSyncInflight = null;
+    _catalogSyncInflight === run3 && (_catalogSyncInflight = null);
   });
-  return _catalogSyncInflight = run3, run3;
+  return run3.epoch = epoch, _catalogSyncInflight = run3, run3;
 }
 async function disablePlatformConfigs() {
   let platformRows = (await db.select().from(schema_exports.aiServiceConfigs)).filter((r) => {
@@ -617,7 +646,7 @@ async function startLogin() {
 }
 async function exchangeCode(pending, code, server2) {
   try {
-    let redirectUri = `http://127.0.0.1:${server2.address().port}${CALLBACK_PATH}`, result2 = await gatewayFetch("/api/v1/desktop/token", {
+    let startEpoch = _authEpoch, redirectUri = `http://127.0.0.1:${server2.address().port}${CALLBACK_PATH}`, result2 = await gatewayFetch("/api/v1/desktop/token", {
       method: "POST",
       body: {
         grant_type: "authorization_code",
@@ -636,6 +665,11 @@ async function exchangeCode(pending, code, server2) {
       pending.status = "failed", pending.error = "\u4EE4\u724C\u54CD\u5E94\u683C\u5F0F\u9519\u8BEF", logTaskWarn("FluxgateIntegration", "login-exchange-no-tokens", { body: result2.body });
       return;
     }
+    if (startEpoch !== _authEpoch) {
+      pending.status = "failed", pending.error = LOGIN_SUPERSEDED_ERROR, logTaskWarn("FluxgateIntegration", "login-superseded", { stage: "token" });
+      return;
+    }
+    let epoch = bumpAuthEpoch("login");
     _accessToken = {
       token: accessToken,
       expiresAt: accessExpiry ? new Date(accessExpiry) : new Date(Date.now() + 900 * 1e3)
@@ -651,7 +685,11 @@ async function exchangeCode(pending, code, server2) {
       sessionExpiry: sessionExpiry || new Date(Date.now() + 2160 * 60 * 60 * 1e3).toISOString()
     });
     let me = await fetchMe(accessToken);
-    me && (_account = me), await refreshCatalogAndSync(!0, accessToken), pending.status = "done", notifyFluxgateLoginReady(), logTaskProgress("FluxgateIntegration", "login-complete", {
+    if (epoch === _authEpoch && me && (_account = me), await refreshCatalogAndSync(!0, accessToken), epoch !== _authEpoch) {
+      pending.status = "failed", pending.error = LOGIN_SUPERSEDED_ERROR, logTaskWarn("FluxgateIntegration", "login-superseded", { stage: "sync" });
+      return;
+    }
+    pending.status = "done", notifyFluxgateLoginReady(), logTaskProgress("FluxgateIntegration", "login-complete", {
       userId: _account?.id,
       platformTextEnabled: _platformTextEnabled,
       keyIssues: Object.keys(_keyIssues)
@@ -665,6 +703,7 @@ function pollLogin(state2) {
   return p ? (Date.now() > p.expiresAt && p.status === "pending" && (p.status = "expired"), p.status !== "pending" && setTimeout(() => pendingLogins.delete(state2), 3e4).unref?.(), { status: p.status, error: p.error }) : { status: "expired", error: "\u65E0\u6548\u7684 state \u6216\u5DF2\u8FC7\u671F" };
 }
 async function redeemHandoffCode(code) {
+  let startEpoch = _authEpoch;
   logTaskProgress("FluxgateIntegration", "handoff-start", { code: redactToken(code) });
   let result2 = await gatewayFetch("/api/v1/desktop/token", {
     method: "POST",
@@ -686,6 +725,8 @@ async function redeemHandoffCode(code) {
   let data = result2.body?.data || result2.body, accessToken = data?.access_token, refreshToken = data?.refresh_token, sessionExpiry = data?.session_expires_at, accessExpiry = data?.access_expires_at;
   if (!accessToken || !refreshToken)
     return { ok: !1, error: "\u4EA4\u63A5\u7801\u54CD\u5E94\u683C\u5F0F\u9519\u8BEF" };
+  if (startEpoch !== _authEpoch) return { ok: !1, error: LOGIN_SUPERSEDED_ERROR };
+  let epoch = bumpAuthEpoch("handoff");
   _accessToken = {
     token: accessToken,
     expiresAt: accessExpiry ? new Date(accessExpiry) : new Date(Date.now() + 900 * 1e3)
@@ -701,15 +742,49 @@ async function redeemHandoffCode(code) {
     sessionExpiry: sessionExpiry || new Date(Date.now() + 2160 * 60 * 60 * 1e3).toISOString()
   });
   let me = await fetchMe(accessToken);
-  return me && (_account = me), await refreshCatalogAndSync(!0, accessToken), notifyFluxgateLoginReady(), logTaskProgress("FluxgateIntegration", "handoff-complete", {
+  return epoch === _authEpoch && me && (_account = me), await refreshCatalogAndSync(!0, accessToken), epoch !== _authEpoch ? { ok: !1, error: LOGIN_SUPERSEDED_ERROR } : (notifyFluxgateLoginReady(), logTaskProgress("FluxgateIntegration", "handoff-complete", {
     userId: _account?.id,
     platformTextEnabled: _platformTextEnabled
-  }), startCatalogRefresh(), { ok: !0 };
+  }), startCatalogRefresh(), { ok: !0 });
 }
+// Local cleanup always completes first and cannot be skipped by an offline gateway: the epoch
+// bump discards any in-flight refresh/restore/sync/key result, then memory, the stored session and
+// the platform rows are cleared step by step (one failing step does not skip the others). The
+// server-side revoke is best effort in the background, using a still-valid access token or,
+// failing that, the captured refresh token (no shared state is touched by it).
 async function logout() {
-  cancelRestoreRetry();
-  let token = await getAccessToken();
-  token && gatewayFetch("/api/v1/desktop/revoke", { method: "POST", accessToken: token }).catch((e10) => logTaskWarn("FluxgateIntegration", "revoke-failed", { error: e10.message })), _accessToken = null, _account = null, _overviewCache = null, _catalogVersion = null, _platformTextEnabled = !0, _platformTextRequiresPaid = !0, _purchaseUrl = DEFAULT_PURCHASE_URL, _keyIssues = {}, clearSession(), await disablePlatformConfigs(), _catalogRefreshTimer && (clearInterval(_catalogRefreshTimer), _catalogRefreshTimer = null), logTaskProgress("FluxgateIntegration", "logout-complete", {});
+  bumpAuthEpoch("logout");
+  let liveToken = _accessToken && /* @__PURE__ */ new Date() < new Date(_accessToken.expiresAt.getTime() - 3e4) ? _accessToken.token : null, refreshToken = liveToken ? null : storedRefreshToken();
+  _accessToken = null, _account = null, _refreshPromise = null, _overviewCache = null, _catalogVersion = null, _platformTextEnabled = !0, _platformTextRequiresPaid = !0, _purchaseUrl = DEFAULT_PURCHASE_URL, _keyIssues = {}, _catalogRefreshTimer && (clearInterval(_catalogRefreshTimer), _catalogRefreshTimer = null);
+  try {
+    clearSession();
+  } catch (e10) {
+    logTaskWarn("FluxgateIntegration", "logout-clear-session-failed", { error: describeError(e10) });
+  }
+  try {
+    await disablePlatformConfigs();
+  } catch (e10) {
+    logTaskWarn("FluxgateIntegration", "logout-disable-configs-failed", { error: describeError(e10) });
+  }
+  logTaskProgress("FluxgateIntegration", "logout-complete", {}), _lastRevoke = revokeInBackground(liveToken, refreshToken);
+}
+async function revokeInBackground(liveToken, refreshToken) {
+  try {
+    let token = liveToken;
+    if (!token && refreshToken) {
+      let r = await gatewayFetch("/api/v1/desktop/token", { method: "POST", body: { grant_type: "refresh_token", client_id: CLIENT_ID, refresh_token: refreshToken } }), d = r.body?.data || r.body;
+      token = r.ok ? d?.access_token ?? null : null;
+    }
+    if (!token) return logTaskProgress("FluxgateIntegration", "revoke-skipped", { reason: "no-token" }), !1;
+    let res = await gatewayFetch("/api/v1/desktop/revoke", { method: "POST", accessToken: token });
+    return logTaskProgress("FluxgateIntegration", res.ok ? "revoke-ok" : "revoke-failed", { status: res.status }), res.ok;
+  } catch (e10) {
+    return logTaskWarn("FluxgateIntegration", "revoke-failed", { error: describeError(e10) }), !1;
+  }
+}
+// Test hook: the background revoke started by the last logout().
+function lastRevoke() {
+  return _lastRevoke;
 }
 function startCatalogRefresh() {
   _catalogRefreshTimer || (_catalogRefreshTimer = setInterval(() => {
@@ -785,38 +860,63 @@ async function tryRestoreSession() {
   }
   await restoreStoredSession(0);
 }
-// Offline recovery. Any failure of a restore attempt — refreshAccessToken returning false OR
-// throwing (gateway unreachable: fetch rejects), fetchMe/catalog sync throwing — runs the same
-// cleanup: in-memory auth state is dropped and platform rows are disabled, so a half-restored
-// session never leaves stale platform keys active. When the stored session survives the failure
-// (network error / 5xx, not 401 or expiry, which clear it) the restore is retried with capped
-// exponential backoff (RESTORE_RETRY_DELAYS_MS, then every RESTORE_RETRY_DELAYS_MS.at(-1) ms
-// indefinitely). Each attempt is logged, so it cannot fail silently; retries stop on success,
-// logout, a new login, or once the stored session is gone.
-async function restoreStoredSession(attempt) {
+// Offline recovery, serialized with everything else that touches auth state:
+// - one restore attempt at a time (_restoreInflight); the token comes from getAccessToken(), i.e.
+//   the same single-flight refresh as regular requests, so a retry never races a refresh on the
+//   rotating refresh token;
+// - the auth epoch is checked after every await: if a login, handoff or logout happened meanwhile,
+//   the attempt is dropped ("restore-superseded") without cleanup and without rescheduling;
+// - success means token + /me + catalog sync all succeeded. Partial success ("degraded": token
+//   valid but /me or sync failed) keeps the session and retries with backoff, so platform rows
+//   disabled while offline come back without waiting for the hourly catalog poll;
+// - auth failure (no token) drops in-memory auth state and disables platform rows; it retries only
+//   while the session is still stored (network error / 5xx; 401 and expiry clear it).
+// Backoff: RESTORE_RETRY_DELAYS_MS, then every RESTORE_RETRY_DELAYS_MS.at(-1) ms indefinitely, each
+// attempt logged. Retries stop on success, logout, login/handoff (epoch bump), or no session.
+function restoreStoredSession(attempt = 0) {
+  if (_restoreInflight) return _restoreInflight;
+  let p = restoreAttempt(attempt).finally(() => {
+    _restoreInflight === p && (_restoreInflight = null);
+  });
+  return _restoreInflight = p, p;
+}
+async function restoreAttempt(attempt) {
+  let epoch = _authEpoch, retryGen = _restoreRetryGen, superseded = () => epoch !== _authEpoch;
   logTaskProgress("FluxgateIntegration", "restore-start", attempt ? { attempt } : {});
-  let restored = !1;
+  let outcome = "auth-failed", detail = {};
   try {
-    if (!await refreshAccessToken())
-      logTaskProgress("FluxgateIntegration", "restore-refresh-failed", {});
+    let token = await getAccessToken();
+    if (superseded()) return restoreSuperseded(attempt);
+    if (!token) logTaskProgress("FluxgateIntegration", "restore-refresh-failed", {});
     else {
-      if (_accessToken) {
-        let me = await fetchMe(_accessToken.token);
-        me && (_account = me);
-      }
-      _accessToken && (await refreshCatalogAndSync(!0, _accessToken.token), startCatalogRefresh()), restored = !0, logTaskProgress("FluxgateIntegration", "restore-complete", { userId: _account?.id });
+      let me = await fetchMe(token);
+      if (superseded()) return restoreSuperseded(attempt);
+      me && (_account = me);
+      let synced = await refreshCatalogAndSync(!0, token);
+      if (superseded()) return restoreSuperseded(attempt);
+      startCatalogRefresh(), outcome = me && synced ? "ok" : "degraded", detail = { me: !!me, synced: !!synced };
     }
   } catch (e10) {
-    logTaskWarn("FluxgateIntegration", "restore-error", { attempt, error: describeError(e10) });
+    if (superseded()) return restoreSuperseded(attempt);
+    outcome = _accessToken ? "degraded" : "auth-failed", detail = { error: describeError(e10) }, logTaskWarn("FluxgateIntegration", "restore-error", { attempt, error: detail.error });
   }
-  if (restored) return cancelRestoreRetry(), !0;
-  _accessToken = null, _account = null;
-  try {
-    await disablePlatformConfigs();
-  } catch (e10) {
-    logTaskWarn("FluxgateIntegration", "restore-cleanup-failed", { error: describeError(e10) });
+  if (outcome === "ok")
+    return cancelRestoreRetry(), logTaskProgress("FluxgateIntegration", "restore-complete", { userId: _account?.id }), !0;
+  if (outcome === "degraded")
+    logTaskWarn("FluxgateIntegration", "restore-degraded", { attempt, ...detail });
+  else {
+    _accessToken = null, _account = null;
+    try {
+      await disablePlatformConfigs();
+    } catch (e10) {
+      logTaskWarn("FluxgateIntegration", "restore-cleanup-failed", { error: describeError(e10) });
+    }
+    if (superseded()) return restoreSuperseded(attempt);
   }
-  return hasStoredSession() ? scheduleRestoreRetry(attempt + 1) : logTaskProgress("FluxgateIntegration", "restore-no-retry", { reason: "session-cleared" }), !1;
+  return retryGen !== _restoreRetryGen ? logTaskProgress("FluxgateIntegration", "restore-no-retry", { reason: "cancelled" }) : hasStoredSession() ? scheduleRestoreRetry(attempt + 1) : logTaskProgress("FluxgateIntegration", "restore-no-retry", { reason: "session-cleared" }), !1;
+}
+function restoreSuperseded(attempt) {
+  return logTaskProgress("FluxgateIntegration", "restore-superseded", { attempt }), !1;
 }
 function hasStoredSession() {
   try {
@@ -830,17 +930,19 @@ function restoreRetryDelayMs(attempt) {
 }
 function scheduleRestoreRetry(attempt) {
   cancelRestoreRetry();
-  let delayMs = restoreRetryDelayMs(attempt);
-  logTaskWarn("FluxgateIntegration", "restore-retry-scheduled", { attempt, delayMs }), _restoreRetryTimer = setTimeout(() => {
-    if (_restoreRetryTimer = null, _account || !hasStoredSession()) {
-      logTaskProgress("FluxgateIntegration", "restore-retry-cancelled", { attempt, reason: _account ? "logged-in" : "no-session" });
+  let delayMs = restoreRetryDelayMs(attempt), epoch = _authEpoch, timer = setTimeout(() => {
+    if (_restoreRetryTimer !== timer) return;
+    if (_restoreRetryTimer = null, epoch !== _authEpoch || !hasStoredSession()) {
+      logTaskProgress("FluxgateIntegration", "restore-retry-cancelled", { attempt, reason: epoch !== _authEpoch ? "superseded" : "no-session" });
       return;
     }
     restoreStoredSession(attempt).catch((e10) => logTaskWarn("FluxgateIntegration", "restore-retry-error", { attempt, error: describeError(e10) }));
-  }, delayMs), _restoreRetryTimer.unref?.();
+  }, delayMs);
+  timer.unref?.(), _restoreRetryTimer = timer, logTaskWarn("FluxgateIntegration", "restore-retry-scheduled", { attempt, delayMs });
 }
+// Cancels the pending timer and invalidates in-flight attempts' right to reschedule.
 function cancelRestoreRetry() {
-  _restoreRetryTimer && (clearTimeout(_restoreRetryTimer), _restoreRetryTimer = null);
+  _restoreRetryGen++, _restoreRetryTimer && (clearTimeout(_restoreRetryTimer), _restoreRetryTimer = null);
 }
 // Test hook: shorten the backoff schedule.
 function setRestoreRetryDelays(delays) {
@@ -849,7 +951,14 @@ function setRestoreRetryDelays(delays) {
 function isRestoreRetryPending() {
   return !!_restoreRetryTimer;
 }
-let RESTORE_RETRY_DELAYS_MS = [5e3, 15e3, 6e4, 3e5, 9e5], _restoreRetryTimer = null;
+// Test hook: forget in-memory auth state as a process restart would (the stored session stays).
+function simulateRestartForTest() {
+  cancelRestoreRetry(), _accessToken = null, _account = null, _refreshPromise = null, _catalogVersion = null, _catalogSyncInflight = null, _keyEnsureInflight.clear(), _catalogRefreshTimer && (clearInterval(_catalogRefreshTimer), _catalogRefreshTimer = null);
+}
+function isRestoreInflight() {
+  return !!_restoreInflight;
+}
+let RESTORE_RETRY_DELAYS_MS = [5e3, 15e3, 6e4, 3e5, 9e5], _restoreRetryTimer = null, _restoreRetryGen = 0, _restoreInflight = null, _authEpoch = 0, _lastRevoke = Promise.resolve(!1), LOGIN_SUPERSEDED_ERROR = "\u767B\u5F55\u5DF2\u88AB\u53D6\u6D88\uFF08\u8D26\u53F7\u72B6\u6001\u5DF2\u53D8\u5316\uFF09";
 let DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, CLIENT_ID, CALLBACK_PATH, LOGIN_TIMEOUT_MS, CATALOG_REFRESH_INTERVAL_MS, KEY_SESSION, KEY_CLIENT_KEYS, KEY_STUDIO_KEY, KEY_SUPPORT_CACHE, VALID_TEXT_CLIENT_KINDS, SUPPORTED_CLIENT_KINDS, _clientKeysMem, _accessToken, _account, _refreshPromise, _catalogVersion, _catalogRefreshTimer, _platformTextEnabled, _platformTextRequiresPaid, _purchaseUrl, _keyIssues, _keyEnsureInflight, _catalogSyncInflight, _recoverKeyInflight, _overviewCache, OVERVIEW_CACHE_TTL_MS, _supportCache, SUPPORT_CACHE_TTL_MS, pendingLogins, _loginReadyListeners;
 
 
@@ -874,4 +983,4 @@ let DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, CLIENT_ID, CALLBACK_PATH, LOGIN_TIMEO
     pendingLogins = /* @__PURE__ */ new Map();
     _loginReadyListeners = /* @__PURE__ */ new Set();
 
-export { RESTORE_RETRY_DELAYS_MS, cancelRestoreRetry, isRestoreRetryPending, restoreStoredSession, scheduleRestoreRetry, setRestoreRetryDelays, CALLBACK_PATH, CATALOG_REFRESH_INTERVAL_MS, CLIENT_ID, DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, KEY_CLIENT_KEYS, KEY_SESSION, KEY_STUDIO_KEY, KEY_SUPPORT_CACHE, LOGIN_TIMEOUT_MS, OVERVIEW_CACHE_TTL_MS, SUPPORTED_CLIENT_KINDS, SUPPORT_CACHE_TTL_MS, VALID_TEXT_CLIENT_KINDS, _accessToken, _account, _catalogRefreshTimer, _catalogSyncInflight, _catalogVersion, _clientKeysMem, _keyEnsureInflight, _keyIssues, _loginReadyListeners, _overviewCache, _platformTextEnabled, _platformTextRequiresPaid, _purchaseUrl, _recoverKeyInflight, _refreshPromise, _supportCache, buildCodeChallenge, cancelPendingLogins, clearSession, computeRequiredClientKinds, decryptValue, deleteSetting, desktopBillingFallback, desktopInstallIdHash, disablePlatformConfigs, disableRemovedKindPlatformRows, encryptValue, ensureClientKey, ensureClientKeyInternal, escapeCallbackHtml, exchangeCode, fetchCatalog, fetchDesktopAuthed, fetchDesktopSubscriptions, fetchDesktopUsageLogs, fetchDesktopUsageModels, fetchDesktopUsageSummary, fetchDesktopUsageTrend, fetchMe, fetchOverview, fetchSupport, gatewayFetch, getAccessToken, getGatewayBase, getSecretKey, getStudioKey, getFluxgateStatus, isLocalGatewayAllowed, isClaudeCatalogEntry, isLoggedIn, isPlatformTextEnabled, isSupportedClientKind, loadClientKeys, loadSession, logout, markPlatformTextDisabledByGateway, normalizeSupportContacts, notifyFluxgateLoginReady, onFluxgateLoginReady, parsePriceNumber, parseRetryAfterMs, pendingLogins, pollLogin, probeGatewayReachable, readSetting, redactToken, redeemHandoffCode, reensurePlatformKeyOn401, refreshAccessToken, refreshCatalogAndSync, renderLoginCallbackHtml, resolveLoginCallbackOutcome, saveClientKeys, saveSession, startCatalogRefresh, startLogin, syncPlatformConfigs, triggerCatalogRefreshOnModelDenied, tryRestoreSession, writeSetting };
+export { RESTORE_RETRY_DELAYS_MS, bumpAuthEpoch, cancelRestoreRetry, currentAuthEpoch, isRestoreInflight, isRestoreRetryPending, lastRevoke, refreshAccessTokenShared, simulateRestartForTest, restoreStoredSession, scheduleRestoreRetry, setRestoreRetryDelays, CALLBACK_PATH, CATALOG_REFRESH_INTERVAL_MS, CLIENT_ID, DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, KEY_CLIENT_KEYS, KEY_SESSION, KEY_STUDIO_KEY, KEY_SUPPORT_CACHE, LOGIN_TIMEOUT_MS, OVERVIEW_CACHE_TTL_MS, SUPPORTED_CLIENT_KINDS, SUPPORT_CACHE_TTL_MS, VALID_TEXT_CLIENT_KINDS, _accessToken, _account, _catalogRefreshTimer, _catalogSyncInflight, _catalogVersion, _clientKeysMem, _keyEnsureInflight, _keyIssues, _loginReadyListeners, _overviewCache, _platformTextEnabled, _platformTextRequiresPaid, _purchaseUrl, _recoverKeyInflight, _refreshPromise, _supportCache, buildCodeChallenge, cancelPendingLogins, clearSession, computeRequiredClientKinds, decryptValue, deleteSetting, desktopBillingFallback, desktopInstallIdHash, disablePlatformConfigs, disableRemovedKindPlatformRows, encryptValue, ensureClientKey, ensureClientKeyInternal, escapeCallbackHtml, exchangeCode, fetchCatalog, fetchDesktopAuthed, fetchDesktopSubscriptions, fetchDesktopUsageLogs, fetchDesktopUsageModels, fetchDesktopUsageSummary, fetchDesktopUsageTrend, fetchMe, fetchOverview, fetchSupport, gatewayFetch, getAccessToken, getGatewayBase, getSecretKey, getStudioKey, getFluxgateStatus, isLocalGatewayAllowed, isClaudeCatalogEntry, isLoggedIn, isPlatformTextEnabled, isSupportedClientKind, loadClientKeys, loadSession, logout, markPlatformTextDisabledByGateway, normalizeSupportContacts, notifyFluxgateLoginReady, onFluxgateLoginReady, parsePriceNumber, parseRetryAfterMs, pendingLogins, pollLogin, probeGatewayReachable, readSetting, redactToken, redeemHandoffCode, reensurePlatformKeyOn401, refreshAccessToken, refreshCatalogAndSync, renderLoginCallbackHtml, resolveLoginCallbackOutcome, saveClientKeys, saveSession, startCatalogRefresh, startLogin, syncPlatformConfigs, triggerCatalogRefreshOnModelDenied, tryRestoreSession, writeSetting };

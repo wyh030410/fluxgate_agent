@@ -65,6 +65,7 @@ test("offline restore cleans up, retries with backoff, and recovers when the gat
     // Gateway unreachable: refresh throws inside restore. Cleanup must still run.
     integration.setRestoreRetryDelays([50, 100, 200]);
     proxy.state.mode = "down";
+    integration.simulateRestartForTest(); // app restarted with a stored session
     await integration.tryRestoreSession(); // must not reject
     assert.equal(await activePlatformRows(), 0, "platform rows disabled after a thrown restore failure");
     assert.equal(integration.getFluxgateStatus().logged_in, false, "half-restored auth state is dropped");
@@ -81,6 +82,7 @@ test("offline restore cleans up, retries with backoff, and recovers when the gat
 
     // A rejected refresh token (401) clears the session: cleanup runs and no retry is scheduled.
     proxy.state.mode = "401";
+    integration.simulateRestartForTest();
     await integration.tryRestoreSession();
     assert.equal(await activePlatformRows(), 0);
     assert.equal(integration.isRestoreRetryPending(), false, "401 is terminal, no retry");
