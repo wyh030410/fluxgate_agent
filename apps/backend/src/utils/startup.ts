@@ -6,17 +6,12 @@
 // - installProcessGuards logs unhandled promise rejections instead of letting Node's default
 //   ("throw") terminate the whole backend, which would also kill every running agent session.
 //   Uncaught synchronous exceptions keep Node's default behavior (process state may be corrupt).
+// - Errors are logged only as describeError() summaries (name, code, sanitized first line):
+//   never raw objects or stacks, which can carry SQL, bound values, or secrets.
+
+import { describeError } from "./error-summary";
 
 type Logger = { error: (...args: unknown[]) => void };
-
-function describeError(error: unknown): string {
-  if (error instanceof Error) return error.stack || error.message;
-  try {
-    return typeof error === "string" ? error : JSON.stringify(error);
-  } catch {
-    return String(error);
-  }
-}
 
 async function runStartupStep<T>(name: string, step: () => T | Promise<T>, logger: Logger = console): Promise<{ ok: true; value: T } | { ok: false; error: unknown }> {
   try {

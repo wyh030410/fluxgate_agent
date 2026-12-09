@@ -9,6 +9,7 @@ import { installationId } from "./platform-session";
 import { setServerModuleDefaults } from "../services/app-settings";
 import { getCatalogUrl } from "../services/style-catalog";
 import { PLATFORM_CLIENT_KIND, isLocalGatewayUrlAllowed, parsePlatformClientKind, resolveGatewayBaseUrl } from "../utils/provider-lock";
+import { describeError } from "../utils/error-summary";
 import { now } from "../utils/response";
 import { logTaskError, logTaskProgress, logTaskWarn } from "../utils/task-logger";
 import { FLUXGATE_PURCHASE_URL, FLUXGATE_SITE_ORIGIN } from "../workbench/contracts/site-urls";
@@ -706,6 +707,7 @@ async function redeemHandoffCode(code) {
   }), startCatalogRefresh(), { ok: !0 };
 }
 async function logout() {
+  cancelRestoreRetry();
   let token = await getAccessToken();
   token && gatewayFetch("/api/v1/desktop/revoke", { method: "POST", accessToken: token }).catch((e10) => logTaskWarn("FluxgateIntegration", "revoke-failed", { error: e10.message })), _accessToken = null, _account = null, _overviewCache = null, _catalogVersion = null, _platformTextEnabled = !0, _platformTextRequiresPaid = !0, _purchaseUrl = DEFAULT_PURCHASE_URL, _keyIssues = {}, clearSession(), await disablePlatformConfigs(), _catalogRefreshTimer && (clearInterval(_catalogRefreshTimer), _catalogRefreshTimer = null), logTaskProgress("FluxgateIntegration", "logout-complete", {});
 }
@@ -770,27 +772,84 @@ async function tryRestoreSession() {
   let handoffCode = hostSecret("FLUXGATE_STUDIO_HANDOFF_CODE")?.trim();
   if (handoffCode) {
     logTaskProgress("FluxgateIntegration", "handoff-env", { code: redactToken(handoffCode) });
-    let result2 = await redeemHandoffCode(handoffCode);
+    let result2 = await redeemHandoffCode(handoffCode).catch((e10) => ({ ok: !1, error: describeError(e10) }));
     if (result2.ok) {
       logTaskProgress("FluxgateIntegration", "handoff-env-ok", {});
       return;
     }
     logTaskWarn("FluxgateIntegration", "handoff-env-failed", { error: result2.error });
   }
-  if (await disableRemovedKindPlatformRows().catch((e10) => logTaskWarn("FluxgateIntegration", "removed-kind-cleanup-failed", { error: e10.message })), !loadSession()) {
+  if (await disableRemovedKindPlatformRows().catch((e10) => logTaskWarn("FluxgateIntegration", "removed-kind-cleanup-failed", { error: describeError(e10) })), !hasStoredSession()) {
     logTaskProgress("FluxgateIntegration", "restore-no-session", {}), await disablePlatformConfigs();
     return;
   }
-  if (logTaskProgress("FluxgateIntegration", "restore-start", {}), !await refreshAccessToken()) {
-    logTaskProgress("FluxgateIntegration", "restore-refresh-failed", {}), await disablePlatformConfigs();
-    return;
-  }
-  if (_accessToken) {
-    let me = await fetchMe(_accessToken.token);
-    me && (_account = me);
-  }
-  _accessToken && (await refreshCatalogAndSync(!0, _accessToken.token), startCatalogRefresh()), logTaskProgress("FluxgateIntegration", "restore-complete", { userId: _account?.id });
+  await restoreStoredSession(0);
 }
+// Offline recovery. Any failure of a restore attempt — refreshAccessToken returning false OR
+// throwing (gateway unreachable: fetch rejects), fetchMe/catalog sync throwing — runs the same
+// cleanup: in-memory auth state is dropped and platform rows are disabled, so a half-restored
+// session never leaves stale platform keys active. When the stored session survives the failure
+// (network error / 5xx, not 401 or expiry, which clear it) the restore is retried with capped
+// exponential backoff (RESTORE_RETRY_DELAYS_MS, then every RESTORE_RETRY_DELAYS_MS.at(-1) ms
+// indefinitely). Each attempt is logged, so it cannot fail silently; retries stop on success,
+// logout, a new login, or once the stored session is gone.
+async function restoreStoredSession(attempt) {
+  logTaskProgress("FluxgateIntegration", "restore-start", attempt ? { attempt } : {});
+  let restored = !1;
+  try {
+    if (!await refreshAccessToken())
+      logTaskProgress("FluxgateIntegration", "restore-refresh-failed", {});
+    else {
+      if (_accessToken) {
+        let me = await fetchMe(_accessToken.token);
+        me && (_account = me);
+      }
+      _accessToken && (await refreshCatalogAndSync(!0, _accessToken.token), startCatalogRefresh()), restored = !0, logTaskProgress("FluxgateIntegration", "restore-complete", { userId: _account?.id });
+    }
+  } catch (e10) {
+    logTaskWarn("FluxgateIntegration", "restore-error", { attempt, error: describeError(e10) });
+  }
+  if (restored) return cancelRestoreRetry(), !0;
+  _accessToken = null, _account = null;
+  try {
+    await disablePlatformConfigs();
+  } catch (e10) {
+    logTaskWarn("FluxgateIntegration", "restore-cleanup-failed", { error: describeError(e10) });
+  }
+  return hasStoredSession() ? scheduleRestoreRetry(attempt + 1) : logTaskProgress("FluxgateIntegration", "restore-no-retry", { reason: "session-cleared" }), !1;
+}
+function hasStoredSession() {
+  try {
+    return !!loadSession();
+  } catch (e10) {
+    return logTaskWarn("FluxgateIntegration", "session-load-failed", { error: describeError(e10) }), !1;
+  }
+}
+function restoreRetryDelayMs(attempt) {
+  return RESTORE_RETRY_DELAYS_MS[Math.min(attempt, RESTORE_RETRY_DELAYS_MS.length) - 1];
+}
+function scheduleRestoreRetry(attempt) {
+  cancelRestoreRetry();
+  let delayMs = restoreRetryDelayMs(attempt);
+  logTaskWarn("FluxgateIntegration", "restore-retry-scheduled", { attempt, delayMs }), _restoreRetryTimer = setTimeout(() => {
+    if (_restoreRetryTimer = null, _account || !hasStoredSession()) {
+      logTaskProgress("FluxgateIntegration", "restore-retry-cancelled", { attempt, reason: _account ? "logged-in" : "no-session" });
+      return;
+    }
+    restoreStoredSession(attempt).catch((e10) => logTaskWarn("FluxgateIntegration", "restore-retry-error", { attempt, error: describeError(e10) }));
+  }, delayMs), _restoreRetryTimer.unref?.();
+}
+function cancelRestoreRetry() {
+  _restoreRetryTimer && (clearTimeout(_restoreRetryTimer), _restoreRetryTimer = null);
+}
+// Test hook: shorten the backoff schedule.
+function setRestoreRetryDelays(delays) {
+  RESTORE_RETRY_DELAYS_MS = delays.length ? [...delays] : RESTORE_RETRY_DELAYS_MS;
+}
+function isRestoreRetryPending() {
+  return !!_restoreRetryTimer;
+}
+let RESTORE_RETRY_DELAYS_MS = [5e3, 15e3, 6e4, 3e5, 9e5], _restoreRetryTimer = null;
 let DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, CLIENT_ID, CALLBACK_PATH, LOGIN_TIMEOUT_MS, CATALOG_REFRESH_INTERVAL_MS, KEY_SESSION, KEY_CLIENT_KEYS, KEY_STUDIO_KEY, KEY_SUPPORT_CACHE, VALID_TEXT_CLIENT_KINDS, SUPPORTED_CLIENT_KINDS, _clientKeysMem, _accessToken, _account, _refreshPromise, _catalogVersion, _catalogRefreshTimer, _platformTextEnabled, _platformTextRequiresPaid, _purchaseUrl, _keyIssues, _keyEnsureInflight, _catalogSyncInflight, _recoverKeyInflight, _overviewCache, OVERVIEW_CACHE_TTL_MS, _supportCache, SUPPORT_CACHE_TTL_MS, pendingLogins, _loginReadyListeners;
 
 
@@ -815,4 +874,4 @@ let DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, CLIENT_ID, CALLBACK_PATH, LOGIN_TIMEO
     pendingLogins = /* @__PURE__ */ new Map();
     _loginReadyListeners = /* @__PURE__ */ new Set();
 
-export { CALLBACK_PATH, CATALOG_REFRESH_INTERVAL_MS, CLIENT_ID, DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, KEY_CLIENT_KEYS, KEY_SESSION, KEY_STUDIO_KEY, KEY_SUPPORT_CACHE, LOGIN_TIMEOUT_MS, OVERVIEW_CACHE_TTL_MS, SUPPORTED_CLIENT_KINDS, SUPPORT_CACHE_TTL_MS, VALID_TEXT_CLIENT_KINDS, _accessToken, _account, _catalogRefreshTimer, _catalogSyncInflight, _catalogVersion, _clientKeysMem, _keyEnsureInflight, _keyIssues, _loginReadyListeners, _overviewCache, _platformTextEnabled, _platformTextRequiresPaid, _purchaseUrl, _recoverKeyInflight, _refreshPromise, _supportCache, buildCodeChallenge, cancelPendingLogins, clearSession, computeRequiredClientKinds, decryptValue, deleteSetting, desktopBillingFallback, desktopInstallIdHash, disablePlatformConfigs, disableRemovedKindPlatformRows, encryptValue, ensureClientKey, ensureClientKeyInternal, escapeCallbackHtml, exchangeCode, fetchCatalog, fetchDesktopAuthed, fetchDesktopSubscriptions, fetchDesktopUsageLogs, fetchDesktopUsageModels, fetchDesktopUsageSummary, fetchDesktopUsageTrend, fetchMe, fetchOverview, fetchSupport, gatewayFetch, getAccessToken, getGatewayBase, getSecretKey, getStudioKey, getFluxgateStatus, isLocalGatewayAllowed, isClaudeCatalogEntry, isLoggedIn, isPlatformTextEnabled, isSupportedClientKind, loadClientKeys, loadSession, logout, markPlatformTextDisabledByGateway, normalizeSupportContacts, notifyFluxgateLoginReady, onFluxgateLoginReady, parsePriceNumber, parseRetryAfterMs, pendingLogins, pollLogin, probeGatewayReachable, readSetting, redactToken, redeemHandoffCode, reensurePlatformKeyOn401, refreshAccessToken, refreshCatalogAndSync, renderLoginCallbackHtml, resolveLoginCallbackOutcome, saveClientKeys, saveSession, startCatalogRefresh, startLogin, syncPlatformConfigs, triggerCatalogRefreshOnModelDenied, tryRestoreSession, writeSetting };
+export { RESTORE_RETRY_DELAYS_MS, cancelRestoreRetry, isRestoreRetryPending, restoreStoredSession, scheduleRestoreRetry, setRestoreRetryDelays, CALLBACK_PATH, CATALOG_REFRESH_INTERVAL_MS, CLIENT_ID, DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, KEY_CLIENT_KEYS, KEY_SESSION, KEY_STUDIO_KEY, KEY_SUPPORT_CACHE, LOGIN_TIMEOUT_MS, OVERVIEW_CACHE_TTL_MS, SUPPORTED_CLIENT_KINDS, SUPPORT_CACHE_TTL_MS, VALID_TEXT_CLIENT_KINDS, _accessToken, _account, _catalogRefreshTimer, _catalogSyncInflight, _catalogVersion, _clientKeysMem, _keyEnsureInflight, _keyIssues, _loginReadyListeners, _overviewCache, _platformTextEnabled, _platformTextRequiresPaid, _purchaseUrl, _recoverKeyInflight, _refreshPromise, _supportCache, buildCodeChallenge, cancelPendingLogins, clearSession, computeRequiredClientKinds, decryptValue, deleteSetting, desktopBillingFallback, desktopInstallIdHash, disablePlatformConfigs, disableRemovedKindPlatformRows, encryptValue, ensureClientKey, ensureClientKeyInternal, escapeCallbackHtml, exchangeCode, fetchCatalog, fetchDesktopAuthed, fetchDesktopSubscriptions, fetchDesktopUsageLogs, fetchDesktopUsageModels, fetchDesktopUsageSummary, fetchDesktopUsageTrend, fetchMe, fetchOverview, fetchSupport, gatewayFetch, getAccessToken, getGatewayBase, getSecretKey, getStudioKey, getFluxgateStatus, isLocalGatewayAllowed, isClaudeCatalogEntry, isLoggedIn, isPlatformTextEnabled, isSupportedClientKind, loadClientKeys, loadSession, logout, markPlatformTextDisabledByGateway, normalizeSupportContacts, notifyFluxgateLoginReady, onFluxgateLoginReady, parsePriceNumber, parseRetryAfterMs, pendingLogins, pollLogin, probeGatewayReachable, readSetting, redactToken, redeemHandoffCode, reensurePlatformKeyOn401, refreshAccessToken, refreshCatalogAndSync, renderLoginCallbackHtml, resolveLoginCallbackOutcome, saveClientKeys, saveSession, startCatalogRefresh, startLogin, syncPlatformConfigs, triggerCatalogRefreshOnModelDenied, tryRestoreSession, writeSetting };

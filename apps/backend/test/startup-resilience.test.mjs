@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import { build } from "esbuild";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -75,7 +75,12 @@ test("backend starts with a stored session while the gateway is unreachable", { 
     const token = crypto.randomBytes(16).toString("hex");
     const workspace = path.join(dataDir, "workspace");
     await mkdir(workspace, { recursive: true });
-    child = spawn(process.execPath, [backendOut], {
+    // Preload (test-only, not part of the bundle): SIGUSR2 creates a promise rejection nobody
+    // handles, so the test can prove the production entry's installProcessGuards() keeps the
+    // real backend process alive (Node's default would exit with code 1).
+    const preload = path.join(generated, "reject-on-signal.mjs");
+    await writeFile(preload, 'process.on("SIGUSR2", () => { Promise.reject(new Error("probe-unhandled-rejection")); });\n');
+    child = spawn(process.execPath, ["--import", pathToFileURL(preload).href, backendOut], {
       cwd: dataDir,
       stdio: ["ignore", "pipe", "pipe"],
       env: {
@@ -110,6 +115,31 @@ test("backend starts with a stored session while the gateway is unreachable", { 
     assert.match(output, /restore-start/, "a stored session was found and restore was attempted");
     const status = await fetch(`${base}/api/v1/integration/status`, { headers: { "X-Studio-Token": token } });
     assert.equal(status.status, 200, "integration status still answers");
+
+    // Production app.onError: a real route that throws on malformed JSON (director POST /projects
+    // calls c.req.json() unguarded) must yield the generic JSON 500, not Hono's default text body
+    // and not the raw SyntaxError message.
+    const bad = await fetch(`${base}/api/v1/director/projects`, { method: "POST", headers: { "X-Studio-Token": token, "content-type": "application/json", "x-request-id": "probe-req-1" }, body: "{not json" });
+    assert.equal(bad.status, 500);
+    assert.match(bad.headers.get("content-type") || "", /application\/json/, "handled by handleAppError, not Hono's default");
+    assert.deepEqual(await bad.json(), { code: 500, message: "Internal Server Error", request_id: "probe-req-1" });
+    await new Promise((r) => setTimeout(r, 200));
+    assert.match(output, /\[ERROR\].*POST \/api\/v1\/director\/projects 500 request_id=probe-req-1 SyntaxError/);
+    assert.doesNotMatch(output, /\n\s+at .*\.mjs:\d+/, "no stack traces in backend logs");
+
+    // Production installProcessGuards: an unhandled rejection is logged and the process survives.
+    if (process.platform !== "win32") {
+      child.kill("SIGUSR2");
+      const logged = await new Promise((resolve) => {
+        const t0 = Date.now();
+        const tick = () => /unhandled promise rejection: Error: probe-unhandled-rejection/.test(output) ? resolve(true) : exitCode !== null || Date.now() - t0 > 10_000 ? resolve(false) : setTimeout(tick, 50);
+        tick();
+      });
+      assert.equal(logged, true, `rejection not logged (exit=${exitCode})\n${output.slice(-2000)}`);
+      await new Promise((r) => setTimeout(r, 300));
+      assert.equal(exitCode, null, "backend survives an unhandled rejection");
+      assert.equal((await fetch(`${base}/api/v1/health`)).ok, true, "and still serves requests");
+    }
   } finally {
     if (child && child.exitCode === null) {
       const exited = new Promise((r) => child.once("exit", r));

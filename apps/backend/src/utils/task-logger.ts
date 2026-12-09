@@ -27,36 +27,53 @@ function isSensitiveLogKey(key) {
 function isAlreadyRedacted(value) {
   return typeof value == "string" && (value === "***" || value === "[REDACTED]" || /^[^\s]{0,4}\u2026[^\s]{0,4}$/.test(value));
 }
-function redactSensitive(value, depth = 0) {
+// Recursive log redaction shared by formatMeta and sanitizeValue: walks nested objects and
+// arrays (depth-capped, cycle-safe), masks values under sensitive keys, and redacts secrets in
+// every URL it meets — URL-ish keys (imageUrl, videoUrls[]) and URLs embedded in free text alike.
+function redactSensitive(value, depth = 0, seen = /* @__PURE__ */ new WeakSet()) {
+  if (typeof value == "string") return redactUrlsInText(value);
   if (depth > 20 || value === null || typeof value != "object") return value;
-  if (Array.isArray(value)) return value.map((v10) => redactSensitive(v10, depth + 1));
+  if (seen.has(value)) return "[Circular]";
+  seen.add(value);
+  if (Array.isArray(value)) return value.map((v10) => redactSensitive(v10, depth + 1, seen));
   let out2 = {};
   for (let [k2, v10] of Object.entries(value))
-    out2[k2] = isSensitiveLogKey(k2) && v10 != null && v10 !== "" && !isAlreadyRedacted(v10) ? "***" : redactSensitive(v10, depth + 1);
+    out2[k2] = isSensitiveLogKey(k2) && v10 != null && v10 !== "" && !isAlreadyRedacted(v10) ? "***" : redactSensitive(v10, depth + 1, seen);
   return out2;
+}
+var URL_IN_TEXT_RE = /\b(?:https?|wss?):\/\/[^\s"'<>]+/gi;
+function redactUrlsInText(text9) {
+  if (text9.startsWith("data:")) return redactUrl(text9);
+  return text9.includes("://") ? text9.replace(URL_IN_TEXT_RE, (u) => redactUrl(u)) : text9;
 }
 function formatMeta(meta3) {
   if (!meta3) return "";
   let entries = Object.entries(redactSensitive(meta3)).filter(([, value]) => value !== void 0).map(([key, value]) => `${key}=${safeValue(value)}`);
   return entries.length ? ` | ${entries.join(" ")}` : "";
 }
+var SENSITIVE_QUERY_KEY_RE = /key|token|sign|sig$|credential|secret|password|auth|session|policy/i;
 function redactUrl(rawUrl) {
   if (rawUrl.startsWith("data:")) return `${rawUrl.slice(0, rawUrl.indexOf(",") + 1)}<omitted>`;
   try {
-    let url2 = new URL(rawUrl);
-    for (let key of [...url2.searchParams.keys()])
-      /key|token|sign|credential|secret/i.test(key) && url2.searchParams.set(key, "***");
-    return url2.username && (url2.username = "***"), url2.password && (url2.password = "***"), url2.toString();
+    let url2 = new URL(rawUrl), changed = !1;
+    for (let key of [...new Set(url2.searchParams.keys())])
+      SENSITIVE_QUERY_KEY_RE.test(key) && (url2.searchParams.set(key, "***"), changed = !0);
+    return url2.username && (url2.username = "***", changed = !0), url2.password && (url2.password = "***", changed = !0), changed ? url2.toString() : rawUrl;
   } catch {
-    return rawUrl.replace(/([?&](?:key|api_key|apikey|token|access_token|sign|signature|sig)=)[^&]+/gi, "$1***");
+    return rawUrl.replace(/([?&](?:[^=&#]*(?:key|token|sign|credential|secret|password|auth|session|policy)[^=&#]*|sig)=)[^&#]+/gi, "$1***");
   }
 }
-function sanitizeValue(value) {
+function sanitizeValue(value, depth = 0, seen = /* @__PURE__ */ new WeakSet()) {
   if (value == null) return value;
-  if (typeof value == "string") return truncateString(value);
+  if (typeof value == "string") return truncateString(redactUrlsInText(value));
   if (typeof value == "number" || typeof value == "boolean") return value;
+  if (typeof value == "object") {
+    if (depth > 20) return "[MaxDepth]";
+    if (seen.has(value)) return "[Circular]";
+    seen.add(value);
+  }
   if (Array.isArray(value))
-    return value.map((item) => sanitizeValue(item));
+    return value.map((item) => sanitizeValue(item, depth + 1, seen));
   if (typeof value == "object") {
     let out2 = {};
     for (let [key, raw2] of Object.entries(value)) {
@@ -65,15 +82,11 @@ function sanitizeValue(value) {
         out2[key] = "***";
         continue;
       }
-      if (typeof raw2 == "string" && (lower === "url" || lower.endsWith("url"))) {
-        out2[key] = redactUrl(raw2);
-        continue;
-      }
       if (typeof raw2 == "string" && (lower === "data" || lower === "b64_json" || lower.includes("base64") || lower.includes("audiohex") || lower.includes("inline") || raw2.startsWith("data:image/"))) {
-        out2[key] = truncateString(raw2, 48);
+        out2[key] = truncateString(raw2.startsWith("data:") ? redactUrl(raw2) : raw2, 48);
         continue;
       }
-      out2[key] = sanitizeValue(raw2);
+      out2[key] = sanitizeValue(raw2, depth + 1, seen);
     }
     return out2;
   }
@@ -123,4 +136,4 @@ let C;
       blue: "\x1B[34m"
     };
 
-export { C, SENSITIVE_LOG_KEYS, colorFor, formatMeta, isAlreadyRedacted, isSensitiveLogKey, redactSensitive, logTask, logTaskError, logTaskPayload, logTaskProgress, logTaskStart, logTaskSuccess, logTaskWarn, redactUrl, safeValue, sanitizeValue, timeText, truncateString };
+export { C, SENSITIVE_LOG_KEYS, colorFor, formatMeta, isAlreadyRedacted, isSensitiveLogKey, redactSensitive, redactUrlsInText, logTask, logTaskError, logTaskPayload, logTaskProgress, logTaskStart, logTaskSuccess, logTaskWarn, redactUrl, safeValue, sanitizeValue, timeText, truncateString };

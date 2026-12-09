@@ -2,6 +2,8 @@
 // @ts-nocheck
 import { extractStudioServiceError } from "../integration/gateway-errors";
 import { HTTPException } from "hono/http-exception";
+import { randomUUID } from "node:crypto";
+import { describeError, isDatabaseError } from "../utils/error-summary";
 
 var colors = {
   reset: "\x1B[0m",
@@ -62,13 +64,26 @@ var requestLogger = async (c10, next) => {
 function normalizeErrorStatus(status2) {
   return Number.isInteger(status2) && status2 >= 400 && status2 <= 599 ? status2 : 500;
 }
+// Request ids for error correlation: reuse a well-formed incoming X-Request-Id, else mint one.
+function requestIdFor(c10) {
+  let incoming = c10.req.header("x-request-id");
+  return incoming && /^[A-Za-z0-9._:-]{1,64}$/.test(incoming) ? incoming : randomUUID();
+}
 function handleAppError(err, c10) {
   if (err instanceof HTTPException) return err.getResponse();
   let studioErr = extractStudioServiceError(err);
   if (studioErr)
     return c10.json(studioErr.toJSON(), normalizeErrorStatus(studioErr.status));
-  let status2 = normalizeErrorStatus(err?.status);
-  return console.error(`${colors.red}[ERROR]${colors.reset} ${c10.req.method} ${c10.req.path}`), console.error(err?.stack || err?.message || err), c10.json({ code: status2, message: err?.message || "Internal Server Error" }, status2);
+  let status2 = normalizeErrorStatus(err?.status), requestId = requestIdFor(c10);
+  c10.header("X-Request-Id", requestId);
+  // Log a sanitized summary only (name, code, first message line, DB details omitted); never the
+  // raw error or stack, which for Drizzle errors includes the SQL and its bound values.
+  console.error(`${colors.red}[ERROR]${colors.reset} ${c10.req.method} ${c10.req.path} ${status2} request_id=${requestId} ${describeError(err)}`);
+  // 4xx errors were thrown deliberately with a client-facing message. Unexpected 5xx errors get a
+  // generic body: their raw message can leak SQL, file paths, or upstream details.
+  if (status2 < 500)
+    return c10.json({ code: status2, message: isDatabaseError(err) ? "Request failed" : err?.message || "Request failed" }, status2);
+  return c10.json({ code: status2, message: "Internal Server Error", request_id: requestId }, status2);
 }
 
-export { REDACTED, SENSITIVE_KEYS_SRC, SENSITIVE_KEY_RE, colors, errorHandler2, formatTime, handleAppError, normalizeErrorStatus, redactBodyForLog, redactValue, requestLogger, statusColor };
+export { REDACTED, SENSITIVE_KEYS_SRC, SENSITIVE_KEY_RE, colors, errorHandler2, formatTime, handleAppError, normalizeErrorStatus, redactBodyForLog, redactValue, requestIdFor, requestLogger, statusColor };
