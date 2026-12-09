@@ -216,6 +216,17 @@ function Prefix-Value {
     $edit = Prefix-Input
     return $edit.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value
 }
+function Edit-Prefix {
+    $edit = Prefix-Input
+    $rect = $edit.Current.BoundingRectangle
+    if ($rect.IsEmpty) { throw 'Branch prefix input is outside the visible settings pane' }
+    [Windows.Forms.Cursor]::Position = [Drawing.Point]::new([int]($rect.X + $rect.Width / 2), [int]($rect.Y + $rect.Height / 2))
+    [QaMouse]::mouse_event(0x2, 0, 0, 0, [UIntPtr]::Zero)
+    [QaMouse]::mouse_event(0x4, 0, 0, 0, [UIntPtr]::Zero)
+    [Windows.Forms.SendKeys]::SendWait('^a')
+    [Windows.Forms.SendKeys]::SendWait('qa-r1-upgrade/')
+    [Windows.Forms.SendKeys]::SendWait('{TAB}')
+}
 function Detailed-TranscriptSelected {
     $radio = Find-Control '^(详细|Detailed|Verbose)$' ([Windows.Automation.ControlType]::RadioButton)
     $selection = $null
@@ -238,8 +249,8 @@ function Assert-Preferences([string]$Phase) {
     Save-UI "$Phase-code-preferences"
 }
 function Close-AppNormally {
-    $window = App-Windows | Sort-Object { $_.Current.BoundingRectangle.Width } -Descending | Select-Object -First 1
-    $window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close()
+    $script:appProcess.Refresh()
+    if (!$script:appProcess.CloseMainWindow()) { throw 'Could not request a normal r1 window close' }
     if (!$script:appProcess.WaitForExit(45000)) { throw 'The r1 app did not exit after normal window close' }
     if ($script:appProcess.ExitCode -ne 0 -or (Get-Process Fluxgate -ErrorAction SilentlyContinue)) { throw 'The r1 app did not exit cleanly' }
     if (!(Get-Content $log | Select-Object -Skip $script:startupOffset | Select-String 'backend stopped cleanly')) {
@@ -262,24 +273,20 @@ function Run-Upgrade {
     Record 'PASS baseline displayed synthetic account qa-usage-a (401)'
     Open-CodePreferences
     if ((Prefix-Value) -eq 'qa-r1-upgrade/' -or (Detailed-TranscriptSelected)) { throw 'Expected the fresh defaults before setting preferences' }
-    $edit = Prefix-Input
-    $edit.SetFocus()
-    [Windows.Forms.SendKeys]::SendWait('^a')
-    [Windows.Forms.SendKeys]::SendWait('qa-r1-upgrade/')
-    [Windows.Forms.SendKeys]::SendWait('{TAB}')
+    Edit-Prefix
     Press '^(详细|Detailed|Verbose)$'
     Start-Sleep 3
     Press '^(Close settings|关闭设置)$'
     Open-CodePreferences
     Assert-Preferences 'before'
-    $profile = Get-Item -LiteralPath $env:FLUXGATE_STUDIO_USER_DATA
+    $profileDirectory = Get-Item -LiteralPath $env:FLUXGATE_STUDIO_USER_DATA
     Close-AppNormally
     if (!(Test-Path -LiteralPath $app)) { throw 'The r1 executable disappeared before the upgrade' }
     $candidateHash = Install-Packaged 'candidate' $UpgradeInstaller
     if ($officialHash -eq $candidateHash) { throw 'The installed app.asar still matches r1' }
     Record 'PASS candidate replaced the installed application payload at the same path'
     $currentProfile = Get-Item -LiteralPath $env:FLUXGATE_STUDIO_USER_DATA
-    if ($currentProfile.FullName -ne $profile.FullName -or $currentProfile.CreationTimeUtc -ne $profile.CreationTimeUtc -or
+    if ($currentProfile.FullName -ne $profileDirectory.FullName -or $currentProfile.CreationTimeUtc -ne $profileDirectory.CreationTimeUtc -or
         [Security.Principal.WindowsIdentity]::GetCurrent().User.Value -ne $principal -or $env:COMPUTERNAME -ne $runner) {
         throw 'Runner, Windows user, or profile changed during upgrade'
     }
