@@ -1,0 +1,82 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The Electron binary is only needed for smoke:electron / packaging (Windows, manual).
+  ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+  npm_config_audit: "false"
+  npm_config_fund: "false"
+
+jobs:
+  check:
+    name: check (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows is the shipping platform; Ubuntu is the fast full gate (incl. backend smoke).
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: typecheck (tsc + free-identifier scan)
+        run: npm run typecheck
+      - name: build
+        run: npm run build
+      - name: test
+        run: npm test
+      - name: desktop API contract (agent side)
+        run: node tools/contract/check-desktop-contract.mjs
+      - name: rebrand residue
+        run: node tools/rebrand.mjs --check
+      - name: "@ts-nocheck ratchet"
+        run: node tools/check-nocheck-ratchet.mjs
+      - name: backend smoke
+        if: runner.os == 'Linux'
+        run: npm run smoke:backend
+
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks (full history)
+        env:
+          GITLEAKS_VERSION: 8.30.1
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --no-banner --redact -c .gitleaks.toml .
+
+  audit:
+    # Report-only until the known backlog (drizzle-orm, zod, sharp, uuid) is fixed.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: npm audit (production deps)
+        run: |
+          npm audit --omit=dev --package-lock-only || true
+          npm audit --omit=dev --package-lock-only --audit-level=critical

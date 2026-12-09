@@ -1,0 +1,19 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # One PR per week for non-breaking bumps; majors come one by one.
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Electron major upgrades change the native ABI (better-sqlite3) and need a manual smoke run.
+      - dependency-name: electron
+        update-types: [version-update:semver-major]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
