@@ -143,6 +143,9 @@ function Open-WorkbenchUsage {
     Save-UI 'coding-mode'
     try { Press '^(Account & settings|Settings|Open settings|设置|打开设置|Preferences|偏好设置)$|qa-usage-[abc]' 8 }
     catch { Press '^(Account|账号|账户)$' 5 }
+    Save-UI 'coding-account-menu'
+    Press '^(Settings|设置)( Ctrl\+,)?$'
+    Save-UI 'coding-settings'
     Press '^(Usage|使用情况)$'
     Expect 'View token usage|查看 Token 使用量'
     Expect '账号用量加载失败|Account usage could not be loaded|平台用量|Platform usage|暂无平台余额与用量数据|No platform balance'
