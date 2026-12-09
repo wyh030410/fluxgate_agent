@@ -94,6 +94,11 @@ class Proxy(http.server.BaseHTTPRequestHandler):
             if parsed.path.startswith("/api/"):
                 print(self.command, parsed.path, response.status, response.getheader("Cache-Control"),
                       "bearer-present" if self.headers.get("Authorization") else "anonymous", flush=True)
+            if parsed.path.startswith("/api/v1/desktop/usage/") and response.status == 200:
+                query = dict(urllib.parse.parse_qsl(parsed.query))
+                usage_query = {key: value for key, value in query.items()
+                               if key in {"range", "page", "page_size", "client_kind"}}
+                print("Usage query", parsed.path, json.dumps(usage_query, sort_keys=True), flush=True)
             if parsed.path == "/api/v1/desktop/me" and response.status == 200:
                 print("Desktop session account:", json.loads(raw)["data"]["user"]["id"], flush=True)
             if parsed.path == "/api/v1/desktop/workbench/keys" and response.status == 200:

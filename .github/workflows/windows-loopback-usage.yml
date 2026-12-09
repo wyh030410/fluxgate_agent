@@ -25,7 +25,7 @@ jobs:
         with:
           name: fluxgate-win-installer
           path: candidate
-          run-id: "48372012809"
+          run-id: "48387473137"
           github-token: ${{ github.token }}
       - name: Start and keep the isolated SQLite gateway alive for the packaged UI probes
         timeout-minutes: 15
@@ -93,8 +93,9 @@ jobs:
           }
           if ($fixture.HasExited -or $gateway.HasExited) { throw 'Gateway or consent relay exited before the candidate probe' }
           Invoke-RestMethod 'http://127.0.0.1:17634/api/status' -TimeoutSec 3 | Out-Null
-          Write-Host 'Candidate v0.6.3 packaged UI'
-          & "$qa/ui.ps1" -Label r1 -Installer $candidate -Workbench
+          if ($candidateExpected -eq $env:OFFICIAL_SHA) { throw 'Fix artifact matches the unpatched r1' }
+          Write-Host 'Fix candidate packaged UI'
+          & "$qa/ui.ps1" -Label fixed -Installer $candidate -Workbench -WorkbenchExpected ready
       - uses: actions/upload-artifact@v4
         if: always()
         with:

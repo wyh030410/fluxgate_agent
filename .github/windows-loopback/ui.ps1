@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Label, [Parameter(Mandatory)][string]$Installer, [switch]$RestartOnly, [switch]$Workbench)
+param([Parameter(Mandatory)][string]$Label, [Parameter(Mandatory)][string]$Installer, [switch]$RestartOnly, [switch]$Workbench, [ValidateSet("error","ready")][string]$WorkbenchExpected = "error")
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
 Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public static class QaMouse { [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, int data, System.UIntPtr extra); }'
@@ -148,8 +148,18 @@ function Open-WorkbenchUsage {
     Save-UI 'coding-settings'
     Press '^(Usage|使用情况)$'
     Expect 'View token usage|查看 Token 使用量'
-    Expect '账号用量加载失败|Account usage could not be loaded|平台用量|Platform usage|暂无平台余额与用量数据|No platform balance'
-    Save-UI "workbench-usage-$((Get-Content $env:QA_ACCOUNT).Trim())"
+    $accountId = (Get-Content $env:QA_ACCOUNT).Trim()
+    Expect '当前接入|Current connection|接入方式|Connection'
+    if ($WorkbenchExpected -eq 'error') {
+        Expect '账号用量加载失败|Account usage could not be loaded'
+    } else {
+        $balance = @{ '401' = '10'; '402' = '20'; '403' = '0' }[$accountId]
+        Expect "(?m)ControlType.Text USD $balance\s*$"
+        if ((Tree) -match '账号用量加载失败|Account usage could not be loaded') { throw 'Workbench reports a usage error' }
+        $otherBalances = (@('10', '20', '0') | Where-Object { $_ -ne $balance }) -join '|'
+        if ((Tree) -match "(?m)ControlType.Text USD ($otherBalances)\s*$") { throw 'Another account balance is visible' }
+    }
+    Save-UI "workbench-usage-$accountId"
 }
 function Login-QA {
     try { Press '^Log in$' 8 }
