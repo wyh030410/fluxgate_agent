@@ -1,8 +1,22 @@
 import { createServer } from "node:http";
+import { desktopUser, studioCatalog, tokenPayload } from "./fixtures.mjs";
+
+export { desktopUser, studioCatalog, tokenPayload };
 
 // Fluxgate Agent is Claude-only: the gateway only issues desktop keys for "studio_claude".
 // Requests for the removed kinds ("studio", "studio_openai") are recorded and rejected.
 export const SUPPORTED_CLIENT_KINDS = ["studio_claude"];
+
+// Wire format of fluxgate-server (new-api common.ApiSuccess / middleware.WriteDesktopError), see
+// contracts/desktop-api.json:
+//   success  200 {"success":true,"message":"","data":{...}}
+//   error    4xx/5xx {"success":false,"reason":"<CODE>","message":"...", "error":"<oauth code>"?}
+export function successEnvelope(data) {
+  return { success: true, message: "", data };
+}
+export function errorEnvelope({ reason, message, error } = {}) {
+  return { success: false, reason: reason || "DESKTOP_INTERNAL_ERROR", message: message || String(reason || "error").toLowerCase(), ...(error ? { error } : {}) };
+}
 
 export async function startMockGateway({ ensureResponses = {} } = {}) {
   const requests = [];
@@ -14,14 +28,13 @@ export async function startMockGateway({ ensureResponses = {} } = {}) {
     const parsedBody = body ? JSON.parse(body) : {};
     const url = new URL(req.url, "http://gateway.invalid");
     requests.push({ method: req.method, path: url.pathname, body: parsedBody });
-    const send = (value, status = 200, headers = {}) => {
-      res.writeHead(status, { "content-type": "application/json", ...headers });
-      res.end(JSON.stringify({ data: value }));
-    };
-    const sendRaw = (value, status = 200, headers = {}) => {
-      res.writeHead(status, { "content-type": "application/json", ...headers });
+    const write = (value, status, headers) => {
+      res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", ...headers });
       res.end(JSON.stringify(value));
     };
+    // Status >= 400 always uses the server's error envelope, like WriteDesktopError.
+    const send = (value, status = 200, headers = {}) => write(status >= 400 ? errorEnvelope(value) : successEnvelope(value), status, headers);
+    const fail = (status, reason, message, error) => write(errorEnvelope({ reason, message, error }), status, {});
 
     if (url.pathname === "/api/v1/desktop/token") {
       if (parsedBody.grant_type === "authorization_code") {
@@ -31,33 +44,22 @@ export async function startMockGateway({ ensureResponses = {} } = {}) {
         refreshes += 1;
         return send(tokenPayload(`access-r${refreshes}`, `refresh-r${refreshes}`));
       }
+      return fail(400, "DESKTOP_GRANT_UNSUPPORTED", "grant_type is not supported", "unsupported_grant_type");
     }
-    if (url.pathname === "/api/v1/desktop/me") return send({ user: user() });
+    if (url.pathname === "/api/v1/desktop/me") return send({ user: desktopUser() });
     if (url.pathname === "/api/v1/desktop/keys/ensure") {
       const kind = parsedBody.client_kind;
       const call = (ensureCalls.get(kind) || 0) + 1;
       ensureCalls.set(kind, call);
-      if (!SUPPORTED_CLIENT_KINDS.includes(kind)) return sendRaw({ reason: "CLIENT_KIND_UNSUPPORTED" }, 400);
+      if (!SUPPORTED_CLIENT_KINDS.includes(kind)) return fail(400, "DESKTOP_CLIENT_KIND_UNSUPPORTED", "only client_kind studio_claude is offered");
       const next = ensureResponses[kind]?.shift();
-      if (next) return next.raw ? sendRaw(next.body ?? { reason: next.reason }, next.status, next.headers) : send(next.body ?? { reason: next.reason }, next.status, next.headers);
-      return send({ key: `key-${kind}-${call}`, key_id: `id-${kind}-${call}` });
+      // `raw` is kept for older callers; error statuses get the error envelope either way.
+      if (next) return send(next.body ?? { reason: next.reason }, next.status, next.headers);
+      return send({ key: `key-${kind}-${call}`, key_id: `id-${kind}-${call}`, client_kind: kind });
     }
-    if (url.pathname === "/api/v1/desktop/studio/catalog") {
-      return send({
-        // The catalog still advertises media and OpenAI entries (as an older gateway would) so the
-        // test can assert the desktop ignores them and only provisions the Claude entry.
-        version: "1", enabled: true, platform_text_enabled: true,
-        gateway_base_url: `http://${req.headers.host}`,
-        image: [{ id: "image-a", label: "Image A" }],
-        video: [{ id: "video-a", label: "Video A" }],
-        platform_text: [
-          { id: "claude-a", protocol: "anthropic", client_kind: "studio_claude", model: "claude-a" },
-          { id: "openai-a", protocol: "openai", client_kind: "studio_openai", model: "openai-a" }
-        ]
-      });
-    }
+    if (url.pathname === "/api/v1/desktop/studio/catalog") return send(studioCatalog(`http://${req.headers.host}`));
     if (url.pathname === "/api/v1/desktop/revoke") return send({ ok: true });
-    return send({ error: "not_found" }, 404);
+    return fail(404, "NOT_FOUND", "not found");
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   return {
@@ -70,9 +72,4 @@ export async function startMockGateway({ ensureResponses = {} } = {}) {
       return new Promise((resolve) => server.close(resolve));
     }
   };
-}
-
-function user() { return { id: "u1", username: "Ada", email: "a***@example.test" }; }
-function tokenPayload(access_token, refresh_token) {
-  return { access_token, refresh_token, access_expires_at: new Date(Date.now() + 3_600_000).toISOString(), session_expires_at: new Date(Date.now() + 86_400_000).toISOString(), user: user() };
 }
