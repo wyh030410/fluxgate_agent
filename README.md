@@ -23,3 +23,6 @@ without the Electron binary, `ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci` is enough 
 
 CI (`.github/workflows/ci.yml`) runs all of these on Ubuntu and Windows, plus gitleaks over the full
 history and a report-only `npm audit`. See `docs/TESTING.md` for the test layers.
+
+Releasing, verifying and rolling back (agent installer and gateway image): see
+[`docs/RELEASE.md`](docs/RELEASE.md), with the log template in [`docs/release-log.md`](docs/release-log.md).
