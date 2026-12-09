@@ -19,7 +19,7 @@
     "check:contract": "node tools/contract/check-desktop-contract.mjs"
   },
   "devDependencies": {
-    "@types/node": "^22.10.0",
+    "@types/node": "^26.6.11",
     "acorn": "^8.14.1",
     "acorn-walk": "^8.3.4",
     "esbuild": "^0.25.0",
