@@ -26,7 +26,7 @@ import { FRONTEND_INTEGRITY_CACHE_FILE, checkFrontendIntegrity } from "./workben
 import { startHostEventStream } from "./workbench/host-events";
 import { createKeepAwakeFetcher, registerKeepAwake } from "./workbench/keep-awake";
 import { refuseDebugLaunch } from "./workbench/launch-guard";
-import { createLaunchRecovery, createLaunchWatchdog, watchRenderer } from "./workbench/launch-recovery";
+import { createLaunchRecovery, createLaunchWatchdog, launchDeadlineMs, watchRenderer } from "./workbench/launch-recovery";
 import { NOTIFY_EVENT_KINDS, createNotifyHost, parseNotificationPrefs } from "./workbench/notify-host";
 import { registerOpenIn } from "./workbench/open-in";
 import { createPreviewAutomationHost, previewPaneFromBrowser, registerPreviewElementPicker } from "./workbench/preview-automation";
@@ -240,7 +240,10 @@ import_electron2.ipcMain.on("studio:workbench:desktop-prefs-changed", (event) =>
   void syncDesktopPrefs();
 });
 var exitCoordinator = createExitCoordinator({ getBackend: () => backend, log: (m) => startupLog.write(m) });
+var launchTranslated = import_electron2.app.runningUnderARM64Translation === true;
+var launchDeadline = launchDeadlineMs({ platform: process.platform, translated: launchTranslated });
 var launchWatchdog = createLaunchWatchdog({
+  deadlineMs: launchDeadline,
   onProblem: (problem, detail) => showRecovery(problem, detail),
   // unref: the deadline never keeps a process alive by itself (the app's lifetime is Electron's)
   setTimer: (fn, ms) => {
@@ -249,11 +252,13 @@ var launchWatchdog = createLaunchWatchdog({
     return t;
   }
 });
+if (launchTranslated) startupLog.write(`launch: running under ARM64 translation (Rosetta); startup deadline ${Math.round(launchDeadline / 1e3)} s`);
 var launchRecovery = createLaunchRecovery({
   getWebContents: () => mainWindow2 && !mainWindow2.isDestroyed() ? mainWindow2.webContents : null,
   showWindow: showMainWindow,
   startupLogFile: startupLog.file,
   locale: uiLocale,
+  deadlineMs: launchDeadline,
   retry: (problem) => retryLaunch(problem),
   // S-56: select the log file in Explorer (never openPath on a folder)
   showItemInFolder: (file) => import_electron2.shell.showItemInFolder(file),

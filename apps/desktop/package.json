@@ -9,6 +9,7 @@
   "main": "dist/main.js",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "test": "node --test \"test/*.test.mjs\"",
     "start": "electron ."
   },
   "devDependencies": {

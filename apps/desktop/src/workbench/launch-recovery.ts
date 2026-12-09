@@ -5,6 +5,15 @@ import { state } from "../updater";
 import * as import_node_child_process6 from "node:child_process";
 import * as import_node_path15 from "node:path";
 var STARTUP_DEADLINE_MS = 3e4;
+// The Intel (x64) build on Apple Silicon runs under Rosetta 2: the backend, the renderer and the
+// SPA's JavaScript are all translated, and the first launch of a new binary also pays for the
+// ahead-of-time translation. Measured on an M-series Mac: the watchdog window took ~24 s warm and
+// did not finish within 30 s cold (arm64 native: ~2 s), so translated processes get a longer budget.
+var TRANSLATED_DEADLINE_FACTOR = 4;
+function launchDeadlineMs(o = {}) {
+  const platform = o.platform ?? process.platform;
+  return platform === "darwin" && o.translated === true ? STARTUP_DEADLINE_MS * TRANSLATED_DEADLINE_FACTOR : STARTUP_DEADLINE_MS;
+}
 var RENDER_POLL_MS = 500;
 var RECOVERY_SCHEME = "fluxgate-recovery:";
 function createLaunchWatchdog(o) {
@@ -143,12 +152,12 @@ var RECOVERY_TEXT = {
   zh: {
     title: "Fluxgate \u6CA1\u80FD\u6B63\u5E38\u6253\u5F00",
     problems: {
-      backend_timeout: "\u540E\u53F0\u670D\u52A1\u5728 30 \u79D2\u5185\u6CA1\u6709\u5C31\u7EEA\u3002",
+      backend_timeout: "\u540E\u53F0\u670D\u52A1\u5728 {seconds} \u79D2\u5185\u6CA1\u6709\u5C31\u7EEA\u3002",
       backend_exited: "\u540E\u53F0\u670D\u52A1\u542F\u52A8\u65F6\u610F\u5916\u9000\u51FA\u3002",
       resources_missing: "\u5B89\u88C5\u6587\u4EF6\u4E0D\u5B8C\u6574\uFF08\u754C\u9762\u6216\u540E\u53F0\u8D44\u6E90\u7F3A\u5931\uFF09\u3002\u91CD\u8BD5\u65E0\u6548\u65F6\u8BF7\u91CD\u65B0\u8FD0\u884C\u5B89\u88C5\u5305\u4FEE\u590D\uFF0C\u9879\u76EE\u6570\u636E\u4E0D\u4F1A\u4E22\u5931\u3002",
       resources_tampered: "\u5B89\u88C5\u6587\u4EF6\u5DF2\u635F\u574F\uFF0C\u8BF7\u91CD\u65B0\u5B89\u88C5 Fluxgate Agent\u3002\u9879\u76EE\u6570\u636E\u4E0D\u4F1A\u4E22\u5931\u3002",
       page_load_failed: "\u754C\u9762\u52A0\u8F7D\u5931\u8D25\u3002",
-      page_stuck: "\u754C\u9762\u5728 30 \u79D2\u5185\u6CA1\u6709\u663E\u793A\u51FA\u6765\uFF08\u53EF\u80FD\u662F\u754C\u9762\u6587\u4EF6\u7F3A\u5931\u6216\u635F\u574F\uFF09\u3002",
+      page_stuck: "\u754C\u9762\u5728 {seconds} \u79D2\u5185\u6CA1\u6709\u663E\u793A\u51FA\u6765\uFF08\u53EF\u80FD\u662F\u754C\u9762\u6587\u4EF6\u7F3A\u5931\u6216\u635F\u574F\uFF09\u3002",
       renderer_gone: "\u754C\u9762\u8FDB\u7A0B\u610F\u5916\u9000\u51FA\u3002"
     },
     detail: "\u6280\u672F\u4FE1\u606F\uFF1A{detail}",
@@ -162,12 +171,12 @@ var RECOVERY_TEXT = {
   en: {
     title: "Fluxgate did not open properly",
     problems: {
-      backend_timeout: "The background service was not ready within 30 seconds.",
+      backend_timeout: "The background service was not ready within {seconds} seconds.",
       backend_exited: "The background service exited while starting.",
       resources_missing: "The installation is incomplete (interface or service files are missing). If Retry does not help, run the installer again to repair it; your project data stays.",
       resources_tampered: "The installation files have been modified. Please reinstall Fluxgate Agent. Your project data will not be lost.",
       page_load_failed: "The interface failed to load.",
-      page_stuck: "The interface did not appear within 30 seconds (its files may be missing or damaged).",
+      page_stuck: "The interface did not appear within {seconds} seconds (its files may be missing or damaged).",
       renderer_gone: "The interface process exited unexpectedly."
     },
     detail: "Technical details: {detail}",
@@ -215,7 +224,7 @@ function recoveryPageHtml(o) {
 </style>
 <main role="alert" data-problem="${esc(o.problem)}">
   <h1>${esc(t.title)}</h1>
-  <p>${esc(t.problems[o.problem])}</p>
+  <p>${esc(fill3(t.problems[o.problem], { seconds: String(Math.round((o.deadlineMs ?? STARTUP_DEADLINE_MS) / 1e3)) }))}</p>
   ${detail ? `<p class="muted">${esc(fill3(t.detail, { detail }))}</p>` : ""}
   <p class="muted">${esc(fill3(t.log, { log: o.logFile }))}</p>
   ${win ? `<p class="muted">${esc(t.crash)}</p>` : ""}
@@ -294,7 +303,7 @@ function createLaunchRecovery(ctx) {
         detach = () => wc.removeListener("will-navigate", onNav);
       }
       ctx.showWindow();
-      const html = recoveryPageHtml({ problem, detail, logFile: ctx.startupLogFile, locale: ctx.locale(), platform: ctx.platform });
+      const html = recoveryPageHtml({ problem, detail, logFile: ctx.startupLogFile, locale: ctx.locale(), platform: ctx.platform, deadlineMs: ctx.deadlineMs });
       try {
         await wc.loadURL(recoveryPageUrl(html));
       } catch (e) {
@@ -309,4 +318,4 @@ function createLaunchRecovery(ctx) {
   };
 }
 
-export { RECOVERY_SCHEME, RECOVERY_TEXT, RENDER_POLL_MS, RENDER_PROBE_SCRIPT, STARTUP_DEADLINE_MS, createLaunchRecovery, createLaunchWatchdog, esc, fill3, isRendered, openEventViewer, parseRecoveryAction, recoveryPageHtml, recoveryPageUrl, watchRenderer };
+export { RECOVERY_SCHEME, RECOVERY_TEXT, RENDER_POLL_MS, RENDER_PROBE_SCRIPT, STARTUP_DEADLINE_MS, TRANSLATED_DEADLINE_FACTOR, createLaunchRecovery, createLaunchWatchdog, launchDeadlineMs, esc, fill3, isRendered, openEventViewer, parseRecoveryAction, recoveryPageHtml, recoveryPageUrl, watchRenderer };

@@ -1,5 +1,6 @@
 node_modules/
 apps/backend/test/.generated/
+apps/desktop/test/.generated/
 .npm-cache/
 dist/
 build/
