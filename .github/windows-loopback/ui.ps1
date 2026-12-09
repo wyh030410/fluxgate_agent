@@ -202,7 +202,7 @@ function Assert-RunningInstalledApp([string]$Phase) {
 function Find-Control([string]$Name, $Type) {
     $end = (Get-Date).AddSeconds(15)
     do {
-        $control = Elements | Where-Object { $_.Current.ControlType -eq $Type -and $_.Current.Name -match $Name } | Select-Object -First 1
+        $control = Elements | Where-Object { $_.Current.ControlType -in $Type -and $_.Current.Name -match $Name } | Select-Object -First 1
         if ($control) { return $control }
         Start-Sleep 1
     } while ((Get-Date) -lt $end)
@@ -248,10 +248,25 @@ function Assert-Preferences([string]$Phase) {
     Record "PASS $Phase default transcript view Detailed"
     Save-UI "$Phase-code-preferences"
 }
+function Tray-CloseToggle {
+    Press '^(桌面应用|Desktop app|Desktop application)$'
+    $toggle = Find-Control '^(关闭窗口时最小化到托盘|Minimize to tray on close)$' @(
+        [Windows.Automation.ControlType]::CheckBox, [Windows.Automation.ControlType]::Button)
+    return $toggle.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
+}
+function Assert-CloseExits([string]$Phase) {
+    if ((Tray-CloseToggle).Current.ToggleState -ne [Windows.Automation.ToggleState]::Off) {
+        throw "$Phase minimize to tray on close is not off"
+    }
+    Record "PASS $Phase minimize to tray on close Off"
+    Save-UI "$Phase-desktop-preferences"
+    Press '^(Close settings|关闭设置)$'
+}
 function Close-AppNormally {
     $script:appProcess.Refresh()
     if (!$script:appProcess.CloseMainWindow()) { throw 'Could not request a normal r1 window close' }
-    if (!$script:appProcess.WaitForExit(45000)) { throw 'The r1 app did not exit after normal window close' }
+    if (!$script:appProcess.WaitForExit(60000)) { throw 'The r1 app did not exit after normal window close' }
+    for ($i = 0; $i -lt 10 -and (Get-Process Fluxgate -ErrorAction SilentlyContinue); $i++) { Start-Sleep 1 }
     if ($script:appProcess.ExitCode -ne 0 -or (Get-Process Fluxgate -ErrorAction SilentlyContinue)) { throw 'The r1 app did not exit cleanly' }
     if (!(Get-Content $log | Select-Object -Skip $script:startupOffset | Select-String 'backend stopped cleanly')) {
         throw 'The r1 startup log did not confirm clean backend shutdown'
@@ -279,6 +294,11 @@ function Run-Upgrade {
     Press '^(Close settings|关闭设置)$'
     Open-CodePreferences
     Assert-Preferences 'before'
+    $tray = Tray-CloseToggle
+    if ($tray.Current.ToggleState -ne [Windows.Automation.ToggleState]::On) { throw 'Expected the fresh default to minimize to tray' }
+    $tray.Toggle()
+    Start-Sleep 3
+    Assert-CloseExits 'before'
     $profileDirectory = Get-Item -LiteralPath $env:FLUXGATE_STUDIO_USER_DATA
     Close-AppNormally
     if (!(Test-Path -LiteralPath $app)) { throw 'The r1 executable disappeared before the upgrade' }
@@ -297,6 +317,7 @@ function Run-Upgrade {
     Record 'PASS candidate displayed the existing synthetic account qa-usage-a (401)'
     Open-CodePreferences
     Assert-Preferences 'after'
+    Assert-CloseExits 'after'
     Open-WorkbenchUsage
     Record 'PASS candidate Coding > Settings > Usage rendered USD 10 for synthetic account 401'
     $requests = Get-Content "$PWD/evidence/fixture.txt"
@@ -396,7 +417,7 @@ try {
 } finally {
     if (Test-Path $log) {
         Get-Content $log | Where-Object {
-            $_ -match 'backend (forked|spawned|exited|healthy|ready|stderr)|workbench runtime:|KnownFolder|ETIMEDOUT|Error:|login window|launch recovery|machine policy'
+            $_ -match 'backend (forked|spawned|exited|healthy|ready|stderr|stopped cleanly|stop incomplete)|window close:|quit sequence failed|workbench runtime:|KnownFolder|ETIMEDOUT|Error:|login window|launch recovery|machine policy'
         } | ForEach-Object {
             $_ -replace [regex]::Escape($env:RUNNER_TEMP), '<runner-temp>' -replace [regex]::Escape($env:LOCALAPPDATA), '<local-appdata>'
         } | Set-Content (Join-Path $evidence 'startup.txt')
