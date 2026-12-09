@@ -10,6 +10,10 @@ permissions:
   actions: read
 jobs:
   usage:
+    strategy:
+      fail-fast: false
+      matrix:
+        account: ["401", "402", "403"]
     runs-on: windows-latest
     timeout-minutes: 24
     defaults:
@@ -28,7 +32,7 @@ jobs:
           run-id: "48387473137"
           github-token: ${{ github.token }}
       - name: Start and keep the isolated SQLite gateway alive for the packaged UI probes
-        timeout-minutes: 15
+        timeout-minutes: 7
         run: |
           New-Item evidence -ItemType Directory | Out-Null
           $qa = Join-Path $pwd '.github/windows-loopback'
@@ -95,10 +99,10 @@ jobs:
           Invoke-RestMethod 'http://127.0.0.1:17634/api/status' -TimeoutSec 3 | Out-Null
           if ($candidateExpected -eq $env:OFFICIAL_SHA) { throw 'Fix artifact matches the unpatched r1' }
           Write-Host 'Fix candidate packaged UI'
-          & "$qa/ui.ps1" -Label fixed -Installer $candidate -Workbench -WorkbenchExpected ready
+          & "$qa/ui.ps1" -Label fixed -Installer $candidate -Workbench -WorkbenchExpected ready -OnlyAccount ${{ matrix.account }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: windows-loopback-usage-evidence
+          name: windows-loopback-usage-evidence-${{ matrix.account }}
           path: evidence/
           retention-days: 7

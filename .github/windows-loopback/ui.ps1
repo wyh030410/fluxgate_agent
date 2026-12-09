@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Label, [Parameter(Mandatory)][string]$Installer, [switch]$RestartOnly, [switch]$Workbench, [ValidateSet("error","ready")][string]$WorkbenchExpected = "error")
+param([Parameter(Mandatory)][string]$Label, [Parameter(Mandatory)][string]$Installer, [switch]$RestartOnly, [switch]$Workbench, [ValidateSet("error","ready")][string]$WorkbenchExpected = "error", [ValidateSet("401","402","403")][string]$OnlyAccount)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
 Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public static class QaMouse { [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, int data, System.UIntPtr extra); }'
@@ -176,6 +176,32 @@ try {
     if ($installResult.ExitCode -ne 0) { throw "Installer exit $($installResult.ExitCode)" }
     & node -e "const b=require('fs').readFileSync(process.argv[1]);const j=JSON.parse(b.subarray(16,16+b.readUInt32LE(12)));const f=j.files['package.json'];const base=8+b.readUInt32LE(4)+Number(f.offset);console.log('Installed package version',JSON.parse(b.subarray(base,base+f.size)).version)" (Join-Path (Split-Path $app) 'resources/app.asar')
     if ($LASTEXITCODE) { throw 'Could not read installed package version' }
+    if ($OnlyAccount) {
+        Set-Content $env:QA_ACCOUNT $OnlyAccount
+        Start-App $OnlyAccount
+        Login-QA
+        switch ($OnlyAccount) {
+            '401' {
+                Press 'Last 7 days|近 7 天'
+                Expect 'Spend trend|消费趋势'
+                Expect 'qa-claude'
+                Expect '24\s*/\s*7'
+                if ((Tree) -match 'qa-private-b') { throw 'B usage visible in A' }
+            }
+            '402' {
+                Expect 'qa-private-b'
+                if ((Tree) -match 'qa-claude|qa-old') { throw 'A usage visible in B' }
+            }
+            '403' {
+                Expect 'No usage logs yet|暂无调用记录'
+                Expect 'No model usage in this period|暂无模型调用记录'
+                if ((Tree) -match 'qa-claude|qa-old|qa-private-b') { throw 'Another account has usage visible in C' }
+            }
+        }
+        Save-UI "creative-usage-$OnlyAccount"
+        'UI assertions passed' | Set-Content (Join-Path $evidence 'result.txt')
+        return
+    }
     Set-Content $env:QA_ACCOUNT '401'
     Start-App 'A'
     Login-QA
