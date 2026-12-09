@@ -99,8 +99,9 @@ function Start-App([string]$Profile = '') {
 function Open-Usage {
     try { Press '^(Usage|用量)$' 3 }
     catch {
-        try { Press '^(Settings|设置|Preferences|偏好设置)$' 5 }
-        catch { Press '(Account|账号|账户|Settings|设置)' 5 }
+        try { Press '^(Account & settings|账户与设置|Settings|Open settings|设置|打开设置|Preferences|偏好设置)$' 5 }
+        catch { Press '^(Account & Usage|账户与用量|Account|账号|账户)$' 5 }
+        try { Press '^(Account & Usage|账户与用量)$' 2 } catch {}
         Press '^(Usage|用量)$'
     }
 }

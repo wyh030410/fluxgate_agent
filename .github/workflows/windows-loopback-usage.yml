@@ -74,6 +74,8 @@ jobs:
           }
           if (!$status.success) { throw 'Candidate health failed' }
           "Windows gateway version $($status.data.version); exchange $($status.data.usd_exchange_rate)" | Tee-Object evidence/gateway.txt
+          & $python "$qa/verify_http.py" $env:SQLITE_PATH | Tee-Object evidence/windows-authenticated-http.txt
+          if ($LASTEXITCODE) { throw 'Candidate authenticated HTTP assertions failed' }
           Set-Content $env:QA_ACCOUNT '401'
           $fixtureArgs = @(('"{0}/fixture.py"' -f $qa), ('"{0}"' -f $env:SQLITE_PATH), ('"{0}"' -f $env:QA_ACCOUNT))
           $fixture = Start-Process $python -ArgumentList $fixtureArgs -PassThru -RedirectStandardOutput "$pwd/evidence/fixture.txt" -RedirectStandardError "$env:RUNNER_TEMP/fixture-err.txt"
