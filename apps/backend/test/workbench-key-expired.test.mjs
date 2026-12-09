@@ -42,12 +42,12 @@ function stubClient(status, body) {
   return { client, calls };
 }
 
-/** Desktop session stub: signed in as user 7; counts anything that would end the session. */
+/** Desktop session stub: signed in as user `id` (7) until `signedIn` is cleared. */
 function stubSession() {
-  const s = { signedIn: true, cleared: 0 };
+  const s = { signedIn: true, id: 7 };
   s.session = {
     accessToken: async () => (s.signedIn ? "desktop-access-token" : null),
-    account: async () => (s.signedIn ? { id: 7, emailMasked: "u***@example.com" } : null)
+    account: async () => (s.signedIn ? { id: s.id, emailMasked: "u***@example.com" } : null)
   };
   return s;
 }
@@ -152,3 +152,120 @@ for (const [label, body] of [
     m.dispose();
   });
 }
+
+// ---- Production recovery path: engine reports AUTH_INVALID -> WorkbenchAuthManager.recovery() ->
+// checkRevocation() -> renew (synthetic gateway answer) -> status() -> buildAuthRecovery().
+
+/** Client routing synthetic gateway answers by endpoint; records the paths it was asked for. */
+function routedClient(routes) {
+  const calls = [];
+  const client = new mod.FluxgateWorkbenchKeyClient({
+    baseUrl: () => "http://127.0.0.1:9",
+    packaged: false,
+    fetch: async (url) => {
+      const p = new URL(String(url)).pathname;
+      calls.push(p);
+      const [status, body] = routes[p] ?? [500, { success: false, reason: "UNEXPECTED" }];
+      return jsonResponse(status, body);
+    }
+  });
+  return { client, calls };
+}
+
+function liveGrant(now = Date.now()) {
+  return { keyId: "42", key: "wk-live", userId: 7, issuedAt: new Date(now - 3600e3).toISOString(), expiresAt: new Date(now + 3600e3).toISOString(), renewAfter: null, models: [], smallModelForNonClaude: null, group: null };
+}
+
+function authManager(keys) {
+  return new mod.WorkbenchAuthManager({ fluxgateKeys: keys, dataRoot: generated, official: { isLoggedIn: async () => false } });
+}
+
+const ISSUE_UNAVAILABLE = [503, { success: false, reason: "DESKTOP_INTERNAL_ERROR", message: "internal error" }];
+
+test("recovery: engine AUTH_INVALID + renew 410 WORKBENCH_KEY_EXPIRED -> expired hint, reconnect, still signed in", async () => {
+  const sess = stubSession();
+  const { client, calls } = routedClient({
+    "/api/v1/desktop/workbench/keys/renew": [410, EXPIRED_BODY],
+    "/api/v1/desktop/workbench/keys": ISSUE_UNAVAILABLE
+  });
+  const keys = manager(client, sess);
+  keys.grant = liveGrant();
+  const closed = [];
+  const auth = authManager(keys);
+  auth.onChannelClosed((e) => closed.push(e.reason));
+
+  const rec = await auth.recovery("acct-1", { mode: "fluxgate", code: "AUTH_INVALID" });
+  await keys.issuing; // status() kicks a background re-issue; let it settle
+
+  assert.ok(calls.includes("/api/v1/desktop/workbench/keys/renew"), `renew was called: ${calls}`);
+  assert.ok(!calls.some((p) => p.endsWith("/desktop/revoke")), "desktop session never revoked");
+  assert.equal(keys.grant, null, "expired key dropped");
+  assert.equal(keys.blocked, null, "expiry does not block the channel");
+  assert.equal(sess.signedIn, true);
+  assert.deepEqual(closed, ["expired"]);
+
+  assert.equal(rec.reason, "workbench_key_expired");
+  assert.equal(rec.hint, "workbench_key_expired");
+  assert.equal(rec.platformDialog, false, "no sign-in dialog for an expired key");
+  assert.equal(rec.actions[0], "fluxgate_reconnect");
+  assert.ok(!rec.actions.includes("fluxgate_sign_in"), `actions: ${rec.actions}`);
+  assert.equal(rec.identity, "u***@example.com");
+  assert.equal(rec.sessionKept, true);
+  auth.dispose();
+});
+
+test("recovery: expiry notice outlasts a failed re-issue back-off and is dropped on account switch", async () => {
+  const sess = stubSession();
+  const routes = { "/api/v1/desktop/workbench/keys/renew": [410, EXPIRED_BODY], "/api/v1/desktop/workbench/keys": ISSUE_UNAVAILABLE };
+  const { client } = routedClient(routes);
+  let t = Date.now();
+  const keys = manager(client, sess, { now: () => t });
+  keys.grant = liveGrant(t);
+  await keys.checkRevocation();
+  assert.equal((await keys.status()).reason, "workbench_key_expired");
+  await keys.issuing;
+  // The failed re-issue shows its own error during the back-off, then the expiry notice again.
+  assert.equal((await keys.status()).reason, "workbench_key_unavailable");
+  t += 31e3;
+  assert.equal((await keys.status()).reason, "workbench_key_expired");
+  await keys.issuing;
+  // Account switch drops the notice.
+  sess.id = 8;
+  t += 31e3;
+  assert.equal((await keys.status()).reason, "workbench_key_pending");
+  await keys.issuing;
+  keys.dispose();
+});
+
+test("recovery: real session loss still asks to sign in (issue 401, or desktop sign-in gone)", async () => {
+  // Key already gone and the gateway rejects the desktop session.
+  const sess = stubSession();
+  const { client } = routedClient({
+    "/api/v1/desktop/workbench/keys/renew": [401, SESSION_BODY],
+    "/api/v1/desktop/workbench/keys": [401, SESSION_BODY]
+  });
+  const keys = manager(client, sess);
+  const auth = authManager(keys);
+  await auth.recovery("acct-1", { mode: "fluxgate", code: "AUTH_INVALID" });
+  await keys.issuing;
+  const rec = await auth.recovery("acct-1", { mode: "fluxgate", code: "AUTH_INVALID" });
+  assert.equal(keys.keyExpired, null);
+  assert.equal(rec.reason, "fluxgate_session_invalid");
+  assert.equal(rec.platformDialog, true);
+  assert.deepEqual(rec.actions, ["fluxgate_sign_in", "diagnose", "switch_mode"]);
+
+  // Desktop sign-in ended (session cleared) after a key expiry: sign-in wins over the expiry notice.
+  const sess2 = stubSession();
+  const { client: c2 } = routedClient({ "/api/v1/desktop/workbench/keys/renew": [410, EXPIRED_BODY], "/api/v1/desktop/workbench/keys": ISSUE_UNAVAILABLE });
+  const keys2 = manager(c2, sess2);
+  keys2.grant = liveGrant();
+  await keys2.checkRevocation();
+  sess2.signedIn = false;
+  const auth2 = authManager(keys2);
+  const rec2 = await auth2.recovery("acct-1", { mode: "fluxgate", code: "AUTH_INVALID" });
+  assert.equal(rec2.reason, "not_signed_in");
+  assert.equal(rec2.platformDialog, true);
+  assert.equal(keys2.keyExpired, null, "notice dropped with the sign-in");
+  auth.dispose();
+  auth2.dispose();
+});
