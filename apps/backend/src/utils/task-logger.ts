@@ -1,5 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { redactFreeText, redactUrl, redactUrlsInText, toSingleLine } from "./redact-text";
 function colorFor(level) {
   return level === "SUCCESS" ? C.green : level === "WARN" ? C.yellow : level === "ERROR" ? C.red : C.cyan;
 }
@@ -119,35 +120,24 @@ function redactStringForLog(text9, opts, depth, ancestors, key) {
   let safe2 = redactSecretsInText(text9);
   return opts.truncate ? truncateString(safe2, isBulkDataKey(key) || text9.startsWith("data:image/") ? 48 : 120) : safe2;
 }
+// Same free-text redaction as error summaries (utils/redact-text.ts): URLs, Bearer/Basic, sk-
+// keys and secret key/value assignments anywhere in the text (line start, JSON after a prefix).
 function redactSecretsInText(text9) {
-  return redactUrlsInText(text9).replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]+/gi, "$1***").replace(/\b(sk|rk|pk)-[A-Za-z0-9_-]{8,}/g, "$1-***");
+  return redactFreeText(text9);
 }
 function redactSensitive(value) {
   return walkRedact(value, { keepFingerprints: !0, truncate: !1 });
 }
-var URL_IN_TEXT_RE = /\b(?:https?|wss?):\/\/[^\s"'<>]+/gi;
-function redactUrlsInText(text9) {
-  if (text9.startsWith("data:")) return redactUrl(text9);
-  return text9.includes("://") ? text9.replace(URL_IN_TEXT_RE, (u) => redactUrl(u)) : text9;
+// One log call = one log line: line terminators inside values are shown as " | ".
+function oneLine(value) {
+  return typeof value == "string" ? toSingleLine(value, "join") : value;
 }
 function formatMeta(meta3) {
   if (!meta3) return "";
   let safe2 = redactSensitive(meta3);
-  if (safe2 === null || typeof safe2 != "object") return ` | ${safeValue(safe2)}`;
-  let entries = Object.entries(safe2).filter(([, value]) => value !== void 0).map(([key, value]) => `${key}=${safeValue(value)}`);
+  if (safe2 === null || typeof safe2 != "object") return ` | ${oneLine(safeValue(safe2))}`;
+  let entries = Object.entries(safe2).filter(([, value]) => value !== void 0).map(([key, value]) => `${toSingleLine(String(key), "join")}=${oneLine(safeValue(value))}`);
   return entries.length ? ` | ${entries.join(" ")}` : "";
-}
-var SENSITIVE_QUERY_KEY_RE = /key|token|sign|sig$|credential|secret|password|auth|session|policy/i;
-function redactUrl(rawUrl) {
-  if (rawUrl.startsWith("data:")) return `${rawUrl.slice(0, rawUrl.indexOf(",") + 1)}<omitted>`;
-  try {
-    let url2 = new URL(rawUrl), changed = !1;
-    for (let key of [...new Set(url2.searchParams.keys())])
-      SENSITIVE_QUERY_KEY_RE.test(key) && (url2.searchParams.set(key, "***"), changed = !0);
-    return url2.username && (url2.username = "***", changed = !0), url2.password && (url2.password = "***", changed = !0), changed ? url2.toString() : rawUrl;
-  } catch {
-    return rawUrl.replace(/([?&](?:[^=&#]*(?:key|token|sign|credential|secret|password|auth|session|policy)[^=&#]*|sig)=)[^&#]+/gi, "$1***");
-  }
 }
 function sanitizeValue(value) {
   return walkRedact(value, { keepFingerprints: !1, truncate: !0 });
@@ -162,7 +152,7 @@ function logTask(scope, action, meta3, level = "INFO") {
   } catch {
     meta4 = " | [meta unprintable]";
   }
-  console.log(`${C.dim}${timeText()}${C.reset} ${color}[${scope}]${C.reset} ${action}${meta4}`);
+  console.log(`${C.dim}${timeText()}${C.reset} ${color}[${scope}]${C.reset} ${oneLine(redactFreeText(String(action)))}${meta4}`);
 }
 function logTaskStart(scope, action, meta3) {
   logTask(scope, `START ${action}`, meta3, "INFO");

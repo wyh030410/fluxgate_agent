@@ -24,6 +24,15 @@ Fluxgate Agent offers **only Claude**. The single client kind is `studio_claude`
 
 Key ensure retries one 429 according to `Retry-After`; retains a cached key for 5xx; removes a cached key on `409 DESKTOP_KEY_UNAVAILABLE`; and logout calls `POST /api/v1/desktop/revoke`, clears encrypted settings, and disables all platform rows.
 
+Concurrency rules (client-side only; no wire change):
+- Every login, handoff and logout bumps an auth epoch. Login/handoff/restore pass the epoch they captured to the catalog
+  sync, which does nothing for an ended generation and rechecks the epoch after every await before a key or platform-row
+  write, so a late `/me` from a login that a logout superseded never syncs with the old token or re-enables rows.
+- Refresh is single-flight per epoch: an older generation's flight is never joined and only clears the slot if the slot
+  still holds that same promise.
+- Logout with no live access token while a refresh is in flight waits for that refresh and revokes with the token it was
+  issued (otherwise the stale refresh token would 401 after rotation and the new session would stay live server-side).
+
 ## Related gateway conventions (renamed from the original app)
 
 - Video generation through the platform (`provider = "fluxgate"`): the backend reads the gateway task id from the

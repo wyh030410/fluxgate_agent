@@ -334,3 +334,59 @@ test("lifecycle requests are validated and shutdown budgets are clamped", async 
   assert.equal(m.parseLifecycleRequest({ ...base, type: "shutdown", reason: "quit", budgetMs: 1e9 }).budgetMs, 3e4);
   assert.equal(m.parseLifecycleRequest({ ...base, type: "shutdown", reason: "quit", budgetMs: Number.NaN }).budgetMs, m.BACKEND_SHUTDOWN_BUDGET_MS);
 });
+
+test("free-text redaction is shared by error summaries and task-logger: every leak shape is masked in both", async () => {
+  const m = await load();
+  const shapes = [
+    ["refresh_token at line start", "refresh_token=rt-LINESTART-1 was rejected", /rt-LINESTART-1/],
+    ["refresh_token after a newline (task-logger keeps all lines)", "first line\nrefresh_token: rt-NEWLINE-2", /rt-NEWLINE-2/],
+    ["JSON credentials after a prefix", 'body: {"refresh_token":"rt-JSON-3","access_token":"at-JSON-3","ok":1}', /rt-JSON-3|at-JSON-3/],
+    ["JSON value with spaces and escaped quotes", 'resp {"password":"pw with \\"quote\\" SPACE-4"}', /SPACE-4|quote/],
+    ["JSON escaped inside a string", 'payload "{\\"client_secret\\":\\"cs-ESC-5\\"}"', /cs-ESC-5/],
+    ["single-quoted assignment", "cfg {'api_key': 'ak-SQ-6'}", /ak-SQ-6/],
+    ["Basic credentials", "Authorization: Basic dXNlcjpQQVNTLTc=", /dXNlcjpQQVNTLTc/],
+    ["dashed header name", "x-api-key: XK-DASH-8", /XK-DASH-8/]
+  ];
+  for (const [label, text, leak] of shapes) {
+    const lineStart = text.startsWith("first line") ? text.split("\n")[1] : text;
+    assert.doesNotMatch(m.describeError(new Error(lineStart)), leak, `describeError: ${label}`);
+    assert.doesNotMatch(m.describeError(lineStart), leak, `describeError(string): ${label}`);
+    assert.doesNotMatch(m.formatMeta({ error: text }), leak, `formatMeta: ${label}`);
+    assert.doesNotMatch(JSON.stringify(m.sanitizeValue({ error: text })), leak, `sanitizeValue: ${label}`);
+    assert.equal(m.redactFreeText(text), m.redactFreeText(m.redactFreeText(text)), `idempotent: ${label}`);
+  }
+  // Non-secrets stay readable.
+  const keep = m.describeError(new Error("HTTP 500 maxTokens=4096 key_id=kid-1 status: failed body: {\"error\":\"overloaded\"}"));
+  assert.match(keep, /maxTokens=4096/);
+  assert.match(keep, /key_id=kid-1/);
+  assert.match(keep, /"error":"overloaded"/);
+  assert.match(m.formatMeta({ error: "token: abcd…wxyz" }), /abcd…wxyz/, "pre-masked fingerprints are kept");
+});
+
+test("error summaries and log lines are always single-line (name and message), whatever the line terminator", async () => {
+  const m = await load();
+  for (const sep of ["\n", "\r\n", "\r", "\u2028", "\u2029", "\u0085", "\v", "\f"]) {
+    const e = new Error(`visible${sep}refresh_token=rt-MSG-SECRET`);
+    e.name = `Custom${sep}refresh_token=rt-NAME-SECRET`;
+    const d = m.describeError(e);
+    assert.doesNotMatch(d, /[\r\n\u2028\u2029\u0085\v\f]/, `single line for ${JSON.stringify(sep)}`);
+    assert.doesNotMatch(d, /rt-MSG-SECRET|rt-NAME-SECRET/);
+    assert.match(d, /^Custom: visible/);
+    const meta = m.formatMeta({ error: `a${sep}refresh_token=rt-META-SECRET`, [`k${sep}x`]: 1 });
+    assert.doesNotMatch(meta, /[\r\n\u2028\u2029\u0085\v\f]/, `meta single line for ${JSON.stringify(sep)}`);
+    assert.doesNotMatch(meta, /rt-META-SECRET/);
+  }
+  // A name that is only a secret assignment is masked, not dropped into the log.
+  const onlySecret = Object.assign(new Error("m"), { name: "refresh_token=rt-ONLY" });
+  assert.doesNotMatch(m.describeError(onlySecret), /rt-ONLY/);
+  // Constructor names are cleaned the same way.
+  const ctorLike = { constructor: { name: "Ctor\nrefresh_token=rt-CTOR" } };
+  assert.doesNotMatch(m.describeError(ctorLike), /rt-CTOR|\n/);
+  // logTask action text cannot forge a second line either.
+  const out = [];
+  const orig = console.log;
+  console.log = (...a) => out.push(a.join(" "));
+  try { m.logTaskWarn("Scope", "act\nrefresh_token=rt-ACTION", { error: "x" }); } finally { console.log = orig; }
+  assert.equal(out.length, 1);
+  assert.doesNotMatch(out[0], /\n|rt-ACTION/);
+});

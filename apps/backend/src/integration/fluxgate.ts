@@ -128,13 +128,21 @@ function currentAuthEpoch() {
 }
 // Refresh tokens rotate: two concurrent refreshes with the same token make the second one fail
 // with 401, which would clear the session. Every refresh therefore goes through this single-flight.
+// The flight belongs to one auth epoch: a flight from an older generation is never joined, and its
+// finally only clears the slot while the slot still holds that very promise, so a late old flight
+// cannot clear (and thereby duplicate) a newer generation's refresh.
+// Each flight records the tokens the gateway issued (flight.issued), even when the result is
+// discarded as superseded, so logout's background revoke can target the token that is actually live.
 function refreshAccessTokenShared() {
-  return _refreshPromise || (_refreshPromise = refreshAccessToken().finally(() => {
-    _refreshPromise = null;
-  })), _refreshPromise;
+  if (_refreshPromise && _refreshPromise.epoch === _authEpoch) return _refreshPromise;
+  let flight = { epoch: _authEpoch, issued: null }, p = refreshAccessToken(flight).finally(() => {
+    _refreshPromise === p && (_refreshPromise = null);
+  });
+  return p.epoch = flight.epoch, p.flight = flight, _refreshPromise = p, p;
 }
-async function refreshAccessToken() {
-  let epoch = _authEpoch, session = loadSession();
+async function refreshAccessToken(flight = { epoch: _authEpoch, issued: null }) {
+  let epoch = flight.epoch, session = loadSession();
+  if (epoch !== _authEpoch) return !!_accessToken;
   if (!session) return !1;
   if (/* @__PURE__ */ new Date() > new Date(session.sessionExpiry))
     return logTaskWarn("FluxgateIntegration", "refresh-session-expired", {}), clearSession(), _accessToken = null, _account = null, await disablePlatformConfigs(), !1;
@@ -147,6 +155,10 @@ async function refreshAccessToken() {
       refresh_token: session.refreshToken
     }
   });
+  if (result2.ok) {
+    let issued = result2.body?.data || result2.body;
+    flight.issued = { accessToken: issued?.access_token ?? null, refreshToken: issued?.refresh_token ?? null };
+  }
   if (epoch !== _authEpoch || storedRefreshToken() !== session.refreshToken)
     return logTaskProgress("FluxgateIntegration", "refresh-superseded", { status: result2.status }), !!_accessToken;
   if (!result2.ok)
@@ -196,8 +208,8 @@ function parseRetryAfterMs(headers) {
   let sec = Number.parseFloat(raw2.trim());
   return !Number.isFinite(sec) || sec <= 0 ? 1e3 : Math.min(Math.ceil(sec * 1e3), 5e3);
 }
-async function ensureClientKeyInternal(accessToken, kind) {
-  let epoch = _authEpoch;
+async function ensureClientKeyInternal(accessToken, kind, epoch = _authEpoch) {
+  if (epoch !== _authEpoch) return { key: null, issue: "SUPERSEDED" };
   for (let attempt = 0; attempt < 2; attempt++) {
     let result2;
     try {
@@ -245,15 +257,17 @@ async function ensureClientKeyInternal(accessToken, kind) {
   }
   return { key: null, issue: "RATE_LIMITED" };
 }
-async function ensureClientKey(accessToken, kind) {
+async function ensureClientKey(accessToken, kind, epoch = _authEpoch) {
   if (!isSupportedClientKind(kind))
     return logTaskWarn("FluxgateIntegration", "client-kind-unsupported", { kind }), { key: null, issue: "CLIENT_KIND_UNSUPPORTED" };
+  if (epoch !== _authEpoch)
+    return logTaskProgress("FluxgateIntegration", "client-key-superseded", { kind }), { key: null, issue: "SUPERSEDED" };
   let existing = _keyEnsureInflight.get(kind);
-  if (existing && existing.epoch === _authEpoch) return existing;
-  let p = ensureClientKeyInternal(accessToken, kind).finally(() => {
+  if (existing && existing.epoch === epoch) return existing;
+  let p = ensureClientKeyInternal(accessToken, kind, epoch).finally(() => {
     _keyEnsureInflight.get(kind) === p && _keyEnsureInflight.delete(kind);
   });
-  return p.epoch = _authEpoch, _keyEnsureInflight.set(kind, p), p;
+  return p.epoch = epoch, _keyEnsureInflight.set(kind, p), p;
 }
 async function fetchCatalog(accessToken) {
   try {
@@ -295,8 +309,12 @@ function parsePriceNumber(v10) {
   let n = typeof v10 == "number" ? v10 : Number(v10);
   return Number.isFinite(n) ? n : void 0;
 }
-async function syncPlatformConfigs(catalog, keysByKind) {
+// isCurrent() is checked before every platform-row write (each write follows an await), so a sync
+// whose auth generation ended mid-way stops instead of re-enabling rows after a logout. Returns
+// false when it stopped.
+async function syncPlatformConfigs(catalog, keysByKind, isCurrent = () => !0) {
   let gatewayBase = getGatewayBase(), localGw = isLocalGatewayAllowed(), textEnabled = !!catalog.platform_text_enabled, desired = [];
+  if (!isCurrent()) return !1;
   await disableRemovedKindPlatformRows();
   if (textEnabled && Array.isArray(catalog.platform_text))
     for (let entry2 of catalog.platform_text) {
@@ -321,6 +339,7 @@ async function syncPlatformConfigs(catalog, keysByKind) {
         isActive: !!key
       });
     }
+  if (!isCurrent()) return !1;
   let ts2 = now(), platformRows = (await db.select().from(schema_exports.aiServiceConfigs)).filter((r) => {
     try {
       return r.settings && JSON.parse(r.settings)?.platform === !0;
@@ -328,6 +347,7 @@ async function syncPlatformConfigs(catalog, keysByKind) {
       return !1;
     }
   }), existingMap = /* @__PURE__ */ new Map();
+  if (!isCurrent()) return !1;
   for (let row of platformRows)
     try {
       let s = JSON.parse(row.settings || "{}");
@@ -338,6 +358,7 @@ async function syncPlatformConfigs(catalog, keysByKind) {
   for (let [mapKey, row] of existingMap)
     !desiredKeys.has(mapKey) && row.isActive && await db.update(schema_exports.aiServiceConfigs).set({ isActive: !1, updatedAt: ts2 }).where(eq(schema_exports.aiServiceConfigs.id, row.id));
   for (let d of desired) {
+    if (!isCurrent()) return !1;
     let settings = {
       platform: !0,
       catalog_id: d.catalogId,
@@ -373,14 +394,20 @@ async function syncPlatformConfigs(catalog, keysByKind) {
         updatedAt: ts2
       });
   }
-  logTaskProgress("FluxgateIntegration", "catalog-synced", {
+  return logTaskProgress("FluxgateIntegration", "catalog-synced", {
     platformTextEnabled: textEnabled,
     platformText: desired.length
-  });
+  }), !0;
 }
-async function refreshCatalogAndSync(force = !1, explicitToken) {
+// expectedEpoch: the auth generation the caller's token belongs to (login/handoff/restore pass the
+// epoch they captured before awaiting). A call for an ended generation does nothing, so a token
+// from before a logout is never used for a catalog fetch, key ensure or platform-row write. The
+// epoch is rechecked after every await that precedes a state write.
+async function refreshCatalogAndSync(force = !1, explicitToken, expectedEpoch = _authEpoch) {
+  if (expectedEpoch !== _authEpoch)
+    return logTaskProgress("FluxgateIntegration", "catalog-sync-superseded", { stage: "start" }), !1;
   if (_catalogSyncInflight && _catalogSyncInflight.epoch === _authEpoch) return _catalogSyncInflight;
-  let epoch = _authEpoch, superseded = () => epoch !== _authEpoch && (logTaskProgress("FluxgateIntegration", "catalog-sync-superseded", {}), !0), run3 = (async () => {
+  let epoch = expectedEpoch, isCurrent = () => epoch === _authEpoch, superseded = () => !isCurrent() && (logTaskProgress("FluxgateIntegration", "catalog-sync-superseded", {}), !0), run3 = (async () => {
     let token = explicitToken || await getAccessToken();
     if (!token || superseded()) return !1;
     let catalog = await fetchCatalog(token);
@@ -390,14 +417,17 @@ async function refreshCatalogAndSync(force = !1, explicitToken) {
     let requiredKinds = computeRequiredClientKinds(catalog), keysByKind = loadClientKeys();
     _keyIssues = {};
     for (let kind of requiredKinds) {
-      let outcome = await ensureClientKey(token, kind);
+      let outcome = await ensureClientKey(token, kind, epoch);
       if (superseded()) return !1;
       outcome.key ? keysByKind[kind] = outcome.key : (outcome.issue === "DESKTOP_KEY_UNAVAILABLE" || outcome.issue === "DESKTOP_GROUP_UNAVAILABLE") && delete keysByKind[kind];
     }
     if (superseded()) return !1;
-    if (await syncPlatformConfigs(catalog, keysByKind), Array.isArray(catalog.default_modules) && catalog.default_modules.length > 0)
+    if (!await syncPlatformConfigs(catalog, keysByKind, isCurrent)) return superseded(), !1;
+    if (superseded()) return !1;
+    if (Array.isArray(catalog.default_modules) && catalog.default_modules.length > 0)
       try {
         let { setServerModuleDefaults: setServerModuleDefaults2 } = await import("../services/app-settings");
+        if (superseded()) return !1;
         setServerModuleDefaults2(catalog.default_modules);
       } catch {
       }
@@ -422,17 +452,18 @@ async function disablePlatformConfigs() {
 async function reensurePlatformKeyOn401(kind) {
   if (!isSupportedClientKind(kind)) return null;
   let existing = _recoverKeyInflight.get(kind);
-  if (existing) return existing;
-  let p = (async () => {
+  if (existing && existing.epoch === _authEpoch) return existing;
+  let epoch = _authEpoch, p = (async () => {
     let token = await getAccessToken();
-    if (!token) return null;
+    if (!token || epoch !== _authEpoch) return null;
     let curMap = loadClientKeys();
     delete curMap[kind], saveClientKeys(curMap);
-    let outcome = await ensureClientKey(token, kind);
-    if (!outcome.key) return null;
+    let outcome = await ensureClientKey(token, kind, epoch);
+    if (!outcome.key || epoch !== _authEpoch) return null;
     let rows = await db.select().from(schema_exports.aiServiceConfigs), ts2 = now();
     for (let row of rows)
       try {
+        if (epoch !== _authEpoch) return null;
         let s = row.settings ? JSON.parse(row.settings) : null;
         if (!s || s.platform !== !0) continue;
         parsePlatformClientKind(row.settings, row.serviceType, row.provider) === kind && await db.update(schema_exports.aiServiceConfigs).set({ apiKey: outcome.key, updatedAt: ts2 }).where(eq(schema_exports.aiServiceConfigs.id, row.id));
@@ -442,7 +473,7 @@ async function reensurePlatformKeyOn401(kind) {
   })().finally(() => {
     _recoverKeyInflight.get(kind) === p && _recoverKeyInflight.delete(kind);
   });
-  return _recoverKeyInflight.set(kind, p), p;
+  return p.epoch = epoch, _recoverKeyInflight.set(kind, p), p;
 }
 function triggerCatalogRefreshOnModelDenied() {
   return refreshCatalogAndSync(!0).catch((e10) => (logTaskWarn("FluxgateIntegration", "model-denied-refresh-failed", { error: e10.message }), !1));
@@ -685,7 +716,11 @@ async function exchangeCode(pending, code, server2) {
       sessionExpiry: sessionExpiry || new Date(Date.now() + 2160 * 60 * 60 * 1e3).toISOString()
     });
     let me = await fetchMe(accessToken);
-    if (epoch === _authEpoch && me && (_account = me), await refreshCatalogAndSync(!0, accessToken), epoch !== _authEpoch) {
+    if (epoch !== _authEpoch) {
+      pending.status = "failed", pending.error = LOGIN_SUPERSEDED_ERROR, logTaskWarn("FluxgateIntegration", "login-superseded", { stage: "me" });
+      return;
+    }
+    if (me && (_account = me), await refreshCatalogAndSync(!0, accessToken, epoch), epoch !== _authEpoch) {
       pending.status = "failed", pending.error = LOGIN_SUPERSEDED_ERROR, logTaskWarn("FluxgateIntegration", "login-superseded", { stage: "sync" });
       return;
     }
@@ -742,7 +777,9 @@ async function redeemHandoffCode(code) {
     sessionExpiry: sessionExpiry || new Date(Date.now() + 2160 * 60 * 60 * 1e3).toISOString()
   });
   let me = await fetchMe(accessToken);
-  return epoch === _authEpoch && me && (_account = me), await refreshCatalogAndSync(!0, accessToken), epoch !== _authEpoch ? { ok: !1, error: LOGIN_SUPERSEDED_ERROR } : (notifyFluxgateLoginReady(), logTaskProgress("FluxgateIntegration", "handoff-complete", {
+  if (epoch !== _authEpoch)
+    return logTaskWarn("FluxgateIntegration", "handoff-superseded", { stage: "me" }), { ok: !1, error: LOGIN_SUPERSEDED_ERROR };
+  return me && (_account = me), await refreshCatalogAndSync(!0, accessToken, epoch), epoch !== _authEpoch ? { ok: !1, error: LOGIN_SUPERSEDED_ERROR } : (notifyFluxgateLoginReady(), logTaskProgress("FluxgateIntegration", "handoff-complete", {
     userId: _account?.id,
     platformTextEnabled: _platformTextEnabled
   }), startCatalogRefresh(), { ok: !0 });
@@ -751,8 +788,11 @@ async function redeemHandoffCode(code) {
 // bump discards any in-flight refresh/restore/sync/key result, then memory, the stored session and
 // the platform rows are cleared step by step (one failing step does not skip the others). The
 // server-side revoke is best effort in the background, using a still-valid access token or,
-// failing that, the captured refresh token (no shared state is touched by it).
+// failing that, the captured refresh token (no shared state is touched by it). A refresh that is
+// in flight at logout is coordinated with the revoke instead of racing it: it is about to rotate
+// the captured refresh token, so the revoke waits for it and uses the tokens it was issued.
 async function logout() {
+  let inflightRefresh = _refreshPromise?.flight ? _refreshPromise : null;
   bumpAuthEpoch("logout");
   let liveToken = _accessToken && /* @__PURE__ */ new Date() < new Date(_accessToken.expiresAt.getTime() - 3e4) ? _accessToken.token : null, refreshToken = liveToken ? null : storedRefreshToken();
   _accessToken = null, _account = null, _refreshPromise = null, _overviewCache = null, _catalogVersion = null, _platformTextEnabled = !0, _platformTextRequiresPaid = !0, _purchaseUrl = DEFAULT_PURCHASE_URL, _keyIssues = {}, _catalogRefreshTimer && (clearInterval(_catalogRefreshTimer), _catalogRefreshTimer = null);
@@ -766,11 +806,18 @@ async function logout() {
   } catch (e10) {
     logTaskWarn("FluxgateIntegration", "logout-disable-configs-failed", { error: describeError(e10) });
   }
-  logTaskProgress("FluxgateIntegration", "logout-complete", {}), _lastRevoke = revokeInBackground(liveToken, refreshToken);
+  logTaskProgress("FluxgateIntegration", "logout-complete", {}), _lastRevoke = revokeInBackground(liveToken, refreshToken, liveToken ? null : inflightRefresh);
 }
-async function revokeInBackground(liveToken, refreshToken) {
+async function revokeInBackground(liveToken, refreshToken, inflightRefresh = null) {
   try {
     let token = liveToken;
+    if (!token && inflightRefresh) {
+      // The in-flight refresh rotates refreshToken; revoking with the captured one would race it
+      // (401 for the rotated token, revoke skipped, the new session left live on the server).
+      await inflightRefresh.catch(() => !1);
+      let issued = inflightRefresh.flight.issued;
+      issued?.accessToken ? (token = issued.accessToken, logTaskProgress("FluxgateIntegration", "revoke-after-inflight-refresh", {})) : issued?.refreshToken && (refreshToken = issued.refreshToken);
+    }
     if (!token && refreshToken) {
       let r = await gatewayFetch("/api/v1/desktop/token", { method: "POST", body: { grant_type: "refresh_token", client_id: CLIENT_ID, refresh_token: refreshToken } }), d = r.body?.data || r.body;
       token = r.ok ? d?.access_token ?? null : null;
@@ -892,7 +939,7 @@ async function restoreAttempt(attempt) {
       let me = await fetchMe(token);
       if (superseded()) return restoreSuperseded(attempt);
       me && (_account = me);
-      let synced = await refreshCatalogAndSync(!0, token);
+      let synced = await refreshCatalogAndSync(!0, token, epoch);
       if (superseded()) return restoreSuperseded(attempt);
       startCatalogRefresh(), outcome = me && synced ? "ok" : "degraded", detail = { me: !!me, synced: !!synced };
     }

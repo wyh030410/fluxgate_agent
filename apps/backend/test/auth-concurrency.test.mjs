@@ -3,8 +3,10 @@
 // responses, refresh-token rotation, staged gateway failures, and retry cancellation.
 //
 // The scripted gateway rotates refresh tokens like the real one (a used refresh token is revoked;
-// reusing it returns 401) and can hold any request until the test releases it, so interleavings
-// are deterministic instead of timing-dependent.
+// reusing it returns 401; /revoke with access-N revokes the session whose refresh token is
+// refresh-N) and can hold any request until the test releases it, either before processing it or
+// after processing it but before answering (the server already rotated, the client does not know
+// yet), so interleavings are deterministic instead of timing-dependent.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
@@ -30,8 +32,8 @@ const ROUTES = {
 
 async function startScriptedGateway() {
   const g = { requests: [], valid: new Set(), issued: 0, fail: {}, holds: {}, user: { id: "u1", username: "Ada", email: "a***@example.test" } };
-  g.hold = (name) => {
-    const h = { arrived: deferred(), release: deferred() };
+  g.hold = (name, { after = false } = {}) => {
+    const h = { arrived: deferred(), release: deferred(), after };
     (g.holds[name] ||= []).push(h);
     return h;
   };
@@ -48,12 +50,15 @@ async function startScriptedGateway() {
     const body = raw ? JSON.parse(raw) : {};
     const url = new URL(req.url, "http://gw.invalid");
     const name = url.pathname === "/api/v1/desktop/token" ? (body.grant_type === "refresh_token" ? "refresh" : "code") : ROUTES[url.pathname] || "other";
-    g.requests.push({ name, body });
+    g.requests.push({ name, body, auth: req.headers.authorization ?? null });
     const hold = g.holds[name]?.shift();
-    if (hold) { hold.arrived.resolve(body); await hold.release.p; }
+    if (hold && !hold.after) { hold.arrived.resolve(body); await hold.release.p; }
     const mode = typeof g.fail[name] === "function" ? g.fail[name](body) : g.fail[name];
     if (mode === "down") return req.socket.destroy();
-    const send = (data, status = 200) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(status < 400 ? { data } : data)); };
+    const send = async (data, status = 200) => {
+      if (hold?.after) { hold.arrived.resolve(body); await hold.release.p; }
+      res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(status < 400 ? { data } : data));
+    };
     if (mode === "500") return send({ reason: "INTERNAL" }, 500);
     if (mode === "401") return send({ reason: "DESKTOP_SESSION_REVOKED" }, 401);
     if (name === "code") return send(issue());
@@ -65,7 +70,12 @@ async function startScriptedGateway() {
     if (name === "me") return send({ user: g.user });
     if (name === "catalog") return send({ version: "1", enabled: true, platform_text_enabled: true, gateway_base_url: `http://${req.headers.host}`, platform_text: [{ id: "claude-a", protocol: "anthropic", client_kind: "studio_claude", model: "claude-a" }] });
     if (name === "ensure") return send({ key: `key-${g.issued}`, key_id: `kid-${g.issued}` });
-    if (name === "revoke") return send({ ok: true });
+    if (name === "revoke") {
+      const n = /^Bearer access-(\d+)$/.exec(req.headers.authorization || "")?.[1];
+      if (!n) return send({ reason: "unauthorized" }, 401);
+      g.valid.delete(`refresh-${n}`);
+      return send({ ok: true });
+    }
     return send({ error: "not_found" }, 404);
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
@@ -305,4 +315,102 @@ test("staged gateway failures: /me failing, then catalog failing, keep retrying 
   assert.ok(await until(async () => (await activeRows()) === 1), "platform row re-enabled by the retry");
   assert.equal(fx.isRestoreRetryPending(), false);
   assert.equal(fx.getFluxgateStatus().logged_in, true);
+});
+
+test("login: logout while /me is held — the late /me never triggers a catalog sync with the old token or re-enables rows", async () => {
+  await storedSessionAfterRestart();
+  await fx.logout();
+  await fx.lastRevoke();
+  assert.equal(await activeRows(), 0);
+  const holdMe = gw.hold("me");
+  const started = await fx.startLogin();
+  const callback = fetch(`${new URL(started.authorize_url).searchParams.get("redirect_uri")}?state=${started.state}&code=ok`);
+  const meBody = await holdMe.arrived.p;
+  const oldAuth = gw.requests.filter((r) => r.name === "me").at(-1).auth;
+  assert.match(oldAuth, /^Bearer access-/);
+  const seen = gw.requests.length;
+  await fx.logout();
+  assert.equal(await activeRows(), 0);
+  holdMe.release.resolve();
+  await callback;
+  await fx.lastRevoke();
+  assert.equal(fx.pollLogin(started.state).status, "failed", "superseded login reports failure");
+  const after = gw.requests.slice(seen);
+  assert.deepEqual(after.filter((r) => r.name === "catalog" || r.name === "ensure"), [], "no catalog/key request after logout");
+  assert.equal(gw.requests.filter((r) => (r.name === "catalog" || r.name === "ensure") && r.auth === oldAuth).length, 0, "old token never used for sync");
+  assert.equal(await activeRows(), 0, "platform rows stay disabled");
+  assert.deepEqual(fx.loadClientKeys(), {});
+  assert.equal(fx.loadSession(), null);
+  assert.equal(fx.getFluxgateStatus().logged_in, false);
+  assert.ok(logged(/login-superseded.*stage=me/));
+  void meBody;
+});
+
+test("handoff: logout while /me is held — no catalog sync with the old token, rows stay disabled", async () => {
+  await storedSessionAfterRestart();
+  await fx.logout();
+  await fx.lastRevoke();
+  const holdMe = gw.hold("me");
+  const redeem = fx.redeemHandoffCode("handoff-code-1");
+  await holdMe.arrived.p;
+  const seen = gw.requests.length;
+  await fx.logout();
+  holdMe.release.resolve();
+  const result = await redeem;
+  await fx.lastRevoke();
+  assert.equal(result.ok, false);
+  assert.deepEqual(gw.requests.slice(seen).filter((r) => r.name === "catalog" || r.name === "ensure"), []);
+  assert.equal(await activeRows(), 0);
+  assert.equal(fx.loadSession(), null);
+});
+
+test("offline-token logout during an in-flight refresh: the revoke waits for the rotation and revokes the live token", async () => {
+  await storedSessionAfterRestart(); // no access token in memory: logout must revoke via the session
+  const captured = storedRefresh();
+  // The server rotates the refresh token, but its answer is held: the client still only knows `captured`.
+  const hold = gw.hold("refresh", { after: true });
+  const inflight = fx.getAccessToken();
+  await hold.arrived.p;
+  const live = `refresh-${gw.issued}`;
+  assert.notEqual(live, captured);
+  assert.ok(gw.valid.has(live) && !gw.valid.has(captured), "server already rotated");
+  const refreshes = gw.count("refresh"), revokes = gw.count("revoke");
+  await fx.logout();
+  assert.equal(fx.loadSession(), null, "local cleanup did not wait for the gateway");
+  // The revoke must not race the rotation with the stale refresh token.
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(gw.count("refresh"), refreshes, "no second refresh with the rotated-away token");
+  hold.release.resolve();
+  await inflight;
+  assert.equal(await fx.lastRevoke(), true, "server-side revoke succeeded");
+  const revoke = gw.requests.filter((r) => r.name === "revoke").slice(revokes);
+  assert.equal(revoke.length, 1);
+  assert.equal(revoke[0].auth, `Bearer access-${live.slice("refresh-".length)}`, "revoked the token issued by the live rotation");
+  assert.equal(gw.valid.has(live), false, "the live session is revoked on the server");
+  assert.equal(fx.loadSession(), null, "late refresh did not resurrect the session");
+  assert.equal(await activeRows(), 0);
+  assert.ok(logged(/revoke-after-inflight-refresh/));
+});
+
+test("an old generation's refresh finally does not clear the newer generation's single-flight", async () => {
+  await storedSessionAfterRestart();
+  const holdA = gw.hold("refresh");
+  const pA = fx.refreshAccessTokenShared();
+  await holdA.arrived.p;
+  await fx.logout();
+  assert.equal(await login(), "done");
+  const holdB = gw.hold("refresh");
+  const pB = fx.refreshAccessTokenShared();
+  assert.notEqual(pA, pB, "a new generation never joins the old flight");
+  await holdB.arrived.p;
+  holdA.release.resolve();
+  await pA;
+  assert.equal(fx.refreshAccessTokenShared(), pB, "old flight's finally left the newer flight in place");
+  const refreshes = gw.count("refresh");
+  holdB.release.resolve();
+  assert.equal(await pB, true);
+  assert.equal(gw.count("refresh"), refreshes, "no duplicate refresh on the rotating token");
+  assert.ok(gw.valid.has(storedRefresh()), "stored refresh token is the live one");
+  assert.equal(fx.getFluxgateStatus().logged_in, true);
+  await fx.lastRevoke();
 });
