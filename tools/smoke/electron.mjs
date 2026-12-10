@@ -4,6 +4,13 @@
 // better-sqlite3 must match Electron's ABI inside the backend utilityProcess: pass
 // --electron-sqlite <path to electron build of better_sqlite3.node>; it is swapped in for
 // the run and the Node build is restored afterwards.
+// WARNING: this shows the app window on the desktop and swaps the shared node_modules/better-sqlite3
+// binary in place. Run it only with the owner's explicit consent (FLUXGATE_SMOKE_ELECTRON_OWNER_OK=1);
+// everyday checks use the hidden harness: node tools/smoke/ui/all.mjs (tools/smoke/ui/README.md).
+if (process.env.FLUXGATE_SMOKE_ELECTRON_OWNER_OK !== "1") {
+  console.error("smoke:electron shows the app window on the desktop and swaps the shared better-sqlite3 binary. Run it only with the owner's explicit consent: set FLUXGATE_SMOKE_ELECTRON_OWNER_OK=1. Everyday checks: node tools/smoke/ui/all.mjs");
+  process.exit(2);
+}
 import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";

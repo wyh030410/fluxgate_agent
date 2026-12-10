@@ -73,7 +73,10 @@ DESKTOP_KEY_UNAVAILABLE drops cache, 5xx uses cache, 401 re-ensure, logout disab
 - `npm run build` ✅  `npm test` ✅ (login flow vs mock gateway; asserts only `studio_claude` is ensured)  `npm run typecheck` ✅ (tsc + free-identifier scan).
 - `npm run smoke:backend` ✅ — backend launched like main.ts startBackend (temp data dir, random port): health,
   integration/status (login state), 401 without X-Studio-Token, prebuilt SPA index.
-- `npm run smoke:electron -- --seconds 25 --electron-sqlite <electron-ABI better_sqlite3.node>` ✅ — Electron 37.10.3
+- **Do not run `smoke:electron` without the owner's explicit consent:** it shows the app window on the desktop and swaps the
+  shared better-sqlite3 binary in place; it refuses to start unless `FLUXGATE_SMOKE_ELECTRON_OWNER_OK=1`. Everyday checks:
+  `node tools/smoke/ui/all.mjs` (hidden windows, loopback mock, tools/smoke/ui/README.md).
+- `npm run smoke:electron -- --seconds 25 --electron-sqlite <electron-ABI better_sqlite3.node>` (historical, pass 5) — Electron 37.10.3
   starts, forks backend, renders the SPA, all API calls 200, no errors. Needs the Electron binary in
   node_modules/electron/dist (npm skips its postinstall; extract-zip fails on Node 26 → extract the cached zip with tar)
   and an Electron build of better-sqlite3 (prebuild-install --runtime electron --target 37.10.3); see notes.

@@ -83,3 +83,17 @@ test("the backend recorder marker must come from the spawned backend utility pro
   const smoke = fs.readFileSync(path.join(repo, "tools/smoke/backend.mjs"), "utf8");
   assert.ok(smoke.includes('e.kind === "recorder-loaded" && e.pid === child.pid'), "smoke:backend tells no traffic from no recorder");
 });
+
+// PR #33 review L5: the old visible-window smoke needs the owner's explicit consent; docs warn at every entry.
+test("smoke:electron refuses to start without the owner's consent; entry docs warn", () => {
+  const env2 = { ...process.env };
+  delete env2.FLUXGATE_SMOKE_ELECTRON_OWNER_OK;
+  const r = spawnSync(process.execPath, [path.join(repo, "tools/smoke/electron.mjs")], { env: env2, encoding: "utf8", timeout: 20000 });
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /owner's explicit consent/);
+  for (const f of ["README.md", "docs/TESTING.md", "CLAUDE.md"]) {
+    const t = fs.readFileSync(path.join(repo, f), "utf8");
+    assert.match(t, /smoke:electron[\s\S]{0,400}(owner's explicit consent|owner consent required)/, f);
+    assert.ok(t.includes("tools/smoke/ui/all.mjs"), `${f} points to the hidden harness`);
+  }
+});
