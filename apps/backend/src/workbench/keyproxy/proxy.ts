@@ -21,7 +21,43 @@ function withShouldRetry(rawHeaders, retry) {
   return out2.push("x-should-retry", retry ? "true" : "false"), out2;
 }
 // One workbench-key refresh per lease per window; a 401 again inside it is final.
-const AUTH_REFRESH_WINDOW_MS = 6e4, AUTH_REFRESH_TIMEOUT_MS = 15e3;
+const AUTH_REFRESH_WINDOW_MS = 6e4, AUTH_REFRESH_TIMEOUT_MS = 15e3, AUTH_BODY_LIMIT = 16384, AUTH_BODY_TIMEOUT_MS = 3e3;
+// QA f783566 F4: on the native /v1/messages path the gateway answers 401 both when it rejects the
+// temporary workbench key at its entry (TokenAuth) and when an upstream finally failed (relay). Only the
+// entry rejection means "this key is no longer valid". fluxgate-server (11b3976) sends it as
+// {"error":{"type":"new_api_error","code":"","message":"…"}} with no top-level "type"; the relay sends a
+// top-level "type":"error" envelope whose inner type varies by upstream. Decided by structure only:
+// never by status alone, message text, or x-should-retry. Relies on the current gateway protocol and
+// no wrapping proxy in between (docs/LOGIN-RECOVERY.md).
+function isGatewayEntryRejection(body6) {
+  if (!body6 || typeof body6 != "object" || Array.isArray(body6)) return !1;
+  let keys = Object.keys(body6), err = body6.error;
+  return keys.length === 1 && keys[0] === "error" && !!err && typeof err == "object" && !Array.isArray(err) && err.type === "new_api_error" && err.code === "" && typeof err.message == "string";
+}
+function isNativeMessagesPath(rest2) {
+  return String(rest2 ?? "").split("?")[0] === "/v1/messages";
+}
+// Reads at most AUTH_BODY_LIMIT bytes of a (small) error body within AUTH_BODY_TIMEOUT_MS. Whatever was
+// read is returned to be forwarded unchanged; `complete` is false when the body was longer, slower or
+// broken, and the rest then stays in the stream.
+function readBoundedBody(ures) {
+  return new Promise((resolve10) => {
+    let chunks = [], size = 0, settled = !1, timer, finish = (complete) => {
+      settled || (settled = !0, clearTimeout(timer), ures.off("data", onData), ures.off("end", onEnd), ures.off("error", onErr), ures.pause(), resolve10({ buf: Buffer.concat(chunks), complete }));
+    }, onData = (c) => {
+      chunks.push(c), size += c.length, size > AUTH_BODY_LIMIT && finish(!1);
+    }, onEnd = () => finish(!0), onErr = () => finish(!1);
+    timer = setTimeout(() => finish(!1), AUTH_BODY_TIMEOUT_MS), timer.unref?.(), ures.on("data", onData), ures.once("end", onEnd), ures.once("error", onErr), ures.resume();
+  });
+}
+function parseEntryRejection(ures, peek) {
+  if (!peek.complete || ures.headers?.["content-encoding"] && ures.headers["content-encoding"] !== "identity") return !1;
+  try {
+    return isGatewayEntryRejection(JSON.parse(peek.buf.toString("utf8")));
+  } catch {
+    return !1;
+  }
+}
 function createKeyProxy(opts) {
   if (typeof opts?.resolveCredential != "function") throw new WorkbenchError("INTERNAL", "key proxy needs resolveCredential");
   return new LocalKeyProxy(opts);
@@ -314,18 +350,36 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
             ures.destroy();
             return;
           }
-          let headers2 = downstreamResponseHeaders(ures.rawHeaders);
+          let headers2 = downstreamResponseHeaders(ures.rawHeaders), status2 = ures.statusCode ?? 502, peek = null;
           if (ures.statusCode === 401) {
             // QA r3 D7: the engine retries a 401 ten times with backoff (~3 min) unless told not to.
             ures.pause();
-            let retry = await this.upstreamAuthRejected(rec, cred);
+            if (rec.info.mode === "fluxgate") {
+              // QA f783566 F4: only the gateway's own entry rejection of the workbench key on the native
+              // /v1/messages path replaces the key. A relayed upstream failure or any other 401 (other
+              // paths, unknown bodies) keeps the key and the sign-in: its body goes to the engine
+              // unchanged as 502 without retry, so it is reported as an upstream error, not "sign in again".
+              let entry = !1;
+              cred?.credential?.kind === "bearer" && isNativeMessagesPath(rest2) && (peek = await readBoundedBody(ures), entry = parseEntryRejection(ures, peek));
+              if (res.destroyed) {
+                ures.destroy();
+                return;
+              }
+              if (entry) headers2 = withShouldRetry(headers2, await this.upstreamAuthRejected(rec, cred));
+              else
+                status2 = 502, headers2 = withShouldRetry(headers2, !1), this.log(`lease=${SHORT(rec.info.id)} session=${rec.info.sessionId} upstream 401 not a gateway key rejection: passed on as 502, key kept`);
+            } else headers2 = withShouldRetry(headers2, await this.upstreamAuthRejected(rec, cred));
             if (res.destroyed) {
               ures.destroy();
               return;
             }
-            headers2 = withShouldRetry(headers2, retry);
           } else ures.statusCode && ures.statusCode < 400 && (rec.authRefreshedAt = 0);
-          res.writeHead(ures.statusCode ?? 502, headers2), res.flushHeaders(), ures.pipe(res), ures.resume(), ures.on("error", () => res.destroy()), ures.on("close", () => {
+          res.writeHead(status2, headers2), res.flushHeaders(), ures.on("error", () => res.destroy());
+          if (peek && (peek.buf.length && res.write(peek.buf), peek.complete)) {
+            res.end();
+            return;
+          }
+          ures.pipe(res), ures.resume(), ures.on("close", () => {
             ures.complete || res.destroy();
           });
         }), out2.on("error", () => {
@@ -334,4 +388,4 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
       }
     };
 
-export { AUTH_REFRESH_WINDOW_MS, LeaseHandle, LocalKeyProxy, SHORT, createKeyProxy, isKeyProxyBaseUrl, liveProxies, withShouldRetry };
+export { AUTH_REFRESH_WINDOW_MS, isGatewayEntryRejection, LeaseHandle, LocalKeyProxy, SHORT, createKeyProxy, isKeyProxyBaseUrl, liveProxies, withShouldRetry };

@@ -79,6 +79,30 @@ Not covered:
   The proxy then sends `x-should-retry: true`, and the engine's retry uses the new key.
 - **401 again within 60 s of that refresh, a failed refresh, or the user's own Anthropic key:** the
   proxy sends `x-should-retry: false`, so the "认证失败" card with the sign-in action shows at once.
+  The 60 s window is kept per key-proxy lease (one engine process), not per account: a new engine
+  run gets a new lease, so a gateway that keeps rejecting gets one new workbench key per engine run
+  (QA f783566 O2). That is the code's behaviour and is kept: a run is a user action, not a loop.
+- **Which 401 counts (QA f783566 F4).** Only the gateway's own entry rejection of the workbench key
+  replaces it. On the native `POST /v1/messages` path fluxgate-server (11b3976) answers 401 both for
+  an entry rejection (TokenAuth refused an invalid, expired or deleted token) and for an upstream that
+  finally failed (relay). The proxy reads at most 16 KB of the 401 body (3 s), forwards whatever it
+  read unchanged, and treats it as an entry rejection only if the body is exactly
+  `{"error":{"type":"new_api_error","code":"","message":<string>}}`: no top-level `type`, no other
+  top-level field, `error.code` empty. Never by status alone, message text (it is localized and
+  carries a request id) or `x-should-retry` (neither path sets it).
+  - Entry rejection: replaced once as above; persisting, the authentication failure card.
+  - A relay envelope (top-level `"type":"error"`, inner type varies by upstream), any other or
+    unreadable body, a compressed body, `count_tokens` / `models`: the key and the sign-in stay as
+    they are; the body goes to the engine unchanged with status 502 and `x-should-retry: false`, so
+    the turn ends at once with the upstream error card (`UPSTREAM_ERROR`), not "sign in again".
+  - The user's own Anthropic key: unchanged (401, no retry; that key is invalid).
+  - The personal platform key is never read, replaced, revoked or rotated by any of this.
+  - Assumptions: the current gateway protocol, and no wrapping proxy between the app and the
+    gateway. The rule is not applied to OpenAI-compatible paths or wrapped requests (their 401s are
+    "unknown"). Classifying reliably across those needs an explicit local-auth error code from the
+    gateway (for example a fixed `error.code` for "workbench key rejected").
+  - Tests: `keyproxy-401.test.mjs` (entry, relay and unknown shapes; key issue count; what the
+    engine gets; streamed bodies; only `/v1/messages`).
 - **Platform key:** never revoked, disabled, rotated or cleared by this path.
 
 Measured:
