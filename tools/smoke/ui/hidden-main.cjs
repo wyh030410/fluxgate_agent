@@ -32,6 +32,11 @@ Module._load = function (request, ...rest) {
   const HiddenWindow = class BrowserWindow extends mod.BrowserWindow {
     constructor(opts = {}) {
       super({ ...opts, show: false, paintWhenInitiallyHidden: true, webPreferences: { ...(opts.webPreferences || {}), backgroundThrottling: false } });
+      // A hidden window produces no frames, so CSS animations / transitions never end and closing
+      // dialogs stay in the DOM (animationend never fires). Animations are not under test: zero them.
+      this.webContents.on("did-finish-load", () => {
+        if (process.env.FLUXGATE_UI_NO_ANIM !== "0") this.webContents.insertCSS("*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;transition-delay:0s!important}").catch(() => {});
+      });
     }
     show() {}
     showInactive() {}
@@ -84,11 +89,13 @@ function driver() {
     // The app window: served by the backend on loopback, and not a page of the (mock) site.
     win() {
       const site = (process.env.FLUXGATE_SITE_ORIGIN || "").replace(/\/+$/, "");
-      return BW.getAllWindows().find((w) => {
+      // The main window is created first; the sign-in window (site pages, then the loopback /callback)
+      // later, so the lowest id among the candidates is the app.
+      return BW.getAllWindows().filter((w) => {
         if (w.isDestroyed()) return false;
         const url = w.webContents.getURL();
-        return /^http:\/\/127\.0\.0\.1:\d+\//.test(url) && !(site && url.startsWith(site + "/"));
-      }) || null;
+        return /^http:\/\/127\.0\.0\.1:\d+\//.test(url) && !(site && url.startsWith(site + "/")) && !/^http:\/\/127\.0\.0\.1:\d+\/callback/.test(url);
+      }).sort((a, b) => a.id - b.id)[0] || null;
     },
     async js(code, w = ui.win(), timeout = 20000) {
       if (!w) throw new Error("no app window");
