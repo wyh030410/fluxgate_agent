@@ -36,7 +36,7 @@ import { TOOL_FFMPEG_WIN_X64, TOOL_GIT_WIN_X64 } from "./workbench/tool-constant
 import { allowToolSourceOverrideForTests, downloadTool } from "./workbench/tool-downloader";
 import { currentGitStatus, detectSystemGit, envFromToolsState, gitVersionOk, loadToolsState, saveToolsState } from "./workbench/tool-state";
 import { createUnloadGuard } from "./workbench/unload-guard";
-import { FRONTEND_CACHE_STAMP_FILE, clearStaleFrontendCache } from "./workbench/frontend-cache";
+import { FRONTEND_CACHE_STAMP_FILE, clearStaleFrontendCache, installFrontendRevalidation } from "./workbench/frontend-cache";
 import { registerVoicePermissions } from "./workbench/voice-permissions";
 import { PROJECT_UNREAD_CHANGED, createContentCursorStore, createNotificationStore, registerDesktopPreview, registerWindowBridges, registerWindows } from "./workbench/windows";
 import { syncWorkspaceTemplate } from "./workspace-template";
@@ -714,6 +714,12 @@ async function bootstrap() {
       });
     } catch (err) {
       startupLog.write(`app CSP: not installed: ${err.message}`);
+    }
+    try {
+      // Frontend files always revalidate, so no cached copy from another version is replayed.
+      installFrontendRevalidation(import_electron2.session.defaultSession, () => backendPort ? `http://127.0.0.1:${backendPort}` : "");
+    } catch (err) {
+      startupLog.write(`frontend cache: revalidation not installed: ${err.message}`);
     }
     registerWorkbenchPreview();
     setupMenu();

@@ -49,6 +49,58 @@ export interface FrontendCacheDeps {
   log?: (line: string) => void;
 }
 
+/**
+ * Request headers for a main-session request: GET requests for frontend files of the app origin
+ * (not /api/) always revalidate with the backend (`Cache-Control: no-cache`, answered with 304 when
+ * unchanged). This covers what the one-time clear cannot see: an older version run on the same
+ * profile after the upgrade (a downgrade, a second install, an old portable copy) stores entries
+ * without Cache-Control again, which Chromium would otherwise treat as heuristically fresh, and the
+ * stamp is unchanged on the next launch of this version. Returns null when nothing changes.
+ */
+export function frontendRevalidationHeaders(
+  details: { url: string; method?: string; requestHeaders: Record<string, string> },
+  appOrigin: string
+): Record<string, string> | null {
+  if (!appOrigin || (details.method && details.method.toUpperCase() !== "GET")) return null;
+  let u: URL;
+  try {
+    u = new URL(details.url);
+  } catch {
+    return null;
+  }
+  if (u.origin !== appOrigin || u.pathname === "/api" || u.pathname.startsWith("/api/")) return null;
+  const requestHeaders: Record<string, string> = {};
+  for (const [name, value] of Object.entries(details.requestHeaders || {})) {
+    const lower = name.toLowerCase();
+    if (lower !== "cache-control" && lower !== "pragma") requestHeaders[name] = value;
+  }
+  requestHeaders["Cache-Control"] = "no-cache";
+  requestHeaders["Pragma"] = "no-cache";
+  return requestHeaders;
+}
+
+interface RevalidationSession {
+  webRequest: {
+    onBeforeSendHeaders: (
+      filter: { urls: string[] },
+      listener: (details: { url: string; method?: string; requestHeaders: Record<string, string> }, callback: (r: { requestHeaders?: Record<string, string> }) => void) => void
+    ) => void;
+  };
+}
+
+/** Installs the revalidation of frontend files on the app window's session (see frontendRevalidationHeaders). */
+export function installFrontendRevalidation(ses: RevalidationSession, getAppOrigin: () => string): void {
+  ses.webRequest.onBeforeSendHeaders({ urls: ["http://127.0.0.1/*", "http://127.0.0.1:*/*"] }, (details, callback) => {
+    let requestHeaders: Record<string, string> | null = null;
+    try {
+      requestHeaders = frontendRevalidationHeaders(details, getAppOrigin());
+    } catch {
+      requestHeaders = null;
+    }
+    callback(requestHeaders ? { requestHeaders } : {});
+  });
+}
+
 /** Returns "cleared" when the HTTP cache was cleared, "unchanged" when the frontend is the same. */
 export async function clearStaleFrontendCache(deps: FrontendCacheDeps): Promise<"cleared" | "unchanged" | "skipped" | "failed"> {
   const stamp = frontendCacheStamp(deps.frontendDir, deps.appVersion);

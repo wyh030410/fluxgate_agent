@@ -45,3 +45,35 @@ test("clears the HTTP cache only when the bundled frontend changes", async () =>
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// An older version run on the same profile after the upgrade stores frontend files without
+// Cache-Control again; the stamp is unchanged next launch, so frontend requests always revalidate.
+test("frontend files of the app origin always revalidate, API and other origins are untouched", () => {
+  const origin = "http://127.0.0.1:47760";
+  const h = (url, method = "GET", requestHeaders = { Accept: "*/*", "cache-control": "max-age=0" }) =>
+    mod.frontendRevalidationHeaders({ url, method, requestHeaders }, origin);
+  for (const url of [`${origin}/`, `${origin}/drama/41`, `${origin}/_nuxt/BdLsdeTf.js`, `${origin}/media-retired.js`]) {
+    const r = h(url);
+    assert.ok(r, url);
+    assert.equal(r["Cache-Control"], "no-cache");
+    assert.equal(r.Pragma, "no-cache");
+    assert.equal(r.Accept, "*/*", "other headers are kept");
+    assert.ok(!("cache-control" in r), "an existing cache-control header is replaced, not duplicated");
+  }
+  assert.equal(h(`${origin}/api/v1/health`), null, "API requests are untouched");
+  assert.equal(h(`${origin}/api`), null);
+  assert.equal(h(`${origin}/_nuxt/x.js`, "POST"), null, "only GET");
+  assert.equal(h("http://127.0.0.1:5173/_nuxt/x.js"), null, "other loopback ports (previews) are untouched");
+  assert.equal(h("https://fluxgate.tech/"), null);
+  assert.equal(mod.frontendRevalidationHeaders({ url: `${origin}/`, method: "GET", requestHeaders: {} }, ""), null, "no app origin yet");
+  assert.equal(h("not a url"), null);
+
+  let listener, filter;
+  mod.installFrontendRevalidation({ webRequest: { onBeforeSendHeaders: (f, l) => { filter = f; listener = l; } } }, () => origin);
+  assert.ok(filter.urls.includes("http://127.0.0.1:*/*"));
+  let got;
+  listener({ url: `${origin}/index.html`, method: "GET", requestHeaders: {} }, (r) => { got = r; });
+  assert.equal(got.requestHeaders["Cache-Control"], "no-cache");
+  listener({ url: `${origin}/api/v1/x`, method: "GET", requestHeaders: {} }, (r) => { got = r; });
+  assert.deepEqual(got, {}, "API requests pass through unchanged");
+});
