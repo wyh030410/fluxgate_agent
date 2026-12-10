@@ -112,7 +112,7 @@ function redactEventSecrets(payload) {
 function thinkingError(reason) {
   return new WorkbenchError(reason === "model_unavailable" ? "MODEL_NOT_AVAILABLE" : "CAPABILITY_UNAVAILABLE", `thinking choice not available: ${reason}`, { hint: `thinking_${reason}` });
 }
-let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, DOMAIN_COMMAND_TYPES, SIDE_EVENT_KINDS, EVENT_SECRET_PATTERNS, probeGit, defaultFolderProbe, isPermissionMode, isRememberableMode, isAuthModeValue, isEffort, optString, HOST_EVENT_KINDS, SessionService;
+let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGESTION_KEYS, DOMAIN_COMMAND_TYPES, SIDE_EVENT_KINDS, EVENT_SECRET_PATTERNS, probeGit, defaultFolderProbe, isPermissionMode, isRememberableMode, isAuthModeValue, isEffort, optString, HOST_EVENT_KINDS, SessionService;
 
 
 
@@ -136,7 +136,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, DOMAIN_
 
 
 
-    SEQ_RESTART_GAP = 1e6, TITLE_MAX = 200, RING_SIZE = 2e3, RESOLVED_MEMORY = 500, BUSY_STATES = /* @__PURE__ */ new Set(["starting", "running", "waiting_approval", "stopping"]), DOMAIN_COMMAND_TYPES = [
+    SEQ_RESTART_GAP = 1e6, TITLE_MAX = 200, RING_SIZE = 2e3, RESOLVED_MEMORY = 500, BUSY_STATES = /* @__PURE__ */ new Set(["starting", "running", "waiting_approval", "stopping"]), SUGGESTION_KEYS = ["suggestions.enabled", "summaries.enabled"], DOMAIN_COMMAND_TYPES = [
       ...C6_COMMAND_TYPES,
       ...Object.keys(C5_COMMAND_CHECKS).filter((k2) => k2 !== "session.delete"),
       "shell.run",
@@ -434,7 +434,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, DOMAIN_
           }
           this.store.setSetting("account", accountId, key, value, stamp), applied.push(key);
         }
-        return { applied, skipped };
+        return applied.some((k) => SUGGESTION_KEYS.includes(k)) && this.applySuggestionSetting(accountId), { applied, skipped };
       }
       async policy(accountId) {
         let provider2 = this.hooks.managedPolicy;
@@ -746,7 +746,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, DOMAIN_
               return this.store.setSetting("project", accountId, `${project2.id}:${cmd.key}`, cmd.value), {};
             }
             if (cmd.projectId !== void 0) throw new WorkbenchError("INVALID_COMMAND", "projectId is only for project settings", { hint: "project_not_allowed" });
-            return cmd.key === "sidebar.organization" && this.assertSidebarOrganizationOwnership(accountId, cmd.value), this.store.setSetting(cmd.scope, cmd.scope === "machine" ? "machine" : accountId, cmd.key, cmd.value), await this.hooks.settingChanged?.(cmd.key), {};
+            return cmd.key === "sidebar.organization" && this.assertSidebarOrganizationOwnership(accountId, cmd.value), this.store.setSetting(cmd.scope, cmd.scope === "machine" ? "machine" : accountId, cmd.key, cmd.value), SUGGESTION_KEYS.includes(cmd.key) && this.applySuggestionSetting(accountId), await this.hooks.settingChanged?.(cmd.key), {};
           }
           case "session.add_directory":
             return this.addDirectory(accountId, cmd);
@@ -1804,7 +1804,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, DOMAIN_
       setState(live, state2, reason) {
         if (live.state === state2) return;
         let previous = live.state;
-        live.state = state2, this.updateRecord(live, { state: state2 }), this.emit(live, "session.state", { state: state2, previous, reason });
+        live.state = state2, this.updateRecord(live, { state: state2 }), this.emit(live, "session.state", { state: state2, previous, reason }), live.suggestionRestart && !BUSY_STATES.has(state2) && !live.busy && this.endEngineForSuggestions(live);
       }
       /**
        * Next-prompt suggestions are sent by the engine after each turn when it was started with
@@ -1814,6 +1814,20 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, DOMAIN_
        */
       effectivePromptSuggestions(accountId) {
         return this.setting(accountId, "suggestions.enabled") === !0 && this.setting(accountId, "summaries.enabled") === !1;
+      }
+      /**
+       * QA 0.6.4 D-9: the suggestion setting changed. Engines started with the other value end (idle: now,
+       * busy: when the turn is over), so a session that is already running stops sending suggestion
+       * requests after "off" and starts after "on". Sessions and history stay; the next message starts
+       * the engine again and resumes the conversation.
+       */
+      applySuggestionSetting(accountId) {
+        let want = this.effectivePromptSuggestions(accountId);
+        for (let live of this.live.values())
+          live.accountId !== accountId || !live.runner || typeof live.engineSuggestions != "boolean" || live.engineSuggestions === want ? live.accountId === accountId && live.engineSuggestions === want && (live.suggestionRestart = !1) : live.busy || BUSY_STATES.has(live.state) || live.starting ? live.suggestionRestart = !0 : this.endEngineForSuggestions(live);
+      }
+      endEngineForSuggestions(live) {
+        live.suggestionRestart = !1, live.runner && this.closeRunner(live).catch((err) => this.logger.warn("[workbench] ending the engine after a suggestion setting change failed", err));
       }
       markResolved(live, requestId) {
         live.pending.delete(requestId), live.resolved.add(requestId), live.resolved.size > RESOLVED_MEMORY && live.resolved.delete(live.resolved.values().next().value);
@@ -1902,7 +1916,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, DOMAIN_
           // and the window would show them (QA 0.6.4 D-8: not while "摘要和后续步骤" is on).
           promptSuggestions: this.effectivePromptSuggestions(live.accountId)
         };
-        if (spec.sshEnvironmentId = record4.sshEnvironmentId, this.hooks.sessionReadRoots && !runner.capabilities().remote && record4.runnerKind !== "wsl")
+        if (live.engineSuggestions = spec.promptSuggestions, live.suggestionRestart = !1, spec.sshEnvironmentId = record4.sshEnvironmentId, this.hooks.sessionReadRoots && !runner.capabilities().remote && record4.runnerKind !== "wsl")
           try {
             let roots = await this.hooks.sessionReadRoots(record4);
             roots.length > 0 && (spec.readRoots = [...roots]);

@@ -80,3 +80,40 @@ test("the engine is asked for suggestions only when the window would show them",
   assert.ok(front.includes('suggestionsEnabled:()=>r.settings.value?.account?.["suggestions.enabled"]===!0&&r.settings.value?.account?.["summaries.enabled"]===!1'), "the window's condition is the same");
 });
 
+// QA 0.6.4 D-9: a running session follows a changed setting (the SDK reads it once at engine start).
+test("a suggestion setting change ends engines started with the other value: idle now, busy after the turn", async () => {
+  const { SessionService } = await load("src/workbench/service.ts", "service-d9");
+  const closed = [];
+  const mk = (id, accountId, engineSuggestions, state = "idle", busy = false) => ({ id, accountId, engineSuggestions, state, busy, runner: { id }, suggestionRestart: false });
+  const lives = [mk("idle-on", "a", true), mk("busy-on", "a", true, "running", true), mk("idle-off", "a", false), mk("other-acct", "b", true), { ...mk("no-engine", "a", true), runner: null }];
+  let want = false;
+  const self = {
+    live: new Map(lives.map((l) => [l.id, l])),
+    effectivePromptSuggestions: () => want,
+    closeRunner: async (live) => { closed.push(live.id); live.runner = null; },
+    logger: { warn() {} },
+    updateRecord() {}, emit() {},
+    endEngineForSuggestions: SessionService.prototype.endEngineForSuggestions,
+    setState: SessionService.prototype.setState
+  };
+  SessionService.prototype.applySuggestionSetting.call(self, "a");
+  assert.deepEqual(closed, ["idle-on"], "turned off: the idle engine that sends suggestions ends now");
+  const busy = self.live.get("busy-on");
+  assert.equal(busy.suggestionRestart, true, "the busy one is marked");
+  busy.busy = false;
+  self.setState(busy, "idle", "turn_done");
+  assert.deepEqual(closed, ["idle-on", "busy-on"], "it ends as soon as its turn is over");
+  assert.equal(self.live.get("other-acct").runner !== null, true, "another account's engine is untouched");
+  assert.equal(self.live.get("idle-off").runner !== null, true, "an engine already without suggestions is untouched");
+  // Turned on again: the engine started without suggestions ends so the next message gets them.
+  want = true;
+  SessionService.prototype.applySuggestionSetting.call(self, "a");
+  assert.deepEqual(closed, ["idle-on", "busy-on", "idle-off"]);
+});
+
+test("settings.set and a settings sync re-apply the suggestion setting to running sessions", async () => {
+  const fe = await import("node:fs");
+  const src = fe.readFileSync("src/workbench/service.ts", "utf8");
+  assert.match(src, /SUGGESTION_KEYS\.includes\(cmd\.key\) && this\.applySuggestionSetting\(accountId\)/);
+  assert.match(src, /applied\.some\(\(k\) => SUGGESTION_KEYS\.includes\(k\)\) && this\.applySuggestionSetting\(accountId\)/);
+});
