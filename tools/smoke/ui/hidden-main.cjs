@@ -1,0 +1,158 @@
+// Electron entry for hidden UI acceptance runs (tools/smoke/ui/run.mjs starts it; never use it to ship).
+// It loads the real desktop main process (apps/desktop/dist/main.js) with three changes:
+//   - every BrowserWindow is created hidden and can never be shown, focused or maximized, so nothing
+//     appears on the desktop of whoever runs it;
+//   - shell.openExternal only records the URL (FLUXGATE_UI_OPEN_EXTERNAL=fail makes it reject, to
+//     test the "browser did not open" path); no browser is ever started;
+//   - outbound connections are recorded: the main process and the backend utility process through
+//     tools/smoke/outbound-recorder.mjs, renderers through Chromium's net log.
+// After the main window has loaded the app, the scenario module (FLUXGATE_UI_SCENARIO) runs in this
+// process with a small driver (ui) that sends real input events (sendInputEvent: keyDown, char,
+// keyUp, mouseDown, mouseUp) to the hidden window. Results go to FLUXGATE_UI_RESULT as JSON.
+"use strict";
+const Module = require("node:module");
+const fs = require("node:fs");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+const repo = path.resolve(__dirname, "../../..");
+const resultFile = process.env.FLUXGATE_UI_RESULT;
+const scenarioFile = process.env.FLUXGATE_UI_SCENARIO;
+const opened = [];
+const openFails = process.env.FLUXGATE_UI_OPEN_EXTERNAL === "fail";
+const recorder = pathToFileURL(path.join(repo, "tools/smoke/outbound-recorder.mjs")).href;
+
+const load = Module._load;
+let wrapped = null;
+Module._load = function (request, ...rest) {
+  const mod = load.call(this, request, ...rest);
+  if (request !== "electron" || !mod || !mod.BrowserWindow) return mod;
+  if (wrapped) return wrapped;
+  // Named BrowserWindow: Electron's getAllWindows() keeps only windows whose constructor has that name.
+  const HiddenWindow = class BrowserWindow extends mod.BrowserWindow {
+    constructor(opts = {}) {
+      super({ ...opts, show: false, paintWhenInitiallyHidden: true, webPreferences: { ...(opts.webPreferences || {}), backgroundThrottling: false } });
+    }
+    show() {}
+    showInactive() {}
+    focus() {}
+    maximize() {}
+    moveTop() {}
+    flashFrame() {}
+    setAlwaysOnTop() {}
+  };
+  const shell = new Proxy(mod.shell, {
+    get(t, k) {
+      if (k === "openExternal") return async (url) => { opened.push(String(url)); if (openFails) throw new Error("ui harness: openExternal set to fail"); };
+      const v = t[k];
+      return typeof v === "function" ? v.bind(t) : v;
+    }
+  });
+  const utilityProcess = new Proxy(mod.utilityProcess, {
+    get(t, k) {
+      if (k === "fork") return (file, args, opts = {}) => t.fork(file, args, { ...opts, execArgv: [...(opts.execArgv || []), "--import", recorder] });
+      const v = t[k];
+      return typeof v === "function" ? v.bind(t) : v;
+    }
+  });
+  wrapped = new Proxy(mod, {
+    get(t, k) {
+      if (k === "BrowserWindow") return HiddenWindow;
+      if (k === "shell") return shell;
+      if (k === "utilityProcess") return utilityProcess;
+      return t[k];
+    }
+  });
+  return wrapped;
+};
+
+const electron = require("electron");
+const { app } = electron;
+if (process.env.FLUXGATE_UI_NETLOG) app.commandLine.appendSwitch("log-net-log", process.env.FLUXGATE_UI_NETLOG);
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function driver() {
+  const BW = electron.BrowserWindow;
+  const ui = {
+    opened,
+    sleep,
+    windows: () => BW.getAllWindows(),
+    // The app window: the one showing the backend origin.
+    win() {
+      return BW.getAllWindows().find((w) => !w.isDestroyed() && /^http:\/\/127\.0\.0\.1:\d+\//.test(w.webContents.getURL())) || null;
+    },
+    async js(code, w = ui.win()) {
+      return w.webContents.executeJavaScript(code, true);
+    },
+    async waitFor(code, { timeout = 20000, every = 100, w } = {}) {
+      const end = Date.now() + timeout;
+      let last;
+      while (Date.now() < end) {
+        try { last = await ui.js(`(async () => (${code}))()`, w || ui.win()); if (last) return last; } catch (e) { last = String(e); }
+        await sleep(every);
+      }
+      throw new Error(`timeout waiting for ${code} (last: ${JSON.stringify(last)})`);
+    },
+    focus(w = ui.win()) { w.webContents.focus(); },
+    // One physical key press as Windows delivers it: keyDown, char (Enter, Space, printable), keyUp.
+    async press(keyCode, { w = ui.win(), modifiers = [], gap = 15 } = {}) {
+      const wc = w.webContents;
+      wc.sendInputEvent({ type: "keyDown", keyCode, modifiers });
+      await sleep(gap);
+      const ch = keyCode === "Enter" || keyCode === "Return" ? "\r" : keyCode === "Space" ? " " : keyCode.length === 1 ? keyCode : null;
+      if (ch) { wc.sendInputEvent({ type: "char", keyCode: ch, modifiers }); await sleep(gap); }
+      wc.sendInputEvent({ type: "keyUp", keyCode, modifiers });
+      await sleep(gap * 4);
+    },
+    async rect(selector, w = ui.win()) {
+      return ui.js(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, visible: !!(r.width && r.height) && getComputedStyle(el).visibility !== "hidden" }; })()`, w);
+    },
+    async clickAt(x, y, { w = ui.win() } = {}) {
+      const wc = w.webContents;
+      x = Math.round(x); y = Math.round(y);
+      wc.sendInputEvent({ type: "mouseMove", x, y });
+      wc.sendInputEvent({ type: "mouseDown", x, y, button: "left", clickCount: 1 });
+      await sleep(30);
+      wc.sendInputEvent({ type: "mouseUp", x, y, button: "left", clickCount: 1 });
+      await sleep(120);
+    },
+    async click(selector, opts = {}) {
+      const r = await ui.rect(selector, opts.w);
+      if (!r || !r.visible) throw new Error(`not clickable: ${selector}`);
+      await ui.clickAt(r.x + r.w / 2, r.y + r.h / 2, opts);
+    },
+    async api(pathname, init = {}) {
+      return ui.js(`(async () => { const r = await fetch(${JSON.stringify(pathname)}, { ...${JSON.stringify(init)}, headers: { "Content-Type": "application/json", "X-Studio-Token": window.studioDesktop?.apiToken || "", ...(${JSON.stringify(init.headers || {})}) } }); let body = null; try { body = await r.json(); } catch {} return { status: r.status, body }; })()`);
+    },
+    async screenshot(file, w = ui.win()) {
+      const img = await w.webContents.capturePage();
+      fs.writeFileSync(file, img.toPNG());
+    }
+  };
+  return ui;
+}
+
+async function runScenario() {
+  const ui = driver();
+  const result = { ok: false, checks: [], opened };
+  ui.check = (name, pass, detail) => { result.checks.push({ name, pass: !!pass, ...(detail === undefined ? {} : { detail }) }); };
+  try {
+    const end = Date.now() + 60000;
+    while (!ui.win() && Date.now() < end) await sleep(200);
+    if (!ui.win()) throw new Error(`app window did not load (windows: ${JSON.stringify(ui.windows().map((w) => w.webContents.getURL()))})`);
+    await ui.waitFor(`document.readyState === "complete" && !!document.getElementById("__nuxt")`);
+    await require(scenarioFile)(ui);
+    result.ok = result.checks.length > 0 && result.checks.every((c) => c.pass);
+  } catch (e) {
+    result.error = String(e && e.stack || e);
+  }
+  if (resultFile) fs.writeFileSync(resultFile, JSON.stringify(result, null, 1));
+  app.exit(result.ok ? 0 : 1);
+}
+
+(async () => {
+  await import(recorder);
+  require(path.join(repo, "apps/desktop/dist/main.js"));
+  if (scenarioFile) app.whenReady().then(() => setTimeout(runScenario, 500));
+})();
