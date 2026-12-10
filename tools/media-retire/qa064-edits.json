@@ -1,0 +1,12 @@
+[
+  ["CuQ-KFmQ.js", "D-1 new menu: only a text chat can be started (no image/video/ecom/outfit session)", "async function f(Z){if(U(),!F){", "async function f(Z){if(U(),Z===\"chat\"&&!F){"],
+  ["CuQ-KFmQ.js", "D-1 new menu: the director / drama project dialog never opens", "function P(Z=\"director\"){U(),$.value=Z}", "function P(Z=\"director\"){U()}"],
+  ["CuQ-KFmQ.js", "D-1 sidebar filter \"+\": only starts a text chat (the media / project tabs of 历史作品 create nothing)", "if(h===\"project\"){Qn.value?.openProjectDialog(\"director\");return}he(),Qn.value?.handleNewSession(h)", "if(h!==\"chat\")return;he(),Qn.value?.handleNewSession(h)"],
+  ["CuQ-KFmQ.js", "D-1 sidebar filter \"+\": not rendered on the media / project tabs", "class:\"sh-filter-plus\",\"aria-label\":mn.value,", "class:\"sh-filter-plus\",\"aria-label\":mn.value,\"data-media-retired\":Dn.value===\"chat\"?void 0:\"\","],
+  ["CuQ-KFmQ.js", "D-1 sidebar filter \"+\": data-media-retired is a dynamic prop (updated when the tab changes)", ",Xp=[\"aria-label\"]", ",Xp=[\"aria-label\",\"data-media-retired\"]"],
+  ["CuQ-KFmQ.js", "D-1 project create dialog (director / drama switch) renders nothing", "(M,$)=>t.open?(s(),H(ra(Q.value)", "(M,$)=>!1?(s(),H(ra(Q.value)"],
+  ["CuQ-KFmQ.js", "D-1 drama create dialog renders nothing", "($,F)=>t.open?(s(),c(\"div\",{key:0,class:\"overlay\",onClick:F[4]", "($,F)=>!1?(s(),c(\"div\",{key:0,class:\"overlay\",onClick:F[4]"],
+  ["CuQ-KFmQ.js", "D-1 drama create dialog submit creates nothing", "async function M(){if(k.value.title?.trim())try{const $=await sa.create(k.value);", "async function M(){if(!1)try{const $=await sa.create(k.value);"],
+  ["B4Yx7NXe.js", "D-1 director (video) create dialog renders nothing", "(r,l)=>g.open?(d(),h(\"div\",{key:0,class:\"overlay\"", "(r,l)=>!1?(d(),h(\"div\",{key:0,class:\"overlay\""],
+  ["B4Yx7NXe.js", "D-1 director (video) create dialog submit creates nothing", "async function k(){if(s.value.title?.trim()){m.value=!0;", "async function k(){if(!1){m.value=!0;"]
+]

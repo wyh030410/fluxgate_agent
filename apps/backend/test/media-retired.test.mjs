@@ -47,6 +47,8 @@ test("creation endpoints are refused, reading/exporting/text endpoints are not",
     ["POST", "/api/v1/quick/messages/9/workflow-rerun"],
     ["POST", "/api/v1/director/projects"],
     ["POST", "/api/v1/director/projects/"],
+    ["POST", "/api/v1/dramas"], // QA 0.6.4 D-1: no new short-drama project
+    ["POST", "/api/v1/dramas/"],
     ["POST", "/api/v1/director/shots/4/generate"],
     ["POST", "/api/v1/covers/episodes/2/generate"],
     ["POST", "/api/v1/characters/5/generate-image"],
@@ -68,6 +70,11 @@ test("creation endpoints are refused, reading/exporting/text endpoints are not",
     ["DELETE", "/api/v1/quick/sessions/3"],
     ["GET", "/api/v1/director/projects"],
     ["GET", "/api/v1/director/projects/1"],
+    ["GET", "/api/v1/dramas"],
+    ["GET", "/api/v1/dramas/1"],
+    ["PUT", "/api/v1/dramas/1"],
+    ["DELETE", "/api/v1/dramas/1"],
+    ["POST", "/api/v1/episodes"],
     ["POST", "/api/v1/director/projects/1/export"],
     ["POST", "/api/v1/director/projects/1/import-video"],
     ["DELETE", "/api/v1/director/projects/1"],
@@ -185,6 +192,17 @@ function vnodeHandlers(file) {
   });
   return { src, handlers: out };
 }
+
+test("QA 0.6.4 D-1: 历史作品 offers no new director / drama / media project", () => {
+  const edits = JSON.parse(fs.readFileSync(path.join(repo, "tools/media-retire/qa064-edits.json"), "utf8")).filter((e) => e[1].startsWith("D-1 "));
+  assert.ok(edits.length >= 9, "D-1 edits listed");
+  for (const [file, what, from, to] of edits) {
+    const src = fs.readFileSync(path.join(prebuilt, "_nuxt", file), "utf8");
+    assert.ok(src.includes(to) && (to.includes(from) || !src.includes(from)), `${file}: ${what}`);
+  }
+  // The filter-bar "+" on the media / project tabs is hidden by the shim stylesheet.
+  assert.ok(fs.readFileSync(path.join(prebuilt, "media-retired.css"), "utf8").includes("[data-media-retired]"));
+});
 
 test("drama, episode/storyboard and director pages render no control that starts image/video generation", () => {
   // [chunk, handler patterns that reach a retired endpoint (names are those of this prebuilt build)]
