@@ -129,6 +129,22 @@ What ships (checked in `tools/package-win|package-mac`): `apps/frontend/prebuilt
 - Tests: `apps/backend/test/media-retired.test.mjs` (gate table, SQLite retirement, frontend patch check, boot shim in a
   VM, end-to-end upgrade of a synthetic legacy data dir with a provider trap), `apps/desktop/test/frontend-cache.test.mjs`.
   `startup-resilience.test.mjs` now probes app.onError via `PUT /director/projects/1` (the POST is retired).
-- Not changed / residual: drama-page buttons without a data-testid or a unique label may still render (their requests get
-  the 410 message); prompt-polish for image/video (`POST /quick/polish`, text LLM) stays; user-configured image/video AI
-  service rows are kept but inert.
+- Page controls (second round): every control on the drama, episode (assets / storyboard / video / export) and director
+  pages that reached a retired endpoint is no longer rendered (`tools/media-retire/page-edits.json`, applied by the same
+  patcher; a removed button becomes the comment vnode of a false v-if): material card / editor / episode drawer "generate
+  image", batch character/scene/prop images (+ their separator), asset-library generate-all / retry-failed / image-model
+  link, video generate / regenerate / batch videos / restore-failed / restore-download / new generation, task-panel restore
+  (re-poll), cover-studio generate, the drama "导演台" (new director project) button, the director shot footer (count /
+  model tip / generate) and the shot context-menu generate / regenerate / continue items (removed from the item list, so
+  no leading or doubled separators remain). Empty-state copy that pointed at removed buttons is reworded. Kept: text
+  storyboards and prompts, uploads, diagnostics, existing assets, merges ("拼接所选"), director export, cover compose.
+  The static map of handler → retired endpoint was built from the API call sites (characters/scenes/props generate-image,
+  batch images, tasks generate/recover, covers generate, director generateShot/createProject).
+  `media-retired.test.mjs` parses the patched chunks and fails if any vnode handler is still wired to one of them.
+- Desktop: frontend files of the app origin always revalidate (`installFrontendRevalidation`, request
+  `Cache-Control: no-cache`, 304 when unchanged). The one-time clear alone missed this case, reproduced in Electron:
+  after upgrading, an older version run on the same profile re-caches its files without Cache-Control and the stamp is
+  unchanged on the next launch, so the old shell (without the shim) was replayed.
+- Not changed / residual: prompt-polish for image/video (`POST /quick/polish`, text LLM) stays; user-configured image/video
+  AI service rows are kept but inert; generate-only parameter fields (cover templates/count, video model/resolution
+  pickers) still render but start nothing; "去生成" on unbound storyboard references only jumps to the assets tab.
