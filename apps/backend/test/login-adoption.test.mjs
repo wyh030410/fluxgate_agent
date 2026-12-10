@@ -358,3 +358,51 @@ test("a failed removal leaves both copies and is finished by the next run", asyn
   assert.ok(!fs.existsSync(path.join(f.tLocal, "eng-draft.jsonl")), "removed on the retry");
   assert.equal(fs.readFileSync(path.join(f.tAcct, "eng-draft.jsonl"), "utf8"), "draft transcript");
 });
+
+// ---- Security follow-up item 6: the account changes while beforeMigrate waits --------------------
+test("the account switching during beforeMigrate abandons the adoption; nothing is written", async () => {
+  const f = fixture("switch");
+  let current = ACCOUNT;
+  const before = JSON.stringify(f.db.prepare("SELECT id, account_id FROM workbench_sessions ORDER BY id").all());
+  await assert.rejects(
+    mod.adoptLocalConversations({
+      db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, from: LOCAL, to: ACCOUNT,
+      beforeMigrate: async () => { current = "fluxgate:9999"; }, // B signed out and A signed in meanwhile
+      targetStillCurrent: (t) => current === t
+    }),
+    (err) => err instanceof mod.AdoptionTargetChanged
+  );
+  assert.equal(JSON.stringify(f.db.prepare("SELECT id, account_id FROM workbench_sessions ORDER BY id").all()), before, "no row moved");
+  assert.equal(f.db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name = 'workbench_adoption_files'").get().n, 0, "no file queued");
+  assert.ok(fs.existsSync(path.join(f.attachmentsDir, f.hex(LOCAL), "att-draft.bin")), "no file moved");
+});
+
+test("a switch inside the transaction rolls everything back", async () => {
+  const f = fixture("switch-txn");
+  let checks = 0;
+  await assert.rejects(mod.adoptLocalConversations({
+    db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, from: LOCAL, to: ACCOUNT,
+    targetStillCurrent: () => ++checks < 2 // still current after beforeMigrate, changed at the transaction
+  }), (err) => err instanceof mod.AdoptionTargetChanged);
+  assert.equal(owner(f.db, "workbench_sessions", "s-draft"), LOCAL);
+});
+
+test("the wiring gives the drafts to the account current after the switch, not to the one that left", async () => {
+  const f = fixture("switch-wiring");
+  const B2 = "fluxgate:5005";
+  let current = LOCAL;
+  const logs = [];
+  const wiring = mod.wireLoginAdoption({
+    db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, from: () => LOCAL, to: () => current, retryMs: 30,
+    beforeMigrate: async () => { if (current === ACCOUNT) current = B2; }, // first account leaves while engines wind down
+    log: { log: (m) => logs.push(m), warn: (m) => logs.push(m) }
+  });
+  try {
+    current = ACCOUNT;
+    await mod.runAccountReadyHooks("login");
+    assert.equal(owner(f.db, "workbench_sessions", "s-draft"), B2, "adopted by the account that is current now");
+    assert.ok(logs.some((l) => /account changed during the adoption \(login\)/.test(l)));
+  } finally {
+    wiring.dispose();
+  }
+});
