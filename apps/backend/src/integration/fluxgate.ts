@@ -852,6 +852,9 @@ function getFluxgateStatus() {
   return {
     enabled: !0,
     logged_in: loggedIn,
+    // QA r3 D8: a stored session is still being restored (start-up attempt running or a retry
+    // scheduled after a network error / 5xx). Not signed out: the UI waits and re-polls.
+    restoring: !loggedIn && (!!_restoreInflight || !!_restoreRetryTimer),
     account: _account,
     gateway_base_url: getGatewayBase(),
     catalog_version: _catalogVersion ?? void 0,
