@@ -113,4 +113,57 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startObserver);
   else startObserver();
+
+  // 4. Past work. The "生图/视频/短剧" mode buttons are removed (patch-frontend.mjs: the header
+  //    code/create switch is not rendered, new dramas cannot be started). The sidebar / rail entry
+  //    into the create area stays only as "历史作品" for profiles that have something there (dramas,
+  //    quick sessions incl. old image/video ones, director projects), so existing work can still be
+  //    opened, viewed and exported. The entry carries data-legacy-studio-entry and is hidden by
+  //    media-retired.css unless <html> has the class set here. A new profile never sees it.
+  var LEGACY_SOURCES = ["/api/v1/dramas?page_size=1", "/api/v1/quick/sessions", "/api/v1/director/projects"];
+  var LEGACY_CLASS = "fluxgate-legacy-studio";
+  function hasItems(body) {
+    var d = body && body.data;
+    if (Array.isArray(d)) return d.length > 0;
+    if (d && typeof d === "object") {
+      if (Array.isArray(d.items) && d.items.length > 0) return true;
+      if (d.pagination && Number(d.pagination.total) > 0) return true;
+    }
+    return false;
+  }
+  var legacyKnown = false;
+  var lastCheck = 0;
+  function checkLegacy() {
+    if (legacyKnown || !w.fetch) return;
+    var now = Date.now();
+    if (now - lastCheck < 15000) return;
+    lastCheck = now;
+    var headers = { Accept: "application/json" };
+    try { if (w.studioDesktop && w.studioDesktop.apiToken) headers["X-Studio-Token"] = w.studioDesktop.apiToken; } catch (e) { /* ignore */ }
+    LEGACY_SOURCES.forEach(function (url) {
+      w.fetch(url, { headers: headers, credentials: "same-origin" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (body) {
+          if (!legacyKnown && hasItems(body)) {
+            legacyKnown = true;
+            document.documentElement.classList.add(LEGACY_CLASS);
+          }
+        })
+        .catch(function () { /* backend not ready yet: checked again on the next navigation */ });
+    });
+  }
+  api.checkLegacy = checkLegacy;
+  api.hasItems = hasItems;
+  (function waitForRouterLegacy(tries) {
+    try {
+      var el = document.getElementById("__nuxt");
+      var router = el && el.__vue_app__ && el.__vue_app__.config.globalProperties.$router;
+      if (router && typeof router.afterEach === "function") {
+        router.afterEach(function () { checkLegacy(); });
+        checkLegacy();
+        return;
+      }
+    } catch (e) { /* ignore */ }
+    if (tries < 600) setTimeout(function () { waitForRouterLegacy(tries + 1); }, 50);
+  })(0);
 })();

@@ -20,6 +20,18 @@
 //      list, so no empty separators are left behind; keyboard navigation indexes the list itself).
 //      A removed button becomes the comment vnode Vue uses for a false v-if, so the render tree
 //      keeps its shape. Text storyboards, uploads, existing assets, merges and exports are untouched.
+//   5. shell edits (shell-edits.json, owner decisions after r3):
+//      - update check: a build without an update channel answers "cannot tell automatically" with an
+//        "打开官网" action (toast and Settings > About) that asks the main process to open the fixed
+//        official page (studio:update-open-download-page; the page passes no URL);
+//      - the "生图/视频/短剧" mode buttons are gone: the header / rail code-create switch is not
+//        rendered and the new menu has no "new drama". The sidebar / rail entry into the create area
+//        becomes "历史作品", shown only for profiles with past create-mode work (media-retired.js
+//        section 4 + media-retired.css), so existing dramas and image/video/chat sessions stay
+//        reachable; a new profile never sees it;
+//      - every top-up / purchase / plans entry calls window.__fluxgateContactDeveloper()
+//        (/contact-developer.js, loaded by every shell): a dismissible "请联系开发者 微信：wyh17808353591"
+//        dialog; no purchase page is opened and no payment request is made.
 //
 // Usage: node tools/media-retire/patch-frontend.mjs [--check] [--dir <prebuilt dir>]
 //   --check  exit 1 if any edit is missing (used by the backend test suite); writes nothing.
@@ -33,6 +45,7 @@ const dirArg = argv.indexOf("--dir");
 const prebuilt = path.resolve(dirArg >= 0 ? argv[dirArg + 1] : path.join(repo, "apps/frontend/prebuilt"));
 
 const SHIM = '<link rel="stylesheet" href="/media-retired.css">\n<script src="/media-retired.js"></script>\n';
+const CONTACT = '<script src="/contact-developer.js"></script>\n';
 const ENTRY_CSS = '<link rel="stylesheet" href="/_nuxt/entry';
 
 // [file (relative to _nuxt), description, original, patched, occurrences (default 1)]
@@ -53,7 +66,9 @@ const EDITS = [
     "function Ke(e){J=!0,l.value=e,",
     'function Ke(e){J=!0,l.value="text",'],
   // 4. page controls, [file, description, original, patched] each (exact, unique strings)
-  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "page-edits.json"), "utf8"))
+  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "page-edits.json"), "utf8")),
+  // 5. shell edits: update check link, mode buttons, top-up entries
+  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "shell-edits.json"), "utf8"))
 ];
 
 const problems = [];
@@ -69,7 +84,7 @@ function htmlFiles(dir) {
   return out;
 }
 
-for (const f of ["media-retired.css", "media-retired.js"]) {
+for (const f of ["media-retired.css", "media-retired.js", "contact-developer.js"]) {
   if (!fs.existsSync(path.join(prebuilt, f))) problems.push(`${f} missing`);
 }
 
@@ -78,11 +93,14 @@ if (shells.length === 0) problems.push("no HTML shells found");
 for (const file of shells) {
   const rel = path.relative(prebuilt, file).split(path.sep).join("/");
   const s = fs.readFileSync(file, "utf8");
-  if (s.includes('src="/media-retired.js"')) continue;
+  const missing = [];
+  if (!s.includes('src="/media-retired.js"')) missing.push(SHIM);
+  if (!s.includes('src="/contact-developer.js"')) missing.push(CONTACT);
+  if (!missing.length) continue;
   const at = s.indexOf(ENTRY_CSS);
   if (at < 0) { problems.push(`${rel}: entry stylesheet not found, cannot inject the shim`); continue; }
-  if (check) { problems.push(`${rel}: shim not injected`); continue; }
-  fs.writeFileSync(file, s.slice(0, at) + SHIM + s.slice(at));
+  if (check) { problems.push(`${rel}: shim not injected (${missing.map((m) => m.match(/\/[a-z-]+\.(?:js|css)/)[0]).join(", ")})`); continue; }
+  fs.writeFileSync(file, s.slice(0, at) + missing.join("") + s.slice(at));
   changed++;
 }
 
@@ -91,6 +109,9 @@ for (const [name, what, from, to, times = 1] of EDITS) {
   let s;
   try { s = fs.readFileSync(file, "utf8"); } catch { problems.push(`${name}: missing (${what})`); continue; }
   if (s.includes(to) && !s.includes(from)) continue;
+  // An edit whose replacement keeps the original inside it (adds next to it) is done when the
+  // replacement is there as often as the original was.
+  if (to.includes(from) && s.split(to).length - 1 === times) continue;
   const n = s.split(from).length - 1;
   if (n !== times) { problems.push(`${name}: expected the original code ${times}x, found ${n} (${what})`); continue; }
   if (check) { problems.push(`${name}: not patched (${what})`); continue; }

@@ -29,3 +29,9 @@
 [data-media-retired] {
   display: none !important;
 }
+
+/* "历史作品" (the former "生图/视频/短剧" mode button): only for profiles with past create-mode work,
+   see media-retired.js section 4. display:none also takes it out of the Tab order. */
+html:not(.fluxgate-legacy-studio) [data-legacy-studio-entry] {
+  display: none !important;
+}
