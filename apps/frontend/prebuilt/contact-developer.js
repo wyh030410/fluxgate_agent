@@ -160,4 +160,77 @@
   w.__fluxgateContactDeveloper = show;
   w.__fluxgateContactDeveloper.close = close;
   w.__fluxgateContactDeveloper.text = TEXT;
+
+  /* QA 0.6.4 D-11: "打开官网" asks the system browser to open the official site; when the browser does
+   * not take the address (or opening fails) nothing visible happened. Every "打开官网" button now goes
+   * through __fluxgateOpenOfficialSite(open): it runs open() (the app's own call, which opens the fixed
+   * address) and then shows a small notice (not modal) with the address to copy: a hint when opening was
+   * handed to the browser, an error that stays until closed when it failed. No other address is opened. */
+  var SITE = "https://fluxgate.tech/";
+  var siteNotice = null;
+  function closeSiteNotice() {
+    if (!siteNotice) return;
+    clearTimeout(siteNotice.timer);
+    if (siteNotice.el.parentNode) siteNotice.el.parentNode.removeChild(siteNotice.el);
+    siteNotice = null;
+  }
+  function showSiteNotice(failed) {
+    closeSiteNotice();
+    injectStyle();
+    if (!document.getElementById("fluxgate-site-notice-style")) {
+      var st = document.createElement("style");
+      st.id = "fluxgate-site-notice-style";
+      st.textContent =
+        ".fx-site-notice{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147482000;max-width:min(520px,calc(100vw - 32px));border-radius:12px;padding:14px 16px;background:var(--bg-elevated,var(--bg-base,#fff));color:var(--text-0,#171717);border:1px solid var(--border-subtle,rgba(127,127,127,.25));box-shadow:0 12px 40px rgba(0,0,0,.3);font:14px/1.6 inherit;pointer-events:auto}" +
+        ".fx-site-notice.is-error{border-color:var(--danger,#d4483b)}" +
+        ".fx-site-notice p{margin:0 0 8px}" +
+        ".fx-site-notice code{display:block;margin:0 0 10px;padding:6px 8px;border-radius:6px;background:var(--bg-hover,rgba(127,127,127,.12));user-select:all;-webkit-user-select:all;word-break:break-all;font:13px/1.5 ui-monospace,Consolas,monospace}" +
+        ".fx-site-notice .fx-site-actions{display:flex;gap:8px;justify-content:flex-end}" +
+        ".fx-site-notice button{cursor:pointer;border-radius:8px;padding:4px 12px;border:1px solid var(--border-subtle,rgba(127,127,127,.35));background:var(--bg-hover,transparent);color:inherit;font:inherit}";
+      (document.head || document.documentElement).appendChild(st);
+    }
+    var el = document.createElement("div");
+    el.className = "fx-site-notice" + (failed ? " is-error" : "");
+    el.setAttribute("role", failed ? "alert" : "status");
+    el.setAttribute("data-testid", failed ? "site-open-failed" : "site-open-hint");
+    var p = document.createElement("p");
+    p.textContent = failed ? "无法打开系统浏览器。请复制下面的网址，在浏览器中打开：" : "已请求系统浏览器打开官网。如果没有看到浏览器窗口，请复制下面的网址手动打开：";
+    var code = document.createElement("code");
+    code.textContent = SITE;
+    code.setAttribute("data-testid", "site-open-url");
+    var actions = document.createElement("div");
+    actions.className = "fx-site-actions";
+    var copy = document.createElement("button");
+    copy.type = "button";
+    copy.textContent = "复制网址";
+    copy.setAttribute("data-testid", "site-open-copy");
+    copy.addEventListener("click", function () {
+      var done = function () { copy.textContent = "已复制"; };
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(SITE).then(done, function () { selectUrl(); }); return; }
+      } catch (e) { /* fall back to selecting */ }
+      selectUrl();
+    });
+    function selectUrl() {
+      try { var r = document.createRange(); r.selectNodeContents(code); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); copy.textContent = "已选中，按 Ctrl+C 复制"; } catch (e) { /* ignore */ }
+    }
+    var x = document.createElement("button");
+    x.type = "button";
+    x.textContent = CLOSE;
+    x.setAttribute("data-testid", "site-open-close");
+    x.addEventListener("click", closeSiteNotice);
+    actions.appendChild(copy);
+    actions.appendChild(x);
+    el.appendChild(p);
+    el.appendChild(code);
+    el.appendChild(actions);
+    document.body.appendChild(el);
+    siteNotice = { el: el, timer: failed ? null : setTimeout(closeSiteNotice, 20000) };
+  }
+  w.__fluxgateOpenOfficialSite = function (open) {
+    var result;
+    try { result = typeof open === "function" ? open() : undefined; } catch (e) { showSiteNotice(true); return; }
+    Promise.resolve(result).then(function (r) { showSiteNotice(!!(r && r.ok === false)); }, function () { showSiteNotice(true); });
+  };
+  w.__fluxgateOpenOfficialSite.url = SITE;
 })();
