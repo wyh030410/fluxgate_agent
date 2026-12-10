@@ -72,7 +72,10 @@ const EDITS = [
   // 6. sign-in / sign-out entries (auth-edits.json): Settings > 账户 "退出登录" (Fluxgate) uses the
   //    same full sign-out as the account menu; the workbench error card "登录" / "重新登录" start
   //    the sign-in instead of opening Settings > 默认值与权限.
-  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "auth-edits.json"), "utf8"))
+  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "auth-edits.json"), "utf8")),
+  // 7. next-prompt suggestions (suggestion-edits.json): off unless the account turned them on; the
+  //    toggle (Settings > 默认值与权限 > 输入建议) says each suggestion is an extra model request.
+  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "suggestion-edits.json"), "utf8"))
 ];
 
 const problems = [];

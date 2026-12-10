@@ -528,6 +528,18 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           let guard = this.stopGuard.beginStop(engine.pid, engine.spawnedAt);
           this.lastStop = guard.done, await guard.ready;
         }
+        // Next-prompt suggestions: the engine sends one more model request right after a turn result,
+        // an interrupted one included (about 20 ms after the abort). Claude Code reads the option once
+        // when the session starts (its app state); applyFlagSettings does not switch it off. So a session
+        // with suggestions on stops by ending the engine instead of a graceful interrupt: no turn result,
+        // so no suggestion request, and one still in flight from the previous turn is cut off. The turn
+        // still ends as "interrupted" (the interrupt is marked above); the next message resumes the
+        // session in a new engine (bootMode resume), as after any engine restart.
+        if (this.spec.promptSuggestions === !0) {
+          this.log("[suggestions] stop ends the engine (no suggestion request after a stopped turn)");
+          await this.hardStop(engine);
+          return;
+        }
         let timeoutMs = this.opts.interruptTimeoutMs ?? 2e3;
         if (!await Promise.race([
           engine.query.interrupt().then(() => !0, () => !1),
