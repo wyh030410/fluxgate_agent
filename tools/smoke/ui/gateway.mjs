@@ -4,7 +4,7 @@
 // workbench keys, and a minimal Anthropic /v1/messages (streaming text).
 //
 // node tools/smoke/ui/gateway.mjs [port] [log.jsonl]      (prints "ready <origin>")
-// Control: GET /__ui/mode?key=value   authorize=ok|deny|hang  token=ok|500  me=ok|401
+// Control: GET /__ui/mode?key=value   authorize=ok|slow|deny|hang (slow: continues after 6 s)  token=ok|500  me=ok|401
 //          user=A|B (which synthetic account the next sign-in gets)  messages=ok|401|401-entry|401-relay
 //          api=ok|502 (every /api/* answers 502, like a gateway outage)
 //          refresh=ok|502 (only the refresh_token grant answers 502: a stored session cannot be restored,
@@ -61,7 +61,7 @@ export function startUiGateway({ port = 0, logFile = null, initialMode = {} } = 
       const target = mode.authorize === "deny"
         ? `${redirect}?error=access_denied&error_description=denied&state=${encodeURIComponent(state)}`
         : `${redirect}?code=ui-code-${mode.user}-${n}&state=${encodeURIComponent(state)}`;
-      const auto = mode.authorize === "hang" ? "" : `<meta http-equiv="refresh" content="1;url=${target}">`;
+      const auto = mode.authorize === "hang" ? "" : `<meta http-equiv="refresh" content="${mode.authorize === "slow" ? 6 : 1};url=${target}">`;
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       return res.end(`<!doctype html><meta charset="utf-8">${auto}<title>mock consent</title><p>mock gateway (${mode.authorize})</p><a href="${target}">continue</a>`);
     }

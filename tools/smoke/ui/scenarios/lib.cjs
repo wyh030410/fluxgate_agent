@@ -54,5 +54,11 @@ async function logoutFromMenu(ui) {
   }
   throw new Error("sign-out did not complete");
 }
+// The first-run tour can cover the workbench; skip it when it is (or shortly becomes) visible.
+async function skipTour(ui, waitMs = 2000) {
+  const vis = `!!document.querySelector('[data-testid="workbench-tour-skip"]')?.getClientRects().length`;
+  for (let t = 0; t < waitMs && !(await ui.js(vis)); t += 250) await ui.sleep(250);
+  if (await ui.js(vis)) { await ui.click('[data-testid="workbench-tour-skip"]'); await ui.sleep(400); }
+}
 const workbenchAccount = async (ui) => (await ui.api("/api/v1/workbench/info")).body?.data?.accountId ?? null;
-module.exports = { gw, gwRequests, status, splashGone, offlineEnter, loginFromWelcome, loginInApp, openLoginMenu, logoutFromMenu, workbenchAccount, USER_IDS };
+module.exports = { skipTour, gw, gwRequests, status, splashGone, offlineEnter, loginFromWelcome, loginInApp, openLoginMenu, logoutFromMenu, workbenchAccount, USER_IDS };
