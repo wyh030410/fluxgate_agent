@@ -109,3 +109,41 @@ test("session draft: deferred load, no write or delete before it is loaded", () 
   assert.ok(src.includes("A&&__fgLd&&el(e,g)"), "no delete on close before the load");
   assert.ok(!src.includes('if(!g.text&&!g.attachments.length){const te=TP(e,A);te&&(g.text=te.text,g.attachments=te.attachments)}const E=A?ye(g,te=>el(e,te)'), "the eager load is gone");
 });
+
+// PR #33 review M1': the 3D staging draft is never written for an account whose draft was not read
+// first in this page, so a dialog opened before the account was known cannot overwrite it.
+test("3D staging draft: no write before the account's draft was read; opening waits for the account", async () => {
+  const q = nuxt("qfC2JFMx.js");
+  const hs = q.indexOf("window.__fluxgateAccountKey=");
+  const he = q.indexOf("const n7=zn(e=>{", hs);
+  const c = nuxt("CtD0k-7l.js");
+  const fs0 = c.indexOf("function oi(t){");
+  const fe = c.indexOf("function ri(", fs0);
+  const { map, s } = storage({ "fluxgate-agent:stage3d-draft@fluxgate:9101": '{"scene":"saved"}' });
+  const account = { value: null };
+  const watchers = [];
+  const window = {};
+  const ctx = {
+    window, localStorage: s, JSON, Array, setTimeout, clearTimeout, Promise, Te: "fluxgate-agent:stage3d-draft", Bt: 256 * 1024,
+    En: () => ({ accountId: account, refreshLists: () => Promise.resolve() }),
+    Oe: (src, cb) => { const w = { src, cb }; watchers.push(w); return () => { watchers.splice(watchers.indexOf(w), 1); }; }
+  };
+  vm.createContext(ctx);
+  vm.runInContext(`${q.slice(hs, he)};${c.slice(fs0, fe)};globalThis.api={read:oi,write:ii}`, ctx);
+  const { api } = ctx;
+  // Opened while the account is unknown: default scene shown; the user's edits are not saved over the draft.
+  assert.equal(api.read(s), null);
+  account.value = "fluxgate:9101";
+  assert.equal(api.write(s, { scene: "default + edits" }), false, "not written: this page never read A's draft");
+  assert.equal(map.get("fluxgate-agent:stage3d-draft@fluxgate:9101"), '{"scene":"saved"}');
+  assert.equal(api.read(s)?.scene, "saved");
+  assert.equal(api.write(s, { scene: "edited" }), true, "after reading A's draft, A's edits are saved");
+  // __fluxgateAccountReady resolves when the account becomes known.
+  account.value = null;
+  const ready = window.__fluxgateAccountReady(1000);
+  account.value = "fluxgate:9101";
+  for (const w of [...watchers]) w.cb(w.src());
+  assert.equal(await ready, true);
+  assert.ok(uwu().includes("async function zt(){g.value=!1,window.__fluxgateAccountKey?.(\"x\")||await window.__fluxgateAccountReady?.(),"), "opening 3D staging waits for the account");
+});
+function uwu() { return nuxt("uwUvPdsC.js"); }
