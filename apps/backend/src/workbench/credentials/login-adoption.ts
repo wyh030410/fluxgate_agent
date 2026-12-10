@@ -16,10 +16,12 @@
 //     account silently;
 //   - UPDATE OR IGNORE: a row that would collide with one the account already has stays where it
 //     is (nothing is overwritten or deleted);
-//   - attachment files of the moved sessions and engine transcripts are COPIED (never overwriting);
-//     the local copies stay in place. The copy is queued in the same transaction as the rows
-//     (workbench_adoption_files) and retried until every file is there (processFileTransfers).
-// Nothing is deleted. It is idempotent: once the local account holds no draft sessions or folder
+//   - attachment files of the moved sessions and engine transcripts are MOVED to the new owner:
+//     copied without overwriting, compared byte for byte, then removed at the old owner (a file the
+//     new owner already has with different bytes is a conflict: both are kept). The move is queued
+//     in the same transaction as the rows (workbench_adoption_files) and retried until every file is
+//     there (processFileTransfers).
+// No user data is lost: a file leaves the old owner only once the new owner has the same bytes. It is idempotent: once the local account holds no draft sessions or folder
 // projects it does nothing (see adoptLocalConversations for what counts as a draft). A busy local session (SESSION_BUSY from beforeMigrate) postpones the adoption to a retry.
 //
 // Pending owners (workbench/account.ts). While a stored session of user N is not live (start-up
@@ -156,8 +158,9 @@ const FILE_QUEUE_DDL = "CREATE TABLE IF NOT EXISTS workbench_adoption_files (id 
 
 export interface FileOps {
   copyFile(src: string, dst: string): void;
+  removeFile(file: string): void;
 }
-const realFileOps: FileOps = { copyFile: (src, dst) => fs.copyFileSync(src, dst, fs.constants.COPYFILE_EXCL) };
+const realFileOps: FileOps = { copyFile: (src, dst) => fs.copyFileSync(src, dst, fs.constants.COPYFILE_EXCL), removeFile: (file) => fs.rmSync(file, { force: true }) };
 
 export interface FileTransferResult {
   attachments: number;
@@ -176,30 +179,54 @@ function sameBytes(a: string, b: string): boolean {
 }
 
 /**
- * Put one file at `dst`: copied through a temporary name and renamed into place (a failed copy never
- * leaves a partial file under the real name). An existing `dst` is never overwritten: identical
- * bytes count as already transferred, different bytes as a conflict (both kept).
+ * Move one file to `dst`: copied through a temporary name, renamed into place (a failed copy never
+ * leaves a partial file under the real name), compared byte for byte, and only then is the source
+ * removed. An existing `dst` is never overwritten: identical bytes count as already transferred
+ * (the source is removed), different bytes as a conflict (both kept, nothing removed).
  */
 function placeFile(src: string, dst: string, ops: FileOps): "copied" | "same" | "conflict" {
-  if (fs.existsSync(dst)) return sameBytes(src, dst) ? "same" : "conflict";
-  fs.mkdirSync(path.dirname(dst), { recursive: true });
-  const tmp = `${dst}.adopt-${process.pid}-${Date.now()}.tmp`;
-  try {
-    ops.copyFile(src, tmp);
-    if (fs.existsSync(dst)) return sameBytes(src, dst) ? "same" : "conflict";
-    fs.renameSync(tmp, dst);
-  } finally {
+  let how: "copied" | "same" | "conflict";
+  if (fs.existsSync(dst)) how = sameBytes(src, dst) ? "same" : "conflict";
+  else {
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    const tmp = `${dst}.adopt-${process.pid}-${Date.now()}.tmp`;
     try {
-      fs.rmSync(tmp, { force: true });
-    } catch {}
+      ops.copyFile(src, tmp);
+      if (fs.existsSync(dst)) how = sameBytes(src, dst) ? "same" : "conflict";
+      else {
+        fs.renameSync(tmp, dst);
+        how = sameBytes(src, dst) ? "copied" : "conflict";
+      }
+    } finally {
+      try {
+        fs.rmSync(tmp, { force: true });
+      } catch {}
+    }
   }
-  return "copied";
+  // Security follow-up item 4: the copy at the old owner is removed once the new owner has the same bytes,
+  // so the next signed-out user (or another account) finds nothing of the moved session there.
+  if (how !== "conflict") ops.removeFile(src);
+  return how;
+}
+
+/** Remove the folders a moved transcript left empty (up to, not including, `stop`). */
+function pruneEmptyDirs(dir: string, stop: string): void {
+  for (let d = dir; d.length > stop.length && d.startsWith(stop); d = path.dirname(d)) {
+    try {
+      if (fs.readdirSync(d).length) return;
+      fs.rmdirSync(d);
+    } catch {
+      return;
+    }
+  }
 }
 
 interface FileStep {
   kind: "attachment" | "transcript";
   src: string;
   dst: string;
+  /** For transcripts: the projects/ folder, so emptied sub-folders can be pruned. */
+  root?: string;
 }
 
 /** The files of one moved session: its attachments (.bin before .json) and its engine transcripts. */
@@ -217,9 +244,10 @@ function filesOfSession(dataRoot: string, attachmentsDir: string | null | undefi
           continue;
         }
         if (meta?.sessionId !== sessionId) continue;
+        // .bin before .json; the .json (which names the session) is moved last, so an interrupted
+        // move is found again by the next run.
         const bin = name.replace(/\.json$/, ".bin");
-        if (!fs.existsSync(path.join(src, bin))) continue;
-        steps.push({ kind: "attachment", src: path.join(src, bin), dst: path.join(dst, bin) });
+        if (fs.existsSync(path.join(src, bin))) steps.push({ kind: "attachment", src: path.join(src, bin), dst: path.join(dst, bin) });
         steps.push({ kind: "attachment", src: path.join(src, name), dst: path.join(dst, name) });
       }
     }
@@ -238,7 +266,7 @@ function filesOfSession(dataRoot: string, attachmentsDir: string | null | undefi
           const abs = path.join(dir, e.name);
           const hit = matched || e.name.replace(/\.[^.]*$/, "") === engineId;
           if (e.isDirectory()) walk(abs, hit);
-          else if (e.isFile() && hit && !/\.adopt-\d+-\d+\.tmp$/.test(e.name)) steps.push({ kind: "transcript", src: abs, dst: path.join(dst, path.relative(src, abs)) });
+          else if (e.isFile() && hit && !/\.adopt-\d+-\d+\.tmp$/.test(e.name)) steps.push({ kind: "transcript", src: abs, dst: path.join(dst, path.relative(src, abs)), root: src });
         }
       };
       walk(src, false);
@@ -264,6 +292,7 @@ function processFileTransfers(opts: { db: AdoptionDb; dataRoot: string; attachme
       for (const step of filesOfSession(dataRoot, attachmentsDir, String(r.from_account), String(r.to_account), String(r.session_id), r.engine_session_id ? String(r.engine_session_id) : null)) {
         try {
           const how = placeFile(step.src, step.dst, ops);
+          if (step.root && how !== "conflict") pruneEmptyDirs(path.dirname(step.src), step.root);
           if (how === "conflict") conflicts++;
           else if (how === "copied") {
             if (step.kind === "transcript") out.transcripts++;

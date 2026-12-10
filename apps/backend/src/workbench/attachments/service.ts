@@ -111,6 +111,10 @@ ${result2.value}` });
         }
         return { refs, blocks };
       }
+      /** Drop the cached records of an account whose files are moving to another owner (login-adoption). */
+      forgetAccount(accountId) {
+        for (let [id, item] of this.records) item.accountId === accountId && this.records.delete(id);
+      }
       async remove(accountId, id) {
         if (!await this.getStored(accountId, id)) throw new WorkbenchError("ATTACHMENT_NOT_FOUND", "attachment was not found for this account");
         this.records.delete(id), await fs43.rm(this.filePath(accountId, id), { force: !0 }), await fs43.rm(this.metaPath(accountId, id), { force: !0 });

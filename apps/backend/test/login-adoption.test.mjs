@@ -99,7 +99,9 @@ test("login adopts the signed-out session and its messages; secrets, grants and 
   // attachments of moved sessions are copied, the local copy stays, others are not copied
   const dst = path.join(f.attachmentsDir, f.hex(ACCOUNT));
   assert.equal(fs.readFileSync(path.join(dst, "att-draft.bin"), "utf8"), "bytes-att-draft");
-  assert.ok(fs.existsSync(path.join(f.attachmentsDir, f.hex(LOCAL), "att-draft.bin")), "local attachment kept");
+  assert.ok(!fs.existsSync(path.join(f.attachmentsDir, f.hex(LOCAL), "att-draft.bin")), "moved: no copy left with the local account");
+  assert.ok(!fs.existsSync(path.join(f.attachmentsDir, f.hex(LOCAL), "att-draft.json")));
+  assert.ok(fs.existsSync(path.join(f.attachmentsDir, f.hex(LOCAL), "att-other.bin")), "attachments of other sessions stay");
   assert.ok(!fs.existsSync(path.join(dst, "att-other.bin")), "attachments of other sessions are not copied");
   assert.equal(result.attachments, 1);
   // transcripts: only those of the adopted sessions, copied without overwriting; nothing deleted
@@ -107,7 +109,9 @@ test("login adopts the signed-out session and its messages; secrets, grants and 
   assert.equal(fs.readFileSync(path.join(f.tAcct, "eng-draft", "subagents", "a.jsonl"), "utf8"), "draft subagent");
   assert.ok(!fs.existsSync(path.join(f.tAcct, "eng-old.jsonl")), "transcripts of other sessions are not copied");
   assert.equal(fs.readFileSync(path.join(f.tAcct, "eng-acct.jsonl"), "utf8"), "account-version", "existing transcript not overwritten");
-  assert.ok(fs.existsSync(path.join(f.tLocal, "eng-draft.jsonl")), "local transcript kept");
+  assert.ok(!fs.existsSync(path.join(f.tLocal, "eng-draft.jsonl")), "moved: no transcript copy left with the local account");
+  assert.ok(!fs.existsSync(path.join(f.tLocal, "eng-draft")), "and its emptied folder is gone");
+  assert.ok(fs.existsSync(path.join(f.tLocal, "eng-old.jsonl")), "transcripts of other sessions stay");
   assert.equal(result.transcripts, 2);
   // idempotent: nothing left to adopt
   assert.equal(await mod.adoptLocalConversations({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, from: LOCAL, to: ACCOUNT }), null);
@@ -276,7 +280,7 @@ test("rows move only with the moved sessions, whatever the session column is cal
 test("a failed file copy leaves no partial file, stays queued and is completed by the retry", async () => {
   const f = fixture("files-retry");
   let failures = 2;
-  const flaky = { copyFile: (src, dst) => { if (failures > 0) { failures--; fs.writeFileSync(dst, "partial"); throw Object.assign(new Error("busy"), { code: "EBUSY" }); } fs.copyFileSync(src, dst, fs.constants.COPYFILE_EXCL); } };
+  const flaky = { copyFile: (src, dst) => { if (failures > 0) { failures--; fs.writeFileSync(dst, "partial"); throw Object.assign(new Error("busy"), { code: "EBUSY" }); } fs.copyFileSync(src, dst, fs.constants.COPYFILE_EXCL); }, removeFile: (file) => fs.rmSync(file, { force: true }) };
   const result = await mod.adoptLocalConversations({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, from: LOCAL, to: ACCOUNT, fileOps: flaky });
   assert.equal(owner(f.db, "workbench_sessions", "s-draft"), ACCOUNT, "the rows moved");
   assert.equal(result.filesPending, 1, "the session's files are not complete yet");
@@ -306,14 +310,15 @@ test("an existing identical file counts as transferred; a different one is never
   assert.equal(result.filesPending, 0);
   assert.ok(fs.existsSync(path.join(dstDir, "att-draft.json")), "the rest of the attachment was placed (EEXIST no longer aborts the loop)");
   assert.equal(fs.readFileSync(path.join(f.tAcct, "eng-draft.jsonl"), "utf8"), "the account's own different file", "not overwritten");
-  assert.equal(fs.readFileSync(path.join(f.tLocal, "eng-draft.jsonl"), "utf8"), "draft transcript", "and the source is kept");
+  assert.equal(fs.readFileSync(path.join(f.tLocal, "eng-draft.jsonl"), "utf8"), "draft transcript", "and the source is kept (conflict: both stay)");
+  assert.ok(!fs.existsSync(path.join(f.attachmentsDir, f.hex(LOCAL), "att-draft.bin")), "the identical attachment's source is removed");
   assert.match(f.db.prepare("SELECT outcome FROM workbench_adoption_files WHERE session_id = 's-draft'").get().outcome, /^conflicts:1$/);
 });
 
 test("the wiring retries queued files until they are complete", async () => {
   const f = fixture("files-wiring");
   let failures = 2; // the transfer's own attempt and the end-of-run flush both fail
-  const flaky = { copyFile: (src, dst) => { if (failures > 0 && path.basename(src) === "eng-draft.jsonl") { failures--; throw Object.assign(new Error("locked"), { code: "EPERM" }); } fs.copyFileSync(src, dst, fs.constants.COPYFILE_EXCL); } };
+  const flaky = { copyFile: (src, dst) => { if (failures > 0 && path.basename(src) === "eng-draft.jsonl") { failures--; throw Object.assign(new Error("locked"), { code: "EPERM" }); } fs.copyFileSync(src, dst, fs.constants.COPYFILE_EXCL); }, removeFile: (file) => fs.rmSync(file, { force: true }) };
   const logs = [];
   const wiring = mod.wireLoginAdoption({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, from: () => LOCAL, to: () => ACCOUNT, retryMs: 30, fileOps: flaky, log: { log: (m) => logs.push(m), warn: (m) => logs.push(m) } });
   try {
@@ -327,4 +332,29 @@ test("the wiring retries queued files until they are complete", async () => {
   } finally {
     wiring.dispose();
   }
+});
+
+// ---- Security follow-up item 4: no copy of moved files left at the old owner ------------------------
+test("a source file is removed only after the new owner has the same bytes", async () => {
+  const f = fixture("move-verify");
+  // a copy that silently truncates: the bytes differ, so the source must stay
+  const truncating = { copyFile: (src, dst) => fs.writeFileSync(dst, fs.readFileSync(src).subarray(0, 3)), removeFile: (file) => fs.rmSync(file, { force: true }) };
+  const result = await mod.adoptLocalConversations({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, from: LOCAL, to: ACCOUNT, fileOps: truncating });
+  assert.equal(result.filesPending, 0);
+  assert.ok(fs.existsSync(path.join(f.attachmentsDir, f.hex(LOCAL), "att-draft.bin")), "source kept when the copy does not match");
+  assert.ok(fs.existsSync(path.join(f.tLocal, "eng-draft.jsonl")));
+  assert.match(f.db.prepare("SELECT outcome FROM workbench_adoption_files").get().outcome, /^conflicts:/, "recorded as a conflict");
+});
+
+test("a failed removal leaves both copies and is finished by the next run", async () => {
+  const f = fixture("move-remove-fails");
+  let failRemove = true;
+  const ops = { copyFile: (src, dst) => fs.copyFileSync(src, dst, fs.constants.COPYFILE_EXCL), removeFile: (file) => { if (failRemove && file.endsWith("eng-draft.jsonl")) throw Object.assign(new Error("in use"), { code: "EBUSY" }); fs.rmSync(file, { force: true }); } };
+  const first = await mod.adoptLocalConversations({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, from: LOCAL, to: ACCOUNT, fileOps: ops });
+  assert.equal(first.filesPending, 1);
+  assert.equal(fs.readFileSync(path.join(f.tAcct, "eng-draft.jsonl"), "utf8"), "draft transcript", "the new owner already has it");
+  failRemove = false;
+  assert.equal(mod.processFileTransfers({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, fileOps: ops }).pending, 0);
+  assert.ok(!fs.existsSync(path.join(f.tLocal, "eng-draft.jsonl")), "removed on the retry");
+  assert.equal(fs.readFileSync(path.join(f.tAcct, "eng-draft.jsonl"), "utf8"), "draft transcript");
 });
