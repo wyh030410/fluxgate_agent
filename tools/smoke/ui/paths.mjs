@@ -25,18 +25,33 @@ function realResolve(p) {
   return path.join(real, ...rest);
 }
 
+// PR #33 review L1: UNC / administrative-share forms (two leading slashes or backslashes, e.g. a share
+// pointing at C:\Users) are refused for roots and paths alike: the denied folders are only known in their
+// drive-letter form. The long-path prefix for a drive (\\?\X:) is allowed.
+const UNC = /^[\\/]{2}/;
+const LONG_DRIVE = /^[\\/]{2}[?.][\\/][A-Za-z]:/;
+function assertNotUnc(p, what) {
+  const s = String(p);
+  if (UNC.test(s) && !LONG_DRIVE.test(s)) throw new Error(`refusing to start: ${what} ${s} is a UNC / network path`);
+}
+
 export function scratchRoot(env = process.env) {
   const raw = env.FLUXGATE_UI_ALLOWED_ROOT || (win ? path.win32.resolve("F:/fluxgate-tmp") : "");
   if (!raw) throw new Error("refusing to start: set FLUXGATE_UI_ALLOWED_ROOT to a scratch directory for hidden UI runs");
-  return realResolve(raw);
+  assertNotUnc(raw, "FLUXGATE_UI_ALLOWED_ROOT");
+  const root = realResolve(raw);
+  assertNotUnc(root, "FLUXGATE_UI_ALLOWED_ROOT");
+  return root;
 }
 
 export function assertScratchPath(p, what, env = process.env) {
   if (!p) throw new Error(`refusing to start: ${what} is required`);
+  assertNotUnc(p, what);
   const resolved = realResolve(p);
+  assertNotUnc(resolved, what);
   const denied = [env.APPDATA, env.LOCALAPPDATA, path.join(os.homedir(), "AppData"), path.join(os.homedir(), "Library", "Application Support"), path.join(os.homedir(), ".config"), win ? path.win32.resolve("F:/fluxgate") : null].filter(Boolean);
   // Compare both the given and the resolved forms against both forms of each denied folder (a denied
-  // folder may itself be a junction, e.g. F:luxgate pointing at the install directory).
+  // folder may itself be a junction, e.g. F:/fluxgate pointing at the install directory).
   for (const d of denied) {
     for (const cand of [path.resolve(p), resolved]) for (const den of [d, realResolve(d)]) {
       if (inside(cand, den)) throw new Error(`refusing to start: ${what} ${resolved} is inside ${d} (real app data / installed app)`);

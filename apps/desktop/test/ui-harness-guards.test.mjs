@@ -31,6 +31,15 @@ test("profiles only below the scratch root; real app data and the root itself ar
   }
 });
 
+// PR #33 review L1: UNC / administrative-share roots and paths are refused.
+test("UNC and administrative-share roots and paths are refused", () => {
+  const share = "\\\\localhost\\c$\\Users\\someone";
+  assert.throws(() => assertScratchPath(share + "\\AppData\\Roaming\\FluxgateAgent", "--user-data", { ...env, FLUXGATE_UI_ALLOWED_ROOT: share }), /UNC/);
+  assert.throws(() => assertScratchPath(path.join(root, "p2"), "--user-data", { ...env, FLUXGATE_UI_ALLOWED_ROOT: share }), /UNC/);
+  assert.throws(() => assertScratchPath("\\\\server\\share\\p", "--user-data", env), /UNC/);
+  assert.throws(() => assertScratchPath("//server/share/p", "--user-data", env), /UNC/);
+});
+
 test("a junction out of the scratch root is resolved and refused", { skip: process.platform !== "win32" && "junctions are Windows" }, () => {
   const outside = fs.mkdtempSync(path.join(gen, "ui-outside-"));
   try {
