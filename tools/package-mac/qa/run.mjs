@@ -224,8 +224,19 @@ if (main?.end === "rendered") {
   // ---- 5. sign in through the window (onboarding "Log in" -> login window -> mock authorize redirect)
   let loginHow = null;
   {
-    const n = count((p) => p === "/api/v1/desktop/token");
-    if (press("Log in", "AXButton") && (await waitFor(async () => count((p) => p === "/api/v1/desktop/token") > n, 30_000))) loginHow = "UI (onboarding \"Log in\" -> login window -> mock authorize redirect -> loopback callback)";
+    const tokens = () => count((p) => p === "/api/v1/desktop/token");
+    const authz = () => count((p) => p === "/oauth/desktop/authorize");
+    const n = tokens();
+    for (const how of ["press", "click"]) {
+      const a0 = authz();
+      if (how === "press") press("Log in", "AXButton");
+      else { const c = ax("click", pid, "Log in"); note(`click Log in: ${c.out || c.err}`); }
+      await sleep(2500);
+      shot(`login-${how}`);
+      dump(pid, `login-${how}`);
+      note(`after ${how}: authorize requests +${authz() - a0}; pending hint shown=${find("请在登录窗口中完成登录")}`);
+      if (await waitFor(async () => tokens() > n, 20_000)) { loginHow = `UI (onboarding "Log in" by ${how === "press" ? "AXPress" : "mouse click"} -> login window -> mock authorize redirect -> loopback callback)`; break; }
+    }
   }
   if (!loginHow && api) {
     try { await api.login({ expectGateway: GATEWAY }); loginHow = "backend API (the UI sign-in did not reach the gateway)"; } catch (err) { note(`api login failed: ${err.message}`); }
@@ -313,7 +324,14 @@ if (main?.end === "rendered") {
   }
 
   // ---- 7. top-up -> contact developer ---------------------------------------------------------------
-  const account = () => press("Ada", "AXPopUpButton") || press("a***@example.test", "AXPopUpButton") || press("Ada");
+  // The account menu is the pop-up button at the bottom of the sidebar; find its current name in a dump.
+  const account = () => {
+    const f = dump(pid, "find-account");
+    let label = null;
+    try { label = JSON.parse(fs.readFileSync(path.join(evidence, f), "utf8")).find((n) => n.role === "AXPopUpButton" && n.frame[1] >= 640 && n.frame[0] < 270 && n.name)?.name; } catch { /* no dump */ }
+    note(`account menu button: ${label}`);
+    return label ? press(label, "AXPopUpButton") : press("Ada");
+  };
   let topup = false;
   for (const steps of [["account", "充值"], ["充值"]]) {
     let ok = true;
@@ -330,7 +348,7 @@ if (main?.end === "rendered") {
 
   // ---- 8. manual update check -----------------------------------------------------------------------
   let upd = false;
-  for (const steps of [["account", "检查更新"], ["account", "帮助", "检查更新"], ["检查更新"]]) {
+  for (const steps of [["account", "检查更新"], ["account", "更多", "检查更新"], ["account", "帮助", "检查更新"], ["检查更新"]]) {
     let ok = true;
     for (const s of steps) { ok = s === "account" ? account() : press(s); if (!ok) break; await sleep(1500); }
     if (!ok) { ax("key", pid, "escape"); await sleep(500); continue; }
@@ -363,6 +381,11 @@ if (opt("--x64-dmg")) {
       installFromDmg(path.resolve(opt("--x64-dmg")), dest);
       const appX = path.join(dest, "FluxgateAgent.app");
       const lipo = sh("lipo", ["-archs", path.join(appX, "Contents/MacOS/FluxgateAgent")]).stdout.trim();
+      // safeStorage keeps "FluxgateAgent Safe Storage" in the login keychain, bound to the signature that
+      // created it (the arm64 app). The x64 app has a different ad-hoc signature, so macOS would show an
+      // access prompt and stall the launch; remove the item first (ephemeral runner, test item only).
+      const del = sh("security", ["delete-generic-password", "-s", "FluxgateAgent Safe Storage"]);
+      note(`keychain item removed before the x64 launch: exit ${del.status}`);
       const udX = path.join(work, "userdata-x64");
       const r = await launch(appX, udX, APP_PORT + 1, "x64");
       const translated = (() => { try { return /running under ARM64 translation/.test(fs.readFileSync(r.log, "utf8")); } catch { return false; } })();

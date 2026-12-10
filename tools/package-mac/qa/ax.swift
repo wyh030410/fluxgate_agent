@@ -121,6 +121,19 @@ case "press":
     }
   }
   fail("no pressable element named \(want)")
+case "click":
+  // Real mouse click at the centre of the first element whose name contains text.
+  guard args.count >= 4 else { fail("click <pid> <text>", 2) }
+  guard let hit = walk().first(where: { name($0.el) == args[3] }) ?? walk().first(where: { text($0.el).contains(args[3]) }) else { fail("no element named \(args[3])") }
+  let f = frame(hit.el)
+  let pt = CGPoint(x: f[0] + f[2] / 2, y: f[1] + f[3] / 2)
+  let src = CGEventSource(stateID: .hidSystemState)
+  CGEvent(mouseEventSource: src, mouseType: .mouseMoved, mouseCursorPosition: pt, mouseButton: .left)!.post(tap: .cghidEventTap)
+  usleep(100000)
+  CGEvent(mouseEventSource: src, mouseType: .leftMouseDown, mouseCursorPosition: pt, mouseButton: .left)!.post(tap: .cghidEventTap)
+  usleep(60000)
+  CGEvent(mouseEventSource: src, mouseType: .leftMouseUp, mouseCursorPosition: pt, mouseButton: .left)!.post(tap: .cghidEventTap)
+  print("click role=\(str(hit.el, kAXRoleAttribute as String)) name=\(name(hit.el).prefix(120)) at=\(pt)")
 case "type":
   guard args.count >= 4 else { fail("type <pid> <text>", 2) }
   let editable = walk().filter {

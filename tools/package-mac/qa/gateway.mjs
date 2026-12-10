@@ -106,6 +106,21 @@ const server = createServer(async (req, res) => {
   }
   if (p === "/api/v1/desktop/studio/catalog") return ok(studioCatalog(`http://${req.headers.host}`));
   if (p === "/api/v1/desktop/revoke") return ok({ ok: true });
+  if (p === "/api/v1/desktop/workbench/keys" || p === "/api/v1/desktop/workbench/keys/renew") {
+    const now = Date.now();
+    return ok({
+      key: `mock-wb-${now}`,
+      key_id: `mock-wb-id-${now}`,
+      purpose: "model_gateway",
+      audience: "fluxgate-gateway:workbench",
+      user_id: desktopUser().id,
+      issued_at: new Date(now).toISOString(),
+      expires_at: new Date(now + 12 * 3600_000).toISOString(),
+      renew_after: new Date(now + 6 * 3600_000).toISOString(),
+      models: [{ id: MODEL, label: "Claude A (mock)", provider: "anthropic" }]
+    });
+  }
+  if (p === "/api/v1/desktop/workbench/keys/revoke") return ok({ ok: true });
   if (p === "/api/v1/desktop/studio/overview") return ok({ as_of: new Date().toISOString(), balance: { amount: 10, currency: "CNY" } });
   if (p === "/api/v1/settings/public") return ok({});
   if (p === "/api/v1/desktop/subscriptions") return ok({ items: [] });
