@@ -1,1 +1,1 @@
-const r=288e5;function i(e){return Math.floor((e+288e5)/864e5)}function o(){const e=new Date,t=e.getTime()+e.getTimezoneOffset()*6e4+8*36e5;return new Date(t).getHours()}function s(e){const n=o();return n>=5&&n<11?"morning":n>=11&&n<13?"noon":n>=13&&n<18?"afternoon":"evening"}export{r as B,i as a,s as g};
+const r=288e5;function i(e){return Math.floor((e+288e5)/864e5)}function o(){return new Date().getHours()}function s(e){const n=o();return n>=5&&n<11?"morning":n>=11&&n<13?"noon":n>=13&&n<18?"afternoon":"evening"}export{r as B,i as a,s as g};

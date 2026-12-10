@@ -81,7 +81,9 @@ const EDITS = [
   //    toggle (Settings > 默认值与权限 > 输入建议) says each suggestion is an extra model request.
   ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "suggestion-edits.json"), "utf8")),
   // 8. site (site-edits.json): the official site is https://fluxgate.tech; "Sign up" opens /sign-up.
-  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "site-edits.json"), "utf8"))
+  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "site-edits.json"), "utf8")),
+  // 9. small defect fixes (fix-edits.json): greeting by local time.
+  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "fix-edits.json"), "utf8"))
 ];
 // Domains that must never appear in the shipped SPA (fluxgate.com is not this project's site; the
 // desktop open-external allowlist rejects it, which left buttons dead in r3).
