@@ -526,3 +526,23 @@ test("each moved file is fsynced (file and directory) before its source is remov
   const r = await mod.adoptLocalConversations({ db: g.db, dataRoot: g.root, attachmentsDir: g.attachmentsDir, from: LOCAL, to: ACCOUNT });
   assert.equal(r.filesPending, 0);
 });
+
+// ---- Security PR #31 increment review N9: an attachment's .bin failing keeps its .json too ---------
+test("an attachment whose .bin fails once is moved as a pair by the next run", async () => {
+  const f = fixture("n9-pair");
+  let failBin = 1;
+  const ops = {
+    copyFile: (src, dst) => { if (failBin > 0 && path.basename(src) === "att-draft.bin") { failBin--; throw Object.assign(new Error("in use"), { code: "EBUSY" }); } fs.copyFileSync(src, dst, fs.constants.COPYFILE_EXCL); },
+    removeFile: (file) => fs.rmSync(file, { force: true })
+  };
+  const localDir = path.join(f.attachmentsDir, f.hex(LOCAL)), acctDir = path.join(f.attachmentsDir, f.hex(ACCOUNT));
+  const first = await mod.adoptLocalConversations({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, from: LOCAL, to: ACCOUNT, fileOps: ops });
+  assert.equal(first.filesPending, 1, "the row stays pending");
+  assert.ok(fs.existsSync(path.join(localDir, "att-draft.json")), "the .json stays with its .bin, so the next run finds the pair");
+  assert.ok(!fs.existsSync(path.join(acctDir, "att-draft.json")));
+  assert.equal(mod.processFileTransfers({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, fileOps: ops }).pending, 0);
+  assert.equal(fs.readFileSync(path.join(acctDir, "att-draft.bin"), "utf8"), "bytes-att-draft", "the image bytes reach the account");
+  assert.ok(fs.existsSync(path.join(acctDir, "att-draft.json")), "with their metadata");
+  assert.ok(!fs.existsSync(path.join(localDir, "att-draft.bin")) && !fs.existsSync(path.join(localDir, "att-draft.json")), "nothing left at the old owner");
+  assert.equal(f.db.prepare("SELECT outcome FROM workbench_adoption_files").get().outcome, "ok");
+});

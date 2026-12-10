@@ -297,6 +297,8 @@ interface FileStep {
   dst: string;
   /** For transcripts: the projects/ folder, so emptied sub-folders can be pruned. */
   root?: string;
+  /** For an attachment's .json: its .bin, which must have moved first (Security review N9). */
+  after?: string;
 }
 
 /** The files of one moved session: its attachments (.bin before .json) and its engine transcripts. */
@@ -318,7 +320,7 @@ function filesOfSession(dataRoot: string, attachmentsDir: string | null | undefi
         // move is found again by the next run.
         const bin = name.replace(/\.json$/, ".bin");
         if (fs.existsSync(path.join(src, bin))) steps.push({ kind: "attachment", src: path.join(src, bin), dst: path.join(dst, bin) });
-        steps.push({ kind: "attachment", src: path.join(src, name), dst: path.join(dst, name) });
+        steps.push({ kind: "attachment", src: path.join(src, name), dst: path.join(dst, name), after: path.join(src, bin) });
       }
     }
   }
@@ -367,8 +369,12 @@ function processFileTransfers(opts: { db: AdoptionDb; dataRoot: string; attachme
     }
     let errorCode: string | null = null;
     let conflicts = 0;
+    // Security review of PR #31, N9: the .json is how the next run finds an attachment. If its .bin
+    // could not be moved, the .json stays too, so the pair is found and retried together.
+    const failed = new Set<string>();
     try {
       for (const step of filesOfSession(dataRoot, attachmentsDir, String(r.from_account), String(r.to_account), String(r.session_id), r.engine_session_id ? String(r.engine_session_id) : null)) {
+        if (step.after && failed.has(step.after)) continue;
         try {
           const how = placeFile(step.src, step.dst, ops);
           if (step.root && how !== "conflict") pruneEmptyDirs(path.dirname(step.src), step.root);
@@ -378,6 +384,7 @@ function processFileTransfers(opts: { db: AdoptionDb; dataRoot: string; attachme
             else if (step.src.endsWith(".bin")) out.attachments++;
           }
         } catch (err) {
+          failed.add(step.src);
           errorCode ??= String((err as NodeJS.ErrnoException)?.code ?? "EIO");
         }
       }
