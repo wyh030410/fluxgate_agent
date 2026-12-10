@@ -59,6 +59,11 @@ DESKTOP_KEY_UNAVAILABLE drops cache, 5xx uses cache, 401 re-ensure, logout disab
   text-only module visibility); prebuilt frontend patched by `tools/media-retire/patch-frontend.mjs` (re-run it after
   replacing the prebuilt SPA). Existing assets stay viewable/exportable. Details: docs/RECONSTRUCTION-NOTES.md "Pass 7".
 
+- Pass 8 (Claude Code): 0.6.4 — update check answers without a feed (build declares FLUXGATE_UPDATE_CHANNEL,
+  docs/UPDATES.md), "生图/视频/短剧" mode buttons removed ("历史作品" only with past work), top-up entries show the
+  developer contact, site fixed to fluxgate.tech, sign-in/sign-out fixes, suggestions off by default. Details:
+  docs/RECONSTRUCTION-NOTES.md "Pass 8". Test launches must use a loopback FLUXGATE_SITE_ORIGIN (tools/smoke/site-guard.mjs).
+
 ## Current status (after pass 6)
 - `npm run build` ✅  `npm test` ✅ (login flow vs mock gateway; asserts only `studio_claude` is ensured)  `npm run typecheck` ✅ (tsc + free-identifier scan).
 - `npm run smoke:backend` ✅ — backend launched like main.ts startBackend (temp data dir, random port): health,

@@ -161,3 +161,30 @@ What ships (checked in `tools/package-win|package-mac`): `apps/frontend/prebuilt
   mock gateway → real cover generate task → compose → select): e2a64b0 and 6fbeeef render identically; the files and
   `/static-thumb` thumbnails themselves serve 200. Also upstream: opened from the production-stage menu, the studio
   mounts with `open` already true and its non-immediate `watch(open)` skips the first load (a second open loads).
+
+## Pass 8 (Claude Code) — 0.6.4: update check, mode buttons, top-up, sign-in fixes
+
+Owner findings on Windows r3 (built from d225358 = main e2a64b0 + the pass 7 commits) and QA's r3 baseline.
+
+- Update check (docs/UPDATES.md): r3 was built without FLUXGATE_UPDATE_SOURCES_JSON / _PUBLIC_KEYS_JSON, so the
+  updater was off and studio:update-check returned `{status:"idle", disabled:true}`; the account menu showed a bare
+  "检查更新失败" (no request was made). 0.6.4 (app version bump) ships without a feed by owner decision: the check says
+  the package cannot tell whether a newer version exists and offers "打开官网" (main process opens the fixed
+  https://fluxgate.tech/). Builds must declare FLUXGATE_UPDATE_CHANNEL=disabled|enabled; packaging refuses an
+  undeclared build and re-checks the staged main.js. Feed path kept and hardened (per-cause messages, `-rN` revision
+  order, one spelling per version, tools/update-feed/feed.mjs). Tests: apps/desktop/test/update-*.test.mjs.
+- "生图/视频/短剧" mode buttons removed (header/rail switch not rendered, no "new drama"); the sidebar/rail entry is
+  "历史作品" only for profiles with past create-mode work (media-retired.js checks dramas / quick sessions / director
+  projects), so existing dramas, sessions and assets stay reachable.
+- Top-up: every entry (account menu 充值 / 查看所有套餐, account page, billing 打开充值页面 / 购买, insufficient-balance
+  dialog, workbench recharge action) shows the dismissible "请联系开发者 微信：wyh17808353591" (contact-developer.js).
+  Root cause of "no reaction": the SPA's site constant was https://fluxgate.com (rebrand slip), rejected by the
+  open-external allowlist. The site is now https://fluxgate.tech everywhere, "Sign up" opens /sign-up, and
+  patch-frontend --check refuses fluxgate.com in the SPA.
+- Sign-in: Settings > 账户 "退出登录" uses the account-menu sign-out (was only a workbench-key revoke); error-card
+  "登录/重新登录" start the sign-in; "取消登录" closes the sign-in window; sign-out also blanks the local platform-key copy
+  (the key is never revoked/rotated by the client); --fluxgate-handoff counts only before "--".
+- Next-prompt suggestions off by default (each one is a separately billed model request); r3 rows: none -> off,
+  explicit true/false kept; with suggestions on, a stop ends the engine so no suggestion request follows.
+- Fixes: cover thumbnails (art_url/image_url aliases), greeting by local time.
+- Frontend edits live in tools/media-retire/*-edits.json; every patched file is pinned (patched-hashes.json).
