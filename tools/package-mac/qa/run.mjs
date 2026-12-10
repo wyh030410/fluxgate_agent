@@ -317,10 +317,12 @@ if (main?.end === "rendered") {
     if (t.ok) { await sleep(800); press("发送", "AXButton"); }
     const reached = await waitFor(async () => count(isMsg) > b2, 25_000);
     await sleep(3000);
+    // The first workbench session opens a 5-step onboarding tour over the window; dismiss it.
+    for (let i = 0; i < 3 && find("工作台新手引导"); i++) { press("跳过", "AXButton"); await sleep(1000); }
     const s = shot("chat-workbench");
     const d = dump(pid, "chat-workbench");
-    const engineErr = find("引擎") || find("ENGINE");
-    item("workbench_chat", reached ? "tested-pass" : "tested-fail", `编程 mode, 无文件夹 session: message ${t.ok ? "typed and sent" : "could not be typed"}; request reached the mock gateway: ${reached}; an engine error is shown: ${engineErr} (the bundled Claude Code engine is packaged for Windows only)`, [s, d].filter(Boolean));
+    const engineErr = find("ENGINE_INTEGRITY_FAILED");
+    item("workbench_chat", reached ? "tested-pass" : "tested-fail", `编程 mode, 无文件夹 session: message ${t.ok ? "typed and sent" : "could not be typed"}; request reached the mock gateway: ${reached}; the window shows 引擎校验未通过 ENGINE_INTEGRITY_FAILED runtime_unchecked: ${engineErr} (the Claude Code engine is bundled and verified for Windows only; on macOS the packaged backend refuses to start it)`, [s, d].filter(Boolean));
   }
 
   // ---- 7. top-up -> contact developer ---------------------------------------------------------------
