@@ -9,6 +9,7 @@ import http from "node:http";
 import { networkInterfaces } from "node:os";
 import https from "node:https";
 import { randomBytes as randomBytes4 } from "node:crypto";
+import zlib from "node:zlib";
 function isKeyProxyBaseUrl(url2) {
   if (!url2) return !1;
   for (let p of liveProxies) if (p.owns(url2)) return !0;
@@ -50,13 +51,37 @@ function readBoundedBody(ures) {
     timer = setTimeout(() => finish(!1), AUTH_BODY_TIMEOUT_MS), timer.unref?.(), ures.on("data", onData), ures.once("end", onEnd), ures.once("error", onErr), ures.resume();
   });
 }
+// PR #32 review N1: the proxy asks the gateway for an uncompressed /v1/messages answer
+// (accept-encoding: identity, withIdentityEncoding). As a second line, a compressed 401 body that a
+// gateway, nginx or CDN sends anyway is decoded (gzip, deflate, br; at most AUTH_BODY_LIMIT bytes of
+// output) only to classify it; the engine still gets the original bytes and headers.
+function decodeForClassification(encoding, buf) {
+  let enc = String(encoding ?? "").trim().toLowerCase();
+  if (!enc || enc === "identity") return buf;
+  let opts = { maxOutputLength: AUTH_BODY_LIMIT };
+  if (enc === "gzip" || enc === "x-gzip") return zlib.gunzipSync(buf, opts);
+  if (enc === "deflate") {
+    try {
+      return zlib.inflateSync(buf, opts);
+    } catch {
+      return zlib.inflateRawSync(buf, opts);
+    }
+  }
+  if (enc === "br") return zlib.brotliDecompressSync(buf, opts);
+  throw new Error("unsupported content-encoding");
+}
 function parseEntryRejection(ures, peek) {
-  if (!peek.complete || ures.headers?.["content-encoding"] && ures.headers["content-encoding"] !== "identity") return !1;
+  if (!peek.complete) return !1;
   try {
-    return isGatewayEntryRejection(JSON.parse(peek.buf.toString("utf8")));
+    return isGatewayEntryRejection(JSON.parse(decodeForClassification(ures.headers?.["content-encoding"], peek.buf).toString("utf8")));
   } catch {
     return !1;
   }
+}
+function withIdentityEncoding(raw2) {
+  let out2 = [];
+  for (let i = 0; i + 1 < raw2.length; i += 2) raw2[i].toLowerCase() !== "accept-encoding" && out2.push(raw2[i], raw2[i + 1]);
+  return out2.push("accept-encoding", "identity"), out2;
 }
 function createKeyProxy(opts) {
   if (typeof opts?.resolveCredential != "function") throw new WorkbenchError("INTERNAL", "key proxy needs resolveCredential");
@@ -335,7 +360,9 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
           this.reject(res, 403, "permission_error", "The model endpoint is not allowed for this sign-in.", !1);
           return;
         }
-        let secure = base7.protocol === "https:", headers = upstreamRequestHeaders(req2.rawHeaders, base7.host, cred.credential), out2 = (secure ? https : http).request({
+        let secure = base7.protocol === "https:", headers = upstreamRequestHeaders(req2.rawHeaders, base7.host, cred.credential);
+        rec.info.mode === "fluxgate" && isNativeMessagesPath(rest2) && (headers = withIdentityEncoding(headers));
+        let out2 = (secure ? https : http).request({
           protocol: base7.protocol,
           hostname: base7.hostname.replace(/^\[|\]$/g, ""),
           port: base7.port || (secure ? 443 : 80),
@@ -388,4 +415,4 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
       }
     };
 
-export { AUTH_REFRESH_WINDOW_MS, isGatewayEntryRejection, LeaseHandle, LocalKeyProxy, SHORT, createKeyProxy, isKeyProxyBaseUrl, liveProxies, withShouldRetry };
+export { AUTH_REFRESH_WINDOW_MS, decodeForClassification, isGatewayEntryRejection, withIdentityEncoding, LeaseHandle, LocalKeyProxy, SHORT, createKeyProxy, isKeyProxyBaseUrl, liveProxies, withShouldRetry };

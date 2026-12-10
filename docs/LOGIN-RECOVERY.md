@@ -92,11 +92,14 @@ Not covered:
   carries a request id) or `x-should-retry` (neither path sets it).
   - Entry rejection: replaced once as above; persisting, the authentication failure card.
   - A relay envelope (top-level `"type":"error"`, inner type varies by upstream), any other or
-    unreadable body, a compressed body, `count_tokens` / `models`: the key and the sign-in stay as
+    unreadable body, `count_tokens` / `models`: the key and the sign-in stay as
     they are; the body goes to the engine unchanged with status 502 and `x-should-retry: false`, so
     the turn ends at once with the upstream error card (`UPSTREAM_ERROR`), not "sign in again".
   - The user's own Anthropic key: unchanged (401, no retry; that key is invalid).
   - The personal platform key is never read, replaced, revoked or rotated by any of this.
+  - Compression (PR #32 review N1): the proxy sends `accept-encoding: identity` on `POST /v1/messages`,
+    and a 401 body that is compressed anyway (gzip, deflate, br) is decoded only to classify it,
+    with at most 16 KB of output; the engine still receives the original bytes and headers.
   - Assumptions: the current gateway protocol, and no wrapping proxy between the app and the
     gateway. The rule is not applied to OpenAI-compatible paths or wrapped requests (their 401s are
     "unknown"). Classifying reliably across those needs an explicit local-auth error code from the

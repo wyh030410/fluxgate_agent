@@ -228,3 +228,73 @@ test("replaceRejectedKey issues a fresh workbench key without revoking", async (
   assert.ok(!calls.includes("revoke"), "no late revoke that could mark the re-issued binding");
   m.dispose();
 });
+
+// PR #32 review N1: a gateway, nginx or CDN that compresses the 401 must not hide the entry rejection.
+import zlib from "node:zlib";
+import http from "node:http";
+async function compressingUpstream(encode, encoding, body) {
+  const seen = [];
+  const server = createServer(async (req, res) => {
+    for await (const _ of req);
+    const key = String(req.headers.authorization || "").replace(/^Bearer /, "");
+    seen.push({ key, acceptEncoding: req.headers["accept-encoding"] ?? null });
+    if (key === "wbk-1") {
+      const buf = encode(Buffer.from(body));
+      res.writeHead(401, { "content-type": "application/json", "content-encoding": encoding, "content-length": buf.length });
+      return res.end(buf);
+    }
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ type: "message", content: [] }));
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  return { base: `http://127.0.0.1:${server.address().port}`, seen, close: () => new Promise((r) => { server.closeAllConnections(); server.close(r); }) };
+}
+// Raw request (no automatic decompression) so the test sees exactly what the engine receives.
+function rawCall(baseUrl, token, extraHeaders = {}) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(`${baseUrl}/v1/messages`);
+    const req = http.request({ host: u.hostname, port: u.port, path: u.pathname, method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "accept-encoding": "gzip, deflate, br", ...extraHeaders } }, (res) => {
+      const chunks = [];
+      res.on("data", (c) => chunks.push(c));
+      res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+    });
+    req.on("error", reject);
+    req.end("{}");
+  });
+}
+for (const [encoding, encode] of [["gzip", zlib.gzipSync], ["br", zlib.brotliCompressSync], ["deflate", zlib.deflateSync]]) {
+  test(`${encoding}-compressed entry rejection: recognized, key replaced once; the engine gets the original bytes`, async () => {
+    const up = await compressingUpstream(encode, encoding, ENTRY_REJECTION);
+    const state = { key: "wbk-1", refreshCalls: [] };
+    const proxy = mod.createKeyProxy({ packaged: false, modes: ["fluxgate"], log: () => {}, resolveCredential: async () => ({ baseUrl: up.base, credential: { kind: "bearer", token: state.key } }), onUpstreamAuthRejected: async (_l, t) => { state.refreshCalls.push(t); state.key = "wbk-2"; return true; } });
+    try {
+      const { lease, token } = await proxy.issue({ sessionId: "11111111-1111-4111-8111-111111111111", accountId: "fluxgate:7", mode: "fluxgate" });
+      const r = await rawCall(lease.baseUrl, token);
+      assert.equal(r.status, 401);
+      assert.equal(r.headers["x-should-retry"], "true", "entry rejection recognized");
+      assert.equal(r.headers["content-encoding"], encoding, "original header forwarded");
+      assert.deepEqual(r.body, encode(Buffer.from(ENTRY_REJECTION)), "original compressed bytes forwarded");
+      assert.deepEqual(state.refreshCalls, ["wbk-1"]);
+      assert.equal(up.seen[0].acceptEncoding, "identity", "the proxy asks /v1/messages for an uncompressed answer");
+    } finally { await proxy.close(); await up.close(); }
+  });
+}
+test("compressed relay 401 stays an upstream error (502, key kept)", async () => {
+  const up = await compressingUpstream(zlib.gzipSync, "gzip", RELAY_401);
+  const state = { key: "wbk-1", refreshCalls: [] };
+  const proxy = mod.createKeyProxy({ packaged: false, modes: ["fluxgate"], log: () => {}, resolveCredential: async () => ({ baseUrl: up.base, credential: { kind: "bearer", token: state.key } }), onUpstreamAuthRejected: async () => { throw new Error("must not replace"); } });
+  try {
+    const { lease, token } = await proxy.issue({ sessionId: "11111111-1111-4111-8111-111111111111", accountId: "fluxgate:7", mode: "fluxgate" });
+    const r = await rawCall(lease.baseUrl, token);
+    assert.equal(r.status, 502);
+    assert.deepEqual(r.body, zlib.gzipSync(Buffer.from(RELAY_401)));
+    assert.equal(state.refreshCalls.length, 0);
+  } finally { await proxy.close(); await up.close(); }
+});
+test("classification decoding is bounded and only for known encodings", () => {
+  const big = zlib.gzipSync(Buffer.alloc(100_000, 0x20));
+  assert.throws(() => mod.decodeForClassification("gzip", big), "output above 16 KB is refused");
+  assert.throws(() => mod.decodeForClassification("zstd", Buffer.from("x")));
+  assert.equal(mod.decodeForClassification("identity", Buffer.from("a")).toString(), "a");
+  assert.deepEqual(mod.withIdentityEncoding(["Accept-Encoding", "gzip", "x-a", "1"]), ["x-a", "1", "accept-encoding", "identity"]);
+});
