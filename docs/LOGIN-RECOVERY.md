@@ -201,3 +201,56 @@ the row is created, and changed only by the transfers below.
 - An attachment bound to a session is readable only while that session belongs to the reading
   account.
 - `/local-data` names only the current account's worktrees; others are counted.
+
+## Composer drafts follow the account (QA f783566 F1)
+
+**Cause.** The workbench composer kept the unsent text of a new session under one fixed
+localStorage key (`fluxgate.workbench.newSessionDraft`, and the last folder under
+`fluxgate.workbench.lastFolder`), and kept it in memory across sign-in changes. Text typed by A
+(for example offline, as `pending:fluxgate.<A>`) showed up in B's composer after B signed in. The
+same unscoped keys are in r3 (d225358) and the frozen 0.6.4 candidate (5174f62), in
+`apps/frontend/prebuilt/_nuxt/CmDYLdTq.js` (`_M` / `Wi` read and write `ol`).
+
+**Rule.** The draft belongs to the backend's current account, `GET /api/v1/workbench/info`
+`accountId` (`currentAccountId()`: `fluxgate:<id>`, `pending:fluxgate.<id>`, `pending:session.<tag>`,
+`local:<install>`), never to user data cached in the renderer. Keys are `<key>@<accountId>`.
+
+| Draft written as | Who reads it later |
+|---|---|
+| `fluxgate:<A>` | A only (every later sign-in of A) |
+| `pending:fluxgate.<A>` | A only: moved to `fluxgate:<A>` when A is current (restore landed or A signed in) |
+| `pending:session.<tag>` | Nobody: kept, never moved (the renderer cannot prove the claim; same isolation as the rows) |
+| `local:<install>` (signed out) | The next account that signs in, like signed-out sessions; joined after that account's own draft |
+| Old unscoped key (before this fix) | Nobody: never read, never removed (owner unknown) |
+
+- While the account is unknown (before `/workbench/info` answered) nothing is written.
+- In memory: the composer watches the runtime's `accountId` (synchronously); on a change it swaps in
+  the new account's draft text, last folder, extra folders and drops the in-memory `__new__` draft.
+  A sign-in state change (login done, restore landed, sign-out) makes the runtime forget the
+  account and read it again at once (`accountChanged()`); a refresh that started before the change
+  cannot write the old account back. Signing out also calls it directly.
+- The last folder is scoped the same way, so after a sign-out a new session no longer starts in the
+  previous account's project (part of QA 0.6.4 D-6).
+- Patch list: `tools/media-retire/qa064-edits.json` entries starting with `F1`, hashes pinned.
+- Tests: `apps/backend/test/composer-draft-scope.test.mjs` (runs the shipped helpers),
+  `tools/smoke/ui/scenarios/f1-composer-draft-accounts.cjs` (phases switch, adopt, offline-1..3 in
+  the hidden app on the loopback mock with synthetic accounts).
+
+### Renderer storage inventory (main window, default session)
+
+| Store | Key | Content | Per account? |
+|---|---|---|---|
+| localStorage | `fluxgate.workbench.newSessionDraft@<account>` | unsent new-session text | yes (this fix) |
+| localStorage | `fluxgate.workbench.lastFolder@<account>` | last folder path / project id | yes (this fix) |
+| localStorage | `fluxgate.workbench.newSessionDraft`, `…lastFolder` | left by older builds | not read, kept |
+| localStorage | `fluxgate:workbench:child-draft:<sessionId>` | unsent text + attachment ids of one session | by session: shown only inside that session, which the backend serves to its owner only; moves with the session on adopt / claim |
+| localStorage | `workbench.content.read.[account, session, kind]` | read markers | yes (already) |
+| localStorage | `studio:sidebar:expandedProjects` | expanded project ids (no titles) | no: ids only, the list itself is per account |
+| localStorage | `fluxgate-agent:locale` / `theme` / `ui-zoom` / `lite` / `update-card-snooze` / `shell-mode` / `shell-sidebar-width` / `shell-sidebar-collapsed` / `shell-sidebar-filter` / `sidebar-collapsed` / `workbench:panel:*` / `workbench:selected-sb`, `studio:copilot:width` / `openByStage` | interface preferences | no (preferences) |
+| localStorage | `fluxgate-agent:last-drama`, `drama:<id>:stage`, `timeline-collapsed:<id>`, `asset-facets:*`, `asset-portrait-ack` | studio (drama / quick) view state | no: studio data (dramas, quick sessions) is not account-scoped in the backend either |
+| sessionStorage | `quick:pending`, `quick:prefill` | home composer hand-off (cleared on use and on restart) | no: transient; the media shim drops media hand-offs |
+| sessionStorage | `quick:composer-origin-rect`, `nuxt:reload*`, `studio:splash-done` | interface | no |
+| IndexedDB, Cache Storage, service workers, cookies | none used (checked in exercised profiles) | | |
+| `fluxgate-login` partition | sign-in window | wiped every time the window opens | n/a |
+
+Account name, e-mail and avatar are not stored by the renderer: they come from `integration/status`.
