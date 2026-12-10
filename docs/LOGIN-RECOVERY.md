@@ -69,10 +69,14 @@ Not covered:
 **Fix.**
 - **First 401 on the Fluxgate channel:** the proxy calls
   `FluxgateWorkbenchKeyManager.replaceRejectedKey`. It drops that temporary workbench key locally
-  and issues a fresh one with the desktop session, whose access token refreshes as before. The
-  dropped key is revoked in the background, best effort (with itself, then with the access token,
-  reason `invalid_grant`); the replacement never waits for it and the log never names the key. The proxy then sends `x-should-retry: true`, and the engine's retry uses the
-  new key.
+  and issues a fresh one with the desktop session, whose access token refreshes as before. It makes
+  no revoke call: the gateway deletes the installation's old token when it issues the new key, so
+  the dropped key is already gone on the server. A client revoke would also be unsafe here: the
+  gateway revokes by the installation's binding row (reused across re-issues) without checking the
+  token, so a revoke arriving after the re-issue could mark the new binding revoked (its renewals
+  then fail with WORKBENCH_KEY_REVOKED). This relies on the gateway cleaning up the old token at
+  issue (fluxgate-server). A background revoke added in PR #31 was removed again for this reason.
+  The proxy then sends `x-should-retry: true`, and the engine's retry uses the new key.
 - **401 again within 60 s of that refresh, a failed refresh, or the user's own Anthropic key:** the
   proxy sends `x-should-retry: false`, so the "认证失败" card with the sign-in action shows at once.
 - **Platform key:** never revoked, disabled, rotated or cleared by this path.

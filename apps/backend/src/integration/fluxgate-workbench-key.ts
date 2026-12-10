@@ -447,43 +447,22 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
       }
       /**
        * QA r3 D7: the model gateway answered 401 for the workbench key `token`. Forget that key locally
-       * and issue a fresh workbench key with the desktop session (whose access token refreshes on its
-       * own). Only the temporary workbench key is replaced; the user's platform key is never touched.
-       * Concurrent callers share one issue(); a key that was already replaced is reused. Returns true
-       * when a different, live key is ready.
-       * Security follow-up item 5: the dropped key is revoked in the background, best effort
-       * (revokeRejected); that never delays or fails the replacement.
+       * (no revoke call: the gateway already refuses it, and issuing deletes the installation's old
+       * token on the server; a revoke arriving after the re-issue could mark the installation's new
+       * binding revoked, because the gateway revokes by binding row, not by token) and issue a fresh
+       * workbench key with the desktop
+       * session (whose access token refreshes on its own). Only the temporary workbench key is replaced;
+       * the user's platform key is never touched. Concurrent callers share one issue(); a key that was
+       * already replaced is reused. Returns true when a different, live key is ready.
        */
       async replaceRejectedKey(token) {
         if (this.devToken()) return !1;
         let acct = await this.syncAccount();
         if (!acct || this.blocked?.userId === acct.id) return !1;
         if (this.grant && this.grant.key !== token && !this.expired(this.grant)) return !0;
-        if (this.grant && this.grant.key === token) {
-          let dropped = this.drop(null);
-          this.lastRevoke = this.revokeRejected(dropped);
-        }
-        this.lastError = null;
+        this.grant && this.grant.key === token && this.drop(null), this.lastError = null;
         let g = await this.issue(acct);
         return !!g && g.key !== token;
-      }
-      /**
-       * Revoke a workbench key the gateway refused, best effort: with the key itself first (if the
-       * gateway still accepts it for revocation), else with the desktop access token, like signOut().
-       * Every failure is swallowed; the log line carries only the outcome, never the key or its id.
-       */
-      async revokeRejected(g) {
-        if (!g) return !1;
-        try {
-          let r = await this.client.revoke(g.key, g.keyId, "invalid_grant").catch(() => null);
-          if (!r?.ok) {
-            let at2 = await this.session.accessToken().catch(() => null);
-            r = at2 ? await this.client.revoke(at2, g.keyId, "invalid_grant").catch(() => null) : null;
-          }
-          return r?.ok || console.warn("[workbench-key] revoking the rejected workbench key failed (ignored)"), !!r?.ok;
-        } catch {
-          return !1;
-        }
       }
       /** Background tick: sign-out / account change, renewal. */
       async tick() {
