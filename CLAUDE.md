@@ -54,6 +54,11 @@ DESKTOP_KEY_UNAVAILABLE drops cache, 5xx uses cache, 401 re-ensure, logout disab
   sync, routing/provider lock, 401 re-ensure, media re-ensure, asset sync); stale platform rows of removed kinds are
   disabled + key blanked. Mock gateway + login test updated. See docs/LOGIN-FLOW.md "Claude-only key provisioning".
 
+- Pass 7 (Claude Code): image/video media creation retired (owner decision). Single switch
+  `apps/backend/src/services/media-retired.ts` (410 gate, service guards, startup retirement of unfinished media work,
+  text-only module visibility); prebuilt frontend patched by `tools/media-retire/patch-frontend.mjs` (re-run it after
+  replacing the prebuilt SPA). Existing assets stay viewable/exportable. Details: docs/RECONSTRUCTION-NOTES.md "Pass 7".
+
 ## Current status (after pass 6)
 - `npm run build` ✅  `npm test` ✅ (login flow vs mock gateway; asserts only `studio_claude` is ensured)  `npm run typecheck` ✅ (tsc + free-identifier scan).
 - `npm run smoke:backend` ✅ — backend launched like main.ts startBackend (temp data dir, random port): health,

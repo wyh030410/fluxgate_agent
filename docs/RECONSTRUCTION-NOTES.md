@@ -92,3 +92,43 @@ three desktop key kinds (`studio` for image/video, `studio_claude`, `studio_open
   source); workbench keys use their own `/desktop/workbench/keys/*` endpoints (no client kinds).
 - Tests: mock gateway rejects removed kinds (400); login test seeds stale image/video/openai platform rows + a user row and
   asserts only `studio_claude` is ensured, stale rows disabled with blank keys, user row untouched.
+
+## Pass 7 (Claude Code) — image/video media creation retired
+
+Ivan's decision: the whole image/video creation feature set is removed. Text features, login, the code workbench,
+ordinary attachments and every already generated asset stay. Single switch: `apps/backend/src/services/media-retired.ts`.
+
+What ships (checked in `tools/package-win|package-mac`): `apps/frontend/prebuilt` (→ `resources/frontend`),
+`apps/desktop/dist` (from `apps/desktop/src`), `apps/backend/build/backend.mjs` (from `apps/backend/src`). All three changed.
+
+- Backend, HTTP: `mediaCreationGate()` (mounted first on `/api/v1`) answers `410 {reason:"MEDIA_CREATION_DISABLED"}` for
+  `POST /tasks`, `/tasks/:id/recover`, `/quick/sessions/:id/media`, `/quick/sessions/:id/workflow-run`,
+  `/quick/messages/:id/workflow-rerun`, `/director/projects` (new project), `/director/shots/:id/generate`,
+  `/covers/episodes/:id/generate`, `/characters|scenes|props/:id/generate-image`, `/characters/batch-generate-images`;
+  `POST /quick/sessions` with kind image/video/ecom/outfit → 410. Reading, opening, exporting, deleting, favoriting,
+  importing, merging/exporting existing clips and the text "generate-prompt" endpoints stay open.
+- Backend, services (defense in depth): `assertMediaCreationEnabled()` in `generateImage`, `generateVideo`, `createTask`,
+  `processTask`, `pollTask`, `recoverVideoTask` and the adapter registry (`getImageAdapter`/`getVideoAdapter`);
+  `enqueueQuickMediaJobs` fails jobs instead of queueing them, `dispatch` is a no-op; `resumeInterruptedTasks` never
+  re-polls, it marks leftover `processing` tasks failed.
+- Backend, startup: `retireInterruptedMediaWork` runs before every resume step and marks unfinished image/video work
+  failed (`sys_task` error_code `media_creation_disabled`; quick messages incl. e-commerce/outfit workflow messages with
+  their queue flags stripped; director takes; image_results; episode_covers). UPDATE only, idempotent, skips missing
+  tables/columns. Rows whose sys_task already completed with a local file are left for the existing local reconcile.
+- Backend, settings: module visibility only ever returns `chat` and `drama` (`all`, `visible`, `defaults`); old stored
+  preferences / server defaults that list media modules fall back to them; existing director projects / media sessions no
+  longer re-enable their module. Their history stays listed in the sidebar and openable.
+- Frontend (`tools/media-retire/patch-frontend.mjs`, idempotent, `--check` runs in the test suite): every HTML shell loads
+  `media-retired.css` (hides media-only entry points by data-testid) and `media-retired.js` (drops stored image/video
+  auto-send hand-offs in sessionStorage, rewrites prefills to text, redirects `/dev/media-chat` for deep links and in-app
+  navigation, hides remaining media-only buttons by exact label); module-visibility fallbacks are text-only; the
+  QuickComposer is locked to text mode; the director shot context menu has no generate/regenerate/continue.
+  `/quick/:id` (any kind) and `/director/:id` stay reachable as viewers of existing media.
+- Desktop: `workbench/frontend-cache.ts` clears the HTTP cache once when the bundled frontend changes (the app port is
+  stable, patched chunks keep their names); the backend now sends `Cache-Control: no-cache` for frontend files.
+- Tests: `apps/backend/test/media-retired.test.mjs` (gate table, SQLite retirement, frontend patch check, boot shim in a
+  VM, end-to-end upgrade of a synthetic legacy data dir with a provider trap), `apps/desktop/test/frontend-cache.test.mjs`.
+  `startup-resilience.test.mjs` now probes app.onError via `PUT /director/projects/1` (the POST is retired).
+- Not changed / residual: drama-page buttons without a data-testid or a unique label may still render (their requests get
+  the 410 message); prompt-polish for image/video (`POST /quick/polish`, text LLM) stays; user-configured image/video AI
+  service rows are kept but inert.
