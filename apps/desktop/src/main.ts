@@ -36,6 +36,7 @@ import { TOOL_FFMPEG_WIN_X64, TOOL_GIT_WIN_X64 } from "./workbench/tool-constant
 import { allowToolSourceOverrideForTests, downloadTool } from "./workbench/tool-downloader";
 import { currentGitStatus, detectSystemGit, envFromToolsState, gitVersionOk, loadToolsState, saveToolsState } from "./workbench/tool-state";
 import { createUnloadGuard } from "./workbench/unload-guard";
+import { FRONTEND_CACHE_STAMP_FILE, clearStaleFrontendCache } from "./workbench/frontend-cache";
 import { registerVoicePermissions } from "./workbench/voice-permissions";
 import { PROJECT_UNREAD_CHANGED, createContentCursorStore, createNotificationStore, registerDesktopPreview, registerWindowBridges, registerWindows } from "./workbench/windows";
 import { syncWorkspaceTemplate } from "./workspace-template";
@@ -867,6 +868,15 @@ async function launchApplication(splashShownAt) {
   }
   if (quitting || fatalReported || launchWatchdog.state === "failed" || !mainWindow2 || mainWindow2.isDestroyed()) return;
   startupLog.write("backend healthy, loading application");
+  // A changed bundled frontend must not be shadowed by chunks cached from the previous version.
+  await clearStaleFrontendCache({
+    frontendDir: currentFrontendDist,
+    appVersion: import_electron2.app.getVersion(),
+    stampFile: path24.join(import_electron2.app.getPath("userData"), FRONTEND_CACHE_STAMP_FILE),
+    clearCache: () => import_electron2.session.defaultSession.clearCache(),
+    log: (line) => startupLog.write(line)
+  });
+  if (quitting || fatalReported || launchWatchdog.state === "failed" || !mainWindow2 || mainWindow2.isDestroyed()) return;
   try {
     await mainWindow2.loadURL(`http://127.0.0.1:${backendPort}`);
   } catch (err) {
