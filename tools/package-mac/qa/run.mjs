@@ -210,51 +210,54 @@ if (app) {
 
 if (main?.end === "rendered") {
   const pid = main.child.pid;
-  await sleep(3000);
+  // Chromium builds the web accessibility tree only after the first assistive request.
+  await waitFor(async () => ax("find", pid, "打开官网").ok || ax("find", pid, "输入消息").ok, 30_000, 1500);
   dump(pid, "start");
   const token = helperToken();
   results.host.tokenFromHelper = !!token;
   if (token) api = studioApi(`http://127.0.0.1:${APP_PORT}`, token);
+  const press = (label, role) => { const p = role ? ax("press", pid, label, role) : ax("press", pid, label); note(`press ${label}${role ? ` (${role})` : ""}: ${p.out || p.err}`); return p.ok; };
+  const find = (t) => ax("find", pid, t).ok;
+  const count = (pred) => gatewayRequests().filter((r) => r.path && pred(r.path)).length;
+  const isMsg = (p) => p.endsWith("/messages");
 
-  // ---- 5. sign in (UI first; API as the fallback) ---------------------------------------------------
+  // ---- 5. sign in through the window (onboarding "Log in" -> login window -> mock authorize redirect)
   let loginHow = null;
-  const tokensBefore = () => gatewayRequests().filter((r) => r.path === "/api/v1/desktop/token").length;
-  for (const label of ["登录 Fluxgate Agent", "登录", "Sign in"]) {
-    const n = tokensBefore();
-    const p = ax("press", pid, label);
-    note(`press ${label}: ${p.out || p.err}`);
-    if (!p.ok) continue;
-    if (await waitFor(async () => tokensBefore() > n, 30_000)) { loginHow = `UI ("${label}" -> login window -> mock authorize redirect)`; break; }
+  {
+    const n = count((p) => p === "/api/v1/desktop/token");
+    if (press("Log in", "AXButton") && (await waitFor(async () => count((p) => p === "/api/v1/desktop/token") > n, 30_000))) loginHow = "UI (onboarding \"Log in\" -> login window -> mock authorize redirect -> loopback callback)";
   }
   if (!loginHow && api) {
-    try { await api.login({ expectGateway: GATEWAY }); loginHow = "backend API (UI sign-in button not reachable)"; } catch (err) { note(`api login failed: ${err.message}`); }
+    try { await api.login({ expectGateway: GATEWAY }); loginHow = "backend API (the UI sign-in did not reach the gateway)"; } catch (err) { note(`api login failed: ${err.message}`); }
   }
-  await sleep(4000);
+  await waitFor(async () => !find("Log in"), 15_000);
+  await sleep(2000);
   const status = api ? await api.get("/integration/status").catch((e) => ({ error: e.message })) : null;
   fs.writeFileSync(path.join(evidence, "integration-status.json"), JSON.stringify(status, null, 2));
   const ensured = gatewayRequests().filter((r) => r.path === "/api/v1/desktop/keys/ensure").map((r) => r.client_kind);
   const s2 = shot("signed-in");
   dump(pid, "signed-in");
-  item("login", status?.logged_in ? "tested-pass" : (loginHow ? "tested-fail" : "limited"), `signed in via ${loginHow ?? "nothing (no UI element and no API token)"}; logged_in=${status?.logged_in}; gateway_base_url=${status?.gateway_base_url}; keys/ensure kinds=${JSON.stringify(ensured)}`, [s2, "integration-status.json"].filter(Boolean));
+  item("login", status?.logged_in ? "tested-pass" : (loginHow ? "tested-fail" : "limited"), `signed in via ${loginHow ?? "nothing"}; logged_in=${status?.logged_in}; account=${status?.account?.username}; gateway_base_url=${status?.gateway_base_url}; keys/ensure kinds=${JSON.stringify(ensured)}; onboarding gone=${!find("Log in")}`, [s2, "integration-status.json"].filter(Boolean));
 
-  // ---- 6. chat round trip ---------------------------------------------------------------------------
-  const msgsBefore = gatewayRequests().filter((r) => r.path.endsWith("/messages")).length;
+  // ---- 6a. chat in 创作 mode (quick chat, platform Anthropic key -> mock gateway) ----------------------
   let chatUi = false;
-  for (const entry of [null, "快速创作", "新建创作", "新对话", "创作"]) {
-    if (entry) { const p = ax("press", pid, entry); note(`press ${entry}: ${p.out || p.err}`); await sleep(2500); }
-    const t = ax("type", pid, "MAC-QA 你好，请回复");
-    note(`type: ${t.out || t.err}`);
-    if (!t.ok) continue;
-    await sleep(500);
-    const k = ax("key", pid, "return");
-    note(`key: ${k.out || k.err}`);
-    if (await waitFor(async () => gatewayRequests().filter((r) => r.path.endsWith("/messages")).length > msgsBefore, 20_000)) {
-      chatUi = await waitFor(async () => ax("find", pid, REPLY_MARK).ok, 30_000, 2000);
-      break;
+  const before = count(isMsg);
+  if (press("历史作品")) {
+    await sleep(3000);
+    dump(pid, "create-mode");
+    shot("create-mode");
+    for (const entry of [null, "新建创作", "新建", "新会话"]) {
+      if (entry) { press(entry); await sleep(2500); dump(pid, `after-${entry}`); }
+      const t = ax("type", pid, "MAC-QA 你好，请回复");
+      note(`type: ${t.out || t.err}`);
+      if (!t.ok) continue;
+      await sleep(800);
+      if (!press("发送", "AXButton")) { const k = ax("key", pid, "return"); note(`key return: ${k.out || k.err}`); }
+      if (await waitFor(async () => count(isMsg) > before, 20_000)) { chatUi = await waitFor(async () => find(REPLY_MARK), 30_000, 2000); break; }
     }
   }
-  const s3 = shot("chat");
-  dump(pid, "chat");
+  const s3 = shot("chat-create");
+  dump(pid, "chat-create");
   let chatApi = null;
   if (api) {
     try { chatApi = await api.quickChat("MAC-QA API", "MAC-QA API 你好"); } catch (err) { chatApi = { error: err.message }; }
@@ -262,42 +265,10 @@ if (main?.end === "rendered") {
   }
   const apiOk = !!chatApi?.reply?.includes(REPLY_MARK);
   item("chat", chatUi ? "tested-pass" : apiOk ? "tested-pass-api-only" : "tested-fail",
-    `UI: ${chatUi ? `message typed into the window, request reached the mock gateway and the reply "${REPLY_MARK}…" is shown` : "could not complete through the window (see run.log and AX dumps)"}; packaged backend API: ${apiOk ? `quick chat streamed the mock reply (${chatApi.reply.length} chars)` : `failed: ${chatApi?.error ?? "no token"}`}`,
+    `创作 mode in the window: ${chatUi ? `message typed and sent, the request reached the mock gateway and the reply "${REPLY_MARK}…" is shown` : `not completed (gateway /messages requests: ${count(isMsg) - before}; see run.log and AX dumps)`}; packaged backend quick-chat API: ${apiOk ? `streamed the mock reply (${chatApi.reply.length} chars)` : `failed: ${chatApi?.error ?? "no token"}`}`,
     [s3, "chat-api.json"].filter(Boolean));
 
-  // ---- 7. top-up -> contact developer ---------------------------------------------------------------
-  let topup = false;
-  for (const path_ of [["充值"], ["Ada", "充值"], ["a***@example.test", "充值"], ["账户", "充值"]]) {
-    let pressed = true;
-    for (const l of path_) { const p = ax("press", pid, l); note(`press ${l}: ${p.out || p.err}`); if (!p.ok) { pressed = false; break; } await sleep(1500); }
-    if (!pressed) { ax("key", pid, "escape"); continue; }
-    if (await waitFor(async () => ax("find", pid, "请联系开发者").ok, 8000)) { topup = true; break; }
-  }
-  const s4 = shot("topup");
-  dump(pid, "topup");
-  item("topup_contact_developer", topup ? "tested-pass" : "tested-fail", topup ? "pressing 充值 shows the 请联系开发者 dialog (no purchase page opened, no request to the gateway)" : "the 充值 entry or the dialog was not found through the window", [s4].filter(Boolean));
-  if (topup) { ax("press", pid, "关闭"); await sleep(1000); }
-
-  // ---- 8. manual update check -----------------------------------------------------------------------
-  let upd = false;
-  for (const path_ of [["检查更新"], ["更多", "检查更新"], ["帮助", "检查更新"], ["设置", "检查更新"]]) {
-    let pressed = true;
-    for (const l of path_) { const p = ax("press", pid, l); note(`press ${l}: ${p.out || p.err}`); if (!p.ok) { pressed = false; break; } await sleep(1500); }
-    if (!pressed) { ax("key", pid, "escape"); continue; }
-    if (!(await waitFor(async () => ax("find", pid, "未启用自动更新").ok, 5000))) {
-      // the help page has its own "检查更新" button
-      ax("press", pid, "检查更新", "AXButton");
-    }
-    if (await waitFor(async () => ax("find", pid, "未启用自动更新").ok, 10_000)) { upd = true; break; }
-  }
-  const s5 = shot("update-check");
-  dump(pid, "update-check");
-  const updLog = (() => { try { return fs.readFileSync(main.log, "utf8").split("\n").filter((l) => /update:/.test(l)).join("\n"); } catch { return ""; } })();
-  fs.writeFileSync(path.join(evidence, "update-log-lines.txt"), updLog);
-  item("update_check", upd ? "tested-pass" : "tested-fail", upd ? "检查更新 shows 此安装包未启用自动更新… with the official download page; no update request was made" : "the 检查更新 entry or its message was not found through the window", [s5, "update-log-lines.txt"].filter(Boolean));
-  ax("key", pid, "escape");
-
-  // ---- 9. previous-version session ------------------------------------------------------------------
+  // ---- 9. previous-version session (in 创作 mode, where quick sessions are listed) -------------------
   if (seed) {
     let apiSeen = null;
     if (api) {
@@ -305,24 +276,74 @@ if (main?.end === "rendered") {
         const sessions = await api.get("/quick/sessions");
         const old = sessions.find((s) => String(s.title).startsWith("OLD-063"));
         const detail = old ? await api.get(`/quick/sessions/${old.id}`) : null;
-        apiSeen = { found: !!old, title: old?.title, messages: (detail?.messages ?? []).map((m) => ({ role: m.role, status: m.status, content: String(m.content ?? "").slice(0, 80) })) };
+        const msgs = detail?.messages ?? detail?.session?.messages ?? [];
+        apiSeen = { found: !!old, title: old?.title, messages: msgs.map((m) => ({ role: m.role, status: m.status, content: String(m.content ?? "").slice(0, 80) })), raw: msgs.length ? undefined : JSON.stringify(detail).slice(0, 600) };
       } catch (err) { apiSeen = { error: err.message }; }
       fs.writeFileSync(path.join(evidence, "old-session-api.json"), JSON.stringify(apiSeen, null, 2));
     }
     let uiOpen = false;
-    for (const l of ["OLD-063", "快速创作"]) {
-      const p = ax("press", pid, l); note(`press ${l}: ${p.out || p.err}`);
-      await sleep(2500);
-      if (ax("find", pid, seed.message ?? "OLD-063 这是").ok && ax("find", pid, REPLY_MARK).ok) { uiOpen = true; break; }
-      if (l === "快速创作") { const p2 = ax("press", pid, "OLD-063"); note(`press OLD-063 again: ${p2.out || p2.err}`); await sleep(2500); uiOpen = ax("find", pid, REPLY_MARK).ok; }
+    if (!find("OLD-063")) { press("历史作品"); await sleep(2500); }
+    if (press("OLD-063")) {
+      await sleep(3000);
+      uiOpen = find(seed.message ?? "OLD-063 这是") && find(REPLY_MARK);
     }
     const s6 = shot("old-session");
     dump(pid, "old-session");
-    const apiOk2 = apiSeen?.found && apiSeen.messages.some((m) => m.role === "assistant" && m.content.includes(REPLY_MARK));
+    const apiOk2 = !!(apiSeen?.found && apiSeen.messages.some((m) => m.role === "assistant" && m.content.includes(REPLY_MARK)));
     item("old_session", !seed.ok ? "tested-fail" : uiOpen ? "tested-pass" : apiOk2 ? "tested-pass-api-only" : "tested-fail",
-      `seeded by the ${seed.version ?? "previous"} backend: ${seed.ok ? "ok" : `failed (${seed.error})`}; new app lists and returns it over its API: ${apiOk2 ? "yes" : JSON.stringify(apiSeen)?.slice(0, 200)}; opened in the window with both messages visible: ${uiOpen}`,
+      `seeded by the ${seed.version ?? "previous"} backend: ${seed.ok ? "ok" : `failed (${seed.error})`}; the 0.6.4 backend lists it and returns both messages over its API: ${apiOk2}; opened in the window with the old question and reply visible: ${uiOpen}`,
       ["seed-old-session.json", "old-session-api.json", s6].filter(Boolean));
   } else item("old_session", "limited", "no previous-version backend was given");
+
+  // ---- 6b. chat in 编程 mode (workbench, no folder): informational; the engine is Windows-only ------
+  if (press("返回Code/任务") || press("编程")) await sleep(2500);
+  {
+    const b2 = count(isMsg);
+    press("选择工作文件夹", "AXPopUpButton"); await sleep(1500); dump(pid, "folder-menu");
+    press("无文件夹"); await sleep(1500);
+    const t = ax("type", pid, "MAC-QA workbench 你好");
+    note(`type (workbench): ${t.out || t.err}`);
+    if (t.ok) { await sleep(800); press("发送", "AXButton"); }
+    const reached = await waitFor(async () => count(isMsg) > b2, 25_000);
+    await sleep(3000);
+    const s = shot("chat-workbench");
+    const d = dump(pid, "chat-workbench");
+    const engineErr = find("引擎") || find("ENGINE");
+    item("workbench_chat", reached ? "tested-pass" : "tested-fail", `编程 mode, 无文件夹 session: message ${t.ok ? "typed and sent" : "could not be typed"}; request reached the mock gateway: ${reached}; an engine error is shown: ${engineErr} (the bundled Claude Code engine is packaged for Windows only)`, [s, d].filter(Boolean));
+  }
+
+  // ---- 7. top-up -> contact developer ---------------------------------------------------------------
+  const account = () => press("Ada", "AXPopUpButton") || press("a***@example.test", "AXPopUpButton") || press("Ada");
+  let topup = false;
+  for (const steps of [["account", "充值"], ["充值"]]) {
+    let ok = true;
+    for (const s of steps) { ok = s === "account" ? account() : press(s); if (!ok) break; await sleep(1500); }
+    if (steps[0] === "account") dump(pid, "account-menu");
+    if (!ok) { ax("key", pid, "escape"); await sleep(500); continue; }
+    if (await waitFor(async () => find("请联系开发者"), 8000)) { topup = true; break; }
+  }
+  const s4 = shot("topup");
+  dump(pid, "topup");
+  const purchaseRequests = gatewayRequests().filter((r) => r.path && /purchase|plans|topup|recharge/.test(r.path)).length;
+  item("topup_contact_developer", topup ? "tested-pass" : "tested-fail", topup ? `account menu 充值 shows the 请联系开发者 dialog; purchase/plans requests to the gateway: ${purchaseRequests}` : "the 充值 entry or the dialog was not found through the window", [s4].filter(Boolean));
+  if (topup) { press("关闭"); await sleep(1000); }
+
+  // ---- 8. manual update check -----------------------------------------------------------------------
+  let upd = false;
+  for (const steps of [["account", "检查更新"], ["account", "帮助", "检查更新"], ["检查更新"]]) {
+    let ok = true;
+    for (const s of steps) { ok = s === "account" ? account() : press(s); if (!ok) break; await sleep(1500); }
+    if (!ok) { ax("key", pid, "escape"); await sleep(500); continue; }
+    if (!(await waitFor(async () => find("未启用自动更新"), 5000))) { press("检查更新", "AXButton"); }
+    if (await waitFor(async () => find("未启用自动更新"), 10_000)) { upd = true; break; }
+    dump(pid, `update-try-${steps.length}`);
+  }
+  const s5 = shot("update-check");
+  dump(pid, "update-check");
+  const updLog = (() => { try { return fs.readFileSync(main.log, "utf8").split("\n").filter((l) => /update/.test(l)).join("\n"); } catch { return ""; } })();
+  fs.writeFileSync(path.join(evidence, "update-log-lines.txt"), updLog);
+  item("update_check", upd ? "tested-pass" : "tested-fail", upd ? "检查更新 shows 此安装包未启用自动更新… pointing to the official download page; nothing was downloaded and the download-page button was not pressed" : "the 检查更新 entry or its message was not found through the window", [s5, "update-log-lines.txt"].filter(Boolean));
+  ax("key", pid, "escape");
 
   // ---- network evidence + shutdown ----------------------------------------------------------------
   fs.writeFileSync(path.join(evidence, "tcp-connections.txt"), connections(pid));
