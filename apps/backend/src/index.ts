@@ -42,6 +42,7 @@ import { recoverInterruptedTurns } from "./services/copilot/runner";
 import { resumeDirectorTakes } from "./services/director";
 import { resumeInterruptedTasks } from "./services/generation";
 import { initImportService } from "./services/my-asset-import";
+import { mediaCreationGate, retireInterruptedMediaWork } from "./services/media-retired";
 import { recoverWorkflowRuns } from "./services/quick-workflow";
 import { resumeQuickMessages } from "./services/quick";
 import { recoverInterruptedTextJobs } from "./services/text-jobs";
@@ -87,6 +88,8 @@ app35.get("/api/v1/health", (c10) => c10.json({
   timestamp: (/* @__PURE__ */ new Date()).toISOString()
 }));
 var api = new Hono();
+// Image/video creation is retired: its endpoints answer 410 before any route runs.
+api.use("*", mediaCreationGate());
 api.route("/dramas", dramas_default);
 api.route("/episodes", episodes_default);
 api.route("/storyboards", storyboards_default);
@@ -128,10 +131,22 @@ app35.use("/static/*", serveStatic({ root: DATA_ROOT }));
 app35.route("/static-thumb", thumbs_default);
 app35.route(ASSET_MEDIA_PREFIX, asset_media_default);
 var distPath = process.env.FRONTEND_DIST || path106.join(projectRoot, "frontend", "prebuilt");
+// Frontend files keep their names across some releases, so make the browser revalidate them
+// (Last-Modified -> 304) instead of reusing a heuristically cached copy from an older version.
+app35.use("*", async (c10, next) => {
+  await next();
+  c10.res.ok && !c10.res.headers.has("Cache-Control") && !c10.req.path.startsWith("/api/") && c10.header("Cache-Control", "no-cache");
+});
 app35.use("*", serveStatic({ root: distPath }));
 app35.get("*", serveStatic({ root: distPath, path: "index.html" }));
 console.log(`\u{1F680} Fluxgate Agent server on http://${LISTEN_HOST}:${port2}`);
 // Each boot step is isolated: a failure is logged and the server still starts.
+// Retire unfinished image/video work from older versions before any resume step looks at it.
+await runStartupStep("retireInterruptedMediaWork", () => {
+  let r = retireInterruptedMediaWork(db.$client);
+  let n = r.sysTasks + r.quickMessages + r.directorTakes + r.imageResults + r.episodeCovers;
+  n > 0 && console.log(`[media] retired unfinished media work: ${JSON.stringify(r)}`);
+});
 await runStartupStep("resumeInterruptedTasks", resumeInterruptedTasks);
 await runStartupStep("resumeDirectorTakes", resumeDirectorTakes);
 await runStartupStep("recoverInterruptedTurns", recoverInterruptedTurns);

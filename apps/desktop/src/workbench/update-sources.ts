@@ -92,7 +92,10 @@ function checkFile(f, sources) {
   return { url: o.url, sha256: o.sha256, size: o.size };
 }
 function feedFromObject(raw, sources) {
-  if (!raw || typeof raw.version !== "string" || !/^v?\d+\.\d+\.\d+([-.+][0-9A-Za-z.-]+)?$/.test(raw.version) || !raw.platforms || typeof raw.platforms !== "object") return null;
+  // The version must parse with the rules versions are ordered by (parseAppVersion). A string those
+  // rules cannot parse (e.g. four parts, 0.6.3.1) would order as 0.0.0 and, once remembered as the
+  // last verified version, would let any later feed pass the downgrade check.
+  if (!raw || typeof raw.version !== "string" || !/^v?\d+\.\d+\.\d+([-.+][0-9A-Za-z.-]+)?$/.test(raw.version) || !parseAppVersion(raw.version).valid || !raw.platforms || typeof raw.platforms !== "object") return null;
   const platforms = {};
   for (const [key, a] of Object.entries(raw.platforms)) {
     const file = checkFile(a, sources);
@@ -182,17 +185,52 @@ function parseSignedFeed(text, sources, keys) {
   }
   return { ok: false, outcome: "bad_signature" };
 }
+// Release revisions: Windows releases are published as 0.6.3, 0.6.3-r1, 0.6.3-r2, ... A `-rN` suffix
+// is a REVISION of that release, newer than the plain version and older than the next patch:
+//   0.6.3 < 0.6.3-r1 < 0.6.3-r4 < 0.6.4
+// (SemVer would read `-r4` as a pre-release and order it before 0.6.3, which would make every
+// revision look older than the build it replaces.) Any other suffix (`-beta.1`, `-rc.2`) keeps the
+// SemVer meaning: a pre-release, older than the plain version.
+// One spelling per version: no leading zeros (0.06.3, -r01, -beta.01) and no build metadata (+…).
+// Two strings that order as equal but differ would slip past the mirror consistency check, which
+// compares feeds of the same version string. Anything else is invalid (and a feed with it refused).
+function parseAppVersion(v) {
+  const s = String(v ?? "").trim().replace(/^v/, "");
+  const m = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/.exec(s);
+  const ids = (m?.[4] ?? "").split(".");
+  if (!m || ids.some((id) => /^0\d+$/.test(id)) || /^r0/i.test(m[4] ?? "")) return { n: [0, 0, 0], rev: 0, pre: s || "invalid", valid: false };
+  const suffix = m[4] ?? "";
+  const r = /^r([1-9]\d*)$/i.exec(suffix);
+  return { n: [Number(m[1]), Number(m[2]), Number(m[3])], rev: r ? Number(r[1]) : 0, pre: r ? "" : suffix, valid: true };
+}
+function comparePre(a, b) {
+  if (a === b) return 0;
+  if (!a) return 1;
+  if (!b) return -1;
+  const x = a.split("."), y = b.split(".");
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    if (x[i] === void 0) return -1;
+    if (y[i] === void 0) return 1;
+    const nx = /^\d+$/.test(x[i]), ny = /^\d+$/.test(y[i]);
+    if (nx && ny && Number(x[i]) !== Number(y[i])) return Number(x[i]) - Number(y[i]);
+    if (nx !== ny) return nx ? -1 : 1;
+    if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
+  }
+  return 0;
+}
 function compareFeedVersions(a, b) {
-  const parse = (v) => {
-    const m = /^v?(\d+)\.(\d+)\.(\d+)(?:[-.+]?(.*))?$/.exec(v);
-    return m ? { n: [Number(m[1]), Number(m[2]), Number(m[3])], pre: m[4] ?? "" } : { n: [0, 0, 0], pre: v };
-  };
-  const x = parse(a), y = parse(b);
+  const x = parseAppVersion(a), y = parseAppVersion(b);
   for (let i = 0; i < 3; i++) if (x.n[i] !== y.n[i]) return x.n[i] - y.n[i];
-  if (x.pre === y.pre) return 0;
-  if (!x.pre) return 1;
-  if (!y.pre) return -1;
-  return x.pre < y.pre ? -1 : 1;
+  if (x.pre !== y.pre) return comparePre(x.pre, y.pre);
+  return x.rev - y.rev;
+}
+// Network failure detail: undici reports "fetch failed" and keeps the reason (ENOTFOUND,
+// ECONNREFUSED, certificate errors, ...) in `cause`; keep that code so the UI can say what happened.
+function networkDetail(e) {
+  if (e?.name === "TimeoutError") return "timeout";
+  const code = e?.cause?.code || e?.code;
+  const msg = String(e?.message ?? e);
+  return (code ? `${code}: ${msg}` : msg).slice(0, 120);
 }
 async function getText(fetchImpl, url, timeoutMs) {
   try {
@@ -201,7 +239,7 @@ async function getText(fetchImpl, url, timeoutMs) {
     if (res.status !== 200) return { ok: false, outcome: "http", detail: `HTTP ${res.status}` };
     return { ok: true, text: await res.text() };
   } catch (e) {
-    return { ok: false, outcome: "network", detail: String(e?.name === "TimeoutError" ? "timeout" : e?.message ?? e).slice(0, 120) };
+    return { ok: false, outcome: "network", detail: networkDetail(e) };
   }
 }
 function feedsConflict(a, b) {
@@ -417,4 +455,4 @@ async function cleanStalePartials(dir, maxAgeMs = 7 * 24 * 3600 * 1e3, now = Dat
   return n;
 }
 
-export { ID_RE, MAX_ARTIFACT, PARTIAL_SUFFIX, SHA_RE, UpdateSourceError, assertRunnable, canonicalJson, checkFile, cleanStalePartials, compareFeedVersions, downloadVerified, feedFromObject, feedSignaturePayload, feedsConflict, fetchFeedWithFailover, fileMatches, getText, okUrl, parseSignedFeed, parseUpdatePublicKeys, parseUpdateSources, relativeArtifactPath, resolveUpdateSources, sha256OfFile, updateKeyId };
+export { ID_RE, MAX_ARTIFACT, PARTIAL_SUFFIX, SHA_RE, UpdateSourceError, assertRunnable, canonicalJson, checkFile, cleanStalePartials, compareFeedVersions, downloadVerified, feedFromObject, parseAppVersion, feedSignaturePayload, feedsConflict, fetchFeedWithFailover, fileMatches, getText, okUrl, parseSignedFeed, parseUpdatePublicKeys, parseUpdateSources, relativeArtifactPath, resolveUpdateSources, sha256OfFile, updateKeyId };

@@ -5,6 +5,7 @@ import { db } from "../db/index";
 import { schema_exports } from "../db/schema";
 import { isLoggedIn, isPlatformTextEnabled, refreshCatalogAndSync } from "../integration/fluxgate";
 import { getDefaultModelSetting, getTextProviderBaseUrl, isAllowedConfigRow, setDefaultModelSetting } from "../services/ai";
+import { ENABLED_MODULES } from "../services/media-retired";
 import { ALL_MODULES, CONTENT_LANGUAGES, getContentLanguage, getModuleVisibility, getServerModuleDefaultsForRoute, getToursSeen, setContentLanguage, setModuleVisibility, setToursSeen } from "../services/app-settings";
 import { DEFAULT_IMAGE_BATCH_CONCURRENCY, MAX_IMAGE_BATCH_CONCURRENCY, MIN_IMAGE_BATCH_CONCURRENCY, getImageBatchConcurrency, setImageBatchConcurrency } from "../services/image-concurrency";
 import { REASONING_EFFORTS, UNSUPPORTED_TEXT_REASONING_TASKS, buildReasoningConfigKey, getChatReasoningEffort, getTextReasoningEffort, isReasoningEffort, parseReasoningConfigMeta, setChatReasoningEffort, setTextReasoningEffort, supportsReasoningEffort } from "../services/reasoning-effort";
@@ -147,7 +148,8 @@ app15.get("/module-visibility", (c10) => success(c10, {
   visible: getModuleVisibility(),
   defaults: [...getServerModuleDefaultsForRoute()],
   // S3(a): 优先服务器下发
-  all: [...ALL_MODULES]
+  // Only modules that still exist; image/video/director/ecom/outfit are retired (services/media-retired.ts).
+  all: [...ENABLED_MODULES]
 }));
 app15.put("/module-visibility", async (c10) => {
   let body6 = await c10.req.json().catch(() => null);
@@ -158,7 +160,7 @@ app15.put("/module-visibility", async (c10) => {
     visible,
     defaults: [...getServerModuleDefaultsForRoute()],
     // S3(a): 优先服务器下发
-    all: [...ALL_MODULES]
+    all: [...ENABLED_MODULES]
   });
 });
 var settings_default = app15;

@@ -445,8 +445,12 @@ async function disablePlatformConfigs() {
       return !1;
     }
   }), ts2 = now();
+  // Signed out (logout, no session at start, session lost): the local copy of the platform key goes
+  // too, not only the active flag (security review A1). The key itself stays valid on the gateway
+  // (nothing here revokes, disables or rotates it); the next sign-in of the same user gets it back
+  // from keys/ensure and writes it again.
   for (let row of platformRows)
-    row.isActive && await db.update(schema_exports.aiServiceConfigs).set({ isActive: !1, updatedAt: ts2 }).where(eq(schema_exports.aiServiceConfigs.id, row.id));
+    (row.isActive || row.apiKey) && await db.update(schema_exports.aiServiceConfigs).set({ isActive: !1, apiKey: "", updatedAt: ts2 }).where(eq(schema_exports.aiServiceConfigs.id, row.id));
   logTaskProgress("FluxgateIntegration", "platform-configs-disabled", { count: platformRows.length });
 }
 async function reensurePlatformKeyOn401(kind) {

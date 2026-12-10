@@ -1,0 +1,108 @@
+/* Fluxgate Agent: top-ups are handled by the developer directly (see tools/media-retire/patch-frontend.mjs).
+ * Every top-up / purchase / plans entry of the prebuilt app (account menu "充值" and "查看所有套餐",
+ * account page "充值" and "查看套餐", workbench billing "购买", the insufficient-balance dialog and the
+ * workbench "recharge" error action) calls window.__fluxgateContactDeveloper() instead of opening a
+ * purchase page. It shows a dismissible dialog; nothing is paid, opened or requested.
+ * Keyboard: the close button gets focus, Enter / Space / Escape close it, Tab stays inside it, and
+ * focus returns to where it was. Mouse: the close button or a click outside the dialog closes it. */
+(function () {
+  "use strict";
+  var w = window;
+  var TEXT = "请联系开发者 微信：wyh17808353591";
+  var CLOSE = "关闭";
+  var open = null;
+
+  function injectStyle() {
+    if (document.getElementById("fluxgate-contact-style")) return;
+    var css =
+      ".fx-contact-overlay{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);padding:16px}" +
+      ".fx-contact-dialog{min-width:280px;max-width:420px;border-radius:12px;padding:20px 20px 16px;background:var(--bg-elevated,var(--bg-base,#fff));color:var(--text-0,#171717);border:1px solid var(--border-subtle,rgba(127,127,127,.25));box-shadow:0 12px 40px rgba(0,0,0,.35);font:14px/1.6 inherit}" +
+      ".fx-contact-text{margin:0 0 16px;font-size:15px;user-select:text;-webkit-user-select:text;word-break:break-all}" +
+      ".fx-contact-actions{display:flex;justify-content:flex-end}" +
+      ".fx-contact-close{cursor:pointer;border-radius:8px;padding:6px 16px;border:1px solid var(--border-subtle,rgba(127,127,127,.35));background:var(--bg-hover,transparent);color:inherit;font:inherit}" +
+      ".fx-contact-close:focus-visible{outline:2px solid var(--accent,#c96442);outline-offset:2px}" +
+      "html:not([data-theme=dark]) .fx-contact-dialog{background:var(--bg-elevated,#fff);color:var(--text-0,#171717)}";
+    var style = document.createElement("style");
+    style.id = "fluxgate-contact-style";
+    style.textContent = css;
+    (document.head || document.documentElement).appendChild(style);
+  }
+
+  function close() {
+    if (!open) return;
+    var o = open;
+    open = null;
+    w.removeEventListener("keydown", o.onKey, true);
+    document.removeEventListener("focusin", o.onFocus, true);
+    if (o.overlay.parentNode) o.overlay.parentNode.removeChild(o.overlay);
+    for (var i = 0; i < o.inerted.length; i++) o.inerted[i].inert = false;
+    try { if (o.restore && document.contains(o.restore)) o.restore.focus(); } catch (e) { /* ignore */ }
+  }
+
+  function show() {
+    if (open) { open.button.focus(); return; }
+    injectStyle();
+    var restore = document.activeElement;
+    // Opened from a menu item: the menu closes, so return focus to the button that opened the menu.
+    var menuTrigger = document.querySelector('[aria-haspopup][aria-expanded="true"]');
+    if (restore && restore.closest && restore.closest('[role="menu"]') && menuTrigger) restore = menuTrigger;
+    var overlay = document.createElement("div");
+    overlay.className = "fx-contact-overlay";
+    overlay.setAttribute("data-testid", "contact-developer-overlay");
+    var dialog = document.createElement("div");
+    dialog.className = "fx-contact-dialog";
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+    dialog.setAttribute("aria-labelledby", "fx-contact-text");
+    dialog.setAttribute("data-testid", "contact-developer-dialog");
+    var p = document.createElement("p");
+    p.id = "fx-contact-text";
+    p.className = "fx-contact-text";
+    p.textContent = TEXT;
+    var actions = document.createElement("div");
+    actions.className = "fx-contact-actions";
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "fx-contact-close";
+    button.textContent = CLOSE;
+    button.setAttribute("data-testid", "contact-developer-close");
+    button.addEventListener("click", function (e) { e.stopPropagation(); close(); });
+    actions.appendChild(button);
+    dialog.appendChild(p);
+    dialog.appendChild(actions);
+    overlay.appendChild(dialog);
+    // A click on the backdrop (not inside the dialog) closes it; events never reach the app below.
+    overlay.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+    overlay.addEventListener("click", function (e) { e.stopPropagation(); if (e.target === overlay) close(); });
+
+    var onKey = function (e) {
+      if (!open) return;
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); return; }
+      if (e.key === "Tab") { e.preventDefault(); e.stopPropagation(); button.focus(); return; }
+      // Keys belong to the dialog while it is open (no app shortcuts behind it).
+      if (!dialog.contains(e.target)) { e.stopPropagation(); }
+    };
+    // A menu that just closed may hand focus back to its trigger; keep it in the dialog.
+    var onFocus = function (e) {
+      if (!open || dialog.contains(e.target)) return;
+      if (!(e.target.closest && e.target.closest('[role="menu"]'))) open.restore = e.target; // e.g. the account button a closing menu refocused
+      setTimeout(function () { if (open) button.focus(); }, 0);
+    };
+    // Everything else is inert while the dialog is open, so another modal's focus trap (e.g. the
+    // settings dialog) cannot pull focus back behind it and nothing below can be clicked or tabbed to.
+    var inerted = [];
+    for (var c = document.body.firstElementChild; c; c = c.nextElementSibling) {
+      if (!c.inert && c.tagName !== "SCRIPT" && c.tagName !== "STYLE") { c.inert = true; inerted.push(c); }
+    }
+    open = { overlay: overlay, button: button, restore: restore, onKey: onKey, onFocus: onFocus, inerted: inerted };
+    w.addEventListener("keydown", onKey, true);
+    document.addEventListener("focusin", onFocus, true);
+    document.body.appendChild(overlay);
+    button.focus();
+    setTimeout(function () { if (open) button.focus(); }, 50);
+  }
+
+  w.__fluxgateContactDeveloper = show;
+  w.__fluxgateContactDeveloper.close = close;
+  w.__fluxgateContactDeveloper.text = TEXT;
+})();

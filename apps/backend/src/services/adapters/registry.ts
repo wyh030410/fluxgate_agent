@@ -9,6 +9,7 @@ import { FluxgateMediaImageAdapter, FluxgateMediaVideoAdapter } from "./fluxgate
 import { VolcEngineImageAdapter } from "./volcengine-image";
 import { VolcEngineVideoAdapter } from "./volcengine-video";
 import { isProviderLocked } from "../../utils/provider-lock";
+import { assertMediaCreationEnabled } from "../media-retired";
 
 var imageAdapters = {
   openai: new OpenAIImageAdapter(),
@@ -24,6 +25,7 @@ var imageAdapters = {
   fluxgate: new FluxgateMediaVideoAdapter()
 };
 function getImageAdapter(provider2) {
+  assertMediaCreationEnabled(); // media creation is retired: no adapter may reach an image/video provider
   let key = (provider2 || "").toLowerCase();
   if (isProviderLocked() && key !== "fluxgate")
     throw new Error(`Provider locked: unsupported image provider ${provider2}`);
@@ -32,6 +34,7 @@ function getImageAdapter(provider2) {
   return adapter;
 }
 function getVideoAdapter(provider2) {
+  assertMediaCreationEnabled(); // media creation is retired: no adapter may reach an image/video provider
   let key = (provider2 || "").toLowerCase();
   if (isProviderLocked() && key !== "fluxgate")
     throw new Error(`Provider locked: unsupported video provider ${provider2}`);

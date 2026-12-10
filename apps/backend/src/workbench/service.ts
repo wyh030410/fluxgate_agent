@@ -1889,8 +1889,8 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, DOMAIN_
           promptAppend: record4.promptAppend,
           allowRules: this.store.listApprovalRules(live.accountId, record4.projectId).map((r) => r.rule),
           engineSession,
-          // C3 (CHAT-10): next-prompt suggestions only when the account setting allows the extra request.
-          promptSuggestions: this.setting(live.accountId, "suggestions.enabled") !== !1
+          // C3 (CHAT-10): next-prompt suggestions only when the account explicitly turned them on (0.6.4: default off).
+          promptSuggestions: this.setting(live.accountId, "suggestions.enabled") === !0
         };
         if (spec.sshEnvironmentId = record4.sshEnvironmentId, this.hooks.sessionReadRoots && !runner.capabilities().remote && record4.runnerKind !== "wsl")
           try {

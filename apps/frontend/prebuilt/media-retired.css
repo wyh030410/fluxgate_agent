@@ -1,0 +1,37 @@
+/* Fluxgate Agent: image/video media creation is retired (see tools/media-retire/patch-frontend.mjs).
+   Entry points that only start image/video generation are hidden. History stays visible. */
+[data-testid="qc-menu-image"],
+[data-testid="qc-menu-video"],
+[data-testid="qc-menu-stage3d"],
+[data-testid="qc-menu-assets"],
+[data-testid="qc-params"],
+[data-testid="qc-image-cost"],
+[data-testid="new-menu-image"],
+[data-testid="new-menu-video"],
+[data-testid="new-menu-ecom"],
+[data-testid="new-menu-outfit"],
+[data-testid="new-menu-director"],
+[data-testid="dir-gen-btn"],
+[data-testid="dir-continue-shot"],
+[data-testid="dir-stage3d-open"],
+[data-testid="director-image-model-btn"],
+[data-testid="director-shot-model-btn"],
+[data-testid="ecom-generate"],
+[data-testid="ecom-estimate"],
+[data-testid="outfit-generate"],
+[data-testid="outfit-model-generate"],
+[data-testid="outfit-confirm-submit"],
+[data-testid="quick-media-retry"],
+[data-testid="workflow-rerun-all"],
+[data-testid="workflow-rerun-confirm"],
+[data-testid="add-to-director-new"],
+[data-testid="settings-image-concurrency"],
+[data-media-retired] {
+  display: none !important;
+}
+
+/* "历史作品" (the former "生图/视频/短剧" mode button): only for profiles with past create-mode work,
+   see media-retired.js section 4. display:none also takes it out of the Tab order. */
+html:not(.fluxgate-legacy-studio) [data-legacy-studio-entry] {
+  display: none !important;
+}

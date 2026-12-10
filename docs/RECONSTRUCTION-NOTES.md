@@ -92,3 +92,99 @@ three desktop key kinds (`studio` for image/video, `studio_claude`, `studio_open
   source); workbench keys use their own `/desktop/workbench/keys/*` endpoints (no client kinds).
 - Tests: mock gateway rejects removed kinds (400); login test seeds stale image/video/openai platform rows + a user row and
   asserts only `studio_claude` is ensured, stale rows disabled with blank keys, user row untouched.
+
+## Pass 7 (Claude Code) — image/video media creation retired
+
+Ivan's decision: the whole image/video creation feature set is removed. Text features, login, the code workbench,
+ordinary attachments and every already generated asset stay. Single switch: `apps/backend/src/services/media-retired.ts`.
+
+What ships (checked in `tools/package-win|package-mac`): `apps/frontend/prebuilt` (→ `resources/frontend`),
+`apps/desktop/dist` (from `apps/desktop/src`), `apps/backend/build/backend.mjs` (from `apps/backend/src`). All three changed.
+
+- Backend, HTTP: `mediaCreationGate()` (mounted first on `/api/v1`) answers `410 {reason:"MEDIA_CREATION_DISABLED"}` for
+  `POST /tasks`, `/tasks/:id/recover`, `/quick/sessions/:id/media`, `/quick/sessions/:id/workflow-run`,
+  `/quick/messages/:id/workflow-rerun`, `/director/projects` (new project), `/director/shots/:id/generate`,
+  `/covers/episodes/:id/generate`, `/characters|scenes|props/:id/generate-image`, `/characters/batch-generate-images`;
+  `POST /quick/sessions` with kind image/video/ecom/outfit → 410. Reading, opening, exporting, deleting, favoriting,
+  importing, merging/exporting existing clips and the text "generate-prompt" endpoints stay open.
+- Backend, services (defense in depth): `assertMediaCreationEnabled()` in `generateImage`, `generateVideo`, `createTask`,
+  `processTask`, `pollTask`, `recoverVideoTask` and the adapter registry (`getImageAdapter`/`getVideoAdapter`);
+  `enqueueQuickMediaJobs` fails jobs instead of queueing them, `dispatch` is a no-op; `resumeInterruptedTasks` never
+  re-polls, it marks leftover `processing` tasks failed.
+- Backend, startup: `retireInterruptedMediaWork` runs before every resume step and marks unfinished image/video work
+  failed (`sys_task` error_code `media_creation_disabled`; quick messages incl. e-commerce/outfit workflow messages with
+  their queue flags stripped; director takes; image_results; episode_covers). UPDATE only, idempotent, skips missing
+  tables/columns. Rows whose sys_task already completed with a local file are left for the existing local reconcile.
+- Backend, settings: module visibility only ever returns `chat` and `drama` (`all`, `visible`, `defaults`); old stored
+  preferences / server defaults that list media modules fall back to them; existing director projects / media sessions no
+  longer re-enable their module. Their history stays listed in the sidebar and openable.
+- Frontend (`tools/media-retire/patch-frontend.mjs`, idempotent, `--check` runs in the test suite): every HTML shell loads
+  `media-retired.css` (hides media-only entry points by data-testid) and `media-retired.js` (drops stored image/video
+  auto-send hand-offs in sessionStorage, rewrites prefills to text, redirects `/dev/media-chat` for deep links and in-app
+  navigation, hides remaining media-only buttons by exact label); module-visibility fallbacks are text-only; the
+  QuickComposer is locked to text mode; the director shot context menu has no generate/regenerate/continue.
+  `/quick/:id` (any kind) and `/director/:id` stay reachable as viewers of existing media.
+- Desktop: `workbench/frontend-cache.ts` clears the HTTP cache once when the bundled frontend changes (the app port is
+  stable, patched chunks keep their names); the backend now sends `Cache-Control: no-cache` for frontend files.
+- Tests: `apps/backend/test/media-retired.test.mjs` (gate table, SQLite retirement, frontend patch check, boot shim in a
+  VM, end-to-end upgrade of a synthetic legacy data dir with a provider trap), `apps/desktop/test/frontend-cache.test.mjs`.
+  `startup-resilience.test.mjs` now probes app.onError via `PUT /director/projects/1` (the POST is retired).
+- Page controls (second round): every control on the drama, episode (assets / storyboard / video / export) and director
+  pages that reached a retired endpoint is no longer rendered (`tools/media-retire/page-edits.json`, applied by the same
+  patcher; a removed button becomes the comment vnode of a false v-if): material card / editor / episode drawer "generate
+  image", batch character/scene/prop images (+ their separator), asset-library generate-all / retry-failed / image-model
+  link, video generate / regenerate / batch videos / restore-failed / restore-download / new generation, task-panel restore
+  (re-poll), cover-studio generate, the drama "导演台" (new director project) button, the director shot footer (count /
+  model tip / generate) and the shot context-menu generate / regenerate / continue items (removed from the item list, so
+  no leading or doubled separators remain). Empty-state copy that pointed at removed buttons is reworded. Kept: text
+  storyboards and prompts, uploads, diagnostics, existing assets, merges ("拼接所选"), director export, cover compose.
+  The static map of handler → retired endpoint was built from the API call sites (characters/scenes/props generate-image,
+  batch images, tasks generate/recover, covers generate, director generateShot/createProject).
+  `media-retired.test.mjs` parses the patched chunks and fails if any vnode handler is still wired to one of them.
+- Desktop: frontend files of the app origin always revalidate (`installFrontendRevalidation`, request
+  `Cache-Control: no-cache`, 304 when unchanged). The one-time clear alone missed this case, reproduced in Electron:
+  after upgrading, an older version run on the same profile re-caches its files without Cache-Control and the stamp is
+  unchanged on the next launch, so the old shell (without the shim) was replayed.
+- Not changed / residual: prompt-polish for image/video (`POST /quick/polish`, text LLM) stays; user-configured image/video
+  AI service rows are kept but inert; generate-only parameter fields (cover templates/count, video model/resolution
+  pickers) still render but start nothing; "去生成" on unbound storyboard references only jumps to the assets tab.
+- Third round (checked, kept): on the video page "重新生成" (`yi` → dialog → `_i`) re-runs the text storyboard breaker
+  (`POST /agent/storyboard_breaker/chat`, mode rule) and then fills missing video prompts; "批量补齐提示词" (`bi`) is
+  `POST /episodes/:id/generate-video-prompts` (mastra text agent, polled via `video-prompts-status`); "N 生成中" (`Lo`)
+  only toggles the task-list filter on existing task state; the drama page "继续创作" is the stage-6 tab (switches stage;
+  inside, "续写剧情" goes to the plan stage in append mode and "下一集" navigates to the episode). None reaches a
+  retired endpoint, so all four stay.
+- Cover studio thumbnails (pre-existing, not a regression): completed covers show the spinner forever and the preview
+  canvas draws no art because `GET /covers/episodes/:id` returns raw drizzle rows (`artUrl`/`imageUrl`) while the SPA
+  reads `art_url`/`image_url` (its fallback branch for a completed row without either is the spinner). Same in the
+  original shipped bundle and chunk. Compared in Electron on one data dir written by the pre-retirement code (login vs
+  mock gateway → real cover generate task → compose → select): e2a64b0 and 6fbeeef render identically; the files and
+  `/static-thumb` thumbnails themselves serve 200. Also upstream: opened from the production-stage menu, the studio
+  mounts with `open` already true and its non-immediate `watch(open)` skips the first load (a second open loads).
+
+## Pass 8 (Claude Code) — 0.6.4: update check, mode buttons, top-up, sign-in fixes
+
+Owner findings on Windows r3 (built from d225358 = main e2a64b0 + the pass 7 commits) and QA's r3 baseline.
+
+- Update check (docs/UPDATES.md): r3 was built without FLUXGATE_UPDATE_SOURCES_JSON / _PUBLIC_KEYS_JSON, so the
+  updater was off and studio:update-check returned `{status:"idle", disabled:true}`; the account menu showed a bare
+  "检查更新失败" (no request was made). 0.6.4 (app version bump) ships without a feed by owner decision: the check says
+  the package cannot tell whether a newer version exists and offers "打开官网" (main process opens the fixed
+  https://fluxgate.tech/). Builds must declare FLUXGATE_UPDATE_CHANNEL=disabled|enabled; packaging refuses an
+  undeclared build and re-checks the staged main.js. Feed path kept and hardened (per-cause messages, `-rN` revision
+  order, one spelling per version, tools/update-feed/feed.mjs). Tests: apps/desktop/test/update-*.test.mjs.
+- "生图/视频/短剧" mode buttons removed (header/rail switch not rendered, no "new drama"); the sidebar/rail entry is
+  "历史作品" only for profiles with past create-mode work (media-retired.js checks dramas / quick sessions / director
+  projects), so existing dramas, sessions and assets stay reachable.
+- Top-up: every entry (account menu 充值 / 查看所有套餐, account page, billing 打开充值页面 / 购买, insufficient-balance
+  dialog, workbench recharge action) shows the dismissible "请联系开发者 微信：wyh17808353591" (contact-developer.js).
+  Root cause of "no reaction": the SPA's site constant was https://fluxgate.com (rebrand slip), rejected by the
+  open-external allowlist. The site is now https://fluxgate.tech everywhere, "Sign up" opens /sign-up, and
+  patch-frontend --check refuses fluxgate.com in the SPA.
+- Sign-in: Settings > 账户 "退出登录" uses the account-menu sign-out (was only a workbench-key revoke); error-card
+  "登录/重新登录" start the sign-in; "取消登录" closes the sign-in window; sign-out also blanks the local platform-key copy
+  (the key is never revoked/rotated by the client); --fluxgate-handoff counts only before "--".
+- Next-prompt suggestions off by default (each one is a separately billed model request); r3 rows: none -> off,
+  explicit true/false kept; with suggestions on, a stop ends the engine so no suggestion request follows.
+- Fixes: cover thumbnails (art_url/image_url aliases), greeting by local time.
+- Frontend edits live in tools/media-retire/*-edits.json; every patched file is pinned (patched-hashes.json).

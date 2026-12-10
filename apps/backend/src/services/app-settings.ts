@@ -3,6 +3,7 @@
 import { db } from "../db/index";
 import { schema_exports } from "../db/schema";
 import { now } from "../utils/response";
+import { ENABLED_MODULES, isEnabledModule } from "./media-retired";
 import { eq, isNull } from "drizzle-orm";
 
 function __export(target, all) {
@@ -76,7 +77,8 @@ function getServerModuleDefaults() {
   try {
     let v10 = JSON.parse(row.value);
     if (Array.isArray(v10) && v10.length > 0) {
-      let filtered = v10.filter(isModuleId);
+      // Retired media modules (image/video/director/ecom/outfit) are never offered, whatever the server sends.
+      let filtered = v10.filter(isModuleId).filter(isEnabledModule);
       if (filtered.length > 0) return filtered;
     }
   } catch {
@@ -88,8 +90,10 @@ function detectModulesInUse() {
   try {
     let kinds = db.select({ kind: schema_exports.quickSessions.kind }).from(schema_exports.quickSessions).where(isNull(schema_exports.quickSessions.deletedAt)).all();
     for (let { kind } of kinds)
-      isModuleId(kind) && inUse.add(kind);
-    db.select({ id: schema_exports.dramas.id }).from(schema_exports.dramas).where(isNull(schema_exports.dramas.deletedAt)).limit(1).get() && inUse.add("drama"), db.select({ id: schema_exports.directorProjects.id }).from(schema_exports.directorProjects).where(isNull(schema_exports.directorProjects.deletedAt)).limit(1).get() && inUse.add("director");
+      isEnabledModule(kind) && inUse.add(kind);
+    // Existing director projects / media sessions no longer turn their (retired) module back on;
+    // their records stay listed in the sidebar history.
+    db.select({ id: schema_exports.dramas.id }).from(schema_exports.dramas).where(isNull(schema_exports.dramas.deletedAt)).limit(1).get() && inUse.add("drama");
   } catch {
   }
   return inUse;
@@ -105,15 +109,16 @@ function getModuleVisibility() {
     } catch {
       base7 = [...getServerModuleDefaults()];
     }
-  let inUse = detectModulesInUse();
-  return inUse.size === 0 ? base7 : [.../* @__PURE__ */ new Set([...base7, ...inUse])];
+  let inUse = detectModulesInUse(), visible = (inUse.size === 0 ? base7 : [.../* @__PURE__ */ new Set([...base7, ...inUse])]).filter(isEnabledModule);
+  // An old preference that only listed retired modules falls back to the text defaults.
+  return visible.length > 0 ? visible : [...DEFAULT_VISIBLE_MODULES];
 }
 function setModuleVisibility(visible) {
   let clean3 = [...new Set(visible.filter(isModuleId))], value = JSON.stringify(clean3);
   return db.insert(schema_exports.appSettings).values({ key: MODULE_VISIBILITY_KEY, value, updatedAt: now() }).onConflictDoUpdate({
     target: schema_exports.appSettings.key,
     set: { value, updatedAt: now() }
-  }).run(), clean3;
+  }).run(), clean3.filter(isEnabledModule);
 }
 let CONTENT_LANGUAGES, CONTENT_LANGUAGE_KEY, TOURS_SEEN_KEY, MAX_TOURS_SEEN, ALL_MODULES, DEFAULT_VISIBLE_MODULES, MODULE_VISIBILITY_KEY, MODULE_DEFAULTS_KEY;
 
@@ -121,6 +126,6 @@ let CONTENT_LANGUAGES, CONTENT_LANGUAGE_KEY, TOURS_SEEN_KEY, MAX_TOURS_SEEN, ALL
 
     CONTENT_LANGUAGES = ["zh", "en"], CONTENT_LANGUAGE_KEY = "content_language";
     TOURS_SEEN_KEY = "tours_seen", MAX_TOURS_SEEN = 64;
-    ALL_MODULES = ["chat", "image", "video", "drama", "director", "ecom", "outfit"], DEFAULT_VISIBLE_MODULES = ["chat", "image", "video", "drama"], MODULE_VISIBILITY_KEY = "module_visibility", MODULE_DEFAULTS_KEY = "module_defaults_server";
+    ALL_MODULES = ["chat", "image", "video", "drama", "director", "ecom", "outfit"], DEFAULT_VISIBLE_MODULES = [...ENABLED_MODULES], MODULE_VISIBILITY_KEY = "module_visibility", MODULE_DEFAULTS_KEY = "module_defaults_server";
 
 export { ALL_MODULES, CONTENT_LANGUAGES, CONTENT_LANGUAGE_KEY, DEFAULT_VISIBLE_MODULES, MAX_TOURS_SEEN, MODULE_DEFAULTS_KEY, MODULE_VISIBILITY_KEY, TOURS_SEEN_KEY, app_settings_exports, detectModulesInUse, getContentLanguage, getModuleVisibility, getServerModuleDefaults, getServerModuleDefaultsForRoute, getToursSeen, isContentLanguage, isModuleId, sanitizeTourIds, setContentLanguage, setModuleVisibility, setServerModuleDefaults, setToursSeen };

@@ -53,6 +53,8 @@ import_electron.contextBridge.exposeInMainWorld("studioDesktop", {
   checkUpdate: () => import_electron.ipcRenderer.invoke("studio:update-check"),
   downloadUpdate: () => import_electron.ipcRenderer.invoke("studio:update-download"),
   applyUpdate: () => import_electron.ipcRenderer.invoke("studio:update-apply"),
+  /** Opens the official download page (fixed https URL, chosen by the main process) in the system browser */
+  openUpdateDownloadPage: () => import_electron.ipcRenderer.invoke("studio:update-open-download-page"),
   /** 订阅更新下载进度（0-100）；返回取消订阅函数 */
   onUpdateProgress: (cb) => {
     const listener = (_event, percent) => cb(percent);
@@ -106,6 +108,8 @@ import_electron.contextBridge.exposeInMainWorld("studioDesktop", {
    * { ok: false, error: 'invalid_url' | 'load_failed' | 'unavailable', detail? }.
    */
   openLoginWindow: (url, options) => import_electron.ipcRenderer.invoke("studio:open-login-window", url, options),
+  /** Closes the sign-in window (the app's "cancel sign-in" action) */
+  closeLoginWindow: () => import_electron.ipcRenderer.invoke("studio:close-login-window"),
   /** 在文件管理器中显示文件（主进程路径白名单：数据目录内） */
   showItemInFolder: (absPath) => {
     void import_electron.ipcRenderer.invoke("studio:show-item-in-folder", absPath);

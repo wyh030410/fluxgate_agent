@@ -8,6 +8,7 @@ import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { loopbackSiteOrigin } from "./site-guard.mjs";
 
 const repo = path.resolve(import.meta.dirname, "../..");
 const args = process.argv.slice(2);
@@ -19,7 +20,7 @@ if (sqliteIdx >= 0) { fs.copyFileSync(nativeFile, backup); fs.copyFileSync(path.
 const userData = fs.mkdtempSync(path.join(os.tmpdir(), "fluxgate-electron-"));
 const electron = path.join(repo, "node_modules/electron/dist/electron.exe");
 const child = spawn(electron, [path.join(repo, "apps/desktop")], {
-  cwd: repo, env: { ...process.env, FLUXGATE_STUDIO_USER_DATA: userData, ELECTRON_ENABLE_LOGGING: "1" }, stdio: ["ignore", "pipe", "pipe"]
+  cwd: repo, env: { ...process.env, FLUXGATE_SITE_ORIGIN: loopbackSiteOrigin(process.env), FLUXGATE_STUDIO_USER_DATA: userData, ELECTRON_ENABLE_LOGGING: "1" }, stdio: ["ignore", "pipe", "pipe"]
 });
 let log = "";
 child.stdout.on("data", (d) => { log += d; });
