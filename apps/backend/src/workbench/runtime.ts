@@ -5,7 +5,8 @@ import { fetchOverview, isLoggedIn, onFluxgateLoginReady } from "../integration/
 import { setChatReasoningEffortServerDefault } from "../services/reasoning-effort";
 import { DATA_ROOT } from "../utils/paths";
 import { isPackagedRelease } from "../utils/provider-lock";
-import { currentAccountId } from "./account";
+import { currentAccountId, localAccountId } from "./account";
+import { wireLoginAdoption } from "./credentials/login-adoption";
 import { createApprovalsDomain } from "./approvals/index";
 import { WorkbenchAttachmentService } from "./attachments/service";
 import { browserPolicyAllows, createBrowserToolGate } from "./browser/gate";
@@ -767,6 +768,16 @@ function initWorkbench() {
       authWiring().fluxgateKeys.ensureGrantReady(!0).catch(() => {
       });
     }), isLoggedIn() && authWiring().fluxgateKeys.ensureGrantReady().catch(() => {
+    }), loginAdoption?.dispose(), loginAdoption = wireLoginAdoption({
+      db: db.$client,
+      dataRoot: DATA_ROOT,
+      attachmentsDir: path98.join(DATA_ROOT, "workbench", "attachments"),
+      from: localAccountId,
+      to: currentAccountId,
+      // Same guard as the explicit migration: a busy signed-out session postpones the adoption.
+      beforeMigrate: async (from) => {
+        await getWorkbenchService().releaseAccount(from);
+      }
     }), recovered > 0 && console.log(`[workbench] recovered ${recovered} interrupted session(s)`), cleanedEmpty > 0 && console.log(`[workbench] cleaned ${cleanedEmpty} empty session(s) on startup`), getWorktreeService().startCleanup(), diffRefresher ??= createDiffStatsRefresher({ service: getWorkbenchService, diff: getDiffService, log: log("workbench-diff") }), diffRefresher.start(), getBehaviors().autoArchive?.start(), getReviewService(), getChrome().start(), getScheduler().startup().catch((err) => console.warn("[workbench-scheduler] startup failed", err)), getComputerUse().prepare().catch((err) => console.warn("[workbench-cu] preparation failed", err)), getPreviewServers().toolkit.loadSdk().catch(() => {
     }), managedSettingsInspector()().catch(() => {
     }), gitLfsAvailable(getGitClient()).catch(() => {
@@ -803,7 +814,7 @@ async function shutdownWorkbench(timeoutMs = 4e3) {
   })), preview && ends.push(preview.shutdown().catch(() => {
   })), service && ends.push(service.shutdown().catch(() => {
   })), terminals && ends.push(terminals.shutdown(timeoutMs).catch(() => {
-  })), ends.length > 0 && await Promise.race([Promise.all(ends), new Promise((resolve10) => setTimeout(resolve10, timeoutMs))]), await disposeRemote(), unwireChannels?.(), unwireFluxgateLogin?.(), unwireFluxgateLogin = null;
+  })), ends.length > 0 && await Promise.race([Promise.all(ends), new Promise((resolve10) => setTimeout(resolve10, timeoutMs))]), await disposeRemote(), unwireChannels?.(), unwireFluxgateLogin?.(), unwireFluxgateLogin = null, loginAdoption?.dispose(), loginAdoption = null;
   try {
     await keyProxy?.close();
   } catch {
@@ -828,7 +839,8 @@ function mcpSessionInfo(accountId, sessionId2) {
 function processTreeOf(pid) {
   return sharedProcessSnapshotter().tree(pid);
 }
-let service, store, wiring, attachments, diagnostics, unwireChannels, unwireFluxgateLogin, worktrees, terminals, diff, diffRefresher, keyProxy, packagedRuntime, git, browserSites, browserGate, preview, approvals, side, environments, mcp2, skills, plugins, cliImport, deepReview, chrome2, review, behaviors, support, reviewedCatalog, thinking, unwireReview, orchestration, collabWiring, collabEngineBinding, log;
+let loginAdoption = null;
+let service, store, wiring, attachments, diagnostics, unwireChannels, unwireFluxgateLogin,worktrees, terminals, diff, diffRefresher, keyProxy, packagedRuntime, git, browserSites, browserGate, preview, approvals, side, environments, mcp2, skills, plugins, cliImport, deepReview, chrome2, review, behaviors, support, reviewedCatalog, thinking, unwireReview, orchestration, collabWiring, collabEngineBinding, log;
 
 
 

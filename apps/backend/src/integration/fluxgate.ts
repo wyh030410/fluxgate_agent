@@ -6,6 +6,7 @@ import { hostSecret } from "../host-secrets";
 import { getStudioClientHeaders, getStudioOsLabel, getStudioVersion } from "./client-identity";
 import { decryptAes256Gcm, encryptAes256Gcm } from "./fluxgate-crypto";
 import { installationId } from "./platform-session";
+import { runAccountReadyHooks } from "./login-hooks";
 import { setServerModuleDefaults } from "../services/app-settings";
 import { getCatalogUrl } from "../services/style-catalog";
 import { PLATFORM_CLIENT_KIND, isLocalGatewayUrlAllowed, parsePlatformClientKind, resolveGatewayBaseUrl } from "../utils/provider-lock";
@@ -728,6 +729,7 @@ async function exchangeCode(pending, code, server2) {
       pending.status = "failed", pending.error = LOGIN_SUPERSEDED_ERROR, logTaskWarn("FluxgateIntegration", "login-superseded", { stage: "sync" });
       return;
     }
+    await runAccountReadyHooks("login");
     pending.status = "done", notifyFluxgateLoginReady(), logTaskProgress("FluxgateIntegration", "login-complete", {
       userId: _account?.id,
       platformTextEnabled: _platformTextEnabled,
@@ -783,7 +785,8 @@ async function redeemHandoffCode(code) {
   let me = await fetchMe(accessToken);
   if (epoch !== _authEpoch)
     return logTaskWarn("FluxgateIntegration", "handoff-superseded", { stage: "me" }), { ok: !1, error: LOGIN_SUPERSEDED_ERROR };
-  return me && (_account = me), await refreshCatalogAndSync(!0, accessToken, epoch), epoch !== _authEpoch ? { ok: !1, error: LOGIN_SUPERSEDED_ERROR } : (notifyFluxgateLoginReady(), logTaskProgress("FluxgateIntegration", "handoff-complete", {
+  if (me && (_account = me), await refreshCatalogAndSync(!0, accessToken, epoch), epoch !== _authEpoch) return { ok: !1, error: LOGIN_SUPERSEDED_ERROR };
+  return await runAccountReadyHooks("handoff"), (notifyFluxgateLoginReady(), logTaskProgress("FluxgateIntegration", "handoff-complete", {
     userId: _account?.id,
     platformTextEnabled: _platformTextEnabled
   }), startCatalogRefresh(), { ok: !0 });
@@ -945,7 +948,7 @@ async function restoreAttempt(attempt) {
       me && (_account = me);
       let synced = await refreshCatalogAndSync(!0, token, epoch);
       if (superseded()) return restoreSuperseded(attempt);
-      startCatalogRefresh(), outcome = me && synced ? "ok" : "degraded", detail = { me: !!me, synced: !!synced };
+      startCatalogRefresh(), outcome = me && synced ? "ok" : "degraded", detail = { me: !!me, synced: !!synced }, _account && await runAccountReadyHooks("restore");
     }
   } catch (e10) {
     if (superseded()) return restoreSuperseded(attempt);
