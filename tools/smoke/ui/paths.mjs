@@ -44,12 +44,13 @@ export function scratchRoot(env = process.env) {
   return root;
 }
 
-export function assertScratchPath(p, what, env = process.env) {
+// `home` is only for tests (a fake home whose AppData is denied); the harness scripts use the real one.
+export function assertScratchPath(p, what, env = process.env, { home = os.homedir() } = {}) {
   if (!p) throw new Error(`refusing to start: ${what} is required`);
   assertNotUnc(p, what);
   const resolved = realResolve(p);
   assertNotUnc(resolved, what);
-  const denied = [env.APPDATA, env.LOCALAPPDATA, path.join(os.homedir(), "AppData"), path.join(os.homedir(), "Library", "Application Support"), path.join(os.homedir(), ".config"), win ? path.win32.resolve("F:/fluxgate") : null].filter(Boolean);
+  const denied = [env.APPDATA, env.LOCALAPPDATA, path.join(home, "AppData"), path.join(home, "Library", "Application Support"), path.join(home, ".config"), win ? path.win32.resolve("F:/fluxgate") : null].filter(Boolean);
   // Compare both the given and the resolved forms against both forms of each denied folder (a denied
   // folder may itself be a junction, e.g. F:/fluxgate pointing at the install directory).
   for (const d of denied) {

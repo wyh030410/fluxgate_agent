@@ -12,39 +12,44 @@ import { pathToFileURL } from "node:url";
 const repo = path.resolve(import.meta.dirname, "../../..");
 const ui = path.join(repo, "tools/smoke/ui");
 const { assertScratchPath } = await import(pathToFileURL(path.join(ui, "paths.mjs")).href);
-// The scratch root and the "outside" folder live under test/.generated (os.tmpdir() is inside AppData on
-// Windows, which the guard refuses by design).
+// The test makes its own scratch root and its own denied folders (a fake home whose AppData is denied, fake
+// APPDATA / LOCALAPPDATA), so it passes wherever the repository is checked out (PR #33 review item 5: a copy
+// under %LOCALAPPDATA%Temp failed because the real home AppData is denied).
 const gen = path.join(import.meta.dirname, ".generated");
 fs.mkdirSync(gen, { recursive: true });
 const root = fs.mkdtempSync(path.join(gen, "ui-root-"));
 const env = { ...process.env, FLUXGATE_UI_ALLOWED_ROOT: root, APPDATA: path.join(root, "appdata-real"), LOCALAPPDATA: path.join(root, "localappdata-real") };
+const home = path.join(root, "fake-home");
+const opts = { home };
 test.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
 test("profiles only below the scratch root; real app data and the root itself are refused", () => {
-  assert.equal(assertScratchPath(path.join(root, "p1"), "--user-data", env), path.join(fs.realpathSync.native(root), "p1"));
-  for (const bad of [root, path.join(root, "appdata-real", "FluxgateAgent"), path.join(root, "localappdata-real", "x"), path.join(os.homedir(), "AppData", "Roaming", "FluxgateAgent"), repo, gen]) {
-    assert.throws(() => assertScratchPath(bad, "--user-data", env), /refusing to start/, bad);
+  assert.equal(assertScratchPath(path.join(root, "p1"), "--user-data", env, opts), path.join(fs.realpathSync.native(root), "p1"));
+  for (const bad of [root, path.join(root, "appdata-real", "FluxgateAgent"), path.join(root, "localappdata-real", "x"), path.join(home, "AppData", "Roaming", "FluxgateAgent"), path.dirname(root), gen]) {
+    assert.throws(() => assertScratchPath(bad, "--user-data", env, opts), /refusing to start/, bad);
   }
-  assert.throws(() => assertScratchPath(null, "--user-data", env), /required/);
+  assert.throws(() => assertScratchPath(null, "--user-data", env, opts), /required/);
+  // The real home AppData stays denied for the scripts (no options).
+  assert.throws(() => assertScratchPath(path.join(os.homedir(), "AppData", "Roaming", "FluxgateAgent"), "--user-data", env), /refusing to start/);
   if (process.platform === "win32") {
-    assert.throws(() => assertScratchPath(path.win32.resolve("F:/fluxgate/data"), "--user-data", { ...env, FLUXGATE_UI_ALLOWED_ROOT: path.win32.resolve("F:/") }), /installed app/);
+    assert.throws(() => assertScratchPath(path.win32.resolve("F:/fluxgate/data"), "--user-data", { ...env, FLUXGATE_UI_ALLOWED_ROOT: path.win32.resolve("F:/") }, opts), /installed app/);
   }
 });
 
 // PR #33 review L1: UNC / administrative-share roots and paths are refused.
 test("UNC and administrative-share roots and paths are refused", () => {
   const share = "\\\\localhost\\c$\\Users\\someone";
-  assert.throws(() => assertScratchPath(share + "\\AppData\\Roaming\\FluxgateAgent", "--user-data", { ...env, FLUXGATE_UI_ALLOWED_ROOT: share }), /UNC/);
-  assert.throws(() => assertScratchPath(path.join(root, "p2"), "--user-data", { ...env, FLUXGATE_UI_ALLOWED_ROOT: share }), /UNC/);
-  assert.throws(() => assertScratchPath("\\\\server\\share\\p", "--user-data", env), /UNC/);
-  assert.throws(() => assertScratchPath("//server/share/p", "--user-data", env), /UNC/);
+  assert.throws(() => assertScratchPath(share + "\\AppData\\Roaming\\FluxgateAgent", "--user-data", { ...env, FLUXGATE_UI_ALLOWED_ROOT: share }, opts), /UNC/);
+  assert.throws(() => assertScratchPath(path.join(root, "p2"), "--user-data", { ...env, FLUXGATE_UI_ALLOWED_ROOT: share }, opts), /UNC/);
+  assert.throws(() => assertScratchPath("\\\\server\\share\\p", "--user-data", env, opts), /UNC/);
+  assert.throws(() => assertScratchPath("//server/share/p", "--user-data", env, opts), /UNC/);
 });
 
 test("a junction out of the scratch root is resolved and refused", { skip: process.platform !== "win32" && "junctions are Windows" }, () => {
   const outside = fs.mkdtempSync(path.join(gen, "ui-outside-"));
   try {
     fs.symlinkSync(outside, path.join(root, "escape"), "junction");
-    assert.throws(() => assertScratchPath(path.join(root, "escape", "p"), "--user-data", env), /not a directory below the scratch root/);
+    assert.throws(() => assertScratchPath(path.join(root, "escape", "p"), "--user-data", env, opts), /not a directory below the scratch root/);
   } finally { fs.rmSync(outside, { recursive: true, force: true }); }
 });
 

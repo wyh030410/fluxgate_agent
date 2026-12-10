@@ -7,15 +7,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 
-const require = createRequire(import.meta.url);
-const Database = require("better-sqlite3");
 import { assertScratchPath } from "./paths.mjs";
+// Arguments are checked before anything else is loaded or opened.
 const args = process.argv.slice(2);
 const i = args.indexOf("--user-data");
 let userData;
 try { userData = assertScratchPath(i >= 0 ? args[i + 1] : null, "--user-data"); } catch (e) { console.error(e.message); process.exit(2); }
 const file = path.join(userData, "data", "studio.sqlite3");
 if (!fs.existsSync(file)) { console.error(`${file} not found: launch the app once with run.mjs first`); process.exit(2); }
+const Database = createRequire(import.meta.url)("better-sqlite3");
 const db = new Database(file);
 const ts = "2026-11-20 10:00:00";
 db.transaction(() => {
