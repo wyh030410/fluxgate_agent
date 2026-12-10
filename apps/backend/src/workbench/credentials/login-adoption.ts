@@ -298,7 +298,16 @@ function processFileTransfers(opts: { db: AdoptionDb; dataRoot: string; attachme
   const out: FileTransferResult = { attachments: 0, transcripts: 0, conflicts: 0, errors: 0, pending: 0 };
   if (!hasTable(db, "workbench_adoption_files")) return out;
   const rows = db.prepare("SELECT id, from_account, to_account, session_id, engine_session_id FROM workbench_adoption_files WHERE done_at IS NULL ORDER BY id").all();
+  // Security review of PR #31, N1: the rows of one session are a chain (local -> pending:A, then
+  // pending:A -> fluxgate:A). A later row runs only when every earlier row of the same session is
+  // done; otherwise it would find nothing at its source, finish as "ok", and the earlier row would
+  // later leave the files at the intermediate owner.
+  const blocked = new Set<string>();
   for (const r of rows) {
+    if (blocked.has(String(r.session_id))) {
+      out.pending++;
+      continue;
+    }
     let errorCode: string | null = null;
     let conflicts = 0;
     try {
@@ -320,6 +329,7 @@ function processFileTransfers(opts: { db: AdoptionDb; dataRoot: string; attachme
     }
     out.conflicts += conflicts;
     if (errorCode) {
+      blocked.add(String(r.session_id));
       out.errors++;
       out.pending++;
       db.prepare("UPDATE workbench_adoption_files SET attempts = attempts + 1, last_error = ? WHERE id = ?").run(errorCode, r.id);

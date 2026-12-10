@@ -433,3 +433,29 @@ test("B replacing A's session while A adopts: the drafts go to A's pending accou
     wiring.dispose();
   }
 });
+
+// ---- Security PR #31 review N1: the file rows of one session run in order -------------------------
+test("a session moved twice while its files are busy ends with the files at the final owner", async () => {
+  const f = fixture("n1-chain");
+  const PENDING = "pending:fluxgate.4242";
+  let busy = true;
+  const ops = {
+    copyFile: (src, dst) => { if (busy) throw Object.assign(new Error("in use"), { code: "EBUSY" }); fs.copyFileSync(src, dst, fs.constants.COPYFILE_EXCL); },
+    removeFile: (file) => fs.rmSync(file, { force: true })
+  };
+  // local -> pending (superseded) while the files are in use, then pending -> account (claim)
+  const first = await mod.adoptLocalConversations({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, from: LOCAL, to: PENDING, fileOps: ops });
+  assert.equal(first.filesPending, 1);
+  const second = await mod.adoptLocalConversations({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, from: PENDING, to: ACCOUNT, fileOps: ops });
+  assert.equal(owner(f.db, "workbench_sessions", "s-draft"), ACCOUNT);
+  assert.equal(second.filesPending, 2, "the second row waits for the first");
+  const rows = () => f.db.prepare("SELECT to_account, done_at IS NOT NULL AS done FROM workbench_adoption_files WHERE session_id = 's-draft' ORDER BY id").all().map((r) => ({ ...r }));
+  assert.deepEqual(rows(), [{ to_account: PENDING, done: 0 }, { to_account: ACCOUNT, done: 0 }], "the later row is not marked done with nothing moved");
+  busy = false;
+  assert.equal(mod.processFileTransfers({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, fileOps: ops }).pending, 0);
+  assert.deepEqual(rows().map((r) => r.done), [1, 1]);
+  assert.equal(fs.readFileSync(path.join(f.attachmentsDir, f.hex(ACCOUNT), "att-draft.bin"), "utf8"), "bytes-att-draft", "the attachment is at the final owner");
+  assert.equal(fs.readFileSync(path.join(f.tAcct, "eng-draft.jsonl"), "utf8"), "draft transcript", "and so is the transcript");
+  assert.ok(!fs.existsSync(path.join(f.attachmentsDir, f.hex(PENDING), "att-draft.bin")), "nothing stranded at the intermediate owner");
+  assert.ok(!fs.existsSync(path.join(mod.engineConfigDir(f.root, PENDING, "fluxgate"), "projects", "proj", "eng-draft.jsonl")));
+});
