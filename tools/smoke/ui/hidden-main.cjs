@@ -68,6 +68,8 @@ Module._load = function (request, ...rest) {
 
 const electron = require("electron");
 const { app } = electron;
+// Chromium would fetch spell-check dictionaries from Google for new sessions; keep the run on loopback.
+app.on("session-created", (ses) => { try { ses.setSpellCheckerEnabled(false); ses.setSpellCheckerDictionaryDownloadURL("http://127.0.0.1:9/"); } catch {} });
 if (process.env.FLUXGATE_UI_NETLOG) app.commandLine.appendSwitch("log-net-log", process.env.FLUXGATE_UI_NETLOG);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -79,11 +81,24 @@ function driver() {
     sleep,
     windows: () => BW.getAllWindows(),
     // The app window: the one showing the backend origin.
+    // The app window: served by the backend on loopback, and not a page of the (mock) site.
     win() {
-      return BW.getAllWindows().find((w) => !w.isDestroyed() && /^http:\/\/127\.0\.0\.1:\d+\//.test(w.webContents.getURL())) || null;
+      const site = (process.env.FLUXGATE_SITE_ORIGIN || "").replace(/\/+$/, "");
+      return BW.getAllWindows().find((w) => {
+        if (w.isDestroyed()) return false;
+        const url = w.webContents.getURL();
+        return /^http:\/\/127\.0\.0\.1:\d+\//.test(url) && !(site && url.startsWith(site + "/"));
+      }) || null;
     },
-    async js(code, w = ui.win()) {
-      return w.webContents.executeJavaScript(code, true);
+    async js(code, w = ui.win(), timeout = 20000) {
+      if (!w) throw new Error("no app window");
+      let timer;
+      try {
+        return await Promise.race([
+          w.webContents.executeJavaScript(code, true),
+          new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`executeJavaScript timed out: ${code.slice(0, 80)}`)), timeout); })
+        ]);
+      } finally { clearTimeout(timer); }
     },
     async waitFor(code, { timeout = 20000, every = 100, w } = {}) {
       const end = Date.now() + timeout;
@@ -118,8 +133,12 @@ function driver() {
       await sleep(120);
     },
     async click(selector, opts = {}) {
-      const r = await ui.rect(selector, opts.w);
+      let r = await ui.rect(selector, opts.w);
+      const end = Date.now() + (opts.timeout ?? 8000);
+      while ((!r || !r.visible) && Date.now() < end) { await sleep(150); r = await ui.rect(selector, opts.w); }
       if (!r || !r.visible) throw new Error(`not clickable: ${selector}`);
+      await sleep(opts.settle ?? 150); // let an entrance animation finish moving it
+      r = await ui.rect(selector, opts.w);
       await ui.clickAt(r.x + r.w / 2, r.y + r.h / 2, opts);
     },
     async api(pathname, init = {}) {

@@ -5,6 +5,8 @@
 //
 // Usage: node tools/smoke/ui/run.mjs --scenario <file.cjs> --user-data <dir> --electron-sqlite <node>
 //        [--open-external fail] [--timeout 180] [--work <dir for logs, default: next to user data>]
+//        [--gateway]  start tools/smoke/ui/gateway.mjs on loopback and use it as FLUXGATE_SITE_ORIGIN;
+//                     scenarios reach its control endpoints through FLUXGATE_UI_GATEWAY
 // FLUXGATE_SITE_ORIGIN must be a loopback address (tools/smoke/site-guard.mjs); unset means an
 // unreachable loopback port. The user-data directory is kept (reuse it to run against a prepared
 // synthetic profile). Exit code 0 only if every scenario check passed and no non-loopback target
@@ -13,6 +15,7 @@ import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { loopbackSiteOrigin } from "../site-guard.mjs";
+import { startUiGateway } from "./gateway.mjs";
 
 const repo = path.resolve(import.meta.dirname, "../../..");
 const args = process.argv.slice(2);
@@ -23,7 +26,8 @@ if (!userData) { console.error("--user-data <dir> is required"); process.exit(2)
 const work = path.resolve(opt("--work", `${userData}-run`));
 const timeoutSec = Number(opt("--timeout", "180"));
 const sqlite = opt("--electron-sqlite");
-const site = loopbackSiteOrigin(process.env);
+const gateway = args.includes("--gateway") ? await startUiGateway({}) : null;
+const site = loopbackSiteOrigin(gateway ? { FLUXGATE_SITE_ORIGIN: gateway.origin } : process.env);
 fs.mkdirSync(userData, { recursive: true });
 fs.mkdirSync(work, { recursive: true });
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -59,6 +63,7 @@ const env = {
   TMP: tmp
 };
 if (scenario) env.FLUXGATE_UI_SCENARIO = scenario; else delete env.FLUXGATE_UI_SCENARIO;
+if (gateway) env.FLUXGATE_UI_GATEWAY = gateway.origin; else delete env.FLUXGATE_UI_GATEWAY;
 const electron = path.join(repo, "node_modules/electron/dist/electron.exe");
 const child = spawn(electron, [appDir], { cwd: repo, env, stdio: ["ignore", "pipe", "pipe"] });
 const out = fs.createWriteStream(files.log);
@@ -71,6 +76,10 @@ const code = await Promise.race([
 if (code === "timeout") { try { execFileSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" }); } catch {} }
 await new Promise((r) => setTimeout(r, 1500));
 if (sqlite) { fs.copyFileSync(backup, nativeFile); fs.rmSync(backup); }
+if (gateway) {
+  fs.writeFileSync(path.join(work, `gateway-${stamp}.json`), JSON.stringify(gateway.requests, null, 1));
+  await gateway.close();
+}
 
 // Outbound: every TCP/HTTP target of the main and backend processes, every URL the renderers asked for.
 const LOOPBACK = /^(127\.\d+\.\d+\.\d+|localhost|::1|\[::1\])$/i;
