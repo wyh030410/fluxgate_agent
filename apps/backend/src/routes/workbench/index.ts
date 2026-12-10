@@ -40,8 +40,9 @@ function getLocalData() {
       let service2 = getWorkbenchService();
       await Promise.allSettled(AUTH_MODES.map((mode) => service2.closeEngines({ accountId: null, authMode: mode }))), await Promise.allSettled([getTerminalService().manager.closeAll(), getPreviewServers().manager.stopAll()]);
     },
-    // Listing only: the clear deletes no worktree (clean or not).
-    worktrees: () => getWorktreeService().localDataTrees(),
+    // Listing only: the clear deletes no worktree (clean or not). Paths and branches of the current
+    // account only; other accounts' trees are counted, not named.
+    worktrees: () => getWorktreeService().localDataTrees(currentAccountId()),
     // Official sign-in tokens live in the engine config folder, which main deletes at the next start.
     signOut: async () => {
       let out2 = [], account2 = currentAccountId();

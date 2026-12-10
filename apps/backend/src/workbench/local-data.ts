@@ -38,6 +38,11 @@ function count2(db3, table) {
     return 0;
   }
 }
+// deps.worktrees(): { trees, others } (current account's trees named, other accounts' counted);
+// a plain array (older wiring) is taken as the current account's trees.
+function treesOf(value) {
+  return Array.isArray(value) ? { trees: value, others: 0 } : { trees: Array.isArray(value?.trees) ? value.trees : [], others: Number.isSafeInteger(value?.others) ? value.others : 0 };
+}
 function createLocalDataService(deps) {
   let platform2 = deps.platform ?? process.platform, log2 = (line) => {
     try {
@@ -47,11 +52,15 @@ function createLocalDataService(deps) {
   }, preparing = null;
   return {
     async plan() {
+      let trees = treesOf(await deps.worktrees());
       return {
         running: deps.running(),
+        // The clear wipes the workbench tables of every account on this machine, so the totals are
+        // machine-wide (counts only, no titles).
         projects: count2(deps.db, "workbench_projects"),
         sessions: count2(deps.db, "workbench_sessions"),
-        worktrees: await deps.worktrees()
+        worktrees: trees.trees,
+        otherAccountWorktrees: trees.others
       };
     },
     async stopAll() {
@@ -62,7 +71,7 @@ function createLocalDataService(deps) {
         let running = deps.running();
         if (anyRunning(running))
           throw new WorkbenchError("SESSION_BUSY", "stop running sessions, terminals and dev servers first", { hint: "clear_running", detail: JSON.stringify(running) });
-        let protectedPaths = storedUserFolders(deps.db, platform2), signedOut = await deps.signOut(), worktrees2 = { kept: (await deps.worktrees()).map((t2) => ({ path: t2.path, branch: t2.branch, reason: "kept" })) };
+        let protectedPaths = storedUserFolders(deps.db, platform2), signedOut = await deps.signOut(), worktrees2 = { kept: treesOf(await deps.worktrees()).trees.map((t2) => ({ path: t2.path, branch: t2.branch, reason: "kept" })) };
         return log2(`prepared: signed out ${signedOut.join(", ") || "nothing"}; ${worktrees2.kept.length} worktree(s) kept, none removed`), { worktrees: worktrees2, protectedPaths, signedOut };
       })().finally(() => {
         preparing = null;
