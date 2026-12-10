@@ -271,3 +271,60 @@ test("rows move only with the moved sessions, whatever the session column is cal
   assert.equal(owner(f.db, "workbench_environments_saved", "env-empty"), LOCAL, "one without projects is account-level data: stays");
   assert.equal(result.moved.workbench_orchestrator_links, 1);
 });
+
+// ---- Security follow-up item 3: file transfer outside the transaction -------------------------------
+test("a failed file copy leaves no partial file, stays queued and is completed by the retry", async () => {
+  const f = fixture("files-retry");
+  let failures = 2;
+  const flaky = { copyFile: (src, dst) => { if (failures > 0) { failures--; fs.writeFileSync(dst, "partial"); throw Object.assign(new Error("busy"), { code: "EBUSY" }); } fs.copyFileSync(src, dst, fs.constants.COPYFILE_EXCL); } };
+  const result = await mod.adoptLocalConversations({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, from: LOCAL, to: ACCOUNT, fileOps: flaky });
+  assert.equal(owner(f.db, "workbench_sessions", "s-draft"), ACCOUNT, "the rows moved");
+  assert.equal(result.filesPending, 1, "the session's files are not complete yet");
+  const q = () => f.db.prepare("SELECT attempts, last_error, done_at IS NOT NULL AS done, outcome FROM workbench_adoption_files WHERE session_id = 's-draft'").get();
+  assert.deepEqual({ ...q() }, { attempts: 1, last_error: "EBUSY", done: 0, outcome: null }, "queued with the error code, no path");
+  const dstDir = path.join(f.attachmentsDir, f.hex(ACCOUNT));
+  for (const name of fs.existsSync(dstDir) ? fs.readdirSync(dstDir) : []) assert.ok(!/partial|\.tmp$/.test(fs.readFileSync(path.join(dstDir, name), "utf8")) && !name.endsWith(".tmp"), `no partial file left: ${name}`);
+  // the retry (here: the next run with a healthy disk) completes it; nothing is copied twice
+  const again = mod.processFileTransfers({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir });
+  assert.equal(again.pending, 0);
+  assert.equal(q().done, 1);
+  assert.equal(q().outcome, "ok");
+  assert.equal(fs.readFileSync(path.join(dstDir, "att-draft.bin"), "utf8"), "bytes-att-draft");
+  assert.equal(fs.readFileSync(path.join(f.tAcct, "eng-draft.jsonl"), "utf8"), "draft transcript");
+  assert.equal(fs.readFileSync(path.join(f.tAcct, "eng-draft", "subagents", "a.jsonl"), "utf8"), "draft subagent");
+  assert.equal(mod.processFileTransfers({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir }).pending, 0, "idempotent");
+});
+
+test("an existing identical file counts as transferred; a different one is never overwritten", async () => {
+  const f = fixture("files-exist");
+  const dstDir = path.join(f.attachmentsDir, f.hex(ACCOUNT));
+  fs.mkdirSync(dstDir, { recursive: true });
+  fs.writeFileSync(path.join(dstDir, "att-draft.bin"), "bytes-att-draft"); // same bytes (an earlier interrupted run)
+  fs.mkdirSync(f.tAcct, { recursive: true });
+  fs.writeFileSync(path.join(f.tAcct, "eng-draft.jsonl"), "the account's own different file");
+  const result = await mod.adoptLocalConversations({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, from: LOCAL, to: ACCOUNT });
+  assert.equal(result.filesPending, 0);
+  assert.ok(fs.existsSync(path.join(dstDir, "att-draft.json")), "the rest of the attachment was placed (EEXIST no longer aborts the loop)");
+  assert.equal(fs.readFileSync(path.join(f.tAcct, "eng-draft.jsonl"), "utf8"), "the account's own different file", "not overwritten");
+  assert.equal(fs.readFileSync(path.join(f.tLocal, "eng-draft.jsonl"), "utf8"), "draft transcript", "and the source is kept");
+  assert.match(f.db.prepare("SELECT outcome FROM workbench_adoption_files WHERE session_id = 's-draft'").get().outcome, /^conflicts:1$/);
+});
+
+test("the wiring retries queued files until they are complete", async () => {
+  const f = fixture("files-wiring");
+  let failures = 2; // the transfer's own attempt and the end-of-run flush both fail
+  const flaky = { copyFile: (src, dst) => { if (failures > 0 && path.basename(src) === "eng-draft.jsonl") { failures--; throw Object.assign(new Error("locked"), { code: "EPERM" }); } fs.copyFileSync(src, dst, fs.constants.COPYFILE_EXCL); } };
+  const logs = [];
+  const wiring = mod.wireLoginAdoption({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, from: () => LOCAL, to: () => ACCOUNT, retryMs: 30, fileOps: flaky, log: { log: (m) => logs.push(m), warn: (m) => logs.push(m) } });
+  try {
+    const end = Date.now() + 5000;
+    const done = () => f.db.prepare("SELECT COUNT(*) n FROM workbench_adoption_files WHERE done_at IS NULL").get().n === 0 && f.db.prepare("SELECT COUNT(*) n FROM workbench_adoption_files").get().n === 1;
+    while (!done() && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
+    assert.ok(done(), "completed by the retry");
+    assert.ok(logs.some((l) => /could not be transferred yet \(startup\); retrying/.test(l)));
+    assert.equal(fs.readFileSync(path.join(f.tAcct, "eng-draft.jsonl"), "utf8"), "draft transcript");
+    assert.ok(!logs.join("\n").includes(f.root), "logs carry no paths");
+  } finally {
+    wiring.dispose();
+  }
+});

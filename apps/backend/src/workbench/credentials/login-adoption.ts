@@ -17,7 +17,8 @@
 //   - UPDATE OR IGNORE: a row that would collide with one the account already has stays where it
 //     is (nothing is overwritten or deleted);
 //   - attachment files of the moved sessions and engine transcripts are COPIED (never overwriting);
-//     the local copies stay in place.
+//     the local copies stay in place. The copy is queued in the same transaction as the rows
+//     (workbench_adoption_files) and retried until every file is there (processFileTransfers).
 // Nothing is deleted. It is idempotent: once the local account holds no draft sessions or folder
 // projects it does nothing (see adoptLocalConversations for what counts as a draft). A busy local session (SESSION_BUSY from beforeMigrate) postpones the adoption to a retry.
 //
@@ -59,6 +60,8 @@ export interface AdoptionOptions {
   from: string;
   to: string;
   beforeMigrate?: (from: string, to: string) => Promise<void> | void;
+  /** Test seam for the file transfer (default: fs.copyFileSync without overwrite). */
+  fileOps?: FileOps;
 }
 
 export type TransferKind = "adopt" | "claim" | "superseded";
@@ -72,6 +75,8 @@ export interface AdoptionResult {
   attachments: number;
   transcripts: number;
   copyErrors: number;
+  /** Moved sessions whose files could not all be transferred yet (retried later). */
+  filesPending: number;
 }
 
 const KEEP_LOCAL_TABLES = new Set([
@@ -138,63 +143,149 @@ function pendingLocalWork(db: AdoptionDb, from: string): { projects: number; ses
   return { projects, sessions };
 }
 
-/**
- * Copy the engine transcripts of the adopted sessions only: files or folders under projects/ whose
- * name (without extension) is one of their engine session ids. Never overwrites; the local copy
- * stays. Transcripts of earlier drafts (already adopted by another account) are never copied again.
- */
-function copyTranscripts(src: string, dst: string, engineIds: Set<string>): number {
-  if (!engineIds.size || !fs.existsSync(src)) return 0;
-  let files = 0;
-  const walk = (dir: string, matched: boolean) => {
-    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      const abs = path.join(dir, e.name);
-      const hit = matched || engineIds.has(e.name.replace(/\.[^.]*$/, ""));
-      if (e.isDirectory()) {
-        walk(abs, hit);
-        continue;
-      }
-      if (!e.isFile() || !hit) continue;
-      const target = path.join(dst, path.relative(src, abs));
-      if (fs.existsSync(target)) continue;
-      fs.mkdirSync(path.dirname(target), { recursive: true });
-      try {
-        fs.copyFileSync(abs, target, fs.constants.COPYFILE_EXCL);
-        files++;
-      } catch (err) {
-        if ((err as NodeJS.ErrnoException)?.code !== "EEXIST") throw err;
-      }
-    }
-  };
-  walk(src, false);
-  return files;
+// ---- files of the moved sessions -------------------------------------------------------------------
+// Attachment files and engine transcripts live on disk per account. The database part of a transfer
+// is one transaction; the files cannot be part of it, so the transaction also queues one row per
+// moved session in workbench_adoption_files, and the files are transferred from that queue:
+// right after the transaction, and again on every later run (retry timer, next login, start-up)
+// until each row is done. A row is done only when every file of its session is at the new owner:
+// a file that cannot be copied now (busy, disk full, permission) leaves the row pending with the
+// error code and the attempt count; nothing is ever overwritten. Rows are processed in order, so a
+// session moved twice (local -> pending -> account) has its files follow both steps.
+const FILE_QUEUE_DDL = "CREATE TABLE IF NOT EXISTS workbench_adoption_files (id INTEGER PRIMARY KEY AUTOINCREMENT, from_account TEXT NOT NULL, to_account TEXT NOT NULL, session_id TEXT NOT NULL, engine_session_id TEXT, created_at TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, done_at TEXT, outcome TEXT)";
+
+export interface FileOps {
+  copyFile(src: string, dst: string): void;
+}
+const realFileOps: FileOps = { copyFile: (src, dst) => fs.copyFileSync(src, dst, fs.constants.COPYFILE_EXCL) };
+
+export interface FileTransferResult {
+  attachments: number;
+  transcripts: number;
+  conflicts: number;
+  errors: number;
+  pending: number;
 }
 
 const accountDir = (root: string, accountId: string) => path.join(root, Buffer.from(accountId).toString("hex"));
 
-function copyAttachments(attachmentsDir: string | null | undefined, from: string, to: string, sessionIds: Set<string>): number {
-  if (!attachmentsDir || !sessionIds.size) return 0;
-  const src = accountDir(attachmentsDir, from);
-  const dst = accountDir(attachmentsDir, to);
-  if (!fs.existsSync(src)) return 0;
-  let copied = 0;
-  for (const name of fs.readdirSync(src)) {
-    if (!name.endsWith(".json")) continue;
-    let meta: any;
+function sameBytes(a: string, b: string): boolean {
+  const sa = fs.statSync(a), sb = fs.statSync(b);
+  if (sa.size !== sb.size) return false;
+  return fs.readFileSync(a).equals(fs.readFileSync(b));
+}
+
+/**
+ * Put one file at `dst`: copied through a temporary name and renamed into place (a failed copy never
+ * leaves a partial file under the real name). An existing `dst` is never overwritten: identical
+ * bytes count as already transferred, different bytes as a conflict (both kept).
+ */
+function placeFile(src: string, dst: string, ops: FileOps): "copied" | "same" | "conflict" {
+  if (fs.existsSync(dst)) return sameBytes(src, dst) ? "same" : "conflict";
+  fs.mkdirSync(path.dirname(dst), { recursive: true });
+  const tmp = `${dst}.adopt-${process.pid}-${Date.now()}.tmp`;
+  try {
+    ops.copyFile(src, tmp);
+    if (fs.existsSync(dst)) return sameBytes(src, dst) ? "same" : "conflict";
+    fs.renameSync(tmp, dst);
+  } finally {
     try {
-      meta = JSON.parse(fs.readFileSync(path.join(src, name), "utf8"));
-    } catch {
-      continue;
-    }
-    if (typeof meta?.sessionId !== "string" || !sessionIds.has(meta.sessionId)) continue;
-    const bin = name.replace(/\.json$/, ".bin");
-    if (!fs.existsSync(path.join(src, bin)) || fs.existsSync(path.join(dst, name))) continue;
-    fs.mkdirSync(dst, { recursive: true });
-    fs.copyFileSync(path.join(src, bin), path.join(dst, bin), fs.constants.COPYFILE_EXCL);
-    fs.copyFileSync(path.join(src, name), path.join(dst, name), fs.constants.COPYFILE_EXCL);
-    copied++;
+      fs.rmSync(tmp, { force: true });
+    } catch {}
   }
-  return copied;
+  return "copied";
+}
+
+interface FileStep {
+  kind: "attachment" | "transcript";
+  src: string;
+  dst: string;
+}
+
+/** The files of one moved session: its attachments (.bin before .json) and its engine transcripts. */
+function filesOfSession(dataRoot: string, attachmentsDir: string | null | undefined, from: string, to: string, sessionId: string, engineId: string | null): FileStep[] {
+  const steps: FileStep[] = [];
+  if (attachmentsDir) {
+    const src = accountDir(attachmentsDir, from), dst = accountDir(attachmentsDir, to);
+    if (fs.existsSync(src)) {
+      for (const name of fs.readdirSync(src)) {
+        if (!name.endsWith(".json")) continue;
+        let meta: any;
+        try {
+          meta = JSON.parse(fs.readFileSync(path.join(src, name), "utf8"));
+        } catch {
+          continue;
+        }
+        if (meta?.sessionId !== sessionId) continue;
+        const bin = name.replace(/\.json$/, ".bin");
+        if (!fs.existsSync(path.join(src, bin))) continue;
+        steps.push({ kind: "attachment", src: path.join(src, bin), dst: path.join(dst, bin) });
+        steps.push({ kind: "attachment", src: path.join(src, name), dst: path.join(dst, name) });
+      }
+    }
+  }
+  if (engineId) {
+    // engineConfigDir = <root>/workbench/engine/<account>/<mode>/claude-config: every mode present.
+    const engineAccountDir = path.dirname(path.dirname(engineConfigDir(dataRoot, from, "probe")));
+    const modes = fs.existsSync(engineAccountDir) ? fs.readdirSync(engineAccountDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name) : [];
+    for (const mode of modes) {
+      const src = path.join(engineConfigDir(dataRoot, from, mode), "projects");
+      const dst = path.join(engineConfigDir(dataRoot, to, mode), "projects");
+      if (!fs.existsSync(src)) continue;
+      // files or folders under projects/ whose name (without extension) is the session's engine id
+      const walk = (dir: string, matched: boolean) => {
+        for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+          const abs = path.join(dir, e.name);
+          const hit = matched || e.name.replace(/\.[^.]*$/, "") === engineId;
+          if (e.isDirectory()) walk(abs, hit);
+          else if (e.isFile() && hit && !/\.adopt-\d+-\d+\.tmp$/.test(e.name)) steps.push({ kind: "transcript", src: abs, dst: path.join(dst, path.relative(src, abs)) });
+        }
+      };
+      walk(src, false);
+    }
+  }
+  return steps;
+}
+
+/**
+ * Transfer the files of every queued session that is not done yet (oldest first). Safe to call any
+ * time and repeatedly. Returns counts only (no ids or paths: safe to log).
+ */
+function processFileTransfers(opts: { db: AdoptionDb; dataRoot: string; attachmentsDir?: string | null; fileOps?: FileOps }): FileTransferResult {
+  const { db, dataRoot, attachmentsDir } = opts;
+  const ops = opts.fileOps ?? realFileOps;
+  const out: FileTransferResult = { attachments: 0, transcripts: 0, conflicts: 0, errors: 0, pending: 0 };
+  if (!hasTable(db, "workbench_adoption_files")) return out;
+  const rows = db.prepare("SELECT id, from_account, to_account, session_id, engine_session_id FROM workbench_adoption_files WHERE done_at IS NULL ORDER BY id").all();
+  for (const r of rows) {
+    let errorCode: string | null = null;
+    let conflicts = 0;
+    try {
+      for (const step of filesOfSession(dataRoot, attachmentsDir, String(r.from_account), String(r.to_account), String(r.session_id), r.engine_session_id ? String(r.engine_session_id) : null)) {
+        try {
+          const how = placeFile(step.src, step.dst, ops);
+          if (how === "conflict") conflicts++;
+          else if (how === "copied") {
+            if (step.kind === "transcript") out.transcripts++;
+            else if (step.src.endsWith(".bin")) out.attachments++;
+          }
+        } catch (err) {
+          errorCode ??= String((err as NodeJS.ErrnoException)?.code ?? "EIO");
+        }
+      }
+    } catch (err) {
+      errorCode ??= String((err as NodeJS.ErrnoException)?.code ?? "EIO");
+    }
+    out.conflicts += conflicts;
+    if (errorCode) {
+      out.errors++;
+      out.pending++;
+      db.prepare("UPDATE workbench_adoption_files SET attempts = attempts + 1, last_error = ? WHERE id = ?").run(errorCode, r.id);
+    } else {
+      db.prepare("UPDATE workbench_adoption_files SET attempts = attempts + 1, last_error = NULL, done_at = ?, outcome = ? WHERE id = ?").run(new Date().toISOString(), conflicts ? `conflicts:${conflicts}` : "ok", r.id);
+    }
+  }
+  return out;
 }
 
 /**
@@ -322,6 +413,9 @@ async function adoptLocalConversations(opts: AdoptionOptions): Promise<AdoptionR
       if (left > 0) kept[t] = left;
     }
     const at = new Date().toISOString();
+    db.prepare(FILE_QUEUE_DDL).run();
+    const queue = db.prepare("INSERT INTO workbench_adoption_files (from_account, to_account, session_id, engine_session_id, created_at) VALUES (?, ?, ?, ?, ?)");
+    for (const r of db.prepare("SELECT id, engine_session_id AS engine FROM workbench_sessions WHERE account_id = ? AND id IN (SELECT id FROM adopt_sessions)").all(to)) queue.run(from, to, String(r.id), r.engine ? String(r.engine) : null, at);
     const logRow = db.prepare("INSERT INTO workbench_ownership_log (at, reason, kind, row_id, from_account, to_account) VALUES (?, ?, ?, ?, ?, ?)");
     for (const r of db.prepare("SELECT id FROM workbench_sessions WHERE account_id = ? AND id IN (SELECT id FROM adopt_sessions)").all(to)) logRow.run(at, kind, "session", String(r.id), from, to);
     for (const r of db.prepare("SELECT id FROM workbench_projects WHERE account_id = ? AND id IN (SELECT id FROM adopt_projects)").all(to)) logRow.run(at, kind, "project", String(r.id), from, to);
@@ -333,26 +427,8 @@ async function adoptLocalConversations(opts: AdoptionOptions): Promise<AdoptionR
   }
   const stillLocal = new Set<string>(db.prepare("SELECT id FROM workbench_sessions WHERE account_id = ?").all(from).map((r) => String(r.id)));
   for (const id of stillLocal) sessionIds.delete(id);
-  const engineIds = new Set<string>(sessionRows.filter((r) => sessionIds.has(String(r.id)) && r.engine).map((r) => String(r.engine)));
-  let attachments = 0;
-  let transcripts = 0;
-  let copyErrors = 0;
-  try {
-    attachments = copyAttachments(attachmentsDir, from, to, sessionIds);
-  } catch {
-    copyErrors++;
-  }
-  // engineConfigDir = <root>/workbench/engine/<account>/<mode>/claude-config: every mode present.
-  const engineAccountDir = path.dirname(path.dirname(engineConfigDir(dataRoot, from, "probe")));
-  const modes = fs.existsSync(engineAccountDir) ? fs.readdirSync(engineAccountDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name) : [];
-  for (const mode of modes) {
-    try {
-      transcripts += copyTranscripts(path.join(engineConfigDir(dataRoot, from, mode), "projects"), path.join(engineConfigDir(dataRoot, to, mode), "projects"), engineIds);
-    } catch {
-      copyErrors++;
-    }
-  }
-  return { kind, projects: before.projects, sessions: sessionIds.size, moved, kept, attachments, transcripts, copyErrors };
+  const files = processFileTransfers({ db, dataRoot, attachmentsDir, fileOps: opts.fileOps });
+  return { kind, projects: before.projects, sessions: sessionIds.size, moved, kept, attachments: files.attachments, transcripts: files.transcripts, copyErrors: files.errors, filesPending: files.pending };
 }
 
 const ADOPTION_RETRY_MS = 3e4;
@@ -404,7 +480,7 @@ function wireLoginAdoption(opts: LoginAdoptionWiring): { run: (stage: string) =>
     if (stopped) return Promise.resolve(null);
     if (inflight) return inflight;
     const transfer = async (from: string, to: string) => {
-      const result = await adoptLocalConversations({ db: opts.db, dataRoot: opts.dataRoot, attachmentsDir: opts.attachmentsDir, from, to, beforeMigrate: opts.beforeMigrate });
+      const result = await adoptLocalConversations({ db: opts.db, dataRoot: opts.dataRoot, attachmentsDir: opts.attachmentsDir, from, to, beforeMigrate: opts.beforeMigrate, fileOps: opts.fileOps });
       if (result) {
         const keptNote = Object.keys(result.kept).length ? `; left in place (conflict or not tied to a moved session): ${JSON.stringify(result.kept)}` : "";
         const what = result.kind === "claim" ? "claimed own pending work into the signed-in account" : result.kind === "superseded" ? "moved signed-out drafts to the pending account of the previous, never signed-out session" : "adopted signed-out work into the signed-in account";
@@ -412,21 +488,29 @@ function wireLoginAdoption(opts: LoginAdoptionWiring): { run: (stage: string) =>
       }
       return result;
     };
+    // Files still queued from an earlier transfer (or the one just made) that could not be placed yet.
+    const flushFiles = () => {
+      const files = processFileTransfers({ db: opts.db, dataRoot: opts.dataRoot, attachmentsDir: opts.attachmentsDir, fileOps: opts.fileOps });
+      if (files.attachments || files.transcripts) log.log(`[workbench] transferred files of moved sessions (${stage}): ${files.attachments} attachment(s), ${files.transcripts} transcript file(s)`);
+      if (files.pending) log.warn(`[workbench] files of ${files.pending} moved session(s) could not be transferred yet (${stage}); retrying`);
+      return files.pending;
+    };
     const p = (async () => {
       try {
+        flushFiles();
         const local = opts.from();
         for (const s of opts.superseded?.() ?? []) {
           await transfer(local, s.accountId);
           s.done();
         }
         const to = opts.to();
-        if (!to.startsWith("fluxgate:")) {
-          retries = 0;
-          return null;
+        let result: AdoptionResult | null = null;
+        if (to.startsWith("fluxgate:")) {
+          for (const pending of opts.claimable?.(to) ?? []) await transfer(pending, to);
+          result = await transfer(local, to);
         }
-        for (const pending of opts.claimable?.(to) ?? []) await transfer(pending, to);
-        const result = await transfer(local, to);
-        retries = 0;
+        if (flushFiles() > 0) scheduleRetry();
+        else retries = 0;
         return result;
       } catch (err) {
         log.warn(`[workbench] adopting signed-out work failed (${stage}): ${describeError(err)}`);
@@ -452,4 +536,4 @@ function wireLoginAdoption(opts: LoginAdoptionWiring): { run: (stage: string) =>
   };
 }
 
-export { ADOPTION_MAX_RETRIES, ADOPTION_RETRY_MS, KEEP_LOCAL_PATTERN, KEEP_LOCAL_TABLES, OWNERSHIP_LOG_DDL, adoptLocalConversations, adoptableTables, pendingLocalWork, transferKind, wireLoginAdoption };
+export { ADOPTION_MAX_RETRIES, ADOPTION_RETRY_MS, KEEP_LOCAL_PATTERN, KEEP_LOCAL_TABLES, FILE_QUEUE_DDL, OWNERSHIP_LOG_DDL, adoptLocalConversations, processFileTransfers, adoptableTables, pendingLocalWork, transferKind, wireLoginAdoption };
