@@ -226,6 +226,8 @@ function getWorkbenchKeyProxy() {
       sameAccount: (lease) => lease.mode !== "fluxgate" || lease.accountId === currentAccountId()
     }),
     modes: ["fluxgate", "anthropic_key"],
+    // QA r3 D7: the gateway refused the workbench key -> replace that temporary key once.
+    onUpstreamAuthRejected: (lease, token) => lease.mode === "fluxgate" && lease.accountId === currentAccountId() ? authWiring().fluxgateKeys.replaceRejectedKey(token) : !1,
     log: log("workbench-keyproxy")
   });
 }
