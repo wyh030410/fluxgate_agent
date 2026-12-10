@@ -223,9 +223,9 @@ function sameBytes(a: string, b: string): boolean {
  * place only if `dst` does not exist (linkNew: an existing file is never replaced), and only then is
  * the source removed. A copy that does not match fails (nothing placed, source kept, retried). An
  * existing `dst` with identical bytes counts as already transferred (the source is removed); with
- * different bytes it is a conflict (both kept, nothing removed).
+ * different bytes it is a conflict: both are kept, the source moved to a side name next to `dst`.
  */
-function placeFile(src: string, dst: string, ops: FileOps): "copied" | "same" | "conflict" {
+function placeFile(src: string, dst: string, ops: FileOps, sidecar = true): "copied" | "same" | "conflict" {
   let how: "copied" | "same" | "conflict";
   if (fs.existsSync(dst)) how = sameBytes(src, dst) ? "same" : "conflict";
   else {
@@ -241,9 +241,16 @@ function placeFile(src: string, dst: string, ops: FileOps): "copied" | "same" | 
       } catch {}
     }
   }
+  if (how === "conflict") {
+    // Security review of PR #31, N4: the new owner already has a different file under this name.
+    // Both are kept, but not at the old owner: the source moves next to it under a side name
+    // (`<name>.conflict-<time>-<pid>`), with the same verified, never-replacing placement.
+    if (sidecar) placeFile(src, `${dst}.conflict-${Date.now()}-${process.pid}`, ops, false);
+    return "conflict";
+  }
   // Security follow-up item 4: the copy at the old owner is removed once the new owner has the same bytes,
   // so the next signed-out user (or another account) finds nothing of the moved session there.
-  if (how !== "conflict") ops.removeFile(src);
+  ops.removeFile(src);
   return how;
 }
 

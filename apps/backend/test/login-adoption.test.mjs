@@ -310,7 +310,10 @@ test("an existing identical file counts as transferred; a different one is never
   assert.equal(result.filesPending, 0);
   assert.ok(fs.existsSync(path.join(dstDir, "att-draft.json")), "the rest of the attachment was placed (EEXIST no longer aborts the loop)");
   assert.equal(fs.readFileSync(path.join(f.tAcct, "eng-draft.jsonl"), "utf8"), "the account's own different file", "not overwritten");
-  assert.equal(fs.readFileSync(path.join(f.tLocal, "eng-draft.jsonl"), "utf8"), "draft transcript", "and the source is kept (conflict: both stay)");
+  assert.ok(!fs.existsSync(path.join(f.tLocal, "eng-draft.jsonl")), "the conflicting source does not stay with the old owner");
+  const side = fs.readdirSync(f.tAcct).filter((n) => /^eng-draft\.jsonl\.conflict-\d+-\d+$/.test(n));
+  assert.equal(side.length, 1, "it is kept next to the account's file under a side name");
+  assert.equal(fs.readFileSync(path.join(f.tAcct, side[0]), "utf8"), "draft transcript", "with its bytes intact");
   assert.ok(!fs.existsSync(path.join(f.attachmentsDir, f.hex(LOCAL), "att-draft.bin")), "the identical attachment's source is removed");
   assert.match(f.db.prepare("SELECT outcome FROM workbench_adoption_files WHERE session_id = 's-draft'").get().outcome, /^conflicts:1$/);
 });
@@ -481,4 +484,20 @@ test("a session moved twice while its files are busy ends with the files at the 
   assert.equal(fs.readFileSync(path.join(f.tAcct, "eng-draft.jsonl"), "utf8"), "draft transcript", "and so is the transcript");
   assert.ok(!fs.existsSync(path.join(f.attachmentsDir, f.hex(PENDING), "att-draft.bin")), "nothing stranded at the intermediate owner");
   assert.ok(!fs.existsSync(path.join(mod.engineConfigDir(f.root, PENDING, "fluxgate"), "projects", "proj", "eng-draft.jsonl")));
+});
+
+// ---- Security PR #31 review N4: a conflict leaves nothing at the old owner -------------------------
+test("a conflicting attachment is kept beside the new owner's file, not left at the old owner", async () => {
+  const f = fixture("n4-conflict");
+  const dstDir = path.join(f.attachmentsDir, f.hex(ACCOUNT));
+  fs.mkdirSync(dstDir, { recursive: true });
+  fs.writeFileSync(path.join(dstDir, "att-draft.bin"), "the account's own different bytes");
+  const result = await mod.adoptLocalConversations({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, from: LOCAL, to: ACCOUNT });
+  assert.equal(result.filesPending, 0);
+  assert.equal(fs.readFileSync(path.join(dstDir, "att-draft.bin"), "utf8"), "the account's own different bytes", "the new owner's file is untouched");
+  const side = fs.readdirSync(dstDir).filter((n) => n.startsWith("att-draft.bin.conflict-"));
+  assert.equal(side.length, 1);
+  assert.equal(fs.readFileSync(path.join(dstDir, side[0]), "utf8"), "bytes-att-draft", "the moved source is preserved");
+  assert.ok(!fs.existsSync(path.join(f.attachmentsDir, f.hex(LOCAL), "att-draft.bin")), "nothing left at the old owner");
+  assert.match(f.db.prepare("SELECT outcome FROM workbench_adoption_files").get().outcome, /^conflicts:1$/);
 });
