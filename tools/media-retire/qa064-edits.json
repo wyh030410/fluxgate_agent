@@ -8,5 +8,6 @@
   ["CuQ-KFmQ.js", "D-1 drama create dialog renders nothing", "($,F)=>t.open?(s(),c(\"div\",{key:0,class:\"overlay\",onClick:F[4]", "($,F)=>!1?(s(),c(\"div\",{key:0,class:\"overlay\",onClick:F[4]"],
   ["CuQ-KFmQ.js", "D-1 drama create dialog submit creates nothing", "async function M(){if(k.value.title?.trim())try{const $=await sa.create(k.value);", "async function M(){if(!1)try{const $=await sa.create(k.value);"],
   ["B4Yx7NXe.js", "D-1 director (video) create dialog renders nothing", "(r,l)=>g.open?(d(),h(\"div\",{key:0,class:\"overlay\"", "(r,l)=>!1?(d(),h(\"div\",{key:0,class:\"overlay\""],
-  ["B4Yx7NXe.js", "D-1 director (video) create dialog submit creates nothing", "async function k(){if(s.value.title?.trim()){m.value=!0;", "async function k(){if(!1){m.value=!0;"]
+  ["B4Yx7NXe.js", "D-1 director (video) create dialog submit creates nothing", "async function k(){if(s.value.title?.trim()){m.value=!0;", "async function k(){if(!1){m.value=!0;"],
+  ["qfC2JFMx.js", "F2 workbench client accepts the backend's pending:<owner> account ids (pending:fluxgate.<id>, pending:session.<tag>; PR #30/#31), so /workbench/info and events are not refused as a protocol error after \"离线进入\" during a restore", "nP=/^(fluxgate|local):[A-Za-z0-9_.-]{1,128}$/", "nP=/^(fluxgate|local|pending):[A-Za-z0-9_.-]{1,128}$/"]
 ]
