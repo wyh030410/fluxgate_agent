@@ -27,7 +27,56 @@ test("release revisions are newer than the plain version and older than the next
       assert.equal(c, Math.sign(i - j), `${order[i]} vs ${order[j]}`);
     }
   }
-  assert.equal(us.compareFeedVersions("0.6.3+build.5", "0.6.3"), 0, "build metadata is ignored");
+  assert.ok(us.compareFeedVersions("0.6.4-beta", "0.6.4") < 0, "a pre-release is not the release");
+  assert.ok(us.compareFeedVersions("0.6.4-beta", "0.6.4-r1") < 0, "a pre-release is not a revision");
+  assert.ok(us.compareFeedVersions("0.6.4-r1beta", "0.6.4") < 0, "rN must be the whole suffix to count as a revision");
+  assert.equal(us.parseAppVersion("0.6.3.1").valid, false);
+  assert.equal(us.parseAppVersion("0.6.4-r1").valid, true);
+});
+
+test("a feed whose version the ordering rules cannot parse is refused (no downgrade bypass)", async () => {
+  const sources = us.parseUpdateSources(JSON.parse(SOURCES)).sources;
+  const asset = { url: `${BASE}a.exe`, sha256: "a".repeat(64), size: 1 };
+  for (const v of ["0.6.3.1", "0.6.4.r9", "1.2", "0.6.4-", "0.6.4-be ta", "0.6.4-r01", "0.6.04", "0.6.4+build.1", "0.6.4-beta.01", "01.6.4", "0.6.4-r0"]) {
+    assert.equal(us.feedFromObject({ version: v, platforms: { "win32-x64": asset } }, sources), null, v);
+  }
+  assert.ok(us.feedFromObject({ version: "0.6.4", platforms: { "win32-x64": asset } }, sources));
+  // A malformed feed is refused before the downgrade check, so it can never become the last verified version.
+  const k = tempKey();
+  const keys = us.parseUpdatePublicKeys(JSON.parse(k.keys));
+  const r = await us.fetchFeedWithFailover({ sources, publicKeys: keys, lastKnown: { version: "0.6.4", platforms: {} }, fetchImpl: async () => new Response(JSON.stringify({ version: "0.6.3.1", platforms: {}, signatures: [{ alg: "ed25519", keyId: "x", sig: "y" }] })) }).catch((e) => e);
+  assert.equal(r.attempts[0].outcome, "invalid");
+});
+
+test("feed.mjs verify reads a remote feed only from a 200 answer without redirect", async () => {
+  await assert.rejects(tool.fetchFeedText("https://x.test/latest.json", async () => new Response("", { status: 302, headers: { location: "https://elsewhere/" } })), /redirect/);
+  await assert.rejects(tool.fetchFeedText("https://x.test/latest.json", async () => new Response("", { status: 404 })), /HTTP 404/);
+  await assert.rejects(tool.fetchFeedText("http://x.test/latest.json", async () => new Response("{}")), /https/);
+  assert.equal(await tool.fetchFeedText("https://x.test/latest.json", async () => new Response("{}", { status: 200 })), "{}");
+});
+
+test("feed.mjs keygen refuses key paths inside the repository in any letter case", () => {
+  const repo = path.resolve("../..");
+  assert.equal(tool.insideRepo(path.join(repo, "keys", "k.pem")), true);
+  if (process.platform === "win32") assert.equal(tool.insideRepo(path.join(repo.toUpperCase(), "keys", "k.pem")), true);
+  assert.equal(tool.insideRepo(path.join(os.tmpdir(), "k.pem")), false);
+});
+
+test("an encrypted private key signs with its passphrase", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fluxgate-feed-enc-"));
+  try {
+    const exe = path.join(dir, "Fluxgate-Setup-0.6.5-x64.exe");
+    fs.writeFileSync(exe, crypto.randomBytes(100));
+    const { privateKey, publicKey } = crypto.generateKeyPairSync("ed25519");
+    const pem = privateKey.export({ format: "pem", type: "pkcs8", cipher: "aes-256-cbc", passphrase: "correct horse battery" });
+    assert.match(pem, /ENCRYPTED PRIVATE KEY/);
+    await assert.rejects(tool.signFeed({ privateKeyPem: pem, passphrase: "wrong", baseUrl: BASE, version: "0.6.5", assets: { "win32-x64": { file: exe } } }));
+    const feed = await tool.signFeed({ privateKeyPem: pem, passphrase: "correct horse battery", baseUrl: BASE, version: "0.6.5", assets: { "win32-x64": { file: exe } } });
+    const keys = JSON.stringify({ keys: [{ spki: publicKey.export({ format: "der", type: "spki" }).toString("base64") }] });
+    assert.equal((await tool.verifyFeed({ text: JSON.stringify(feed), sourcesJson: SOURCES, publicKeysJson: keys })).version, "0.6.5");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 const BASE = "https://fluxgate.example/download/";

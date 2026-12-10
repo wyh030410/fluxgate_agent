@@ -53,6 +53,8 @@ import_electron.contextBridge.exposeInMainWorld("studioDesktop", {
   checkUpdate: () => import_electron.ipcRenderer.invoke("studio:update-check"),
   downloadUpdate: () => import_electron.ipcRenderer.invoke("studio:update-download"),
   applyUpdate: () => import_electron.ipcRenderer.invoke("studio:update-apply"),
+  /** Opens the official download page (fixed https URL, chosen by the main process) in the system browser */
+  openUpdateDownloadPage: () => import_electron.ipcRenderer.invoke("studio:update-open-download-page"),
   /** 订阅更新下载进度（0-100）；返回取消订阅函数 */
   onUpdateProgress: (cb) => {
     const listener = (_event, percent) => cb(percent);

@@ -92,7 +92,10 @@ function checkFile(f, sources) {
   return { url: o.url, sha256: o.sha256, size: o.size };
 }
 function feedFromObject(raw, sources) {
-  if (!raw || typeof raw.version !== "string" || !/^v?\d+\.\d+\.\d+([-.+][0-9A-Za-z.-]+)?$/.test(raw.version) || !raw.platforms || typeof raw.platforms !== "object") return null;
+  // The version must parse with the rules versions are ordered by (parseAppVersion). A string those
+  // rules cannot parse (e.g. four parts, 0.6.3.1) would order as 0.0.0 and, once remembered as the
+  // last verified version, would let any later feed pass the downgrade check.
+  if (!raw || typeof raw.version !== "string" || !/^v?\d+\.\d+\.\d+([-.+][0-9A-Za-z.-]+)?$/.test(raw.version) || !parseAppVersion(raw.version).valid || !raw.platforms || typeof raw.platforms !== "object") return null;
   const platforms = {};
   for (const [key, a] of Object.entries(raw.platforms)) {
     const file = checkFile(a, sources);
@@ -187,14 +190,18 @@ function parseSignedFeed(text, sources, keys) {
 //   0.6.3 < 0.6.3-r1 < 0.6.3-r4 < 0.6.4
 // (SemVer would read `-r4` as a pre-release and order it before 0.6.3, which would make every
 // revision look older than the build it replaces.) Any other suffix (`-beta.1`, `-rc.2`) keeps the
-// SemVer meaning: a pre-release, older than the plain version. Build metadata (`+…`) is ignored.
+// SemVer meaning: a pre-release, older than the plain version.
+// One spelling per version: no leading zeros (0.06.3, -r01, -beta.01) and no build metadata (+…).
+// Two strings that order as equal but differ would slip past the mirror consistency check, which
+// compares feeds of the same version string. Anything else is invalid (and a feed with it refused).
 function parseAppVersion(v) {
-  const s = String(v ?? "").trim().replace(/^v/, "").replace(/\+.*$/, "");
-  const m = /^(\d+)\.(\d+)\.(\d+)(?:-(.+))?$/.exec(s);
-  if (!m) return { n: [0, 0, 0], rev: 0, pre: s || "invalid" };
+  const s = String(v ?? "").trim().replace(/^v/, "");
+  const m = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/.exec(s);
+  const ids = (m?.[4] ?? "").split(".");
+  if (!m || ids.some((id) => /^0\d+$/.test(id)) || /^r0/i.test(m[4] ?? "")) return { n: [0, 0, 0], rev: 0, pre: s || "invalid", valid: false };
   const suffix = m[4] ?? "";
-  const r = /^r(\d+)$/i.exec(suffix);
-  return { n: [Number(m[1]), Number(m[2]), Number(m[3])], rev: r ? Number(r[1]) : 0, pre: r ? "" : suffix };
+  const r = /^r([1-9]\d*)$/i.exec(suffix);
+  return { n: [Number(m[1]), Number(m[2]), Number(m[3])], rev: r ? Number(r[1]) : 0, pre: r ? "" : suffix, valid: true };
 }
 function comparePre(a, b) {
   if (a === b) return 0;

@@ -19,6 +19,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { assertDeclaredUpdateChannel } from "../update-channel-check.mjs";
 
 if (process.platform !== "darwin") throw new Error("dist:mac must run on macOS (hdiutil, codesign)");
 const root = path.resolve(import.meta.dirname, "..", "..");
@@ -35,6 +36,7 @@ const electronVersion = pkgVersion("electron");
 for (const f of ["apps/desktop/dist/main.js", "apps/backend/build/backend.mjs", "apps/desktop/assets/tray-icon.png"]) {
   if (!fs.existsSync(path.join(root, f))) throw new Error(`${f} missing - run npm run build first`);
 }
+assertDeclaredUpdateChannel(root);
 const identity = process.env.FLUXGATE_MAC_IDENTITY || "-";
 const notarize = process.env.FLUXGATE_MAC_NOTARIZE === "1";
 if (notarize && identity === "-") throw new Error("FLUXGATE_MAC_NOTARIZE=1 needs FLUXGATE_MAC_IDENTITY (Developer ID Application)");

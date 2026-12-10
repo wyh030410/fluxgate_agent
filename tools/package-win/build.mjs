@@ -16,6 +16,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { assertDeclaredUpdateChannel } from "../update-channel-check.mjs";
 import { createRequire } from "node:module";
 import { buildRuntimeManifest, checkPackageLock, readEngineLock, tarballUrl, unpackVerifiedTarball, verifyDist, assertEngineBinary, extractEmbeddedLock, embeddedLockProblems } from "./engine.mjs";
 
@@ -31,6 +32,7 @@ if (!fs.existsSync(path.join(electronDist, "electron.exe"))) throw new Error(`El
 for (const f of ["apps/desktop/dist/main.js", "apps/backend/build/backend.mjs", "apps/desktop/assets/tray-icon.ico"]) {
   if (!fs.existsSync(path.join(root, f))) throw new Error(`${f} missing - run npm run build first`);
 }
+assertDeclaredUpdateChannel(root);
 
 // Trust chain checks before anything is staged: engine-lock.json <-> package-lock.json <-> embedded lock.
 const engineLock = readEngineLock();
