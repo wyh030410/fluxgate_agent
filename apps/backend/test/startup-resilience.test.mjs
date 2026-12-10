@@ -116,15 +116,15 @@ test("backend starts with a stored session while the gateway is unreachable", { 
     const status = await fetch(`${base}/api/v1/integration/status`, { headers: { "X-Studio-Token": token } });
     assert.equal(status.status, 200, "integration status still answers");
 
-    // Production app.onError: a real route that throws on malformed JSON (director POST /projects
-    // calls c.req.json() unguarded) must yield the generic JSON 500, not Hono's default text body
-    // and not the raw SyntaxError message.
-    const bad = await fetch(`${base}/api/v1/director/projects`, { method: "POST", headers: { "X-Studio-Token": token, "content-type": "application/json", "x-request-id": "probe-req-1" }, body: "{not json" });
+    // Production app.onError: a real route that throws on malformed JSON (director PUT /projects/:id
+    // calls c.req.json() unguarded; POST /projects is retired with media creation and answers 410)
+    // must yield the generic JSON 500, not Hono's default text body and not the raw SyntaxError message.
+    const bad = await fetch(`${base}/api/v1/director/projects/1`, { method: "PUT", headers: { "X-Studio-Token": token, "content-type": "application/json", "x-request-id": "probe-req-1" }, body: "{not json" });
     assert.equal(bad.status, 500);
     assert.match(bad.headers.get("content-type") || "", /application\/json/, "handled by handleAppError, not Hono's default");
     assert.deepEqual(await bad.json(), { code: 500, message: "Internal Server Error", request_id: "probe-req-1" });
     await new Promise((r) => setTimeout(r, 200));
-    assert.match(output, /\[ERROR\].*POST \/api\/v1\/director\/projects 500 request_id=probe-req-1 SyntaxError/);
+    assert.match(output, /\[ERROR\].*PUT \/api\/v1\/director\/projects\/1 500 request_id=probe-req-1 SyntaxError/);
     assert.doesNotMatch(output, /\n\s+at .*\.mjs:\d+/, "no stack traces in backend logs");
 
     // Production installProcessGuards: an unhandled rejection is logged and the process survives.

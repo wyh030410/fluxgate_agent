@@ -5,6 +5,7 @@ import { schema_exports } from "../db/schema";
 import { triggerCatalogRefreshOnModelDenied } from "../integration/fluxgate";
 import { parseGatewayError } from "../integration/gateway-errors";
 import { getImageAdapter, getVideoAdapter } from "./adapters/registry";
+import { MEDIA_RETIRED_ERROR_CODE, MEDIA_RETIRED_MESSAGE, assertMediaCreationEnabled } from "./media-retired";
 import { getActiveConfig, getConfigById } from "./ai";
 import { EpisodeLockedError, isEpisodeLocked } from "./episode-lock";
 import { prepareReferenceAudio, resolveReferenceAudioUrls } from "./reference-audio";
@@ -51,6 +52,8 @@ var taskLabel = (type) => type === "image" ? "ImageTask" : "VideoTask", POLL_PRO
   video: { attempts: 300, intervalMs: 1e4, maxDurationMs: null }
 };
 async function generateImage(params) {
+  // Media creation is retired (services/media-retired.ts): nothing may start or re-dispatch generation.
+  assertMediaCreationEnabled();
   if (params.storyboardId) {
     let [sb2] = await db.select().from(schema_exports.storyboards).where(eq(schema_exports.storyboards.id, params.storyboardId));
     if (sb2) {
@@ -95,6 +98,8 @@ async function generateImage(params) {
   }), id;
 }
 async function generateVideo(params) {
+  // Media creation is retired (services/media-retired.ts): nothing may start or re-dispatch generation.
+  assertMediaCreationEnabled();
   let storyboardId = params.storyboardId;
   if (storyboardId && videoSubmissions.has(storyboardId)) throw new Error("\u8BE5\u5206\u955C\u6B63\u5728\u63D0\u4EA4\u4EFB\u52A1\uFF0C\u8BF7\u52FF\u91CD\u590D\u70B9\u51FB");
   storyboardId && videoSubmissions.add(storyboardId);
@@ -154,6 +159,8 @@ async function generateVideo(params) {
   }
 }
 async function createTask(type, config2, fields, params) {
+  // Media creation is retired (services/media-retired.ts): nothing may start or re-dispatch generation.
+  assertMediaCreationEnabled();
   let ts2 = now(), res = await db.insert(schema_exports.sysTask).values({
     type,
     ...fields,
@@ -177,6 +184,8 @@ function parseTaskParams(raw2) {
   }
 }
 async function processTask(id, config2) {
+  // Media creation is retired (services/media-retired.ts): nothing may start or re-dispatch generation.
+  assertMediaCreationEnabled();
   try {
     let [record4] = await db.select().from(schema_exports.sysTask).where(eq(schema_exports.sysTask.id, id));
     if (!record4) return;
@@ -307,6 +316,8 @@ function readableProviderError(text9) {
   return raw2.slice(0, 500);
 }
 async function pollTask(record4, config2, taskId) {
+  // Media creation is retired (services/media-retired.ts): nothing may start or re-dispatch generation.
+  assertMediaCreationEnabled();
   let type = record4.type, label = taskLabel(type), profile = POLL_PROFILES[type], adapter = type === "image" ? getImageAdapter(config2.provider) : getVideoAdapter(config2.provider), startedAt = Date.now();
   for (let i = 0; i < profile.attempts; i++) {
     if (profile.maxDurationMs && Date.now() - startedAt >= profile.maxDurationMs) {
@@ -432,6 +443,8 @@ async function recoveryConfig(record4) {
   throw new Error("\u5386\u53F2\u4EFB\u52A1\u65E0\u6CD5\u786E\u5B9A\u539F\u670D\u52A1\u914D\u7F6E\uFF0C\u8BF7\u5148\u6838\u5BF9\u914D\u7F6E");
 }
 async function recoverVideoTask(id) {
+  // Media creation is retired (services/media-retired.ts): nothing may start or re-dispatch generation.
+  assertMediaCreationEnabled();
   let [record4] = await db.select().from(schema_exports.sysTask).where(eq(schema_exports.sysTask.id, id));
   if (!record4 || record4.type !== "video") throw new Error("\u89C6\u9891\u4EFB\u52A1\u4E0D\u5B58\u5728");
   if (!(activeTasks.has(id) || record4.status === "completed")) {
@@ -465,20 +478,11 @@ async function recoverVideoTask(id) {
   }
 }
 async function resumeInterruptedTasks() {
+  // Media creation is retired: an interrupted image/video task is never re-polled or re-submitted.
+  // retireInterruptedMediaWork already ran at startup; this only catches rows it could not see.
   let tasks3 = await db.select().from(schema_exports.sysTask).where(eq(schema_exports.sysTask.status, "processing")).orderBy(desc(schema_exports.sysTask.id));
   for (let task of tasks3)
-    if (task.type === "video" && (task.taskId || task.resultUrl))
-      try {
-        await recoverVideoTask(task.id);
-      } catch (error48) {
-        await failTask(task.id, safeTaskError(error48), "recovery_failed");
-      }
-    else
-      await failTask(
-        task.id,
-        task.type === "video" ? "\u670D\u52A1\u4E2D\u65AD\uFF0C\u63D0\u4EA4\u7ED3\u679C\u5F85\u786E\u8BA4\uFF0C\u8BF7\u5148\u6838\u5BF9\u4E0A\u6E38\u8BB0\u5F55" : "\u670D\u52A1\u91CD\u542F\uFF0C\u751F\u6210\u4EFB\u52A1\u4E2D\u65AD\uFF0C\u8BF7\u91CD\u8BD5",
-        task.type === "video" ? "submission_unknown" : "interrupted"
-      );
+    await failTask(task.id, MEDIA_RETIRED_MESSAGE, MEDIA_RETIRED_ERROR_CODE);
 }
 async function normalizeReferenceImages(refs) {
   if (!Array.isArray(refs) || !refs.length) return [];
