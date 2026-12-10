@@ -99,14 +99,21 @@ try {
     if (!LOOPBACK.test(e.host)) external.add(`${e.kind} ${e.host}:${e.port}`);
   }
 } catch { /* no events */ }
-let netUrls = 0;
+// Chromium's network layer (every renderer and the browser process: spell-check downloads, proxy
+// auto-discovery, component updates, ...): every URL and every host name it resolved or connected to.
+let netUrls = 0, netHosts = 0;
 try {
   const raw = fs.readFileSync(files.netlog, "utf8");
   for (const m of raw.matchAll(/"url":"((?:https?|wss?):\/\/[^"]+)"/g)) {
     netUrls++;
     let host;
     try { host = new URL(m[1]).hostname.replace(/^\[|\]$/g, ""); } catch { continue; }
-    if (!LOOPBACK.test(host)) external.add(`renderer ${host}`);
+    if (!LOOPBACK.test(host)) external.add(`chromium url ${host}`);
+  }
+  for (const m of raw.matchAll(/"(?:host|hostname|server_name)":"([^"]+)"/g)) {
+    netHosts++;
+    let host = m[1].replace(/^[a-z]+:\/\//i, "").replace(/[:/].*$/, "").replace(/^\[|\]$/g, "");
+    if (host && !LOOPBACK.test(host)) external.add(`chromium host ${host}`);
   }
 } catch { /* no net log */ }
 
@@ -117,7 +124,8 @@ if (result) {
   for (const c of result.checks) console.log(`${c.pass ? "ok  " : "FAIL"} ${c.name}${c.detail === undefined ? "" : ` -- ${typeof c.detail === "string" ? c.detail : JSON.stringify(c.detail)}`}`);
   if (result.error) console.log(`scenario error: ${result.error}`);
   if (result.opened?.length) console.log(`openExternal (intercepted): ${result.opened.join(", ")}`);
+  if (result.dialogs?.length) console.log(`native dialogs (intercepted, not shown): ${result.dialogs.join(", ")}`);
 }
-console.log(`outbound: ${outboundEvents} node events, ${netUrls} renderer URLs; non-loopback: ${external.size ? [...external].join(", ") : "none"}`);
+console.log(`outbound: ${outboundEvents} node events, ${netUrls} Chromium URLs, ${netHosts} Chromium host entries; non-loopback: ${external.size ? [...external].join(", ") : "none"}`);
 console.log(`logs: ${work}`);
 process.exit(result?.ok && external.size === 0 ? 0 : 1);

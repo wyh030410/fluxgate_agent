@@ -4,6 +4,8 @@
 //     appears on the desktop of whoever runs it;
 //   - shell.openExternal only records the URL (FLUXGATE_UI_OPEN_EXTERNAL=fail makes it reject, to
 //     test the "browser did not open" path); no browser is ever started;
+//   - native dialogs (dialog.showOpenDialog / showSaveDialog / showMessageBox / showErrorBox) are never
+//     shown: answered as cancelled and recorded;
 //   - outbound connections are recorded: the main process and the backend utility process through
 //     tools/smoke/outbound-recorder.mjs, renderers through Chromium's net log.
 // After the main window has loaded the app, the scenario module (FLUXGATE_UI_SCENARIO) runs in this
@@ -19,6 +21,7 @@ const repo = path.resolve(__dirname, "../../..");
 const resultFile = process.env.FLUXGATE_UI_RESULT;
 const scenarioFile = process.env.FLUXGATE_UI_SCENARIO;
 const opened = [];
+const dialogs = [];
 const openFails = process.env.FLUXGATE_UI_OPEN_EXTERNAL === "fail";
 const recorder = pathToFileURL(path.join(repo, "tools/smoke/outbound-recorder.mjs")).href;
 
@@ -60,8 +63,29 @@ Module._load = function (request, ...rest) {
       return typeof v === "function" ? v.bind(t) : v;
     }
   });
+  // Native dialogs (folder / file pickers, message boxes) would appear on the desktop: never shown,
+  // answered as cancelled, and recorded.
+  const stub = (fn) => Object.assign(fn, { __fluxgateDialogStub: true });
+  const stubs = {
+    showOpenDialog: stub(async () => { dialogs.push("showOpenDialog"); return { canceled: true, filePaths: [] }; }),
+    showSaveDialog: stub(async () => { dialogs.push("showSaveDialog"); return { canceled: true, filePath: undefined }; }),
+    showOpenDialogSync: stub(() => { dialogs.push("showOpenDialogSync"); return undefined; }),
+    showSaveDialogSync: stub(() => { dialogs.push("showSaveDialogSync"); return undefined; }),
+    showMessageBox: stub(async () => { dialogs.push("showMessageBox"); return { response: 0, checkboxChecked: false }; }),
+    showMessageBoxSync: stub(() => { dialogs.push("showMessageBoxSync"); return 0; }),
+    showErrorBox: stub(() => { dialogs.push("showErrorBox"); }),
+    showCertificateTrustDialog: stub(async () => { dialogs.push("showCertificateTrustDialog"); })
+  };
+  const dialog = new Proxy(mod.dialog, {
+    get(t, k) {
+      if (Object.prototype.hasOwnProperty.call(stubs, k)) return stubs[k];
+      const v = t[k];
+      return typeof v === "function" ? v.bind(t) : v;
+    }
+  });
   wrapped = new Proxy(mod, {
     get(t, k) {
+      if (k === "dialog") return dialog;
       if (k === "BrowserWindow") return HiddenWindow;
       if (k === "shell") return shell;
       if (k === "utilityProcess") return utilityProcess;
@@ -73,9 +97,26 @@ Module._load = function (request, ...rest) {
 
 const electron = require("electron");
 const { app } = electron;
+// Refuse to start unless every native dialog entry point is intercepted (nothing may appear on the
+// desktop of whoever runs this). Checked before the app's main process is loaded.
+const DIALOG_ENTRY_POINTS = ["showOpenDialog", "showSaveDialog", "showOpenDialogSync", "showSaveDialogSync", "showMessageBox", "showMessageBoxSync", "showErrorBox", "showCertificateTrustDialog"];
+const unguarded = DIALOG_ENTRY_POINTS.filter((k) => require("electron").dialog?.[k]?.__fluxgateDialogStub !== true);
+if (unguarded.length) {
+  process.stderr.write(`ui harness: native dialogs not intercepted (${unguarded.join(", ")}): refusing to start
+`);
+  if (resultFile) fs.writeFileSync(resultFile, JSON.stringify({ ok: false, checks: [], error: `dialog interception missing: ${unguarded.join(", ")}` }));
+  process.exit(3);
+}
 // Chromium would fetch spell-check dictionaries from Google for new sessions; keep the run on loopback.
 app.on("session-created", (ses) => { try { ses.setSpellCheckerEnabled(false); ses.setSpellCheckerDictionaryDownloadURL("http://127.0.0.1:9/"); } catch {} });
-if (process.env.FLUXGATE_UI_NETLOG) app.commandLine.appendSwitch("log-net-log", process.env.FLUXGATE_UI_NETLOG);
+if (process.env.FLUXGATE_UI_NETLOG) {
+  app.commandLine.appendSwitch("log-net-log", process.env.FLUXGATE_UI_NETLOG);
+  app.commandLine.appendSwitch("net-log-capture-mode", "Default");
+}
+// Chromium's own network activity stays off in harness runs, so "loopback only" covers the network
+// layer too (run.mjs checks the net log): no background networking or component updates, no proxy
+// auto-discovery (wpad), no DNS prefetch, and no spell-check dictionary download (see session-created).
+for (const sw of ["disable-background-networking", "disable-component-update", "no-proxy-server", "dns-prefetch-disable", "disable-domain-reliability", "no-pings", "disable-sync"]) app.commandLine.appendSwitch(sw);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -83,6 +124,7 @@ function driver() {
   const BW = electron.BrowserWindow;
   const ui = {
     opened,
+    dialogs,
     sleep,
     windows: () => BW.getAllWindows(),
     // The app window: the one showing the backend origin.
@@ -166,7 +208,7 @@ function driver() {
 
 async function runScenario() {
   const ui = driver();
-  const result = { ok: false, checks: [], opened };
+  const result = { ok: false, checks: [], opened, dialogs };
   ui.check = (name, pass, detail) => { result.checks.push({ name, pass: !!pass, ...(detail === undefined ? {} : { detail }) }); };
   try {
     const end = Date.now() + 60000;
