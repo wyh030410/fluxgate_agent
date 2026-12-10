@@ -16,14 +16,18 @@ import fs from "node:fs";
 import path from "node:path";
 import { loopbackSiteOrigin } from "../site-guard.mjs";
 import { startUiGateway } from "./gateway.mjs";
+import { assertScratchPath } from "./paths.mjs";
 
 const repo = path.resolve(import.meta.dirname, "../../..");
 const args = process.argv.slice(2);
 const opt = (name, def) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : def; };
 const scenario = opt("--scenario") && path.resolve(opt("--scenario"));
-const userData = opt("--user-data") && path.resolve(opt("--user-data"));
-if (!userData) { console.error("--user-data <dir> is required"); process.exit(2); }
-const work = path.resolve(opt("--work", `${userData}-run`));
+// Only below the scratch root (tools/smoke/ui/paths.mjs): never the real app data or an installed app.
+let userData, work;
+try {
+  userData = assertScratchPath(opt("--user-data"), "--user-data");
+  work = assertScratchPath(opt("--work", `${userData}-run`), "--work");
+} catch (e) { console.error(e.message); process.exit(2); }
 const timeoutSec = Number(opt("--timeout", "180"));
 const sqlite = opt("--electron-sqlite");
 // --gateway-port keeps the same site origin across launches of one profile; --gateway-mode "k=v&k=v"
@@ -47,9 +51,17 @@ fs.mkdirSync(appDir, { recursive: true });
 fs.writeFileSync(path.join(appDir, "package.json"), JSON.stringify({ name: "fluxgate-agent-desktop", productName: desktopPkg.build?.productName || "Fluxgate Agent", version: desktopPkg.version, main: "index.cjs" }, null, 1));
 fs.writeFileSync(path.join(appDir, "index.cjs"), `require(${JSON.stringify(path.join(repo, "tools/smoke/ui/hidden-main.cjs"))});\n`);
 
-const nativeFile = path.join(repo, "node_modules/better-sqlite3/build/Release/better_sqlite3.node");
-const backup = `${nativeFile}.node-abi`;
-if (sqlite) { fs.copyFileSync(nativeFile, backup); fs.copyFileSync(path.resolve(sqlite), nativeFile); }
+// better-sqlite3 for Electron's ABI: the harness's own copy of the binary under <work>/sqlite-electron;
+// the backend utility process loads it in place of the package's binary (sqlite-redirect.mjs patches
+// process.dlopen). The repository's shared node_modules binary is never touched.
+let sqliteBinary = null;
+if (sqlite) {
+  fs.mkdirSync(path.join(work, "sqlite-electron"), { recursive: true });
+  sqliteBinary = path.join(work, "sqlite-electron", "better_sqlite3.node");
+  fs.copyFileSync(path.resolve(sqlite), sqliteBinary);
+}
+const repoBinary = path.join(repo, "node_modules/better-sqlite3/build/Release/better_sqlite3.node");
+const repoBinaryBefore = fs.existsSync(repoBinary) ? fs.statSync(repoBinary).size + ":" + fs.statSync(repoBinary).mtimeMs : null;
 const tmp = path.join(work, "tmp");
 fs.mkdirSync(tmp, { recursive: true });
 const env = {
@@ -66,6 +78,7 @@ const env = {
 };
 if (scenario) env.FLUXGATE_UI_SCENARIO = scenario; else delete env.FLUXGATE_UI_SCENARIO;
 if (gateway) env.FLUXGATE_UI_GATEWAY = gateway.origin; else delete env.FLUXGATE_UI_GATEWAY;
+if (sqliteBinary) env.FLUXGATE_UI_SQLITE_BINARY = sqliteBinary; else delete env.FLUXGATE_UI_SQLITE_BINARY;
 // --engine-verified: a source run has no packaged engine manifest to check, so the backend refuses to
 // start the bundled engine (ENGINE_INTEGRITY_FAILED runtime_unchecked). Like the backend repro scripts,
 // declare it verified for scenarios that run real turns (against the loopback mock only).
@@ -81,7 +94,7 @@ const code = await Promise.race([
 ]);
 if (code === "timeout") { try { execFileSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" }); } catch {} }
 await new Promise((r) => setTimeout(r, 1500));
-if (sqlite) { fs.copyFileSync(backup, nativeFile); fs.rmSync(backup); }
+if (repoBinaryBefore !== (fs.existsSync(repoBinary) ? fs.statSync(repoBinary).size + ":" + fs.statSync(repoBinary).mtimeMs : null)) console.log("WARNING: the repository's better-sqlite3 binary changed during the run");
 if (gateway) {
   fs.writeFileSync(path.join(work, `gateway-${stamp}.json`), JSON.stringify(gateway.requests, null, 1));
   await gateway.close();
@@ -90,12 +103,13 @@ if (gateway) {
 // Outbound: every TCP/HTTP target of the main and backend processes, every URL the renderers asked for.
 const LOOPBACK = /^(127\.\d+\.\d+\.\d+|localhost|::1|\[::1\])$/i;
 const external = new Set();
-let outboundEvents = 0;
+let outboundEvents = 0, backendRecorded = false;
 try {
   for (const line of fs.readFileSync(files.outbound, "utf8").split("\n")) {
     if (!line.trim()) continue;
     outboundEvents++;
     const e = JSON.parse(line);
+    if (e.kind === "preload") backendRecorded = true;
     if (!LOOPBACK.test(e.host)) external.add(`${e.kind} ${e.host}:${e.port}`);
   }
 } catch { /* no events */ }
@@ -125,7 +139,9 @@ if (result) {
   if (result.error) console.log(`scenario error: ${result.error}`);
   if (result.opened?.length) console.log(`openExternal (intercepted): ${result.opened.join(", ")}`);
   if (result.dialogs?.length) console.log(`native dialogs (intercepted, not shown): ${result.dialogs.join(", ")}`);
+  if (result.shellUi?.length) console.log(`notifications / tray (intercepted, not shown): ${result.shellUi.join(", ")}`);
 }
 console.log(`outbound: ${outboundEvents} node events, ${netUrls} Chromium URLs, ${netHosts} Chromium host entries; non-loopback: ${external.size ? [...external].join(", ") : "none"}`);
 console.log(`logs: ${work}`);
-process.exit(result?.ok && external.size === 0 ? 0 : 1);
+if (!backendRecorded) console.log("FAIL backend outbound recorder was not loaded (tools/smoke/ui/backend-preload.mjs)");
+process.exit(result?.ok && external.size === 0 && backendRecorded ? 0 : 1);

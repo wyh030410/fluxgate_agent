@@ -27,4 +27,12 @@ node tools/smoke/ui/seed-history.mjs --user-data <dir>                          
 node tools/smoke/ui/run.mjs --user-data <dir> --electron-sqlite <...> --scenario tools/smoke/ui/scenarios/d1-history-no-create.cjs
 ```
 
-Keep profiles and logs off the system drive; the run keeps `<user-data>` and writes logs to `<user-data>-run`.
+Profiles and logs must be below the scratch root (`tools/smoke/ui/paths.mjs`: default `F:luxgate-tmp` on
+Windows, `FLUXGATE_UI_ALLOWED_ROOT` to change it); the real app-data folders and `F:luxgate` are always refused,
+also through junctions. The run keeps `<user-data>` and writes logs to `<user-data>-run`.
+
+The backend utility process gets `backend-preload.mjs` through `NODE_OPTIONS` (Electron's utility process
+ignores `--import` in execArgv): the outbound recorder, and a redirect of better-sqlite3's native binary to the
+harness's own Electron-ABI copy under `<work>/sqlite-electron` (the repository's node_modules binary is never
+replaced). A run fails if the backend preload did not load. System notifications and the tray icon are
+intercepted and recorded, like native dialogs.

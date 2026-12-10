@@ -6,6 +6,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { assertScratchPath } from "./paths.mjs";
 
 const repo = path.resolve(import.meta.dirname, "../..", "..");
 const args = process.argv.slice(2);
@@ -13,6 +14,7 @@ const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : nu
 const work = path.resolve(opt("--work") || "");
 const sqlite = opt("--electron-sqlite");
 if (!opt("--work") || !sqlite) { console.error("--work <dir> and --electron-sqlite <file> are required"); process.exit(2); }
+try { assertScratchPath(work, "--work"); } catch (e) { console.error(e.message); process.exit(2); }
 const only = opt("--only")?.split(",") ?? null;
 const run = (name, scenario, { phase, extra = [], profile = name, fresh = true } = {}) => {
   const userData = path.join(work, "profiles", profile);

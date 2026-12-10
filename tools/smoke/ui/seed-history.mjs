@@ -9,8 +9,11 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const Database = require("better-sqlite3");
+import { assertScratchPath } from "./paths.mjs";
 const args = process.argv.slice(2);
-const userData = path.resolve(args[args.indexOf("--user-data") + 1] || "");
+const i = args.indexOf("--user-data");
+let userData;
+try { userData = assertScratchPath(i >= 0 ? args[i + 1] : null, "--user-data"); } catch (e) { console.error(e.message); process.exit(2); }
 const file = path.join(userData, "data", "studio.sqlite3");
 if (!fs.existsSync(file)) { console.error(`${file} not found: launch the app once with run.mjs first`); process.exit(2); }
 const db = new Database(file);

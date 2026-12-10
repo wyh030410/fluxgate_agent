@@ -1,0 +1,60 @@
+// PR #32 review N4: the hidden UI harness (tools/smoke/ui) may only write below a scratch root, never
+// into the real app data or an installed app; seed-history needs an explicit profile; the shared
+// better-sqlite3 binary is not replaced; notifications and the tray icon are intercepted.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+const repo = path.resolve(import.meta.dirname, "../../..");
+const ui = path.join(repo, "tools/smoke/ui");
+const { assertScratchPath } = await import(pathToFileURL(path.join(ui, "paths.mjs")).href);
+// The scratch root and the "outside" folder live under test/.generated (os.tmpdir() is inside AppData on
+// Windows, which the guard refuses by design).
+const gen = path.join(import.meta.dirname, ".generated");
+fs.mkdirSync(gen, { recursive: true });
+const root = fs.mkdtempSync(path.join(gen, "ui-root-"));
+const env = { ...process.env, FLUXGATE_UI_ALLOWED_ROOT: root, APPDATA: path.join(root, "appdata-real"), LOCALAPPDATA: path.join(root, "localappdata-real") };
+test.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+test("profiles only below the scratch root; real app data and the root itself are refused", () => {
+  assert.equal(assertScratchPath(path.join(root, "p1"), "--user-data", env), path.join(fs.realpathSync.native(root), "p1"));
+  for (const bad of [root, path.join(root, "appdata-real", "FluxgateAgent"), path.join(root, "localappdata-real", "x"), path.join(os.homedir(), "AppData", "Roaming", "FluxgateAgent"), repo, gen]) {
+    assert.throws(() => assertScratchPath(bad, "--user-data", env), /refusing to start/, bad);
+  }
+  assert.throws(() => assertScratchPath(null, "--user-data", env), /required/);
+  if (process.platform === "win32") {
+    assert.throws(() => assertScratchPath(path.win32.resolve("F:/fluxgate/data"), "--user-data", { ...env, FLUXGATE_UI_ALLOWED_ROOT: path.win32.resolve("F:/") }), /installed app/);
+  }
+});
+
+test("a junction out of the scratch root is resolved and refused", { skip: process.platform !== "win32" && "junctions are Windows" }, () => {
+  const outside = fs.mkdtempSync(path.join(gen, "ui-outside-"));
+  try {
+    fs.symlinkSync(outside, path.join(root, "escape"), "junction");
+    assert.throws(() => assertScratchPath(path.join(root, "escape", "p"), "--user-data", env), /not a directory below the scratch root/);
+  } finally { fs.rmSync(outside, { recursive: true, force: true }); }
+});
+
+test("run.mjs and seed-history.mjs refuse to start without an allowed profile, and do not fall back to the current directory", () => {
+  const cwd = fs.mkdtempSync(path.join(root, "cwd-"));
+  const seed = spawnSync(process.execPath, [path.join(ui, "seed-history.mjs")], { cwd, env, encoding: "utf8" });
+  assert.equal(seed.status, 2, seed.stderr);
+  assert.match(seed.stderr, /--user-data is required/);
+  assert.deepEqual(fs.readdirSync(cwd), [], "nothing written to the current directory");
+  const run = spawnSync(process.execPath, [path.join(ui, "run.mjs"), "--user-data", path.join(os.homedir(), "AppData", "Roaming", "FluxgateAgent")], { cwd, env, encoding: "utf8" });
+  assert.equal(run.status, 2, run.stderr);
+  assert.match(run.stderr, /refusing to start/);
+});
+
+test("the harness never replaces the shared better-sqlite3 binary and intercepts notifications / tray", () => {
+  const run = fs.readFileSync(path.join(ui, "run.mjs"), "utf8");
+  assert.ok(!/copyFileSync\([^)]*nativeFile/.test(run) && !run.includes(".node-abi"), "no in-place swap of node_modules/better-sqlite3");
+  assert.ok(run.includes("sqlite-electron"), "own copy under the work directory");
+  const main = fs.readFileSync(path.join(ui, "hidden-main.cjs"), "utf8");
+  assert.ok(main.includes('if (k === "Notification") return Notification;') && main.includes('if (k === "Tray") return Tray;'));
+  assert.ok(main.includes("backend-preload.mjs") && fs.readFileSync(path.join(ui, "backend-preload.mjs"), "utf8").includes("sqlite-redirect.mjs"));
+});
