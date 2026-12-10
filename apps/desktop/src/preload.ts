@@ -108,6 +108,8 @@ import_electron.contextBridge.exposeInMainWorld("studioDesktop", {
    * { ok: false, error: 'invalid_url' | 'load_failed' | 'unavailable', detail? }.
    */
   openLoginWindow: (url, options) => import_electron.ipcRenderer.invoke("studio:open-login-window", url, options),
+  /** Closes the sign-in window (the app's "cancel sign-in" action) */
+  closeLoginWindow: () => import_electron.ipcRenderer.invoke("studio:close-login-window"),
   /** 在文件管理器中显示文件（主进程路径白名单：数据目录内） */
   showItemInFolder: (absPath) => {
     void import_electron.ipcRenderer.invoke("studio:show-item-in-folder", absPath);

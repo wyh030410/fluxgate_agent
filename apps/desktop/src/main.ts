@@ -1104,6 +1104,14 @@ import_electron2.ipcMain.handle("studio:open-login-window", async (event, url, o
     return { ok: false, error: "unavailable" };
   }
 });
+// "取消登录" in the app closes the sign-in window too (QA r3 D10: it stayed open after the cancel).
+import_electron2.ipcMain.handle("studio:close-login-window", (event) => {
+  if (!isWorkbenchSender(event, { getWindow: () => mainWindow2, getAppOrigin: () => `http://127.0.0.1:${backendPort}` })) {
+    return { ok: false, error: "unavailable" };
+  }
+  loginWindows.close();
+  return { ok: true };
+});
 import_electron2.ipcMain.handle("studio:show-item-in-folder", (_event, absPath) => {
   try {
     const dataDir = normCase(path24.resolve(currentDataDir));
