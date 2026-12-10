@@ -501,3 +501,28 @@ test("a conflicting attachment is kept beside the new owner's file, not left at 
   assert.ok(!fs.existsSync(path.join(f.attachmentsDir, f.hex(LOCAL), "att-draft.bin")), "nothing left at the old owner");
   assert.match(f.db.prepare("SELECT outcome FROM workbench_adoption_files").get().outcome, /^conflicts:1$/);
 });
+
+// ---- Security PR #31 review N6: the target is flushed to disk before the source is removed --------
+test("each moved file is fsynced (file and directory) before its source is removed", async () => {
+  const f = fixture("n6-fsync");
+  const order = [];
+  const ops = {
+    copyFile: (src, dst) => fs.copyFileSync(src, dst, fs.constants.COPYFILE_EXCL),
+    removeFile: (file) => { order.push(["remove", file]); fs.rmSync(file, { force: true }); },
+    sync: (target, isDir) => order.push([isDir ? "sync-dir" : "sync-file", target])
+  };
+  await mod.adoptLocalConversations({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, from: LOCAL, to: ACCOUNT, fileOps: ops });
+  const removes = order.filter(([k]) => k === "remove");
+  assert.ok(removes.length >= 3, "attachment .bin/.json and transcripts moved");
+  for (const [, src] of removes) {
+    const i = order.findIndex(([k, t]) => k === "remove" && t === src);
+    const name = path.basename(src);
+    const fileSync = order.slice(0, i).some(([k, t]) => k === "sync-file" && path.basename(t) === name && !t.startsWith(path.dirname(src)));
+    const dirSync = order.slice(0, i).some(([k]) => k === "sync-dir");
+    assert.ok(fileSync && dirSync, `target of ${name} synced before its source is removed`);
+  }
+  // the real implementation runs on this platform without error (directory fsync skipped on Windows)
+  const g = fixture("n6-real");
+  const r = await mod.adoptLocalConversations({ db: g.db, dataRoot: g.root, attachmentsDir: g.attachmentsDir, from: LOCAL, to: ACCOUNT });
+  assert.equal(r.filesPending, 0);
+});

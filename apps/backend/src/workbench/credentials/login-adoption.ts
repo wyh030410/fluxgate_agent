@@ -174,6 +174,27 @@ export interface FileOps {
   removeFile(file: string): void;
   /** Put `tmp` at `dst` only if `dst` does not exist: true placed, false `dst` exists (never replaced). */
   linkNew?(tmp: string, dst: string): boolean;
+  /** Flush a file (or, where the platform allows, a directory) to disk. */
+  sync?(target: string, isDir: boolean): void;
+}
+
+/**
+ * Security review of PR #31, N6: the source is removed only after the new owner's copy is on disk,
+ * so a power loss right after the move cannot lose both. Files are fsynced; directories too where
+ * the platform supports it (Windows cannot open a directory for fsync: skipped there).
+ */
+function syncToDisk(target: string, isDir: boolean): void {
+  if (isDir && process.platform === "win32") return;
+  let fd: number | null = null;
+  try {
+    fd = fs.openSync(target, isDir ? "r" : "r+");
+    fs.fsyncSync(fd);
+  } catch (err) {
+    // a directory that cannot be opened / synced on this file system is not an error
+    if (!isDir) throw err;
+  } finally {
+    if (fd !== null) fs.closeSync(fd);
+  }
 }
 
 const errCode = (err: unknown) => (err as NodeJS.ErrnoException)?.code;
@@ -200,7 +221,7 @@ function linkNewFile(tmp: string, dst: string): boolean {
   }
 }
 
-const realFileOps: FileOps = { copyFile: (src, dst) => fs.copyFileSync(src, dst, fs.constants.COPYFILE_EXCL), removeFile: (file) => fs.rmSync(file, { force: true }), linkNew: linkNewFile };
+const realFileOps: FileOps = { copyFile: (src, dst) => fs.copyFileSync(src, dst, fs.constants.COPYFILE_EXCL), removeFile: (file) => fs.rmSync(file, { force: true }), linkNew: linkNewFile, sync: syncToDisk };
 
 export interface FileTransferResult {
   attachments: number;
@@ -234,6 +255,7 @@ function placeFile(src: string, dst: string, ops: FileOps, sidecar = true): "cop
     try {
       ops.copyFile(src, tmp);
       if (!sameBytes(src, tmp)) throw Object.assign(new Error("copy does not match its source"), { code: "EIO" });
+      (ops.sync ?? syncToDisk)(tmp, false); // the link shares these synced bytes
       how = (ops.linkNew ?? linkNewFile)(tmp, dst) ? "copied" : sameBytes(src, dst) ? "same" : "conflict";
     } finally {
       try {
@@ -248,6 +270,9 @@ function placeFile(src: string, dst: string, ops: FileOps, sidecar = true): "cop
     if (sidecar) placeFile(src, `${dst}.conflict-${Date.now()}-${process.pid}`, ops, false);
     return "conflict";
   }
+  // N6: the new owner's file and its directory entry are on disk before the source goes.
+  (ops.sync ?? syncToDisk)(dst, false);
+  (ops.sync ?? syncToDisk)(path.dirname(dst), true);
   // Security follow-up item 4: the copy at the old owner is removed once the new owner has the same bytes,
   // so the next signed-out user (or another account) finds nothing of the moved session there.
   ops.removeFile(src);
