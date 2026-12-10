@@ -1,0 +1,50 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>contact-developer key test</title>
+<style>
+  .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center}
+  .modal{background:#fff;padding:24px;min-width:300px}
+</style>
+</head><body>
+<!-- Fixture for tools/smoke/ui/contact-keys.cjs: the three trigger shapes the prebuilt app uses. -->
+<button id="plain" type="button" onclick="window.__fluxgateContactDeveloper()">打开充值页面</button>
+<div id="menu" role="menu">
+  <div id="menuitem" role="menuitem" tabindex="0">充值</div>
+  <div id="menuitem-nopd" role="menuitem" tabindex="0">查看所有套餐</div>
+</div>
+<button id="account" type="button" aria-haspopup="menu" aria-expanded="false">账户</button>
+<button id="open-settings" type="button">设置</button>
+<script>
+  // Menu items select on keydown (Enter / Space), like the app's menu keyboard handling.
+  document.getElementById("menuitem").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); window.__fluxgateContactDeveloper(); }
+  });
+  document.getElementById("menuitem").addEventListener("click", () => window.__fluxgateContactDeveloper());
+  // Selects on keydown WITHOUT preventDefault: the same key press then delivers keypress / keyup to
+  // whatever has focus afterwards (QA 0.6.4 D-2: the dialog's 关闭 button got the keypress).
+  document.getElementById("menuitem-nopd").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") window.__fluxgateContactDeveloper();
+  });
+  document.getElementById("menuitem-nopd").addEventListener("click", () => window.__fluxgateContactDeveloper());
+  // A menu trigger that toggles on keyup Enter: focus returned to it by a key press must not reopen it.
+  window.accountOpens = 0;
+  document.getElementById("account").addEventListener("keyup", (e) => { if (e.key === "Enter") window.accountOpens++; });
+  // A settings-like modal (like the app's Settings dialog): sets pointer-events:none on <body> while
+  // open (only its panel takes pointer events) and closes on a pointerdown outside its panel or Escape.
+  window.settingsCloses = 0;
+  document.getElementById("open-settings").addEventListener("click", () => {
+    const bd = document.createElement("div");
+    bd.className = "modal-backdrop"; bd.id = "settings";
+    bd.innerHTML = '<div class="modal" role="dialog" aria-modal="true"><button id="buy" type="button">购买订阅</button></div>';
+    bd.querySelector("#buy").addEventListener("click", () => window.__fluxgateContactDeveloper());
+    bd.style.pointerEvents = "none";
+    bd.querySelector(".modal").style.pointerEvents = "auto";
+    document.body.style.pointerEvents = "none";
+    const closeSettings = () => { if (bd.parentNode) { bd.remove(); document.body.style.pointerEvents = ""; window.settingsCloses++; } };
+    document.addEventListener("pointerdown", (e) => { if (bd.parentNode && !bd.querySelector(".modal").contains(e.target)) closeSettings(); }, true);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSettings(); });
+    document.body.appendChild(bd);
+    bd.querySelector("#buy").focus();
+  });
+</script>
+<script src="../../../../apps/frontend/prebuilt/contact-developer.js"></script>
+</body></html>

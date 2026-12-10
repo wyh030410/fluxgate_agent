@@ -4,7 +4,12 @@
  * workbench "recharge" error action) calls window.__fluxgateContactDeveloper() instead of opening a
  * purchase page. It shows a dismissible dialog; nothing is paid, opened or requested.
  * Keyboard: the close button gets focus, Enter / Space / Escape close it, Tab stays inside it, and
- * focus returns to where it was. Mouse: the close button or a click outside the dialog closes it. */
+ * focus returns to where it was. Mouse: the close button or a click outside the dialog closes it.
+ * QA 0.6.4 D-2: an entry that opens the dialog on keydown (menus select on keydown) left the rest of
+ * that key press (keypress / keyup) to land on the focused 关闭 button, which closed the dialog at
+ * once. The rest of the key press that opened or closed the dialog is now swallowed until its keyup,
+ * and Enter / Space on 关闭 are handled on keydown, so focus returned to a menu trigger cannot reopen
+ * the menu either. */
 (function () {
   "use strict";
   var w = window;
@@ -28,6 +33,36 @@
     (document.head || document.documentElement).appendChild(style);
   }
 
+  // The rest of one key press (keypress, auto-repeat keydown, keyup) goes nowhere until its keyup.
+  var swallowing = null;
+  function swallowKey(key) {
+    if (swallowing) swallowing.stop();
+    var onEv = function (e) {
+      if (e.key !== key && !(e.type === "keypress" && (key === "Enter" || key === " "))) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.type === "keyup") stop();
+    };
+    var timer = setTimeout(function () { stop(); }, 2000);
+    function stop() {
+      clearTimeout(timer);
+      w.removeEventListener("keypress", onEv, true);
+      w.removeEventListener("keyup", onEv, true);
+      w.removeEventListener("keydown", onRepeat, true);
+      if (swallowing && swallowing.stop === stop) swallowing = null;
+    }
+    var onRepeat = function (e) { if (e.key === key && e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); } };
+    w.addEventListener("keypress", onEv, true);
+    w.addEventListener("keyup", onEv, true);
+    w.addEventListener("keydown", onRepeat, true);
+    swallowing = { key: key, stop: stop };
+  }
+  // The key of a keydown that is being dispatched right now (an entry that opens us on keydown).
+  function currentKeydown() {
+    var ev = w.event;
+    return ev && ev.type === "keydown" && typeof ev.key === "string" ? ev.key : null;
+  }
+
   function close() {
     if (!open) return;
     var o = open;
@@ -36,7 +71,10 @@
     document.removeEventListener("focusin", o.onFocus, true);
     if (o.overlay.parentNode) o.overlay.parentNode.removeChild(o.overlay);
     for (var i = 0; i < o.inerted.length; i++) o.inerted[i].inert = false;
-    try { if (o.restore && document.contains(o.restore)) o.restore.focus(); } catch (e) { /* ignore */ }
+    // Back to where the user was: the saved element if it is still shown, else the menu trigger.
+    var usable = function (el) { return el && document.contains(el) && !el.closest("[inert]") && el.getClientRects().length > 0; };
+    var target = usable(o.restore) ? o.restore : usable(o.trigger) ? o.trigger : null;
+    try { if (target) target.focus(); } catch (e) { /* ignore */ }
   }
 
   function show() {
@@ -66,6 +104,7 @@
     button.className = "fx-contact-close";
     button.textContent = CLOSE;
     button.setAttribute("data-testid", "contact-developer-close");
+
     button.addEventListener("click", function (e) { e.stopPropagation(); close(); });
     actions.appendChild(button);
     dialog.appendChild(p);
@@ -77,7 +116,11 @@
 
     var onKey = function (e) {
       if (!open) return;
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); return; }
+      if (swallowing && e.key === swallowing.key) return; // the key press that opened us (swallowKey)
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); swallowKey(e.key); return; }
+      if ((e.key === "Enter" || e.key === " ") && dialog.contains(e.target)) {
+        e.preventDefault(); e.stopPropagation(); close(); swallowKey(e.key); return;
+      }
       if (e.key === "Tab") { e.preventDefault(); e.stopPropagation(); button.focus(); return; }
       // Keys belong to the dialog while it is open (no app shortcuts behind it).
       if (!dialog.contains(e.target)) { e.stopPropagation(); }
@@ -94,7 +137,9 @@
     for (var c = document.body.firstElementChild; c; c = c.nextElementSibling) {
       if (!c.inert && c.tagName !== "SCRIPT" && c.tagName !== "STYLE") { c.inert = true; inerted.push(c); }
     }
-    open = { overlay: overlay, button: button, restore: restore, onKey: onKey, onFocus: onFocus, inerted: inerted };
+    open = { overlay: overlay, button: button, restore: restore, trigger: menuTrigger, onKey: onKey, onFocus: onFocus, inerted: inerted };
+    var openingKey = currentKeydown();
+    if (openingKey) swallowKey(openingKey);
     w.addEventListener("keydown", onKey, true);
     document.addEventListener("focusin", onFocus, true);
     document.body.appendChild(overlay);
