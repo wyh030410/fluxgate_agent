@@ -98,3 +98,14 @@ test("3D staging draft: under the account key only; pending claimed by its user,
   assert.equal(api.read(s)?.scene, "signed out", "the next sign-in gets the signed-out draft");
   assert.equal(api.write(s, { scene: "x".repeat(300 * 1024) }), false, "size limit kept");
 });
+
+// PR #33 review M1: the session composable loads the stored draft once the account is known and writes /
+// deletes nothing before that (a separate session window starts without an account).
+test("session draft: deferred load, no write or delete before it is loaded", () => {
+  const src = nuxt("CmDYLdTq.js");
+  assert.ok(src.includes('let __fgLd=!1;const __fgLoad=()=>{if(__fgLd||!n.accountId.value)return;__fgLd=!0;'), "load waits for the account, once");
+  assert.ok(src.includes("__fgLdW=ye(()=>n.accountId.value,__fgLoad,{immediate:!0,flush:\"sync\"})"), "loads as soon as the account is first known");
+  assert.ok(src.includes("ye(g,te=>{__fgLd&&el(e,te)},{deep:!0,flush:\"sync\"})"), "no write before the load");
+  assert.ok(src.includes("A&&__fgLd&&el(e,g)"), "no delete on close before the load");
+  assert.ok(!src.includes('if(!g.text&&!g.attachments.length){const te=TP(e,A);te&&(g.text=te.text,g.attachments=te.attachments)}const E=A?ye(g,te=>el(e,te)'), "the eager load is gone");
+});
