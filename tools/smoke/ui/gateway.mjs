@@ -44,6 +44,13 @@ export function startUiGateway({ port = 0, logFile = null, initialMode = {} } = 
     const bearerUser = userOf(auth);
     const entry = { id: ++n, t: Date.now(), method: req.method, path: p, auth: auth ? `${auth.slice(0, 8)}…` : null, user: bearerUser };
     if (p === "/api/v1/desktop/keys/ensure" || p === "/api/v1/desktop/token") entry.detail = body?.client_kind || body?.grant_type;
+    // Model requests: a next-prompt suggestion request carries "[SUGGESTION MODE" in its last user turn.
+    if (p === "/v1/messages") {
+      const msgs = Array.isArray(body?.messages) ? body.messages : [];
+      const last = [...msgs].reverse().find((m) => m.role === "user");
+      const text = !last ? "" : typeof last.content === "string" ? last.content : Array.isArray(last.content) ? last.content.filter((c) => c.type === "text").map((c) => c.text).join(" ") : "";
+      entry.kind = /\[SUGGESTION MODE/i.test(text) ? "suggest" : Array.isArray(body?.tools) && body.tools.length ? "main" : "aux";
+    }
     requests.push(entry);
     if (logFile) fs.appendFileSync(logFile, JSON.stringify(entry) + "\n");
 

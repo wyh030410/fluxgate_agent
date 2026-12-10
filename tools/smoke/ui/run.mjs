@@ -66,6 +66,10 @@ const env = {
 };
 if (scenario) env.FLUXGATE_UI_SCENARIO = scenario; else delete env.FLUXGATE_UI_SCENARIO;
 if (gateway) env.FLUXGATE_UI_GATEWAY = gateway.origin; else delete env.FLUXGATE_UI_GATEWAY;
+// --engine-verified: a source run has no packaged engine manifest to check, so the backend refuses to
+// start the bundled engine (ENGINE_INTEGRITY_FAILED runtime_unchecked). Like the backend repro scripts,
+// declare it verified for scenarios that run real turns (against the loopback mock only).
+if (args.includes("--engine-verified")) env.FLUXGATE_WORKBENCH_RUNTIME_STATE = "verified";
 const electron = path.join(repo, "node_modules/electron/dist/electron.exe");
 const child = spawn(electron, [appDir], { cwd: repo, env, stdio: ["ignore", "pipe", "pipe"] });
 const out = fs.createWriteStream(files.log);
