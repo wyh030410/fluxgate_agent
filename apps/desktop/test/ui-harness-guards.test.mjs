@@ -72,3 +72,14 @@ test("the harness never replaces the shared better-sqlite3 binary and intercepts
   assert.ok(main.includes('if (k === "Notification") return Notification;') && main.includes('if (k === "Tray") return Tray;'));
   assert.ok(main.includes("backend-preload.mjs") && fs.readFileSync(path.join(ui, "backend-preload.mjs"), "utf8").includes("sqlite-redirect.mjs"));
 });
+
+// PR #33 review L3: a run counts the backend as recorded only for a marker written by the backend itself.
+test("the backend recorder marker must come from the spawned backend utility process", () => {
+  const run = fs.readFileSync(path.join(ui, "run.mjs"), "utf8");
+  assert.ok(run.includes('e.process === "utility" && e.entry === "backend.mjs" && backendPids.has(e.pid)'));
+  assert.ok(run.includes("backend spawned pid="), "backend pid taken from the app's startup log");
+  const rec = fs.readFileSync(path.join(repo, "tools/smoke/outbound-recorder.mjs"), "utf8");
+  assert.ok(rec.includes('kind: "recorder-loaded", process: process.type || "node"'));
+  const smoke = fs.readFileSync(path.join(repo, "tools/smoke/backend.mjs"), "utf8");
+  assert.ok(smoke.includes('e.kind === "recorder-loaded" && e.pid === child.pid'), "smoke:backend tells no traffic from no recorder");
+});

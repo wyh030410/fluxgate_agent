@@ -36,6 +36,8 @@ test("the smoke outbound recorder captures fetch, http and tcp targets without s
     assert.ok(events.some((e) => e.kind === "http" && e.host === "localhost" && e.path === "/s/<id>/v1/messages"), "http recorded, opaque id masked");
     assert.ok(events.some((e) => e.kind === "tcp" && e.host === "192.0.2.1" && e.port === 443), "non-loopback tcp attempt recorded");
     assert.ok(!/SECRET/.test(text), "no query strings in the log");
+    // PR #33 review L3: the recorder says which process loaded it.
+    assert.ok(events.some((e) => e.kind === "recorder-loaded" && e.pid === child.pid && e.process === "node" && e.host === "127.0.0.1"), "loaded marker with process type and pid");
   } finally {
     server.close();
     fs.rmSync(dir, { recursive: true, force: true });

@@ -104,12 +104,13 @@ if (gateway) {
 const LOOPBACK = /^(127\.\d+\.\d+\.\d+|localhost|::1|\[::1\])$/i;
 const external = new Set();
 let outboundEvents = 0, backendRecorded = false;
+const loaded = [];
 try {
   for (const line of fs.readFileSync(files.outbound, "utf8").split("\n")) {
     if (!line.trim()) continue;
     outboundEvents++;
     const e = JSON.parse(line);
-    if (e.kind === "preload") backendRecorded = true;
+    if (e.kind === "recorder-loaded") loaded.push(e);
     if (!LOOPBACK.test(e.host)) external.add(`${e.kind} ${e.host}:${e.port}`);
   }
 } catch { /* no events */ }
@@ -143,5 +144,10 @@ if (result) {
 }
 console.log(`outbound: ${outboundEvents} node events, ${netUrls} Chromium URLs, ${netHosts} Chromium host entries; non-loopback: ${external.size ? [...external].join(", ") : "none"}`);
 console.log(`logs: ${work}`);
-if (!backendRecorded) console.log("FAIL backend outbound recorder was not loaded (tools/smoke/ui/backend-preload.mjs)");
+// The recorder must have been loaded by the backend itself: a utility process running backend.mjs whose
+// pid the desktop main process logged when it spawned the backend (PR #33 review L3).
+const backendPids = new Set();
+try { for (const m of fs.readFileSync(path.join(userData, "logs", "startup.log"), "utf8").matchAll(/backend spawned pid=(\d+)/g)) backendPids.add(Number(m[1])); } catch { /* no log */ }
+backendRecorded = loaded.some((e) => e.process === "utility" && e.entry === "backend.mjs" && backendPids.has(e.pid));
+if (!backendRecorded) console.log(`FAIL backend outbound recorder was not loaded by the backend (markers: ${JSON.stringify(loaded.map((e) => ({ process: e.process, entry: e.entry, pid: e.pid })))}, backend pids: ${[...backendPids].join(",") || "none"})`);
 process.exit(result?.ok && external.size === 0 && backendRecorded ? 0 : 1);
