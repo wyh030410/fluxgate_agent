@@ -79,8 +79,13 @@ const EDITS = [
   ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "auth-edits.json"), "utf8")),
   // 7. next-prompt suggestions (suggestion-edits.json): off unless the account turned them on; the
   //    toggle (Settings > 默认值与权限 > 输入建议) says each suggestion is an extra model request.
-  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "suggestion-edits.json"), "utf8"))
+  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "suggestion-edits.json"), "utf8")),
+  // 8. site (site-edits.json): the official site is https://fluxgate.tech; "Sign up" opens /sign-up.
+  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "site-edits.json"), "utf8"))
 ];
+// Domains that must never appear in the shipped SPA (fluxgate.com is not this project's site; the
+// desktop open-external allowlist rejects it, which left buttons dead in r3).
+const FORBIDDEN = ["fluxgate.com"];
 
 const problems = [];
 let changed = 0;
@@ -130,6 +135,16 @@ for (const [name, what, from, to, times = 1] of EDITS) {
   fs.writeFileSync(file, s);
   changed++;
 }
+
+(function scan(dir) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) { scan(full); continue; }
+    if (!/\.(js|mjs|html|css|json|txt|svg)$/i.test(e.name)) continue;
+    const s = fs.readFileSync(full, "utf8");
+    for (const d of FORBIDDEN) if (s.includes(d)) problems.push(`${path.relative(prebuilt, full).split(path.sep).join("/")}: contains the forbidden domain ${d}`);
+  }
+})(prebuilt);
 
 // Hash pins (patched-hashes.json): every file this tool writes or ships has its sha256 before
 // patching (the unpatched prebuilt at PIN_BASE; null for files this tool adds) and after patching.
