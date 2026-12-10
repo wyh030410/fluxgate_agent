@@ -119,25 +119,58 @@ test("withShouldRetry replaces any upstream value", () => {
   assert.deepEqual(mod.withShouldRetry(["Content-Type", "a", "X-Should-Retry", "true"], false), ["Content-Type", "a", "x-should-retry", "false"]);
 });
 
-// The key manager side: replaceRejectedKey drops only the rejected workbench key (no revoke call) and
-// issues a new one with the desktop session; it never revokes anything.
-test("replaceRejectedKey issues a fresh workbench key without revoking", async () => {
+// The key manager side: replaceRejectedKey drops the rejected workbench key, issues a new one with
+// the desktop session, and revokes the dropped key in the background (Security follow-up item 5).
+function keyManager(revokeImpl) {
   const calls = [];
   let n = 0;
   const grant = (k) => ({ key: k, keyId: `id-${k}`, userId: 7, expiresAt: new Date(Date.now() + 3600e3).toISOString(), issuedAt: new Date().toISOString(), renewAfter: null, models: [] });
   const client = {
     issue: async () => { calls.push("issue"); return { ok: true, value: grant(`wbk-${++n}`) }; },
-    revoke: async () => { calls.push("revoke"); return { ok: true }; },
+    revoke: async (bearer, keyId, reason) => { calls.push(`revoke:${bearer}:${keyId}:${reason}`); return revokeImpl(bearer); },
     renew: async () => { calls.push("renew"); return { ok: true, value: {} }; },
     fetchModels: async () => null
   };
   const session = { accessToken: async () => "desktop-access", account: async () => ({ id: 7, emailMasked: "u***" }) };
-  const m = new mod.FluxgateWorkbenchKeyManager({ client, session, installId: () => "inst", tickMs: 0 });
+  return { calls, m: new mod.FluxgateWorkbenchKeyManager({ client, session, installId: () => "inst", tickMs: 0 }) };
+}
+
+test("replaceRejectedKey issues a fresh workbench key and revokes the rejected one", async () => {
+  const { calls, m } = keyManager(async () => ({ ok: true }));
   const first = await m.getToken();
   assert.equal(first.token, "wbk-1");
   assert.equal(await m.replaceRejectedKey("wbk-1"), true);
+  assert.equal(await m.lastRevoke, true);
   assert.equal((await m.getToken()).token, "wbk-2");
   assert.equal(await m.replaceRejectedKey("wbk-1"), true, "a stale report reuses the already replaced key");
-  assert.deepEqual(calls, ["issue", "issue"], "no revoke, no extra issue");
+  assert.deepEqual(calls, ["issue", "revoke:wbk-1:id-wbk-1:invalid_grant", "issue"], "the rejected key is revoked once, with itself; no extra issue");
   m.dispose();
+});
+
+test("revoking the rejected key falls back to the access token; failures never block the replacement", async () => {
+  // the gateway refuses the rejected key for revocation too: retry with the desktop access token
+  let r = keyManager(async (bearer) => (bearer === "desktop-access" ? { ok: true } : { ok: false, error: { code: "AUTH_REQUIRED", status: 401 } }));
+  await r.m.getToken();
+  assert.equal(await r.m.replaceRejectedKey("wbk-1"), true);
+  assert.equal(await r.m.lastRevoke, true);
+  assert.deepEqual(r.calls.filter((c) => c.startsWith("revoke")), ["revoke:wbk-1:id-wbk-1:invalid_grant", "revoke:desktop-access:id-wbk-1:invalid_grant"]);
+  r.m.dispose();
+  // the revoke endpoint is down (throws / never answers): the new key is still ready at once, and the log has no key
+  const warnings = [];
+  const savedWarn = console.warn;
+  console.warn = (...a) => warnings.push(a.join(" "));
+  try {
+    let release;
+    r = keyManager((bearer) => (bearer === "wbk-1" ? new Promise((res) => { release = () => res({ ok: false }); }) : Promise.reject(new Error("network down"))));
+    await r.m.getToken();
+    assert.equal(await r.m.replaceRejectedKey("wbk-1"), true, "replacement does not wait for the revoke");
+    assert.equal((await r.m.getToken()).token, "wbk-2");
+    release();
+    assert.equal(await r.m.lastRevoke, false);
+    assert.ok(warnings.some((w) => /revoking the rejected workbench key failed/.test(w)));
+    assert.ok(!warnings.join(" | ").includes("wbk-") && !warnings.join(" | ").includes("desktop-access"), "no key or token in the log");
+    r.m.dispose();
+  } finally {
+    console.warn = savedWarn;
+  }
 });
