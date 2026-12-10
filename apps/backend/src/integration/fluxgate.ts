@@ -989,8 +989,12 @@ async function tryRestoreSession() {
 //   disabled while offline come back without waiting for the hourly catalog poll;
 // - auth failure (no token) drops in-memory auth state and disables platform rows; it retries only
 //   while the session is still stored (network error / 5xx; 401 and expiry clear it).
-// Backoff: RESTORE_RETRY_DELAYS_MS, then every RESTORE_RETRY_DELAYS_MS.at(-1) ms indefinitely, each
-// attempt logged. Retries stop on success, logout, login/handoff (epoch bump), or no session.
+// Backoff: RESTORE_RETRY_DELAYS_MS, then every RESTORE_RETRY_DELAYS_MS.at(-1) ms (60 s) indefinitely,
+// each delay shortened by up to RESTORE_RETRY_JITTER at random so many installations do not retry in
+// step; each attempt logged. Retries stop on success, logout, login/handoff (epoch bump), or no
+// session. QA f783566 F3: the schedule used to grow to 5 and 15 minutes, so a gateway that came back
+// was noticed up to ~5 min later; retryRestoreNow() also starts the pending retry at once when the
+// network comes back, the window gets focus or the user presses retry.
 function restoreStoredSession(attempt = 0) {
   if (_restoreInflight) return _restoreInflight;
   let p = restoreAttempt(attempt).finally(() => {
@@ -1000,6 +1004,7 @@ function restoreStoredSession(attempt = 0) {
 }
 async function restoreAttempt(attempt) {
   let epoch = _authEpoch, retryGen = _restoreRetryGen, superseded = () => epoch !== _authEpoch;
+  _lastRestoreStart = Date.now();
   logTaskProgress("FluxgateIntegration", "restore-start", attempt ? { attempt } : {});
   let outcome = "auth-failed", detail = {};
   try {
@@ -1044,10 +1049,12 @@ function hasStoredSession() {
   }
 }
 function restoreRetryDelayMs(attempt) {
-  return RESTORE_RETRY_DELAYS_MS[Math.min(attempt, RESTORE_RETRY_DELAYS_MS.length) - 1];
+  let base = RESTORE_RETRY_DELAYS_MS[Math.max(1, Math.min(attempt, RESTORE_RETRY_DELAYS_MS.length)) - 1];
+  return Math.max(0, Math.round(base * (1 - RESTORE_RETRY_JITTER * Math.min(1, Math.max(0, _restoreRandom())))));
 }
 function scheduleRestoreRetry(attempt) {
   cancelRestoreRetry();
+  _restoreRetryAttempt = attempt;
   let delayMs = restoreRetryDelayMs(attempt), epoch = _authEpoch, timer = setTimeout(() => {
     if (_restoreRetryTimer !== timer) return;
     if (_restoreRetryTimer = null, epoch !== _authEpoch || !hasStoredSession()) {
@@ -1062,9 +1069,31 @@ function scheduleRestoreRetry(attempt) {
 function cancelRestoreRetry() {
   _restoreRetryGen++, _restoreRetryTimer && (clearTimeout(_restoreRetryTimer), _restoreRetryTimer = null);
 }
+// Starts the pending restore retry now (network back, window focus, user retry). Only while a stored
+// session is waiting for a scheduled retry: concurrent calls share the attempt in flight, and attempts
+// start at least RESTORE_NOW_MIN_GAP_MS apart, so triggers cannot turn into a burst of gateway requests.
+// A failed attempt continues the backoff where it was (capped at 60 s).
+function retryRestoreNow(reason = "manual") {
+  if (_restoreInflight) return { started: !1, reason: "inflight" };
+  if (!_restoreRetryTimer || getFluxgateStatus().logged_in) return { started: !1, reason: "not-restoring" };
+  if (Date.now() - _lastRestoreStart < RESTORE_NOW_MIN_GAP_MS) return { started: !1, reason: "too-soon" };
+  if (!hasStoredSession()) return { started: !1, reason: "not-restoring" };
+  let attempt = _restoreRetryAttempt || 1;
+  cancelRestoreRetry();
+  logTaskProgress("FluxgateIntegration", "restore-retry-now", { attempt, reason: String(reason).slice(0, 24) });
+  restoreStoredSession(attempt).catch((e10) => logTaskWarn("FluxgateIntegration", "restore-retry-error", { attempt, error: describeError(e10) }));
+  return { started: !0, reason: "started" };
+}
 // Test hook: shorten the backoff schedule.
 function setRestoreRetryDelays(delays) {
   RESTORE_RETRY_DELAYS_MS = delays.length ? [...delays] : RESTORE_RETRY_DELAYS_MS;
+}
+// Test hooks: the jitter source and the minimum gap between attempt starts.
+function setRestoreRetryRandom(fn) {
+  _restoreRandom = typeof fn == "function" ? fn : Math.random;
+}
+function setRestoreNowMinGap(ms) {
+  RESTORE_NOW_MIN_GAP_MS = Number.isFinite(ms) && ms >= 0 ? ms : 3e3;
 }
 function isRestoreRetryPending() {
   return !!_restoreRetryTimer;
@@ -1077,7 +1106,7 @@ function isRestoreInflight() {
   return !!_restoreInflight;
 }
 let _sessionOwnerCache = void 0;
-let RESTORE_RETRY_DELAYS_MS = [5e3, 15e3, 6e4, 3e5, 9e5], _restoreRetryTimer = null, _restoreRetryGen = 0, _restoreInflight = null, _authEpoch = 0, _lastRevoke = Promise.resolve(!1), LOGIN_SUPERSEDED_ERROR = "\u767B\u5F55\u5DF2\u88AB\u53D6\u6D88\uFF08\u8D26\u53F7\u72B6\u6001\u5DF2\u53D8\u5316\uFF09";
+let RESTORE_RETRY_DELAYS_MS = [5e3, 15e3, 3e4, 6e4], RESTORE_RETRY_JITTER = 0.2, RESTORE_NOW_MIN_GAP_MS = 3e3, _restoreRandom = Math.random, _restoreRetryAttempt = 0, _lastRestoreStart = 0, _restoreRetryTimer = null, _restoreRetryGen = 0, _restoreInflight = null, _authEpoch = 0, _lastRevoke = Promise.resolve(!1), LOGIN_SUPERSEDED_ERROR = "\u767B\u5F55\u5DF2\u88AB\u53D6\u6D88\uFF08\u8D26\u53F7\u72B6\u6001\u5DF2\u53D8\u5316\uFF09";
 let DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, CLIENT_ID, CALLBACK_PATH, LOGIN_TIMEOUT_MS, CATALOG_REFRESH_INTERVAL_MS, KEY_SUPERSEDED_OWNERS, KEY_SESSION, KEY_CLIENT_KEYS, KEY_STUDIO_KEY, KEY_SUPPORT_CACHE, VALID_TEXT_CLIENT_KINDS, SUPPORTED_CLIENT_KINDS, _clientKeysMem, _accessToken, _account, _refreshPromise, _catalogVersion, _catalogRefreshTimer, _platformTextEnabled, _platformTextRequiresPaid, _purchaseUrl, _keyIssues, _keyEnsureInflight, _catalogSyncInflight, _recoverKeyInflight, _overviewCache, OVERVIEW_CACHE_TTL_MS, _supportCache, SUPPORT_CACHE_TTL_MS, pendingLogins, _loginReadyListeners;
 
 
@@ -1102,4 +1131,4 @@ let DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, CLIENT_ID, CALLBACK_PATH, LOGIN_TIMEO
     pendingLogins = /* @__PURE__ */ new Map();
     _loginReadyListeners = /* @__PURE__ */ new Set();
 
-export { RESTORE_RETRY_DELAYS_MS, clearSupersededOwner, noteSupersededOwner, peekSupersededOwners, recordSessionOwner, storedSessionOwner, bumpAuthEpoch, cancelRestoreRetry, currentAuthEpoch, isRestoreInflight, isRestoreRetryPending, lastRevoke, refreshAccessTokenShared, simulateRestartForTest, restoreStoredSession, scheduleRestoreRetry, setRestoreRetryDelays, CALLBACK_PATH, CATALOG_REFRESH_INTERVAL_MS, CLIENT_ID, DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, KEY_CLIENT_KEYS, KEY_SESSION, KEY_STUDIO_KEY, KEY_SUPPORT_CACHE, LOGIN_TIMEOUT_MS, OVERVIEW_CACHE_TTL_MS, SUPPORTED_CLIENT_KINDS, SUPPORT_CACHE_TTL_MS, VALID_TEXT_CLIENT_KINDS, _accessToken, _account, _catalogRefreshTimer, _catalogSyncInflight, _catalogVersion, _clientKeysMem, _keyEnsureInflight, _keyIssues, _loginReadyListeners, _overviewCache, _platformTextEnabled, _platformTextRequiresPaid, _purchaseUrl, _recoverKeyInflight, _refreshPromise, _supportCache, buildCodeChallenge, cancelPendingLogins, clearSession, computeRequiredClientKinds, decryptValue, deleteSetting, desktopBillingFallback, desktopInstallIdHash, disablePlatformConfigs, disableRemovedKindPlatformRows, encryptValue, ensureClientKey, ensureClientKeyInternal, escapeCallbackHtml, exchangeCode, fetchCatalog, fetchDesktopAuthed, fetchDesktopSubscriptions, fetchDesktopUsageLogs, fetchDesktopUsageModels, fetchDesktopUsageSummary, fetchDesktopUsageTrend, fetchMe, fetchOverview, fetchSupport, gatewayFetch, getAccessToken, getGatewayBase, getSecretKey, getStudioKey, getFluxgateStatus, isLocalGatewayAllowed, isClaudeCatalogEntry, isLoggedIn, isPlatformTextEnabled, isSupportedClientKind, loadClientKeys, loadSession, logout, markPlatformTextDisabledByGateway, normalizeSupportContacts, notifyFluxgateLoginReady, onFluxgateLoginReady, parsePriceNumber, parseRetryAfterMs, pendingLogins, pollLogin, probeGatewayReachable, readSetting, redactToken, redeemHandoffCode, reensurePlatformKeyOn401, refreshAccessToken, refreshCatalogAndSync, renderLoginCallbackHtml, resolveLoginCallbackOutcome, saveClientKeys, saveSession, startCatalogRefresh, startLogin, syncPlatformConfigs, triggerCatalogRefreshOnModelDenied, tryRestoreSession, writeSetting };
+export { RESTORE_RETRY_DELAYS_MS, restoreRetryDelayMs, retryRestoreNow, setRestoreRetryRandom, setRestoreNowMinGap, clearSupersededOwner, noteSupersededOwner, peekSupersededOwners, recordSessionOwner, storedSessionOwner, bumpAuthEpoch, cancelRestoreRetry, currentAuthEpoch, isRestoreInflight, isRestoreRetryPending, lastRevoke, refreshAccessTokenShared, simulateRestartForTest, restoreStoredSession, scheduleRestoreRetry, setRestoreRetryDelays, CALLBACK_PATH, CATALOG_REFRESH_INTERVAL_MS, CLIENT_ID, DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, KEY_CLIENT_KEYS, KEY_SESSION, KEY_STUDIO_KEY, KEY_SUPPORT_CACHE, LOGIN_TIMEOUT_MS, OVERVIEW_CACHE_TTL_MS, SUPPORTED_CLIENT_KINDS, SUPPORT_CACHE_TTL_MS, VALID_TEXT_CLIENT_KINDS, _accessToken, _account, _catalogRefreshTimer, _catalogSyncInflight, _catalogVersion, _clientKeysMem, _keyEnsureInflight, _keyIssues, _loginReadyListeners, _overviewCache, _platformTextEnabled, _platformTextRequiresPaid, _purchaseUrl, _recoverKeyInflight, _refreshPromise, _supportCache, buildCodeChallenge, cancelPendingLogins, clearSession, computeRequiredClientKinds, decryptValue, deleteSetting, desktopBillingFallback, desktopInstallIdHash, disablePlatformConfigs, disableRemovedKindPlatformRows, encryptValue, ensureClientKey, ensureClientKeyInternal, escapeCallbackHtml, exchangeCode, fetchCatalog, fetchDesktopAuthed, fetchDesktopSubscriptions, fetchDesktopUsageLogs, fetchDesktopUsageModels, fetchDesktopUsageSummary, fetchDesktopUsageTrend, fetchMe, fetchOverview, fetchSupport, gatewayFetch, getAccessToken, getGatewayBase, getSecretKey, getStudioKey, getFluxgateStatus, isLocalGatewayAllowed, isClaudeCatalogEntry, isLoggedIn, isPlatformTextEnabled, isSupportedClientKind, loadClientKeys, loadSession, logout, markPlatformTextDisabledByGateway, normalizeSupportContacts, notifyFluxgateLoginReady, onFluxgateLoginReady, parsePriceNumber, parseRetryAfterMs, pendingLogins, pollLogin, probeGatewayReachable, readSetting, redactToken, redeemHandoffCode, reensurePlatformKeyOn401, refreshAccessToken, refreshCatalogAndSync, renderLoginCallbackHtml, resolveLoginCallbackOutcome, saveClientKeys, saveSession, startCatalogRefresh, startLogin, syncPlatformConfigs, triggerCatalogRefreshOnModelDenied, tryRestoreSession, writeSetting };

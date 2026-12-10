@@ -87,7 +87,10 @@ const EDITS = [
   // 10. login recovery (login-recovery-edits.json, QA r3 D8): while the backend restores a stored
   //    session (integration/status restoring:true) the status is re-polled and the startup splash is
   //    held for up to 15 s instead of showing Sign up / Log in; once restored the app enters home.
-  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "login-recovery-edits.json"), "utf8"))
+  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "login-recovery-edits.json"), "utf8")),
+  // 11. QA 0.6.4 phase-1 defects (qa064-edits.json): D-1 no new director / drama / media project from
+  //    历史作品 (filter "+", new menu, create dialogs), and the other D-n fixes listed in that file.
+  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "qa064-edits.json"), "utf8"))
 ];
 // Domains that must never appear in the shipped SPA (fluxgate.com is not this project's site; the
 // desktop open-external allowlist rejects it, which left buttons dead in r3).

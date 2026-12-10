@@ -1,0 +1,231 @@
+// Electron entry for hidden UI acceptance runs (tools/smoke/ui/run.mjs starts it; never use it to ship).
+// It loads the real desktop main process (apps/desktop/dist/main.js) with three changes:
+//   - every BrowserWindow is created hidden and can never be shown, focused or maximized, so nothing
+//     appears on the desktop of whoever runs it;
+//   - shell.openExternal only records the URL (FLUXGATE_UI_OPEN_EXTERNAL=fail makes it reject, to
+//     test the "browser did not open" path); no browser is ever started;
+//   - native dialogs (dialog.showOpenDialog / showSaveDialog / showMessageBox / showErrorBox) are never
+//     shown: answered as cancelled and recorded;
+//   - outbound connections are recorded: the main process and the backend utility process through
+//     tools/smoke/outbound-recorder.mjs, renderers through Chromium's net log.
+// After the main window has loaded the app, the scenario module (FLUXGATE_UI_SCENARIO) runs in this
+// process with a small driver (ui) that sends real input events (sendInputEvent: keyDown, char,
+// keyUp, mouseDown, mouseUp) to the hidden window. Results go to FLUXGATE_UI_RESULT as JSON.
+"use strict";
+const Module = require("node:module");
+const fs = require("node:fs");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+
+const repo = path.resolve(__dirname, "../../..");
+const resultFile = process.env.FLUXGATE_UI_RESULT;
+const scenarioFile = process.env.FLUXGATE_UI_SCENARIO;
+const opened = [];
+const dialogs = [];
+const openFails = process.env.FLUXGATE_UI_OPEN_EXTERNAL === "fail";
+const recorder = pathToFileURL(path.join(repo, "tools/smoke/outbound-recorder.mjs")).href;
+
+const load = Module._load;
+let wrapped = null;
+Module._load = function (request, ...rest) {
+  const mod = load.call(this, request, ...rest);
+  if (request !== "electron" || !mod || !mod.BrowserWindow) return mod;
+  if (wrapped) return wrapped;
+  // Named BrowserWindow: Electron's getAllWindows() keeps only windows whose constructor has that name.
+  const HiddenWindow = class BrowserWindow extends mod.BrowserWindow {
+    constructor(opts = {}) {
+      super({ ...opts, show: false, paintWhenInitiallyHidden: true, webPreferences: { ...(opts.webPreferences || {}), backgroundThrottling: false } });
+      // A hidden window produces no frames, so CSS animations / transitions never end and closing
+      // dialogs stay in the DOM (animationend never fires). Animations are not under test: zero them.
+      this.webContents.on("did-finish-load", () => {
+        if (process.env.FLUXGATE_UI_NO_ANIM !== "0") this.webContents.insertCSS("*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;transition-delay:0s!important}").catch(() => {});
+      });
+    }
+    show() {}
+    showInactive() {}
+    focus() {}
+    maximize() {}
+    moveTop() {}
+    flashFrame() {}
+    setAlwaysOnTop() {}
+  };
+  const shell = new Proxy(mod.shell, {
+    get(t, k) {
+      if (k === "openExternal") return async (url) => { opened.push(String(url)); if (openFails) throw new Error("ui harness: openExternal set to fail"); };
+      const v = t[k];
+      return typeof v === "function" ? v.bind(t) : v;
+    }
+  });
+  const utilityProcess = new Proxy(mod.utilityProcess, {
+    get(t, k) {
+      if (k === "fork") return (file, args, opts = {}) => t.fork(file, args, { ...opts, execArgv: [...(opts.execArgv || []), "--import", recorder] });
+      const v = t[k];
+      return typeof v === "function" ? v.bind(t) : v;
+    }
+  });
+  // Native dialogs (folder / file pickers, message boxes) would appear on the desktop: never shown,
+  // answered as cancelled, and recorded.
+  const stub = (fn) => Object.assign(fn, { __fluxgateDialogStub: true });
+  const stubs = {
+    showOpenDialog: stub(async () => { dialogs.push("showOpenDialog"); return { canceled: true, filePaths: [] }; }),
+    showSaveDialog: stub(async () => { dialogs.push("showSaveDialog"); return { canceled: true, filePath: undefined }; }),
+    showOpenDialogSync: stub(() => { dialogs.push("showOpenDialogSync"); return undefined; }),
+    showSaveDialogSync: stub(() => { dialogs.push("showSaveDialogSync"); return undefined; }),
+    showMessageBox: stub(async () => { dialogs.push("showMessageBox"); return { response: 0, checkboxChecked: false }; }),
+    showMessageBoxSync: stub(() => { dialogs.push("showMessageBoxSync"); return 0; }),
+    showErrorBox: stub(() => { dialogs.push("showErrorBox"); }),
+    showCertificateTrustDialog: stub(async () => { dialogs.push("showCertificateTrustDialog"); })
+  };
+  const dialog = new Proxy(mod.dialog, {
+    get(t, k) {
+      if (Object.prototype.hasOwnProperty.call(stubs, k)) return stubs[k];
+      const v = t[k];
+      return typeof v === "function" ? v.bind(t) : v;
+    }
+  });
+  wrapped = new Proxy(mod, {
+    get(t, k) {
+      if (k === "dialog") return dialog;
+      if (k === "BrowserWindow") return HiddenWindow;
+      if (k === "shell") return shell;
+      if (k === "utilityProcess") return utilityProcess;
+      return t[k];
+    }
+  });
+  return wrapped;
+};
+
+const electron = require("electron");
+const { app } = electron;
+// Refuse to start unless every native dialog entry point is intercepted (nothing may appear on the
+// desktop of whoever runs this). Checked before the app's main process is loaded.
+const DIALOG_ENTRY_POINTS = ["showOpenDialog", "showSaveDialog", "showOpenDialogSync", "showSaveDialogSync", "showMessageBox", "showMessageBoxSync", "showErrorBox", "showCertificateTrustDialog"];
+const unguarded = DIALOG_ENTRY_POINTS.filter((k) => require("electron").dialog?.[k]?.__fluxgateDialogStub !== true);
+if (unguarded.length) {
+  process.stderr.write(`ui harness: native dialogs not intercepted (${unguarded.join(", ")}): refusing to start
+`);
+  if (resultFile) fs.writeFileSync(resultFile, JSON.stringify({ ok: false, checks: [], error: `dialog interception missing: ${unguarded.join(", ")}` }));
+  process.exit(3);
+}
+// Chromium would fetch spell-check dictionaries from Google for new sessions; keep the run on loopback.
+app.on("session-created", (ses) => { try { ses.setSpellCheckerEnabled(false); ses.setSpellCheckerDictionaryDownloadURL("http://127.0.0.1:9/"); } catch {} });
+if (process.env.FLUXGATE_UI_NETLOG) {
+  app.commandLine.appendSwitch("log-net-log", process.env.FLUXGATE_UI_NETLOG);
+  app.commandLine.appendSwitch("net-log-capture-mode", "Default");
+}
+// Chromium's own network activity stays off in harness runs, so "loopback only" covers the network
+// layer too (run.mjs checks the net log): no background networking or component updates, no proxy
+// auto-discovery (wpad), no DNS prefetch, and no spell-check dictionary download (see session-created).
+for (const sw of ["disable-background-networking", "disable-component-update", "no-proxy-server", "dns-prefetch-disable", "disable-domain-reliability", "no-pings", "disable-sync"]) app.commandLine.appendSwitch(sw);
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function driver() {
+  const BW = electron.BrowserWindow;
+  const ui = {
+    opened,
+    dialogs,
+    sleep,
+    windows: () => BW.getAllWindows(),
+    // The app window: the one showing the backend origin.
+    // The app window: served by the backend on loopback, and not a page of the (mock) site.
+    win() {
+      const site = (process.env.FLUXGATE_SITE_ORIGIN || "").replace(/\/+$/, "");
+      // The main window is created first; the sign-in window (site pages, then the loopback /callback)
+      // later, so the lowest id among the candidates is the app.
+      return BW.getAllWindows().filter((w) => {
+        if (w.isDestroyed()) return false;
+        const url = w.webContents.getURL();
+        return /^http:\/\/127\.0\.0\.1:\d+\//.test(url) && !(site && url.startsWith(site + "/")) && !/^http:\/\/127\.0\.0\.1:\d+\/callback/.test(url);
+      }).sort((a, b) => a.id - b.id)[0] || null;
+    },
+    async js(code, w = ui.win(), timeout = 20000) {
+      if (!w) throw new Error("no app window");
+      let timer;
+      try {
+        return await Promise.race([
+          w.webContents.executeJavaScript(code, true),
+          new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`executeJavaScript timed out: ${code.slice(0, 80)}`)), timeout); })
+        ]);
+      } finally { clearTimeout(timer); }
+    },
+    async waitFor(code, { timeout = 20000, every = 100, w } = {}) {
+      const end = Date.now() + timeout;
+      let last;
+      while (Date.now() < end) {
+        try { last = await ui.js(`(async () => (${code}))()`, w || ui.win()); if (last) return last; } catch (e) { last = String(e); }
+        await sleep(every);
+      }
+      throw new Error(`timeout waiting for ${code} (last: ${JSON.stringify(last)})`);
+    },
+    focus(w = ui.win()) { w.webContents.focus(); },
+    // One physical key press as Windows delivers it: keyDown, char (Enter, Space, printable), keyUp.
+    async press(keyCode, { w = ui.win(), modifiers = [], gap = 15 } = {}) {
+      const wc = w.webContents;
+      wc.sendInputEvent({ type: "keyDown", keyCode, modifiers });
+      await sleep(gap);
+      const ch = keyCode === "Enter" || keyCode === "Return" ? "\r" : keyCode === "Space" ? " " : keyCode.length === 1 ? keyCode : null;
+      if (ch) { wc.sendInputEvent({ type: "char", keyCode: ch, modifiers }); await sleep(gap); }
+      wc.sendInputEvent({ type: "keyUp", keyCode, modifiers });
+      await sleep(gap * 4);
+    },
+    // Text typed as Windows delivers it to a focused field: one char event per character.
+    async type(text, { w = ui.win(), gap = 8 } = {}) {
+      for (const ch of text) { w.webContents.sendInputEvent({ type: "char", keyCode: ch }); await sleep(gap); }
+      await sleep(80);
+    },
+    async rect(selector, w = ui.win()) {
+      return ui.js(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, visible: !!(r.width && r.height) && getComputedStyle(el).visibility !== "hidden" }; })()`, w);
+    },
+    async clickAt(x, y, { w = ui.win() } = {}) {
+      const wc = w.webContents;
+      x = Math.round(x); y = Math.round(y);
+      wc.sendInputEvent({ type: "mouseMove", x, y });
+      wc.sendInputEvent({ type: "mouseDown", x, y, button: "left", clickCount: 1 });
+      await sleep(30);
+      wc.sendInputEvent({ type: "mouseUp", x, y, button: "left", clickCount: 1 });
+      await sleep(120);
+    },
+    async click(selector, opts = {}) {
+      let r = await ui.rect(selector, opts.w);
+      const end = Date.now() + (opts.timeout ?? 8000);
+      while ((!r || !r.visible) && Date.now() < end) { await sleep(150); r = await ui.rect(selector, opts.w); }
+      if (!r || !r.visible) throw new Error(`not clickable: ${selector}`);
+      await sleep(opts.settle ?? 150); // let an entrance animation finish moving it
+      r = await ui.rect(selector, opts.w);
+      await ui.clickAt(r.x + r.w / 2, r.y + r.h / 2, opts);
+    },
+    async api(pathname, init = {}) {
+      return ui.js(`(async () => { const r = await fetch(${JSON.stringify(pathname)}, { ...${JSON.stringify(init)}, headers: { "Content-Type": "application/json", "X-Studio-Token": window.studioDesktop?.apiToken || "", ...(${JSON.stringify(init.headers || {})}) } }); let body = null; try { body = await r.json(); } catch {} return { status: r.status, body }; })()`);
+    },
+    async screenshot(file, w = ui.win()) {
+      const img = await w.webContents.capturePage();
+      fs.writeFileSync(file, img.toPNG());
+    }
+  };
+  return ui;
+}
+
+async function runScenario() {
+  const ui = driver();
+  const result = { ok: false, checks: [], opened, dialogs };
+  ui.check = (name, pass, detail) => { result.checks.push({ name, pass: !!pass, ...(detail === undefined ? {} : { detail }) }); };
+  try {
+    const end = Date.now() + 60000;
+    while (!ui.win() && Date.now() < end) await sleep(200);
+    if (!ui.win()) throw new Error(`app window did not load (windows: ${JSON.stringify(ui.windows().map((w) => w.webContents.getURL()))})`);
+    await ui.waitFor(`document.readyState === "complete" && !!document.getElementById("__nuxt")`);
+    await require(scenarioFile)(ui);
+    result.ok = result.checks.length > 0 && result.checks.every((c) => c.pass);
+  } catch (e) {
+    result.error = String(e && e.stack || e);
+  }
+  if (resultFile) fs.writeFileSync(resultFile, JSON.stringify(result, null, 1));
+  app.exit(result.ok ? 0 : 1);
+}
+
+(async () => {
+  await import(recorder);
+  require(path.join(repo, "apps/desktop/dist/main.js"));
+  if (scenarioFile) app.whenReady().then(() => setTimeout(runScenario, 500));
+})();

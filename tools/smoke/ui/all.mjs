@@ -1,0 +1,71 @@
+#!/usr/bin/env node
+// Runs every hidden UI scenario of the QA 0.6.4 / f783566 fixes with fresh synthetic profiles under
+// <work> (keep it off the system drive). Loopback only: run.mjs fails a run on any non-loopback target.
+// Usage: node tools/smoke/ui/all.mjs --work <dir> --electron-sqlite <electron better_sqlite3.node> [--only <name,...>]
+// Build first: FLUXGATE_UPDATE_CHANNEL=disabled npm run build
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+
+const repo = path.resolve(import.meta.dirname, "../..", "..");
+const args = process.argv.slice(2);
+const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
+const work = path.resolve(opt("--work") || "");
+const sqlite = opt("--electron-sqlite");
+if (!opt("--work") || !sqlite) { console.error("--work <dir> and --electron-sqlite <file> are required"); process.exit(2); }
+const only = opt("--only")?.split(",") ?? null;
+const run = (name, scenario, { phase, extra = [], profile = name, fresh = true } = {}) => {
+  const userData = path.join(work, "profiles", profile);
+  if (fresh) fs.rmSync(userData, { recursive: true, force: true });
+  const r = spawnSync(process.execPath, [path.join(repo, "tools/smoke/ui/run.mjs"), ...extra, "--user-data", userData, "--electron-sqlite", sqlite, "--timeout", "500", ...(scenario ? ["--scenario", path.join(repo, "tools/smoke/ui/scenarios", scenario)] : [])], { cwd: repo, encoding: "utf8", env: { ...process.env, ...(phase ? { FLUXGATE_UI_PHASE: phase } : {}) } });
+  const out = `${r.stdout}${r.stderr}`;
+  const fails = out.split("\n").filter((l) => /^FAIL|scenario error|non-loopback: (?!none)/.test(l));
+  return { name, ok: r.status === 0, fails, out };
+};
+const G = ["--gateway"], E = ["--gateway", "--engine-verified"];
+const plan = [
+  ["d1", () => {
+    const a = run("d1-create", null, { profile: "d1", extra: ["--timeout", "40"] });
+    const seed = spawnSync(process.execPath, [path.join(repo, "tools/smoke/ui/seed-history.mjs"), "--user-data", path.join(work, "profiles", "d1")], { encoding: "utf8" });
+    if (seed.status !== 0) return { name: "d1", ok: false, fails: [seed.stderr], out: seed.stdout };
+    return run("d1", "d1-history-no-create.cjs", { fresh: false });
+  }],
+  ["d2-d3", () => run("d2-d3", "d2-d3-contact-developer.cjs", { extra: G })],
+  ["d4", () => run("d4", "d4-inapp-login-errors.cjs", { extra: G })],
+  ["d5", () => run("d5", "d5-relogin-card.cjs", { extra: E })],
+  ["d6", () => run("d6", "d6-signed-out-send.cjs", { extra: E })],
+  ["d7", () => run("d7", "d7-suggestions-toggle.cjs", { extra: G })],
+  ["d8-d9", () => run("d8-d9", "d8-d9-suggestions.cjs", { extra: E })],
+  ["d11-ok", () => run("d11-ok", "d11-open-site.cjs", { phase: "ok", extra: G })],
+  ["d11-fail", () => run("d11-fail", "d11-open-site.cjs", { phase: "fail", extra: [...G, "--open-external", "fail"] })],
+  ["d12", () => run("d12", "d12-about-update.cjs", { extra: G })],
+  ["f1-switch", () => run("f1-switch", "f1-composer-draft-accounts.cjs", { phase: "switch", extra: G })],
+  ["f1-adopt", () => run("f1-adopt", "f1-composer-draft-accounts.cjs", { phase: "adopt", extra: G })],
+  ["f1-offline", () => {
+    const P = ["--gateway", "--gateway-port", "47991"];
+    for (const [phase, extra, fresh] of [["offline-1", P, true], ["offline-2", [...P, "--gateway-mode", "api=502"], false], ["offline-3", [...P, "--gateway-mode", "api=502"], false]]) {
+      const r = run("f1-offline", "f1-composer-draft-accounts.cjs", { phase, extra, fresh });
+      if (!r.ok) return { ...r, name: `f1-${phase}` };
+    }
+    return { name: "f1-offline", ok: true, fails: [], out: "" };
+  }],
+  ["f3", () => {
+    const P = ["--gateway", "--gateway-port", "47992"];
+    const a = run("f3", "f3-restore-retry.cjs", { phase: "setup", extra: P });
+    if (!a.ok) return a;
+    return run("f3", "f3-restore-retry.cjs", { phase: "outage", extra: [...P, "--gateway-mode", "api=502"], fresh: false });
+  }],
+  ["f4", () => run("f4", "f4-upstream-401.cjs", { extra: E })],
+  ["o1", () => run("o1", "o1-auth-required-cleared.cjs", { extra: E })]
+];
+fs.mkdirSync(work, { recursive: true });
+let bad = 0;
+for (const [name, fn] of plan) {
+  if (only && !only.includes(name)) continue;
+  const t0 = Date.now();
+  const r = fn();
+  if (!r.ok) bad++;
+  console.log(`${r.ok ? "PASS" : "FAIL"} ${name} (${Math.round((Date.now() - t0) / 1000)} s)${r.fails.length ? `\n  ${r.fails.join("\n  ")}` : ""}`);
+}
+console.log(bad ? `${bad} scenario(s) failed; logs under ${work}/profiles/*-run` : `all scenarios passed; logs under ${work}/profiles/*-run`);
+process.exit(bad ? 1 : 0);

@@ -57,7 +57,8 @@ export function mediaCreationDisabledResponse(c: Context) {
 }
 
 // Endpoints (relative to /api/v1) that create or re-dispatch image/video generation.
-// Reading, opening, exporting, deleting, favoriting and importing existing media stay open.
+// Reading, opening, exporting, deleting, favoriting and importing existing media stay open, and so
+// does work inside an existing project (episodes, text, storyboards); only new projects are refused.
 const RETIRED_ROUTES: ReadonlyArray<readonly [method: string, pattern: RegExp]> = [
   ["POST", /^\/tasks$/], // new image/video task (storyboard frames, batch video, ...)
   ["POST", /^\/tasks\/[^/]+\/recover$/], // re-poll an interrupted video task
@@ -65,6 +66,7 @@ const RETIRED_ROUTES: ReadonlyArray<readonly [method: string, pattern: RegExp]> 
   ["POST", /^\/quick\/sessions\/[^/]+\/workflow-run$/], // e-commerce / outfit image sets
   ["POST", /^\/quick\/messages\/[^/]+\/workflow-rerun$/],
   ["POST", /^\/director\/projects$/], // new director (video canvas) project
+  ["POST", /^\/dramas$/], // new short-drama project (QA 0.6.4 D-1: only past dramas stay viewable)
   ["POST", /^\/director\/shots\/[^/]+\/generate$/], // director image/video takes
   ["POST", /^\/covers\/episodes\/[^/]+\/generate$/], // AI cover art
   ["POST", /^\/characters\/[^/]+\/generate-image$/],

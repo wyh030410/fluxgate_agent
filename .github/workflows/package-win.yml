@@ -35,7 +35,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Releases declare the update channel at build time (docs/UPDATES.md); 0.6.4 ships without one.
+      # Releases declare the update channel at build time (docs/UPDATES.md); 0.6.5 ships without one.
       - run: npm run build
         env:
           FLUXGATE_UPDATE_CHANNEL: disabled

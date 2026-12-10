@@ -1,0 +1,131 @@
+#!/usr/bin/env node
+// Hidden UI acceptance run: starts the desktop app through tools/smoke/ui/hidden-main.cjs (every
+// window hidden, openExternal intercepted) against a loopback site, runs one scenario, then checks
+// that nothing connected anywhere but loopback.
+//
+// Usage: node tools/smoke/ui/run.mjs --scenario <file.cjs> --user-data <dir> --electron-sqlite <node>
+//        [--open-external fail] [--timeout 180] [--work <dir for logs, default: next to user data>]
+//        [--gateway]  start tools/smoke/ui/gateway.mjs on loopback and use it as FLUXGATE_SITE_ORIGIN;
+//                     scenarios reach its control endpoints through FLUXGATE_UI_GATEWAY
+// FLUXGATE_SITE_ORIGIN must be a loopback address (tools/smoke/site-guard.mjs); unset means an
+// unreachable loopback port. The user-data directory is kept (reuse it to run against a prepared
+// synthetic profile). Exit code 0 only if every scenario check passed and no non-loopback target
+// was contacted.
+import { spawn, execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { loopbackSiteOrigin } from "../site-guard.mjs";
+import { startUiGateway } from "./gateway.mjs";
+
+const repo = path.resolve(import.meta.dirname, "../../..");
+const args = process.argv.slice(2);
+const opt = (name, def) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : def; };
+const scenario = opt("--scenario") && path.resolve(opt("--scenario"));
+const userData = opt("--user-data") && path.resolve(opt("--user-data"));
+if (!userData) { console.error("--user-data <dir> is required"); process.exit(2); }
+const work = path.resolve(opt("--work", `${userData}-run`));
+const timeoutSec = Number(opt("--timeout", "180"));
+const sqlite = opt("--electron-sqlite");
+// --gateway-port keeps the same site origin across launches of one profile; --gateway-mode "k=v&k=v"
+// sets the mock's starting mode (e.g. api=502 for a gateway outage at start-up).
+const gateway = args.includes("--gateway") ? await startUiGateway({ port: Number(opt("--gateway-port", "0")), initialMode: Object.fromEntries(new URLSearchParams(opt("--gateway-mode", ""))) }) : null;
+const site = loopbackSiteOrigin(gateway ? { FLUXGATE_SITE_ORIGIN: gateway.origin } : process.env);
+fs.mkdirSync(userData, { recursive: true });
+fs.mkdirSync(work, { recursive: true });
+const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+const files = {
+  outbound: path.join(work, `outbound-${stamp}.jsonl`),
+  netlog: path.join(work, `netlog-${stamp}.json`),
+  result: path.join(work, `result-${stamp}.json`),
+  log: path.join(work, `electron-${stamp}.log`)
+};
+
+// A throwaway Electron app directory whose package.json names the real desktop app/version.
+const desktopPkg = JSON.parse(fs.readFileSync(path.join(repo, "apps/desktop/package.json"), "utf8"));
+const appDir = path.join(work, "app");
+fs.mkdirSync(appDir, { recursive: true });
+fs.writeFileSync(path.join(appDir, "package.json"), JSON.stringify({ name: "fluxgate-agent-desktop", productName: desktopPkg.build?.productName || "Fluxgate Agent", version: desktopPkg.version, main: "index.cjs" }, null, 1));
+fs.writeFileSync(path.join(appDir, "index.cjs"), `require(${JSON.stringify(path.join(repo, "tools/smoke/ui/hidden-main.cjs"))});\n`);
+
+const nativeFile = path.join(repo, "node_modules/better-sqlite3/build/Release/better_sqlite3.node");
+const backup = `${nativeFile}.node-abi`;
+if (sqlite) { fs.copyFileSync(nativeFile, backup); fs.copyFileSync(path.resolve(sqlite), nativeFile); }
+const tmp = path.join(work, "tmp");
+fs.mkdirSync(tmp, { recursive: true });
+const env = {
+  ...process.env,
+  FLUXGATE_SITE_ORIGIN: site,
+  FLUXGATE_STUDIO_USER_DATA: userData,
+  FLUXGATE_SMOKE_OUTBOUND_LOG: files.outbound,
+  FLUXGATE_UI_NETLOG: files.netlog,
+  FLUXGATE_UI_RESULT: files.result,
+  FLUXGATE_UI_OPEN_EXTERNAL: opt("--open-external", "ok"),
+  ELECTRON_ENABLE_LOGGING: "1",
+  TEMP: tmp,
+  TMP: tmp
+};
+if (scenario) env.FLUXGATE_UI_SCENARIO = scenario; else delete env.FLUXGATE_UI_SCENARIO;
+if (gateway) env.FLUXGATE_UI_GATEWAY = gateway.origin; else delete env.FLUXGATE_UI_GATEWAY;
+// --engine-verified: a source run has no packaged engine manifest to check, so the backend refuses to
+// start the bundled engine (ENGINE_INTEGRITY_FAILED runtime_unchecked). Like the backend repro scripts,
+// declare it verified for scenarios that run real turns (against the loopback mock only).
+if (args.includes("--engine-verified")) env.FLUXGATE_WORKBENCH_RUNTIME_STATE = "verified";
+const electron = path.join(repo, "node_modules/electron/dist/electron.exe");
+const child = spawn(electron, [appDir], { cwd: repo, env, stdio: ["ignore", "pipe", "pipe"] });
+const out = fs.createWriteStream(files.log);
+child.stdout.pipe(out);
+child.stderr.pipe(out);
+const code = await Promise.race([
+  new Promise((r) => child.on("exit", (c) => r(c))),
+  new Promise((r) => setTimeout(() => r("timeout"), timeoutSec * 1000))
+]);
+if (code === "timeout") { try { execFileSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" }); } catch {} }
+await new Promise((r) => setTimeout(r, 1500));
+if (sqlite) { fs.copyFileSync(backup, nativeFile); fs.rmSync(backup); }
+if (gateway) {
+  fs.writeFileSync(path.join(work, `gateway-${stamp}.json`), JSON.stringify(gateway.requests, null, 1));
+  await gateway.close();
+}
+
+// Outbound: every TCP/HTTP target of the main and backend processes, every URL the renderers asked for.
+const LOOPBACK = /^(127\.\d+\.\d+\.\d+|localhost|::1|\[::1\])$/i;
+const external = new Set();
+let outboundEvents = 0;
+try {
+  for (const line of fs.readFileSync(files.outbound, "utf8").split("\n")) {
+    if (!line.trim()) continue;
+    outboundEvents++;
+    const e = JSON.parse(line);
+    if (!LOOPBACK.test(e.host)) external.add(`${e.kind} ${e.host}:${e.port}`);
+  }
+} catch { /* no events */ }
+// Chromium's network layer (every renderer and the browser process: spell-check downloads, proxy
+// auto-discovery, component updates, ...): every URL and every host name it resolved or connected to.
+let netUrls = 0, netHosts = 0;
+try {
+  const raw = fs.readFileSync(files.netlog, "utf8");
+  for (const m of raw.matchAll(/"url":"((?:https?|wss?):\/\/[^"]+)"/g)) {
+    netUrls++;
+    let host;
+    try { host = new URL(m[1]).hostname.replace(/^\[|\]$/g, ""); } catch { continue; }
+    if (!LOOPBACK.test(host)) external.add(`chromium url ${host}`);
+  }
+  for (const m of raw.matchAll(/"(?:host|hostname|server_name)":"([^"]+)"/g)) {
+    netHosts++;
+    let host = m[1].replace(/^[a-z]+:\/\//i, "").replace(/[:/].*$/, "").replace(/^\[|\]$/g, "");
+    if (host && !LOOPBACK.test(host)) external.add(`chromium host ${host}`);
+  }
+} catch { /* no net log */ }
+
+let result = null;
+try { result = JSON.parse(fs.readFileSync(files.result, "utf8")); } catch { /* scenario did not finish */ }
+console.log(`=== electron ${code === "timeout" ? `killed after ${timeoutSec}s` : `exit ${code}`} ===`);
+if (result) {
+  for (const c of result.checks) console.log(`${c.pass ? "ok  " : "FAIL"} ${c.name}${c.detail === undefined ? "" : ` -- ${typeof c.detail === "string" ? c.detail : JSON.stringify(c.detail)}`}`);
+  if (result.error) console.log(`scenario error: ${result.error}`);
+  if (result.opened?.length) console.log(`openExternal (intercepted): ${result.opened.join(", ")}`);
+  if (result.dialogs?.length) console.log(`native dialogs (intercepted, not shown): ${result.dialogs.join(", ")}`);
+}
+console.log(`outbound: ${outboundEvents} node events, ${netUrls} Chromium URLs, ${netHosts} Chromium host entries; non-loopback: ${external.size ? [...external].join(", ") : "none"}`);
+console.log(`logs: ${work}`);
+process.exit(result?.ok && external.size === 0 ? 0 : 1);
