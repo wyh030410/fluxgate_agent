@@ -10,7 +10,7 @@
 //               out; A signs in in the app: A's pending draft is back.   --gateway-port P --gateway-mode api=502
 //   adopt       one launch: text typed while signed out (local:) goes to the next account that signs in,
 //               like signed-out sessions (docs/LOGIN-RECOVERY.md); the one after that does not get it.
-// Every phase: a draft left by an older build under the unscoped key is shown to nobody and kept.
+// Every phase: a draft left by an older build under the unscoped key is shown to nobody and removed.
 const { gw, loginFromWelcome, loginInApp, logoutFromMenu, workbenchAccount, splashGone } = require("./lib.cjs");
 const LEGACY_KEY = "fluxgate.workbench.newSessionDraft";
 const LEGACY_TEXT = "LEGACY-UNSCOPED-DRAFT";
@@ -30,9 +30,14 @@ module.exports = async (ui) => {
   const legacyCheck = async (when) => {
     const s = await stored();
     const c = await composer();
-    ui.check(`${when}: the unscoped legacy draft is kept and not shown`, s[LEGACY_KEY] === LEGACY_TEXT && !String(c ?? "").includes(LEGACY_TEXT), { composer: c, legacy: s[LEGACY_KEY] });
+    ui.check(`${when}: the unscoped legacy draft is gone and was never shown`, s[LEGACY_KEY] === undefined && !String(c ?? "").includes(LEGACY_TEXT), { composer: c, legacy: s[LEGACY_KEY] });
   };
-  const seedLegacy = () => ui.js(`localStorage.getItem(${JSON.stringify(LEGACY_KEY)}) ?? localStorage.setItem(${JSON.stringify(LEGACY_KEY)}, ${JSON.stringify(LEGACY_TEXT)})`);
+  // An older build left a draft under the unscoped key; the next load of the app removes it (N5).
+  const seedLegacy = async () => {
+    await ui.js(`localStorage.setItem(${JSON.stringify(LEGACY_KEY)}, ${JSON.stringify(LEGACY_TEXT)}); sessionStorage.removeItem("studio:splash-done"); location.reload()`).catch(() => {});
+    await ui.sleep(3000);
+    await ui.waitFor(`document.readyState === "complete" && !!document.getElementById("__nuxt")`, { timeout: 30000 });
+  };
 
   if (phase === "switch") {
     await seedLegacy();

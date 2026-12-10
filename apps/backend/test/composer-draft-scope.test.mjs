@@ -14,9 +14,9 @@ const bundle = fs.readFileSync(path.join(repo, "apps/frontend/prebuilt/_nuxt/CmD
 const start = bundle.indexOf('const ol="fluxgate.workbench.newSessionDraft"');
 const end = bundle.indexOf("class Rs extends Error", start);
 
-function load() {
+function load(seed = {}) {
   assert.ok(start > 0 && end > start, "draft helpers found in the bundle");
-  const map = new Map();
+  const map = new Map(Object.entries(seed));
   const localStorage = {
     get length() { return map.size; },
     key: (i) => [...map.keys()][i] ?? null,
@@ -52,18 +52,21 @@ test("composer draft is read and written under the current account only", () => 
   assert.equal(map.has("fluxgate.workbench.newSessionDraft@fluxgate:9101"), false, "an emptied draft is removed");
 });
 
-test("legacy unscoped draft and folder are never read and never removed", () => {
-  const { api, map, setAccount } = load();
-  map.set("fluxgate.workbench.newSessionDraft", "LEGACY");
-  map.set("fluxgate.workbench.lastFolder", JSON.stringify({ displayPath: "C:\\old", rootPath: "C:\\old" }));
-  for (const a of ["fluxgate:9101", "local:0123456789abcdef0123456789abcdef", "pending:fluxgate.9101", "pending:session.0123456789abcdef0123456789abcdef"]) {
+test("legacy unscoped draft and folder (owner unknown) are removed on load and never read (PR #32 review N5)", () => {
+  const { api, map, setAccount } = load({
+    "fluxgate.workbench.newSessionDraft": "LEGACY",
+    "fluxgate.workbench.lastFolder": JSON.stringify({ displayPath: "C:\old", rootPath: "C:\old" }),
+    "fluxgate.workbench.newSessionDraft@fluxgate:9101": "A's own"
+  });
+  assert.equal(map.has("fluxgate.workbench.newSessionDraft"), false, "legacy draft removed");
+  assert.equal(map.has("fluxgate.workbench.lastFolder"), false, "legacy folder removed");
+  assert.equal(map.get("fluxgate.workbench.newSessionDraft@fluxgate:9101"), "A's own", "scoped drafts are kept");
+  for (const a of ["fluxgate:9102", "local:0123456789abcdef0123456789abcdef", "pending:fluxgate.9101", "pending:session.0123456789abcdef0123456789abcdef"]) {
     setAccount(a);
     api.claim(a);
-    assert.equal(api.read(), "", `${a} does not see the legacy draft`);
+    assert.ok(!String(api.read()).includes("LEGACY"), `${a} does not see the legacy draft`);
     assert.equal(api.folder(), null, `${a} does not get the legacy folder`);
   }
-  assert.equal(map.get("fluxgate.workbench.newSessionDraft"), "LEGACY");
-  assert.ok(map.has("fluxgate.workbench.lastFolder"));
 });
 
 test("pending:fluxgate.<uid> is claimed by that user only; local: goes to the next sign-in; pending:session never moves", () => {

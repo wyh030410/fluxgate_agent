@@ -252,7 +252,7 @@ same unscoped keys are in r3 (d225358) and the frozen 0.6.4 candidate (5174f62),
 | `pending:fluxgate.<A>` | A only: moved to `fluxgate:<A>` when A is current (restore landed or A signed in) |
 | `pending:session.<tag>` | Nobody: kept, never moved (the renderer cannot prove the claim; same isolation as the rows) |
 | `local:<install>` (signed out) | The next account that signs in, like signed-out sessions; joined after that account's own draft |
-| Old unscoped key (before this fix) | Nobody: never read, never removed (owner unknown) |
+| Old unscoped key (before this fix) | Nobody: removed once on load, never read (owner unknown; PR #32 review N5) |
 
 - While the account is unknown (before `/workbench/info` answered) nothing is written.
 - In memory: the composer watches the runtime's `accountId` (synchronously); on a change it swaps in
@@ -273,7 +273,7 @@ same unscoped keys are in r3 (d225358) and the frozen 0.6.4 candidate (5174f62),
 |---|---|---|---|
 | localStorage | `fluxgate.workbench.newSessionDraft@<account>` | unsent new-session text | yes (this fix) |
 | localStorage | `fluxgate.workbench.lastFolder@<account>` | last folder path / project id | yes (this fix) |
-| localStorage | `fluxgate.workbench.newSessionDraft`, `…lastFolder` | left by older builds | not read, kept |
+| localStorage | `fluxgate.workbench.newSessionDraft`, `…lastFolder` | left by older builds | removed on load, never read |
 | localStorage | `fluxgate:workbench:child-draft:<sessionId>` | unsent text + attachment ids of one session | by session: shown only inside that session, which the backend serves to its owner only; moves with the session on adopt / claim |
 | localStorage | `workbench.content.read.[account, session, kind]` | read markers | yes (already) |
 | localStorage | `studio:sidebar:expandedProjects` | expanded project ids (no titles) | no: ids only, the list itself is per account |
