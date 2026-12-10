@@ -160,7 +160,14 @@ the row is created, and changed only by the transfers below.
   (reason `adopt` / `claim` / `superseded`, from, to, time). Reversing one is a matter of setting
   `account_id` back for those ids and the rows that point at them.
 - Pending owners keep their settings, credentials and grants where they were written (same
-  KEEP_LOCAL rule as adoption): only conversation content is claimed.
+  KEEP_LOCAL rule as adoption): only conversation content is claimed. Those KEEP_LOCAL rows are
+  never claimed.
+- **No recovery path for `pending:session.<tag>`.** Once the older-build session that owns it is
+  replaced by a new login (by anyone, A included) or cleared, nothing can prove whose it was. The
+  content is then isolated for good: kept on disk and in the database, never adopted, never
+  listed, and the app has no way to get it back. Only a manual change guided by
+  `workbench_ownership_log` can move it. This is a deliberate trade-off (isolation over a guess); a
+  recovery tool limited to the proven owner could be added later.
 
 ### What moves with a session
 
@@ -175,8 +182,15 @@ the row is created, and changed only by the transfers below.
 - Queued per moved session in `workbench_adoption_files` inside the row transaction. Transferred
   right after it and on every later run (30 s retry, login, start-up) until done. Only the error code
   is stored, never a path.
-- Copy to a temporary name, rename into place, compare, remove the source. An identical file
-  already at the destination counts as done; a different one is a conflict (both kept).
+- Copy to a temporary name, compare with the source, fsync, put in place with a hard link (fails
+  if the target exists; an exclusive copy where links are not available), fsync the target and its
+  directory (not on Windows), then remove the source. An existing target is never replaced: an
+  identical file counts as done; a different one is a conflict, and the source is moved beside it
+  as `<name>.conflict-<time>-<pid>` (both kept, nothing left at the old owner).
+- The rows of one session run in order: a later row waits until every earlier row of the same
+  session is done (a session moved local -> pending -> account ends with its files at the account).
+- On every retry after an account change, the superseded owners are read again before the new
+  account claims or adopts anything.
 
 ### Races and reads
 
