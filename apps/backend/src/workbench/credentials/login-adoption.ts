@@ -550,14 +550,17 @@ function wireLoginAdoption(opts: LoginAdoptionWiring): { run: (stage: string) =>
       try {
         flushFiles();
         const local = opts.from();
-        for (const s of opts.superseded?.() ?? []) {
-          await transfer(local, s.accountId);
-          s.done();
-        }
         let result: AdoptionResult | null = null;
         // The account may change while a transfer waits in beforeMigrate: start over for the account
         // that is current now (a login hook that joined this run must not be lost), a few times at most.
+        // Every attempt re-reads the superseded owners first (Security PR #31 review N2): a login that
+        // replaced the previous session during the wait has just written one, and the local drafts
+        // must go to that previous owner's pending account before the new account adopts anything.
         for (let attempt = 0; ; attempt++) {
+          for (const s of opts.superseded?.() ?? []) {
+            await transfer(local, s.accountId);
+            s.done();
+          }
           const to = opts.to();
           if (!to.startsWith("fluxgate:")) break;
           try {

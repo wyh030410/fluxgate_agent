@@ -406,3 +406,30 @@ test("the wiring gives the drafts to the account current after the switch, not t
     wiring.dispose();
   }
 });
+
+// ---- Security PR #31 review N2: superseded owners are re-read when the run starts over --------------
+test("B replacing A's session while A adopts: the drafts go to A's pending account, not to B", async () => {
+  const f = fixture("n2-superseded-retry");
+  const A2 = "fluxgate:7007", B2 = "fluxgate:8008", PENDING_A = "pending:fluxgate.7007";
+  let current = LOCAL;
+  const markers = [];
+  const logs = [];
+  const wiring = mod.wireLoginAdoption({
+    db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, from: () => LOCAL, to: () => current, retryMs: 30,
+    superseded: () => markers.map((m) => ({ accountId: m, done: () => markers.splice(markers.indexOf(m), 1) })),
+    // A's restore landed and the adoption waits for the local engines; meanwhile B signs in and
+    // replaces A's stored session (fluxgate.ts writes the superseded marker for A).
+    beforeMigrate: async (from, to) => { if (to === A2 && current === A2) { markers.push(PENDING_A); current = B2; } },
+    log: { log: (m) => logs.push(m), warn: (m) => logs.push(m) }
+  });
+  try {
+    current = A2;
+    await mod.runAccountReadyHooks("restore");
+    assert.equal(owner(f.db, "workbench_sessions", "s-draft"), PENDING_A, "the draft goes to A's pending account");
+    assert.notEqual(owner(f.db, "workbench_sessions", "s-draft"), B2, "never to B");
+    assert.deepEqual(markers, [], "the marker is consumed");
+    assert.ok(logs.some((l) => /account changed during the adoption/.test(l)));
+  } finally {
+    wiring.dispose();
+  }
+});
