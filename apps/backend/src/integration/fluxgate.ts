@@ -54,7 +54,61 @@ function deleteSetting(key) {
   db.delete(schema_exports.appSettings).where(eq(schema_exports.appSettings.key, key)).run();
 }
 function saveSession(data) {
-  writeSetting(KEY_SESSION, encryptValue(JSON.stringify(data)));
+  _sessionOwnerCache = void 0, writeSetting(KEY_SESSION, encryptValue(JSON.stringify(data)));
+}
+// Ownership of work written while a stored session is not (yet) live (start-up restore running or
+// failing). The stored session records the user it belongs to (`userId`); a session stored by an
+// older build has none and gets a random `ownerTag` once, so its restore can later prove which user
+// it was. workbench/account.ts turns this into the pending owner `pending:fluxgate.<id>` /
+// `pending:session.<tag>`. No token is part of it.
+function storedSessionOwner() {
+  if (_sessionOwnerCache !== void 0) return _sessionOwnerCache;
+  let session = null;
+  try {
+    session = loadSession();
+  } catch {
+    session = null;
+  }
+  if (!session || typeof session.refreshToken != "string") return _sessionOwnerCache = null;
+  let userId = Number.isSafeInteger(session.userId) ? session.userId : null, ownerTag = typeof session.ownerTag == "string" && /^[0-9a-f]{32}$/.test(session.ownerTag) ? session.ownerTag : null;
+  if (userId === null && ownerTag === null) {
+    ownerTag = randomBytes2(16).toString("hex");
+    try {
+      saveSession({ ...session, ownerTag });
+    } catch (e10) {
+      logTaskWarn("FluxgateIntegration", "session-owner-tag-failed", { error: describeError(e10) });
+    }
+  }
+  return _sessionOwnerCache = { userId, ownerTag };
+}
+// A login / handoff is about to replace a stored session that was never signed out. If that session
+// belonged to someone else (or to an unknown user), remember its owner until the workbench has moved
+// the signed-out drafts still on this machine to that owner's pending account: they were written
+// while that session was stored, so they must not go to the new account (login-adoption.ts).
+// Plain account id data, no token.
+function noteSupersededOwner(newUserId) {
+  let prev = storedSessionOwner();
+  if (!prev || Number.isSafeInteger(newUserId) && prev.userId === newUserId) return;
+  let list = peekSupersededOwners();
+  list.some((o) => o.userId === prev.userId && o.ownerTag === prev.ownerTag) || list.push({ userId: prev.userId, ownerTag: prev.ownerTag }), writeSetting(KEY_SUPERSEDED_OWNERS, JSON.stringify(list.slice(-16)));
+}
+function peekSupersededOwners() {
+  try {
+    let v = JSON.parse(readSetting(KEY_SUPERSEDED_OWNERS) ?? "[]");
+    return Array.isArray(v) ? v.filter((o) => o && (Number.isSafeInteger(o.userId) || typeof o.ownerTag == "string")) : [];
+  } catch {
+    return [];
+  }
+}
+function clearSupersededOwner(owner) {
+  let rest = peekSupersededOwners().filter((o) => !(o.userId === owner.userId && o.ownerTag === owner.ownerTag));
+  rest.length ? writeSetting(KEY_SUPERSEDED_OWNERS, JSON.stringify(rest)) : deleteSetting(KEY_SUPERSEDED_OWNERS);
+}
+// The live account (login, handoff, restore) is the stored session's user: record it.
+function recordSessionOwner(userId) {
+  if (!Number.isSafeInteger(userId)) return;
+  let session = loadSession();
+  !session || session.userId === userId || saveSession({ ...session, userId });
 }
 function loadSession() {
   let stored = readSetting(KEY_SESSION);
@@ -95,7 +149,7 @@ function saveClientKeys(map3) {
   _clientKeysMem = { ...clean3 }, writeSetting(KEY_CLIENT_KEYS, encryptValue(JSON.stringify(clean3)));
 }
 function clearSession() {
-  _clientKeysMem = null, deleteSetting(KEY_SESSION), deleteSetting(KEY_CLIENT_KEYS), deleteSetting(KEY_STUDIO_KEY);
+  _sessionOwnerCache = void 0, _clientKeysMem = null, deleteSetting(KEY_SESSION), deleteSetting(KEY_CLIENT_KEYS), deleteSetting(KEY_STUDIO_KEY);
 }
 function redactToken(t2) {
   return !t2 || t2.length < 8 ? "[REDACTED]" : `${t2.slice(0, 4)}\u2026${t2.slice(-4)}`;
@@ -178,8 +232,11 @@ async function refreshAccessToken(flight = { epoch: _authEpoch, issued: null }) 
     email_masked: user.email,
     avatar_url: user.avatar_url ?? null
   }), newRefresh && saveSession({
+    // Same session, rotated token: keep who it belongs to.
+    ...session,
     refreshToken: newRefresh,
-    sessionExpiry: sessionExpiry || session.sessionExpiry
+    sessionExpiry: sessionExpiry || session.sessionExpiry,
+    ...Number.isSafeInteger(user?.id) ? { userId: user.id } : {}
   }), logTaskProgress("FluxgateIntegration", "refresh-ok", { accessToken: redactToken(accessToken) }), !0;
 }
 function storedRefreshToken() {
@@ -711,6 +768,7 @@ async function exchangeCode(pending, code, server2) {
       expiresAt: accessExpiry ? new Date(accessExpiry) : new Date(Date.now() + 900 * 1e3)
     };
     let user = data?.user;
+    noteSupersededOwner(user?.id);
     user && (_account = {
       id: user.id,
       username: user.username,
@@ -718,14 +776,15 @@ async function exchangeCode(pending, code, server2) {
       avatar_url: user.avatar_url ?? null
     }), saveSession({
       refreshToken,
-      sessionExpiry: sessionExpiry || new Date(Date.now() + 2160 * 60 * 60 * 1e3).toISOString()
+      sessionExpiry: sessionExpiry || new Date(Date.now() + 2160 * 60 * 60 * 1e3).toISOString(),
+      ...Number.isSafeInteger(user?.id) ? { userId: user.id } : {}
     });
     let me = await fetchMe(accessToken);
     if (epoch !== _authEpoch) {
       pending.status = "failed", pending.error = LOGIN_SUPERSEDED_ERROR, logTaskWarn("FluxgateIntegration", "login-superseded", { stage: "me" });
       return;
     }
-    if (me && (_account = me), await refreshCatalogAndSync(!0, accessToken, epoch), epoch !== _authEpoch) {
+    if (me && (_account = me, recordSessionOwner(me.id)), await refreshCatalogAndSync(!0, accessToken, epoch), epoch !== _authEpoch) {
       pending.status = "failed", pending.error = LOGIN_SUPERSEDED_ERROR, logTaskWarn("FluxgateIntegration", "login-superseded", { stage: "sync" });
       return;
     }
@@ -773,6 +832,7 @@ async function redeemHandoffCode(code) {
     expiresAt: accessExpiry ? new Date(accessExpiry) : new Date(Date.now() + 900 * 1e3)
   };
   let user = data?.user;
+  noteSupersededOwner(user?.id);
   user && (_account = {
     id: user.id,
     username: user.username,
@@ -780,12 +840,13 @@ async function redeemHandoffCode(code) {
     avatar_url: user.avatar_url ?? null
   }), saveSession({
     refreshToken,
-    sessionExpiry: sessionExpiry || new Date(Date.now() + 2160 * 60 * 60 * 1e3).toISOString()
+    sessionExpiry: sessionExpiry || new Date(Date.now() + 2160 * 60 * 60 * 1e3).toISOString(),
+    ...Number.isSafeInteger(user?.id) ? { userId: user.id } : {}
   });
   let me = await fetchMe(accessToken);
   if (epoch !== _authEpoch)
     return logTaskWarn("FluxgateIntegration", "handoff-superseded", { stage: "me" }), { ok: !1, error: LOGIN_SUPERSEDED_ERROR };
-  if (me && (_account = me), await refreshCatalogAndSync(!0, accessToken, epoch), epoch !== _authEpoch) return { ok: !1, error: LOGIN_SUPERSEDED_ERROR };
+  if (me && (_account = me, recordSessionOwner(me.id)), await refreshCatalogAndSync(!0, accessToken, epoch), epoch !== _authEpoch) return { ok: !1, error: LOGIN_SUPERSEDED_ERROR };
   return await runAccountReadyHooks("handoff"), (notifyFluxgateLoginReady(), logTaskProgress("FluxgateIntegration", "handoff-complete", {
     userId: _account?.id,
     platformTextEnabled: _platformTextEnabled
@@ -948,7 +1009,7 @@ async function restoreAttempt(attempt) {
     else {
       let me = await fetchMe(token);
       if (superseded()) return restoreSuperseded(attempt);
-      me && (_account = me);
+      me && (_account = me), _account && recordSessionOwner(_account.id);
       let synced = await refreshCatalogAndSync(!0, token, epoch);
       if (superseded()) return restoreSuperseded(attempt);
       startCatalogRefresh(), outcome = me && synced ? "ok" : "degraded", detail = { me: !!me, synced: !!synced }, _account && await runAccountReadyHooks("restore");
@@ -1015,8 +1076,9 @@ function simulateRestartForTest() {
 function isRestoreInflight() {
   return !!_restoreInflight;
 }
+let _sessionOwnerCache = void 0;
 let RESTORE_RETRY_DELAYS_MS = [5e3, 15e3, 6e4, 3e5, 9e5], _restoreRetryTimer = null, _restoreRetryGen = 0, _restoreInflight = null, _authEpoch = 0, _lastRevoke = Promise.resolve(!1), LOGIN_SUPERSEDED_ERROR = "\u767B\u5F55\u5DF2\u88AB\u53D6\u6D88\uFF08\u8D26\u53F7\u72B6\u6001\u5DF2\u53D8\u5316\uFF09";
-let DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, CLIENT_ID, CALLBACK_PATH, LOGIN_TIMEOUT_MS, CATALOG_REFRESH_INTERVAL_MS, KEY_SESSION, KEY_CLIENT_KEYS, KEY_STUDIO_KEY, KEY_SUPPORT_CACHE, VALID_TEXT_CLIENT_KINDS, SUPPORTED_CLIENT_KINDS, _clientKeysMem, _accessToken, _account, _refreshPromise, _catalogVersion, _catalogRefreshTimer, _platformTextEnabled, _platformTextRequiresPaid, _purchaseUrl, _keyIssues, _keyEnsureInflight, _catalogSyncInflight, _recoverKeyInflight, _overviewCache, OVERVIEW_CACHE_TTL_MS, _supportCache, SUPPORT_CACHE_TTL_MS, pendingLogins, _loginReadyListeners;
+let DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, CLIENT_ID, CALLBACK_PATH, LOGIN_TIMEOUT_MS, CATALOG_REFRESH_INTERVAL_MS, KEY_SUPERSEDED_OWNERS, KEY_SESSION, KEY_CLIENT_KEYS, KEY_STUDIO_KEY, KEY_SUPPORT_CACHE, VALID_TEXT_CLIENT_KINDS, SUPPORTED_CLIENT_KINDS, _clientKeysMem, _accessToken, _account, _refreshPromise, _catalogVersion, _catalogRefreshTimer, _platformTextEnabled, _platformTextRequiresPaid, _purchaseUrl, _keyIssues, _keyEnsureInflight, _catalogSyncInflight, _recoverKeyInflight, _overviewCache, OVERVIEW_CACHE_TTL_MS, _supportCache, SUPPORT_CACHE_TTL_MS, pendingLogins, _loginReadyListeners;
 
 
 
@@ -1029,7 +1091,7 @@ let DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, CLIENT_ID, CALLBACK_PATH, LOGIN_TIMEO
 
 
 
-    DEFAULT_GATEWAY = FLUXGATE_SITE_ORIGIN, DEFAULT_PURCHASE_URL = FLUXGATE_PURCHASE_URL, CLIENT_ID = "fluxgate-agent", CALLBACK_PATH = "/callback", LOGIN_TIMEOUT_MS = 300 * 1e3, CATALOG_REFRESH_INTERVAL_MS = 3600 * 1e3, KEY_SESSION = "fluxgate:session", KEY_CLIENT_KEYS = "fluxgate:client_keys", KEY_STUDIO_KEY = "fluxgate:studio_key", KEY_SUPPORT_CACHE = "fluxgate:support_cache", VALID_TEXT_CLIENT_KINDS = /* @__PURE__ */ new Set([PLATFORM_CLIENT_KIND]), SUPPORTED_CLIENT_KINDS = [PLATFORM_CLIENT_KIND];
+    DEFAULT_GATEWAY = FLUXGATE_SITE_ORIGIN, DEFAULT_PURCHASE_URL = FLUXGATE_PURCHASE_URL, CLIENT_ID = "fluxgate-agent", CALLBACK_PATH = "/callback", LOGIN_TIMEOUT_MS = 300 * 1e3, CATALOG_REFRESH_INTERVAL_MS = 3600 * 1e3, KEY_SESSION = "fluxgate:session", KEY_CLIENT_KEYS = "fluxgate:client_keys", KEY_STUDIO_KEY = "fluxgate:studio_key", KEY_SUPPORT_CACHE = "fluxgate:support_cache", KEY_SUPERSEDED_OWNERS = "fluxgate:superseded_owners", VALID_TEXT_CLIENT_KINDS = /* @__PURE__ */ new Set([PLATFORM_CLIENT_KIND]), SUPPORTED_CLIENT_KINDS = [PLATFORM_CLIENT_KIND];
     _clientKeysMem = null;
     _accessToken = null, _account = null, _refreshPromise = null, _catalogVersion = null, _catalogRefreshTimer = null, _platformTextEnabled = !0, _platformTextRequiresPaid = !0, _purchaseUrl = DEFAULT_PURCHASE_URL, _keyIssues = {};
     _keyEnsureInflight = /* @__PURE__ */ new Map();
@@ -1040,4 +1102,4 @@ let DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, CLIENT_ID, CALLBACK_PATH, LOGIN_TIMEO
     pendingLogins = /* @__PURE__ */ new Map();
     _loginReadyListeners = /* @__PURE__ */ new Set();
 
-export { RESTORE_RETRY_DELAYS_MS, bumpAuthEpoch, cancelRestoreRetry, currentAuthEpoch, isRestoreInflight, isRestoreRetryPending, lastRevoke, refreshAccessTokenShared, simulateRestartForTest, restoreStoredSession, scheduleRestoreRetry, setRestoreRetryDelays, CALLBACK_PATH, CATALOG_REFRESH_INTERVAL_MS, CLIENT_ID, DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, KEY_CLIENT_KEYS, KEY_SESSION, KEY_STUDIO_KEY, KEY_SUPPORT_CACHE, LOGIN_TIMEOUT_MS, OVERVIEW_CACHE_TTL_MS, SUPPORTED_CLIENT_KINDS, SUPPORT_CACHE_TTL_MS, VALID_TEXT_CLIENT_KINDS, _accessToken, _account, _catalogRefreshTimer, _catalogSyncInflight, _catalogVersion, _clientKeysMem, _keyEnsureInflight, _keyIssues, _loginReadyListeners, _overviewCache, _platformTextEnabled, _platformTextRequiresPaid, _purchaseUrl, _recoverKeyInflight, _refreshPromise, _supportCache, buildCodeChallenge, cancelPendingLogins, clearSession, computeRequiredClientKinds, decryptValue, deleteSetting, desktopBillingFallback, desktopInstallIdHash, disablePlatformConfigs, disableRemovedKindPlatformRows, encryptValue, ensureClientKey, ensureClientKeyInternal, escapeCallbackHtml, exchangeCode, fetchCatalog, fetchDesktopAuthed, fetchDesktopSubscriptions, fetchDesktopUsageLogs, fetchDesktopUsageModels, fetchDesktopUsageSummary, fetchDesktopUsageTrend, fetchMe, fetchOverview, fetchSupport, gatewayFetch, getAccessToken, getGatewayBase, getSecretKey, getStudioKey, getFluxgateStatus, isLocalGatewayAllowed, isClaudeCatalogEntry, isLoggedIn, isPlatformTextEnabled, isSupportedClientKind, loadClientKeys, loadSession, logout, markPlatformTextDisabledByGateway, normalizeSupportContacts, notifyFluxgateLoginReady, onFluxgateLoginReady, parsePriceNumber, parseRetryAfterMs, pendingLogins, pollLogin, probeGatewayReachable, readSetting, redactToken, redeemHandoffCode, reensurePlatformKeyOn401, refreshAccessToken, refreshCatalogAndSync, renderLoginCallbackHtml, resolveLoginCallbackOutcome, saveClientKeys, saveSession, startCatalogRefresh, startLogin, syncPlatformConfigs, triggerCatalogRefreshOnModelDenied, tryRestoreSession, writeSetting };
+export { RESTORE_RETRY_DELAYS_MS, clearSupersededOwner, noteSupersededOwner, peekSupersededOwners, recordSessionOwner, storedSessionOwner, bumpAuthEpoch, cancelRestoreRetry, currentAuthEpoch, isRestoreInflight, isRestoreRetryPending, lastRevoke, refreshAccessTokenShared, simulateRestartForTest, restoreStoredSession, scheduleRestoreRetry, setRestoreRetryDelays, CALLBACK_PATH, CATALOG_REFRESH_INTERVAL_MS, CLIENT_ID, DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, KEY_CLIENT_KEYS, KEY_SESSION, KEY_STUDIO_KEY, KEY_SUPPORT_CACHE, LOGIN_TIMEOUT_MS, OVERVIEW_CACHE_TTL_MS, SUPPORTED_CLIENT_KINDS, SUPPORT_CACHE_TTL_MS, VALID_TEXT_CLIENT_KINDS, _accessToken, _account, _catalogRefreshTimer, _catalogSyncInflight, _catalogVersion, _clientKeysMem, _keyEnsureInflight, _keyIssues, _loginReadyListeners, _overviewCache, _platformTextEnabled, _platformTextRequiresPaid, _purchaseUrl, _recoverKeyInflight, _refreshPromise, _supportCache, buildCodeChallenge, cancelPendingLogins, clearSession, computeRequiredClientKinds, decryptValue, deleteSetting, desktopBillingFallback, desktopInstallIdHash, disablePlatformConfigs, disableRemovedKindPlatformRows, encryptValue, ensureClientKey, ensureClientKeyInternal, escapeCallbackHtml, exchangeCode, fetchCatalog, fetchDesktopAuthed, fetchDesktopSubscriptions, fetchDesktopUsageLogs, fetchDesktopUsageModels, fetchDesktopUsageSummary, fetchDesktopUsageTrend, fetchMe, fetchOverview, fetchSupport, gatewayFetch, getAccessToken, getGatewayBase, getSecretKey, getStudioKey, getFluxgateStatus, isLocalGatewayAllowed, isClaudeCatalogEntry, isLoggedIn, isPlatformTextEnabled, isSupportedClientKind, loadClientKeys, loadSession, logout, markPlatformTextDisabledByGateway, normalizeSupportContacts, notifyFluxgateLoginReady, onFluxgateLoginReady, parsePriceNumber, parseRetryAfterMs, pendingLogins, pollLogin, probeGatewayReachable, readSetting, redactToken, redeemHandoffCode, reensurePlatformKeyOn401, refreshAccessToken, refreshCatalogAndSync, renderLoginCallbackHtml, resolveLoginCallbackOutcome, saveClientKeys, saveSession, startCatalogRefresh, startLogin, syncPlatformConfigs, triggerCatalogRefreshOnModelDenied, tryRestoreSession, writeSetting };

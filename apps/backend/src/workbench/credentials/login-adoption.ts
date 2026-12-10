@@ -17,6 +17,20 @@
 //     the local copies stay in place.
 // Nothing is deleted. It is idempotent: once the local account holds no draft sessions or folder
 // projects it does nothing (see adoptLocalConversations for what counts as a draft). A busy local session (SESSION_BUSY from beforeMigrate) postpones the adoption to a retry.
+//
+// Pending owners (workbench/account.ts). While a stored session of user N is not live (start-up
+// restore running or failing), new work is owned by `pending:fluxgate.N`, not by the local account:
+// N never signed out, so it is N's. The same transfer then runs in two more directions:
+//   - claim:      pending:fluxgate.N -> fluxgate:N when N is signed in (only N; never another account).
+//                 `pending:session.<tag>` (a session stored by an older build, user unknown) is claimed
+//                 only when that very stored session was restored; otherwise it stays isolated.
+//   - superseded: a new login replaced a stored session of another (or an unknown) user that was never
+//                 signed out. Signed-out drafts still on the machine were written while that session
+//                 was stored (older builds labelled them local), so they go to that user's pending
+//                 account instead of the new account: local -> pending:<previous owner>.
+// Every transfer writes the moved session and project ids to workbench_ownership_log (reason, from,
+// to, time), so it can be traced and reversed. Pending rows are never deleted and are shown only
+// while their own pending owner is current.
 import { onAccountReady } from "../../integration/login-hooks";
 import { describeError } from "../../utils/error-summary";
 import { engineConfigDir } from "../auth";
@@ -44,7 +58,10 @@ export interface AdoptionOptions {
   beforeMigrate?: (from: string, to: string) => Promise<void> | void;
 }
 
+export type TransferKind = "adopt" | "claim" | "superseded";
+
 export interface AdoptionResult {
+  kind: TransferKind;
   projects: number;
   sessions: number;
   moved: Record<string, number>;
@@ -177,6 +194,27 @@ function copyAttachments(attachmentsDir: string | null | undefined, from: string
   return copied;
 }
 
+/**
+ * Which ownership transfers exist (anything else does nothing):
+ *   local:*             -> fluxgate:*   adopt (anonymous drafts join the account that signs in)
+ *   pending:fluxgate.N  -> fluxgate:N   claim (only the same user)
+ *   pending:session.T   -> fluxgate:*   claim (the caller proves the restored session is T)
+ *   local:*             -> pending:*    superseded (drafts written while another user's session was stored)
+ */
+function transferKind(from: string, to: string): TransferKind | null {
+  if (!isAccountId(from) || !isAccountId(to)) return null;
+  if (to.startsWith("fluxgate:")) {
+    if (from.startsWith("local:")) return "adopt";
+    const m = /^pending:fluxgate\.(\d+)$/.exec(from);
+    if (m) return to === `fluxgate:${m[1]}` ? "claim" : null;
+    return /^pending:session\.[0-9a-f]{32}$/.test(from) ? "claim" : null;
+  }
+  if (/^pending:(fluxgate\.\d+|session\.[0-9a-f]{32})$/.test(to)) return from.startsWith("local:") ? "superseded" : null;
+  return null;
+}
+
+const OWNERSHIP_LOG_DDL = "CREATE TABLE IF NOT EXISTS workbench_ownership_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, reason TEXT NOT NULL, kind TEXT NOT NULL, row_id TEXT NOT NULL, from_account TEXT NOT NULL, to_account TEXT NOT NULL)";
+
 const columnsOf = (db: AdoptionDb, table: string) => new Set<string>(db.prepare(`PRAGMA table_info(${table})`).all().map((c) => String(c.name)));
 
 /**
@@ -193,7 +231,8 @@ const columnsOf = (db: AdoptionDb, table: string) => new Set<string>(db.prepare(
  */
 async function adoptLocalConversations(opts: AdoptionOptions): Promise<AdoptionResult | null> {
   const { db, dataRoot, attachmentsDir, from, to, beforeMigrate } = opts;
-  if (!isAccountId(from) || !from.startsWith("local:") || !isAccountId(to) || !to.startsWith("fluxgate:")) return null;
+  const kind = transferKind(from, to);
+  if (!kind) return null;
   const before = pendingLocalWork(db, from);
   if (before.projects === 0 && before.sessions === 0) return null;
   if (beforeMigrate) await beforeMigrate(from, to);
@@ -221,6 +260,7 @@ async function adoptLocalConversations(opts: AdoptionOptions): Promise<AdoptionR
     for (const id of sessionIds) db.prepare("INSERT INTO adopt_sessions (id) VALUES (?)").run(id);
     for (const id of projectIds) db.prepare("INSERT INTO adopt_projects (id) VALUES (?)").run(id);
     for (const [src, dst] of remap) db.prepare("INSERT INTO adopt_remap (src, dst) VALUES (?, ?)").run(src, dst);
+    db.prepare(OWNERSHIP_LOG_DDL).run();
     const projectExpr = "COALESCE((SELECT dst FROM adopt_remap WHERE src = project_id), project_id)";
     for (const t of adoptableTables(db)) {
       const cols = columnsOf(db, t);
@@ -238,6 +278,10 @@ async function adoptLocalConversations(opts: AdoptionOptions): Promise<AdoptionR
       const left = Number(db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE account_id = ?`).get(from).n);
       if (left > 0) kept[t] = left;
     }
+    const at = new Date().toISOString();
+    const logRow = db.prepare("INSERT INTO workbench_ownership_log (at, reason, kind, row_id, from_account, to_account) VALUES (?, ?, ?, ?, ?, ?)");
+    for (const r of db.prepare("SELECT id FROM workbench_sessions WHERE account_id = ? AND id IN (SELECT id FROM adopt_sessions)").all(to)) logRow.run(at, kind, "session", String(r.id), from, to);
+    for (const r of db.prepare("SELECT id FROM workbench_projects WHERE account_id = ? AND id IN (SELECT id FROM adopt_projects)").all(to)) logRow.run(at, kind, "project", String(r.id), from, to);
   })();
   // The emptied local "No folder" container is kept on purpose, not because of a conflict.
   if (remap.size && kept.workbench_projects) {
@@ -265,23 +309,38 @@ async function adoptLocalConversations(opts: AdoptionOptions): Promise<AdoptionR
       copyErrors++;
     }
   }
-  return { projects: before.projects, sessions: sessionIds.size, moved, kept, attachments, transcripts, copyErrors };
+  return { kind, projects: before.projects, sessions: sessionIds.size, moved, kept, attachments, transcripts, copyErrors };
 }
 
 const ADOPTION_RETRY_MS = 3e4;
 const ADOPTION_MAX_RETRIES = 20;
 
+export interface SupersededOwner {
+  /** pending:<previous owner> the signed-out drafts go to. */
+  accountId: string;
+  /** Called once those drafts were moved (the marker is cleared). */
+  done: () => void;
+}
+
 export interface LoginAdoptionWiring extends Omit<AdoptionOptions, "from" | "to"> {
+  /** The local (signed-out) account. */
   from: () => string;
+  /** The current account. */
   to: () => string;
+  /** Pending owners the current Fluxgate account may claim (workbench/account.ts claimablePendingIds). */
+  claimable?: (to: string) => string[];
+  /** Previous owners whose stored session a login replaced without a sign-out. */
+  superseded?: () => SupersededOwner[];
   retryMs?: number;
   log?: Pick<Console, "log" | "warn">;
 }
 
 /**
- * Run the adoption whenever an account becomes current (integration/login-hooks: login, handoff,
- * restore) and once now if already signed in. A failure (e.g. a signed-out session still running)
- * is retried every ADOPTION_RETRY_MS a bounded number of times; the next login retries again.
+ * Run the transfers whenever an account becomes current (integration/login-hooks: login, handoff,
+ * restore) and once now. Order: superseded drafts go to their previous owner first, then the current
+ * account claims its own pending work, then it adopts the anonymous drafts. A failure (e.g. a
+ * signed-out session still running) is retried every ADOPTION_RETRY_MS a bounded number of times;
+ * the next login retries again.
  */
 function wireLoginAdoption(opts: LoginAdoptionWiring): { run: (stage: string) => Promise<AdoptionResult | null>; dispose: () => void } {
   const log = opts.log ?? console;
@@ -294,28 +353,37 @@ function wireLoginAdoption(opts: LoginAdoptionWiring): { run: (stage: string) =>
     retries++;
     timer = setTimeout(() => {
       timer = null;
-      if (opts.to().startsWith("fluxgate:")) void run("retry");
+      void run("retry");
     }, opts.retryMs ?? ADOPTION_RETRY_MS);
     timer.unref?.();
   };
   const run = (stage: string): Promise<AdoptionResult | null> => {
     if (stopped) return Promise.resolve(null);
     if (inflight) return inflight;
+    const transfer = async (from: string, to: string) => {
+      const result = await adoptLocalConversations({ db: opts.db, dataRoot: opts.dataRoot, attachmentsDir: opts.attachmentsDir, from, to, beforeMigrate: opts.beforeMigrate });
+      if (result) {
+        const keptNote = Object.keys(result.kept).length ? `; kept on conflict: ${JSON.stringify(result.kept)}` : "";
+        const what = result.kind === "claim" ? "claimed own pending work into the signed-in account" : result.kind === "superseded" ? "moved signed-out drafts to the pending account of the previous, never signed-out session" : "adopted signed-out work into the signed-in account";
+        log.log(`[workbench] ${what} (${stage}): ${result.sessions} session(s), ${result.projects} project(s), ${result.attachments} attachment(s), ${result.transcripts} transcript file(s)${keptNote}`);
+      }
+      return result;
+    };
     const p = (async () => {
       try {
-        const result = await adoptLocalConversations({
-          db: opts.db,
-          dataRoot: opts.dataRoot,
-          attachmentsDir: opts.attachmentsDir,
-          from: opts.from(),
-          to: opts.to(),
-          beforeMigrate: opts.beforeMigrate
-        });
-        retries = 0;
-        if (result) {
-          const keptNote = Object.keys(result.kept).length ? `; kept local on conflict: ${JSON.stringify(result.kept)}` : "";
-          log.log(`[workbench] adopted signed-out work into the signed-in account (${stage}): ${result.sessions} session(s), ${result.projects} project(s), ${result.attachments} attachment(s), ${result.transcripts} transcript file(s)${keptNote}`);
+        const local = opts.from();
+        for (const s of opts.superseded?.() ?? []) {
+          await transfer(local, s.accountId);
+          s.done();
         }
+        const to = opts.to();
+        if (!to.startsWith("fluxgate:")) {
+          retries = 0;
+          return null;
+        }
+        for (const pending of opts.claimable?.(to) ?? []) await transfer(pending, to);
+        const result = await transfer(local, to);
+        retries = 0;
         return result;
       } catch (err) {
         log.warn(`[workbench] adopting signed-out work failed (${stage}): ${describeError(err)}`);
@@ -329,7 +397,7 @@ function wireLoginAdoption(opts: LoginAdoptionWiring): { run: (stage: string) =>
     return p;
   };
   const unhook = onAccountReady((stage) => run(stage));
-  if (opts.to().startsWith("fluxgate:")) void run("startup");
+  void run("startup");
   return {
     run,
     dispose: () => {
@@ -341,4 +409,4 @@ function wireLoginAdoption(opts: LoginAdoptionWiring): { run: (stage: string) =>
   };
 }
 
-export { ADOPTION_MAX_RETRIES, ADOPTION_RETRY_MS, KEEP_LOCAL_PATTERN, KEEP_LOCAL_TABLES, adoptLocalConversations, adoptableTables, pendingLocalWork, wireLoginAdoption };
+export { ADOPTION_MAX_RETRIES, ADOPTION_RETRY_MS, KEEP_LOCAL_PATTERN, KEEP_LOCAL_TABLES, OWNERSHIP_LOG_DDL, adoptLocalConversations, adoptableTables, pendingLocalWork, transferKind, wireLoginAdoption };

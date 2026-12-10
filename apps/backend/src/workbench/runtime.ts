@@ -1,11 +1,11 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { db } from "../db/index";
-import { fetchOverview, isLoggedIn, onFluxgateLoginReady } from "../integration/fluxgate";
+import { clearSupersededOwner, fetchOverview, peekSupersededOwners, isLoggedIn, onFluxgateLoginReady } from "../integration/fluxgate";
 import { setChatReasoningEffortServerDefault } from "../services/reasoning-effort";
 import { DATA_ROOT } from "../utils/paths";
 import { isPackagedRelease } from "../utils/provider-lock";
-import { currentAccountId, localAccountId } from "./account";
+import { claimablePendingIds, currentAccountId, localAccountId, pendingAccountIdFor } from "./account";
 import { wireLoginAdoption } from "./credentials/login-adoption";
 import { createApprovalsDomain } from "./approvals/index";
 import { WorkbenchAttachmentService } from "./attachments/service";
@@ -776,6 +776,8 @@ function initWorkbench() {
       attachmentsDir: path98.join(DATA_ROOT, "workbench", "attachments"),
       from: localAccountId,
       to: currentAccountId,
+      claimable: claimablePendingIds,
+      superseded: () => peekSupersededOwners().map((o) => ({ accountId: pendingAccountIdFor(o), done: () => clearSupersededOwner(o) })).filter((o) => !!o.accountId),
       // Same guard as the explicit migration: a busy signed-out session postpones the adoption.
       beforeMigrate: async (from) => {
         await getWorkbenchService().releaseAccount(from);

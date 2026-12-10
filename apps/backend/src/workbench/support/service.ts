@@ -10,7 +10,7 @@ function version3(value) {
   return typeof value == "string" && /^\d{1,5}\.\d{1,5}\.\d{1,5}(?:[-+][0-9A-Za-z.-]{1,50})?$/.test(value) ? value : null;
 }
 function account(value) {
-  if (!/^(?:fluxgate|local):[^\s\x00-\x1f]{1,200}$/.test(value)) throw new SupportInputError("invalid_input");
+  if (!/^(?:fluxgate|local|pending):[^\s\x00-\x1f]{1,200}$/.test(value)) throw new SupportInputError("invalid_input");
 }
 function createSupportService(options4) {
   let now5 = options4.now ?? Date.now, previews = /* @__PURE__ */ new Map(), networkJobs = /* @__PURE__ */ new Map(), prune = () => {

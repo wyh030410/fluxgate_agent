@@ -27,7 +27,7 @@ function runCheck(check3, value, path107 = "$") {
 }
 let UUID_RE, ISO_RE, ACCOUNT_RE, c3;
 
-    UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/, ACCOUNT_RE = /^(fluxgate|local):[A-Za-z0-9_.-]{1,128}$/;
+    UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/, ACCOUNT_RE = /^(fluxgate|local|pending):[A-Za-z0-9_.-]{1,128}$/;
     c3 = {
       unknown: () => null,
       string: (opts = {}) => (value, path107) => typeof value != "string" ? `${path107}: expected string, got ${typeName(value)}` : opts.min !== void 0 && value.length < opts.min ? `${path107}: shorter than ${opts.min}` : opts.max !== void 0 && value.length > opts.max ? `${path107}: longer than ${opts.max}` : null,
