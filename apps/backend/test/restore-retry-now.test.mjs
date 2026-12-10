@@ -87,6 +87,13 @@ test("network back / focus / retry start the pending restore at once; concurrent
     // Still down: right after a failed attempt a trigger is "too soon"; later one attempt runs and the
     // backoff continues (still capped).
     assert.equal(integration.retryRestoreNow("online").reason, "too-soon");
+    // Focus / network back wait longer than the user's retry button.
+    integration.setRestoreNowMinGap(100, 600);
+    await new Promise((r) => setTimeout(r, 250));
+    assert.equal(integration.retryRestoreNow("focus").reason, "too-soon", "focus waits the longer gap");
+    assert.equal(integration.retryRestoreNow("user").started, true, "the retry button may go after the short gap");
+    assert.ok(await until(() => !integration.isRestoreInflight() && integration.isRestoreRetryPending()), "failed attempt reschedules");
+    integration.setRestoreNowMinGap(300);
     await new Promise((r) => setTimeout(r, 350));
     proxy.state.refreshes = 0;
     const burst = Array.from({ length: 20 }, (_, i) => integration.retryRestoreNow(i % 2 ? "focus" : "online"));
@@ -113,4 +120,12 @@ test("network back / focus / retry start the pending restore at once; concurrent
     await proxy.close();
     await gateway.close();
   }
+});
+
+test("window focus / network back wait 10 s between attempts; the retry button 3 s", async () => {
+  const m = await import(`${pathToFileURL(path.join(generated, "integration.mjs")).href}?gaps`);
+  const src = (await import("node:fs")).readFileSync("src/integration/fluxgate.ts", "utf8");
+  assert.match(src, /RESTORE_NOW_MIN_GAP_MS = 3e3, RESTORE_NOW_AUTO_GAP_MS = 1e4/, "defaults: 3 s (user), 10 s (focus / online)");
+  assert.match(src, /reason === "user" \? RESTORE_NOW_MIN_GAP_MS : RESTORE_NOW_AUTO_GAP_MS/);
+  assert.equal(typeof m.setRestoreNowMinGap, "function");
 });

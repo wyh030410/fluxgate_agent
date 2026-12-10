@@ -309,7 +309,7 @@ own status polling was already quick; the delay was the backend backoff.
   The window calls it when the network comes back (`online`) and when it gets focus (at most once per
   5 s), and the workbench banner's retry button calls it. The backend acts only while a retry is
   scheduled for a stored session; concurrent calls share the attempt in flight, attempt starts are
-  at least 3 s apart, and a failed attempt continues the backoff where it was. Signed in, signed out
+  at least 10 s apart for window focus / network back and 3 s for the retry button (PR #32 review), and a failed attempt continues the backoff where it was. Signed in, signed out
   or a rejected session: the call does nothing.
 - Measured (hidden app, loopback mock): 3 refresh attempts in 25 s of outage; signed in 0.3 s after
   the gateway came back and the `online` event fired; 10 focus / online events afterwards sent no
