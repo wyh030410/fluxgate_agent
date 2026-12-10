@@ -96,7 +96,11 @@ test("login provisions only the Claude platform key/configs and handles refresh,
     await integration.logout();
     assert.equal(integration.getFluxgateStatus().logged_in, false);
     const afterLogout = await db.select().from(table);
-    assert.equal(afterLogout.filter((row) => JSON.parse(row.settings || "{}").platform === true).every((row) => !row.isActive), true, "logout disables platform rows");
+    const platformAfterLogout = afterLogout.filter((row) => JSON.parse(row.settings || "{}").platform === true);
+    assert.equal(platformAfterLogout.every((row) => !row.isActive), true, "logout disables platform rows");
+    assert.equal(platformAfterLogout.every((row) => row.apiKey === ""), true, "logout clears the local copy of the platform key");
+    assert.equal(afterLogout.find((row) => row.name === "user openai").apiKey, "user-key", "logout leaves user-configured keys alone");
+    assert.equal(gateway.requests.some((request) => /\/desktop\/keys\/(revoke|rotate|disable)/.test(request.path)), false, "the platform key is never revoked, disabled or rotated");
     assert.ok(gateway.requests.some((request) => request.path === "/api/v1/desktop/me"));
   } finally {
     if (prior.site === undefined) delete process.env.FLUXGATE_SITE_ORIGIN; else process.env.FLUXGATE_SITE_ORIGIN = prior.site;
