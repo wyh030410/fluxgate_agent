@@ -26,7 +26,9 @@ if (!userData) { console.error("--user-data <dir> is required"); process.exit(2)
 const work = path.resolve(opt("--work", `${userData}-run`));
 const timeoutSec = Number(opt("--timeout", "180"));
 const sqlite = opt("--electron-sqlite");
-const gateway = args.includes("--gateway") ? await startUiGateway({}) : null;
+// --gateway-port keeps the same site origin across launches of one profile; --gateway-mode "k=v&k=v"
+// sets the mock's starting mode (e.g. api=502 for a gateway outage at start-up).
+const gateway = args.includes("--gateway") ? await startUiGateway({ port: Number(opt("--gateway-port", "0")), initialMode: Object.fromEntries(new URLSearchParams(opt("--gateway-mode", ""))) }) : null;
 const site = loopbackSiteOrigin(gateway ? { FLUXGATE_SITE_ORIGIN: gateway.origin } : process.env);
 fs.mkdirSync(userData, { recursive: true });
 fs.mkdirSync(work, { recursive: true });

@@ -19,10 +19,26 @@ async function offlineEnter(ui) {
 }
 // Welcome page "Log in" with the mock's synthetic account `user`.
 async function loginFromWelcome(ui, user = "A") {
-  await gw({ user, authorize: "ok", token: "ok" });
-  await ui.waitFor(`!!document.querySelector('[data-testid="splash-login-btn"]')`, { timeout: 30000 });
+  await gw({ user, authorize: "ok", token: "ok", api: "ok" });
+  await ui.waitFor(`!!document.querySelector('[data-testid="splash-login-btn"]')?.getClientRects().length`, { timeout: 30000 });
   await ui.click('[data-testid="splash-login-btn"]');
   await ui.waitFor(`fetch("/api/v1/integration/status", { headers: { "X-Studio-Token": window.studioDesktop?.apiToken || "" } }).then((r) => r.json()).then((b) => JSON.stringify(b).includes('"logged_in":true') || JSON.stringify(b).includes('"loggedIn":true'))`, { timeout: 25000, every: 500 });
   await splashGone(ui);
 }
-module.exports = { gw, gwRequests, status, splashGone, offlineEnter, loginFromWelcome };
+const loggedInAs = (ui, id) => `fetch("/api/v1/integration/status", { headers: { "X-Studio-Token": window.studioDesktop?.apiToken || "" } }).then((r) => r.json()).then((b) => { const d = b.data || b; return d.logged_in === true && d.account?.id === ${Number(id)}; })`;
+const USER_IDS = { A: 9101, B: 9102 };
+// In-app sign-in (sidebar "登录" -> "登录 Fluxgate Agent"), e.g. after "离线进入" or a sign-out.
+async function loginInApp(ui, user = "A") {
+  await gw({ user, authorize: "ok", token: "ok", api: "ok" });
+  await ui.click('[data-testid="sidebar-login-btn"]');
+  await ui.click('[data-testid="account-menu-login"]');
+  await ui.waitFor(loggedInAs(ui, USER_IDS[user]), { timeout: 30000, every: 500 });
+  await ui.sleep(500);
+}
+async function logoutFromMenu(ui) {
+  await ui.click('[data-testid="sidebar-account-btn"]');
+  await ui.click('[data-testid="account-menu-logout"]');
+  await ui.waitFor(`fetch("/api/v1/integration/status", { headers: { "X-Studio-Token": window.studioDesktop?.apiToken || "" } }).then((r) => r.json()).then((b) => (b.data || b).logged_in === false)`, { timeout: 15000, every: 300 });
+}
+const workbenchAccount = async (ui) => (await ui.api("/api/v1/workbench/info")).body?.data?.accountId ?? null;
+module.exports = { gw, gwRequests, status, splashGone, offlineEnter, loginFromWelcome, loginInApp, logoutFromMenu, workbenchAccount, USER_IDS };

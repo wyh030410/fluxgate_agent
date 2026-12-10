@@ -120,6 +120,11 @@ function driver() {
       wc.sendInputEvent({ type: "keyUp", keyCode, modifiers });
       await sleep(gap * 4);
     },
+    // Text typed as Windows delivers it to a focused field: one char event per character.
+    async type(text, { w = ui.win(), gap = 8 } = {}) {
+      for (const ch of text) { w.webContents.sendInputEvent({ type: "char", keyCode: ch }); await sleep(gap); }
+      await sleep(80);
+    },
     async rect(selector, w = ui.win()) {
       return ui.js(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, visible: !!(r.width && r.height) && getComputedStyle(el).visibility !== "hidden" }; })()`, w);
     },

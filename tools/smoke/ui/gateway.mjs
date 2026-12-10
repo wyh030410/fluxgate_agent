@@ -6,6 +6,11 @@
 // node tools/smoke/ui/gateway.mjs [port] [log.jsonl]      (prints "ready <origin>")
 // Control: GET /__ui/mode?key=value   authorize=ok|deny|hang  token=ok|500  me=ok|401
 //          user=A|B (which synthetic account the next sign-in gets)  messages=ok|401|401-entry|401-relay
+//          api=ok|502 (every /api/* answers 502, like a gateway outage)
+//          refresh=ok|502 (only the refresh_token grant answers 502: a stored session cannot be restored,
+//          a new sign-in still works)
+// Tokens carry their synthetic user (acc-A-…, ref-A-…, wbk-A-…), so a restarted mock still accepts a
+// session a previous launch stored.
 // GET /__ui/requests returns the request log (method, path, kind, auth key prefix, no bodies).
 import { createServer } from "node:http";
 import fs from "node:fs";
@@ -19,10 +24,10 @@ const ok = (data) => ({ success: true, message: "", data });
 const err = (reason, message) => ({ success: false, reason, message });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export function startUiGateway({ port = 0, logFile = null } = {}) {
-  const mode = { authorize: "ok", token: "ok", me: "ok", user: "A", messages: "ok" };
+export function startUiGateway({ port = 0, logFile = null, initialMode = {} } = {}) {
+  const mode = { authorize: "ok", token: "ok", me: "ok", user: "A", messages: "ok", api: "ok", refresh: "ok", ...initialMode };
   const requests = [];
-  const sessions = new Map(); // access / refresh token -> user key
+  const userOf = (token) => /^(?:acc|ref|wbk)-([AB])-/.exec(String(token || ""))?.[1] || null;
   let n = 0;
   const server = createServer(async (req, res) => {
     let raw = "";
@@ -36,7 +41,7 @@ export function startUiGateway({ port = 0, logFile = null } = {}) {
     if (p === "/__ui/mode") { for (const [k, v] of url.searchParams) mode[k] = v; return json(200, mode); }
     if (p === "/__ui/requests") return json(200, requests);
     const auth = String(req.headers.authorization || req.headers["x-api-key"] || "").replace(/^Bearer\s+/i, "");
-    const bearerUser = sessions.get(auth) || null;
+    const bearerUser = userOf(auth);
     const entry = { id: ++n, t: Date.now(), method: req.method, path: p, auth: auth ? `${auth.slice(0, 8)}…` : null, user: bearerUser };
     if (p === "/api/v1/desktop/keys/ensure" || p === "/api/v1/desktop/token") entry.detail = body?.client_kind || body?.grant_type;
     requests.push(entry);
@@ -53,14 +58,15 @@ export function startUiGateway({ port = 0, logFile = null } = {}) {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       return res.end(`<!doctype html><meta charset="utf-8">${auto}<title>mock consent</title><p>mock gateway (${mode.authorize})</p><a href="${target}">continue</a>`);
     }
+    if (p.startsWith("/api/") && mode.api === "502") return json(502, err("UPSTREAM", "mock outage"));
     if (p === "/api/v1/desktop/token") {
       if (mode.token === "500") return json(500, err("INTERNAL", "mock 500"));
+      if (body?.grant_type === "refresh_token" && mode.refresh === "502") return json(502, err("UPSTREAM", "mock outage"));
       let who = null;
       if (body?.grant_type === "authorization_code") who = /^ui-code-([AB])-/.exec(String(body.code || ""))?.[1] || null;
-      else if (body?.grant_type === "refresh_token") who = sessions.get(String(body.refresh_token || "")) || null;
+      else if (body?.grant_type === "refresh_token") who = userOf(body.refresh_token);
       if (!who) return json(400, { ...err("DESKTOP_GRANT_INVALID", "invalid_grant"), error: "invalid_grant" });
       const access = `acc-${who}-${n}`, refresh = `ref-${who}-${n}`;
-      sessions.set(access, who); sessions.set(refresh, who);
       return json(200, ok({ access_token: access, refresh_token: refresh, token_type: "Bearer", expires_in: 3600, access_expires_at: new Date(Date.now() + 3600e3).toISOString(), session_expires_at: new Date(Date.now() + 30 * 86400e3).toISOString(), user: USERS[who] }));
     }
     if (p.startsWith("/api/v1/desktop/") && p !== "/api/v1/desktop/token" && !bearerUser && !p.startsWith("/api/v1/desktop/revoke")) return json(401, err("DESKTOP_SESSION_INVALID", "no session"));
@@ -75,7 +81,6 @@ export function startUiGateway({ port = 0, logFile = null } = {}) {
     if (p === "/api/v1/desktop/workbench/keys") {
       const now = Date.now();
       const key = `wbk-${bearerUser}-${n}`;
-      sessions.set(key, bearerUser);
       return json(200, ok({ key, key_id: `wkid-${n}`, expires_at: new Date(now + 12 * 3600e3).toISOString(), renew_after: new Date(now + 6 * 3600e3).toISOString(), issued_at: new Date(now).toISOString(), user_id: USERS[bearerUser].id, purpose: "model_gateway", audience: "fluxgate-gateway:workbench", group: "default", models: MODELS }));
     }
     if (p === "/api/v1/desktop/workbench/keys/renew") return json(200, ok({ expires_at: new Date(Date.now() + 12 * 3600e3).toISOString(), renew_after: new Date(Date.now() + 6 * 3600e3).toISOString() }));
