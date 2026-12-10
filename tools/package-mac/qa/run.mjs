@@ -393,6 +393,9 @@ if (opt("--x64-dmg")) {
       const udX = path.join(work, "userdata-x64");
       const r = await launch(appX, udX, APP_PORT + 1, "x64");
       const translated = (() => { try { return /running under ARM64 translation/.test(fs.readFileSync(r.log, "utf8")); } catch { return false; } })();
+      // The x64 engine is verified at start-up the same way (no UI needed): record the check result.
+      const rt = (() => { try { return fs.readFileSync(r.log, "utf8").split(/\r?\n/).filter((l) => /workbench runtime:/.test(l)).join(" | "); } catch { return ""; } })();
+      item("x64_engine_check", /workbench runtime: verified/.test(rt) ? "tested-pass" : "tested-fail", `start-up integrity check of the bundled x64 engine under Rosetta: ${rt || "no workbench runtime line"}`, ["x64-startup.log"]);
       const s = shot("x64-launched");
       r.child.kill("SIGTERM");
       await waitFor(async () => r.exited() !== null, 15_000, 500);
