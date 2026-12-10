@@ -447,7 +447,10 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
       }
       /**
        * QA r3 D7: the model gateway answered 401 for the workbench key `token`. Forget that key locally
-       * (no revoke call: the gateway already refuses it) and issue a fresh workbench key with the desktop
+       * (no revoke call: the gateway already refuses it, and issuing deletes the installation's old
+       * token on the server; a revoke arriving after the re-issue could mark the installation's new
+       * binding revoked, because the gateway revokes by binding row, not by token) and issue a fresh
+       * workbench key with the desktop
        * session (whose access token refreshes on its own). Only the temporary workbench key is replaced;
        * the user's platform key is never touched. Concurrent callers share one issue(); a key that was
        * already replaced is reused. Returns true when a different, live key is ready.

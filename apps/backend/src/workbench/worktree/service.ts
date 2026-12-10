@@ -925,13 +925,16 @@ ${line}
       }
       // ── privacy: clear local data (POLISH-3-DESK) ──────────────────────────
       /**
-       * Every tree this app created that is still registered (any account), for the clear's plan and
-       * result. Read-only and without git: the clear deletes NO worktree (clean or not; user code and
+       * The trees this app created that are still registered, for the clear's plan and result.
+       * Read-only and without git: the clear deletes NO worktree (clean or not; user code and
        * git-ignored files such as .env live there), it only lists them as kept. The archive cleanup
        * (runCleanup / removeNow) is unchanged.
+       * Security follow-up item 7: path and branch name are listed only for `accountId` (the current
+       * account); the trees of other accounts on this machine are only counted (`others`).
        */
-      localDataTrees() {
-        return this.store.listForCleanup().map((row) => ({ path: row.path, branch: row.branch, exists: fs77.existsSync(row.path) }));
+      localDataTrees(accountId) {
+        let rows = this.store.listForCleanup(), mine = rows.filter((row) => row.accountId === accountId);
+        return { trees: mine.map((row) => ({ path: row.path, branch: row.branch, exists: fs77.existsSync(row.path) })), others: rows.length - mine.length };
       }
       /** Periodic cleanup (first pass after `initialDelayMs`); timers are unref'd. */
       startCleanup(opts = {}) {

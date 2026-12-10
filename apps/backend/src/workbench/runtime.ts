@@ -1,11 +1,11 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { db } from "../db/index";
-import { fetchOverview, isLoggedIn, onFluxgateLoginReady } from "../integration/fluxgate";
+import { clearSupersededOwner, fetchOverview, peekSupersededOwners, isLoggedIn, onFluxgateLoginReady } from "../integration/fluxgate";
 import { setChatReasoningEffortServerDefault } from "../services/reasoning-effort";
 import { DATA_ROOT } from "../utils/paths";
 import { isPackagedRelease } from "../utils/provider-lock";
-import { currentAccountId, localAccountId } from "./account";
+import { claimablePendingIds, currentAccountId, localAccountId, pendingAccountIdFor } from "./account";
 import { wireLoginAdoption } from "./credentials/login-adoption";
 import { createApprovalsDomain } from "./approvals/index";
 import { WorkbenchAttachmentService } from "./attachments/service";
@@ -776,9 +776,11 @@ function initWorkbench() {
       attachmentsDir: path98.join(DATA_ROOT, "workbench", "attachments"),
       from: localAccountId,
       to: currentAccountId,
+      claimable: claimablePendingIds,
+      superseded: () => peekSupersededOwners().map((o) => ({ accountId: pendingAccountIdFor(o), done: () => clearSupersededOwner(o) })).filter((o) => !!o.accountId),
       // Same guard as the explicit migration: a busy signed-out session postpones the adoption.
       beforeMigrate: async (from) => {
-        await getWorkbenchService().releaseAccount(from);
+        await getWorkbenchService().releaseAccount(from), getWorkbenchAttachments().forgetAccount(from);
       }
     }), recovered > 0 && console.log(`[workbench] recovered ${recovered} interrupted session(s)`), cleanedEmpty > 0 && console.log(`[workbench] cleaned ${cleanedEmpty} empty session(s) on startup`), getWorktreeService().startCleanup(), diffRefresher ??= createDiffStatsRefresher({ service: getWorkbenchService, diff: getDiffService, log: log("workbench-diff") }), diffRefresher.start(), getBehaviors().autoArchive?.start(), getReviewService(), getChrome().start(), getScheduler().startup().catch((err) => console.warn("[workbench-scheduler] startup failed", err)), getComputerUse().prepare().catch((err) => console.warn("[workbench-cu] preparation failed", err)), getPreviewServers().toolkit.loadSdk().catch(() => {
     }), managedSettingsInspector()().catch(() => {

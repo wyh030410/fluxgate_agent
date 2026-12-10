@@ -71,14 +71,14 @@ let import_mammoth, WorkbenchAttachmentService, DOCX_MIME, ALLOWED_IMAGE_READ_MI
       sessionIdsWithAttachments(accountId) {
         let out2 = /* @__PURE__ */ new Set();
         for (let item of this.records.values())
-          item.accountId === accountId && item.sessionId && out2.add(item.sessionId);
+          item.accountId === accountId && item.sessionId && this.ownsBoundSession(accountId, item.sessionId) && out2.add(item.sessionId);
         let dir = path56.join(this.storageDir, Buffer.from(accountId).toString("hex"));
         try {
           for (let name40 of syncFs.readdirSync(dir))
             if (name40.endsWith(".json"))
               try {
                 let parsed = JSON.parse(syncFs.readFileSync(path56.join(dir, name40), "utf8"));
-                typeof parsed.sessionId == "string" && parsed.sessionId && out2.add(parsed.sessionId);
+                typeof parsed.sessionId == "string" && parsed.sessionId && this.ownsBoundSession(accountId, parsed.sessionId) && out2.add(parsed.sessionId);
               } catch {
               }
         } catch {
@@ -89,7 +89,7 @@ let import_mammoth, WorkbenchAttachmentService, DOCX_MIME, ALLOWED_IMAGE_READ_MI
         let refs = [], blocks = [];
         for (let id of ids2) {
           let item = await this.getStored(accountId, id);
-          if (!item || item.sessionId && item.sessionId !== sessionId2)
+          if (!item || item.sessionId && item.sessionId !== sessionId2 || !this.ownsBoundSession(accountId, item.sessionId))
             throw new WorkbenchError("ATTACHMENT_NOT_FOUND", "attachment was not found for this account");
           let { info: info2, data } = item;
           if (refs.push(info2), info2.kind === "image") blocks.push({ type: "image", mediaType: info2.mimeType, dataBase64: data.toString("base64") });
@@ -110,6 +110,20 @@ ${result2.value}` });
             throw new WorkbenchError("ATTACHMENT_UNSUPPORTED", "attachment type cannot be sent to the model", { hint: "unsupported_type" });
         }
         return { refs, blocks };
+      }
+      /** An unbound upload (no session yet) is the account's own; a bound one needs its session to be this account's. */
+      ownsBoundSession(accountId, sessionId2) {
+        if (sessionId2 == null || sessionId2 === "") return !0;
+        if (typeof sessionId2 != "string") return !1;
+        try {
+          return !!this.sessionBelongsToAccount(accountId, sessionId2);
+        } catch {
+          return !1;
+        }
+      }
+      /** Drop the cached records of an account whose files are moving to another owner (login-adoption). */
+      forgetAccount(accountId) {
+        for (let [id, item] of this.records) item.accountId === accountId && this.records.delete(id);
       }
       async remove(accountId, id) {
         if (!await this.getStored(accountId, id)) throw new WorkbenchError("ATTACHMENT_NOT_FOUND", "attachment was not found for this account");
@@ -139,6 +153,13 @@ ${result2.value}` });
         }
         if (!parsed?.info || typeof parsed.info.name != "string")
           throw new WorkbenchError("ATTACHMENT_CORRUPT", "stored attachment metadata is invalid");
+        // Security follow-up item 9: the file being in this account's folder is not enough. An
+        // attachment bound to a session is readable only while that session belongs to this account
+        // (a copy left behind after the session moved to another account, or a guessed id, is not).
+        if (!this.ownsBoundSession(accountId, parsed.sessionId)) {
+          this.records.delete(id);
+          throw new WorkbenchError("ATTACHMENT_NOT_FOUND", "attachment was not found for this account");
+        }
         if (data.length === 0) throw new WorkbenchError("ATTACHMENT_CORRUPT", "attachment is empty");
         if (data.length > this.maxBytes) throw new WorkbenchError("ATTACHMENT_TOO_LARGE", "attachment exceeds the configured size limit");
         if (parsed.info.kind !== "image" || !ALLOWED_IMAGE_READ_MIMES.has(parsed.info.mimeType))

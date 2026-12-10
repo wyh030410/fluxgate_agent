@@ -139,5 +139,8 @@ test("replaceRejectedKey issues a fresh workbench key without revoking", async (
   assert.equal((await m.getToken()).token, "wbk-2");
   assert.equal(await m.replaceRejectedKey("wbk-1"), true, "a stale report reuses the already replaced key");
   assert.deepEqual(calls, ["issue", "issue"], "no revoke, no extra issue");
+  // the 401 path never calls workbench/keys/revoke, not even later in the background
+  await new Promise((r) => setTimeout(r, 50));
+  assert.ok(!calls.includes("revoke"), "no late revoke that could mark the re-issued binding");
   m.dispose();
 });

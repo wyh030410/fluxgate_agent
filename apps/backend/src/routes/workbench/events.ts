@@ -7,6 +7,10 @@ import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 
 var HEARTBEAT_MS = 15e3;
+// Security follow-up item 8: a session stream belongs to the account that opened it. It is checked
+// on every event and at least this often; once the current account differs (sign-out, another
+// sign-in, a restore that lands), the stream ends and nothing more is sent on it.
+var ACCOUNT_CHECK_MS = 1e3;
 function cursor(raw2) {
   let n = Number(raw2);
   return Number.isSafeInteger(n) && n >= 0 ? n : 0;
@@ -35,26 +39,36 @@ function eventRoutes(deps) {
       stream2.onAbort(() => {
         closed = !0, notify2();
       }), await stream2.writeSSE({ event: "hello", data: JSON.stringify({ v: 1, sessionId: sessionId2, after: after2 }) });
-      let unsubscribe = service2.subscribe(accountId, sessionId2, after2, (event) => {
+      let accountChanged = () => {
+        try {
+          return deps.accountId() !== accountId;
+        } catch {
+          return !0;
+        }
+      }, unsubscribe = service2.subscribe(accountId, sessionId2, after2, (event) => {
+        if (accountChanged()) {
+          closed = !0, queue.length = 0, notify2();
+          return;
+        }
         queue.push(event), notify2();
-      });
+      }), lastPing = Date.now();
       try {
-        for (; !closed; ) {
+        for (; !closed && !accountChanged(); ) {
           for (; queue.length > 0 && !closed; ) {
             let event = queue.shift();
             await stream2.writeSSE({ id: String(event.seq), event: "wb", data: JSON.stringify(event) });
           }
-          if (closed) break;
+          if (closed || accountChanged()) break;
           await new Promise((resolve10) => {
             let timer = setTimeout(() => {
               wake = null, resolve10(!0);
-            }, HEARTBEAT_MS);
+            }, Math.min(ACCOUNT_CHECK_MS, HEARTBEAT_MS));
             wake = () => {
               clearTimeout(timer), resolve10(!1);
             };
-          }) && !closed && await stream2.write(`: ping
+          }) && !closed && !accountChanged() && Date.now() - lastPing >= HEARTBEAT_MS && (lastPing = Date.now(), await stream2.write(`: ping
 
-`);
+`));
         }
       } finally {
         unsubscribe();
@@ -102,4 +116,4 @@ function eventRoutes(deps) {
   }), app36;
 }
 
-export { HEARTBEAT_MS, cursor, eventRoutes };
+export { ACCOUNT_CHECK_MS, HEARTBEAT_MS, cursor, eventRoutes };
