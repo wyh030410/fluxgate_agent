@@ -11,6 +11,8 @@ Use Node 22 (`.nvmrc`; Electron 37 ships Node 22 and the backend bundle targets 
 without the Electron binary, `ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci` is enough for everything except
 `smoke:electron`, `dist:win` and `dist:mac`.
 
+**Warning (`smoke:electron`):** it shows the app window on the desktop and swaps the shared `node_modules/better-sqlite3` binary in place (user data under `%TEMP%`). Run it only with the owner's explicit consent (`FLUXGATE_SMOKE_ELECTRON_OWNER_OK=1`); for everyday checks use the hidden harness `node tools/smoke/ui/all.mjs` (tools/smoke/ui/README.md).
+
 Packaging (manual, `--publish never`): `npm run dist:win` builds the unsigned NSIS installer on Windows;
 `npm run dist:mac` builds `FluxgateAgent.app` as dmg + zip per arch (`-- --arch arm64|x64`) on a Mac, ad-hoc
 signed unless `FLUXGATE_MAC_IDENTITY` (and `FLUXGATE_MAC_NOTARIZE=1`) are set; see `tools/package-mac/build.mjs`.

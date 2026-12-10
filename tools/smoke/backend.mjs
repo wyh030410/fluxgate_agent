@@ -83,6 +83,10 @@ for (const r of results) console.log(`${r.pass ? "PASS" : "FAIL"} ${r.name} [${r
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 const outbound = fs.readFileSync(outboundLog, "utf8").split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l));
 const offLoopback = outbound.filter((e) => !LOOPBACK_HOSTS.has(String(e.host).toLowerCase()));
+// "No traffic" is only meaningful if the recorder ran in the backend process (PR #33 review L3).
+const recorderLoaded = outbound.some((e) => e.kind === "recorder-loaded" && e.pid === child.pid && e.entry === path.basename(bundle));
+results.push({ name: "outbound recorder loaded in the backend process", pass: recorderLoaded, status: recorderLoaded ? 1 : 0, body: "" });
+console.log(`${recorderLoaded ? "PASS" : "FAIL"} outbound recorder loaded in the backend process (pid ${child.pid})`);
 const targets = [...new Set(outbound.map((e) => `${e.kind} ${e.host}:${e.port ?? "-"}${e.path ? " " + (e.method ?? "") + " " + e.path : ""}`))];
 console.log(`\n=== outbound targets (${outbound.length} events) -> ${outboundLog} ===`);
 for (const t of targets) console.log(`  ${t}`);

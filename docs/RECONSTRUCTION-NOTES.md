@@ -48,6 +48,7 @@ Dependencies are inferred as TypeScript, esbuild, Electron, Hono, Drizzle ORM an
 - `npm run smoke:backend` ✅: backend launched with the env `startBackend()` uses (temp data dir, random port, API
   token, secret key, packaged mode): `/api/v1/health` 200, `/api/v1/integration/status` 200 (logged_in=false),
   same without `X-Studio-Token` → 401, `/` serves the prebuilt SPA.
+- (Warning: `smoke:electron` shows the app window and swaps the shared better-sqlite3 binary; owner consent only, see README.)
 - `npm run smoke:electron -- --seconds 25 --electron-sqlite <electron build of better_sqlite3.node>` ✅: Electron 37
   starts, safeStorage secret generated, backend forked via utilityProcess and healthy, SPA loaded and rendered, all
   frontend API calls 200, no errors in stdout/stderr/startup.log.

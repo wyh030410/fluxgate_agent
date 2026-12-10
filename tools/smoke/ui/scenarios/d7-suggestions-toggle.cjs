@@ -6,8 +6,11 @@ const { loginFromWelcome } = require("./lib.cjs");
 module.exports = async (ui) => {
   const setting = async () => (await ui.api("/api/v1/workbench/settings")).body?.data?.account?.["suggestions.enabled"] ?? null;
   await loginFromWelcome(ui, "A");
-  await ui.click('[data-testid="sidebar-account-btn"]');
-  await ui.click('[data-testid="account-menu-settings"]');
+  for (let i = 0; i < 3 && !(await ui.js(`!!document.querySelector('[data-testid="settings-tab-workbench"]')?.getClientRects().length`)); i++) {
+    await ui.click('[data-testid="sidebar-account-btn"]');
+    await ui.click('[data-testid="account-menu-settings"]').catch(() => {});
+    await ui.sleep(800);
+  }
   const tab = await ui.js(`(() => { const t = [...document.querySelectorAll('[data-testid^="settings-tab-"]')].find((e) => e.textContent.includes("默认值与权限")); return t ? t.dataset.testid : null; })()`);
   ui.check("Settings has a 默认值与权限 tab", !!tab, tab);
   await ui.click(`[data-testid="${tab}"]`);

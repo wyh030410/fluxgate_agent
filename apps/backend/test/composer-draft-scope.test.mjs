@@ -14,9 +14,9 @@ const bundle = fs.readFileSync(path.join(repo, "apps/frontend/prebuilt/_nuxt/CmD
 const start = bundle.indexOf('const ol="fluxgate.workbench.newSessionDraft"');
 const end = bundle.indexOf("class Rs extends Error", start);
 
-function load() {
+function load(seed = {}) {
   assert.ok(start > 0 && end > start, "draft helpers found in the bundle");
-  const map = new Map();
+  const map = new Map(Object.entries(seed));
   const localStorage = {
     get length() { return map.size; },
     key: (i) => [...map.keys()][i] ?? null,
@@ -52,18 +52,21 @@ test("composer draft is read and written under the current account only", () => 
   assert.equal(map.has("fluxgate.workbench.newSessionDraft@fluxgate:9101"), false, "an emptied draft is removed");
 });
 
-test("legacy unscoped draft and folder are never read and never removed", () => {
-  const { api, map, setAccount } = load();
-  map.set("fluxgate.workbench.newSessionDraft", "LEGACY");
-  map.set("fluxgate.workbench.lastFolder", JSON.stringify({ displayPath: "C:\\old", rootPath: "C:\\old" }));
-  for (const a of ["fluxgate:9101", "local:0123456789abcdef0123456789abcdef", "pending:fluxgate.9101", "pending:session.0123456789abcdef0123456789abcdef"]) {
+test("legacy unscoped draft and folder (owner unknown) are removed on load and never read (PR #32 review N5)", () => {
+  const { api, map, setAccount } = load({
+    "fluxgate.workbench.newSessionDraft": "LEGACY",
+    "fluxgate.workbench.lastFolder": JSON.stringify({ displayPath: "C:\old", rootPath: "C:\old" }),
+    "fluxgate.workbench.newSessionDraft@fluxgate:9101": "A's own"
+  });
+  assert.equal(map.has("fluxgate.workbench.newSessionDraft"), false, "legacy draft removed");
+  assert.equal(map.has("fluxgate.workbench.lastFolder"), false, "legacy folder removed");
+  assert.equal(map.get("fluxgate.workbench.newSessionDraft@fluxgate:9101"), "A's own", "scoped drafts are kept");
+  for (const a of ["fluxgate:9102", "local:0123456789abcdef0123456789abcdef", "pending:fluxgate.9101", "pending:session.0123456789abcdef0123456789abcdef"]) {
     setAccount(a);
     api.claim(a);
-    assert.equal(api.read(), "", `${a} does not see the legacy draft`);
+    assert.ok(!String(api.read()).includes("LEGACY"), `${a} does not see the legacy draft`);
     assert.equal(api.folder(), null, `${a} does not get the legacy folder`);
   }
-  assert.equal(map.get("fluxgate.workbench.newSessionDraft"), "LEGACY");
-  assert.ok(map.has("fluxgate.workbench.lastFolder"));
 });
 
 test("pending:fluxgate.<uid> is claimed by that user only; local: goes to the next sign-in; pending:session never moves", () => {
@@ -105,4 +108,18 @@ test("the composer swaps its in-memory draft when the backend account changes", 
   assert.ok(runtime.includes("accountChanged(){return h.signal.aborted?Promise.resolve():(I(null),C=null,H())}"));
   assert.ok(runtime.includes("const g0=_;const se=await t.info(h.signal);if(h.signal.aborted||g0!==_)return;"), "a stale refresh cannot restore the old account");
   assert.ok(!bundle.includes("e.getItem(ol)") && !bundle.includes("a.setItem(ol,e)"), "no unscoped draft access left");
+});
+
+// PR #32 review N3: runtime account lookups that started before an account change never write back.
+test("a stale account lookup does not write the old account into the runtime", () => {
+  const runtime = fs.readFileSync(path.join(repo, "apps/frontend/prebuilt/_nuxt/qfC2JFMx.js"), "utf8");
+  assert.ok(runtime.includes("S=t.info(h.signal).then(ue=>se!==_?v.value??null:(h.signal.aborted||(v.value=ue.accountId),ue.accountId))"), "P(): stale answer is not assigned");
+  assert.ok(!runtime.includes("se!==_&&v.value?v.value:(h.signal.aborted||(v.value=ue.accountId)"), "the old write-back is gone");
+  // Simulate P() with a generation change in between: the stale answer must not land in v.
+  const v = { value: null };
+  let _ = 0;
+  const P = (answer) => { const se = _; return Promise.resolve({ accountId: answer }).then((ue) => (se !== _ ? v.value ?? null : (v.value = ue.accountId, ue.accountId))); };
+  const pending = P("fluxgate:9101");
+  _++; // accountChanged(): I(null)
+  return pending.then((r) => { assert.equal(r, null); assert.equal(v.value, null, "old account not written back"); });
 });

@@ -1071,12 +1071,13 @@ function cancelRestoreRetry() {
 }
 // Starts the pending restore retry now (network back, window focus, user retry). Only while a stored
 // session is waiting for a scheduled retry: concurrent calls share the attempt in flight, and attempts
-// start at least RESTORE_NOW_MIN_GAP_MS apart, so triggers cannot turn into a burst of gateway requests.
+// start at least RESTORE_NOW_MIN_GAP_MS apart for the user's retry button and RESTORE_NOW_AUTO_GAP_MS for
+// window focus / network back (PR #32 review), so triggers cannot turn into a burst of gateway requests.
 // A failed attempt continues the backoff where it was (capped at 60 s).
 function retryRestoreNow(reason = "manual") {
   if (_restoreInflight) return { started: !1, reason: "inflight" };
   if (!_restoreRetryTimer || getFluxgateStatus().logged_in) return { started: !1, reason: "not-restoring" };
-  if (Date.now() - _lastRestoreStart < RESTORE_NOW_MIN_GAP_MS) return { started: !1, reason: "too-soon" };
+  if (Date.now() - _lastRestoreStart < (reason === "user" ? RESTORE_NOW_MIN_GAP_MS : RESTORE_NOW_AUTO_GAP_MS)) return { started: !1, reason: "too-soon" };
   if (!hasStoredSession()) return { started: !1, reason: "not-restoring" };
   let attempt = _restoreRetryAttempt || 1;
   cancelRestoreRetry();
@@ -1092,8 +1093,9 @@ function setRestoreRetryDelays(delays) {
 function setRestoreRetryRandom(fn) {
   _restoreRandom = typeof fn == "function" ? fn : Math.random;
 }
-function setRestoreNowMinGap(ms) {
+function setRestoreNowMinGap(ms, autoMs = ms) {
   RESTORE_NOW_MIN_GAP_MS = Number.isFinite(ms) && ms >= 0 ? ms : 3e3;
+  RESTORE_NOW_AUTO_GAP_MS = Number.isFinite(autoMs) && autoMs >= 0 ? autoMs : 1e4;
 }
 function isRestoreRetryPending() {
   return !!_restoreRetryTimer;
@@ -1106,7 +1108,7 @@ function isRestoreInflight() {
   return !!_restoreInflight;
 }
 let _sessionOwnerCache = void 0;
-let RESTORE_RETRY_DELAYS_MS = [5e3, 15e3, 3e4, 6e4], RESTORE_RETRY_JITTER = 0.2, RESTORE_NOW_MIN_GAP_MS = 3e3, _restoreRandom = Math.random, _restoreRetryAttempt = 0, _lastRestoreStart = 0, _restoreRetryTimer = null, _restoreRetryGen = 0, _restoreInflight = null, _authEpoch = 0, _lastRevoke = Promise.resolve(!1), LOGIN_SUPERSEDED_ERROR = "\u767B\u5F55\u5DF2\u88AB\u53D6\u6D88\uFF08\u8D26\u53F7\u72B6\u6001\u5DF2\u53D8\u5316\uFF09";
+let RESTORE_RETRY_DELAYS_MS = [5e3, 15e3, 3e4, 6e4], RESTORE_RETRY_JITTER = 0.2, RESTORE_NOW_MIN_GAP_MS = 3e3, RESTORE_NOW_AUTO_GAP_MS = 1e4, _restoreRandom = Math.random, _restoreRetryAttempt = 0, _lastRestoreStart = 0, _restoreRetryTimer = null, _restoreRetryGen = 0, _restoreInflight = null, _authEpoch = 0, _lastRevoke = Promise.resolve(!1), LOGIN_SUPERSEDED_ERROR = "\u767B\u5F55\u5DF2\u88AB\u53D6\u6D88\uFF08\u8D26\u53F7\u72B6\u6001\u5DF2\u53D8\u5316\uFF09";
 let DEFAULT_GATEWAY, DEFAULT_PURCHASE_URL, CLIENT_ID, CALLBACK_PATH, LOGIN_TIMEOUT_MS, CATALOG_REFRESH_INTERVAL_MS, KEY_SUPERSEDED_OWNERS, KEY_SESSION, KEY_CLIENT_KEYS, KEY_STUDIO_KEY, KEY_SUPPORT_CACHE, VALID_TEXT_CLIENT_KINDS, SUPPORTED_CLIENT_KINDS, _clientKeysMem, _accessToken, _account, _refreshPromise, _catalogVersion, _catalogRefreshTimer, _platformTextEnabled, _platformTextRequiresPaid, _purchaseUrl, _keyIssues, _keyEnsureInflight, _catalogSyncInflight, _recoverKeyInflight, _overviewCache, OVERVIEW_CACHE_TTL_MS, _supportCache, SUPPORT_CACHE_TTL_MS, pendingLogins, _loginReadyListeners;
 
 

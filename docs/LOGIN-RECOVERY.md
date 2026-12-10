@@ -92,11 +92,14 @@ Not covered:
   carries a request id) or `x-should-retry` (neither path sets it).
   - Entry rejection: replaced once as above; persisting, the authentication failure card.
   - A relay envelope (top-level `"type":"error"`, inner type varies by upstream), any other or
-    unreadable body, a compressed body, `count_tokens` / `models`: the key and the sign-in stay as
+    unreadable body, `count_tokens` / `models`: the key and the sign-in stay as
     they are; the body goes to the engine unchanged with status 502 and `x-should-retry: false`, so
     the turn ends at once with the upstream error card (`UPSTREAM_ERROR`), not "sign in again".
   - The user's own Anthropic key: unchanged (401, no retry; that key is invalid).
   - The personal platform key is never read, replaced, revoked or rotated by any of this.
+  - Compression (PR #32 review N1): the proxy sends `accept-encoding: identity` on `POST /v1/messages`,
+    and a 401 body that is compressed anyway (gzip, deflate, br) is decoded only to classify it,
+    with at most 16 KB of output; the engine still receives the original bytes and headers.
   - Assumptions: the current gateway protocol, and no wrapping proxy between the app and the
     gateway. The rule is not applied to OpenAI-compatible paths or wrapped requests (their 401s are
     "unknown"). Classifying reliably across those needs an explicit local-auth error code from the
@@ -249,7 +252,7 @@ same unscoped keys are in r3 (d225358) and the frozen 0.6.4 candidate (5174f62),
 | `pending:fluxgate.<A>` | A only: moved to `fluxgate:<A>` when A is current (restore landed or A signed in) |
 | `pending:session.<tag>` | Nobody: kept, never moved (the renderer cannot prove the claim; same isolation as the rows) |
 | `local:<install>` (signed out) | The next account that signs in, like signed-out sessions; joined after that account's own draft |
-| Old unscoped key (before this fix) | Nobody: never read, never removed (owner unknown) |
+| Old unscoped key (before this fix) | Nobody: removed once on load, never read (owner unknown; PR #32 review N5) |
 
 - While the account is unknown (before `/workbench/info` answered) nothing is written.
 - In memory: the composer watches the runtime's `accountId` (synchronously); on a change it swaps in
@@ -270,18 +273,28 @@ same unscoped keys are in r3 (d225358) and the frozen 0.6.4 candidate (5174f62),
 |---|---|---|---|
 | localStorage | `fluxgate.workbench.newSessionDraft@<account>` | unsent new-session text | yes (this fix) |
 | localStorage | `fluxgate.workbench.lastFolder@<account>` | last folder path / project id | yes (this fix) |
-| localStorage | `fluxgate.workbench.newSessionDraft`, `…lastFolder` | left by older builds | not read, kept |
-| localStorage | `fluxgate:workbench:child-draft:<sessionId>` | unsent text + attachment ids of one session | by session: shown only inside that session, which the backend serves to its owner only; moves with the session on adopt / claim |
+| localStorage | `fluxgate.workbench.newSessionDraft`, `…lastFolder` | left by older builds | removed on load, never read |
+| localStorage | `fluxgate:workbench:child-draft:<account>:<sessionId>` | unsent text + attachment ids of one session | yes (PR #32 review N6): account in the key; a `local:` / `pending:fluxgate.<id>` draft of the session moves to the account the backend now serves it to; account-less keys of older builds removed on load |
+| localStorage | `fluxgate-agent:stage3d-draft@<account>` | 3D staging draft (content, up to 256 KB) | yes (N6), same claim / adopt rules; the unscoped key of older builds is removed on load (3D staging is a retired media feature) |
+| localStorage | `fluxgate.workbench.session-sidebar.v1` | sidebar grouping / sorting and the order as an array of session / project ids | no: ids only, no titles; the list itself comes per account from the backend |
+| localStorage | `fluxgate.workbench.sidebar-collab.v2` | expanded collaboration parents and member ids | no: ids only |
+| localStorage | `fluxgate-agent:wb-tour:v1:<identifier>` | "1" once a tour was seen; the key name carries the caller's identifier (`anonymous` when empty) | no: a seen-flag, no content |
+| localStorage | `fluxgate-agent:quick-media-params`, `fluxgate-agent:director-shot-defaults`, `fluxgate-agent:director-project-defaults:<id>` | generation parameters / director defaults | no: preferences of retired media features |
+| localStorage | `fluxgate-workbench:files:auto-save`, `fluxgate-workbench:files:tree-width` | file panel preferences | no (preferences) |
+| localStorage | `fluxgate-agent:<stage>` (plan / rewrite / assets / storyboard / production / continue view state) | drama stage view state | no: studio view state, ids only |
 | localStorage | `workbench.content.read.[account, session, kind]` | read markers | yes (already) |
 | localStorage | `studio:sidebar:expandedProjects` | expanded project ids (no titles) | no: ids only, the list itself is per account |
 | localStorage | `fluxgate-agent:locale` / `theme` / `ui-zoom` / `lite` / `update-card-snooze` / `shell-mode` / `shell-sidebar-width` / `shell-sidebar-collapsed` / `shell-sidebar-filter` / `sidebar-collapsed` / `workbench:panel:*` / `workbench:selected-sb`, `studio:copilot:width` / `openByStage` | interface preferences | no (preferences) |
 | localStorage | `fluxgate-agent:last-drama`, `drama:<id>:stage`, `timeline-collapsed:<id>`, `asset-facets:*`, `asset-portrait-ack` | studio (drama / quick) view state | no: studio data (dramas, quick sessions) is not account-scoped in the backend either |
 | sessionStorage | `quick:pending`, `quick:prefill` | home composer hand-off (cleared on use and on restart) | no: transient; the media shim drops media hand-offs |
-| sessionStorage | `quick:composer-origin-rect`, `nuxt:reload*`, `studio:splash-done` | interface | no |
+| sessionStorage | `quick:composer-origin-rect`, `nuxt:reload`, `nuxt:reload:state`, `studio:splash-done`, the welcome page's "1" flags | interface | no |
 | IndexedDB, Cache Storage, service workers, cookies | none used (checked in exercised profiles) | | |
 | `fluxgate-login` partition | sign-in window | wiped every time the window opens | n/a |
 
 Account name, e-mail and avatar are not stored by the renderer: they come from `integration/status`.
+Keys that hold content (composer drafts, session drafts, the 3D staging draft) all use the backend
+account and the same claim / adopt rules; the helpers `window.__fluxgateAccountKey` /
+`window.__fluxgateClaimKey` (qfC2JFMx.js) make that available to other modules.
 
 ## Restore retries (QA f783566 F3)
 
@@ -296,7 +309,7 @@ own status polling was already quick; the delay was the backend backoff.
   The window calls it when the network comes back (`online`) and when it gets focus (at most once per
   5 s), and the workbench banner's retry button calls it. The backend acts only while a retry is
   scheduled for a stored session; concurrent calls share the attempt in flight, attempt starts are
-  at least 3 s apart, and a failed attempt continues the backoff where it was. Signed in, signed out
+  at least 10 s apart for window focus / network back and 3 s for the retry button (PR #32 review), and a failed attempt continues the backoff where it was. Signed in, signed out
   or a rejected session: the call does nothing.
 - Measured (hidden app, loopback mock): 3 refresh attempts in 25 s of outage; signed in 0.3 s after
   the gateway came back and the `online` event fired; 10 focus / online events afterwards sent no

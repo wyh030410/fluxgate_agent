@@ -15,6 +15,9 @@ if (file) {
       // recording must never break the process under test
     }
   };
+  // Loaded marker (PR #33 review L3): which process loaded the recorder (process type, entry script, pid),
+  // so a run can tell "no traffic" from "recorder not loaded" and check the writer is the backend.
+  write({ kind: "recorder-loaded", process: process.type || "node", entry: String(process.argv[1] ?? "").split(/[\\/]/).pop(), host: "127.0.0.1", port: null });
   const cleanPath = (p) => String(p ?? "/").split(/[?#]/)[0].split("/").map((seg) => (/^[A-Za-z0-9_\-.~%]{24,}$/.test(seg) ? "<id>" : seg)).join("/").slice(0, 200);
 
   // Every TCP connection (http, https, fetch/undici, raw sockets). IPC pipes are local and skipped.

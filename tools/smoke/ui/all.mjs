@@ -6,6 +6,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { assertScratchPath } from "./paths.mjs";
 
 const repo = path.resolve(import.meta.dirname, "../..", "..");
 const args = process.argv.slice(2);
@@ -13,6 +14,7 @@ const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : nu
 const work = path.resolve(opt("--work") || "");
 const sqlite = opt("--electron-sqlite");
 if (!opt("--work") || !sqlite) { console.error("--work <dir> and --electron-sqlite <file> are required"); process.exit(2); }
+try { assertScratchPath(work, "--work"); } catch (e) { console.error(e.message); process.exit(2); }
 const only = opt("--only")?.split(",") ?? null;
 const run = (name, scenario, { phase, extra = [], profile = name, fresh = true } = {}) => {
   const userData = path.join(work, "profiles", profile);
@@ -56,7 +58,9 @@ const plan = [
     return run("f3", "f3-restore-retry.cjs", { phase: "outage", extra: [...P, "--gateway-mode", "api=502"], fresh: false });
   }],
   ["f4", () => run("f4", "f4-upstream-401.cjs", { extra: E })],
-  ["o1", () => run("o1", "o1-auth-required-cleared.cjs", { extra: E })]
+  ["o1", () => run("o1", "o1-auth-required-cleared.cjs", { extra: E })],
+  ["n2", () => run("n2", "n2-relogin-unmounted.cjs", { extra: E })],
+  ["m1", () => run("m1", "m1-session-window-draft.cjs", { extra: E })]
 ];
 fs.mkdirSync(work, { recursive: true });
 let bad = 0;

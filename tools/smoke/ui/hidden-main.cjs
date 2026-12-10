@@ -5,7 +5,8 @@
 //   - shell.openExternal only records the URL (FLUXGATE_UI_OPEN_EXTERNAL=fail makes it reject, to
 //     test the "browser did not open" path); no browser is ever started;
 //   - native dialogs (dialog.showOpenDialog / showSaveDialog / showMessageBox / showErrorBox) are never
-//     shown: answered as cancelled and recorded;
+//     shown: answered as cancelled and recorded; system notifications and the tray icon are never
+//     created (recorded);
 //   - outbound connections are recorded: the main process and the backend utility process through
 //     tools/smoke/outbound-recorder.mjs, renderers through Chromium's net log.
 // After the main window has loaded the app, the scenario module (FLUXGATE_UI_SCENARIO) runs in this
@@ -24,6 +25,9 @@ const opened = [];
 const dialogs = [];
 const openFails = process.env.FLUXGATE_UI_OPEN_EXTERNAL === "fail";
 const recorder = pathToFileURL(path.join(repo, "tools/smoke/outbound-recorder.mjs")).href;
+// The backend loads the harness's own Electron-ABI better-sqlite3 (run.mjs, sqlite-redirect.mjs).
+const backendPreload = pathToFileURL(path.join(repo, "tools/smoke/ui/backend-preload.mjs")).href;
+const shellUi = [];
 
 const load = Module._load;
 let wrapped = null;
@@ -58,7 +62,12 @@ Module._load = function (request, ...rest) {
   });
   const utilityProcess = new Proxy(mod.utilityProcess, {
     get(t, k) {
-      if (k === "fork") return (file, args, opts = {}) => t.fork(file, args, { ...opts, execArgv: [...(opts.execArgv || []), "--import", recorder] });
+      // Electron's utility process ignores --import in execArgv; NODE_OPTIONS in its environment works.
+      if (k === "fork") return (file, args, opts = {}) => {
+        const env = { ...(opts.env || process.env) };
+        env.NODE_OPTIONS = `${env.NODE_OPTIONS ? `${env.NODE_OPTIONS} ` : ""}--import=${backendPreload}`;
+        return t.fork(file, args, { ...opts, env });
+      };
       const v = t[k];
       return typeof v === "function" ? v.bind(t) : v;
     }
@@ -83,8 +92,14 @@ Module._load = function (request, ...rest) {
       return typeof v === "function" ? v.bind(t) : v;
     }
   });
+  // System notifications and the tray icon would appear on the desktop: never created, recorded.
+  const inert = (label) => new Proxy(function () {}, { get: (_t, p) => (p === "then" ? undefined : p === "isDestroyed" ? () => false : (..._a) => { shellUi.push(`${label}.${String(p)}`); return inert(label); }) });
+  const Notification = class Notification { constructor(o) { shellUi.push(`notification: ${String(o?.title ?? "").slice(0, 40)}`); } static isSupported() { return false; } show() { shellUi.push("notification.show"); } close() {} on() { return this; } once() { return this; } removeAllListeners() { return this; } };
+  const Tray = function Tray() { shellUi.push("tray"); return inert("tray"); };
   wrapped = new Proxy(mod, {
     get(t, k) {
+      if (k === "Notification") return Notification;
+      if (k === "Tray") return Tray;
       if (k === "dialog") return dialog;
       if (k === "BrowserWindow") return HiddenWindow;
       if (k === "shell") return shell;
@@ -125,6 +140,7 @@ function driver() {
   const ui = {
     opened,
     dialogs,
+    shellUi,
     sleep,
     windows: () => BW.getAllWindows(),
     // The app window: the one showing the backend origin.
@@ -208,7 +224,7 @@ function driver() {
 
 async function runScenario() {
   const ui = driver();
-  const result = { ok: false, checks: [], opened, dialogs };
+  const result = { ok: false, checks: [], opened, dialogs, shellUi };
   ui.check = (name, pass, detail) => { result.checks.push({ name, pass: !!pass, ...(detail === undefined ? {} : { detail }) }); };
   try {
     const end = Date.now() + 60000;
