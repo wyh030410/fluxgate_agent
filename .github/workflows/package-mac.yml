@@ -15,6 +15,10 @@ on:
         description: Install and test the arm64 package on the runner
         type: boolean
         default: true
+      arches:
+        description: Architectures to build (arm64,x64 or one of them)
+        type: string
+        default: arm64,x64
       old_ref:
         description: Commit whose backend creates the previous-version session data
         type: string
@@ -34,6 +38,8 @@ env:
   npm_config_fund: "false"
   # Previous version for the "old session" check (0.6.3, main before the 0.6.4 work).
   OLD_REF: ${{ inputs.old_ref || 'e2a64b06f4b729780e20ad265e438996e0ca560d' }}
+  # A push to a mac-candidate/...-arm64 branch builds arm64 only; otherwise both (or the dispatch input).
+  MAC_ARCHES: ${{ inputs.arches || (endsWith(github.ref_name, '-arm64') && 'arm64') || 'arm64,x64' }}
 
 jobs:
   package:
@@ -56,8 +62,8 @@ jobs:
         env:
           FLUXGATE_UPDATE_CHANNEL: disabled
         run: npm run build
-      - name: dist:mac (arm64 + x64, ad-hoc signed)
-        run: npm run dist:mac
+      - name: dist:mac (ad-hoc signed)
+        run: npm run dist:mac -- --arch "$MAC_ARCHES"
       - name: checksums
         run: |
           cd release/mac/release
@@ -99,14 +105,15 @@ jobs:
             done
             "$RUNNER_TEMP/ax" trusted || echo "Accessibility still not granted; UI checks will be reported as failed/limited"
           fi
-      - name: QA run (arm64 installed + exercised, x64 launch under Rosetta)
+      - name: QA run (arm64 installed + exercised, x64 launch under Rosetta when built)
         if: github.event_name == 'push' || inputs.qa
         timeout-minutes: 20
         run: |
           R=release/mac/release
+          X64=(); if ls $R/Fluxgate-*-mac-x64.dmg >/dev/null 2>&1; then X64=(--x64-dmg "$(ls $R/Fluxgate-*-mac-x64.dmg)"); fi
           node tools/package-mac/qa/run.mjs \
             --dmg "$(ls $R/Fluxgate-*-mac-arm64.dmg)" --zip "$(ls $R/Fluxgate-*-mac-arm64.zip)" \
-            --x64-dmg "$(ls $R/Fluxgate-*-mac-x64.dmg)" \
+            "${X64[@]}" \
             --ax "$RUNNER_TEMP/ax" \
             --old-backend "$RUNNER_TEMP/old/apps/backend/build/backend.mjs" \
             --old-frontend "$RUNNER_TEMP/old/apps/frontend/prebuilt" \
