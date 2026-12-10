@@ -62,15 +62,42 @@ jobs:
         env:
           FLUXGATE_UPDATE_CHANNEL: disabled
         run: npm run build
-      - name: dist:mac (ad-hoc signed)
-        run: npm run dist:mac -- --arch "$MAC_ARCHES"
+      # One dist:mac per architecture: a failing architecture must not lose the packages already built
+      # (run 48526239809 built arm64 completely, then lost it when x64 failed). The step still fails if any
+      # architecture failed; the packages that were built are checksummed, uploaded and QA'd below.
+      - name: dist:mac (ad-hoc signed, per architecture)
+        id: dist
+        run: |
+          built=""; failed=""
+          for arch in ${MAC_ARCHES//,/ }; do
+            echo "::group::dist:mac $arch"
+            if npm run dist:mac -- --arch "$arch"; then
+              built="$built $arch"
+            else
+              failed="$failed $arch"
+              # Drop anything half-written for this architecture so it cannot be uploaded as a package.
+              rm -f release/mac/release/Fluxgate-*-mac-"$arch".* || true
+              echo "::error::dist:mac failed for $arch"
+            fi
+            echo "::endgroup::"
+          done
+          echo "built=${built# }" >> "$GITHUB_OUTPUT"
+          echo "failed=${failed# }" >> "$GITHUB_OUTPUT"
+          echo "built: ${built:- none}; failed: ${failed:- none}"
+          [ -z "$failed" ]
       - name: checksums
+        if: ${{ !cancelled() && steps.dist.outputs.built != '' }}
+        env:
+          BUILT: ${{ steps.dist.outputs.built }}
+          FAILED: ${{ steps.dist.outputs.failed }}
         run: |
           cd release/mac/release
           git -C "$GITHUB_WORKSPACE" rev-parse HEAD > BUILD-COMMIT.txt
+          { echo "built: $BUILT"; echo "failed: ${FAILED:-none}"; } > DIST-STATUS.txt
           shasum -a 256 Fluxgate-*-mac-*.dmg Fluxgate-*-mac-*.zip | tee SHA256SUMS.candidate.txt
           ls -l Fluxgate-*-mac-*.dmg Fluxgate-*-mac-*.zip | tee SIZES.txt
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.dist.outputs.built != '' }}
         with:
           name: fluxgate-mac-candidate
           path: |
@@ -79,12 +106,13 @@ jobs:
             release/mac/release/SHA256SUMS.candidate.txt
             release/mac/release/SIZES.txt
             release/mac/release/BUILD-COMMIT.txt
+            release/mac/release/DIST-STATUS.txt
           retention-days: 14
           if-no-files-found: error
           compression-level: 0
 
       - name: QA prep (pin the production host to loopback, old backend, AX helper)
-        if: github.event_name == 'push' || inputs.qa
+        if: ${{ !cancelled() && contains(steps.dist.outputs.built, 'arm64') && (github.event_name == 'push' || inputs.qa) }}
         run: |
           # Nothing in this job may reach the production site, whatever an origin falls back to.
           echo "127.0.0.1 fluxgate.tech www.fluxgate.tech" | sudo tee -a /etc/hosts
@@ -105,8 +133,9 @@ jobs:
             done
             "$RUNNER_TEMP/ax" trusted || echo "Accessibility still not granted; UI checks will be reported as failed/limited"
           fi
+      # Runs whenever the arm64 package exists, also when the x64 build failed (then without the x64 items).
       - name: QA run (arm64 installed + exercised, x64 launch under Rosetta when built)
-        if: github.event_name == 'push' || inputs.qa
+        if: ${{ !cancelled() && contains(steps.dist.outputs.built, 'arm64') && (github.event_name == 'push' || inputs.qa) }}
         timeout-minutes: 20
         run: |
           R=release/mac/release
@@ -120,7 +149,7 @@ jobs:
             --evidence qa-evidence
           cat qa-evidence/SUMMARY.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
-        if: always() && (github.event_name == 'push' || inputs.qa)
+        if: ${{ always() && contains(steps.dist.outputs.built, 'arm64') && (github.event_name == 'push' || inputs.qa) }}
         with:
           name: fluxgate-mac-qa-evidence
           path: qa-evidence/

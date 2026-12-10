@@ -11,3 +11,11 @@ export function loopbackSiteOrigin(env = process.env) {
   if (!LOOPBACK.has(u.hostname)) throw new Error(`refusing to start: FLUXGATE_SITE_ORIGIN=${raw} is not a loopback address (test runs must use a mock gateway, never the production site)`);
   return raw.replace(/\/+$/, "");
 }
+
+// Stricter form for tools that start the packaged app on their own (tools/package-mac/coldstart.mjs):
+// the address must be given explicitly. Unset is refused too, instead of falling back to the app's
+// production default.
+export function requireLoopbackSiteOrigin(env = process.env) {
+  if (!env.FLUXGATE_SITE_ORIGIN?.trim()) throw new Error("refusing to start: FLUXGATE_SITE_ORIGIN is not set; point it at a loopback mock gateway (e.g. node tools/package-mac/qa/gateway.mjs --port 47811 --log gw.jsonl), never the production site");
+  return loopbackSiteOrigin(env);
+}

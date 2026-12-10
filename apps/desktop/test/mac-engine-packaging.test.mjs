@@ -7,6 +7,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
+import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -143,4 +144,71 @@ test("verifyDist with the macOS embedded-lock reader", () => {
   writeAsar({ "dist/main.js": mainJs(pin(lock)), "build/runtime-manifest.json": JSON.stringify(m) });
   fs.writeFileSync(path.join(engineDir, "claude"), Buffer.from("mac engine bytez"));
   assert.ok(engine.verifyDist(resources, lock, { extractEmbedded }).some((p) => p.includes("sha256 mismatch on disk")));
+});
+
+// The staged app installs the engine of the TARGET architecture, usually not the host's (the x64 package is
+// staged on an arm64 runner). npm refuses a regular dependency whose os/cpu do not match the host even with
+// --os/--cpu (EBADPLATFORM: run 48526239809 failed this way); build.mjs uses stagedEngineDependency +
+// stagedInstallArgs, which this test runs with real npm against a fake engine package of the same name.
+// darwin is never the host OS on CI (ubuntu/windows); on a Mac the other cpu is used.
+const npmRun = (args, cwd, cache) => {
+  const env = { ...process.env, npm_config_cache: cache, npm_config_offline: "true", npm_config_update_notifier: "false" };
+  for (const k of Object.keys(env)) if (/^npm_config_(os|cpu|arch|platform)$/i.test(k)) delete env[k];
+  const cli = process.env.npm_execpath;
+  return cli && /npm-cli\.c?js$/.test(cli)
+    ? spawnSync(process.execPath, [cli, ...args], { cwd, env, encoding: "utf8" })
+    : spawnSync("npm", args, { cwd, env, encoding: "utf8", shell: process.platform === "win32" });
+};
+
+test("staged engine: the target-arch package installs on a foreign host, and stays verified", () => {
+  const target = process.platform === "darwin" ? (process.arch === "arm64" ? "x64" : "arm64") : "x64";
+  const lock0 = mac.readMacEngineLock(target);
+  const work = tmp();
+  const cache = path.join(work, "npm-cache");
+  const bin = Buffer.from(`fake darwin-${target} engine`);
+  const lock = fakeLock(target, bin);
+  // A package shaped like the real one: same name, os/cpu restricted to the target.
+  const pkgDir = path.join(work, "pkg");
+  fs.mkdirSync(pkgDir);
+  fs.writeFileSync(path.join(pkgDir, "package.json"), JSON.stringify({ name: lock0.package, version: "9.9.9-test", os: ["darwin"], cpu: [target], files: ["claude"] }));
+  fs.writeFileSync(path.join(pkgDir, "claude"), bin);
+  const packed = npmRun(["pack", "--pack-destination", work, "--silent"], pkgDir, cache);
+  assert.equal(packed.status, 0, packed.stderr);
+  const tgz = fs.readdirSync(work).find((f) => f.endsWith(".tgz"));
+  assert.ok(tgz, "npm pack produced a tarball");
+
+  const deps = mac.stagedEngineDependency(lock, `../${tgz}`);
+  assert.deepEqual(Object.keys(deps), ["optionalDependencies"], "the engine must not be a regular dependency");
+  const args = mac.stagedInstallArgs(target);
+  assert.ok(args.includes("--os=darwin") && args.includes(`--cpu=${target}`));
+  assert.throws(() => mac.stagedInstallArgs("ia32"));
+
+  const stage = (name, manifest) => {
+    const dir = path.join(work, name);
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "fluxgate-stage-test", version: "1.0.0", private: true, ...manifest }));
+    return dir;
+  };
+  const installed = (dir) => path.join(dir, "node_modules", ...lock0.package.split("/"), "claude");
+
+  // build.mjs's way: installed for the target although the host differs, and the binary verifies.
+  const ok = stage("optional", deps);
+  const r = npmRun(args, ok, cache);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(fs.existsSync(installed(ok)), "engine installed for the target arch");
+  engine.assertEngineBinary(installed(ok), lock);
+
+  // Control: a regular dependency is refused on this host (the run 48526239809 failure), so the case above
+  // really exercises the cross-architecture path.
+  const bad = stage("regular", { dependencies: deps.optionalDependencies });
+  const rb = npmRun(args, bad, cache);
+  assert.notEqual(rb.status, 0);
+  assert.match(rb.stdout + rb.stderr, /EBADPLATFORM/);
+
+  // Without the target's --os/--cpu npm skips the optional engine silently; the build must still fail.
+  const skipped = stage("no-target", deps);
+  const rs = npmRun(["install", "--no-audit", "--no-fund", "--ignore-scripts"], skipped, cache);
+  assert.equal(rs.status, 0, rs.stderr);
+  assert.equal(fs.existsSync(installed(skipped)), false);
+  assert.throws(() => engine.assertEngineBinary(installed(skipped), lock));
 });

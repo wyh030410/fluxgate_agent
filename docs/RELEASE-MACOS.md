@@ -128,6 +128,7 @@ syspolicy_check distribution "R/<mac-arm64|mac>/FluxgateAgent.app"
 ## 6. Cold start (3 cold runs per arch; x64 runs under Rosetta on Apple Silicon)
 
 Tool: `tools/package-mac/coldstart.mjs`. Each run:
+- refuses to start unless `FLUXGATE_SITE_ORIGIN` is set to a loopback mock gateway (the app would otherwise fall back to the production site); the address is passed to the app explicitly;
 - copies the app to a temp dir;
 - uses a **fresh user-data dir** (`FLUXGATE_STUDIO_USER_DATA`) and a **pinned port** (default 47790, inside the app's 47760–47799 range, so no other local instance can collide);
 - times main.js start, watchdog start, backend spawn, backend listening, `/api/v1/health` 200 (100 ms poll), loadURL and render, all from the app's `startup.log`;
@@ -140,6 +141,8 @@ Rosetta's translation cache can't be cleared without root, so cold runs work lik
 **Keychain note:** the app keeps `FluxgateAgent Safe Storage` in the login keychain, bound to the signing identity. An ad-hoc re-signed copy triggers an access prompt that stalls the launch. `--reset-keychain-item` deletes the item before each run without reading its value. Use it only on a Mac with no personal Fluxgate Agent install, because that install would lose its saved sign-in.
 
 ```sh
+node tools/package-mac/qa/gateway.mjs --port 47811 --log coldstart-gateway.jsonl &   # loopback mock gateway
+export FLUXGATE_SITE_ORIGIN=http://127.0.0.1:47811
 node tools/package-mac/coldstart.mjs --app R/mac-arm64/FluxgateAgent.app --label arm64-<ver> --runs 3 --resign after-first --reset-keychain-item
 node tools/package-mac/coldstart.mjs --app R/mac/FluxgateAgent.app       --label x64-<ver>   --runs 3 --resign after-first --reset-keychain-item
 ```

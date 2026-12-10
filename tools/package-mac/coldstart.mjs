@@ -1,7 +1,7 @@
 // Cold-start timing for a packaged FluxgateAgent.app (release checklist: docs/RELEASE-MACOS.md).
 //
-// Usage (macOS):
-//   node tools/package-mac/coldstart.mjs --app <path/FluxgateAgent.app> --label x64 \
+// Usage (macOS), with a loopback mock gateway running (e.g. node tools/package-mac/qa/gateway.mjs --port 47811 --log gw.jsonl):
+//   FLUXGATE_SITE_ORIGIN=http://127.0.0.1:47811 node tools/package-mac/coldstart.mjs --app <path/FluxgateAgent.app> --label x64 \
 //        [--runs 3] [--port 47790] [--out release/mac/coldstart] [--resign after-first|all|none]
 //        [--reset-keychain-item]
 //
@@ -26,7 +26,13 @@ import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { requireLoopbackSiteOrigin } from "../smoke/site-guard.mjs";
 
+// Site address guard, before anything else (and before any app process exists): the app falls back to
+// the production site when FLUXGATE_SITE_ORIGIN is unset, so the caller must point it at a loopback
+// mock gateway explicitly; anything else is refused (test/coldstart-site-guard.test.mjs).
+let SITE;
+try { SITE = requireLoopbackSiteOrigin(process.env); } catch (err) { console.error(`coldstart: ${err.message}`); process.exit(2); }
 if (process.platform !== "darwin") throw new Error("macOS only");
 const args = process.argv.slice(2);
 const opt = (name, def) => (args.includes(name) ? args[args.indexOf(name) + 1] : def);
@@ -77,7 +83,9 @@ async function once(i) {
   const stdout = fs.openSync(path.join(out, `${label}-${i}.stdout.log`), "w");
   const load1 = Number(os.loadavg()[0].toFixed(2));
   const t0 = Date.now();
-  const child = spawn(path.join(app, "Contents/MacOS/FluxgateAgent"), [], { env: { ...process.env, FLUXGATE_STUDIO_USER_DATA: ud }, stdio: ["ignore", stdout, stdout] });
+  const env = { ...process.env, FLUXGATE_SITE_ORIGIN: SITE, FLUXGATE_STUDIO_USER_DATA: ud };
+  if (requireLoopbackSiteOrigin(env) !== SITE) throw new Error("site origin guard");
+  const child = spawn(path.join(app, "Contents/MacOS/FluxgateAgent"), [], { env, stdio: ["ignore", stdout, stdout] });
   let exited = null;
   child.on("exit", (code) => { exited = code ?? "signal"; });
   let health200 = null, end = "timeout", text = "";

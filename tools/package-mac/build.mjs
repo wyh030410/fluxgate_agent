@@ -5,6 +5,7 @@
 // Usage (from the repo root, on a Mac, after `npm install` and `npm run build`):
 //   npm run dist:mac                 # arm64 + x64
 //   npm run dist:mac -- --arch arm64 # one arch
+//   node tools/package-mac/build.mjs --arch x64 --stage-only   # any OS: stage + install + verify the engine, no electron-builder
 //
 // Output: release/mac/release/Fluxgate-<version>-mac-<arch>.{dmg,zip}  (override the base dir with FLUXGATE_PACKAGE_DIR).
 // The .app is named FluxgateAgent.app: the in-app macOS updater (apps/desktop/src/updater.ts) unzips the
@@ -26,12 +27,15 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { assertEngineBinary, buildRuntimeManifest, checkPackageLock, tarballUrl, unpackVerifiedTarball, verifyDist } from "../package-win/engine.mjs";
-import { embeddedMacLockProblems, engineSignIgnore, extractEmbeddedMacLock, readMacEngineLock } from "./engine.mjs";
+import { embeddedMacLockProblems, engineSignIgnore, extractEmbeddedMacLock, readMacEngineLock, stagedEngineDependency, stagedInstallArgs } from "./engine.mjs";
 import { assertDeclaredUpdateChannel, assertPatchedFrontend, assertStagedMain } from "../update-channel-check.mjs";
 
-if (process.platform !== "darwin") throw new Error("dist:mac must run on macOS (hdiutil, codesign)");
-const root = path.resolve(import.meta.dirname, "..", "..");
 const argv = process.argv.slice(2);
+// --stage-only: everything up to electron-builder (engine download + verification, staging, the cross-arch
+// npm install, better-sqlite3 prebuild, runtime manifest), so the staging can be checked before a macOS run.
+const stageOnly = argv.includes("--stage-only");
+if (process.platform !== "darwin" && !stageOnly) throw new Error("dist:mac must run on macOS (hdiutil, codesign)");
+const root = path.resolve(import.meta.dirname, "..", "..");
 const archArg = argv.includes("--arch") ? argv[argv.indexOf("--arch") + 1] : null;
 const arches = archArg ? archArg.split(",") : ["arm64", "x64"];
 for (const a of arches) if (a !== "arm64" && a !== "x64") throw new Error(`unsupported arch ${a}`);
@@ -105,10 +109,11 @@ for (const arch of arches) {
     main: "dist/main.js",
     dependencies: {
       "better-sqlite3": pkgVersion("better-sqlite3"),
-      sharp: pkgVersion("sharp"),
-      // The verified local tarball (integrity checked above), so npm cannot substitute another build.
-      [engineLock.package]: `file:${path.relative(stage, engineTgz).split(path.sep).join("/")}`
+      sharp: pkgVersion("sharp")
     },
+    // The verified local tarball (integrity checked above), so npm cannot substitute another build. Optional
+    // so that npm applies --os/--cpu to it (an x64 engine staged on an arm64 Mac); see stagedEngineDependency.
+    ...stagedEngineDependency(engineLock, path.relative(stage, engineTgz).split(path.sep).join("/")),
     devDependencies: { "electron-builder": "26.18.0", electron: electronVersion },
     build: {
       appId: "com.fluxgate.agent",
@@ -154,8 +159,9 @@ for (const arch of arches) {
   // --os/--cpu pull sharp's @img/sharp-darwin-<arch> + libvips for the target arch, not the host's.
   // --ignore-scripts: better-sqlite3's own install would fetch a Node-ABI build (or run node-gyp);
   // it is replaced by the Electron-ABI prebuild right below.
-  run("npm", ["install", "--no-audit", "--no-fund", "--ignore-scripts", "--os=darwin", `--cpu=${arch}`], {
+  run("npm", stagedInstallArgs(arch), {
     cwd: stage,
+    shell: process.platform === "win32", // npm.cmd (--stage-only on Windows)
     env: { ...process.env, ELECTRON_SKIP_BINARY_DOWNLOAD: "1", npm_config_arch: arch }
   });
   // better-sqlite3 must be the Electron-ABI build for the target arch (backend utilityProcess).
@@ -166,13 +172,14 @@ for (const arch of arches) {
   const stagedEngine = path.join(stage, "node_modules", ...engineLock.package.split("/"));
   assertEngineBinary(path.join(stagedEngine, engineLock.engine.file), engineLock);
   fs.writeFileSync(path.join(stage, "build", "runtime-manifest.json"), JSON.stringify(buildRuntimeManifest(stagedEngine, engineLock), null, 2));
+  if (stageOnly) { console.log(`darwin-${arch} staged in ${stage}: engine installed and verified`); continue; }
   run("npx", ["electron-builder", "--mac", "dmg", "zip", `--${arch}`, "--publish", "never"], {
     cwd: stage,
     env: { ...process.env, ...(identity === "-" ? { CSC_IDENTITY_AUTO_DISCOVERY: "false" } : {}) }
   });
 }
 // Post-build: manifest in app.asar, embedded lock, engine-lock.json and the unpacked binary must agree.
-for (const arch of arches) {
+for (const arch of stageOnly ? [] : arches) {
   const app = path.join(releaseDir, arch === "arm64" ? "mac-arm64" : "mac", "FluxgateAgent.app");
   const problems = verifyDist(path.join(app, "Contents", "Resources"), engineLocks[arch], { extractEmbedded: (text) => extractEmbeddedMacLock(text, arch) });
   if (problems.length) throw new Error(`darwin-${arch} packaged engine check failed:\n  ${problems.join("\n  ")}`);

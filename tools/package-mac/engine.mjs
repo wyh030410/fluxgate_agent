@@ -39,3 +39,17 @@ export function embeddedMacLockProblems(text, arch, lock) {
 export function engineSignIgnore(lock) {
   return `${lock.package.replace(/[/.]/g, (c) => `\\${c}`)}/${lock.engine.file}$`;
 }
+
+// Staged app (tools/package-mac/build.mjs): the engine package declares os ["darwin"] and cpu [<arch>].
+// npm checks a regular dependency against the real host even with --os/--cpu, so an x64 package staged on an
+// arm64 Mac fails with EBADPLATFORM; --os/--cpu only apply to optional dependencies. The engine is therefore an
+// optional dependency, installed with the target's --os/--cpu. If npm ever skips it, assertEngineBinary right
+// after the install and verifyDist after packaging fail the build (apps/desktop/test/mac-engine-packaging.test.mjs).
+export function stagedEngineDependency(lock, tgzRelPath) {
+  return { optionalDependencies: { [lock.package]: `file:${tgzRelPath}` } };
+}
+
+export function stagedInstallArgs(arch) {
+  if (!MAC_ARCHES.includes(arch)) throw new Error(`no macOS engine for arch ${arch}`);
+  return ["install", "--no-audit", "--no-fund", "--ignore-scripts", "--os=darwin", `--cpu=${arch}`];
+}
