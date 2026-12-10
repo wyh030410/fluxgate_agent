@@ -9,6 +9,7 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { loopbackSiteOrigin } from "./site-guard.mjs";
 
 const repo = path.resolve(import.meta.dirname, "../..");
@@ -19,6 +20,13 @@ const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "fluxgate-smoke-"));
 const workspace = path.join(dataDir, "workspace");
 fs.mkdirSync(workspace, { recursive: true });
 const port = await freePort();
+// Every outbound target of the backend is recorded (host, port, path; no query, headers or bodies)
+// to a file outside the data dir that this script never deletes; the run fails on a non-loopback one.
+const outboundDir = process.env.FLUXGATE_SMOKE_OUTBOUND_DIR || path.join(os.tmpdir(), "fluxgate-smoke-outbound");
+fs.mkdirSync(outboundDir, { recursive: true });
+const outboundLog = path.join(outboundDir, `backend-${new Date().toISOString().replace(/[:.]/g, "-")}.jsonl`);
+fs.writeFileSync(outboundLog, "");
+const lingerMs = Number(process.env.FLUXGATE_SMOKE_LINGER_MS ?? 5000);
 const token = crypto.randomBytes(24).toString("hex");
 const env = {
   ...process.env,
@@ -32,9 +40,10 @@ const env = {
   FLUXGATE_STUDIO_API_TOKEN: token,
   FLUXGATE_STUDIO_SECRET_KEY: crypto.randomBytes(32).toString("hex"),
   FLUXGATE_STUDIO_VERSION: "0.6.2",
-  FLUXGATE_STUDIO_PACKAGED: "1"
+  FLUXGATE_STUDIO_PACKAGED: "1",
+  FLUXGATE_SMOKE_OUTBOUND_LOG: outboundLog
 };
-const child = spawn(process.execPath, [bundle], { cwd: dataDir, env, stdio: ["ignore", "pipe", "pipe"] });
+const child = spawn(process.execPath, ["--import", pathToFileURL(path.join(import.meta.dirname, "outbound-recorder.mjs")).href, bundle], { cwd: dataDir, env, stdio: ["ignore", "pipe", "pipe"] });
 let out = "";
 child.stdout.on("data", (d) => { out += d; process.stdout.write(`[backend] ${d}`); });
 child.stderr.on("data", (d) => { out += d; process.stderr.write(`[backend:err] ${d}`); });
@@ -63,10 +72,20 @@ if (ok) {
   await check("integration/status without token is rejected", `${base}/api/v1/integration/status`, {}, (r) => r.status === 401 || r.status === 403);
   await check("frontend index", `${base}/`, {}, (r, b) => r.ok && /<html/i.test(b));
 }
+// Let start-up background work (catalog / asset sync timers, key proxy, …) run before stopping.
+if (ok && lingerMs > 0) await new Promise((r) => setTimeout(r, lingerMs));
 child.kill();
 await new Promise((r) => setTimeout(r, 1000));
 if (!keep) fs.rmSync(dataDir, { recursive: true, force: true });
 console.log("\n=== smoke results ===");
 if (!ok) console.log(`backend did not become healthy (exit=${exited})`);
 for (const r of results) console.log(`${r.pass ? "PASS" : "FAIL"} ${r.name} [${r.status ?? "-"}] ${r.body.replace(/\s+/g, " ")}`);
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
+const outbound = fs.readFileSync(outboundLog, "utf8").split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l));
+const offLoopback = outbound.filter((e) => !LOOPBACK_HOSTS.has(String(e.host).toLowerCase()));
+const targets = [...new Set(outbound.map((e) => `${e.kind} ${e.host}:${e.port ?? "-"}${e.path ? " " + (e.method ?? "") + " " + e.path : ""}`))];
+console.log(`\n=== outbound targets (${outbound.length} events) -> ${outboundLog} ===`);
+for (const t of targets) console.log(`  ${t}`);
+results.push({ name: "outbound targets are loopback only", pass: offLoopback.length === 0, status: offLoopback.length, body: offLoopback.length ? offLoopback.map((e) => e.host).join(", ") : "" });
+console.log(`${offLoopback.length ? "FAIL" : "PASS"} outbound targets are loopback only [${offLoopback.length} off-loopback]`);
 process.exitCode = ok && results.every((r) => r.pass) ? 0 : 1;
