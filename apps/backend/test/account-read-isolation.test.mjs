@@ -106,3 +106,23 @@ test("8. a session event stream ends when the account changes and delivers nothi
   const again = await app.request("/sessions/s-a/events", { headers: { Accept: "text/event-stream" } });
   assert.notEqual(again.status, 200);
 });
+
+test("9. an attachment image is readable only while its session belongs to the reading account", async () => {
+  const dir = path.join(generated, "attachments");
+  const sessions = new Map([["s-a", A], ["s-local", LOCAL]]);
+  const svc = new mod.WorkbenchAttachmentService({ storageDir: dir, sessionBelongsToAccount: (acct, sid) => sessions.get(sid) === acct });
+  const png = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
+  const local = await svc.upload(LOCAL, { name: "shot.png", data: png }, "s-local");
+  const unbound = await svc.upload(LOCAL, { name: "draft.png", data: png }, null);
+  assert.equal((await svc.readImage(LOCAL, local.attachmentId)).mimeType, "image/png", "readable while the session is the account's");
+  assert.equal((await svc.readImage(LOCAL, unbound.attachmentId)).mimeType, "image/png", "an unbound upload is the account's own");
+  // the session moves to A (adoption), and a copy of the file is still in the local folder (older build)
+  sessions.set("s-local", A);
+  await assert.rejects(svc.readImage(LOCAL, local.attachmentId), (e) => e.code === "ATTACHMENT_NOT_FOUND", "the next signed-out user cannot read it by id");
+  assert.ok(!svc.sessionIdsWithAttachments(LOCAL).has("s-local"), "nor see its session listed");
+  await assert.rejects(svc.resolve(LOCAL, "s-local", [local.attachmentId]), (e) => e.code === "ATTACHMENT_NOT_FOUND");
+  // a guessed id of another account's attachment is not found either (different folder)
+  const a = await svc.upload(A, { name: "a.png", data: png }, "s-a");
+  await assert.rejects(svc.readImage(B, a.attachmentId), (e) => e.code === "ATTACHMENT_NOT_FOUND");
+  assert.equal((await svc.readImage(A, a.attachmentId)).mimeType, "image/png");
+});
