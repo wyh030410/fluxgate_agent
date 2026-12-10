@@ -15,8 +15,8 @@
 //     is (nothing is overwritten or deleted);
 //   - attachment files of the moved sessions and engine transcripts are COPIED (never overwriting);
 //     the local copies stay in place.
-// Nothing is deleted. It is idempotent: once the local account holds no projects or sessions it does
-// nothing. A busy local session (SESSION_BUSY from beforeMigrate) postpones the adoption to a retry.
+// Nothing is deleted. It is idempotent: once the local account holds no draft sessions or folder
+// projects it does nothing (see adoptLocalConversations for what counts as a draft). A busy local session (SESSION_BUSY from beforeMigrate) postpones the adoption to a retry.
 import { onAccountReady } from "../../integration/login-hooks";
 import { describeError } from "../../utils/error-summary";
 import { engineConfigDir } from "../auth";
@@ -98,23 +98,43 @@ function hasTable(db: AdoptionDb, name: string): boolean {
   return !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
 }
 
+const isNoFolderSettings = (raw: unknown) => {
+  try {
+    return JSON.parse(String(raw ?? "{}"))?.noFolder === true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Anonymous drafts waiting for an account: sessions owned by the local account, and folder projects
+ * owned by it. The app-managed "No folder" project of the local account is only a container: on its
+ * own (without sessions) it is not work to adopt.
+ */
 function pendingLocalWork(db: AdoptionDb, from: string): { projects: number; sessions: number } {
-  const count = (t: string) => (hasTable(db, t) ? Number(db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE account_id = ?`).get(from).n) : 0);
-  return { projects: count("workbench_projects"), sessions: count("workbench_sessions") };
+  if (!hasTable(db, "workbench_sessions") || !hasTable(db, "workbench_projects")) return { projects: 0, sessions: 0 };
+  const sessions = Number(db.prepare("SELECT COUNT(*) AS n FROM workbench_sessions WHERE account_id = ?").get(from).n);
+  const projects = db.prepare("SELECT settings_json FROM workbench_projects WHERE account_id = ?").all(from).filter((r) => !isNoFolderSettings(r.settings_json)).length;
+  return { projects, sessions };
 }
 
-/** Copy every file under src into dst that dst does not already have. Returns the number copied. */
-function copyMissing(src: string, dst: string): number {
-  if (!fs.existsSync(src)) return 0;
+/**
+ * Copy the engine transcripts of the adopted sessions only: files or folders under projects/ whose
+ * name (without extension) is one of their engine session ids. Never overwrites; the local copy
+ * stays. Transcripts of earlier drafts (already adopted by another account) are never copied again.
+ */
+function copyTranscripts(src: string, dst: string, engineIds: Set<string>): number {
+  if (!engineIds.size || !fs.existsSync(src)) return 0;
   let files = 0;
-  const walk = (dir: string) => {
+  const walk = (dir: string, matched: boolean) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const abs = path.join(dir, e.name);
+      const hit = matched || engineIds.has(e.name.replace(/\.[^.]*$/, ""));
       if (e.isDirectory()) {
-        walk(abs);
+        walk(abs, hit);
         continue;
       }
-      if (!e.isFile()) continue;
+      if (!e.isFile() || !hit) continue;
       const target = path.join(dst, path.relative(src, abs));
       if (fs.existsSync(target)) continue;
       fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -126,7 +146,7 @@ function copyMissing(src: string, dst: string): number {
       }
     }
   };
-  walk(src);
+  walk(src, false);
   return files;
 }
 
@@ -157,9 +177,19 @@ function copyAttachments(attachmentsDir: string | null | undefined, from: string
   return copied;
 }
 
+const columnsOf = (db: AdoptionDb, table: string) => new Set<string>(db.prepare(`PRAGMA table_info(${table})`).all().map((c) => String(c.name)));
+
 /**
- * Adopt the signed-out account's conversations into the signed-in account. Returns null when there
- * is nothing to adopt, else counts (no ids, paths or secrets: safe to log).
+ * Adopt the signed-out account's drafts into the signed-in account. Returns null when there is
+ * nothing to adopt, else counts (no ids, paths or secrets: safe to log).
+ *
+ * What counts as an anonymous draft is decided by the owner column alone: a workbench_sessions row
+ * whose account_id is the local account (`local:<install>`). account_id is written once, from the
+ * account current at creation (workbench/account.ts currentAccountId), and only this adoption changes
+ * it. A session created while account A was signed in is `fluxgate:<A>` forever: signing A out
+ * never turns it into a draft, and no later account can adopt it. Rows tied to a session or project
+ * (session_id / project_id columns) move only together with an adopted session or project, so a
+ * stray local row that points at another account's session is never carried along.
  */
 async function adoptLocalConversations(opts: AdoptionOptions): Promise<AdoptionResult | null> {
   const { db, dataRoot, attachmentsDir, from, to, beforeMigrate } = opts;
@@ -167,19 +197,56 @@ async function adoptLocalConversations(opts: AdoptionOptions): Promise<AdoptionR
   const before = pendingLocalWork(db, from);
   if (before.projects === 0 && before.sessions === 0) return null;
   if (beforeMigrate) await beforeMigrate(from, to);
-  const localSessions = () => new Set<string>(db.prepare("SELECT id FROM workbench_sessions WHERE account_id = ?").all(from).map((r) => String(r.id)));
-  const sessionIds = localSessions();
+  const sessionRows = db.prepare("SELECT id, engine_session_id AS engine FROM workbench_sessions WHERE account_id = ?").all(from);
+  const projectRows = db.prepare("SELECT id, settings_json FROM workbench_projects WHERE account_id = ?").all(from);
+  // One "No folder" project per account (SessionService.ensureNoFolderProject): drafts of the local
+  // one join the account's own instead of adding a second one. The emptied local container stays.
+  const targetNoFolder = db.prepare("SELECT id, settings_json FROM workbench_projects WHERE account_id = ? ORDER BY archived_at IS NOT NULL, created_at").all(to).find((r) => isNoFolderSettings(r.settings_json))?.id ?? null;
+  const remap = new Map<string, string>();
+  const projectIds = new Set<string>();
+  for (const p of projectRows) {
+    if (isNoFolderSettings(p.settings_json) && targetNoFolder) remap.set(String(p.id), String(targetNoFolder));
+    else projectIds.add(String(p.id));
+  }
+  const sessionIds = new Set<string>(sessionRows.map((r) => String(r.id)));
   const moved: Record<string, number> = {};
   const kept: Record<string, number> = {};
   db.transaction(() => {
+    db.prepare("CREATE TEMP TABLE IF NOT EXISTS adopt_sessions (id TEXT PRIMARY KEY)").run();
+    db.prepare("CREATE TEMP TABLE IF NOT EXISTS adopt_projects (id TEXT PRIMARY KEY)").run();
+    db.prepare("CREATE TEMP TABLE IF NOT EXISTS adopt_remap (src TEXT PRIMARY KEY, dst TEXT NOT NULL)").run();
+    db.prepare("DELETE FROM adopt_sessions").run();
+    db.prepare("DELETE FROM adopt_projects").run();
+    db.prepare("DELETE FROM adopt_remap").run();
+    for (const id of sessionIds) db.prepare("INSERT INTO adopt_sessions (id) VALUES (?)").run(id);
+    for (const id of projectIds) db.prepare("INSERT INTO adopt_projects (id) VALUES (?)").run(id);
+    for (const [src, dst] of remap) db.prepare("INSERT INTO adopt_remap (src, dst) VALUES (?, ?)").run(src, dst);
+    const projectExpr = "COALESCE((SELECT dst FROM adopt_remap WHERE src = project_id), project_id)";
     for (const t of adoptableTables(db)) {
-      const n = db.prepare(`UPDATE OR IGNORE ${t} SET account_id = ? WHERE account_id = ?`).run(to, from).changes;
+      const cols = columnsOf(db, t);
+      let sql: string;
+      if (t === "workbench_projects") sql = "UPDATE OR IGNORE workbench_projects SET account_id = ? WHERE account_id = ? AND id IN (SELECT id FROM adopt_projects)";
+      else if (t === "workbench_sessions") sql = `UPDATE OR IGNORE workbench_sessions SET account_id = ?, project_id = ${projectExpr} WHERE account_id = ?`;
+      else {
+        const where = ["account_id = ?"];
+        if (cols.has("session_id")) where.push("(session_id IS NULL OR session_id IN (SELECT id FROM adopt_sessions))");
+        if (cols.has("project_id")) where.push("(project_id IS NULL OR project_id IN (SELECT id FROM adopt_projects) OR project_id IN (SELECT src FROM adopt_remap))");
+        sql = `UPDATE OR IGNORE ${t} SET account_id = ?${cols.has("project_id") ? `, project_id = ${projectExpr}` : ""} WHERE ${where.join(" AND ")}`;
+      }
+      const n = db.prepare(sql).run(to, from).changes;
       if (n > 0) moved[t] = n;
       const left = Number(db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE account_id = ?`).get(from).n);
       if (left > 0) kept[t] = left;
     }
   })();
-  for (const id of localSessions()) sessionIds.delete(id);
+  // The emptied local "No folder" container is kept on purpose, not because of a conflict.
+  if (remap.size && kept.workbench_projects) {
+    kept.workbench_projects -= remap.size;
+    if (kept.workbench_projects <= 0) delete kept.workbench_projects;
+  }
+  const stillLocal = new Set<string>(db.prepare("SELECT id FROM workbench_sessions WHERE account_id = ?").all(from).map((r) => String(r.id)));
+  for (const id of stillLocal) sessionIds.delete(id);
+  const engineIds = new Set<string>(sessionRows.filter((r) => sessionIds.has(String(r.id)) && r.engine).map((r) => String(r.engine)));
   let attachments = 0;
   let transcripts = 0;
   let copyErrors = 0;
@@ -188,12 +255,12 @@ async function adoptLocalConversations(opts: AdoptionOptions): Promise<AdoptionR
   } catch {
     copyErrors++;
   }
-  // engineConfigDir = <root>/workbench/engine/<account>/<mode>/claude-config: copy every mode present.
+  // engineConfigDir = <root>/workbench/engine/<account>/<mode>/claude-config: every mode present.
   const engineAccountDir = path.dirname(path.dirname(engineConfigDir(dataRoot, from, "probe")));
   const modes = fs.existsSync(engineAccountDir) ? fs.readdirSync(engineAccountDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name) : [];
   for (const mode of modes) {
     try {
-      transcripts += copyMissing(path.join(engineConfigDir(dataRoot, from, mode), "projects"), path.join(engineConfigDir(dataRoot, to, mode), "projects"));
+      transcripts += copyTranscripts(path.join(engineConfigDir(dataRoot, from, mode), "projects"), path.join(engineConfigDir(dataRoot, to, mode), "projects"), engineIds);
     } catch {
       copyErrors++;
     }

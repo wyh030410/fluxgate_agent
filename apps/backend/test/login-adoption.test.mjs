@@ -33,8 +33,9 @@ function fixture(name) {
   fs.mkdirSync(root, { recursive: true });
   const db = new Database(":memory:");
   db.exec(`
-    CREATE TABLE workbench_projects (id TEXT PRIMARY KEY, account_id TEXT NOT NULL, title TEXT);
-    CREATE TABLE workbench_sessions (id TEXT PRIMARY KEY, account_id TEXT NOT NULL, project_id TEXT, title TEXT);
+    CREATE TABLE workbench_projects (id TEXT PRIMARY KEY, account_id TEXT NOT NULL, title TEXT, settings_json TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL DEFAULT '2026-01-01', archived_at TEXT);
+    CREATE TABLE workbench_sessions (id TEXT PRIMARY KEY, account_id TEXT NOT NULL, project_id TEXT, title TEXT, engine_session_id TEXT);
+    CREATE TABLE workbench_project_session_options (id TEXT PRIMARY KEY, account_id TEXT NOT NULL, session_id TEXT, project_id TEXT);
     CREATE TABLE workbench_events (id TEXT PRIMARY KEY, account_id TEXT NOT NULL, session_id TEXT, payload TEXT);
     CREATE TABLE workbench_approvals (id TEXT PRIMARY KEY, account_id TEXT NOT NULL, rule TEXT);
     CREATE TABLE workbench_credentials_secrets (account_id TEXT NOT NULL, kind TEXT, value TEXT, UNIQUE (account_id, kind));
@@ -43,10 +44,10 @@ function fixture(name) {
     CREATE TABLE workbench_worktree_trees (id TEXT PRIMARY KEY, account_id TEXT NOT NULL, session_id TEXT NOT NULL, UNIQUE (account_id, session_id));
   `);
   const ins = (sql, ...a) => db.prepare(sql).run(...a);
-  ins("INSERT INTO workbench_projects VALUES ('p-local', ?, 'scratch')", LOCAL);
-  ins("INSERT INTO workbench_projects VALUES ('p-acct', ?, 'existing')", ACCOUNT);
-  ins("INSERT INTO workbench_sessions VALUES ('s-draft', ?, 'p-local', 'draft while logged out')", LOCAL);
-  ins("INSERT INTO workbench_sessions VALUES ('s-acct', ?, 'p-acct', 'account session')", ACCOUNT);
+  ins("INSERT INTO workbench_projects (id, account_id, title) VALUES ('p-local', ?, 'scratch')", LOCAL);
+  ins("INSERT INTO workbench_projects (id, account_id, title) VALUES ('p-acct', ?, 'existing')", ACCOUNT);
+  ins("INSERT INTO workbench_sessions VALUES ('s-draft', ?, 'p-local', 'draft while logged out', 'eng-draft')", LOCAL);
+  ins("INSERT INTO workbench_sessions VALUES ('s-acct', ?, 'p-acct', 'account session', 'eng-acct')", ACCOUNT);
   ins("INSERT INTO workbench_events VALUES ('e1', ?, 's-draft', 'send while logged out')", LOCAL);
   ins("INSERT INTO workbench_approvals VALUES ('a1', ?, 'Bash(*)')", LOCAL);
   ins("INSERT INTO workbench_credentials_secrets VALUES (?, 'anthropic_key', 'enc')", LOCAL);
@@ -68,9 +69,12 @@ function fixture(name) {
   const tAcct = path.join(mod.engineConfigDir(root, ACCOUNT, "fluxgate"), "projects", "proj");
   fs.mkdirSync(tLocal, { recursive: true });
   fs.mkdirSync(tAcct, { recursive: true });
-  fs.writeFileSync(path.join(tLocal, "new.jsonl"), "local-new");
-  fs.writeFileSync(path.join(tLocal, "same.jsonl"), "local-version");
-  fs.writeFileSync(path.join(tAcct, "same.jsonl"), "account-version");
+  fs.writeFileSync(path.join(tLocal, "eng-draft.jsonl"), "draft transcript");
+  fs.mkdirSync(path.join(tLocal, "eng-draft", "subagents"), { recursive: true });
+  fs.writeFileSync(path.join(tLocal, "eng-draft", "subagents", "a.jsonl"), "draft subagent");
+  fs.writeFileSync(path.join(tLocal, "eng-old.jsonl"), "transcript of a draft adopted earlier by someone else");
+  fs.writeFileSync(path.join(tLocal, "eng-acct.jsonl"), "local-version");
+  fs.writeFileSync(path.join(tAcct, "eng-acct.jsonl"), "account-version");
   return { db, root, attachmentsDir, hex, tLocal, tAcct };
 }
 const owner = (db, table, id) => db.prepare(`SELECT account_id FROM ${table} WHERE id = ?`).get(id)?.account_id;
@@ -98,11 +102,13 @@ test("login adopts the signed-out session and its messages; secrets, grants and 
   assert.ok(fs.existsSync(path.join(f.attachmentsDir, f.hex(LOCAL), "att-draft.bin")), "local attachment kept");
   assert.ok(!fs.existsSync(path.join(dst, "att-other.bin")), "attachments of other sessions are not copied");
   assert.equal(result.attachments, 1);
-  // transcripts: copied without overwriting; nothing deleted
-  assert.equal(fs.readFileSync(path.join(f.tAcct, "new.jsonl"), "utf8"), "local-new");
-  assert.equal(fs.readFileSync(path.join(f.tAcct, "same.jsonl"), "utf8"), "account-version", "existing transcript not overwritten");
-  assert.equal(fs.readFileSync(path.join(f.tLocal, "same.jsonl"), "utf8"), "local-version", "local transcript kept");
-  assert.equal(result.transcripts, 1);
+  // transcripts: only those of the adopted sessions, copied without overwriting; nothing deleted
+  assert.equal(fs.readFileSync(path.join(f.tAcct, "eng-draft.jsonl"), "utf8"), "draft transcript");
+  assert.equal(fs.readFileSync(path.join(f.tAcct, "eng-draft", "subagents", "a.jsonl"), "utf8"), "draft subagent");
+  assert.ok(!fs.existsSync(path.join(f.tAcct, "eng-old.jsonl")), "transcripts of other sessions are not copied");
+  assert.equal(fs.readFileSync(path.join(f.tAcct, "eng-acct.jsonl"), "utf8"), "account-version", "existing transcript not overwritten");
+  assert.ok(fs.existsSync(path.join(f.tLocal, "eng-draft.jsonl")), "local transcript kept");
+  assert.equal(result.transcripts, 2);
   // idempotent: nothing left to adopt
   assert.equal(await mod.adoptLocalConversations({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, from: LOCAL, to: ACCOUNT }), null);
 });
@@ -147,7 +153,83 @@ test("the login hook adopts before the login completes; a busy local session is 
     wiring.dispose();
   }
   // a disposed wiring no longer reacts to logins
-  f.db.prepare("INSERT INTO workbench_sessions VALUES ('s-later', ?, 'p-acct', 'later')").run(LOCAL);
+  f.db.prepare("INSERT INTO workbench_sessions VALUES ('s-later', ?, 'p-acct', 'later', null)").run(LOCAL);
   await mod.runAccountReadyHooks("login");
   assert.equal(owner(f.db, "workbench_sessions", "s-later"), LOCAL);
+});
+
+// ---- account ownership (shared computer, A then B) ------------------------------------------------
+const A = "fluxgate:1001";
+const B = "fluxgate:1002";
+function ownership(name) {
+  const f = fixture(name);
+  const ins = (sql, ...a) => f.db.prepare(sql).run(...a);
+  // A's own work, created while A was signed in, before A signed out
+  ins("INSERT INTO workbench_projects (id, account_id, title) VALUES ('p-a', ?, 'A repo')", A);
+  ins("INSERT INTO workbench_sessions VALUES ('s-a', ?, 'p-a', 'A session', 'eng-a')", A);
+  ins("INSERT INTO workbench_events VALUES ('ea', ?, 's-a', 'A message')", A);
+  // a stray local row that points at A's session (e.g. written after A signed out)
+  ins("INSERT INTO workbench_events VALUES ('stray', ?, 's-a', 'local row about A session')", LOCAL);
+  ins("INSERT INTO workbench_project_session_options VALUES ('o-stray', ?, 's-a', 'p-a')", LOCAL);
+  return f;
+}
+const adopt = (f, to) => mod.adoptLocalConversations({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, from: LOCAL, to });
+const sessionsOf = (db, acct) => db.prepare("SELECT id FROM workbench_sessions WHERE account_id = ? ORDER BY id").all(acct).map((r) => r.id);
+
+test("shared computer: B signing in never claims A's sessions; drafts made after A signed out go to B", async () => {
+  const f = ownership("shared");
+  // the fixture's 's-draft' was written while nobody was signed in (after A signed out, before B)
+  await adopt(f, B);
+  assert.deepEqual(sessionsOf(f.db, A), ["s-a"], "A's session stays A's");
+  assert.ok(sessionsOf(f.db, B).includes("s-draft"), "the anonymous draft goes to the next account (B), not back to A");
+  assert.equal(owner(f.db, "workbench_events", "ea"), A, "A's messages stay with A");
+  assert.equal(owner(f.db, "workbench_events", "stray"), LOCAL, "a local row tied to A's session is not carried to B");
+  assert.equal(owner(f.db, "workbench_project_session_options", "o-stray"), LOCAL);
+  assert.ok(!fs.existsSync(path.join(mod.engineConfigDir(f.root, B, "fluxgate"), "projects", "proj", "eng-a.jsonl")));
+  // A signs in again: nothing of B's arrives, A's history is intact
+  assert.equal(await adopt(f, A), null, "no drafts left: nothing to adopt for A");
+  assert.deepEqual(sessionsOf(f.db, A), ["s-a"]);
+  assert.ok(sessionsOf(f.db, B).includes("s-draft"));
+});
+
+test("drafts are adopted exactly once: repeated sign-in / restore of the same account changes nothing", async () => {
+  const f = ownership("once");
+  const first = await adopt(f, A);
+  assert.equal(first.sessions, 1);
+  const snapshot = () => JSON.stringify(["workbench_projects", "workbench_sessions", "workbench_events"].map((t) => f.db.prepare(`SELECT * FROM ${t} ORDER BY 1`).all()));
+  const after = snapshot();
+  assert.equal(await adopt(f, A), null, "second sign-in of A");
+  assert.equal(await adopt(f, A), null, "restore after restart");
+  assert.equal(snapshot(), after, "no duplicate rows, nothing moved again");
+  assert.equal(f.db.prepare("SELECT COUNT(*) n FROM workbench_sessions WHERE id = 's-draft'").get().n, 1);
+  // B later signs in with no new drafts: gets nothing of A's (including the draft A adopted)
+  assert.equal(await adopt(f, B), null);
+  assert.deepEqual(sessionsOf(f.db, B), []);
+});
+
+test("a session created while A is signed in is never a draft, even after A signs out", async () => {
+  const f = ownership("never-draft");
+  f.db.prepare("DELETE FROM workbench_sessions WHERE account_id = ?").run(LOCAL);
+  f.db.prepare("DELETE FROM workbench_projects WHERE account_id = ?").run(LOCAL);
+  // A signed out: the local account has no sessions; A's session keeps owner fluxgate:1001
+  assert.equal(await adopt(f, B), null, "nothing anonymous to adopt");
+  assert.deepEqual(sessionsOf(f.db, A), ["s-a"]);
+  assert.deepEqual(sessionsOf(f.db, B), []);
+});
+
+test("No-folder drafts join the account's own No-folder project instead of adding a second one", async () => {
+  const f = ownership("nofolder");
+  const ins = (sql, ...a) => f.db.prepare(sql).run(...a);
+  ins("INSERT INTO workbench_projects (id, account_id, title, settings_json) VALUES ('nf-local', ?, 'No folder', '{\"noFolder\":true,\"appManaged\":true}')", LOCAL);
+  ins("INSERT INTO workbench_projects (id, account_id, title, settings_json) VALUES ('nf-b', ?, 'No folder', '{\"noFolder\":true,\"appManaged\":true}')", B);
+  ins("INSERT INTO workbench_sessions VALUES ('s-nf', ?, 'nf-local', 'scratch draft', null)", LOCAL);
+  ins("INSERT INTO workbench_project_session_options VALUES ('o-nf', ?, 's-nf', 'nf-local')", LOCAL);
+  await adopt(f, B);
+  const nf = f.db.prepare("SELECT id FROM workbench_projects WHERE account_id = ? AND settings_json LIKE '%noFolder%'").all(B).map((r) => r.id);
+  assert.deepEqual(nf, ["nf-b"], "still one No-folder project for B");
+  assert.equal(f.db.prepare("SELECT project_id FROM workbench_sessions WHERE id = 's-nf'").get().project_id, "nf-b");
+  assert.equal(owner(f.db, "workbench_sessions", "s-nf"), B);
+  assert.deepEqual(f.db.prepare("SELECT account_id, project_id FROM workbench_project_session_options WHERE id = 'o-nf'").get(), { account_id: B, project_id: "nf-b" });
+  assert.equal(owner(f.db, "workbench_projects", "nf-local"), LOCAL, "the emptied local container stays (nothing deleted)");
+  assert.equal(await adopt(f, B), null, "an empty local No-folder container is not pending work");
 });
