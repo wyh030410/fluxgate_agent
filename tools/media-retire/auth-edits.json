@@ -1,0 +1,4 @@
+[
+  ["qfC2JFMx.js","settings > account: Fluxgate \"退出登录\" uses the account-menu sign-out (FW: /integration/logout, revokes the desktop session)","function ve(U){return F(\"logout\",{mode:U})}","function ve(U){return U===\"fluxgate\"?(async()=>{if(a.value)return;a.value=!0,i.value=\"\";try{await FW(),await H(),await o.refreshSettings(),await o.refreshModels({refresh:!0})}catch{i.value=t(\"workbenchSession.requestFailed\")}finally{a.value=!1}})():F(\"logout\",{mode:U})}"],
+  ["CmDYLdTq.js","workbench error card: \"登录\" / \"重新登录\" start the Fluxgate sign-in (or open Settings > 账户 when already signed in)","fe===\"login\"||fe===\"relogin\"||fe===\"diagnose\"?d.openSettings(\"workbench\")","fe===\"login\"||fe===\"relogin\"?(yl().loggedIn.value?d.openSettings(\"wb-account\"):yl().startLogin()):fe===\"diagnose\"?d.openSettings(\"workbench\")"]
+]

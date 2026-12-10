@@ -68,7 +68,11 @@ const EDITS = [
   // 4. page controls, [file, description, original, patched] each (exact, unique strings)
   ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "page-edits.json"), "utf8")),
   // 5. shell edits: update check link, mode buttons, top-up entries
-  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "shell-edits.json"), "utf8"))
+  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "shell-edits.json"), "utf8")),
+  // 6. sign-in / sign-out entries (auth-edits.json): Settings > 账户 "退出登录" (Fluxgate) uses the
+  //    same full sign-out as the account menu; the workbench error card "登录" / "重新登录" start
+  //    the sign-in instead of opening Settings > 默认值与权限.
+  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "auth-edits.json"), "utf8"))
 ];
 
 const problems = [];
