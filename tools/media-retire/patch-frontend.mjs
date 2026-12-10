@@ -83,7 +83,11 @@ const EDITS = [
   // 8. site (site-edits.json): the official site is https://fluxgate.tech; "Sign up" opens /sign-up.
   ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "site-edits.json"), "utf8")),
   // 9. small defect fixes (fix-edits.json): greeting by local time.
-  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "fix-edits.json"), "utf8"))
+  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "fix-edits.json"), "utf8")),
+  // 10. login recovery (login-recovery-edits.json, QA r3 D8): while the backend restores a stored
+  //    session (integration/status restoring:true) the status is re-polled and the startup splash is
+  //    held for up to 15 s instead of showing Sign up / Log in; once restored the app enters home.
+  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "login-recovery-edits.json"), "utf8"))
 ];
 // Domains that must never appear in the shipped SPA (fluxgate.com is not this project's site; the
 // desktop open-external allowlist rejects it, which left buttons dead in r3).

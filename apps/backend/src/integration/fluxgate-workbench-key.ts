@@ -445,6 +445,22 @@ let WORKBENCH_KEY_API, WORKBENCH_KEY_REQUESTED_TTL_S, WORKBENCH_KEY_MAX_TTL_MS, 
       async checkRevocation() {
         return this.grant ? (await this.renewIfDue(!0), this.blocked?.reason === "revoked") : this.blocked?.reason === "revoked";
       }
+      /**
+       * QA r3 D7: the model gateway answered 401 for the workbench key `token`. Forget that key locally
+       * (no revoke call: the gateway already refuses it) and issue a fresh workbench key with the desktop
+       * session (whose access token refreshes on its own). Only the temporary workbench key is replaced;
+       * the user's platform key is never touched. Concurrent callers share one issue(); a key that was
+       * already replaced is reused. Returns true when a different, live key is ready.
+       */
+      async replaceRejectedKey(token) {
+        if (this.devToken()) return !1;
+        let acct = await this.syncAccount();
+        if (!acct || this.blocked?.userId === acct.id) return !1;
+        if (this.grant && this.grant.key !== token && !this.expired(this.grant)) return !0;
+        this.grant && this.grant.key === token && this.drop(null), this.lastError = null;
+        let g = await this.issue(acct);
+        return !!g && g.key !== token;
+      }
       /** Background tick: sign-out / account change, renewal. */
       async tick() {
         await this.syncAccount(), await this.renewIfDue();

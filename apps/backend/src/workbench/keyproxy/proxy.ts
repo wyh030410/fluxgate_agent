@@ -14,6 +14,14 @@ function isKeyProxyBaseUrl(url2) {
   for (let p of liveProxies) if (p.owns(url2)) return !0;
   return !1;
 }
+// The engine honours `x-should-retry` on a 401 (true: retry with a rebuilt client, false: fail now).
+function withShouldRetry(rawHeaders, retry) {
+  let out2 = [];
+  for (let i = 0; i + 1 < rawHeaders.length; i += 2) rawHeaders[i].toLowerCase() !== "x-should-retry" && out2.push(rawHeaders[i], rawHeaders[i + 1]);
+  return out2.push("x-should-retry", retry ? "true" : "false"), out2;
+}
+// One workbench-key refresh per lease per window; a 401 again inside it is final.
+const AUTH_REFRESH_WINDOW_MS = 6e4, AUTH_REFRESH_TIMEOUT_MS = 15e3;
 function createKeyProxy(opts) {
   if (typeof opts?.resolveCredential != "function") throw new WorkbenchError("INTERNAL", "key proxy needs resolveCredential");
   return new LocalKeyProxy(opts);
@@ -44,6 +52,7 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
       }
     }, SHORT = (id) => id.slice(0, 8), LocalKeyProxy = class {
       resolveCredential;
+      onUpstreamAuthRejected;
       logLine;
       packaged;
       wantPort;
@@ -59,7 +68,7 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
       httpAgent;
       ownAgents;
       constructor(opts) {
-        this.resolveCredential = opts.resolveCredential, this.logLine = opts.log ?? (() => {
+        this.resolveCredential = opts.resolveCredential, this.onUpstreamAuthRejected = typeof opts.onUpstreamAuthRejected == "function" ? opts.onUpstreamAuthRejected : null, this.logLine = opts.log ?? (() => {
         }), this.packaged = opts.packaged ?? isPackagedRelease(), this.wantPort = opts.port ?? 0, this.interfaces = opts.networkInterfaces ?? networkInterfaces, this.modes = new Set(opts.modes ?? ["fluxgate", "anthropic_key"]), this.httpsAgent = opts.agents?.https ?? new https.Agent({ keepAlive: !0 }), this.httpAgent = opts.agents?.http ?? new http.Agent({ keepAlive: !0 }), this.ownAgents = [
           ...opts.agents?.https ? [] : [this.httpsAgent],
           ...opts.agents?.http ? [] : [this.httpAgent]
@@ -185,6 +194,36 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
         for (let agent of this.ownAgents) agent.destroy();
         this.log("closed");
       }
+      /**
+       * The model gateway answered 401 on a lease. Returns whether the engine may retry the request:
+       * - Fluxgate channel, first 401 since the last refresh window: replace the temporary workbench
+       *   key (opts.onUpstreamAuthRejected) and let the engine retry once; its retry resolves the new
+       *   key here. The user's platform key is never touched.
+       * - a 401 again right after a refresh, a refresh that failed, or the user's own Anthropic key
+       *   (nothing to refresh): no retry, so the engine reports the authentication failure at once.
+       */
+      async upstreamAuthRejected(rec, cred) {
+        let now3 = Date.now();
+        if (rec.info.mode !== "fluxgate" || !this.onUpstreamAuthRejected || cred?.credential?.kind !== "bearer")
+          return this.log(`lease=${SHORT(rec.info.id)} session=${rec.info.sessionId} upstream 401: no retry (mode=${rec.info.mode})`), !1;
+        if (rec.authRefreshedAt && now3 - rec.authRefreshedAt < AUTH_REFRESH_WINDOW_MS)
+          return this.log(`lease=${SHORT(rec.info.id)} session=${rec.info.sessionId} upstream 401 again after a key refresh: no retry`), !1;
+        rec.authRefreshedAt = now3;
+        let refreshed = !1, timer;
+        try {
+          refreshed = await Promise.race([
+            Promise.resolve(this.onUpstreamAuthRejected(rec.info, cred.credential.token)).then((v10) => v10 === !0),
+            new Promise((resolve10) => {
+              timer = setTimeout(() => resolve10(!1), AUTH_REFRESH_TIMEOUT_MS), timer.unref?.();
+            })
+          ]);
+        } catch {
+          refreshed = !1;
+        } finally {
+          clearTimeout(timer);
+        }
+        return this.log(`lease=${SHORT(rec.info.id)} session=${rec.info.sessionId} upstream 401: workbench key ${refreshed ? "replaced, engine retries once" : "could not be replaced: no retry"}`), refreshed;
+      }
       // -------------------------------------------------------------------------
       // Request handling
       // -------------------------------------------------------------------------
@@ -270,12 +309,23 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
           // TLS: SNI and certificate checks use the upstream host name (Node derives servername from it).
           agent: secure ? this.httpsAgent : this.httpAgent
         });
-        upstreamReq = out2, out2.setNoDelay(!0), out2.on("response", (ures) => {
+        upstreamReq = out2, out2.setNoDelay(!0), out2.on("response", async (ures) => {
           if (res.destroyed) {
             ures.destroy();
             return;
           }
-          res.writeHead(ures.statusCode ?? 502, downstreamResponseHeaders(ures.rawHeaders)), res.flushHeaders(), ures.pipe(res), ures.on("error", () => res.destroy()), ures.on("close", () => {
+          let headers2 = downstreamResponseHeaders(ures.rawHeaders);
+          if (ures.statusCode === 401) {
+            // QA r3 D7: the engine retries a 401 ten times with backoff (~3 min) unless told not to.
+            ures.pause();
+            let retry = await this.upstreamAuthRejected(rec, cred);
+            if (res.destroyed) {
+              ures.destroy();
+              return;
+            }
+            headers2 = withShouldRetry(headers2, retry);
+          } else ures.statusCode && ures.statusCode < 400 && (rec.authRefreshedAt = 0);
+          res.writeHead(ures.statusCode ?? 502, headers2), res.flushHeaders(), ures.pipe(res), ures.resume(), ures.on("error", () => res.destroy()), ures.on("close", () => {
             ures.complete || res.destroy();
           });
         }), out2.on("error", () => {
@@ -284,4 +334,4 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
       }
     };
 
-export { LeaseHandle, LocalKeyProxy, SHORT, createKeyProxy, isKeyProxyBaseUrl, liveProxies };
+export { AUTH_REFRESH_WINDOW_MS, LeaseHandle, LocalKeyProxy, SHORT, createKeyProxy, isKeyProxyBaseUrl, liveProxies, withShouldRetry };
