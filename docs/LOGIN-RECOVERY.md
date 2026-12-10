@@ -25,6 +25,25 @@ startup) and is awaited before the login is reported `done`. It is capped at 15 
 - If a signed-out session is still running, the adoption waits for it (`SESSION_BUSY`) and retries
   (30 s, bounded). The next login retries too.
 
+**What counts as an anonymous draft.** It is decided by the owner column alone:
+`workbench_sessions.account_id` = `local:<install>`. `account_id` is set once, from the account that
+was current when the row was created. Only the adoption changes it.
+
+- A session created while account A is signed in is `fluxgate:<A>` forever. Signing A out never
+  turns it into a draft, and no later account can adopt it.
+- Drafts written after A signs out and before B signs in are local, so they go to B, the next account
+  to sign in.
+- Rows tied to a session or project (`session_id` / `project_id`) move only together with an
+  adopted session or project.
+- Engine transcripts are copied only for the adopted sessions' `engine_session_id`.
+- A local "No folder" draft joins the account's own "No folder" project, so an account never ends up
+  with two.
+
+Tests and checks:
+- `login-adoption.test.mjs`: shared computer, adopted once, a signed-in session is never a draft,
+  "No folder" merge.
+- A run on the mock gateway with synthetic accounts A and B: 15/15 checks.
+
 Model: whatever was done signed out joins the account that signs in next. Signing out again still
 shows only `local:` work. That is the existing isolation, unchanged.
 
@@ -93,3 +112,18 @@ engine manifest check). Tests: `apps/backend/test/login-adoption.test.mjs`,
 `tools/media-retire/patched-hashes.json` pins `_nuxt/qfC2JFMx.js`. If the base changes that file,
 take the base's version of the hash file, run `node tools/media-retire/patch-frontend.mjs`, then
 `--update-hashes`, then `--check`.
+
+## Smoke runs: outbound targets
+
+`tools/smoke/site-guard.mjs` (from 0.6.4) forces a loopback site origin. `npm run smoke:backend` also
+preloads `tools/smoke/outbound-recorder.mjs` into the backend:
+
+- Every outbound TCP connection, http request and fetch is recorded as host, port, method and path.
+- No query strings, headers, tokens, keys or bodies are recorded. Opaque path segments are masked.
+- The records go to `$FLUXGATE_SMOKE_OUTBOUND_DIR` (default `<tmp>/fluxgate-smoke-outbound`), which the
+  script never deletes.
+- The run fails if any target is not loopback.
+
+Not covered: the engine (`claude.exe`) is a native process and is not recorded. Its model traffic
+goes through the loopback key proxy, and its non-essential traffic is switched off by
+`workbench/env.ts`.
