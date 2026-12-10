@@ -15,7 +15,10 @@ them from the environment, the command line or the user profile at run time. Eve
 | `enabled` | required | required | signed feed check |
 | unset | unset | unset | development / CI build (`undeclared`); `npm run dist:win` / `dist:mac` refuse it |
 
-Anything else fails `npm run build` (only one of the two JSON variables, `disabled` with variables, variables
+The record also holds the sha256 of `dist/main.js` (written only after both bundles built; an old record is
+deleted first) and, for `enabled`, the feed URLs and public keys; the packaging gate recomputes the hash and
+checks that `main.js` really has no compiled-in source (`disabled`) or contains every feed URL and key
+(`enabled`). Anything else fails `npm run build` (only one of the two JSON variables, `disabled` with variables, variables
 without `enabled`, a value that does not parse, a non-https or non-conforming source, a key that is not an
 Ed25519 SPKI). The result is written to `apps/desktop/dist/update-channel.json` and printed.
 
@@ -84,6 +87,14 @@ node tools/update-feed/feed.mjs verify --feed https://fluxgate.tech/download/lat
 
 `keygen` writes a passphrase-encrypted PKCS#8 key (aes-256-cbc) and prints only public data; move the file to the
 password manager and delete it from disk. Passphrases are typed (not echoed) or read from
-`FLUXGATE_UPDATE_KEY_PASSPHRASE`, never passed as arguments. `verify` uses the same sources and keys the build
+`FLUXGATE_UPDATE_KEY_PASSPHRASE`, never passed as arguments.
+
+Passphrase rules:
+- Prefer typing it at the prompt (`keygen` and `sign` ask when the variable is not set).
+- `FLUXGATE_UPDATE_KEY_PASSPHRASE` only in an interactive, temporary shell, set right before the command and
+  removed right after (`unset FLUXGATE_UPDATE_KEY_PASSPHRASE`, PowerShell `Remove-Item Env:FLUXGATE_UPDATE_KEY_PASSPHRASE`);
+  never in a profile, `.env` file, script or shell history.
+- Never sign in CI: the private key and its passphrase do not go to any CI system or shared machine.
+- Test keys are generated in memory by the tests and never written; no test key is ever a release key. `verify` uses the same sources and keys the build
 compiled in (it reads `FLUXGATE_UPDATE_SOURCES_JSON` / `FLUXGATE_UPDATE_PUBLIC_KEYS_JSON`, or `--sources-json` /
 `--public-keys-json`), refuses a redirect or non-200 answer, and runs the app's own parser and signature check.

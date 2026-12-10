@@ -139,6 +139,7 @@ function uiError(message) {
 }
 function uiMessage(err) {
   if (err?.updateUi) return err.message;
+  if (err instanceof UpdateSourceError) return describeSourceError(err);
   logLine(`update: unexpected error: ${err?.stack || err?.message || String(err)}`);
   return UNEXPECTED_MESSAGE;
 }
@@ -314,7 +315,15 @@ async function doDownload() {
   if (state.status !== "available" && state.status !== "downloaded") {
     throw uiError("\u5F53\u524D\u6CA1\u6709\u53EF\u4E0B\u8F7D\u7684\u66F4\u65B0");
   }
-  const { feed, source } = current ?? await fetchCurrentFeed();
+  let feedAndSource = current;
+  if (!feedAndSource) {
+    try {
+      feedAndSource = await fetchCurrentFeed();
+    } catch (err) {
+      throw uiError(describeSourceError(err));
+    }
+  }
+  const { feed, source } = feedAndSource;
   const asset = feed.platforms[platformKey()];
   if (!asset) throw uiError(`\u6682\u672A\u63D0\u4F9B ${platformKey()} \u5E73\u53F0\u7684\u66F4\u65B0\u5305\u3002${MANUAL_HINT}`);
   setState({ status: "downloading", downloadProgress: 0 });
@@ -567,4 +576,4 @@ function markQuitting() {
   globalThis.__studioQuitting = true;
 }
 
-export { COMPILED_SOURCES, MANUAL_DOWNLOAD_URL, NOT_CONFIGURED_MESSAGE, OFFICIAL_DOWNLOAD_PAGE, UNEXPECTED_MESSAGE, PACKAGED, PUBLIC_KEYS, SOURCES, UPDATER_ENABLED, UPDATE_RETRY_BACKOFF_MS, artifactFileName, cacheDir, checkFeed, checkSeq, checking, current, describeApplyError, describeSourceError, doApply, doCheck, doDownload, downloaded, fetchBytesFailover, fetchCurrentFeed, fetchRangeFailover, housekeeping, installedAppBundle, installedFile, lastFeedFile, logLine, mainWindow, markQuitting, nextUpdateRetryDelayMs, ordered, pendingFile, platformKey, quitForUpdate, quittingApp, readJson, readLastKnown, registerUpdater, rememberVerifiedFeed, sameBytes, sendProgress, sendState, setState, state, writeJson };
+export { COMPILED_SOURCES, MANUAL_DOWNLOAD_URL, NOT_CONFIGURED_MESSAGE, OFFICIAL_DOWNLOAD_PAGE, UNEXPECTED_MESSAGE, UpdateSourceError, uiMessage, PACKAGED, PUBLIC_KEYS, SOURCES, UPDATER_ENABLED, UPDATE_RETRY_BACKOFF_MS, artifactFileName, cacheDir, checkFeed, checkSeq, checking, current, describeApplyError, describeSourceError, doApply, doCheck, doDownload, downloaded, fetchBytesFailover, fetchCurrentFeed, fetchRangeFailover, housekeeping, installedAppBundle, installedFile, lastFeedFile, logLine, mainWindow, markQuitting, nextUpdateRetryDelayMs, ordered, pendingFile, platformKey, quitForUpdate, quittingApp, readJson, readLastKnown, registerUpdater, rememberVerifiedFeed, sameBytes, sendProgress, sendState, setState, state, writeJson };

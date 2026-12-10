@@ -38,15 +38,38 @@ test("incomplete or contradictory configurations fail", async () => {
   for (const [env, msg] of bad) await assert.rejects(resolveUpdateChannel(env), msg, JSON.stringify(env).slice(0, 80));
 });
 
-test("packaging refuses a build without a declared channel", () => {
+test("packaging checks the record against the main.js it packages", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "fluxgate-channel-"));
+  const dist = path.join(root, "apps/desktop/dist");
+  const write = (main, rec) => {
+    fs.writeFileSync(path.join(dist, "main.js"), main);
+    if (rec) fs.writeFileSync(path.join(dist, "update-channel.json"), JSON.stringify({ ...rec, mainSha256: rec.mainSha256 ?? crypto.createHash("sha256").update(main).digest("hex") }));
+    else fs.rmSync(path.join(dist, "update-channel.json"), { force: true });
+  };
+  const off = 'var S = typeof __FLUXGATE_UPDATE_SOURCES__ !== "undefined" ? __FLUXGATE_UPDATE_SOURCES__ : {}; var K = typeof __FLUXGATE_UPDATE_PUBLIC_KEYS__ !== "undefined" ? __FLUXGATE_UPDATE_PUBLIC_KEYS__ : {};';
+  const spki = JSON.parse(KEYS).keys[0].spki;
+  const on = `var S = {"sources":[{"feedUrl":"https://fluxgate.tech/download/latest.json"}]}; var K = {"keys":[{"spki":"${spki}"}]};`;
+  const enabled = { channel: "enabled", sources: ["fluxgate"], keyIds: ["k"], feedUrls: ["https://fluxgate.tech/download/latest.json"], spkis: [spki] };
   try {
-    assert.throws(() => assertDeclaredUpdateChannel(root), /FLUXGATE_UPDATE_CHANNEL/);
-    fs.mkdirSync(path.join(root, "apps/desktop/dist"), { recursive: true });
-    fs.writeFileSync(path.join(root, "apps/desktop/dist/update-channel.json"), JSON.stringify({ channel: "undeclared" }));
+    fs.mkdirSync(dist, { recursive: true });
+    write(off, null);
+    assert.throws(() => assertDeclaredUpdateChannel(root), /FLUXGATE_UPDATE_CHANNEL/, "no record");
+    write(off, { channel: "undeclared" });
     assert.throws(() => assertDeclaredUpdateChannel(root), /undeclared/);
-    fs.writeFileSync(path.join(root, "apps/desktop/dist/update-channel.json"), JSON.stringify({ channel: "disabled" }));
+    write(off, { channel: "disabled" });
     assert.equal(assertDeclaredUpdateChannel(root).channel, "disabled");
+    write(off, { channel: "disabled", mainSha256: "0".repeat(64) });
+    assert.throws(() => assertDeclaredUpdateChannel(root), /does not match/, "main.js rebuilt after the record");
+    write(on, { channel: "disabled" });
+    assert.throws(() => assertDeclaredUpdateChannel(root), /compiled-in update sources/, "disabled record, enabled bundle");
+    write(on, enabled);
+    assert.equal(assertDeclaredUpdateChannel(root).channel, "enabled");
+    write(off, enabled);
+    assert.throws(() => assertDeclaredUpdateChannel(root), /no compiled-in update sources/, "enabled record, disabled bundle");
+    write(on.replace(spki, "x"), enabled);
+    assert.throws(() => assertDeclaredUpdateChannel(root), /public key/);
+    write(on.replace("latest.json", "other.json"), enabled);
+    assert.throws(() => assertDeclaredUpdateChannel(root), /does not contain the feed/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

@@ -15,6 +15,7 @@
 // The r3 release was built with nothing set and silently shipped with the updater off.
 // The result is written to dist/update-channel.json for the packaging scripts.
 import { build } from "esbuild";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -56,12 +57,17 @@ export async function resolveUpdateChannel(env) {
   return {
     channel: "enabled",
     sources: parsed.sources.map((s) => s.id),
+    feedUrls: parsed.sources.map((s) => s.feedUrl),
     keyIds: parsedKeys.map((k) => k.id),
+    spkis: keys.keys.map((k) => k.spki),
     define: { __FLUXGATE_UPDATE_SOURCES__: JSON.stringify(sources), __FLUXGATE_UPDATE_PUBLIC_KEYS__: JSON.stringify(keys) }
   };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  // A stale record must never describe a new main.js: drop it first, write it only after both bundles built.
+  const recordFile = path.join(root, "dist", "update-channel.json");
+  fs.rmSync(recordFile, { force: true });
   let update;
   try { update = await resolveUpdateChannel(process.env); } catch (err) { fail(err.message); }
   const common = { absWorkingDir: root, bundle: true, platform: "node", format: "cjs", external: ["electron", "better-sqlite3", "sharp"], target: "node22", define: update.define, logLevel: "warning" };
@@ -74,6 +80,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   fs.copyFileSync(path.join(root, "starting.html"), path.join(root, "dist", "starting.html"));
   for (const f of fs.readdirSync(path.join(root, "assets"))) fs.copyFileSync(path.join(root, "assets", f), path.join(root, "dist", f));
   const { define, ...record } = update;
-  fs.writeFileSync(path.join(root, "dist", "update-channel.json"), JSON.stringify(record) + "\n");
+  record.mainSha256 = crypto.createHash("sha256").update(fs.readFileSync(path.join(root, "dist", "main.js"))).digest("hex");
+  fs.writeFileSync(recordFile, JSON.stringify(record) + "\n");
   console.log(`desktop build: update channel ${update.channel}${update.channel === "enabled" ? ` (sources ${update.sources.join(", ")}; keys ${update.keyIds.join(", ")})` : ""}`);
 }

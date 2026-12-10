@@ -169,3 +169,12 @@ test("unexpected errors show a normalized message; the raw text (paths) only goe
   const state = await run.stub.handlers["studio:update-state"]();
   assert.doesNotMatch(state.error, /someone|secret|EACCES/);
 });
+
+test("download and apply errors keep the cause-specific text of update source errors", async () => {
+  const run = await start(configured);
+  const E = run.mod.UpdateSourceError;
+  assert.match(run.mod.uiMessage(new E("all_sources_failed", "x", [{ source: "fluxgate", outcome: "bad_signature" }])), /签名校验失败/);
+  assert.match(run.mod.uiMessage(new E("all_sources_failed", "x", [{ source: "fluxgate", outcome: "downgrade" }])), /拒绝降级/);
+  assert.match(run.mod.uiMessage(new E("not_runnable", "x")), /更新包校验失败/);
+  assert.equal(run.mod.uiMessage(new Error("EPERM: operation not permitted, open D:/private/file")), run.mod.UNEXPECTED_MESSAGE);
+});
