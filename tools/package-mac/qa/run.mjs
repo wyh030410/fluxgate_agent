@@ -306,7 +306,7 @@ if (main?.end === "rendered") {
       ["seed-old-session.json", "old-session-api.json", s6].filter(Boolean));
   } else item("old_session", "limited", "no previous-version backend was given");
 
-  // ---- 6b. chat in 编程 mode (workbench, no folder): informational; the engine is Windows-only ------
+  // ---- 6b. chat in 编程 mode (workbench, no folder) through the bundled engine ----------------------
   if (press("返回Code/任务") || press("编程")) await sleep(2500);
   {
     const b2 = count(isMsg);
@@ -319,10 +319,12 @@ if (main?.end === "rendered") {
     await sleep(3000);
     // The first workbench session opens a 5-step onboarding tour over the window; dismiss it.
     for (let i = 0; i < 3 && find("工作台新手引导"); i++) { press("跳过", "AXButton"); await sleep(1000); }
+    const replied = reached && (await waitFor(async () => find(REPLY_MARK), 30_000, 2000));
+    const engineErr = find("ENGINE_INTEGRITY_FAILED");
+    const rtLine = (() => { try { return fs.readFileSync(main.log, "utf8").split(/\r?\n/).filter((l) => /workbench runtime:/.test(l)).join(" | "); } catch { return ""; } })();
     const s = shot("chat-workbench");
     const d = dump(pid, "chat-workbench");
-    const engineErr = find("ENGINE_INTEGRITY_FAILED");
-    item("workbench_chat", reached ? "tested-pass" : "tested-fail", `编程 mode, 无文件夹 session: message ${t.ok ? "typed and sent" : "could not be typed"}; request reached the mock gateway: ${reached}; the window shows 引擎校验未通过 ENGINE_INTEGRITY_FAILED runtime_unchecked: ${engineErr} (the Claude Code engine is bundled and verified for Windows only; on macOS the packaged backend refuses to start it)`, [s, d].filter(Boolean));
+    item("workbench_chat", replied ? "tested-pass" : "tested-fail", `编程 mode, 无文件夹 session (bundled Claude Code engine): message ${t.ok ? "typed and sent" : "could not be typed"}; engine request reached the mock gateway: ${reached}; mock reply shown: ${replied}; ENGINE_INTEGRITY_FAILED shown: ${engineErr}; start-up check: ${rtLine || "no line"}`, [s, d].filter(Boolean));
   }
 
   // ---- 7. top-up -> contact developer ---------------------------------------------------------------

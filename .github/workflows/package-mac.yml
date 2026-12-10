@@ -82,6 +82,8 @@ jobs:
         run: |
           # Nothing in this job may reach the production site, whatever an origin falls back to.
           echo "127.0.0.1 fluxgate.tech www.fluxgate.tech" | sudo tee -a /etc/hosts
+          # The bundled engine must reach only the mock gateway; keep Anthropic's own hosts unreachable too.
+          echo "127.0.0.1 api.anthropic.com statsig.anthropic.com console.anthropic.com claude.ai" | sudo tee -a /etc/hosts
           sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder || true
           dscacheutil -q host -a name fluxgate.tech
           git worktree add "$RUNNER_TEMP/old" "$OLD_REF"

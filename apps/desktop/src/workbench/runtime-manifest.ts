@@ -32,6 +32,17 @@ function embeddedEngineLock() {
     return null;
   }
 }
+// macOS engines, one per architecture (tools/package-mac/engine-lock.json). Windows keeps
+// embeddedEngineLock() above, unchanged.
+function embeddedEngineLockFor(platform, arch) {
+  try {
+    const all = JSON.parse('{"darwin-arm64":{"version":"2.1.337","sha256":"75b51a9f6ec341865954479a8ea2096e4831222816712b51bb32ace1ee45657f","size":412399232},"darwin-x64":{"version":"2.1.337","sha256":"c42fbaf51be2563b983cc7ec7926688fa1dc994857c1c550220b0099fcdf4d8f","size":426648368}}');
+    const v = all[`${platform}-${arch}`];
+    return v && typeof v.version === "string" && HEX64.test(v.sha256) && Number.isInteger(v.size) ? v : null;
+  } catch {
+    return null;
+  }
+}
 function validComponent(c, id) {
   if (!c || typeof c !== "object") return false;
   const x = c;
@@ -165,7 +176,7 @@ async function checkWorkbenchRuntime(opts) {
     verification: "none",
     elapsedMs: 0
   };
-  if (!opts.packaged || platform !== "win32") return { ...base, elapsedMs: now() - t0 };
+  if (!opts.packaged || platform !== "win32" && platform !== "darwin") return { ...base, elapsedMs: now() - t0 };
   const finish = (r) => {
     r.elapsedMs = now() - t0;
     opts.log?.(`workbench runtime: ${r.state} (${r.verification}, ${r.elapsedMs} ms)${r.problems.length ? ` problems=${r.problems.map((p) => `${p.component ?? "-"}:${p.code}${p.file ? `:${p.file}` : ""}`).join(",")}` : ""}`);
@@ -182,7 +193,9 @@ async function checkWorkbenchRuntime(opts) {
   const { manifest, problem } = parseRuntimeManifest(text);
   if (!manifest) return blocked([{ code: problem ?? "manifest_invalid", component: null, file: null }]);
   const engineComp = manifest.components.claudeCode;
-  const expected = opts.expectedEngine === void 0 ? embeddedEngineLock() : opts.expectedEngine;
+  const expected = opts.expectedEngine !== void 0 ? opts.expectedEngine : platform === "win32" ? embeddedEngineLock() : embeddedEngineLockFor(platform, opts.arch ?? process.arch);
+  // macOS has no unpinned fallback: an architecture without an embedded lock is not run.
+  if (platform === "darwin" && !expected) return blocked([{ code: "engine_lock_missing", component: "claude-code", file: null }]);
   const engineFile = engineComp.files.find((f) => f[0] === engineComp.entry);
   if (expected && (expected.version !== engineComp.version || expected.sha256 !== engineFile[2] || expected.size !== engineFile[1])) {
     return blocked([{ code: "engine_lock_mismatch", component: "claude-code", file: null }]);
@@ -213,7 +226,8 @@ async function checkWorkbenchRuntime(opts) {
   const gitBlocks = gitComp !== null && !gitOk && gitPolicy === "block";
   const bashPath = gitOk && gitRoot ? import_node_path16.default.join(gitRoot, ...gitComp.entry.split("/")) : null;
   const gitExe = gitOk && gitRoot && gitComp.gitExe ? import_node_path16.default.join(gitRoot, ...gitComp.gitExe.split("/")) : null;
-  const shell2 = detectShell({ bundledBash: bashPath, bundledUnusable: gitComp !== null && !gitOk, env: opts.env, exists: opts.exists });
+  // The Git Bash / PowerShell choice is Windows-only; on macOS the backend uses the user's shell.
+  const shell2 = platform === "win32" ? detectShell({ bundledBash: bashPath, bundledUnusable: gitComp !== null && !gitOk, env: opts.env, exists: opts.exists }) : null;
   return finish({
     state: engineOk && !gitBlocks ? "verified" : "blocked",
     problems,
@@ -237,4 +251,4 @@ function runtimeEnvForBackend(r) {
   return env;
 }
 
-export { HEX64, RUNTIME_CHECK_CACHE_FILE, RUNTIME_MANIFEST_ASAR_PATH, RUNTIME_MANIFEST_SCHEMA, checkWorkbenchRuntime, detectShell, embeddedEngineLock, isSafeRelative, mapLimit, parseRuntimeManifest, readCache, runtimeEnvForBackend, sha256File2, treeDigest, validComponent, verifyComponent, writeCache };
+export { HEX64, RUNTIME_CHECK_CACHE_FILE, RUNTIME_MANIFEST_ASAR_PATH, RUNTIME_MANIFEST_SCHEMA, checkWorkbenchRuntime, detectShell, embeddedEngineLock, embeddedEngineLockFor, isSafeRelative, mapLimit, parseRuntimeManifest, readCache, runtimeEnvForBackend, sha256File2, treeDigest, validComponent, verifyComponent, writeCache };

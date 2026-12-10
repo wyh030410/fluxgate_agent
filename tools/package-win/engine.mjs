@@ -32,17 +32,20 @@ export function readEngineLock(file = ENGINE_LOCK_FILE) {
   return validateEngineLock(JSON.parse(fs.readFileSync(file, "utf8")));
 }
 
-export function validateEngineLock(lock) {
+/** The Windows package and binary; the macOS packaging (tools/package-mac/engine.mjs) passes its own. */
+export const WIN_ENGINE = { package: "@anthropic-ai/claude-agent-sdk-win32-x64", file: "claude.exe" };
+
+export function validateEngineLock(lock, expect = WIN_ENGINE) {
   const bad = (m) => {
     throw new Error(`engine-lock.json: ${m}`);
   };
   if (!lock || lock.schema !== 1) bad("schema must be 1");
-  if (lock.package !== "@anthropic-ai/claude-agent-sdk-win32-x64") bad("package must be @anthropic-ai/claude-agent-sdk-win32-x64");
+  if (lock.package !== expect.package) bad(`package must be ${expect.package}`);
   if (!/^\d+\.\d+\.\d+$/.test(lock.packageVersion ?? "")) bad("packageVersion must be an exact x.y.z version");
   if (!/^sha512-[A-Za-z0-9+/]{86}==$/.test(lock.npmIntegrity ?? "")) bad("npmIntegrity must be a sha512 SRI string");
   const e = lock.engine;
   if (!e || !/^\d+\.\d+\.\d+$/.test(e.version ?? "")) bad("engine.version must be an exact x.y.z version");
-  if (e.file !== "claude.exe") bad("engine.file must be claude.exe");
+  if (e.file !== expect.file) bad(`engine.file must be ${expect.file}`);
   if (!HEX64.test(e.sha256 ?? "")) bad("engine.sha256 must be 64 lowercase hex chars");
   if (!Number.isInteger(e.size) || e.size <= 0) bad("engine.size must be a positive integer");
   return lock;
@@ -243,13 +246,13 @@ export function readAsarFile(asarFile, inner) {
  * the manifest in app.asar, the embedded lock in dist/main.js, engine-lock.json and the files on
  * disk must all agree. Re-hashes every listed file. Returns a list of problems (empty = consistent).
  */
-export function verifyDist(resourcesDir, lock) {
+export function verifyDist(resourcesDir, lock, { extractEmbedded = extractEmbeddedLock } = {}) {
   const problems = [];
   const asar = path.join(resourcesDir, "app.asar");
   if (!fs.existsSync(asar)) return [`${asar} missing`];
   const manifestBuf = readAsarFile(asar, RUNTIME_MANIFEST_ASAR_PATH);
   const mainBuf = readAsarFile(asar, "dist/main.js");
-  problems.push(...embeddedLockProblems(mainBuf ? extractEmbeddedLock(mainBuf.toString("utf8")) : null, lock));
+  problems.push(...embeddedLockProblems(mainBuf ? extractEmbedded(mainBuf.toString("utf8")) : null, lock));
   if (!manifestBuf) return [...problems, `${RUNTIME_MANIFEST_ASAR_PATH} missing from app.asar`];
   let m;
   try {

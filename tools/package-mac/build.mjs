@@ -15,10 +15,18 @@
 // FLUXGATE_MAC_NOTARIZE=1 with electron-builder's notarization env (APPLE_KEYCHAIN_PROFILE, or
 // APPLE_API_KEY/APPLE_API_KEY_ID/APPLE_API_ISSUER, or APPLE_ID/APPLE_APP_SPECIFIC_PASSWORD/APPLE_TEAM_ID).
 //
+// Bundled engine: @anthropic-ai/claude-agent-sdk-darwin-<arch> (the signed `claude` binary), pinned per arch by
+// tools/package-mac/engine-lock.json, the root package-lock.json and the lock embedded in the desktop app; the
+// tarball and the binary are verified before staging, build/runtime-manifest.json is generated for the start-up
+// integrity check, the binary is excluded from electron-builder signing (its Anthropic signature and sha256 must
+// stay), and the built app is re-verified (tools/package-mac/engine.mjs, tools/package-win/engine.mjs).
+//
 // The Windows packaging (tools/package-win) is independent of this script.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { assertEngineBinary, buildRuntimeManifest, checkPackageLock, tarballUrl, unpackVerifiedTarball, verifyDist } from "../package-win/engine.mjs";
+import { embeddedMacLockProblems, engineSignIgnore, extractEmbeddedMacLock, readMacEngineLock } from "./engine.mjs";
 
 if (process.platform !== "darwin") throw new Error("dist:mac must run on macOS (hdiutil, codesign)");
 const root = path.resolve(import.meta.dirname, "..", "..");
@@ -34,6 +42,16 @@ const pkgVersion = (name) => JSON.parse(fs.readFileSync(path.join(root, "node_mo
 const electronVersion = pkgVersion("electron");
 for (const f of ["apps/desktop/dist/main.js", "apps/backend/build/backend.mjs", "apps/desktop/assets/tray-icon.png"]) {
   if (!fs.existsSync(path.join(root, f))) throw new Error(`${f} missing - run npm run build first`);
+}
+// Trust chain checks before anything is staged: engine-lock.json <-> package-lock.json <-> embedded lock.
+const packageLock = JSON.parse(fs.readFileSync(path.join(root, "package-lock.json"), "utf8"));
+const mainText = fs.readFileSync(path.join(root, "apps/desktop/dist/main.js"), "utf8");
+const engineLocks = {};
+for (const arch of arches) {
+  const lock = readMacEngineLock(arch);
+  const problems = [...checkPackageLock(packageLock, lock), ...embeddedMacLockProblems(mainText, arch, lock)];
+  if (problems.length) throw new Error(`darwin-${arch} engine lock disagrees:\n  ${problems.join("\n  ")}`);
+  engineLocks[arch] = lock;
 }
 const identity = process.env.FLUXGATE_MAC_IDENTITY || "-";
 const notarize = process.env.FLUXGATE_MAC_NOTARIZE === "1";
@@ -57,8 +75,19 @@ fs.copyFileSync(path.join(import.meta.dirname, "entitlements.mac.plist"), entitl
 
 const artifactName = "Fluxgate-${version}-mac-${arch}.${ext}";
 for (const arch of arches) {
+  const engineLock = engineLocks[arch];
   const stage = path.join(out, arch, "app");
   fs.rmSync(stage, { recursive: true, force: true });
+  // Fetch the exact locked tarball, check its npm integrity and the engine sha256/size, keep it for `npm install`.
+  const engineWork = path.join(out, arch, "engine");
+  fs.mkdirSync(engineWork, { recursive: true });
+  const engineTgz = path.join(engineWork, path.basename(new URL(tarballUrl(engineLock)).pathname));
+  if (!fs.existsSync(engineTgz)) {
+    const res = await fetch(tarballUrl(engineLock), { redirect: "error" });
+    if (!res.ok) throw new Error(`engine tarball download failed: HTTP ${res.status}`);
+    fs.writeFileSync(engineTgz, Buffer.from(await res.arrayBuffer()));
+  }
+  unpackVerifiedTarball(engineTgz, engineLock, path.join(engineWork, "unpacked"));
   fs.mkdirSync(path.join(stage, "build"), { recursive: true });
   fs.cpSync(path.join(root, "apps/desktop/dist"), path.join(stage, "dist"), { recursive: true });
   fs.copyFileSync(path.join(root, "apps/backend/build/backend.mjs"), path.join(stage, "build/backend.mjs"));
@@ -70,7 +99,12 @@ for (const arch of arches) {
     description: "Fluxgate desktop client",
     author: "Fluxgate",
     main: "dist/main.js",
-    dependencies: { "better-sqlite3": pkgVersion("better-sqlite3"), sharp: pkgVersion("sharp") },
+    dependencies: {
+      "better-sqlite3": pkgVersion("better-sqlite3"),
+      sharp: pkgVersion("sharp"),
+      // The verified local tarball (integrity checked above), so npm cannot substitute another build.
+      [engineLock.package]: `file:${path.relative(stage, engineTgz).split(path.sep).join("/")}`
+    },
     devDependencies: { "electron-builder": "26.18.0", electron: electronVersion },
     build: {
       appId: "com.fluxgate.agent",
@@ -79,7 +113,7 @@ for (const arch of arches) {
       directories: { output: releaseDir, buildResources: buildres },
       files: ["dist/**", "build/**", "package.json", "node_modules/**"],
       asar: true,
-      asarUnpack: ["node_modules/better-sqlite3/**", "node_modules/sharp/**", "node_modules/@img/**"],
+      asarUnpack: ["node_modules/better-sqlite3/**", "node_modules/sharp/**", "node_modules/@img/**", `node_modules/${engineLock.package}/**`],
       npmRebuild: false,
       extraResources: [
         { from: path.join(root, "apps/frontend/prebuilt"), to: "frontend" },
@@ -99,6 +133,8 @@ for (const arch of arches) {
         gatekeeperAssess: false,
         entitlements,
         entitlementsInherit: entitlements,
+        // Keep Anthropic's signature on the engine: re-signing would change the pinned sha256.
+        signIgnore: [engineSignIgnore(engineLock)],
         notarize,
         minimumSystemVersion: "11.0",
         extendInfo: {
@@ -122,9 +158,20 @@ for (const arch of arches) {
   run("node", [path.join("..", "prebuild-install", "bin.js"), "--runtime", "electron", "--target", electronVersion, "--arch", arch, "--platform", "darwin"], {
     cwd: path.join(stage, "node_modules", "better-sqlite3")
   }, 3); // downloads from GitHub releases
+  // Re-check the installed engine and generate the start-up integrity manifest from it.
+  const stagedEngine = path.join(stage, "node_modules", ...engineLock.package.split("/"));
+  assertEngineBinary(path.join(stagedEngine, engineLock.engine.file), engineLock);
+  fs.writeFileSync(path.join(stage, "build", "runtime-manifest.json"), JSON.stringify(buildRuntimeManifest(stagedEngine, engineLock), null, 2));
   run("npx", ["electron-builder", "--mac", "dmg", "zip", `--${arch}`, "--publish", "never"], {
     cwd: stage,
     env: { ...process.env, ...(identity === "-" ? { CSC_IDENTITY_AUTO_DISCOVERY: "false" } : {}) }
   });
+}
+// Post-build: manifest in app.asar, embedded lock, engine-lock.json and the unpacked binary must agree.
+for (const arch of arches) {
+  const app = path.join(releaseDir, arch === "arm64" ? "mac-arm64" : "mac", "FluxgateAgent.app");
+  const problems = verifyDist(path.join(app, "Contents", "Resources"), engineLocks[arch], { extractEmbedded: (text) => extractEmbeddedMacLock(text, arch) });
+  if (problems.length) throw new Error(`darwin-${arch} packaged engine check failed:\n  ${problems.join("\n  ")}`);
+  console.log(`darwin-${arch} packaged engine check: ok`);
 }
 console.log(`\nArtifacts in ${releaseDir}`);

@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "locks": {
+    "darwin-arm64": {
+      "schema": 1,
+      "package": "@anthropic-ai/claude-agent-sdk-darwin-arm64",
+      "packageVersion": "0.3.337",
+      "npmIntegrity": "sha512-elshmmBZ3tSdCzxf44MX9erd3Xb52+ciPdv0YaxHXzOZjKocsvJNOoVn40DVqpI5D2HYmkqtEGmiYiBUg1EBdg==",
+      "engine": {
+        "version": "2.1.337",
+        "file": "claude",
+        "sha256": "75b51a9f6ec341865954479a8ea2096e4831222816712b51bb32ace1ee45657f",
+        "size": 412399232
+      }
+    },
+    "darwin-x64": {
+      "schema": 1,
+      "package": "@anthropic-ai/claude-agent-sdk-darwin-x64",
+      "packageVersion": "0.3.337",
+      "npmIntegrity": "sha512-/7G3trnNXxtNzo32FF4XwYPhonvjf2OZmXj6eCoxT72frsOEYXgYBK6dimH3xVfv4gc2ud+ai/SIqYRmiFJzbg==",
+      "engine": {
+        "version": "2.1.337",
+        "file": "claude",
+        "sha256": "c42fbaf51be2563b983cc7ec7926688fa1dc994857c1c550220b0099fcdf4d8f",
+        "size": 426648368
+      }
+    }
+  },
+  "provenance": {
+    "npmTarballs": [
+      "https://registry.npmjs.org/@anthropic-ai/claude-agent-sdk-darwin-arm64/-/claude-agent-sdk-darwin-arm64-0.3.337.tgz",
+      "https://registry.npmjs.org/@anthropic-ai/claude-agent-sdk-darwin-x64/-/claude-agent-sdk-darwin-x64-0.3.337.tgz"
+    ],
+    "upstreamReleaseManifest": "https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.337/manifest.json",
+    "note": "Same trust chain as tools/package-win/engine-lock.json. npmIntegrity is the root package-lock.json integrity of each package; engine.sha256/size are platforms[\"darwin-arm64\"] / platforms[\"darwin-x64\"].checksum/size of the upstream Claude Code 2.1.337 release manifest (the version @anthropic-ai/claude-agent-sdk@0.3.337 declares). The binaries are signed by Anthropic (Developer ID) and must not be re-signed by electron-builder (mac.signIgnore), or their hash changes. Update this file, embeddedEngineLockFor() in apps/desktop/src/workbench/runtime-manifest.ts and tools/package-win/engine-lock.json together, by hand, when the SDK is bumped."
+  }
+}
