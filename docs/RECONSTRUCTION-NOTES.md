@@ -148,3 +148,16 @@ What ships (checked in `tools/package-win|package-mac`): `apps/frontend/prebuilt
 - Not changed / residual: prompt-polish for image/video (`POST /quick/polish`, text LLM) stays; user-configured image/video
   AI service rows are kept but inert; generate-only parameter fields (cover templates/count, video model/resolution
   pickers) still render but start nothing; "去生成" on unbound storyboard references only jumps to the assets tab.
+- Third round (checked, kept): on the video page "重新生成" (`yi` → dialog → `_i`) re-runs the text storyboard breaker
+  (`POST /agent/storyboard_breaker/chat`, mode rule) and then fills missing video prompts; "批量补齐提示词" (`bi`) is
+  `POST /episodes/:id/generate-video-prompts` (mastra text agent, polled via `video-prompts-status`); "N 生成中" (`Lo`)
+  only toggles the task-list filter on existing task state; the drama page "继续创作" is the stage-6 tab (switches stage;
+  inside, "续写剧情" goes to the plan stage in append mode and "下一集" navigates to the episode). None reaches a
+  retired endpoint, so all four stay.
+- Cover studio thumbnails (pre-existing, not a regression): completed covers show the spinner forever and the preview
+  canvas draws no art because `GET /covers/episodes/:id` returns raw drizzle rows (`artUrl`/`imageUrl`) while the SPA
+  reads `art_url`/`image_url` (its fallback branch for a completed row without either is the spinner). Same in the
+  original shipped bundle and chunk. Compared in Electron on one data dir written by the pre-retirement code (login vs
+  mock gateway → real cover generate task → compose → select): e2a64b0 and 6fbeeef render identically; the files and
+  `/static-thumb` thumbnails themselves serve 200. Also upstream: opened from the production-stage menu, the studio
+  mounts with `open` already true and its non-immediate `watch(open)` skips the first load (a second open loads).
