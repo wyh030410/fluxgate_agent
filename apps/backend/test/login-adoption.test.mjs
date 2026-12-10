@@ -335,15 +335,38 @@ test("the wiring retries queued files until they are complete", async () => {
 });
 
 // ---- Security follow-up item 4: no copy of moved files left at the old owner ------------------------
-test("a source file is removed only after the new owner has the same bytes", async () => {
+test("a copy that does not match its source is not placed; the source stays and the row is retried", async () => {
   const f = fixture("move-verify");
-  // a copy that silently truncates: the bytes differ, so the source must stay
-  const truncating = { copyFile: (src, dst) => fs.writeFileSync(dst, fs.readFileSync(src).subarray(0, 3)), removeFile: (file) => fs.rmSync(file, { force: true }) };
-  const result = await mod.adoptLocalConversations({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, from: LOCAL, to: ACCOUNT, fileOps: truncating });
-  assert.equal(result.filesPending, 0);
-  assert.ok(fs.existsSync(path.join(f.attachmentsDir, f.hex(LOCAL), "att-draft.bin")), "source kept when the copy does not match");
-  assert.ok(fs.existsSync(path.join(f.tLocal, "eng-draft.jsonl")));
-  assert.match(f.db.prepare("SELECT outcome FROM workbench_adoption_files").get().outcome, /^conflicts:/, "recorded as a conflict");
+  // a copy that silently truncates: the bytes differ, so nothing may be placed or removed
+  let truncate = true;
+  const ops = { copyFile: (src, dst) => (truncate ? fs.writeFileSync(dst, fs.readFileSync(src).subarray(0, 3)) : fs.copyFileSync(src, dst, fs.constants.COPYFILE_EXCL)), removeFile: (file) => fs.rmSync(file, { force: true }) };
+  const result = await mod.adoptLocalConversations({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, from: LOCAL, to: ACCOUNT, fileOps: ops });
+  assert.equal(result.filesPending, 1);
+  assert.ok(fs.existsSync(path.join(f.attachmentsDir, f.hex(LOCAL), "att-draft.bin")), "source kept");
+  assert.ok(!fs.existsSync(path.join(f.attachmentsDir, f.hex(ACCOUNT), "att-draft.bin")), "no bad copy at the new owner");
+  assert.ok(!fs.existsSync(path.join(f.tAcct, "eng-draft.jsonl")));
+  assert.equal(f.db.prepare("SELECT last_error FROM workbench_adoption_files").get().last_error, "EIO");
+  truncate = false;
+  assert.equal(mod.processFileTransfers({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, fileOps: ops }).pending, 0, "a good copy on the retry");
+  assert.equal(fs.readFileSync(path.join(f.attachmentsDir, f.hex(ACCOUNT), "att-draft.bin"), "utf8"), "bytes-att-draft");
+});
+
+// ---- Security PR #31 review N3: a file that appears at the destination meanwhile is never replaced -----
+test("a destination created between the check and the placement is kept, not replaced", async () => {
+  const f = fixture("n3-race");
+  const intruder = "written by the account's own engine meanwhile";
+  const ops = {
+    copyFile: (src, dst) => fs.copyFileSync(src, dst, fs.constants.COPYFILE_EXCL),
+    removeFile: (file) => fs.rmSync(file, { force: true }),
+    // another writer creates the transcript right before the placement
+    linkNew: (tmp, dst) => { if (dst.endsWith("eng-draft.jsonl")) fs.writeFileSync(dst, intruder); fs.linkSync(tmp, dst); return true; }
+  };
+  const result = await mod.adoptLocalConversations({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, from: LOCAL, to: ACCOUNT, fileOps: ops });
+  assert.equal(fs.readFileSync(path.join(f.tAcct, "eng-draft.jsonl"), "utf8"), intruder, "the existing file is not replaced");
+  assert.ok(result.filesPending === 1 || result.copyErrors === 1, "EEXIST from the link fails that file; the row is retried");
+  // the real linkNew turns EEXIST into "exists": a retry treats it as a conflict and keeps both
+  assert.equal(mod.processFileTransfers({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir }).pending, 0);
+  assert.equal(fs.readFileSync(path.join(f.tAcct, "eng-draft.jsonl"), "utf8"), intruder, "still not replaced");
 });
 
 test("a failed removal leaves both copies and is finished by the next run", async () => {

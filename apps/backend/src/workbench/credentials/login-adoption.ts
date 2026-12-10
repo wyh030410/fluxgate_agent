@@ -172,8 +172,35 @@ const FILE_QUEUE_DDL = "CREATE TABLE IF NOT EXISTS workbench_adoption_files (id 
 export interface FileOps {
   copyFile(src: string, dst: string): void;
   removeFile(file: string): void;
+  /** Put `tmp` at `dst` only if `dst` does not exist: true placed, false `dst` exists (never replaced). */
+  linkNew?(tmp: string, dst: string): boolean;
 }
-const realFileOps: FileOps = { copyFile: (src, dst) => fs.copyFileSync(src, dst, fs.constants.COPYFILE_EXCL), removeFile: (file) => fs.rmSync(file, { force: true }) };
+
+const errCode = (err: unknown) => (err as NodeJS.ErrnoException)?.code;
+
+/**
+ * Security review of PR #31, N3: no check-then-rename window. A hard link fails with EEXIST when the
+ * target exists, so an existing file is never replaced. Where hard links are not available (some
+ * file systems), an exclusive copy (COPYFILE_EXCL, also EEXIST) is used instead.
+ */
+function linkNewFile(tmp: string, dst: string): boolean {
+  try {
+    fs.linkSync(tmp, dst);
+    return true;
+  } catch (err) {
+    if (errCode(err) === "EEXIST") return false;
+    if (!["EPERM", "ENOTSUP", "EXDEV", "ENOSYS", "EINVAL"].includes(String(errCode(err)))) throw err;
+  }
+  try {
+    fs.copyFileSync(tmp, dst, fs.constants.COPYFILE_EXCL);
+    return true;
+  } catch (err) {
+    if (errCode(err) === "EEXIST") return false;
+    throw err;
+  }
+}
+
+const realFileOps: FileOps = { copyFile: (src, dst) => fs.copyFileSync(src, dst, fs.constants.COPYFILE_EXCL), removeFile: (file) => fs.rmSync(file, { force: true }), linkNew: linkNewFile };
 
 export interface FileTransferResult {
   attachments: number;
@@ -192,10 +219,11 @@ function sameBytes(a: string, b: string): boolean {
 }
 
 /**
- * Move one file to `dst`: copied through a temporary name, renamed into place (a failed copy never
- * leaves a partial file under the real name), compared byte for byte, and only then is the source
- * removed. An existing `dst` is never overwritten: identical bytes count as already transferred
- * (the source is removed), different bytes as a conflict (both kept, nothing removed).
+ * Move one file to `dst`: copied to a temporary name, compared byte for byte with the source, put in
+ * place only if `dst` does not exist (linkNew: an existing file is never replaced), and only then is
+ * the source removed. A copy that does not match fails (nothing placed, source kept, retried). An
+ * existing `dst` with identical bytes counts as already transferred (the source is removed); with
+ * different bytes it is a conflict (both kept, nothing removed).
  */
 function placeFile(src: string, dst: string, ops: FileOps): "copied" | "same" | "conflict" {
   let how: "copied" | "same" | "conflict";
@@ -205,11 +233,8 @@ function placeFile(src: string, dst: string, ops: FileOps): "copied" | "same" | 
     const tmp = `${dst}.adopt-${process.pid}-${Date.now()}.tmp`;
     try {
       ops.copyFile(src, tmp);
-      if (fs.existsSync(dst)) how = sameBytes(src, dst) ? "same" : "conflict";
-      else {
-        fs.renameSync(tmp, dst);
-        how = sameBytes(src, dst) ? "copied" : "conflict";
-      }
+      if (!sameBytes(src, tmp)) throw Object.assign(new Error("copy does not match its source"), { code: "EIO" });
+      how = (ops.linkNew ?? linkNewFile)(tmp, dst) ? "copied" : sameBytes(src, dst) ? "same" : "conflict";
     } finally {
       try {
         fs.rmSync(tmp, { force: true });
