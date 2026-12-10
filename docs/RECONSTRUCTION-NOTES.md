@@ -188,3 +188,35 @@ Owner findings on Windows r3 (built from d225358 = main e2a64b0 + the pass 7 com
   explicit true/false kept; with suggestions on, a stop ends the engine so no suggestion request follows.
 - Fixes: cover thumbnails (art_url/image_url aliases), greeting by local time.
 - Frontend edits live in tools/media-retire/*-edits.json; every patched file is pinned (patched-hashes.json).
+
+## Pass 9 (Claude Code) — QA 0.6.4 phase-1 defects (D-1 … D-12) and the f783566 retest (F1 … F4)
+
+Frontend changes are all in `tools/media-retire/qa064-edits.json` (plus in-place updates of entries in
+`suggestion-edits.json`, `auth-edits.json`, `shell-edits.json`) and `apps/frontend/prebuilt/contact-developer.js`,
+pinned in `patched-hashes.json`; `patch-frontend.mjs --check` passes. Backend: `services/media-retired.ts`
+(POST /dramas 410), `workbench/service.ts` (suggestion condition and running sessions),
+`integration/fluxgate.ts` + `routes/integration.ts` (restore retries), `workbench/keyproxy/proxy.ts`
+(entry-rejection classifier).
+
+| Item | Fix |
+|---|---|
+| D-1 | 历史作品 "+" / new menu / create dialogs create no director, drama or media project; backend refuses POST /dramas |
+| D-2 | top-up dialog: the rest of the key press that opened / closed it is swallowed; Enter / Space keep it open |
+| D-3 | the dialog overlay takes pointer events even when Settings set `pointer-events:none` on `<body>` |
+| D-4 | in-app sign-in keeps the 正在登录 dialog open with its error |
+| D-5 | error card 登录 / 重新登录 start the sign-in also when signed in |
+| D-6 | after sign-out: draft in 无文件夹, send shows 需要登录; an open session of the previous user goes home |
+| D-7 | 输入建议 toggle and explanation in Settings > 默认值与权限 (embedded); Code tab copy aligned |
+| D-8 | engine asked for suggestions only when the window shows them (suggestions on and summaries off) |
+| D-9 | a changed suggestion setting ends engines started with the other value (idle now, busy after the turn) |
+| D-11 | 打开官网 shows the address to copy; an error when opening failed |
+| D-12 | 关于更新 copy for a build without in-app updates |
+| F1 | composer draft / last folder per backend account; in-memory swap; claim / adopt rules (docs/LOGIN-RECOVERY.md) |
+| F2 | workbench client accepts `pending:` account ids; offline empty list explains itself |
+| F3 | restore retries 5 s / 15 s / 30 s / 60 s with jitter; immediate retry on online / focus / retry, coalesced |
+| F4 | key replaced only on the gateway's entry-rejection envelope; other 401s pass on as 502 without retry |
+| O1 | no leftover AUTH_REQUIRED composer error after sign-in |
+
+Hidden UI harness: `tools/smoke/ui` (README there). `node tools/smoke/ui/all.mjs --work <dir> --electron-sqlite <file>`
+runs every scenario with fresh synthetic profiles on a loopback mock; windows hidden, native dialogs and
+openExternal intercepted, Chromium's own networking off, any non-loopback target fails a run.

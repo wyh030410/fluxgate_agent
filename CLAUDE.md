@@ -64,6 +64,11 @@ DESKTOP_KEY_UNAVAILABLE drops cache, 5xx uses cache, 401 re-ensure, logout disab
   developer contact, site fixed to fluxgate.tech, sign-in/sign-out fixes, suggestions off by default. Details:
   docs/RECONSTRUCTION-NOTES.md "Pass 8". Test launches must use a loopback FLUXGATE_SITE_ORIGIN (tools/smoke/site-guard.mjs).
 
+- Pass 9 (Claude Code): QA 0.6.4 phase-1 defects D-1…D-12 and f783566 retest F1…F4 (composer drafts per
+  account, pending account ids, restore retries, entry-rejection classifier). Frontend edits in
+  tools/media-retire/qa064-edits.json. Hidden UI acceptance harness tools/smoke/ui (all.mjs runs every scenario,
+  loopback only, no visible windows). Details: docs/RECONSTRUCTION-NOTES.md "Pass 9", docs/LOGIN-RECOVERY.md.
+
 ## Current status (after pass 6)
 - `npm run build` ✅  `npm test` ✅ (login flow vs mock gateway; asserts only `studio_claude` is ensured)  `npm run typecheck` ✅ (tsc + free-identifier scan).
 - `npm run smoke:backend` ✅ — backend launched like main.ts startBackend (temp data dir, random port): health,
