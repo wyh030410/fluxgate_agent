@@ -20,8 +20,10 @@ startup) and is awaited before the login is reported `done`. It is capped at 15 
   (approvals, browser sites, preview approvals, MCP decisions, collab grants, repo trust, computer
   use), extensions (MCP servers, plugins, skill imports), schedules, SSH connection setup, and
   `workbench_settings`. A later table whose name looks like a secret or grant also stays local.
-- Attachment files of moved sessions and engine transcripts are copied without overwriting, and the
-  local copies stay. Nothing is deleted.
+- Attachment files of moved sessions and engine transcripts are moved: copied without overwriting,
+  compared byte for byte, then removed at the old owner. A different file already at the new owner
+  is a conflict and both are kept. The move is queued in the same transaction as the rows
+  (`workbench_adoption_files`) and retried until complete (see "Ownership hardening" below).
 - If a signed-out session is still running, the adoption waits for it (`SESSION_BUSY`) and retries
   (30 s, bounded). The next login retries too.
 
@@ -66,9 +68,10 @@ Not covered:
 
 **Fix.**
 - **First 401 on the Fluxgate channel:** the proxy calls
-  `FluxgateWorkbenchKeyManager.replaceRejectedKey`. It drops that temporary workbench key locally,
-  makes no revoke call, and issues a fresh one with the desktop session, whose access token
-  refreshes as before. The proxy then sends `x-should-retry: true`, and the engine's retry uses the
+  `FluxgateWorkbenchKeyManager.replaceRejectedKey`. It drops that temporary workbench key locally
+  and issues a fresh one with the desktop session, whose access token refreshes as before. The
+  dropped key is revoked in the background, best effort (with itself, then with the access token,
+  reason `invalid_grant`); the replacement never waits for it and the log never names the key. The proxy then sends `x-should-retry: true`, and the engine's retry uses the
   new key.
 - **401 again within 60 s of that refresh, a failed refresh, or the user's own Anthropic key:** the
   proxy sends `x-should-retry: false`, so the "认证失败" card with the sign-in action shows at once.
@@ -127,3 +130,56 @@ preloads `tools/smoke/outbound-recorder.mjs` into the backend:
 Not covered: the engine (`claude.exe`) is a native process and is not recorded. Its model traffic
 goes through the loopback key proxy, and its non-essential traffic is switched off by
 `workbench/env.ts`.
+
+## Ownership hardening (Security follow-up to PR #30)
+
+### Who owns a row
+
+`account_id` is set once, from `currentAccountId()` (`apps/backend/src/workbench/account.ts`) when
+the row is created, and changed only by the transfers below.
+
+| State when the work is written | Owner (`account_id`) | Who gets it later |
+|---|---|---|
+| Signed in as A | `fluxgate:<A>` | A only, forever |
+| Never signed in, or after an explicit sign-out | `local:<install>` | The next account that signs in (adopt) |
+| A's session is stored but not live (start-up restore running, offline, gateway 5xx) | `pending:fluxgate.<A>` | A only (claim), when A signs in or the restore lands. Never B. Not listed for anyone else meanwhile |
+| A session stored by an older build (user unknown) is not live | `pending:session.<tag>` | Only the restore of that very stored session (claim). Otherwise isolated: not adopted, not deleted, not listed |
+| Local drafts still on the machine when B's login replaces A's never-signed-out session | moved to `pending:<A>` (superseded) | A only |
+| A's session rejected by the gateway (401) or expired | session cleared: treated as signed out | Later drafts are `local:` and go to the next sign-in |
+
+- The stored session records its user (`userId`, written at login, handoff, refresh and restore).
+  A session saved by an older build gets a random `ownerTag` once.
+- The superseded marker (`fluxgate:superseded_owners` in app settings, account ids only) is set
+  when a login replaces a stored session of another or an unknown user, and cleared once the local
+  drafts were moved to that user's pending account.
+- Every transfer writes the moved session and project ids to `workbench_ownership_log`
+  (reason `adopt` / `claim` / `superseded`, from, to, time). Reversing one is a matter of setting
+  `account_id` back for those ids and the rows that point at them.
+- Pending owners keep their settings, credentials and grants where they were written (same
+  KEEP_LOCAL rule as adoption): only conversation content is claimed.
+
+### What moves with a session
+
+- In every content table only rows whose session-id columns (any `*_session_id` except
+  `engine_session_id`) and project-id columns point at moved sessions / projects, with at least one
+  set. Saved environments move only when every project in their list moves.
+- Tables with no such reference stay: `workbench_commands` (command de-duplication cache) and
+  `workbench_domain_events` (notification journal).
+
+### Files
+
+- Queued per moved session in `workbench_adoption_files` inside the row transaction. Transferred
+  right after it and on every later run (30 s retry, login, start-up) until done. Only the error code
+  is stored, never a path.
+- Copy to a temporary name, rename into place, compare, remove the source. An identical file
+  already at the destination counts as done; a different one is a conflict (both kept).
+
+### Races and reads
+
+- The target account is re-checked after `beforeMigrate` and inside the transaction. If it changed,
+  nothing is written and the run starts over for the account that is current now.
+- A session event stream ends when the current account changes (checked on every event and every
+  second).
+- An attachment bound to a session is readable only while that session belongs to the reading
+  account.
+- `/local-data` names only the current account's worktrees; others are counted.
