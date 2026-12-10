@@ -1,6 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { db, getInsertId } from "../db/index";
+import { isMediaSessionKind, mediaCreationDisabledResponse } from "../services/media-retired";
 import { schema_exports } from "../db/schema";
 import { extractStudioServiceError } from "../integration/gateway-errors";
 import { quickSessionScope } from "../integration/platform-session";
@@ -76,6 +77,8 @@ app26.get("/sessions", async (c10) => {
 });
 app26.post("/sessions", async (c10) => {
   let body6 = await c10.req.json().catch(() => ({})), title2 = typeof body6.title == "string" && body6.title.trim() ? body6.title.trim() : "\u65B0\u5EFA\u521B\u4F5C", kind = normalizeSessionKind(body6.kind), ts2 = now();
+  // Image/video/e-commerce/outfit sessions only exist to generate media, which is retired.
+  if (isMediaSessionKind(kind)) return mediaCreationDisabledResponse(c10);
   if (body6.reuse_empty === !0) {
     let candidates = await db.select().from(schema_exports.quickSessions).where(and(isNull(schema_exports.quickSessions.deletedAt), eq(schema_exports.quickSessions.kind, kind))).orderBy(desc(schema_exports.quickSessions.id)).limit(20);
     for (let cand of candidates) {

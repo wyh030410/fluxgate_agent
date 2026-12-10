@@ -22,7 +22,7 @@ Fluxgate Agent offers **only Claude**. The single client kind is `studio_claude`
 - 401 re-ensure applies only to `studio_claude` rows. Platform asset-library sync (`/studio/v1/assets/*`, which used
   the media key) is disabled. The gateway may reject other kinds (the mock answers `400 CLIENT_KIND_UNSUPPORTED`).
 
-Key ensure retries one 429 according to `Retry-After`; retains a cached key for 5xx; removes a cached key on `409 DESKTOP_KEY_UNAVAILABLE`; and logout calls `POST /api/v1/desktop/revoke`, clears encrypted settings, and disables all platform rows.
+Key ensure retries one 429 according to `Retry-After`; retains a cached key for 5xx; removes a cached key on `409 DESKTOP_KEY_UNAVAILABLE`; and logout calls `POST /api/v1/desktop/revoke`, clears encrypted settings, and disables all platform rows and blanks their local `apiKey` copy (0.6.4). The platform key itself is never revoked, disabled or rotated by the client: it stays valid on the gateway, and the next sign-in of the same user gets it back from `keys/ensure`.
 
 Concurrency rules (client-side only; no wire change):
 - Every login, handoff and logout bumps an auth epoch. Login/handoff/restore pass the epoch they captured to the catalog

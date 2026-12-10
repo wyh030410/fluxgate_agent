@@ -27,6 +27,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { assertEngineBinary, buildRuntimeManifest, checkPackageLock, tarballUrl, unpackVerifiedTarball, verifyDist } from "../package-win/engine.mjs";
 import { embeddedMacLockProblems, engineSignIgnore, extractEmbeddedMacLock, readMacEngineLock } from "./engine.mjs";
+import { assertDeclaredUpdateChannel, assertPatchedFrontend, assertStagedMain } from "../update-channel-check.mjs";
 
 if (process.platform !== "darwin") throw new Error("dist:mac must run on macOS (hdiutil, codesign)");
 const root = path.resolve(import.meta.dirname, "..", "..");
@@ -53,6 +54,8 @@ for (const arch of arches) {
   if (problems.length) throw new Error(`darwin-${arch} engine lock disagrees:\n  ${problems.join("\n  ")}`);
   engineLocks[arch] = lock;
 }
+assertDeclaredUpdateChannel(root);
+assertPatchedFrontend(root, spawnSync);
 const identity = process.env.FLUXGATE_MAC_IDENTITY || "-";
 const notarize = process.env.FLUXGATE_MAC_NOTARIZE === "1";
 if (notarize && identity === "-") throw new Error("FLUXGATE_MAC_NOTARIZE=1 needs FLUXGATE_MAC_IDENTITY (Developer ID Application)");
@@ -90,6 +93,7 @@ for (const arch of arches) {
   unpackVerifiedTarball(engineTgz, engineLock, path.join(engineWork, "unpacked"));
   fs.mkdirSync(path.join(stage, "build"), { recursive: true });
   fs.cpSync(path.join(root, "apps/desktop/dist"), path.join(stage, "dist"), { recursive: true });
+  assertStagedMain(root, path.join(stage, "dist"));
   fs.copyFileSync(path.join(root, "apps/backend/build/backend.mjs"), path.join(stage, "build/backend.mjs"));
   const pkg = {
     name: "fluxgate",

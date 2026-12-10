@@ -7,6 +7,7 @@ import { getContentLanguage } from "./app-settings";
 import { polishShotPrompt } from "./director";
 import { generateImage, generateVideo } from "./generation";
 import { getImageBatchConcurrency } from "./image-concurrency";
+import { MEDIA_CREATION_ENABLED, MEDIA_RETIRED_MESSAGE } from "./media-retired";
 import { polishImagePrompt } from "./image-polish";
 import { appendStageReferenceHint, resolveQuickStageReference } from "./stage-reference";
 import { STAGE_SOURCE, planShotSend } from "../utils/flow/send-plan";
@@ -169,6 +170,7 @@ async function runJobInner(job) {
   }
 }
 function dispatch() {
+  if (!MEDIA_CREATION_ENABLED) return;
   let max3 = getImageBatchConcurrency();
   for (; pendingJobs.length > 0 && inFlight < max3; ) {
     let job = pendingJobs.shift();
@@ -178,6 +180,13 @@ function dispatch() {
   }
 }
 function enqueueQuickMediaJobs(jobs) {
+  if (!MEDIA_CREATION_ENABLED) {
+    // Media creation is retired: a job that reaches the queue (e.g. a workflow dependent released
+    // after restart) is marked failed instead of being dispatched.
+    for (let job of jobs)
+      failMessage(job.messageId, MEDIA_RETIRED_MESSAGE).catch((err) => console.error("[quick-media] retire job error:", err));
+    return;
+  }
   pendingJobs.push(...jobs), dispatch();
 }
 function toAbsPath2(relativePath) {

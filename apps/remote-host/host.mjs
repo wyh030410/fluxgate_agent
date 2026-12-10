@@ -220,7 +220,7 @@ var FLUXGATE_SITE_ORIGIN, FLUXGATE_REGISTER_URL, FLUXGATE_PURCHASE_URL, FLUXGATE
 var init_site_urls = __esm({
   "../backend/src/workbench/contracts/site-urls.ts"() {
     "use strict";
-    FLUXGATE_SITE_ORIGIN = "https://fluxgate.com";
+    FLUXGATE_SITE_ORIGIN = "https://fluxgate.tech";
     FLUXGATE_REGISTER_URL = `${FLUXGATE_SITE_ORIGIN}/register`;
     FLUXGATE_PURCHASE_URL = `${FLUXGATE_SITE_ORIGIN}/purchase`;
     FLUXGATE_PLANS_URL = `${FLUXGATE_SITE_ORIGIN}/plans`;

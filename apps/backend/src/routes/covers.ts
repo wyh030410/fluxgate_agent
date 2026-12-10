@@ -39,7 +39,9 @@ app24.get("/episodes/:episodeId", async (c10) => {
   if (!ep2) return notFound(c10, "\u96C6\u4E0D\u5B58\u5728");
   let [drama] = await db.select().from(schema_exports.dramas).where(eq(schema_exports.dramas.id, ep2.dramaId)), covers = await db.select().from(schema_exports.episodeCovers).where(eq(schema_exports.episodeCovers.episodeId, episodeId)).orderBy(desc(schema_exports.episodeCovers.id));
   return success(c10, {
-    covers,
+    // The cover studio reads art_url / image_url (snake case); the rows carry artUrl / imageUrl, so
+    // finished covers showed a spinner instead of their thumbnail. Both spellings are sent.
+    covers: covers.map((cover) => ({ ...cover, art_url: cover.artUrl ?? null, image_url: cover.imageUrl ?? null })),
     defaults: {
       title: drama?.title ?? "",
       episode_label: `\u7B2C ${ep2.episodeNumber} \u96C6`,
