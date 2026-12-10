@@ -53,3 +53,56 @@ test("7. /local-data names only the current account's worktrees; others are only
   assert.deepEqual(plan.worktrees, [], "a signed-out user sees no account's trees");
   assert.equal(plan.otherAccountWorktrees, 2);
 });
+
+test("8. a session event stream ends when the account changes and delivers nothing after", { timeout: 15_000 }, async () => {
+  let current = A;
+  const listeners = new Set();
+  const service = {
+    getSession: (acct, id) => { if (acct !== A || id !== "s-a") throw Object.assign(new Error("session not found"), { code: "SESSION_NOT_FOUND" }); return { id }; },
+    markOpened: () => {},
+    subscribe: (acct, id, after, listener) => { listeners.add(listener); return () => listeners.delete(listener); }
+  };
+  const app = mod.eventRoutes({ accountId: () => current, service: () => service });
+  const res = await app.request("/sessions/s-a/events", { headers: { Accept: "text/event-stream" } });
+  assert.equal(res.status, 200);
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let text = "";
+  const readUntil = async (pred, ms) => {
+    const end = Date.now() + ms;
+    while (!pred(text) && Date.now() < end) {
+      const r = await Promise.race([reader.read(), new Promise((resolve) => setTimeout(() => resolve({ timeout: true }), end - Date.now()))]);
+      if (r.timeout) break;
+      if (r.done) return true;
+      text += dec.decode(r.value);
+    }
+    return false;
+  };
+  await readUntil((t) => t.includes("event: hello"), 2000);
+  for (let i = 0; i < 100 && listeners.size === 0; i++) await new Promise((r) => setTimeout(r, 10));
+  for (const l of listeners) l({ seq: 1, kind: "message", text: "for A" });
+  await readUntil((t) => t.includes("for A"), 2000);
+  assert.ok(text.includes("for A"), "A receives its events");
+  current = B; // A signs out, B signs in
+  for (const l of listeners) l({ seq: 2, kind: "message", text: "after the switch" });
+  const ended = await readUntil(() => false, mod.ACCOUNT_CHECK_MS + 3000);
+  assert.ok(ended, "the stream ended after the account changed");
+  assert.ok(!text.includes("after the switch"), "nothing was delivered after the switch");
+  assert.equal(listeners.size, 0, "unsubscribed");
+  // without any event: a sign-out alone ends an open stream within ACCOUNT_CHECK_MS
+  current = A;
+  const quiet = await app.request("/sessions/s-a/events", { headers: { Accept: "text/event-stream" } });
+  const qr = quiet.body.getReader();
+  await qr.read(); // hello
+  for (let i = 0; i < 100 && listeners.size === 0; i++) await new Promise((r) => setTimeout(r, 10));
+  await new Promise((r) => setTimeout(r, 50)); // the stream is now waiting for events
+  const t0 = Date.now();
+  current = LOCAL;
+  let done = false;
+  while (!done && Date.now() - t0 < mod.ACCOUNT_CHECK_MS + 3000) done = (await qr.read()).done;
+  assert.ok(done && Date.now() - t0 < mod.ACCOUNT_CHECK_MS + 1500, "ended shortly after the sign-out");
+  current = B;
+  // reconnecting as B finds nothing
+  const again = await app.request("/sessions/s-a/events", { headers: { Accept: "text/event-stream" } });
+  assert.notEqual(again.status, 200);
+});
