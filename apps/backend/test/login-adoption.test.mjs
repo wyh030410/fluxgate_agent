@@ -233,3 +233,41 @@ test("No-folder drafts join the account's own No-folder project instead of addin
   assert.equal(owner(f.db, "workbench_projects", "nf-local"), LOCAL, "the emptied local container stays (nothing deleted)");
   assert.equal(await adopt(f, B), null, "an empty local No-folder container is not pending work");
 });
+
+// ---- Security follow-up item 2: tables whose session columns are not called session_id --------------
+test("rows move only with the moved sessions, whatever the session column is called", async () => {
+  const f = fixture("narrow");
+  f.db.exec(`
+    CREATE TABLE workbench_orchestrator_links (id TEXT PRIMARY KEY, account_id TEXT NOT NULL, child_session_id TEXT NOT NULL, parent_session_id TEXT NOT NULL);
+    CREATE TABLE workbench_orchestrator_messages (id TEXT PRIMARY KEY, account_id TEXT NOT NULL, from_session_id TEXT NOT NULL, to_session_id TEXT NOT NULL, body TEXT);
+    CREATE TABLE workbench_orchestrator_reports (id TEXT PRIMARY KEY, account_id TEXT NOT NULL, side_session_id TEXT NOT NULL, lead_session_id TEXT NOT NULL);
+    CREATE TABLE workbench_commands (command_id TEXT PRIMARY KEY, account_id TEXT NOT NULL, type TEXT, result_json TEXT);
+    CREATE TABLE workbench_domain_events (cursor INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT, account_id TEXT NOT NULL, payload_json TEXT);
+    CREATE TABLE workbench_environments_saved (id TEXT PRIMARY KEY, account_id TEXT NOT NULL, name TEXT, projects TEXT NOT NULL);
+  `);
+  const ins = (sql, ...a) => f.db.prepare(sql).run(...a);
+  // s-draft is a draft of the local account; s-stuck is a local session that will not move (collision)
+  ins("INSERT INTO workbench_orchestrator_links VALUES ('l-ok', ?, 's-draft', 's-draft')", LOCAL);
+  ins("INSERT INTO workbench_orchestrator_links VALUES ('l-foreign', ?, 's-draft', 's-acct')", LOCAL);
+  ins("INSERT INTO workbench_orchestrator_messages VALUES ('m-ok', ?, 's-draft', 's-draft', 'hi')", LOCAL);
+  ins("INSERT INTO workbench_orchestrator_messages VALUES ('m-foreign', ?, 's-acct', 's-draft', 'about another account session')", LOCAL);
+  ins("INSERT INTO workbench_orchestrator_reports VALUES ('r-foreign', ?, 's-other', 's-other')", LOCAL);
+  ins("INSERT INTO workbench_commands VALUES ('c1', ?, 'session.create', '{}')", LOCAL);
+  ins("INSERT INTO workbench_domain_events (id, account_id, payload_json) VALUES ('d1', ?, '{}')", LOCAL);
+  ins("INSERT INTO workbench_environments_saved VALUES ('env-ok', ?, 'draft env', '[\"p-local\"]')", LOCAL);
+  ins("INSERT INTO workbench_environments_saved VALUES ('env-mixed', ?, 'mixed env', '[\"p-local\",\"p-acct\"]')", LOCAL);
+  ins("INSERT INTO workbench_environments_saved VALUES ('env-empty', ?, 'no projects', '[]')", LOCAL);
+  const result = await mod.adoptLocalConversations({ db: f.db, dataRoot: f.root, attachmentsDir: f.attachmentsDir, from: LOCAL, to: ACCOUNT });
+  assert.equal(owner(f.db, "workbench_sessions", "s-draft"), ACCOUNT);
+  assert.equal(owner(f.db, "workbench_orchestrator_links", "l-ok"), ACCOUNT, "a link between moved sessions moves");
+  assert.equal(owner(f.db, "workbench_orchestrator_links", "l-foreign"), LOCAL, "a link to a session that does not move stays");
+  assert.equal(owner(f.db, "workbench_orchestrator_messages", "m-ok"), ACCOUNT);
+  assert.equal(owner(f.db, "workbench_orchestrator_messages", "m-foreign"), LOCAL, "a message from another account's session is not carried along");
+  assert.equal(owner(f.db, "workbench_orchestrator_reports", "r-foreign"), LOCAL);
+  assert.equal(f.db.prepare("SELECT account_id FROM workbench_commands").get().account_id, LOCAL, "the command cache is not tied to a session: stays");
+  assert.equal(f.db.prepare("SELECT account_id FROM workbench_domain_events").get().account_id, LOCAL, "the notification journal stays");
+  assert.equal(owner(f.db, "workbench_environments_saved", "env-ok"), ACCOUNT, "a saved environment of moved projects only moves");
+  assert.equal(owner(f.db, "workbench_environments_saved", "env-mixed"), LOCAL, "one that also names a project that does not move stays");
+  assert.equal(owner(f.db, "workbench_environments_saved", "env-empty"), LOCAL, "one without projects is account-level data: stays");
+  assert.equal(result.moved.workbench_orchestrator_links, 1);
+});

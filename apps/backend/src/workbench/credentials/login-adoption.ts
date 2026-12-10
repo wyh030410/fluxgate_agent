@@ -8,9 +8,12 @@
 //
 // This adoption runs automatically when an account becomes current (login, handoff, restore, startup)
 // and moves only the user's conversations into that account:
-//   - rows of every workbench table with an account_id column move, except the KEEP_LOCAL tables
-//     (credentials and secrets, permission / trust grants, extensions, schedules, SSH connection
-//     setup) and workbench_settings: none of those are widened onto the account silently;
+//   - the draft sessions and folder projects move, and in every other workbench table with an
+//     account_id column only the rows that point at a moved session or project (any column holding a
+//     session id or project id, see relatedRowsWhere); rows that point at nothing stay. The
+//     KEEP_LOCAL tables (credentials and secrets, permission / trust grants, extensions, schedules,
+//     SSH connection setup) and workbench_settings never move: none of those are widened onto the
+//     account silently;
 //   - UPDATE OR IGNORE: a row that would collide with one the account already has stays where it
 //     is (nothing is overwritten or deleted);
 //   - attachment files of the moved sessions and engine transcripts are COPIED (never overwriting);
@@ -215,6 +218,41 @@ function transferKind(from: string, to: string): TransferKind | null {
 
 const OWNERSHIP_LOG_DDL = "CREATE TABLE IF NOT EXISTS workbench_ownership_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, reason TEXT NOT NULL, kind TEXT NOT NULL, row_id TEXT NOT NULL, from_account TEXT NOT NULL, to_account TEXT NOT NULL)";
 
+// Columns that hold a workbench session id, whatever their name (session_id, from_session_id,
+// child_session_id, created_by_session_id, …). engine_session_id is the engine's own id, not one.
+const SESSION_REF_COLUMN = /(^|_)session_id$/;
+const PROJECT_REF_COLUMN = /(^|_)project_id$/;
+// Tables that point at projects inside a JSON array instead of a column.
+const JSON_PROJECT_REFS: Record<string, string> = { workbench_environments_saved: "projects" };
+
+/**
+ * The rows of a content table that belong to the moved sessions / projects, as a WHERE fragment
+ * (account_id is checked by the caller), or null when the table has no reference to a session or
+ * project and so nothing ties its rows to what moves:
+ *   - every session-id column must be NULL or a moved session, every project-id column NULL, a moved
+ *     project or the remapped "No folder" project, and at least one of them must be set (a row that
+ *     points at nothing is account-level data, not part of a conversation);
+ *   - a JSON project list (saved environments) moves only when it is non-empty and every project in
+ *     it moves.
+ * Tables with no reference at all (the command de-duplication cache workbench_commands, the account
+ * notification journal workbench_domain_events) stay where they were written.
+ */
+function relatedRowsWhere(table: string, cols: Set<string>): string | null {
+  const jsonCol = JSON_PROJECT_REFS[table];
+  if (jsonCol && cols.has(jsonCol)) {
+    return `json_valid(${jsonCol}) AND json_type(${jsonCol}) = 'array' AND json_array_length(${jsonCol}) > 0 AND NOT EXISTS (SELECT 1 FROM json_each(${table}.${jsonCol}) j WHERE j.value NOT IN (SELECT id FROM adopt_projects))`;
+  }
+  const sessionCols = [...cols].filter((c) => SESSION_REF_COLUMN.test(c) && c !== "engine_session_id");
+  const projectCols = [...cols].filter((c) => PROJECT_REF_COLUMN.test(c));
+  if (!sessionCols.length && !projectCols.length) return null;
+  const parts = [
+    ...sessionCols.map((c) => `(${c} IS NULL OR ${c} IN (SELECT id FROM adopt_sessions))`),
+    ...projectCols.map((c) => `(${c} IS NULL OR ${c} IN (SELECT id FROM adopt_projects) OR ${c} IN (SELECT src FROM adopt_remap))`),
+    `(${[...sessionCols, ...projectCols].map((c) => `${c} IS NOT NULL`).join(" OR ")})`
+  ];
+  return parts.join(" AND ");
+}
+
 const columnsOf = (db: AdoptionDb, table: string) => new Set<string>(db.prepare(`PRAGMA table_info(${table})`).all().map((c) => String(c.name)));
 
 /**
@@ -225,9 +263,10 @@ const columnsOf = (db: AdoptionDb, table: string) => new Set<string>(db.prepare(
  * whose account_id is the local account (`local:<install>`). account_id is written once, from the
  * account current at creation (workbench/account.ts currentAccountId), and only this adoption changes
  * it. A session created while account A was signed in is `fluxgate:<A>` forever: signing A out
- * never turns it into a draft, and no later account can adopt it. Rows tied to a session or project
- * (session_id / project_id columns) move only together with an adopted session or project, so a
- * stray local row that points at another account's session is never carried along.
+ * never turns it into a draft, and no later account can adopt it. Other rows move only together with
+ * an adopted session or project: every column that holds a session id (whatever its name) or a
+ * project id must point at one that moves (relatedRowsWhere), so a stray local row that points at
+ * another account's session is never carried along, and rows that point at nothing stay.
  */
 async function adoptLocalConversations(opts: AdoptionOptions): Promise<AdoptionResult | null> {
   const { db, dataRoot, attachmentsDir, from, to, beforeMigrate } = opts;
@@ -268,10 +307,14 @@ async function adoptLocalConversations(opts: AdoptionOptions): Promise<AdoptionR
       if (t === "workbench_projects") sql = "UPDATE OR IGNORE workbench_projects SET account_id = ? WHERE account_id = ? AND id IN (SELECT id FROM adopt_projects)";
       else if (t === "workbench_sessions") sql = `UPDATE OR IGNORE workbench_sessions SET account_id = ?, project_id = ${projectExpr} WHERE account_id = ?`;
       else {
-        const where = ["account_id = ?"];
-        if (cols.has("session_id")) where.push("(session_id IS NULL OR session_id IN (SELECT id FROM adopt_sessions))");
-        if (cols.has("project_id")) where.push("(project_id IS NULL OR project_id IN (SELECT id FROM adopt_projects) OR project_id IN (SELECT src FROM adopt_remap))");
-        sql = `UPDATE OR IGNORE ${t} SET account_id = ?${cols.has("project_id") ? `, project_id = ${projectExpr}` : ""} WHERE ${where.join(" AND ")}`;
+        const where = relatedRowsWhere(t, cols);
+        if (!where) {
+          // Nothing ties these rows to a moved session or project: they stay where they were written.
+          const left = Number(db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE account_id = ?`).get(from).n);
+          if (left > 0) kept[t] = left;
+          continue;
+        }
+        sql = `UPDATE OR IGNORE ${t} SET account_id = ?${cols.has("project_id") ? `, project_id = ${projectExpr}` : ""} WHERE account_id = ? AND ${where}`;
       }
       const n = db.prepare(sql).run(to, from).changes;
       if (n > 0) moved[t] = n;
@@ -363,7 +406,7 @@ function wireLoginAdoption(opts: LoginAdoptionWiring): { run: (stage: string) =>
     const transfer = async (from: string, to: string) => {
       const result = await adoptLocalConversations({ db: opts.db, dataRoot: opts.dataRoot, attachmentsDir: opts.attachmentsDir, from, to, beforeMigrate: opts.beforeMigrate });
       if (result) {
-        const keptNote = Object.keys(result.kept).length ? `; kept on conflict: ${JSON.stringify(result.kept)}` : "";
+        const keptNote = Object.keys(result.kept).length ? `; left in place (conflict or not tied to a moved session): ${JSON.stringify(result.kept)}` : "";
         const what = result.kind === "claim" ? "claimed own pending work into the signed-in account" : result.kind === "superseded" ? "moved signed-out drafts to the pending account of the previous, never signed-out session" : "adopted signed-out work into the signed-in account";
         log.log(`[workbench] ${what} (${stage}): ${result.sessions} session(s), ${result.projects} project(s), ${result.attachments} attachment(s), ${result.transcripts} transcript file(s)${keptNote}`);
       }
