@@ -274,17 +274,27 @@ same unscoped keys are in r3 (d225358) and the frozen 0.6.4 candidate (5174f62),
 | localStorage | `fluxgate.workbench.newSessionDraft@<account>` | unsent new-session text | yes (this fix) |
 | localStorage | `fluxgate.workbench.lastFolder@<account>` | last folder path / project id | yes (this fix) |
 | localStorage | `fluxgate.workbench.newSessionDraft`, `…lastFolder` | left by older builds | removed on load, never read |
-| localStorage | `fluxgate:workbench:child-draft:<sessionId>` | unsent text + attachment ids of one session | by session: shown only inside that session, which the backend serves to its owner only; moves with the session on adopt / claim |
+| localStorage | `fluxgate:workbench:child-draft:<account>:<sessionId>` | unsent text + attachment ids of one session | yes (PR #32 review N6): account in the key; a `local:` / `pending:fluxgate.<id>` draft of the session moves to the account the backend now serves it to; account-less keys of older builds removed on load |
+| localStorage | `fluxgate-agent:stage3d-draft@<account>` | 3D staging draft (content, up to 256 KB) | yes (N6), same claim / adopt rules; the unscoped key of older builds is removed on load (3D staging is a retired media feature) |
+| localStorage | `fluxgate.workbench.session-sidebar.v1` | sidebar grouping / sorting and the order as an array of session / project ids | no: ids only, no titles; the list itself comes per account from the backend |
+| localStorage | `fluxgate.workbench.sidebar-collab.v2` | expanded collaboration parents and member ids | no: ids only |
+| localStorage | `fluxgate-agent:wb-tour:v1:<identifier>` | "1" once a tour was seen; the key name carries the caller's identifier (`anonymous` when empty) | no: a seen-flag, no content |
+| localStorage | `fluxgate-agent:quick-media-params`, `fluxgate-agent:director-shot-defaults`, `fluxgate-agent:director-project-defaults:<id>` | generation parameters / director defaults | no: preferences of retired media features |
+| localStorage | `fluxgate-workbench:files:auto-save`, `fluxgate-workbench:files:tree-width` | file panel preferences | no (preferences) |
+| localStorage | `fluxgate-agent:<stage>` (plan / rewrite / assets / storyboard / production / continue view state) | drama stage view state | no: studio view state, ids only |
 | localStorage | `workbench.content.read.[account, session, kind]` | read markers | yes (already) |
 | localStorage | `studio:sidebar:expandedProjects` | expanded project ids (no titles) | no: ids only, the list itself is per account |
 | localStorage | `fluxgate-agent:locale` / `theme` / `ui-zoom` / `lite` / `update-card-snooze` / `shell-mode` / `shell-sidebar-width` / `shell-sidebar-collapsed` / `shell-sidebar-filter` / `sidebar-collapsed` / `workbench:panel:*` / `workbench:selected-sb`, `studio:copilot:width` / `openByStage` | interface preferences | no (preferences) |
 | localStorage | `fluxgate-agent:last-drama`, `drama:<id>:stage`, `timeline-collapsed:<id>`, `asset-facets:*`, `asset-portrait-ack` | studio (drama / quick) view state | no: studio data (dramas, quick sessions) is not account-scoped in the backend either |
 | sessionStorage | `quick:pending`, `quick:prefill` | home composer hand-off (cleared on use and on restart) | no: transient; the media shim drops media hand-offs |
-| sessionStorage | `quick:composer-origin-rect`, `nuxt:reload*`, `studio:splash-done` | interface | no |
+| sessionStorage | `quick:composer-origin-rect`, `nuxt:reload`, `nuxt:reload:state`, `studio:splash-done`, the welcome page's "1" flags | interface | no |
 | IndexedDB, Cache Storage, service workers, cookies | none used (checked in exercised profiles) | | |
 | `fluxgate-login` partition | sign-in window | wiped every time the window opens | n/a |
 
 Account name, e-mail and avatar are not stored by the renderer: they come from `integration/status`.
+Keys that hold content (composer drafts, session drafts, the 3D staging draft) all use the backend
+account and the same claim / adopt rules; the helpers `window.__fluxgateAccountKey` /
+`window.__fluxgateClaimKey` (qfC2JFMx.js) make that available to other modules.
 
 ## Restore retries (QA f783566 F3)
 
