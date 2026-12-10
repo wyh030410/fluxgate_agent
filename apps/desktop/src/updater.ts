@@ -2,6 +2,7 @@
 // @ts-nocheck
 import { assertInsideDir, compareVersions } from "./updater-util";
 import { updateInstaller } from "./workbench/package-delta";
+import { FLUXGATE_SITE_ORIGIN } from "./fluxgate-site";
 import { UpdateSourceError, assertRunnable, cleanStalePartials, compareFeedVersions, downloadVerified, fetchFeedWithFailover, parseUpdatePublicKeys, relativeArtifactPath, resolveUpdateSources } from "./workbench/update-sources";
 
 import * as import_electron from "electron";
@@ -100,34 +101,70 @@ function artifactFileName(version, url) {
   const ext = (/\.(exe|zip|dmg)$/i.exec(new URL(url).pathname)?.[0] ?? ".bin").toLowerCase();
   return `fluxgate-agent-${version.replace(/[^A-Za-z0-9.-]/g, "_")}-${platformKey()}${ext}`;
 }
+// Where a user can always get the current installer by hand: the site home page, which links the
+// latest Windows installer (/download/Fluxgate-Setup-latest-x64.exe) and the macOS downloads.
+var MANUAL_DOWNLOAD_URL = `${FLUXGATE_SITE_ORIGIN}/`;
+var MANUAL_HINT = `也可以到 ${MANUAL_DOWNLOAD_URL} 下载最新安装包覆盖安装（会话、项目和素材都会保留）。`;
+// The build has no approved update source or no feed signing key compiled in
+// (FLUXGATE_UPDATE_SOURCES_JSON / FLUXGATE_UPDATE_PUBLIC_KEYS_JSON were not set at build time), so
+// nothing can be checked or verified in the app.
+var NOT_CONFIGURED_MESSAGE = `当前安装包没有内置更新源，无法在应用内检查更新。请到 ${MANUAL_DOWNLOAD_URL} 查看并下载最新版本，覆盖安装即可（会话、项目和素材都会保留）。`;
+var TLS_CODES = /^(CERT_|UNABLE_TO_|SELF_SIGNED|DEPTH_ZERO|ERR_TLS|ERR_SSL)/;
+function updateHost() {
+  try {
+    return new URL(SOURCES[0]?.feedUrl).host;
+  } catch {
+    return "更新服务器";
+  }
+}
+function deviceOffline() {
+  try {
+    return typeof import_electron.net?.isOnline === "function" && import_electron.net.isOnline() === false;
+  } catch {
+    return false;
+  }
+}
+// One message per cause, each saying what happened and what the user can do. Signature, hash,
+// downgrade and mirror checks are unchanged: a refused feed or installer is never used.
 function describeSourceError(err) {
   if (err instanceof UpdateSourceError) {
-    if (err.code === "no_sources") return "\u66F4\u65B0\u7EBF\u8DEF\u672A\u914D\u7F6E";
-    if (err.code === "no_keys") return "\u66F4\u65B0\u7B7E\u540D\u516C\u94A5\u672A\u914D\u7F6E\uFF0C\u5DF2\u505C\u6B62\u66F4\u65B0";
-    if (err.code === "mirror_mismatch") return "\u66F4\u65B0\u7EBF\u8DEF\u4E4B\u95F4\u7684\u7248\u672C\u4FE1\u606F\u4E0D\u4E00\u81F4\uFF0C\u5DF2\u505C\u6B62\u66F4\u65B0\uFF08\u8BF7\u7A0D\u540E\u518D\u8BD5\u6216\u5230\u5B98\u7F51\u4E0B\u8F7D\uFF09";
-    if (err.code === "not_runnable") return "\u66F4\u65B0\u5305\u6821\u9A8C\u5931\u8D25\uFF08sha256 \u4E0D\u5339\u914D\uFF09\uFF0C\u5DF2\u53D6\u6D88\u5B89\u88C5";
-    if (err.code === "all_sources_failed" && err.attempts.length > 0) {
-      if (err.attempts.every((a) => a.outcome === "unsigned" || a.outcome === "bad_signature")) {
-        return "\u66F4\u65B0\u6E05\u5355\u7B7E\u540D\u6821\u9A8C\u5931\u8D25\uFF0C\u5DF2\u505C\u6B62\u66F4\u65B0";
+    if (err.code === "no_sources" || err.code === "no_keys") return NOT_CONFIGURED_MESSAGE;
+    if (err.code === "mirror_mismatch") return `更新线路之间的版本信息不一致，为安全起见已停止更新。请稍后再试；${MANUAL_HINT}`;
+    if (err.code === "not_runnable") return `更新包校验失败（sha256 不匹配），已取消安装。${MANUAL_HINT}`;
+    const attempts = err.attempts ?? [];
+    if (err.code === "all_sources_failed" && attempts.length > 0) {
+      if (attempts.every((a) => a.outcome === "unsigned" || a.outcome === "bad_signature")) {
+        return `更新清单签名校验失败，为安全起见不会使用这份清单。${MANUAL_HINT}`;
       }
-      if (err.attempts.every((a) => a.outcome === "downgrade")) {
-        return "\u8FDC\u7AEF\u66F4\u65B0\u7248\u672C\u4F4E\u4E8E\u5DF2\u9A8C\u8BC1\u7248\u672C\uFF0C\u5DF2\u62D2\u7EDD\u964D\u7EA7";
+      if (attempts.every((a) => a.outcome === "downgrade")) {
+        return "远端更新版本低于已验证版本，已拒绝降级";
       }
-      const last = err.attempts[err.attempts.length - 1];
+      const last = attempts[attempts.length - 1];
+      if (attempts.every((a) => a.outcome === "network")) {
+        if (deviceOffline()) return "当前设备未连接网络，无法检查更新。请连接网络后重试。";
+        if (attempts.every((a) => a.detail === "timeout")) return `连接更新服务器（${updateHost()}）超时，请检查网络或代理设置后重试。${MANUAL_HINT}`;
+        const code = String(last.detail ?? "");
+        if (TLS_CODES.test(code)) return `无法与更新服务器（${updateHost()}）建立安全连接（证书校验未通过，可能被代理或网络拦截），已停止检查。${MANUAL_HINT}`;
+        return `无法连接更新服务器（${updateHost()}），请检查网络、DNS 或代理设置后重试。${MANUAL_HINT}`;
+      }
+      if (last?.outcome === "http" && last.detail === "HTTP 404") {
+        return `更新服务器上暂时没有更新清单（HTTP 404），这不是你的网络问题。请稍后再试；${MANUAL_HINT}`;
+      }
+      if (last?.outcome === "http" && /^HTTP 5\d\d$/.test(last.detail ?? "")) {
+        return `更新服务器暂时不可用（${last.detail}），请稍后重试。${MANUAL_HINT}`;
+      }
       if (last?.outcome === "http" && last.detail) {
-        return `\u65E0\u6CD5\u4ECE\u5BA1\u5B9A\u7684\u66F4\u65B0\u7EBF\u8DEF\u83B7\u53D6\u66F4\u65B0\uFF08${last.detail}\uFF09\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5`;
+        return `无法从审定的更新线路获取更新（${last.detail}），请稍后重试。${MANUAL_HINT}`;
       }
       if (last?.outcome === "redirect") {
-        return "\u66F4\u65B0\u7EBF\u8DEF\u8FD4\u56DE\u5F02\u5E38\u91CD\u5B9A\u5411\uFF0C\u5DF2\u62D2\u7EDD\u8FDE\u63A5";
+        return `更新线路返回异常重定向，已拒绝连接。${MANUAL_HINT}`;
       }
       if (last?.outcome === "invalid") {
-        return "\u66F4\u65B0\u6E05\u5355\u683C\u5F0F\u65E0\u6548\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5";
-      }
-      if (last?.outcome === "network" && last.detail === "timeout") {
-        return "\u8FDE\u63A5\u66F4\u65B0\u670D\u52A1\u5668\u8D85\u65F6\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u540E\u91CD\u8BD5";
+        return `更新清单格式无效，请稍后重试。${MANUAL_HINT}`;
       }
     }
-    return "\u65E0\u6CD5\u4ECE\u4EFB\u4F55\u5BA1\u5B9A\u7684\u66F4\u65B0\u7EBF\u8DEF\u83B7\u53D6\u66F4\u65B0\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u540E\u91CD\u8BD5";
+    if (deviceOffline()) return "当前设备未连接网络，无法检查更新。请连接网络后重试。";
+    return `无法从任何审定的更新线路获取更新，请检查网络后重试。${MANUAL_HINT}`;
   }
   return err?.message || String(err);
 }
@@ -199,7 +236,16 @@ async function fetchCurrentFeed() {
 var checking = null;
 var checkSeq = 0;
 function doCheck(source = "manual") {
-  if (!UPDATER_ENABLED || state.status === "downloading" || state.status === "downloaded") return Promise.resolve(state);
+  if (!UPDATER_ENABLED) {
+    // A manual check on a build without an update channel answers with the reason and the manual
+    // download page instead of an empty state (which the UI showed as a bare "检查更新失败").
+    if (source === "manual") {
+      logLine("update: manual check on a build without an update channel");
+      setState({ status: "error", disabled: true, error: NOT_CONFIGURED_MESSAGE, message: NOT_CONFIGURED_MESSAGE, manualDownloadUrl: MANUAL_DOWNLOAD_URL, checkId: ++checkSeq, checkSource: source });
+    }
+    return Promise.resolve(state);
+  }
+  if (state.status === "downloading" || state.status === "downloaded") return Promise.resolve(state);
   if (checking) {
     if (source === "manual") checking.source = "manual";
     return checking.promise;
@@ -217,7 +263,16 @@ async function checkFeed(run) {
   try {
     const { feed } = await fetchCurrentFeed();
     const latestVersion = feed.version.replace(/^v/, "");
-    const nextStatus = compareVersions(latestVersion, import_electron.app.getVersion()) > 0 ? "available" : "up-to-date";
+    const newer = compareVersions(latestVersion, import_electron.app.getVersion()) > 0;
+    if (newer && !feed.platforms[platformKey()]) {
+      // A newer version exists but the feed has no installer for this platform yet: say so now,
+      // instead of offering a download that can only fail.
+      const message = `发现新版本 v${latestVersion}，但更新源暂未提供 ${platformKey()} 平台的安装包。请到 ${MANUAL_DOWNLOAD_URL} 下载，或稍后再试。`;
+      logLine(`update: check ok but no ${platformKey()} asset current=${import_electron.app.getVersion()} latest=${latestVersion}`);
+      setState({ status: "error", latestVersion, notes: feed.notes, error: message, checkId, checkSource: run.source });
+      return state;
+    }
+    const nextStatus = newer ? "available" : "up-to-date";
     logLine(`update: check ok status=${nextStatus} current=${import_electron.app.getVersion()} latest=${latestVersion}`);
     setState({
       status: nextStatus,
@@ -241,7 +296,7 @@ async function doDownload() {
   }
   const { feed, source } = current ?? await fetchCurrentFeed();
   const asset = feed.platforms[platformKey()];
-  if (!asset) throw new Error(`\u6682\u672A\u63D0\u4F9B ${platformKey()} \u5E73\u53F0\u7684\u66F4\u65B0\u5305`);
+  if (!asset) throw new Error(`\u6682\u672A\u63D0\u4F9B ${platformKey()} \u5E73\u53F0\u7684\u66F4\u65B0\u5305\u3002${MANUAL_HINT}`);
   setState({ status: "downloading", downloadProgress: 0 });
   const dir = cacheDir();
   await fsp3.mkdir(dir, { recursive: true });
@@ -474,4 +529,4 @@ function markQuitting() {
   globalThis.__studioQuitting = true;
 }
 
-export { COMPILED_SOURCES, PACKAGED, PUBLIC_KEYS, SOURCES, UPDATER_ENABLED, UPDATE_RETRY_BACKOFF_MS, artifactFileName, cacheDir, checkFeed, checkSeq, checking, current, describeApplyError, describeSourceError, doApply, doCheck, doDownload, downloaded, fetchBytesFailover, fetchCurrentFeed, fetchRangeFailover, housekeeping, installedAppBundle, installedFile, lastFeedFile, logLine, mainWindow, markQuitting, nextUpdateRetryDelayMs, ordered, pendingFile, platformKey, quitForUpdate, quittingApp, readJson, readLastKnown, registerUpdater, rememberVerifiedFeed, sameBytes, sendProgress, sendState, setState, state, writeJson };
+export { COMPILED_SOURCES, MANUAL_DOWNLOAD_URL, NOT_CONFIGURED_MESSAGE, PACKAGED, PUBLIC_KEYS, SOURCES, UPDATER_ENABLED, UPDATE_RETRY_BACKOFF_MS, artifactFileName, cacheDir, checkFeed, checkSeq, checking, current, describeApplyError, describeSourceError, doApply, doCheck, doDownload, downloaded, fetchBytesFailover, fetchCurrentFeed, fetchRangeFailover, housekeeping, installedAppBundle, installedFile, lastFeedFile, logLine, mainWindow, markQuitting, nextUpdateRetryDelayMs, ordered, pendingFile, platformKey, quitForUpdate, quittingApp, readJson, readLastKnown, registerUpdater, rememberVerifiedFeed, sameBytes, sendProgress, sendState, setState, state, writeJson };
