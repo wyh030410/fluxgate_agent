@@ -82,6 +82,31 @@ app.whenReady().then(async () => {
   check("from a menu: Enter on 关闭 closes it, focus returns to the menu trigger", !r.open && r.focus === "account", r);
   check("from a menu: that Enter does not reopen the menu", reopened === 0, reopened);
 
+  // D-3: opened from inside a settings-like modal; a backdrop click closes only the dialog.
+  await reset();
+  await click("#open-settings");
+  await focus("#buy");
+  await press("Enter");
+  await sleep(150);
+  let s = await state();
+  check("in settings: Enter on 购买订阅 opens the dialog", s.open && s.settings, s);
+  await js(`window.__contactBackdropPoint = true`);
+  wc.sendInputEvent({ type: "mouseDown", x: 10, y: 10, button: "left", clickCount: 1 });
+  await sleep(30);
+  wc.sendInputEvent({ type: "mouseUp", x: 10, y: 10, button: "left", clickCount: 1 });
+  await sleep(150);
+  s = await state();
+  check("in settings: a backdrop click closes only the dialog", !s.open && s.settings && s.settingsCloses === 0, s);
+  await press("Escape");
+  s = await state();
+  check("in settings: the next Escape closes settings", !s.settings, s);
+  await reset();
+  await click("#open-settings");
+  await click("#buy");
+  await press("Escape");
+  s = await state();
+  check("in settings: Escape closes only the dialog", !s.open && s.settings && s.settingsCloses === 0, s);
+
   let ok = true;
   for (const r of results) { ok = ok && r.pass; console.log(`${r.pass ? "ok  " : "FAIL"} ${r.name}${r.pass ? "" : ` -- ${JSON.stringify(r.detail)}`}`); }
   console.log(ok ? "contact-developer keys: all passed" : "contact-developer keys: FAILED");

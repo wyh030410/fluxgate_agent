@@ -9,7 +9,8 @@
  * that key press (keypress / keyup) to land on the focused 关闭 button, which closed the dialog at
  * once. The rest of the key press that opened or closed the dialog is now swallowed until its keyup,
  * and Enter / Space on 关闭 are handled on keydown, so focus returned to a menu trigger cannot reopen
- * the menu either. */
+ * the menu either. D-3: pointer events on the dialog or its backdrop are stopped at window capture,
+ * so a modal below (Settings) never sees them as an outside click; only the dialog closes. */
 (function () {
   "use strict";
   var w = window;
@@ -20,7 +21,9 @@
   function injectStyle() {
     if (document.getElementById("fluxgate-contact-style")) return;
     var css =
-      ".fx-contact-overlay{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);padding:16px}" +
+      // pointer-events:auto: a modal below (Settings) sets pointer-events:none on <body>; without this the
+      // backdrop click falls through to <html>, which that modal takes as an outside click (QA 0.6.4 D-3).
+      ".fx-contact-overlay{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);padding:16px;pointer-events:auto}" +
       ".fx-contact-dialog{min-width:280px;max-width:420px;border-radius:12px;padding:20px 20px 16px;background:var(--bg-elevated,var(--bg-base,#fff));color:var(--text-0,#171717);border:1px solid var(--border-subtle,rgba(127,127,127,.25));box-shadow:0 12px 40px rgba(0,0,0,.35);font:14px/1.6 inherit}" +
       ".fx-contact-text{margin:0 0 16px;font-size:15px;user-select:text;-webkit-user-select:text;word-break:break-all}" +
       ".fx-contact-actions{display:flex;justify-content:flex-end}" +
@@ -35,6 +38,7 @@
 
   // The rest of one key press (keypress, auto-repeat keydown, keyup) goes nowhere until its keyup.
   var swallowing = null;
+  var POINTER_EVENTS = ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "auxclick", "dblclick", "contextmenu", "touchstart", "touchend"];
   function swallowKey(key) {
     if (swallowing) swallowing.stop();
     var onEv = function (e) {
@@ -68,6 +72,7 @@
     var o = open;
     open = null;
     w.removeEventListener("keydown", o.onKey, true);
+    for (var k = 0; k < POINTER_EVENTS.length; k++) w.removeEventListener(POINTER_EVENTS[k], o.onPointer, true);
     document.removeEventListener("focusin", o.onFocus, true);
     if (o.overlay.parentNode) o.overlay.parentNode.removeChild(o.overlay);
     for (var i = 0; i < o.inerted.length; i++) o.inerted[i].inert = false;
@@ -105,14 +110,18 @@
     button.textContent = CLOSE;
     button.setAttribute("data-testid", "contact-developer-close");
 
-    button.addEventListener("click", function (e) { e.stopPropagation(); close(); });
     actions.appendChild(button);
     dialog.appendChild(p);
     dialog.appendChild(actions);
     overlay.appendChild(dialog);
-    // A click on the backdrop (not inside the dialog) closes it; events never reach the app below.
-    overlay.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
-    overlay.addEventListener("click", function (e) { e.stopPropagation(); if (e.target === overlay) close(); });
+    // Pointer events on the dialog or its backdrop are handled here at window capture and go no
+    // further, so no handler of the app (a modal's outside-click check, a menu) ever sees them. A click
+    // on the backdrop or on 关闭 closes the dialog; text in it stays selectable (default actions run).
+    var onPointer = function (e) {
+      if (!open || !(e.target instanceof Node) || !overlay.contains(e.target)) return;
+      e.stopPropagation();
+      if (e.type === "click" && (e.target === overlay || button.contains(e.target))) close();
+    };
 
     var onKey = function (e) {
       if (!open) return;
@@ -137,10 +146,11 @@
     for (var c = document.body.firstElementChild; c; c = c.nextElementSibling) {
       if (!c.inert && c.tagName !== "SCRIPT" && c.tagName !== "STYLE") { c.inert = true; inerted.push(c); }
     }
-    open = { overlay: overlay, button: button, restore: restore, trigger: menuTrigger, onKey: onKey, onFocus: onFocus, inerted: inerted };
+    open = { overlay: overlay, button: button, restore: restore, trigger: menuTrigger, onKey: onKey, onFocus: onFocus, onPointer: onPointer, inerted: inerted };
     var openingKey = currentKeydown();
     if (openingKey) swallowKey(openingKey);
     w.addEventListener("keydown", onKey, true);
+    for (var k = 0; k < POINTER_EVENTS.length; k++) w.addEventListener(POINTER_EVENTS[k], onPointer, true);
     document.addEventListener("focusin", onFocus, true);
     document.body.appendChild(overlay);
     button.focus();
