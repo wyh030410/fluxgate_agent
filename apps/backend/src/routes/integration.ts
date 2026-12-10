@@ -2,7 +2,7 @@
 // @ts-nocheck
 import { db } from "../db/index";
 import { schema_exports } from "../db/schema";
-import { cancelPendingLogins, desktopBillingFallback, fetchDesktopSubscriptions, fetchDesktopUsageLogs, fetchDesktopUsageModels, fetchDesktopUsageSummary, fetchDesktopUsageTrend, fetchOverview, fetchSupport, getFluxgateStatus, logout, pollLogin, probeGatewayReachable, redeemHandoffCode, startLogin } from "../integration/fluxgate";
+import { cancelPendingLogins, desktopBillingFallback, fetchDesktopSubscriptions, fetchDesktopUsageLogs, fetchDesktopUsageModels, fetchDesktopUsageSummary, fetchDesktopUsageTrend, fetchOverview, fetchSupport, getFluxgateStatus, logout, pollLogin, probeGatewayReachable, redeemHandoffCode, retryRestoreNow, startLogin } from "../integration/fluxgate";
 import { badRequest, serverError, success } from "../utils/response";
 import { Hono } from "hono";
 import { and, eq, gte } from "drizzle-orm";
@@ -34,6 +34,11 @@ app22.get("/login/poll", (c10) => {
 });
 app22.post("/login/cancel", (c10) => (cancelPendingLogins(), success(c10)));
 app22.post("/logout", async (c10) => (await logout(), success(c10)));
+// QA f783566 F3: network back / window focus / user retry while a stored session is being restored.
+app22.post("/restore/retry", async (c10) => {
+  let body6 = await c10.req.json().catch(() => ({}));
+  return success(c10, { ...retryRestoreNow(typeof body6?.reason == "string" ? body6.reason : "manual"), restoring: getFluxgateStatus().restoring });
+});
 app22.post("/handoff", async (c10) => {
   let body6 = {};
   try {

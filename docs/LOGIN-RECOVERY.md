@@ -103,8 +103,12 @@ Measured:
   - While restoring, the status is re-polled (2 s, later 10 s).
   - The startup splash is held for up to 15 s instead of showing the welcome page.
   - When the restore lands, the existing splash watcher enters home and overview and plans load.
-  - After 15 s the welcome page (with offline entry) shows, and polling still takes the user in as
-    soon as the restore completes.
+  - After 15 s the welcome page shows, and polling still takes the user in as soon as the restore
+    completes. Its "离线进入" link is shown only when the browser is offline, `integration/status`
+    could not be read, the gateway reachability check fails, or a sign-in failed (`PW` in
+    `qfC2JFMx.js`). When the gateway answers but only the session refresh fails (5xx on
+    `/desktop/token`), the page offers Log in without the offline link (QA f783566 O4).
+  - Backend retry schedule: see "Restore retries" below (QA f783566 F3).
 
 ## Verifying locally
 
@@ -254,3 +258,24 @@ same unscoped keys are in r3 (d225358) and the frozen 0.6.4 candidate (5174f62),
 | `fluxgate-login` partition | sign-in window | wiped every time the window opens | n/a |
 
 Account name, e-mail and avatar are not stored by the renderer: they come from `integration/status`.
+
+## Restore retries (QA f783566 F3)
+
+**Cause.** A failed start-up restore was retried after 5 s, 15 s, 60 s, 300 s and then every 900 s,
+so a gateway that came back was noticed up to ~5 min later (QA measured 4 min 51 s). The window's
+own status polling was already quick; the delay was the backend backoff.
+
+**Fix.**
+- Backoff: 5 s, 15 s, 30 s, then every 60 s. Each delay is shortened by up to 20 % at random, so
+  many installations that lost the same gateway do not retry in step; no delay exceeds 60 s.
+- `POST /api/v1/integration/restore/retry` (`retryRestoreNow`): starts the scheduled retry at once.
+  The window calls it when the network comes back (`online`) and when it gets focus (at most once per
+  5 s), and the workbench banner's retry button calls it. The backend acts only while a retry is
+  scheduled for a stored session; concurrent calls share the attempt in flight, attempt starts are
+  at least 3 s apart, and a failed attempt continues the backoff where it was. Signed in, signed out
+  or a rejected session: the call does nothing.
+- Measured (hidden app, loopback mock): 3 refresh attempts in 25 s of outage; signed in 0.3 s after
+  the gateway came back and the `online` event fired; 10 focus / online events afterwards sent no
+  request. Tests: `restore-retry-now.test.mjs` (schedule and jitter bounds; 20 concurrent triggers
+  send one refresh; "too soon" spacing; recovery before the 60 s timer), `restore-retry.test.mjs`,
+  `tools/smoke/ui/scenarios/f3-restore-retry.cjs`.

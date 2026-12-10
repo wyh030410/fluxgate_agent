@@ -64,6 +64,7 @@ test("offline restore cleans up, retries with backoff, and recovers when the gat
 
     // Gateway unreachable: refresh throws inside restore. Cleanup must still run.
     integration.setRestoreRetryDelays([50, 100, 200]);
+    integration.setRestoreRetryRandom(() => 0); // no jitter: exact delays for the log assertions
     proxy.state.mode = "down";
     integration.simulateRestartForTest(); // app restarted with a stored session
     await integration.tryRestoreSession(); // must not reject
