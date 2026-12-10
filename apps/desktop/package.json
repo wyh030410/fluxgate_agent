@@ -1,7 +1,7 @@
 {
   "name": "@fluxgate/desktop",
   "productName": "Fluxgate Agent",
-  "version": "0.6.4",
+  "version": "0.6.5",
   "private": true,
   "description": "Fluxgate Agent desktop (Electron shell)",
   "author": "Fluxgate",

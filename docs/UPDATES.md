@@ -11,7 +11,7 @@ them from the environment, the command line or the user profile at run time. Eve
 
 | `FLUXGATE_UPDATE_CHANNEL` | `FLUXGATE_UPDATE_SOURCES_JSON` | `FLUXGATE_UPDATE_PUBLIC_KEYS_JSON` | Result |
 |---|---|---|---|
-| `disabled` | must be unset | must be unset | no in-app check; "download from the site" answer (**0.6.4**) |
+| `disabled` | must be unset | must be unset | no in-app check; "download from the site" answer (**0.6.4, 0.6.5**) |
 | `enabled` | required | required | signed feed check |
 | unset | unset | unset | development / CI build (`undeclared`); `npm run dist:win` / `dist:mac` refuse it |
 
@@ -32,7 +32,7 @@ FLUXGATE_UPDATE_PUBLIC_KEYS_JSON={"keys":[{"spki":"<base64 SPKI DER of the Ed255
 Rules: `baseUrl` https, ends with `/`, no query or credentials; `feedUrl` under `baseUrl`; at most 5 sources and
 4 keys. The feed and installers are fetched without following redirects.
 
-0.6.4 Windows recipe: `npm ci`, `FLUXGATE_UPDATE_CHANNEL=disabled npm run build`, `npm run dist:win` (Node 22).
+0.6.4 / 0.6.5 Windows recipe: `npm ci`, `FLUXGATE_UPDATE_CHANNEL=disabled npm run build`, `npm run dist:win` (Node 22).
 In PowerShell: `$env:FLUXGATE_UPDATE_CHANNEL='disabled'; npm run build`. The `package-win` CI workflow sets it.
 
 ## What the user sees
@@ -41,7 +41,7 @@ The account menu "检查更新", Settings > 关于 > "检查更新" and the work
 `studio:update-check`. "已是最新版本" is shown only after a feed was fetched, its signature verified, and its
 version is not newer than the installed one. Every other outcome is an error with its own message.
 
-**Channel `disabled` (0.6.4):** no network request is made. The answer is
+**Channel `disabled` (0.6.4, 0.6.5):** no network request is made. The answer is
 "此安装包未启用自动更新，无法在本机自动判断是否有新版本。请打开官网下载页（https://fluxgate.tech/）查看当前发布的版本号；
 如有新版本，下载安装包覆盖安装即可，会话、项目和素材都会保留。"
 - account menu: info toast (30 s) with the button "打开官网";
