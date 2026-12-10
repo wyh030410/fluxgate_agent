@@ -16,7 +16,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { assertDeclaredUpdateChannel } from "../update-channel-check.mjs";
+import { assertDeclaredUpdateChannel, assertPatchedFrontend, assertStagedMain } from "../update-channel-check.mjs";
 import { createRequire } from "node:module";
 import { buildRuntimeManifest, checkPackageLock, readEngineLock, tarballUrl, unpackVerifiedTarball, verifyDist, assertEngineBinary, extractEmbeddedLock, embeddedLockProblems } from "./engine.mjs";
 
@@ -33,6 +33,7 @@ for (const f of ["apps/desktop/dist/main.js", "apps/backend/build/backend.mjs", 
   if (!fs.existsSync(path.join(root, f))) throw new Error(`${f} missing - run npm run build first`);
 }
 assertDeclaredUpdateChannel(root);
+assertPatchedFrontend(root, spawnSync);
 
 // Trust chain checks before anything is staged: engine-lock.json <-> package-lock.json <-> embedded lock.
 const engineLock = readEngineLock();
@@ -60,6 +61,7 @@ if (!fs.existsSync(engineTgz)) {
 unpackVerifiedTarball(engineTgz, engineLock, path.join(engineWork, "unpacked"));
 fs.mkdirSync(path.join(stage, "build"), { recursive: true });
 fs.cpSync(path.join(root, "apps/desktop/dist"), path.join(stage, "dist"), { recursive: true });
+assertStagedMain(root, path.join(stage, "dist"));
 fs.copyFileSync(path.join(root, "apps/backend/build/backend.mjs"), path.join(stage, "build/backend.mjs"));
 const icon = path.join(out, "buildres", "icon.ico");
 fs.mkdirSync(path.dirname(icon), { recursive: true });

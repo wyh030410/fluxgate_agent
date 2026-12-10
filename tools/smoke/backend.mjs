@@ -9,6 +9,7 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { loopbackSiteOrigin } from "./site-guard.mjs";
 
 const repo = path.resolve(import.meta.dirname, "../..");
 const bundle = path.join(repo, "apps/backend/build/backend.mjs");
@@ -21,6 +22,7 @@ const port = await freePort();
 const token = crypto.randomBytes(24).toString("hex");
 const env = {
   ...process.env,
+  FLUXGATE_SITE_ORIGIN: loopbackSiteOrigin(process.env),
   PORT: String(port),
   FLUXGATE_STUDIO_DESKTOP: "1",
   FLUXGATE_STUDIO_DATA_DIR: dataDir,

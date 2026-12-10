@@ -91,8 +91,11 @@ password manager and delete it from disk. Passphrases are typed (not echoed) or 
 
 Passphrase rules:
 - Prefer typing it at the prompt (`keygen` and `sign` ask when the variable is not set).
-- `FLUXGATE_UPDATE_KEY_PASSPHRASE` only in an interactive, temporary shell, set right before the command and
-  removed right after (`unset FLUXGATE_UPDATE_KEY_PASSPHRASE`, PowerShell `Remove-Item Env:FLUXGATE_UPDATE_KEY_PASSPHRASE`);
+- `FLUXGATE_UPDATE_KEY_PASSPHRASE` only in an interactive, temporary shell, read without echo so the value never
+  appears in the shell history, and removed right after:
+  - bash: `read -rs FLUXGATE_UPDATE_KEY_PASSPHRASE && export FLUXGATE_UPDATE_KEY_PASSPHRASE` … `unset FLUXGATE_UPDATE_KEY_PASSPHRASE`
+  - PowerShell 7: `$env:FLUXGATE_UPDATE_KEY_PASSPHRASE = Read-Host -MaskInput 'Passphrase'` … `Remove-Item Env:FLUXGATE_UPDATE_KEY_PASSPHRASE`
+  (never `export NAME=value` with the value typed on the command line);
   never in a profile, `.env` file, script or shell history.
 - Never sign in CI: the private key and its passphrase do not go to any CI system or shared machine.
 - Test keys are generated in memory by the tests and never written; no test key is ever a release key. `verify` uses the same sources and keys the build

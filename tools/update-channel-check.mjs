@@ -24,6 +24,10 @@ export function assertDeclaredUpdateChannel(root) {
   // esbuild replaces the identifiers (leaving "// <define:…>" comments) only when the channel is enabled.
   const unreplaced = text.includes("typeof __FLUXGATE_UPDATE_SOURCES__") && text.includes("typeof __FLUXGATE_UPDATE_PUBLIC_KEYS__");
   if (rec.channel === "disabled" && !unreplaced) throw new Error("update channel \"disabled\", but main.js has compiled-in update sources or keys");
+  // Also no source or key written into the code by hand (not through the build's define).
+  if (rec.channel === "disabled" && (/feedUrl["']?\s*:\s*["']https:\/\//.test(text) || /spki["']?\s*:\s*["'][A-Za-z0-9+/=]{40,}/.test(text))) {
+    throw new Error("update channel \"disabled\", but main.js contains an update feed URL or a signing key");
+  }
   if (rec.channel === "enabled") {
     if (unreplaced) throw new Error("update channel \"enabled\", but main.js has no compiled-in update sources");
     for (const u of rec.feedUrls ?? []) if (!text.includes(u)) throw new Error(`update channel "enabled", but main.js does not contain the feed ${u}`);
@@ -32,4 +36,18 @@ export function assertDeclaredUpdateChannel(root) {
   }
   console.log(`update channel: ${rec.channel}${rec.channel === "enabled" ? ` (sources ${rec.sources.join(", ")}; keys ${rec.keyIds.join(", ")})` : ""}; main.js ${sha.slice(0, 12)}`);
   return rec;
+}
+
+/** The main.js copied into the package staging dir is byte-identical to the one the record describes. */
+export function assertStagedMain(root, stagedDist) {
+  const rec = JSON.parse(fs.readFileSync(path.join(root, "apps/desktop/dist/update-channel.json"), "utf8"));
+  const sha = crypto.createHash("sha256").update(fs.readFileSync(path.join(stagedDist, "main.js"))).digest("hex");
+  if (sha !== rec.mainSha256) throw new Error(`staged ${path.join(stagedDist, "main.js")} is not the main.js the update-channel record describes`);
+  return sha;
+}
+
+/** The SPA that gets packaged is exactly the patched prebuilt (edits, pinned hashes, no forbidden domain). */
+export function assertPatchedFrontend(root, spawnSync) {
+  const r = spawnSync(process.execPath, [path.join(root, "tools/media-retire/patch-frontend.mjs"), "--check"], { stdio: "inherit" });
+  if (r.status !== 0) throw new Error("prebuilt frontend check failed (tools/media-retire/patch-frontend.mjs --check)");
 }
