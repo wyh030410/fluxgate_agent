@@ -33,7 +33,7 @@ test("upgrade: an account that never chose reads off; an explicit choice from an
 test("the engine gets promptSuggestions only for an explicit true", async () => {
   const fs = await import("node:fs");
   const src = fs.readFileSync("src/workbench/service.ts", "utf8");
-  assert.match(src, /promptSuggestions: this\.setting\(live\.accountId, "suggestions\.enabled"\) === !0/);
+  assert.match(src, /promptSuggestions: this\.effectivePromptSuggestions\(live\.accountId\)/);
   const runner = fs.readFileSync("src/workbench/runners/local-claude.ts", "utf8");
   assert.match(runner, /promptSuggestions: this\.spec\.promptSuggestions === !0/);
 });
@@ -62,3 +62,21 @@ test("a stop with suggestions on ends the engine (no turn result, so no suggesti
   await LocalClaudeSession.prototype.interrupt.call(off.self);
   assert.deepEqual(off.calls, { interrupt: 1, hardStop: 0, marked: 1 }, "suggestions off: graceful interrupt as before");
 });
+
+// QA 0.6.4 D-8: the window shows suggestions only when suggestions.enabled === true and
+// summaries.enabled === false; the engine must not be asked for them otherwise (each one is billed).
+test("the engine is asked for suggestions only when the window would show them", async () => {
+  const { SessionService } = await load("src/workbench/service.ts", "service-d8");
+  const eff = (sugg, summ) => SessionService.prototype.effectivePromptSuggestions.call({
+    setting: (_a, key) => SessionService.prototype.setting.call({ store: { getSetting: (_s, _id, k) => (k === "suggestions.enabled" ? sugg : summ) } }, "acct", key)
+  }, "acct");
+  assert.equal(eff(true, false), true, "on, summaries off: shown and requested");
+  assert.equal(eff(true, undefined), false, "on, summaries at their default (on): hidden, so not requested");
+  assert.equal(eff(true, true), false);
+  assert.equal(eff(false, false), false);
+  assert.equal(eff(undefined, false), false, "never chosen: off");
+  const fe = await import("node:fs");
+  const front = fe.readFileSync("../../apps/frontend/prebuilt/_nuxt/CmDYLdTq.js", "utf8");
+  assert.ok(front.includes('suggestionsEnabled:()=>r.settings.value?.account?.["suggestions.enabled"]===!0&&r.settings.value?.account?.["summaries.enabled"]===!1'), "the window's condition is the same");
+});
+

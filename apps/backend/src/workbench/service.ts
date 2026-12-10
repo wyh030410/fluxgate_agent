@@ -1806,6 +1806,15 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, DOMAIN_
         let previous = live.state;
         live.state = state2, this.updateRecord(live, { state: state2 }), this.emit(live, "session.state", { state: state2, previous, reason });
       }
+      /**
+       * Next-prompt suggestions are sent by the engine after each turn when it was started with
+       * promptSuggestions; the SDK reads that once at start and cannot change it or cancel a single
+       * suggestion request. Same condition as the window (QA 0.6.4 D-8): the account turned them on and
+       * "摘要和后续步骤" is off, otherwise the window would not show them.
+       */
+      effectivePromptSuggestions(accountId) {
+        return this.setting(accountId, "suggestions.enabled") === !0 && this.setting(accountId, "summaries.enabled") === !1;
+      }
       markResolved(live, requestId) {
         live.pending.delete(requestId), live.resolved.add(requestId), live.resolved.size > RESOLVED_MEMORY && live.resolved.delete(live.resolved.values().next().value);
       }
@@ -1889,8 +1898,9 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, DOMAIN_
           promptAppend: record4.promptAppend,
           allowRules: this.store.listApprovalRules(live.accountId, record4.projectId).map((r) => r.rule),
           engineSession,
-          // C3 (CHAT-10): next-prompt suggestions only when the account explicitly turned them on (0.6.4: default off).
-          promptSuggestions: this.setting(live.accountId, "suggestions.enabled") === !0
+          // C3 (CHAT-10): next-prompt suggestions only when the account explicitly turned them on (0.6.4: default off)
+          // and the window would show them (QA 0.6.4 D-8: not while "摘要和后续步骤" is on).
+          promptSuggestions: this.effectivePromptSuggestions(live.accountId)
         };
         if (spec.sshEnvironmentId = record4.sshEnvironmentId, this.hooks.sessionReadRoots && !runner.capabilities().remote && record4.runnerKind !== "wsl")
           try {
