@@ -58,7 +58,8 @@ const plan = [
     return run("f3", "f3-restore-retry.cjs", { phase: "outage", extra: [...P, "--gateway-mode", "api=502"], fresh: false });
   }],
   ["f4", () => run("f4", "f4-upstream-401.cjs", { extra: E })],
-  ["o1", () => run("o1", "o1-auth-required-cleared.cjs", { extra: E })]
+  ["o1", () => run("o1", "o1-auth-required-cleared.cjs", { extra: E })],
+  ["n2", () => run("n2", "n2-relogin-unmounted.cjs", { extra: E })]
 ];
 fs.mkdirSync(work, { recursive: true });
 let bad = 0;
