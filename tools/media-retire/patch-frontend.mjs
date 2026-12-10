@@ -34,7 +34,11 @@
 //        dialog; no purchase page is opened and no payment request is made.
 //
 // Usage: node tools/media-retire/patch-frontend.mjs [--check] [--dir <prebuilt dir>]
-//   --check  exit 1 if any edit is missing (used by the backend test suite); writes nothing.
+//   --check          exit 1 if any edit is missing or a file differs from its pinned hash (used by the
+//                    backend test suite); writes nothing.
+//   --update-hashes  after a deliberate change to the edits: re-pin before/after sha256 (patched-hashes.json).
+import crypto from "node:crypto";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -125,6 +129,45 @@ for (const [name, what, from, to, times = 1] of EDITS) {
   s = s.split(from).join(to);
   fs.writeFileSync(file, s);
   changed++;
+}
+
+// Hash pins (patched-hashes.json): every file this tool writes or ships has its sha256 before
+// patching (the unpatched prebuilt at PIN_BASE; null for files this tool adds) and after patching.
+// A file that matches neither was changed outside this tool and is refused, so a hand edit in the
+// built SPA cannot slip into a package. After a deliberate change to the edits, re-pin with
+// --update-hashes and commit patched-hashes.json with the edit.
+const PIN_BASE = "e2a64b0";
+const PIN_FILE = path.join(import.meta.dirname, "patched-hashes.json");
+// Hashed with CRLF folded to LF: the repository stores LF, a Windows checkout (core.autocrlf) has CRLF.
+const lfHash = (buf) => crypto.createHash("sha256").update(Buffer.from(buf.toString("latin1").split("\r\n").join("\n"), "latin1")).digest("hex");
+const sha256 = (file) => lfHash(fs.readFileSync(file));
+const pinned = [...new Set([
+  ...shells.map((f) => path.relative(prebuilt, f).split(path.sep).join("/")),
+  ...EDITS.map((e) => `_nuxt/${e[0]}`),
+  "media-retired.css", "media-retired.js", "contact-developer.js"
+])].sort();
+if (dirArg < 0) {
+  if (argv.includes("--update-hashes")) {
+    if (!problems.length) {
+      const pins = {};
+      for (const rel of pinned) {
+        let before = null;
+        try { before = lfHash(execFileSync("git", ["show", `${PIN_BASE}:apps/frontend/prebuilt/${rel}`], { cwd: repo, maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "ignore"] })); } catch { /* added by this tool */ }
+        pins[rel] = { before, after: sha256(path.join(prebuilt, rel)) };
+      }
+      fs.writeFileSync(PIN_FILE, JSON.stringify(pins, null, 1) + "\n");
+      console.log(`media-retire frontend: pinned ${pinned.length} files`);
+    }
+  } else {
+    let pins = {};
+    try { pins = JSON.parse(fs.readFileSync(PIN_FILE, "utf8")); } catch { problems.push("patched-hashes.json missing (run with --update-hashes)"); }
+    for (const rel of pinned) {
+      const pin = pins[rel];
+      if (!pin) { problems.push(`${rel}: not pinned in patched-hashes.json (run with --update-hashes after a deliberate change)`); continue; }
+      const now = sha256(path.join(prebuilt, rel));
+      if (now !== pin.after) problems.push(`${rel}: sha256 ${now.slice(0, 12)} is not the pinned patched content ${pin.after.slice(0, 12)} (${now === pin.before ? "unpatched" : "changed outside the patch tool"})`);
+    }
+  }
 }
 
 if (problems.length) {
