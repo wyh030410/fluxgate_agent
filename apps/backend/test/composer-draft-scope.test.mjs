@@ -106,3 +106,17 @@ test("the composer swaps its in-memory draft when the backend account changes", 
   assert.ok(runtime.includes("const g0=_;const se=await t.info(h.signal);if(h.signal.aborted||g0!==_)return;"), "a stale refresh cannot restore the old account");
   assert.ok(!bundle.includes("e.getItem(ol)") && !bundle.includes("a.setItem(ol,e)"), "no unscoped draft access left");
 });
+
+// PR #32 review N3: runtime account lookups that started before an account change never write back.
+test("a stale account lookup does not write the old account into the runtime", () => {
+  const runtime = fs.readFileSync(path.join(repo, "apps/frontend/prebuilt/_nuxt/qfC2JFMx.js"), "utf8");
+  assert.ok(runtime.includes("S=t.info(h.signal).then(ue=>se!==_?v.value??null:(h.signal.aborted||(v.value=ue.accountId),ue.accountId))"), "P(): stale answer is not assigned");
+  assert.ok(!runtime.includes("se!==_&&v.value?v.value:(h.signal.aborted||(v.value=ue.accountId)"), "the old write-back is gone");
+  // Simulate P() with a generation change in between: the stale answer must not land in v.
+  const v = { value: null };
+  let _ = 0;
+  const P = (answer) => { const se = _; return Promise.resolve({ accountId: answer }).then((ue) => (se !== _ ? v.value ?? null : (v.value = ue.accountId, ue.accountId))); };
+  const pending = P("fluxgate:9101");
+  _++; // accountChanged(): I(null)
+  return pending.then((r) => { assert.equal(r, null); assert.equal(v.value, null, "old account not written back"); });
+});
