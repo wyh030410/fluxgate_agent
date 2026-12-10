@@ -11,8 +11,15 @@
 //   3. the QuickComposer (home + quick sessions) is locked to text mode: the initial mode from a
 //      session kind, a "quick:prefill" hand-off and the +menu can no longer switch it to image/video.
 //      Reference images stay available as ordinary attachments in text mode;
-//   4. the director shot context menu no longer offers generate / regenerate / continue (the items
-//      become separators so the menu's keyboard indices stay aligned).
+//   4. controls on the drama, episode (assets / storyboard / video) and director pages whose only
+//      job is to start or re-poll image/video generation are not rendered at all (page-edits.json):
+//      material card / editor / drawer "generate image", batch image buttons, generate-all,
+//      video generate / batch / new-generation / restore (re-poll) buttons, the cover-studio
+//      generate button, the "new director project" button, the director shot footer, and the
+//      director shot context-menu generate / regenerate / continue items (removed from the item
+//      list, so no empty separators are left behind; keyboard navigation indexes the list itself).
+//      A removed button becomes the comment vnode Vue uses for a false v-if, so the render tree
+//      keeps its shape. Text storyboards, uploads, existing assets, merges and exports are untouched.
 //
 // Usage: node tools/media-retire/patch-frontend.mjs [--check] [--dir <prebuilt dir>]
 //   --check  exit 1 if any edit is missing (used by the backend test suite); writes nothing.
@@ -45,12 +52,8 @@ const EDITS = [
   ["uwUvPdsC.js", "+menu cannot switch the composer to a media mode",
     "function Ke(e){J=!0,l.value=e,",
     'function Ke(e){J=!0,l.value="text",'],
-  ["DwWDcsoF.js", "director shot menu: no generate / regenerate",
-    '{key:"generate",icon:ji,label:d.value?n("director.ctx.regenerate"):n("director.ctx.generate"),action:()=>i("generate",g)}',
-    '{key:"generate",separator:!0}', 2],
-  ["DwWDcsoF.js", "director shot menu: no continue-from-shot",
-    '{key:"continue",icon:Wc,label:n("director.ctx.continue"),action:()=>i("continue",g)}',
-    '{key:"continue",separator:!0}']
+  // 4. page controls, [file, description, original, patched] each (exact, unique strings)
+  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "page-edits.json"), "utf8"))
 ];
 
 const problems = [];

@@ -170,6 +170,60 @@ test("prebuilt frontend carries the media-retirement patches", () => {
     assert.ok(css.includes(`[data-testid="${id}"]`), `${id} hidden`);
 });
 
+// Every handler wired to a vnode (on* props, context-menu `action`) in a prebuilt chunk.
+function vnodeHandlers(file) {
+  const acorn = createRequire(path.join(repo, "package.json"))("acorn");
+  const walk = createRequire(path.join(repo, "package.json"))("acorn-walk");
+  const src = fs.readFileSync(path.join(prebuilt, "_nuxt", file), "utf8");
+  const out = [];
+  walk.full(acorn.parse(src, { ecmaVersion: "latest", sourceType: "module" }), (n) => {
+    if (n.type !== "ObjectExpression") return;
+    for (const p of n.properties) {
+      const k = p.key && (p.key.name ?? p.key.value);
+      if (typeof k === "string" && (/^on[A-Z]/.test(k) || k === "action")) out.push(`${k}=${src.slice(p.value.start, p.value.end)}`);
+    }
+  });
+  return { src, handlers: out };
+}
+
+test("drama, episode/storyboard and director pages render no control that starts image/video generation", () => {
+  // [chunk, handler patterns that reach a retired endpoint (names are those of this prebuilt build)]
+  const RETIRED = [
+    // drama page: material card emit("generate"), material editor M(...), asset library generate-all / retry (mt)
+    ["hDxUAiPi.js", [/^onClick=.*\br\("generate"\)/, /^onClick=.*=>M\(z\.value\)/, /^onClick=(mt|.*\bmt\(\).*)$/]],
+    // episode page: batch images, per-asset generate, asset drawer gen-image, task-panel recover,
+    // video generate / batch / restore-failed / restore-download / new generation
+    ["BdLsdeTf.js", [/^onClick=(jl|Gl|Wl|ol|nl)$/, /^onClick=.*\b(Si|Ci|xi|io|Io)\(/, /^onClick=.*\bh\("(gen-image|recover)"/]],
+    // cover studio generate (st)
+    ["BRiHQy4n.js", [/^onClick=st$/]],
+    // director: shot menu generate / continue (the shot footer's generate button is not rendered, see below)
+    ["DwWDcsoF.js", [/^action=.*\bi\("(generate|continue)"/]]
+  ];
+  for (const [file, patterns] of RETIRED) {
+    const { handlers } = vnodeHandlers(file);
+    assert.ok(handlers.length > 50, `${file}: handlers found`);
+    const live = handlers.filter((h) => patterns.some((re) => re.test(h)));
+    assert.deepEqual(live, [], `${file}: no control is wired to a retired generation call`);
+  }
+  const drama = fs.readFileSync(path.join(prebuilt, "_nuxt/hDxUAiPi.js"), "utf8");
+  assert.ok(!drama.includes('t(h)("productionStage.directorBtn")'), "drama production stage: no new-director-project button");
+  const director = fs.readFileSync(path.join(prebuilt, "_nuxt/DwWDcsoF.js"), "utf8");
+  assert.ok(!director.includes('{key:"generate"') && !director.includes('{key:"continue"'), "shot menu has no generate / continue items");
+  assert.ok(!/return\[\{key:"[^"]+",separator:!0/.test(director), "shot menu does not start with a separator");
+  assert.ok(!/separator:!0\},\{key:"[^"]+",separator:!0/.test(director), "shot menu has no adjacent separators");
+  assert.ok(director.includes('return(p,x)=>!0?se("",!0):(N(),R("div",d$,'), "director shot footer (generate count / generate) is not rendered");
+  // Kept: text storyboard / prompts, uploads, diagnostics, merges, exports, cover compose.
+  const episode = fs.readFileSync(path.join(prebuilt, "_nuxt/BdLsdeTf.js"), "utf8");
+  for (const key of ["storyboardStage.regen", "episode.sb.batchPrompts", "episode.asset.uploadImage", "episode.recovery.diagnostics", "episode.asset.genPrompt"])
+    assert.ok(episode.includes(`"${key}"`), `episode page keeps ${key}`);
+  for (const key of ["director.export.title", "director.shot.selectTake", "director.ctx.download"])
+    assert.ok(director.includes(`"${key}"`), `director page keeps ${key}`);
+  const covers = fs.readFileSync(path.join(prebuilt, "_nuxt/BRiHQy4n.js"), "utf8");
+  assert.ok(covers.includes('"cover.studio.saveCompose"') && covers.includes('"cover.studio.setAsCover"'), "cover studio keeps compose / set as cover");
+  const entry = fs.readFileSync(path.join(prebuilt, "_nuxt/qfC2JFMx.js"), "utf8");
+  assert.ok(!entry.includes("点击下方按钮为当前分镜生成视频") && !entry.includes("选择模板并生成"), "empty states no longer point at removed buttons");
+});
+
 function runShim({ pathname = "/", session = {} } = {}) {
   const store = new Map(Object.entries(session));
   const sessionStorage = {
