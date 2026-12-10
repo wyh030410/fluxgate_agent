@@ -279,3 +279,18 @@ own status polling was already quick; the delay was the backend backoff.
   request. Tests: `restore-retry-now.test.mjs` (schedule and jitter bounds; 20 concurrent triggers
   send one refresh; "too soon" spacing; recovery before the 60 s timer), `restore-retry.test.mjs`,
   `tools/smoke/ui/scenarios/f3-restore-retry.cjs`.
+
+## Offline entry during a restore (QA f783566 F2)
+
+**Cause.** Since PR #30/#31 the backend's account is `pending:fluxgate.<id>` (or
+`pending:session.<tag>`) while a stored session is not live. The prebuilt workbench client accepted
+only `fluxgate:` / `local:` ids, refused `/workbench/info` and every event as a protocol error, and the
+workbench showed "无法连接到工作台服务" / "无法加载会话列表" while the backend answered 200. The client
+pattern now accepts `pending:` (`qa064-edits.json` entry F2; test `workbench-account-id.test.mjs`).
+
+**What the list shows offline (decision, unchanged rule).** In the pending state the lists show only
+the pending owner's rows: what was written since "离线进入". A's sessions from before (owned by
+`fluxgate:<A>`) stay hidden until the restore lands or A signs in, because the session has not been
+verified by the gateway yet and the full content of a signed-in account is not shown without that
+(PR #31 rule, confirmed for 0.6.4). So that this does not look like lost data, the empty list says:
+"登录恢复后会显示你之前的会话，数据没有丢失。现在写的内容也会归你。"

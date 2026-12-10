@@ -94,6 +94,8 @@ module.exports = async (ui) => {
     ui.check("F2: no \"无法连接到工作台服务\" / \"无法加载会话列表\" after 离线进入", banner.length === 0, banner);
     const listed = await ui.waitFor(`!!document.querySelector('[data-testid="workbench-sidebar-empty"], [data-session-row], [data-testid^="workbench-sidebar-session"]')`, { timeout: 8000 }).catch(() => false);
     ui.check("F2: the session list loads for the pending account", !!listed);
+    const hint = await ui.js(`document.querySelector('[data-testid="workbench-sidebar-empty"]')?.textContent ?? ""`);
+    ui.check("F2: the empty offline list says the earlier sessions come back after sign-in is restored", hint.includes("登录恢复后会显示你之前的会话"), hint);
     await legacyCheck("offline (pending A)");
     await typeDraft("PENDING-A-1 typed offline");
     const s = await stored();
