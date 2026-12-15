@@ -31,3 +31,6 @@ The macOS release checklist (signing, notarization, cold start, upload to fluxga
 
 CI (`.github/workflows/ci.yml`) runs all of these on Ubuntu and Windows, plus gitleaks over the full
 history and a report-only `npm audit`. See `docs/TESTING.md` for the test layers.
+
+Releasing, verifying and rolling back (agent installer and gateway image): see
+[`docs/RELEASE.md`](docs/RELEASE.md), with the log template in [`docs/release-log.md`](docs/release-log.md).
