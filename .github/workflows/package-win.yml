@@ -48,7 +48,7 @@ jobs:
           $h = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
           "$h  $($exe.Name)" | Tee-Object -FilePath release/win/release/SHA256SUMS.candidate.txt
           "size: $($exe.Length)"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fluxgate-win-installer
           path: |
