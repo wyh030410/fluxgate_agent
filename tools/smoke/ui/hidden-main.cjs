@@ -202,7 +202,7 @@ function driver() {
       await sleep(80);
     },
     async rect(selector, w = ui.win()) {
-      return ui.js(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, visible: !!(r.width && r.height) && getComputedStyle(el).visibility !== "hidden" }; })()`, w);
+      return ui.js(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, visible: !!(r.width && r.height) && getComputedStyle(el).visibility !== "hidden", onTop: (() => { const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && (el.contains(t) || t.contains(el)); })() }; })()`, w);
     },
     async clickAt(x, y, { w = ui.win() } = {}) {
       const wc = w.webContents;
@@ -214,14 +214,15 @@ function driver() {
       await sleep(120);
     },
     async click(selector, opts = {}) {
-      const end = Date.now() + (opts.timeout ?? 8000);
+      const end = Date.now() + (opts.timeout ?? 8000), uncovered = Date.now() + 3000;
       let r = null;
-      // Visible, and still there after an entrance animation or a re-render had time to move or replace it.
-      for (let seen = false; ; ) {
-        r = await ui.rect(selector, opts.w);
-        if (r?.visible && seen) break;
-        if (!r?.visible && Date.now() > end) throw new Error(`not clickable: ${selector}`);
-        seen = !!r?.visible;
+      // Visible, at rest and on top: an entrance animation or a re-render can still move, replace or cover it.
+      for (let last = null; ; ) {
+        const now = await ui.rect(selector, opts.w);
+        if (now?.visible && last && now.x === last.x && now.y === last.y && (now.onTop || Date.now() > uncovered)) { r = now; break; }
+        if (!now?.visible && Date.now() > end) throw new Error(`not clickable: ${selector}`);
+        if (now?.visible && Date.now() > end + 4000) throw new Error(`keeps moving: ${selector}`);
+        last = now?.visible ? now : null;
         await sleep(opts.settle ?? 150);
       }
       await ui.clickAt(r.x + r.w / 2, r.y + r.h / 2, opts);
@@ -250,6 +251,7 @@ async function runScenario() {
     result.ok = result.checks.length > 0 && result.checks.every((c) => c.pass);
   } catch (e) {
     result.error = String(e && e.stack || e);
+    if (resultFile) await ui.screenshot(`${resultFile}.error.png`).catch(() => {});
   }
   if (resultFile) fs.writeFileSync(resultFile, JSON.stringify(result, null, 1));
   app.exit(result.ok ? 0 : 1);
