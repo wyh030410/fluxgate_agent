@@ -21,7 +21,7 @@ const only = opt("--only")?.split(",") ?? null;
 const run = (name, scenario, { phase, extra = [], profile = name, fresh = true } = {}) => {
   const userData = path.join(work, "profiles", profile);
   if (fresh) fs.rmSync(userData, { recursive: true, force: true });
-  const r = spawnSync(process.execPath, [path.join(repo, "tools/smoke/ui/run.mjs"), ...extra, "--user-data", userData, "--electron-sqlite", sqlite, "--timeout", "500", ...(scenario ? ["--scenario", path.join(repo, "tools/smoke/ui/scenarios", scenario)] : [])], { cwd: repo, encoding: "utf8", env: { ...process.env, ...(phase ? { FLUXGATE_UI_PHASE: phase } : {}) } });
+  const r = spawnSync(process.execPath, [path.join(repo, "tools/smoke/ui/run.mjs"), ...extra, "--user-data", userData, "--electron-sqlite", sqlite, "--timeout", "500", ...(fresh ? [] : ["--reuse-profile"]), ...(scenario ? ["--scenario", path.join(repo, "tools/smoke/ui/scenarios", scenario)] : [])], { cwd: repo, encoding: "utf8", env: { ...process.env, ...(phase ? { FLUXGATE_UI_PHASE: phase } : {}) } });
   const out = `${r.stdout}${r.stderr}`;
   const fails = out.split("\n").filter((l) => /^FAIL|scenario error/.test(l));
   // What the network verdict let through is shown for a passed run too.

@@ -56,12 +56,14 @@ FLUXGATE_UPDATE_CHANNEL=disabled npm run build
 #   node_modules/better-sqlite3/prebuilds/win32-x64.node (13.x is N-API: one binary for Node and Electron)
 node tools/smoke/ui/run.mjs --user-data <dir> --electron-sqlite <electron better_sqlite3.node> --timeout 40   # creates the profile
 node tools/smoke/ui/seed-history.mjs --user-data <dir>                                                      # synthetic past work
-node tools/smoke/ui/run.mjs --user-data <dir> --electron-sqlite <...> --scenario tools/smoke/ui/scenarios/d1-history-no-create.cjs
+node tools/smoke/ui/run.mjs --user-data <dir> --electron-sqlite <...> --reuse-profile --scenario tools/smoke/ui/scenarios/d1-history-no-create.cjs
 ```
 
 Profiles and logs must be below the scratch root (`tools/smoke/ui/paths.mjs`: default `F:\fluxgate-tmp` on
 Windows, `FLUXGATE_UI_ALLOWED_ROOT` to change it); the real app-data folders and `F:\fluxgate` are always refused,
-also through junctions. The run keeps `<user-data>` and writes logs to `<user-data>-run`.
+also through junctions. A run starts only on a new profile: `data-location.txt` and `storage-config.json` in it can send
+the app's data elsewhere, so neither may exist. `--reuse-profile` (source runs only) allows a `data-location.txt` that
+points into the same profile. The run keeps `<user-data>` and writes logs to `<user-data>-run`.
 
 The backend utility process gets `backend-preload.mjs` through `NODE_OPTIONS` (Electron's utility process
 ignores `--import` in execArgv): the outbound recorder, and a redirect of better-sqlite3's native binary to the

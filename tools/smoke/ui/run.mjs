@@ -11,6 +11,7 @@
 //                     win-unpacked or of the extracted installer that packaged/prepare.mjs has prepared. Refused
 //                     before any process exists unless the hidden entry is the only app the exe can find, the
 //                     package is a qa build and no Fluxgate is running. Its own files are used as they are.
+//        [--reuse-profile]  another launch on a profile the app has already used (profile.mjs); not with --packaged
 //        [--approved "owner=<date> coco=<message id>"]  required with --packaged (packaged/approval.mjs)
 // FLUXGATE_SITE_ORIGIN must be a loopback address (tools/smoke/site-guard.mjs); unset means an
 // unreachable loopback port. The user-data directory is kept (reuse it to run against a prepared
@@ -23,6 +24,7 @@ import { loopbackSiteOrigin } from "../site-guard.mjs";
 import { startMockGateway } from "../../mock-gateway/server.mjs";
 import { assertScratchPath } from "./paths.mjs";
 import { networkVerdict } from "./network-verdict.mjs";
+import { profileProblem } from "./profile.mjs";
 import { assertSiteCanBeSet, kindOfRepoBuild } from "../../build-kind.mjs";
 import { approvalProblem } from "./packaged/approval.mjs";
 import { EXE, guardLinks, inspect, payloadOf, runningApps, writeEntry } from "./packaged/prepare.mjs";
@@ -43,6 +45,8 @@ if (packaged) {
   const problems = [approvalProblem(opt("--approved")), ...inspect(packaged).problems].filter(Boolean);
   if (problems.length) { console.error(`refusing to start: ${problems.join("; ")}`); process.exit(2); }
 }
+const profile = profileProblem(userData, { reuse: args.includes("--reuse-profile"), packaged: !!packaged });
+if (profile) { console.error(`refusing to start: ${profile}`); process.exit(2); }
 const timeoutSec = Number(opt("--timeout", "180"));
 const sqlite = packaged ? null : opt("--electron-sqlite");
 // --gateway-port keeps the same site origin across launches of one profile; --gateway-mode "k=v&k=v"
