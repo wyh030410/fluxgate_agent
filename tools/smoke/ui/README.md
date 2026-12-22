@@ -30,6 +30,10 @@ running. The app is killed (by process id, with its children) when the hidden en
 `fluxgate://` links are exported before and compared after the run; a change fails the run and is undone. A run
 without a net log fails.
 
+`packaged/live-packaged.mjs` runs `scenarios/live-isolated.cjs` with a test key against an isolated sub2api on
+`http://127.0.0.1:18091`. Start it from a clean checkout of the reviewed commit and name that commit (`--commit`, in
+full): before it loads any other file it checks that its own checkout is at that commit and unchanged.
+
 Options: `--gateway` (`tools/mock-gateway`, synthetic keys A / A2 / B / CANARY; `--gateway-port` keeps it across
 launches, `--gateway-mode "api=502"` sets its starting faults), `--engine-verified` (real engine turns against the
 mock), `--open-external fail`, `--no-safe-storage`. The harness refuses to start unless every native dialog entry point is intercepted,
