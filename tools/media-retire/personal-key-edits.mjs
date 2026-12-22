@@ -142,6 +142,7 @@ export default [
 ];
 
 /** Settings > 用量. The data calls (Gs) and the page component (Toe) of the bundle. */
+// Inserted as one line: a checkout with CRLF would change line breaks and the patch check would not find it.
 function usagePage() {
   return `const Gs={subscriptions:()=>xe.get("/integration/subscription"),usage:(e,t)=>xe.get("/integration/usage/"+e+"?range="+t)},Toe=Z({__name:"SettingsUsageSection",setup(){
 const {t,locale}=De(),account=no(),{loggedIn,overview,activePlanName,loggingIn,statusLoaded}=account;
@@ -190,5 +191,5 @@ return()=>h("div",{class:"settings-pane usage-pane","data-testid":"settings-pane
   h("div",{class:"usage-title-row"},[h("h2",{class:"settings-title","data-testid":"usage-section-title"},text("yourUsageTitle")),h("span",{class:"usage-plan-pill","data-testid":"usage-plan-badge"},activePlanName.value||t("shell.sidebar.payAsYouGo"))]),
   limitCard(),balanceCard(),
   h("section",{class:"card usage-card","data-testid":"account-card-usage"},[h("div",{class:"usage-card-head"},[h("h3",{class:"usage-card-title serif"},text("spendTitle"))]),rangeTabs(),trendBlock(),modelBlock(),requestsBlock()])]);
-}}),`;
+}}),`.replace(/\n\s*/g, "");
 }
