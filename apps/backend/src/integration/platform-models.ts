@@ -53,6 +53,13 @@ function modelIdOf(settings: string | null): string | null {
   }
 }
 
+/** Remove keys earlier versions stored in the platform rows. True when there were some. */
+async function clearStoredRowKeys(): Promise<boolean> {
+  const rows = (await platformRows()).filter((row: any) => row.apiKey);
+  for (const row of rows) await db.update(configs).set({ apiKey: "", updatedAt: now() }).where(eq(configs.id, row.id));
+  return rows.length > 0;
+}
+
 /** Switch off every platform row except the ones in `keep` (and blank the key copies earlier versions wrote). */
 async function disablePlatformRows(keep: ReadonlySet<number> = new Set()): Promise<void> {
   for (const row of await platformRows())
@@ -95,4 +102,4 @@ async function syncPlatformRows(models: PlatformModel[], isCurrent: () => boolea
   return isCurrent();
 }
 
-export { defaultModelId, disablePlatformRows, parseModels, syncPlatformRows, withPlatformKey };
+export { clearStoredRowKeys, defaultModelId, disablePlatformRows, parseModels, syncPlatformRows, withPlatformKey };

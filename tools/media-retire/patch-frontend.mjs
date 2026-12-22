@@ -92,11 +92,18 @@ const EDITS = [
   ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "fix-edits.json"), "utf8")),
   // 11. QA 0.6.4 phase-1 defects (qa064-edits.json): D-1 no new director / drama / media project from
   //    历史作品 (filter "+", new menu, create dialogs), and the other D-n fixes listed in that file.
-  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "qa064-edits.json"), "utf8"))
+  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "qa064-edits.json"), "utf8")),
+  // 12. a quick-chat reply that broke off shows the reason below its text (stream-error-edits.json).
+  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "stream-error-edits.json"), "utf8")),
+  // 13. Settings > 通用 > Git 工具 (git-tool-edits.json): "重新检测" instead of a download; the app offers no tool downloads.
+  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "git-tool-edits.json"), "utf8"))
 ];
 // Domains that must never appear in the shipped SPA (fluxgate.com is not this project's site; the
 // desktop open-external allowlist rejects it, which left buttons dead in r3).
 const FORBIDDEN = ["fluxgate.com"];
+// The desktop bridge's tool downloads (Git, ffmpeg: a manifest, then an executable) must not be reachable from any
+// page. The app's own update is separate: without an update channel it asks for nothing (docs/UPDATES.md).
+const FORBIDDEN_CALLS = ["downloadTool", "cancelDownload", "onToolDownloadProgress", "git-win-x64", "ffmpeg-win-x64", "studio:download-tool"];
 
 const problems = [];
 let changed = 0;
@@ -164,6 +171,7 @@ for (const [name, what, original, to, times = 1] of EDITS) {
     if (!/\.(js|mjs|html|css|json|txt|svg)$/i.test(e.name)) continue;
     const s = fs.readFileSync(full, "utf8");
     for (const d of FORBIDDEN) if (s.includes(d)) problems.push(`${path.relative(prebuilt, full).split(path.sep).join("/")}: contains the forbidden domain ${d}`);
+    if (/\.(js|mjs|html)$/i.test(e.name)) for (const d of FORBIDDEN_CALLS) if (s.includes(d)) problems.push(`${path.relative(prebuilt, full).split(path.sep).join("/")}: can request a tool download (${d})`);
   }
 })(prebuilt);
 

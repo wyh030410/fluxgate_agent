@@ -7,6 +7,7 @@ import { getStudioClientHeaders } from "../integration/client-identity";
 import { withoutKeys } from "../integration/key-mask";
 import { noteGatewayError } from "../integration/fluxgate";
 import { StudioServiceError, parseGatewayError } from "../integration/gateway-errors";
+import { streamCutOff, streamFrameError } from "../integration/stream-errors";
 import { applyConversationCacheBreakpoints, applyPlatformSession, platformSessionId } from "../integration/platform-session";
 import { getTextProviderBaseUrl } from "./ai";
 import { onTaskCompletion } from "./generation";
@@ -56,10 +57,9 @@ onTaskCompletion(async (sysTaskId, result2) => {
 async function resumeQuickMessages() {
   let streamingMsgs = await db.select().from(schema_exports.quickMessages).where(eq(schema_exports.quickMessages.status, "streaming"));
   for (let msg of streamingMsgs) {
-    let hasContent = !!(msg.content && msg.content.trim().length > 0);
     await db.update(schema_exports.quickMessages).set({
-      status: hasContent ? "done" : "failed",
-      ...hasContent ? {} : { error: "\u670D\u52A1\u91CD\u542F\uFF0C\u6D41\u5F0F\u8F93\u51FA\u4E2D\u65AD" },
+      status: "failed",
+      error: "\u670D\u52A1\u91CD\u542F\uFF0C\u6D41\u5F0F\u8F93\u51FA\u4E2D\u65AD",
       updatedAt: now()
     }).where(eq(schema_exports.quickMessages.id, msg.id));
   }
@@ -268,23 +268,32 @@ async function streamAnthropic(apiKey, endpoint, model, temperature, plan, confi
     throw new Error(`Anthropic error ${resp.status}: ${withoutKeys(errText).slice(0, 300)}`);
   }
   if (!resp.body) throw new Error("No response body");
-  let reader = resp.body.getReader(), decoder2 = new TextDecoder(), buf = "", usage = null, currentEvent = "";
+  let reader = resp.body.getReader(), decoder2 = new TextDecoder(), buf = "", usage = null, currentEvent = "", finished = !1;
   try {
-    for (; ; ) {
+    for (let ended = !1; !ended; ) {
       let { done, value } = await reader.read();
-      if (done) break;
-      guard.reset(), buf += decoder2.decode(value, { stream: !0 });
+      ended = done, done || guard.reset(), buf += done ? decoder2.decode() : decoder2.decode(value, { stream: !0 });
       let lines = buf.split(`
 `);
-      buf = lines.pop() ?? "";
+      buf = done ? "" : lines.pop() ?? "";
       for (let line of lines)
         if (!line.startsWith(":")) {
           if (line.startsWith("event: "))
             currentEvent = line.slice(7).trim();
-          else if (line.startsWith("data: ")) {
-            let raw2 = line.slice(6).trim();
+          else if (line.startsWith("data:")) {
+            let ev3;
             try {
-              let ev3 = JSON.parse(raw2);
+              ev3 = JSON.parse(line.slice(5));
+            } catch {
+              continue;
+            }
+            // Not inside the try below, which ignores what goes wrong with a single frame.
+            if (ev3?.type === "error") {
+              let error = streamFrameError(ev3);
+              throw isPlatform && noteGatewayError(error, apiKey), error;
+            }
+            ev3?.type === "message_stop" && (finished = !0);
+            try {
               if (currentEvent === "content_block_delta" || ev3.type === "content_block_delta")
                 if (ev3.delta?.type === "thinking_delta" || ev3.delta?.type === "signature_delta")
                   await onThinking?.();
@@ -298,8 +307,10 @@ async function streamAnthropic(apiKey, endpoint, model, temperature, plan, confi
           }
         }
     }
+    if (!finished) throw streamCutOff();
   } finally {
-    reader.releaseLock();
+    reader.cancel().catch(() => {
+    }), reader.releaseLock();
   }
   return { usage };
 }

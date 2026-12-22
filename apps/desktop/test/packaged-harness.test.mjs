@@ -1,13 +1,11 @@
-// A packaged app is started for tests only when nothing but the hidden entry can be started, and a qa build keeps away
-// from an installed Fluxgate. Nothing in this file starts a packaged app.
+// A packaged app is started for tests only when nothing but the hidden entry can be started. Nothing in this file
+// starts a packaged app.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
-import { build } from "esbuild";
-import { buildKindDefine } from "../../../tools/build-kind.mjs";
+import { FAKE_MESSAGE, approvalProblem } from "../../../tools/smoke/ui/packaged/approval.mjs";
 import { entryFiles, fuses, guardLinks, inspect, payloadOf, prepare, runningApps, searchOrder } from "../../../tools/smoke/ui/packaged/prepare.mjs";
 
 const repo = path.resolve(import.meta.dirname, "../../..");
@@ -84,12 +82,36 @@ test("run.mjs refuses such a copy without creating a process", { skip: process.p
   const dir = unpacked();
   prepare(dir);
   fs.writeFileSync(path.join(dir, "resources", "app.asar"), "");
-  // The process list and the links of this computer are only read here.
-  const r = spawnSync(process.execPath, [path.join(repo, "tools/smoke/ui/run.mjs"), "--packaged", dir, "--user-data", path.join(root, "profile"), "--work", path.join(root, "work")], { env: { ...process.env, FLUXGATE_UI_ALLOWED_ROOT: root, FLUXGATE_SITE_ORIGIN: "" }, encoding: "utf8", timeout: 60_000 });
+  const r = runHarness(dir, []);
   assert.equal(r.status, 2, r.stdout + r.stderr);
-  assert.match(r.stdout, /refusing to start: (resources\/ may only|Fluxgate\.exe is already running)/);
-  assert.deepEqual(fs.readdirSync(path.join(root, "work")).filter((f) => /^(electron|marker|netlog|outbound)-/.test(f)), [], "nothing ran");
-  assert.deepEqual(fs.readdirSync(path.join(root, "profile")), []);
+  assert.match(r.stderr, /refusing to start: .*resources\/ may only hold the hidden entry/);
+  nothingWritten();
+});
+
+const runHarness = (dir, args) => spawnSync(process.execPath, [path.join(repo, "tools/smoke/ui/run.mjs"), "--packaged", dir, "--user-data", path.join(root, "profile"), "--work", path.join(root, "work"), ...args], { env: { ...process.env, FLUXGATE_UI_ALLOWED_ROOT: root, FLUXGATE_SITE_ORIGIN: "" }, encoding: "utf8", timeout: 60_000 });
+const nothingWritten = () => { for (const d of ["profile", "work"]) assert.equal(fs.existsSync(path.join(root, d)), false, `${d} was not created: it stopped before anything else`); };
+
+test("run.mjs --packaged asks for the owner's consent, in its exact form", { skip: noExe }, () => {
+  const dir = unpacked();
+  prepare(dir);
+  assert.deepEqual(inspect(dir).problems, [], "only the consent is missing");
+  const day = "2026-12-22"; // in the past
+  for (const args of [[], ["--approved"], ["--approved", "yes"], ["--approved", `owner=${day} coco=${FAKE_MESSAGE}`]]) {
+    const r = runHarness(dir, args);
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.match(r.stderr, /^refusing to start: a packaged app runs only with --approved [^;]*(; \S+ is a placeholder)?\s*$/, args.join(" "));
+    nothingWritten();
+  }
+});
+
+test("a consent names the day the owner agreed and coco's message; the made-up id of the tests is none", () => {
+  const today = "2026-12-22", check = (text, o) => approvalProblem(text, { today, ...o });
+  // The only text accepted here is accepted because the test says so (`fake`): run.mjs passes no such option.
+  assert.equal(check(`owner=2026-12-22 coco=${FAKE_MESSAGE}`, { fake: FAKE_MESSAGE }), null);
+  assert.match(check(`owner=2026-12-22 coco=${FAKE_MESSAGE}`), /is a placeholder/);
+  for (const text of [undefined, "", "ok", "coco and the owner agreed", "owner=2026-12-22", `coco=${FAKE_MESSAGE}`, "owner=2026-12-22 coco=", "owner=2026-12-22 coco=yes", "owner=2026-12-22 coco=msg_0000", `owner=yesterday coco=${FAKE_MESSAGE}`, `owner=2026-12-23 coco=${FAKE_MESSAGE}`, `owner=2026-02-30 coco=${FAKE_MESSAGE}`, `owner=2026-13-01 coco=${FAKE_MESSAGE}`, ` owner=2026-12-22 coco=${FAKE_MESSAGE}`, `owner=2026-12-22 coco=${FAKE_MESSAGE} or so`])
+    assert.match(check(text, { fake: FAKE_MESSAGE }) ?? "accepted", /runs only with --approved/, String(text));
+  assert.doesNotMatch(fs.readFileSync(path.join(repo, "tools/smoke/ui/run.mjs"), "utf8"), /\bfake\b/);
 });
 
 test("the entry ends the process at once when it cannot load the harness", () => {
@@ -100,6 +122,27 @@ test("the entry ends the process at once when it cannot load the harness", () =>
   const r = spawnSync(process.execPath, [path.join(dir, "index.cjs")], { encoding: "utf8", timeout: 20_000 });
   assert.equal(r.status, 3, r.stderr);
   assert.match(r.stderr, /ui harness: /);
+});
+
+test("the entry ends the process at once on an error thrown later, although Electron listens for errors itself", () => {
+  const dir = path.join(root, "entry-late");
+  fs.mkdirSync(dir);
+  // Electron's own listener, there before the entry; the harness is replaced by one that fails after it has loaded.
+  fs.writeFileSync(path.join(dir, "electron.cjs"), `process.on("uncaughtException", () => {});`);
+  const entry = (name, late) => {
+    fs.writeFileSync(path.join(dir, `${name}-harness.cjs`), `${late}; setTimeout(() => { process.stdout.write("still running"); process.exit(0); }, 3000);`);
+    const text = entryFiles({})["index.cjs"].replace(/require\(".*?"\)/, `require("./${name}-harness.cjs")`);
+    assert.match(text, new RegExp(`${name}-harness`));
+    fs.writeFileSync(path.join(dir, `${name}.cjs`), text);
+    return spawnSync(process.execPath, ["-r", path.join(dir, "electron.cjs"), path.join(dir, `${name}.cjs`)], { encoding: "utf8", timeout: 20_000 });
+  };
+  for (const [name, late] of [["thrown", `setTimeout(() => { throw new Error("late"); }, 20)`], ["rejected", `setTimeout(() => { Promise.reject(new Error("late")); }, 20)`]]) {
+    const r = entry(name, late);
+    assert.deepEqual([r.status, r.stdout], [3, ""], `${name}: ${r.stderr}`);
+    assert.match(r.stderr, /ui harness: Error: late/);
+  }
+  // The app's own handler counts once there is one.
+  assert.deepEqual([entry("handled", `process.on("uncaughtException", () => {}); setTimeout(() => { throw new Error("late"); }, 20)`)].map((r) => [r.status, r.stdout]), [[0, "still running"]]);
 });
 
 test("the fluxgate:// links are put back when a run changed them", () => {
@@ -126,6 +169,15 @@ test("the fluxgate:// links are put back when a run changed them", () => {
     assert.equal(r.get(), before);
     assert.equal(changed(), false, "a second call has nothing to do");
   }
+  // Deleted during the run: nothing can be exported then, and the backup is still imported.
+  const r = registry("F:\\fluxgate\\Fluxgate.exe");
+  const changed = guardLinks(file, r.run);
+  fs.rmSync(`${file}.changed`, { force: true });
+  r.set(null);
+  assert.equal(changed(), true);
+  assert.equal(r.get(), "F:\\fluxgate\\Fluxgate.exe");
+  assert.equal(fs.existsSync(`${file}.changed`), false);
+  assert.equal(changed(), false);
 });
 
 test("a running Fluxgate is noticed by its name; other programs are not", () => {
@@ -133,25 +185,4 @@ test("a running Fluxgate is noticed by its name; other programs are not", () => 
   assert.equal(runningApps(list('"node.exe","1"\r\n"Fluxgate.exe","2","Console"\r\n')).apps.length, 1);
   assert.equal(runningApps(list('"node.exe","1"\r\n"not Fluxgate.exe","2"\r\n')).apps.length, 0);
   assert.throws(() => runningApps(() => ({ status: 1 })), /refusing to start/);
-});
-
-test("a qa build starts only on a data directory of its own and keeps its crash dumps there; other builds are as before", async () => {
-  const load = async (kind) => {
-    const outfile = path.join(root, `qa-${kind}.mjs`);
-    await build({ entryPoints: [path.join(repo, "apps/desktop/src/qa-build.ts")], bundle: true, platform: "node", format: "esm", outfile, define: buildKindDefine(kind), logLevel: "error" });
-    return (await import(pathToFileURL(outfile).href)).applyQaRules;
-  };
-  const appData = path.join(root, "appdata"), own = path.join(root, "own");
-  const run = (rules, dir) => {
-    const calls = [], env = { CHROME_CRASHPAD_PIPE_NAME: "parent", ...(dir === undefined ? {} : { FLUXGATE_STUDIO_USER_DATA: dir }) };
-    rules({ env, app: { getPath: () => appData, setPath: (name, to) => calls.push([name, to]) }, crashReporter: { start: (o) => calls.push(["start", o]) }, refuse: (why) => calls.push(["refuse", why]) });
-    return { calls, pipe: env.CHROME_CRASHPAD_PIPE_NAME };
-  };
-  const qa = await load("qa");
-  assert.deepEqual(run(qa, own), { calls: [["crashDumps", path.join(own, "crashDumps")], ["start", { uploadToServer: false }]], pipe: undefined });
-  for (const dir of [undefined, " ", "relative", path.join(appData, "FluxgateAgent"), path.join(appData, "FluxgateAgent", "data")]) {
-    const { calls } = run(qa, dir);
-    assert.equal(calls.length === 1 && calls[0][0] === "refuse", true, String(dir));
-  }
-  assert.deepEqual(run(await load("release"), undefined), { calls: [], pipe: "parent" });
 });

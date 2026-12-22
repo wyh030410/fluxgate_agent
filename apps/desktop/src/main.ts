@@ -136,6 +136,7 @@ applyQaRules({
   app: import_electron2.app,
   crashReporter: import_electron2.crashReporter,
   env: process.env,
+  execPath: process.execPath,
   refuse: (reason) => {
     process.stderr.write(`Fluxgate Agent: ${reason}\n`);
     process.exit(1);

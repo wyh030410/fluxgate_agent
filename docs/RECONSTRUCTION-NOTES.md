@@ -238,3 +238,13 @@ The retired gateway and its desktop protocol are gone; there is no compatibility
   interwoven with showing media made earlier (Pass 7).
 - `generated-module-table.json` and `tools/reconstruct` document the original conversion and still name removed modules.
 - Request logging redacts a field named `key` too: the connect request would have put the key into the log.
+
+## Pass 11 (Claude Code) — errors inside a stream, test harness, no tool downloads
+
+- `integration/stream-errors.ts`: errors after HTTP 200 (docs/LOGIN-FLOW.md). Tests: `stream-errors.test.mjs` with the mock
+  gateway's `stream-…` modes, whose frames are the ones QA captured.
+- `workbench/keyproxy/mask.ts`: the key proxy masks the key in streams and in compressed error bodies.
+- Settings > 通用 > Git 工具: "重新检测" instead of "下载 Git" (`tools/media-retire/git-tool-edits.json`). `patch-frontend.mjs --check`
+  (part of `npm test`) fails when a page can call the tool downloads of the desktop bridge again. The bridge still has them.
+- Test builds refuse the data directory of an installed Fluxgate however its path is written (`apps/desktop/src/qa-build.ts`);
+  packaged runs need the owner's approval (`tools/smoke/ui/packaged/approval.mjs`).

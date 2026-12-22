@@ -5,6 +5,7 @@ import { db, getInsertId } from "../db/index";
 import { schema_exports } from "../db/schema";
 import { isLoggedIn } from "../integration/fluxgate";
 import { StudioServiceError, extractStudioServiceError } from "../integration/gateway-errors";
+import { withoutKeys } from "../integration/key-mask";
 import { getConfigById, getTextConfig, getTextProviderBaseUrl } from "./ai";
 import { getContentLanguage } from "./app-settings";
 import { EpisodeLockedError, isEpisodeLocked } from "./episode-lock";
@@ -389,7 +390,7 @@ function skipReasonFromError(err) {
   return null;
 }
 function noRetry(err) {
-  if (err instanceof AgentRunError && err.reason === "content_changed") return !0;
+  if (err instanceof AgentRunError && err.reason === "content_changed" || err?.isRetryable === !1) return !0;
   let studioErr = extractStudioServiceError(err);
   return !!(studioErr && [
     "AUTH_REQUIRED",
@@ -430,7 +431,7 @@ async function processItem(job, params, item, state2) {
         updateItem(item.id, { status: "skipped", error: skip, finishedAt: now() }), syncJobCounters(job.id), liveStreamRegistry.completeSlot(chKey, slotKey, "done");
         return;
       }
-      let message = String(err?.message || err || "failed").slice(0, 2e3);
+      let message = withoutKeys(String(err?.message || err || "failed")).slice(0, 2e3);
       if (tries < TEXT_JOB_MAX_ATTEMPTS && !state2.cancelRequested && !noRetry(err)) {
         logTaskProgress("TextJob", `${type}-item-retry`, { jobId: job.id, episodeId: item.episodeId, error: message });
         continue;

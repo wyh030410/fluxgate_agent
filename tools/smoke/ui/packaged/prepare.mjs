@@ -27,7 +27,9 @@ export const payloadOf = (dir) => path.join(dir, "payload");
 export const entryFiles = ({ name, productName, version }) => ({
   "package.json": JSON.stringify({ name, productName, version, main: "index.cjs" }, null, 1),
   "index.cjs": `const fail = (err) => { try { process.stderr.write("ui harness: " + (err && err.stack || err) + "\\n"); } finally { process.exit(3); } };
-// Once the app has its own handlers, theirs count.
+// Electron has a listener of its own, which shows the error in a box when it is the only one: without it, ours is the
+// only one until the app adds its own. From then on the app's count.
+process.removeAllListeners("uncaughtException");
 process.on("uncaughtException", (err) => { if (process.listenerCount("uncaughtException") === 1) fail(err); });
 process.on("unhandledRejection", (err) => { if (process.listenerCount("unhandledRejection") === 1) fail(err); });
 try { require(${JSON.stringify(HIDDEN_MAIN)}); } catch (err) { fail(err); }
@@ -129,7 +131,8 @@ export function guardLinks(file, run = reg) {
   const same = (now) => (before && now ? before.equals(now) : before === now);
   return () => {
     if (same(read(`${file}.now`))) return false;
-    fs.copyFileSync(`${file}.now`, `${file}.changed`, fs.constants.COPYFILE_FICLONE);
+    // Kept to look at later. There is no such file when the links were deleted.
+    if (fs.existsSync(`${file}.now`)) fs.copyFileSync(`${file}.now`, `${file}.changed`, fs.constants.COPYFILE_FICLONE);
     run("delete", KEY, "/f");
     if (before) run("import", file);
     if (!same(read(`${file}.now`))) throw new Error(`the fluxgate:// links changed and could not be restored; import ${file} by hand`);
