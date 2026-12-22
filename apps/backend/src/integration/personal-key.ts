@@ -25,9 +25,9 @@ import { db } from "../db/index";
 import { schema_exports } from "../db/schema";
 import { hostSecret } from "../host-secrets";
 import { describeError } from "../utils/error-summary";
-import { redactFreeText } from "../utils/redact-text";
 import { now } from "../utils/response";
 import { logTaskProgress, logTaskWarn } from "../utils/task-logger";
+import { maskKey } from "./key-mask";
 import { decryptAes256Gcm, encryptAes256Gcm } from "./fluxgate-crypto";
 
 const LOG = "FluxgateIntegration";
@@ -114,7 +114,9 @@ function readKey(owner: string): string | null {
 function state(): State {
   if (cached) return cached;
   const owners = readOwners();
-  return (cached = { owners, key: owners.current?.key === "saved" ? readKey(owners.current.owner) : null });
+  const key = owners.current?.key === "saved" ? readKey(owners.current.owner) : null;
+  maskKey(key);
+  return (cached = { owners, key });
 }
 
 /** Write the owners and the key; key null removes a stored one. */
@@ -126,6 +128,7 @@ function save(owners: Owners, key: string | null): void {
     else deleteSetting(KEY_SECRET);
   });
   if (key && !secret) logTaskWarn(LOG, "key-not-saved", { reason: "no-encryption-key" });
+  maskKey(key);
   cached = { owners, key };
 }
 
@@ -179,12 +182,6 @@ function signOutLocally(): void {
   save({ ...state().owners, current: null }, null);
 }
 
-/** Text from outside (a gateway's error message) without keys, before it is shown, stored or logged. */
-function withoutKeys(text: string): string {
-  const key = state().key;
-  return redactFreeText(key ? text.replaceAll(key, "***") : text);
-}
-
 // Owners whose connection another account replaced without a sign-out in between. Drafts written on this
 // machine without an account belong to them, not to the new account; login-adoption.ts moves such drafts
 // to `pending:fluxgate.<owner>` and clears the marker.
@@ -234,5 +231,5 @@ function reloadAccountsForTest(): void {
 
 export {
   clearSupersededOwner, currentKey, currentOwner, deleteSetting, forgetRefusedKey, isApiKey, keyStorage, localAccounts, ownerOfKey, readSetting,
-  reconnectReason, reloadAccountsForTest, removeRetiredCredentials, signOutLocally, storeKey, supersededOwners, withoutKeys, writeSetting
+  reconnectReason, reloadAccountsForTest, removeRetiredCredentials, signOutLocally, storeKey, supersededOwners, writeSetting
 };

@@ -4,7 +4,7 @@ import { anthropicBaseUrl, getDefaultMaxTokens } from "../agents/index";
 import { db } from "../db/index";
 import { schema_exports } from "../db/schema";
 import { getStudioClientHeaders } from "../integration/client-identity";
-import { withoutKeys } from "../integration/personal-key";
+import { withoutKeys } from "../integration/key-mask";
 import { noteGatewayError } from "../integration/fluxgate";
 import { StudioServiceError, parseGatewayError } from "../integration/gateway-errors";
 import { applyConversationCacheBreakpoints, applyPlatformSession, platformSessionId } from "../integration/platform-session";

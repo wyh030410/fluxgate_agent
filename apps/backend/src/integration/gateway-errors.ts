@@ -2,7 +2,7 @@
 //   entry errors    {"code":"<CODE>","message":"…"}                     key, account, group and balance checks;
 //   relay errors    {"type":"error","error":{"type":"…","message":"…"}}  the model request itself.
 import { keyEntryError } from "./gateway-client";
-import { withoutKeys } from "./personal-key";
+import { withoutKeys } from "./key-mask";
 
 export type GatewayErrorReason = "AUTH_REQUIRED" | "INSUFFICIENT_BALANCE" | "MODEL_UNAVAILABLE" | "RATE_LIMITED" | "ACCESS_DENIED" | "UPSTREAM_ERROR";
 

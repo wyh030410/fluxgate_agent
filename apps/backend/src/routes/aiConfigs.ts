@@ -1,7 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { withPlatformKey } from "../integration/platform-models";
-import { withoutKeys } from "../integration/personal-key";
+import { withoutKeys } from "../integration/key-mask";
 import { isPlatformConfigSettings } from "../utils/provider-lock";
 import { db, getInsertId } from "../db/index";
 import { schema_exports } from "../db/schema";
