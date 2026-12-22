@@ -4,6 +4,7 @@ import { db, getInsertId } from "../db/index";
 import { isMediaSessionKind, mediaCreationDisabledResponse } from "../services/media-retired";
 import { schema_exports } from "../db/schema";
 import { extractStudioServiceError } from "../integration/gateway-errors";
+import { withoutKeys } from "../integration/key-mask";
 import { quickSessionScope } from "../integration/platform-session";
 import { getActiveConfig, getConfigById } from "../services/ai";
 import { assertImagePolishConfig } from "../services/image-polish";
@@ -210,7 +211,7 @@ app26.post("/sessions/:id/chat", async (c10) => {
   return streamSSE(c10, async (stream2) => {
     let abortCtrl = new AbortController();
     stream2.onAbort(() => abortCtrl.abort());
-    let accumulated = "", usage = null, hadError = !1, thinkingSent = !1, streamErrorText = "\u6D41\u5F0F\u8F93\u51FA\u4E2D\u65AD";
+    let accumulated = "", usage = null, hadError = !1, isAbort = !1, thinkingSent = !1, streamErrorText = "\u6D41\u5F0F\u8F93\u51FA\u4E2D\u65AD";
     try {
       usage = (await streamQuickChat(
         configForStream,
@@ -233,8 +234,8 @@ app26.post("/sessions/:id/chat", async (c10) => {
       )).usage;
     } catch (err) {
       hadError = !0;
-      let msg = err instanceof Error ? err.message : String(err), isAbort = err instanceof Error && (err.name === "AbortError" || msg.includes("aborted")), studioErr = extractStudioServiceError(err);
-      if (streamErrorText = studioErr?.message || msg || "\u6D41\u5F0F\u8F93\u51FA\u4E2D\u65AD", !isAbort)
+      let msg = withoutKeys(err instanceof Error ? err.message : String(err)), studioErr = extractStudioServiceError(err);
+      if (isAbort = abortCtrl.signal.aborted, streamErrorText = studioErr?.message || msg || "\u6D41\u5F0F\u8F93\u51FA\u4E2D\u65AD", !isAbort)
         try {
           await stream2.writeSSE({
             event: "error",
@@ -248,11 +249,12 @@ app26.post("/sessions/:id/chat", async (c10) => {
         } catch {
         }
     }
-    let finalStatus = hadError && !accumulated ? "failed" : "done";
+    // What the user stopped is kept as it is; a reply that broke off is not a finished one.
+    let failed = hadError && !(isAbort && accumulated), finalStatus = failed ? "failed" : "done";
     if (await db.update(schema_exports.quickMessages).set({
       content: accumulated,
       status: finalStatus,
-      ...hadError && !accumulated ? { error: streamErrorText } : {},
+      ...failed ? { error: streamErrorText } : {},
       updatedAt: now()
     }).where(eq(schema_exports.quickMessages.id, asstMsgId)), await db.update(schema_exports.quickSessions).set({
       lastMessage: accumulated.slice(0, 100) || text9.slice(0, 100),

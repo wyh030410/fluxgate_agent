@@ -17,6 +17,7 @@ import { getVoiceReferenceInstructions } from "./voice-reference-instructions";
 import { getStudioClientHeaders } from "../integration/client-identity";
 import { noteGatewayError } from "../integration/fluxgate";
 import { parseGatewayError } from "../integration/gateway-errors";
+import { errorFrameRewriter } from "../integration/stream-errors";
 import { ANTHROPIC_MAX_CACHE_BREAKPOINTS, ONE_OFF_SESSION_SCOPE, applyPlatformSession, countCacheControl, dramaSessionScope, platformSessionId } from "../integration/platform-session";
 import { getConfigById, getTextConfig, getTextProviderBaseUrl } from "../services/ai";
 import { getPipelineOptions } from "../services/pipeline-options";
@@ -565,6 +566,8 @@ function buildTextFetch(providerName, baseURL, temperature, baseFetch, options4)
       let errText = await resp.text().catch(() => ""), gwErr = parseGatewayError(resp.status, errText, resp.headers);
       throw noteGatewayError(gwErr, options4.apiKey), gwErr;
     }
+    if (isPlatform && provider2 === "anthropic" && resp.body && /^text\/event-stream\b/i.test(resp.headers.get("content-type") || ""))
+      resp = new Response(resp.body.pipeThrough(errorFrameRewriter((error) => noteGatewayError(error, options4.apiKey))), { status: resp.status, statusText: resp.statusText, headers: resp.headers });
     return wrapTextResponseForReasoning(resp, provider2, baseURL, activityHook);
   };
 }

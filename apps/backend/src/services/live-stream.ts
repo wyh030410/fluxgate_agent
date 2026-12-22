@@ -515,6 +515,8 @@ var LiveStreamRegistry = class {
   }
 };
 function isStreamingUnsupportedError(err) {
+  // The model does not exist: asking again without streaming does not change that.
+  if (extractStudioServiceError(err)?.reason === "MODEL_UNAVAILABLE") return !1;
   let status2 = Number(err?.statusCode ?? err?.status ?? err?.cause?.statusCode ?? 0), msg = String(err?.message || err || "").toLowerCase();
   return status2 === 401 || status2 === 402 || status2 === 403 || status2 === 429 || /insufficient|quota|balance|rate.?limit|unauthorized|invalid.?api.?key|余额|限流|鉴权/.test(msg) ? !1 : !!(status2 === 404 || status2 === 405 || status2 === 501 || status2 === 400 && /stream|stream_options|sse|event-stream|not.?support/.test(msg) || /stream_options|streamgeneratecontent|streaming.*not.*support|does not support stream/i.test(msg));
 }

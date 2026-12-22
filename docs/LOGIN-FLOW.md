@@ -62,6 +62,11 @@ the app: "打开网页用量页" opens `<site>/usage`.
 - Balance, quota, group and subscription codes (`INSUFFICIENT_BALANCE`, `API_KEY_QUOTA_EXHAUSTED`, `GROUP_*`,
   `SUBSCRIPTION_*`) have their own messages (`integration/gateway-errors.ts`).
 
+Errors can also arrive after HTTP 200, as an unnamed `{"type":"error"}` frame in the stream. `integration/stream-errors.ts`
+gives them the reason and text of the same error as a status. Quick chat, copilot and script tasks fail with that reason,
+keep the text received so far and do not ask again; a quick chat without `message_stop` failed too. The workbench engine
+reads its stream itself: the key proxy only masks the key there.
+
 There is no retry loop. A failed model refresh is tried again after 30 s, 2 min and 10 min, then hourly. An outage
 does not sign anyone out.
 

@@ -92,7 +92,9 @@ const EDITS = [
   ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "fix-edits.json"), "utf8")),
   // 11. QA 0.6.4 phase-1 defects (qa064-edits.json): D-1 no new director / drama / media project from
   //    历史作品 (filter "+", new menu, create dialogs), and the other D-n fixes listed in that file.
-  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "qa064-edits.json"), "utf8"))
+  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "qa064-edits.json"), "utf8")),
+  // 12. a quick-chat reply that broke off shows the reason below its text (stream-error-edits.json).
+  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "stream-error-edits.json"), "utf8"))
 ];
 // Domains that must never appear in the shipped SPA (fluxgate.com is not this project's site; the
 // desktop open-external allowlist rejects it, which left buttons dead in r3).

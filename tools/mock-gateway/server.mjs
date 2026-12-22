@@ -45,8 +45,11 @@ export const mockUsage = (balance = 12.5) => ({
   model_stats: [{ model: "claude-sonnet-4-5", requests: 6, input_tokens: 3000, output_tokens: 900, total_tokens: 3900, cost: 0.1, actual_cost: 0.06 }]
 });
 
+// Error frames inside an answer with status 200, as captured by QA from the real gateway: no event name.
+const STREAM_ERRORS = { billing_error: "insufficient balance", upstream_error: "Upstream service temporarily unavailable" };
+
 export async function startMockGateway({ port = 0, logFile = null, reply = null, mode: initialMode = {}, usage = mockUsage } = {}) {
-  // api / models / usage: "ok" | "502". messages: "ok" | "401-relay" | "404-model" | "slow" | see below.
+  // api / models / usage: "ok" | "502". messages: "ok" | "401-relay" | "404-model" | "slow" | "stream-…" | see below.
   const mode = { api: "ok", models: "ok", usage: "ok", messages: "ok", ...initialMode };
   const keys = new Map(Object.entries(MOCK_KEYS).map(([user, key]) => [key, { user, code: "" }]));
   const requests = [];
@@ -98,6 +101,10 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     if (p === "/v1/messages/count_tokens") return json(200, { input_tokens: 12 });
     if (p !== "/v1/messages") return json(404, { type: "error", error: { type: "not_found_error", message: "not found" } });
 
+    // "stream-<when>-<error type>[+key]": the error arrives in the stream, after two pings ("ping"), after a part of
+    // the text ("text") or after the finished text block ("block"); "+key": its message repeats the user's key.
+    // "stream-cut": a part of the text, then the end without message_stop; "stream-hang": then nothing more. Not streamed: the same error as a status.
+    const inStream = /^stream-(?:(ping|text|block)-(\w+)(\+key)?|cut|hang)$/.exec(mode.messages);
     // "307 <url>": redirect. "400-thinking-then-<mode>": first refuse the thinking parameter, then <mode>.
     const then = /^400-thinking-then-(.*)$/.exec(mode.messages);
     if (then) { mode.messages = then[1]; return json(400, { type: "error", error: { type: "invalid_request_error", message: "thinking is not supported" } }); }
@@ -109,13 +116,22 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     const text = reply ?? `MOCK-REPLY #${n}`;
     const usageOf = { input_tokens: 12, output_tokens: 9 };
     const message = { id: `msg_mock_${n}`, type: "message", role: "assistant", model: body?.model ?? MOCK_MODELS[0].id, stop_sequence: null };
+    const failure = inStream?.[2] && { type: "error", error: { type: inStream[2], message: `${STREAM_ERRORS[inStream[2]] ?? `mock ${inStream[2]}`}${inStream[3] ? ` for ${sent}` : ""}` } };
+    if (!body?.stream && failure) return json(inStream[2] === "billing_error" ? 403 : 503, failure);
     if (!body?.stream) return json(200, { ...message, content: [{ type: "text", text }], stop_reason: "end_turn", usage: usageOf });
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
     const ev = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
+    if (inStream) res.write('data: {"type": "ping"}\n\ndata: {"type": "ping"}\n\n');
+    const fail = () => res.end(`data: ${JSON.stringify(failure)}\n\n`);
+    if (inStream?.[1] === "ping") return fail();
     ev("message_start", { message: { ...message, content: [], stop_reason: null, usage: { input_tokens: 12, output_tokens: 1 } } });
     ev("content_block_start", { index: 0, content_block: { type: "text", text: "" } });
     for (const part of text.match(/.{1,8}/gsu) ?? [text]) ev("content_block_delta", { index: 0, delta: { type: "text_delta", text: part } });
+    if (inStream?.[0] === "stream-cut") return res.end();
+    if (inStream?.[0] === "stream-hang") return;
+    if (inStream?.[1] === "text") return fail();
     ev("content_block_stop", { index: 0 });
+    if (inStream) return fail();
     ev("message_delta", { delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 9 } });
     ev("message_stop", {});
     res.end();
