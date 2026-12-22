@@ -9,6 +9,9 @@
 //     created (recorded);
 //   - outbound connections are recorded: the main process and the backend utility process through
 //     tools/smoke/outbound-recorder.mjs, renderers through Chromium's net log.
+//   - nothing is registered with the system: the fluxgate:// protocol, start at login and the jump list are
+//     only recorded (a packaged app would register them for the user who runs this).
+// With FLUXGATE_UI_PACKAGED_ASAR (run.mjs --packaged) the main process comes from that app.asar.
 // After the main window has loaded the app, the scenario module (FLUXGATE_UI_SCENARIO) runs in this
 // process with a small driver (ui) that sends real input events (sendInputEvent: keyDown, char,
 // keyUp, mouseDown, mouseUp) to the hidden window. Results go to FLUXGATE_UI_RESULT as JSON.
@@ -27,6 +30,7 @@ const openFails = process.env.FLUXGATE_UI_OPEN_EXTERNAL === "fail";
 const recorder = pathToFileURL(path.join(repo, "tools/smoke/outbound-recorder.mjs")).href;
 // The backend loads the harness's own Electron-ABI better-sqlite3 (run.mjs, sqlite-redirect.mjs).
 const backendPreload = pathToFileURL(path.join(repo, "tools/smoke/ui/backend-preload.mjs")).href;
+const packagedAsar = process.env.FLUXGATE_UI_PACKAGED_ASAR || null;
 const shellUi = [];
 
 const load = Module._load;
@@ -65,6 +69,7 @@ Module._load = function (request, ...rest) {
       // Electron's utility process ignores --import in execArgv; NODE_OPTIONS in its environment works.
       if (k === "fork") return (file, args, opts = {}) => {
         const env = { ...(opts.env || process.env) };
+        if (packagedAsar) return t.fork(path.join(__dirname, "packaged", "backend.mjs"), args, { ...opts, env: { ...env, FLUXGATE_UI_PACKAGED_BACKEND: file } });
         env.NODE_OPTIONS = `${env.NODE_OPTIONS ? `${env.NODE_OPTIONS} ` : ""}--import=${backendPreload}`;
         return t.fork(file, args, { ...opts, env });
       };
@@ -112,6 +117,15 @@ Module._load = function (request, ...rest) {
 
 const electron = require("electron");
 const { app } = electron;
+for (const name of ["setAsDefaultProtocolClient", "removeAsDefaultProtocolClient", "setLoginItemSettings", "setJumpList", "setUserTasks"]) {
+  const recorded = () => { shellUi.push(`app.${name}`); return true; };
+  app[name] = recorded;
+  if (app[name] !== recorded) { process.stderr.write(`ui harness: app.${name} not intercepted: refusing to start\n`); process.exit(3); }
+}
+if (packagedAsar) {
+  if (!app.isPackaged) { process.stderr.write("ui harness: not a packaged app: refusing to start\n"); process.exit(3); }
+  app.setAppPath(packagedAsar);
+}
 // Refuse to start unless every native dialog entry point is intercepted (nothing may appear on the
 // desktop of whoever runs this). Checked before the app's main process is loaded.
 const DIALOG_ENTRY_POINTS = ["showOpenDialog", "showSaveDialog", "showOpenDialogSync", "showSaveDialogSync", "showMessageBox", "showMessageBoxSync", "showErrorBox", "showCertificateTrustDialog"];
@@ -241,6 +255,6 @@ async function runScenario() {
 
 (async () => {
   await import(recorder);
-  require(path.join(repo, "apps/desktop/dist/main.js"));
+  require(packagedAsar ? path.join(packagedAsar, "dist", "main.js") : path.join(repo, "apps/desktop/dist/main.js"));
   if (scenarioFile) app.whenReady().then(() => setTimeout(runScenario, 500));
 })();

@@ -52,10 +52,12 @@ SQLite DB is `<data dir>\studio.sqlite3`. The data dir defaults to `<userData>\d
 - Older versions call `POST /api/v1/desktop/token` at start. sub2api answers 404, which they take for an outage: they try
   again every minute at most, for as long as they run. If the web server answers this path with 401 instead, they
   forget the old session, stop, and show the sign-in page. Signing in there cannot work any more.
-- The updater of older versions does not need a login. It reads `<site>/download/latest.json`, a static file. sub2api
-  answers unknown paths with its web page (status 200), so `/download/` and `/downloads/fluxgate-agent/` must be served
-  as static files in front of it. Without that, or if the update fails, users install the new version by hand.
-- After the update users connect once with a personal API key. Local sessions of older versions stay on the
+- No older version updates itself: 0.6.3 r1-r3 have no update source and the 0.6.4 / 0.6.5 candidates were built with
+  the update channel off (docs/UPDATES.md). Their users install the new version by hand from the home page, over the
+  old one. `latest.json` is only read by builds with the channel `enabled`.
+- `/downloads/fluxgate-agent/tools/` (Git and ffmpeg for the app, all versions) and the installer must be served as
+  static files: sub2api answers unknown paths with its web page (status 200).
+- After installing the new version users connect once with a personal API key. Local sessions of older versions stay on the
   disk but are not shown (docs/LOGIN-FLOW.md, "Whose local data"). The download page should say both.
 
 ## 1. Record the release
