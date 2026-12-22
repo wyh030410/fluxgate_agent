@@ -53,7 +53,7 @@ Every package is built as a declared kind, `FLUXGATE_BUILD_KIND`, set for `npm r
 | --- | --- | --- |
 | Site | fixed: https://fluxgate.tech; `FLUXGATE_SITE_ORIGIN` is not in the code | `FLUXGATE_SITE_ORIGIN` works, https or this computer (http loopback) only |
 | `fluxgate://` links | registered at start, as before | never registered |
-| Data directory | `%APPDATA%\FluxgateAgent`, as before | must be given in `FLUXGATE_STUDIO_USER_DATA`; does not start without, nor inside, around or through a link to an installed Fluxgate or its data. Full paths on a drive only |
+| Data directory | `%APPDATA%\FluxgateAgent`, as before | must be given in `FLUXGATE_STUDIO_USER_DATA`; does not start without, nor inside, around or through a link to an installed Fluxgate or its data. Full paths on a drive only. The same for a data directory named in the profile's `storage-config.json` or chosen in the settings |
 | Crash dumps | as before | in the data directory, never uploaded |
 | Installer | `Fluxgate-Setup-<version>-x64.exe` | `Fluxgate-Setup-<version>-qa-<commit>-x64.exe` |
 

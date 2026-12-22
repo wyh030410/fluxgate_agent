@@ -1,5 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { allowedDataDir } from "../qa-build";
 import { CanonicalPathError, canonicalizeLocalPath, tryCanonicalizeLocalPath } from "./canonical-path";
 
 import * as import_node_child_process4 from "node:child_process";
@@ -33,6 +34,7 @@ var TEXT = {
       contains_current: "\u662F\u5F53\u524D\u6570\u636E\u76EE\u5F55\u7684\u4E0A\u7EA7\u76EE\u5F55",
       inside_user_data: "\u5728\u5E94\u7528\u914D\u7F6E\u76EE\u5F55\u91CC\u9762",
       inside_install_dir: "\u5728\u7A0B\u5E8F\u5B89\u88C5\u76EE\u5F55\u91CC\u9762\uFF08\u5378\u8F7D\u65F6\u4F1A\u88AB\u5220\u9664\uFF09",
+      other_install: "\u6D4B\u8BD5\u7248\u4E0D\u80FD\u4F7F\u7528\u5DF2\u5B89\u88C5\u7684 Fluxgate \u7684\u76EE\u5F55\u6216\u6570\u636E",
       not_directory: "\u4E0D\u662F\u6587\u4EF6\u5939",
       not_empty: "\u6587\u4EF6\u5939\u5FC5\u987B\u4E3A\u7A7A",
       not_writable: "\u6CA1\u6709\u5199\u5165\u6743\u9650",
@@ -59,6 +61,7 @@ var TEXT = {
       contains_current: "it contains the current data folder",
       inside_user_data: "it is inside the app settings folder",
       inside_install_dir: "it is inside the program folder (an uninstall would delete it)",
+      other_install: "a test build cannot use the folder or data of an installed Fluxgate",
       not_directory: "it is not a folder",
       not_empty: "the folder must be empty",
       not_writable: "it is not writable",
@@ -146,6 +149,7 @@ async function checkTarget(i) {
   const checked = realTargetProblem(i);
   if ("problem" in checked) throw bad(checked.problem);
   const target = checked.target;
+  if (!allowedDataDir(target)) throw bad("other_install");
   const st = await import_promises6.default.stat(target).catch(() => null);
   if (!st) await import_promises6.default.mkdir(target, { recursive: true }).catch(() => {
     throw bad("not_writable");
@@ -546,6 +550,7 @@ async function adoptDataDir(deps, dir) {
   if (!marker || marker.retired || !import_node_fs8.default.existsSync(import_node_path12.default.join(target, SQLITE_FILE))) throw new DataDirError("not_a_data_dir", target, locale);
   const checked = realTargetProblem({ target, currentDir: deps.getDataDir(), userDataDir: deps.userDataDir, installDir: deps.installDir });
   if ("problem" in checked && checked.problem !== "inside_user_data") throw new DataDirError("target_invalid", TEXT[locale].problems[checked.problem], locale);
+  if (!allowedDataDir(target)) throw new DataDirError("target_invalid", TEXT[locale].problems.other_install, locale);
   const oldDir = import_node_path12.default.resolve(deps.getDataDir());
   const wasAlive = deps.isBackendAlive();
   const raw = deps.readConfigRaw();
