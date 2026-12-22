@@ -4,6 +4,7 @@ import { anthropicBaseUrl, getDefaultMaxTokens } from "../agents/index";
 import { db } from "../db/index";
 import { schema_exports } from "../db/schema";
 import { getStudioClientHeaders } from "../integration/client-identity";
+import { withoutKeys } from "../integration/personal-key";
 import { noteGatewayError } from "../integration/fluxgate";
 import { StudioServiceError, parseGatewayError } from "../integration/gateway-errors";
 import { applyConversationCacheBreakpoints, applyPlatformSession, platformSessionId } from "../integration/platform-session";
@@ -196,7 +197,7 @@ async function streamOpenAICompat(apiKey, baseUrl, endpoint, model, temperature,
   });
   if (!resp.ok) {
     let errText = await resp.text().catch(() => "");
-    throw new Error(`Provider error ${resp.status}: ${errText.slice(0, 300)}`);
+    throw new Error(`Provider error ${resp.status}: ${withoutKeys(errText).slice(0, 300)}`);
   }
   if (!resp.body) throw new Error("No response body");
   let reader = resp.body.getReader(), decoder2 = new TextDecoder(), buf = "", usage = null;
@@ -264,7 +265,7 @@ async function streamAnthropic(apiKey, endpoint, model, temperature, plan, confi
   });
   if (!resp.ok) {
     let errText = await resp.text().catch(() => "");
-    throw new Error(`Anthropic error ${resp.status}: ${errText.slice(0, 300)}`);
+    throw new Error(`Anthropic error ${resp.status}: ${withoutKeys(errText).slice(0, 300)}`);
   }
   if (!resp.body) throw new Error("No response body");
   let reader = resp.body.getReader(), decoder2 = new TextDecoder(), buf = "", usage = null, currentEvent = "";
@@ -332,7 +333,7 @@ async function streamGemini(apiKey, endpoint, model, temperature, plan, configKe
   });
   if (!resp.ok) {
     let errText = await resp.text().catch(() => "");
-    throw new Error(`Gemini error ${resp.status}: ${errText.slice(0, 300)}`);
+    throw new Error(`Gemini error ${resp.status}: ${withoutKeys(errText).slice(0, 300)}`);
   }
   if (!resp.body) throw new Error("No response body");
   let reader = resp.body.getReader(), decoder2 = new TextDecoder(), buf = "", usage = null;

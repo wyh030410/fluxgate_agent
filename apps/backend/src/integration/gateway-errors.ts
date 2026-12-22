@@ -2,6 +2,7 @@
 //   entry errors    {"code":"<CODE>","message":"…"}                     key, account, group and balance checks;
 //   relay errors    {"type":"error","error":{"type":"…","message":"…"}}  the model request itself.
 import { keyEntryError } from "./gateway-client";
+import { withoutKeys } from "./personal-key";
 
 export type GatewayErrorReason = "AUTH_REQUIRED" | "INSUFFICIENT_BALANCE" | "MODEL_UNAVAILABLE" | "RATE_LIMITED" | "ACCESS_DENIED" | "UPSTREAM_ERROR";
 
@@ -67,7 +68,8 @@ function parseGatewayError(status: number, rawBody: unknown, headers?: HeaderSou
   const type = typeof body?.error?.type === "string" ? body.error.type : undefined;
   const rawCode = code ?? type;
   const retryAfter = parseRetryAfterHeader(headers);
-  const text = String(body?.message || body?.error?.message || (typeof body?.error === "string" ? body.error : "") || (typeof rawBody === "string" ? rawBody : "")).trim();
+  // This text is shown and stored with the message or task: a gateway that repeats the key must not get it there.
+  const text = withoutKeys(String(body?.message || body?.error?.message || (typeof body?.error === "string" ? body.error : "") || (typeof rawBody === "string" ? rawBody : "")).trim());
 
   if (keyEntryError(status, body))
     return new StudioServiceError({ status: 401, reason: "AUTH_REQUIRED", message: "Fluxgate 账号的连接已失效，请重新连接。", rawCode });

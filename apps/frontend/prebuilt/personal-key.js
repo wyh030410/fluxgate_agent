@@ -2,9 +2,11 @@
  * Every "log in" entry of the app calls window.__fluxgateConnect(options). One screen says where to
  * sign in, where to copy the key and where to paste it; the backend checks the key with the gateway
  * before it keeps anything (POST /integration/connect). When this computer already knows other keys,
- * a second step asks whose key it is, so local sessions go to the right person (docs/LOGIN-FLOW.md).
+ * a second step asks whose key it is and a third one to confirm, so local sessions go to the right person
+ * (docs/LOGIN-FLOW.md). The checkbox asks again for a known key, to correct a wrong answer.
  *
- * options: { locale, site, reconnect, openUrl(url) -> {ok}, post(path, body) }. Resolves true once connected.
+ * options: { locale, site, status, openUrl(url) -> {ok}, post(path, body) }; status is GET /integration/status
+ * (reconnect_reason, key_storage, local_accounts). Resolves true once connected.
  * The key lives only in the input field and the one request: it is never logged, stored or shown back.
  * It is a native modal <dialog>: the browser keeps focus inside and makes the page below inert. */
 (function () {
@@ -12,7 +14,11 @@
   var TEXT = {
     zh: {
       title: "用 API 密钥连接 Fluxgate",
-      reconnect: "上次使用的 API 密钥已失效（被删除、停用或过期），请粘贴一把有效的密钥。本机的会话都还在。",
+      reconnect: {
+        refused: "上次使用的 API 密钥已失效（被删除、停用或过期），请粘贴一把有效的密钥。本机的会话都还在。",
+        not_saved: "上次的 API 密钥没有保存在这台电脑上，请重新粘贴。本机的会话都还在。",
+        unreadable: "这台电脑上保存的 API 密钥读不出来，请重新粘贴。本机的会话都还在。"
+      },
       step1: "在浏览器打开 API 密钥页并登录；没有账号就先注册。",
       open: "打开 API 密钥页",
       sidebar: "如果登录或注册后没有停在 API 密钥页，就在侧栏点「API 密钥」。",
@@ -21,16 +27,27 @@
       step3: "把密钥粘贴到这里，然后点「连接」。",
       label: "API 密钥",
       placeholder: "粘贴以 sk- 开头的密钥",
-      storage: "密钥加密保存在这台电脑上。退出登录只清除本机的密钥，不会删除网页上的密钥。",
+      storage: {
+        disk: "密钥加密保存在这台电脑上。退出登录只清除本机的密钥，不会删除网页上的密钥。",
+        session: "这台电脑的系统不能安全保存密钥，所以密钥只在本次运行中使用，不写入磁盘。下次启动 Fluxgate Agent 时需要重新粘贴。本机的会话不受影响。"
+      },
+      choose: "重新选择这把密钥的使用者",
       connect: "连接",
       checking: "正在验证…",
       cancel: "取消",
       whose: "这把密钥是谁的？",
       whoseHelp: "这台电脑用其他密钥连接过。如果是同一个人换了密钥，请选原来的那一项，接着用原来的本机会话；如果是另一个人，请选「新的使用者」，不会看到已有的会话。",
       known: "尾号 {hint} 的密钥的使用者（上次使用 {date}）",
+      knownNoKey: "之前的一位使用者（上次使用 {date}）",
+      hasKey: "，这把密钥现在属于这一项",
       fresh: "新的使用者",
       proceed: "继续",
       back: "返回",
+      confirmTitle: "确认使用者",
+      confirmKnown: "你选的是：{who}。连接后会显示这位使用者在这台电脑上的会话，请确认是同一个人。",
+      confirmFresh: "你选的是：新的使用者。连接后从空白开始，这台电脑上已有的会话不会显示，也不会删除。",
+      confirmNote: "选错了可以改：退出登录，再用同一把密钥连接，并勾选「重新选择这把密钥的使用者」。",
+      confirm: "确认并连接",
       errors: {
         EMPTY: "请先粘贴密钥。",
         CHOICE: "请先选择一项。",
@@ -44,7 +61,11 @@
     },
     en: {
       title: "Connect to Fluxgate with an API key",
-      reconnect: "The API key used before no longer works (deleted, disabled or expired). Paste a working key. The sessions on this computer are still here.",
+      reconnect: {
+        refused: "The API key used before no longer works (deleted, disabled or expired). Paste a working key. The sessions on this computer are still here.",
+        not_saved: "The API key used before was not saved on this computer. Paste it again. The sessions on this computer are still here.",
+        unreadable: "The API key saved on this computer cannot be read. Paste it again. The sessions on this computer are still here."
+      },
       step1: "Open the API Keys page in your browser and sign in. Register first if you have no account.",
       open: "Open the API Keys page",
       sidebar: "If you do not land on the API Keys page after signing in or registering, click “API Keys” in the sidebar.",
@@ -53,16 +74,27 @@
       step3: "Paste the key here, then click “Connect”.",
       label: "API key",
       placeholder: "Paste the key that starts with sk-",
-      storage: "The key is stored encrypted on this computer. Signing out only removes it from this computer; the key on the website is not deleted.",
+      storage: {
+        disk: "The key is stored encrypted on this computer. Signing out only removes it from this computer; the key on the website is not deleted.",
+        session: "This computer cannot store the key safely, so it is used for this run only and not written to disk. Paste it again the next time you start Fluxgate Agent. The sessions on this computer are not affected."
+      },
+      choose: "Choose again whose key this is",
       connect: "Connect",
       checking: "Checking…",
       cancel: "Cancel",
       whose: "Whose key is this?",
       whoseHelp: "Other keys were used on this computer. If the same person changed keys, pick the earlier entry to go on with those local sessions. If this is another person, pick “A new user”: the existing sessions stay hidden.",
       known: "The user of the key ending in {hint} (last used {date})",
+      knownNoKey: "An earlier user (last used {date})",
+      hasKey: ", this key now belongs to this entry",
       fresh: "A new user",
       proceed: "Continue",
       back: "Back",
+      confirmTitle: "Confirm the user",
+      confirmKnown: "You picked: {who}. After connecting, the sessions of this user on this computer are shown. Make sure it is the same person.",
+      confirmFresh: "You picked: a new user. You start empty; the sessions already on this computer are not shown and not deleted.",
+      confirmNote: "A wrong choice can be changed: sign out, connect with the same key again and tick “Choose again whose key this is”.",
+      confirm: "Confirm and connect",
       errors: {
         EMPTY: "Paste the key first.",
         CHOICE: "Pick one first.",
@@ -107,15 +139,16 @@
     (children || []).forEach(function (c) { node.appendChild(c); });
     return node;
   }
-  function day(iso, locale) {
+  function when(iso, locale) {
     var at = new Date(iso);
-    return isNaN(at.getTime()) ? "—" : at.toLocaleDateString(locale === "en" ? "en-US" : "zh-CN");
+    return isNaN(at.getTime()) ? "—" : at.toLocaleString(locale === "en" ? "en-US" : "zh-CN", { dateStyle: "medium", timeStyle: "short" });
   }
 
   function connect(options) {
     if (current) { current.input.focus(); return current.done; }
     var locale = options.locale === "en" ? "en" : "zh";
     var t = TEXT[locale];
+    var status = options.status || {};
     var keysUrl = options.site + "/keys";
     if (!document.getElementById("fluxgate-key-style")) document.head.appendChild(el("style", { id: "fluxgate-key-style", text: CSS }));
 
@@ -140,17 +173,21 @@
           el("p", { text: t.step3 }),
           el("label", { class: "fx-key-label", for: "fx-key-input", text: t.label }),
           input,
-          el("p", { class: "fx-key-muted", text: t.storage })
+          el("p", { class: "fx-key-muted", text: status.key_storage === "session" ? t.storage.session : t.storage.disk, "data-testid": "personal-key-storage" })
         ])
       ])
     ]);
-    if (options.reconnect) guide.insertBefore(el("p", { class: "fx-key-notice", text: t.reconnect, "data-testid": "personal-key-reconnect" }), guide.firstChild);
+    var again = el("input", { type: "checkbox", "data-testid": "personal-key-choose-again" });
+    if (status.local_accounts > 0) guide.appendChild(el("label", { class: "fx-key-choice" }, [again, el("span", { text: t.choose })]));
+    var reason = t.reconnect[status.reconnect_reason];
+    if (reason) guide.insertBefore(el("p", { class: "fx-key-notice", text: reason, "data-testid": "personal-key-reconnect" }), guide.firstChild);
     var choices = el("div", { hidden: "", role: "radiogroup", "aria-labelledby": "fx-key-title", "data-testid": "personal-key-accounts" });
+    var confirm = el("div", { hidden: "", "data-testid": "personal-key-confirm" });
     var title = el("h2", { id: "fx-key-title", text: t.title });
     var error = el("p", { class: "fx-key-error", id: "fx-key-error", role: "alert", "data-testid": "personal-key-error" });
-    var cancel = el("button", { type: "button", text: t.cancel, "data-testid": "personal-key-cancel", onclick: function () { if (choices.hidden) close(false); else showGuide(); } });
+    var cancel = el("button", { type: "button", text: t.cancel, "data-testid": "personal-key-cancel", onclick: function () { if (!confirm.hidden) show(choices); else if (!choices.hidden) show(guide); else close(false); } });
     var submit = el("button", { type: "submit", class: "fx-key-primary", text: t.connect, "data-testid": "personal-key-submit" });
-    var form = el("form", { novalidate: "" }, [title, guide, choices, error, el("div", { class: "fx-key-actions" }, [cancel, submit])]);
+    var form = el("form", { novalidate: "" }, [title, guide, choices, confirm, error, el("div", { class: "fx-key-actions" }, [cancel, submit])]);
     var dialog = el("dialog", { class: "fx-key", "aria-labelledby": "fx-key-title", "data-testid": "personal-key-dialog" }, [form]);
 
     KEEP_INSIDE.forEach(function (type) { dialog.addEventListener(type, function (e) { e.stopPropagation(); }); });
@@ -165,29 +202,31 @@
       if (restore && document.contains(restore) && restore.focus) restore.focus();
       finish(connected);
     }
-    function showGuide() {
-      choices.hidden = true;
-      guide.hidden = false;
-      title.textContent = t.title;
-      cancel.textContent = t.cancel;
-      submit.textContent = t.connect;
+    /** One of the three steps: guide, choices, confirm. */
+    function show(step) {
+      guide.hidden = step !== guide;
+      choices.hidden = step !== choices;
+      confirm.hidden = step !== confirm;
+      title.textContent = step === guide ? t.title : step === choices ? t.whose : t.confirmTitle;
+      cancel.textContent = step === guide ? t.cancel : t.back;
+      submit.textContent = step === guide ? t.connect : step === choices ? t.proceed : t.confirm;
       error.textContent = "";
-      input.focus();
+      (step === guide ? input : step === choices ? choices.querySelector("input:checked") || choices.querySelector("input") : submit).focus();
+    }
+    function showConfirm(picked) {
+      var who = picked.parentNode.querySelector("span").textContent;
+      confirm.replaceChildren(el("p", { text: picked.value === "new" ? t.confirmFresh : t.confirmKnown.replace("{who}", who) }), el("p", { class: "fx-key-muted", text: t.confirmNote }));
+      show(confirm);
     }
     function showChoices(accounts) {
       var row = function (value, label) {
         return el("label", { class: "fx-key-choice" }, [el("input", { type: "radio", name: "fx-key-account", value: value, "data-testid": "personal-key-account" }), el("span", { text: label })]);
       };
       choices.replaceChildren.apply(choices, [el("p", { text: t.whoseHelp })].concat(
-        accounts.map(function (a) { return row(a.owner, t.known.replace("{hint}", a.hint).replace("{date}", day(a.last_used_at, locale))); }),
+        accounts.map(function (a) { return row(a.owner, (a.hint ? t.known.replace("{hint}", a.hint) : t.knownNoKey).replace("{date}", when(a.last_used_at, locale)) + (a.has_key ? t.hasKey : "")); }),
         [row("new", t.fresh)]
       ));
-      guide.hidden = true;
-      choices.hidden = false;
-      title.textContent = t.whose;
-      cancel.textContent = t.back;
-      submit.textContent = t.proceed;
-      choices.querySelector("input").focus();
+      show(choices);
     }
     function openKeysPage() {
       openFailed.textContent = "";
@@ -197,21 +236,21 @@
     function send() {
       if (busy) return;
       var key = input.value.trim();
-      var picked = choices.hidden ? null : choices.querySelector("input:checked");
+      var picked = guide.hidden ? choices.querySelector("input:checked") : null;
       if (!key) { error.textContent = t.errors.EMPTY; input.focus(); return; }
-      if (!choices.hidden && !picked) { error.textContent = t.errors.CHOICE; return; }
+      if (!choices.hidden) { if (picked) showConfirm(picked); else error.textContent = t.errors.CHOICE; return; }
       busy = true;
       error.textContent = "";
       cancel.disabled = submit.disabled = input.disabled = true;
       var label = submit.textContent;
       submit.textContent = t.checking;
-      options.post("/integration/connect", picked ? { key: key, account: picked.value } : { key: key }).catch(function () { return { ok: false, code: "FAILED" }; }).then(function (r) {
+      options.post("/integration/connect", picked ? { key: key, account: picked.value } : { key: key, choose: again.checked }).catch(function () { return { ok: false, code: "FAILED" }; }).then(function (r) {
         busy = false;
         cancel.disabled = submit.disabled = input.disabled = false;
         submit.textContent = label;
         if (r && r.ok) { close(true); return; }
         if (r && r.code === "CHOOSE_ACCOUNT") { showChoices(r.accounts); return; }
-        if (!choices.hidden) showGuide();
+        show(guide);
         error.textContent = t.errors[r && r.code] || t.errors.FAILED;
         input.focus();
       });

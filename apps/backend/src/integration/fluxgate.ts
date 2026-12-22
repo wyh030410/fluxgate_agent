@@ -6,7 +6,7 @@ import { FLUXGATE_SITE_ORIGIN } from "../workbench/contracts/site-urls";
 import { gatewayGet, isKeyDead, type GatewayResponse } from "./gateway-client";
 import type { StudioServiceError } from "./gateway-errors";
 import { runAccountReadyHooks } from "./login-hooks";
-import { currentKey, currentOwner, deleteSetting, forgetRefusedKey, isApiKey, localAccounts, ownerOfKey, readSetting, removeRetiredCredentials, signOutLocally, storeKey, writeSetting } from "./personal-key";
+import { currentKey, currentOwner, deleteSetting, forgetRefusedKey, isApiKey, keyStorage, localAccounts, ownerOfKey, readSetting, reconnectReason, removeRetiredCredentials, signOutLocally, storeKey, writeSetting } from "./personal-key";
 import { disablePlatformRows, parseModels, syncPlatformRows, type PlatformModel } from "./platform-models";
 import { isUsageAnswer, usageLimits, usageModels, usageOverview, usagePath, usageSummary, usageTrend, type UsageRange } from "./usage";
 
@@ -139,16 +139,17 @@ export type ConnectResult =
   | { ok: true }
   | { ok: false; code: "FORMAT" | "INVALID_KEY" | "UNREACHABLE" | "UNCONFIRMED" | "SUPERSEDED" }
   /** The key works, but whose local data to use is the user's choice (personal-key.ts). Nothing was stored. */
-  | { ok: false; code: "CHOOSE_ACCOUNT"; accounts: { owner: string; hint: string; last_used_at: string }[] };
+  | { ok: false; code: "CHOOSE_ACCOUNT"; accounts: { owner: string; hint: string | null; last_used_at: string; has_key: boolean }[] };
 
 /** `account` in connectWithKey: start with empty local data. */
 const NEW_ACCOUNT = "new";
 
 /**
  * Connect with the key the user pasted. The gateway checks it first; a key that fails is not stored, and
- * no answer or log line repeats it.
+ * no answer or log line repeats it. `account` is the user's answer to CHOOSE_ACCOUNT and always counts, also
+ * for a key that belongs to another account here; `choose` asks that question again for a known key.
  */
-async function connectWithKey(raw: unknown, account?: string): Promise<ConnectResult> {
+async function connectWithKey(raw: unknown, { account, choose = false }: { account?: string; choose?: boolean } = {}): Promise<ConnectResult> {
   const key = typeof raw === "string" ? raw.trim() : "";
   if (!isApiKey(key)) return { ok: false, code: "FORMAT" };
   const before = epoch;
@@ -167,16 +168,16 @@ async function connectWithKey(raw: unknown, account?: string): Promise<ConnectRe
   const superseded: ConnectResult = { ok: false, code: "SUPERSEDED" };
   if (before !== epoch) return superseded;
 
-  let owner = ownerOfKey(key);
-  if (!owner && localAccounts().length > 0) {
-    owner = localAccounts().find((a) => a.owner === account)?.owner ?? null;
-    if (!owner && account !== NEW_ACCOUNT)
-      return {
-        ok: false,
-        code: "CHOOSE_ACCOUNT",
-        accounts: localAccounts().map((a) => ({ owner: a.owner, hint: a.hint, last_used_at: a.lastUsedAt })).sort((a, b) => b.last_used_at.localeCompare(a.last_used_at))
-      };
-  }
+  const accounts = localAccounts();
+  const known = ownerOfKey(key);
+  const chosen = accounts.find((a) => a.owner === account)?.owner ?? null;
+  if (accounts.length > 0 && !chosen && account !== NEW_ACCOUNT && (!known || choose || account !== undefined))
+    return {
+      ok: false,
+      code: "CHOOSE_ACCOUNT",
+      accounts: accounts.map((a) => ({ owner: a.owner, hint: a.keys.at(-1)?.hint ?? null, last_used_at: a.lastUsedAt, has_key: a.owner === known })).sort((a, b) => b.last_used_at.localeCompare(a.last_used_at))
+    };
+  let owner = account === NEW_ACCOUNT ? null : chosen ?? known;
   const mine = startEpoch();
   owner = storeKey(key, owner);
   await refreshModels();
@@ -215,8 +216,13 @@ function getFluxgateStatus() {
   return {
     logged_in: key !== null,
     account: key !== null ? { id: owner, username: `API 密钥 …${key.slice(-4)}`, email_masked: null, avatar_url: null } : null,
-    /** The stored key was refused (the user did not sign out): ask to connect again. */
-    reconnect: owner !== null && key === null
+    /** Not signed out, but without a usable key: ask to connect again. The reason tells the user why. */
+    reconnect: owner !== null && key === null,
+    reconnect_reason: reconnectReason(),
+    /** "session": the key cannot be kept safely here and has to be pasted again after a restart. */
+    key_storage: keyStorage(),
+    /** Accounts with local data on this computer. */
+    local_accounts: localAccounts().length
   };
 }
 

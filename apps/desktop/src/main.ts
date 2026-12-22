@@ -2,6 +2,7 @@
 // @ts-nocheck
 import { buildMenuTemplate, resolveShortcut } from "./app-menu";
 import { BUILD_KIND, FLUXGATE_SITE_HOST, FLUXGATE_SITE_ORIGIN } from "./fluxgate-site";
+import { loadSecretKey } from "./secret-key";
 import { resolveRuntimeResources } from "./runtime-resources";
 import { createStartupLog, redactStartupLog, waitForBackend } from "./startup";
 import { markQuitting, registerUpdater } from "./updater";
@@ -53,7 +54,7 @@ import { resolveWindowsKnownFolder } from "../../backend/src/workbench/known-fol
 /* ---- */
 var studioApiToken = crypto11.randomBytes(32).toString("hex");
 var workbenchFolderIssuer = createFolderHandleIssuer();
-var studioSecretKey = "";
+var studioSecretKey = null;
 var DESKTOP_ROOT = path24.resolve(__dirname, "..");
 // Monorepo layout (dev): <repo>/apps/desktop/dist/main.js, <repo>/apps/backend/build/backend.mjs,
 // <repo>/apps/frontend/prebuilt, <repo>/apps/remote-host, <repo>/resources/*.
@@ -400,7 +401,7 @@ function startBackend() {
     // 本次启动随机口令（§12.1）；后端校验 X-Studio-Token 请求头
     FLUXGATE_STUDIO_API_TOKEN: studioApiToken,
     // 应用加密密钥（§19.1）；用于后端加密 Fluxgate Agent 会话 token
-    FLUXGATE_STUDIO_SECRET_KEY: studioSecretKey,
+    ...(studioSecretKey ? { FLUXGATE_STUDIO_SECRET_KEY: studioSecretKey } : {}),
     // 应用版本（供后端日志/兼容检查）
     FLUXGATE_STUDIO_VERSION: import_electron2.app.getVersion(),
     // 工作台选目录授权的公钥（总是覆盖继承来的值；只有主进程能签发句柄）
@@ -631,48 +632,9 @@ async function loadStartingPage(win) {
 }
 var currentWorkspaceDir = "";
 var currentFrontendDist = "";
-function initSecretKey() {
-  const secretFile = path24.join(import_electron2.app.getPath("userData"), "secret.bin");
-  const plaintextFallbackFile = path24.join(import_electron2.app.getPath("userData"), "secret-fallback.txt");
-  if (import_electron2.safeStorage.isEncryptionAvailable()) {
-    if (fs18.existsSync(secretFile)) {
-      try {
-        const encrypted = fs18.readFileSync(secretFile);
-        return import_electron2.safeStorage.decryptString(encrypted);
-      } catch (err) {
-        startupLog.write(`secret key: decrypt failed, regenerating: ${err.message}`);
-      }
-    }
-    const key2 = crypto11.randomBytes(32).toString("hex");
-    try {
-      const encrypted = import_electron2.safeStorage.encryptString(key2);
-      fs18.writeFileSync(secretFile, encrypted);
-      startupLog.write("secret key: generated and encrypted with safeStorage");
-    } catch (err) {
-      startupLog.write(`secret key: safeStorage encrypt failed, using in-memory key: ${err.message}`);
-    }
-    return key2;
-  }
-  startupLog.write("secret key: safeStorage unavailable, falling back to plaintext file");
-  if (fs18.existsSync(plaintextFallbackFile)) {
-    try {
-      const key2 = fs18.readFileSync(plaintextFallbackFile, "utf8").trim();
-      if (key2.length === 64) return key2;
-    } catch {
-    }
-  }
-  const key = crypto11.randomBytes(32).toString("hex");
-  try {
-    fs18.writeFileSync(plaintextFallbackFile, key, "utf8");
-    startupLog.write("secret key: wrote plaintext fallback key (safeStorage unavailable)");
-  } catch (err) {
-    startupLog.write(`secret key: failed to write fallback: ${err.message}`);
-  }
-  return key;
-}
 async function bootstrap() {
   try {
-    studioSecretKey = initSecretKey();
+    studioSecretKey = loadSecretKey({ dir: import_electron2.app.getPath("userData"), safeStorage: import_electron2.safeStorage, log: (line) => startupLog.write(line) });
     disableSpellcheckDownloads(import_electron2.session?.defaultSession);
     try {
       installAppCsp(import_electron2.session.defaultSession, {
@@ -2055,4 +2017,4 @@ import_electron2.app.on("window-all-closed", () => {
   writeStorageConfig
 });
 
-export { BACKEND_BUNDLE, DESKTOP_ROOT, LOCAL_DATA_PATHS, REPO_ROOT, SESSION_UUID, STORAGE_CONFIG_FILE, WINDOW_STATE_FILE, WORKBENCH_NOTIFY_STORE, WORKBENCH_READ_PATH, WORKBENCH_RUNTIME_ENV_KEYS, _winStateTimer, activeDownloads, assertWritable, attachWindowShortcuts, backend, backendBundle, backendPort, backendReady, backendRestarting, backendStartupTail, bootstrap, bounded, clearDataPlan, clearDataRun, clearDataStopAll, clearKnownFolders, clearRunning, closeMainWindow, closeWorkbenchWindows, createWindow, currentDataDir, currentFrontendDist, currentWorkbenchAccount, currentWorkspaceDir, debugLaunchRefused, deepLinkInbox, deepLinks, desktopPrefs, desktopPreviews, disposeClearData, disposeComputerUse, disposeExtension, disposeOpenIn, disposePreviewPicker, disposeRevealLogs, disposeVoicePermissions, disposeWindowBridges, disposeWorkbenchHost, disposeWorkbenchPreview, exitCoordinator, failStartup, fatalReported, flushPromise, flushWindowState, flushWorkbenchBrowser, flushWorkbenchCursors, getFreePort, hostOwnedPorts, initSecretKey, isRunning, lastPrefsSync, launchApplication, launchRecovery, launchWatchdog, loadStartingPage, loadStorageConfig, localDataRequest, machinePolicyFile, mainWindow2, normCase, noteWorkbenchAccount, openInSessionOf, parseHostOwnedPorts, pendingClear, pickedDataDirs, pickedExportDirs, previewHost, previewRootAuthorized, quitForUpdate2, quitPending, quitSequence, quitWait, quitting, readDesktopPrefs, receiveDeepLinkArgv, refreshHostOwnedPorts, refreshWorkbenchAccount, registerWorkbenchPreview, repairWorktreesAfterMove, requestQuit, resolveResourceDir, retryLaunch, revealForQuestion, runQuitSequence, runningOf, runtimeResourcesDir, samePath2, scheduleWindowStatePersist, sessionEnding, setQuitPending, setupMenu, showMainWindow, showRecovery, startBackend, startFlush, startQuitSequence, startWorkbenchHostEvents, startWorkbenchKeepAwake, startupLog, stopBackend, storageConfigPath, studioApiToken, studioSecretKey, syncDesktopPrefs, syncWorkspaceTemplate2, toolsState, trayController, trayIconPath, uiLocale, unloadGuard, userDataDir, waitHealthy, watchUserReturn, windowStatePath, workbenchAccount, workbenchAccountCheckedAt, workbenchAccountId, workbenchAccountRefresh, workbenchBackendGet, workbenchBrowser, workbenchContentCursors, workbenchFolderIssuer, workbenchHostEvents, workbenchKeepAwake, workbenchNotify, workbenchNotifyStore, workbenchPreloadArguments, workbenchPreviewPane, workbenchPreviewStore, workbenchRuntime, workbenchRuntimeEnv, workbenchSender, workbenchSessionOf, workbenchWindows, writeStorageConfig };
+export { BACKEND_BUNDLE, DESKTOP_ROOT, LOCAL_DATA_PATHS, REPO_ROOT, SESSION_UUID, STORAGE_CONFIG_FILE, WINDOW_STATE_FILE, WORKBENCH_NOTIFY_STORE, WORKBENCH_READ_PATH, WORKBENCH_RUNTIME_ENV_KEYS, _winStateTimer, activeDownloads, assertWritable, attachWindowShortcuts, backend, backendBundle, backendPort, backendReady, backendRestarting, backendStartupTail, bootstrap, bounded, clearDataPlan, clearDataRun, clearDataStopAll, clearKnownFolders, clearRunning, closeMainWindow, closeWorkbenchWindows, createWindow, currentDataDir, currentFrontendDist, currentWorkbenchAccount, currentWorkspaceDir, debugLaunchRefused, deepLinkInbox, deepLinks, desktopPrefs, desktopPreviews, disposeClearData, disposeComputerUse, disposeExtension, disposeOpenIn, disposePreviewPicker, disposeRevealLogs, disposeVoicePermissions, disposeWindowBridges, disposeWorkbenchHost, disposeWorkbenchPreview, exitCoordinator, failStartup, fatalReported, flushPromise, flushWindowState, flushWorkbenchBrowser, flushWorkbenchCursors, getFreePort, hostOwnedPorts, isRunning, lastPrefsSync, launchApplication, launchRecovery, launchWatchdog, loadStartingPage, loadStorageConfig, localDataRequest, machinePolicyFile, mainWindow2, normCase, noteWorkbenchAccount, openInSessionOf, parseHostOwnedPorts, pendingClear, pickedDataDirs, pickedExportDirs, previewHost, previewRootAuthorized, quitForUpdate2, quitPending, quitSequence, quitWait, quitting, readDesktopPrefs, receiveDeepLinkArgv, refreshHostOwnedPorts, refreshWorkbenchAccount, registerWorkbenchPreview, repairWorktreesAfterMove, requestQuit, resolveResourceDir, retryLaunch, revealForQuestion, runQuitSequence, runningOf, runtimeResourcesDir, samePath2, scheduleWindowStatePersist, sessionEnding, setQuitPending, setupMenu, showMainWindow, showRecovery, startBackend, startFlush, startQuitSequence, startWorkbenchHostEvents, startWorkbenchKeepAwake, startupLog, stopBackend, storageConfigPath, studioApiToken, studioSecretKey, syncDesktopPrefs, syncWorkspaceTemplate2, toolsState, trayController, trayIconPath, uiLocale, unloadGuard, userDataDir, waitHealthy, watchUserReturn, windowStatePath, workbenchAccount, workbenchAccountCheckedAt, workbenchAccountId, workbenchAccountRefresh, workbenchBackendGet, workbenchBrowser, workbenchContentCursors, workbenchFolderIssuer, workbenchHostEvents, workbenchKeepAwake, workbenchNotify, workbenchNotifyStore, workbenchPreloadArguments, workbenchPreviewPane, workbenchPreviewStore, workbenchRuntime, workbenchRuntimeEnv, workbenchSender, workbenchSessionOf, workbenchWindows, writeStorageConfig };

@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { MOCK_KEYS, startMockGateway } from "../../../tools/mock-gateway/server.mjs";
+import { containsKey, searchKey } from "../../../tools/smoke/find-key.mjs";
 import { loadIntegration, waitFor } from "./helpers/integration.mjs";
 
 async function setup(t, options) {
@@ -55,7 +56,7 @@ test("a key that does not check out is not stored, and the answer does not repea
   assert.equal(m.getFluxgateStatus().logged_in, false);
   assert.deepEqual(m.localAccounts(), []);
   assert.deepEqual(platformRows(m), []);
-  assert.equal((await readFile(sqlite, "latin1")).includes("fluxgate:accounts"), false, "nothing was written");
+  assert.equal((await readFile(sqlite, "latin1")).includes("fluxgate:owners"), false, "nothing was written");
 });
 
 test("the key survives a restart encrypted; without network the user is still signed in", async (t) => {
@@ -94,15 +95,15 @@ test("an unknown key while accounts exist: the user says whose it is, nothing is
 
   const asked = await m.connectWithKey(MOCK_KEYS.A2);
   assert.equal(asked.code, "CHOOSE_ACCOUNT");
-  assert.deepEqual(asked.accounts.map((x) => [x.owner, x.hint]), [[a, MOCK_KEYS.A.slice(-4)]]);
+  assert.deepEqual(asked.accounts.map((x) => [x.owner, x.hint, x.has_key]), [[a, MOCK_KEYS.A.slice(-4), false]]);
   assert.equal(m.currentKey(), MOCK_KEYS.A, "asking changes nothing");
-  assert.equal((await m.connectWithKey(MOCK_KEYS.A2, "f".repeat(32))).code, "CHOOSE_ACCOUNT", "an owner that does not exist is not an answer");
+  assert.equal((await m.connectWithKey(MOCK_KEYS.A2, { account: "f".repeat(32) })).code, "CHOOSE_ACCOUNT", "an owner that does not exist is not an answer");
 
-  assert.deepEqual(await m.connectWithKey(MOCK_KEYS.A2, a), { ok: true });
+  assert.deepEqual(await m.connectWithKey(MOCK_KEYS.A2, { account: a }), { ok: true });
   assert.equal(m.currentOwner(), a, "same person, new key: the local sessions stay");
   assert.deepEqual(m.supersededOwners(), []);
 
-  assert.deepEqual(await m.connectWithKey(MOCK_KEYS.B, m.NEW_ACCOUNT), { ok: true });
+  assert.deepEqual(await m.connectWithKey(MOCK_KEYS.B, { account: m.NEW_ACCOUNT }), { ok: true });
   const b = m.currentOwner();
   assert.notEqual(b, a, "another person starts with an empty workbench");
   assert.deepEqual(m.supersededOwners(), [a]);
@@ -178,33 +179,113 @@ test("late answers do not bring back an ended state", async (t) => {
 
   // The refusal of an old key must not end the connection made with a new one.
   await m.connectWithKey(MOCK_KEYS.A);
-  await m.connectWithKey(MOCK_KEYS.A2, m.currentOwner());
+  await m.connectWithKey(MOCK_KEYS.A2, { account: m.currentOwner() });
   await m.reportKeyRefused(MOCK_KEYS.A, "INVALID_API_KEY");
   assert.equal(m.currentKey(), MOCK_KEYS.A2);
 });
 
-test("without an encryption key nothing is written: the key lasts until the app exits", async (t) => {
+test("a wrong answer can be corrected: the key goes to the account chosen last, also to a new one", async (t) => {
+  const { m } = await setup(t);
+  await m.connectWithKey(MOCK_KEYS.A);
+  const a = m.currentOwner();
+  await m.connectWithKey(MOCK_KEYS.B, { account: a }); // wrong: B is somebody else
+  await m.logout();
+  assert.deepEqual(await m.connectWithKey(MOCK_KEYS.B), { ok: true }, "a known key needs no question");
+  assert.equal(m.currentOwner(), a);
+  await m.logout();
+
+  const asked = await m.connectWithKey(MOCK_KEYS.B, { choose: true });
+  assert.equal(asked.code, "CHOOSE_ACCOUNT", "asked again on request");
+  assert.deepEqual(asked.accounts.map((x) => [x.owner, x.has_key]), [[a, true]]);
+  assert.deepEqual(await m.connectWithKey(MOCK_KEYS.B, { account: m.NEW_ACCOUNT }), { ok: true });
+  const b = m.currentOwner();
+  assert.notEqual(b, a, "a new user is a new user, although the key was known");
+  await m.logout();
+  await m.connectWithKey(MOCK_KEYS.B);
+  assert.equal(m.currentOwner(), b, "the correction stays");
+  await m.logout();
+  await m.connectWithKey(MOCK_KEYS.A);
+  assert.equal(m.currentOwner(), a, "the other key still belongs to its account");
+
+  // And back: the account that lost its only key stays in the list, its sessions with it.
+  await m.logout();
+  assert.deepEqual(await m.connectWithKey(MOCK_KEYS.B, { account: a }), { ok: true });
+  assert.equal(m.currentOwner(), a);
+  assert.deepEqual((await m.connectWithKey(MOCK_KEYS.A2)).accounts.map((x) => [x.owner, x.hint]).sort(), [[a, MOCK_KEYS.B.slice(-4)], [b, null]].sort());
+});
+
+test("without safe storage the key is not written; after a restart it is asked for again, for the same account", async (t) => {
   const gateway = await startMockGateway();
   t.after(() => gateway.close());
-  const { m, restart, sqlite } = await loadIntegration(t, gateway, { secret: null });
+  const { m, restart, dir, sqlite } = await loadIntegration(t, gateway, { secret: null });
+  assert.equal(m.getFluxgateStatus().key_storage, "session", "the dialog can say so before the key is pasted");
   assert.deepEqual(await m.connectWithKey(MOCK_KEYS.A), { ok: true });
+  assert.equal(m.getFluxgateStatus().logged_in, true);
+  const owner = m.currentOwner();
   m.db.$client.pragma("wal_checkpoint(TRUNCATE)");
-  assert.equal((await readFile(sqlite, "latin1")).includes(MOCK_KEYS.A), false);
-  assert.equal((await restart()).currentKey(), null);
+  assert.deepEqual((await searchKey(dir, MOCK_KEYS.A)).hits, []);
+  assert.equal((await readFile(sqlite, "latin1")).includes("fluxgate:key"), false, "not even encrypted");
+
+  const again = await restart();
+  await again.resumeAccount();
+  const status = again.getFluxgateStatus();
+  assert.deepEqual([status.logged_in, status.reconnect, status.reconnect_reason, again.currentOwner()], [false, true, "not_saved", owner]);
+  assert.deepEqual(await again.connectWithKey(MOCK_KEYS.A), { ok: true }, "no question: the account is known");
+  assert.equal(again.currentOwner(), owner);
+});
+
+test("a key that cannot be read once: the accounts stay, reconnecting keeps the same one", async (t) => {
+  const { m, restart, secret } = await setup(t);
+  await m.connectWithKey(MOCK_KEYS.B);
+  const b = m.currentOwner();
+  await m.connectWithKey(MOCK_KEYS.A, { account: m.NEW_ACCOUNT });
+  const a = m.currentOwner();
+
+  process.env.FLUXGATE_STUDIO_SECRET_KEY = "0".repeat(64); // the desktop shell had to make a new one
+  const lost = await restart();
+  await lost.resumeAccount();
+  assert.deepEqual([lost.getFluxgateStatus().reconnect_reason, lost.currentOwner(), lost.localAccounts().length], ["unreadable", a, 2]);
+
+  process.env.FLUXGATE_STUDIO_SECRET_KEY = secret;
+  assert.equal((await restart()).currentKey(), MOCK_KEYS.A, "readable another time: nothing was overwritten");
+
+  process.env.FLUXGATE_STUDIO_SECRET_KEY = "0".repeat(64);
+  const again = await restart();
+  assert.deepEqual(await again.connectWithKey(MOCK_KEYS.A), { ok: true }, "no question");
+  assert.equal(again.currentOwner(), a);
+  assert.deepEqual(await again.connectWithKey(MOCK_KEYS.B), { ok: true });
+  assert.equal(again.currentOwner(), b, "the other account is still known too");
+});
+
+test("a gateway that repeats the key in its error text does not get it stored or shown", async (t) => {
+  const { gateway, m } = await setup(t);
+  const custom = "myOwnKey_0123456789abcdef"; // sub2api allows keys without the sk- prefix
+  gateway.keys.set(custom, { user: "A", code: "" });
+  for (const key of [MOCK_KEYS.A, custom]) {
+    await m.connectWithKey(key, { account: m.NEW_ACCOUNT });
+    for (const body of [JSON.stringify({ error: { type: "api_error", message: `bad key ${key}!` } }), `<p>${key}</p>`, JSON.stringify({ code: "X", message: key })]) {
+      const { message } = m.parseGatewayError(500, body);
+      assert.equal(containsKey(Buffer.from(message), key), false, message);
+      assert.match(message, /\*\*\*/);
+    }
+  }
 });
 
 test("credentials and platform rows of the retired gateway are cleared at start; other rows stay", async (t) => {
-  const { m } = await setup(t);
+  const { m, sqlite } = await setup(t);
   const { aiServiceConfigs, appSettings } = m.schema_exports;
   const ts = new Date().toISOString();
   const row = (values) => m.db.insert(aiServiceConfigs).values({ serviceType: "text", baseUrl: "http://old.invalid", model: '["m"]', priority: 100, isActive: true, createdAt: ts, updatedAt: ts, ...values }).run();
   row({ provider: "anthropic", name: "old platform", apiKey: "old-platform-key", settings: '{"platform":true,"catalog_id":"claude-a","client_kind":"studio_claude"}' });
   row({ provider: "openai", name: "own key", apiKey: "own-key", settings: null });
-  for (const key of ["fluxgate:session", "fluxgate:client_keys", "fluxgate:studio_key"]) m.db.insert(appSettings).values({ key, value: "old", updatedAt: ts }).run();
+  for (const key of ["fluxgate:session", "fluxgate:client_keys", "fluxgate:studio_key"]) m.db.insert(appSettings).values({ key, value: "retired-secret", updatedAt: ts }).run();
 
   await m.resumeAccount();
+  m.db.$client.pragma("wal_checkpoint(TRUNCATE)");
+  const file = await readFile(sqlite, "latin1");
+  for (const old of ["retired-secret", "old-platform-key"]) assert.equal(file.includes(old), false, `${old} is gone from the file, not only from the table`);
   const rows = Object.fromEntries(m.db.select().from(aiServiceConfigs).all().map((r) => [r.name, r]));
   assert.deepEqual([rows["old platform"].isActive, rows["old platform"].apiKey], [false, ""]);
   assert.deepEqual([rows["own key"].isActive, rows["own key"].apiKey], [true, "own-key"]);
-  assert.deepEqual(m.db.select().from(appSettings).all().filter((s) => s.value === "old"), []);
+  assert.deepEqual(m.db.select().from(appSettings).all().filter((s) => s.value === "retired-secret"), []);
 });

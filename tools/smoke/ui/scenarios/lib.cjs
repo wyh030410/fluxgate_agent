@@ -37,6 +37,8 @@ async function connect(ui, user, as = "new") {
   if (next === "choose") {
     await ui.click(`${D("account")}[value="${as}"]`);
     await ui.click(D("submit"));
+    await ui.waitFor(seen(D("confirm")), { timeout: 5000 });
+    await ui.click(D("submit"));
     await ui.waitFor(`!document.querySelector('${D("dialog")}')`, { timeout: 25000 });
   } else if (next !== "connected") throw new Error(`connecting failed: ${next}`);
   await ui.sleep(500);

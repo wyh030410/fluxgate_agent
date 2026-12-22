@@ -11,7 +11,7 @@ the backend and the renderers are recorded. A run fails if any non-loopback targ
 
 Options: `--gateway` (`tools/mock-gateway`, synthetic keys A / A2 / B / CANARY; `--gateway-port` keeps it across
 launches, `--gateway-mode "api=502"` sets its starting faults), `--engine-verified` (real engine turns against the
-mock), `--open-external fail`. The harness refuses to start unless every native dialog entry point is intercepted,
+mock), `--open-external fail`, `--no-safe-storage`. The harness refuses to start unless every native dialog entry point is intercepted,
 turns off Chromium's background networking, component updates, proxy auto-discovery and spell-check downloads,
 and checks the net log (URLs and host names) as well as the main / backend recorder.
 

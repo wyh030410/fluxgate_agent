@@ -53,6 +53,11 @@ const plan = [
     return run("f1-offline", "f1-composer-draft-accounts.cjs", { phase: "offline-2", extra: [...P, "--gateway-mode", "api=502"], fresh: false });
   }],
   ["usage", () => run("usage", "usage-page.cjs", { extra: G })],
+  ["k1", () => {
+    const N = [...E, "--no-safe-storage"];
+    const a = run("k1", "k1-session-key.cjs", { phase: "1", extra: N });
+    return a.ok ? run("k1", "k1-session-key.cjs", { phase: "2", extra: N, fresh: false }) : a;
+  }],
   ["key-canary", async () => {
     // Search everything the app wrote (profile, logs, crash dumps, engine files) and what it printed, plus
     // the harness's own logs, for the key in clear.

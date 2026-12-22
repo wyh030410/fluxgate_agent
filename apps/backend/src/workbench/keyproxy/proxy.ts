@@ -26,6 +26,7 @@ const AUTH_BODY_LIMIT = 16384, AUTH_BODY_TIMEOUT_MS = 3e3;
 // The gateway answers 401 (or 403 for an expired key) both when it refuses the user's key at its entry and
 // when a model request failed behind it. Only the entry error says something about the key. Decided by the
 // structure and code of the body (integration/gateway-client.ts keyEntryError), never by status alone.
+// Every error body is read this way too, to take the key out of it (withoutKey).
 // Reads at most AUTH_BODY_LIMIT bytes of a (small) error body within AUTH_BODY_TIMEOUT_MS. Whatever was
 // read is returned to be forwarded unchanged; `complete` is false when the body was longer, slower or
 // broken, and the rest then stays in the stream.
@@ -66,6 +67,14 @@ function parseKeyEntryError(ures, peek) {
   } catch {
     return null;
   }
+}
+/** The engine keeps error texts in its transcript: mask a repeated key, same length (content-length stays right). */
+function withoutKey(buf, key) {
+  let secret = Buffer.from(key);
+  if (!secret.length || !buf.includes(secret)) return buf;
+  let out2 = Buffer.from(buf);
+  for (let at = out2.indexOf(secret); at >= 0; at = out2.indexOf(secret, at + secret.length)) out2.fill("*", at, at + secret.length);
+  return out2;
 }
 function withIdentityEncoding(raw2) {
   let out2 = [];
@@ -350,10 +359,11 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
             return;
           }
           let headers2 = downstreamResponseHeaders(ures.rawHeaders), status2 = ures.statusCode ?? 502, peek = null;
-          if (rec.info.mode === "fluxgate" && (status2 === 401 || status2 === 403)) {
+          if (rec.info.mode === "fluxgate" && status2 >= 400) {
             // QA r3 D7: the engine retries a 401 ten times with backoff (~3 min) unless told not to.
             ures.pause(), peek = await readBoundedBody(ures);
-            let code = parseKeyEntryError(ures, peek);
+            let code = status2 === 401 || status2 === 403 ? parseKeyEntryError(ures, peek) : null;
+            peek.buf = withoutKey(peek.buf, cred.credential.token ?? "");
             if (code)
               // The engine shows the message of the body, not its code, so an expired key (403) is passed on as
               // the 401 that means "connect again".

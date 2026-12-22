@@ -109,6 +109,7 @@ Module._load = function (request, ...rest) {
       if (k === "BrowserWindow") return HiddenWindow;
       if (k === "shell") return shell;
       if (k === "utilityProcess") return utilityProcess;
+      if (k === "safeStorage" && process.env.FLUXGATE_UI_NO_SAFE_STORAGE) return { isEncryptionAvailable: () => false };
       return t[k];
     }
   });

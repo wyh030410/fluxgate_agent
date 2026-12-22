@@ -38,12 +38,15 @@ the app: "打开网页用量页" opens `<site>/usage`.
 
 ## Local API
 
-- `POST /api/v1/integration/connect` `{ key, account? }` → `{ ok: true }` or `{ ok: false, code }`:
+- `POST /api/v1/integration/connect` `{ key, account?, choose? }` → `{ ok: true }` or `{ ok: false, code }`:
   `FORMAT`, `INVALID_KEY`, `UNREACHABLE`, `UNCONFIRMED` (an answer that is neither a usage answer nor an error
   about the key), `SUPERSEDED` (signed out or connected elsewhere meanwhile), or `CHOOSE_ACCOUNT` with
-  `accounts: [{ owner, hint, last_used_at }]`. Nothing is stored unless `ok` is true. No answer repeats the key.
-- `GET /api/v1/integration/status` → `{ logged_in, account, reconnect }`. `reconnect`: the gateway refused the
-  stored key and the user has not signed out.
+  `accounts: [{ owner, hint, last_used_at, has_key }]`. Nothing is stored unless `ok` is true. No answer repeats the key.
+  `account` (an owner or `"new"`) is the answer to that question and always counts; `choose: true` asks it again for a
+  known key.
+- `GET /api/v1/integration/status` → `{ logged_in, account, reconnect, reconnect_reason, key_storage, local_accounts }`.
+  `reconnect`: the user has not signed out, but there is no usable key. `reconnect_reason`: `refused` by the gateway,
+  `not_saved` (no safe storage, the app was restarted) or `unreadable`. `key_storage`: `disk` or `session`.
 
 ## Errors of the gateway
 
@@ -64,9 +67,13 @@ does not sign anyone out.
 
 ## Where the key is
 
-- Stored in `appSettings` (`fluxgate:accounts`), AES-256-GCM, with a secret that the desktop shell protects through
-  the operating system (`safeStorage`; where the system offers none, the shell falls back to a file readable by the
-  OS user). Without that secret the key is not written at all and lasts until the app exits.
+- Stored in `appSettings` (`fluxgate:key`), AES-256-GCM, with a secret that the desktop shell protects through the
+  operating system (`safeStorage`, `apps/desktop/src/secret-key.ts`). Where the system offers none, the key is not
+  written: it lasts until the app exits, and the dialog says so. The workbench's own Anthropic keys are not saved then
+  either.
+- Whose data it is (`fluxgate:owners`: random ids, the last four characters and a salted scrypt digest of each key) is
+  stored separately and in clear, so a key that cannot be read never makes the app forget the accounts.
+- Error texts of the gateway are cleaned of keys before they are shown or stored (`withoutKeys`).
 - Rows in `aiServiceConfigs` for platform models have an empty `apiKey`; the key is added to a request when it is sent.
 - The engine never gets it: it talks to the local key proxy with a lease token.
 - Not in logs, crash reports, answers to the UI, or the engine's configuration directory. Checked with a canary
@@ -77,10 +84,12 @@ does not sign anyone out.
 The gateway does not say which user a key belongs to, so it cannot be derived. Each account on this computer gets a
 random id (`integration/personal-key.ts`):
 
-- a key used here before belongs to the same account again (only a digest of old keys is kept);
+- a key used here before belongs to the same account again;
 - a key this computer does not know, while other accounts exist, is a question to the user: "is it the same person
   with a new key, or a new user?". Nothing is guessed. Guessing "same" would show one person's sessions to
-  another, guessing "new" would hide a user's own sessions after a key change;
+  another, guessing "new" would hide a user's own sessions after a key change. The app asks for a confirmation;
+- a wrong answer can be changed: sign out, connect with the same key, tick 重新选择这把密钥的使用者. The key then belongs
+  to the account chosen last. Sessions stay with the account they were written for;
 - data of the retired gateway (`fluxgate:<number>` and similar) matches no account. It stays on disk and in the
   database, unchanged, and is shown to nobody.
 

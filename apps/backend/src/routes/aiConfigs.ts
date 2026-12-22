@@ -1,6 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { withPlatformKey } from "../integration/platform-models";
+import { withoutKeys } from "../integration/personal-key";
 import { isPlatformConfigSettings } from "../utils/provider-lock";
 import { db, getInsertId } from "../db/index";
 import { schema_exports } from "../db/schema";
@@ -196,7 +197,7 @@ app8.post("/test", async (c10) => {
       method: probe.method,
       url: probeUrl,
       message: reachable ? resp.ok ? "\u7AEF\u70B9\u53EF\u8BBF\u95EE\uFF0C\u8BA4\u8BC1\u4E0E\u8DEF\u5F84\u57FA\u672C\u6B63\u5E38" : "\u7AEF\u70B9\u5DF2\u54CD\u5E94\uFF0C\u8BF7\u6839\u636E\u72B6\u6001\u7801\u5224\u65AD\u8BA4\u8BC1\u6216\u8DEF\u5F84\u662F\u5426\u6B63\u786E" : "\u7AEF\u70B9\u672A\u6309\u9884\u671F\u54CD\u5E94\uFF0C\u8BF7\u68C0\u67E5 Base URL \u548C\u4EE3\u7406\u524D\u7F00",
-      response_preview: text9.slice(0, 240)
+      response_preview: withoutKeys(text9).slice(0, 240)
     };
     return reachable ? logTaskSuccess("AIConfig", "probe-done", {
       provider: body6.provider,

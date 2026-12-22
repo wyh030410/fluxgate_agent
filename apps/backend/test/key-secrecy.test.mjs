@@ -58,3 +58,17 @@ test("canary key: a conversation leaves no plaintext key in files, output or ans
   assert.ok(files >= 2, "the data directory was searched");
   assert.deepEqual(hits, [], "files with the key in clear");
 });
+
+test("the search recognises the key in every form it looks for", () => {
+  const hex = [...CANARY].map((c) => c.charCodeAt(0).toString(16));
+  const forms = {
+    clear: CANARY, "first part only": CANARY.slice(0, 20), base64: Buffer.from(`x${CANARY}yz`).toString("base64"),
+    "percent-encoded": hex.map((h) => `%${h}`).join(""), "percent-encoded, upper case": hex.map((h) => `%${h.toUpperCase()}`).join(""),
+    "\\u-escaped": hex.map((h) => `\\u00${h}`).join(""), "\\u-escaped, upper case": hex.map((h) => `\\u00${h.toUpperCase()}`).join("")
+  };
+  for (const [name, text] of Object.entries(forms)) {
+    assert.equal(findKey(Buffer.from(`a ${text} b`)), true, name);
+    if (name !== "base64") assert.equal(findKey(Buffer.from(`a ${text} b`, "utf16le")), true, `${name}, UTF-16`);
+  }
+  assert.equal(findKey(Buffer.from(encodeURIComponent(MOCK_KEYS.A))), false);
+});

@@ -31,17 +31,17 @@ export default [
     "function PW(e){return e.welcomeVisible&&!!(e.browserOffline||e.statusFetchFailed||e.gatewayUnreachable)}"],
   [APP, "account state: connected, or not; a change makes the workbench read its account again",
     { from: "const pa=L(!1),Tm=L(null),Xa=L(null)", until: "async function xS(e){" },
-    "const pa=L(!1),Tm=L(null),Xa=L(null),Yi=L([]),TS=L({}),_o=L(!1),qf=L(!1),Vf=L(!1),ud=L(!1),Wf=L(!1),pd=L(!1),zf=L(!1);let Kf=!1,__fgLost=!1,__fgSeen=0;" +
+    "const pa=L(!1),Tm=L(null),Xa=L(null),Yi=L([]),TS=L({}),_o=L(!1),qf=L(!1),Vf=L(!1),ud=L(!1),Wf=L(!1),pd=L(!1),zf=L(!1);let Kf=!1,__fgLost=!1,__fgSeen=0,__fgStatus={};" +
     "Oe(()=>[pa.value,Tm.value?.id??null],(n,o)=>{o&&(n[0]!==o[0]||n[1]!==o[1])&&En().accountChanged?.()?.catch?.(()=>{})});"],
   [APP, "status: a key that stopped working (reconnect) opens the reconnect dialog once",
     { from: "function RW(){", until: "async function LW(){" },
-    'async function xm(){__fgSeen=Date.now();try{const e=await xe.get("/integration/status"),t=!!e.reconnect;t&&!__fgLost&&pa.value&&(pd.value=!0),__fgLost=t,pa.value=e.logged_in,Tm.value=e.account,Vf.value=!1,e.logged_in?(ud.value=!1,pd.value=!1):(Xa.value=null,Yi.value=[])}catch{Vf.value=!0}qf.value=!0}' +
+    'async function xm(){__fgSeen=Date.now();try{const e=await xe.get("/integration/status"),t=!!e.reconnect;t&&!__fgLost&&pa.value&&(pd.value=!0),__fgLost=t,__fgStatus=e,pa.value=e.logged_in,Tm.value=e.account,Vf.value=!1,e.logged_in?(ud.value=!1,pd.value=!1):(Xa.value=null,Yi.value=[])}catch{Vf.value=!0}qf.value=!0}' +
     'typeof window<"u"&&window.addEventListener("focus",()=>{sy&&Date.now()-__fgSeen>5e3&&xm()});'],
   [APP, "no local image/video day counter",
     { from: "async function Gf(){", until: "async function MW(){" }, ""],
-  [APP, "log in = paste a personal key (/personal-key.js); the status says whether the earlier key was refused",
+  [APP, "log in = paste a personal key (/personal-key.js); the status says why it is asked for and how it is kept",
     { from: "async function NW(e){", until: "async function FW(){" },
-    "async function NW(){if(_o.value)return;_o.value=!0;try{if(await xm(),pd.value=!1,!await window.__fluxgateConnect({locale:eo.global.locale.value,site:ya,reconnect:__fgLost,openUrl:xS,post:(e,t)=>xe.post(e,t,{timeoutMs:6e4})}))return;Kf=!1,await xm(),await Promise.all([Em(!0),bu()])}finally{_o.value=!1}}"],
+    "async function NW(){if(_o.value)return;_o.value=!0;try{if(await xm(),pd.value=!1,!await window.__fluxgateConnect({locale:eo.global.locale.value,site:ya,status:__fgStatus,openUrl:xS,post:(e,t)=>xe.post(e,t,{timeoutMs:6e4})}))return;Kf=!1,await xm(),await Promise.all([Em(!0),bu()])}finally{_o.value=!1}}"],
   [APP, "sign-out forgets the reconnect state", "Yi.value=[],Kf=!1,fd=!1}", "Yi.value=[],Kf=!1,__fgLost=!1}"],
   [APP, "a login-required error first reads the status: a refused key gets the reconnect dialog instead",
     "function UW(){zf.value=!0}", "async function UW(){await xm(),pd.value||(zf.value=!0)}"],
@@ -123,10 +123,10 @@ export default [
   [APP, "workbench billing page without the fallback card", '(g(),q(bpe,{key:r(n).accountId.value??"signed-out"})),', ""],
 
   // ---- workbench: why the Fluxgate connection is not usable
-  [APP, "copy: connection reasons in messages (zh)", { from: '"workbench_key_missing":"没有可用的工作台密钥"', until: '"policy_disabled":"管理策略已禁用这项功能"' }, '"personal_key_refused":"API 密钥已失效，请重新连接","workbench_disconnected":"工作台已断开 Fluxgate 接入","network_error":"暂时连不上 Fluxgate，联网后重新发送即可",'],
-  [APP, "copy: connection reasons in messages (en)", { from: '"workbench_key_missing":"no workbench key is available"', until: '"policy_disabled":"a managed policy' }, '"personal_key_refused":"the API key no longer works; reconnect with a working key","workbench_disconnected":"the workbench is disconnected from Fluxgate","network_error":"Fluxgate could not be reached; send again once you are online",'],
-  [APP, "copy: connection state (zh)", { from: 'workbench_key_expired:"密钥已过期，等待重新连接"', until: 'key_missing:"尚未保存 Key"' }, 'personal_key_refused:"API 密钥已失效，请重新连接",workbench_disconnected:"已断开",not_signed_in:"未登录",'],
-  [APP, "copy: connection state (en)", { from: 'workbench_key_expired:"Key expired, waiting to reconnect"', until: 'key_missing:"No key saved"' }, 'personal_key_refused:"The API key no longer works. Reconnect.",workbench_disconnected:"Disconnected",not_signed_in:"Signed out",'],
+  [APP, "copy: connection reasons in messages (zh)", { from: '"workbench_key_missing":"没有可用的工作台密钥"', until: '"policy_disabled":"管理策略已禁用这项功能"' }, '"personal_key_refused":"没有可用的 API 密钥，请重新连接","workbench_disconnected":"工作台已断开 Fluxgate 接入","network_error":"暂时连不上 Fluxgate，联网后重新发送即可",'],
+  [APP, "copy: connection reasons in messages (en)", { from: '"workbench_key_missing":"no workbench key is available"', until: '"policy_disabled":"a managed policy' }, '"personal_key_refused":"there is no working API key; reconnect","workbench_disconnected":"the workbench is disconnected from Fluxgate","network_error":"Fluxgate could not be reached; send again once you are online",'],
+  [APP, "copy: connection state (zh)", { from: 'workbench_key_expired:"密钥已过期，等待重新连接"', until: 'key_missing:"尚未保存 Key"' }, 'personal_key_refused:"没有可用的 API 密钥，请重新连接",workbench_disconnected:"已断开",not_signed_in:"未登录",'],
+  [APP, "copy: connection state (en)", { from: 'workbench_key_expired:"Key expired, waiting to reconnect"', until: 'key_missing:"No key saved"' }, 'personal_key_refused:"No working API key. Reconnect.",workbench_disconnected:"Disconnected",not_signed_in:"Signed out",'],
   [APP, "connection states with their own text", 's=["not_signed_in","workbench_key_missing","key_missing","workbench_key_expired","workbench_key_expired_offline","network_error"]', 's=["not_signed_in","personal_key_refused","workbench_disconnected","key_missing"]'],
 
   // ---- voice input is hidden: the gateway has no transcription endpoint

@@ -84,6 +84,7 @@ const env = {
   TEMP: tmp,
   TMP: tmp
 };
+if (args.includes("--no-safe-storage")) env.FLUXGATE_UI_NO_SAFE_STORAGE = "1"; else delete env.FLUXGATE_UI_NO_SAFE_STORAGE;
 if (scenario) env.FLUXGATE_UI_SCENARIO = scenario; else delete env.FLUXGATE_UI_SCENARIO;
 if (packaged) env.FLUXGATE_UI_PACKAGED_ASAR = packagedAsar; else delete env.FLUXGATE_UI_PACKAGED_ASAR;
 if (gateway) env.FLUXGATE_UI_GATEWAY = gateway.origin; else delete env.FLUXGATE_UI_GATEWAY;

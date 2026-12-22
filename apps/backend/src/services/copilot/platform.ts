@@ -5,7 +5,7 @@ import { schema_exports } from "../../db/schema";
 import { getStudioClientHeaders } from "../../integration/client-identity";
 import { isLoggedIn, noteGatewayError } from "../../integration/fluxgate";
 import { parseGatewayError } from "../../integration/gateway-errors";
-import { currentKey } from "../../integration/personal-key";
+import { withoutKeys, currentKey } from "../../integration/personal-key";
 import { applyPlatformSession } from "../../integration/platform-session";
 import { FLUXGATE_SITE_ORIGIN } from "../../workbench/contracts/site-urls";
 import { joinProviderUrl } from "../adapters/url";
@@ -244,7 +244,7 @@ async function readStream(provider2, stream2, touch, handlers) {
       return;
     }
     if (event?.type === "error" || event?.error)
-      throw new CopilotError(event.error?.message || "\u5E73\u53F0\u6D41\u5F0F\u54CD\u5E94\u51FA\u9519", 503, "UPSTREAM_ERROR");
+      throw new CopilotError(withoutKeys(String(event.error?.message || "")) || "\u5E73\u53F0\u6D41\u5F0F\u54CD\u5E94\u51FA\u9519", 503, "UPSTREAM_ERROR");
     if (provider2 === "anthropic") {
       switch (event.type) {
         case "message_start":

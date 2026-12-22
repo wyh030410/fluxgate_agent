@@ -1,12 +1,20 @@
-// Searches files for an API key in clear: as is, UTF-16, base64, or only its first distinctive part.
+// Searches files for an API key in clear: as is, UTF-16, base64, percent-encoded, \u-escaped, or only its first
+// distinctive part.
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
 
+const each = (text, form) => [...text].map((c) => form(c.charCodeAt(0).toString(16))).join("");
+
 export function containsKey(data, key) {
+  const part = key.slice(3, 17);
+  const texts = [
+    part,
+    // Every character escaped, with hex digits in either case.
+    ...[(h) => `%${h}`, (h) => `\\u${h.padStart(4, "0")}`].flatMap((form) => [each(part, form), each(part, (h) => form(h.toUpperCase()))])
+  ];
   const forms = [
-    Buffer.from(key.slice(3, 17)),
-    Buffer.from(key.slice(3, 17), "utf16le"),
+    ...texts.flatMap((t) => [Buffer.from(t), Buffer.from(t, "utf16le")]),
     // The three ways base64 can align with the key; whole groups only.
     ...[0, 1, 2].map((skip) => Buffer.from(Buffer.from(key).subarray(skip, skip + 3 * Math.floor((key.length - skip) / 3)).toString("base64")))
   ];

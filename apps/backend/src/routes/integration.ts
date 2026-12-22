@@ -13,7 +13,7 @@ app.get("/reachability", async (c) => success(c, await probeGatewayReachable()))
 
 app.post("/connect", async (c) => {
   const body = await c.req.json().catch(() => null);
-  return success(c, await connectWithKey(body?.key, typeof body?.account === "string" ? body.account : undefined));
+  return success(c, await connectWithKey(body?.key, { account: typeof body?.account === "string" ? body.account : undefined, choose: body?.choose === true }));
 });
 app.post("/logout", async (c) => {
   await logout();

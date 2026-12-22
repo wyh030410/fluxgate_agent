@@ -99,7 +99,7 @@ the row is created, and changed only by the transfers below.
 | Written for the retired gateway: `fluxgate:<number>`, `pending:…`, `local:<install>` | unchanged | Nobody: kept in the database and on disk, not listed |
 
 - `<A>` is a random id made on this computer (`integration/personal-key.ts`), not a user id of the gateway.
-- A refused key does not hide A's sessions: A did not sign out, and the session that was open stays open. (Before
+- A refused, unsaved or unreadable key does not hide A's sessions: A did not sign out, and the session that was open stays open. (Before
   sub2api an unverified login hid them, PR #31. There is no login to verify any more: the key was accepted when it was
   stored, and an outage or a deleted key says nothing about who sits at the computer.)
 - The superseded marker (`fluxgate:superseded_owners` in app settings, account ids only) is set when an account

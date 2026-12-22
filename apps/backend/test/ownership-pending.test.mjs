@@ -38,7 +38,7 @@ async function setup(t) {
   };
   // What the session list shows (store.listSessions: WHERE account_id = ?).
   const visible = () => sql.prepare("SELECT id FROM workbench_sessions WHERE account_id = ? ORDER BY id").all(m.currentAccountId()).map((r) => r.id);
-  const connect = async (key, account) => { assert.deepEqual(await m.connectWithKey(key, account), { ok: true }); return m.currentAccountId(); };
+  const connect = async (key, account) => { assert.deepEqual(await m.connectWithKey(key, { account: account }), { ok: true }); return m.currentAccountId(); };
   /** The user's key is disabled on the website and a request finds out. */
   const refuse = async (key) => { gateway.keys.get(key).code = "API_KEY_DISABLED"; await m.refreshModels(); assert.equal(m.getFluxgateStatus().reconnect, true); };
   return { m, sql, gateway, write, ownerOf, visible, connect, refuse };

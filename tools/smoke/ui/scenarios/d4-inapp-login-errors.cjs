@@ -57,6 +57,26 @@ module.exports = async (ui) => {
   ui.check("返回 goes back to the key", /连接/.test(await ui.js(`document.querySelector('${D("submit")}').textContent`)) && (await dialogOpen(ui)));
   ui.check("the same person with a new key keeps the account", (await connect(ui, "A2", A)) === A);
   ui.check("the dialog is closed", !(await dialogOpen(ui)));
+
+  // The answer was wrong: the same key again, now for a new user, after a confirmation.
+  await logoutFromMenu(ui);
+  await openLoginDialog(ui);
+  await ui.click(D("choose-again"));
+  await submitKey(ui, KEYS.A2);
+  await ui.waitFor(`document.querySelectorAll('${D("account")}').length`, { timeout: 15000 });
+  ui.check("asked again on request; it says whose the key is now", /这把密钥现在属于这一项/.test(await text()), await text());
+  await ui.click(`${D("account")}[value="new"]`);
+  await ui.click(D("submit"));
+  await ui.waitFor(`!!document.querySelector('${D("confirm")}')?.getClientRects().length`);
+  ui.check("a confirmation says what follows and that it can be changed", /从空白开始/.test(await text()) && /选错了可以改/.test(await text()) && (await status(ui)).logged_in === false, await text());
+  await ui.click(D("cancel"));
+  ui.check("返回 goes back to the choice, still marked", (await ui.js(`document.querySelector('${D("account")}:checked')?.value`)) === "new");
+  await ui.click(D("submit"));
+  await ui.click(D("submit"));
+  await ui.waitFor(`!document.querySelector('${D("dialog")}')`, { timeout: 25000 });
+  await ui.sleep(500);
+  const fresh = await status(ui);
+  ui.check("a new user is a new account, although the key was known", fresh.logged_in === true && fresh.account.id !== A, fresh);
   const paths = [...new Set((await gwRequests()).map((r) => r.path))].sort();
   ui.check("only the documented gateway paths were requested", paths.every((p) => ["/v1/usage", "/v1/models", "/v1/messages", "/v1/messages/count_tokens", "/api/v1/settings/public"].includes(p)), paths);
 };
