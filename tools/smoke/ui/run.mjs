@@ -41,6 +41,7 @@ try {
   packaged = opt("--packaged") ? assertScratchPath(opt("--packaged"), "--packaged") : null;
 } catch (e) { console.error(e.message); process.exit(2); }
 if (packaged) {
+  if (fs.lstatSync(userData, { throwIfNoEntry: false })) { console.error(`refusing to start: the profile ${userData} exists; a packaged app gets a new one`); process.exit(2); }
   // First of all, before a file is written. What can be started is checked again right before the start.
   const problems = [approvalProblem(opt("--approved")), ...inspect(packaged).problems].filter(Boolean);
   if (problems.length) { console.error(`refusing to start: ${problems.join("; ")}`); process.exit(2); }

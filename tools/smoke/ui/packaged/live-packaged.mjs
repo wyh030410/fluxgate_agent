@@ -4,7 +4,8 @@
 //        --key-file <file with a line api_key=…> --approved "owner=<YYYY-MM-DD> coco=<message id>"
 // <checkout>: a clean checkout of the reviewed commit, which --commit names in full. Everything this script loads or
 // starts is in the checkout it is in itself: there is no way to name another one (--harness is accepted only if it is
-// this one). Checked before any other file is imported, so only Node's own modules may be imported up here.
+// this one). The commit and the consent are written to <profile>-run/live-packaged.log before the app is started.
+// Checked before any other file is imported, so only Node's own modules may be imported up here.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -52,9 +53,17 @@ const { containsKey, searchKey } = await load("tools/smoke/find-key.mjs");
 const keyFile = path.resolve(opt("--key-file") || stop("--key-file is required"));
 const key = /^api_key=(.+)$/m.exec(fs.readFileSync(keyFile, "utf8"))?.[1].trim() || stop("--key-file has no line api_key=…");
 
+// Evidence of what was started and why, in the directory of the run's other logs. The same rule for paths as run.mjs.
+const { assertScratchPath } = await load("tools/smoke/ui/paths.mjs");
+let runDir;
+try { runDir = assertScratchPath(`${assertScratchPath(profile, "the profile")}-run`, "the log directory"); } catch (e) { console.error(e.message); process.exit(2); }
+const evidence = `checkout: ${opt("--commit")}, no local changes; approved: ${approved}`;
+fs.mkdirSync(runDir, { recursive: true });
+fs.appendFileSync(path.join(runDir, "live-packaged.log"), `${new Date().toISOString()} ${evidence}\n`);
+console.log(evidence);
+
 const r = spawnSync(process.execPath, [path.join(root, "tools/smoke/ui/run.mjs"), "--packaged", path.resolve(copy), "--approved", approved, "--user-data", path.resolve(profile), "--timeout", "200", "--scenario", path.join(root, "tools/smoke/ui/scenarios/live-isolated.cjs")], { cwd: root, encoding: "utf8", env: { ...process.env, FLUXGATE_SITE_ORIGIN: SITE, FLUXGATE_UI_KEY_FILE: keyFile } });
 const out = `${r.stdout}${r.stderr}`;
-console.log(`checkout: ${opt("--commit")}, no local changes`);
 console.log(out.replaceAll(key, "<KEY>"));
 console.log(`exit ${r.status}`);
 let files = 0;
