@@ -52,6 +52,7 @@ const plan = [
     if (!a.ok) return a;
     return run("f1-offline", "f1-composer-draft-accounts.cjs", { phase: "offline-2", extra: [...P, "--gateway-mode", "api=502"], fresh: false });
   }],
+  ["s1", () => run("s1", "s1-stream-error-git.cjs", { extra: G })],
   ["usage", () => run("usage", "usage-page.cjs", { extra: G })],
   ["k1", () => {
     const N = [...E, "--no-safe-storage"];

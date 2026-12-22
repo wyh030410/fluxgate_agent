@@ -84,10 +84,17 @@ and answered inside the process; nothing is sent.
 - No older version updates itself: 0.6.3 r1-r3 have no update source and the 0.6.4 / 0.6.5 candidates were built with
   the update channel off (docs/UPDATES.md). Their users install the new version by hand from the home page, over the
   old one. `latest.json` is only read by builds with the channel `enabled`.
-- `/downloads/fluxgate-agent/tools/` (Git and ffmpeg for the app, all versions) and the installer must be served as
+- `/downloads/fluxgate-agent/tools/` (Git and ffmpeg, only older versions ask for them) and the installer must be served as
   static files: sub2api answers unknown paths with its web page (status 200).
 - After installing the new version users connect once with a personal API key. Local sessions of older versions stay on the
   disk but are not shown (docs/LOGIN-FLOW.md, "Whose local data"). The download page should say both.
+
+### Known limits of this version (for the release notes)
+
+- 工作台对话在上游故障时会由引擎自动重发，最多约 12 次请求，有上限；余额不足时显示正确，且不重复扣费。
+- 没装 Git 的用户打开本身是 Git 仓库的文件夹时，建会话会报「找不到 Git」。解决办法：改选「直接使用项目文件夹」，或安装 Git。
+- 新安装的应用里 ffmpeg 不可用，只影响旧作品的视频拼接和导出。
+- 应用内不提供 Git 和 ffmpeg 下载。
 
 ## 1. Record the release
 
