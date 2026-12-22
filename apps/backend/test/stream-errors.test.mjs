@@ -138,9 +138,14 @@ test("quick chat, copilot and script tasks against the gateway's in-stream error
   const drama = db.prepare("INSERT INTO dramas (title, status, created_at, updated_at) VALUES ('t', 'draft', 'x', 'x')").run().lastInsertRowid;
   const turn = async () => {
     const { thread } = await run.api("POST", "/assistant/threads", { project_id: Number(drama), stage_key: "plan", fresh: true });
+    // The gateway answers once the test listens: the reason is only in the event that ends the turn.
+    const answer = gateway.hold("/v1/messages");
     await run.api("POST", `/assistant/threads/${thread.id}/chat`, { text: "hello" });
     const row = () => db.prepare("SELECT status, content, error FROM assistant_messages WHERE thread_id = ? AND role = 'assistant' ORDER BY id DESC").get(thread.id);
-    const live = await (await run.fetch(`/assistant/threads/${thread.id}/live`)).text();
+    const events = (await run.fetch(`/assistant/threads/${thread.id}/live`)).body.pipeThrough(new TextDecoderStream()).getReader();
+    let live = (await events.read()).value;
+    answer();
+    for (let part; !(part = await events.read()).done; ) live += part.value;
     said.push(live);
     await waitFor("the turn ends", () => row() && row().status !== "streaming");
     return { row: row(), live };
