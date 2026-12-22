@@ -1,5 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { BUILD_KIND } from "../fluxgate-site";
+
 function parseDesktopPrefs(settings) {
   if (!settings || typeof settings !== "object") return null;
   const machine = settings.machine;
@@ -11,7 +13,8 @@ function parseDesktopPrefs(settings) {
   };
 }
 function applyLaunchOnStartup(app3, enabled, o) {
-  if (!app3.isPackaged) return "skipped";
+  // A qa build neither reads nor changes the login item: it could be the one of an installed Fluxgate.
+  if (!app3.isPackaged || BUILD_KIND === "qa") return "skipped";
   if (o.platform !== "win32" && o.platform !== "darwin") return "skipped";
   if (typeof app3.setLoginItemSettings !== "function") return "skipped";
   try {
