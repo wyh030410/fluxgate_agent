@@ -7,36 +7,30 @@
 | Static | `npm run typecheck`, `tools/check-imports.mjs`, `tools/check-nocheck-ratchet.mjs`, `tools/rebrand.mjs --check` | yes | Most reconstructed modules carry `// @ts-nocheck`, so the free-identifier scan is the main static gate. The ratchet keeps the nocheck count from growing; lower it with `--update` after typing a module. |
 | Unit | `apps/backend/test/*.test.mjs` (`node --test`) | yes | New files that match `*.test.mjs` run automatically. |
 | Media retirement | `apps/backend/test/media-retired.test.mjs` | yes | Refused creation endpoints, startup retirement of unfinished image/video work, frontend patch check, boot shim, and an end-to-end upgrade of a synthetic legacy data dir (provider trap must see 0 requests). |
-| Integration | `apps/backend/test/login-flow.test.mjs` | yes | Bundles `test/integration-entry.ts` with esbuild, uses an in-memory SQLite and `tools/mock-gateway`. |
-| Contract | `tools/contract/check-desktop-contract.mjs`, `apps/backend/test/desktop-contract.test.mjs` | agent side yes | See below. |
+| Integration | `apps/backend/test/login-flow.test.mjs`, `usage.test.mjs`, `ownership-pending.test.mjs` | yes | The real integration modules (bundled by `test/helpers/integration.mjs`) on their own SQLite file and `tools/mock-gateway`. |
+| Key secrecy | `apps/backend/test/key-secrecy.test.mjs`, UI scenario `key-canary` | first one yes | Connect with a canary key, talk, meet errors; then search files, logs and answers for the key. |
+| Contract | `tools/contract/check-gateway-contract.mjs`, `apps/backend/test/gateway-contract.test.mjs` | agent side yes | See below. |
+| Hidden UI | `node tools/smoke/ui/all.mjs` (tools/smoke/ui/README.md) | no | The real desktop app with hidden windows on the loopback mock. |
 | Smoke | `npm run smoke:backend` (CI, Linux), `npm run smoke:electron` (manual, Windows only, **owner consent required**: it shows the app window and swaps the shared better-sqlite3 binary; use `node tools/smoke/ui/all.mjs` instead) | backend only | |
-| Cross-repo e2e | fluxgate-server `tools/desktop-login-e2e/real-gateway.test.mjs` | no | Runs this repo's integration module against a real new-api binary. |
 
 ## Mock gateway
 
-`tools/mock-gateway/server.mjs` speaks the server's wire format:
+`tools/mock-gateway/server.mjs` is the only mock of the gateway: backend tests, hidden UI runs and the macOS QA run use
+it. It speaks the wire format of sub2api (see the head of the file), has a few fixed synthetic keys (`MOCK_KEYS`) and
+records the requests without bodies or keys. Faults: `gateway.mode`, `gateway.keys`, or over HTTP `/__mock/mode`,
+`/__mock/key`.
 
-- success: `200 {"success":true,"message":"","data":{...}}`
-- error: `4xx/5xx {"success":false,"reason":"<CODE>","message":"...","error"?:"<oauth code>"}`
+## Gateway contract
 
-Error statuses always use the error envelope (as `middleware.WriteDesktopError` does). The fixtures
-(`tools/mock-gateway/fixtures.mjs`: catalog, user, token payload) use the server's field types (for
-example, `user.id` is a number). The cross-repo e2e can import them so the two suites stay in step.
+`contracts/gateway-api.json` lists every gateway endpoint the app calls, the fields it reads and the entry error codes
+it acts on.
 
-## Desktop API contract
+- `npm run check:contract` (CI) fails when the app's source uses a gateway path or code that is not listed, or a
+  listed one is no longer used. `gateway-contract.test.mjs` checks the mock against the same file.
+- `npm run check:contract -- --live http://127.0.0.1:<port> [--key-file <file>]` checks a running sub2api (loopback
+  only): without a key the public settings and the entry errors, with a test key also `/v1/usage` and `/v1/models`.
+  Run it when sub2api is upgraded.
 
-`contracts/desktop-api.json` lists every gateway endpoint the agent calls. For each endpoint it gives
-the method, auth, and whether the server routes it (`implemented`) or does not yet (`pending`). It
-also lists the reason codes the agent branches on.
-
-- `npm run check:contract` (CI) fails when the agent source references a gateway path or reason code
-  the manifest does not list, or when the manifest lists an endpoint the agent no longer uses.
-- `npm run check:contract -- --server ../fluxgate-server [--ref origin/main]` reads
-  `router/desktop-router.go` and the desktop sources with `git show`, without a checkout. It fails when
-  an `implemented` endpoint is not routed, or when a server route is missing from the manifest. It warns
-  when a `pending` endpoint has become routed.
-
-When you add a gateway call, add it to the manifest in the same PR, and mark it `pending` until the
-server ships it.
+When you add a gateway call, add it to the contract in the same PR.
 
 **Warning (`smoke:electron`):** it shows the app window on the desktop and swaps the shared `node_modules/better-sqlite3` binary in place (user data under `%TEMP%`). Run it only with the owner's explicit consent (`FLUXGATE_SMOKE_ELECTRON_OWNER_OK=1`); for everyday checks use the hidden harness `node tools/smoke/ui/all.mjs` (tools/smoke/ui/README.md).

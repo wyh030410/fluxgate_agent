@@ -10,15 +10,14 @@ Agent SDK engine). He lost the source. We reconstruct readable, buildable source
 **fluxgate_agent** everywhere (package, product "Fluxgate Agent", identifiers, strings, file names, headers, docs), with the
 SAME behavior.
 
-**Core feature (top priority, must keep working):** user logs into their account and the app automatically provisions and
-configures that user's API keys. Full contract in `docs/LOGIN-FLOW.md`. Summary: loopback server `127.0.0.1:<rand>/callback`,
-login window → `${FLUXGATE_SITE_ORIGIN}/oauth/desktop/authorize` (PKCE S256 + state + install_id_hash/device/os/version),
-`POST /api/v1/desktop/token` (authorization_code / refresh_token), `GET /api/v1/desktop/me`,
-`POST /api/v1/desktop/keys/ensure {client_kind: studio_claude}` (Claude-only — `studio`/`studio_openai` removed) →
-`{key,key_id}` → "platform" rows in SQLite `aiServiceConfigs` for Anthropic text only (no media/OpenAI platform rows;
-stale removed-kind rows are disabled on startup/sync); 429 retry once, 409
-DESKTOP_KEY_UNAVAILABLE drops cache, 5xx uses cache, 401 re-ensure, logout disables platform rows; session+keys encrypted in
-`appSettings` with a safeStorage-protected secret (`userData/secret.bin`).
+**Core feature (top priority, must keep working):** the user connects their Fluxgate account with a personal API key and
+every feature works with it. The gateway is an unpatched sub2api. Full contract in `docs/LOGIN-FLOW.md`. Summary: one dialog
+(`apps/frontend/prebuilt/personal-key.js`) leads to `<site>/keys` and takes the pasted key; `GET /v1/usage` checks it before
+it is stored (encrypted in `appSettings` with a safeStorage-protected secret, `userData/secret.bin`); `GET /v1/models` fills the
+"platform" rows in SQLite `aiServiceConfigs` (Anthropic text only, without the key). A key the gateway refuses is forgotten and
+the user is asked to connect again; the app never creates, changes or deletes keys. Local data belongs to a random account
+id made on this computer (`docs/LOGIN-RECOVERY.md`). The key must never reach logs, crash reports or files in clear
+(`key-secrecy.test.mjs`, UI scenario `key-canary`).
 
 ## Paths (on this PC)
 - Repo: `F:\trans\fluxgate_agent` — npm workspaces:
@@ -69,8 +68,13 @@ DESKTOP_KEY_UNAVAILABLE drops cache, 5xx uses cache, 401 re-ensure, logout disab
   tools/media-retire/qa064-edits.json. Hidden UI acceptance harness tools/smoke/ui (all.mjs runs every scenario,
   loopback only, no visible windows). Details: docs/RECONSTRUCTION-NOTES.md "Pass 9", docs/LOGIN-RECOVERY.md.
 
-## Current status (after pass 6)
-- `npm run build` ✅  `npm test` ✅ (login flow vs mock gateway; asserts only `studio_claude` is ensured)  `npm run typecheck` ✅ (tsc + free-identifier scan).
+- Pass 10 (Claude Code): switch to sub2api — personal API key instead of the desktop login, workbench keys and catalog;
+  amounts in USD; voice input hidden; everything of the retired gateway protocol removed without a compatibility layer.
+  Passes above that mention `/api/v1/desktop/*`, `studio_claude` or restore retries describe removed code. Details:
+  docs/RECONSTRUCTION-NOTES.md "Pass 10".
+
+## Current status
+- `npm run build` ✅  `npm test` ✅ (login flow vs mock gateway)  `npm run typecheck` ✅ (tsc + free-identifier scan).
 - `npm run smoke:backend` ✅ — backend launched like main.ts startBackend (temp data dir, random port): health,
   integration/status (login state), 401 without X-Studio-Token, prebuilt SPA index.
 - **Do not run `smoke:electron` without the owner's explicit consent:** it shows the app window on the desktop and swaps the
@@ -83,15 +87,14 @@ DESKTOP_KEY_UNAVAILABLE drops cache, 5xx uses cache, 401 re-ensure, logout disab
 - Rename: `node tools/rebrand.mjs --check` → 0 residue (licenses/docs about the original intentionally untouched).
 - Reconstructed modules still carry `// @ts-nocheck` (types not restored). After regenerating with tools/reconstruct,
   run `npm run fix-imports` and `node tools/rebrand.mjs`.
-- Server side: Ivan's gateway (private repo wyh030410/fluxgate-server) must implement the desktop endpoints and send
-  `X-Fluxgate-Task-Id` for platform video tasks; default `FLUXGATE_SITE_ORIGIN` is `https://fluxgate.tech`;
+- Server side: sub2api, deployed from the private repo wyh030410/fluxgate-server; default `FLUXGATE_SITE_ORIGIN` is `https://fluxgate.tech`;
   update feed/public keys are build-time env (FLUXGATE_UPDATE_SOURCES_JSON / FLUXGATE_UPDATE_PUBLIC_KEYS_JSON). Out of scope.
 
 ## Prioritized next steps
 1. Packaging: electron-builder config (asar + unpacked better-sqlite3/sharp/claude-agent-sdk native, extraResources for
    frontend/workspace-template/workbench-w5/fluxgate-remote-host), generate build/frontend-manifest.json for the
    frontend integrity check, `@electron/rebuild` instead of the manual better-sqlite3 swap.
-2. Exercise the login flow inside Electron against tools/mock-gateway (FLUXGATE_SITE_ORIGIN=http://127.0.0.1:<port>).
+2. Exercise connecting with a real test key against an isolated sub2api (docs/TESTING.md, `check:contract -- --live`).
 3. Gradually drop `// @ts-nocheck` (start with integration/*, db/*) and restore types.
 4. Keep `npm test`, `npm run typecheck`, smoke scripts green; commit per milestone; never commit secrets/.env,
    node_modules, build outputs, binaries. Do NOT push (the orchestrator pushes). Stay inside F:\trans\fluxgate_agent

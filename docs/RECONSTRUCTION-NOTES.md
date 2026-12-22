@@ -221,3 +221,20 @@ pinned in `patched-hashes.json`; `patch-frontend.mjs --check` passes. Backend: `
 Hidden UI harness: `tools/smoke/ui` (README there). `node tools/smoke/ui/all.mjs --work <dir> --electron-sqlite <file>`
 runs every scenario with fresh synthetic profiles on a loopback mock; windows hidden, native dialogs and
 openExternal intercepted, Chromium's own networking off, any non-loopback target fails a run.
+
+## Pass 10 (Claude Code) — sub2api with a personal API key
+
+The retired gateway and its desktop protocol are gone; there is no compatibility layer. Contract: docs/LOGIN-FLOW.md,
+`contracts/gateway-api.json`. Passes 5 to 9 describe parts that no longer exist.
+
+- Backend `integration/`: `gateway-client.ts` (requests, entry errors), `personal-key.ts` (encrypted key, local accounts),
+  `platform-models.ts` (rows from `/v1/models`), `usage.ts` (`/v1/usage` to what the UI shows), `fluxgate.ts` (facade). All
+  typed. `workbench/credentials/fluxgate-channel.ts` gives the engines the same key through the local key proxy.
+- Removed: login window, PKCE, loopback callback, refresh / revoke, restore retries, handoff argument, `keys/ensure`, workbench
+  keys, catalog sync, fallback billing, request list, `new_api_error` detection, CNY amounts.
+- Frontend: `personal-key.js` and `tools/media-retire/personal-key-edits.mjs` (applied before the other edit lists). Voice input
+  is hidden; the backend route is still there, the gateway has no transcription endpoint.
+- Left in place although unused with this gateway: `services/asset-sync.ts` and the platform video task code, because they are
+  interwoven with showing media made earlier (Pass 7).
+- `generated-module-table.json` and `tools/reconstruct` document the original conversion and still name removed modules.
+- Request logging redacts a field named `key` too: the connect request would have put the key into the log.

@@ -1,44 +1,87 @@
-# Fluxgate desktop login contract
+# Connecting with a personal API key
 
-`POST /api/v1/desktop/token` accepts either `{ "grant_type":"authorization_code", "client_id":"fluxgate-agent", "code", "code_verifier", "redirect_uri" }` or `{ "grant_type":"refresh_token", "client_id":"fluxgate-agent", "refresh_token" }`. It returns `{ "data": { "access_token", "refresh_token", "access_expires_at", "session_expires_at", "user": { "id", "username", "email", "avatar_url" } } }`.
+The gateway is an unpatched [sub2api](https://github.com/Wei-Shaw/sub2api) (checked against v0.2.26). The app
+has no account session with it: **signed in = a personal API key is stored on this computer.** The user makes
+the key on the website and pastes it into the app; every feature uses that one key.
 
-The desktop opens `${FLUXGATE_SITE_ORIGIN}/oauth/desktop/authorize` with a loopback `redirect_uri`, state, and S256 PKCE challenge. It then calls `GET /api/v1/desktop/me` with a bearer token, expecting `{data:{user}}`; `GET /api/v1/desktop/studio/catalog`; and `POST /api/v1/desktop/keys/ensure` with `{ "client_kind":"studio_claude" }`, expecting `{data:{key,key_id}}`.
+`contracts/gateway-api.json` is the machine-readable list of what the app needs from the gateway
+(`npm run check:contract`); this page explains the behaviour.
 
-## Claude-only key provisioning (Ivan's decision, 2026-12)
+## What the user does
 
-Fluxgate Agent offers **only Claude**. The single client kind is `studio_claude`; the original app's `studio`
-(image/video media) and `studio_openai` (OpenAI-protocol text) kinds were removed and are never requested.
+Every sign-in entry opens one dialog (`apps/frontend/prebuilt/personal-key.js`, which also holds all of its
+texts in Chinese and English):
 
-- Ensure is called for `studio_claude` only, and only when the catalog has `platform_text_enabled` and at least one
-  `platform_text` entry with `client_kind:"studio_claude"` and `protocol:"anthropic"` (or no protocol).
-- Catalog sync writes "platform" rows into `aiServiceConfigs` only for those entries: `serviceType:"text"`,
-  `provider:"anthropic"`, `settings:{platform:true, catalog_id, client_kind:"studio_claude", …}`. Catalog `image`,
-  `video` and non-Claude `platform_text` entries are ignored — no platform key and no platform row; image/video and
-  other providers behave as user-configured (or none, while the provider lock is on).
-- Migration: on startup and on every catalog sync, stored platform rows whose kind is not `studio_claude` (explicit
-  `client_kind` `studio`/`studio_openai`, or legacy rows without `client_kind` that are not Anthropic text) are set
-  `isActive=false` with `apiKey=""`. Cached keys for removed kinds in `fluxgate:client_keys` are ignored and dropped on
-  the next write; the legacy `fluxgate:studio_key` is no longer migrated.
-- 401 re-ensure applies only to `studio_claude` rows. Platform asset-library sync (`/studio/v1/assets/*`, which used
-  the media key) is disabled. The gateway may reject other kinds (the mock answers `400 CLIENT_KIND_UNSUPPORTED`).
+1. open `<site>/keys` in the browser and sign in or register (sub2api sends a signed-out visitor to `/login` and
+   back; after an e-mail registration it lands on `/dashboard`, so the dialog says to click "API 密钥" there);
+2. create an ordinary key named `Fluxgate Agent`, or use the existing one, and copy it;
+3. paste it and click "连接".
 
-Key ensure retries one 429 according to `Retry-After`; retains a cached key for 5xx; removes a cached key on `409 DESKTOP_KEY_UNAVAILABLE`; and logout calls `POST /api/v1/desktop/revoke`, clears encrypted settings, and disables all platform rows and blanks their local `apiKey` copy (0.6.4). The platform key itself is never revoked, disabled or rotated by the client: it stays valid on the gateway, and the next sign-in of the same user gets it back from `keys/ensure`.
+The app never creates, changes, disables or deletes a key. Signing out forgets the local copy only.
 
-Concurrency rules (client-side only; no wire change):
-- Every login, handoff and logout bumps an auth epoch. Login/handoff/restore pass the epoch they captured to the catalog
-  sync, which does nothing for an ended generation and rechecks the epoch after every await before a key or platform-row
-  write, so a late `/me` from a login that a logout superseded never syncs with the old token or re-enables rows.
-- Refresh is single-flight per epoch: an older generation's flight is never joined and only clears the slot if the slot
-  still holds that same promise.
-- Logout with no live access token while a refresh is in flight waits for that refresh and revokes with the token it was
-  issued (otherwise the stale refresh token would 401 after rotation and the new session would stay live server-side).
+## What the app requests
 
-## Related gateway conventions (renamed from the original app)
+All requests go to `FLUXGATE_SITE_ORIGIN` (default `https://fluxgate.tech`; loopback in tests). Redirects are
+refused, because they would carry the key along.
 
-- Video generation through the platform (`provider = "fluxgate"`): the backend reads the gateway task id from the
-  response header **`X-Fluxgate-Task-Id`** (originally `X-Trans-Task-Id`) and polls that task. The gateway must send
-  the renamed header.
-- The workbench browser MCP server is named `fluxgate-browser`; its tools are exposed to the engine as
-  `mcp__fluxgate-browser__<action>` (the reconstruction had the server renamed but the tool prefix still
-  `mcp__trans-browser__`, so permission prompts for browser writes would not have matched — now consistent).
-- Machine policy locations: `%ProgramData%\Fluxgate\workbench-policy.json`, `HKLM\SOFTWARE\Policies\Fluxgate\Workbench`.
+| Request | Auth | Used for |
+|---|---|---|
+| `GET /v1/usage` | key | checking a pasted key; balance, limits and spending |
+| `GET /v1/models` | key | the model list (on connect, at start, hourly, after a model was reported missing) |
+| `POST /v1/messages`, `/v1/messages/count_tokens` | key | conversations; the workbench engine goes through the local key proxy |
+| `GET /api/v1/settings/public` | none | the site's contact text; whether the gateway can be reached |
+
+Amounts are US dollars (`GET /v1/usage`: `balance`, `actual_cost`). A key of a subscription group has no
+`balance`; its limits are shown instead and the balance stays empty. The list of single requests is not shown in
+the app: "打开网页用量页" opens `<site>/usage`.
+
+## Local API
+
+- `POST /api/v1/integration/connect` `{ key, account? }` → `{ ok: true }` or `{ ok: false, code }`:
+  `FORMAT`, `INVALID_KEY`, `UNREACHABLE`, `UNCONFIRMED` (an answer that is neither a usage answer nor an error
+  about the key), `SUPERSEDED` (signed out or connected elsewhere meanwhile), or `CHOOSE_ACCOUNT` with
+  `accounts: [{ owner, hint, last_used_at }]`. Nothing is stored unless `ok` is true. No answer repeats the key.
+- `GET /api/v1/integration/status` → `{ logged_in, account, reconnect }`. `reconnect`: the gateway refused the
+  stored key and the user has not signed out.
+
+## Errors of the gateway
+
+`integration/gateway-client.ts` (`keyEntryError`) decides by status **and** body, never by status alone:
+
+- The key check in front of `/v1` answers `{"code":"<CODE>","message":"…"}`. `INVALID_API_KEY`,
+  `API_KEY_DISABLED`, `USER_NOT_FOUND`, `USER_INACTIVE` (401) and `API_KEY_EXPIRED` (403) mean that the key can no
+  longer be used: the app forgets it, keeps whose data it was, and asks to connect again. It is not sent again.
+  `API_KEY_REQUIRED` only says that no key arrived and changes nothing.
+- `{"type":"error","error":{…}}` is a failure behind the gateway. A 401 of this kind says nothing about the key; the
+  workbench shows an upstream error. `404 not_found_error` means the model is not available: the list is read again.
+- Balance, quota, group and subscription codes (`INSUFFICIENT_BALANCE`, `API_KEY_QUOTA_EXHAUSTED`, `GROUP_*`,
+  `SUBSCRIPTION_*`) have their own messages (`integration/gateway-errors.ts`).
+
+There is no retry loop. A failed model refresh is tried again after 30 s, 2 min and 10 min, then hourly. An outage
+does not sign anyone out.
+
+## Where the key is
+
+- Stored in `appSettings` (`fluxgate:accounts`), AES-256-GCM, with a secret that the desktop shell protects through
+  the operating system (`safeStorage`; where the system offers none, the shell falls back to a file readable by the
+  OS user). Without that secret the key is not written at all and lasts until the app exits.
+- Rows in `aiServiceConfigs` for platform models have an empty `apiKey`; the key is added to a request when it is sent.
+- The engine never gets it: it talks to the local key proxy with a lease token.
+- Not in logs, crash reports, answers to the UI, or the engine's configuration directory. Checked with a canary
+  key by `apps/backend/test/key-secrecy.test.mjs` and by the UI scenario `key-canary` (whole profile, logs, output).
+
+## Whose local data
+
+The gateway does not say which user a key belongs to, so it cannot be derived. Each account on this computer gets a
+random id (`integration/personal-key.ts`):
+
+- a key used here before belongs to the same account again (only a digest of old keys is kept);
+- a key this computer does not know, while other accounts exist, is a question to the user: "is it the same person
+  with a new key, or a new user?". Nothing is guessed. Guessing "same" would show one person's sessions to
+  another, guessing "new" would hide a user's own sessions after a key change;
+- data of the retired gateway (`fluxgate:<number>` and similar) matches no account. It stays on disk and in the
+  database, unchanged, and is shown to nobody.
+
+Known limits: whoever uses the same OS login can pick another person's entry, and can read the files anyway.
+Separate people should use separate OS users. Dramas and quick chats of the studio are not separated by account
+(they never were). Details of who gets what: `docs/LOGIN-RECOVERY.md`.

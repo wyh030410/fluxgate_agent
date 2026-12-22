@@ -24,7 +24,7 @@ The macOS release checklist (signing, notarization, cold start, upload to fluxga
 | `npm run typecheck` | `tsc` plus the free-identifier scan (`tools/check-imports.mjs`) |
 | `npm run build` | esbuild bundles for backend and desktop |
 | `npm test` | every `apps/backend/test/*.test.mjs` (login flow against the mock gateway, contract, retry, pruning) |
-| `npm run check:contract` | agent ↔ gateway contract (`contracts/desktop-api.json`); add `-- --server <fluxgate-server dir>` to diff against the server routes |
+| `npm run check:contract` | app ↔ gateway contract (`contracts/gateway-api.json`); add `-- --live http://127.0.0.1:<port>` to check a running sub2api |
 | `npm run smoke:backend` | starts the built backend like Electron does and probes health, auth and the SPA |
 | `node tools/rebrand.mjs --check` | no leftover pre-rename identifiers |
 | `node tools/check-nocheck-ratchet.mjs` | the number of `// @ts-nocheck` modules does not grow |

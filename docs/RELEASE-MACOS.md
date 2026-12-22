@@ -141,7 +141,7 @@ Rosetta's translation cache can't be cleared without root, so cold runs work lik
 **Keychain note:** the app keeps `FluxgateAgent Safe Storage` in the login keychain, bound to the signing identity. An ad-hoc re-signed copy triggers an access prompt that stalls the launch. `--reset-keychain-item` deletes the item before each run without reading its value. Use it only on a Mac with no personal Fluxgate Agent install, because that install would lose its saved sign-in.
 
 ```sh
-node tools/package-mac/qa/gateway.mjs --port 47811 --log coldstart-gateway.jsonl &   # loopback mock gateway
+node tools/mock-gateway/server.mjs --port 47811 --log coldstart-gateway.jsonl &   # loopback mock gateway
 export FLUXGATE_SITE_ORIGIN=http://127.0.0.1:47811
 node tools/package-mac/coldstart.mjs --app R/mac-arm64/FluxgateAgent.app --label arm64-<ver> --runs 3 --resign after-first --reset-keychain-item
 node tools/package-mac/coldstart.mjs --app R/mac/FluxgateAgent.app       --label x64-<ver>   --runs 3 --resign after-first --reset-keychain-item
