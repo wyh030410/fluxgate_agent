@@ -1,11 +1,12 @@
 // What a build is for: FLUXGATE_BUILD_KIND, compiled into the desktop main process and the backend.
 //
 //   release   the site is fixed to https://fluxgate.tech: FLUXGATE_SITE_ORIGIN is not read at all.
-//   qa        FLUXGATE_SITE_ORIGIN may name another https site or this computer, and the app does not register the
-//             fluxgate:// links, so running it cannot take them over from an installed Fluxgate.
+//   qa        FLUXGATE_SITE_ORIGIN may name another https site or this computer. The app keeps away from an installed
+//             Fluxgate: it does not register the fluxgate:// links, starts only with a data directory of its own
+//             (FLUXGATE_STUDIO_USER_DATA) and keeps its crash dumps there, never uploaded (apps/desktop/src/qa-build.ts).
 //   (unset)   development: FLUXGATE_SITE_ORIGIN works too; the packaging scripts refuse such a build.
 //
-// These two points are the only difference between a release and a qa build (test: site-origin.test.mjs). Both are
+// The code of the two differs in the kind and the site address only (test: site-origin.test.mjs). Both are
 // compile-time constants: nothing at run time (file name, environment) turns one kind into the other.
 //
 // Check a finished package or an unpacked installer, without starting it:
@@ -24,9 +25,10 @@ export function buildKind(env = process.env) {
   return kind;
 }
 
-/** esbuild `define` of a kind, for both bundles. */
+/** esbuild `define` of a kind, for both bundles. In every kind the telemetry of @mastra/core (PostHog) is off for good. */
 export const buildKindDefine = (kind) => ({
   __FLUXGATE_BUILD_KIND__: JSON.stringify(kind),
+  "process.env.MASTRA_TELEMETRY_DISABLED": '"1"',
   ...(kind === "release" ? { [SITE_ENV_READ]: "undefined" } : {})
 });
 

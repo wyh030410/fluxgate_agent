@@ -53,9 +53,12 @@ Every package is built as a declared kind, `FLUXGATE_BUILD_KIND`, set for `npm r
 | --- | --- | --- |
 | Site | fixed: https://fluxgate.tech; `FLUXGATE_SITE_ORIGIN` is not in the code | `FLUXGATE_SITE_ORIGIN` works, https or this computer (http loopback) only |
 | `fluxgate://` links | registered at start, as before | never registered |
+| Data directory | `%APPDATA%\FluxgateAgent`, as before | must be given in `FLUXGATE_STUDIO_USER_DATA`; does not start without, or on the real one |
+| Crash dumps | as before | in the data directory, never uploaded |
 | Installer | `Fluxgate-Setup-<version>-x64.exe` | `Fluxgate-Setup-<version>-qa-<commit>-x64.exe` |
 
-Both are compile-time constants; there is no other difference, and renaming a file changes nothing.
+The kind and the site address are compile-time constants, the only two lines in which the bundles differ. Renaming a
+file changes nothing. In both kinds the telemetry built into `@mastra/core` (PostHog) is switched off the same way.
 
 **For a release**, from the merge commit: run the `package-win` workflow with kind `release` (its default), or by hand
 `FLUXGATE_BUILD_KIND=release FLUXGATE_UPDATE_CHANNEL=disabled npm run build`, then `npm run dist:win`. Then check the

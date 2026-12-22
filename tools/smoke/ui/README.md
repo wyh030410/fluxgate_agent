@@ -9,6 +9,23 @@ records the URL (`--open-external fail` makes it reject), and outbound targets o
 the backend and the renderers are recorded. A run fails if any non-loopback target was contacted.
 `FLUXGATE_SITE_ORIGIN` must be loopback (`tools/smoke/site-guard.mjs`); use `--gateway` for a site.
 
+## A packaged app
+
+Never start an unpacked app by itself, and never beside its own `app.asar`: on 2026-12-22 such a run showed its window
+and took over the `fluxgate://` links. Use a **qa** build (docs/RELEASE.md) and a scratch copy of the unpacked app:
+
+```sh
+node tools/smoke/ui/packaged/prepare.mjs <copy>            # moves resources/ to payload/, leaves only the hidden entry
+node tools/smoke/ui/packaged/prepare.mjs --check <copy>    # evidence, without starting anything
+node tools/smoke/ui/run.mjs --packaged <copy> --user-data <new dir> --scenario <file.cjs> --gateway
+```
+
+`run.mjs` refuses before any process exists unless all of this holds: `resources/` contains nothing but the hidden
+entry, the exe looks for its app where we think it does (read from the exe), the package is a qa build, no Fluxgate is
+running. The app is killed (by process id, with its children) when the hidden entry does not report within 15 s. The
+`fluxgate://` links are exported before and compared after the run; a change fails the run and is undone. A run
+without a net log fails.
+
 Options: `--gateway` (`tools/mock-gateway`, synthetic keys A / A2 / B / CANARY; `--gateway-port` keeps it across
 launches, `--gateway-mode "api=502"` sets its starting faults), `--engine-verified` (real engine turns against the
 mock), `--open-external fail`, `--no-safe-storage`. The harness refuses to start unless every native dialog entry point is intercepted,
@@ -27,8 +44,8 @@ node tools/smoke/ui/seed-history.mjs --user-data <dir>                          
 node tools/smoke/ui/run.mjs --user-data <dir> --electron-sqlite <...> --scenario tools/smoke/ui/scenarios/d1-history-no-create.cjs
 ```
 
-Profiles and logs must be below the scratch root (`tools/smoke/ui/paths.mjs`: default `F:luxgate-tmp` on
-Windows, `FLUXGATE_UI_ALLOWED_ROOT` to change it); the real app-data folders and `F:luxgate` are always refused,
+Profiles and logs must be below the scratch root (`tools/smoke/ui/paths.mjs`: default `F:\fluxgate-tmp` on
+Windows, `FLUXGATE_UI_ALLOWED_ROOT` to change it); the real app-data folders and `F:\fluxgate` are always refused,
 also through junctions. The run keeps `<user-data>` and writes logs to `<user-data>-run`.
 
 The backend utility process gets `backend-preload.mjs` through `NODE_OPTIONS` (Electron's utility process

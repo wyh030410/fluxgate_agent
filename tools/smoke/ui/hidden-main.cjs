@@ -11,7 +11,8 @@
 //     tools/smoke/outbound-recorder.mjs, renderers through Chromium's net log.
 //   - nothing is registered with the system: the fluxgate:// protocol, start at login and the jump list are
 //     only recorded (a packaged app would register them for the user who runs this).
-// With FLUXGATE_UI_PACKAGED_ASAR (run.mjs --packaged) the main process comes from that app.asar.
+// With FLUXGATE_UI_PAYLOAD (run.mjs --packaged) the app is the packaged one in that resources directory.
+// FLUXGATE_UI_MARKER is written once all of this is in place, before any code of the app runs.
 // After the main window has loaded the app, the scenario module (FLUXGATE_UI_SCENARIO) runs in this
 // process with a small driver (ui) that sends real input events (sendInputEvent: keyDown, char,
 // keyUp, mouseDown, mouseUp) to the hidden window. Results go to FLUXGATE_UI_RESULT as JSON.
@@ -30,7 +31,8 @@ const openFails = process.env.FLUXGATE_UI_OPEN_EXTERNAL === "fail";
 const recorder = pathToFileURL(path.join(repo, "tools/smoke/outbound-recorder.mjs")).href;
 // The backend loads the harness's own Electron-ABI better-sqlite3 (run.mjs, sqlite-redirect.mjs).
 const backendPreload = pathToFileURL(path.join(repo, "tools/smoke/ui/backend-preload.mjs")).href;
-const packagedAsar = process.env.FLUXGATE_UI_PACKAGED_ASAR || null;
+const payload = process.env.FLUXGATE_UI_PAYLOAD || null;
+const packagedAsar = payload && path.join(payload, "app.asar");
 const shellUi = [];
 
 const load = Module._load;
@@ -118,7 +120,7 @@ Module._load = function (request, ...rest) {
 
 const electron = require("electron");
 const { app } = electron;
-for (const name of ["setAsDefaultProtocolClient", "removeAsDefaultProtocolClient", "setLoginItemSettings", "setJumpList", "setUserTasks"]) {
+for (const name of ["setAsDefaultProtocolClient", "removeAsDefaultProtocolClient", "setLoginItemSettings", "setJumpList", "setUserTasks", "relaunch"]) {
   const recorded = () => { shellUi.push(`app.${name}`); return true; };
   app[name] = recorded;
   if (app[name] !== recorded) { process.stderr.write(`ui harness: app.${name} not intercepted: refusing to start\n`); process.exit(3); }
@@ -126,6 +128,7 @@ for (const name of ["setAsDefaultProtocolClient", "removeAsDefaultProtocolClient
 if (packagedAsar) {
   if (!app.isPackaged) { process.stderr.write("ui harness: not a packaged app: refusing to start\n"); process.exit(3); }
   app.setAppPath(packagedAsar);
+  Object.defineProperty(process, "resourcesPath", { value: payload, configurable: true, enumerable: true });
 }
 // Refuse to start unless every native dialog entry point is intercepted (nothing may appear on the
 // desktop of whoever runs this). Checked before the app's main process is loaded.
@@ -139,14 +142,8 @@ if (unguarded.length) {
 }
 // Chromium would fetch spell-check dictionaries from Google for new sessions; keep the run on loopback.
 app.on("session-created", (ses) => { try { ses.setSpellCheckerEnabled(false); ses.setSpellCheckerDictionaryDownloadURL("http://127.0.0.1:9/"); } catch {} });
-if (process.env.FLUXGATE_UI_NETLOG) {
-  app.commandLine.appendSwitch("log-net-log", process.env.FLUXGATE_UI_NETLOG);
-  app.commandLine.appendSwitch("net-log-capture-mode", "Default");
-}
-// Chromium's own network activity stays off in harness runs, so "loopback only" covers the network
-// layer too (run.mjs checks the net log): no background networking or component updates, no proxy
-// auto-discovery (wpad), no DNS prefetch, and no spell-check dictionary download (see session-created).
-for (const sw of ["disable-background-networking", "disable-component-update", "no-proxy-server", "dns-prefetch-disable", "disable-domain-reliability", "no-pings", "disable-sync"]) app.commandLine.appendSwitch(sw);
+// The net log and the switches that keep Chromium itself quiet come on the command line (run.mjs).
+if (!app.commandLine.hasSwitch("log-net-log")) { process.stderr.write("ui harness: no net log: refusing to start\n"); process.exit(3); }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -256,6 +253,7 @@ async function runScenario() {
 
 (async () => {
   await import(recorder);
+  fs.writeFileSync(process.env.FLUXGATE_UI_MARKER, String(process.pid));
   require(packagedAsar ? path.join(packagedAsar, "dist", "main.js") : path.join(repo, "apps/desktop/dist/main.js"));
   if (scenarioFile) app.whenReady().then(() => setTimeout(runScenario, 500));
-})();
+})().catch((err) => { process.stderr.write(`ui harness: ${err?.stack ?? err}\n`); process.exit(3); });

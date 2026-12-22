@@ -142,7 +142,7 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
   };
 }
 
-if (process.argv[1] && import.meta.filename === fs.realpathSync(process.argv[1])) {
+if (fs.existsSync(process.argv[1] ?? "") && import.meta.filename === fs.realpathSync(process.argv[1])) {
   const opt = (name, def) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : def);
   const gateway = await startMockGateway({ port: Number(opt("--port", "17634")), logFile: opt("--log", null), reply: opt("--reply", null) });
   console.log(`ready ${gateway.base}`);

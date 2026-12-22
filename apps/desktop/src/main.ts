@@ -2,6 +2,7 @@
 // @ts-nocheck
 import { buildMenuTemplate, resolveShortcut } from "./app-menu";
 import { BUILD_KIND, FLUXGATE_SITE_HOST, FLUXGATE_SITE_ORIGIN } from "./fluxgate-site";
+import { applyQaRules } from "./qa-build";
 import { loadSecretKey } from "./secret-key";
 import { resolveRuntimeResources } from "./runtime-resources";
 import { createStartupLog, redactStartupLog, waitForBackend } from "./startup";
@@ -131,6 +132,15 @@ function startFlush() {
   });
   return flushPromise;
 }
+applyQaRules({
+  app: import_electron2.app,
+  crashReporter: import_electron2.crashReporter,
+  env: process.env,
+  refuse: (reason) => {
+    process.stderr.write(`Fluxgate Agent: ${reason}\n`);
+    process.exit(1);
+  }
+});
 var userDataDir = process.env.FLUXGATE_STUDIO_USER_DATA || path24.join(
   import_electron2.app.getPath("appData"),
   import_electron2.app.isPackaged ? "FluxgateAgent" : "FluxgateAgent-Dev"

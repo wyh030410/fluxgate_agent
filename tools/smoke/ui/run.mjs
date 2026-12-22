@@ -7,10 +7,10 @@
 //        [--open-external fail] [--timeout 180] [--work <dir for logs, default: next to user data>]
 //        [--gateway]  start tools/mock-gateway/server.mjs on loopback and use it as FLUXGATE_SITE_ORIGIN;
 //                     scenarios reach its control endpoints through FLUXGATE_UI_GATEWAY
-//        [--packaged <dir>]  run the packaged app in <dir> (a scratch copy of win-unpacked or of the extracted
-//                     installer, below the scratch root) instead of the repository's build. Its own files are
-//                     used as they are, including better-sqlite3; only resources/app (the harness entry, which
-//                     Electron prefers to app.asar) is added and removed again.
+//        [--packaged <dir>]  run the packaged app in <dir> instead of the repository's build: a scratch copy of
+//                     win-unpacked or of the extracted installer that packaged/prepare.mjs has prepared. Refused
+//                     before any process exists unless the hidden entry is the only app the exe can find, the
+//                     package is a qa build and no Fluxgate is running. Its own files are used as they are.
 // FLUXGATE_SITE_ORIGIN must be a loopback address (tools/smoke/site-guard.mjs); unset means an
 // unreachable loopback port. The user-data directory is kept (reuse it to run against a prepared
 // synthetic profile). Exit code 0 only if every scenario check passed and no non-loopback target
@@ -21,7 +21,8 @@ import path from "node:path";
 import { loopbackSiteOrigin } from "../site-guard.mjs";
 import { startMockGateway } from "../../mock-gateway/server.mjs";
 import { assertScratchPath } from "./paths.mjs";
-import { readAsarFile } from "../../package-win/engine.mjs";
+import { assertSiteCanBeSet, kindOfRepoBuild } from "../../build-kind.mjs";
+import { EXE, guardLinks, inspect, payloadOf, runningApps, writeEntry } from "./packaged/prepare.mjs";
 
 const repo = path.resolve(import.meta.dirname, "../../..");
 const args = process.argv.slice(2);
@@ -47,17 +48,20 @@ const files = {
   outbound: path.join(work, `outbound-${stamp}.jsonl`),
   netlog: path.join(work, `netlog-${stamp}.json`),
   result: path.join(work, `result-${stamp}.json`),
-  log: path.join(work, `electron-${stamp}.log`)
+  log: path.join(work, `electron-${stamp}.log`),
+  marker: path.join(work, `marker-${stamp}.txt`),
+  console: path.join(work, `run-${stamp}.log`)
 };
+const print = console.log;
+console.log = (line) => { print(line); fs.appendFileSync(files.console, `${line}\n`); };
 
-// A throwaway Electron app directory whose package.json names the real desktop app/version.
-const desktopPkg = JSON.parse(fs.readFileSync(path.join(repo, "apps/desktop/package.json"), "utf8"));
-const appDir = packaged ? path.join(packaged, "resources", "app") : path.join(work, "app");
-const packagedAsar = packaged && path.join(packaged, "resources", "app.asar");
-fs.mkdirSync(appDir, { recursive: true });
-const packagedPkg = packaged && JSON.parse(readAsarFile(packagedAsar, "package.json").toString("utf8"));
-fs.writeFileSync(path.join(appDir, "package.json"), JSON.stringify(packaged ? { name: packagedPkg.name, productName: packagedPkg.productName, version: packagedPkg.version, main: "index.cjs" } : { name: "fluxgate-agent-desktop", productName: desktopPkg.build?.productName || "Fluxgate Agent", version: desktopPkg.version, main: "index.cjs" }, null, 1));
-fs.writeFileSync(path.join(appDir, "index.cjs"), `require(${JSON.stringify(path.join(repo, "tools/smoke/ui/hidden-main.cjs"))});\n`);
+// A throwaway Electron app directory whose package.json names the real desktop app/version; a packaged copy has its own.
+const appDir = path.join(work, "app");
+if (!packaged) {
+  assertSiteCanBeSet(kindOfRepoBuild(repo));
+  const desktopPkg = JSON.parse(fs.readFileSync(path.join(repo, "apps/desktop/package.json"), "utf8"));
+  writeEntry(appDir, { name: "fluxgate-agent-desktop", productName: desktopPkg.build?.productName || "Fluxgate Agent", version: desktopPkg.version });
+}
 
 // better-sqlite3 for Electron's ABI: the harness's own copy of the binary under <work>/sqlite-electron;
 // the backend utility process loads it in place of the package's binary (sqlite-redirect.mjs patches
@@ -77,7 +81,7 @@ const env = {
   FLUXGATE_SITE_ORIGIN: site,
   FLUXGATE_STUDIO_USER_DATA: userData,
   FLUXGATE_SMOKE_OUTBOUND_LOG: files.outbound,
-  FLUXGATE_UI_NETLOG: files.netlog,
+  FLUXGATE_UI_MARKER: files.marker,
   FLUXGATE_UI_RESULT: files.result,
   FLUXGATE_UI_OPEN_EXTERNAL: opt("--open-external", "ok"),
   ELECTRON_ENABLE_LOGGING: "1",
@@ -86,23 +90,50 @@ const env = {
 };
 if (args.includes("--no-safe-storage")) env.FLUXGATE_UI_NO_SAFE_STORAGE = "1"; else delete env.FLUXGATE_UI_NO_SAFE_STORAGE;
 if (scenario) env.FLUXGATE_UI_SCENARIO = scenario; else delete env.FLUXGATE_UI_SCENARIO;
-if (packaged) env.FLUXGATE_UI_PACKAGED_ASAR = packagedAsar; else delete env.FLUXGATE_UI_PACKAGED_ASAR;
+if (packaged) env.FLUXGATE_UI_PAYLOAD = payloadOf(packaged); else delete env.FLUXGATE_UI_PAYLOAD;
+// From an Electron terminal: its crash handler would collect this app's dumps, or the exe would run as plain Node.
+delete env.CHROME_CRASHPAD_PIPE_NAME;
+delete env.ELECTRON_RUN_AS_NODE;
 if (gateway) env.FLUXGATE_UI_GATEWAY = gateway.origin; else delete env.FLUXGATE_UI_GATEWAY;
 if (sqliteBinary) env.FLUXGATE_UI_SQLITE_BINARY = sqliteBinary; else delete env.FLUXGATE_UI_SQLITE_BINARY;
 // --engine-verified: a source run has no packaged engine manifest to check, so the backend refuses to
 // start the bundled engine (ENGINE_INTEGRITY_FAILED runtime_unchecked). Like the backend repro scripts,
 // declare it verified for scenarios that run real turns (against the loopback mock only).
 if (args.includes("--engine-verified")) env.FLUXGATE_WORKBENCH_RUNTIME_STATE = "verified";
-const electron = packaged ? path.join(packaged, "Fluxgate.exe") : path.join(repo, "node_modules/electron/dist/electron.exe");
-const child = spawn(electron, packaged ? [] : [appDir], { cwd: repo, env, stdio: ["ignore", "pipe", "pipe"] });
+const electron = packaged ? path.join(packaged, EXE) : path.join(repo, "node_modules/electron/dist/electron.exe");
+// Chromium's own network activity stays off, so "loopback only" covers the network layer too: no background
+// networking or component updates, no proxy auto-discovery (wpad), no DNS prefetch. On the command line, so that it
+// does not depend on the hidden entry.
+const switches = [`--log-net-log=${files.netlog}`, "--net-log-capture-mode=Default", ...["disable-background-networking", "disable-component-update", "no-proxy-server", "dns-prefetch-disable", "disable-domain-reliability", "no-pings", "disable-sync"].map((s) => `--${s}`)];
+let linksChanged = () => false;
+let child = null;
+// Only the process started here and its children, never by name.
+const killTree = () => { try { execFileSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" }); } catch {} };
+if (packaged) {
+  const refuse = (why) => { console.log(`refusing to start: ${why}`); process.exit(2); };
+  const running = runningApps();
+  fs.writeFileSync(path.join(work, `processes-${stamp}.csv`), running.all);
+  if (running.apps.length) refuse(`${EXE} is already running (${running.apps.join("; ")})`);
+  linksChanged = guardLinks(path.join(work, `links-${stamp}.reg`));
+  // However this script ends: the app it started ends first, then the links are put back.
+  process.on("exit", () => { if (child && child.exitCode === null) killTree(); linksChanged(); });
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => process.exit(130));
+  const { problems, evidence } = inspect(packaged); // last step before the process is created
+  console.log(`package: ${JSON.stringify(evidence)}`);
+  if (problems.length) refuse(problems.join("; "));
+}
+child = spawn(electron, [...switches, ...(packaged ? [] : [appDir])], { cwd: repo, env, stdio: ["ignore", "pipe", "pipe"] });
 const out = fs.createWriteStream(files.log);
 child.stdout.pipe(out);
 child.stderr.pipe(out);
-const code = await Promise.race([
-  new Promise((r) => child.on("exit", (c) => r(c))),
-  new Promise((r) => setTimeout(() => r("timeout"), timeoutSec * 1000))
-]);
-if (code === "timeout") { try { execFileSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" }); } catch {} }
+const exited = new Promise((r) => child.on("exit", (c) => r(c)));
+const after = (seconds, value) => new Promise((r) => setTimeout(() => r(value), seconds * 1000));
+// The hidden entry reports itself before the app's code runs. No report: whatever is running is not hidden.
+let code;
+const reportBy = Date.now() + 15_000;
+while (code === undefined && !fs.existsSync(files.marker)) code = Date.now() > reportBy ? "no hidden entry" : await Promise.race([exited, after(0.1)]);
+code ??= await Promise.race([exited, after(timeoutSec, "timeout")]);
+if (typeof code === "string") killTree();
 await new Promise((r) => setTimeout(r, 1500));
 // A killed app holds its profile's lock file a little longer; the next launch on this profile needs it free.
 for (let i = 0; i < 40 && fs.existsSync(path.join(userData, "lockfile")); i++) await new Promise((r) => setTimeout(r, 500));
@@ -113,7 +144,6 @@ if (gateway) {
 }
 
 // Outbound: every TCP/HTTP target of the main and backend processes, every URL the renderers asked for.
-if (packaged) fs.rmSync(appDir, { recursive: true, force: true });
 const LOOPBACK = /^(127\.\d+\.\d+\.\d+|localhost|::1|\[::1\])$/i;
 const external = new Set();
 let outboundEvents = 0, backendRecorded = false;
@@ -148,7 +178,7 @@ try {
 
 let result = null;
 try { result = JSON.parse(fs.readFileSync(files.result, "utf8")); } catch { /* scenario did not finish */ }
-console.log(`=== electron ${code === "timeout" ? `killed after ${timeoutSec}s` : `exit ${code}`} ===`);
+console.log(`=== electron ${code === "timeout" ? `killed after ${timeoutSec}s` : code === "no hidden entry" ? "killed: the hidden entry did not report" : `exit ${code}`} ===`);
 if (result) {
   for (const c of result.checks) console.log(`${c.pass ? "ok  " : "FAIL"} ${c.name}${c.detail === undefined ? "" : ` -- ${typeof c.detail === "string" ? c.detail : JSON.stringify(c.detail)}`}`);
   if (result.error) console.log(`scenario error: ${result.error}`);
@@ -168,4 +198,7 @@ if (!backendRecorded) console.log(`FAIL backend outbound recorder was not loaded
 const sqliteLoaded = natives.filter((e) => /better-sqlite3/i.test(e.file));
 const sqliteOk = !packaged || (sqliteLoaded.length > 0 && sqliteLoaded.every((e) => path.resolve(e.file.replace(/^\\\\\?\\/, "")).toLowerCase().startsWith(packaged.toLowerCase() + path.sep)));
 if (packaged) console.log(`${sqliteOk ? "ok  " : "FAIL"} better-sqlite3 loaded by the packaged backend: ${sqliteLoaded.map((e) => `${path.relative(packaged, e.file.replace(/^\\\\\?\\/, ""))} (electron ${e.electron})`).join(", ") || "no"}`);
-process.exit(result?.ok && external.size === 0 && backendRecorded && sqliteOk ? 0 : 1);
+const linksOk = !linksChanged();
+if (packaged) console.log(`${linksOk ? "ok  " : "FAIL"} the fluxgate:// links ${linksOk ? "did not change" : "were changed; restored"}`);
+if (!netUrls) console.log("FAIL no net log");
+process.exit(result?.ok && external.size === 0 && netUrls > 0 && backendRecorded && sqliteOk && linksOk ? 0 : 1);
