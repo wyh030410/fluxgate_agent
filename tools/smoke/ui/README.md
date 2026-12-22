@@ -6,7 +6,7 @@
 `run.mjs` starts the real desktop app (built `apps/desktop/dist/main.js` + backend + prebuilt SPA) through
 `hidden-main.cjs`: every window is hidden (nothing appears on the desktop), `shell.openExternal` only
 records the URL (`--open-external fail` makes it reject), and outbound targets of the main process,
-the backend and the renderers are recorded. A run fails if any non-loopback target was contacted.
+the backend and the renderers are recorded. Every non-loopback entry is printed and fails the run, with one exception (see "Network verdict").
 `FLUXGATE_SITE_ORIGIN` must be loopback (`tools/smoke/site-guard.mjs`); use `--gateway` for a site.
 
 ## A packaged app
@@ -34,7 +34,18 @@ Options: `--gateway` (`tools/mock-gateway`, synthetic keys A / A2 / B / CANARY; 
 launches, `--gateway-mode "api=502"` sets its starting faults), `--engine-verified` (real engine turns against the
 mock), `--open-external fail`, `--no-safe-storage`. The harness refuses to start unless every native dialog entry point is intercepted,
 turns off Chromium's background networking, component updates, proxy auto-discovery and spell-check downloads,
-and checks the net log (URLs and host names) as well as the main / backend recorder.
+and judges the net log (every socket, URL and host name) as well as the main / backend recorder.
+
+## Network verdict
+
+`network-verdict.mjs` lists every non-loopback entry on its own line; none is dropped silently (rule of the security
+review, do not loosen it here). Let through, as `已放行：路由探测，发送 0` with the reason, is only Chromium's route probe: a
+UDP socket connected to exactly `[2001:4860:4860::8888]:443` and nothing else, with 0 bytes and 0 packets sent and
+received. Everything else is a `FAIL` line: other addresses and ports, TCP, DNS queries, URLs, UDP that sent.
+The net log has no counter of its own: a socket's packets and bytes are its `UDP_BYTES_SENT` / `UDP_BYTES_RECEIVED`
+events. They count as known only if the log is complete, its capture mode logs them and the socket was logged from its
+start to its end; otherwise the socket is taken as having sent. A net log that is missing or cut short (a killed app)
+fails the run by itself.
 
 Scenarios (`scenarios/*.cjs`) drive the UI with real input events (`sendInputEvent`: keyDown → char →
 keyUp for a key press, mouseDown → mouseUp for a click).

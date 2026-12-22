@@ -23,8 +23,10 @@ const run = (name, scenario, { phase, extra = [], profile = name, fresh = true }
   if (fresh) fs.rmSync(userData, { recursive: true, force: true });
   const r = spawnSync(process.execPath, [path.join(repo, "tools/smoke/ui/run.mjs"), ...extra, "--user-data", userData, "--electron-sqlite", sqlite, "--timeout", "500", ...(scenario ? ["--scenario", path.join(repo, "tools/smoke/ui/scenarios", scenario)] : [])], { cwd: repo, encoding: "utf8", env: { ...process.env, ...(phase ? { FLUXGATE_UI_PHASE: phase } : {}) } });
   const out = `${r.stdout}${r.stderr}`;
-  const fails = out.split("\n").filter((l) => /^FAIL|scenario error|non-loopback: (?!none)/.test(l));
-  return { name, ok: r.status === 0, fails, out };
+  const fails = out.split("\n").filter((l) => /^FAIL|scenario error/.test(l));
+  // What the network verdict let through is shown for a passed run too.
+  const allowed = out.split("\n").filter((l) => l.startsWith("已放行"));
+  return { name, ok: r.status === 0, fails, allowed, out };
 };
 const G = ["--gateway"], E = ["--gateway", "--engine-verified"];
 const plan = [
@@ -82,7 +84,7 @@ for (const [name, fn] of plan) {
   const t0 = Date.now();
   const r = await fn();
   if (!r.ok) bad++;
-  console.log(`${r.ok ? "PASS" : "FAIL"} ${name} (${Math.round((Date.now() - t0) / 1000)} s)${r.note ? ` ${r.note}` : ""}${r.fails.length ? `\n  ${r.fails.join("\n  ")}` : ""}`);
+  console.log(`${r.ok ? "PASS" : "FAIL"} ${name} (${Math.round((Date.now() - t0) / 1000)} s)${r.note ? ` ${r.note}` : ""}${[...r.fails, ...(r.allowed ?? [])].map((l) => `\n  ${l}`).join("")}`);
 }
 console.log(bad ? `${bad} scenario(s) failed; logs under ${work}/profiles/*-run` : `all scenarios passed; logs under ${work}/profiles/*-run`);
 process.exit(bad ? 1 : 0);
