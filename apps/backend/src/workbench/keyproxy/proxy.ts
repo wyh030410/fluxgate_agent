@@ -4,9 +4,11 @@ import { isPackagedRelease } from "../../utils/provider-lock";
 import { isKeyDead, keyEntryError } from "../../integration/gateway-client";
 import { WorkbenchError } from "../errors";
 import { anthropicErrorBody, checkUpstream, downstreamResponseHeaders, hashToken, isLoopbackAddress, isLoopbackHostHeader, isProxiedAuthMode, matchRoute, newLeaseId, newLeaseToken, presentedTokens, splitLeaseScope, tokenMatches2, upstreamPath, upstreamRequestHeaders } from "./policy";
+import { EventKeyMask, KeyMask, withoutKey } from "./mask";
 import { port } from "../ssh/network/port-forward";
 
 import http from "node:http";
+import { PassThrough } from "node:stream";
 import { networkInterfaces } from "node:os";
 import https from "node:https";
 import { randomBytes as randomBytes4 } from "node:crypto";
@@ -26,9 +28,9 @@ const AUTH_BODY_LIMIT = 16384, AUTH_BODY_TIMEOUT_MS = 3e3;
 // The gateway answers 401 (or 403 for an expired key) both when it refuses the user's key at its entry and
 // when a model request failed behind it. Only the entry error says something about the key. Decided by the
 // structure and code of the body (integration/gateway-client.ts keyEntryError), never by status alone.
-// Every error body is read this way too, to take the key out of it (withoutKey).
+// Every error body is read this way too, to take the key out of it (mask.ts).
 // Reads at most AUTH_BODY_LIMIT bytes of a (small) error body within AUTH_BODY_TIMEOUT_MS. Whatever was
-// read is returned to be forwarded unchanged; `complete` is false when the body was longer, slower or
+// read is returned to be forwarded; `complete` is false when the body was longer, slower or
 // broken, and the rest then stays in the stream.
 function readBoundedBody(ures) {
   return new Promise((resolve10) => {
@@ -43,7 +45,7 @@ function readBoundedBody(ures) {
 // PR #32 review N1: the proxy asks the gateway for an uncompressed answer
 // (accept-encoding: identity, withIdentityEncoding). As a second line, a compressed 401 / 403 body that a
 // gateway, nginx or CDN sends anyway is decoded (gzip, deflate, br; at most AUTH_BODY_LIMIT bytes of
-// output) only to classify it; the engine still gets the original bytes and headers.
+// output) to classify it and to look for the key; without the key in it, the engine gets the original bytes.
 function decodeForClassification(encoding, buf) {
   let enc = String(encoding ?? "").trim().toLowerCase();
   if (!enc || enc === "identity") return buf;
@@ -68,13 +70,20 @@ function parseKeyEntryError(ures, peek) {
     return null;
   }
 }
-/** The engine keeps error texts in its transcript: mask a repeated key, same length (content-length stays right). */
-function withoutKey(buf, key) {
-  let secret = Buffer.from(key);
-  if (!secret.length || !buf.includes(secret)) return buf;
-  let out2 = Buffer.from(buf);
-  for (let at = out2.indexOf(secret); at >= 0; at = out2.indexOf(secret, at + secret.length)) out2.fill("*", at, at + secret.length);
+function withoutHeaders(raw2, names) {
+  let out2 = [];
+  for (let i = 0; i + 1 < raw2.length; i += 2) names.includes(raw2[i].toLowerCase()) || out2.push(raw2[i], raw2[i + 1]);
   return out2;
+}
+/** A decompressor for the encoding, null when there is nothing to undo, undefined when it is not known. */
+function decompressor(encoding) {
+  let enc = String(encoding ?? "").trim().toLowerCase();
+  if (!enc || enc === "identity") return null;
+  // SYNC_FLUSH: what has arrived is passed on, and a stream that breaks off keeps what came before.
+  let flush = { flush: zlib.constants.Z_SYNC_FLUSH, finishFlush: zlib.constants.Z_SYNC_FLUSH };
+  if (enc === "gzip" || enc === "x-gzip") return zlib.createGunzip(flush);
+  if (enc === "deflate") return zlib.createInflate(flush);
+  if (enc === "br") return zlib.createBrotliDecompress({ flush: zlib.constants.BROTLI_OPERATION_FLUSH, finishFlush: zlib.constants.BROTLI_OPERATION_FLUSH });
 }
 function withIdentityEncoding(raw2) {
   let out2 = [];
@@ -363,7 +372,6 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
             // QA r3 D7: the engine retries a 401 ten times with backoff (~3 min) unless told not to.
             ures.pause(), peek = await readBoundedBody(ures);
             let code = status2 === 401 || status2 === 403 ? parseKeyEntryError(ures, peek) : null;
-            peek.buf = withoutKey(peek.buf, cred.credential.token ?? "");
             if (code)
               // The engine shows the message of the body, not its code, so an expired key (403) is passed on as
               // the 401 that means "connect again".
@@ -376,12 +384,32 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
               return;
             }
           } else status2 === 401 && (headers2 = withShouldRetry(headers2, !1));
+          // The gateway must not get the user's key into the engine's transcript (mask.ts).
+          let key = cred.credential.token ?? "", encoding = ures.headers["content-encoding"], stages = [];
+          if (peek) {
+            let plain = null;
+            if (peek.complete) try {
+              plain = decodeForClassification(encoding, peek.buf);
+            } catch {}
+            if (plain) {
+              let masked = withoutKey(plain, key);
+              // Without the key in it the engine gets the original bytes, compressed or not.
+              if (masked === plain) masked = peek.buf;
+              else if (plain !== peek.buf) headers2 = [...withoutHeaders(headers2, ["content-encoding", "content-length", "transfer-encoding"]), "content-length", String(masked.length)];
+              res.writeHead(status2, headers2), res.end(masked);
+              return;
+            }
+            stages = [new KeyMask(key)];
+          } else if (rec.info.mode === "fluxgate" && /^text\/event-stream\b/i.test(ures.headers["content-type"] ?? "")) stages = [new EventKeyMask(key)];
+          let unpack = stages.length ? decompressor(encoding) : null;
+          // An encoding nobody asked for and nobody here knows is passed on as it is.
+          if (unpack === void 0) stages = [new PassThrough()];
+          else if (unpack) stages.unshift(unpack), headers2 = withoutHeaders(headers2, ["content-encoding", "content-length"]);
           res.writeHead(status2, headers2), res.flushHeaders(), ures.on("error", () => res.destroy());
-          if (peek && (peek.buf.length && res.write(peek.buf), peek.complete)) {
-            res.end();
-            return;
-          }
-          ures.pipe(res), ures.resume(), ures.on("close", () => {
+          let last = ures;
+          if (peek) stages[0].write(peek.buf);
+          for (let stage of stages) stage.on("error", () => res.destroy()), last = last === ures && peek?.complete ? (stage.end(), stage) : last.pipe(stage);
+          last.pipe(res), ures.resume(), ures.on("close", () => {
             ures.complete || res.destroy();
           });
         }), out2.on("error", () => {

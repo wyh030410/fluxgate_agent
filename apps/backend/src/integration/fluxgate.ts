@@ -6,8 +6,8 @@ import { FLUXGATE_SITE_ORIGIN } from "../workbench/contracts/site-urls";
 import { gatewayGet, isKeyDead, type GatewayResponse } from "./gateway-client";
 import type { StudioServiceError } from "./gateway-errors";
 import { runAccountReadyHooks } from "./login-hooks";
-import { currentKey, currentOwner, deleteSetting, forgetRefusedKey, isApiKey, keyStorage, localAccounts, ownerOfKey, readSetting, reconnectReason, removeRetiredCredentials, signOutLocally, storeKey, writeSetting } from "./personal-key";
-import { disablePlatformRows, parseModels, syncPlatformRows, type PlatformModel } from "./platform-models";
+import { compactDatabase, currentKey, currentOwner, deleteSetting, forgetRefusedKey, isApiKey, keyStorage, localAccounts, ownerOfKey, readSetting, reconnectReason, removeRetiredCredentials, signOutLocally, storeKey, writeSetting } from "./personal-key";
+import { clearStoredRowKeys, disablePlatformRows, parseModels, syncPlatformRows, type PlatformModel } from "./platform-models";
 import { isUsageAnswer, usageLimits, usageModels, usageOverview, usagePath, usageSummary, usageTrend, type UsageRange } from "./usage";
 
 const LOG = "FluxgateIntegration";
@@ -203,7 +203,9 @@ async function logout(): Promise<void> {
  * is read in the background; if the key was disabled meanwhile, that request finds out.
  */
 async function resumeAccount(): Promise<void> {
-  removeRetiredCredentials();
+  // First remove everything, then compact once: a value removed afterwards would stay readable in the file.
+  const retired = removeRetiredCredentials();
+  if ((await clearStoredRowKeys()) || retired) compactDatabase();
   if (!isLoggedIn()) return disablePlatformRows();
   void refreshModels();
   await runAccountReadyHooks("startup");

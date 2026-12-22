@@ -199,19 +199,21 @@ function clearSupersededOwner(owner: string): void {
   else deleteSetting(KEY_SUPERSEDED_OWNERS);
 }
 
-/** Credentials stored for the retired gateway by earlier versions: useless now, so not left on disk. */
-function removeRetiredCredentials(): void {
+/**
+ * Credentials stored for the retired gateway by earlier versions: useless now, so not left on disk. True when there
+ * were some: compactDatabase() then also removes what is left of them in the file.
+ */
+function removeRetiredCredentials(): boolean {
   const found = ["fluxgate:session", "fluxgate:client_keys", "fluxgate:studio_key"].filter((key) => readSetting(key) !== null);
-  if (!found.length) return;
   for (const key of found) {
     deleteSetting(key);
     logTaskProgress(LOG, "retired-credential-removed", { setting: key });
   }
-  compactDatabase();
+  return found.length > 0;
 }
 
-// Deleted rows stay readable in the free pages of the file until they are overwritten. Once, after the retired
-// credentials are gone. A large database is left alone: rewriting it would hold up the start of the app.
+// Deleted and overwritten values stay readable in the file for a while. Once, after everything retired is gone.
+// A large database is left alone: rewriting it would hold up the start of the app.
 function compactDatabase(): void {
   const client = db.$client;
   try {
@@ -231,5 +233,5 @@ function reloadAccountsForTest(): void {
 
 export {
   clearSupersededOwner, currentKey, currentOwner, deleteSetting, forgetRefusedKey, isApiKey, keyStorage, localAccounts, ownerOfKey, readSetting,
-  reconnectReason, reloadAccountsForTest, removeRetiredCredentials, signOutLocally, storeKey, supersededOwners, writeSetting
+  compactDatabase, reconnectReason, reloadAccountsForTest, removeRetiredCredentials, signOutLocally, storeKey, supersededOwners, writeSetting
 };

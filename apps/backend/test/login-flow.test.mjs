@@ -271,6 +271,22 @@ test("a gateway that repeats the key in its error text does not get it stored or
   }
 });
 
+for (const [name, connected, retired] of [["not connected", false, false], ["connected", true, false], ["connected, with retired credentials", true, true]])
+  test(`a key an earlier version stored in a platform row is gone from the database file after the start (${name})`, async (t) => {
+    const { m, sqlite } = await setup(t);
+    if (connected) assert.deepEqual(await m.connectWithKey(MOCK_KEYS.A), { ok: true });
+    const { aiServiceConfigs, appSettings } = m.schema_exports;
+    const ts = new Date().toISOString();
+    m.db.insert(aiServiceConfigs).values({ serviceType: "text", provider: "anthropic", name: "old platform", apiKey: "old-platform-key", baseUrl: "http://old.invalid", model: '["m"]', priority: 1, isActive: true, createdAt: ts, updatedAt: ts, settings: '{"platform":true,"catalog_id":"claude-a"}' }).run();
+    if (retired) m.db.insert(appSettings).values({ key: "fluxgate:session", value: "retired-secret", updatedAt: ts }).run();
+    m.db.$client.pragma("wal_checkpoint(TRUNCATE)");
+    assert.equal((await readFile(sqlite, "latin1")).includes("old-platform-key"), true, "it was there");
+    await m.resumeAccount();
+    // As the start leaves it: the next checkpoint may be a long time away.
+    const file = (await readFile(sqlite, "latin1")) + (await readFile(`${sqlite}-wal`, "latin1").catch(() => ""));
+    for (const old of ["old-platform-key", "retired-secret"]) assert.equal(file.includes(old), false, `${old} is gone`);
+  });
+
 test("credentials and platform rows of the retired gateway are cleared at start; other rows stay", async (t) => {
   const { m, sqlite } = await setup(t);
   const { aiServiceConfigs, appSettings } = m.schema_exports;

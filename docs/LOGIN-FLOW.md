@@ -74,6 +74,10 @@ does not sign anyone out.
 - Whose data it is (`fluxgate:owners`: random ids, the last four characters and a salted scrypt digest of each key) is
   stored separately and in clear, so a key that cannot be read never makes the app forget the accounts.
 - Error texts of the gateway are cleaned of keys before they are shown or stored (`withoutKeys`).
+- The key proxy replaces the key in error bodies and in the event stream before the engine sees them, also when they are
+  compressed (`workbench/keyproxy/mask.ts`). The model's own output (`content_block_*`) and an unknown compression, which
+  the proxy never asks for, are passed on as they are.
+- Keys that earlier versions stored in platform rows or settings are removed at the start, then the database is compacted.
 - Rows in `aiServiceConfigs` for platform models have an empty `apiKey`; the key is added to a request when it is sent.
 - The engine never gets it: it talks to the local key proxy with a lease token.
 - Not in logs, crash reports, answers to the UI, or the engine's configuration directory. Checked with a canary
