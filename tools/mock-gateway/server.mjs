@@ -1,75 +1,149 @@
+#!/usr/bin/env node
+// Loopback mock of the sub2api gateway (contracts/gateway-api.json) for tests, hidden UI runs
+// (tools/smoke/ui) and the packaged-app QA run (tools/package-mac/qa). Synthetic keys, no secrets.
+//
+//   node tools/mock-gateway/server.mjs [--port 17634] [--log <file.jsonl>] [--reply <text>]
+//
+// Wire format of sub2api v0.2.26:
+//   entry errors (key, user, billing)   {"code":"INVALID_API_KEY","message":"..."}
+//   relay errors on /v1/messages        {"type":"error","error":{"type":"model_not_found","message":"..."}}
+//   /api/v1/*                           {"code":0,"message":"success","data":{...}}
+//
+// Control, in process: gateway.mode, gateway.keys, gateway.hold(path); over HTTP: GET /__mock/mode?k=v,
+// GET /__mock/key?user=A&code=API_KEY_DISABLED (empty code: works again), GET /__mock/requests.
+// Requests are recorded without bodies; the key appears as its user name or "unknown".
+import fs from "node:fs";
 import { createServer } from "node:http";
-import { desktopUser, studioCatalog, tokenPayload } from "./fixtures.mjs";
 
-export { desktopUser, studioCatalog, tokenPayload };
+export const MOCK_KEYS = {
+  A: "sk-mock-user-a-000000000000000000000000000a1",
+  A2: "sk-mock-user-a-000000000000000000000000000a2", // a second key of the same person
+  B: "sk-mock-user-b-000000000000000000000000000b1",
+  // Recognisable, so that tests can search files and output for it (key-secrecy.test.mjs, UI scenario key-canary).
+  CANARY: "sk-CANARY7f3a91c2-DO-NOT-STORE-IN-CLEAR-5b8e6d40"
+};
+export const MOCK_MODELS = [
+  { id: "claude-sonnet-4-5", type: "model", display_name: "Claude Sonnet 4.5", created_at: "2025-09-29T00:00:00Z" },
+  { id: "claude-haiku-4-5", type: "model", display_name: "Claude Haiku 4.5", created_at: "2025-10-01T00:00:00Z" }
+];
+const ENTRY_STATUS = { API_KEY_EXPIRED: 403, INSUFFICIENT_BALANCE: 403, ACCESS_DENIED: 403, API_KEY_QUOTA_EXHAUSTED: 429 };
 
-// Fluxgate Agent is Claude-only: the gateway only issues desktop keys for "studio_claude".
-// Requests for the removed kinds ("studio", "studio_openai") are recorded and rejected.
-export const SUPPORTED_CLIENT_KINDS = ["studio_claude"];
+const day = (back) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
+/** GET /v1/usage of a balance key; amounts in USD. */
+export const mockUsage = (balance = 12.5) => ({
+  mode: "unrestricted",
+  isValid: true,
+  planName: "钱包余额",
+  remaining: balance,
+  unit: "USD",
+  balance,
+  usage: {
+    today: { requests: 3, input_tokens: 1200, output_tokens: 340, cache_creation_tokens: 0, cache_read_tokens: 0, total_tokens: 1540, cost: 0.02, actual_cost: 0.0125 },
+    total: { requests: 40, input_tokens: 50_000, output_tokens: 9000, cache_creation_tokens: 0, cache_read_tokens: 0, total_tokens: 59_000, cost: 1.4, actual_cost: 1.25 }
+  },
+  daily_usage: [2, 1, 0].map((back) => ({ date: day(back), requests: 3 - back, input_tokens: 1000, output_tokens: 300, total_tokens: 1300, cost: 0.02, actual_cost: 0.01 * (3 - back) })),
+  model_stats: [{ model: "claude-sonnet-4-5", requests: 6, input_tokens: 3000, output_tokens: 900, total_tokens: 3900, cost: 0.1, actual_cost: 0.06 }]
+});
 
-// Wire format of fluxgate-server (new-api common.ApiSuccess / middleware.WriteDesktopError), see
-// contracts/desktop-api.json:
-//   success  200 {"success":true,"message":"","data":{...}}
-//   error    4xx/5xx {"success":false,"reason":"<CODE>","message":"...", "error":"<oauth code>"?}
-export function successEnvelope(data) {
-  return { success: true, message: "", data };
-}
-export function errorEnvelope({ reason, message, error } = {}) {
-  return { success: false, reason: reason || "DESKTOP_INTERNAL_ERROR", message: message || String(reason || "error").toLowerCase(), ...(error ? { error } : {}) };
-}
-
-export async function startMockGateway({ ensureResponses = {} } = {}) {
+export async function startMockGateway({ port = 0, logFile = null, reply = null, mode: initialMode = {}, usage = mockUsage } = {}) {
+  // api / models / usage: "ok" | "502". messages: "ok" | "401-relay" | "404-model" | "slow" | see below.
+  const mode = { api: "ok", models: "ok", usage: "ok", messages: "ok", ...initialMode };
+  const keys = new Map(Object.entries(MOCK_KEYS).map(([user, key]) => [key, { user, code: "" }]));
   const requests = [];
-  const ensureCalls = new Map();
-  let refreshes = 0;
+  const held = new Map();
+  let n = 0;
+
   const server = createServer(async (req, res) => {
-    let body = "";
-    for await (const chunk of req) body += chunk;
-    const parsedBody = body ? JSON.parse(body) : {};
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    let body = null;
+    try { body = raw ? JSON.parse(raw) : null; } catch { /* not JSON */ }
     const url = new URL(req.url, "http://gateway.invalid");
-    requests.push({ method: req.method, path: url.pathname, body: parsedBody });
-    const write = (value, status, headers) => {
-      res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", ...headers });
+    const p = url.pathname;
+    const json = (status, value, headers = {}) => {
+      if (res.destroyed || res.headersSent) return;
+      res.writeHead(status, { "content-type": "application/json", ...headers });
       res.end(JSON.stringify(value));
     };
-    // Status >= 400 always uses the server's error envelope, like WriteDesktopError.
-    const send = (value, status = 200, headers = {}) => write(status >= 400 ? errorEnvelope(value) : successEnvelope(value), status, headers);
-    const fail = (status, reason, message, error) => write(errorEnvelope({ reason, message, error }), status, {});
+    const entryError = (code, status = ENTRY_STATUS[code] ?? 401) => json(status, { code, message: `mock ${code}` });
 
-    if (url.pathname === "/api/v1/desktop/token") {
-      if (parsedBody.grant_type === "authorization_code") {
-        return send(tokenPayload("access-1", "refresh-1"));
-      }
-      if (parsedBody.grant_type === "refresh_token") {
-        refreshes += 1;
-        return send(tokenPayload(`access-r${refreshes}`, `refresh-r${refreshes}`));
-      }
-      return fail(400, "DESKTOP_GRANT_UNSUPPORTED", "grant_type is not supported", "unsupported_grant_type");
+    if (p === "/__mock/mode") { for (const [k, v] of url.searchParams) mode[k] = v; return json(200, mode); }
+    if (p === "/__mock/requests") return json(200, requests);
+    if (p === "/__mock/key") { keys.get(MOCK_KEYS[url.searchParams.get("user")]).code = url.searchParams.get("code") ?? ""; return json(200, {}); }
+
+    const sent = String(req.headers["x-api-key"] || req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+    const key = keys.get(sent);
+    const entry = { id: ++n, t: Date.now(), method: req.method, path: p, query: url.search, user: sent ? key?.user ?? "unknown" : null };
+    if (p === "/v1/messages") {
+      // A next-prompt suggestion request carries "[SUGGESTION MODE" in its last user turn.
+      const last = [...(Array.isArray(body?.messages) ? body.messages : [])].reverse().find((m) => m.role === "user");
+      const text = !last ? "" : typeof last.content === "string" ? last.content : (last.content ?? []).filter((c) => c.type === "text").map((c) => c.text).join(" ");
+      entry.kind = /\[SUGGESTION MODE/i.test(text) ? "suggest" : body?.tools?.length ? "main" : "aux";
+      entry.model = body?.model;
     }
-    if (url.pathname === "/api/v1/desktop/me") return send({ user: desktopUser() });
-    if (url.pathname === "/api/v1/desktop/keys/ensure") {
-      const kind = parsedBody.client_kind;
-      const call = (ensureCalls.get(kind) || 0) + 1;
-      ensureCalls.set(kind, call);
-      if (!SUPPORTED_CLIENT_KINDS.includes(kind)) return fail(400, "DESKTOP_CLIENT_KIND_UNSUPPORTED", "only client_kind studio_claude is offered");
-      const next = ensureResponses[kind]?.shift();
-      // `raw` is kept for older callers; error statuses get the error envelope either way.
-      if (next) return send(next.body ?? { reason: next.reason }, next.status, next.headers);
-      return send({ key: `key-${kind}-${call}`, key_id: `id-${kind}-${call}`, client_kind: kind });
-    }
-    if (url.pathname === "/api/v1/desktop/studio/catalog") return send(studioCatalog(`http://${req.headers.host}`));
-    if (url.pathname === "/api/v1/desktop/revoke") return send({ ok: true });
-    return fail(404, "NOT_FOUND", "not found");
+    requests.push(entry);
+    if (logFile) fs.appendFileSync(logFile, JSON.stringify(entry) + "\n");
+    await held.get(p)?.promise;
+
+    if (mode.api === "502") return json(502, { code: 502, message: "mock outage" });
+    if (p === "/health") return json(200, { status: "ok" });
+    if (p === "/api/v1/settings/public") return json(200, { code: 0, message: "success", data: { version: "0.2.26", contact_info: "微信 mock-support", custom_menu_items: [] } });
+    if (!p.startsWith("/v1/")) return p.startsWith("/api/") ? json(404, { code: 404, message: "not found" }) : (res.writeHead(404, { "content-type": "text/plain" }), res.end("404 page not found"));
+
+    if (!sent) return entryError("API_KEY_REQUIRED");
+    if (!key) return entryError("INVALID_API_KEY");
+    if (key.code) return entryError(key.code);
+    if (p === "/v1/models") return mode.models === "502" ? json(502, { code: 502, message: "mock outage" }) : json(200, { object: "list", data: MOCK_MODELS });
+    if (p === "/v1/usage") return mode.usage === "502" ? json(502, { code: 502, message: "mock outage" }) : json(200, usage());
+    if (p === "/v1/messages/count_tokens") return json(200, { input_tokens: 12 });
+    if (p !== "/v1/messages") return json(404, { type: "error", error: { type: "not_found_error", message: "not found" } });
+
+    // "307 <url>": redirect. "400-thinking-then-<mode>": first refuse the thinking parameter, then <mode>.
+    const then = /^400-thinking-then-(.*)$/.exec(mode.messages);
+    if (then) { mode.messages = then[1]; return json(400, { type: "error", error: { type: "invalid_request_error", message: "thinking is not supported" } }); }
+    const redirect = /^(30\d) (.+)$/.exec(mode.messages);
+    if (redirect) { res.writeHead(Number(redirect[1]), { location: redirect[2] }); return res.end(); }
+    if (mode.messages === "401-relay") return json(401, { type: "error", error: { type: "authentication_error", message: "upstream rejected" } });
+    if (mode.messages === "404-model") return json(404, { type: "error", error: { type: "model_not_found", message: `Model "${body?.model}" is not supported by any configured account in this group` } });
+    if (mode.messages === "slow") await new Promise((r) => setTimeout(r, 3000));
+    const text = reply ?? `MOCK-REPLY #${n}`;
+    const usageOf = { input_tokens: 12, output_tokens: 9 };
+    const message = { id: `msg_mock_${n}`, type: "message", role: "assistant", model: body?.model ?? MOCK_MODELS[0].id, stop_sequence: null };
+    if (!body?.stream) return json(200, { ...message, content: [{ type: "text", text }], stop_reason: "end_turn", usage: usageOf });
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+    const ev = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
+    ev("message_start", { message: { ...message, content: [], stop_reason: null, usage: { input_tokens: 12, output_tokens: 1 } } });
+    ev("content_block_start", { index: 0, content_block: { type: "text", text: "" } });
+    for (const part of text.match(/.{1,8}/gsu) ?? [text]) ev("content_block_delta", { index: 0, delta: { type: "text_delta", text: part } });
+    ev("content_block_stop", { index: 0 });
+    ev("message_delta", { delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 9 } });
+    ev("message_stop", {});
+    res.end();
   });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await new Promise((resolve) => server.listen(port, "127.0.0.1", resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
   return {
-    base: `http://127.0.0.1:${server.address().port}`,
+    base,
+    origin: base,
+    mode,
+    keys,
     requests,
-    ensureCalls,
-    ensureResponses,
+    /** Requests to `path` wait (after they are recorded) until the returned function is called. */
+    hold(path) {
+      let release;
+      const promise = new Promise((resolve) => { release = resolve; });
+      held.set(path, { promise });
+      return () => { held.delete(path); release(); };
+    },
     close: () => {
       server.closeAllConnections();
       return new Promise((resolve) => server.close(resolve));
     }
   };
+}
+
+if (fs.existsSync(process.argv[1] ?? "") && import.meta.filename === fs.realpathSync(process.argv[1])) {
+  const opt = (name, def) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : def);
+  const gateway = await startMockGateway({ port: Number(opt("--port", "17634")), logFile: opt("--log", null), reply: opt("--reply", null) });
+  console.log(`ready ${gateway.base}`);
 }

@@ -1,6 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { isPackagedRelease } from "../../utils/provider-lock";
+import { isKeyDead, keyEntryError } from "../../integration/gateway-client";
 import { WorkbenchError } from "../errors";
 import { anthropicErrorBody, checkUpstream, downstreamResponseHeaders, hashToken, isLoopbackAddress, isLoopbackHostHeader, isProxiedAuthMode, matchRoute, newLeaseId, newLeaseToken, presentedTokens, splitLeaseScope, tokenMatches2, upstreamPath, upstreamRequestHeaders } from "./policy";
 import { port } from "../ssh/network/port-forward";
@@ -21,23 +22,11 @@ function withShouldRetry(rawHeaders, retry) {
   for (let i = 0; i + 1 < rawHeaders.length; i += 2) rawHeaders[i].toLowerCase() !== "x-should-retry" && out2.push(rawHeaders[i], rawHeaders[i + 1]);
   return out2.push("x-should-retry", retry ? "true" : "false"), out2;
 }
-// One workbench-key refresh per lease per window; a 401 again inside it is final.
-const AUTH_REFRESH_WINDOW_MS = 6e4, AUTH_REFRESH_TIMEOUT_MS = 15e3, AUTH_BODY_LIMIT = 16384, AUTH_BODY_TIMEOUT_MS = 3e3;
-// QA f783566 F4: on the native /v1/messages path the gateway answers 401 both when it rejects the
-// temporary workbench key at its entry (TokenAuth) and when an upstream finally failed (relay). Only the
-// entry rejection means "this key is no longer valid". fluxgate-server (11b3976) sends it as
-// {"error":{"type":"new_api_error","code":"","message":"…"}} with no top-level "type"; the relay sends a
-// top-level "type":"error" envelope whose inner type varies by upstream. Decided by structure only:
-// never by status alone, message text, or x-should-retry. Relies on the current gateway protocol and
-// no wrapping proxy in between (docs/LOGIN-RECOVERY.md).
-function isGatewayEntryRejection(body6) {
-  if (!body6 || typeof body6 != "object" || Array.isArray(body6)) return !1;
-  let keys = Object.keys(body6), err = body6.error;
-  return keys.length === 1 && keys[0] === "error" && !!err && typeof err == "object" && !Array.isArray(err) && err.type === "new_api_error" && err.code === "" && typeof err.message == "string";
-}
-function isNativeMessagesPath(rest2) {
-  return String(rest2 ?? "").split("?")[0] === "/v1/messages";
-}
+const AUTH_BODY_LIMIT = 16384, AUTH_BODY_TIMEOUT_MS = 3e3;
+// The gateway answers 401 (or 403 for an expired key) both when it refuses the user's key at its entry and
+// when a model request failed behind it. Only the entry error says something about the key. Decided by the
+// structure and code of the body (integration/gateway-client.ts keyEntryError), never by status alone.
+// Every error body is read this way too, to take the key out of it (withoutKey).
 // Reads at most AUTH_BODY_LIMIT bytes of a (small) error body within AUTH_BODY_TIMEOUT_MS. Whatever was
 // read is returned to be forwarded unchanged; `complete` is false when the body was longer, slower or
 // broken, and the rest then stays in the stream.
@@ -51,8 +40,8 @@ function readBoundedBody(ures) {
     timer = setTimeout(() => finish(!1), AUTH_BODY_TIMEOUT_MS), timer.unref?.(), ures.on("data", onData), ures.once("end", onEnd), ures.once("error", onErr), ures.resume();
   });
 }
-// PR #32 review N1: the proxy asks the gateway for an uncompressed /v1/messages answer
-// (accept-encoding: identity, withIdentityEncoding). As a second line, a compressed 401 body that a
+// PR #32 review N1: the proxy asks the gateway for an uncompressed answer
+// (accept-encoding: identity, withIdentityEncoding). As a second line, a compressed 401 / 403 body that a
 // gateway, nginx or CDN sends anyway is decoded (gzip, deflate, br; at most AUTH_BODY_LIMIT bytes of
 // output) only to classify it; the engine still gets the original bytes and headers.
 function decodeForClassification(encoding, buf) {
@@ -70,13 +59,22 @@ function decodeForClassification(encoding, buf) {
   if (enc === "br") return zlib.brotliDecompressSync(buf, opts);
   throw new Error("unsupported content-encoding");
 }
-function parseEntryRejection(ures, peek) {
-  if (!peek.complete) return !1;
+/** The code of the gateway's entry error about the key, or null. */
+function parseKeyEntryError(ures, peek) {
+  if (!peek.complete) return null;
   try {
-    return isGatewayEntryRejection(JSON.parse(decodeForClassification(ures.headers?.["content-encoding"], peek.buf).toString("utf8")));
+    return keyEntryError(ures.statusCode, JSON.parse(decodeForClassification(ures.headers?.["content-encoding"], peek.buf).toString("utf8")));
   } catch {
-    return !1;
+    return null;
   }
+}
+/** The engine keeps error texts in its transcript: mask a repeated key, same length (content-length stays right). */
+function withoutKey(buf, key) {
+  let secret = Buffer.from(key);
+  if (!secret.length || !buf.includes(secret)) return buf;
+  let out2 = Buffer.from(buf);
+  for (let at = out2.indexOf(secret); at >= 0; at = out2.indexOf(secret, at + secret.length)) out2.fill("*", at, at + secret.length);
+  return out2;
 }
 function withIdentityEncoding(raw2) {
   let out2 = [];
@@ -113,7 +111,7 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
       }
     }, SHORT = (id) => id.slice(0, 8), LocalKeyProxy = class {
       resolveCredential;
-      onUpstreamAuthRejected;
+      onKeyRefused;
       logLine;
       packaged;
       wantPort;
@@ -129,7 +127,7 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
       httpAgent;
       ownAgents;
       constructor(opts) {
-        this.resolveCredential = opts.resolveCredential, this.onUpstreamAuthRejected = typeof opts.onUpstreamAuthRejected == "function" ? opts.onUpstreamAuthRejected : null, this.logLine = opts.log ?? (() => {
+        this.resolveCredential = opts.resolveCredential, this.onKeyRefused = opts.onKeyRefused ?? (async () => !1), this.logLine = opts.log ?? (() => {
         }), this.packaged = opts.packaged ?? isPackagedRelease(), this.wantPort = opts.port ?? 0, this.interfaces = opts.networkInterfaces ?? networkInterfaces, this.modes = new Set(opts.modes ?? ["fluxgate", "anthropic_key"]), this.httpsAgent = opts.agents?.https ?? new https.Agent({ keepAlive: !0 }), this.httpAgent = opts.agents?.http ?? new http.Agent({ keepAlive: !0 }), this.ownAgents = [
           ...opts.agents?.https ? [] : [this.httpsAgent],
           ...opts.agents?.http ? [] : [this.httpAgent]
@@ -256,34 +254,17 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
         this.log("closed");
       }
       /**
-       * The model gateway answered 401 on a lease. Returns whether the engine may retry the request:
-       * - Fluxgate channel, first 401 since the last refresh window: replace the temporary workbench
-       *   key (opts.onUpstreamAuthRejected) and let the engine retry once; its retry resolves the new
-       *   key here. The user's platform key is never touched.
-       * - a 401 again right after a refresh, a refresh that failed, or the user's own Anthropic key
-       *   (nothing to refresh): no retry, so the engine reports the authentication failure at once.
+       * The gateway answered with an entry error about the key. Returns whether the engine may send the
+       * request once more: only when another key is in use by now (the user reconnected meanwhile), which the
+       * retry then gets from resolveCredential. No key is ever fetched here, so this cannot loop.
        */
-      async upstreamAuthRejected(rec, cred) {
-        let now3 = Date.now();
-        if (rec.info.mode !== "fluxgate" || !this.onUpstreamAuthRejected || cred?.credential?.kind !== "bearer")
-          return this.log(`lease=${SHORT(rec.info.id)} session=${rec.info.sessionId} upstream 401: no retry (mode=${rec.info.mode})`), !1;
-        if (rec.authRefreshedAt && now3 - rec.authRefreshedAt < AUTH_REFRESH_WINDOW_MS)
-          return this.log(`lease=${SHORT(rec.info.id)} session=${rec.info.sessionId} upstream 401 again after a key refresh: no retry`), !1;
-        rec.authRefreshedAt = now3;
-        let refreshed = !1, timer;
+      async keyRefused(rec, cred, code) {
+        let retry = !1;
         try {
-          refreshed = await Promise.race([
-            Promise.resolve(this.onUpstreamAuthRejected(rec.info, cred.credential.token)).then((v10) => v10 === !0),
-            new Promise((resolve10) => {
-              timer = setTimeout(() => resolve10(!1), AUTH_REFRESH_TIMEOUT_MS), timer.unref?.();
-            })
-          ]);
+          retry = isKeyDead(code) && await this.onKeyRefused(cred.credential.token, code) === !0;
         } catch {
-          refreshed = !1;
-        } finally {
-          clearTimeout(timer);
         }
-        return this.log(`lease=${SHORT(rec.info.id)} session=${rec.info.sessionId} upstream 401: workbench key ${refreshed ? "replaced, engine retries once" : "could not be replaced: no retry"}`), refreshed;
+        return this.log(`lease=${SHORT(rec.info.id)} session=${rec.info.sessionId} key refused (${code}): ${retry ? "a newer key is in use, engine retries once" : "no retry"}`), retry;
       }
       // -------------------------------------------------------------------------
       // Request handling
@@ -361,7 +342,7 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
           return;
         }
         let secure = base7.protocol === "https:", headers = upstreamRequestHeaders(req2.rawHeaders, base7.host, cred.credential);
-        rec.info.mode === "fluxgate" && isNativeMessagesPath(rest2) && (headers = withIdentityEncoding(headers));
+        rec.info.mode === "fluxgate" && (headers = withIdentityEncoding(headers));
         let out2 = (secure ? https : http).request({
           protocol: base7.protocol,
           hostname: base7.hostname.replace(/^\[|\]$/g, ""),
@@ -378,29 +359,23 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
             return;
           }
           let headers2 = downstreamResponseHeaders(ures.rawHeaders), status2 = ures.statusCode ?? 502, peek = null;
-          if (ures.statusCode === 401) {
+          if (rec.info.mode === "fluxgate" && status2 >= 400) {
             // QA r3 D7: the engine retries a 401 ten times with backoff (~3 min) unless told not to.
-            ures.pause();
-            if (rec.info.mode === "fluxgate") {
-              // QA f783566 F4: only the gateway's own entry rejection of the workbench key on the native
-              // /v1/messages path replaces the key. A relayed upstream failure or any other 401 (other
-              // paths, unknown bodies) keeps the key and the sign-in: its body goes to the engine
-              // unchanged as 502 without retry, so it is reported as an upstream error, not "sign in again".
-              let entry = !1;
-              cred?.credential?.kind === "bearer" && isNativeMessagesPath(rest2) && (peek = await readBoundedBody(ures), entry = parseEntryRejection(ures, peek));
-              if (res.destroyed) {
-                ures.destroy();
-                return;
-              }
-              if (entry) headers2 = withShouldRetry(headers2, await this.upstreamAuthRejected(rec, cred));
-              else
-                status2 = 502, headers2 = withShouldRetry(headers2, !1), this.log(`lease=${SHORT(rec.info.id)} session=${rec.info.sessionId} upstream 401 not a gateway key rejection: passed on as 502, key kept`);
-            } else headers2 = withShouldRetry(headers2, await this.upstreamAuthRejected(rec, cred));
+            ures.pause(), peek = await readBoundedBody(ures);
+            let code = status2 === 401 || status2 === 403 ? parseKeyEntryError(ures, peek) : null;
+            peek.buf = withoutKey(peek.buf, cred.credential.token ?? "");
+            if (code)
+              // The engine shows the message of the body, not its code, so an expired key (403) is passed on as
+              // the 401 that means "connect again".
+              status2 = 401, headers2 = withShouldRetry(headers2, await this.keyRefused(rec, cred, code));
+            else if (status2 === 401)
+              // Not about the user's key: reported as an upstream error, not as "connect again".
+              status2 = 502, headers2 = withShouldRetry(headers2, !1), this.log(`lease=${SHORT(rec.info.id)} session=${rec.info.sessionId} upstream 401 not about the key: passed on as 502`);
             if (res.destroyed) {
               ures.destroy();
               return;
             }
-          } else ures.statusCode && ures.statusCode < 400 && (rec.authRefreshedAt = 0);
+          } else status2 === 401 && (headers2 = withShouldRetry(headers2, !1));
           res.writeHead(status2, headers2), res.flushHeaders(), ures.on("error", () => res.destroy());
           if (peek && (peek.buf.length && res.write(peek.buf), peek.complete)) {
             res.end();
@@ -415,4 +390,4 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
       }
     };
 
-export { AUTH_REFRESH_WINDOW_MS, decodeForClassification, isGatewayEntryRejection, withIdentityEncoding, LeaseHandle, LocalKeyProxy, SHORT, createKeyProxy, isKeyProxyBaseUrl, liveProxies, withShouldRetry };
+export { decodeForClassification, withIdentityEncoding, LeaseHandle, LocalKeyProxy, SHORT, createKeyProxy, isKeyProxyBaseUrl, liveProxies, withShouldRetry };

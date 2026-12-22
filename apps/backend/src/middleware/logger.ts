@@ -20,7 +20,7 @@ function statusColor(status2) {
 function formatTime() {
   return (/* @__PURE__ */ new Date()).toLocaleTimeString("zh-CN", { hour12: !1 });
 }
-var SENSITIVE_KEY_RE = /^(api[-_]?key|x[-_]?api[-_]?key|authorization|proxy[-_]?authorization|access[-_]?token|refresh[-_]?token|secret|client[-_]?secret|password|x[-_]?studio[-_]?token)$/i, SENSITIVE_KEYS_SRC = "api[-_]?key|x[-_]?api[-_]?key|authorization|proxy[-_]?authorization|access[-_]?token|refresh[-_]?token|secret|client[-_]?secret|password|x[-_]?studio[-_]?token", REDACTED = "***";
+var SENSITIVE_KEY_RE = /^(key|api[-_]?key|x[-_]?api[-_]?key|authorization|proxy[-_]?authorization|access[-_]?token|refresh[-_]?token|secret|client[-_]?secret|password|x[-_]?studio[-_]?token)$/i, SENSITIVE_KEYS_SRC = "key|api[-_]?key|x[-_]?api[-_]?key|authorization|proxy[-_]?authorization|access[-_]?token|refresh[-_]?token|secret|client[-_]?secret|password|x[-_]?studio[-_]?token", REDACTED = "***";
 function redactValue(value, depth = 0) {
   if (depth > 20 || value === null || typeof value != "object") return value;
   if (Array.isArray(value)) return value.map((v10) => redactValue(v10, depth + 1));

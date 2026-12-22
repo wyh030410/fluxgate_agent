@@ -31,7 +31,7 @@ function getInsertId(result2) {
     throw new Error("SQLite insert did not return lastInsertRowid");
   return Number(res.lastInsertRowid);
 }
-let import_dotenv, __dirname2, repoRoot, dbPath, sqlite, db;
+let import_dotenv, __dirname2, repoRoot, dbPath, sqlite, db: any;
 
     import_dotenv = dotenv;
 

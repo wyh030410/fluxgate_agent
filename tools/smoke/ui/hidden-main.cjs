@@ -9,6 +9,10 @@
 //     created (recorded);
 //   - outbound connections are recorded: the main process and the backend utility process through
 //     tools/smoke/outbound-recorder.mjs, renderers through Chromium's net log.
+//   - nothing is registered with the system: the fluxgate:// protocol, start at login and the jump list are
+//     only recorded (a packaged app would register them for the user who runs this).
+// With FLUXGATE_UI_PAYLOAD (run.mjs --packaged) the app is the packaged one in that resources directory.
+// FLUXGATE_UI_MARKER is written once all of this is in place, before any code of the app runs.
 // After the main window has loaded the app, the scenario module (FLUXGATE_UI_SCENARIO) runs in this
 // process with a small driver (ui) that sends real input events (sendInputEvent: keyDown, char,
 // keyUp, mouseDown, mouseUp) to the hidden window. Results go to FLUXGATE_UI_RESULT as JSON.
@@ -27,6 +31,8 @@ const openFails = process.env.FLUXGATE_UI_OPEN_EXTERNAL === "fail";
 const recorder = pathToFileURL(path.join(repo, "tools/smoke/outbound-recorder.mjs")).href;
 // The backend loads the harness's own Electron-ABI better-sqlite3 (run.mjs, sqlite-redirect.mjs).
 const backendPreload = pathToFileURL(path.join(repo, "tools/smoke/ui/backend-preload.mjs")).href;
+const payload = process.env.FLUXGATE_UI_PAYLOAD || null;
+const packagedAsar = payload && path.join(payload, "app.asar");
 const shellUi = [];
 
 const load = Module._load;
@@ -65,6 +71,7 @@ Module._load = function (request, ...rest) {
       // Electron's utility process ignores --import in execArgv; NODE_OPTIONS in its environment works.
       if (k === "fork") return (file, args, opts = {}) => {
         const env = { ...(opts.env || process.env) };
+        if (packagedAsar) return t.fork(path.join(__dirname, "packaged", "backend.mjs"), args, { ...opts, env: { ...env, FLUXGATE_UI_PACKAGED_BACKEND: file } });
         env.NODE_OPTIONS = `${env.NODE_OPTIONS ? `${env.NODE_OPTIONS} ` : ""}--import=${backendPreload}`;
         return t.fork(file, args, { ...opts, env });
       };
@@ -104,6 +111,7 @@ Module._load = function (request, ...rest) {
       if (k === "BrowserWindow") return HiddenWindow;
       if (k === "shell") return shell;
       if (k === "utilityProcess") return utilityProcess;
+      if (k === "safeStorage" && process.env.FLUXGATE_UI_NO_SAFE_STORAGE) return { isEncryptionAvailable: () => false };
       return t[k];
     }
   });
@@ -112,6 +120,16 @@ Module._load = function (request, ...rest) {
 
 const electron = require("electron");
 const { app } = electron;
+for (const name of ["setAsDefaultProtocolClient", "removeAsDefaultProtocolClient", "setLoginItemSettings", "setJumpList", "setUserTasks", "relaunch"]) {
+  const recorded = () => { shellUi.push(`app.${name}`); return true; };
+  app[name] = recorded;
+  if (app[name] !== recorded) { process.stderr.write(`ui harness: app.${name} not intercepted: refusing to start\n`); process.exit(3); }
+}
+if (packagedAsar) {
+  if (!app.isPackaged) { process.stderr.write("ui harness: not a packaged app: refusing to start\n"); process.exit(3); }
+  app.setAppPath(packagedAsar);
+  Object.defineProperty(process, "resourcesPath", { value: payload, configurable: true, enumerable: true });
+}
 // Refuse to start unless every native dialog entry point is intercepted (nothing may appear on the
 // desktop of whoever runs this). Checked before the app's main process is loaded.
 const DIALOG_ENTRY_POINTS = ["showOpenDialog", "showSaveDialog", "showOpenDialogSync", "showSaveDialogSync", "showMessageBox", "showMessageBoxSync", "showErrorBox", "showCertificateTrustDialog"];
@@ -124,14 +142,8 @@ if (unguarded.length) {
 }
 // Chromium would fetch spell-check dictionaries from Google for new sessions; keep the run on loopback.
 app.on("session-created", (ses) => { try { ses.setSpellCheckerEnabled(false); ses.setSpellCheckerDictionaryDownloadURL("http://127.0.0.1:9/"); } catch {} });
-if (process.env.FLUXGATE_UI_NETLOG) {
-  app.commandLine.appendSwitch("log-net-log", process.env.FLUXGATE_UI_NETLOG);
-  app.commandLine.appendSwitch("net-log-capture-mode", "Default");
-}
-// Chromium's own network activity stays off in harness runs, so "loopback only" covers the network
-// layer too (run.mjs checks the net log): no background networking or component updates, no proxy
-// auto-discovery (wpad), no DNS prefetch, and no spell-check dictionary download (see session-created).
-for (const sw of ["disable-background-networking", "disable-component-update", "no-proxy-server", "dns-prefetch-disable", "disable-domain-reliability", "no-pings", "disable-sync"]) app.commandLine.appendSwitch(sw);
+// The net log and the switches that keep Chromium itself quiet come on the command line (run.mjs).
+if (!app.commandLine.hasSwitch("log-net-log")) { process.stderr.write("ui harness: no net log: refusing to start\n"); process.exit(3); }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -147,12 +159,11 @@ function driver() {
     // The app window: served by the backend on loopback, and not a page of the (mock) site.
     win() {
       const site = (process.env.FLUXGATE_SITE_ORIGIN || "").replace(/\/+$/, "");
-      // The main window is created first; the sign-in window (site pages, then the loopback /callback)
-      // later, so the lowest id among the candidates is the app.
+      // The main window is created first, so the lowest id among the candidates is the app.
       return BW.getAllWindows().filter((w) => {
         if (w.isDestroyed()) return false;
         const url = w.webContents.getURL();
-        return /^http:\/\/127\.0\.0\.1:\d+\//.test(url) && !(site && url.startsWith(site + "/")) && !/^http:\/\/127\.0\.0\.1:\d+\/callback/.test(url);
+        return /^http:\/\/127\.0\.0\.1:\d+\//.test(url) && !(site && url.startsWith(site + "/"));
       }).sort((a, b) => a.id - b.id)[0] || null;
     },
     async js(code, w = ui.win(), timeout = 20000) {
@@ -191,7 +202,7 @@ function driver() {
       await sleep(80);
     },
     async rect(selector, w = ui.win()) {
-      return ui.js(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, visible: !!(r.width && r.height) && getComputedStyle(el).visibility !== "hidden" }; })()`, w);
+      return ui.js(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, visible: !!(r.width && r.height) && getComputedStyle(el).visibility !== "hidden", onTop: (() => { const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && (el.contains(t) || t.contains(el)); })() }; })()`, w);
     },
     async clickAt(x, y, { w = ui.win() } = {}) {
       const wc = w.webContents;
@@ -203,12 +214,17 @@ function driver() {
       await sleep(120);
     },
     async click(selector, opts = {}) {
-      let r = await ui.rect(selector, opts.w);
-      const end = Date.now() + (opts.timeout ?? 8000);
-      while ((!r || !r.visible) && Date.now() < end) { await sleep(150); r = await ui.rect(selector, opts.w); }
-      if (!r || !r.visible) throw new Error(`not clickable: ${selector}`);
-      await sleep(opts.settle ?? 150); // let an entrance animation finish moving it
-      r = await ui.rect(selector, opts.w);
+      const end = Date.now() + (opts.timeout ?? 8000), uncovered = Date.now() + 3000;
+      let r = null;
+      // Visible, at rest and on top: an entrance animation or a re-render can still move, replace or cover it.
+      for (let last = null; ; ) {
+        const now = await ui.rect(selector, opts.w);
+        if (now?.visible && last && now.x === last.x && now.y === last.y && (now.onTop || Date.now() > uncovered)) { r = now; break; }
+        if (!now?.visible && Date.now() > end) throw new Error(`not clickable: ${selector}`);
+        if (now?.visible && Date.now() > end + 4000) throw new Error(`keeps moving: ${selector}`);
+        last = now?.visible ? now : null;
+        await sleep(opts.settle ?? 150);
+      }
       await ui.clickAt(r.x + r.w / 2, r.y + r.h / 2, opts);
     },
     async api(pathname, init = {}) {
@@ -235,6 +251,7 @@ async function runScenario() {
     result.ok = result.checks.length > 0 && result.checks.every((c) => c.pass);
   } catch (e) {
     result.error = String(e && e.stack || e);
+    if (resultFile) await ui.screenshot(`${resultFile}.error.png`).catch(() => {});
   }
   if (resultFile) fs.writeFileSync(resultFile, JSON.stringify(result, null, 1));
   app.exit(result.ok ? 0 : 1);
@@ -242,6 +259,7 @@ async function runScenario() {
 
 (async () => {
   await import(recorder);
-  require(path.join(repo, "apps/desktop/dist/main.js"));
+  fs.writeFileSync(process.env.FLUXGATE_UI_MARKER, String(process.pid));
+  require(packagedAsar ? path.join(packagedAsar, "dist", "main.js") : path.join(repo, "apps/desktop/dist/main.js"));
   if (scenarioFile) app.whenReady().then(() => setTimeout(runScenario, 500));
-})();
+})().catch((err) => { process.stderr.write(`ui harness: ${err?.stack ?? err}\n`); process.exit(3); });

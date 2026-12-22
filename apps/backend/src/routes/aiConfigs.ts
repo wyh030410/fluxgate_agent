@@ -1,5 +1,8 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { withPlatformKey } from "../integration/platform-models";
+import { withoutKeys } from "../integration/key-mask";
+import { isPlatformConfigSettings } from "../utils/provider-lock";
 import { db, getInsertId } from "../db/index";
 import { schema_exports } from "../db/schema";
 import { joinProviderUrl } from "../services/adapters/url";
@@ -168,7 +171,10 @@ app8.post("/test", async (c10) => {
   if (!apiKey && Number.isSafeInteger(storedId) && storedId > 0) {
     let [stored] = await db.select().from(schema_exports.aiServiceConfigs).where(eq(schema_exports.aiServiceConfigs.id, storedId));
     if (!stored) return notFound(c10, "\u914D\u7F6E\u4E0D\u5B58\u5728");
-    apiKey = stored.apiKey || void 0;
+    let used = withPlatformKey(stored);
+    apiKey = used.apiKey || void 0;
+    // The stored key of a platform row only ever goes to the site.
+    isPlatformConfigSettings(stored.settings) && (body6.base_url = used.baseUrl);
   }
   let probe = buildProbe(body6.service_type, body6.provider, body6.base_url, model, apiKey), probeUrl = redactUrl(probe.url);
   logTaskProgress("AIConfig", "probe-start", {
@@ -181,6 +187,7 @@ app8.post("/test", async (c10) => {
     let resp = await fetch(probe.url, {
       method: probe.method,
       headers: probe.headers,
+      redirect: "error",
       body: probe.body ? JSON.stringify(probe.body) : void 0
     }), text9 = await resp.text(), reachable = [200, 204, 400, 401, 403].includes(resp.status), payload = {
       ok: resp.ok,
@@ -190,7 +197,7 @@ app8.post("/test", async (c10) => {
       method: probe.method,
       url: probeUrl,
       message: reachable ? resp.ok ? "\u7AEF\u70B9\u53EF\u8BBF\u95EE\uFF0C\u8BA4\u8BC1\u4E0E\u8DEF\u5F84\u57FA\u672C\u6B63\u5E38" : "\u7AEF\u70B9\u5DF2\u54CD\u5E94\uFF0C\u8BF7\u6839\u636E\u72B6\u6001\u7801\u5224\u65AD\u8BA4\u8BC1\u6216\u8DEF\u5F84\u662F\u5426\u6B63\u786E" : "\u7AEF\u70B9\u672A\u6309\u9884\u671F\u54CD\u5E94\uFF0C\u8BF7\u68C0\u67E5 Base URL \u548C\u4EE3\u7406\u524D\u7F00",
-      response_preview: text9.slice(0, 240)
+      response_preview: withoutKeys(text9).slice(0, 240)
     };
     return reachable ? logTaskSuccess("AIConfig", "probe-done", {
       provider: body6.provider,

@@ -17,7 +17,7 @@
     "smoke:electron": "node tools/smoke/electron.mjs",
     "dist:win": "node tools/package-win/build.mjs",
     "dist:mac": "node tools/package-mac/build.mjs",
-    "check:contract": "node tools/contract/check-desktop-contract.mjs"
+    "check:contract": "node tools/contract/check-gateway-contract.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

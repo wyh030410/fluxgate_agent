@@ -39,7 +39,8 @@ renamed to **fluxgate_agent** everywhere.
    Keep third-party attribution (dsh-imagegen-video NOTICE, three.js MIT) intact.
 3. No secrets: never commit keys/tokens/.env. Public keys (update signing SPKI) become config with a placeholder
    and a note. Provide `.env.example`.
-4. TOP PRIORITY feature — account login -> automatic API configuration. Must be reproduced exactly:
+4. TOP PRIORITY feature — account login -> automatic API configuration. (SUPERSEDED since the switch to sub2api: the
+   user pastes a personal API key; docs/LOGIN-FLOW.md. What follows describes the original app.) Must be reproduced exactly:
    - Desktop login window (`login-window.ts`): partition `fluxgate-login`, UA mark `FluxgateAgentLogin/<ver>`,
      460x700, allowed in-window paths `/login`, `/oauth/desktop/authorize`, callback `/callback` on 127.0.0.1.
    - Backend integration (`integration/trans*.ts`, `platform-session.ts`, `client-identity.ts`, `gateway-errors.ts`,

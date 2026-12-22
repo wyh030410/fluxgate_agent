@@ -2,7 +2,6 @@
 // @ts-nocheck
 import { db, getInsertId } from "../db/index";
 import { schema_exports } from "../db/schema";
-import { triggerCatalogRefreshOnModelDenied } from "../integration/fluxgate";
 import { parseGatewayError } from "../integration/gateway-errors";
 import { getImageAdapter, getVideoAdapter } from "./adapters/registry";
 import { MEDIA_RETIRED_ERROR_CODE, MEDIA_RETIRED_MESSAGE, assertMediaCreationEnabled } from "./media-retired";
@@ -258,16 +257,15 @@ async function processTask(id, config2) {
       method,
       headers,
       body: isMultipart ? body6 : JSON.stringify(body6),
+      redirect: "error",
       signal: AbortSignal.timeout(6e5)
     });
-    // Claude-only build: the platform "studio" (media) client kind was removed, so a 401 from a
-    // "fluxgate" media config no longer triggers a platform key re-ensure.
     let gatewayTaskId = resp.headers.get("X-Fluxgate-Task-Id");
     if (type === "video" && gatewayTaskId && (await markPolling(id, gatewayTaskId), record4.taskId = gatewayTaskId), !resp.ok) {
       let rawErrText = await resp.text();
       if (config2.provider === "fluxgate") {
-        let gwErr = parseGatewayError(resp.status, rawErrText, resp.headers, "media");
-        throw gwErr.reason === "STUDIO_MODEL_NOT_ALLOWED" && triggerCatalogRefreshOnModelDenied(), gwErr;
+        let gwErr = parseGatewayError(resp.status, rawErrText, resp.headers);
+        throw gwErr;
       }
       throw new Error(`API error ${resp.status}: ${readableProviderError(rawErrText)}`);
     }
@@ -338,11 +336,12 @@ async function pollTask(record4, config2, taskId) {
       let remainingMs = profile.maxDurationMs ? Math.max(1e3, profile.maxDurationMs - (Date.now() - startedAt)) : 6e5, resp = await fetch(url2, {
         method,
         headers,
+        redirect: "error",
         signal: AbortSignal.timeout(remainingMs)
       });
       if (!resp.ok) {
         if (config2.provider === "fluxgate") {
-          let pollErrText = await resp.text().catch(() => ""), gwErr = parseGatewayError(resp.status, pollErrText, resp.headers, "media");
+          let pollErrText = await resp.text().catch(() => ""), gwErr = parseGatewayError(resp.status, pollErrText, resp.headers);
           if (gwErr.reason === "INSUFFICIENT_BALANCE") {
             await failTask(record4.id, gwErr.message, "INSUFFICIENT_BALANCE");
             return;
@@ -467,7 +466,7 @@ async function recoverVideoTask(id) {
         }
         let originalConfig = config2 ?? await recoveryConfig(record4);
         if (record4.provider === "minimax" && (record4.errorCode === "delivery_failed" || record4.stage === "transferring") && !record4.resultUrl) {
-          let req2 = getVideoAdapter("minimax").buildPollRequest(originalConfig, record4.taskId), resp = await fetch(`${req2.url}/recover`, { method: "POST", headers: req2.headers, signal: AbortSignal.timeout(3e4) });
+          let req2 = getVideoAdapter("minimax").buildPollRequest(originalConfig, record4.taskId), resp = await fetch(`${req2.url}/recover`, { method: "POST", headers: req2.headers, redirect: "error", signal: AbortSignal.timeout(3e4) });
           if (!resp.ok) throw new Error(`Video delivery recovery HTTP ${resp.status}`);
         }
         await markPolling(id, record4.taskId), await pollTask(record4, originalConfig, record4.taskId);

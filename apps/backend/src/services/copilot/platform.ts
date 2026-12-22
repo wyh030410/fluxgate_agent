@@ -3,15 +3,18 @@
 import { db } from "../../db/index";
 import { schema_exports } from "../../db/schema";
 import { getStudioClientHeaders } from "../../integration/client-identity";
-import { isLoggedIn, isPlatformTextEnabled, markPlatformTextDisabledByGateway, reensurePlatformKeyOn401, triggerCatalogRefreshOnModelDenied } from "../../integration/fluxgate";
+import { isLoggedIn, noteGatewayError } from "../../integration/fluxgate";
 import { parseGatewayError } from "../../integration/gateway-errors";
+import { withoutKeys } from "../../integration/key-mask";
+import { currentKey } from "../../integration/personal-key";
 import { applyPlatformSession } from "../../integration/platform-session";
+import { FLUXGATE_SITE_ORIGIN } from "../../workbench/contracts/site-urls";
 import { joinProviderUrl } from "../adapters/url";
 import { getDefaultModelSetting } from "../ai";
 import { COPILOT_TOOLS, SNAPSHOT_ACK, estimateTokens2, systemPrompt } from "./context";
 import { CopilotError, parseJson } from "./store";
 import { applyReasoningPlanToBody, buildReasoningConfigKey, getChatReasoningEffort, idleTimeoutMsForEffort, isConfigReasoningUnsupported, mapReasoningEffortToProtocol, markConfigReasoningUnsupported, normalizeReasoningEffort, parseReasoningConfigMeta, shouldFallbackStripReasoning, stripReasoningFromBody } from "../reasoning-effort";
-import { isPlatformConfigSettings, parsePlatformClientKind } from "../../utils/provider-lock";
+import { isPlatformConfigSettings } from "../../utils/provider-lock";
 import { retryUpstream } from "../../integration/upstream-retry";
 
 import { randomUUID as randomUUID9 } from "node:crypto";
@@ -20,7 +23,7 @@ import { and, eq } from "drizzle-orm";
 /* ---- */
 var UNSUITABLE_MODEL = /codex|nano|luna|flash|(?:^|[-_])lite(?:$|[-_])/i;
 function platformTextRows() {
-  return db.select().from(schema_exports.aiServiceConfigs).where(and(eq(schema_exports.aiServiceConfigs.serviceType, "text"), eq(schema_exports.aiServiceConfigs.isActive, !0))).all().filter((row) => isPlatformConfigSettings(row.settings) && parsePlatformClientKind(row.settings, "text", row.provider) !== null && !!row.apiKey).sort((a, b) => (b.priority || 0) - (a.priority || 0) || a.id - b.id);
+  return db.select().from(schema_exports.aiServiceConfigs).where(and(eq(schema_exports.aiServiceConfigs.serviceType, "text"), eq(schema_exports.aiServiceConfigs.isActive, !0))).all().filter((row) => isPlatformConfigSettings(row.settings)).sort((a, b) => (b.priority || 0) - (a.priority || 0) || a.id - b.id);
 }
 function rowModels(row) {
   let parsed = parseJson(row.model, null);
@@ -50,15 +53,14 @@ function defaultModel() {
 }
 function resolveChannel(model) {
   if (!isLoggedIn()) throw new CopilotError("\u8BF7\u5148\u767B\u5F55 Fluxgate Agent \u8D26\u53F7\u540E\u518D\u4F7F\u7528\u5BF9\u8BDD\u52A9\u624B\u3002", 401, "AUTH_REQUIRED");
-  if (!isPlatformTextEnabled()) throw new CopilotError("\u5E73\u53F0\u6587\u672C\u6A21\u578B\u6682\u672A\u5F00\u653E\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002", 503, "STUDIO_SERVICE_DISABLED");
   let wanted = model || defaultModel(), row = wanted ? platformTextRows().find((r) => rowModels(r).includes(wanted)) : void 0;
   if (!row || !wanted)
     throw new CopilotError(
       model ? "\u8FD9\u4E2A\u6A21\u578B\u5F53\u524D\u4E0D\u53EF\u7528\uFF0C\u8BF7\u6362\u4E00\u4E2A\u6A21\u578B\u3002" : "\u5F53\u524D\u6682\u65E0\u53EF\u7528\u7684\u5E73\u53F0\u6587\u672C\u6A21\u578B\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002",
-      model ? 403 : 503,
-      model ? "STUDIO_MODEL_NOT_ALLOWED" : "STUDIO_SERVICE_DISABLED"
+      model ? 404 : 503,
+      "MODEL_UNAVAILABLE"
     );
-  let provider2 = (row.provider || "").toLowerCase(), baseUrl = joinProviderUrl(row.baseUrl, "/v1", ""), settings = parseJson(row.settings, {});
+  let provider2 = (row.provider || "").toLowerCase(), baseUrl = joinProviderUrl(FLUXGATE_SITE_ORIGIN, "/v1", "");
   return {
     configId: row.id,
     provider: provider2,
@@ -66,13 +68,13 @@ function resolveChannel(model) {
     label: row.name || wanted,
     baseUrl,
     endpoint: provider2 === "anthropic" ? `${baseUrl}/messages` : `${baseUrl}/chat/completions`,
-    apiKey: row.apiKey,
-    clientKind: parsePlatformClientKind(row.settings, "text", provider2),
-    settings: row.settings,
-    pricing: settings.pricing_cny_per_mtok && typeof settings.pricing_cny_per_mtok == "object" ? settings.pricing_cny_per_mtok : null
+    apiKey: currentKey(),
+    settings: row.settings
   };
 }
-var FALLBACK_RATE_MULTIPLIER = 2, FALLBACK_USD_PER_MTOK = [
+// List prices in US dollars. GET /v1/models has no prices and the group's rate is not known here, so
+// every amount made from these is an estimate.
+var USD_PER_MTOK = [
   { match: /opus/i, price: { input: 4, output: 20, cache_read: 0.2, cache_write_5m: 5, cache_write_1h: 8 } },
   { match: /haiku/i, price: { input: 0.1, output: 0.5, cache_read: 0.01, cache_write_5m: 0.125, cache_write_1h: 0.2 } },
   { match: /sonnet-4/i, price: { input: 3, output: 15, cache_read: 0.3, cache_write_5m: 3.75, cache_write_1h: 6 } },
@@ -87,8 +89,8 @@ var FALLBACK_RATE_MULTIPLIER = 2, FALLBACK_USD_PER_MTOK = [
   cache_creation_1h_tokens: 0,
   output_tokens: 0,
   cache_hit_rate: 0,
-  cost_cny: 0,
-  estimated: !1,
+  cost_usd: 0,
+  estimated: !0,
   requests: 0
 }), num = (value) => {
   let n = Number(value);
@@ -101,14 +103,8 @@ function addUsage(total2, raw2, channel) {
   total2.input_tokens += input2, total2.cache_read_tokens += read, total2.cache_creation_tokens += write2, total2.cache_creation_5m_tokens += write5m, total2.cache_creation_1h_tokens += write1h, total2.output_tokens += output, total2.requests += 1;
   let allInput = total2.input_tokens + total2.cache_read_tokens + total2.cache_creation_tokens;
   total2.cache_hit_rate = allInput ? total2.cache_read_tokens / allInput : 0;
-  let price = channel.pricing;
-  if (!price) {
-    total2.estimated = !0;
-    let usd = FALLBACK_USD_PER_MTOK.find((entry2) => entry2.match.test(channel.model)).price;
-    price = Object.fromEntries(Object.entries(usd).map(([key, value]) => [key, value * FALLBACK_RATE_MULTIPLIER]));
-  }
-  let inputPrice = price.input ?? 0;
-  total2.cost_cny += (input2 * inputPrice + read * (price.cache_read ?? inputPrice * 0.1) + write5m * (price.cache_write_5m ?? inputPrice * 1.25) + write1h * (price.cache_write_1h ?? inputPrice * 2) + output * (price.output ?? 0)) / 1e6;
+  let price = USD_PER_MTOK.find((entry2) => entry2.match.test(channel.model)).price;
+  total2.cost_usd += (input2 * price.input + read * price.cache_read + write5m * price.cache_write_5m + write1h * price.cache_write_1h + output * price.output) / 1e6;
 }
 var LONG_TTL_MIN_PREFIX_TOKENS = 4e3, EXTENDED_TTL_BETA = "extended-cache-ttl-2025-04-11", BASE_MAX_TOKENS = (() => {
   let n = Number(process.env.AI_MAX_TOKENS || 16384);
@@ -204,7 +200,7 @@ function buildSummaryRequest(channel, thread, transcript) {
 }
 async function post(channel, request, body6, apiKey, signal) {
   let headers = { ...request.headers };
-  return channel.provider === "anthropic" ? headers["x-api-key"] = apiKey : headers.Authorization = `Bearer ${apiKey}`, retryUpstream(() => fetch(channel.endpoint, { method: "POST", headers, body: JSON.stringify(body6), signal }), { signal, scope: "Copilot" });
+  return channel.provider === "anthropic" ? headers["x-api-key"] = apiKey : headers.Authorization = `Bearer ${apiKey}`, retryUpstream(() => fetch(channel.endpoint, { method: "POST", headers, body: JSON.stringify(body6), redirect: "error", signal }), { signal, scope: "Copilot" });
 }
 async function callUpstream(channel, request, signal, handlers = {}) {
   let idle = new AbortController(), idleMs = idleTimeoutMsForEffort(request.effort), timer, touch = () => {
@@ -215,16 +211,11 @@ async function callUpstream(channel, request, signal, handlers = {}) {
     let body6 = request.body, apiKey = channel.apiKey, response = await post(channel, request, body6, apiKey, combined);
     if (!response.ok && request.plainBody && (response.status === 400 || response.status === 422)) {
       let text9 = await response.clone().text().catch(() => "");
-      !/STUDIO_MODEL_NOT_ALLOWED/i.test(text9) && shouldFallbackStripReasoning(response.status, text9) && (markConfigReasoningUnsupported(request.reasoningKey, { provider: channel.provider, model: channel.model, status: response.status, reason: text9 }), body6 = request.plainBody, response = await post(channel, request, body6, apiKey, combined));
+      shouldFallbackStripReasoning(response.status, text9) && (markConfigReasoningUnsupported(request.reasoningKey, { provider: channel.provider, model: channel.model, status: response.status, reason: text9 }), body6 = request.plainBody, response = await post(channel, request, body6, apiKey, combined));
     }
     if (!response.ok) {
       let text9 = await response.text().catch(() => ""), error48 = parseGatewayError(response.status, text9, response.headers);
-      if (error48.reason === "INVALID_API_KEY") {
-        let fresh = await reensurePlatformKeyOn401(channel.clientKind);
-        fresh && (apiKey = fresh, response = await post(channel, request, body6, apiKey, combined), response.ok || (text9 = await response.text().catch(() => ""), error48 = parseGatewayError(response.status, text9, response.headers)));
-      }
-      if (!response.ok)
-        throw error48.reason === "STUDIO_MODEL_NOT_ALLOWED" ? triggerCatalogRefreshOnModelDenied() : error48.reason === "STUDIO_SERVICE_DISABLED" && markPlatformTextDisabledByGateway(), error48;
+      throw noteGatewayError(error48, apiKey), error48;
     }
     if (!response.body) throw new CopilotError("\u5E73\u53F0\u8FD4\u56DE\u4E86\u7A7A\u54CD\u5E94", 503, "UPSTREAM_ERROR");
     return await readStream(channel.provider, response.body, touch, handlers);
@@ -254,7 +245,7 @@ async function readStream(provider2, stream2, touch, handlers) {
       return;
     }
     if (event?.type === "error" || event?.error)
-      throw new CopilotError(event.error?.message || "\u5E73\u53F0\u6D41\u5F0F\u54CD\u5E94\u51FA\u9519", 503, "UPSTREAM_ERROR");
+      throw new CopilotError(withoutKeys(String(event.error?.message || "")) || "\u5E73\u53F0\u6D41\u5F0F\u54CD\u5E94\u51FA\u9519", 503, "UPSTREAM_ERROR");
     if (provider2 === "anthropic") {
       switch (event.type) {
         case "message_start":
@@ -327,4 +318,4 @@ async function readStream(provider2, stream2, touch, handlers) {
   return { blocks, text: text9, usage, malformedToolCalls };
 }
 
-export { BASE_MAX_TOKENS, EXTENDED_TTL_BETA, FALLBACK_RATE_MULTIPLIER, FALLBACK_USD_PER_MTOK, LONG_TTL_MIN_PREFIX_TOKENS, UNSUITABLE_MODEL, addUsage, buildRequest, buildSummaryRequest, cacheControl, callUpstream, defaultModel, emptyUsage, listAssistantModels, num, platformTextRows, post, prefixTtl, readStream, resolveChannel, rowModels, toOpenAiMessages };
+export { BASE_MAX_TOKENS, EXTENDED_TTL_BETA, LONG_TTL_MIN_PREFIX_TOKENS, UNSUITABLE_MODEL, addUsage, buildRequest, buildSummaryRequest, cacheControl, callUpstream, defaultModel, emptyUsage, listAssistantModels, num, platformTextRows, post, prefixTtl, readStream, resolveChannel, rowModels, toOpenAiMessages };

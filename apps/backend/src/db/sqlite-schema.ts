@@ -28,7 +28,7 @@ function initSqliteSchema(sqlite2) {
     meta: "TEXT",
     pack_id: "TEXT",
     views: "TEXT"
-  }), ensureColumns(sqlite2, "dramas", FLUXGATE_DRAMA_COLUMNS), ensureColumns(sqlite2, "episodes", FLUXGATE_EPISODE_COLUMNS), ensureColumns(sqlite2, "episode_props", FLUXGATE_EPISODE_PROP_COLUMNS), ensureColumns(sqlite2, "style_presets", FLUXGATE_STYLE_PRESET_COLUMNS), ensureColumns(sqlite2, "director_shots", DIRECTOR_SHOT_COLUMNS), ensureColumns(sqlite2, "director_exports", DIRECTOR_EXPORT_COLUMNS), ensureColumns(sqlite2, "director_takes", DIRECTOR_TAKE_COLUMNS), ensureColumns(sqlite2, "quick_sessions", QUICK_SESSION_COLUMNS), ensureColumns(sqlite2, "quick_messages", QUICK_MESSAGE_COLUMNS);
+  }), ensureColumns(sqlite2, "dramas", FLUXGATE_DRAMA_COLUMNS), ensureColumns(sqlite2, "episodes", FLUXGATE_EPISODE_COLUMNS), ensureColumns(sqlite2, "episode_props", FLUXGATE_EPISODE_PROP_COLUMNS), ensureColumns(sqlite2, "style_presets", FLUXGATE_STYLE_PRESET_COLUMNS), ensureColumns(sqlite2, "director_shots", DIRECTOR_SHOT_COLUMNS), ensureColumns(sqlite2, "director_exports", DIRECTOR_EXPORT_COLUMNS), ensureColumns(sqlite2, "director_takes", DIRECTOR_TAKE_COLUMNS), ensureColumns(sqlite2, "quick_sessions", QUICK_SESSION_COLUMNS), ensureColumns(sqlite2, "quick_messages", QUICK_MESSAGE_COLUMNS), ensureColumns(sqlite2, "assistant_threads", { total_cost_usd: "REAL NOT NULL DEFAULT 0" });
   let insertSeed = sqlite2.prepare(SEED_SQL), upgradeSeed = sqlite2.prepare(UPGRADE_SQL), removeSeed = sqlite2.prepare(REMOVE_SQL);
   for (let s of stylePresetSeeds) {
     let ts2 = (/* @__PURE__ */ new Date()).toISOString();
@@ -640,7 +640,7 @@ let sqliteSchemaStatements, stylePresetSeeds, LEGACY_SEED_PROMPTS, REMOVED_SEED_
   total_cache_read_tokens integer NOT NULL DEFAULT 0,
   total_cache_write_tokens integer NOT NULL DEFAULT 0,
   total_output_tokens integer NOT NULL DEFAULT 0,
-  total_cost_cny real NOT NULL DEFAULT 0,
+  total_cost_usd real NOT NULL DEFAULT 0,
   created_at text NOT NULL DEFAULT (datetime('now')),
   updated_at text NOT NULL DEFAULT (datetime('now'))
 )`,

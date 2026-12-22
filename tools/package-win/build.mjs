@@ -4,19 +4,23 @@
 //   npm run dist:win
 //
 // Prerequisites: the Electron binary in node_modules/electron/dist (see docs/RECONSTRUCTION-NOTES.md),
-// network access for npm / prebuild-install / electron-builder tool downloads.
-// Output: release/win/release/Fluxgate-Setup-<version>-x64.exe  (override the base dir with FLUXGATE_PACKAGE_DIR).
+// network access for npm / electron-builder tool downloads.
+// Output: release/win/release/Fluxgate-Setup-<version>-x64.exe, for a qa build (FLUXGATE_BUILD_KIND=qa)
+// Fluxgate-Setup-<version>-qa-<commit>-x64.exe  (override the base dir with FLUXGATE_PACKAGE_DIR).
+// FLUXGATE_PACKAGE_SKIP_RUN=1 leaves out the last check, which executes the packaged Fluxgate.exe (not on CI).
 //
 // Bundled engine: @anthropic-ai/claude-agent-sdk-win32-x64 (claude.exe), pinned by tools/package-win/engine-lock.json and
 // the root package-lock.json, verified against both before staging; build/runtime-manifest.json is generated for the
 // start-up integrity check and the final output is re-verified (tools/package-win/engine.mjs, docs/RELEASE-WINDOWS.md).
 //
 // The packaged app is staged in <out>/app (dist + build/backend.mjs + production node_modules) so the
-// native modules better-sqlite3 (Electron ABI via prebuild-install) and sharp can be unpacked from the asar.
+// native modules better-sqlite3 and sharp can be unpacked from the asar. Both ship Node-API binaries, which
+// Electron loads as they are; the packaged Fluxgate.exe itself loads and uses them at the end (natives.cjs).
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { assertDeclaredUpdateChannel, assertPatchedFrontend, assertStagedMain } from "../update-channel-check.mjs";
+import { assertPackagedKind, kindOfPackage } from "../build-kind.mjs";
 import { createRequire } from "node:module";
 import { buildRuntimeManifest, checkPackageLock, readEngineLock, tarballUrl, unpackVerifiedTarball, verifyDist, assertEngineBinary, extractEmbeddedLock, embeddedLockProblems } from "./engine.mjs";
 
@@ -33,6 +37,7 @@ for (const f of ["apps/desktop/dist/main.js", "apps/backend/build/backend.mjs", 
   if (!fs.existsSync(path.join(root, f))) throw new Error(`${f} missing - run npm run build first`);
 }
 assertDeclaredUpdateChannel(root);
+const kind = assertPackagedKind(root);
 assertPatchedFrontend(root, spawnSync);
 
 // Trust chain checks before anything is staged: engine-lock.json <-> package-lock.json <-> embedded lock.
@@ -67,7 +72,14 @@ const icon = path.join(out, "buildres", "icon.ico");
 fs.mkdirSync(path.dirname(icon), { recursive: true });
 fs.copyFileSync(path.join(root, "apps/desktop/assets/tray-icon.ico"), icon);
 
-const artifactName = "Fluxgate-Setup-${version}-x64.${ext}";
+// A qa installer names itself and its commit, so that nobody takes it for a release. Nothing reads the name.
+const commit = () => {
+  const r = spawnSync("git", ["rev-parse", "--short=7", "HEAD"], { cwd: root, encoding: "utf8" });
+  if (r.status !== 0) throw new Error("a qa package needs the git commit it is built from");
+  return r.stdout.trim();
+};
+const installerBase = `Fluxgate-Setup-${version}${kind === "qa" ? `-qa-${commit()}` : ""}-x64`;
+const artifactName = `${installerBase}.\${ext}`;
 const pkg = {
   name: "fluxgate",
   productName: "Fluxgate",
@@ -119,18 +131,28 @@ const pkg = {
 };
 fs.writeFileSync(path.join(stage, "package.json"), JSON.stringify(pkg, null, 2));
 
-run("npm", ["install", "--no-audit", "--no-fund", "--os", "win32", "--cpu", "x64"], { cwd: stage, env: { ...process.env, ELECTRON_SKIP_BINARY_DOWNLOAD: "1" } });
+// No package scripts: npm would compile better-sqlite3 (it has a binding.gyp) for Node instead of using the
+// binary it ships.
+run("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund", "--os", "win32", "--cpu", "x64"], { cwd: stage, env: { ...process.env, ELECTRON_SKIP_BINARY_DOWNLOAD: "1" } });
 // Re-check the installed engine and generate the start-up integrity manifest from it.
 const stagedEngine = path.join(stage, "node_modules", ...engineLock.package.split("/"));
 assertEngineBinary(path.join(stagedEngine, engineLock.engine.file), engineLock);
 fs.writeFileSync(path.join(stage, "build", "runtime-manifest.json"), JSON.stringify(buildRuntimeManifest(stagedEngine, engineLock), null, 2));
-// better-sqlite3 must be the Electron-ABI build inside the backend utilityProcess.
-run("node", [path.join("..", "prebuild-install", "bin.js"), "--runtime", "electron", "--target", electronVersion, "--arch", "x64", "--platform", "win32"], {
-  cwd: path.join(stage, "node_modules", "better-sqlite3")
-});
 run("npx", ["electron-builder", "--win", "nsis", "--x64", "--publish", "never"], { cwd: stage, env: { ...process.env, CSC_IDENTITY_AUTO_DISCOVERY: "false" } });
 // Post-build: manifest in app.asar, embedded lock, engine-lock.json and the unpacked files must agree.
 const distProblems = verifyDist(path.join(out, "release", "win-unpacked", "resources"), engineLock);
 if (distProblems.length) throw new Error(`packaged engine check failed:\n  ${distProblems.join("\n  ")}`);
 console.log("packaged engine check: ok");
-console.log(`\nInstaller: ${path.join(out, "release", `Fluxgate-Setup-${version}-x64.exe`)}`);
+const packagedKind = kindOfPackage(path.join(out, "release", "win-unpacked", "resources", "app.asar"));
+if (packagedKind !== kind) throw new Error(`packaged a ${packagedKind} build instead of ${kind}`);
+// The packaged executable, as plain Node (no window), opens a database and an image through app.asar.
+if (process.env.FLUXGATE_PACKAGE_SKIP_RUN === "1" && !process.env.CI) {
+  console.log("packaged native modules: NOT CHECKED (FLUXGATE_PACKAGE_SKIP_RUN=1); the package-win workflow run of this commit has to show it");
+} else {
+  const natives = spawnSync(path.join(out, "release", "win-unpacked", "Fluxgate.exe"), [path.join(import.meta.dirname, "natives.cjs"), path.join(out, "release", "win-unpacked", "resources", "app.asar")], {
+    encoding: "utf8", windowsHide: true, timeout: 60_000, env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }
+  });
+  process.stdout.write(`${natives.stdout ?? ""}${natives.stderr ?? ""}`);
+  if (natives.status !== 0) throw new Error(`the packaged app cannot load its native modules (exit ${natives.status ?? natives.error?.message ?? natives.signal})`);
+}
+console.log(`\nInstaller: ${path.join(out, "release", `${installerBase}.exe`)}`);

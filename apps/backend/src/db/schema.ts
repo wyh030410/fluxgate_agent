@@ -5,7 +5,7 @@ import { integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite
 function __export(target, all) {
   for (const name in all) Object.defineProperty(target, name, { enumerable: true, get: all[name] });
 }
-var schema_exports = {};
+var schema_exports: any = {};
 __export(schema_exports, {
   aiServiceConfigs: () => aiServiceConfigs,
   aiServiceProviders: () => aiServiceProviders,
@@ -688,7 +688,7 @@ let dramas, episodes, characters, episodeCharacters, episodeScenes, episodeProps
       totalCacheReadTokens: integer("total_cache_read_tokens").notNull().default(0),
       totalCacheWriteTokens: integer("total_cache_write_tokens").notNull().default(0),
       totalOutputTokens: integer("total_output_tokens").notNull().default(0),
-      totalCostCny: real("total_cost_cny").notNull().default(0),
+      totalCostUsd: real("total_cost_usd").notNull().default(0),
       createdAt: text("created_at").notNull().$defaultFn(() => (/* @__PURE__ */ new Date()).toISOString()),
       updatedAt: text("updated_at").notNull().$defaultFn(() => (/* @__PURE__ */ new Date()).toISOString())
     }), assistantMessages = sqliteTable("assistant_messages", {

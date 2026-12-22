@@ -1,22 +1,16 @@
 // PR #33 review M1: a session's unsent draft typed in its own session window (a fresh renderer whose
 // workbench account is unknown until /workbench/info answers) must survive closing and reopening that
 // window: not skipped on load, not overwritten by the first keystroke, not deleted on close.
-const { loginFromWelcome, skipTour } = require("./lib.cjs");
+const { firstTurn, loginFromWelcome } = require("./lib.cjs");
 const DRAFT = "SESSION-WINDOW-DRAFT-m1";
 
 module.exports = async (ui) => {
-  await loginFromWelcome(ui, "A");
-  await ui.click('[data-testid="workbench-draft-folder"]');
-  await ui.click('[data-testid="workbench-draft-no-folder"]');
-  await ui.click('[data-testid="workbench-composer-input"]');
-  await ui.type("first");
-  await ui.press("Enter");
-  await ui.waitFor(`document.body.innerText.includes("MOCK-REPLY")`, { timeout: 60000, every: 500 });
+  const account = await loginFromWelcome(ui, "A");
+  await firstTurn(ui);
   const sid = (await ui.js("location.pathname")).split("/").pop();
-  await skipTour(ui);
   // The main window goes home so only the session window shows this session.
   await ui.js(`document.getElementById("__nuxt").__vue_app__.config.globalProperties.$router.push("/workbench")`);
-  const key = `fluxgate:workbench:child-draft:fluxgate:9101:${sid}`;
+  const key = `fluxgate:workbench:child-draft:fluxgate:${account}:${sid}`;
   const sessionWindow = async () => {
     const end = Date.now() + 20000;
     while (Date.now() < end) {

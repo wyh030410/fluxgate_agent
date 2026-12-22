@@ -165,7 +165,7 @@ function finishThread(threadId, status2, usage) {
     totalCacheReadTokens: sql`${schema_exports.assistantThreads.totalCacheReadTokens} + ${usage.cache_read_tokens}`,
     totalCacheWriteTokens: sql`${schema_exports.assistantThreads.totalCacheWriteTokens} + ${usage.cache_creation_tokens}`,
     totalOutputTokens: sql`${schema_exports.assistantThreads.totalOutputTokens} + ${usage.output_tokens}`,
-    totalCostCny: sql`${schema_exports.assistantThreads.totalCostCny} + ${usage.cost_cny}`
+    totalCostUsd: sql`${schema_exports.assistantThreads.totalCostUsd} + ${usage.cost_usd}`
   }).where(eq(schema_exports.assistantThreads.id, threadId)).run(), refreshThreadCounts(threadId);
 }
 function executeTool4(threadId, messageId, call) {

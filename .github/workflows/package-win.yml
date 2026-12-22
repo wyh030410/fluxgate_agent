@@ -2,12 +2,22 @@ name: package-win
 
 # Builds the Windows NSIS installer and runs the packaged engine check (tools/package-win/engine.mjs):
 # engine-lock.json, package-lock.json, the embedded lock, build/runtime-manifest.json in app.asar and the
-# unpacked claude.exe must all agree, or the job fails. The installer is uploaded as a CI artifact only.
+# unpacked claude.exe must all agree, and the packaged app must load better-sqlite3 and sharp, or the job fails.
+# The installer is uploaded as a CI artifact only.
 on:
   workflow_dispatch:
+    inputs:
+      kind:
+        description: "release: fixed site. qa: accepts FLUXGATE_SITE_ORIGIN, does not register fluxgate:// (docs/RELEASE.md)"
+        type: choice
+        options: [release, qa]
+        default: release
   pull_request:
     paths:
       - tools/package-win/**
+      - tools/build-kind.mjs
+      - apps/desktop/scripts/build.mjs
+      - apps/backend/scripts/build.mjs
       - apps/desktop/src/workbench/runtime-manifest.ts
       - apps/backend/src/workbench/runtime-package.ts
       - apps/backend/src/workbench/runners/process-tree.ts
@@ -34,12 +44,16 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      # better-sqlite3 ships its binary, npm would compile it anyway (see ci.yml). Electron is the only package
+      # whose install script packaging needs: it downloads electron.exe.
+      - run: npm ci --ignore-scripts
+      - run: node node_modules/electron/install.js
       # Releases declare the update channel at build time (docs/UPDATES.md); 0.6.5 ships without one.
       - run: npm run build
         env:
           FLUXGATE_UPDATE_CHANNEL: disabled
-      - name: dist:win (includes the packaged engine check)
+          FLUXGATE_BUILD_KIND: ${{ inputs.kind || 'release' }}
+      - name: dist:win (includes the packaged engine and native module checks)
         run: npm run dist:win
       - name: installer checksum
         shell: pwsh

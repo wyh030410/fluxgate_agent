@@ -1,10 +1,12 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { BUILD_KIND } from "../fluxgate-site";
 import { createDeepLinkProtocolRegistrar, extractDeepLinkFromArgv } from "./deeplink";
 
 function deepLinkRegistrarFor(app3, execPath, log = () => {
 }) {
-  if (!app3.isPackaged) return void 0;
+  // A qa build must not take the links over from an installed Fluxgate.
+  if (!app3.isPackaged || BUILD_KIND === "qa") return void 0;
   const register = createDeepLinkProtocolRegistrar({
     setAsDefaultProtocolClient: (protocol2, exe, args) => app3.setAsDefaultProtocolClient(protocol2, exe, args),
     execPath,

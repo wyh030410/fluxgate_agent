@@ -1,48 +1,76 @@
-// Shared steps for hidden UI scenarios (tools/smoke/ui). Synthetic accounts on the loopback mock only.
-const gw = async (query) => {
+// Shared steps for hidden UI scenarios (tools/smoke/ui). Synthetic keys on the loopback mock only.
+const control = async (path) => {
   const base = process.env.FLUXGATE_UI_GATEWAY;
   if (!base) throw new Error("scenario needs run.mjs --gateway");
-  const r = await fetch(`${base}/__ui/mode?${new URLSearchParams(query)}`);
-  return r.json();
+  return (await fetch(`${base}/__mock/${path}`)).json();
 };
-const gwRequests = async () => (await fetch(`${process.env.FLUXGATE_UI_GATEWAY}/__ui/requests`)).json();
+const gw = (mode) => control(`mode?${new URLSearchParams(mode)}`);
+/** The website disabled (code) or re-enabled ("") the key of `user`. */
+const setKey = (user, code) => control(`key?${new URLSearchParams({ user, code })}`);
+const gwRequests = () => control("requests");
+const mockKeys = async () => (await import("../../../mock-gateway/server.mjs")).MOCK_KEYS;
 const status = (ui) => ui.api("/api/v1/integration/status").then((r) => r.body?.data ?? r.body);
+const D = (id) => `[data-testid="personal-key-${id}"]`;
+const seen = (selector) => `!!document.querySelector(${JSON.stringify(selector)})?.getClientRects().length`;
 
 async function splashGone(ui) {
   await ui.waitFor(`!document.querySelector('[data-testid="startup-splash-overlay"]')`, { timeout: 30000 });
   await ui.sleep(400);
 }
-async function offlineEnter(ui) {
-  await ui.waitFor(`!!document.querySelector('[data-testid="splash-offline-enter-link"]')`, { timeout: 30000 });
-  await ui.click('[data-testid="splash-offline-enter-link"]');
-  await splashGone(ui);
+const dialogOpen = (ui) => ui.js(seen(D("dialog")));
+const dialogError = (ui) => ui.js(`document.querySelector('${D("error")}')?.textContent || null`);
+/** Paste `text` into the open dialog and press Enter. */
+async function submitKey(ui, text) {
+  await ui.waitFor(seen(D("input")), { timeout: 15000 });
+  await ui.click(D("input"));
+  await ui.js(`document.querySelector('${D("input")}').select()`);
+  if (text) await ui.type(text, { gap: 1 });
+  await ui.press("Enter");
 }
-// Welcome page "Log in" with the mock's synthetic account `user`.
-async function loginFromWelcome(ui, user = "A") {
-  await gw({ user, authorize: "ok", token: "ok", api: "ok" });
-  await ui.waitFor(`!!document.querySelector('[data-testid="splash-login-btn"]')?.getClientRects().length`, { timeout: 30000 });
+/**
+ * Complete the open dialog with the mock key of `user`. When the app asks whose key it is, `as` answers: an
+ * account id, or "new". Returns the account id.
+ */
+async function connect(ui, user, as = "new") {
+  await submitKey(ui, (await mockKeys())[user]);
+  const next = await ui.waitFor(`(!document.querySelector('${D("dialog")}') && "connected") || (${seen(D("accounts"))} && "choose") || document.querySelector('${D("error")}')?.textContent`, { timeout: 25000 });
+  if (next === "choose") {
+    await ui.click(`${D("account")}[value="${as}"]`);
+    await ui.click(D("submit"));
+    await ui.waitFor(seen(D("confirm")), { timeout: 5000 });
+    await ui.click(D("submit"));
+    await ui.waitFor(`!document.querySelector('${D("dialog")}')`, { timeout: 25000 });
+  } else if (next !== "connected") throw new Error(`connecting failed: ${next}`);
+  await ui.sleep(500);
+  const s = await status(ui);
+  if (!s.logged_in) throw new Error("not connected after the dialog closed");
+  return s.account.id;
+}
+// Welcome page "Log in".
+async function loginFromWelcome(ui, user = "A", as) {
+  await ui.waitFor(seen('[data-testid="splash-login-btn"]'), { timeout: 30000 });
   await ui.click('[data-testid="splash-login-btn"]');
-  await ui.waitFor(`fetch("/api/v1/integration/status", { headers: { "X-Studio-Token": window.studioDesktop?.apiToken || "" } }).then((r) => r.json()).then((b) => JSON.stringify(b).includes('"logged_in":true') || JSON.stringify(b).includes('"loggedIn":true'))`, { timeout: 25000, every: 500 });
+  const id = await connect(ui, user, as);
   await splashGone(ui);
+  return id;
 }
-const loggedInAs = (ui, id) => `fetch("/api/v1/integration/status", { headers: { "X-Studio-Token": window.studioDesktop?.apiToken || "" } }).then((r) => r.json()).then((b) => { const d = b.data || b; return d.logged_in === true && d.account?.id === ${Number(id)}; })`;
-const USER_IDS = { A: 9101, B: 9102 };
 // The signed-out sidebar "登录" menu (a dialog that is still closing can take the first click).
-async function openLoginMenu(ui) {
+async function openLoginDialog(ui) {
   for (let i = 0; i < 4; i++) {
     await ui.click('[data-testid="sidebar-login-btn"]');
-    if (await ui.waitFor(`!!document.querySelector('[data-testid="account-menu-login"]')?.getClientRects().length`, { timeout: 2500 }).catch(() => false)) return;
+    if (await ui.waitFor(seen('[data-testid="account-menu-login"]'), { timeout: 2500 }).catch(() => false)) {
+      await ui.click('[data-testid="account-menu-login"]');
+      await ui.waitFor(seen(D("dialog")), { timeout: 10000 });
+      return;
+    }
     await ui.sleep(500);
   }
   throw new Error("sign-in menu did not open");
 }
-// In-app sign-in (sidebar "登录" -> "登录 Fluxgate Agent"), e.g. after "离线进入" or a sign-out.
-async function loginInApp(ui, user = "A") {
-  await gw({ user, authorize: "ok", token: "ok", api: "ok" });
-  await openLoginMenu(ui);
-  await ui.click('[data-testid="account-menu-login"]');
-  await ui.waitFor(loggedInAs(ui, USER_IDS[user]), { timeout: 30000, every: 500 });
-  await ui.sleep(500);
+// In-app sign-in (sidebar "登录" -> "登录 Fluxgate Agent"), e.g. after a sign-out.
+async function loginInApp(ui, user = "A", as) {
+  await openLoginDialog(ui);
+  return connect(ui, user, as);
 }
 async function logoutFromMenu(ui) {
   const out = `fetch("/api/v1/integration/status", { headers: { "X-Studio-Token": window.studioDesktop?.apiToken || "" } }).then((r) => r.json()).then((b) => (b.data || b).logged_in === false)`;
@@ -56,9 +84,24 @@ async function logoutFromMenu(ui) {
 }
 // The first-run tour can cover the workbench; skip it when it is (or shortly becomes) visible.
 async function skipTour(ui, waitMs = 2000) {
-  const vis = `!!document.querySelector('[data-testid="workbench-tour-skip"]')?.getClientRects().length`;
+  const vis = seen('[data-testid="workbench-tour-skip"]');
   for (let t = 0; t < waitMs && !(await ui.js(vis)); t += 250) await ui.sleep(250);
   if (await ui.js(vis)) { await ui.click('[data-testid="workbench-tour-skip"]'); await ui.sleep(400); }
 }
+async function send(ui, text) {
+  await ui.click('[data-testid="workbench-composer-input"]');
+  await ui.type(text);
+  await ui.press("Enter");
+}
+/** A new session without a folder whose first turn (real engine) is answered by the mock. */
+async function firstTurn(ui, text = "first") {
+  await ui.click('[data-testid="workbench-draft-folder"]');
+  await ui.click('[data-testid="workbench-draft-no-folder"]');
+  await send(ui, text);
+  await ui.waitFor(`document.body.innerText.includes("MOCK-REPLY")`, { timeout: 60000, every: 500 });
+  await skipTour(ui);
+}
+const errorCard = (ui, timeout = 60000) => ui.waitFor(`document.querySelector('[data-testid="workbench-error-card"]')?.innerText`, { timeout, every: 300 }).catch(() => null);
+const goTo = (ui, path) => ui.js(`document.getElementById("__nuxt").__vue_app__.config.globalProperties.$router.push(${JSON.stringify(path)}).then(() => true)`);
 const workbenchAccount = async (ui) => (await ui.api("/api/v1/workbench/info")).body?.data?.accountId ?? null;
-module.exports = { skipTour, gw, gwRequests, status, splashGone, offlineEnter, loginFromWelcome, loginInApp, openLoginMenu, logoutFromMenu, workbenchAccount, USER_IDS };
+module.exports = { D, connect, dialogError, dialogOpen, errorCard, firstTurn, goTo, gw, gwRequests, loginFromWelcome, loginInApp, logoutFromMenu, mockKeys, openLoginDialog, seen, send, setKey, skipTour, splashGone, status, submitKey, workbenchAccount };

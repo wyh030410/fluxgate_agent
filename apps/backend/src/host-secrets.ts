@@ -12,6 +12,6 @@ function hostSecret(name40, env2 = process.env) {
 }
 let HOST_SECRET_NAMES, captured;
 
-    HOST_SECRET_NAMES = ["FLUXGATE_STUDIO_API_TOKEN", "FLUXGATE_STUDIO_SECRET_KEY", "FLUXGATE_STUDIO_HANDOFF_CODE"], captured = /* @__PURE__ */ new Map();
+    HOST_SECRET_NAMES = ["FLUXGATE_STUDIO_API_TOKEN", "FLUXGATE_STUDIO_SECRET_KEY"], captured = /* @__PURE__ */ new Map();
 
 export { HOST_SECRET_NAMES, captureHostSecrets, captured, hostSecret };

@@ -41,6 +41,7 @@ import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import personalKeyEdits from "./personal-key-edits.mjs";
 
 const repo = path.resolve(import.meta.dirname, "..", "..");
 const argv = process.argv.slice(2);
@@ -50,10 +51,15 @@ const prebuilt = path.resolve(dirArg >= 0 ? argv[dirArg + 1] : path.join(repo, "
 
 const SHIM = '<link rel="stylesheet" href="/media-retired.css">\n<script src="/media-retired.js"></script>\n';
 const CONTACT = '<script src="/contact-developer.js"></script>\n';
+const PERSONAL_KEY = '<script src="/personal-key.js"></script>\n';
 const ENTRY_CSS = '<link rel="stylesheet" href="/_nuxt/entry';
 
-// [file (relative to _nuxt), description, original, patched, occurrences (default 1)]
+// [file (relative to _nuxt), description, original, patched, occurrences (default 1)]; an original of
+// { from, until } is the text from `from` up to the first `until` after it (personal-key-edits.mjs).
 const EDITS = [
+  // 0. the personal API key: paste dialog, USD amounts, sub2api data and links (first: it replaces whole
+  //    parts of the bundle that the lists below no longer touch)
+  ...personalKeyEdits,
   ["qfC2JFMx.js", "module visibility fallbacks are text-only",
     'BK=["chat","image","video","drama","director","ecom","outfit"],LS=["chat","image","video","drama"]',
     'BK=["chat","drama"],LS=["chat","drama"]'],
@@ -80,14 +86,10 @@ const EDITS = [
   // 7. next-prompt suggestions (suggestion-edits.json): off unless the account turned them on; the
   //    toggle (Settings > 默认值与权限 > 输入建议) says each suggestion is an extra model request.
   ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "suggestion-edits.json"), "utf8")),
-  // 8. site (site-edits.json): the official site is https://fluxgate.tech; "Sign up" opens /sign-up.
+  // 8. site (site-edits.json): the official site is https://fluxgate.tech; voice endpoint and support texts.
   ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "site-edits.json"), "utf8")),
   // 9. small defect fixes (fix-edits.json): greeting by local time.
   ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "fix-edits.json"), "utf8")),
-  // 10. login recovery (login-recovery-edits.json, QA r3 D8): while the backend restores a stored
-  //    session (integration/status restoring:true) the status is re-polled and the startup splash is
-  //    held for up to 15 s instead of showing Sign up / Log in; once restored the app enters home.
-  ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "login-recovery-edits.json"), "utf8")),
   // 11. QA 0.6.4 phase-1 defects (qa064-edits.json): D-1 no new director / drama / media project from
   //    历史作品 (filter "+", new menu, create dialogs), and the other D-n fixes listed in that file.
   ...JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "qa064-edits.json"), "utf8"))
@@ -109,7 +111,7 @@ function htmlFiles(dir) {
   return out;
 }
 
-for (const f of ["media-retired.css", "media-retired.js", "contact-developer.js"]) {
+for (const f of ["media-retired.css", "media-retired.js", "contact-developer.js", "personal-key.js"]) {
   if (!fs.existsSync(path.join(prebuilt, f))) problems.push(`${f} missing`);
 }
 
@@ -121,6 +123,7 @@ for (const file of shells) {
   const missing = [];
   if (!s.includes('src="/media-retired.js"')) missing.push(SHIM);
   if (!s.includes('src="/contact-developer.js"')) missing.push(CONTACT);
+  if (!s.includes('src="/personal-key.js"')) missing.push(PERSONAL_KEY);
   if (!missing.length) continue;
   const at = s.indexOf(ENTRY_CSS);
   if (at < 0) { problems.push(`${rel}: entry stylesheet not found, cannot inject the shim`); continue; }
@@ -129,10 +132,19 @@ for (const file of shells) {
   changed++;
 }
 
-for (const [name, what, from, to, times = 1] of EDITS) {
+for (const [name, what, original, to, times = 1] of EDITS) {
   const file = path.join(prebuilt, "_nuxt", name);
   let s;
   try { s = fs.readFileSync(file, "utf8"); } catch { problems.push(`${name}: missing (${what})`); continue; }
+  let from = original;
+  if (typeof original !== "string") {
+    const start = s.indexOf(original.from);
+    const end = start < 0 ? -1 : s.indexOf(original.until, start);
+    if (to && s.includes(to) && !s.slice(s.indexOf(to) + to.length).includes(original.from) && s.indexOf(to) <= (start < 0 ? Infinity : start)) continue;
+    if (!to && start < 0) continue;
+    if (end < 0) { problems.push(`${name}: range not found (${what})`); continue; }
+    from = s.slice(start, end);
+  }
   if (s.includes(to) && !s.includes(from)) continue;
   // An edit whose replacement keeps the original inside it (adds next to it) is done when the
   // replacement is there as often as the original was.
@@ -168,7 +180,7 @@ const sha256 = (file) => lfHash(fs.readFileSync(file));
 const pinned = [...new Set([
   ...shells.map((f) => path.relative(prebuilt, f).split(path.sep).join("/")),
   ...EDITS.map((e) => `_nuxt/${e[0]}`),
-  "media-retired.css", "media-retired.js", "contact-developer.js"
+  "media-retired.css", "media-retired.js", "contact-developer.js", "personal-key.js"
 ])].sort();
 if (dirArg < 0) {
   if (argv.includes("--update-hashes")) {

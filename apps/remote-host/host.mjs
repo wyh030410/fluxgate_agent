@@ -216,16 +216,11 @@ var init_runner = __esm({
 });
 
 // ../backend/src/workbench/contracts/site-urls.ts
-var FLUXGATE_SITE_ORIGIN, FLUXGATE_REGISTER_URL, FLUXGATE_PURCHASE_URL, FLUXGATE_PLANS_URL, FLUXGATE_HELP_URL, FLUXGATE_TERMS_URL, FLUXGATE_VOICE_URL, FLUXGATE_TOOLS_DOWNLOAD_BASE;
+var FLUXGATE_SITE_ORIGIN, FLUXGATE_VOICE_URL, FLUXGATE_TOOLS_DOWNLOAD_BASE;
 var init_site_urls = __esm({
   "../backend/src/workbench/contracts/site-urls.ts"() {
     "use strict";
     FLUXGATE_SITE_ORIGIN = "https://fluxgate.tech";
-    FLUXGATE_REGISTER_URL = `${FLUXGATE_SITE_ORIGIN}/register`;
-    FLUXGATE_PURCHASE_URL = `${FLUXGATE_SITE_ORIGIN}/purchase`;
-    FLUXGATE_PLANS_URL = `${FLUXGATE_SITE_ORIGIN}/plans`;
-    FLUXGATE_HELP_URL = `${FLUXGATE_SITE_ORIGIN}/#tutorial`;
-    FLUXGATE_TERMS_URL = `${FLUXGATE_SITE_ORIGIN}/terms`;
     FLUXGATE_VOICE_URL = `${FLUXGATE_SITE_ORIGIN}/v1/audio/transcriptions`;
     FLUXGATE_TOOLS_DOWNLOAD_BASE = `${FLUXGATE_SITE_ORIGIN}/downloads/fluxgate-agent/tools/`;
   }

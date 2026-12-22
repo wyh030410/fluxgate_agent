@@ -1,17 +1,34 @@
 # Hidden UI acceptance runs
 
 `all.mjs` runs every scenario (fresh profiles, the D-1 seed, the multi-launch phases):
-`node tools/smoke/ui/all.mjs --work <dir> --electron-sqlite <electron better_sqlite3.node> [--only d1,f3]`.
+`node tools/smoke/ui/all.mjs --work <dir> --electron-sqlite <electron better_sqlite3.node> [--only d1,d5]`.
 
 `run.mjs` starts the real desktop app (built `apps/desktop/dist/main.js` + backend + prebuilt SPA) through
 `hidden-main.cjs`: every window is hidden (nothing appears on the desktop), `shell.openExternal` only
 records the URL (`--open-external fail` makes it reject), and outbound targets of the main process,
 the backend and the renderers are recorded. A run fails if any non-loopback target was contacted.
-`FLUXGATE_SITE_ORIGIN` must be loopback (`tools/smoke/site-guard.mjs`); use `tools/mock-gateway` for a site.
+`FLUXGATE_SITE_ORIGIN` must be loopback (`tools/smoke/site-guard.mjs`); use `--gateway` for a site.
 
-Options: `--gateway` (loopback mock `gateway.mjs`, synthetic accounts A / B; `--gateway-port` keeps it across
+## A packaged app
+
+Never start an unpacked app by itself, and never beside its own `app.asar`: on 2026-12-22 such a run showed its window
+and took over the `fluxgate://` links. Use a **qa** build (docs/RELEASE.md) and a scratch copy of the unpacked app:
+
+```sh
+node tools/smoke/ui/packaged/prepare.mjs <copy>            # moves resources/ to payload/, leaves only the hidden entry
+node tools/smoke/ui/packaged/prepare.mjs --check <copy>    # evidence, without starting anything
+node tools/smoke/ui/run.mjs --packaged <copy> --user-data <new dir> --scenario <file.cjs> --gateway
+```
+
+`run.mjs` refuses before any process exists unless all of this holds: `resources/` contains nothing but the hidden
+entry, the exe looks for its app where we think it does (read from the exe), the package is a qa build, no Fluxgate is
+running. The app is killed (by process id, with its children) when the hidden entry does not report within 15 s. The
+`fluxgate://` links are exported before and compared after the run; a change fails the run and is undone. A run
+without a net log fails.
+
+Options: `--gateway` (`tools/mock-gateway`, synthetic keys A / A2 / B / CANARY; `--gateway-port` keeps it across
 launches, `--gateway-mode "api=502"` sets its starting faults), `--engine-verified` (real engine turns against the
-mock), `--open-external fail`. The harness refuses to start unless every native dialog entry point is intercepted,
+mock), `--open-external fail`, `--no-safe-storage`. The harness refuses to start unless every native dialog entry point is intercepted,
 turns off Chromium's background networking, component updates, proxy auto-discovery and spell-check downloads,
 and checks the net log (URLs and host names) as well as the main / backend recorder.
 
@@ -21,14 +38,14 @@ keyUp for a key press, mouseDown → mouseUp for a click).
 ```sh
 FLUXGATE_UPDATE_CHANNEL=disabled npm run build
 # better-sqlite3 must match Electron's ABI inside the backend utility process:
-#   prebuild-install --runtime electron --target 37.10.3 (in a copy of node_modules/better-sqlite3)
+#   node_modules/better-sqlite3/prebuilds/win32-x64.node (13.x is N-API: one binary for Node and Electron)
 node tools/smoke/ui/run.mjs --user-data <dir> --electron-sqlite <electron better_sqlite3.node> --timeout 40   # creates the profile
 node tools/smoke/ui/seed-history.mjs --user-data <dir>                                                      # synthetic past work
 node tools/smoke/ui/run.mjs --user-data <dir> --electron-sqlite <...> --scenario tools/smoke/ui/scenarios/d1-history-no-create.cjs
 ```
 
-Profiles and logs must be below the scratch root (`tools/smoke/ui/paths.mjs`: default `F:luxgate-tmp` on
-Windows, `FLUXGATE_UI_ALLOWED_ROOT` to change it); the real app-data folders and `F:luxgate` are always refused,
+Profiles and logs must be below the scratch root (`tools/smoke/ui/paths.mjs`: default `F:\fluxgate-tmp` on
+Windows, `FLUXGATE_UI_ALLOWED_ROOT` to change it); the real app-data folders and `F:\fluxgate` are always refused,
 also through junctions. The run keeps `<user-data>` and writes logs to `<user-data>-run`.
 
 The backend utility process gets `backend-preload.mjs` through `NODE_OPTIONS` (Electron's utility process

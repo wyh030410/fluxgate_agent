@@ -15,9 +15,6 @@
   ["GM5pPK7O.js","account menu: top up -> contact the developer","z(w.recharge)","($(),window.__fluxgateContactDeveloper?.())",2],
   ["GM5pPK7O.js","account menu: view all plans -> contact the developer","z(w.plans)","($(),window.__fluxgateContactDeveloper?.())",2],
   ["qfC2JFMx.js","insufficient-balance dialog: top up -> contact the developer","n(\"close\"),s(Yh)","n(\"close\"),window.__fluxgateContactDeveloper?.()"],
-  ["qfC2JFMx.js","account page: top up -> contact the developer","onClick:te[1]||(te[1]=R=>r(f)(r(Yh)))","onClick:te[1]||(te[1]=R=>window.__fluxgateContactDeveloper?.())"],
-  ["qfC2JFMx.js","account page: view plans -> contact the developer","onClick:te[2]||(te[2]=R=>r(f)(r(W6)))","onClick:te[2]||(te[2]=R=>window.__fluxgateContactDeveloper?.())"],
-  ["qfC2JFMx.js","workbench billing: buy -> contact the developer","onClick:E[0]||(E[0]=I=>r(o)(r(Yh)))","onClick:E[0]||(E[0]=I=>window.__fluxgateContactDeveloper?.())"],
   ["CmDYLdTq.js","workbench error action \"recharge\" -> contact the developer","fe===\"recharge\"?d.openLink(Nu)","fe===\"recharge\"?window.__fluxgateContactDeveloper?.()"],
   ["qfC2JFMx.js","workbench billing: \"打开充值页面\" -> contact the developer","onClick:_[0]||(_[0]=C=>v())},b(r(t)(\"wbSettings.billing.openWebsite\"))","onClick:_[0]||(_[0]=C=>window.__fluxgateContactDeveloper?.())},b(r(t)(\"wbSettings.billing.openWebsite\"))"]
 ]

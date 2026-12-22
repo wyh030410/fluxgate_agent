@@ -1,8 +1,9 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { buildMenuTemplate, resolveShortcut } from "./app-menu";
-import { FLUXGATE_SITE_HOST, FLUXGATE_SITE_ORIGIN } from "./fluxgate-site";
-import { createLoginWindowController } from "./login-window";
+import { BUILD_KIND, FLUXGATE_SITE_HOST, FLUXGATE_SITE_ORIGIN } from "./fluxgate-site";
+import { applyQaRules } from "./qa-build";
+import { loadSecretKey } from "./secret-key";
 import { resolveRuntimeResources } from "./runtime-resources";
 import { createStartupLog, redactStartupLog, waitForBackend } from "./startup";
 import { markQuitting, registerUpdater } from "./updater";
@@ -17,7 +18,6 @@ import { createBackendClient, registerComputerUse } from "./workbench/computer-u
 import { ensureDataMarker, registerDataDir, repairMovedWorktrees, writeUninstallPointer } from "./workbench/data-dir";
 import { createDeepLinkGate, createDeepLinkInbox, deepLinkRegistrarFor } from "./workbench/deeplink-host";
 import { registerDeepLinks } from "./workbench/deeplink";
-import { handoffCodeFromArgv } from "./workbench/handoff-arg";
 import { applyLaunchOnStartup, closeAction, createTrayController, parseDesktopPrefs } from "./workbench/desktop-prefs";
 import { registerDiagnostics, registerRevealLogs } from "./workbench/diagnostics";
 import { QUIT_CANCEL_CHANNEL, QUIT_PENDING_CHANNEL, QUIT_PENDING_GET_CHANNEL, createExitCoordinator, decideQuit, exitGuidance, openTaskManager } from "./workbench/exit";
@@ -55,8 +55,7 @@ import { resolveWindowsKnownFolder } from "../../backend/src/workbench/known-fol
 /* ---- */
 var studioApiToken = crypto11.randomBytes(32).toString("hex");
 var workbenchFolderIssuer = createFolderHandleIssuer();
-var studioSecretKey = "";
-var handoffCode = handoffCodeFromArgv(process.argv);
+var studioSecretKey = null;
 var DESKTOP_ROOT = path24.resolve(__dirname, "..");
 // Monorepo layout (dev): <repo>/apps/desktop/dist/main.js, <repo>/apps/backend/build/backend.mjs,
 // <repo>/apps/frontend/prebuilt, <repo>/apps/remote-host, <repo>/resources/*.
@@ -133,6 +132,15 @@ function startFlush() {
   });
   return flushPromise;
 }
+applyQaRules({
+  app: import_electron2.app,
+  crashReporter: import_electron2.crashReporter,
+  env: process.env,
+  refuse: (reason) => {
+    process.stderr.write(`Fluxgate Agent: ${reason}\n`);
+    process.exit(1);
+  }
+});
 var userDataDir = process.env.FLUXGATE_STUDIO_USER_DATA || path24.join(
   import_electron2.app.getPath("appData"),
   import_electron2.app.isPackaged ? "FluxgateAgent" : "FluxgateAgent-Dev"
@@ -146,7 +154,7 @@ ${error.message}`);
   import_electron2.app.exit(1);
 }
 var startupLog = createStartupLog(path24.join(import_electron2.app.getPath("userData"), "logs"));
-startupLog.write(`launch version=${import_electron2.app.getVersion()} platform=${process.platform} arch=${process.arch} electron=${process.versions.electron} pid=${process.pid}`);
+startupLog.write(`launch version=${import_electron2.app.getVersion()} build=${BUILD_KIND} platform=${process.platform} arch=${process.arch} electron=${process.versions.electron} pid=${process.pid}`);
 var debugLaunchRefused = refuseDebugLaunch({
   packaged: import_electron2.app.isPackaged,
   argv: process.argv,
@@ -158,9 +166,6 @@ var debugLaunchRefused = refuseDebugLaunch({
     process.exit(code);
   }
 });
-if (handoffCode) {
-  startupLog.write(`fluxgate-handoff received: code length=${handoffCode.length}`);
-}
 function failStartup(error) {
   if (fatalReported || quitting) return;
   fatalReported = true;
@@ -297,29 +302,6 @@ if (debugLaunchRefused) {
     startupLog.write("second-instance: showing existing window");
     showMainWindow();
     receiveDeepLinkArgv(argv);
-    const code = handoffCodeFromArgv(argv);
-    if (code && backendPort && backendReady) {
-      const url = `http://127.0.0.1:${backendPort}/api/v1/integration/handoff`;
-      const body = JSON.stringify({ code });
-      try {
-        const req = http5.request(url, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Content-Length": Buffer.byteLength(body),
-            "X-Studio-Token": studioApiToken
-          }
-        }, (res) => {
-          startupLog.write(`second-instance handoff POST: ${res.statusCode}`);
-          res.resume();
-        });
-        req.on("error", (e) => startupLog.write(`second-instance handoff error: ${e.message}`));
-        req.write(body);
-        req.end();
-      } catch (e) {
-        startupLog.write(`second-instance handoff: ${e.message}`);
-      }
-    }
   });
   import_electron2.app.on("activate", showMainWindow);
   import_electron2.app.whenReady().then(() => {
@@ -429,11 +411,9 @@ function startBackend() {
     // 本次启动随机口令（§12.1）；后端校验 X-Studio-Token 请求头
     FLUXGATE_STUDIO_API_TOKEN: studioApiToken,
     // 应用加密密钥（§19.1）；用于后端加密 Fluxgate Agent 会话 token
-    FLUXGATE_STUDIO_SECRET_KEY: studioSecretKey,
+    ...(studioSecretKey ? { FLUXGATE_STUDIO_SECRET_KEY: studioSecretKey } : {}),
     // 应用版本（供后端日志/兼容检查）
     FLUXGATE_STUDIO_VERSION: import_electron2.app.getVersion(),
-    // 本次启动的交接码（首次启动时可能非空）
-    ...handoffCode ? { FLUXGATE_STUDIO_HANDOFF_CODE: handoffCode } : {},
     // 工作台选目录授权的公钥（总是覆盖继承来的值；只有主进程能签发句柄）
     FLUXGATE_WORKBENCH_FOLDER_PUBLIC_KEY: workbenchFolderIssuer.publicKey,
     // Empty (not inherited) when unresolved: the backend then runs its own Shell32 lookup and fails closed.
@@ -662,48 +642,9 @@ async function loadStartingPage(win) {
 }
 var currentWorkspaceDir = "";
 var currentFrontendDist = "";
-function initSecretKey() {
-  const secretFile = path24.join(import_electron2.app.getPath("userData"), "secret.bin");
-  const plaintextFallbackFile = path24.join(import_electron2.app.getPath("userData"), "secret-fallback.txt");
-  if (import_electron2.safeStorage.isEncryptionAvailable()) {
-    if (fs18.existsSync(secretFile)) {
-      try {
-        const encrypted = fs18.readFileSync(secretFile);
-        return import_electron2.safeStorage.decryptString(encrypted);
-      } catch (err) {
-        startupLog.write(`secret key: decrypt failed, regenerating: ${err.message}`);
-      }
-    }
-    const key2 = crypto11.randomBytes(32).toString("hex");
-    try {
-      const encrypted = import_electron2.safeStorage.encryptString(key2);
-      fs18.writeFileSync(secretFile, encrypted);
-      startupLog.write("secret key: generated and encrypted with safeStorage");
-    } catch (err) {
-      startupLog.write(`secret key: safeStorage encrypt failed, using in-memory key: ${err.message}`);
-    }
-    return key2;
-  }
-  startupLog.write("secret key: safeStorage unavailable, falling back to plaintext file");
-  if (fs18.existsSync(plaintextFallbackFile)) {
-    try {
-      const key2 = fs18.readFileSync(plaintextFallbackFile, "utf8").trim();
-      if (key2.length === 64) return key2;
-    } catch {
-    }
-  }
-  const key = crypto11.randomBytes(32).toString("hex");
-  try {
-    fs18.writeFileSync(plaintextFallbackFile, key, "utf8");
-    startupLog.write("secret key: wrote plaintext fallback key (safeStorage unavailable)");
-  } catch (err) {
-    startupLog.write(`secret key: failed to write fallback: ${err.message}`);
-  }
-  return key;
-}
 async function bootstrap() {
   try {
-    studioSecretKey = initSecretKey();
+    studioSecretKey = loadSecretKey({ dir: import_electron2.app.getPath("userData"), safeStorage: import_electron2.safeStorage, log: (line) => startupLog.write(line) });
     disableSpellcheckDownloads(import_electron2.session?.defaultSession);
     try {
       installAppCsp(import_electron2.session.defaultSession, {
@@ -1056,61 +997,6 @@ import_electron2.ipcMain.handle("studio:open-external", async (_event, url) => {
     startupLog.write(`open-external failed: ${message}`);
     return { ok: false, error: message };
   }
-});
-function loginSiteOrigin() {
-  const release = true;
-  const dev = process.env.FLUXGATE_STUDIO_GATEWAY?.trim();
-  if (!import_electron2.app.isPackaged && !release && dev && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(dev)) {
-    try {
-      return new URL(dev).origin;
-    } catch {
-    }
-  }
-  return FLUXGATE_SITE_ORIGIN;
-}
-var loginWindows = createLoginWindowController({
-  createWindow: (options) => new import_electron2.BrowserWindow(options),
-  getSession: (partition) => import_electron2.session.fromPartition(partition),
-  openExternal: (url) => {
-    try {
-      const u = new URL(url);
-      if (u.protocol === "https:" && (u.hostname === FLUXGATE_SITE_HOST || u.hostname.endsWith(`.${FLUXGATE_SITE_HOST}`))) void import_electron2.shell.openExternal(url);
-      else startupLog.write(`login window: system browser skipped for ${u.origin}`);
-    } catch {
-    }
-  },
-  siteOrigin: loginSiteOrigin,
-  appVersion: import_electron2.app.getVersion(),
-  maxHeight: () => {
-    try {
-      return mainWindow2 && !mainWindow2.isDestroyed() ? import_electron2.screen.getDisplayMatching(mainWindow2.getBounds()).workArea.height - 40 : null;
-    } catch {
-      return null;
-    }
-  },
-  devTools: !import_electron2.app.isPackaged,
-  log: (m) => startupLog.write(m)
-});
-import_electron2.ipcMain.handle("studio:open-login-window", async (event, url, options) => {
-  if (!isWorkbenchSender(event, { getWindow: () => mainWindow2, getAppOrigin: () => `http://127.0.0.1:${backendPort}` })) {
-    return { ok: false, error: "unavailable" };
-  }
-  const locale = options?.locale === "en" ? "en" : options?.locale === "zh" ? "zh" : uiLocale();
-  const backgroundColor = resolveWindowThemeColors(options?.theme === "dark" ? "dark" : "light", "code").backgroundColor;
-  try {
-    return await loginWindows.open(url, { parent: mainWindow2 ?? void 0, locale, backgroundColor });
-  } catch (err) {
-    startupLog.write(`login window: failed: ${err?.message ?? err}`);
-    return { ok: false, error: "unavailable" };
-  }
-});
-// "取消登录" in the app closes the sign-in window too (QA r3 D10: it stayed open after the cancel).
-import_electron2.ipcMain.handle("studio:close-login-window", (event) => {
-  if (!isWorkbenchSender(event, { getWindow: () => mainWindow2, getAppOrigin: () => `http://127.0.0.1:${backendPort}` })) {
-    return { ok: false, error: "unavailable" };
-  }
-  loginWindows.close();
-  return { ok: true };
 });
 import_electron2.ipcMain.handle("studio:show-item-in-folder", (_event, absPath) => {
   try {
@@ -2141,4 +2027,4 @@ import_electron2.app.on("window-all-closed", () => {
   writeStorageConfig
 });
 
-export { BACKEND_BUNDLE, DESKTOP_ROOT, LOCAL_DATA_PATHS, REPO_ROOT, SESSION_UUID, STORAGE_CONFIG_FILE, WINDOW_STATE_FILE, WORKBENCH_NOTIFY_STORE, WORKBENCH_READ_PATH, WORKBENCH_RUNTIME_ENV_KEYS, _winStateTimer, activeDownloads, assertWritable, attachWindowShortcuts, backend, backendBundle, backendPort, backendReady, backendRestarting, backendStartupTail, bootstrap, bounded, clearDataPlan, clearDataRun, clearDataStopAll, clearKnownFolders, clearRunning, closeMainWindow, closeWorkbenchWindows, createWindow, currentDataDir, currentFrontendDist, currentWorkbenchAccount, currentWorkspaceDir, debugLaunchRefused, deepLinkInbox, deepLinks, desktopPrefs, desktopPreviews, disposeClearData, disposeComputerUse, disposeExtension, disposeOpenIn, disposePreviewPicker, disposeRevealLogs, disposeVoicePermissions, disposeWindowBridges, disposeWorkbenchHost, disposeWorkbenchPreview, exitCoordinator, failStartup, fatalReported, flushPromise, flushWindowState, flushWorkbenchBrowser, flushWorkbenchCursors, getFreePort, handoffCode, hostOwnedPorts, initSecretKey, isRunning, lastPrefsSync, launchApplication, launchRecovery, launchWatchdog, loadStartingPage, loadStorageConfig, localDataRequest, loginSiteOrigin, loginWindows, machinePolicyFile, mainWindow2, normCase, noteWorkbenchAccount, openInSessionOf, parseHostOwnedPorts, pendingClear, pickedDataDirs, pickedExportDirs, previewHost, previewRootAuthorized, quitForUpdate2, quitPending, quitSequence, quitWait, quitting, readDesktopPrefs, receiveDeepLinkArgv, refreshHostOwnedPorts, refreshWorkbenchAccount, registerWorkbenchPreview, repairWorktreesAfterMove, requestQuit, resolveResourceDir, retryLaunch, revealForQuestion, runQuitSequence, runningOf, runtimeResourcesDir, samePath2, scheduleWindowStatePersist, sessionEnding, setQuitPending, setupMenu, showMainWindow, showRecovery, startBackend, startFlush, startQuitSequence, startWorkbenchHostEvents, startWorkbenchKeepAwake, startupLog, stopBackend, storageConfigPath, studioApiToken, studioSecretKey, syncDesktopPrefs, syncWorkspaceTemplate2, toolsState, trayController, trayIconPath, uiLocale, unloadGuard, userDataDir, waitHealthy, watchUserReturn, windowStatePath, workbenchAccount, workbenchAccountCheckedAt, workbenchAccountId, workbenchAccountRefresh, workbenchBackendGet, workbenchBrowser, workbenchContentCursors, workbenchFolderIssuer, workbenchHostEvents, workbenchKeepAwake, workbenchNotify, workbenchNotifyStore, workbenchPreloadArguments, workbenchPreviewPane, workbenchPreviewStore, workbenchRuntime, workbenchRuntimeEnv, workbenchSender, workbenchSessionOf, workbenchWindows, writeStorageConfig };
+export { BACKEND_BUNDLE, DESKTOP_ROOT, LOCAL_DATA_PATHS, REPO_ROOT, SESSION_UUID, STORAGE_CONFIG_FILE, WINDOW_STATE_FILE, WORKBENCH_NOTIFY_STORE, WORKBENCH_READ_PATH, WORKBENCH_RUNTIME_ENV_KEYS, _winStateTimer, activeDownloads, assertWritable, attachWindowShortcuts, backend, backendBundle, backendPort, backendReady, backendRestarting, backendStartupTail, bootstrap, bounded, clearDataPlan, clearDataRun, clearDataStopAll, clearKnownFolders, clearRunning, closeMainWindow, closeWorkbenchWindows, createWindow, currentDataDir, currentFrontendDist, currentWorkbenchAccount, currentWorkspaceDir, debugLaunchRefused, deepLinkInbox, deepLinks, desktopPrefs, desktopPreviews, disposeClearData, disposeComputerUse, disposeExtension, disposeOpenIn, disposePreviewPicker, disposeRevealLogs, disposeVoicePermissions, disposeWindowBridges, disposeWorkbenchHost, disposeWorkbenchPreview, exitCoordinator, failStartup, fatalReported, flushPromise, flushWindowState, flushWorkbenchBrowser, flushWorkbenchCursors, getFreePort, hostOwnedPorts, isRunning, lastPrefsSync, launchApplication, launchRecovery, launchWatchdog, loadStartingPage, loadStorageConfig, localDataRequest, machinePolicyFile, mainWindow2, normCase, noteWorkbenchAccount, openInSessionOf, parseHostOwnedPorts, pendingClear, pickedDataDirs, pickedExportDirs, previewHost, previewRootAuthorized, quitForUpdate2, quitPending, quitSequence, quitWait, quitting, readDesktopPrefs, receiveDeepLinkArgv, refreshHostOwnedPorts, refreshWorkbenchAccount, registerWorkbenchPreview, repairWorktreesAfterMove, requestQuit, resolveResourceDir, retryLaunch, revealForQuestion, runQuitSequence, runningOf, runtimeResourcesDir, samePath2, scheduleWindowStatePersist, sessionEnding, setQuitPending, setupMenu, showMainWindow, showRecovery, startBackend, startFlush, startQuitSequence, startWorkbenchHostEvents, startWorkbenchKeepAwake, startupLog, stopBackend, storageConfigPath, studioApiToken, studioSecretKey, syncDesktopPrefs, syncWorkspaceTemplate2, toolsState, trayController, trayIconPath, uiLocale, unloadGuard, userDataDir, waitHealthy, watchUserReturn, windowStatePath, workbenchAccount, workbenchAccountCheckedAt, workbenchAccountId, workbenchAccountRefresh, workbenchBackendGet, workbenchBrowser, workbenchContentCursors, workbenchFolderIssuer, workbenchHostEvents, workbenchKeepAwake, workbenchNotify, workbenchNotifyStore, workbenchPreloadArguments, workbenchPreviewPane, workbenchPreviewStore, workbenchRuntime, workbenchRuntimeEnv, workbenchSender, workbenchSessionOf, workbenchWindows, writeStorageConfig };

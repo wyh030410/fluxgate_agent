@@ -1,8 +1,8 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { db } from "../db/index";
-import { clearSupersededOwner, fetchOverview, peekSupersededOwners, isLoggedIn, onFluxgateLoginReady } from "../integration/fluxgate";
-import { setChatReasoningEffortServerDefault } from "../services/reasoning-effort";
+import { fetchOverview } from "../integration/fluxgate";
+import { clearSupersededOwner, supersededOwners } from "../integration/personal-key";
 import { DATA_ROOT } from "../utils/paths";
 import { isPackagedRelease } from "../utils/provider-lock";
 import { claimablePendingIds, currentAccountId, localAccountId, pendingAccountIdFor } from "./account";
@@ -38,7 +38,7 @@ import { createPermissionGuard } from "./guards";
 import { createDomainCommandHandler, engineHookCommands, environmentHook, sessionOf, skillsPluginDir, thinkingCheck, thinkingEnvFor, withSessionExtras } from "./integration-w4";
 import { createWave5CommandHandler } from "./integration-w5";
 import { createWave6CommandHandler, remoteArchiveCheck, remoteRecoveryDecision, wslAwarePermissionGuard } from "./integration-w6";
-import { composeBeforeArchive, createDiffStatsRefresher, createModelCatalog, parseCatalogWorkbenchConfig, projectFolderOptions } from "./integration";
+import { composeBeforeArchive, createDiffStatsRefresher, createModelCatalog, projectFolderOptions } from "./integration";
 import { credentialResolverFromAuth } from "./keyproxy/engine-auth";
 import { createKeyProxy } from "./keyproxy/proxy";
 import { managedSettingsInspector } from "./managed-settings";
@@ -226,8 +226,7 @@ function getWorkbenchKeyProxy() {
       sameAccount: (lease) => lease.mode !== "fluxgate" || lease.accountId === currentAccountId()
     }),
     modes: ["fluxgate", "anthropic_key"],
-    // QA r3 D7: the gateway refused the workbench key -> replace that temporary key once.
-    onUpstreamAuthRejected: (lease, token) => lease.mode === "fluxgate" && lease.accountId === currentAccountId() ? authWiring().fluxgateKeys.replaceRejectedKey(token) : !1,
+    onKeyRefused: (token, code) => authWiring().fluxgate.keyRefused(token, code),
     log: log("workbench-keyproxy")
   });
 }
@@ -497,7 +496,7 @@ async function readAccountUsage(accountId) {
     fluxgateUsage: async (ctx) => {
       if (ctx.accountId !== currentAccountId() || !ctx.accountId.startsWith("fluxgate:")) return null;
       let data = await fetchOverview(!0);
-      return !data || currentAccountId() !== ctx.accountId ? null : { accountId: ctx.accountId, connectionId: ctx.connectionId, asOf: data.as_of, balance: { amount: data.balance.available, currency: data.balance.currency }, usage: null };
+      return !data || currentAccountId() !== ctx.accountId ? null : { accountId: ctx.accountId, connectionId: ctx.connectionId, asOf: data.as_of, balance: data.balance && { amount: data.balance.available, currency: data.balance.currency }, usage: null };
     }
   })({ accountId, authMode, connectionId });
 }
@@ -633,7 +632,7 @@ function getWorkbenchService() {
       if (!validRemoteNetwork(network)) throw new WorkbenchError("INVALID_COMMAND", "Invalid remote network configuration");
       return runner.start({ ...spec, remoteNetwork: network });
     } }
-  }, runners = Object.fromEntries(Object.entries(baseRunners).map(([k2, r]) => [k2, getBehaviors().wrapRunner(r)])), { auth, fluxgateKeys } = authWiring();
+  }, runners = Object.fromEntries(Object.entries(baseRunners).map(([k2, r]) => [k2, getBehaviors().wrapRunner(r)])), { auth, fluxgate } = authWiring();
   deepReview = new WorkbenchDeepReviewService({
     service: getWorkbenchService,
     diff: getDiffService,
@@ -644,11 +643,11 @@ function getWorkbenchService() {
     subagentRunners: { "local-claude": createDeepReviewSubagentRunner(localOptions) }
   }), deepReview.onDeepReviewUpdated((e10) => service?.emitHostEvent(e10.accountId, e10.sessionId, "deep_review.updated", e10.payload));
   let worktreeHooks = () => createWorktreeHooks(getWorktreeService()), st2 = workbenchStore(), catalog = createModelCatalog({
-    fluxgateGrant: () => fluxgateKeys.grantInfo(),
-    refreshFluxgateGrant: ({ force } = {}) => fluxgateKeys.ensureGrantReady(force),
+    fluxgateCatalog: () => fluxgate.catalog(),
+    refreshFluxgateCatalog: () => fluxgate.refreshCatalog(),
     engineModels: (accountId, authMode) => getWorkbenchService().engineModels(accountId, authMode)
   });
-  return setChatReasoningEffortServerDefault(() => parseCatalogWorkbenchConfig(fluxgateKeys.grantInfo()?.workbenchConfig ?? null).defaultEffort ?? null), reviewedCatalog = createReviewedModelCatalog({
+  return reviewedCatalog = createReviewedModelCatalog({
     // Without a channel catalog (e.g. the development gateway key has no model list) an unpackaged
     // build may list the reviewed models themselves (FLUXGATE_WORKBENCH_MODEL_REVIEWS; never in packaged builds).
     directory: async (req2) => await catalog(req2) ?? reviewFallbackDirectory(req2),
@@ -766,18 +765,14 @@ function initWorkbench() {
     let cleanedEmpty = workbench2.cleanupEmptySessions({
       isSideSession: (acc, id) => isProtectedChildOrSideSession(getOrchestration().lead, acc, id)
     });
-    unwireFluxgateLogin?.(), unwireFluxgateLogin = onFluxgateLoginReady(() => {
-      authWiring().fluxgateKeys.ensureGrantReady(!0).catch(() => {
-      });
-    }), isLoggedIn() && authWiring().fluxgateKeys.ensureGrantReady().catch(() => {
-    }), loginAdoption?.dispose(), loginAdoption = wireLoginAdoption({
+    loginAdoption?.dispose(), loginAdoption = wireLoginAdoption({
       db: db.$client,
       dataRoot: DATA_ROOT,
       attachmentsDir: path98.join(DATA_ROOT, "workbench", "attachments"),
       from: localAccountId,
       to: currentAccountId,
       claimable: claimablePendingIds,
-      superseded: () => peekSupersededOwners().map((o) => ({ accountId: pendingAccountIdFor(o), done: () => clearSupersededOwner(o) })).filter((o) => !!o.accountId),
+      superseded: () => supersededOwners().map((o) => ({ accountId: pendingAccountIdFor(o), done: () => clearSupersededOwner(o) })),
       // Same guard as the explicit migration: a busy signed-out session postpones the adoption.
       beforeMigrate: async (from) => {
         await getWorkbenchService().releaseAccount(from), getWorkbenchAttachments().forgetAccount(from);
@@ -818,7 +813,7 @@ async function shutdownWorkbench(timeoutMs = 4e3) {
   })), preview && ends.push(preview.shutdown().catch(() => {
   })), service && ends.push(service.shutdown().catch(() => {
   })), terminals && ends.push(terminals.shutdown(timeoutMs).catch(() => {
-  })), ends.length > 0 && await Promise.race([Promise.all(ends), new Promise((resolve10) => setTimeout(resolve10, timeoutMs))]), await disposeRemote(), unwireChannels?.(), unwireFluxgateLogin?.(), unwireFluxgateLogin = null, loginAdoption?.dispose(), loginAdoption = null;
+  })), ends.length > 0 && await Promise.race([Promise.all(ends), new Promise((resolve10) => setTimeout(resolve10, timeoutMs))]), await disposeRemote(), unwireChannels?.(), loginAdoption?.dispose(), loginAdoption = null;
   try {
     await keyProxy?.close();
   } catch {
@@ -844,7 +839,7 @@ function processTreeOf(pid) {
   return sharedProcessSnapshotter().tree(pid);
 }
 let loginAdoption = null;
-let service, store, wiring, attachments, diagnostics, unwireChannels, unwireFluxgateLogin,worktrees, terminals, diff, diffRefresher, keyProxy, packagedRuntime, git, browserSites, browserGate, preview, approvals, side, environments, mcp2, skills, plugins, cliImport, deepReview, chrome2, review, behaviors, support, reviewedCatalog, thinking, unwireReview, orchestration, collabWiring, collabEngineBinding, log;
+let service, store, wiring, attachments, diagnostics, unwireChannels, worktrees, terminals, diff, diffRefresher, keyProxy, packagedRuntime, git, browserSites, browserGate, preview, approvals, side, environments, mcp2, skills, plugins, cliImport, deepReview, chrome2, review, behaviors, support, reviewedCatalog, thinking, unwireReview, orchestration, collabWiring, collabEngineBinding, log;
 
 
 
@@ -905,8 +900,8 @@ let service, store, wiring, attachments, diagnostics, unwireChannels, unwireFlux
 
 
 
-    service = null, store = null, wiring = null, attachments = null, diagnostics = null, unwireChannels = null, unwireFluxgateLogin = null, worktrees = null, terminals = null, diff = null, diffRefresher = null, keyProxy = null, packagedRuntime = null, git = null, browserSites = null, browserGate = null, preview = null, approvals = null, side = null, environments = null, mcp2 = null, skills = null, plugins = null, cliImport = null;
+    service = null, store = null, wiring = null, attachments = null, diagnostics = null, unwireChannels = null, worktrees = null, terminals = null, diff = null, diffRefresher = null, keyProxy = null, packagedRuntime = null, git = null, browserSites = null, browserGate = null, preview = null, approvals = null, side = null, environments = null, mcp2 = null, skills = null, plugins = null, cliImport = null;
     review = null, behaviors = null, support = null, reviewedCatalog = null, thinking = null, unwireReview = null, orchestration = null, collabWiring = null, collabEngineBinding = null;
     log = (scope) => (message) => console.log(`[${scope}] ${message}`);
 
-export { approvals, attachments, authWiring, behaviors, browserEnabled, browserGate, browserSites, chrome2, cliConfigDir, cliImport, collabEngineBinding, collabWiring, createHashHex, deepReview, diagnostics, diff, diffRefresher, environments, getApprovalsDomain, getBehaviors, getBrowserGate, getBrowserSites, getChrome, getCliImport, getCollab, getCollabWiring, getDeepReview, getDiffService, getEnvironments, getGitClient, getMcpService, getOrchestration, getOrchestrator, getPackagedRuntime, getPluginsService, getPreviewServers, getProjectLead, getProjectStore, getReviewService, getSkillsService, getSupportService, getTerminalService, getWorkbenchAttachments, getWorkbenchAuth, getWorkbenchDiagnostics, getWorkbenchKeyProxy, getWorkbenchMigrator, getWorkbenchService, getWorktreeService, git, hostOwnedPorts, initWorkbench, isProtectedChildOrSideSession, keyProxy, loadModelReviews, log, machineProxyUrl, mcp2, mcpSessionInfo, orchestration, packagedRuntime, plugins, preview, previewEventPayload, processTreeOf, projectRootOf, projectWorkspace, readAccountUsage, resolveFolderHandle, review, reviewFallbackDirectory, reviewedCatalog, reviewedModels, revokeBrowserSite, runtime_exports, service, shutdownWorkbench, side, skills, store, support, terminals, thinking, unwireChannels, unwireReview, unwireFluxgateLogin, wiring, workbenchStore, worktrees };
+export { approvals, attachments, authWiring, behaviors, browserEnabled, browserGate, browserSites, chrome2, cliConfigDir, cliImport, collabEngineBinding, collabWiring, createHashHex, deepReview, diagnostics, diff, diffRefresher, environments, getApprovalsDomain, getBehaviors, getBrowserGate, getBrowserSites, getChrome, getCliImport, getCollab, getCollabWiring, getDeepReview, getDiffService, getEnvironments, getGitClient, getMcpService, getOrchestration, getOrchestrator, getPackagedRuntime, getPluginsService, getPreviewServers, getProjectLead, getProjectStore, getReviewService, getSkillsService, getSupportService, getTerminalService, getWorkbenchAttachments, getWorkbenchAuth, getWorkbenchDiagnostics, getWorkbenchKeyProxy, getWorkbenchMigrator, getWorkbenchService, getWorktreeService, git, hostOwnedPorts, initWorkbench, isProtectedChildOrSideSession, keyProxy, loadModelReviews, log, machineProxyUrl, mcp2, mcpSessionInfo, orchestration, packagedRuntime, plugins, preview, previewEventPayload, processTreeOf, projectRootOf, projectWorkspace, readAccountUsage, resolveFolderHandle, review, reviewFallbackDirectory, reviewedCatalog, reviewedModels, revokeBrowserSite, runtime_exports, service, shutdownWorkbench, side, skills, store, support, terminals, thinking, unwireChannels, unwireReview,  wiring, workbenchStore, worktrees };

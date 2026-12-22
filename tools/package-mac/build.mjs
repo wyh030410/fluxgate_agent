@@ -28,6 +28,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { assertEngineBinary, buildRuntimeManifest, checkPackageLock, tarballUrl, unpackVerifiedTarball, verifyDist } from "../package-win/engine.mjs";
 import { embeddedMacLockProblems, engineSignIgnore, extractEmbeddedMacLock, readMacEngineLock, stagedEngineDependency, stagedInstallArgs } from "./engine.mjs";
+import { assertPackagedKind } from "../build-kind.mjs";
 import { assertDeclaredUpdateChannel, assertPatchedFrontend, assertStagedMain } from "../update-channel-check.mjs";
 
 const argv = process.argv.slice(2);
@@ -59,6 +60,7 @@ for (const arch of arches) {
   engineLocks[arch] = lock;
 }
 assertDeclaredUpdateChannel(root);
+const kind = assertPackagedKind(root);
 assertPatchedFrontend(root, spawnSync);
 const identity = process.env.FLUXGATE_MAC_IDENTITY || "-";
 const notarize = process.env.FLUXGATE_MAC_NOTARIZE === "1";
@@ -80,7 +82,7 @@ fs.copyFileSync(path.join(root, "apps/desktop/assets/tray-icon.png"), icon);
 const entitlements = path.join(buildres, "entitlements.mac.plist");
 fs.copyFileSync(path.join(import.meta.dirname, "entitlements.mac.plist"), entitlements);
 
-const artifactName = "Fluxgate-${version}-mac-${arch}.${ext}";
+const artifactName = `Fluxgate-\${version}${kind === "qa" ? "-qa" : ""}-mac-\${arch}.\${ext}`;
 for (const arch of arches) {
   const engineLock = engineLocks[arch];
   const stage = path.join(out, arch, "app");

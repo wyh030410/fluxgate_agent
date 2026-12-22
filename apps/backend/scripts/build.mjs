@@ -3,6 +3,7 @@
 // app.asar.unpacked/node_modules next to the bundle).
 import { build } from "esbuild";
 import path from "node:path";
+import { buildKind, buildKindDefine } from "../../../tools/build-kind.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 await build({
@@ -13,6 +14,7 @@ await build({
   format: "esm",
   target: "node22",
   outfile: "build/backend.mjs",
+  define: buildKindDefine(buildKind()),
   external: ["better-sqlite3", "sharp", "@img/*", "electron"],
   // Same shim the original bundle starts with: CJS dependencies inside an ESM bundle
   // need require/__filename/__dirname.

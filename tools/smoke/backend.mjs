@@ -11,9 +11,11 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { loopbackSiteOrigin } from "./site-guard.mjs";
+import { assertSiteCanBeSet, kindOfBundle } from "../build-kind.mjs";
 
 const repo = path.resolve(import.meta.dirname, "../..");
 const bundle = path.join(repo, "apps/backend/build/backend.mjs");
+assertSiteCanBeSet(kindOfBundle(fs.readFileSync(bundle, "utf8"), bundle));
 const keep = process.argv.includes("--keep");
 const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => res(p)); }); });
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "fluxgate-smoke-"));

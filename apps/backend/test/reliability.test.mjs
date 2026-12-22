@@ -443,7 +443,7 @@ test("free-text redaction leaves ordinary logs unchanged (no over-redaction)", a
     "keyword: storyboard, keyframe=12, token_type: Bearer-less, design: draft, auth: failed, session: 3",
     "The key point is that the token budget was exceeded; password reset is not involved.",
     "restore-degraded attempt=2 me=false synced=true",
-    "GET https://h.test/api/v1/desktop/me?page=2 -> 200"
+    "GET https://h.test/v1/usage?page=2 -> 200"
   ];
   for (const text of ordinary) {
     assert.equal(m.redactFreeText(text), text, `unchanged: ${text}`);

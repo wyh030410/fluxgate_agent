@@ -1,12 +1,12 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
-function success(c10, data = null) {
+function success(c10: any, data: unknown = null) {
   return c10.json({ code: 200, data, message: "success" });
 }
 function created(c10, data = null) {
   return c10.json({ code: 201, data, message: "created" }, 201);
 }
-function badRequest(c10, message = "\u8BF7\u6C42\u53C2\u6570\u9519\u8BEF") {
+function badRequest(c10: any, message = "\u8BF7\u6C42\u53C2\u6570\u9519\u8BEF") {
   return c10.json({ code: 400, message }, 400);
 }
 function notFound(c10, message = "\u8D44\u6E90\u4E0D\u5B58\u5728") {

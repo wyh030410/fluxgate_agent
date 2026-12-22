@@ -1,5 +1,4 @@
 [
-  ["qfC2JFMx.js","site: the official site is https://fluxgate.tech (\"打开官网\", help, terms); \"Sign up\" opens its /sign-up page (fluxgate.com was a rebrand slip, rejected by the desktop allowlist)","ya=\"https://fluxgate.com\",V6=`${ya}/register`","ya=\"https://fluxgate.tech\",V6=`${ya}/sign-up`"],
   ["CmDYLdTq.js","site: voice input names the real transcription endpoint (fluxgate.tech)","QR=\"https://fluxgate.com\"","QR=\"https://fluxgate.tech\""],
   ["qfC2JFMx.js","copy: support dialog empty state names fluxgate.tech (zh)","暂无联系方式，请到 fluxgate.com 官网查看","暂无联系方式，请到 fluxgate.tech 官网查看",2],
   ["qfC2JFMx.js","copy: community dialog empty state names fluxgate.tech (zh)","暂无社群信息，请到 fluxgate.com 官网查看","暂无社群信息，请到 fluxgate.tech 官网查看",2],

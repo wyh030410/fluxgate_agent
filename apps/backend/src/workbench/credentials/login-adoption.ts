@@ -6,7 +6,7 @@
 // were still on disk. The shipped LocalAccountMigrator (credentials/account-migration.ts) does a full
 // explicit move, but nothing in the app ever offered it.
 //
-// This adoption runs automatically when an account becomes current (login, handoff, restore, startup)
+// This adoption runs automatically when an account becomes current (login, start-up)
 // and moves only the user's conversations into that account:
 //   - the draft sessions and folder projects move, and in every other workbench table with an
 //     account_id column only the rows that point at a moved session or project (any column holding a
@@ -24,16 +24,11 @@
 // No user data is lost: a file leaves the old owner only once the new owner has the same bytes. It is idempotent: once the local account holds no draft sessions or folder
 // projects it does nothing (see adoptLocalConversations for what counts as a draft). A busy local session (SESSION_BUSY from beforeMigrate) postpones the adoption to a retry.
 //
-// Pending owners (workbench/account.ts). While a stored session of user N is not live (start-up
-// restore running or failing), new work is owned by `pending:fluxgate.N`, not by the local account:
-// N never signed out, so it is N's. The same transfer then runs in two more directions:
-//   - claim:      pending:fluxgate.N -> fluxgate:N when N is signed in (only N; never another account).
-//                 `pending:session.<tag>` (a session stored by an older build, user unknown) is claimed
-//                 only when that very stored session was restored; otherwise it stays isolated.
-//   - superseded: a new login replaced a stored session of another (or an unknown) user that was never
-//                 signed out. Signed-out drafts still on the machine were written while that session
-//                 was stored (older builds labelled them local), so they go to that user's pending
-//                 account instead of the new account: local -> pending:<previous owner>.
+// Pending owners (workbench/account.ts). An adoption can be postponed (a busy session). If another account
+// connects before it is done, without the first one (N) having signed out, the drafts are N's, not the new
+// account's. The same transfer then runs in two more directions:
+//   - superseded: local -> pending:fluxgate.N when the other account connects;
+//   - claim:      pending:fluxgate.N -> fluxgate:N when N is connected again (only N; never another account).
 // Every transfer writes the moved session and project ids to workbench_ownership_log (reason, from,
 // to, time), so it can be traced and reversed. Pending rows are never deleted and are shown only
 // while their own pending owner is current.
@@ -408,18 +403,15 @@ function processFileTransfers(opts: { db: AdoptionDb; dataRoot: string; attachme
  * Which ownership transfers exist (anything else does nothing):
  *   local:*             -> fluxgate:*   adopt (anonymous drafts join the account that signs in)
  *   pending:fluxgate.N  -> fluxgate:N   claim (only the same user)
- *   pending:session.T   -> fluxgate:*   claim (the caller proves the restored session is T)
- *   local:*             -> pending:*    superseded (drafts written while another user's session was stored)
+ *   local:*             -> pending:*    superseded (another account replaced an owner that never signed out)
  */
 function transferKind(from: string, to: string): TransferKind | null {
   if (!isAccountId(from) || !isAccountId(to)) return null;
   if (to.startsWith("fluxgate:")) {
     if (from.startsWith("local:")) return "adopt";
-    const m = /^pending:fluxgate\.(\d+)$/.exec(from);
-    if (m) return to === `fluxgate:${m[1]}` ? "claim" : null;
-    return /^pending:session\.[0-9a-f]{32}$/.test(from) ? "claim" : null;
+    return from.startsWith("pending:fluxgate.") && to === `fluxgate:${from.slice("pending:fluxgate.".length)}` ? "claim" : null;
   }
-  if (/^pending:(fluxgate\.\d+|session\.[0-9a-f]{32})$/.test(to)) return from.startsWith("local:") ? "superseded" : null;
+  if (to.startsWith("pending:fluxgate.")) return from.startsWith("local:") ? "superseded" : null;
   return null;
 }
 
@@ -571,15 +563,15 @@ export interface LoginAdoptionWiring extends Omit<AdoptionOptions, "from" | "to"
   to: () => string;
   /** Pending owners the current Fluxgate account may claim (workbench/account.ts claimablePendingIds). */
   claimable?: (to: string) => string[];
-  /** Previous owners whose stored session a login replaced without a sign-out. */
+  /** Previous owners another account replaced without a sign-out. */
   superseded?: () => SupersededOwner[];
   retryMs?: number;
   log?: Pick<Console, "log" | "warn">;
 }
 
 /**
- * Run the transfers whenever an account becomes current (integration/login-hooks: login, handoff,
- * restore) and once now. Order: superseded drafts go to their previous owner first, then the current
+ * Run the transfers whenever an account becomes current (integration/login-hooks: login,
+ * start-up) and once now. Order: superseded drafts go to their previous owner first, then the current
  * account claims its own pending work, then it adopts the anonymous drafts. A failure (e.g. a
  * signed-out session still running) is retried every ADOPTION_RETRY_MS a bounded number of times;
  * the next login retries again.
@@ -608,7 +600,7 @@ function wireLoginAdoption(opts: LoginAdoptionWiring): { run: (stage: string) =>
       const result = await adoptLocalConversations({ db: opts.db, dataRoot: opts.dataRoot, attachmentsDir: opts.attachmentsDir, from, to, beforeMigrate: opts.beforeMigrate, fileOps: opts.fileOps, targetStillCurrent });
       if (result) {
         const keptNote = Object.keys(result.kept).length ? `; left in place (conflict or not tied to a moved session): ${JSON.stringify(result.kept)}` : "";
-        const what = result.kind === "claim" ? "claimed own pending work into the signed-in account" : result.kind === "superseded" ? "moved signed-out drafts to the pending account of the previous, never signed-out session" : "adopted signed-out work into the signed-in account";
+        const what = result.kind === "claim" ? "claimed own pending work into the signed-in account" : result.kind === "superseded" ? "moved signed-out drafts to the pending account of the previous owner, who never signed out" : "adopted signed-out work into the signed-in account";
         log.log(`[workbench] ${what} (${stage}): ${result.sessions} session(s), ${result.projects} project(s), ${result.attachments} attachment(s), ${result.transcripts} transcript file(s)${keptNote}`);
       }
       return result;

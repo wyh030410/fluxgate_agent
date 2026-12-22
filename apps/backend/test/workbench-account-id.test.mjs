@@ -1,6 +1,4 @@
-// QA f783566 F2: after "离线进入" during a start-up restore the backend's current account is
-// pending:fluxgate.<id> (or pending:session.<tag>, PR #30/#31). The prebuilt workbench client
-// validated account ids against /^(fluxgate|local):…/ and refused /workbench/info and events as a
+// QA f783566 F2: the prebuilt workbench client validates account ids and refused the pending: form as a
 // protocol error, so the workbench showed "无法连接到工作台服务" while the backend answered 200.
 // The pattern is read from the shipped bundle (tools/media-retire/qa064-edits.json).
 import test from "node:test";
@@ -16,11 +14,11 @@ test("workbench client accepts every account id form the backend issues", () => 
   assert.ok(src, "account id pattern found");
   const re = new RegExp(src.slice(1, -1));
   // Forms from apps/backend/src/workbench/account.ts.
-  for (const id of ["fluxgate:9101", "local:0123456789abcdef0123456789abcdef", "pending:fluxgate.9101", "pending:session.0123456789abcdef0123456789abcdef"]) {
+  for (const id of ["fluxgate:", "local:k.", "pending:fluxgate."].map((p) => p + "0123456789abcdef".repeat(2))) {
     assert.ok(re.test(id), `${id} accepted`);
   }
   for (const id of ["", "pending", "other:1", "fluxgate:", "fluxgate:a b", `local:${"x".repeat(129)}`]) assert.ok(!re.test(id), `${JSON.stringify(id)} refused`);
   // The backend still issues exactly these prefixes.
   const account = fs.readFileSync(path.join(repo, "apps/backend/src/workbench/account.ts"), "utf8");
-  for (const prefix of ["`fluxgate:${", "`pending:fluxgate.${", "`pending:session.${", "`local:${"]) assert.ok(account.includes(prefix), `backend issues ${prefix}`);
+  for (const prefix of ["`fluxgate:${", "`pending:fluxgate.${", "`local:k.${"]) assert.ok(account.includes(prefix), `backend issues ${prefix}`);
 });

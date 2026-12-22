@@ -35,15 +35,17 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      # better-sqlite3 ships prebuilt binaries, but npm compiles it anyway when it sees binding.gyp, which
+      # fails on windows-latest. No other install script is needed here.
+      - run: npm ci --ignore-scripts
       - name: typecheck (tsc + free-identifier scan)
         run: npm run typecheck
       - name: build
         run: npm run build
       - name: test
         run: npm test
-      - name: desktop API contract (agent side)
-        run: node tools/contract/check-desktop-contract.mjs
+      - name: gateway contract (agent side)
+        run: node tools/contract/check-gateway-contract.mjs
       - name: rebrand residue
         run: node tools/rebrand.mjs --check
       - name: "@ts-nocheck ratchet"
