@@ -3,7 +3,7 @@
   "server": "sub2api v0.2.26",
   "endpoints": [
     { "method": "GET", "path": "/v1/models", "auth": "key", "response": ["object", "data"], "item": ["id", "type", "display_name", "created_at"] },
-    { "method": "GET", "path": "/v1/usage", "auth": "key", "response": ["mode", "isValid"], "unit": "USD" },
+    { "method": "GET", "path": "/v1/usage", "auth": "key", "response": ["mode", "isValid"], "unit": "USD", "timeZone": "Asia/Shanghai" },
     { "method": "POST", "path": "/v1/messages", "auth": "key", "format": "Anthropic Messages API" },
     { "method": "POST", "path": "/v1/messages/count_tokens", "auth": "key", "format": "Anthropic Messages API" },
     { "method": "GET", "path": "/api/v1/settings/public", "auth": "none", "response": ["code", "message", "data"], "data": ["contact_info"] }
@@ -17,6 +17,6 @@
     "USER_INACTIVE": 401,
     "API_KEY_EXPIRED": 403
   },
-  "relayErrors": { "modelUnavailable": { "status": 404, "body": { "type": "error", "error": { "type": "not_found_error", "message": "<text>" } } } },
+  "relayErrors": { "modelUnavailable": { "status": 404, "types": ["model_not_found", "not_found_error"], "body": { "type": "error", "error": { "type": "<type>", "message": "<text>" } } } },
   "sitePages": ["/keys", "/register", "/purchase", "/subscriptions", "/usage", "/home", "/legal/terms"]
 }

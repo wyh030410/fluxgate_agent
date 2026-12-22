@@ -80,7 +80,8 @@ function parseGatewayError(status: number, rawBody: unknown, headers?: HeaderSou
     });
   if (code && ACCESS_CODES.has(code))
     return new StudioServiceError({ status: 403, reason: "ACCESS_DENIED", message: "这把 API 密钥没有可用的分组或订阅，请在网页的 API 密钥页检查。", rawCode });
-  if (status === 404 && type === "not_found_error")
+  // No account of the key's group has the model, or the model's provider does not know it.
+  if (status === 404 && (type === "model_not_found" || type === "not_found_error"))
     return new StudioServiceError({ status: 404, reason: "MODEL_UNAVAILABLE", message: "所选模型当前不可用，模型列表已自动更新，请重新选择后再试。", rawCode });
   if (status === 429)
     return new StudioServiceError({

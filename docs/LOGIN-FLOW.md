@@ -53,7 +53,8 @@ the app: "打开网页用量页" opens `<site>/usage`.
   longer be used: the app forgets it, keeps whose data it was, and asks to connect again. It is not sent again.
   `API_KEY_REQUIRED` only says that no key arrived and changes nothing.
 - `{"type":"error","error":{…}}` is a failure behind the gateway. A 401 of this kind says nothing about the key; the
-  workbench shows an upstream error. `404 not_found_error` means the model is not available: the list is read again.
+  workbench shows an upstream error. A 404 with `model_not_found` (no account of the group has
+  the model) or `not_found_error` means the model is not available: the list is read again.
 - Balance, quota, group and subscription codes (`INSUFFICIENT_BALANCE`, `API_KEY_QUOTA_EXHAUSTED`, `GROUP_*`,
   `SUBSCRIPTION_*`) have their own messages (`integration/gateway-errors.ts`).
 

@@ -8,16 +8,19 @@ const num = (value: unknown): number => (typeof value === "number" && Number.isF
 const numOrNull = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) ? value : null);
 const strOrNull = (value: unknown): string | null => (typeof value === "string" && value ? value : null);
 
-function localDate(date: Date): string {
-  const two = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
-}
+/**
+ * The gateway counts "today" and reads start_date in its own time zone (sub2api's default), whatever this
+ * computer uses. With local dates, usage of the current day is missing whenever the two dates differ.
+ */
+const GATEWAY_TIME_ZONE = "Asia/Shanghai";
+const DAY_MS = 864e5;
 
-function usagePath(range: UsageRange, today = new Date()): string {
+/** Without end_date the gateway counts up to now. */
+function usagePath(range: UsageRange, now = Date.now()): string {
   const days = RANGE_DAYS[range];
-  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (days - 1));
-  const query = new URLSearchParams({ days: String(days), start_date: localDate(start), end_date: localDate(today), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
-  return `/v1/usage?${query}`;
+  // sv-SE writes dates as YYYY-MM-DD.
+  const start = new Date(now - (days - 1) * DAY_MS).toLocaleDateString("sv-SE", { timeZone: GATEWAY_TIME_ZONE });
+  return `/v1/usage?${new URLSearchParams({ days: String(days), start_date: start, timezone: GATEWAY_TIME_ZONE })}`;
 }
 
 export interface UsageTotals {

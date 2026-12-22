@@ -3,6 +3,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { MOCK_KEYS, mockUsage, startMockGateway } from "../../../tools/mock-gateway/server.mjs";
 import { loadIntegration } from "./helpers/integration.mjs";
+import { usagePath } from "../src/integration/usage.ts";
+
+test("ranges start on the gateway's day (Asia/Shanghai), not on this computer's", () => {
+  const start = (range, at) => new URL(usagePath(range, Date.parse(at)), "http://x").searchParams.get("start_date");
+  assert.equal(start("today", "2026-12-22T03:49:00Z"), "2026-12-22", "still the 21st in New York");
+  assert.equal(start("today", "2026-12-21T16:30:00Z"), "2026-12-22", "still the 21st in UTC");
+  assert.equal(start("7d", "2026-12-22T03:49:00Z"), "2026-12-16");
+  assert.doesNotMatch(usagePath("30d"), /end_date/, "up to now");
+});
 
 test("balance and usage of the key, in USD (actual_cost)", async (t) => {
   const gateway = await startMockGateway();

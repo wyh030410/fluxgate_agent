@@ -6,7 +6,7 @@
 //
 // Wire format of sub2api v0.2.26:
 //   entry errors (key, user, billing)   {"code":"INVALID_API_KEY","message":"..."}
-//   relay errors on /v1/messages        {"type":"error","error":{"type":"not_found_error","message":"..."}}
+//   relay errors on /v1/messages        {"type":"error","error":{"type":"model_not_found","message":"..."}}
 //   /api/v1/*                           {"code":0,"message":"success","data":{...}}
 //
 // Control, in process: gateway.mode, gateway.keys, gateway.hold(path); over HTTP: GET /__mock/mode?k=v,
@@ -99,7 +99,7 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     if (p !== "/v1/messages") return json(404, { type: "error", error: { type: "not_found_error", message: "not found" } });
 
     if (mode.messages === "401-relay") return json(401, { type: "error", error: { type: "authentication_error", message: "upstream rejected" } });
-    if (mode.messages === "404-model") return json(404, { type: "error", error: { type: "not_found_error", message: `model: ${body?.model}` } });
+    if (mode.messages === "404-model") return json(404, { type: "error", error: { type: "model_not_found", message: `Model "${body?.model}" is not supported by any configured account in this group` } });
     if (mode.messages === "slow") await new Promise((r) => setTimeout(r, 3000));
     const text = reply ?? `MOCK-REPLY #${n}`;
     const usageOf = { input_tokens: 12, output_tokens: 9 };

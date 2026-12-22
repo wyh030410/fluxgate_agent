@@ -148,6 +148,14 @@ test("errors that are not about the key keep it", async (t) => {
   }
 });
 
+test("a model the gateway does not have is recognised in both forms sub2api uses; other 404s are not", async (t) => {
+  const { m } = await setup(t);
+  const reason = (type) => m.extractStudioServiceError({ statusCode: 404, responseBody: JSON.stringify({ type: "error", error: { type, message: "x" } }) })?.reason;
+  assert.equal(reason("model_not_found"), "MODEL_UNAVAILABLE");
+  assert.equal(reason("not_found_error"), "MODEL_UNAVAILABLE");
+  assert.equal(reason("api_error"), undefined);
+});
+
 test("late answers do not bring back an ended state", async (t) => {
   const { gateway, m } = await setup(t);
   await m.connectWithKey(MOCK_KEYS.A);
