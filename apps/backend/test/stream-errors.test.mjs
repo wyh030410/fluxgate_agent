@@ -81,7 +81,8 @@ test("quick chat, copilot and script tasks against the gateway's in-stream error
   await mkdir(dataDir);
   const file = path.join(dir, "backend.mjs");
   await buildBackend(file);
-  const run = await startBackend({ file, dataDir, site: gateway.base });
+  const start = () => startBackend({ file, dataDir, site: gateway.base, secretKey: "ab".repeat(32) });
+  let run = await start();
   defer(() => run.stop());
   assert.deepEqual(await run.api("POST", "/integration/connect", { key: KEY }), { ok: true });
   const db = new Database(path.join(dataDir, "studio.sqlite3"));
@@ -173,6 +174,16 @@ test("quick chat, copilot and script tasks against the gateway's in-stream error
         const { result, requests } = await asked(`stream-${when}-${type}`, job);
         assert.deepEqual([result, requests], [{ status: "failed", attempts: 1, error: message }, 1]);
       });
+
+  await t.test("quick chat: a reply the app's end interrupted is failed after the start, with or without text", async () => {
+    const session = db.prepare("INSERT INTO quick_sessions (title, kind, created_at, updated_at) VALUES ('t', 'chat', 'x', 'x')").run().lastInsertRowid;
+    for (const content of ["half a reply", ""]) db.prepare("INSERT INTO quick_messages (session_id, role, kind, content, status, created_at, updated_at) VALUES (?, 'assistant', 'text', ?, 'streaming', 'x', 'x')").run(session, content);
+    await run.stop();
+    run = await start();
+    const rows = () => db.prepare("SELECT content, status, error FROM quick_messages WHERE session_id = ? ORDER BY id").all(session);
+    await waitFor("the start looks at them", () => rows().every((r) => r.status !== "streaming"));
+    assert.deepEqual(rows(), ["half a reply", ""].map((content) => ({ content, status: "failed", error: "服务重启，流式输出中断" })));
+  });
 
   await t.test("a key repeated in the error is nowhere in answers, output or files", async () => {
     for (const work of [chat, turn, job]) for (const when of ["ping", "text"]) await asked(`stream-${when}-upstream_error+key`, work);

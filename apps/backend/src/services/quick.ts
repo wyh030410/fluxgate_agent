@@ -57,10 +57,9 @@ onTaskCompletion(async (sysTaskId, result2) => {
 async function resumeQuickMessages() {
   let streamingMsgs = await db.select().from(schema_exports.quickMessages).where(eq(schema_exports.quickMessages.status, "streaming"));
   for (let msg of streamingMsgs) {
-    let hasContent = !!(msg.content && msg.content.trim().length > 0);
     await db.update(schema_exports.quickMessages).set({
-      status: hasContent ? "done" : "failed",
-      ...hasContent ? {} : { error: "\u670D\u52A1\u91CD\u542F\uFF0C\u6D41\u5F0F\u8F93\u51FA\u4E2D\u65AD" },
+      status: "failed",
+      error: "\u670D\u52A1\u91CD\u542F\uFF0C\u6D41\u5F0F\u8F93\u51FA\u4E2D\u65AD",
       updatedAt: now()
     }).where(eq(schema_exports.quickMessages.id, msg.id));
   }
