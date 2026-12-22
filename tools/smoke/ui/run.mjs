@@ -11,17 +11,20 @@
 //                     win-unpacked or of the extracted installer that packaged/prepare.mjs has prepared. Refused
 //                     before any process exists unless the hidden entry is the only app the exe can find, the
 //                     package is a qa build and no Fluxgate is running. Its own files are used as they are.
+//        [--reuse-profile]  another launch on a profile the app has already used (profile.mjs); not with --packaged
 //        [--approved "owner=<date> coco=<message id>"]  required with --packaged (packaged/approval.mjs)
 // FLUXGATE_SITE_ORIGIN must be a loopback address (tools/smoke/site-guard.mjs); unset means an
 // unreachable loopback port. The user-data directory is kept (reuse it to run against a prepared
-// synthetic profile). Exit code 0 only if every scenario check passed and no non-loopback target
-// was contacted.
+// synthetic profile). Exit code 0 only if every scenario check passed and the network
+// verdict (network-verdict.mjs) has nothing against the run.
 import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { loopbackSiteOrigin } from "../site-guard.mjs";
 import { startMockGateway } from "../../mock-gateway/server.mjs";
 import { assertScratchPath } from "./paths.mjs";
+import { networkVerdict } from "./network-verdict.mjs";
+import { profileProblem } from "./profile.mjs";
 import { assertSiteCanBeSet, kindOfRepoBuild } from "../../build-kind.mjs";
 import { approvalProblem } from "./packaged/approval.mjs";
 import { EXE, guardLinks, inspect, payloadOf, runningApps, writeEntry } from "./packaged/prepare.mjs";
@@ -42,6 +45,8 @@ if (packaged) {
   const problems = [approvalProblem(opt("--approved")), ...inspect(packaged).problems].filter(Boolean);
   if (problems.length) { console.error(`refusing to start: ${problems.join("; ")}`); process.exit(2); }
 }
+const profile = profileProblem(userData, { reuse: args.includes("--reuse-profile"), packaged: !!packaged });
+if (profile) { console.error(`refusing to start: ${profile}`); process.exit(2); }
 const timeoutSec = Number(opt("--timeout", "180"));
 const sqlite = packaged ? null : opt("--electron-sqlite");
 // --gateway-port keeps the same site origin across launches of one profile; --gateway-mode "k=v&k=v"
@@ -151,38 +156,11 @@ if (gateway) {
   await gateway.close();
 }
 
-// Outbound: every TCP/HTTP target of the main and backend processes, every URL the renderers asked for.
-const LOOPBACK = /^(127\.\d+\.\d+\.\d+|localhost|::1|\[::1\])$/i;
-const external = new Set();
-let outboundEvents = 0, backendRecorded = false;
-const loaded = [], natives = [];
-try {
-  for (const line of fs.readFileSync(files.outbound, "utf8").split("\n")) {
-    if (!line.trim()) continue;
-    outboundEvents++;
-    const e = JSON.parse(line);
-    if (e.kind === "recorder-loaded") loaded.push(e);
-    if (e.kind === "native-loaded") { natives.push(e); continue; }
-    if (!LOOPBACK.test(e.host)) external.add(`${e.kind} ${e.host}:${e.port}`);
-  }
-} catch { /* no events */ }
-// Chromium's network layer (every renderer and the browser process: spell-check downloads, proxy
-// auto-discovery, component updates, ...): every URL and every host name it resolved or connected to.
-let netUrls = 0, netHosts = 0;
-try {
-  const raw = fs.readFileSync(files.netlog, "utf8");
-  for (const m of raw.matchAll(/"url":"((?:https?|wss?):\/\/[^"]+)"/g)) {
-    netUrls++;
-    let host;
-    try { host = new URL(m[1]).hostname.replace(/^\[|\]$/g, ""); } catch { continue; }
-    if (!LOOPBACK.test(host)) external.add(`chromium url ${host}`);
-  }
-  for (const m of raw.matchAll(/"(?:host|hostname|server_name)":"([^"]+)"/g)) {
-    netHosts++;
-    let host = m[1].replace(/^[a-z]+:\/\//i, "").replace(/[:/].*$/, "").replace(/^\[|\]$/g, "");
-    if (host && !LOOPBACK.test(host)) external.add(`chromium host ${host}`);
-  }
-} catch { /* no net log */ }
+// Outbound: every target of the main and backend processes (recorder) and of Chromium's network layer: the
+// renderers and the browser process (net log). Every non-loopback entry is printed (network-verdict.mjs).
+const read = (file) => { try { return fs.readFileSync(file, "utf8"); } catch { return null; } };
+const network = networkVerdict({ netlog: read(files.netlog), outbound: read(files.outbound) });
+const { loaded, natives } = network;
 
 let result = null;
 try { result = JSON.parse(fs.readFileSync(files.result, "utf8")); } catch { /* scenario did not finish */ }
@@ -194,13 +172,14 @@ if (result) {
   if (result.dialogs?.length) console.log(`native dialogs (intercepted, not shown): ${result.dialogs.join(", ")}`);
   if (result.shellUi?.length) console.log(`notifications / tray (intercepted, not shown): ${result.shellUi.join(", ")}`);
 }
-console.log(`outbound: ${outboundEvents} node events, ${netUrls} Chromium URLs, ${netHosts} Chromium host entries; non-loopback: ${external.size ? [...external].join(", ") : "none"}`);
+for (const line of network.lines) console.log(line);
+console.log(network.summary);
 console.log(`logs: ${work}`);
 // The recorder must have been loaded by the backend itself: a utility process running backend.mjs whose
 // pid the desktop main process logged when it spawned the backend (PR #33 review L3).
 const backendPids = new Set();
 try { for (const m of fs.readFileSync(path.join(userData, "logs", "startup.log"), "utf8").matchAll(/backend spawned pid=(\d+)/g)) backendPids.add(Number(m[1])); } catch { /* no log */ }
-backendRecorded = loaded.some((e) => e.process === "utility" && e.entry === "backend.mjs" && backendPids.has(e.pid));
+const backendRecorded = loaded.some((e) => e.process === "utility" && e.entry === "backend.mjs" && backendPids.has(e.pid));
 if (!backendRecorded) console.log(`FAIL backend outbound recorder was not loaded by the backend (markers: ${JSON.stringify(loaded.map((e) => ({ process: e.process, entry: e.entry, pid: e.pid })))}, backend pids: ${[...backendPids].join(",") || "none"})`);
 // Packaged: the backend must have loaded the package's own better-sqlite3.
 const sqliteLoaded = natives.filter((e) => /better-sqlite3/i.test(e.file));
@@ -208,5 +187,4 @@ const sqliteOk = !packaged || (sqliteLoaded.length > 0 && sqliteLoaded.every((e)
 if (packaged) console.log(`${sqliteOk ? "ok  " : "FAIL"} better-sqlite3 loaded by the packaged backend: ${sqliteLoaded.map((e) => `${path.relative(packaged, e.file.replace(/^\\\\\?\\/, ""))} (electron ${e.electron})`).join(", ") || "no"}`);
 const linksOk = !linksChanged();
 if (packaged) console.log(`${linksOk ? "ok  " : "FAIL"} the fluxgate:// links ${linksOk ? "did not change" : "were changed; restored"}`);
-if (!netUrls) console.log("FAIL no net log");
-process.exit(result?.ok && external.size === 0 && netUrls > 0 && backendRecorded && sqliteOk && linksOk ? 0 : 1);
+process.exit(result?.ok && network.ok && backendRecorded && sqliteOk && linksOk ? 0 : 1);

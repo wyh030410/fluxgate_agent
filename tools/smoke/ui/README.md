@@ -6,7 +6,7 @@
 `run.mjs` starts the real desktop app (built `apps/desktop/dist/main.js` + backend + prebuilt SPA) through
 `hidden-main.cjs`: every window is hidden (nothing appears on the desktop), `shell.openExternal` only
 records the URL (`--open-external fail` makes it reject), and outbound targets of the main process,
-the backend and the renderers are recorded. A run fails if any non-loopback target was contacted.
+the backend and the renderers are recorded. Every non-loopback entry is printed and fails the run, with one exception (see "Network verdict").
 `FLUXGATE_SITE_ORIGIN` must be loopback (`tools/smoke/site-guard.mjs`); use `--gateway` for a site.
 
 ## A packaged app
@@ -30,11 +30,26 @@ running. The app is killed (by process id, with its children) when the hidden en
 `fluxgate://` links are exported before and compared after the run; a change fails the run and is undone. A run
 without a net log fails.
 
+`packaged/live-packaged.mjs` runs `scenarios/live-isolated.cjs` with a test key against an isolated sub2api on
+`http://127.0.0.1:18091`. Start it from a clean checkout of the reviewed commit and name that commit (`--commit`, in
+full): before it loads any other file it checks that its own checkout is at that commit and unchanged.
+
 Options: `--gateway` (`tools/mock-gateway`, synthetic keys A / A2 / B / CANARY; `--gateway-port` keeps it across
 launches, `--gateway-mode "api=502"` sets its starting faults), `--engine-verified` (real engine turns against the
 mock), `--open-external fail`, `--no-safe-storage`. The harness refuses to start unless every native dialog entry point is intercepted,
 turns off Chromium's background networking, component updates, proxy auto-discovery and spell-check downloads,
-and checks the net log (URLs and host names) as well as the main / backend recorder.
+and judges the net log (every socket, URL and host name) as well as the main / backend recorder.
+
+## Network verdict
+
+`network-verdict.mjs` lists every non-loopback entry on its own line; none is dropped silently (rule of the security
+review, do not loosen it here). Let through, as `已放行：路由探测，发送 0` with the reason, is only Chromium's route probe: a
+UDP socket connected to exactly `[2001:4860:4860::8888]:443` and nothing else, with 0 bytes and 0 packets sent and
+received. Everything else is a `FAIL` line: other addresses and ports, TCP, DNS queries, URLs, UDP that sent.
+The net log has no counter of its own: a socket's packets and bytes are its `UDP_BYTES_SENT` / `UDP_BYTES_RECEIVED`
+events. They count as known only if the log is complete, its capture mode logs them and the socket was logged from its
+start to its end; otherwise the socket is taken as having sent. A net log that is missing or cut short (a killed app)
+fails the run by itself.
 
 Scenarios (`scenarios/*.cjs`) drive the UI with real input events (`sendInputEvent`: keyDown → char →
 keyUp for a key press, mouseDown → mouseUp for a click).
@@ -45,12 +60,14 @@ FLUXGATE_UPDATE_CHANNEL=disabled npm run build
 #   node_modules/better-sqlite3/prebuilds/win32-x64.node (13.x is N-API: one binary for Node and Electron)
 node tools/smoke/ui/run.mjs --user-data <dir> --electron-sqlite <electron better_sqlite3.node> --timeout 40   # creates the profile
 node tools/smoke/ui/seed-history.mjs --user-data <dir>                                                      # synthetic past work
-node tools/smoke/ui/run.mjs --user-data <dir> --electron-sqlite <...> --scenario tools/smoke/ui/scenarios/d1-history-no-create.cjs
+node tools/smoke/ui/run.mjs --user-data <dir> --electron-sqlite <...> --reuse-profile --scenario tools/smoke/ui/scenarios/d1-history-no-create.cjs
 ```
 
 Profiles and logs must be below the scratch root (`tools/smoke/ui/paths.mjs`: default `F:\fluxgate-tmp` on
 Windows, `FLUXGATE_UI_ALLOWED_ROOT` to change it); the real app-data folders and `F:\fluxgate` are always refused,
-also through junctions. The run keeps `<user-data>` and writes logs to `<user-data>-run`.
+also through junctions. A run starts only on a new profile: `data-location.txt` and `storage-config.json` in it can send
+the app's data elsewhere, so neither may exist. `--reuse-profile` (source runs only) allows a `data-location.txt` that
+points into the same profile. The run keeps `<user-data>` and writes logs to `<user-data>-run`.
 
 The backend utility process gets `backend-preload.mjs` through `NODE_OPTIONS` (Electron's utility process
 ignores `--import` in execArgv): the outbound recorder, and a redirect of better-sqlite3's native binary to the

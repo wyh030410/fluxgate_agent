@@ -104,6 +104,13 @@ test("run.mjs --packaged asks for the owner's consent, in its exact form", { ski
   }
 });
 
+test("run.mjs --packaged refuses a profile that can send the data elsewhere", { skip: noExe }, () => {
+  // The consent check comes before it and cannot be passed here (a real run needs a real message): the order is read.
+  const source = fs.readFileSync(path.join(repo, "tools/smoke/ui/run.mjs"), "utf8");
+  const at = (text) => { const i = source.indexOf(text); assert.ok(i > 0, text); return i; };
+  assert.ok(at("approvalProblem(opt(") < at("profileProblem(userData, {") && at("packaged: !!packaged") < at("fs.mkdirSync("), "before anything is written");
+});
+
 test("a consent names the day the owner agreed and coco's message; the made-up id of the tests is none", () => {
   const today = "2026-12-22", check = (text, o) => approvalProblem(text, { today, ...o });
   // The only text accepted here is accepted because the test says so (`fake`): run.mjs passes no such option.

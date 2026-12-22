@@ -1,9 +1,12 @@
 // Preload for smoke runs (node --import): records every outbound target the process opens, one JSON
 // line per event, to $FLUXGATE_SMOKE_OUTBOUND_LOG (appended, never deleted by the smoke scripts).
-// Recorded: kind (tcp | http | fetch), host, port, method and path. Never recorded: query strings,
+// Recorded: kind (tcp | http | fetch | udp | dns), host, port, method and path, bytes of a UDP packet. Never recorded: query strings,
 // headers, tokens, keys or bodies; path segments that look like opaque ids/secrets become "<id>".
 import diagnostics from "node:diagnostics_channel";
+import dgram from "node:dgram";
+import dns from "node:dns";
 import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import net from "node:net";
 
 const file = process.env.FLUXGATE_SMOKE_OUTBOUND_LOG;
@@ -31,6 +34,38 @@ if (file) {
     } catch {}
     return connect.apply(this, args);
   };
+  // UDP: every packet and every connected socket (one sent before the socket is bound is written twice: Node
+  // calls send again). send(msg[, offset, length][, port][, address][, callback])
+  const { send, connect: udpConnect } = dgram.Socket.prototype;
+  dgram.Socket.prototype.send = function (...args) {
+    try {
+      const rest = typeof args.at(-1) === "function" ? args.slice(1, -1) : args.slice(1);
+      const part = typeof rest[0] === "number" && typeof rest[1] === "number"; // offset, length
+      const bytes = part ? rest[1] : [args[0]].flat().reduce((n, m) => n + Buffer.byteLength(m), 0);
+      let to = { port: rest[part ? 2 : 0], address: rest[part ? 3 : 1] };
+      if (!to.port) try { to = this.remoteAddress(); } catch {}
+      write({ kind: "udp", host: String(to.address || "localhost"), port: Number(to.port) || null, bytes });
+    } catch { write({ kind: "udp", host: "(unknown)", port: null }); }
+    return send.apply(this, args);
+  };
+  dgram.Socket.prototype.connect = function (...args) {
+    write({ kind: "udp", host: String(typeof args[1] === "string" && args[1] ? args[1] : "localhost"), port: Number(args[0]) || null });
+    return udpConnect.apply(this, args);
+  };
+  // Names asked for (an address given as a name is no query).
+  for (const target of [dns, dns.promises, dns.Resolver.prototype, dns.promises.Resolver.prototype]) {
+    for (const name of ["lookup", "reverse", "resolve", ...Object.getOwnPropertyNames(dns).filter((k) => /^resolve[A-Z0-9]/.test(k))]) {
+      const original = target[name];
+      if (typeof original !== "function") continue;
+      const recorded = function (...args) {
+        if (args[0] && (name === "reverse" || !net.isIP(String(args[0])))) write({ kind: "dns", host: String(args[0]), port: null });
+        return original.apply(this, args);
+      };
+      // util.promisify(dns.lookup) uses the function's own promise version.
+      target[name] = Object.defineProperties(recorded, Object.getOwnPropertyDescriptors(original));
+    }
+  }
+  syncBuiltinESMExports(); // for `import { lookup } from "node:dns"`
   // Request level: host + path, for the reader of the log.
   diagnostics.subscribe("http.client.request.start", ({ request }) => {
     try {

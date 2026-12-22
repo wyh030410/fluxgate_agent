@@ -12,6 +12,7 @@ import { pathToFileURL } from "node:url";
 const repo = path.resolve(import.meta.dirname, "../../..");
 const ui = path.join(repo, "tools/smoke/ui");
 const { assertScratchPath } = await import(pathToFileURL(path.join(ui, "paths.mjs")).href);
+const { profileProblem } = await import(pathToFileURL(path.join(ui, "profile.mjs")).href);
 // The test makes its own scratch root and its own denied folders (a fake home whose AppData is denied, fake
 // APPDATA / LOCALAPPDATA), so it passes wherever the repository is checked out (PR #33 review item 5: a copy
 // under %LOCALAPPDATA%Temp failed because the real home AppData is denied).
@@ -51,6 +52,36 @@ test("a junction out of the scratch root is resolved and refused", { skip: proce
     fs.symlinkSync(outside, path.join(root, "escape"), "junction");
     assert.throws(() => assertScratchPath(path.join(root, "escape", "p"), "--user-data", env, opts), /not a directory below the scratch root/);
   } finally { fs.rmSync(outside, { recursive: true, force: true }); }
+});
+
+test("a run starts only on a new profile, or with --reuse-profile on one whose data stays inside it", () => {
+  const dir = fs.mkdtempSync(path.join(root, "profile-")), data = path.join(dir, "data"), outside = fs.mkdtempSync(path.join(root, "elsewhere-"));
+  fs.mkdirSync(data);
+  const pointer = path.join(dir, "data-location.txt"), config = path.join(dir, "storage-config.json");
+  const point = (to, encoding = "utf16le") => fs.writeFileSync(pointer, Buffer.from(`\uFEFF${to}`, encoding));
+  assert.equal(profileProblem(path.join(dir, "not-there-yet")), null);
+  assert.equal(profileProblem(dir), null);
+  for (const encoding of ["utf16le", "utf8"]) {
+    point(data, encoding);
+    assert.match(profileProblem(dir), /data-location\.txt exists/);
+    assert.equal(profileProblem(dir, { reuse: true }), null);
+  }
+  assert.match(profileProblem(dir, { packaged: true }), /data-location\.txt exists/);
+  assert.match(profileProblem(dir, { packaged: true, reuse: true }), /not for a packaged app/);
+  for (const to of [outside, dir, root, path.join(data, "missing"), "data", ""]) { point(to); assert.match(profileProblem(dir, { reuse: true }) ?? "accepted", /does not point to a folder in this profile/, to); }
+  if (process.platform === "win32") {
+    fs.symlinkSync(outside, path.join(dir, "link"), "junction");
+    point(path.join(dir, "link"));
+    assert.match(profileProblem(dir, { reuse: true }) ?? "accepted", /does not point/, "a junction out of the profile");
+  }
+  point(data);
+  fs.writeFileSync(config, "{}");
+  for (const o of [{}, { reuse: true }, { packaged: true }]) assert.match(profileProblem(dir, o), /storage-config\.json exists/);
+  // run.mjs itself, stopped before it writes anything.
+  const r = spawnSync(process.execPath, [path.join(ui, "run.mjs"), "--user-data", dir], { env: { ...env, FLUXGATE_SITE_ORIGIN: "" }, encoding: "utf8", timeout: 60_000 });
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /^refusing to start: .*storage-config\.json exists/);
+  assert.equal(fs.existsSync(`${dir}-run`), false);
 });
 
 test("run.mjs and seed-history.mjs refuse to start without an allowed profile, and do not fall back to the current directory", () => {

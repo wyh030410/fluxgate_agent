@@ -2,7 +2,7 @@
 // @ts-nocheck
 import { buildMenuTemplate, resolveShortcut } from "./app-menu";
 import { BUILD_KIND, FLUXGATE_SITE_HOST, FLUXGATE_SITE_ORIGIN } from "./fluxgate-site";
-import { applyQaRules } from "./qa-build";
+import { allowedDataDir, applyQaRules } from "./qa-build";
 import { loadSecretKey } from "./secret-key";
 import { resolveRuntimeResources } from "./runtime-resources";
 import { createStartupLog, redactStartupLog, waitForBackend } from "./startup";
@@ -359,18 +359,26 @@ function storageConfigPath() {
   return path24.join(import_electron2.app.getPath("userData"), STORAGE_CONFIG_FILE);
 }
 function loadStorageConfig() {
+  // Before the directory is created or written to. Not caught below: a qa build stops instead of using another one.
+  const own = (dir) => {
+    const allowed = allowedDataDir(dir);
+    if (!allowed) throw Object.assign(new Error(`this is a test build: its data directory must be apart from an installed Fluxgate and its data (${STORAGE_CONFIG_FILE})`), { refused: true });
+    return allowed;
+  };
   const fallback = path24.join(import_electron2.app.getPath("userData"), "data");
   const file = storageConfigPath();
-  if (!fs18.existsSync(file)) return fallback;
+  if (!fs18.existsSync(file)) return own(fallback);
   try {
     const parsed = JSON.parse(fs18.readFileSync(file, "utf8"));
-    const dir = parsed?.dataDir;
+    let dir = parsed?.dataDir;
     if (typeof dir !== "string" || !path24.isAbsolute(dir)) throw new Error("dataDir \u975E\u7EDD\u5BF9\u8DEF\u5F84");
+    dir = own(dir);
     fs18.mkdirSync(dir, { recursive: true });
     return dir;
   } catch (err) {
+    if (err.refused) throw err;
     console.warn(`[main] ${STORAGE_CONFIG_FILE} \u8BFB\u53D6\u5931\u8D25\uFF0C\u56DE\u9000\u9ED8\u8BA4\u6570\u636E\u76EE\u5F55: ${err.message}`);
-    return fallback;
+    return own(fallback);
   }
 }
 function writeStorageConfig(dataDir) {

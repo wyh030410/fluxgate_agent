@@ -50,6 +50,17 @@ function ownDirectory(raw: string, taken: string[]): string | null {
   }
 }
 
+let takenByOthers: string[] | null = null; // set once the rules below have run
+
+/**
+ * The directory to use where the app's data is to be `dir` (storage-config.json, a move or an adoption in the
+ * settings), or null when a qa build must not use it: the same rule as for its user data directory. Other builds: `dir`.
+ */
+function allowedDataDir(dir: string): string | null {
+  if (BUILD_KIND !== "qa") return dir;
+  return takenByOthers && ownDirectory(dir, takenByOthers);
+}
+
 /** Call before anything uses the user data directory. */
 function applyQaRules({ app, crashReporter, env, execPath, refuse }: QaHost): void {
   if (BUILD_KIND !== "qa") return;
@@ -60,6 +71,7 @@ function applyQaRules({ app, crashReporter, env, execPath, refuse }: QaHost): vo
     taken.push("F:\\fluxgate"); // the owner's installation
     if (env.LOCALAPPDATA) taken.push(path.join(env.LOCALAPPDATA, "Programs", "fluxgate")); // the installer's default
   }
+  takenByOthers = taken;
   const dir = ownDirectory(raw, taken);
   if (!dir) return refuse("this is a test build: FLUXGATE_STUDIO_USER_DATA must be a full path on a drive, apart from an installed Fluxgate, its data and this program");
   // What was checked is what is used.
@@ -70,4 +82,4 @@ function applyQaRules({ app, crashReporter, env, execPath, refuse }: QaHost): vo
   crashReporter.start({ uploadToServer: false });
 }
 
-export { applyQaRules };
+export { allowedDataDir, applyQaRules };

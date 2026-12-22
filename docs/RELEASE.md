@@ -53,7 +53,7 @@ Every package is built as a declared kind, `FLUXGATE_BUILD_KIND`, set for `npm r
 | --- | --- | --- |
 | Site | fixed: https://fluxgate.tech; `FLUXGATE_SITE_ORIGIN` is not in the code | `FLUXGATE_SITE_ORIGIN` works, https or this computer (http loopback) only |
 | `fluxgate://` links | registered at start, as before | never registered |
-| Data directory | `%APPDATA%\FluxgateAgent`, as before | must be given in `FLUXGATE_STUDIO_USER_DATA`; does not start without, nor inside, around or through a link to an installed Fluxgate or its data. Full paths on a drive only |
+| Data directory | `%APPDATA%\FluxgateAgent`, as before | must be given in `FLUXGATE_STUDIO_USER_DATA`; does not start without, nor inside, around or through a link to an installed Fluxgate or its data. Full paths on a drive only. The same for a data directory named in the profile's `storage-config.json` or chosen in the settings |
 | Crash dumps | as before | in the data directory, never uploaded |
 | Installer | `Fluxgate-Setup-<version>-x64.exe` | `Fluxgate-Setup-<version>-qa-<commit>-x64.exe` |
 
@@ -95,6 +95,7 @@ and answered inside the process; nothing is sent.
 - 没装 Git 的用户打开本身是 Git 仓库的文件夹时，建会话会报「找不到 Git」。解决办法：改选「直接使用项目文件夹」，或安装 Git。
 - 新安装的应用里 ffmpeg 不可用，只影响旧作品的视频拼接和导出。
 - 应用内不提供 Git 和 ffmpeg 下载。
+- 用户自行安装 Git 之后，要重启 Fluxgate 才能用上；设置里点重新检测只会提示已检测到 Git，重启应用后生效。
 
 ## 1. Record the release
 
