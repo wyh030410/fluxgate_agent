@@ -95,6 +95,7 @@ and answered inside the process; nothing is sent.
 - 没装 Git 的用户打开本身是 Git 仓库的文件夹时，建会话会报「找不到 Git」。解决办法：改选「直接使用项目文件夹」，或安装 Git。
 - 新安装的应用里 ffmpeg 不可用，只影响旧作品的视频拼接和导出。
 - 应用内不提供 Git 和 ffmpeg 下载。
+- 用户自行安装 Git 之后，要重启 Fluxgate 才能用上；设置里点重新检测只会提示已检测到 Git，重启应用后生效。
 
 ## 1. Record the release
 
