@@ -84,6 +84,21 @@ test("a run starts only on a new profile, or with --reuse-profile on one whose d
   assert.equal(fs.existsSync(`${dir}-run`), false);
 });
 
+test("run.mjs refuses a used profile unless --reuse-profile is given", () => {
+  const dir = fs.mkdtempSync(path.join(root, "used-"));
+  fs.mkdirSync(path.join(dir, "data"));
+  fs.writeFileSync(path.join(dir, "data-location.txt"), Buffer.from(`\uFEFF${path.join(dir, "data")}`, "utf16le"));
+  // The site is one that run.mjs refuses right after the profile check: the app is not started even if that check fails.
+  const run = (...args) => spawnSync(process.execPath, [path.join(ui, "run.mjs"), "--user-data", dir, ...args], { env: { ...env, FLUXGATE_SITE_ORIGIN: "https://site.invalid" }, encoding: "utf8", timeout: 60_000 });
+  const r = run();
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /^refusing to start: .*data-location\.txt exists/);
+  const reused = run("--reuse-profile");
+  assert.equal(reused.status, 1, reused.stdout + reused.stderr);
+  assert.match(reused.stderr, /site\.invalid is not a loopback address/);
+  assert.equal(fs.existsSync(`${dir}-run`), false);
+});
+
 test("run.mjs and seed-history.mjs refuse to start without an allowed profile, and do not fall back to the current directory", () => {
   const cwd = fs.mkdtempSync(path.join(root, "cwd-"));
   const seed = spawnSync(process.execPath, [path.join(ui, "seed-history.mjs")], { cwd, env, encoding: "utf8" });

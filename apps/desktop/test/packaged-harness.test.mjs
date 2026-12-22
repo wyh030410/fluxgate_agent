@@ -104,6 +104,20 @@ test("run.mjs --packaged asks for the owner's consent, in its exact form", { ski
   }
 });
 
+test("run.mjs --packaged refuses a profile that exists, whatever is in it", { skip: noExe }, () => {
+  const dir = unpacked(), profile = path.join(root, "profile");
+  prepare(dir);
+  fs.mkdirSync(profile);
+  try {
+    for (const args of [[], ["--reuse-profile"]]) {
+      const r = runHarness(dir, args);
+      assert.equal(r.status, 2, r.stdout + r.stderr);
+      assert.match(r.stderr, /^refusing to start: the profile .* exists/);
+    }
+    assert.deepEqual([fs.readdirSync(profile), fs.existsSync(path.join(root, "work"))], [[], false], "nothing was written");
+  } finally { fs.rmSync(profile, { recursive: true }); }
+});
+
 test("run.mjs --packaged refuses a profile that can send the data elsewhere", { skip: noExe }, () => {
   // The consent check comes before it and cannot be passed here (a real run needs a real message): the order is read.
   const source = fs.readFileSync(path.join(repo, "tools/smoke/ui/run.mjs"), "utf8");
