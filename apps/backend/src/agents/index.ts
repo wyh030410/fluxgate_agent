@@ -15,14 +15,14 @@ import { storyboardPlanTools } from "./tools/storyboard-plan-tools";
 import { storyboardTools } from "./tools/storyboard-tools";
 import { getVoiceReferenceInstructions } from "./voice-reference-instructions";
 import { getStudioClientHeaders } from "../integration/client-identity";
-import { markPlatformTextDisabledByGateway, reensurePlatformKeyOn401, triggerCatalogRefreshOnModelDenied } from "../integration/fluxgate";
+import { noteGatewayError } from "../integration/fluxgate";
 import { parseGatewayError } from "../integration/gateway-errors";
 import { ANTHROPIC_MAX_CACHE_BREAKPOINTS, ONE_OFF_SESSION_SCOPE, applyPlatformSession, countCacheControl, dramaSessionScope, platformSessionId } from "../integration/platform-session";
 import { getConfigById, getTextConfig, getTextProviderBaseUrl } from "../services/ai";
 import { getPipelineOptions } from "../services/pipeline-options";
 import { UNSUPPORTED_TEXT_REASONING_TASKS, applyReasoningPlanToBody, buildReasoningConfigKey, getTextReasoningEffort, isConfigReasoningUnsupported, isOfficialOpenAIHost, mapReasoningEffortToProtocol, markConfigReasoningUnsupported, parseReasoningConfigMeta, recordToolCallReasoning, replayOpenAiToolReasoningInBody, shouldFallbackStripReasoning, stripReasoningFromBody, upstreamActivityStorage } from "../services/reasoning-effort";
 import { stripRulePlanFormulas } from "../services/storyboard-plan";
-import { isPlatformConfigSettings, parsePlatformClientKind } from "../utils/provider-lock";
+import { isPlatformConfigSettings } from "../utils/provider-lock";
 import { logTaskProgress } from "../utils/task-logger";
 import { retryUpstream } from "../integration/upstream-retry";
 
@@ -555,7 +555,7 @@ function buildTextFetch(providerName, baseURL, temperature, baseFetch, options4)
     let requestUpstream = (requestInit) => retryUpstream(() => network(input2, requestInit), { signal: requestInit?.signal, scope: "Pipeline" }), activeBodyStr = JSON.stringify(body6), activeInit = { ...baseInit, body: activeBodyStr }, resp = await requestUpstream(activeInit);
     if (plan.injectedReasoning && (resp.status === 400 || resp.status === 422)) {
       let errText = await resp.clone().text().catch(() => "");
-      if (!/STUDIO_MODEL_NOT_ALLOWED/i.test(errText) && shouldFallbackStripReasoning(resp.status, errText)) {
+      if (shouldFallbackStripReasoning(resp.status, errText)) {
         markConfigReasoningUnsupported(configKey, {
           provider: provider2,
           model,
@@ -571,19 +571,7 @@ function buildTextFetch(providerName, baseURL, temperature, baseFetch, options4)
     }
     if (isPlatform && !resp.ok) {
       let errText = await resp.text().catch(() => ""), gwErr = parseGatewayError(resp.status, errText, resp.headers);
-      if (gwErr.reason === "INVALID_API_KEY" && options4?.clientKind) {
-        let freshKey = await reensurePlatformKeyOn401(options4.clientKind);
-        if (freshKey) {
-          let retryHeaders = replaceAuthKeyInHeaders(
-            mergeHeaders(activeInit.headers, {}),
-            provider2,
-            freshKey
-          );
-          resp = await requestUpstream({ ...activeInit, headers: retryHeaders }), resp.ok || (errText = await resp.text().catch(() => ""), gwErr = parseGatewayError(resp.status, errText, resp.headers));
-        }
-      }
-      if (!resp.ok)
-        throw gwErr.reason === "STUDIO_MODEL_NOT_ALLOWED" ? triggerCatalogRefreshOnModelDenied() : gwErr.reason === "STUDIO_SERVICE_DISABLED" && markPlatformTextDisabledByGateway(), gwErr;
+      throw noteGatewayError(gwErr, options4.apiKey), gwErr;
     }
     return wrapTextResponseForReasoning(resp, provider2, baseURL, activityHook);
   };
@@ -601,14 +589,14 @@ function createTextModel(textConfig, modelName, baseFetch, options4) {
     ...temperature !== null ? { temperature } : {},
     ...effort !== "off" ? { reasoningEffort: effort } : {}
   }));
-  let isPlatform = isPlatformConfigSettings(textConfig.settings), clientKind = parsePlatformClientKind(textConfig.settings, "text", providerName), fetchImpl = buildTextFetch(providerName, resolvedBaseURL, temperature, baseFetch, {
+  let isPlatform = isPlatformConfigSettings(textConfig.settings), fetchImpl = buildTextFetch(providerName, resolvedBaseURL, temperature, baseFetch, {
     effort,
     model: modelName,
     configId: textConfig.id ?? null,
     meta: meta3,
     hasTools: options4?.hasTools,
     isPlatform,
-    clientKind,
+    apiKey: textConfig.apiKey,
     sessionScope: options4?.sessionScope
   });
   return providerName === "gemini" ? createGoogleGenerativeAI({

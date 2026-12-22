@@ -4,7 +4,7 @@ import { anthropicBaseUrl, getDefaultMaxTokens } from "../agents/index";
 import { db } from "../db/index";
 import { schema_exports } from "../db/schema";
 import { getStudioClientHeaders } from "../integration/client-identity";
-import { markPlatformTextDisabledByGateway, reensurePlatformKeyOn401, triggerCatalogRefreshOnModelDenied } from "../integration/fluxgate";
+import { noteGatewayError } from "../integration/fluxgate";
 import { StudioServiceError, parseGatewayError } from "../integration/gateway-errors";
 import { applyConversationCacheBreakpoints, applyPlatformSession, platformSessionId } from "../integration/platform-session";
 import { getTextProviderBaseUrl } from "./ai";
@@ -12,7 +12,7 @@ import { onTaskCompletion } from "./generation";
 import { IdleStreamTimeoutError } from "./live-stream";
 import { isWorkflowMessageParams } from "./quick-workflow";
 import { applyReasoningPlanToBody, buildReasoningConfigKey, getChatReasoningEffort, idleTimeoutMsForEffort, isConfigReasoningUnsupported, isOfficialOpenAIHost, mapReasoningEffortToProtocol, markConfigReasoningUnsupported, parseReasoningConfigMeta, shouldFallbackStripReasoning, stripReasoningFromBody } from "./reasoning-effort";
-import { isPlatformConfigSettings, isProviderLocked, parsePlatformClientKind } from "../utils/provider-lock";
+import { isPlatformConfigSettings, isProviderLocked } from "../utils/provider-lock";
 import { now } from "../utils/response";
 import { posterPathFor } from "../utils/video-poster";
 import { eq } from "drizzle-orm";
@@ -145,7 +145,7 @@ async function fetchWithReasoningFallback(args) {
   });
   if (args.plan.injectedReasoning && (resp.status === 400 || resp.status === 422)) {
     let errText = await resp.clone().text().catch(() => "");
-    !/STUDIO_MODEL_NOT_ALLOWED/i.test(errText) && shouldFallbackStripReasoning(resp.status, errText) && (markConfigReasoningUnsupported(args.configKey, {
+    shouldFallbackStripReasoning(resp.status, errText) && (markConfigReasoningUnsupported(args.configKey, {
       provider: args.provider,
       model: args.model,
       status: resp.status,
@@ -162,24 +162,11 @@ async function fetchWithReasoningFallback(args) {
   }
   if (args.isPlatform && !resp.ok) {
     let errText = await resp.text().catch(() => ""), gwErr = parseGatewayError(resp.status, errText, resp.headers);
-    if (gwErr.reason === "INVALID_API_KEY" && args.clientKind) {
-      let freshKey = await reensurePlatformKeyOn401(args.clientKind);
-      if (freshKey) {
-        let retryHeaders = { ...effectiveHeaders };
-        args.provider === "anthropic" ? retryHeaders["x-api-key"] = freshKey : retryHeaders.Authorization = `Bearer ${freshKey}`, resp = await globalThis.fetch(args.endpoint, {
-          method: "POST",
-          headers: retryHeaders,
-          body: JSON.stringify(activeBody),
-          signal: args.signal
-        }), resp.ok || (errText = await resp.text().catch(() => ""), gwErr = parseGatewayError(resp.status, errText, resp.headers));
-      }
-    }
-    if (!resp.ok)
-      throw gwErr.reason === "STUDIO_MODEL_NOT_ALLOWED" ? triggerCatalogRefreshOnModelDenied() : gwErr.reason === "STUDIO_SERVICE_DISABLED" && markPlatformTextDisabledByGateway(), gwErr;
+    throw noteGatewayError(gwErr, args.apiKey), gwErr;
   }
   return resp;
 }
-async function streamOpenAICompat(apiKey, baseUrl, endpoint, model, temperature, plan, configKey, systemPrompt2, messages, guard, onDelta, onThinking, isPlatform = !1, clientKind = null, sessionId2 = "") {
+async function streamOpenAICompat(apiKey, baseUrl, endpoint, model, temperature, plan, configKey, systemPrompt2, messages, guard, onDelta, onThinking, isPlatform = !1, sessionId2 = "") {
   let baseMaxTokens = isOfficialOpenAIHost(baseUrl) || isPlatform ? void 0 : getDefaultMaxTokens(), allMsgs = [{ role: "system", content: systemPrompt2 }, ...messages], body6 = {
     model,
     messages: allMsgs,
@@ -203,7 +190,6 @@ async function streamOpenAICompat(apiKey, baseUrl, endpoint, model, temperature,
     baseTemperature: temperature,
     signal: guard.signal,
     isPlatform,
-    clientKind,
     sessionId: sessionId2
   });
   if (!resp.ok) {
@@ -253,7 +239,7 @@ function buildQuickAnthropicBody(args) {
   };
   return applyConversationCacheBreakpoints(body6), body6;
 }
-async function streamAnthropic(apiKey, endpoint, model, temperature, plan, configKey, systemPrompt2, messages, guard, onDelta, onThinking, isPlatform = !1, clientKind = null, sessionId2 = "") {
+async function streamAnthropic(apiKey, endpoint, model, temperature, plan, configKey, systemPrompt2, messages, guard, onDelta, onThinking, isPlatform = !1, sessionId2 = "") {
   let baseMaxTokens = getDefaultMaxTokens(), body6 = buildQuickAnthropicBody({ model, systemPrompt: systemPrompt2, messages, maxTokens: baseMaxTokens, temperature });
   applyReasoningPlanToBody("anthropic", body6, plan), guard.reset();
   let resp = await fetchWithReasoningFallback({
@@ -272,7 +258,6 @@ async function streamAnthropic(apiKey, endpoint, model, temperature, plan, confi
     baseTemperature: temperature,
     signal: guard.signal,
     isPlatform,
-    clientKind,
     sessionId: sessionId2
   });
   if (!resp.ok) {
@@ -388,7 +373,7 @@ async function streamQuickChat(config2, messages, systemPrompt2, signal, onDelta
       reason: "PROVIDER_LOCKED",
       message: "\u5F53\u524D\u7248\u672C\u4EC5\u652F\u6301\u4F7F\u7528 Fluxgate \u5E73\u53F0\u6587\u672C\u6A21\u578B"
     });
-  let isPlatform = isPlatformConfigSettings(config2.settings), clientKind = parsePlatformClientKind(config2.settings, "text", provider2), sessionId2 = isPlatform && options4?.sessionScope ? platformSessionId(options4.sessionScope) : "", rawBaseUrl = getTextProviderBaseUrl(config2), resolvedBaseUrl = provider2 === "anthropic" ? anthropicBaseUrl(rawBaseUrl) : rawBaseUrl, endpoint = provider2 === "anthropic" ? `${resolvedBaseUrl}/messages` : provider2 === "gemini" ? `${resolvedBaseUrl}/models/${encodeURIComponent(config2.model)}:streamGenerateContent?alt=sse` : `${resolvedBaseUrl}/chat/completions`, requestedEffort = options4?.reasoningEffort ?? getChatReasoningEffort(), temperature = config2.temperature ?? null, baseMaxTokens = provider2 !== "anthropic" && provider2 !== "gemini" && (isOfficialOpenAIHost(resolvedBaseUrl) || isPlatform && provider2 === "openai") ? void 0 : getDefaultMaxTokens(), configKey = buildReasoningConfigKey(config2.id ?? null, resolvedBaseUrl, config2.model), meta3 = parseReasoningConfigMeta(config2.settings, config2.model), plan = mapReasoningEffortToProtocol({
+  let isPlatform = isPlatformConfigSettings(config2.settings), sessionId2 = isPlatform && options4?.sessionScope ? platformSessionId(options4.sessionScope) : "", rawBaseUrl = getTextProviderBaseUrl(config2), resolvedBaseUrl = provider2 === "anthropic" ? anthropicBaseUrl(rawBaseUrl) : rawBaseUrl, endpoint = provider2 === "anthropic" ? `${resolvedBaseUrl}/messages` : provider2 === "gemini" ? `${resolvedBaseUrl}/models/${encodeURIComponent(config2.model)}:streamGenerateContent?alt=sse` : `${resolvedBaseUrl}/chat/completions`, requestedEffort = options4?.reasoningEffort ?? getChatReasoningEffort(), temperature = config2.temperature ?? null, baseMaxTokens = provider2 !== "anthropic" && provider2 !== "gemini" && (isOfficialOpenAIHost(resolvedBaseUrl) || isPlatform && provider2 === "openai") ? void 0 : getDefaultMaxTokens(), configKey = buildReasoningConfigKey(config2.id ?? null, resolvedBaseUrl, config2.model), meta3 = parseReasoningConfigMeta(config2.settings, config2.model), plan = mapReasoningEffortToProtocol({
     effort: requestedEffort,
     provider: provider2,
     model: config2.model,
@@ -416,7 +401,6 @@ async function streamQuickChat(config2, messages, systemPrompt2, signal, onDelta
       onDelta,
       options4?.onThinking,
       isPlatform,
-      clientKind,
       sessionId2
     ) : provider2 === "gemini" ? await streamGemini(
       config2.apiKey,
@@ -444,7 +428,6 @@ async function streamQuickChat(config2, messages, systemPrompt2, signal, onDelta
       onDelta,
       options4?.onThinking,
       isPlatform,
-      clientKind,
       sessionId2
     );
   } catch (err) {

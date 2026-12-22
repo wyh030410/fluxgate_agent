@@ -109,14 +109,14 @@ function parseCatalogMetadata(grant) {
 }
 function createModelCatalog(src) {
   let ttl = src.engineTtlMs ?? 6e5, fluxgateCooldown = src.fluxgateErrorCooldownMs ?? 5e3, now5 = src.now ?? Date.now, cache2 = /* @__PURE__ */ new Map(), engineInFlight = /* @__PURE__ */ new Map(), fluxgateInFlight = null, fluxgateErrorAt = null, refreshTrans = async (force) => {
-    if (src.refreshFluxgateGrant && !(!force && fluxgateErrorAt !== null && now5() - fluxgateErrorAt < fluxgateCooldown)) {
+    if (src.refreshFluxgateCatalog && !(!force && fluxgateErrorAt !== null && now5() - fluxgateErrorAt < fluxgateCooldown)) {
       if (fluxgateInFlight) {
         await fluxgateInFlight;
         return;
       }
       fluxgateInFlight = (async () => {
         try {
-          await src.refreshFluxgateGrant({ force }), fluxgateErrorAt = null;
+          await src.refreshFluxgateCatalog({ force }), fluxgateErrorAt = null;
         } catch (err) {
           fluxgateErrorAt = now5(), console.warn("[workbench] fluxgate catalog refresh failed; keeping cached models", err?.message ?? String(err));
         } finally {
@@ -126,9 +126,9 @@ function createModelCatalog(src) {
     }
   }, getModelsList = (grant) => grant ? Array.isArray(grant.models) ? grant.models : Array.isArray(grant.data) ? grant.data : [] : [], fn = async ({ accountId, authMode, refresh }) => {
     if (authMode === "fluxgate") {
-      let grant = src.fluxgateGrant(), rawList = getModelsList(grant);
-      if ((refresh || !grant || rawList.length === 0) && (await refreshTrans(!!refresh), grant = src.fluxgateGrant(), rawList = getModelsList(grant)), !grant || rawList.length === 0) return null;
-      let smallModelForNonClaude = grant.smallModelForNonClaude ?? grant.small_model_for_non_claude ?? null, configDefaultEffort = parseCatalogWorkbenchConfig(grant.workbench_config ?? grant.workbenchConfig).defaultEffort ?? null, hasSort = rawList.some((m) => typeof m?.sort == "number" && Number.isFinite(m.sort)), indexed = rawList.map((m, idx) => ({ m, idx }));
+      let grant = src.fluxgateCatalog(), rawList = getModelsList(grant);
+      if ((refresh || !grant || rawList.length === 0) && (await refreshTrans(!!refresh), grant = src.fluxgateCatalog(), rawList = getModelsList(grant)), !grant || rawList.length === 0) return null;
+      let smallModelForNonClaude = null, configDefaultEffort = parseCatalogWorkbenchConfig(grant.workbench_config ?? grant.workbenchConfig).defaultEffort ?? null, hasSort = rawList.some((m) => typeof m?.sort == "number" && Number.isFinite(m.sort)), indexed = rawList.map((m, idx) => ({ m, idx }));
       return hasSort && indexed.sort((a, b) => {
         let sa2 = typeof a.m.sort == "number" && Number.isFinite(a.m.sort) ? a.m.sort : Number.POSITIVE_INFINITY, sb2 = typeof b.m.sort == "number" && Number.isFinite(b.m.sort) ? b.m.sort : Number.POSITIVE_INFINITY;
         return sa2 - sb2 || a.idx - b.idx;
@@ -163,7 +163,7 @@ function createModelCatalog(src) {
     });
     return engineInFlight.set(key, task), task;
   };
-  return fn.metadata = (req2) => req2?.authMode && req2.authMode !== "fluxgate" ? parseCatalogMetadata(null) : parseCatalogMetadata(src.fluxgateGrant()), fn;
+  return fn.metadata = (req2) => req2?.authMode && req2.authMode !== "fluxgate" ? parseCatalogMetadata(null) : parseCatalogMetadata(src.fluxgateCatalog()), fn;
 }
 function contractDiffStatus(status2, isBinary) {
   return isBinary ? "binary" : status2 === "modified" || status2 === "deleted" || status2 === "renamed" ? status2 : "added";

@@ -3,7 +3,7 @@
 import { AgentRunError, runEpisodeAgent, runStoryReviewer, runStoryboardAdvisor, userAuthoredTarget } from "../agents/runners";
 import { db, getInsertId } from "../db/index";
 import { schema_exports } from "../db/schema";
-import { isLoggedIn, isPlatformTextEnabled } from "../integration/fluxgate";
+import { isLoggedIn } from "../integration/fluxgate";
 import { StudioServiceError, extractStudioServiceError } from "../integration/gateway-errors";
 import { getConfigById, getTextConfig, getTextProviderBaseUrl } from "./ai";
 import { getContentLanguage } from "./app-settings";
@@ -340,12 +340,6 @@ function createTextJob(dramaId, body6, extra = {}) {
         reason: "AUTH_REQUIRED",
         message: "\u8BF7\u5148\u767B\u5F55 Fluxgate Agent \u8D26\u53F7\u540E\u518D\u4F7F\u7528\u6587\u672C\u5904\u7406\u529F\u80FD\u3002"
       });
-    if (!isPlatformTextEnabled())
-      throw new StudioServiceError({
-        status: 503,
-        reason: "STUDIO_SERVICE_DISABLED",
-        message: "\u5E73\u53F0\u6587\u672C\u6A21\u578B\u6682\u672A\u5F00\u653E\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002"
-      });
   }
   let jobId = insertJob(dramaId, req2, process3, skipped);
   return supersedeInterruptedJobs(dramaId, jobId, now(), lang), logTaskStart("TextJob", req2.type, { jobId, dramaId, episodes: process3.length, skipped: skipped.length }), startJob(jobId), getTextJob(jobId);
@@ -399,13 +393,9 @@ function noRetry(err) {
   let studioErr = extractStudioServiceError(err);
   return !!(studioErr && [
     "AUTH_REQUIRED",
-    "SESSION_EXPIRED",
-    "STUDIO_PAID_USER_REQUIRED",
     "INSUFFICIENT_BALANCE",
-    "STUDIO_DAILY_LIMIT_EXCEEDED",
-    "STUDIO_CLIENT_UPDATE_REQUIRED",
-    "STUDIO_SERVICE_DISABLED",
-    "KEY_UNAVAILABLE"
+    "MODEL_UNAVAILABLE",
+    "ACCESS_DENIED"
   ].includes(studioErr.reason));
 }
 async function processItem(job, params, item, state2) {

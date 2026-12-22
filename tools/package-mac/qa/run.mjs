@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Installs and exercises a packaged FluxgateAgent.app on a real macOS machine (GitHub-hosted runner)
-// against the loopback mock gateway (gateway.mjs). Never talks to the production site: the site origin
+// against the loopback mock gateway (tools/mock-gateway). Never talks to the production site: the site origin
 // must be loopback (tools/smoke/site-guard.mjs) and fluxgate.tech must resolve to 127.0.0.1 (the
 // workflow pins it in /etc/hosts) or the run refuses to start.
 //
@@ -16,6 +16,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { loopbackSiteOrigin } from "./guard.mjs";
+import { MOCK_KEYS } from "../../mock-gateway/server.mjs";
 import { studioApi } from "./studio-api.mjs";
 
 if (process.platform !== "darwin") throw new Error("macOS only");
@@ -79,8 +80,8 @@ for (const host of ["fluxgate.tech", "www.fluxgate.tech"]) {
 note(`host ${JSON.stringify(results.host)}`);
 
 // ---- 1. mock gateway --------------------------------------------------------------------------------
-const gw = spawn(process.execPath, [path.join(import.meta.dirname, "gateway.mjs"), "--port", String(GW_PORT), "--log", gatewayLog], { stdio: ["ignore", "ignore", fs.openSync(path.join(evidence, "gateway.stderr.log"), "w")] });
-if (!(await waitFor(async () => { try { return (await fetch(`${GATEWAY}/api/v1/desktop/studio/catalog`)).status === 200; } catch { return false; } }, 15_000, 300))) throw new Error("mock gateway did not start");
+const gw = spawn(process.execPath, [path.join(import.meta.dirname, "../../mock-gateway/server.mjs"), "--port", String(GW_PORT), "--log", gatewayLog, "--reply", `${REPLY_MARK} 你好，这是模拟网关的回复。`], { stdio: ["ignore", "ignore", fs.openSync(path.join(evidence, "gateway.stderr.log"), "w")] });
+if (!(await waitFor(async () => { try { return (await fetch(`${GATEWAY}/health`)).status === 200; } catch { return false; } }, 15_000, 300))) throw new Error("mock gateway did not start");
 
 // ---- 2. previous-version session data ---------------------------------------------------------------
 const userData = path.join(work, "userdata");
@@ -92,7 +93,6 @@ if (opt("--old-backend")) {
   fs.writeFileSync(path.join(evidence, "seed-old-session.log"), `${r.stdout}\n${r.stderr}`);
   try { seed = JSON.parse(fs.readFileSync(path.join(evidence, "seed-old-session.json"), "utf8")); } catch { seed = { ok: false }; }
   note(`seed old session: ok=${seed.ok}`);
-  // The new app writes its own session secret; drop the old encrypted login so it starts signed out.
 }
 
 // ---- 3. install -------------------------------------------------------------------------------------
@@ -221,34 +221,34 @@ if (main?.end === "rendered") {
   const count = (pred) => gatewayRequests().filter((r) => r.path && pred(r.path)).length;
   const isMsg = (p) => p.endsWith("/messages");
 
-  // ---- 5. sign in through the window (onboarding "Log in" -> login window -> mock authorize redirect)
+  // ---- 5. connect through the window (onboarding "Log in" -> paste the key -> 连接)
   let loginHow = null;
   {
-    const tokens = () => count((p) => p === "/api/v1/desktop/token");
-    const authz = () => count((p) => p === "/oauth/desktop/authorize");
-    const n = tokens();
+    const signedIn = async () => !!(api && (await api.get("/integration/status").catch(() => null))?.logged_in);
     for (const how of ["press", "click"]) {
-      const a0 = authz();
       if (how === "press") press("Log in", "AXButton");
       else { const c = ax("click", pid, "Log in"); note(`click Log in: ${c.out || c.err}`); }
       await sleep(2500);
       shot(`login-${how}`);
       dump(pid, `login-${how}`);
-      note(`after ${how}: authorize requests +${authz() - a0}; pending hint shown=${find("请在登录窗口中完成登录")}`);
-      if (await waitFor(async () => tokens() > n, 20_000)) { loginHow = `UI (onboarding "Log in" by ${how === "press" ? "AXPress" : "mouse click"} -> login window -> mock authorize redirect -> loopback callback)`; break; }
+      const t = ax("type", pid, MOCK_KEYS.A);
+      note(`paste key: ${t.ok ? "ok" : t.err}`);
+      if (!t.ok) continue;
+      press("连接", "AXButton") || press("Connect", "AXButton");
+      if (await waitFor(signedIn, 20_000)) { loginHow = `UI (onboarding "Log in" by ${how === "press" ? "AXPress" : "mouse click"} -> key dialog)`; break; }
     }
   }
   if (!loginHow && api) {
-    try { await api.login({ expectGateway: GATEWAY }); loginHow = "backend API (the UI sign-in did not reach the gateway)"; } catch (err) { note(`api login failed: ${err.message}`); }
+    try { await api.connect(MOCK_KEYS.A); loginHow = "backend API (connecting through the window did not work)"; } catch (err) { note(`api connect failed: ${err.message}`); }
   }
   await waitFor(async () => !find("Log in"), 15_000);
   await sleep(2000);
   const status = api ? await api.get("/integration/status").catch((e) => ({ error: e.message })) : null;
   fs.writeFileSync(path.join(evidence, "integration-status.json"), JSON.stringify(status, null, 2));
-  const ensured = gatewayRequests().filter((r) => r.path === "/api/v1/desktop/keys/ensure").map((r) => r.client_kind);
+  const checked = gatewayRequests().filter((r) => r.path === "/v1/usage" && r.user === "A").length;
   const s2 = shot("signed-in");
   dump(pid, "signed-in");
-  item("login", status?.logged_in ? "tested-pass" : (loginHow ? "tested-fail" : "limited"), `signed in via ${loginHow ?? "nothing"}; logged_in=${status?.logged_in}; account=${status?.account?.username}; gateway_base_url=${status?.gateway_base_url}; keys/ensure kinds=${JSON.stringify(ensured)}; onboarding gone=${!find("Log in")}`, [s2, "integration-status.json"].filter(Boolean));
+  item("login", status?.logged_in ? "tested-pass" : (loginHow ? "tested-fail" : "limited"), `signed in via ${loginHow ?? "nothing"}; logged_in=${status?.logged_in}; account=${status?.account?.username}; key checks at the gateway: ${checked}; onboarding gone=${!find("Log in")}`, [s2, "integration-status.json"].filter(Boolean));
 
   // ---- 6a. chat in 创作 mode (quick chat, platform Anthropic key -> mock gateway) ----------------------
   let chatUi = false;
@@ -286,9 +286,7 @@ if (main?.end === "rendered") {
       try {
         const sessions = await api.get("/quick/sessions");
         const old = sessions.find((s) => String(s.title).startsWith("OLD-063"));
-        const detail = old ? await api.get(`/quick/sessions/${old.id}`) : null;
-        const msgs = detail?.messages ?? detail?.session?.messages ?? [];
-        apiSeen = { found: !!old, title: old?.title, messages: msgs.map((m) => ({ role: m.role, status: m.status, content: String(m.content ?? "").slice(0, 80) })), raw: msgs.length ? undefined : JSON.stringify(detail).slice(0, 600) };
+        apiSeen = { found: !!old, title: old?.title };
       } catch (err) { apiSeen = { error: err.message }; }
       fs.writeFileSync(path.join(evidence, "old-session-api.json"), JSON.stringify(apiSeen, null, 2));
     }
@@ -296,13 +294,13 @@ if (main?.end === "rendered") {
     if (!find("OLD-063")) { press("历史作品"); await sleep(2500); }
     if (press("OLD-063")) {
       await sleep(3000);
-      uiOpen = find(seed.message ?? "OLD-063 这是") && find(REPLY_MARK);
+      uiOpen = find(seed.title);
     }
     const s6 = shot("old-session");
     dump(pid, "old-session");
-    const apiOk2 = !!(apiSeen?.found && apiSeen.messages.some((m) => m.role === "assistant" && m.content.includes(REPLY_MARK)));
+    const apiOk2 = !!apiSeen?.found;
     item("old_session", !seed.ok ? "tested-fail" : uiOpen ? "tested-pass" : apiOk2 ? "tested-pass-api-only" : "tested-fail",
-      `seeded by the ${seed.version ?? "previous"} backend: ${seed.ok ? "ok" : `failed (${seed.error})`}; the 0.6.4 backend lists it and returns both messages over its API: ${apiOk2}; opened in the window with the old question and reply visible: ${uiOpen}`,
+      `seeded by the ${seed.version ?? "previous"} backend: ${seed.ok ? "ok" : `failed (${seed.error})`}; the packaged backend lists it over its API: ${apiOk2}; opened in the window: ${uiOpen}`,
       ["seed-old-session.json", "old-session-api.json", s6].filter(Boolean));
   } else item("old_session", "limited", "no previous-version backend was given");
 

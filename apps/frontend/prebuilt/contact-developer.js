@@ -165,7 +165,8 @@
    * not take the address (or opening fails) nothing visible happened. Every "打开官网" button now goes
    * through __fluxgateOpenOfficialSite(open): it runs open() (the app's own call, which opens the fixed
    * address) and then shows a small notice (not modal) with the address to copy: a hint when opening was
-   * handed to the browser, an error that stays until closed when it failed. No other address is opened. */
+   * handed to the browser, an error that stays until closed when it failed. The usage buttons pass their own
+   * page of the same site as the second argument. */
   var SITE = "https://fluxgate.tech/";
   var siteNotice = null;
   function closeSiteNotice() {
@@ -174,7 +175,7 @@
     if (siteNotice.el.parentNode) siteNotice.el.parentNode.removeChild(siteNotice.el);
     siteNotice = null;
   }
-  function showSiteNotice(failed) {
+  function showSiteNotice(failed, url) {
     closeSiteNotice();
     injectStyle();
     if (!document.getElementById("fluxgate-site-notice-style")) {
@@ -194,9 +195,9 @@
     el.setAttribute("role", failed ? "alert" : "status");
     el.setAttribute("data-testid", failed ? "site-open-failed" : "site-open-hint");
     var p = document.createElement("p");
-    p.textContent = failed ? "无法打开系统浏览器。请复制下面的网址，在浏览器中打开：" : "已请求系统浏览器打开官网。如果没有看到浏览器窗口，请复制下面的网址手动打开：";
+    p.textContent = failed ? "无法打开系统浏览器。请复制下面的网址，在浏览器中打开：" : "已请求系统浏览器打开网页。如果没有看到浏览器窗口，请复制下面的网址手动打开：";
     var code = document.createElement("code");
-    code.textContent = SITE;
+    code.textContent = url;
     code.setAttribute("data-testid", "site-open-url");
     var actions = document.createElement("div");
     actions.className = "fx-site-actions";
@@ -207,7 +208,7 @@
     copy.addEventListener("click", function () {
       var done = function () { copy.textContent = "已复制"; };
       try {
-        if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(SITE).then(done, function () { selectUrl(); }); return; }
+        if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(url).then(done, function () { selectUrl(); }); return; }
       } catch (e) { /* fall back to selecting */ }
       selectUrl();
     });
@@ -227,10 +228,11 @@
     document.body.appendChild(el);
     siteNotice = { el: el, timer: failed ? null : setTimeout(closeSiteNotice, 20000) };
   }
-  w.__fluxgateOpenOfficialSite = function (open) {
+  w.__fluxgateOpenOfficialSite = function (open, page) {
+    var url = page || SITE;
     var result;
-    try { result = typeof open === "function" ? open() : undefined; } catch (e) { showSiteNotice(true); return; }
-    Promise.resolve(result).then(function (r) { showSiteNotice(!!(r && r.ok === false)); }, function () { showSiteNotice(true); });
+    try { result = typeof open === "function" ? open() : undefined; } catch (e) { showSiteNotice(true, url); return; }
+    Promise.resolve(result).then(function (r) { showSiteNotice(!!(r && r.ok === false), url); }, function () { showSiteNotice(true, url); });
   };
   w.__fluxgateOpenOfficialSite.url = SITE;
 })();

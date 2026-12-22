@@ -147,12 +147,11 @@ function driver() {
     // The app window: served by the backend on loopback, and not a page of the (mock) site.
     win() {
       const site = (process.env.FLUXGATE_SITE_ORIGIN || "").replace(/\/+$/, "");
-      // The main window is created first; the sign-in window (site pages, then the loopback /callback)
-      // later, so the lowest id among the candidates is the app.
+      // The main window is created first, so the lowest id among the candidates is the app.
       return BW.getAllWindows().filter((w) => {
         if (w.isDestroyed()) return false;
         const url = w.webContents.getURL();
-        return /^http:\/\/127\.0\.0\.1:\d+\//.test(url) && !(site && url.startsWith(site + "/")) && !/^http:\/\/127\.0\.0\.1:\d+\/callback/.test(url);
+        return /^http:\/\/127\.0\.0\.1:\d+\//.test(url) && !(site && url.startsWith(site + "/"));
       }).sort((a, b) => a.id - b.id)[0] || null;
     },
     async js(code, w = ui.win(), timeout = 20000) {

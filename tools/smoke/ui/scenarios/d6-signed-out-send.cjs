@@ -1,20 +1,14 @@
 // QA 0.6.4 D-6: after a sign-out the new session does not reuse the previous account's project, a send
 // gets the 需要登录 card, and an open session of the previous account does not end in SESSION_NOT_FOUND.
-const { loginFromWelcome, logoutFromMenu } = require("./lib.cjs");
+const { firstTurn, loginFromWelcome, logoutFromMenu } = require("./lib.cjs");
 
 module.exports = async (ui) => {
   const texts = (list) => ui.js(`${JSON.stringify(list)}.filter((t) => document.body.innerText.includes(t))`);
   await loginFromWelcome(ui, "A");
   // A works in a session (no folder; real engine on the mock).
-  await ui.click('[data-testid="workbench-draft-folder"]');
-  await ui.click('[data-testid="workbench-draft-no-folder"]');
-  await ui.click('[data-testid="workbench-composer-input"]');
-  await ui.type("A's message");
-  await ui.press("Enter");
-  await ui.waitFor(`document.body.innerText.includes("MOCK-REPLY")`, { timeout: 60000, every: 500 });
+  await firstTurn(ui, "A's message");
   const inSession = await ui.js("location.pathname");
   ui.check("A is in a session", /^\/workbench\/[^/]+$/.test(inSession), inSession);
-  if (await ui.js(`!!document.querySelector('[data-testid="workbench-tour-skip"]')?.getClientRects().length`)) await ui.click('[data-testid="workbench-tour-skip"]');
 
   await logoutFromMenu(ui);
   await ui.sleep(1500);

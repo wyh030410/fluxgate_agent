@@ -30,7 +30,7 @@ test("child-draft: keyed by account and session; local / pending drafts follow t
   const start = src.indexOf("const Ri=new WeakMap,RP=");
   const end = src.indexOf("function DP(", start);
   assert.ok(start > 0 && end > start);
-  const { map, s } = storage({ [`fluxgate:workbench:child-draft:local:0123456789abcdef0123456789abcdef:${SID}`]: draft("written signed out") });
+  const { map, s } = storage({ [`fluxgate:workbench:child-draft:local:k.0123456789abcdef0123456789abcdef:${SID}`]: draft("written signed out") });
   const account = { value: null };
   const ctx = { qn: () => ({ accountId: account }), localStorage: s, WeakMap, JSON, Array, Number };
   vm.createContext(ctx);
@@ -91,7 +91,7 @@ test("3D staging draft: under the account key only; pending claimed by its user,
   assert.equal(api.read(s)?.scene, "A offline", "A claims its pending draft");
   assert.equal(api.write(s, { scene: "A" }), true);
   assert.equal(JSON.parse(map.get("fluxgate-agent:stage3d-draft@fluxgate:9101")).scene, "A");
-  account.value = "local:0123456789abcdef0123456789abcdef";
+  account.value = "local:k.0123456789abcdef0123456789abcdef";
   assert.equal(api.read(s), null);
   api.write(s, { scene: "signed out" });
   account.value = "fluxgate:9102";

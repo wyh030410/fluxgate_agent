@@ -38,24 +38,9 @@ function normalizeReasoningEffort(v10, fallback) {
 function idleTimeoutMsForEffort(effort) {
   return REASONING_IDLE_TIMEOUT_MS[effort] ?? REASONING_IDLE_TIMEOUT_MS.off;
 }
-function setChatReasoningEffortServerDefault(source) {
-  serverChatEffortSource = source;
-}
-function chatEffortFromServerDefault(level) {
-  return level === "low" || level === "medium" || level === "high" ? level : level === "xhigh" || level === "max" ? "high" : null;
-}
-function defaultChatReasoningEffort() {
-  let level = null;
-  try {
-    level = serverChatEffortSource?.() ?? null;
-  } catch {
-    level = null;
-  }
-  return chatEffortFromServerDefault(level) ?? DEFAULT_CHAT_REASONING_EFFORT;
-}
 function getChatReasoningEffort() {
   let row = db.select().from(schema_exports.appSettings).where(eq(schema_exports.appSettings.key, CHAT_REASONING_EFFORT_KEY)).get();
-  return isReasoningEffort(row?.value) ? row.value : defaultChatReasoningEffort();
+  return isReasoningEffort(row?.value) ? row.value : DEFAULT_CHAT_REASONING_EFFORT;
 }
 function setChatReasoningEffort(effort) {
   if (!isReasoningEffort(effort))
@@ -287,7 +272,7 @@ function stripReasoningFromBody(provider2, body6, opts = {}) {
   let clone3 = JSON.parse(JSON.stringify(body6)), p = (provider2 || "").toLowerCase();
   return p === "gemini" ? (clone3.generationConfig && typeof clone3.generationConfig == "object" && (delete clone3.generationConfig.thinkingConfig, opts.baseMaxTokens !== void 0 && clone3.generationConfig.maxOutputTokens !== void 0 && (clone3.generationConfig.maxOutputTokens = opts.baseMaxTokens)), clone3) : (delete clone3.reasoning_effort, delete clone3.thinking, delete clone3.enable_thinking, clone3.output_config && typeof clone3.output_config == "object" && (delete clone3.output_config.effort, Object.keys(clone3.output_config).length === 0 && delete clone3.output_config), opts.baseMaxTokens !== void 0 && clone3.max_tokens !== void 0 && (clone3.max_tokens = opts.baseMaxTokens), opts.baseTemperature !== void 0 && opts.baseTemperature !== null && (clone3.temperature = p === "anthropic" ? Math.min(1, Math.max(0, opts.baseTemperature)) : opts.baseTemperature), clone3);
 }
-let upstreamActivityStorage, MAX_REASONING_REPLAY_ENTRIES, toolReasoningReplayMap, REASONING_EFFORTS, DEFAULT_CHAT_REASONING_EFFORT, DEFAULT_TEXT_REASONING_EFFORT, CHAT_REASONING_EFFORT_KEY, TEXT_REASONING_EFFORT_KEY, EFFORT_RANK, ANTHROPIC_THINKING_BUDGETS, GEMINI2_THINKING_BUDGETS, REASONING_IDLE_TIMEOUT_MS, UNSUPPORTED_TEXT_REASONING_TASKS, serverChatEffortSource, UNSUPPORTED_MODEL_PATTERNS, unsupportedReasoningConfigs;
+let upstreamActivityStorage, MAX_REASONING_REPLAY_ENTRIES, toolReasoningReplayMap, REASONING_EFFORTS, DEFAULT_CHAT_REASONING_EFFORT, DEFAULT_TEXT_REASONING_EFFORT, CHAT_REASONING_EFFORT_KEY, TEXT_REASONING_EFFORT_KEY, EFFORT_RANK, ANTHROPIC_THINKING_BUDGETS, GEMINI2_THINKING_BUDGETS, REASONING_IDLE_TIMEOUT_MS, UNSUPPORTED_TEXT_REASONING_TASKS, UNSUPPORTED_MODEL_PATTERNS, unsupportedReasoningConfigs;
 
 
 
@@ -312,7 +297,6 @@ let upstreamActivityStorage, MAX_REASONING_REPLAY_ENTRIES, toolReasoningReplayMa
       medium: 3e5,
       high: 48e4
     }), UNSUPPORTED_TEXT_REASONING_TASKS = Object.freeze([]);
-    serverChatEffortSource = null;
     UNSUPPORTED_MODEL_PATTERNS = [
       /^gpt-3\.5/i,
       /^gpt-4(?:-(?:turbo|0\d+|1106|32k|vision))?(?:$|[-_])/i,
@@ -329,4 +313,4 @@ let upstreamActivityStorage, MAX_REASONING_REPLAY_ENTRIES, toolReasoningReplayMa
     ];
     unsupportedReasoningConfigs = /* @__PURE__ */ new Set();
 
-export { ANTHROPIC_THINKING_BUDGETS, CHAT_REASONING_EFFORT_KEY, DEFAULT_CHAT_REASONING_EFFORT, DEFAULT_TEXT_REASONING_EFFORT, EFFORT_RANK, GEMINI2_THINKING_BUDGETS, MAX_REASONING_REPLAY_ENTRIES, REASONING_EFFORTS, REASONING_IDLE_TIMEOUT_MS, TEXT_REASONING_EFFORT_KEY, UNSUPPORTED_MODEL_PATTERNS, UNSUPPORTED_TEXT_REASONING_TASKS, applyReasoningPlanToBody, buildReasoningConfigKey, chatEffortFromServerDefault, clampReasoningEffort, defaultChatReasoningEffort, getChatReasoningEffort, getTextReasoningEffort, idleTimeoutMsForEffort, isAnthropicAdaptiveModel, isConfigReasoningUnsupported, isGemini3Model, isOfficialOpenAIHost, isOfficialTextHost, isReasoningEffort, mapReasoningEffortToProtocol, markConfigReasoningUnsupported, normalizeReasoningEffort, parseOpenaiThinkingOffPatch, parseReasoningConfigMeta, recordToolCallReasoning, replayOpenAiToolReasoningInBody, serverChatEffortSource, setChatReasoningEffort, setChatReasoningEffortServerDefault, setTextReasoningEffort, shouldFallbackStripReasoning, stripReasoningFromBody, supportsReasoningEffort, toolReasoningReplayMap, unsupportedReasoningConfigs, upstreamActivityStorage };
+export { ANTHROPIC_THINKING_BUDGETS, CHAT_REASONING_EFFORT_KEY, DEFAULT_CHAT_REASONING_EFFORT, DEFAULT_TEXT_REASONING_EFFORT, EFFORT_RANK, GEMINI2_THINKING_BUDGETS, MAX_REASONING_REPLAY_ENTRIES, REASONING_EFFORTS, REASONING_IDLE_TIMEOUT_MS, TEXT_REASONING_EFFORT_KEY, UNSUPPORTED_MODEL_PATTERNS, UNSUPPORTED_TEXT_REASONING_TASKS, applyReasoningPlanToBody, buildReasoningConfigKey, clampReasoningEffort, getChatReasoningEffort, getTextReasoningEffort, idleTimeoutMsForEffort, isAnthropicAdaptiveModel, isConfigReasoningUnsupported, isGemini3Model, isOfficialOpenAIHost, isOfficialTextHost, isReasoningEffort, mapReasoningEffortToProtocol, markConfigReasoningUnsupported, normalizeReasoningEffort, parseOpenaiThinkingOffPatch, parseReasoningConfigMeta, recordToolCallReasoning, replayOpenAiToolReasoningInBody, setChatReasoningEffort, setTextReasoningEffort, shouldFallbackStripReasoning, stripReasoningFromBody, supportsReasoningEffort, toolReasoningReplayMap, unsupportedReasoningConfigs, upstreamActivityStorage };

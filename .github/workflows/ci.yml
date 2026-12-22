@@ -42,8 +42,8 @@ jobs:
         run: npm run build
       - name: test
         run: npm test
-      - name: desktop API contract (agent side)
-        run: node tools/contract/check-desktop-contract.mjs
+      - name: gateway contract (agent side)
+        run: node tools/contract/check-gateway-contract.mjs
       - name: rebrand residue
         run: node tools/rebrand.mjs --check
       - name: "@ts-nocheck ratchet"

@@ -7,6 +7,6 @@
 
 ## Contract
 - [ ] No gateway endpoint, payload, or reason-code change
-- [ ] Changed: `contracts/desktop-api.json` updated (and the server PR linked, or the endpoint marked `pending`)
+- [ ] Changed: `contracts/gateway-api.json` updated
 
 ## Left out / follow-ups

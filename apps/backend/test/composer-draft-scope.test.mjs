@@ -42,7 +42,7 @@ test("composer draft is read and written under the current account only", () => 
   assert.equal(map.get("fluxgate.workbench.newSessionDraft@fluxgate:9101"), "A draft");
   setAccount("fluxgate:9102");
   assert.equal(api.read(), "", "B does not read A's draft");
-  setAccount("local:0123456789abcdef0123456789abcdef");
+  setAccount("local:k.0123456789abcdef0123456789abcdef");
   assert.equal(api.read(), "", "signed out does not read A's draft");
   setAccount("pending:fluxgate.9101");
   assert.equal(api.read(), "", "A's pending state starts empty");
@@ -61,7 +61,7 @@ test("legacy unscoped draft and folder (owner unknown) are removed on load and n
   assert.equal(map.has("fluxgate.workbench.newSessionDraft"), false, "legacy draft removed");
   assert.equal(map.has("fluxgate.workbench.lastFolder"), false, "legacy folder removed");
   assert.equal(map.get("fluxgate.workbench.newSessionDraft@fluxgate:9101"), "A's own", "scoped drafts are kept");
-  for (const a of ["fluxgate:9102", "local:0123456789abcdef0123456789abcdef", "pending:fluxgate.9101", "pending:session.0123456789abcdef0123456789abcdef"]) {
+  for (const a of ["fluxgate:9102", "local:k.0123456789abcdef0123456789abcdef", "pending:fluxgate.9101", "pending:session.0123456789abcdef0123456789abcdef"]) {
     setAccount(a);
     api.claim(a);
     assert.ok(!String(api.read()).includes("LEGACY"), `${a} does not see the legacy draft`);
@@ -89,7 +89,7 @@ test("pending:fluxgate.<uid> is claimed by that user only; local: goes to the ne
   assert.equal(JSON.stringify(api.folder()), JSON.stringify({ displayPath: "D:\\a-project", projectId: "p-a" }));
   assert.equal(map.has("fluxgate.workbench.newSessionDraft@pending:fluxgate.9101"), false, "claimed once");
   // A signed-out draft goes to the next account that signs in (joined after its own draft).
-  setAccount("local:0123456789abcdef0123456789abcdef");
+  setAccount("local:k.0123456789abcdef0123456789abcdef");
   api.write("signed out text");
   setAccount("fluxgate:9101");
   api.claim("fluxgate:9101");

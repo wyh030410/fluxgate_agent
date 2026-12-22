@@ -1,5 +1,7 @@
-// Test-only bundle entry. It keeps the test on the reconstructed integration
-// module while allowing Node to load its extensionless TypeScript imports.
+// Test bundle: the account integration with the database it uses.
 export * from "../src/integration/fluxgate.js";
+export { currentKey, currentOwner, localAccounts, supersededOwners } from "../src/integration/personal-key.js";
+export { withPlatformKey } from "../src/integration/platform-models.js";
+export { extractStudioServiceError } from "../src/integration/gateway-errors.js";
 export { db } from "../src/db/index.js";
 export { schema_exports } from "../src/db/schema.js";

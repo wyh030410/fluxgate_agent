@@ -1,17 +1,13 @@
-// QA f783566 F1: unsent composer text belongs to the backend's current account (fluxgate:<uid>,
-// pending:fluxgate.<uid>, local:<install>), in memory and in storage. Phases (FLUXGATE_UI_PHASE):
-//   switch      one launch: A types, signs out, B signs in (empty), B types, signs out, A signs in
-//               (A's draft back, never B's).
-//   offline-1   A signs in on the welcome page (session stored).               run.mjs --gateway-port P
-//   offline-2   gateway outage at start: "离线进入" (pending:fluxgate.A), A types, not sent.
+// Unsent composer text belongs to the backend's current account (fluxgate:<owner>,
+// local:k.<install>), in memory and in storage. Phases (FLUXGATE_UI_PHASE):
+//   switch      A types, signs out, B connects (empty), B types, signs out, A connects (A's draft, never B's).
+//   adopt       text typed while signed out goes to the next account that connects, not to the one after.
+//   refused     A's key is refused; A types; B connects and does not see it; A connects again and has it back.
+//   offline-1   A connects (key stored for the next launch).                   run.mjs --gateway-port P
+//   offline-2   gateway outage at start: A is still signed in and works locally.
 //                                                          run.mjs --gateway-port P --gateway-mode api=502
-//   offline-3   outage at start, then B signs in on the welcome page while A's restore still fails
-//               (refresh 502): B's composer is empty; B signs
-//               out; A signs in in the app: A's pending draft is back.   --gateway-port P --gateway-mode api=502
-//   adopt       one launch: text typed while signed out (local:) goes to the next account that signs in,
-//               like signed-out sessions (docs/LOGIN-RECOVERY.md); the one after that does not get it.
 // Every phase: a draft left by an older build under the unscoped key is shown to nobody and removed.
-const { gw, loginFromWelcome, loginInApp, logoutFromMenu, workbenchAccount, splashGone } = require("./lib.cjs");
+const { gwRequests, loginFromWelcome, loginInApp, logoutFromMenu, setKey, splashGone, status, workbenchAccount } = require("./lib.cjs");
 const LEGACY_KEY = "fluxgate.workbench.newSessionDraft";
 const LEGACY_TEXT = "LEGACY-UNSCOPED-DRAFT";
 
@@ -39,27 +35,28 @@ module.exports = async (ui) => {
     await ui.waitFor(`document.readyState === "complete" && !!document.getElementById("__nuxt")`, { timeout: 30000 });
   };
 
+  const NEW_SESSION = "fluxgate.workbench.newSessionDraft";
+
   if (phase === "switch") {
     await seedLegacy();
-    await loginFromWelcome(ui, "A");
-    await legacyCheck("A signed in");
+    const A = await loginFromWelcome(ui, "A");
+    await legacyCheck("A connected");
     await typeDraft("A-DRAFT-1 not sent");
-    ui.check("A's draft is stored under fluxgate:9101", (await stored())["fluxgate.workbench.newSessionDraft@fluxgate:9101"] === "A-DRAFT-1 not sent", await stored());
+    ui.check("A's draft is stored under A's account", (await stored())[`${NEW_SESSION}@fluxgate:${A}`] === "A-DRAFT-1 not sent", await stored());
     await logoutFromMenu(ui);
     ui.check("after A signs out the composer is empty", await waitComposer(""), await composer());
-    ui.check("signed out: the workbench account is local:", /^local:/.test(await workbenchAccount(ui)));
-    await loginInApp(ui, "B");
-    ui.check("B signed in: workbench account is fluxgate:9102", (await workbenchAccount(ui)) === "fluxgate:9102");
+    ui.check("signed out: the workbench account is local:k.", /^local:k\./.test(await workbenchAccount(ui)));
+    const B = await loginInApp(ui, "B", "new");
+    ui.check("B connected: another workbench account", B !== A && (await workbenchAccount(ui)) === `fluxgate:${B}`);
     ui.check("B's composer is empty (not A's draft)", await waitComposer(""), await composer());
-    await legacyCheck("B signed in");
+    await legacyCheck("B connected");
     await typeDraft("B-DRAFT-1");
     await logoutFromMenu(ui);
     ui.check("after B signs out the composer is empty", await waitComposer(""), await composer());
-    await loginInApp(ui, "A");
-    ui.check("A signs in again: A's own draft is back", await waitComposer("A-DRAFT-1 not sent"), await composer());
-    const s = await stored();
-    ui.check("B's draft stays B's", s["fluxgate.workbench.newSessionDraft@fluxgate:9102"] === "B-DRAFT-1" && !String(await composer()).includes("B-DRAFT"), s);
-    await legacyCheck("A signed in again");
+    ui.check("A's key is recognised: same account, no question", (await loginInApp(ui, "A", "none")) === A);
+    ui.check("A connects again: A's own draft is back", await waitComposer("A-DRAFT-1 not sent"), await composer());
+    ui.check("B's draft stays B's", (await stored())[`${NEW_SESSION}@fluxgate:${B}`] === "B-DRAFT-1", await stored());
+    await legacyCheck("A connected again");
     return;
   }
   if (phase === "adopt") {
@@ -67,63 +64,61 @@ module.exports = async (ui) => {
     await logoutFromMenu(ui);
     ui.check("signed out: composer empty", await waitComposer(""), await composer());
     await typeDraft("LOCAL-DRAFT-1 signed out");
-    const local = Object.entries(await stored()).find(([k]) => k.includes("@local:"));
-    ui.check("the signed-out draft is stored under local:<install>", !!local && local[1] === "LOCAL-DRAFT-1 signed out", await stored());
-    await loginInApp(ui, "B");
-    ui.check("B, the next account to sign in, gets the signed-out draft", await waitComposer("LOCAL-DRAFT-1 signed out"), await composer());
+    const local = Object.entries(await stored()).find(([k]) => k.includes("@local:k."));
+    ui.check("the signed-out draft is stored under local:k.<install>", !!local && local[1] === "LOCAL-DRAFT-1 signed out", await stored());
+    await loginInApp(ui, "B", "new");
+    ui.check("B, the next account to connect, gets the signed-out draft", await waitComposer("LOCAL-DRAFT-1 signed out"), await composer());
     ui.check("the local key is gone once adopted", !Object.keys(await stored()).some((k) => k.includes("@local:")), await stored());
     await ui.js(`(() => { const el = document.querySelector('[data-testid="workbench-composer-input"]'); el.focus(); el.select(); })()`);
     await ui.press("Delete");
     await ui.sleep(500);
     await logoutFromMenu(ui);
     await loginInApp(ui, "A");
-    ui.check("A (signed in later) does not get it", await waitComposer(""), await composer());
+    ui.check("A (connected later) does not get it", await waitComposer(""), await composer());
+    return;
+  }
+  if (phase === "refused") {
+    const A = await loginFromWelcome(ui, "A");
+    await setKey("A", "API_KEY_EXPIRED");
+    await ui.api("/api/v1/integration/overview?fresh=1");
+    ui.check("the refused key: connect again", (await status(ui)).reconnect === true);
+    await ui.js(`window.dispatchEvent(new Event("focus")); location.reload()`).catch(() => {});
+    await ui.sleep(2500);
+    await ui.waitFor(`document.readyState === "complete" && !!document.querySelector('[data-testid="workbench-composer-input"], [data-testid="splash-login-btn"]')`, { timeout: 30000 });
+    if (await ui.js(`!!document.querySelector('[data-testid="splash-login-btn"]')`)) ui.check("a reload with a refused key does not lock the user out of the app", false);
+    ui.check("still A's workbench account", (await workbenchAccount(ui)) === `fluxgate:${A}`, await workbenchAccount(ui));
+    await typeDraft("A-1 typed meanwhile");
+    await loginInApp(ui, "B", "new");
+    ui.check("B's composer does not show it", await waitComposer(""), await composer());
+    ui.check("it is still kept for A", (await stored())[`${NEW_SESSION}@fluxgate:${A}`] === "A-1 typed meanwhile", await stored());
+    await logoutFromMenu(ui);
+    ui.check("B signed out: composer empty", await waitComposer(""), await composer());
+    await setKey("A", "");
+    await loginInApp(ui, "A", "none");
+    ui.check("A connects again and has it back", await waitComposer("A-1 typed meanwhile"), await composer());
     return;
   }
   if (phase === "offline-1") {
     await seedLegacy();
-    await loginFromWelcome(ui, "A");
-    ui.check("A signed in (session stored for the next launch)", (await workbenchAccount(ui)) === "fluxgate:9101");
+    const A = await loginFromWelcome(ui, "A");
+    ui.check("A connected (key stored for the next launch)", (await workbenchAccount(ui)) === `fluxgate:${A}`);
+    await typeDraft("A-1 typed online");
     return;
   }
   if (phase === "offline-2") {
-    await ui.waitFor(`!!document.querySelector('[data-testid="splash-offline-enter-link"]')`, { timeout: 40000 });
-    await ui.click('[data-testid="splash-offline-enter-link"]');
     await splashGone(ui);
-    const acct = await workbenchAccount(ui);
-    ui.check("offline entry during the restore: workbench account is pending:fluxgate.9101", acct === "pending:fluxgate.9101", acct);
-    await ui.waitFor(`!!document.querySelector('[data-testid="workbench-composer-input"]')`, { timeout: 10000 });
-    // F2: the workbench works offline (the pending account id is accepted by the client).
+    await ui.waitFor(`!!document.querySelector('[data-testid="workbench-composer-input"]')`, { timeout: 30000 });
+    const st = await status(ui);
+    ui.check("the gateway is down: still signed in", st.logged_in === true && st.reconnect === false, st);
+    ui.check("same workbench account", (await workbenchAccount(ui)) === `fluxgate:${st.account.id}`);
+    ui.check("A's draft is there", await waitComposer("A-1 typed online"), await composer());
     await ui.sleep(3000);
     const banner = await ui.js(`["无法连接到工作台服务", "无法加载会话列表"].filter((t) => document.body.innerText.includes(t))`);
-    ui.check("F2: no \"无法连接到工作台服务\" / \"无法加载会话列表\" after 离线进入", banner.length === 0, banner);
-    const listed = await ui.waitFor(`!!document.querySelector('[data-testid="workbench-sidebar-empty"], [data-session-row], [data-testid^="workbench-sidebar-session"]')`, { timeout: 8000 }).catch(() => false);
-    ui.check("F2: the session list loads for the pending account", !!listed);
-    const hint = await ui.js(`document.querySelector('[data-testid="workbench-sidebar-empty"]')?.textContent ?? ""`);
-    ui.check("F2: the empty offline list says the earlier sessions come back after sign-in is restored", hint.includes("登录恢复后会显示你之前的会话"), hint);
-    await legacyCheck("offline (pending A)");
-    await typeDraft("PENDING-A-1 typed offline");
-    const s = await stored();
-    ui.check("the offline draft is stored under pending:fluxgate.9101", s["fluxgate.workbench.newSessionDraft@pending:fluxgate.9101"] === "PENDING-A-1 typed offline", s);
-    return;
-  }
-  if (phase === "offline-3") {
-    // The welcome page after the held splash (offline entry shown); A's restore keeps failing
-    // (refresh 502) while B signs in, as in QA's run.
-    await ui.waitFor(`!!document.querySelector('[data-testid="splash-offline-enter-link"]')`, { timeout: 40000 });
-    await gw({ refresh: "502" });
-    await loginFromWelcome(ui, "B");
-    await gw({ refresh: "ok" });
-    ui.check("B signed in over A's stored session: workbench account fluxgate:9102", (await workbenchAccount(ui)) === "fluxgate:9102");
-    await ui.waitFor(`!!document.querySelector('[data-testid="workbench-composer-input"]')`, { timeout: 10000 });
-    ui.check("B's composer does not show A's offline draft", await waitComposer(""), await composer());
-    await legacyCheck("B signed in");
-    const s = await stored();
-    ui.check("A's offline draft is still kept for A (pending key)", s["fluxgate.workbench.newSessionDraft@pending:fluxgate.9101"] === "PENDING-A-1 typed offline", s);
-    await logoutFromMenu(ui);
-    ui.check("B signed out: composer empty", await waitComposer(""), await composer());
-    await loginInApp(ui, "A");
-    ui.check("A signs in: A's offline draft is back", await waitComposer("PENDING-A-1 typed offline"), await composer());
+    ui.check("the workbench works, no connection banner", banner.length === 0, banner);
+    const models = async () => (await gwRequests()).filter((r) => r.path === "/v1/models").length;
+    const n = await models();
+    await ui.sleep(8000);
+    ui.check("the gateway is not asked again and again", (await models()) === n && n <= 2, { n, later: await models() });
     return;
   }
   throw new Error(`unknown phase ${phase}`);

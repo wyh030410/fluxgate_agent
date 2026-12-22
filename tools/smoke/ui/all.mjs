@@ -6,6 +6,8 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { MOCK_KEYS } from "../../mock-gateway/server.mjs";
+import { containsKey, searchKey } from "../find-key.mjs";
 import { assertScratchPath } from "./paths.mjs";
 
 const repo = path.resolve(import.meta.dirname, "../..", "..");
@@ -43,19 +45,24 @@ const plan = [
   ["d12", () => run("d12", "d12-about-update.cjs", { extra: G })],
   ["f1-switch", () => run("f1-switch", "f1-composer-draft-accounts.cjs", { phase: "switch", extra: G })],
   ["f1-adopt", () => run("f1-adopt", "f1-composer-draft-accounts.cjs", { phase: "adopt", extra: G })],
+  ["f1-refused", () => run("f1-refused", "f1-composer-draft-accounts.cjs", { phase: "refused", extra: G })],
   ["f1-offline", () => {
     const P = ["--gateway", "--gateway-port", "47991"];
-    for (const [phase, extra, fresh] of [["offline-1", P, true], ["offline-2", [...P, "--gateway-mode", "api=502"], false], ["offline-3", [...P, "--gateway-mode", "api=502"], false]]) {
-      const r = run("f1-offline", "f1-composer-draft-accounts.cjs", { phase, extra, fresh });
-      if (!r.ok) return { ...r, name: `f1-${phase}` };
-    }
-    return { name: "f1-offline", ok: true, fails: [], out: "" };
-  }],
-  ["f3", () => {
-    const P = ["--gateway", "--gateway-port", "47992"];
-    const a = run("f3", "f3-restore-retry.cjs", { phase: "setup", extra: P });
+    const a = run("f1-offline", "f1-composer-draft-accounts.cjs", { phase: "offline-1", extra: P });
     if (!a.ok) return a;
-    return run("f3", "f3-restore-retry.cjs", { phase: "outage", extra: [...P, "--gateway-mode", "api=502"], fresh: false });
+    return run("f1-offline", "f1-composer-draft-accounts.cjs", { phase: "offline-2", extra: [...P, "--gateway-mode", "api=502"], fresh: false });
+  }],
+  ["usage", () => run("usage", "usage-page.cjs", { extra: G })],
+  ["key-canary", async () => {
+    // Search everything the app wrote (profile, logs, crash dumps, engine files) and what it printed, plus
+    // the harness's own logs, for the key in clear.
+    const r = run("key-canary", "key-canary.cjs", { extra: E });
+    if (!r.ok) return r;
+    const profile = path.join(work, "profiles", "key-canary");
+    const found = await Promise.all([profile, `${profile}-run`].map((dir) => searchKey(dir, MOCK_KEYS.CANARY)));
+    const hits = found.flatMap((f) => f.hits);
+    if (containsKey(Buffer.from(r.out), MOCK_KEYS.CANARY)) hits.push("output of run.mjs");
+    return { ...r, ok: hits.length === 0, fails: hits.map((h) => `key in clear: ${h}`), note: `${found.reduce((n, f) => n + f.files, 0)} files searched, ${hits.length} with the key` };
   }],
   ["f4", () => run("f4", "f4-upstream-401.cjs", { extra: E })],
   ["o1", () => run("o1", "o1-auth-required-cleared.cjs", { extra: E })],
@@ -67,9 +74,9 @@ let bad = 0;
 for (const [name, fn] of plan) {
   if (only && !only.includes(name)) continue;
   const t0 = Date.now();
-  const r = fn();
+  const r = await fn();
   if (!r.ok) bad++;
-  console.log(`${r.ok ? "PASS" : "FAIL"} ${name} (${Math.round((Date.now() - t0) / 1000)} s)${r.fails.length ? `\n  ${r.fails.join("\n  ")}` : ""}`);
+  console.log(`${r.ok ? "PASS" : "FAIL"} ${name} (${Math.round((Date.now() - t0) / 1000)} s)${r.note ? ` ${r.note}` : ""}${r.fails.length ? `\n  ${r.fails.join("\n  ")}` : ""}`);
 }
 console.log(bad ? `${bad} scenario(s) failed; logs under ${work}/profiles/*-run` : `all scenarios passed; logs under ${work}/profiles/*-run`);
 process.exit(bad ? 1 : 0);

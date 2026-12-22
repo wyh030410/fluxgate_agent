@@ -230,7 +230,7 @@ function threadView(thread) {
       cache_read_tokens: thread.totalCacheReadTokens,
       cache_creation_tokens: thread.totalCacheWriteTokens,
       output_tokens: thread.totalOutputTokens,
-      cost_cny: thread.totalCostCny
+      cost_usd: thread.totalCostUsd
     },
     created_at: thread.createdAt,
     updated_at: thread.updatedAt

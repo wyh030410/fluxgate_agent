@@ -1,4 +1,4 @@
-// Work that must finish after a Fluxgate account becomes current (login, handoff, restore) and before
+// Work that must finish after a Fluxgate account becomes current (login, start-up) and before
 // the UI is told the login is done. The workbench registers "adopt the signed-out conversations into
 // this account" here (workbench/credentials/login-adoption.ts), so the session the user wrote while
 // signed out is already visible under the account when the frontend reloads after login (QA r3 D6).
@@ -6,7 +6,7 @@
 import { describeError } from "../utils/error-summary";
 import { logTaskWarn } from "../utils/task-logger";
 
-export type AccountReadyStage = "login" | "handoff" | "restore";
+export type AccountReadyStage = "login" | "startup";
 export type AccountReadyHook = (stage: AccountReadyStage) => unknown;
 
 const ACCOUNT_READY_HOOK_TIMEOUT_MS = 15e3;

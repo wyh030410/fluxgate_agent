@@ -1,8 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { DATA_ROOT } from "../utils/paths";
-import { isPackagedRelease } from "../utils/provider-lock";
-import { ACTIVE_TOKEN_PURPOSES, AUTH_ENDPOINTS, AUTH_MODES, TOKEN_AUDIENCES } from "./contracts/auth";
+import { AUTH_ENDPOINTS, AUTH_MODES } from "./contracts/auth";
 import { acknowledgeDataHandling, dataHandlingNotice } from "./credentials/data-handling";
 import { MODE_ENDPOINT_LABEL, buildAuthRecovery } from "./credentials/recovery";
 import { WorkbenchError } from "./errors";
@@ -16,28 +15,6 @@ function accountDirName(accountId) {
 }
 function engineConfigDir(root2, accountId, mode) {
   return path21.join(root2, "workbench", "engine", accountDirName(accountId), mode, "claude-config");
-}
-/**
- * Error code for "no Fluxgate workbench key" by the key status reason. Only a missing or invalid
- * Fluxgate sign-in (and a channel the user disconnected / a revoked key) asks to sign in
- * (AUTH_REQUIRED); a signed-in user whose key expired, or whose new key could not be fetched
- * (offline, gateway error, rate limit, balance), gets the matching non-login code so the chat card
- * does not say "no account is signed in".
- */
-function fluxgateKeyErrorCode(reason) {
-  return (Object.hasOwn(FLUXGATE_KEY_REASON_CODES, reason) ? FLUXGATE_KEY_REASON_CODES[reason] : null) ?? (reason.startsWith("gateway_") ? "GATEWAY_FORBIDDEN" : "AUTH_REQUIRED");
-}
-function devFluxgateOverride(env2 = process.env) {
-  if (isPackagedRelease()) return null;
-  let baseUrl = env2.FLUXGATE_WORKBENCH_DEV_GATEWAY?.trim();
-  if (!baseUrl) return null;
-  try {
-    let u2 = new URL(baseUrl);
-    if (!["127.0.0.1", "localhost", "[::1]"].includes(u2.hostname)) return null;
-  } catch {
-    return null;
-  }
-  return { baseUrl, token: env2.FLUXGATE_WORKBENCH_DEV_TOKEN?.trim() || "fluxgate-workbench-dev-token" };
 }
 function isManagedKeyStore(store2) {
   let s = store2;
@@ -80,25 +57,14 @@ function countFiles(dir) {
 function isAuthMode(value) {
   return typeof value == "string" && AUTH_MODES.includes(value);
 }
-function acceptTokenFor(entry2, token, now5 = Date.now()) {
-  return ACTIVE_TOKEN_PURPOSES.includes(entry2) ? token.purpose !== entry2 ? { ok: !1, reason: "wrong_purpose" } : token.audience !== TOKEN_AUDIENCES[entry2] ? { ok: !1, reason: "wrong_audience" } : token.revoked ? { ok: !1, reason: "revoked" } : token.expiresAt && Date.parse(token.expiresAt) <= now5 ? { ok: !1, reason: "expired" } : { ok: !0 } : { ok: !1, reason: "entry_not_active" };
-}
-let PendingFluxgateTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, DefaultAuthResolver, WorkbenchAuthManager, FLUXGATE_KEY_REASON_CODES, AUTH_RECOVERY_CODES;
+let EmptyAnthropicKeyStore, FileOfficialLoginProbe, DefaultAuthResolver, WorkbenchAuthManager, AUTH_RECOVERY_CODES;
 
 
 
 
 
 
-    PendingFluxgateTokenSource = class {
-      async getToken() {
-        let dev = devFluxgateOverride();
-        return dev ? { token: dev.token, expiresAt: null } : null;
-      }
-      async status() {
-        return devFluxgateOverride() ? { ready: !0, reason: null, identity: "dev-gateway", expiresAt: null } : { ready: !1, reason: "workbench_key_missing", identity: null, expiresAt: null };
-      }
-    }, EmptyAnthropicKeyStore = class {
+    EmptyAnthropicKeyStore = class {
       async get() {
         return null;
       }
@@ -112,10 +78,8 @@ let PendingFluxgateTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, 
       fluxgate;
       anthropicKey;
       official;
-      defaultSmallModel;
-      fluxgateEndpoint;
       constructor(opts = {}) {
-        this.dataRoot = opts.dataRoot ?? DATA_ROOT, this.fluxgate = opts.fluxgate ?? new PendingFluxgateTokenSource(), this.anthropicKey = opts.anthropicKey ?? new EmptyAnthropicKeyStore(), this.official = opts.official ?? new FileOfficialLoginProbe(), this.defaultSmallModel = opts.defaultNonClaudeSmallModel ?? null, this.fluxgateEndpoint = opts.fluxgateEndpoint ?? (() => devFluxgateOverride()?.baseUrl ?? AUTH_ENDPOINTS.fluxgate);
+        this.dataRoot = opts.dataRoot ?? DATA_ROOT, this.fluxgate = opts.fluxgate, this.anthropicKey = opts.anthropicKey ?? new EmptyAnthropicKeyStore(), this.official = opts.official ?? new FileOfficialLoginProbe();
       }
       configDirFor(accountId, mode) {
         return engineConfigDir(this.dataRoot, accountId, mode);
@@ -140,16 +104,14 @@ let PendingFluxgateTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, 
         if (fs18.mkdirSync(configDir, { recursive: !0 }), mode === "fluxgate") {
           let token = await this.fluxgate.getToken();
           if (!token) {
-            let st2 = await this.fluxgate.status().catch(() => null), hint = st2?.reason ?? "workbench_key_missing";
-            throw new WorkbenchError(fluxgateKeyErrorCode(hint), "fluxgate workbench key unavailable", { hint });
+            throw new WorkbenchError("AUTH_REQUIRED", "fluxgate account not connected", { hint: (await this.fluxgate.status()).reason });
           }
-          let nonClaude = !!opts.model && !/^claude/i.test(opts.model ?? "");
           return {
             mode,
             configDir,
-            baseUrl: this.fluxgateEndpoint(),
+            baseUrl: AUTH_ENDPOINTS.fluxgate,
             credential: { kind: "bearer", token: token.token },
-            smallModel: nonClaude ? token.smallModelForNonClaude ?? this.defaultSmallModel : null
+            smallModel: null
           };
         }
         if (mode === "anthropic_key") {
@@ -163,7 +125,6 @@ let PendingFluxgateTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, 
       }
     };
     WorkbenchAuthManager = class extends DefaultAuthResolver {
-      fluxgateKeys;
       officialLogin;
       credentials;
       network;
@@ -172,12 +133,11 @@ let PendingFluxgateTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, 
       constructor(opts = {}) {
         super({
           ...opts,
-          fluxgate: opts.fluxgate ?? opts.fluxgateKeys ?? void 0,
           official: opts.official ?? opts.officialLogin ?? void 0
-        }), this.fluxgateKeys = opts.fluxgateKeys ?? null, this.officialLogin = opts.officialLogin ?? null, this.credentials = opts.credentials ?? null, this.network = opts.network ?? null, this.unsubscribe = this.fluxgateKeys?.onEvent((event) => {
-          let reason = { revoked: "revoked", expired: "expired", signed_out: "signed_out", account_changed: "account_changed" }[event.type];
-          !reason || event.userId === null || this.emitClosed({ accountId: `fluxgate:${event.userId}`, mode: "fluxgate", reason });
-        }) ?? null;
+        }), this.officialLogin = opts.officialLogin ?? null, this.credentials = opts.credentials ?? null, this.network = opts.network ?? null, this.unsubscribe = this.fluxgate.onEvent((event) => {
+          // A refused key does not stop engines: they hold no key, and the running turn reports the failure.
+          event.type === "signed_out" && this.emitClosed({ accountId: `fluxgate:${event.owner}`, mode: "fluxgate", reason: "signed_out" });
+        });
       }
       /** Listener that stops engines of a closed channel (wired to the session service by INTEG). */
       onChannelClosed(listener) {
@@ -209,17 +169,17 @@ let PendingFluxgateTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, 
       /**
        * Sign out of one channel only (UI-SPEC §2.19). Engines still holding this channel's
        * credential are stopped first, so the old channel sends no further request:
-       *   fluxgate: revoke the workbench key (the desktop Fluxgate sign-in stays; that is the app menu);
+       *   fluxgate: pause it for the workbench (the app stays connected; that is the app menu);
        *   anthropic_key: delete the sealed key;
        *   official: `claude auth logout` in this account's official config dir.
        */
       async logout(accountId, mode) {
         let result2 = { ok: !0, hint: null };
-        return mode === "fluxgate" ? this.fluxgateKeys && await this.fluxgateKeys.signOut() : mode === "anthropic_key" ? isManagedKeyStore(this.anthropicKey) && this.anthropicKey.clear() : result2 = this.officialLogin ? await this.officialLogin.logout(this.configDirFor(accountId, "official")) : { ok: !1, hint: "official_unavailable" }, await this.emitClosed({ accountId: mode === "anthropic_key" ? null : accountId, mode, reason: "logout" }), result2;
+        return mode === "fluxgate" ? await this.fluxgate.signOut() : mode === "anthropic_key" ? isManagedKeyStore(this.anthropicKey) && this.anthropicKey.clear() : result2 = this.officialLogin ? await this.officialLogin.logout(this.configDirFor(accountId, "official")) : { ok: !1, hint: "official_unavailable" }, await this.emitClosed({ accountId: mode === "anthropic_key" ? null : accountId, mode, reason: "logout" }), result2;
       }
-      /** Explicit reconnect of the Fluxgate channel (new workbench key after revoke / disconnect). */
+      /** Resume the Fluxgate mode after a workbench sign-out. */
       async connectTrans() {
-        return this.fluxgateKeys ? this.fluxgateKeys.connect() : this.fluxgate.status();
+        return this.fluxgate.connect();
       }
       async saveAnthropicKey(raw2, opts = {}) {
         if (!isManagedKeyStore(this.anthropicKey)) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "key store not available", { hint: "secret_store_unavailable" });
@@ -249,10 +209,10 @@ let PendingFluxgateTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, 
       }
       /**
        * Data for the authentication-failure card (ERR-02). On the Fluxgate channel an AUTH_INVALID also
-       * asks the gateway whether the key was revoked, so the card offers the right action.
+       * asks the gateway whether the key still works, so the card offers the right action.
        */
       async recovery(accountId, input2) {
-        input2.mode === "fluxgate" && input2.code === "AUTH_INVALID" && this.fluxgateKeys && await this.fluxgateKeys.checkRevocation().catch(() => !1);
+        input2.mode === "fluxgate" && input2.code === "AUTH_INVALID" && await this.fluxgate.checkKey();
         let status2 = (await this.status(accountId)).find((s) => s.mode === input2.mode);
         return buildAuthRecovery(input2, status2);
       }
@@ -265,15 +225,8 @@ let PendingFluxgateTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, 
         for (let mode of modes) await this.emitClosed({ accountId, mode, reason });
       }
       dispose() {
-        this.unsubscribe?.(), this.fluxgateKeys?.dispose?.(), this.officialLogin?.dispose?.(), this.listeners.clear();
+        this.unsubscribe(), this.fluxgate.dispose(), this.officialLogin?.dispose?.(), this.listeners.clear();
       }
-    }, FLUXGATE_KEY_REASON_CODES = {
-      network_error: "NETWORK_ERROR",
-      workbench_key_expired_offline: "NETWORK_ERROR",
-      workbench_key_expired: "UPSTREAM_ERROR",
-      workbench_key_unavailable: "UPSTREAM_ERROR",
-      rate_limited: "RATE_LIMITED",
-      insufficient_balance: "INSUFFICIENT_BALANCE"
     }, AUTH_RECOVERY_CODES = [
       "AUTH_REQUIRED",
       "AUTH_INVALID",
@@ -283,4 +236,4 @@ let PendingFluxgateTokenSource, EmptyAnthropicKeyStore, FileOfficialLoginProbe, 
       "FORBIDDEN"
     ];
 
-export { AUTH_RECOVERY_CODES, DefaultAuthResolver, FLUXGATE_KEY_REASON_CODES, EmptyAnthropicKeyStore, FileOfficialLoginProbe, PendingFluxgateTokenSource, WorkbenchAuthManager, acceptTokenFor, accountDirName, copyEngineTranscript, countFiles, devFluxgateOverride, engineConfigDir, fluxgateKeyErrorCode, isAuthMode, isManagedKeyStore, relocateEngineTranscript };
+export { AUTH_RECOVERY_CODES, DefaultAuthResolver, EmptyAnthropicKeyStore, FileOfficialLoginProbe, WorkbenchAuthManager, accountDirName, copyEngineTranscript, countFiles, engineConfigDir, isAuthMode, isManagedKeyStore, relocateEngineTranscript };

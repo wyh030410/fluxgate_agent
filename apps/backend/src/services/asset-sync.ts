@@ -68,7 +68,7 @@ function getAllowedOrigins() {
 }
 function makeHeaders(extraEtag) {
   // Claude-only build: asset libraries were fetched with the removed "studio" (media) platform
-  // key. The studio_claude key must not be sent here, so there is no key; runSync() is a no-op.
+  // key. The personal key must not be sent here, so there is no key; runSync() is a no-op.
   let key = null;
   if (!key) throw new Error("\u672A\u83B7\u53D6\u5230\u5E73\u53F0 key");
   let h = {

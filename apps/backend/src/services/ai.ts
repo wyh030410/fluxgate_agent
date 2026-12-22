@@ -2,10 +2,11 @@
 // @ts-nocheck
 import { db } from "../db/index";
 import { schema_exports } from "../db/schema";
-import { isLoggedIn, isPlatformTextEnabled } from "../integration/fluxgate";
+import { isLoggedIn } from "../integration/fluxgate";
+import { withPlatformKey } from "../integration/platform-models";
 import { StudioServiceError } from "../integration/gateway-errors";
 import { joinProviderUrl } from "./adapters/url";
-import { isPlatformConfigSettings, isProviderLocked, parsePlatformClientKind } from "../utils/provider-lock";
+import { isPlatformConfigSettings, isProviderLocked } from "../utils/provider-lock";
 import { now } from "../utils/response";
 import { logTaskProgress, logTaskWarn } from "../utils/task-logger";
 import { eq } from "drizzle-orm";
@@ -65,7 +66,7 @@ function isOfficialProvider(serviceType, provider2) {
 }
 function isAllowedConfigRow(serviceType, row) {
   let p = (row.provider || "").toLowerCase();
-  return isProviderLocked() ? isPlatformConfigSettings(row.settings) ? lockedPlatformProviders[serviceType].includes(p) && parsePlatformClientKind(row.settings, serviceType, p) !== null : !1 : isOfficialProvider(serviceType, p);
+  return isProviderLocked() ? isPlatformConfigSettings(row.settings) ? lockedPlatformProviders[serviceType].includes(p) : !1 : isOfficialProvider(serviceType, p);
 }
 function getTextProviderBaseUrl(config2) {
   let provider2 = config2.provider.toLowerCase();
@@ -78,12 +79,6 @@ async function getActiveConfig(serviceType) {
         status: 401,
         reason: "AUTH_REQUIRED",
         message: "\u8BF7\u5148\u767B\u5F55 Fluxgate Agent \u8D26\u53F7\u540E\u518D\u4F7F\u7528\u5BF9\u8BDD\u3001\u56FE\u7247\u4E0E\u89C6\u9891\u751F\u6210\u529F\u80FD\u3002"
-      });
-    if (serviceType === "text" && !isPlatformTextEnabled())
-      throw new StudioServiceError({
-        status: 503,
-        reason: "STUDIO_SERVICE_DISABLED",
-        message: "\u5E73\u53F0\u6587\u672C\u6A21\u578B\u6682\u672A\u5F00\u653E\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002"
       });
   }
   let defaultSetting = getDefaultModelSetting(serviceType);
@@ -102,7 +97,7 @@ async function getActiveConfig(serviceType) {
           id: row.id,
           provider: row.provider || "",
           baseUrl: row.baseUrl,
-          apiKey: row.apiKey,
+          apiKey: withPlatformKey(row).apiKey,
           model: defaultSetting.model,
           models: models2,
           temperature: parseConfigTemperature(row.settings),
@@ -125,7 +120,7 @@ async function getActiveConfig(serviceType) {
     id: active.id,
     provider: active.provider || "",
     baseUrl: active.baseUrl,
-    apiKey: active.apiKey,
+    apiKey: withPlatformKey(active).apiKey,
     model: models[0] || "",
     models,
     temperature: parseConfigTemperature(active.settings),
@@ -137,7 +132,7 @@ async function getTextConfig() {
   if (!config2)
     throw isProviderLocked() ? new StudioServiceError({
       status: 503,
-      reason: "STUDIO_SERVICE_DISABLED",
+      reason: "MODEL_UNAVAILABLE",
       message: "\u5F53\u524D\u6682\u65E0\u53EF\u7528\u7684\u5E73\u53F0\u6587\u672C\u6A21\u578B\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002"
     }) : new Error("\u672A\u914D\u7F6E\u6587\u672C\u6A21\u578B\uFF0C\u8BF7\u5148\u5230\u300C\u8BBE\u7F6E\u300D\u9875\u6DFB\u52A0\u5E76\u542F\u7528 AI \u670D\u52A1");
   return config2;
@@ -171,7 +166,7 @@ async function getConfigById(id, serviceType) {
     id: row.id,
     provider: row.provider || "",
     baseUrl: row.baseUrl,
-    apiKey: row.apiKey,
+    apiKey: withPlatformKey(row).apiKey,
     model: models[0] || "",
     models,
     temperature: parseConfigTemperature(row.settings),
@@ -193,7 +188,7 @@ let DEFAULT_MODEL_KEY_PREFIX, officialProviders, lockedPlatformProviders, lastLo
       image: ["openai", "gemini", "volcengine", "muse", "fluxgate"],
       video: ["volcengine", "minimax", "aliyun", "muse", "fluxgate"]
     }, lockedPlatformProviders = {
-      // Claude-only: platform rows exist only for Anthropic text (client_kind studio_claude).
+      // Claude-only: platform rows exist only for Anthropic text (integration/platform-models.ts).
       text: ["anthropic"],
       image: [],
       video: []

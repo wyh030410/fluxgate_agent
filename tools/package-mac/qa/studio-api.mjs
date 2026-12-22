@@ -1,5 +1,5 @@
 // Small client for the local backend API (the same routes the SPA calls), used by the macOS QA run to
-// sign in against the mock gateway and to chat. The X-Studio-Token is never printed.
+// connect to the mock gateway and to chat. The X-Studio-Token is never printed.
 export function studioApi(base, token) {
   const headers = (extra = {}) => ({ "X-Studio-Token": token, Origin: base, ...extra });
   async function call(method, p, body) {
@@ -25,24 +25,10 @@ export function studioApi(base, token) {
       }
       throw new Error(`backend ${base} not healthy after ${ms} ms`);
     },
-    // Same steps as the login window: start -> open authorize URL (the mock gateway redirects to the
-    // backend's loopback callback) -> poll until done.
-    async login({ expectGateway } = {}) {
-      const { authorize_url: authorizeUrl, state } = await call("POST", "/integration/login/start", {});
-      const u = new URL(authorizeUrl);
-      if (expectGateway && u.origin !== new URL(expectGateway).origin) throw new Error(`authorize URL points at ${u.origin}, expected the mock gateway ${expectGateway}`);
-      const r = await fetch(authorizeUrl, { redirect: "manual" });
-      const cb = r.headers.get("location");
-      if (r.status !== 302 || !cb) throw new Error(`authorize did not redirect (${r.status})`);
-      const done = await fetch(cb);
-      await done.text();
-      for (let i = 0; i < 60; i++) {
-        const p = await call("GET", `/integration/login/poll?state=${encodeURIComponent(state)}`);
-        if (p.status === "done") return { authorizeOrigin: u.origin, callbackStatus: done.status };
-        if (p.status !== "pending") throw new Error(`login ${p.status}: ${p.error ?? ""}`);
-        await new Promise((res) => setTimeout(res, 500));
-      }
-      throw new Error("login did not finish");
+    /** Connect with a personal key, as the key dialog does. */
+    async connect(key) {
+      const r = await call("POST", "/integration/connect", { key });
+      if (!r.ok) throw new Error(`connect: ${r.code}`);
     },
     // Quick chat: create a session, send one message, read the SSE stream to the end.
     async quickChat(title, text) {

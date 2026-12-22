@@ -3,7 +3,7 @@
 import { anthropicBaseUrl } from "../agents/index";
 import { db } from "../db/index";
 import { schema_exports } from "../db/schema";
-import { isLoggedIn, isPlatformTextEnabled, refreshCatalogAndSync } from "../integration/fluxgate";
+import { isLoggedIn, refreshModels } from "../integration/fluxgate";
 import { getDefaultModelSetting, getTextProviderBaseUrl, isAllowedConfigRow, setDefaultModelSetting } from "../services/ai";
 import { ENABLED_MODULES } from "../services/media-retired";
 import { ALL_MODULES, CONTENT_LANGUAGES, getContentLanguage, getModuleVisibility, getServerModuleDefaultsForRoute, getToursSeen, setContentLanguage, setModuleVisibility, setToursSeen } from "../services/app-settings";
@@ -64,11 +64,11 @@ function parseConfigMeta(settingsRaw) {
   }
 }
 app15.get("/default-models", async (c10) => {
-  c10.req.query("refresh_catalog") === "1" && isLoggedIn() && await refreshCatalogAndSync();
+  c10.req.query("refresh_catalog") === "1" && await refreshModels();
   let locked = isProviderLocked(), configs = locked && !isLoggedIn() ? [] : (await db.select().from(schema_exports.aiServiceConfigs).where(eq(schema_exports.aiServiceConfigs.isActive, !0))).sort((a, b) => (b.priority || 0) - (a.priority || 0)), options4 = { text: [], image: [], video: [] };
   for (let cfg of configs) {
     let st2 = cfg.serviceType;
-    if (!SERVICE_TYPES.includes(st2) || !isAllowedConfigRow(st2, cfg) || locked && st2 === "text" && !isPlatformTextEnabled()) continue;
+    if (!SERVICE_TYPES.includes(st2) || !isAllowedConfigRow(st2, cfg)) continue;
     let models = cfg.model ? (() => {
       try {
         return JSON.parse(cfg.model);

@@ -1,5 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { withPlatformKey } from "../integration/platform-models";
 import { db, getInsertId } from "../db/index";
 import { schema_exports } from "../db/schema";
 import { joinProviderUrl } from "../services/adapters/url";
@@ -168,7 +169,7 @@ app8.post("/test", async (c10) => {
   if (!apiKey && Number.isSafeInteger(storedId) && storedId > 0) {
     let [stored] = await db.select().from(schema_exports.aiServiceConfigs).where(eq(schema_exports.aiServiceConfigs.id, storedId));
     if (!stored) return notFound(c10, "\u914D\u7F6E\u4E0D\u5B58\u5728");
-    apiKey = stored.apiKey || void 0;
+    apiKey = withPlatformKey(stored).apiKey || void 0;
   }
   let probe = buildProbe(body6.service_type, body6.provider, body6.base_url, model, apiKey), probeUrl = redactUrl(probe.url);
   logTaskProgress("AIConfig", "probe-start", {

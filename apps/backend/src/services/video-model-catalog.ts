@@ -4,7 +4,7 @@ import { db } from "../db/index";
 import { schema_exports } from "../db/schema";
 import { isLoggedIn } from "../integration/fluxgate";
 import { largestRemainder } from "./episode-plan";
-import { isPlatformConfigSettings, isProviderLocked, parsePlatformClientKind } from "../utils/provider-lock";
+import { isPlatformConfigSettings, isProviderLocked } from "../utils/provider-lock";
 import { now } from "../utils/response";
 import { and, eq } from "drizzle-orm";
 
@@ -143,7 +143,7 @@ function fromCapability(c10, lang) {
 function listVideoModelCandidates(lang = "zh") {
   let locked = isProviderLocked();
   if (locked && !isLoggedIn()) return [];
-  let configs = db.select().from(schema_exports.aiServiceConfigs).where(eq(schema_exports.aiServiceConfigs.serviceType, "video")).all().filter((c10) => c10.isActive !== !1 && (!locked || isPlatformConfigSettings(c10.settings) && norm(c10.provider) === "fluxgate" && parsePlatformClientKind(c10.settings, "video", c10.provider) !== null)).sort((a, b) => (b.priority || 0) - (a.priority || 0) || a.id - b.id), out2 = [], seen = /* @__PURE__ */ new Set();
+  let configs = db.select().from(schema_exports.aiServiceConfigs).where(eq(schema_exports.aiServiceConfigs.serviceType, "video")).all().filter((c10) => c10.isActive !== !1 && (!locked || isPlatformConfigSettings(c10.settings) && norm(c10.provider) === "fluxgate")).sort((a, b) => (b.priority || 0) - (a.priority || 0) || a.id - b.id), out2 = [], seen = /* @__PURE__ */ new Set();
   for (let cfg of configs) {
     let priceMeta = null;
     try {

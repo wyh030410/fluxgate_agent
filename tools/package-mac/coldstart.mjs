@@ -1,6 +1,6 @@
 // Cold-start timing for a packaged FluxgateAgent.app (release checklist: docs/RELEASE-MACOS.md).
 //
-// Usage (macOS), with a loopback mock gateway running (e.g. node tools/package-mac/qa/gateway.mjs --port 47811 --log gw.jsonl):
+// Usage (macOS), with a loopback mock gateway running (e.g. node tools/mock-gateway/server.mjs --port 47811 --log gw.jsonl):
 //   FLUXGATE_SITE_ORIGIN=http://127.0.0.1:47811 node tools/package-mac/coldstart.mjs --app <path/FluxgateAgent.app> --label x64 \
 //        [--runs 3] [--port 47790] [--out release/mac/coldstart] [--resign after-first|all|none]
 //        [--reset-keychain-item]

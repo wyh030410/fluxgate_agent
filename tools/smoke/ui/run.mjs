@@ -5,7 +5,7 @@
 //
 // Usage: node tools/smoke/ui/run.mjs --scenario <file.cjs> --user-data <dir> --electron-sqlite <node>
 //        [--open-external fail] [--timeout 180] [--work <dir for logs, default: next to user data>]
-//        [--gateway]  start tools/smoke/ui/gateway.mjs on loopback and use it as FLUXGATE_SITE_ORIGIN;
+//        [--gateway]  start tools/mock-gateway/server.mjs on loopback and use it as FLUXGATE_SITE_ORIGIN;
 //                     scenarios reach its control endpoints through FLUXGATE_UI_GATEWAY
 // FLUXGATE_SITE_ORIGIN must be a loopback address (tools/smoke/site-guard.mjs); unset means an
 // unreachable loopback port. The user-data directory is kept (reuse it to run against a prepared
@@ -15,7 +15,7 @@ import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { loopbackSiteOrigin } from "../site-guard.mjs";
-import { startUiGateway } from "./gateway.mjs";
+import { startMockGateway } from "../../mock-gateway/server.mjs";
 import { assertScratchPath } from "./paths.mjs";
 
 const repo = path.resolve(import.meta.dirname, "../../..");
@@ -32,7 +32,7 @@ const timeoutSec = Number(opt("--timeout", "180"));
 const sqlite = opt("--electron-sqlite");
 // --gateway-port keeps the same site origin across launches of one profile; --gateway-mode "k=v&k=v"
 // sets the mock's starting mode (e.g. api=502 for a gateway outage at start-up).
-const gateway = args.includes("--gateway") ? await startUiGateway({ port: Number(opt("--gateway-port", "0")), initialMode: Object.fromEntries(new URLSearchParams(opt("--gateway-mode", ""))) }) : null;
+const gateway = args.includes("--gateway") ? await startMockGateway({ port: Number(opt("--gateway-port", "0")), mode: Object.fromEntries(new URLSearchParams(opt("--gateway-mode", ""))) }) : null;
 const site = loopbackSiteOrigin(gateway ? { FLUXGATE_SITE_ORIGIN: gateway.origin } : process.env);
 fs.mkdirSync(userData, { recursive: true });
 fs.mkdirSync(work, { recursive: true });
@@ -94,6 +94,8 @@ const code = await Promise.race([
 ]);
 if (code === "timeout") { try { execFileSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" }); } catch {} }
 await new Promise((r) => setTimeout(r, 1500));
+// A killed app holds its profile's lock file a little longer; the next launch on this profile needs it free.
+for (let i = 0; i < 40 && fs.existsSync(path.join(userData, "lockfile")); i++) await new Promise((r) => setTimeout(r, 500));
 if (repoBinaryBefore !== (fs.existsSync(repoBinary) ? fs.statSync(repoBinary).size + ":" + fs.statSync(repoBinary).mtimeMs : null)) console.log("WARNING: the repository's better-sqlite3 binary changed during the run");
 if (gateway) {
   fs.writeFileSync(path.join(work, `gateway-${stamp}.json`), JSON.stringify(gateway.requests, null, 1));

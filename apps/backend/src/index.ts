@@ -1,7 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { db } from "./db/index";
-import { tryRestoreSession } from "./integration/fluxgate";
+import { resumeAccount } from "./integration/fluxgate";
 import { errorHandler2, handleAppError, requestLogger } from "./middleware/logger";
 import { installSecurity, securityOptionsFromEnv } from "./middleware/security";
 import { activity_default } from "./routes/activity";
@@ -153,7 +153,7 @@ await runStartupStep("recoverInterruptedTurns", recoverInterruptedTurns);
 await runStartupStep("resumeQuickMessages", resumeQuickMessages);
 await runStartupStep("recoverWorkflowRuns", recoverWorkflowRuns);
 await runStartupStep("recoverInterruptedTextJobs", recoverInterruptedTextJobs);
-await runStartupStep("tryRestoreSession", tryRestoreSession);
+await runStartupStep("resumeAccount", resumeAccount);
 await runStartupStep("startAssetSyncScheduler", startAssetSyncScheduler);
 await runStartupStep("startCacheLruFlusher", startCacheLruFlusher);
 await runStartupStep("initImportService", initImportService);
