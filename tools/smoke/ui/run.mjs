@@ -11,6 +11,7 @@
 //                     win-unpacked or of the extracted installer that packaged/prepare.mjs has prepared. Refused
 //                     before any process exists unless the hidden entry is the only app the exe can find, the
 //                     package is a qa build and no Fluxgate is running. Its own files are used as they are.
+//        [--approved "owner=<date> coco=<message id>"]  required with --packaged (packaged/approval.mjs)
 // FLUXGATE_SITE_ORIGIN must be a loopback address (tools/smoke/site-guard.mjs); unset means an
 // unreachable loopback port. The user-data directory is kept (reuse it to run against a prepared
 // synthetic profile). Exit code 0 only if every scenario check passed and no non-loopback target
@@ -22,6 +23,7 @@ import { loopbackSiteOrigin } from "../site-guard.mjs";
 import { startMockGateway } from "../../mock-gateway/server.mjs";
 import { assertScratchPath } from "./paths.mjs";
 import { assertSiteCanBeSet, kindOfRepoBuild } from "../../build-kind.mjs";
+import { approvalProblem } from "./packaged/approval.mjs";
 import { EXE, guardLinks, inspect, payloadOf, runningApps, writeEntry } from "./packaged/prepare.mjs";
 
 const repo = path.resolve(import.meta.dirname, "../../..");
@@ -35,6 +37,11 @@ try {
   work = assertScratchPath(opt("--work", `${userData}-run`), "--work");
   packaged = opt("--packaged") ? assertScratchPath(opt("--packaged"), "--packaged") : null;
 } catch (e) { console.error(e.message); process.exit(2); }
+if (packaged) {
+  // First of all, before a file is written. What can be started is checked again right before the start.
+  const problems = [approvalProblem(opt("--approved")), ...inspect(packaged).problems].filter(Boolean);
+  if (problems.length) { console.error(`refusing to start: ${problems.join("; ")}`); process.exit(2); }
+}
 const timeoutSec = Number(opt("--timeout", "180"));
 const sqlite = packaged ? null : opt("--electron-sqlite");
 // --gateway-port keeps the same site origin across launches of one profile; --gateway-mode "k=v&k=v"
@@ -119,6 +126,7 @@ if (packaged) {
   process.on("exit", () => { if (child && child.exitCode === null) killTree(); linksChanged(); });
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => process.exit(130));
   const { problems, evidence } = inspect(packaged); // last step before the process is created
+  console.log(`approved: ${opt("--approved")}`);
   console.log(`package: ${JSON.stringify(evidence)}`);
   if (problems.length) refuse(problems.join("; "));
 }

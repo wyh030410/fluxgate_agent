@@ -17,8 +17,12 @@ and took over the `fluxgate://` links. Use a **qa** build (docs/RELEASE.md) and 
 ```sh
 node tools/smoke/ui/packaged/prepare.mjs <copy>            # moves resources/ to payload/, leaves only the hidden entry
 node tools/smoke/ui/packaged/prepare.mjs --check <copy>    # evidence, without starting anything
-node tools/smoke/ui/run.mjs --packaged <copy> --user-data <new dir> --scenario <file.cjs> --gateway
+node tools/smoke/ui/run.mjs --packaged <copy> --user-data <new dir> --scenario <file.cjs> --gateway \
+  --approved "owner=<YYYY-MM-DD> coco=<msg_…>"
 ```
+
+`--approved` is required: the day the owner agreed and the id of the message in which coco passed that on
+(`packaged/approval.mjs`). Only coco sends that message. Do not make the text up or use another message's id.
 
 `run.mjs` refuses before any process exists unless all of this holds: `resources/` contains nothing but the hidden
 entry, the exe looks for its app where we think it does (read from the exe), the package is a qa build, no Fluxgate is
