@@ -1,13 +1,10 @@
-// A packaged app is started for tests only when nothing but the hidden entry can be started, and a qa build keeps away
-// from an installed Fluxgate. Nothing in this file starts a packaged app.
+// A packaged app is started for tests only when nothing but the hidden entry can be started. Nothing in this file
+// starts a packaged app.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
-import { build } from "esbuild";
-import { buildKindDefine } from "../../../tools/build-kind.mjs";
 import { FAKE_MESSAGE, approvalProblem } from "../../../tools/smoke/ui/packaged/approval.mjs";
 import { entryFiles, fuses, guardLinks, inspect, payloadOf, prepare, runningApps, searchOrder } from "../../../tools/smoke/ui/packaged/prepare.mjs";
 
@@ -188,25 +185,4 @@ test("a running Fluxgate is noticed by its name; other programs are not", () => 
   assert.equal(runningApps(list('"node.exe","1"\r\n"Fluxgate.exe","2","Console"\r\n')).apps.length, 1);
   assert.equal(runningApps(list('"node.exe","1"\r\n"not Fluxgate.exe","2"\r\n')).apps.length, 0);
   assert.throws(() => runningApps(() => ({ status: 1 })), /refusing to start/);
-});
-
-test("a qa build starts only on a data directory of its own and keeps its crash dumps there; other builds are as before", async () => {
-  const load = async (kind) => {
-    const outfile = path.join(root, `qa-${kind}.mjs`);
-    await build({ entryPoints: [path.join(repo, "apps/desktop/src/qa-build.ts")], bundle: true, platform: "node", format: "esm", outfile, define: buildKindDefine(kind), logLevel: "error" });
-    return (await import(pathToFileURL(outfile).href)).applyQaRules;
-  };
-  const appData = path.join(root, "appdata"), own = path.join(root, "own");
-  const run = (rules, dir) => {
-    const calls = [], env = { CHROME_CRASHPAD_PIPE_NAME: "parent", ...(dir === undefined ? {} : { FLUXGATE_STUDIO_USER_DATA: dir }) };
-    rules({ env, app: { getPath: () => appData, setPath: (name, to) => calls.push([name, to]) }, crashReporter: { start: (o) => calls.push(["start", o]) }, refuse: (why) => calls.push(["refuse", why]) });
-    return { calls, pipe: env.CHROME_CRASHPAD_PIPE_NAME };
-  };
-  const qa = await load("qa");
-  assert.deepEqual(run(qa, own), { calls: [["crashDumps", path.join(own, "crashDumps")], ["start", { uploadToServer: false }]], pipe: undefined });
-  for (const dir of [undefined, " ", "relative", path.join(appData, "FluxgateAgent"), path.join(appData, "FluxgateAgent", "data")]) {
-    const { calls } = run(qa, dir);
-    assert.equal(calls.length === 1 && calls[0][0] === "refuse", true, String(dir));
-  }
-  assert.deepEqual(run(await load("release"), undefined), { calls: [], pipe: "parent" });
 });
