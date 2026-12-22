@@ -512,16 +512,8 @@ function mergeHeaders(initHeaders, extra) {
   for (let [k2, v10] of Object.entries(extra)) out2[k2] = v10;
   return out2;
 }
-function replaceAuthKeyInHeaders(headers, provider2, newKey) {
-  let next = { ...headers };
-  for (let k2 of Object.keys(next)) {
-    let low = k2.toLowerCase();
-    (low === "authorization" || low === "x-api-key") && delete next[k2];
-  }
-  return provider2 === "anthropic" ? next["x-api-key"] = newKey : next.Authorization = `Bearer ${newKey}`, next;
-}
 function buildTextFetch(providerName, baseURL, temperature, baseFetch, options4) {
-  let provider2 = providerName.toLowerCase(), network = baseFetch || ((input2, init) => globalThis.fetch(input2, init)), isPlatform = !!(options4?.isPlatform || options4?.meta?.platform);
+  let provider2 = providerName.toLowerCase(), network = (input2, init) => (baseFetch || globalThis.fetch)(input2, { ...init, redirect: "error" }), isPlatform = !!(options4?.isPlatform || options4?.meta?.platform);
   return async (input2, init) => {
     let activityHook = upstreamActivityStorage.getStore(), sessionId2 = isPlatform ? platformSessionId(options4?.sessionScope || ONE_OFF_SESSION_SCOPE) : "", mergedHeaders = isPlatform ? mergeHeaders(init?.headers, getStudioClientHeaders()) : void 0, baseInit = mergedHeaders ? { ...init, headers: mergedHeaders } : init;
     if (!baseInit?.body || typeof baseInit.body != "string") {
@@ -693,4 +685,4 @@ var agentRegistry = Object.fromEntries(
   ])
 );
 
-export { AGENT_TOOLS, AI_PLAN_DIRECTIVE, ANTHROPIC_CACHE_CONTROL, DEFAULT_FRAGMENTS, DEFAULT_PROMPTS, DRAMA_LEVEL_AGENTS, DURATION_RULES_FRAGMENT, IMPORT_FRAGMENT, agentRegistry, anthropicBaseUrl, applyAnthropicCacheControl, buildAgentInstructions, buildInstructions, buildModel, buildTextFetch, byToolId, createTextModel, getDefaultMaxTokens, getModel, lastLoggedTextEndpointKey, loadFragment, mergeHeaders, replaceAuthKeyInHeaders, validAgentTypes, wrapTextResponseForReasoning };
+export { AGENT_TOOLS, AI_PLAN_DIRECTIVE, ANTHROPIC_CACHE_CONTROL, DEFAULT_FRAGMENTS, DEFAULT_PROMPTS, DRAMA_LEVEL_AGENTS, DURATION_RULES_FRAGMENT, IMPORT_FRAGMENT, agentRegistry, anthropicBaseUrl, applyAnthropicCacheControl, buildAgentInstructions, buildInstructions, buildModel, buildTextFetch, byToolId, createTextModel, getDefaultMaxTokens, getModel, lastLoggedTextEndpointKey, loadFragment, mergeHeaders, validAgentTypes, wrapTextResponseForReasoning };

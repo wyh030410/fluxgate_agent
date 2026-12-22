@@ -96,7 +96,7 @@ async function getActiveConfig(serviceType) {
         })), {
           id: row.id,
           provider: row.provider || "",
-          baseUrl: row.baseUrl,
+          baseUrl: withPlatformKey(row).baseUrl,
           apiKey: withPlatformKey(row).apiKey,
           model: defaultSetting.model,
           models: models2,
@@ -119,7 +119,7 @@ async function getActiveConfig(serviceType) {
   })), {
     id: active.id,
     provider: active.provider || "",
-    baseUrl: active.baseUrl,
+    baseUrl: withPlatformKey(active).baseUrl,
     apiKey: withPlatformKey(active).apiKey,
     model: models[0] || "",
     models,
@@ -165,7 +165,7 @@ async function getConfigById(id, serviceType) {
   })), {
     id: row.id,
     provider: row.provider || "",
-    baseUrl: row.baseUrl,
+    baseUrl: withPlatformKey(row).baseUrl,
     apiKey: withPlatformKey(row).apiKey,
     model: models[0] || "",
     models,

@@ -50,6 +50,7 @@ function createMessagesStatusJudge(opts = {}) {
       let res = await doFetch(`${base7}/v1/messages`, {
         method: "POST",
         headers,
+        redirect: "error",
         signal: ac2.signal,
         body: JSON.stringify({ model, max_tokens: JUDGE_MAX_TOKENS, system: JUDGE_SYSTEM, messages: [{ role: "user", content }] })
       });

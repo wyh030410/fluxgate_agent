@@ -46,7 +46,7 @@ export const mockUsage = (balance = 12.5) => ({
 });
 
 export async function startMockGateway({ port = 0, logFile = null, reply = null, mode: initialMode = {}, usage = mockUsage } = {}) {
-  // api / models / usage: "ok" | "502". messages: "ok" | "401-relay" | "404-model" | "slow".
+  // api / models / usage: "ok" | "502". messages: "ok" | "401-relay" | "404-model" | "slow" | see below.
   const mode = { api: "ok", models: "ok", usage: "ok", messages: "ok", ...initialMode };
   const keys = new Map(Object.entries(MOCK_KEYS).map(([user, key]) => [key, { user, code: "" }]));
   const requests = [];
@@ -98,6 +98,11 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     if (p === "/v1/messages/count_tokens") return json(200, { input_tokens: 12 });
     if (p !== "/v1/messages") return json(404, { type: "error", error: { type: "not_found_error", message: "not found" } });
 
+    // "307 <url>": redirect. "400-thinking-then-<mode>": first refuse the thinking parameter, then <mode>.
+    const then = /^400-thinking-then-(.*)$/.exec(mode.messages);
+    if (then) { mode.messages = then[1]; return json(400, { type: "error", error: { type: "invalid_request_error", message: "thinking is not supported" } }); }
+    const redirect = /^(30\d) (.+)$/.exec(mode.messages);
+    if (redirect) { res.writeHead(Number(redirect[1]), { location: redirect[2] }); return res.end(); }
     if (mode.messages === "401-relay") return json(401, { type: "error", error: { type: "authentication_error", message: "upstream rejected" } });
     if (mode.messages === "404-model") return json(404, { type: "error", error: { type: "model_not_found", message: `Model "${body?.model}" is not supported by any configured account in this group` } });
     if (mode.messages === "slow") await new Promise((r) => setTimeout(r, 3000));

@@ -257,6 +257,7 @@ async function processTask(id, config2) {
       method,
       headers,
       body: isMultipart ? body6 : JSON.stringify(body6),
+      redirect: "error",
       signal: AbortSignal.timeout(6e5)
     });
     let gatewayTaskId = resp.headers.get("X-Fluxgate-Task-Id");
@@ -335,6 +336,7 @@ async function pollTask(record4, config2, taskId) {
       let remainingMs = profile.maxDurationMs ? Math.max(1e3, profile.maxDurationMs - (Date.now() - startedAt)) : 6e5, resp = await fetch(url2, {
         method,
         headers,
+        redirect: "error",
         signal: AbortSignal.timeout(remainingMs)
       });
       if (!resp.ok) {
@@ -464,7 +466,7 @@ async function recoverVideoTask(id) {
         }
         let originalConfig = config2 ?? await recoveryConfig(record4);
         if (record4.provider === "minimax" && (record4.errorCode === "delivery_failed" || record4.stage === "transferring") && !record4.resultUrl) {
-          let req2 = getVideoAdapter("minimax").buildPollRequest(originalConfig, record4.taskId), resp = await fetch(`${req2.url}/recover`, { method: "POST", headers: req2.headers, signal: AbortSignal.timeout(3e4) });
+          let req2 = getVideoAdapter("minimax").buildPollRequest(originalConfig, record4.taskId), resp = await fetch(`${req2.url}/recover`, { method: "POST", headers: req2.headers, redirect: "error", signal: AbortSignal.timeout(3e4) });
           if (!resp.ok) throw new Error(`Video delivery recovery HTTP ${resp.status}`);
         }
         await markPolling(id, record4.taskId), await pollTask(record4, originalConfig, record4.taskId);

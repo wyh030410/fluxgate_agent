@@ -37,9 +37,12 @@ function defaultModelId(models: PlatformModel[]): string | null {
 
 const platformRows = async () => (await db.select().from(configs)).filter((row: any) => isPlatformConfigSettings(row.settings));
 
-/** The config as used for a request: a platform row gets the user's key from memory. */
-function withPlatformKey<T extends { settings?: string | null; apiKey: string }>(row: T): T {
-  return isPlatformConfigSettings(row.settings) ? { ...row, apiKey: currentKey() ?? "" } : row;
+/**
+ * The config as used for a request: a platform row gets the user's key from memory and the site's address.
+ * The address in the row may be of an earlier site; the key must not go there.
+ */
+function withPlatformKey<T extends { settings?: string | null; apiKey: string; baseUrl: string }>(row: T): T {
+  return isPlatformConfigSettings(row.settings) ? { ...row, apiKey: currentKey() ?? "", baseUrl: FLUXGATE_SITE_ORIGIN } : row;
 }
 
 function modelIdOf(settings: string | null): string | null {

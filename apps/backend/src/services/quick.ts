@@ -141,6 +141,7 @@ async function fetchWithReasoningFallback(args) {
     method: "POST",
     headers: effectiveHeaders,
     body: JSON.stringify(activeBody),
+    redirect: "error", // a redirect would carry the key to another address
     signal: args.signal
   });
   if (args.plan.injectedReasoning && (resp.status === 400 || resp.status === 422)) {
@@ -157,6 +158,7 @@ async function fetchWithReasoningFallback(args) {
       method: "POST",
       headers: effectiveHeaders,
       body: JSON.stringify(activeBody),
+      redirect: "error",
       signal: args.signal
     }));
   }

@@ -7,6 +7,7 @@ import { isLoggedIn, noteGatewayError } from "../../integration/fluxgate";
 import { parseGatewayError } from "../../integration/gateway-errors";
 import { currentKey } from "../../integration/personal-key";
 import { applyPlatformSession } from "../../integration/platform-session";
+import { FLUXGATE_SITE_ORIGIN } from "../../workbench/contracts/site-urls";
 import { joinProviderUrl } from "../adapters/url";
 import { getDefaultModelSetting } from "../ai";
 import { COPILOT_TOOLS, SNAPSHOT_ACK, estimateTokens2, systemPrompt } from "./context";
@@ -58,7 +59,7 @@ function resolveChannel(model) {
       model ? 404 : 503,
       "MODEL_UNAVAILABLE"
     );
-  let provider2 = (row.provider || "").toLowerCase(), baseUrl = joinProviderUrl(row.baseUrl, "/v1", "");
+  let provider2 = (row.provider || "").toLowerCase(), baseUrl = joinProviderUrl(FLUXGATE_SITE_ORIGIN, "/v1", "");
   return {
     configId: row.id,
     provider: provider2,
@@ -198,7 +199,7 @@ function buildSummaryRequest(channel, thread, transcript) {
 }
 async function post(channel, request, body6, apiKey, signal) {
   let headers = { ...request.headers };
-  return channel.provider === "anthropic" ? headers["x-api-key"] = apiKey : headers.Authorization = `Bearer ${apiKey}`, retryUpstream(() => fetch(channel.endpoint, { method: "POST", headers, body: JSON.stringify(body6), signal }), { signal, scope: "Copilot" });
+  return channel.provider === "anthropic" ? headers["x-api-key"] = apiKey : headers.Authorization = `Bearer ${apiKey}`, retryUpstream(() => fetch(channel.endpoint, { method: "POST", headers, body: JSON.stringify(body6), redirect: "error", signal }), { signal, scope: "Copilot" });
 }
 async function callUpstream(channel, request, signal, handlers = {}) {
   let idle = new AbortController(), idleMs = idleTimeoutMsForEffort(request.effort), timer, touch = () => {

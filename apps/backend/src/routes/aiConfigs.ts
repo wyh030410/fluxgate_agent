@@ -1,6 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { withPlatformKey } from "../integration/platform-models";
+import { isPlatformConfigSettings } from "../utils/provider-lock";
 import { db, getInsertId } from "../db/index";
 import { schema_exports } from "../db/schema";
 import { joinProviderUrl } from "../services/adapters/url";
@@ -169,7 +170,10 @@ app8.post("/test", async (c10) => {
   if (!apiKey && Number.isSafeInteger(storedId) && storedId > 0) {
     let [stored] = await db.select().from(schema_exports.aiServiceConfigs).where(eq(schema_exports.aiServiceConfigs.id, storedId));
     if (!stored) return notFound(c10, "\u914D\u7F6E\u4E0D\u5B58\u5728");
-    apiKey = withPlatformKey(stored).apiKey || void 0;
+    let used = withPlatformKey(stored);
+    apiKey = used.apiKey || void 0;
+    // The stored key of a platform row only ever goes to the site.
+    isPlatformConfigSettings(stored.settings) && (body6.base_url = used.baseUrl);
   }
   let probe = buildProbe(body6.service_type, body6.provider, body6.base_url, model, apiKey), probeUrl = redactUrl(probe.url);
   logTaskProgress("AIConfig", "probe-start", {
@@ -182,6 +186,7 @@ app8.post("/test", async (c10) => {
     let resp = await fetch(probe.url, {
       method: probe.method,
       headers: probe.headers,
+      redirect: "error",
       body: probe.body ? JSON.stringify(probe.body) : void 0
     }), text9 = await resp.text(), reachable = [200, 204, 400, 401, 403].includes(resp.status), payload = {
       ok: resp.ok,
