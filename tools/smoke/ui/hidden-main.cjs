@@ -214,12 +214,16 @@ function driver() {
       await sleep(120);
     },
     async click(selector, opts = {}) {
-      let r = await ui.rect(selector, opts.w);
       const end = Date.now() + (opts.timeout ?? 8000);
-      while ((!r || !r.visible) && Date.now() < end) { await sleep(150); r = await ui.rect(selector, opts.w); }
-      if (!r || !r.visible) throw new Error(`not clickable: ${selector}`);
-      await sleep(opts.settle ?? 150); // let an entrance animation finish moving it
-      r = await ui.rect(selector, opts.w);
+      let r = null;
+      // Visible, and still there after an entrance animation or a re-render had time to move or replace it.
+      for (let seen = false; ; ) {
+        r = await ui.rect(selector, opts.w);
+        if (r?.visible && seen) break;
+        if (!r?.visible && Date.now() > end) throw new Error(`not clickable: ${selector}`);
+        seen = !!r?.visible;
+        await sleep(opts.settle ?? 150);
+      }
       await ui.clickAt(r.x + r.w / 2, r.y + r.h / 2, opts);
     },
     async api(pathname, init = {}) {
