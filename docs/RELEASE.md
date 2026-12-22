@@ -44,6 +44,32 @@ Deployment entry points for the agent: the installer file only. The updater
 `%APPDATA%\FluxgateAgent` (`apps/desktop/src/main.ts`; override with `FLUXGATE_STUDIO_USER_DATA`), and the
 SQLite DB is `<data dir>\studio.sqlite3`. The data dir defaults to `<userData>\data` and can be moved by the user.
 
+### Build kinds
+
+Every package is built as a declared kind, `FLUXGATE_BUILD_KIND`, set for `npm run build` (`tools/build-kind.mjs`).
+`dist:win` and `dist:mac` refuse a build without one.
+
+| | `release` | `qa` |
+| --- | --- | --- |
+| Site | fixed: https://fluxgate.tech; `FLUXGATE_SITE_ORIGIN` is not in the code | `FLUXGATE_SITE_ORIGIN` works, https or this computer (http loopback) only |
+| `fluxgate://` links | registered at start, as before | never registered |
+| Installer | `Fluxgate-Setup-<version>-x64.exe` | `Fluxgate-Setup-<version>-qa-<commit>-x64.exe` |
+
+Both are compile-time constants; there is no other difference, and renaming a file changes nothing.
+
+**For a release**, from the merge commit: run the `package-win` workflow with kind `release` (its default), or by hand
+`FLUXGATE_BUILD_KIND=release FLUXGATE_UPDATE_CHANNEL=disabled npm run build`, then `npm run dist:win`. Then check the
+finished package without starting it, on the `resources` directory of `win-unpacked` or of the extracted installer:
+
+```sh
+node tools/build-kind.mjs <resources>          # must print: build kind: release; … the site is fixed
+cd apps/backend && FLUXGATE_RELEASE_PACKAGE=<resources> node --test test/site-origin.test.mjs
+```
+
+The second command runs the package's own backend under Node with `FLUXGATE_SITE_ORIGIN` set to other addresses,
+connects a made-up key and fails unless every request was meant for https://fluxgate.tech. The requests are recorded
+and answered inside the process; nothing is sent.
+
 ### Switch to sub2api (once)
 
 - Order: switch the site first, then publish the first version for sub2api. Between the two nobody can work with the

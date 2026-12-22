@@ -32,8 +32,8 @@ FLUXGATE_UPDATE_PUBLIC_KEYS_JSON={"keys":[{"spki":"<base64 SPKI DER of the Ed255
 Rules: `baseUrl` https, ends with `/`, no query or credentials; `feedUrl` under `baseUrl`; at most 5 sources and
 4 keys. The feed and installers are fetched without following redirects.
 
-0.6.4 / 0.6.5 Windows recipe: `npm ci --ignore-scripts`, `node node_modules/electron/install.js`, `FLUXGATE_UPDATE_CHANNEL=disabled npm run build`, `npm run dist:win` (Node 22).
-In PowerShell: `$env:FLUXGATE_UPDATE_CHANNEL='disabled'; npm run build`. The `package-win` CI workflow sets it.
+0.6.4 / 0.6.5 Windows recipe: `npm ci --ignore-scripts`, `node node_modules/electron/install.js`, `FLUXGATE_BUILD_KIND=release FLUXGATE_UPDATE_CHANNEL=disabled npm run build`, `npm run dist:win` (Node 22; kinds: docs/RELEASE.md).
+In PowerShell: `$env:FLUXGATE_BUILD_KIND='release'; $env:FLUXGATE_UPDATE_CHANNEL='disabled'; npm run build`. The `package-win` CI workflow sets it.
 
 ## What the user sees
 

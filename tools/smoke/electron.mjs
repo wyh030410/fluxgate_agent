@@ -15,9 +15,11 @@ import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { assertSiteCanBeSet, kindOfRepoBuild } from "../build-kind.mjs";
 import { loopbackSiteOrigin } from "./site-guard.mjs";
 
 const repo = path.resolve(import.meta.dirname, "../..");
+assertSiteCanBeSet(kindOfRepoBuild(repo));
 const args = process.argv.slice(2);
 const seconds = Number(args[args.indexOf("--seconds") + 1]) || 20;
 const sqliteIdx = args.indexOf("--electron-sqlite");

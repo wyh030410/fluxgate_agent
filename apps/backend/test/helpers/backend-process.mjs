@@ -7,6 +7,7 @@ import { mkdir } from "node:fs/promises";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildKindDefine } from "../../../../tools/build-kind.mjs";
 
 const backend = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -15,15 +16,16 @@ export const freePort = () => new Promise((resolve) => {
   s.listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => resolve(port)); });
 });
 
-export async function buildBackend(outfile) {
+export async function buildBackend(outfile, { entry = "src/index.ts", kind = "development" } = {}) {
   await build({
     absWorkingDir: backend,
-    entryPoints: ["src/index.ts"],
+    entryPoints: [entry],
     bundle: true,
     platform: "node",
     format: "esm",
     target: "node22",
     outfile,
+    define: buildKindDefine(kind),
     external: ["better-sqlite3", "sharp", "@img/*", "electron"],
     banner: { js: [
       "import { createRequire as __hbCreateRequire } from 'module'",

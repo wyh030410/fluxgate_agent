@@ -5,7 +5,9 @@
 //
 // Prerequisites: the Electron binary in node_modules/electron/dist (see docs/RECONSTRUCTION-NOTES.md),
 // network access for npm / electron-builder tool downloads.
-// Output: release/win/release/Fluxgate-Setup-<version>-x64.exe  (override the base dir with FLUXGATE_PACKAGE_DIR).
+// Output: release/win/release/Fluxgate-Setup-<version>-x64.exe, for a qa build (FLUXGATE_BUILD_KIND=qa)
+// Fluxgate-Setup-<version>-qa-<commit>-x64.exe  (override the base dir with FLUXGATE_PACKAGE_DIR).
+// FLUXGATE_PACKAGE_SKIP_RUN=1 leaves out the last check, which executes the packaged Fluxgate.exe (not on CI).
 //
 // Bundled engine: @anthropic-ai/claude-agent-sdk-win32-x64 (claude.exe), pinned by tools/package-win/engine-lock.json and
 // the root package-lock.json, verified against both before staging; build/runtime-manifest.json is generated for the
@@ -18,6 +20,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { assertDeclaredUpdateChannel, assertPatchedFrontend, assertStagedMain } from "../update-channel-check.mjs";
+import { assertPackagedKind, kindOfPackage } from "../build-kind.mjs";
 import { createRequire } from "node:module";
 import { buildRuntimeManifest, checkPackageLock, readEngineLock, tarballUrl, unpackVerifiedTarball, verifyDist, assertEngineBinary, extractEmbeddedLock, embeddedLockProblems } from "./engine.mjs";
 
@@ -34,6 +37,7 @@ for (const f of ["apps/desktop/dist/main.js", "apps/backend/build/backend.mjs", 
   if (!fs.existsSync(path.join(root, f))) throw new Error(`${f} missing - run npm run build first`);
 }
 assertDeclaredUpdateChannel(root);
+const kind = assertPackagedKind(root);
 assertPatchedFrontend(root, spawnSync);
 
 // Trust chain checks before anything is staged: engine-lock.json <-> package-lock.json <-> embedded lock.
@@ -68,7 +72,14 @@ const icon = path.join(out, "buildres", "icon.ico");
 fs.mkdirSync(path.dirname(icon), { recursive: true });
 fs.copyFileSync(path.join(root, "apps/desktop/assets/tray-icon.ico"), icon);
 
-const artifactName = "Fluxgate-Setup-${version}-x64.${ext}";
+// A qa installer names itself and its commit, so that nobody takes it for a release. Nothing reads the name.
+const commit = () => {
+  const r = spawnSync("git", ["rev-parse", "--short=7", "HEAD"], { cwd: root, encoding: "utf8" });
+  if (r.status !== 0) throw new Error("a qa package needs the git commit it is built from");
+  return r.stdout.trim();
+};
+const installerBase = `Fluxgate-Setup-${version}${kind === "qa" ? `-qa-${commit()}` : ""}-x64`;
+const artifactName = `${installerBase}.\${ext}`;
 const pkg = {
   name: "fluxgate",
   productName: "Fluxgate",
@@ -132,10 +143,16 @@ run("npx", ["electron-builder", "--win", "nsis", "--x64", "--publish", "never"],
 const distProblems = verifyDist(path.join(out, "release", "win-unpacked", "resources"), engineLock);
 if (distProblems.length) throw new Error(`packaged engine check failed:\n  ${distProblems.join("\n  ")}`);
 console.log("packaged engine check: ok");
+const packagedKind = kindOfPackage(path.join(out, "release", "win-unpacked", "resources", "app.asar"));
+if (packagedKind !== kind) throw new Error(`packaged a ${packagedKind} build instead of ${kind}`);
 // The packaged executable, as plain Node (no window), opens a database and an image through app.asar.
-const natives = spawnSync(path.join(out, "release", "win-unpacked", "Fluxgate.exe"), [path.join(import.meta.dirname, "natives.cjs"), path.join(out, "release", "win-unpacked", "resources", "app.asar")], {
-  encoding: "utf8", windowsHide: true, timeout: 60_000, env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }
-});
-process.stdout.write(`${natives.stdout ?? ""}${natives.stderr ?? ""}`);
-if (natives.status !== 0) throw new Error(`the packaged app cannot load its native modules (exit ${natives.status ?? natives.error?.message ?? natives.signal})`);
-console.log(`\nInstaller: ${path.join(out, "release", `Fluxgate-Setup-${version}-x64.exe`)}`);
+if (process.env.FLUXGATE_PACKAGE_SKIP_RUN === "1" && !process.env.CI) {
+  console.log("packaged native modules: NOT CHECKED (FLUXGATE_PACKAGE_SKIP_RUN=1); the package-win workflow run of this commit has to show it");
+} else {
+  const natives = spawnSync(path.join(out, "release", "win-unpacked", "Fluxgate.exe"), [path.join(import.meta.dirname, "natives.cjs"), path.join(out, "release", "win-unpacked", "resources", "app.asar")], {
+    encoding: "utf8", windowsHide: true, timeout: 60_000, env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }
+  });
+  process.stdout.write(`${natives.stdout ?? ""}${natives.stderr ?? ""}`);
+  if (natives.status !== 0) throw new Error(`the packaged app cannot load its native modules (exit ${natives.status ?? natives.error?.message ?? natives.signal})`);
+}
+console.log(`\nInstaller: ${path.join(out, "release", `${installerBase}.exe`)}`);

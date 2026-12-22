@@ -56,6 +56,7 @@ Env vars, by name:
 | `FLUXGATE_MAC_IDENTITY` | `<IDENTITY>` (unset means ad-hoc, for tests only) |
 | `FLUXGATE_MAC_NOTARIZE` | `1`: electron-builder notarizes and staples each `.app` |
 | `APPLE_KEYCHAIN_PROFILE` | `<PROFILE>` (read by electron-builder's notarization) |
+| `FLUXGATE_BUILD_KIND` | `release` (docs/RELEASE.md, "Build kinds"); `dist:mac` refuses a build without it |
 | `FLUXGATE_UPDATE_CHANNEL` | `disabled` for this manual release (see §12 and docs/UPDATES.md); `npm run build` must declare it or `dist:mac` refuses the build. `FLUXGATE_UPDATE_SOURCES_JSON` / `FLUXGATE_UPDATE_PUBLIC_KEYS_JSON` stay unset |
 
 ```sh

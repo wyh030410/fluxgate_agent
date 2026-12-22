@@ -59,6 +59,7 @@ import { attachTerminalUpgrade } from "./workbench/terminal/upgrade";
 import path106 from "path";
 import { fileURLToPath as fileURLToPath9 } from "url";
 import { Hono } from "hono";
+import { BUILD_KIND } from "./workbench/contracts/site-origin";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { serve } from "@hono/node-server";
 
@@ -139,7 +140,7 @@ app35.use("*", async (c10, next) => {
 });
 app35.use("*", serveStatic({ root: distPath }));
 app35.get("*", serveStatic({ root: distPath, path: "index.html" }));
-console.log(`\u{1F680} Fluxgate Agent server on http://${LISTEN_HOST}:${port2}`);
+console.log(`\u{1F680} Fluxgate Agent server on http://${LISTEN_HOST}:${port2} (${BUILD_KIND} build)`);
 // Each boot step is isolated: a failure is logged and the server still starts.
 // Retire unfinished image/video work from older versions before any resume step looks at it.
 await runStartupStep("retireInterruptedMediaWork", () => {

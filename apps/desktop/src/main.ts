@@ -1,7 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { buildMenuTemplate, resolveShortcut } from "./app-menu";
-import { FLUXGATE_SITE_HOST, FLUXGATE_SITE_ORIGIN } from "./fluxgate-site";
+import { BUILD_KIND, FLUXGATE_SITE_HOST, FLUXGATE_SITE_ORIGIN } from "./fluxgate-site";
 import { resolveRuntimeResources } from "./runtime-resources";
 import { createStartupLog, redactStartupLog, waitForBackend } from "./startup";
 import { markQuitting, registerUpdater } from "./updater";
@@ -143,7 +143,7 @@ ${error.message}`);
   import_electron2.app.exit(1);
 }
 var startupLog = createStartupLog(path24.join(import_electron2.app.getPath("userData"), "logs"));
-startupLog.write(`launch version=${import_electron2.app.getVersion()} platform=${process.platform} arch=${process.arch} electron=${process.versions.electron} pid=${process.pid}`);
+startupLog.write(`launch version=${import_electron2.app.getVersion()} build=${BUILD_KIND} platform=${process.platform} arch=${process.arch} electron=${process.versions.electron} pid=${process.pid}`);
 var debugLaunchRefused = refuseDebugLaunch({
   packaged: import_electron2.app.isPackaged,
   argv: process.argv,
@@ -403,7 +403,6 @@ function startBackend() {
     FLUXGATE_STUDIO_SECRET_KEY: studioSecretKey,
     // 应用版本（供后端日志/兼容检查）
     FLUXGATE_STUDIO_VERSION: import_electron2.app.getVersion(),
-    // 本次启动的交接码（首次启动时可能非空）
     // 工作台选目录授权的公钥（总是覆盖继承来的值；只有主进程能签发句柄）
     FLUXGATE_WORKBENCH_FOLDER_PUBLIC_KEY: workbenchFolderIssuer.publicKey,
     // Empty (not inherited) when unresolved: the backend then runs its own Shell32 lookup and fails closed.

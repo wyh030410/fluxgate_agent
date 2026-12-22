@@ -15,6 +15,7 @@ import dns from "node:dns/promises";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { assertSiteCanBeSet, kindOfPackage } from "../../build-kind.mjs";
 import { loopbackSiteOrigin } from "./guard.mjs";
 import { MOCK_KEYS } from "../../mock-gateway/server.mjs";
 import { studioApi } from "./studio-api.mjs";
@@ -151,6 +152,7 @@ if (app) {
 
 // ---- 4. launch --------------------------------------------------------------------------------------
 async function launch(appPath, ud, port, label, extraEnv = {}) {
+  assertSiteCanBeSet(kindOfPackage(path.join(appPath, "Contents/Resources/app.asar")));
   fs.mkdirSync(ud, { recursive: true });
   fs.writeFileSync(path.join(ud, "app-port.json"), JSON.stringify({ port }));
   const out = fs.openSync(path.join(evidence, `${label}.stdout.log`), "w");

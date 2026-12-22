@@ -6,9 +6,18 @@ name: package-win
 # The installer is uploaded as a CI artifact only.
 on:
   workflow_dispatch:
+    inputs:
+      kind:
+        description: "release: fixed site. qa: accepts FLUXGATE_SITE_ORIGIN, does not register fluxgate:// (docs/RELEASE.md)"
+        type: choice
+        options: [release, qa]
+        default: release
   pull_request:
     paths:
       - tools/package-win/**
+      - tools/build-kind.mjs
+      - apps/desktop/scripts/build.mjs
+      - apps/backend/scripts/build.mjs
       - apps/desktop/src/workbench/runtime-manifest.ts
       - apps/backend/src/workbench/runtime-package.ts
       - apps/backend/src/workbench/runners/process-tree.ts
@@ -43,6 +52,7 @@ jobs:
       - run: npm run build
         env:
           FLUXGATE_UPDATE_CHANNEL: disabled
+          FLUXGATE_BUILD_KIND: ${{ inputs.kind || 'release' }}
       - name: dist:win (includes the packaged engine and native module checks)
         run: npm run dist:win
       - name: installer checksum

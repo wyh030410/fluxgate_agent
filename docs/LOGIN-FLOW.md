@@ -21,7 +21,8 @@ The app never creates, changes, disables or deletes a key. Signing out forgets t
 
 ## What the app requests
 
-All requests go to `FLUXGATE_SITE_ORIGIN` (default `https://fluxgate.tech`; loopback in tests). Redirects are
+All requests go to `https://fluxgate.tech`. Only development and qa builds read `FLUXGATE_SITE_ORIGIN` (https or loopback, docs/RELEASE.md).
+The address always comes from there, never from a stored row. Redirects are
 refused, because they would carry the key along.
 
 | Request | Auth | Used for |
