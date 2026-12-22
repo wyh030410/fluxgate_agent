@@ -1,6 +1,6 @@
 // tools/smoke/ui/packaged/live-packaged.mjs loads nothing before it knows that its checkout is the reviewed commit,
-// unchanged. Run in small repositories of its own, whose approval.mjs leaves a trace when it is imported; it never
-// gets past the consent, so nothing is started.
+// unchanged. Run in small repositories of its own, whose approval.mjs leaves a trace when it is imported. No app is
+// started: it stops at the consent, or the repository has a stand-in for run.mjs.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -39,6 +39,36 @@ test("the reviewed commit without changes gets as far as the consent", () => {
     assert.match(r.stderr, /^refusing to start: no consent \(test\)/);
   }
   assert.ok(fs.existsSync(c.trace), "approval.mjs of the checkout was imported (the trace works)");
+});
+
+test("the commit and the consent are in the run's log before the app is started, the key is not", () => {
+  const c = checkout(), key = `sk-${"made-up-".repeat(4)}`, keyFile = path.join(root, "key.txt"), profile = path.join(root, "live-profile"), log = path.join(`${profile}-run`, "live-packaged.log");
+  const consent = "owner=2026-12-22 coco=msg_000000000000"; // the tests' made-up id, refused by every real run
+  fs.writeFileSync(keyFile, `api_key=${key}\n`);
+  fs.writeFileSync(c.approval, "export const approvalProblem = () => null;\n");
+  for (const f of ["tools/smoke/find-key.mjs", "tools/smoke/ui/paths.mjs"]) fs.copyFileSync(path.resolve(packaged, "../../../..", f), path.join(c.dir, f));
+  // Instead of an app: shows the log as it is at that moment, and prints the key.
+  fs.writeFileSync(path.join(c.dir, "tools/smoke/ui/run.mjs"), `import fs from "node:fs";\nconsole.log("log at start: " + fs.readFileSync(${JSON.stringify(log)}, "utf8"));\nconsole.log(${JSON.stringify(key)});\nfs.mkdirSync(${JSON.stringify(profile)});\nfs.writeFileSync(${JSON.stringify(path.join(profile, "x"))}, "");\n`);
+  git(c.dir, "add", "-A");
+  git(c.dir, "commit", "-qm", "stand-ins");
+  const commit = git(c.dir, "rev-parse", "HEAD");
+  const start = (to) => spawnSync(process.execPath, [path.join(c.dir, "tools/smoke/ui/packaged/live-packaged.mjs"), path.join(root, "copy"), to, "--commit", commit, "--key-file", keyFile, "--approved", consent], { cwd: root, env: { ...env, FLUXGATE_UI_ALLOWED_ROOT: root }, encoding: "utf8", timeout: 60_000 });
+  const line = `checkout: ${commit}, no local changes; approved: ${consent}`;
+  const r = start(profile);
+  const text = fs.readFileSync(log, "utf8");
+  assert.match(text, /^\d{4}-\d\d-\d\dT[\d:.]+Z checkout: .*\n$/, "one line with its time");
+  assert.ok(text.endsWith(` ${line}\n`), text);
+  assert.ok(r.stdout.includes(`log at start: ${text}`), `written before the start\n${r.stdout}${r.stderr}`);
+  assert.ok(!text.includes(key.slice(3, 17)) && !r.stdout.includes(key), "no key in the log or the output");
+  // Added to what is there, not in its place.
+  fs.rmSync(profile, { recursive: true });
+  start(profile);
+  assert.equal(fs.readFileSync(log, "utf8").split("\n").filter((l) => l.endsWith(line)).length, 2);
+  // A place where run.mjs would refuse to write gets no log either.
+  const outside = path.join(gen, `outside-${process.pid}`), refused = start(outside);
+  assert.equal(refused.status, 2, refused.stdout + refused.stderr);
+  assert.match(refused.stderr, /refusing to start: the profile .* is not a directory below the scratch root/);
+  assert.equal(fs.existsSync(`${outside}-run`), false);
 });
 
 test("anything else is refused before a file of the checkout is imported", () => {
