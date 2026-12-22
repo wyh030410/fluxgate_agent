@@ -44,6 +44,8 @@ module.exports = async (ui) => {
   git = { source: "system", version: "2.47.0", path: "C:\\Program Files\\Git\\cmd\\git.exe", ok: true };
   await ui.click('[data-testid="settings-git-redetect"]');
   await ui.waitFor(`document.querySelector('[data-testid="settings-git"]')?.innerText.includes("2.47.0")`, { timeout: 5000 }).catch(() => {});
+  const toast = await ui.waitFor(`document.body.innerText.includes("已检测到 Git，重启应用后生效")`, { timeout: 5000 }).catch(() => false);
+  ui.check("detected: the message says that a restart is needed", toast);
   t = await card();
   ui.check("after installing Git: 系统 Git with its version", resets === 2 && t.includes("系统 Git") && t.includes("2.47.0") && !t.includes(HINT), t);
   ui.check("no download was requested", downloads === 0, downloads);
