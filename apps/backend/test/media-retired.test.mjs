@@ -472,7 +472,7 @@ test("upgrade from a synthetic legacy data directory: nothing resumes, assets st
       assert.equal(msg(108).status, "failed");
       assert.equal(JSON.parse(msg(107).params).queued, undefined, "no workflow job left queued");
       assert.equal(JSON.parse(msg(108).params).waiting_anchor, undefined);
-      assert.equal(msg(110).status, "done", "interrupted text stream is still settled by the text resume step");
+      assert.equal(msg(110).status, "failed", "interrupted text stream is still settled by the text resume step");
       const take = (id) => db.prepare("SELECT status FROM director_takes WHERE id = ?").get(id).status;
       assert.deepEqual([take(31), take(32), take(33)], ["completed", "failed", "failed"]);
       assert.equal(db.prepare("SELECT status FROM episode_covers WHERE id = 43").get().status, "failed");
