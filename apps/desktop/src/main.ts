@@ -1,5 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import "./tls-env"; // stays first: it has to run before every other module
 import { buildMenuTemplate, resolveShortcut } from "./app-menu";
 import { BUILD_KIND, FLUXGATE_SITE_HOST, FLUXGATE_SITE_ORIGIN } from "./fluxgate-site";
 import { allowedDataDir, applyQaRules } from "./qa-build";
@@ -436,6 +437,7 @@ function startBackend() {
   if (import_electron2.app.isPackaged || true) {
     delete env.FLUXGATE_STUDIO_DEV_UNLOCK;
     delete env.FLUXGATE_STUDIO_GATEWAY;
+    delete env.NODE_TLS_REJECT_UNAUTHORIZED;
     for (const key of ["FLUXGATE_WORKBENCH_RUNNER", "FLUXGATE_WORKBENCH_ALLOW_RAW_PATHS", "FLUXGATE_WORKBENCH_DEV_GATEWAY", "FLUXGATE_WORKBENCH_DEV_TOKEN", "FLUXGATE_WORKBENCH_DEV_ISSUE", "FLUXGATE_WORKBENCH_SPIKE", "FLUXGATE_WORKBENCH_CLAUDE_BIN"]) delete env[key];
     env.FLUXGATE_STUDIO_PACKAGED = "1";
   }
