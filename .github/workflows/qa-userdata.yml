@@ -45,7 +45,10 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --ignore-scripts
+      # Its download cache is %LOCALAPPDATA%\electron by default, one of the names the check watches.
       - run: node node_modules/electron/install.js
+        env:
+          electron_config_cache: ${{ runner.temp }}\electron-cache
       - name: check out and build both commits as qa
         env:
           FLUXGATE_BUILD_KIND: qa

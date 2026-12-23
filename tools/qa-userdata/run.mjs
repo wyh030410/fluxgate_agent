@@ -68,8 +68,8 @@ async function appFiles(kind, checkout, dir) {
 }
 
 async function run({ id, kind, checkout, dataIsFile = false, expect }) {
-  console.log(`::group::${id}`);
   const name = `fluxgate-qa-probe-${crypto.randomBytes(6).toString("hex")}`;
+  names.add(name);
   const out = path.join(evidence, id);
   fs.mkdirSync(out, { recursive: true });
   const program = path.join(work, id, "program");
@@ -136,7 +136,9 @@ async function run({ id, kind, checkout, dataIsFile = false, expect }) {
     "the file is unchanged": fs.statSync(data).isFile() && fs.readFileSync(data, "utf8") === "a file, not a directory\n"
   });
   else {
-    checks["the crash reporter ran, its directory is in the test's own"] = fs.existsSync(path.join(data, "crashDumps"));
+    // Not asked of the commit before the fix: there the crash handler cannot start, because nothing had made the
+    // directory above crashDumps yet (stderr: "TransactNamedPipe: The pipe has been ended").
+    if (checkout === "fixed") checks["the crash reporter ran, its files are in the test's own directory"] = fs.existsSync(path.join(data, "crashDumps", "settings.dat"));
     if (kind === "probe") {
       checks["exit code 0, by itself"] = exit?.code === 0 && !stopped;
       checks["crashDumps is in the test's own directory"] = probe?.crashDumps === path.join(data, "crashDumps");
@@ -146,11 +148,12 @@ async function run({ id, kind, checkout, dataIsFile = false, expect }) {
   }
   const result = {
     id, kind, checkout, commit: commits[checkout], name, dataIsFile, exit, stoppedByHarness: stopped, ok: Object.values(checks).every(Boolean), checks,
-    watchedBefore: before.watched, watchedAfter: after.watched, appeared, otherNewEntries: added(before, after).filter((e) => !appeared.includes(e)),
+    watchedBefore: before.watched, watchedAfter: after.watched, appeared, otherNewEntries: added(before, after).filter((e) => !appeared.includes(e) && !names.has(e.split("\\").pop())),
     defaultDirContents: listing(path.join(roots.APPDATA, name)), dataDirContents: dataIsFile ? "(a file)" : listing(data)?.slice(0, 200), probe, running, stderr: stderr.slice(0, 4000), before, after
   };
   fs.writeFileSync(path.join(out, "result.json"), JSON.stringify(result, null, 2));
   const { before: _b, after: _a, running: _r, ...shown } = result;
+  console.log(`::group::${id}`);
   console.log(JSON.stringify(shown, null, 2));
   console.log("::endgroup::");
   console.log(`${result.ok ? "ok  " : "FAIL"} ${id}`);
@@ -159,11 +162,16 @@ async function run({ id, kind, checkout, dataIsFile = false, expect }) {
 
 const commits = Object.fromEntries(Object.entries(checkouts).map(([k, dir]) => [k, execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8" }).trim()]));
 fs.mkdirSync(evidence, { recursive: true });
+const names = new Set();
 const results = [];
+// The three runs of a kind at the same time. Each has its own name, program and data directory; a directory with one of
+// the shared names would count against every run, so running together can only make this stricter.
 for (const kind of ["probe", "app"]) {
-  results.push(await run({ id: `a-before-fix-${kind}`, kind, checkout: "broken", expect: { defaultDir: true } }));
-  results.push(await run({ id: `b-fixed-${kind}`, kind, checkout: "fixed", expect: { defaultDir: false } }));
-  results.push(await run({ id: `c-data-dir-is-a-file-${kind}`, kind, checkout: "fixed", dataIsFile: true, expect: { defaultDir: false } }));
+  results.push(...await Promise.all([
+    run({ id: `a-before-fix-${kind}`, kind, checkout: "broken", expect: { defaultDir: true } }),
+    run({ id: `b-fixed-${kind}`, kind, checkout: "fixed", expect: { defaultDir: false } }),
+    run({ id: `c-data-dir-is-a-file-${kind}`, kind, checkout: "fixed", dataIsFile: true, expect: { defaultDir: false } })
+  ]));
 }
 
 const ok = results.every((r) => r.ok);
