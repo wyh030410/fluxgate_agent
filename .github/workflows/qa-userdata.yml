@@ -1,0 +1,82 @@
+name: qa-userdata
+
+# Checks with a real Electron that a qa build leaves no default user data directory in the profile
+# (tools/qa-userdata/run.mjs, docs/TESTING.md). Runs by hand, or in a pull request that changes the check itself.
+# No secrets. The production site's names point to this computer while the check runs.
+on:
+  workflow_dispatch:
+    inputs:
+      fixed:
+        description: Commit to verify (default, the commit the workflow runs on)
+        type: string
+        default: ""
+  pull_request:
+    paths:
+      - tools/qa-userdata/**
+      - .github/workflows/qa-userdata.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa-userdata-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      npm_config_audit: "false"
+      npm_config_fund: "false"
+      # The last commit before PR #43, and the merge of PR #43.
+      BROKEN: a05e0b2b11979001d8e0b020c6ed31af81eb776b
+      FIXED: ${{ inputs.fixed || (github.event_name == 'workflow_dispatch' && github.sha) || 'bf5c616153e4b03dd46c5f0a412ed1639c18a837' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node node_modules/electron/install.js
+      - name: check out and build both commits as qa
+        env:
+          FLUXGATE_BUILD_KIND: qa
+          FLUXGATE_UPDATE_CHANNEL: disabled
+        run: |
+          for side in broken fixed; do
+            if [ "$side" = broken ]; then ref=$BROKEN; else ref=$FIXED; fi
+            git worktree add --detach "../$side" "$(git rev-parse --verify --end-of-options "$ref^{commit}")"
+            # Both use this checkout's packages: neither commit may differ from it in the lock file.
+            cmp package-lock.json "../$side/package-lock.json"
+            (cd .. && MSYS_NO_PATHCONV=1 cmd /c "mklink /J $side\\node_modules fluxgate_agent\\node_modules")
+            node "../$side/apps/desktop/scripts/build.mjs"
+          done
+      - name: keep the production site out of reach
+        shell: pwsh
+        run: |
+          Add-Content "$env:windir\System32\drivers\etc\hosts" "`n127.0.0.1 fluxgate.tech www.fluxgate.tech"
+          ipconfig /flushdns | Out-Null
+          $a = [Net.Dns]::GetHostAddresses('fluxgate.tech') | ForEach-Object IPAddressToString
+          "fluxgate.tech -> $a"
+          if ("$a" -ne '127.0.0.1') { throw 'the production site can still be reached' }
+      - name: run
+        timeout-minutes: 12
+        run: node tools/qa-userdata/run.mjs --broken ../broken --fixed ../fixed --evidence qa-userdata-evidence
+      - name: summary
+        if: always()
+        run: cat qa-userdata-evidence/SUMMARY.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: qa-userdata-evidence
+          path: qa-userdata-evidence/
+          retention-days: 30
+          if-no-files-found: error
