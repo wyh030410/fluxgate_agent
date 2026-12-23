@@ -11,6 +11,7 @@
 | Key secrecy | `apps/backend/test/key-secrecy.test.mjs`, UI scenario `key-canary` | first one yes | Connect with a canary key, talk, meet errors; then search files, logs and answers for the key. |
 | Contract | `tools/contract/check-gateway-contract.mjs`, `apps/backend/test/gateway-contract.test.mjs` | agent side yes | See below. |
 | Hidden UI | `node tools/smoke/ui/all.mjs` (tools/smoke/ui/README.md) | no | The real desktop app with hidden windows on the loopback mock. |
+| qa build profile | `.github/workflows/qa-userdata.yml`, `tools/qa-userdata/run.mjs` (GitHub-hosted Windows runner only, refuses elsewhere) | by hand, or when the check itself changes | A real Electron: a qa build leaves no default user data directory in `%APPDATA%`; the commit before PR #43 must still show one. |
 | Smoke | `npm run smoke:backend` (CI, Linux), `npm run smoke:electron` (manual, Windows only, **owner consent required**: it shows the app window and swaps the shared better-sqlite3 binary; use `node tools/smoke/ui/all.mjs` instead) | backend only | |
 
 ## Mock gateway
