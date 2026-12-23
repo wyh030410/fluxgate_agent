@@ -27,9 +27,10 @@ const load = async (kind) => {
   await build({ entryPoints: [path.join(repo, "apps/desktop/src/qa-build.ts")], bundle: true, platform: "node", format: "esm", outfile, define: buildKindDefine(kind), logLevel: "error" });
   return (await import(pathToFileURL(outfile).href)).applyQaRules;
 };
-const run = (rules, dir, roaming = appData) => {
+// Electron, as far as it matters here: starting the crash reporter creates the default directory if no other one is set yet.
+const run = (rules, dir, roaming = appData, setPath = () => {}) => {
   const calls = [], env = { LOCALAPPDATA: local, CHROME_CRASHPAD_PIPE_NAME: "parent", ...(dir === undefined ? {} : { FLUXGATE_STUDIO_USER_DATA: dir }) };
-  rules({ env, execPath: path.join(program, "Fluxgate.exe"), app: { getPath: () => roaming, setPath: (name, to) => calls.push([name, to]) }, crashReporter: { start: (o) => calls.push(["start", o]) }, refuse: (why) => calls.push(["refuse", why]) });
+  rules({ env, execPath: path.join(program, "Fluxgate.exe"), app: { getPath: () => roaming, setPath: (name, to) => { setPath(name, to); calls.push([name, to]); } }, crashReporter: { start: (o) => { if (!calls.some(([name]) => name === "userData")) fs.mkdirSync(path.join(roaming, "Fluxgate"), { recursive: true }); calls.push(["start", o]); } }, refuse: (why) => calls.push(["refuse", why]) });
   return { calls, env };
 };
 const qa = await load("qa");
@@ -40,10 +41,20 @@ test("a qa build starts on a directory of its own, uses the resolved path and ke
   if (windows) Object.assign(accepted, { "forward slashes and ..": [`${scratch.replaceAll("\\", "/")}/x/../profile`, own] });
   for (const [name, [dir, used]] of Object.entries(accepted)) {
     const { calls, env } = run(qa, dir);
-    assert.deepEqual(calls, [["crashDumps", path.join(used, "crashDumps")], ["start", { uploadToServer: false }]], name);
+    assert.deepEqual(calls, [["userData", used], ["crashDumps", path.join(used, "crashDumps")], ["start", { uploadToServer: false }]], name);
+    assert.ok(fs.statSync(used).isDirectory(), name); // Electron takes only a directory that exists
+    assert.equal(fs.existsSync(path.join(appData, "Fluxgate")), false, name);
     assert.equal(env.FLUXGATE_STUDIO_USER_DATA, used, name);
     assert.equal(env.CHROME_CRASHPAD_PIPE_NAME, undefined, name);
   }
+});
+
+test("a qa build does not start on a directory that cannot be created or set", () => {
+  const file = path.join(scratch, "a file");
+  fs.writeFileSync(file, "");
+  assert.deepEqual(run(qa, file).calls.map((c) => c[0]), ["refuse"]);
+  assert.deepEqual(run(qa, path.join(scratch, "p3"), appData, () => { throw new Error("no"); }).calls.map((c) => c[0]), ["refuse"]);
+  assert.equal(fs.existsSync(path.join(appData, "Fluxgate")), false);
 });
 
 const refused = {

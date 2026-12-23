@@ -6,7 +6,7 @@ import path from "node:path";
 import { BUILD_KIND } from "./fluxgate-site";
 
 interface QaHost {
-  app: { getPath(name: "appData"): string; setPath(name: "crashDumps", dir: string): void };
+  app: { getPath(name: "appData"): string; setPath(name: "userData" | "crashDumps", dir: string): void };
   crashReporter: { start(options: { uploadToServer: boolean }): void };
   env: NodeJS.ProcessEnv;
   execPath: string;
@@ -78,6 +78,14 @@ function applyQaRules({ app, crashReporter, env, execPath, refuse }: QaHost): vo
   env.FLUXGATE_STUDIO_USER_DATA = dir;
   // Inherited from a parent Electron app, whose crash handler would otherwise collect this app's dumps.
   delete env.CHROME_CRASHPAD_PIPE_NAME;
+  // Before the crash reporter: starting it makes Electron look up the user data directory, and create the default one
+  // (%APPDATA%\Fluxgate) when none is set. main.ts sets the same directory again.
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    app.setPath("userData", dir);
+  } catch (error) {
+    return refuse(`this is a test build: FLUXGATE_STUDIO_USER_DATA cannot be used: ${(error as Error).message}`);
+  }
   app.setPath("crashDumps", path.join(dir, "crashDumps"));
   crashReporter.start({ uploadToServer: false });
 }
