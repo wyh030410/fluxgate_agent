@@ -2,7 +2,6 @@
 import { computed, ref, unref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
-import WbButton from "@/shared/WbButton.vue";
 import WbCollapsible from "@/shared/WbCollapsible.vue";
 import ThinkingSettings from "@/workbench/ThinkingSettings.vue";
 import ModelCapabilities from "@/workbench/ModelCapabilities.vue";
@@ -29,10 +28,8 @@ const model = computed(() => {
   } : null;
 });
 const state2 = ref(null);
-const sessions = ref(null);
 const open = ref(false);
 const open2 = ref(false);
-const open3 = ref(false);
 const restarting = ref(false);
 const error = ref('');
 const value = {
@@ -59,11 +56,7 @@ async function fn(arg) {
 }
 async function fn2(arg, arg2) {
   if (arg2) try {
-    if (arg === 'cli') {
-      sessions.value = (await workbenchHost.api.get('/cli-sessions')).sessions;
-    } else {
-      state2.value = await workbenchHost.api.get('/environments/sessions/' + encodeURIComponent(props.session.id) + '/sources');
-    }
+    state2.value = await workbenchHost.api.get('/environments/sessions/' + encodeURIComponent(props.session.id) + '/sources');
   } catch {
     error.value = t('workbenchSession.requestFailed');
   }
@@ -104,26 +97,6 @@ async function fn2(arg, arg2) {
       <p v-if="state2 &amp;&amp; !Object.keys(state2.sources).length">{{ t('wbInteg.noSources') }}</p>
       <p v-for="additionalDirectory in session.additionalDirectories" :key="additionalDirectory">{{ additionalDirectory }}</p>
       <AddSessionFolder v-if="session.state !== 'archived'" :session-id="session.id" />
-    </div>
-  </WbCollapsible>
-  <WbCollapsible
-    v-if="session.state !== 'archived' &amp;&amp; !session.transcript.some(item => item.type === 'user')"
-    v-model:open="open3"
-    @update:open="fn2('cli', $event)"
-    :title="t('wbInteg.cli')"
-    class="wb-opt-sec"
-  >
-    <div class="wb-opt-body">
-      <p v-if="sessions?.length === 0">{{ t('wbInteg.noCli') }}</p>
-      <WbButton
-        v-for="session2 in sessions"
-        :key="session2.projectHash + session2.sessionId"
-        variant="ghost"
-        size="sm"
-        class="wb-opt-cli-btn"
-        :disabled="restarting"
-        @click="fn({ type: 'session.import_cli', cliSessionId: session2.sessionId, projectHash: session2.projectHash })"
-      >{{ session2.title || session2.sessionId }}</WbButton>
     </div>
   </WbCollapsible>
   <WorkbenchContextMenu :target="{ kind: 'session', sessionId: session.id, source: 'session' }" :bridge="bridge" />
@@ -199,11 +172,6 @@ async function fn2(arg, arg2) {
   font-family: var(--font-mono,ui-monospace,monospace);
   overflow-wrap: anywhere;
   padding: 2px 0;
-}
-
-.wb-opt-cli-btn {
-  justify-content: flex-start;
-  width: 100%;
 }
 
 .wb-opt-error {

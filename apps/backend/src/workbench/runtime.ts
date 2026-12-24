@@ -7,6 +7,7 @@ import { DATA_ROOT } from "../utils/paths";
 import { isPackagedRelease } from "../utils/provider-lock";
 import { claimablePendingIds, currentAccountId, localAccountId, pendingAccountIdFor } from "./account";
 import { wireLoginAdoption } from "./credentials/login-adoption";
+import { askForTitle, createAutoTitler, smallModelOf, titleSdk } from "./auto-title";
 import { createApprovalsDomain } from "./approvals/index";
 import { WorkbenchAttachmentService } from "./attachments/service";
 import { browserPolicyAllows, createBrowserToolGate } from "./browser/gate";
@@ -56,6 +57,7 @@ import { SqliteReviewStore } from "./review/schema";
 import { WorkbenchReviewService } from "./review/service";
 import { workbenchRunners } from "./runner-table";
 import { LocalClaudeRunner } from "./runners/local-claude";
+import { SCHED_AUTO_ALLOWED_TOOLS, SCHED_MCP_SERVER, createSchedulerMcpServer } from "./scheduler/mcp";
 import { sharedProcessSnapshotter, shutdownProcessSnapshotter } from "./runners/process-snapshot";
 import { guardedExecutableResolver, readPackagedRuntime } from "./runtime-package";
 import { getComputerUse, getPullRequests, getScheduler, getSshService, managedPolicy, observeWave5Session, publishWave5, shutdownWave5 } from "./runtime-w5";
@@ -549,11 +551,11 @@ function getWorkbenchService() {
             return !1;
           }
         }
-      }), await collabEngineBinding.loadSdk(), Object.assign(merged, collabEngineBinding.mcpServers(spec) ?? {}), Object.keys(merged).length > 0 ? merged : void 0;
+      }), await collabEngineBinding.loadSdk(), Object.assign(merged, collabEngineBinding.mcpServers(spec) ?? {}), merged[SCHED_MCP_SERVER] = createSchedulerMcpServer(await previewServers.toolkit.loadSdk(), getScheduler(), { accountId: spec.accountId, projectId: () => getWorkbenchService().getSession(spec.accountId, spec.sessionId).projectId }), Object.keys(merged).length > 0 ? merged : void 0;
     },
     allowedTools: (spec, servers) => {
       let browser = servers["fluxgate-browser"], writes = browser?.type === "sdk" && browser.instance instanceof BrowserMcpServer ? ["navigate", "click", "fill"].map((tool4) => "mcp__fluxgate-browser__" + tool4) : [], orchestrationTools = getWorkbenchService().getSettings(spec.accountId).account["orchestrator.enabled"] === !1 || !servers.fluxgate_sessions ? [] : [...ORCH_AUTO_ALLOWED_TOOLS].filter((name40) => !spec.confirmOrchestratorStart || !name40.endsWith("__start_session")), collabTools = servers.fluxgate_collab ? [...COLLAB_AUTO_ALLOWED_TOOLS] : [];
-      return [...writes, ...orchestrationTools, ...collabTools];
+      return [...writes, ...orchestrationTools, ...collabTools, ...servers[SCHED_MCP_SERVER] ? SCHED_AUTO_ALLOWED_TOOLS : []];
     }
   }), extras = async (spec) => {
     let policy = managedPolicy(spec.accountId), out2 = { confirmOrchestratorStart: getWorkbenchService().getSettings(spec.accountId).account["orchestrator.confirmStart"] === !0 };
@@ -642,7 +644,7 @@ function getWorkbenchService() {
     auth,
     subagentRunners: { "local-claude": createDeepReviewSubagentRunner(localOptions) }
   }), deepReview.onDeepReviewUpdated((e10) => service?.emitHostEvent(e10.accountId, e10.sessionId, "deep_review.updated", e10.payload));
-  let worktreeHooks = () => createWorktreeHooks(getWorktreeService()), st2 = workbenchStore(), catalog = createModelCatalog({
+  let titleRunner = new LocalClaudeRunner({ ...localOptions, loadSdk: titleSdk(localOptions.loadSdk) }), worktreeHooks = () => createWorktreeHooks(getWorktreeService()), st2 = workbenchStore(), catalog = createModelCatalog({
     fluxgateCatalog: () => fluxgate.catalog(),
     refreshFluxgateCatalog: () => fluxgate.refreshCatalog(),
     engineModels: (accountId, authMode) => getWorkbenchService().engineModels(accountId, authMode)
@@ -744,6 +746,16 @@ function getWorkbenchService() {
         })
       }))
     }
+  }), titler = createAutoTitler({
+    service,
+    log: log("workbench-title"),
+    enabled: (accountId) => accountId === currentAccountId() && service.getSettings(accountId).account["sessionTitles.enabled"] !== !1,
+    ask: async ({ accountId, record, text }) => {
+      let cwd = path98.join(DATA_ROOT, "workbench", "titles");
+      fs80.mkdirSync(cwd, { recursive: !0 });
+      let model = smallModelOf(await catalog({ accountId, authMode: record.authMode })) ?? record.model;
+      return askForTitle({ runner: titleRunner, auth: await auth.resolve(record.authMode, { accountId, model }), cwd, accountId, model, text });
+    }
   }), getOrchestration(), getCollabWiring(), service.subscribeAll(observeWave5Session), unwireChannels = auth.onChannelClosed(async (event) => {
     try {
       await closeEnginesForChannel(getWorkbenchService(), event.accountId ? [event.accountId] : null, event);
@@ -787,7 +799,7 @@ function initWorkbench() {
   }
 }
 async function shutdownWorkbench(timeoutMs = 4e3) {
-  diffRefresher?.stop(), worktrees?.stopCleanup();
+  titler?.stop(), diffRefresher?.stop(), worktrees?.stopCleanup();
   try {
     behaviors?.dispose();
   } catch {
@@ -839,7 +851,7 @@ function mcpSessionInfo(accountId, sessionId2) {
 function processTreeOf(pid) {
   return sharedProcessSnapshotter().tree(pid);
 }
-let loginAdoption = null;
+let loginAdoption = null, titler = null;
 let service, store, wiring, attachments, diagnostics, unwireChannels, worktrees, terminals, diff, diffRefresher, keyProxy, packagedRuntime, git, browserSites, browserGate, preview, approvals, side, environments, mcp2, skills, plugins, cliImport, deepReview, chrome2, review, behaviors, support, reviewedCatalog, thinking, unwireReview, orchestration, collabWiring, collabEngineBinding, log;
 
 

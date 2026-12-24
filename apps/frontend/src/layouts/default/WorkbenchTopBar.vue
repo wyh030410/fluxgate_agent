@@ -236,6 +236,14 @@ watch(computedValue, () => {
         >
       </form>
       <div v-else class="wb-topbar__anchor app-no-drag">
+        <button
+          v-if="computedValue2 &amp;&amp; !computedValue3"
+          type="button"
+          class="wb-topbar__trigger wb-topbar__name"
+          :title="t('workbenchShell.title.rename')"
+          data-testid="workbench-title-name"
+          @click="handleSelect"
+        ><span class="wb-topbar__text">{{ computedValue2.title }}</span></button>
         <WbMenu
           v-model:open="open"
           side="bottom"
@@ -284,11 +292,13 @@ watch(computedValue, () => {
               ref="trigger"
               type="button"
               class="wb-topbar__trigger"
+              :class="{ 'is-chev': computedValue2 &amp;&amp; !computedValue3 }"
               :disabled="!computedValue2"
+              :aria-label="computedValue2 ? `${computedValue2.title} - ${t('workbenchShell.title.menu')}` : undefined"
               data-testid="workbench-title-trigger"
               @keydown.down.prevent="fn2"
             >
-              <span class="wb-topbar__text">{{ computedValue2?.title || t('workbenchShell.title.empty') }}</span>
+              <span v-if="!computedValue2 || computedValue3" class="wb-topbar__text">{{ computedValue2?.title || t('workbenchShell.title.empty') }}</span>
               <ChevronDownIcon
                 v-if="computedValue2"
                 :size="14"
@@ -360,6 +370,8 @@ watch(computedValue, () => {
 }
 
 .wb-topbar__anchor {
+  align-items: center;
+  display: flex;
   min-width: 0;
   position: relative;
 }
@@ -378,6 +390,16 @@ watch(computedValue, () => {
   max-width: min(520px,50vw);
   padding: 0 8px;
   transition: background-color var(--wb-dur-fast) var(--wb-ease-out),color var(--wb-dur-fast) var(--wb-ease-out);
+}
+
+.wb-topbar__trigger.is-chev {
+  justify-content: center;
+  padding: 0 4px;
+}
+
+.wb-topbar__name {
+  cursor: text;
+  padding-right: 6px;
 }
 
 .wb-topbar__trigger:hover:not(:disabled) {

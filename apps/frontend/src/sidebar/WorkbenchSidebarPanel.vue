@@ -1,5 +1,5 @@
 <script lang="ts">
-import { BookOpenIcon, CalendarClockIcon, ChevronDownIcon, ClapperboardIcon, CodeIcon, EllipsisIcon, FolderIcon, FolderPlusIcon, Layers3Icon, ListFilterIcon, PinIcon, PlusIcon, SearchIcon, StarIcon, Undo2Icon } from "lucide-vue-next";
+import { BookOpenIcon, CalendarClockIcon, ChevronDownIcon, ClapperboardIcon, CodeIcon, EllipsisIcon, FolderIcon, FolderPlusIcon, Layers3Icon, ListFilterIcon, PinIcon, PlusIcon, SearchIcon, SquareTerminalIcon, StarIcon, Undo2Icon } from "lucide-vue-next";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
@@ -7,6 +7,7 @@ import { fn_y2e } from "@/shared/lib/theme.js";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
 import { fn_am } from "@/shared/lib/workbenchHost.js";
 import WbTooltip from "@/shared/WbTooltip.vue";
+import { openResume } from "@/workbench/lib/sessionJumps.js";
 import WbMenuRadioGroup from "@/shared/WbMenuRadioGroup.vue";
 import WbMenuRadioItem from "@/shared/WbMenuRadioItem.vue";
 import WbMenuSeparator from "@/shared/WbMenuSeparator.vue";
@@ -553,7 +554,23 @@ function fn26(value10) {
     path: `/workbench/${value10}`
   }));
 }
-function handleSelectChild(arg, arg2, arg3 = false) {
+// Alt+click opens the session beside the current one, Ctrl+click (Cmd on a Mac) in its own window; both are also in the menu.
+const modified = event => event.altKey || event.ctrlKey || event.metaKey;
+function handleSelect(event, session) {
+  if (modified(event) && !fn52(session)) {
+    state2.value = null;
+    event.altKey ? fn27(session) : openWindowFromRow(session);
+  } else fn26(session.id);
+}
+async function openWindowFromRow(session) {
+  await fn28(session);
+  if (id.value === session.id) {
+    id.value = null;
+    state2.value = t('workbenchSplit.windowFailed');
+  }
+}
+function handleSelectChild(arg, arg2, arg3 = false, event) {
+  if (event && modified(event)) return handleSelect(event, arg2);
   if (state10.value = null, unreadIds.value.has(arg2.id) && fn(fn_pd(org2.value, arg2.id)), arg3 || value.isCollabSession(arg2)) {
     fn26(arg2.id);
     return;
@@ -1214,6 +1231,17 @@ onBeforeUnmount(() => {
         </span>
         <span class="sh-row-title">{{ t('workbenchSession.new') }}</span>
       </button>
+      <WbTooltip :text="t('workbenchResume.entry')">
+        <button
+          type="button"
+          class="wb-side__resume"
+          data-testid="workbench-sidebar-resume"
+          :aria-label="t('workbenchResume.entry')"
+          @click="openResume()"
+        >
+          <SquareTerminalIcon :size="15" :stroke-width="1.75" />
+        </button>
+      </WbTooltip>
       <button
         type="button"
         class="sh-row sh-nav-row"
@@ -1522,8 +1550,8 @@ onBeforeUnmount(() => {
                       :aria-current="item2.id === activeId ? 'page' : undefined"
                       :title="item2.title"
                       :data-testid="`workbench-session-${item2.id}`"
-                      @click="fn26(item2.id)"
-                      @dblclick="$event => item2.id === activeId &amp;&amp; handleBeginRename(item2)"
+                      @click="handleSelect($event, item2)"
+                      @dblclick="$event => !modified($event) &amp;&amp; item2.id === activeId &amp;&amp; handleBeginRename(item2)"
                       @keydown.f2.prevent="handleBeginRename(item2)"
                     >
                       <PinIcon
@@ -1761,8 +1789,8 @@ onBeforeUnmount(() => {
                     aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown F2"
                     @keydown="fn24($event, item2.id)"
                     v-on:keydown.f2.prevent="$event => !archived &amp;&amp; handleBeginRename(item2)"
-                    @click="fn26(item2.id)"
-                    @dblclick="$event => item2.id === activeId &amp;&amp; !archived &amp;&amp; handleBeginRename(item2)"
+                    @click="handleSelect($event, item2)"
+                    @dblclick="$event => !modified($event) &amp;&amp; item2.id === activeId &amp;&amp; !archived &amp;&amp; handleBeginRename(item2)"
                   >
                     <PinIcon
                       v-if="!archived &amp;&amp; computedValue.has(item2.id)"
@@ -2036,6 +2064,36 @@ onBeforeUnmount(() => {
 .wb-side__nav {
   flex-shrink: 0;
   padding: 0 12px;
+}
+
+.wb-side__nav {
+  position: relative;
+}
+
+/* On the "New session" row, at its right end. */
+.wb-side__resume {
+  background: transparent;
+  border: 0;
+  border-radius: var(--wb-radius-sm);
+  color: var(--wb-fg-3);
+  cursor: pointer;
+  display: inline-grid;
+  height: 28px;
+  place-items: center;
+  position: absolute;
+  right: 18px;
+  top: 6px;
+  width: 28px;
+}
+
+.wb-side__resume:hover {
+  background: var(--wb-bg-active);
+  color: var(--wb-fg-0);
+}
+
+.wb-side__resume:focus-visible {
+  box-shadow: var(--wb-ring);
+  outline: none;
 }
 
 .wb-side__nav .sh-nav-row {

@@ -78,6 +78,10 @@ const {
   setValue: setValue2
 } = useSettingValue('sessionStatus.enabled');
 const {
+  value: autoTitles,
+  setValue: setAutoTitles
+} = useSettingValue('sessionTitles.enabled');
+const {
   value: modelValue4,
   setValue: setValue3
 } = useSettingValue('transcript.viewMode', 'normal');
@@ -369,6 +373,22 @@ onMounted(() => {
             :aria-label="t('wbSettings.code.labelByStatus')"
             data-testid="wb-code-label-status-toggle"
             @update:modelValue="setValue2"
+          />
+        </div>
+      </div>
+      <div class="wb-settings-row" data-testid="wb-code-auto-titles-row">
+        <div class="wb-settings-row-main">
+          <div class="wb-settings-row-line">
+            <span class="wb-settings-row-name">{{ t('wbSettings.code.autoTitles') }}</span>
+          </div>
+          <p class="wb-settings-row-sub">{{ t('wbSettings.code.autoTitlesDesc') }}</p>
+        </div>
+        <div class="wb-settings-row-control">
+          <WbSwitch
+            :model-value="autoTitles"
+            :aria-label="t('wbSettings.code.autoTitles')"
+            data-testid="wb-code-auto-titles-toggle"
+            @update:modelValue="setAutoTitles"
           />
         </div>
       </div>

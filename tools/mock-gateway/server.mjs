@@ -84,8 +84,11 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
       // A next-prompt suggestion request carries "[SUGGESTION MODE" in its last user turn.
       const last = [...(Array.isArray(body?.messages) ? body.messages : [])].reverse().find((m) => m.role === "user");
       const text = !last ? "" : typeof last.content === "string" ? last.content : (last.content ?? []).filter((c) => c.type === "text").map((c) => c.text).join(" ");
-      entry.kind = /\[SUGGESTION MODE/i.test(text) ? "suggest" : body?.tools?.length ? "main" : "aux";
+      // The request for a session title (workbench/auto-title.ts) is told by its system prompt.
+      entry.kind = JSON.stringify(body?.system ?? "").includes("Write a title for a coding session.") ? "title" : /\[SUGGESTION MODE/i.test(text) ? "suggest" : body?.tools?.length ? "main" : "aux";
       entry.model = body?.model;
+      // Bodies are not kept; mode find=<text> records whether the request holds that text.
+      if (mode.find) entry.found = raw.includes(JSON.stringify(mode.find).slice(1, -1));
       entry.toolResult = Array.isArray(last?.content) && last.content.some((c) => c.type === "tool_result");
     }
     requests.push(entry);
@@ -116,13 +119,18 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     if (redirect) { res.writeHead(Number(redirect[1]), { location: redirect[2] }); return res.end(); }
     if (mode.messages === "401-relay") return json(401, { type: "error", error: { type: "authentication_error", message: "upstream rejected" } });
     if (mode.messages === "404-model") return json(404, { type: "error", error: { type: "model_not_found", message: `Model "${body?.model}" is not supported by any configured account in this group` } });
+    // title=<text>: the answer to title requests ("": an empty one, the app keeps its own title); title=502: an outage.
+    if (entry.kind === "title" && mode.title === "502") return json(502, { type: "error", error: { type: "api_error", message: "mock outage" } });
     // "slow": three seconds, "slow <n>": n seconds.
     const slow = /^slow(?: (\d+))?$/.exec(mode.messages);
     if (slow) await new Promise((r) => setTimeout(r, Number(slow[1] ?? 3) * 1000));
     // "write <absolute file>": the model asks to write that file, then answers in text once it has the result.
     const write = entry.kind === "main" && !entry.toolResult && body?.stream && /^write (.+)$/.exec(mode.messages);
+    // "tool <name> <JSON input>": the same with any tool.
+    const call = entry.kind === "main" && !entry.toolResult && body?.stream && /^tool (\S+) (\{.*\})$/s.exec(mode.messages);
+    const tool = write ? { name: "Write", input: { file_path: write[1], content: "mock" } } : call ? { name: call[1], input: JSON.parse(call[2]) } : null;
     // "say <text>": the model answers with this text (Markdown).
-    const text = reply ?? (/^say (.+)$/s.exec(mode.messages)?.[1] || `MOCK-REPLY #${n}`);
+    const text = entry.kind === "title" ? mode.title ?? "" : reply ?? (/^say (.+)$/s.exec(mode.messages)?.[1] || `MOCK-REPLY #${n}`);
     const usageOf = { input_tokens: 12, output_tokens: 9 };
     const message = { id: `msg_mock_${n}`, type: "message", role: "assistant", model: body?.model ?? MOCK_MODELS[0].id, stop_sequence: null };
     const failure = inStream?.[2] && { type: "error", error: { type: inStream[2], message: `${STREAM_ERRORS[inStream[2]] ?? `mock ${inStream[2]}`}${inStream[3] ? ` for ${sent}` : ""}` } };
@@ -134,9 +142,9 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     const fail = () => res.end(`data: ${JSON.stringify(failure)}\n\n`);
     if (inStream?.[1] === "ping") return fail();
     ev("message_start", { message: { ...message, content: [], stop_reason: null, usage: { input_tokens: 12, output_tokens: 1 } } });
-    if (write) {
-      ev("content_block_start", { index: 0, content_block: { type: "tool_use", id: `toolu_mock_${n}`, name: "Write", input: {} } });
-      ev("content_block_delta", { index: 0, delta: { type: "input_json_delta", partial_json: JSON.stringify({ file_path: write[1], content: "mock" }) } });
+    if (tool) {
+      ev("content_block_start", { index: 0, content_block: { type: "tool_use", id: `toolu_mock_${n}`, name: tool.name, input: {} } });
+      ev("content_block_delta", { index: 0, delta: { type: "input_json_delta", partial_json: JSON.stringify(tool.input) } });
       ev("content_block_stop", { index: 0 });
       ev("message_delta", { delta: { stop_reason: "tool_use", stop_sequence: null }, usage: { output_tokens: 9 } });
       ev("message_stop", {});

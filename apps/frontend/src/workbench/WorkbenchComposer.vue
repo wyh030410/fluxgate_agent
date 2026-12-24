@@ -18,6 +18,7 @@ import PermissionModeMenu from "@/shared/PermissionModeMenu.vue";
 import WbEmpty from "@/shared/WbEmpty.vue";
 import WbPopover from "@/shared/WbPopover.vue";
 import { fn_ld, fn_rd } from "@/ssh/lib/workbenchUiState.js";
+import { openResume, resumeQueryOf } from "@/workbench/lib/sessionJumps.js";
 import { buildSlashCommands } from "@/workbench/lib/slashCommands.js";
 import WorkbenchSlashMenu from "@/workbench/WorkbenchSlashMenu.vue";
 import WorkbenchSuggestion from "@/workbench/WorkbenchSuggestion.vue";
@@ -450,6 +451,11 @@ function fn6(arg) {
   });
 }
 function handleSelect(arg) {
+  if (arg.name === 'resume') {
+    emit('update:modelValue', '');
+    openResume();
+    return;
+  }
   fn6(`/${arg.name}`);
   emit('slashSelected', arg);
 }
@@ -466,6 +472,12 @@ function fn7() {
 }
 function fn8(arg) {
   if (disabled3.value || state8.value || props.sending || computedValue2.value) return;
+  const resume = resumeQueryOf(props.modelValue);
+  if (resume !== null) {
+    emit('update:modelValue', '');
+    openResume(resume);
+    return;
+  }
   const value4 = fn7();
   if (value4) {
     if (arg === 'steer') {

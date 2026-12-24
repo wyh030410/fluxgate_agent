@@ -1,307 +1,299 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, unref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbButton from "@/shared/WbButton.vue";
 import WbAlert from "@/shared/WbAlert.vue";
 import WbField from "@/shared/WbField.vue";
 import WbInput from "@/shared/WbInput.vue";
 import WbSkeleton from "@/shared/WbSkeleton.vue";
+import WbSwitch from "@/shared/WbSwitch.vue";
 import WbTextarea from "@/shared/WbTextarea.vue";
-import WbSegmentedControl from "@/shared/WbSegmentedControl.vue";
 import WbSelect from "@/shared/WbSelect.vue";
+import { FORM_KINDS, systemTimezone, timeFields, toSpec, validTimezone, wallClock } from "@/workbench/lib/scheduleSpec.js";
 
-const const_Xi4 = 3;
-const AsiaShanghaiKey = 'Asia/Shanghai';
+const PREVIEW_COUNT = 3;
+const NONE = 'default';
+const OTHER_FOLDER = '+';
+const TIMEZONES = ['UTC', 'Asia/Shanghai', 'Asia/Tokyo', 'America/New_York', 'America/Los_Angeles', 'America/Denver', 'Europe/London', 'Europe/Berlin'];
 
-const list = ['once', 'hourly', 'daily', 'weekly', 'cron'];
-const list2 = ['UTC', AsiaShanghaiKey, 'Asia/Tokyo', 'America/New_York', 'America/Los_Angeles', 'America/Denver', 'Europe/London', 'Europe/Berlin'];
 const props = defineProps({
   schedule: {},
-  previewFn: {
-    type: Function
-  },
-  defaultTimezone: {},
-  loading: {
-    type: Boolean
-  }
+  projectId: {},
+  projects: { default: () => [] },
+  models: { default: () => [] },
+  efforts: { default: () => [] },
+  allowBypass: { type: Boolean },
+  catchUpDefault: { type: Boolean, default: true },
+  /** Opens the folder dialog and answers the id of the project for the chosen folder (or null). */
+  pickFolder: { type: Function },
+  previewFn: { type: Function },
+  loading: { type: Boolean }
 });
 const emit = defineEmits(['submit', 'cancel']);
-const {
-  t
-} = useI18n();
-const state2 = ref(false);
-const timezone = computed(() => {
-  const timeZone = props.defaultTimezone?.trim();
-  if (timeZone) try {
-    return new Intl.DateTimeFormat('en', {
-      timeZone
-    }), timeZone;
-  } catch {}
-  return AsiaShanghaiKey;
+const { t, te, locale } = useI18n();
+
+const start = props.schedule;
+const zone = start?.timezone ?? systemTimezone();
+const form = ref({
+  name: start?.name ?? '',
+  description: start?.description ?? '',
+  task: start?.task ?? '',
+  projectId: start?.projectId ?? props.projectId ?? undefined,
+  timezone: zone,
+  permissionMode: start?.permissionMode ?? 'default',
+  model: start?.model ?? NONE,
+  effort: start?.effort ?? NONE,
+  worktree: start?.worktree === true,
+  catchUp: start?.catchUp ?? props.catchUpDefault,
+  ...timeFields(start, zone)
 });
-const state3 = ref({
-  name: '',
-  task: '',
-  kind: 'daily',
-  scheduleSpec: '0 9',
-  timezone: timezone.value,
-  permissionMode: 'default'
-});
-watch(timezone, timezone2 => {
-  if (!props.schedule && !state2.value) {
-    state3.value.timezone = timezone2;
-  }
-});
-const state4 = ref(false);
-const description = ref(null);
-const disabled = computed(() => !!(props.loading || state4.value));
-const options = computed(() => list.map(value2 => ({
-  value: value2,
-  label: t(`sched.kind.${value2}`)
+const problem = ref(null);
+const clock = computed(() => ['once', 'daily', 'weekdays', 'weekly'].includes(form.value.kind));
+const projectOptions = computed(() => [
+  ...props.projects.map(project => ({ value: project.id, label: project.title === project.rootPath ? project.title : `${project.title}  ${project.rootPath}` })),
+  ...(props.pickFolder ? [{ value: OTHER_FOLDER, label: t('sched.fields.otherFolder'), testId: 'sched-folder-other' }] : [])
+]);
+const kindOptions = computed(() => FORM_KINDS.map(value => ({ value, label: t(`sched.kind.${value}`), testId: `sched-kind-${value}` })));
+// 4 January 1970 was a Sunday, day 0 of cron.
+const dayOptions = computed(() => [1, 2, 3, 4, 5, 6, 0].map(day => ({
+  value: String(day), label: new Intl.DateTimeFormat(locale.value, { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(1970, 0, 4 + day))), testId: `sched-day-${day}`
 })));
-const options2 = computed(() => [{
-  value: 'default',
-  label: t('sched.fields.permDefault')
-}, {
-  value: 'acceptEdits',
-  label: t('sched.fields.permAcceptEdits')
-}, {
-  value: 'plan',
-  label: t('sched.fields.permPlan')
-}, {
-  value: 'bypassPermissions',
-  label: t('sched.fields.permBypass')
-}, {
-  value: 'auto',
-  label: t('sched.fields.permAuto')
-}]);
-function fn(arg) {
-  if (arg.scheduleSpec !== undefined) return arg.scheduleSpec;
-  if (arg.kind === 'once') return arg.nextRunAt ?? '';
-  const [value2, value3,,, value4] = arg.cronExpr.split(/\s+/);
-  return arg.kind === 'hourly' ? value2 : arg.kind === 'daily' ? `${value2} ${value3}` : arg.kind === 'weekly' ? `${value2} ${value3} ${value4}` : arg.cronExpr;
-}
-onMounted(() => {
-  if (props.schedule) {
-    state3.value = {
-      name: props.schedule.name,
-      task: props.schedule.task,
-      kind: props.schedule.kind,
-      scheduleSpec: fn(props.schedule),
-      timezone: props.schedule.timezone,
-      permissionMode: props.schedule.permissionMode
-    };
-  }
+const modeOptions = computed(() => [['default', 'permDefault'], ['acceptEdits', 'permAcceptEdits'], ['plan', 'permPlan'], ['auto', 'permAuto'], ['bypassPermissions', 'permBypass']]
+  .filter(([value]) => value !== 'bypassPermissions' || props.allowBypass || start?.permissionMode === value)
+  .map(([value, key]) => ({ value, label: t(`sched.fields.${key}`) })));
+const modelOptions = computed(() => {
+  const known = props.models.filter(model => model.available !== false).map(model => ({ value: model.id, label: model.label || model.id }));
+  if (form.value.model !== NONE && !known.some(option => option.value === form.value.model)) known.push({ value: form.value.model, label: form.value.model });
+  return [{ value: NONE, label: t('sched.fields.accountDefault') }, ...known];
 });
-watch(() => props.schedule, arg => {
-  if (arg) {
-    state3.value = {
-      name: arg.name,
-      task: arg.task,
-      kind: arg.kind,
-      scheduleSpec: fn(arg),
-      timezone: arg.timezone,
-      permissionMode: arg.permissionMode
-    };
-  }
+const effortOptions = computed(() => {
+  const efforts = props.models.find(model => model.id === form.value.model)?.efforts ?? props.efforts;
+  return [{ value: NONE, label: t('sched.fields.accountDefault') }, ...efforts.map(value => ({ value, label: te(`sched.effort.${value}`) ? t(`sched.effort.${value}`) : value }))];
 });
-const label = computed(() => {
-  switch (state3.value.kind) {
-    case 'once':
-      return t('sched.spec.onceAt');
-    case 'hourly':
-      return t('sched.spec.minute');
-    case 'daily':
-      return t('sched.spec.dailyTime');
-    case 'weekly':
-      return t('sched.spec.weeklySpec');
-    case 'cron':
-      return t('sched.spec.cronExpr');
-  }
+watch(effortOptions, options => {
+  if (!options.some(option => option.value === form.value.effort)) form.value.effort = NONE;
 });
-const placeholder = computed(() => {
-  switch (state3.value.kind) {
-    case 'once':
-      return t('sched.spec.onceAtPlaceholder');
-    case 'hourly':
-      return t('sched.spec.minutePlaceholder');
-    case 'daily':
-      return t('sched.spec.dailyTimePlaceholder');
-    case 'weekly':
-      return t('sched.spec.weeklySpecPlaceholder');
-    case 'cron':
-      return t('sched.spec.cronExprPlaceholder');
+
+async function chooseProject(value) {
+  if (value !== OTHER_FOLDER) {
+    form.value.projectId = value;
+    return;
   }
-});
-const state5 = ref([]);
-const state6 = ref(false);
-const state7 = ref(false);
-let value = null;
-let count = 0;
-function fn2() {
-  count++;
-  if (value) {
-    clearTimeout(value);
-  }
-}
-onBeforeUnmount(fn2);
-async function fn3(arg) {
-  if (!(!props.previewFn || state3.value.kind === 'once')) {
-    state6.value = true;
-    state7.value = false;
-    try {
-      const {
-          kind,
-          scheduleSpec,
-          timezone: timezone2
-        } = state3.value,
-        [value2, value3, value4] = scheduleSpec.trim().split(/\s+/),
-        value5 = {
-          hourly: `${value2} * * * *`,
-          daily: `${value2} ${value3} * * *`,
-          weekly: `${value2} ${value3} * * ${value4}`,
-          cron: scheduleSpec
-        }[kind],
-        value6 = await props.previewFn(value5, timezone2, const_Xi4);
-      if (arg === count) {
-        state5.value = value6;
-      }
-    } catch {
-      if (arg !== count) return;
-      state7.value = true;
-      state5.value = [];
-    } finally {
-      if (arg === count) {
-        state6.value = false;
-      }
-    }
-  }
-}
-watch(() => [state3.value.kind, state3.value.scheduleSpec, state3.value.timezone], () => {
-  if (fn2(), !props.previewFn || state3.value.kind === 'once') return;
-  state5.value = [];
-  state7.value = false;
-  state6.value = true;
-  const value2 = count;
-  value = setTimeout(() => fn3(value2), 600);
-}, {
-  immediate: true
-});
-async function fn4() {
-  if (!disabled.value) {
-    if (description.value = null, !state3.value.name.trim()) {
-      description.value = t('sched.fields.name') + ' ' + t('sched.fields.namePlaceholder');
-      return;
-    }
-    state4.value = true;
-    try {
-      emit('submit', {
-        ...state3.value
-      });
-    } finally {
-      state4.value = false;
-    }
-  }
-}
-function fn5(arg) {
+  problem.value = null;
   try {
-    return new Date(arg).toLocaleString(undefined, {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: state3.value.timezone
-    });
-  } catch {
-    return arg;
+    form.value.projectId = await props.pickFolder() ?? form.value.projectId;
+  } catch (error) {
+    problem.value = error?.message || t('sched.errors.folder');
   }
+}
+
+const spec = computed(() => toSpec(form.value));
+const preview = ref([]);
+const previewState = ref('idle');
+let timer = null, round = 0;
+watch(() => [spec.value?.cronExpr, form.value.timezone], ([cronExpr, timezone]) => {
+  clearTimeout(timer);
+  const current = ++round;
+  preview.value = [];
+  if (!cronExpr || !props.previewFn || !validTimezone(timezone)) {
+    previewState.value = form.value.kind === 'cron' ? 'none' : 'idle';
+    return;
+  }
+  previewState.value = 'loading';
+  timer = setTimeout(async () => {
+    const times = await Promise.resolve(props.previewFn(cronExpr, timezone, PREVIEW_COUNT)).catch(() => []);
+    if (current !== round) return;
+    preview.value = times;
+    previewState.value = times.length ? 'ready' : 'none';
+  }, 400);
+}, { immediate: true });
+onBeforeUnmount(() => {
+  round++;
+  clearTimeout(timer);
+});
+function formatTime(iso) {
+  return new Date(iso).toLocaleString(locale.value, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: form.value.timezone });
+}
+
+function firstProblem() {
+  const { name, task, projectId, timezone, kind } = form.value;
+  if (!name.trim()) return 'name';
+  if (!task.trim()) return 'task';
+  if (!projectId) return 'project';
+  if (!validTimezone(timezone)) return 'timezone';
+  if (!spec.value || kind === 'cron' && previewState.value === 'none') return 'time';
+  if (kind === 'once') {
+    const now = wallClock(Date.now(), timezone);
+    if (spec.value.scheduleSpec <= `${now.date}T${now.time}` && !(start?.kind === 'once' && !timeTouched.value)) return 'past';
+  }
+  return null;
+}
+const timeTouched = ref(false);
+watch(() => JSON.stringify([form.value.kind, form.value.date, form.value.time, form.value.minute, form.value.day, form.value.cron]), () => {
+  timeTouched.value = true;
+});
+function submit() {
+  if (props.loading) return;
+  const code = firstProblem();
+  problem.value = code && t(`sched.errors.${code}`);
+  if (code) return;
+  const { name, description, task, projectId, timezone, permissionMode, model, effort, worktree, catchUp } = form.value;
+  emit('submit', {
+    name: name.trim(), description: description.trim(), task: task.trim(), projectId, timezone, permissionMode, worktree,
+    model: model === NONE ? null : model,
+    effort: effort === NONE ? null : effort,
+    // A run that already happened keeps its past date; saving other fields must not be refused for it.
+    ...(start && !timeTouched.value ? {} : { kind: spec.value.kind, scheduleSpec: spec.value.scheduleSpec }),
+    // Only an answer of the user's own overrules the general setting.
+    ...(catchUp === (start?.catchUp ?? props.catchUpDefault) ? {} : { catchUp })
+  });
 }
 </script>
 
 <template>
-  <form class="sched-form" novalidate="" @submit.prevent="fn4">
+  <form class="sched-form" data-testid="sched-form" novalidate="" @submit.prevent="submit">
     <h2 class="sched-form-title">{{ schedule ? t('sched.form.editTitle') : t('sched.form.createTitle') }}</h2>
-    <WbField :label="t('sched.fields.name')" required="" :disabled="disabled">
+    <WbField :label="t('sched.fields.name')" required="" :disabled="loading">
       <WbInput
-        v-model="state3.name"
-        type="text"
+        v-model="form.name"
         :placeholder="t('sched.fields.namePlaceholder')"
+        maxlength="200"
         autocomplete="off"
-        :disabled="disabled"
+        data-testid="sched-name"
+        :disabled="loading"
       />
     </WbField>
-    <WbField :label="t('sched.fields.task')" required="" :disabled="disabled">
+    <WbField :label="t('sched.fields.description')" :disabled="loading">
+      <WbInput
+        v-model="form.description"
+        :placeholder="t('sched.fields.descriptionPlaceholder')"
+        maxlength="500"
+        autocomplete="off"
+        data-testid="sched-description"
+        :disabled="loading"
+      />
+    </WbField>
+    <WbField :label="t('sched.fields.task')" required="" :disabled="loading">
       <WbTextarea
-        v-model="state3.task"
+        v-model="form.task"
         :placeholder="t('sched.fields.taskPlaceholder')"
         :rows="4"
-        :disabled="disabled"
+        data-testid="sched-task"
+        :disabled="loading"
       />
     </WbField>
-    <WbField :label="t('sched.kind.label')" :disabled="disabled">
-      <WbSegmentedControl
-        v-model="state3.kind"
-        size="sm"
-        :options="options"
-        :disabled="disabled"
-        :aria-label="t('sched.kind.label')"
+    <WbField :label="t('sched.fields.folder')" required="" :disabled="loading">
+      <WbSelect
+        :model-value="form.projectId"
+        :options="projectOptions"
+        :placeholder="t('sched.fields.folderPlaceholder')"
+        :disabled="loading"
+        :aria-label="t('sched.fields.folder')"
+        data-testid="sched-folder"
+        @update:model-value="chooseProject"
       />
     </WbField>
-    <WbField :label="label" :disabled="disabled">
+    <div class="sched-form-row">
+      <WbField :label="t('sched.kind.label')" :disabled="loading">
+        <WbSelect
+          v-model="form.kind"
+          :options="kindOptions"
+          :disabled="loading"
+          :aria-label="t('sched.kind.label')"
+          data-testid="sched-kind"
+        />
+      </WbField>
+      <WbField v-if="form.kind === 'once'" :label="t('sched.spec.date')" :disabled="loading">
+        <WbInput v-model="form.date" type="date" data-testid="sched-date" :disabled="loading" />
+      </WbField>
+      <WbField v-if="form.kind === 'weekly'" :label="t('sched.spec.day')" :disabled="loading">
+        <WbSelect
+          v-model="form.day"
+          :options="dayOptions"
+          :disabled="loading"
+          :aria-label="t('sched.spec.day')"
+          data-testid="sched-day"
+        />
+      </WbField>
+      <WbField v-if="clock" :label="t('sched.spec.time')" :disabled="loading">
+        <WbInput v-model="form.time" type="time" data-testid="sched-time" :disabled="loading" />
+      </WbField>
+      <WbField v-if="form.kind === 'hourly'" :label="t('sched.spec.minute')" :disabled="loading">
+        <WbInput v-model="form.minute" type="number" min="0" max="59" data-testid="sched-minute" :disabled="loading" />
+      </WbField>
+      <WbField v-if="form.kind === 'cron'" :label="t('sched.spec.cronExpr')" :disabled="loading">
+        <WbInput
+          v-model="form.cron"
+          class="sched-spec-input"
+          :placeholder="t('sched.spec.cronExprPlaceholder')"
+          autocomplete="off"
+          data-testid="sched-cron"
+          :disabled="loading"
+        />
+      </WbField>
+    </div>
+    <WbField v-if="form.kind !== 'manual'" :label="t('sched.fields.timezone')" :disabled="loading">
       <WbInput
-        v-model="state3.scheduleSpec"
-        class="sched-spec-input"
-        type="text"
-        :placeholder="placeholder"
-        autocomplete="off"
-        :disabled="disabled"
-      />
-    </WbField>
-    <WbField
-      :label="state3.timezone === AsiaShanghaiKey ? `${t('sched.fields.timezone')} \xB7 ${t('sched.fields.beijingTime')}` : t('sched.fields.timezone')"
-      :disabled="disabled"
-    >
-      <WbInput
-        v-model="state3.timezone"
-        @update:modelValue="state2 = true"
-        type="text"
+        v-model="form.timezone"
         list="sched-tz-suggestions"
         autocomplete="off"
-        :disabled="disabled"
+        data-testid="sched-timezone"
+        :disabled="loading"
       />
       <datalist id="sched-tz-suggestions">
-        <option v-for="value2 in list2" :key="value2" :value="value2" />
+        <option v-for="value in TIMEZONES" :key="value" :value="value" />
       </datalist>
     </WbField>
-    <WbField :label="t('sched.fields.permMode')" :disabled="disabled">
-      <WbSelect
-        v-model="state3.permissionMode"
-        :options="options2"
-        :disabled="disabled"
-        :aria-label="t('sched.fields.permMode')"
-      />
-    </WbField>
-    <div v-if="state3.kind !== 'once'" class="sched-preview">
-      <p class="sched-preview-label">{{ t('sched.preview.label', { n: const_Xi4 }) }}</p>
-      <div v-if="state6" class="sched-preview-loading">
-        <WbSkeleton width="60%" height="16px" />
-      </div>
-      <div v-else-if="state7" class="sched-preview-error">{{ t('sched.preview.none') }}</div>
-      <ol v-else-if="state5.length" class="sched-preview-list">
-        <li v-for="(item, index) in state5" :key="index">{{ fn5(item) }}</li>
+    <div v-if="previewState !== 'idle'" class="sched-preview">
+      <p class="sched-preview-label">{{ t('sched.preview.label', { n: PREVIEW_COUNT }) }}</p>
+      <WbSkeleton v-if="previewState === 'loading'" width="60%" height="16px" />
+      <div v-else-if="previewState === 'none'" class="sched-preview-error">{{ t('sched.preview.none') }}</div>
+      <ol v-else class="sched-preview-list">
+        <li v-for="item in preview" :key="item">{{ formatTime(item) }}</li>
       </ol>
     </div>
-    <WbAlert v-if="description" variant="danger" :description="description" role="alert" />
+    <div class="sched-form-row">
+      <WbField :label="t('sched.fields.permMode')" :disabled="loading">
+        <WbSelect v-model="form.permissionMode" :options="modeOptions" :disabled="loading" :aria-label="t('sched.fields.permMode')" />
+      </WbField>
+      <WbField :label="t('sched.fields.model')" :disabled="loading">
+        <WbSelect
+          v-model="form.model"
+          :options="modelOptions"
+          :disabled="loading"
+          :aria-label="t('sched.fields.model')"
+          data-testid="sched-model"
+        />
+      </WbField>
+      <WbField :label="t('sched.fields.effort')" :disabled="loading">
+        <WbSelect
+          v-model="form.effort"
+          :options="effortOptions"
+          :disabled="loading"
+          :aria-label="t('sched.fields.effort')"
+          data-testid="sched-effort"
+        />
+      </WbField>
+    </div>
+    <div class="sched-switch">
+      <span class="sched-switch-text"><span>{{ t('sched.fields.worktree') }}</span><small>{{ t('sched.fields.worktreeHint') }}</small></span>
+      <WbSwitch v-model="form.worktree" :disabled="loading" :aria-label="t('sched.fields.worktree')" data-testid="sched-worktree" />
+    </div>
+    <div v-if="form.kind !== 'manual'" class="sched-switch">
+      <span class="sched-switch-text"><span>{{ t('sched.fields.catchUp') }}</span><small>{{ t('sched.fields.catchUpHint') }}</small></span>
+      <WbSwitch v-model="form.catchUp" :disabled="loading" :aria-label="t('sched.fields.catchUp')" data-testid="sched-catchup" />
+    </div>
+    <WbAlert v-if="problem" variant="danger" :description="problem" role="alert" data-testid="sched-problem" />
     <div class="sched-form-actions">
-      <WbButton size="sm" variant="secondary" :disabled="disabled" @click="$emit('cancel')">{{ t('sched.form.cancel') }}</WbButton>
-      <WbButton size="sm" variant="default" type="submit" :loading="disabled" :disabled="disabled">{{ disabled ? schedule ? t('sched.form.saving') : t('sched.form.creating') : t('sched.form.save') }}</WbButton>
+      <WbButton size="sm" variant="secondary" :disabled="loading" @click="$emit('cancel')">{{ t('sched.form.cancel') }}</WbButton>
+      <WbButton size="sm" variant="default" type="submit" data-testid="sched-save" :loading="loading" :disabled="loading">{{ loading ? schedule ? t('sched.form.saving') : t('sched.form.creating') : t('sched.form.save') }}</WbButton>
     </div>
   </form>
 </template>
 
 <style scoped>
 .sched-form {
+  color-scheme: dark;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -315,8 +307,39 @@ function fn5(arg) {
   margin: 0;
 }
 
+.sched-form-row {
+  display: grid;
+  gap: 12px;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+
+.sched-form-row :deep(.wb-select-trigger),
+.sched-form > :deep(.wb-field .wb-select-trigger) {
+  width: 100%;
+}
+
 .sched-spec-input :deep(.wb-input) {
   font-family: var(--font-mono,ui-monospace,monospace);
+  font-size: var(--wb-text-xs);
+}
+
+.sched-switch {
+  align-items: center;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+.sched-switch-text {
+  color: var(--wb-fg-1);
+  display: grid;
+  font-size: var(--wb-text-sm);
+  gap: 2px;
+}
+
+.sched-switch-text small {
+  color: var(--wb-fg-3);
   font-size: var(--wb-text-xs);
 }
 

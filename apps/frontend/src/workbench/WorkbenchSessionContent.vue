@@ -14,6 +14,7 @@ import { useDesktopStatus } from "@/shared/lib/desktopStatus.js";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import { fn_hie } from "@/shared/lib/settingsText.js";
 import { useComputerUse } from "@/shared/lib/computerUseApi.js";
+import { sessionJumps } from "@/workbench/lib/sessionJumps.js";
 import { fn_Jxe2, fn_Qxe2, useSessionMarks } from "@/shared/lib/workbenchSettings.js";
 import { fn_usage } from "@/shared/lib/usageApi.js";
 import WbEmpty from "@/shared/WbEmpty.vue";
@@ -906,6 +907,16 @@ function fn8(arg) {
 function locate(arg) {
   transcriptRef.value?.locate(arg);
 }
+// A message found by the search: shown once this session's transcript has it.
+watch(() => {
+  const wanted = sessionJumps.message;
+  return wanted?.sessionId === props.sessionId && computedValue.value.view?.transcript.some(item => item.id === wanted.id) ? wanted : null;
+}, wanted => {
+  if (!wanted) return;
+  sessionJumps.message = null;
+  // After the transcript has laid itself out and pinned itself to its end.
+  setTimeout(() => transcriptRef.value?.locate(wanted.id), 300);
+}, { immediate: true, flush: 'post' });
 watch(() => computedValue.value.contextCards.length, (arg, arg2) => {
   if (arg > (arg2 ?? 0)) {
     nextTick(() => transcriptRef.value?.jumpToLatest());

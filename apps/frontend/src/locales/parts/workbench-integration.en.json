@@ -4,8 +4,6 @@
     "unpin": "Unpin",
     "access": "Access",
     "name": "Name",
-    "cli": "Import CLI session",
-    "noCli": "No CLI sessions found",
     "summary": "Summary and next steps",
     "nextSteps": "Suggested next steps",
     "taskMode": "Opens a new session in {mode} mode",

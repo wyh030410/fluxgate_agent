@@ -626,6 +626,8 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         break;
       }
     case 'notification':
+      // Bookkeeping of the backend: the turn goes on when the session is opened (resumed_after_restart).
+      if (arg2.payload.key === 'interrupted_by_quit') break;
       arg.transcript.push({
         type: 'notice',
         id: arg2.id,

@@ -136,12 +136,14 @@ let SETTING_SCOPES, BRANCH_PREFIX_EXAMPLE_SUFFIX, numberIn, OUTPUT_STYLE_CHOICES
       "defaults.collab": { scope: "account", default: DEFAULT_COLLAB_ACCOUNT_DEFAULTS, check: COLLAB_ACCOUNT_DEFAULTS_CHECK, doc: "\u534F\u4F5C\u6A21\u5F0F\u9ED8\u8BA4\u8BBE\u7F6E\uFF080.6.0 B3\uFF0C\u8DDF\u968F\u5230\u65B0\u4F1A\u8BDD\uFF0C\u9886\u5BFC\u8005\u9664\u5916\uFF09" },
       "defaults.permissionMode": { scope: "account", default: "default", check: c3.oneOf(PERMISSION_MODES), doc: "\u65B0\u9879\u76EE\u9ED8\u8BA4\u6743\u9650\u6A21\u5F0F\uFF08PERM-01 \u9ED8\u8BA4\u624B\u52A8\uFF09" },
       "permissions.allowBypass": { scope: "account", default: !1, check: c3.boolean(), doc: "\u662F\u5426\u5141\u8BB8\u9009\u62E9\u300C\u8DF3\u8FC7\u6743\u9650\u300D\uFF08PERM-05\uFF0C\u9700\u786E\u8BA4\u98CE\u9669\uFF09" },
-      "worktree.enabledByDefault": { scope: "account", default: !0, check: c3.boolean(), doc: "Git \u9879\u76EE\u65B0\u4F1A\u8BDD\u9ED8\u8BA4\u72EC\u7ACB worktree\uFF08WT-01\uFF09" },
+      "worktree.enabledByDefault": { scope: "account", default: !1, check: c3.boolean(), doc: "Git \u9879\u76EE\u65B0\u4F1A\u8BDD\u9ED8\u8BA4\u72EC\u7ACB worktree\uFF08WT-01\uFF09" },
       "worktree.branchPrefix": { scope: "account", default: "fluxgate/", check: branchPrefixCheck, doc: "worktree \u5206\u652F\u524D\u7F00\uFF08WT-04\uFF0C\u6309 Git \u5206\u652F\u540D\u89C4\u5219\u6821\u9A8C\uFF0C\u53EF\u4E3A\u7A7A\uFF09" },
       // 0.6.4: off unless the user turned it on. Each suggestion is one more model request on the user's
       // key, billed like the turn itself. An account that never chose has no row and reads this default;
       // an explicit true / false row written by an earlier version is the user's choice and is kept.
       "suggestions.enabled": { scope: "account", default: !1, check: c3.boolean(), doc: "\u7A7A\u8F93\u5165\u6846\u4E0B\u4E00\u53E5\u5EFA\u8BAE\uFF08CHAT-10\uFF0C\u4F1A\u989D\u5916\u8C03\u7528\u6A21\u578B\uFF0C\u9ED8\u8BA4\u5173\u95ED\uFF09" },
+      // One short request to a small model per session, billed like any other.
+      "sessionTitles.enabled": { scope: "account", default: !0, check: c3.boolean(), doc: "\u7528\u5C0F\u6A21\u578B\u4E3A\u4F1A\u8BDD\u8D77\u6807\u9898\uFF08\u6BCF\u4E2A\u4F1A\u8BDD\u4E00\u4E24\u6B21\u77ED\u8BF7\u6C42\uFF09" },
       "transcript.viewMode": { scope: "account", default: "normal", check: c3.oneOf(["normal", "thinking", "verbose"]), doc: "\u8F6C\u5F55\u89C6\u56FE\uFF08CHAT-16\uFF09" },
       locale: { scope: "account", default: "zh", check: c3.oneOf(["zh", "en"]), doc: "\u754C\u9762\u8BED\u8A00" },
       "sidebar.organization": { scope: "account", default: EMPTY_SIDEBAR_ORGANIZATION, check: SIDEBAR_ORGANIZATION_CHECK, doc: "\u4FA7\u680F\u6574\u7406\u6570\u636E\uFF08\u7F6E\u9876\u3001\u624B\u52A8\u672A\u8BFB\u3001\u5206\u533A\u3001\u624B\u52A8\u987A\u5E8F\u3001\u624B\u52A8\u6302\u9760\u3001\u6298\u53E0\u72B6\u6001\uFF09" },

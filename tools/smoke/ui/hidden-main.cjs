@@ -209,13 +209,13 @@ function driver() {
     async rect(selector, w = ui.win()) {
       return ui.js(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, visible: !!(r.width && r.height) && getComputedStyle(el).visibility !== "hidden", onTop: (() => { const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && (el.contains(t) || t.contains(el)); })() }; })()`, w);
     },
-    async clickAt(x, y, { w = ui.win() } = {}) {
+    async clickAt(x, y, { w = ui.win(), modifiers = [] } = {}) {
       const wc = w.webContents;
       x = Math.round(x); y = Math.round(y);
       wc.sendInputEvent({ type: "mouseMove", x, y });
-      wc.sendInputEvent({ type: "mouseDown", x, y, button: "left", clickCount: 1 });
+      wc.sendInputEvent({ type: "mouseDown", x, y, button: "left", clickCount: 1, modifiers });
       await sleep(30);
-      wc.sendInputEvent({ type: "mouseUp", x, y, button: "left", clickCount: 1 });
+      wc.sendInputEvent({ type: "mouseUp", x, y, button: "left", clickCount: 1, modifiers });
       await sleep(120);
     },
     async click(selector, opts = {}) {

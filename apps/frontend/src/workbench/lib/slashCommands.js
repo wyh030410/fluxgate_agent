@@ -105,7 +105,8 @@ const fn_go = arg => arg.trim().replace(/^\/+/, '');
 export function buildSlashCommands(arg, arg2 = [], arg3 = []) {
   const value = fn_Xp(arg.filter(item => typeof item == 'string').map(fn_go).filter(Boolean), arg2.filter(item => typeof item == 'string').map(fn_go).filter(Boolean), arg3.filter(item => typeof item == 'string').map(fn_go).filter(Boolean)),
     set21 = new Set(const_Jl.map(item => item.name));
-  return [...const_Jl, ...value.filter(item => !set21.has(item.name.toLowerCase()))];
+  // /loop needs the engine's own timer tools, which sessions here do not have.
+  return [...const_Jl, ...value.filter(item => !set21.has(item.name.toLowerCase()) && item.name.toLowerCase() !== 'loop')];
 }
 
 export function fn_context(arg) {

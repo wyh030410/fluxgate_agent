@@ -1,0 +1,19 @@
+{
+  "workbenchResume": {
+    "title": "继续这台电脑上的终端会话",
+    "placeholder": "按标题、文件夹或分支搜索",
+    "continue": "继续",
+    "none": "这台电脑上没有可以继续的终端会话",
+    "untitled": "未命名会话",
+    "opening": "正在打开…",
+    "entry": "继续终端会话",
+    "errors": {
+      "list": "无法读取终端会话",
+      "failed": "无法继续这个会话，请重试",
+      "cli_session_in_use": "这个会话正在终端中使用，请先在终端中关闭它",
+      "cli_folder_missing": "这个会话的文件夹已不存在",
+      "folder_not_allowed": "不能在这个会话的文件夹中工作",
+      "cli_session_not_found": "找不到这个会话的记录"
+    }
+  }
+}

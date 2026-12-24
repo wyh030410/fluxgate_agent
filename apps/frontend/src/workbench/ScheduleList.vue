@@ -10,6 +10,7 @@ import WbBadge from "@/shared/WbBadge.vue";
 import WbSkeleton from "@/shared/WbSkeleton.vue";
 import WbSwitch from "@/shared/WbSwitch.vue";
 import WbEmpty from "@/shared/WbEmpty.vue";
+import { formKind } from "@/workbench/lib/scheduleSpec.js";
 
 defineProps({
   schedules: {},
@@ -81,8 +82,9 @@ function fn2(arg) {
               <span class="sched-row-name">{{ schedule.name }}</span>
             </span>
             <span class="sched-row-meta">
-              <WbBadge size="sm" variant="secondary">{{ t(`sched.kind.${schedule.kind}`) }}</WbBadge>
-              <span class="sched-next-run">{{ schedule.nextRunAt ? fn2(schedule.nextRunAt) : t('sched.never') }}</span>
+              <WbBadge size="sm" variant="secondary">{{ t(`sched.kind.${formKind(schedule)}`) }}</WbBadge>
+              <span class="sched-next-run">{{ schedule.nextRunAt ? `${t('sched.nextRun')} ${fn2(schedule.nextRunAt)}` : schedule.kind === 'manual' ? t('sched.manualOnly') : schedule.status === 'paused' ? t('sched.status.paused') : t('sched.noNext') }}</span>
+              <span v-if="schedule.description" class="sched-row-desc">{{ schedule.description }}</span>
             </span>
           </button>
           <div class="sched-row-actions">
@@ -261,6 +263,20 @@ function fn2(arg) {
   font-size: var(--wb-text-xs);
   font-variant-numeric: tabular-nums;
   gap: 8px;
+}
+
+.sched-next-run {
+  flex-shrink: 0;
+}
+
+.sched-row-desc {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sched-row-meta {
+  max-width: 100%;
 }
 
 .sched-row-actions {

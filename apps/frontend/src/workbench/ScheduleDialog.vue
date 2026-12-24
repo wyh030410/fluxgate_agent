@@ -36,6 +36,22 @@ const schedule = ref(null);
 const state4 = ref(null);
 const runs = ref([]);
 const loading3 = ref(false);
+const settings = computed(() => workbenchHost.settings.value ?? {});
+const projects = computed(() => workbenchHost.projects.value.filter(project => !project.archivedAt && project.workspaceKind !== 'remote' && !project.noFolder));
+const canPickFolder = typeof window.studioDesktop?.workbench?.pickFolder == 'function';
+async function pickFolder() {
+  const picked = await window.studioDesktop.workbench.pickFolder();
+  if (!picked?.ok || !picked.displayPath) return null;
+  const known = workbenchHost.projects.value.find(project => project.rootPath.toLowerCase() === picked.displayPath.toLowerCase());
+  if (known) return known.id;
+  const created = await workbenchHost.command({
+    type: 'project.create',
+    folderHandle: picked.folderHandle
+  });
+  if (!created.ok) throw new Error(created.error.message);
+  await workbenchHost.refreshLists();
+  return created.data.projectId;
+}
 const schedules = computed(() => fn_Dd2(state2.value, props.projectId));
 function fn(arg) {
   const value = arg instanceof Class_Hi ? arg.code : null,
@@ -88,10 +104,7 @@ function fn5(value) {
 }
 async function handleSubmit(arg) {
   const value = schedule.value;
-  await fn3(() => value ? client2.update(value.id, arg) : client2.create({
-    ...arg,
-    projectId: props.projectId
-  }));
+  await fn3(() => value ? client2.update(value.id, arg) : client2.create(arg));
   if (!description.value) {
     state3.value = 'list';
   }
@@ -166,7 +179,13 @@ onMounted(() => {
       <ScheduleForm
         v-else
         :schedule="schedule"
-        :default-timezone="workbenchHost.models.value?.workbenchConfig?.defaultTimezone"
+        :project-id="projectId"
+        :projects="projects"
+        :models="workbenchHost.models.value?.models ?? []"
+        :efforts="workbenchHost.models.value?.runnerEfforts ?? []"
+        :allow-bypass="settings.account?.['permissions.allowBypass'] === true"
+        :catch-up-default="settings.machine?.['schedules.catchUp'] !== false"
+        :pick-folder="canPickFolder ? pickFolder : undefined"
         :preview-fn="client2.previewTimes"
         :loading="loading2"
         @submit="handleSubmit"

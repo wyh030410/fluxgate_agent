@@ -7,7 +7,7 @@
     "edit": "编辑",
     "delete": "删除",
     "deleteConfirmTitle": "删除定时任务？",
-    "deleteConfirmMsg": "任务「{name}」及其运行历史将被软删除，历史记录仍可查。",
+    "deleteConfirmMsg": "任务「{name}」将被删除，它已结束的会话会移到归档。",
     "deleteConfirm": "删除",
     "runNow": "立即执行",
     "pause": "暂停",
@@ -27,17 +27,15 @@
       "hourly": "每小时",
       "daily": "每天",
       "weekly": "每周",
-      "cron": "自定义 Cron"
+      "cron": "自定义 Cron",
+      "manual": "手动",
+      "weekdays": "工作日"
     },
     "spec": {
-      "onceAt": "执行时间",
-      "onceAtPlaceholder": "ISO 时间，如 2026-12-01T09:00:00Z",
-      "minute": "分钟（0-59）",
-      "minutePlaceholder": "如 30 表示每小时第 30 分",
-      "dailyTime": "时间（时 分）",
-      "dailyTimePlaceholder": "如 30 9 表示 09:30",
-      "weeklySpec": "时间（时 分 周几）",
-      "weeklySpecPlaceholder": "如 0 9 1 表示周一 09:00",
+      "date": "日期",
+      "day": "星期",
+      "time": "时间",
+      "minute": "第几分钟（0-59）",
       "cronExpr": "Cron 表达式",
       "cronExprPlaceholder": "分 时 日 月 周，如 0 9 * * 1-5"
     },
@@ -46,14 +44,25 @@
       "namePlaceholder": "为任务取个名字",
       "task": "任务提示词",
       "taskPlaceholder": "每次触发时发送给 AI 的指令...",
-      "beijingTime": "北京时间",
       "timezone": "时区",
       "permMode": "权限模式",
       "permDefault": "默认（手动审批）",
       "permAcceptEdits": "自动接受编辑",
       "permPlan": "仅计划",
       "permBypass": "绕过审批",
-      "permAuto": "全自动"
+      "permAuto": "全自动",
+      "description": "说明",
+      "descriptionPlaceholder": "这个任务是做什么的（可选）",
+      "folder": "文件夹",
+      "folderPlaceholder": "选择任务运行的文件夹",
+      "otherFolder": "选择其他文件夹…",
+      "model": "模型",
+      "effort": "思考强度",
+      "accountDefault": "默认",
+      "worktree": "使用独立工作树",
+      "worktreeHint": "每次运行在单独的 git 工作树中进行，不改动当前文件夹",
+      "catchUp": "补跑错过的任务",
+      "catchUpHint": "应用关闭或电脑休眠时错过的任务，会在 7 天内补跑最近一次"
     },
     "preview": {
       "label": "接下来 {n} 次执行时间",
@@ -92,6 +101,36 @@
     "notify": {
       "sessionCreateError": "会话创建失败，已停止此次运行",
       "approvalPending": "任务触发了审批请求，需要您的确认"
-    }
+    },
+    "effort": {
+      "low": "低",
+      "medium": "中等",
+      "high": "高",
+      "xhigh": "超高",
+      "max": "最高"
+    },
+    "errors": {
+      "name": "请填写任务名称",
+      "task": "请填写任务提示词",
+      "project": "请选择任务运行的文件夹",
+      "timezone": "无法识别该时区",
+      "time": "请填写有效的执行时间",
+      "past": "执行时间已过，请选择之后的时间",
+      "folder": "无法使用该文件夹"
+    },
+    "notes": {
+      "overlap": "上一次运行还没有结束",
+      "busy": "同时运行的定时任务已达上限",
+      "account": "该任务所属的账户未连接",
+      "catchUpOff": "应用当时未运行，且未开启补跑",
+      "tooLate": "错过超过 7 天，不再补跑",
+      "stale": "长时间没有收到完成信号",
+      "messageFailed": "无法发送任务提示词",
+      "sessionFailed": "无法创建会话",
+      "folder": "任务的文件夹不可用，请编辑任务重新选择",
+      "config": "任务设置无效，请编辑后重试"
+    },
+    "manualOnly": "仅手动运行",
+    "noNext": "无下次运行"
   }
 }

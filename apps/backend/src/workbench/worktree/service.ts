@@ -156,7 +156,7 @@ let PROJECT_WORKTREE_DIR, DEFAULT_RETENTION_DAYS, DAY_MS2, LIST_LIMIT, LOW_SPACE
       async settings(accountId) {
         let s = await this.opts.settings(accountId);
         return {
-          enabledByDefault: s.enabledByDefault !== !1,
+          enabledByDefault: s.enabledByDefault === !0,
           branchPrefix: typeof s.branchPrefix == "string" ? s.branchPrefix : "fluxgate/",
           root: typeof s.root == "string" && s.root.trim() ? s.root.trim() : null
         };
