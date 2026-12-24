@@ -1,5 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { mcpRuleCovers } from "../always-rules";
 import { newUuid } from "../contracts/common";
 import { EFFORT_LEVELS, parsePermissionRule } from "../contracts/permissions";
 import { ENGINE_ENV_OVERRIDE_KEYS, engineDirectories } from "../contracts/runner";
@@ -408,7 +409,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             // Host-run hook commands the user enabled (C4); the runner's own guard stays first.
             ...hostHooks,
             // A role tool policy (D6) or a write lease group (0.6.2 B6) keeps the hook even when the guard is switched off.
-            PreToolUse: [...!this.guardActive() && !this.spec.writeLeaseGroup ? [] : [{ hooks: [this.preToolUse] }], ...hostHooks.PreToolUse ?? []],
+            PreToolUse: [...!this.guardActive() && !this.spec.writeLeaseGroup && !this.opts.mcpRuleHolds ? [] : [{ hooks: [this.preToolUse] }], ...hostHooks.PreToolUse ?? []],
             ConfigChange: [{ hooks: [this.configChange] }, ...hostHooks.ConfigChange ?? []],
             InstructionsLoaded: [{ hooks: [this.instructionsLoaded] }, ...hostHooks.InstructionsLoaded ?? []]
           },
@@ -489,7 +490,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           return this.log(`write lease: deny ${input2.tool_name}`), { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: lease.reason } };
         let folderBlock = await this.folderToolCheck(input2);
         if (folderBlock) return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: folderBlock } };
-        if (!this.guardActive()) return {};
+        if (!this.guardActive()) return this.unboundMcpRule(input2);
         if (this.spec.confirmOrchestratorStart && input2.tool_name === "mcp__fluxgate_sessions__start_session")
           return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "Confirm collaborating session start" } };
         if (this.spec.automation && !automationToolAllowed(input2.tool_name))
@@ -510,11 +511,19 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           if (readRoots.length > 0 && assessment.risk === "outside_workspace" && assessment.access === "read" && assessToolCall({ ...call, readRoots }).risk === "normal")
             return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow", permissionDecisionReason: "Read inside the git repository of this session (read-only)." } };
           let permissionMode = typeof input2.permission_mode == "string" && input2.permission_mode ? input2.permission_mode : this.permissionMode, decision = preToolUseDecision(assessment, { engineBlocksOutsideWrites: this.blockWrites, permissionMode, readBoundary: this.spec.readBoundary ?? "ask" });
-          return decision ? (decision.decision === "ask" && this.forcedAsks.set(input2.tool_use_id, assessment), this.log(`tool guard: ${decision.decision} ${input2.tool_name} (${assessment.reason ?? assessment.risk})`), { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: decision.decision, permissionDecisionReason: decision.reason } }) : {};
+          return decision ? (decision.decision === "ask" && this.forcedAsks.set(input2.tool_use_id, assessment), this.log(`tool guard: ${decision.decision} ${input2.tool_name} (${assessment.reason ?? assessment.risk})`), { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: decision.decision, permissionDecisionReason: decision.reason } }) : this.unboundMcpRule(input2);
         } catch (err) {
-          return this.log(`tool guard failed: ${String(err?.message ?? err)}`), {};
+          return this.log(`tool guard failed: ${String(err?.message ?? err)}`), this.unboundMcpRule(input2);
         }
       };
+      /** An allow rule given for another server of the same name must not count: then the tool asks like any other. */
+      unboundMcpRule({ tool_name: tool, permission_mode: mode }) {
+        if (!this.opts.mcpRuleHolds || !tool.startsWith("mcp__") || (mode || this.permissionMode) === "bypassPermissions") return {};
+        let covered = (rules) => (rules ?? []).some((r) => mcpRuleCovers(r, tool));
+        // The folder's own rules were part of what the user trusted.
+        if (!covered(this.flagPermissions.allow) || covered(this.folderSetup.allow) || this.opts.mcpRuleHolds(this.spec, tool)) return {};
+        return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "The allow rule was given for another MCP server of this name." } };
+      }
       /** AUTH-05: settings files cannot be hot-reloaded into a running engine (endpoint, env, helpers). */
       configChange = async (input2) => input2.hook_event_name === "ConfigChange" && input2.source === "skills" ? this.skillsChange() : input2.hook_event_name !== "ConfigChange" || !FROZEN_CONFIG_SOURCES.has(input2.source) ? {} : (this.log(`blocked settings change at runtime: ${input2.source}`), { decision: "block", reason: "The workbench fixes engine settings for the whole session." });
       /** Skills may change while the engine runs, but not gain powers the user has not accepted. */

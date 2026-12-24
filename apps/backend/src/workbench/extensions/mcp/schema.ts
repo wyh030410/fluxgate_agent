@@ -2,7 +2,9 @@
 // @ts-nocheck
 function initMcpSchema(db3) {
   for (let statement of MCP_TABLES) db3.exec(statement);
-  db3.prepare("PRAGMA table_info(workbench_mcp_project_decisions)").all().some((c10) => c10.name === "allowed_variables") || db3.exec("ALTER TABLE workbench_mcp_project_decisions ADD COLUMN allowed_variables TEXT NOT NULL DEFAULT '[]'");
+  let columns = db3.prepare("PRAGMA table_info(workbench_mcp_project_decisions)").all().map((c10) => c10.name);
+  columns.includes("allowed_variables") || db3.exec("ALTER TABLE workbench_mcp_project_decisions ADD COLUMN allowed_variables TEXT NOT NULL DEFAULT '[]'");
+  columns.includes("parts_json") || db3.exec("ALTER TABLE workbench_mcp_project_decisions ADD COLUMN parts_json TEXT");
 }
 let MCP_TABLES;
 
@@ -34,7 +36,8 @@ let MCP_TABLES;
     fingerprint TEXT NOT NULL,
     decision TEXT NOT NULL,
     decided_at TEXT NOT NULL,
-    allowed_variables TEXT NOT NULL DEFAULT '[]'
+    allowed_variables TEXT NOT NULL DEFAULT '[]',
+    parts_json TEXT
   )`,
       "CREATE UNIQUE INDEX IF NOT EXISTS idx_workbench_mcp_project_decisions_name ON workbench_mcp_project_decisions (account_id, project_id, name)"
     ];

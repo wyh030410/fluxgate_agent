@@ -4,7 +4,7 @@ export { SqliteWorkbenchStore } from "../src/workbench/store";
 export { initWorkbenchSchema } from "../src/db/sqlite-schema";
 export { LocalClaudeRunner } from "../src/workbench/runners/local-claude";
 export { wrapRunner } from "../src/workbench/settings-behaviors/runner";
-export { createMcpService, mcpRunnerOption } from "../src/workbench/extensions/mcp/index";
+export { createMcpService, mcpRuleCheck, mcpRunnerOption } from "../src/workbench/extensions/mcp/index";
 export { challengeParam } from "../src/workbench/extensions/mcp/oauth";
 export { elicitationContent, elicitationInput } from "../src/workbench/runners/elicitation";
 export { engineCommands } from "../src/workbench/runners/engine-commands";

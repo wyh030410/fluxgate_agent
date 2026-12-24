@@ -13,6 +13,7 @@ import { const_mcpAdd, fn_Li2 } from "@/shared/lib/mcpApi.js";
 import { allowedVariables, startVariables, variableRows } from "@/shared/lib/mcpProject.js";
 import { mcpErrorCode, signInMcp } from "@/shared/lib/mcpSignIn.js";
 import McpClientDialog from "@/shared/McpClientDialog.vue";
+import McpShownPairs from "@/shared/McpShownPairs.vue";
 import McpToolRules from "@/shared/McpToolRules.vue";
 import WbCheckbox from "@/shared/WbCheckbox.vue";
 import McpImportDialog from "@/shared/McpImportDialog.vue";
@@ -256,11 +257,26 @@ function signInWith(client) {
   clientFor.value = null;
   signIn(value, client);
 }
-const signIn = (value, client = {}) => auth(value, () => signInMcp(value.id, {
-  ...client,
-  lang: String(locale.value).startsWith('zh') ? 'zh' : 'en'
-}));
-const cancelSignIn = value => auth(value, async () => (await const_mcpAdd.oauthCancel(value.id)).server);
+// Finding the page to sign in at takes a moment; it can be cancelled then, too.
+const starting = ref(null);
+const signIn = (value, client = {}) => auth(value, async () => {
+  starting.value = value.id;
+  try {
+    return await signInMcp(value.id, {
+      ...client,
+      lang: String(locale.value).startsWith('zh') ? 'zh' : 'en'
+    });
+  } catch (error2) {
+    if (mcpErrorCode(error2) !== 'cancelled') throw error2;
+  } finally {
+    starting.value = null;
+  }
+});
+const cancelSignIn = value => {
+  const cancel = async () => (await const_mcpAdd.oauthCancel(value.id)).server;
+  // The answer to the start that is still running ends it.
+  return starting.value === value.id ? cancel().then(put, () => {}) : auth(value, cancel);
+};
 const signOut = value => auth(value, async () => (await const_mcpAdd.oauthSignOut(value.id)).server);
 async function fn9(arg) {
   const set26 = new Set(state7.value);
@@ -380,7 +396,7 @@ async function fn10(arg, arg2) {
             </div>
             <div class="wb-mcp-row-actions">
               <WbButton
-                v-if="value.auth?.state === 'signing_in'"
+                v-if="value.auth?.state === 'signing_in' || starting === value.id"
                 variant="outline"
                 size="sm"
                 data-testid="wb-mcp-sign-in-cancel"
@@ -493,6 +509,9 @@ async function fn10(arg, arg2) {
               >{{ t(`workbench.ext.mcp.project.state.${item.state}`) }}</WbBadge>
             </div>
             <div class="wb-mcp-target wb-mcp-mono">{{ item.transport === 'stdio' ? [item.command, ...item.args].join(' ') : item.url }}</div>
+            <div v-if="item.targetChanged" class="wb-mcp-note">{{ t(`workbenchMcp.project.${item.transport === 'stdio' ? 'commandChanged' : 'urlChanged'}`) }}</div>
+            <McpShownPairs :pairs="item.env" :removed="item.removed" :remote="item.transport !== 'stdio'" />
+            <div v-if="item.overrides" class="wb-mcp-note">{{ t('workbenchMcp.project.overrides', { name: item.overrides }) }}</div>
             <div v-if="!item.importable" class="wb-mcp-err">{{ t(`workbench.ext.mcp.import.skip.${item.skipReason || 'invalid_entry'}`) }}</div>
             <div v-else-if="item.variables?.length" class="wb-mcp-vars">
               <div class="wb-mcp-note">{{ t('workbench.ext.mcp.project.variables.title') }}</div>

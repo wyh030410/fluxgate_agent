@@ -21,6 +21,7 @@
       "client_id_required": "这个服务器不会自动登记应用，请填写服务方给你的客户端 ID。",
       "registration_failed": "服务器拒绝登记本应用，请填写服务方给你的客户端 ID。",
       "callback_port": "回调端口被占用，请关闭占用它的程序或换一个端口。",
+      "cancelled": "登录已取消。",
       "denied": "你在服务器的页面上拒绝了登录。",
       "timeout": "登录超时，请重试。",
       "own_authorization": "这个服务器已经有你自己填写的 Authorization 请求头，删掉后才能登录。",
@@ -52,7 +53,16 @@
     },
     "project": {
       "title": "这个项目想连接 MCP 服务器",
-      "body": "它们写在项目的 .mcp.json 里，你允许之前不会启动：本机命令会以你的权限运行，远程服务器会收到 Claude 发给它的内容。"
+      "body": "它们写在项目的 .mcp.json 里，你允许之前不会启动：本机命令会以你的权限运行，远程服务器会收到 Claude 发给它的内容。",
+      "env": "环境变量",
+      "headers": "请求头",
+      "runs": "会影响实际运行的代码",
+      "added": "新增",
+      "changed": "有改动",
+      "removed": "已删除",
+      "commandChanged": "命令和你上次允许时不一样了。",
+      "urlChanged": "地址和你上次允许时不一样了。",
+      "overrides": "在这个项目里，它会代替你自己的服务器「{name}」。你给自己那个服务器的权限对它不生效。"
     },
     "ask": {
       "title": "{name} 需要你填写一些信息",

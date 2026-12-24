@@ -10,9 +10,16 @@ import path from "node:path";
 import { answer } from "./rpc.mjs";
 
 export async function startOAuthMcp({ port = 0 } = {}) {
-  const set = { ttl: "3600" }, clients = new Map(), codes = new Map(), access = new Map(), refresh = new Map(), issued = [];
+  const set = { ttl: "3600" }, clients = new Map(), codes = new Map(), access = new Map(), refresh = new Map(), issued = [], returned = [], holds = new Map();
   const count = { registered: 0, authorized: 0, exchanged: 0, refreshed: 0, revoked: 0, refused: 0, calls: 0, reused: 0 };
   let base = "";
+  /** The next answer to this grant type (after the tokens were made) or to "register" waits: `reached`, then `release()`. */
+  const hold = (grant) => {
+    let reached, release;
+    const at = new Promise((d) => { reached = d; }), go = new Promise((d) => { release = d; });
+    holds.set(grant, () => { holds.delete(grant); reached(); return go; });
+    return { reached: at, release };
+  };
   const server = createServer(async (req, res) => {
     let raw = "";
     for await (const c of req) raw += c;
@@ -30,6 +37,7 @@ export async function startOAuthMcp({ port = 0 } = {}) {
     });
     if (p === "/auth/register") {
       const body = JSON.parse(raw), id = `client-${++count.registered}`;
+      await holds.get("register")?.();
       clients.set(id, { id, name: body.client_name, redirects: body.redirect_uris });
       return json(201, { client_id: id, ...body });
     }
@@ -51,9 +59,10 @@ export async function startOAuthMcp({ port = 0 } = {}) {
     }
     if (p === "/auth/token") {
       const f = Object.fromEntries(new URLSearchParams(raw));
-      const give = (client) => {
+      const give = async (client) => {
         const a = `at-CANARY-${crypto.randomBytes(16).toString("hex")}`, r = `rt-CANARY-${crypto.randomBytes(16).toString("hex")}`;
         access.set(a, Date.now() + Number(set.ttl) * 1000); refresh.set(r, client); issued.push(a, r);
+        await holds.get(f.grant_type)?.();
         return json(200, { access_token: a, refresh_token: r, token_type: "Bearer", expires_in: Number(set.ttl), scope: "tools" });
       };
       if (f.grant_type === "authorization_code") {
@@ -68,7 +77,7 @@ export async function startOAuthMcp({ port = 0 } = {}) {
       count.refreshed++;
       return give(f.client_id);
     }
-    if (p === "/auth/revoke") { const t = new URLSearchParams(raw).get("token"); access.delete(t); refresh.delete(t); count.revoked++; return json(200, {}); }
+    if (p === "/auth/revoke") { const t = new URLSearchParams(raw).get("token"); access.delete(t); refresh.delete(t); returned.push(t); count.revoked++; return json(200, {}); }
     if (p !== "/mcp") return json(404, { error: "not_found" });
     const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
     if (!(access.get(token) > Date.now())) return json(401, { error: "invalid_token" }, { "www-authenticate": `Bearer error="invalid_token", resource_metadata="${base}/.well-known/oauth-protected-resource/mcp", scope="tools"` });
@@ -80,7 +89,7 @@ export async function startOAuthMcp({ port = 0 } = {}) {
   });
   await new Promise((r) => server.listen(port, "127.0.0.1", r));
   base = `http://127.0.0.1:${server.address().port}`;
-  return { base, url: `${base}/mcp`, set, count, clients, issued, expire: () => access.clear(), revoke: () => { access.clear(); refresh.clear(); }, close: () => { server.closeAllConnections(); return new Promise((r) => server.close(r)); } };
+  return { base, url: `${base}/mcp`, set, count, clients, issued, returned, hold, expire: () => access.clear(), revoke: () => { access.clear(); refresh.clear(); }, close: () => { server.closeAllConnections(); return new Promise((r) => server.close(r)); } };
 }
 
 if (process.argv[1] && import.meta.filename === path.resolve(process.argv[1])) {

@@ -10,7 +10,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { frontmatter, getsCredential, ownShell } from "./frontmatter";
+import { frontmatter, getsCredential, ownShell, unclearHead } from "./frontmatter";
 
 export type SetupHook = { event: string; matcher: string | null; type: string; command: string; source: string; credential?: true };
 export type SetupItem = { kind: "skill" | "command" | "agent"; name: string; description: string | null; source: string; power: boolean };
@@ -137,6 +137,8 @@ export function parseItem(text: string): { name: string | null; description: str
   const { front, body } = frontmatter(text);
   const powers: string[] = [], plainValue = (v: string) => v.trim().replace(/^(["'])(.*)\1$/, "$2") || null;
   let name: string | null = null, description: string | null = null, keep = false, first = true;
+  // Then a key at the top may take its value from any other line.
+  const all = unclearHead(front);
   for (const line of front.split(/\r\n|[\r\n\u0085\u2028\u2029]/)) {
     if (!line.trim() || /^\s*#/.test(line)) continue;
     const key = /^([A-Za-z][\w-]*)\s*:(.*)$/.exec(line);
@@ -146,7 +148,7 @@ export function parseItem(text: string): { name: string | null; description: str
       if (key[1] === "description") description = /^\s*[|>]/.test(key[2]) ? null : plainValue(key[2]);
     } else if (first || !/^\s|^- /.test(line)) keep = true; // Not a form we read: it counts as a power.
     first = false;
-    if (keep) powers.push(line);
+    if (keep || all) powers.push(line);
   }
   // Commands that run while the text is read: !`command` and ```! blocks. An argument that is left out can complete one.
   const runs = (t: string) => [...t.matchAll(/!`[^`]*`|```!\s*[\s\S]*?```/g)].map((r) => r[0]);

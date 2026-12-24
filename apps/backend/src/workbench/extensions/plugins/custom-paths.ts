@@ -2,6 +2,7 @@
 // replace the default folder, `skills` adds to it. Names follow the engine: a file is its base name, a folder's files too.
 import fs from "node:fs";
 import path from "node:path";
+import { parseItem } from "../../folder-setup/scan";
 import { addUnknown, collectCommands, isDir, isFile3, isValidComponentName, markdownProblem, readText, relPosix, resolveInside } from "./installer";
 
 type Kind = "commands" | "agents" | "skills";
@@ -19,9 +20,9 @@ function push(ctx: Context, kind: Kind, name: string, full: string) {
   list.push({ name, ...md.description ? { description: md.description } : {}, path: md.problem ? null : rel, ...md.problem ? { problem: md.problem } : {} });
 }
 function skillName(dir: string, root: string): string {
-  let named: string | undefined;
+  let named: string | null = null;
   try {
-    named = /^---\r?\n(?:(?!---).*\r?\n)*?name\s*:\s*["']?([^"'\r\n]+?)["']?\s*\r?$/m.exec(readText(path.join(dir, "SKILL.md"), 1024 * 1024))?.[1];
+    named = parseItem(readText(path.join(dir, "SKILL.md"), 1024 * 1024)).name;
   } catch {}
   return named && isValidComponentName(named) ? named : dir === root ? "skill" : path.basename(dir);
 }

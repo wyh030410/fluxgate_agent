@@ -1,6 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
-import { frontmatterHas } from "../../folder-setup/frontmatter";
+import { frontmatter, frontmatterHas } from "../../folder-setup/frontmatter";
 import { listItems } from "./items";
 
 import fs60 from "node:fs";
@@ -43,13 +43,7 @@ function readFileSafe(p) {
   }
 }
 function makePreview(content) {
-  let text9 = content;
-  if (text9.startsWith("---")) {
-    let end = text9.indexOf(`
----`, 3);
-    end !== -1 && (text9 = text9.slice(end + 4));
-  }
-  return text9.trim().slice(0, MAX_PREVIEW_CHARS);
+  return frontmatter(content).body.trim().slice(0, MAX_PREVIEW_CHARS);
 }
 function collectMarkdownFiles(dir, kind, prefix, counter, total2, warnings) {
   let items = [], dirStat = lstatOrNull(dir);

@@ -2,7 +2,8 @@
 export { LocalClaudeRunner } from "../src/workbench/runners/local-claude";
 export { KNOWN_EVENTS, hostHookCallbacks } from "../src/workbench/runners/host-hooks";
 export { FolderSetupService, absoluteRule } from "../src/workbench/folder-setup/service";
-export { scanFolderSetup, repositoryOf, forgetWalks } from "../src/workbench/folder-setup/scan";
+export { frontmatterHas } from "../src/workbench/folder-setup/frontmatter";
+export { scanFolderSetup, repositoryOf, forgetWalks, parseItem } from "../src/workbench/folder-setup/scan";
 export { SkillsManager } from "../src/workbench/extensions/skills/manager";
 export { projectInstructions, projectPluginDir, syncEngineConfig } from "../src/workbench/extensions/skills/deliver";
 export { PluginsManager } from "../src/workbench/extensions/plugins/manager";

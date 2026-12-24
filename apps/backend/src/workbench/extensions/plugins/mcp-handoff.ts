@@ -1,6 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
-import { entryToInput, parseMcpConfigText, previewPairs, sanitizeName } from "../mcp/config-file";
+import { entryToInput, parseMcpConfigText, sanitizeName, shownPairs } from "../mcp/config-file";
 
 import crypto12 from "node:crypto";
 function fingerprintOf2(raw2) {
@@ -24,7 +24,7 @@ function pluginMcpCandidates(plugin, servers, filesDir) {
     command: e10.command,
     args: e10.args,
     url: e10.url,
-    env: previewPairs(e10.transport === "stdio" ? e10.env : e10.headers, e10.expanded),
+    env: shownPairs(e10.transport === "stdio" ? e10.env : e10.headers, e10.expanded, !1),
     importable: e10.importable,
     skipReason: e10.skipReason,
     warnings: e10.warnings,

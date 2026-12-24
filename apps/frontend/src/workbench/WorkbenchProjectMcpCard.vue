@@ -2,6 +2,7 @@
 import { PlugIcon } from "lucide-vue-next";
 import { computed, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import McpShownPairs from "@/shared/McpShownPairs.vue";
 import WbAlert from "@/shared/WbAlert.vue";
 import WbBadge from "@/shared/WbBadge.vue";
 import WbButton from "@/shared/WbButton.vue";
@@ -97,6 +98,9 @@ async function decide(item, decision) {
               <WbBadge v-if="item.state === 'changed'" variant="warning" size="sm">{{ t('workbench.ext.mcp.project.state.changed') }}</WbBadge>
             </span>
             <code>{{ item.transport === 'stdio' ? [item.command, ...item.args].join(' ') : item.url }}</code>
+            <span v-if="item.targetChanged" class="wb-project-mcp__note" data-mcp-target-changed="">{{ t(`workbenchMcp.project.${item.transport === 'stdio' ? 'commandChanged' : 'urlChanged'}`) }}</span>
+            <WbAlert v-if="item.overrides" variant="warning" compact="" data-mcp-overrides="">{{ t('workbenchMcp.project.overrides', { name: item.overrides }) }}</WbAlert>
+            <McpShownPairs :pairs="item.env" :removed="item.removed" :remote="item.transport !== 'stdio'" />
             <div v-if="item.variables?.length" class="wb-project-mcp__vars">
               <span class="wb-project-mcp__note">{{ t('workbench.ext.mcp.project.variables.title') }}</span>
               <label v-for="row in variableRows(item)" :key="row.name" :class="{ 'is-off': !row.selectable }">

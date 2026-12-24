@@ -47,9 +47,10 @@ async function run() {
     <div v-if="update" class="wb-plugin-update" data-testid="wb-plugin-update">
       <PluginPreview :preview="update.check.preview" :source="update.plugin.source">
         <WbAlert v-if="update.check.runsChanged" variant="warning" :description="t('workbenchPlugins.update.runs')" />
+        <WbAlert v-if="update.check.renamed" variant="warning" data-testid="wb-plugin-renamed" :description="t('workbenchPlugins.update.renamed', update.check.renamed)" />
         <div class="wb-plugin-update-diff" data-testid="wb-plugin-update-diff">
           <div v-if="update.check.fromVersion !== update.check.preview.version" class="wb-mcp-note">{{ versionOf(update.check.fromVersion, update.plugin.commit) }} → {{ versionOf(update.check.preview.version, update.check.preview.commit) }}</div>
-          <div v-if="!update.check.added.length && !update.check.removed.length" class="wb-mcp-note">{{ t('workbenchPlugins.update.contentOnly') }}</div>
+          <div v-if="!update.check.added.length && !update.check.removed.length && !update.check.renamed" class="wb-mcp-note">{{ t('workbenchPlugins.update.contentOnly') }}</div>
           <template v-for="side in ['added', 'removed']" :key="side">
             <div v-for="(item, index) in update.check[side]" :key="index" class="wb-plugin-update-line">
               <WbBadge :variant="side === 'added' ? 'success' : 'danger'" size="sm">{{ t(`workbenchPlugins.update.${side}`) }}</WbBadge>
@@ -80,6 +81,10 @@ async function run() {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.wb-plugin-update-line > .wb-mcp-note {
+  flex: none;
 }
 
 .wb-plugin-update-line {

@@ -13,13 +13,13 @@ import { isInside2, refuse, removeManagedDir } from "./snapshot";
 interface Row { id: string; account_id: string; name: string; kind: "github" | "git" | "folder"; label: string; url: string | null; ref: string | null; commit_sha: string | null; root_dir: string; added_at: string; updated_at: string }
 interface Db { prepare(sql: string): { get(...a: unknown[]): any; all(...a: unknown[]): any[]; run(...a: unknown[]): any } }
 interface Plugin { id: string; name: string; source: string; version: string; contentHash: string; commit: string | null; scope: string; projectId: string | null; enabledHookIds: string[]; components: Component[]; installDir: string }
-interface Component { kind: string; name?: string; id?: string; event?: string; matcher?: string; command?: string; url?: string; transport?: string; args?: string[]; digest?: string; supported: boolean }
+interface Component { kind: string; name?: string; id?: string; event?: string; matcher?: string; command?: string; url?: string; transport?: string; args?: string[]; env?: { key: string; value: string | null; masked: string | null }[]; digest?: string; supported: boolean }
 export interface PluginOrigin { dir: string; key: string; commit: string | null; entry: PluginEntry }
 type Manager = InstanceType<typeof PluginsManager>;
 export interface MarketplaceOptions { db: Db; dataDir: string; plugins: () => Manager; git: GitSource; allowed?: (accountId: string) => boolean; log?: (message: string, fields?: unknown) => void }
 
 const summary = (r: Row, c: Catalogue | null, problem: string | null) => ({ id: r.id, name: r.name, kind: r.kind, label: r.label, commit: r.commit_sha, owner: c?.owner ?? null, description: c?.description ?? null, pluginCount: c?.plugins.length ?? 0, updatedAt: r.updated_at, problem });
-const labelOf = (c: Component) => c.kind === "hook" ? `${c.event}${c.matcher ? ` · ${c.matcher}` : ""}: ${c.command}` : c.kind === "mcp" ? `${c.name}: ${[c.command ?? c.url ?? "", ...c.args ?? []].join(" ")}` : `${c.name}`;
+const labelOf = (c: Component) => c.kind === "hook" ? `${c.event}${c.matcher ? ` · ${c.matcher}` : ""}: ${c.command}` : c.kind === "mcp" ? `${c.name}: ${[c.command ?? c.url ?? "", ...c.args ?? []].join(" ")}${(c.env ?? []).map((p) => ` · ${p.key}=${p.value ?? p.masked}`).join("")}` : `${c.name}`;
 const identity = (c: Component) => c.kind === "hook" ? `hook:${c.id}` : c.kind === "mcp" ? `mcp:${c.name}:${c.transport}:${c.digest ?? ""}` : `${c.kind}:${c.name}`;
 
 export class PluginMarketplaces {
@@ -228,12 +228,12 @@ export class PluginMarketplaces {
   async checkUpdate(accountId: string, pluginId: string) {
     this.assertAllowed(accountId);
     const { plugin, row } = this.installed(accountId, pluginId), compare = (origin: PluginOrigin | null) => {
-      const preview = this.opts.plugins().preview(plugin.source, origin) as { contentHash: string; version: string; components: Component[] };
+      const preview = this.opts.plugins().preview(plugin.source, origin) as { contentHash: string; name: string; version: string; components: Component[] };
       if (preview.contentHash === plugin.contentHash) return { available: false };
       const before = new Set(plugin.components.map(identity)), after = new Set(preview.components.map(identity));
       const added = preview.components.filter((c) => !before.has(identity(c))), removed = plugin.components.filter((c) => !after.has(identity(c))), brief = (c: Component) => ({ kind: c.kind, label: labelOf(c) });
       return {
-        available: true, preview: { ...preview, commit: origin?.commit ?? null }, fromVersion: plugin.version, added: added.map(brief), removed: removed.map(brief),
+        available: true, preview: { ...preview, commit: origin?.commit ?? null }, fromVersion: plugin.version, renamed: preview.name === plugin.name ? null : { from: plugin.name, to: preview.name }, added: added.map(brief), removed: removed.map(brief),
         runsChanged: [...added, ...removed].some((c) => c.kind === "hook" || c.kind === "mcp"), hooksKept: plugin.enabledHookIds.filter((h) => after.has(`hook:${h}`)).length
       };
     };

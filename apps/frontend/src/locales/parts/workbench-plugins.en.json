@@ -62,6 +62,7 @@
       "added": "Added",
       "removed": "Removed",
       "runs": "This update changes hooks or MCP servers. Review them before you continue.",
+      "renamed": "This update renames the plugin from “{from}” to “{to}”. Its commands start with the new name.",
       "contentOnly": "No components were added or removed. File contents changed.",
       "hooksKept": "The {n} hook you turned on stays on and uses the new files. New hooks are off. | The {n} hooks you turned on stay on and use the new files. New hooks are off."
     },
@@ -98,6 +99,7 @@
       "plugin_source_changed": "The content changed after the preview. Review it again.",
       "plugin_source_not_found": "The plugin's original folder was not found.",
       "plugin_already_installed": "This plugin is already installed.",
+      "plugin_name_taken": "Another plugin with this name is installed, and both would answer to the same commands. Uninstall that one first.",
       "plugin_up_to_date": "Up to date.",
       "plugin_duplicate_hook": "The same hook is declared more than once, so the plugin cannot be installed."
     }

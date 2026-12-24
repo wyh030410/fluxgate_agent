@@ -34,9 +34,10 @@ export class McpAuth {
   private errors = new Map<string, string>();
   private refreshing = new Map<string, Promise<boolean>>();
   private wanted = new Set<string>();
-  private starting = new Set<string>();
+  /** Sign-ins before their page is known; one that is no longer in here was cancelled. */
+  private starting = new Map<string, symbol>();
 
-  constructor(private store: Store, private changed: (accountId: string, reason: "config" | "token") => void, private log: (line: string) => void) {
+  constructor(private store: Store, private changed: (accountId: string, reason: "config" | "token") => void, private log: (line: string) => void, private exists: (s: Server) => boolean = () => true) {
     store.db.exec("CREATE TABLE IF NOT EXISTS workbench_mcp_oauth (server_id TEXT PRIMARY KEY, account_id TEXT NOT NULL, sealed TEXT NOT NULL, updated_at TEXT NOT NULL)");
   }
   private read(s: Pick<Server, "id" | "accountId">): Kept {
@@ -90,22 +91,30 @@ export class McpAuth {
     if (ownHeader(s)) throw oauthError(new OAuthFailure("own_authorization"));
     if (!this.store.key()) throw oauthError(new OAuthFailure("secret_store"));
     const kept = this.read(s), client = opts.client === undefined ? kept.client : opts.client && { ...opts.client, secret: opts.client.secret ?? (kept.client?.id === opts.client.id ? kept.client.secret : null) };
-    this.starting.add(s.id);
+    const mine = Symbol(), current = () => this.starting.get(s.id) === mine;
+    this.starting.set(s.id, mine);
     let flow: SignIn;
     try {
       flow = await startSignIn(s.config.url, { client, lang: opts.lang });
     } catch (err) {
-      const failure = oauthError(err);
+      const failure = oauthError(current() ? err : new OAuthFailure("cancelled"));
+      if (!current()) throw failure;
       this.errors.set(s.id, failure.hint.slice("mcp_oauth_".length));
       this.log(`sign-in not started: ${this.errors.get(s.id)}`);
-      throw failure;
-    } finally {
       this.starting.delete(s.id);
+      throw failure;
+    }
+    const cancelled = !current() || !this.exists(s);
+    if (current()) this.starting.delete(s.id);
+    if (cancelled) {
+      flow.cancel();
+      throw oauthError(new OAuthFailure("cancelled"));
     }
     this.flows.set(s.id, flow);
     flow.done.then((grant) => {
       if (this.flows.get(s.id) !== flow) return void revokeGrant(grant);
       this.flows.delete(s.id);
+      if (!this.exists(s)) return void revokeGrant(grant);
       this.write(s, { client, grant });
       this.wanted.delete(s.id);
       this.log(`signed in to ${s.name}`);
@@ -122,6 +131,7 @@ export class McpAuth {
   cancel(serverId: string): void {
     const flow = this.flows.get(serverId);
     this.flows.delete(serverId);
+    this.starting.delete(serverId);
     flow?.cancel();
   }
   /** Forgets the tokens here at once and tells the server; a typed client id stays. */
@@ -150,7 +160,10 @@ export class McpAuth {
       try {
         const next = await refreshGrant(grant);
         // Signed out or signed in anew while we asked: that is newer than this answer.
-        if (this.grant(s)?.accessToken !== grant.accessToken) return false;
+        if (this.grant(s)?.accessToken !== grant.accessToken) {
+          if (next) void revokeGrant(next).catch(() => {});
+          return false;
+        }
         this.write(s, { ...this.read(s), grant: next });
         if (!next) {
           this.wanted.add(s.id);
