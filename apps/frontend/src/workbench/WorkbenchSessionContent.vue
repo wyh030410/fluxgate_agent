@@ -565,7 +565,7 @@ const hooks = {
   openSession: arg => emit('openSession', arg),
   notify: arg => toast.success(arg),
   // The user's own message has gone out: show it, wherever he was reading.
-  showLatest: () => nextTick(() => transcriptRef.value?.jumpToLatest()),
+  showLatest: () => nextTick(() => transcriptRef.value?.atEnd() || transcriptRef.value?.jumpToLatest()),
   // What the page does for a typed command (table: lib/slashCommands.js).
   slash: {
     startRename: () => transcriptViewMode.startRename(),

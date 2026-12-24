@@ -749,6 +749,8 @@ function firstVisibleRow() {
 defineExpose({
   locate,
   jumpToLatest: jumpToLatest2,
+  // Following the conversation: what comes is shown without a jump.
+  atEnd: () => stick.value,
   rows: () => computedValue4.value.filter(row => !(row.kind === 'item' && props.overrideIds?.has(row.item.id))),
   scroller: () => scroller.value,
   setFindTarget: arg => {
