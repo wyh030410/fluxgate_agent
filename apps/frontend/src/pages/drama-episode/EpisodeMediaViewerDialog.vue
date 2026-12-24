@@ -209,7 +209,7 @@ function fn2(arg) {
 
 .viewer-sub {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .viewer-head-actions {

@@ -261,7 +261,7 @@ html.lite .ctx-menu {
   color: var(--text-1);
   cursor: pointer;
   display: flex;
-  font: 500 13px var(--font-body);
+  font: 500 14px var(--font-body);
   gap: 10px;
   height: 34px;
   padding: 0 10px;

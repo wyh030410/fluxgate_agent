@@ -167,7 +167,7 @@ watch(() => props.params, arg => {
 .split-mode-title {
   color: var(--text-1);
   flex-shrink: 0;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -185,7 +185,7 @@ watch(() => props.params, arg => {
   color: var(--text-2);
   cursor: pointer;
   display: flex;
-  font-size: 12.5px;
+  font-size: 13.5px;
   padding: 5px 14px;
   transition: border-color .15s var(--ease-out),background .15s var(--ease-out),color .15s var(--ease-out);
   -webkit-user-select: none;
@@ -286,14 +286,14 @@ watch(() => props.params, arg => {
 
 .split-param-label {
   color: var(--text-3);
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 500;
   white-space: nowrap;
 }
 
 .split-param-input {
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 13.5px;
   width: 80px;
 }
 

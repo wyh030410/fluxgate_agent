@@ -43,6 +43,7 @@
       "contextCompactFailed": "The last compaction failed. You can try again.",
       "contextReadonly": "Archived · read only",
       "contextNoCategories": "No category usage available",
+      "contextDetails": "Details",
       "contextTotal": "Category total",
       "contextCategory": "Category",
       "contextTokens": "Tokens",

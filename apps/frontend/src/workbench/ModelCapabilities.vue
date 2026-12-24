@@ -62,12 +62,12 @@ const computedValue2 = computed(() => {
 <style scoped>
 .wb-capabilities {
   color: var(--text-0);
-  font-size: 13px;
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
 
 h3 {
-  font-size: 14px;
+  font-size: 15px;
   margin: 0 0 10px;
 }
 

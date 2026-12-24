@@ -127,7 +127,7 @@ watch(() => editingTextNodeId.value, arg => {
 .flow-node-kind {
   color: var(--text-2);
   flex: 1;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   min-width: 0;
   overflow: hidden;
@@ -162,7 +162,7 @@ watch(() => editingTextNodeId.value, arg => {
 
 .flow-text-body {
   color: var(--text-1);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
   -webkit-mask-image: linear-gradient(180deg,#000 calc(100% - 18px),transparent);
   mask-image: linear-gradient(180deg,#000 calc(100% - 18px),transparent);
@@ -185,7 +185,7 @@ watch(() => editingTextNodeId.value, arg => {
   cursor: text;
   display: block;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
   max-height: 220px;
   min-height: 56px;

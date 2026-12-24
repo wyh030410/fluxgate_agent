@@ -141,7 +141,7 @@ function fn2() {
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  font-size: 11px;
+  font-size: 12px;
   gap: 4px;
   height: 100%;
   justify-content: center;
@@ -157,7 +157,7 @@ function fn2() {
   border-radius: 3px;
   bottom: 4px;
   color: #fff;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
   left: 4px;
   padding: 1px 5px;
@@ -201,7 +201,7 @@ function fn2() {
 
 .flow-image-title {
   color: var(--text-1);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -218,7 +218,7 @@ function fn2() {
   border: none;
   color: var(--text-1);
   font: inherit;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   outline: none;
   padding: 0;

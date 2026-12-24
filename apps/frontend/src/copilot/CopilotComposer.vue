@@ -326,7 +326,7 @@ watch(() => props.focusTick, async () => {
 .cp-menu-note {
   border-top: 1px solid var(--border);
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
   margin: 4px 0 0;
   max-width: 220px;

@@ -152,7 +152,7 @@ function fn3(arg) {
 
 .wb-collab-usage__stat-val {
   color: var(--wb-fg-0);
-  font-size: 16px;
+  font-size: 17px;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }

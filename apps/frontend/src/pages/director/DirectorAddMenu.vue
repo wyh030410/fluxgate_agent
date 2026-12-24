@@ -123,7 +123,7 @@ onUnmounted(() => fn4(false));
   color: var(--text-1);
   cursor: pointer;
   display: flex;
-  font-size: 13px;
+  font-size: 14px;
   gap: 10px;
   height: 34px;
   padding: 0 10px;
@@ -151,6 +151,6 @@ onUnmounted(() => fn4(false));
 .flow-add-group {
   color: var(--text-3);
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 12px;
 }
 </style>

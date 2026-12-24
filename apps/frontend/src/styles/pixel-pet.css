@@ -1,0 +1,114 @@
+/* The composer pet standing in a page (shared/PixelPet.vue). One row of composer-pet.png per mood, ten rows
+   per accessory, four frames of 60 x 90 pixels; see workbench/ComposerPet.vue. */
+.wb-pixel-pet {
+  animation: wb-pixel-pet-frames var(--pet-time,1.8s) steps(4) infinite;
+  background-image: url("../workbench/composer-pet.png");
+  background-position-y: calc((var(--pet-set,0)*10 + var(--pet-row,0))*-120px);
+  background-size: 320px 8400px;
+  height: 120px;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+  width: 80px;
+}
+
+/* Never two of her at once: the one beside the chat box steps aside, and the one in Settings for the contact dialog. */
+body:has(.wb-pixel-pet) .wb-pet,
+body:has(.fx-contact-dialog) .px-banner__pet {
+  visibility: hidden;
+}
+
+.is-pet-idle { --pet-row: 0; --pet-time: 1.8s; }
+.is-pet-typing { --pet-row: 1; --pet-time: 1.8s; }
+.is-pet-work { --pet-row: 2; --pet-time: 1.8s; }
+.is-pet-alert { --pet-row: 3; --pet-time: 1.8s; }
+.is-pet-happy { --pet-row: 4; --pet-time: .64s; }
+.is-pet-sad { --pet-row: 5; --pet-time: 1.8s; }
+.is-pet-sleep { --pet-row: 6; --pet-time: 3.2s; }
+.is-pet-love { --pet-row: 7; --pet-time: 1s; }
+.is-pet-tea { --pet-row: 8; --pet-time: 4s; }
+.is-pet-twirl { --pet-row: 9; --pet-time: 1s; }
+
+.wears-santa { --pet-set: 1; }
+.wears-straw { --pet-set: 2; }
+.wears-beret { --pet-set: 3; }
+.wears-witch { --pet-set: 4; }
+.wears-cat { --pet-set: 5; }
+.wears-phones { --pet-set: 6; }
+
+@keyframes wb-pixel-pet-frames {
+  to { background-position-x: -320px; }
+}
+
+/* A speech bubble with stepped corners; its tail points to the pet on the left. */
+.px-bubble {
+  background: #3a2b23;
+  box-shadow: 0 -2px #b98a66,0 2px #b98a66,-2px 0 #b98a66,2px 0 #b98a66;
+  color: #fbeee0;
+  font: 500 14px/1.45 var(--font-mono);
+  margin: 0;
+  padding: 7px 12px;
+  position: relative;
+}
+
+.px-bubble::before {
+  background: #b98a66;
+  box-shadow: -2px 2px #b98a66;
+  content: "";
+  height: 4px;
+  left: -6px;
+  position: absolute;
+  top: calc(50% - 3px);
+  width: 4px;
+}
+
+/* Settings: square switches, stepped selection and small stars, in the colours of the pet. */
+.px-settings {
+  --px-accent: var(--wb-primary);
+}
+
+.px-settings .wb-sd-header-title::after,
+.px-settings .sd-header-title::after {
+  background: var(--px-accent);
+  box-shadow: 0 -3px var(--px-accent),0 3px var(--px-accent),-3px 0 var(--px-accent),3px 0 var(--px-accent),18px -3px #f3d3a4;
+  content: "";
+  display: inline-block;
+  height: 3px;
+  margin-left: 14px;
+  vertical-align: middle;
+  width: 3px;
+}
+
+.px-settings .wb-sd-nav-item,
+.px-settings .sd-nav .sd-nav-item {
+  border-radius: 0;
+  clip-path: polygon(0 4px,2px 4px,2px 2px,4px 2px,4px 0,calc(100% - 4px) 0,calc(100% - 4px) 2px,calc(100% - 2px) 2px,calc(100% - 2px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 2px) calc(100% - 4px),calc(100% - 2px) calc(100% - 2px),calc(100% - 4px) calc(100% - 2px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 2px),2px calc(100% - 2px),2px calc(100% - 4px),0 calc(100% - 4px));
+}
+
+.px-settings .wb-sd-nav-item.is-active,
+.px-settings .sd-nav-item.is-active {
+  box-shadow: inset 4px 0 var(--px-accent);
+}
+
+.px-settings .wb-sd-nav-item:focus-visible,
+.px-settings .sd-nav .sd-nav-item:focus-visible {
+  box-shadow: var(--wb-ring-inset);
+}
+
+.px-settings .wb-switch,
+.px-settings .wb-switch__thumb {
+  border-radius: 2px;
+}
+
+.px-settings .wb-switch.is-checked {
+  background: var(--px-accent);
+}
+
+html.lite .wb-pixel-pet {
+  animation: none;
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .wb-pixel-pet {
+    animation: none;
+  }
+}

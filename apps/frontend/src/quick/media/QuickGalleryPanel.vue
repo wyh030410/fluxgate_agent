@@ -256,14 +256,14 @@ onBeforeUnmount(() => document.removeEventListener('keydown', fn5));
   align-items: baseline;
   color: var(--text-0);
   display: inline-flex;
-  font: 600 15px/1.4 var(--font-body);
+  font: 600 16px/1.4 var(--font-body);
   gap: 8px;
   margin: 0;
 }
 
 .qgp-count {
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-variant-numeric: tabular-nums;
   font-weight: 400;
 }
@@ -285,7 +285,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', fn5));
   color: var(--text-2);
   cursor: pointer;
   display: inline-flex;
-  font: 400 13px/1 var(--font-body);
+  font: 400 14px/1 var(--font-body);
   gap: 5px;
   height: 28px;
   padding: 0 9px;
@@ -492,7 +492,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', fn5));
   border-radius: 6px;
   color: var(--text-2);
   cursor: pointer;
-  font: 400 13px/1 var(--font-body);
+  font: 400 14px/1 var(--font-body);
   margin-left: -6px;
   padding: 4px 6px;
 }
@@ -504,7 +504,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', fn5));
 
 .qgp-selected {
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-variant-numeric: tabular-nums;
   margin-left: auto;
 }

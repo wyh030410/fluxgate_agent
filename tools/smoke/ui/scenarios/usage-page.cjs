@@ -8,6 +8,7 @@ module.exports = async (ui) => {
   await skipTour(ui);
   await ui.click('[data-testid="sidebar-account-btn"]');
   await ui.waitFor(`/\\d/.test(document.querySelector('[data-testid="account-menu-balance"]')?.innerText ?? "")`, { timeout: 10000 }).catch(() => {});
+  await ui.sleep(400); // the menu is put in its place after it opens
   const menu = await text("account-menu-balance");
   ui.check("account menu: balance $12.50", /\$12\.50/.test(menu ?? ""), menu);
   await ui.click('[data-testid="account-menu-usage"]');

@@ -151,7 +151,7 @@ function fn(arg) {
   align-items: center;
   color: var(--text-2);
   display: inline-flex;
-  font-size: 12.5px;
+  font-size: 13.5px;
   gap: 6px;
 }
 
@@ -173,7 +173,7 @@ function fn(arg) {
   border-left: 2px solid var(--border-strong);
   color: var(--text-2);
   flex: 1;
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.7;
   margin: 0;
   min-width: 220px;
@@ -215,7 +215,7 @@ function fn(arg) {
 .ai-seg-idx {
   color: var(--text-3);
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   padding-top: 1px;
   width: 22px;
@@ -239,32 +239,32 @@ function fn(arg) {
 .ai-seg-beat {
   color: var(--text-0);
   flex-shrink: 0;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 650;
 }
 
 .ai-seg-title {
   color: var(--text-2);
-  font-size: 12px;
+  font-size: 13px;
   min-width: 0;
 }
 
 .ai-seg-summary {
   color: var(--text-1);
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.6;
 }
 
 .ai-seg-reason {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
   line-height: 1.55;
 }
 
 .ai-seg-dur {
   color: var(--text-0);
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 650;
   padding-top: 1px;
 }
@@ -290,7 +290,7 @@ function fn(arg) {
 
 .plan-title {
   color: var(--text-0);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 
@@ -317,14 +317,14 @@ function fn(arg) {
 
 .plan-none {
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 13.5px;
   justify-content: center;
   min-height: 64px;
 }
 
 .plan-hint {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .plan-stats {
@@ -342,19 +342,19 @@ function fn(arg) {
 
 .plan-stat-label {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 
 .plan-stat-value {
   color: var(--text-2);
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 .plan-stat-value b {
   color: var(--text-0);
   font-family: var(--font-body);
-  font-size: 20px;
+  font-size: 21px;
   font-weight: 600;
   letter-spacing: 0;
   line-height: 1.15;
@@ -363,7 +363,7 @@ function fn(arg) {
 
 .plan-stat-sub {
   color: var(--text-2);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .stage-wrap {
@@ -395,7 +395,7 @@ function fn(arg) {
 .stage-bar-meta b {
   color: var(--text-0);
   font-family: var(--font-body);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   letter-spacing: 0;
   margin-right: 4px;
@@ -427,13 +427,13 @@ function fn(arg) {
 
 .sec-title {
   color: var(--text-0);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 
 .sec-sub {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .sec-body {
@@ -450,7 +450,7 @@ function fn(arg) {
 }
 
 .seg.seg-sm .seg-item {
-  font-size: 12px;
+  font-size: 13px;
   padding: 4px 12px;
 }
 
@@ -481,7 +481,7 @@ function fn(arg) {
   box-shadow: none;
   color: var(--text-2);
   display: inline-flex;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 500;
   gap: 4px;
   height: 22px;
@@ -616,14 +616,14 @@ function fn(arg) {
 .stage-empty-title {
   color: var(--text-2);
   font-family: var(--font-content);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 400;
   margin: 0;
 }
 
 .stage-empty-desc {
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.5;
   margin: 0;
   max-width: 360px;

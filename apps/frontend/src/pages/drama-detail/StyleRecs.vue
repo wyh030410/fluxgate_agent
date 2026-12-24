@@ -169,7 +169,7 @@ async function fn3(arg) {
 
 .style-recs-title {
   color: var(--text-1);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -206,7 +206,7 @@ async function fn3(arg) {
   border: 1px dashed var(--border);
   border-radius: var(--radius);
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 13.5px;
   padding: 16px 12px;
   text-align: center;
 }
@@ -254,13 +254,13 @@ async function fn3(arg) {
 
 .style-rec-name {
   color: var(--text-0);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 
 .style-rec-removed {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .style-rec-current-badge {
@@ -271,7 +271,7 @@ async function fn3(arg) {
 .style-heat-badge,
 .style-rec-current-badge {
   border-radius: var(--radius-pill);
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 600;
   padding: 1px 7px;
 }
@@ -304,7 +304,7 @@ async function fn3(arg) {
 .style-rec-score {
   color: var(--text-0);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   min-width: 36px;
   text-align: right;
@@ -312,7 +312,7 @@ async function fn3(arg) {
 
 .style-rec-reason {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
   line-height: 1.5;
   margin: 0;
 }
@@ -345,7 +345,7 @@ async function fn3(arg) {
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   padding: 1px 7px;
 }
 </style>

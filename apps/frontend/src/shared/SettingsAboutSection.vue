@@ -298,7 +298,7 @@ onUnmounted(() => {
 .settings-title {
   color: var(--text-0);
   font-family: var(--font-content);
-  font-size: 22px;
+  font-size: 23px;
   font-weight: 500;
   letter-spacing: -.01em;
   margin: 0;
@@ -306,7 +306,7 @@ onUnmounted(() => {
 
 .settings-desc {
   color: var(--text-2);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
   margin-top: 4px;
 }
@@ -342,13 +342,13 @@ onUnmounted(() => {
 
 .svc-group-title {
   color: var(--text-0);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 
 .svc-group-sub {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 2px;
 }
 
@@ -372,7 +372,7 @@ onUnmounted(() => {
   color: var(--on-accent);
   display: flex;
   flex-shrink: 0;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   height: 34px;
   justify-content: center;
@@ -426,18 +426,18 @@ onUnmounted(() => {
 
 .config-name {
   color: var(--text-0);
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
 }
 
 .config-sub {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 
 .config-empty {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   padding: 14px 20px;
 }
 
@@ -482,7 +482,7 @@ onUnmounted(() => {
   border-radius: 6px;
   color: var(--text-2);
   cursor: pointer;
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   font-weight: 500;
   line-height: 1;
@@ -516,13 +516,13 @@ onUnmounted(() => {
 
 .field-label {
   color: var(--text-1);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 550;
 }
 
 .field-hint {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 2px;
 }
 
@@ -542,7 +542,7 @@ onUnmounted(() => {
 
 .dialog-sub {
   color: var(--text-2);
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 4px;
 }
 

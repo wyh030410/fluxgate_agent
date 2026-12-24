@@ -108,7 +108,7 @@ onBeforeUnmount(() => clearTimeout(value));
   border-radius: 8px;
   box-shadow: var(--shadow-lg);
   color: var(--on-inverse);
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: 0;
   line-height: 1.55;
   max-width: 280px;

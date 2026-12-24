@@ -125,7 +125,7 @@ onMounted(() => {
 
 .wb-browser-settings__title {
   color: var(--text-0);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   margin: 0;
 }
@@ -152,12 +152,12 @@ onMounted(() => {
 
 .wb-browser-settings__label {
   color: var(--text-0);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .wb-browser-settings__hint {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
   margin: 0;
 }
@@ -171,13 +171,13 @@ onMounted(() => {
 
 .wb-browser-settings__error {
   color: var(--action-danger);
-  font-size: 12px;
+  font-size: 13px;
   margin: 0;
 }
 
 .wb-browser-settings__limits {
   color: var(--text-2);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
   margin: 0;
   padding-left: 18px;
@@ -241,7 +241,7 @@ onMounted(() => {
   border-radius: 6px;
   color: var(--text-2);
   cursor: pointer;
-  font-size: 12px;
+  font-size: 13px;
   height: 24px;
   padding: 0 var(--sp-3);
   transition: background-color .12s var(--ease-out),color .12s var(--ease-out);

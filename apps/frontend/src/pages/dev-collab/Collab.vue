@@ -8,7 +8,6 @@ import CollabEntryBar from "@/collab/CollabEntryBar.vue";
 import CollabConfigDialog from "@/collab/CollabConfigDialog.vue";
 import CollabCallCard from "@/collab/CollabCallCard.vue";
 import CollabDecisionTableCard from "@/collab/CollabDecisionTableCard.vue";
-import WorkbenchTourOverlay from "@/collab/WorkbenchTourOverlay.vue";
 import CollabDecisionsPane from "@/panels/collab-decisions/CollabDecisionsPane.vue";
 
 const sessionId = '00000000-0000-4000-8001-000000000001';
@@ -384,20 +383,6 @@ const usage = computed(() => ({
   },
   updatedAt
 }));
-const open2 = ref(false);
-const stepIndex = ref(0);
-onMounted(() => {
-  const uRLSearchParams = new URLSearchParams(typeof window < 'u' ? window.location.search : ''),
-    value = uRLSearchParams.has('tour') ? uRLSearchParams.get('tour') : route.query.tour;
-  if (value != null) {
-    stepIndex.value = Math.max(0, Math.min(4, Number(value) || 0));
-    open2.value = true;
-  }
-});
-function handleClick() {
-  stepIndex.value = 0;
-  open2.value = true;
-}
 </script>
 
 <template>
@@ -450,10 +435,6 @@ function handleClick() {
       <h2>C7 按角色用量</h2>
       <CollabRoleUsageView :usage="usage" data-testid="role-usage-view" />
     </section>
-    <section class="dev-section" data-testid="section-tour">
-      <h2>G 新手引导</h2>
-      <button class="dev-btn" data-testid="start-tour-btn" @click="handleClick"> 开始引导（步骤 {{ stepIndex + 1 }}） </button>
-    </section>
     <CollabConfigDialog
       v-if="open"
       :open="open"
@@ -463,14 +444,6 @@ function handleClick() {
       @update-config="() => {}"
       @set-leader-model="() => {}"
       @set-leader-effort="() => {}"
-    />
-    <WorkbenchTourOverlay
-      :open="open2"
-      :step-index="stepIndex"
-      @next="stepIndex = Math.min(stepIndex + 1, 4)"
-      @prev="stepIndex = Math.max(stepIndex - 1, 0)"
-      @skip="open2 = false"
-      @finish="open2 = false"
     />
   </div>
 </template>

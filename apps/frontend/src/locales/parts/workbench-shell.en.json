@@ -48,6 +48,7 @@
     "page": {
       "emptyPrompt": "What would you like to build?",
       "greetingSnow": "Let it snow!",
+      "greetingSun": "Hello, sunshine!",
       "greetingNoodle": "Let's noodle!",
       "recentProjects": "Recent projects",
       "loadFailed": "Failed to load session",

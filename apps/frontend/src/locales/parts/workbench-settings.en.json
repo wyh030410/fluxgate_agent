@@ -1,6 +1,27 @@
 {
   "wbSettings": {
     "actionFailed": "Couldn't complete this action.",
+    "petSays": {
+      "wb-account": "Your little name card",
+      "wb-billing": "Hang in there, wallet!",
+      "wb-usage": "Let us see what you used",
+      "wb-appearance": "Time for a new outfit?",
+      "wb-assistant": "How shall I help you?",
+      "wb-features": "Pick what you like",
+      "wb-notifications": "I will call you when it is done!",
+      "wb-privacy": "Shh, secrets live here",
+      "wb-wellbeing": "Remember to stretch",
+      "wb-plugins": "New gear for me, please!",
+      "wb-code": "Coding time!",
+      "wb-desktop": "This is where I live",
+      "workbench": "New sessions start like this",
+      "general": "The everyday switches",
+      "styles": "Which style today?",
+      "storage": "Everything is in this chest",
+      "usage": "Let us see what you used",
+      "account": "Your little name card",
+      "about": "Want to know me?"
+    },
     "dialogDesc": "Manage workbench account, appearance, plugins, coding and desktop settings.",
     "cloudBadge": "Requires Fluxgate cloud service",
     "localBadge": "Local only",

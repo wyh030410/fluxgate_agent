@@ -175,7 +175,7 @@ function handlePlay(arg) {
 
 .voice-label {
   color: var(--text-1);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -191,7 +191,7 @@ function handlePlay(arg) {
   border-radius: 99px;
   color: var(--text-3);
   display: inline-flex;
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 600;
   height: 16px;
   letter-spacing: .04em;
@@ -209,7 +209,7 @@ function handlePlay(arg) {
 
 .voice-filename {
   color: var(--text-2);
-  font-size: 12px;
+  font-size: 13px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -222,7 +222,7 @@ function handlePlay(arg) {
   cursor: pointer;
   flex-shrink: 0;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   padding: 4px;
   transition: color .15s;
 }
@@ -252,7 +252,7 @@ function handlePlay(arg) {
 .voice-error,
 .voice-formats,
 .voice-hint {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
   margin: 0;
 }

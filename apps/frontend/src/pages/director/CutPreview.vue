@@ -700,7 +700,7 @@ onBeforeUnmount(() => {
 
 .cut-player__title {
   color: var(--text-0);
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -709,7 +709,7 @@ onBeforeUnmount(() => {
   background: #e3b25724;
   border-radius: 6px;
   color: var(--brand,#e3b257);
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   padding: 2px 8px;
@@ -724,7 +724,7 @@ onBeforeUnmount(() => {
 
 .cut-player__fork-label {
   color: var(--text-2);
-  font-size: 12px;
+  font-size: 13px;
   margin-right: 2px;
 }
 
@@ -769,7 +769,7 @@ onBeforeUnmount(() => {
   color: var(--text-2);
   display: flex;
   flex-direction: column;
-  font-size: 13px;
+  font-size: 14px;
   gap: 10px;
   inset: 0;
   justify-content: center;
@@ -782,7 +782,7 @@ onBeforeUnmount(() => {
   border: 1px solid hsla(0,0%,100%,.16);
   border-radius: 8px;
   color: #f5f5f5;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.4;
   padding: 6px 12px;
   pointer-events: none;
@@ -891,7 +891,7 @@ onBeforeUnmount(() => {
 .cut-seg__meta {
   align-items: center;
   display: flex;
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-variant-numeric: tabular-nums;
   gap: 4px;
   line-height: 1.2;
@@ -908,14 +908,14 @@ onBeforeUnmount(() => {
 }
 
 .cut-seg__tag {
-  font-size: 9.5px;
+  font-size: 10.5px;
   opacity: .85;
   white-space: nowrap;
 }
 
 .cut-seg__branch {
   color: var(--brand,#e3b257);
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 700;
 }
 
@@ -939,7 +939,7 @@ onBeforeUnmount(() => {
 
 .cut-player__time {
   color: var(--text-1);
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-variant-numeric: tabular-nums;
   margin-left: 8px;
 }
@@ -952,14 +952,14 @@ onBeforeUnmount(() => {
 
 .cut-player__counter {
   color: var(--text-0);
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
 
 .cut-player__keys-hint {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 @media (max-width:640px) {

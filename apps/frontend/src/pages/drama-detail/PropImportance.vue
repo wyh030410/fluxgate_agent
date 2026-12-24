@@ -243,13 +243,13 @@ async function handleConfirm() {
 
 .pi-root-title {
   color: var(--text-0);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
 }
 
 .pi-root-sub {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .pi-branch-top {
@@ -260,14 +260,14 @@ async function handleConfirm() {
 }
 
 .pi-branch-num {
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 700;
   letter-spacing: .04em;
 }
 
 .pi-branch-label {
   color: var(--text-0);
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 600;
   max-width: 100%;
 }
@@ -298,7 +298,7 @@ async function handleConfirm() {
   color: var(--text-1);
   cursor: pointer;
   display: flex;
-  font: 500 12px var(--font-body);
+  font: 500 13px var(--font-body);
   gap: 6px;
   padding: 4px 6px;
   text-align: left;
@@ -394,7 +394,7 @@ async function handleConfirm() {
 .stage-bar-meta b {
   color: var(--text-0);
   font-family: var(--font-body);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   letter-spacing: 0;
   margin-right: 4px;
@@ -426,13 +426,13 @@ async function handleConfirm() {
 
 .sec-title {
   color: var(--text-0);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 
 .sec-sub {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .sec-body {
@@ -449,7 +449,7 @@ async function handleConfirm() {
 }
 
 .seg.seg-sm .seg-item {
-  font-size: 12px;
+  font-size: 13px;
   padding: 4px 12px;
 }
 
@@ -480,7 +480,7 @@ async function handleConfirm() {
   box-shadow: none;
   color: var(--text-2);
   display: inline-flex;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 500;
   gap: 4px;
   height: 22px;
@@ -615,14 +615,14 @@ async function handleConfirm() {
 .stage-empty-title {
   color: var(--text-2);
   font-family: var(--font-content);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 400;
   margin: 0;
 }
 
 .stage-empty-desc {
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.5;
   margin: 0;
   max-width: 360px;

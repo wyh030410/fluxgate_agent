@@ -399,7 +399,7 @@ defineExpose({
   background: var(--brand);
   border-radius: var(--radius-pill);
   color: #fff;
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 600;
   left: 50%;
   padding: 1px 8px;
@@ -427,7 +427,7 @@ defineExpose({
   color: var(--text-2);
   cursor: pointer;
   display: inline-flex;
-  font: 500 12px var(--font-body);
+  font: 500 13px var(--font-body);
   gap: 6px;
   justify-content: center;
   max-width: 100%;

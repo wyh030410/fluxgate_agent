@@ -48,7 +48,7 @@ const name = useId();
   border: 0;
   color: var(--text-0);
   display: grid;
-  font: 14px/1.45 var(--font-body);
+  font: 15px/1.45 var(--font-body);
   gap: 10px;
   min-width: 0;
   padding: 0;
@@ -72,7 +72,7 @@ const name = useId();
 
 .voice-provider-settings p {
   color: var(--text-2);
-  font-size: 12px;
+  font-size: 13px;
   margin: 0;
 }
 </style>

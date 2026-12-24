@@ -252,7 +252,7 @@ watch(computedValue3, arg => {
   color: var(--text-2);
   cursor: pointer;
   display: inline-flex;
-  font: 500 11px/1 var(--font-body);
+  font: 500 12px/1 var(--font-body);
   gap: 3px;
   height: 22px;
   padding: 0 8px;

@@ -234,14 +234,14 @@ async function fn2(arg) {
 .job-type-title {
   color: var(--text-0);
   flex-shrink: 0;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 650;
 }
 
 .job-status-label {
   color: var(--text-2);
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
 }
 
@@ -250,7 +250,7 @@ async function fn2(arg) {
   color: var(--text-3);
   display: flex;
   flex: 1;
-  font-size: 11.5px;
+  font-size: 12.5px;
   gap: 6px;
   min-width: 0;
 }
@@ -371,12 +371,12 @@ async function fn2(arg) {
 
 .job-summary {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 
 .job-interrupted-hint {
   color: var(--warning);
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 

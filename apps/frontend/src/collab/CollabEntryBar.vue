@@ -253,7 +253,7 @@ const computedValue9 = computed(() => props.config?.recommendedCollaborator ?? n
   border-radius: var(--wb-radius-pill,9999px);
   color: var(--wb-fg-1);
   display: inline-flex;
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   height: 20px;

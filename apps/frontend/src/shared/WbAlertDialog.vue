@@ -404,7 +404,7 @@ function handleClick2(arg) {
 .wb-alert-title {
   color: var(--wb-fg-0);
   font-family: var(--font-serif,Georgia,serif);
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 600;
   line-height: 1.25;
   margin: 0;

@@ -399,14 +399,14 @@ async function handleClick3() {
 
 .source-editor-title {
   color: var(--text-1);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 
 .source-meta {
   color: var(--text-3);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 
 .source-editor-actions {
@@ -424,7 +424,7 @@ async function handleClick3() {
   border-radius: var(--radius);
   color: var(--text-3);
   display: flex;
-  font-size: 11.5px;
+  font-size: 12.5px;
   gap: 6px;
   padding: 6px 10px;
 }
@@ -463,7 +463,7 @@ async function handleClick3() {
 
 .source-textarea {
   font-family: var(--font-content);
-  font-size: 14px;
+  font-size: 15px;
   letter-spacing: 0;
   line-height: 1.75;
   min-height: 220px;
@@ -472,12 +472,12 @@ async function handleClick3() {
 
 .source-textarea::-moz-placeholder {
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .source-textarea::placeholder {
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .source-readonly-preview {
@@ -487,7 +487,7 @@ async function handleClick3() {
   border-radius: var(--radius);
   color: var(--text-2);
   display: flex;
-  font-size: 12.5px;
+  font-size: 13.5px;
   gap: 10px;
   padding: 8px 12px;
 }
@@ -499,7 +499,7 @@ async function handleClick3() {
 .source-readonly-meta {
   color: var(--text-3);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12.5px;
   margin-left: auto;
 }
 
@@ -511,7 +511,7 @@ async function handleClick3() {
 
 .source-append-textarea {
   font-family: var(--font-content);
-  font-size: 14px;
+  font-size: 15px;
   letter-spacing: 0;
   line-height: 1.75;
   min-height: 100px;
@@ -520,12 +520,12 @@ async function handleClick3() {
 
 .source-append-textarea::-moz-placeholder {
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .source-append-textarea::placeholder {
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .source-append-foot {

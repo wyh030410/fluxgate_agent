@@ -349,7 +349,7 @@ function fn5(arg) {
 
 .asset-detail-kicker {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
 }
 
@@ -367,7 +367,7 @@ function fn5(arg) {
   border-radius: 6px;
   color: var(--text-2);
   display: inline-flex;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 500;
   padding: 2px 8px;
 }
@@ -396,7 +396,7 @@ function fn5(arg) {
   align-items: center;
   color: var(--text-1);
   display: flex;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 600;
   gap: 10px;
   justify-content: space-between;
@@ -404,7 +404,7 @@ function fn5(arg) {
 }
 
 .asset-detail-section-title .dim {
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 400;
   text-align: right;
 }
@@ -413,7 +413,7 @@ function fn5(arg) {
   align-items: center;
   color: var(--text-3);
   display: inline-flex;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 500;
   gap: 5px;
   white-space: nowrap;
@@ -487,7 +487,7 @@ function fn5(arg) {
 .asset-detail-edit-field span {
   color: var(--text-2);
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
 }
 
@@ -497,7 +497,7 @@ function fn5(arg) {
   border-radius: var(--sh-radius-md);
   box-shadow: none;
   font-family: var(--font-content);
-  font-size: 14px;
+  font-size: 15px;
   letter-spacing: 0;
   line-height: 1.7;
   min-height: 138px;
@@ -506,12 +506,12 @@ function fn5(arg) {
 
 .asset-detail-textarea::-moz-placeholder {
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .asset-detail-textarea::placeholder {
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .asset-detail-edit-grid--character .asset-detail-textarea,
@@ -536,14 +536,14 @@ function fn5(arg) {
 .asset-detail-meta-item span {
   color: var(--text-3);
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
 }
 
 .asset-detail-meta-item strong {
   color: var(--text-0);
   display: block;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 600;
   line-height: 1.35;
   margin-top: 3px;
@@ -597,7 +597,7 @@ function fn5(arg) {
   box-shadow: none;
   color: var(--text-0);
   font-family: var(--font-content);
-  font-size: 14px;
+  font-size: 15px;
   letter-spacing: 0;
   line-height: 1.7;
   max-height: 260px;
@@ -612,12 +612,12 @@ function fn5(arg) {
 
 .asset-detail-prompt-textarea::-moz-placeholder {
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .asset-detail-prompt-textarea::placeholder {
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .asset-detail-prompt-stream {
@@ -629,7 +629,7 @@ function fn5(arg) {
 
 .asset-detail-prompt-hint {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
   line-height: 1.5;
   margin: 0;
 }

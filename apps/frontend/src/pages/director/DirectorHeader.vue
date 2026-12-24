@@ -105,7 +105,7 @@ const {
   color: var(--text-1);
   flex: 0 1 auto;
   font-family: var(--font-content);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
   letter-spacing: 0;
   line-height: 1.35;
@@ -122,7 +122,7 @@ const {
 }
 
 .dir-export-btn {
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .dir-canvas-empty .btn,
@@ -143,7 +143,7 @@ const {
   cursor: pointer;
   display: inline-flex;
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   gap: var(--sp-2);
   height: var(--button-height);
@@ -199,7 +199,7 @@ const {
   color: var(--text-2);
   cursor: pointer;
   display: flex;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   gap: 5px;
   padding: 3px 10px;
@@ -229,7 +229,7 @@ const {
   color: var(--text-1);
   flex: 0 1 auto;
   font-family: var(--font-content);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
   max-width: 420px;
   min-width: 160px;

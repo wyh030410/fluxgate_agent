@@ -127,7 +127,7 @@ const {
 
 .dir-panel-code {
   color: var(--brand);
-  font-size: 13px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }

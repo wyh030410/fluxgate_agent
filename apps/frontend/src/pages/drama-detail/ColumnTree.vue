@@ -305,7 +305,7 @@ function fn5(arg) {
   color: var(--text-3);
   cursor: pointer;
   display: inline-flex;
-  font: 600 11.5px var(--font-body);
+  font: 600 12.5px var(--font-body);
   gap: 3px;
   padding: 2px 6px;
   transition: background .16s var(--ease-out),color .16s var(--ease-out);
@@ -327,7 +327,7 @@ function fn5(arg) {
 
 .ctree-none {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
   padding: 8px 0 0;
   text-align: center;
 }

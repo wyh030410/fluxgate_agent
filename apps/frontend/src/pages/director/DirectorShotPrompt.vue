@@ -98,7 +98,7 @@ const {
 .dir-field-label {
   color: var(--text-3);
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: .04em;
   text-transform: uppercase;
@@ -117,7 +117,7 @@ const {
   border-radius: var(--radius-sm);
   color: var(--text-1);
   font-family: var(--font-content);
-  font-size: 13.5px;
+  font-size: 14.5px;
   letter-spacing: 0;
   line-height: 1.65;
   min-height: 80px;
@@ -128,12 +128,12 @@ const {
 
 .dir-textarea::-moz-placeholder {
   font-family: var(--font-body);
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 .dir-textarea::placeholder {
   font-family: var(--font-body);
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 .dir-textarea:focus {
@@ -201,7 +201,7 @@ const {
   border-bottom: 1px solid var(--border);
   color: var(--text-1);
   cursor: pointer;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
   padding: var(--sp-2) var(--sp-3);
   transition: background .1s;
@@ -219,7 +219,7 @@ const {
   align-self: flex-end;
   animation: fade-in .2s;
   color: var(--state-done);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .dir-polish-btn {
@@ -230,7 +230,7 @@ const {
   color: var(--text-2);
   cursor: pointer;
   display: flex;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   gap: 5px;
   padding: 3px 10px;
@@ -260,7 +260,7 @@ const {
   color: var(--text-2);
   cursor: pointer;
   flex: 1;
-  font-size: 11px;
+  font-size: 12px;
   padding: 4px 8px;
   transition: background .12s,color .12s;
   white-space: nowrap;

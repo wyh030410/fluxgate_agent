@@ -26,6 +26,9 @@ export const MOCK_MODELS = [
   { id: "claude-sonnet-4-5", type: "model", display_name: "Claude Sonnet 4.5", created_at: "2025-09-29T00:00:00Z" },
   { id: "claude-haiku-4-5", type: "model", display_name: "Claude Haiku 4.5", created_at: "2025-10-01T00:00:00Z" }
 ];
+/** What a full catalog looks like (mode models=many): several models of a family. */
+export const MOCK_MANY_MODELS = [...[["opus-5-6", "Opus 5.6"], ["opus-5-5", "Opus 5.5"], ["fable-5-2", "Fable 5.2"], ["sonnet-5-6", "Sonnet 5.6"], ["haiku-5-5", "Haiku 5.5"]]
+  .map(([id, name]) => ({ id: `claude-${id}`, type: "model", display_name: `Claude ${name}`, created_at: "2026-10-01T00:00:00Z" })), ...MOCK_MODELS];
 const ENTRY_STATUS = { API_KEY_EXPIRED: 403, INSUFFICIENT_BALANCE: 403, ACCESS_DENIED: 403, API_KEY_QUOTA_EXHAUSTED: 429 };
 
 const day = (back) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
@@ -83,6 +86,7 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
       const text = !last ? "" : typeof last.content === "string" ? last.content : (last.content ?? []).filter((c) => c.type === "text").map((c) => c.text).join(" ");
       entry.kind = /\[SUGGESTION MODE/i.test(text) ? "suggest" : body?.tools?.length ? "main" : "aux";
       entry.model = body?.model;
+      entry.toolResult = Array.isArray(last?.content) && last.content.some((c) => c.type === "tool_result");
     }
     requests.push(entry);
     if (logFile) fs.appendFileSync(logFile, JSON.stringify(entry) + "\n");
@@ -96,7 +100,7 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     if (!sent) return entryError("API_KEY_REQUIRED");
     if (!key) return entryError("INVALID_API_KEY");
     if (key.code) return entryError(key.code);
-    if (p === "/v1/models") return mode.models === "502" ? json(502, { code: 502, message: "mock outage" }) : json(200, { object: "list", data: MOCK_MODELS });
+    if (p === "/v1/models") return mode.models === "502" ? json(502, { code: 502, message: "mock outage" }) : json(200, { object: "list", data: mode.models === "many" ? MOCK_MANY_MODELS : MOCK_MODELS });
     if (p === "/v1/usage") return mode.usage === "502" ? json(502, { code: 502, message: "mock outage" }) : json(200, usage());
     if (p === "/v1/messages/count_tokens") return json(200, { input_tokens: 12 });
     if (p !== "/v1/messages") return json(404, { type: "error", error: { type: "not_found_error", message: "not found" } });
@@ -113,6 +117,8 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     if (mode.messages === "401-relay") return json(401, { type: "error", error: { type: "authentication_error", message: "upstream rejected" } });
     if (mode.messages === "404-model") return json(404, { type: "error", error: { type: "model_not_found", message: `Model "${body?.model}" is not supported by any configured account in this group` } });
     if (mode.messages === "slow") await new Promise((r) => setTimeout(r, 3000));
+    // "write <absolute file>": the model asks to write that file, then answers in text once it has the result.
+    const write = entry.kind === "main" && !entry.toolResult && body?.stream && /^write (.+)$/.exec(mode.messages);
     const text = reply ?? `MOCK-REPLY #${n}`;
     const usageOf = { input_tokens: 12, output_tokens: 9 };
     const message = { id: `msg_mock_${n}`, type: "message", role: "assistant", model: body?.model ?? MOCK_MODELS[0].id, stop_sequence: null };
@@ -125,6 +131,14 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     const fail = () => res.end(`data: ${JSON.stringify(failure)}\n\n`);
     if (inStream?.[1] === "ping") return fail();
     ev("message_start", { message: { ...message, content: [], stop_reason: null, usage: { input_tokens: 12, output_tokens: 1 } } });
+    if (write) {
+      ev("content_block_start", { index: 0, content_block: { type: "tool_use", id: `toolu_mock_${n}`, name: "Write", input: {} } });
+      ev("content_block_delta", { index: 0, delta: { type: "input_json_delta", partial_json: JSON.stringify({ file_path: write[1], content: "mock" }) } });
+      ev("content_block_stop", { index: 0 });
+      ev("message_delta", { delta: { stop_reason: "tool_use", stop_sequence: null }, usage: { output_tokens: 9 } });
+      ev("message_stop", {});
+      return res.end();
+    }
     ev("content_block_start", { index: 0, content_block: { type: "text", text: "" } });
     for (const part of text.match(/.{1,8}/gsu) ?? [text]) ev("content_block_delta", { index: 0, delta: { type: "text_delta", text: part } });
     if (inStream?.[0] === "stream-cut") return res.end();

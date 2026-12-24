@@ -779,7 +779,7 @@ onUnmounted(fn5);
 .cs-title {
   color: var(--text-0);
   flex: 1;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
 }
 
@@ -821,7 +821,7 @@ onUnmounted(fn5);
 
 .cs-section-label {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: .06em;
   padding-bottom: 4px;
@@ -864,13 +864,13 @@ onUnmounted(fn5);
 
 .cs-tpl-name {
   color: var(--text-0);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
 }
 
 .cs-tpl-ref {
   color: var(--text-3);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.4;
 }
 
@@ -888,7 +888,7 @@ onUnmounted(fn5);
 .cs-label {
   color: var(--text-2);
   flex-shrink: 0;
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 
 .cs-select {
@@ -896,7 +896,7 @@ onUnmounted(fn5);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   color: var(--text-0);
-  font-size: 12px;
+  font-size: 13px;
   padding: 4px 8px;
 }
 
@@ -906,7 +906,7 @@ onUnmounted(fn5);
 
 .cs-textarea {
   color: var(--text-0);
-  font-size: 12px;
+  font-size: 13px;
   max-height: 100px;
   min-height: 60px;
   resize: vertical;
@@ -929,7 +929,7 @@ onUnmounted(fn5);
 
 .cs-price-hint {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   margin-left: 2px;
 }
 
@@ -961,7 +961,7 @@ onUnmounted(fn5);
 .cs-canvas-placeholder {
   align-items: center;
   color: var(--text-3);
-  font-size: 13px;
+  font-size: 14px;
   inset: 0;
   justify-content: center;
   position: absolute;
@@ -982,7 +982,7 @@ onUnmounted(fn5);
 .cs-input {
   color: var(--text-0);
   flex: 1;
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 .cs-layout-seg {
@@ -996,7 +996,7 @@ onUnmounted(fn5);
 
 .cs-range-val {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   min-width: 36px;
   text-align: right;
 }
@@ -1029,7 +1029,7 @@ onUnmounted(fn5);
 
 .cs-no-covers {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   padding: 20px 0;
   text-align: center;
 }
@@ -1085,7 +1085,7 @@ onUnmounted(fn5);
   aspect-ratio: 9/16;
   display: flex;
   flex-direction: column;
-  font-size: 11px;
+  font-size: 12px;
   gap: 6px;
   justify-content: center;
   width: 100%;
@@ -1102,7 +1102,7 @@ onUnmounted(fn5);
   border-radius: 50%;
   color: #fff;
   display: flex;
-  font-size: 10px;
+  font-size: 11px;
   height: 18px;
   justify-content: center;
   position: absolute;

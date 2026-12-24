@@ -45,7 +45,7 @@ const {
 <style scoped>
 .dir-compose-shot-dur {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   margin-left: auto;
 }
@@ -84,7 +84,7 @@ const {
 
 .dir-panel-code {
   color: var(--brand);
-  font-size: 13px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
@@ -99,13 +99,13 @@ const {
 
 .dir-compose-dur-line {
   color: var(--text-2);
-  font-size: 12px;
+  font-size: 13px;
   margin-bottom: var(--sp-1);
 }
 
 .dir-compose-order-label {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: .04em;
   margin-bottom: var(--sp-1);
   text-transform: uppercase;
@@ -114,7 +114,7 @@ const {
 .dir-compose-shot-row {
   align-items: center;
   display: flex;
-  font-size: 12px;
+  font-size: 13px;
   gap: var(--sp-2);
   padding: 3px 0;
 }
@@ -126,7 +126,7 @@ const {
   color: #fff;
   display: inline-flex;
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   height: 16px;
   justify-content: center;
@@ -151,12 +151,12 @@ const {
 .dir-compose-no-video {
   color: var(--text-3);
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .dir-compose-warn {
   color: var(--warning);
-  font-size: 11px;
+  font-size: 12px;
   margin-top: var(--sp-2);
 }
 </style>

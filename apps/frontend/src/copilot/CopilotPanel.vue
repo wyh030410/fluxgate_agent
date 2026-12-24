@@ -832,7 +832,7 @@ defineExpose({
   background: var(--text-1);
   border-radius: var(--sh-radius-pill);
   color: var(--sh-bg-page);
-  font: 600 10px/16px var(--font-body);
+  font: 600 11px/16px var(--font-body);
   font-variant-numeric: tabular-nums;
   height: 16px;
   min-width: 16px;
@@ -972,7 +972,7 @@ defineExpose({
   border: 1px solid var(--border-strong);
   border-radius: var(--sh-radius-pill);
   color: var(--text-2);
-  font: 500 11px/18px var(--font-body);
+  font: 500 12px/18px var(--font-body);
   height: 20px;
   margin-right: 4px;
   padding: 0 8px;
@@ -1086,7 +1086,7 @@ defineExpose({
 
 .cp-event {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   margin: 0;
   text-align: center;
 }
@@ -1165,7 +1165,7 @@ defineExpose({
 
 .cp-usage {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   line-height: 1.5;
   margin: 6px 0 0;
@@ -1217,7 +1217,7 @@ defineExpose({
 
 .cp-history-meta {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 :global(html.lite) {

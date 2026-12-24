@@ -497,14 +497,14 @@ watch(computedValue, () => {
 .as-root-title {
   color: var(--text-0);
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   max-width: 280px;
 }
 
 .as-root-sub {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .as-branch-top {
@@ -515,14 +515,14 @@ watch(computedValue, () => {
 }
 
 .as-branch-kicker {
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 600;
   letter-spacing: .04em;
 }
 
 .as-branch-label {
   color: var(--text-0);
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 500;
   max-width: 100%;
 }
@@ -541,7 +541,7 @@ watch(computedValue, () => {
   color: var(--text-1);
   cursor: pointer;
   display: flex;
-  font: 400 12.5px var(--font-body);
+  font: 400 13.5px var(--font-body);
   gap: 7px;
   min-width: 0;
   padding: 4px 6px 4px 4px;
@@ -590,7 +590,7 @@ watch(computedValue, () => {
 .as-leaf-meta {
   color: var(--text-3);
   flex-shrink: 0;
-  font-size: 10.5px;
+  font-size: 11.5px;
 }
 
 .as-lib {
@@ -666,7 +666,7 @@ watch(computedValue, () => {
 .stage-bar-meta b {
   color: var(--text-0);
   font-family: var(--font-body);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   letter-spacing: 0;
   margin-right: 4px;
@@ -698,13 +698,13 @@ watch(computedValue, () => {
 
 .sec-title {
   color: var(--text-0);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 
 .sec-sub {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .sec-body {
@@ -721,7 +721,7 @@ watch(computedValue, () => {
 }
 
 .seg.seg-sm .seg-item {
-  font-size: 12px;
+  font-size: 13px;
   padding: 4px 12px;
 }
 
@@ -752,7 +752,7 @@ watch(computedValue, () => {
   box-shadow: none;
   color: var(--text-2);
   display: inline-flex;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 500;
   gap: 4px;
   height: 22px;
@@ -887,14 +887,14 @@ watch(computedValue, () => {
 .stage-empty-title {
   color: var(--text-2);
   font-family: var(--font-content);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 400;
   margin: 0;
 }
 
 .stage-empty-desc {
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.5;
   margin: 0;
   max-width: 360px;

@@ -478,7 +478,7 @@ function fn(arg) {
   box-sizing: border-box;
   color: var(--wb-fg-2);
   display: inline-flex;
-  font: 500 10px/1 var(--font-body,system-ui,sans-serif);
+  font: 500 11px/1 var(--font-body,system-ui,sans-serif);
   height: 16px;
   justify-content: center;
   margin-left: -3px;

@@ -71,7 +71,7 @@ const list2 = computed(() => (props.report?.hardest || []).map(item => item.numb
   color: var(--text-2);
   display: flex;
   flex-wrap: wrap;
-  font-size: 12px;
+  font-size: 13px;
   gap: 8px 14px;
   min-height: 38px;
   padding: 7px 12px;

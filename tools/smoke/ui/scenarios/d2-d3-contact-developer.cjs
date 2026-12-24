@@ -4,13 +4,15 @@
 //  D-3  opened inside Settings, a click on the backdrop closes only the dialog.
 // Real key presses (keyDown, char, keyUp) and mouse clicks; no top-up page is opened, nothing is paid.
 const { loginFromWelcome, gwRequests } = require("./lib.cjs");
-const TEXT = "请联系开发者 微信：wyh17808353591";
+const TEXT = "wyh17808353591";
 
 module.exports = async (ui) => {
-  const dlg = () => ui.js(`(() => { const d = document.querySelector('[data-testid="contact-developer-dialog"]'); const a = document.activeElement; return { open: !!d, text: d ? d.querySelector("p").textContent : null, focus: a && (a.dataset.testid || a.tagName), menu: (() => { const m = document.querySelector('[data-testid="account-menu-recharge"]'); if (!m) return false; const r = m.getBoundingClientRect(); return r.width > 0 && getComputedStyle(m).visibility !== "hidden" && document.querySelector('[data-testid="sidebar-account-btn"]')?.getAttribute("aria-expanded") === "true"; })(), settings: !!document.querySelector('[data-testid="settings-dialog"]') }; })()`);
+  const dlg = () => ui.js(`(() => { const d = document.querySelector('[data-testid="contact-developer-dialog"]'); const a = document.activeElement; return { open: !!d, text: d ? d.querySelector(".fx-contact-id").textContent : null, focus: a && (a.dataset.testid || a.tagName), menu: (() => { const m = document.querySelector('[data-testid="account-menu-recharge"]'); if (!m) return false; const r = m.getBoundingClientRect(); return r.width > 0 && getComputedStyle(m).visibility !== "hidden" && document.querySelector('[data-testid="sidebar-account-btn"]')?.getAttribute("aria-expanded") === "true"; })(), settings: !!document.querySelector('[data-testid="settings-dialog"]') }; })()`);
   const focusEntry = (sel) => ui.js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return false; el.focus(); return document.activeElement === el; })()`);
   const openAccountMenu = async () => {
-    if (await ui.js(`!!document.querySelector('[data-testid="account-menu-recharge"]')`)) return;
+    // The items of a menu that is closing are still in the page: go by the button's state, not by them.
+    if (await ui.js(`document.querySelector('[data-testid="sidebar-account-btn"]')?.getAttribute("aria-expanded") === "true"`)) return;
+    await ui.waitFor(`!document.querySelector('[data-testid="account-menu-recharge"]')`, { timeout: 5000 });
     await focusEntry('[data-testid="sidebar-account-btn"]');
     await ui.press("Enter");
     await ui.waitFor(`!!document.querySelector('[data-testid="account-menu-recharge"]')`, { timeout: 5000 });
@@ -39,13 +41,25 @@ module.exports = async (ui) => {
   await ui.sleep(300);
   let s = await dlg();
   ui.check("account-menu-recharge: mouse click opens the dialog", s.open && s.text === TEXT, s);
+  const pets = await ui.js(`[...document.querySelectorAll(".wb-pixel-pet, .wb-pet")].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden").length`);
+  ui.check("one pet on the screen with the dialog", pets === 1, pets);
+  for (let i = 0; i < 2; i++) { await ui.screenshot(require("node:path").join(`${process.env.FLUXGATE_STUDIO_USER_DATA}-run`, "contact.png")); await ui.sleep(300); }
+  await ui.press("Tab");
+  s = await dlg();
+  ui.check("Tab goes to 复制", s.focus === "contact-developer-copy", s.focus);
+  await ui.click('[data-testid="contact-developer-copy"]');
+  await ui.sleep(300);
+  ui.check("复制 keeps the dialog open", (await dlg()).open);
   await ui.click('[data-testid="contact-developer-close"]');
   s = await dlg();
   ui.check("关闭 (mouse) closes it", !s.open, s);
 
   // Settings > 账单: "打开充值页面" with Enter / Space, then D-3 (backdrop click) inside Settings.
-  await openAccountMenu();
-  await ui.click('[data-testid="account-menu-settings"]');
+  for (let i = 0; i < 3 && !(await dlg()).settings; i++) {
+    await openAccountMenu();
+    await ui.click('[data-testid="account-menu-settings"]').catch(() => {});
+    await ui.sleep(500);
+  }
   await ui.click('[data-testid="settings-tab-wb-billing"]');
   await ui.waitFor(`!!document.querySelector('[data-testid="wb-billing-topup-btn"]')`, { timeout: 8000 });
   for (const key of ["Enter", "Space"]) {

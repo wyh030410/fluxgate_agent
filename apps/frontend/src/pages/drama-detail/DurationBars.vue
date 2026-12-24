@@ -104,7 +104,7 @@ const ariaLabel = computed(() => t('storyboardStage.barsAria', {
 .db-axis {
   color: var(--text-3);
   display: flex;
-  font-size: 10.5px;
+  font-size: 11.5px;
   justify-content: space-between;
 }
 

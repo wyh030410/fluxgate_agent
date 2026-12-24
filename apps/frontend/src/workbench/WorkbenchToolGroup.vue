@@ -178,7 +178,7 @@ const computedValue9 = computed(() => computedValue2.value.waiting > 0 ? 'warn' 
 .wb-tool-group__bg,
 .wb-tool-group__failed {
   flex: none;
-  font-size: 12.5px;
+  font-size: 13.5px;
   white-space: nowrap;
 }
 

@@ -2021,11 +2021,11 @@ onBeforeUnmount(() => {
 <style scoped>
 .wb-side {
   /* The size of the whole sidebar: titles, row height, group labels, small print. */
-  --sh-font-body: 15px;
-  --wb-h-md: 36px;
-  --wb-h-sm: 30px;
-  --wb-text-sm: 14px;
-  --wb-text-xs: 13px;
+  --sh-font-body: 16px;
+  --wb-h-md: 40px;
+  --wb-h-sm: 34px;
+  --wb-text-sm: 15px;
+  --wb-text-xs: 14px;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -2035,7 +2035,7 @@ onBeforeUnmount(() => {
 
 .wb-side__nav {
   flex-shrink: 0;
-  padding: 0 10px;
+  padding: 0 12px;
 }
 
 .wb-side__nav .sh-nav-row {
@@ -2065,7 +2065,7 @@ onBeforeUnmount(() => {
 }
 
 .wb-side__section {
-  margin-top: 18px;
+  margin-top: 22px;
 }
 
 .wb-side__sec-head {
@@ -2146,7 +2146,7 @@ onBeforeUnmount(() => {
   font-size: var(--wb-text-xs);
   font-weight: 400;
   gap: 4px;
-  margin-top: 18px;
+  margin-top: 22px;
   min-height: 30px;
   padding: 0 0 0 8px;
 }
@@ -2184,7 +2184,7 @@ onBeforeUnmount(() => {
 .wb-side__list {
   flex: 1;
   min-height: 0;
-  padding: 0 10px 12px;
+  padding: 0 12px 14px;
 }
 
 .wb-side__skeletons {
@@ -2396,8 +2396,8 @@ onBeforeUnmount(() => {
 
 .wb-side__child-row .wb-side__select {
   font-size: var(--wb-text-sm);
-  height: 32px;
-  min-height: 32px;
+  height: 36px;
+  min-height: 36px;
 }
 
 .wb-side__status-slot {
@@ -2510,7 +2510,7 @@ onBeforeUnmount(() => {
 }
 
 .wb-side__child-row .wb-side__rename {
-  height: 32px;
+  height: 36px;
 }
 
 .wb-side__sec-head.is-renaming .wb-side__rename {

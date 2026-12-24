@@ -53,8 +53,6 @@ const computedValue = computed(() => {
 });
 const computedValue2 = computed(() => computedValue.value === null ? 0 : Math.max(0, Math.min(100, computedValue.value)));
 const computedValue3 = computed(() => computedValue.value === null ? 'unknown' : computedValue.value >= 90 ? 'danger' : computedValue.value >= 75 ? 'warning' : 'normal');
-const value = 2 * Math.PI * 8.5;
-const strokeDasharray = computed(() => `${computedValue2.value / 100 * value} ${value}`);
 const computedValue4 = computed(() => props.valueText ?? (computedValue.value === null ? '--' : `${computedValue.value}%`));
 defineExpose({
   focus() {
@@ -93,32 +91,9 @@ defineExpose({
         :aria-valuetext="label"
         :aria-label="label"
       >
-        <svg class="wb-ctx-ring-svg" viewBox="0 0 22 22" aria-hidden="true">
-          <circle
-            class="wb-ctx-ring-track"
-            :class="{ 'is-unknown': computedValue === null }"
-            cx="11"
-            cy="11"
-            r="8.5"
-          />
-          <circle
-            v-if="computedValue !== null"
-            class="wb-ctx-ring-value"
-            :class="{ 'is-high': computedValue3 === 'danger', 'is-warn': computedValue3 === 'warning' }"
-            cx="11"
-            cy="11"
-            r="8.5"
-            :stroke-dasharray="strokeDasharray"
-          />
-          <circle
-            v-if="running"
-            class="wb-ctx-ring-spin wb-spin"
-            cx="11"
-            cy="11"
-            r="8.5"
-            :stroke-dasharray="`${value * 0.24} ${value}`"
-          />
-        </svg>
+        <span class="wb-ctx-bar" :class="{ 'is-unknown': computedValue === null }" aria-hidden="true">
+          <span class="wb-ctx-bar__value" :style="{ width: `${computedValue2}%` }" />
+        </span>
       </span>
       <span v-if="!compact" class="wb-ctx-ring-text wb-context-percent">{{ computedValue4 }}</span>
     </button>
@@ -147,8 +122,7 @@ defineExpose({
 
 .wb-ctx-ring-btn.is-compact {
   height: var(--wb-h-sm);
-  padding: 0;
-  width: var(--wb-h-sm);
+  padding: 0 5px;
 }
 
 .wb-ctx-ring-btn.is-open,
@@ -167,55 +141,48 @@ defineExpose({
 }
 
 .wb-ctx-ring-meter {
-  align-items: center;
   display: inline-flex;
   flex-shrink: 0;
-  height: 18px;
-  justify-content: center;
-  width: 18px;
 }
 
-.wb-ctx-ring-svg {
-  fill: none;
-  height: 18px;
-  overflow: visible;
-  width: 18px;
+.wb-ctx-bar {
+  background: var(--wb-border-strong);
+  border-radius: var(--wb-radius-pill);
+  box-sizing: border-box;
+  display: block;
+  height: 12px;
+  overflow: hidden;
+  padding: 2px;
+  width: 30px;
 }
 
-.wb-ctx-ring-track {
-  stroke: var(--wb-border-strong);
-  stroke-width: 2.2;
+.wb-ctx-bar.is-unknown {
+  background: transparent;
+  border: 1px dashed var(--wb-border-strong);
 }
 
-.wb-ctx-ring-track.is-unknown {
-  stroke-dasharray: 2 3;
+.wb-ctx-bar__value {
+  background: var(--wb-primary);
+  border-radius: var(--wb-radius-pill);
+  display: block;
+  height: 100%;
+  transition: width .4s var(--wb-ease-out),background-color var(--wb-dur-normal) var(--wb-ease-out);
 }
 
-.wb-ctx-ring-value {
-  stroke: var(--wb-fg-1);
-  stroke-linecap: round;
-  stroke-width: 2.2;
-  transform: rotate(-90deg);
-  transform-origin: 11px 11px;
-  transition: stroke-dasharray .4s var(--wb-ease-out),stroke var(--wb-dur-normal) var(--wb-ease-out);
+.wb-ctx-bar.is-unknown>.wb-ctx-bar__value {
+  display: none;
 }
 
-.wb-ctx-ring-btn.is-warning .wb-ctx-ring-value,
-.wb-ctx-ring-value.is-warn {
-  stroke: var(--wb-warning);
+.wb-ctx-ring-btn.is-warning .wb-ctx-bar__value {
+  background: var(--wb-warning);
 }
 
-.wb-ctx-ring-btn.is-danger .wb-ctx-ring-value,
-.wb-ctx-ring-value.is-high {
-  stroke: var(--wb-danger);
+.wb-ctx-ring-btn.is-danger .wb-ctx-bar__value {
+  background: var(--wb-danger);
 }
 
-.wb-ctx-ring-spin {
-  animation: wb-ctx-ring-spin 1s linear infinite;
-  stroke: var(--wb-info);
-  stroke-linecap: round;
-  stroke-width: 2.2;
-  transform-origin: 11px 11px;
+.wb-ctx-ring-btn.is-running .wb-ctx-bar {
+  animation: wb-ctx-bar-pulse 1s ease-in-out infinite alternate;
 }
 
 .wb-ctx-ring-text {
@@ -226,27 +193,27 @@ defineExpose({
   white-space: nowrap;
 }
 
-@keyframes wb-ctx-ring-spin {
+@keyframes wb-ctx-bar-pulse {
   to {
-    transform: rotate(1turn);
+    opacity: .5;
   }
 }
 
 html.lite .wb-ctx-ring-btn,
-html.lite .wb-ctx-ring-value {
+html.lite .wb-ctx-bar__value {
   transition: none !important;
 }
 
-html.lite .wb-ctx-ring-spin {
+html.lite .wb-ctx-bar {
   animation: none !important;
 }
 
 @media (prefers-reduced-motion:reduce) {
   .wb-ctx-ring-btn,
-  .wb-ctx-ring-value {
+  .wb-ctx-bar__value {
     transition: none !important;
   }
-  .wb-ctx-ring-spin {
+  .wb-ctx-bar {
     animation: none !important;
   }
 }

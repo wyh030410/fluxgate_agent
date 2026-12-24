@@ -146,7 +146,7 @@ function handleChange(arg) {
 
 .s3d-unit {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   margin-left: 2px;
 }
 </style>

@@ -46,7 +46,7 @@ const props = defineProps({
     default: ''
   }
 });
-const emit = defineEmits(['update:open', 'contentKeydown']);
+const emit = defineEmits(['update:open']);
 const state4 = ref(false);
 const open2 = computed({
   get: () => props.open !== undefined ? props.open : state4.value,
@@ -117,7 +117,6 @@ function handleClick() {
   props.disabled || open2.value || (open2.value = true);
 }
 function handleKeydown(arg) {
-  emit('contentKeydown', arg);
   if (!arg.defaultPrevented && arg.key === 'Escape' && !arg.isComposing && arg.keyCode !== 229) {
     arg.preventDefault();
     arg.stopPropagation();

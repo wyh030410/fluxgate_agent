@@ -323,7 +323,7 @@ onBeforeUnmount(() => {
 
 .voice-capture__dialog h2 {
   color: var(--wb-fg-0,var(--text-0));
-  font: 600 18px/1.3 var(--font-serif,var(--font-display));
+  font: 600 19px/1.3 var(--font-serif,var(--font-display));
   margin: 0 0 8px;
 }
 

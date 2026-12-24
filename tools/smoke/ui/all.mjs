@@ -83,7 +83,13 @@ const plan = [
   ["n2", () => run("n2", "n2-relogin-unmounted.cjs", { extra: E })],
   ["m1", () => run("m1", "m1-session-window-draft.cjs", { extra: E })],
   ["w1", () => run("w1", "w1-dialog-hit-area.cjs", { extra: G })],
-  ["c1", () => run("c1", "c1-chat-memory.cjs", { extra: E })]
+  ["c1", () => run("c1", "c1-chat-memory.cjs", { extra: E })],
+  ["st", () => run("st", "st-settings-support.cjs", { extra: G })],
+  ["bp", () => run("bp", "bp-skip-permissions.cjs", { phase: "idle", extra: E })],
+  ["bp-busy", () => run("bp-busy", "bp-skip-permissions.cjs", { phase: "busy", extra: E })],
+  ["we", () => run("we", "we-start-page-weather.cjs", { extra: E })],
+  ["t1", () => run("t1", "t1-no-tour-browser.cjs", { extra: E })],
+  ["mm", () => run("mm", "mm-model-menu.cjs", { extra: [...E, "--gateway-mode", "models=many"] })]
 ];
 fs.mkdirSync(work, { recursive: true });
 let bad = 0;

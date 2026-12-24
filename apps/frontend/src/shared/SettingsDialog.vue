@@ -1,5 +1,5 @@
 <script lang="ts">
-import { ArrowLeftIcon, BellIcon, BotIcon, ChartColumnIcon, ChevronDownIcon, CodeIcon, CpuIcon, CreditCardIcon, GaugeIcon, HardDriveIcon, HeartPulseIcon, InfoIcon, LayoutGridIcon, ListChecksIcon, MonitorIcon, PaletteIcon, PuzzleIcon, SearchIcon, Settings2Icon, ShieldCheckIcon, SlidersHorizontalIcon, StarsIcon, UserIcon, XIcon } from "lucide-vue-next";
+import { ArrowLeftIcon, ChevronDownIcon, SearchIcon, XIcon } from "lucide-vue-next";
 import { computed, isRef, nextTick, onBeforeUnmount, onMounted, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { const_Wd } from "@/shared/lib/theme.js";
@@ -22,6 +22,8 @@ import WbScrollArea from "@/shared/WbScrollArea.vue";
 import WbSelect from "@/shared/WbSelect.vue";
 import WorkbenchSettingsSection from "@/shared/WorkbenchSettingsSection.vue";
 import WbSectionHost from "@/shared/WbSectionHost.vue";
+import PixelSettingIcon from "@/shared/PixelSettingIcon.vue";
+import SettingsPetBanner from "@/shared/SettingsPetBanner.vue";
 
 const set17 = new Set(const_tm);
 function fn__r(arg) {
@@ -66,54 +68,33 @@ let value2 = null;
 const computedValue3 = computed(() => [{
   id: 'general',
   group: 'preferences',
-  label: t('settings.tabs.general'),
-  icon: SlidersHorizontalIcon
+  label: t('settings.tabs.general')
 }, {
   id: 'styles',
   group: 'preferences',
-  label: t('settings.tabs.stylesShort'),
-  icon: PaletteIcon
+  label: t('settings.tabs.stylesShort')
 }, {
   id: 'storage',
   group: 'preferences',
-  label: t('settings.tabs.storageShort'),
-  icon: HardDriveIcon
+  label: t('settings.tabs.storageShort')
 }, {
   id: 'usage',
   group: 'account',
-  label: t('shell.settingsDialog.tabUsage'),
-  icon: ChartColumnIcon
+  label: t('shell.settingsDialog.tabUsage')
 }, {
   id: 'account',
   group: 'account',
-  label: t('shell.settingsDialog.tabAccount'),
-  icon: UserIcon
+  label: t('shell.settingsDialog.tabAccount')
 }, {
   id: 'workbench',
   group: 'account',
-  label: t('workbenchShell.settings.nav'),
-  icon: CodeIcon
+  label: t('workbenchShell.settings.nav')
 }, {
   id: 'about',
   group: 'about',
-  label: t('settings.tabs.aboutShort'),
-  icon: InfoIcon
+  label: t('settings.tabs.aboutShort')
 }]);
 const computedValue4 = computed(() => new Set(fn_op3(searchQuery2.value)));
-const value3 = {
-  'wb-account': UserIcon,
-  'wb-billing': CreditCardIcon,
-  'wb-usage': ChartColumnIcon,
-  'wb-appearance': PaletteIcon,
-  'wb-assistant': StarsIcon,
-  'wb-features': LayoutGridIcon,
-  'wb-notifications': BellIcon,
-  'wb-privacy': ShieldCheckIcon,
-  'wb-wellbeing': HeartPulseIcon,
-  'wb-plugins': PuzzleIcon,
-  'wb-code': CodeIcon,
-  'wb-desktop': MonitorIcon
-};
 const computedValue5 = computed(() => fn__r(activeSection.value) || activeSection.value === 'workbench' || const_Wd.value === 'code' && activeSection.value === 'about');
 function fn(arg) {
   const value6 = fn_a7(arg),
@@ -127,19 +108,16 @@ const computedValue6 = computed(() => {
       const items = const_c1.filter(item2 => item2.group === item && set25.has(item2.id)).map(item2 => ({
         id: item2.id,
         group: 'account',
-        label: value6 ? item2.labelZh : item2.labelEn,
-        icon: value3[item2.id]
+        label: value6 ? item2.labelZh : item2.labelEn
       }));
       return item === 'code' && set25.has('workbench') && items.push({
         id: 'workbench',
         group: 'account',
-        label: t('wbSettings.nav.defaults'),
-        icon: ListChecksIcon
+        label: t('wbSettings.nav.defaults')
       }), item === 'desktop' && set25.has('about') && items.push({
         id: 'about',
         group: 'about',
-        label: t('settings.tabs.aboutShort'),
-        icon: InfoIcon
+        label: t('settings.tabs.aboutShort')
       }), {
         key: item,
         label: t(`wbSettings.navGroup.${item}`),
@@ -152,8 +130,7 @@ const computedValue6 = computed(() => {
     items: [{
       id: 'general',
       group: 'preferences',
-      label: t('wbSettings.nav.more'),
-      icon: Settings2Icon
+      label: t('wbSettings.nav.more')
     }]
   }), value7.filter(item => item.items.length > 0);
 });
@@ -409,7 +386,7 @@ onBeforeUnmount(() => {
     v-if="computedValue5"
     :open="isOpen &amp;&amp; computedValue5"
     size="xl"
-    content-class="wb-sd-popup"
+    content-class="wb-sd-popup px-settings"
     :scroll-fade="false"
     :show-close-button="false"
     :close-on-escape="!computedValue2"
@@ -509,13 +486,7 @@ onBeforeUnmount(() => {
               :data-testid="`settings-tab-${item2.id}`"
               @click="handleNavigate(item2.id)"
             >
-              <component
-                :is="item2.icon"
-                :size="16"
-                :stroke-width="1.75"
-                class="wb-sd-nav-icon"
-                aria-hidden="true"
-              />
+              <PixelSettingIcon :name="item2.id" class="wb-sd-nav-icon" />
               <span class="wb-sd-nav-label">{{ item2.label }}</span>
             </button>
           </div>
@@ -532,6 +503,7 @@ onBeforeUnmount(() => {
         data-testid="settings-main"
       >
         <div class="wb-sd-main-inner">
+          <SettingsPetBanner :section="activeSection" />
           <WbSectionHost
             v-if="fn__r(activeSection)"
             :section="activeSection"
@@ -565,7 +537,7 @@ onBeforeUnmount(() => {
         <div
           ref_key="dialogEl"
           ref="dialogEl"
-          class="sd-dialog sh-no-lite-anim"
+          class="sd-dialog px-settings sh-no-lite-anim"
           role="dialog"
           aria-modal="true"
           :aria-label="t('shell.settingsDialog.title')"
@@ -677,7 +649,7 @@ onBeforeUnmount(() => {
                     :data-testid="`settings-tab-${item2.id}`"
                     @click="handleNavigate(item2.id)"
                   >
-                    <component :is="item2.icon" :size="16" :stroke-width="1.75" class="sd-nav-icon" />
+                    <PixelSettingIcon :name="item2.id" class="sd-nav-icon" />
                     <span class="sd-nav-label">{{ item2.label }}</span>
                   </button>
                 </div>
@@ -691,6 +663,7 @@ onBeforeUnmount(() => {
               :class="{ 'sh-scroll': activeSection !== 'agents', 'is-full-bleed': activeSection === 'agents' }"
               data-testid="settings-main"
             >
+              <SettingsPetBanner :section="activeSection" />
               <SettingsGeneralSection v-if="activeSection === 'general'" />
               <SettingsStylesSection v-else-if="activeSection === 'styles'" />
               <SettingsStorageSection v-else-if="activeSection === 'storage'" />
@@ -763,7 +736,7 @@ onBeforeUnmount(() => {
 .wb-sd-header-title {
   color: var(--wb-fg-0);
   font-family: var(--font-serif,"Noto Serif SC",Georgia,serif);
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 600;
   line-height: 1.25;
   margin: 0;
@@ -1046,7 +1019,7 @@ html.lite .wb-sd-section-fade {
 .sd-header-title {
   color: var(--text-0);
   font-family: var(--font-content);
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 500;
   margin: 0;
 }
@@ -1092,7 +1065,7 @@ html.lite .wb-sd-section-fade {
   color: var(--text-1);
   cursor: pointer;
   display: flex;
-  font: 500 12.5px/1 var(--font-body);
+  font: 500 13.5px/1 var(--font-body);
   gap: 6px;
   height: 32px;
   padding: 0 10px;
@@ -1151,7 +1124,7 @@ html.lite .wb-sd-section-fade {
   border: none;
   color: var(--text-0);
   flex: 1;
-  font: 400 13px/1 var(--font-body);
+  font: 400 14px/1 var(--font-body);
   height: 100%;
   min-width: 0;
   outline: none;
@@ -1195,7 +1168,7 @@ html.lite .wb-sd-section-fade {
 
 .sd-nav-group-label {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: .04em;
   padding: 4px 10px;
@@ -1215,7 +1188,7 @@ html.lite .wb-sd-section-fade {
   color: var(--text-1);
   cursor: pointer;
   display: flex;
-  font: 400 13.5px/1 var(--font-body);
+  font: 400 14.5px/1 var(--font-body);
   gap: 9px;
   height: 34px;
   min-height: 34px;
@@ -1261,7 +1234,7 @@ html.lite .wb-sd-section-fade {
 
 .sd-nav-empty {
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 13.5px;
   padding: 16px 10px;
 }
 
@@ -1289,7 +1262,7 @@ html.lite .wb-sd-section-fade {
   border-radius: 8px;
   color: var(--text-0);
   cursor: pointer;
-  font: 500 13px/1 var(--font-body);
+  font: 500 14px/1 var(--font-body);
   height: 32px;
   outline: none;
   padding: 0 28px 0 10px;

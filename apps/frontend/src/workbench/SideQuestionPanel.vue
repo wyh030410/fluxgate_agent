@@ -286,7 +286,7 @@ defineExpose({
   border: 1px solid var(--wb-border);
   border-radius: var(--wb-radius-lg,12px);
   color: var(--wb-fg-0);
-  font: 13.5px/1.6 var(--wb-font-message,var(--font-body));
+  font: 14.5px/1.6 var(--wb-font-message,var(--font-body));
   max-width: 88%;
   overflow-wrap: anywhere;
   padding: 7px 12px;
@@ -295,7 +295,7 @@ defineExpose({
 
 .wb-side__md {
   color: var(--wb-fg-1);
-  font: 13.5px/1.65 var(--wb-font-message,var(--font-body));
+  font: 14.5px/1.65 var(--wb-font-message,var(--font-body));
   overflow-wrap: anywhere;
 }
 

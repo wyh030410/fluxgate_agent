@@ -52,7 +52,7 @@ const computedValue = computed(() => {
 .save-indicator {
   align-items: center;
   display: inline-flex;
-  font-size: 11.5px;
+  font-size: 12.5px;
   gap: 4px;
   transition: color .2s;
 }
@@ -81,7 +81,7 @@ const computedValue = computed(() => {
   border-radius: 6px;
   cursor: pointer;
   font: inherit;
-  font-size: 11.5px;
+  font-size: 12.5px;
   margin: -2px -6px;
   padding: 2px 6px;
   transition: background .16s var(--ease-out),color .16s var(--ease-out);

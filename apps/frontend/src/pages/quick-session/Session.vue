@@ -1229,7 +1229,7 @@ function fn35(arg) {
   color: var(--text-0);
   cursor: pointer;
   font-family: var(--font-content);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
   margin: 0 0 0 -6px;
   overflow: hidden;
@@ -1318,7 +1318,7 @@ function fn35(arg) {
 
 .qs-empty-hint {
   font-family: var(--font-content);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 400;
   padding: 48px 0;
 }
@@ -1365,7 +1365,7 @@ function fn35(arg) {
 .qs-bubble--user {
   color: var(--text-0);
   font-family: var(--font-content);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 400;
   word-break: break-word;
 }
@@ -1453,7 +1453,7 @@ function fn35(arg) {
   border-radius: 6px;
   color: var(--text-2);
   cursor: pointer;
-  font-size: 11px;
+  font-size: 12px;
   padding: 2px 8px;
   position: absolute;
   right: 6px;
@@ -1523,7 +1523,7 @@ function fn35(arg) {
   border-radius: 6px;
   color: var(--text-3);
   cursor: pointer;
-  font-size: 12px;
+  font-size: 13px;
   padding: 3px 8px;
   transition: background var(--sh-dur-hover) var(--sh-ease),color var(--sh-dur-hover) var(--sh-ease);
   white-space: nowrap;
@@ -1549,7 +1549,7 @@ function fn35(arg) {
 
 .qs-polish-text {
   color: var(--text-1);
-  font: 400 14px/1.7 var(--font-content);
+  font: 400 15px/1.7 var(--font-content);
   margin: 8px 0 0;
   white-space: pre-wrap;
   word-break: break-word;
@@ -1644,7 +1644,7 @@ function fn35(arg) {
     padding: 20px 16px 6vh;
   }
   .qs-empty-greeting {
-    font-size: 24px;
+    font-size: 25px;
   }
   .qs-composer-bar.is-docked {
     padding: 8px 16px 24px;

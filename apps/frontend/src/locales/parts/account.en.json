@@ -54,7 +54,8 @@
     },
     "supportDialog": {
       "title": "Contact Support",
-      "empty": "No contact info available, please visit fluxgate.tech",
+      "hello": "Stuck? Add the developer on WeChat!",
+      "thanks": "Copied. Paste it into WeChat.",
       "copy": "Copy",
       "copied": "Copied"
     },

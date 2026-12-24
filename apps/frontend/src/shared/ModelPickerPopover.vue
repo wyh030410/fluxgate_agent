@@ -734,7 +734,7 @@ onBeforeUnmount(() => {
   align-items: center;
   color: var(--text-2);
   display: flex;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   gap: 7px;
   padding: 4px 8px 6px;
@@ -748,7 +748,7 @@ onBeforeUnmount(() => {
 }
 
 .mp-vendor-row {
-  font-size: 13.5px;
+  font-size: 14.5px;
   gap: 8px;
   height: 34px;
   min-height: 34px;
@@ -785,7 +785,7 @@ onBeforeUnmount(() => {
   border-radius: 4px;
   color: var(--text-1);
   display: inline-flex;
-  font: 600 10px/1 var(--font-body);
+  font: 600 11px/1 var(--font-body);
   justify-content: center;
 }
 
@@ -841,7 +841,7 @@ onBeforeUnmount(() => {
 
 .mp-vendor-cur-model {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
   margin-left: auto;
   max-width: 112px;
   overflow: hidden;
@@ -883,13 +883,13 @@ onBeforeUnmount(() => {
 }
 
 .mp-model-name {
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .mp-badge {
   border: 1px solid var(--border);
   border-radius: var(--sh-radius-pill);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.3;
   padding: 1px 6px;
 }
@@ -901,7 +901,7 @@ onBeforeUnmount(() => {
 }
 
 .mp-price {
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -911,7 +911,7 @@ onBeforeUnmount(() => {
 
 .mp-settings-row {
   color: var(--text-2);
-  font-size: 12.5px;
+  font-size: 13.5px;
   height: 32px;
   min-height: 32px;
 }

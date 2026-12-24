@@ -17,7 +17,7 @@ import { useComputerUse } from "@/shared/lib/computerUseApi.js";
 import { fn_Jxe2, fn_Qxe2, useSessionMarks } from "@/shared/lib/workbenchSettings.js";
 import { fn_usage } from "@/shared/lib/usageApi.js";
 import WbEmpty from "@/shared/WbEmpty.vue";
-import { fn_commands as fn_commands2, fn_hSe } from "@/shared/lib/guideAndTour.js";
+import { fn_commands as fn_commands2 } from "@/shared/lib/guideAndTour.js";
 import { const_a } from "@/ui/topbar-slot/lib/topbarPanels.js";
 import { const_ce, fn_ed as fn_ed2 } from "@/ssh/lib/sshRemoteApi.js";
 import SshRemoteHost from "@/ssh/SshRemoteHost.vue";
@@ -27,7 +27,6 @@ import CollabEntryBar from "@/collab/CollabEntryBar.vue";
 import CollabConfigDialog from "@/collab/CollabConfigDialog.vue";
 import CollabCallCard from "@/collab/CollabCallCard.vue";
 import CollabDecisionTableCard from "@/collab/CollabDecisionTableCard.vue";
-import WorkbenchTourOverlay from "@/collab/WorkbenchTourOverlay.vue";
 import { ELEMENT_PICKING } from "@/workbench/lib/previewServers.js";
 import WorkbenchComposer from "@/workbench/WorkbenchComposer.vue";
 import { lastTurnOutcome } from "@/workbench/lib/composerPet.js";
@@ -562,7 +561,6 @@ watch(() => props.sessionId, (arg, arg2) => {
   immediate: true
 });
 const computedValue = computed(() => state5.value);
-const value5 = fn_hSe();
 const open = ref(false);
 const error = ref(null);
 const busyItemId = ref(null);
@@ -586,13 +584,6 @@ watch(() => [props.sessionId, computedValue.value?.view?.id ?? null, !!computedV
 });
 const collabDefaults = computed(() => workbenchHost.models.value?.collabDefaults ?? null);
 const workbenchConfig = computed(() => workbenchHost.models.value?.workbenchConfig ?? null);
-watch(() => [workbenchHost.accountId.value, computedValue.value?.view?.id], ([arg, arg2]) => {
-  if (arg2) {
-    value5.maybeAutoStart(arg, '/workbench');
-  }
-}, {
-  immediate: true
-});
 const sessionMarks = useSessionMarks();
 const computedValue2 = computed(() => sessionMarks.mark(props.sessionId));
 const computedValue3 = computed(() => computedValue2.value?.role === 'lead' || computedValue2.value?.role === 'side');
@@ -1624,7 +1615,7 @@ function fn23(arg) {
   const value24 = arg.target?.closest?.('[data-wb-session]')?.getAttribute('data-wb-session') ?? focus?.snapshot().activeSessionId;
   if (value24 && value24 !== props.sessionId) return;
   const value25 = computedValue.value,
-    value26 = typeof document < 'u' && !!document.querySelector?.('[aria-modal="true"]:not(.wb-tour-root)');
+    value26 = typeof document < 'u' && !!document.querySelector?.('[aria-modal="true"]');
   if (arg.key === 'Escape' && value25.running && !value25.archived && !value26) {
     arg.preventDefault();
     value25.simple('turn.interrupt');
@@ -2447,16 +2438,6 @@ defineExpose({
       />
     </template>
   </WorkbenchSessionLayout>
-  <WorkbenchTourOverlay
-    v-if="value5.active.value"
-    :open="value5.active.value"
-    :step-index="value5.stepIndex.value"
-    :workbench-config="workbenchConfig"
-    @next="value5.next()"
-    @prev="value5.prev()"
-    @skip="value5.skip()"
-    @finish="value5.finish()"
-  />
 </template>
 
 <style scoped>

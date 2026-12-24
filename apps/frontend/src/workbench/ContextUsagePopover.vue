@@ -207,16 +207,19 @@ watch(() => props.sessionId, () => {
         <span>{{ t('workbench.tasks.contextCompacting') }}</span>
       </p>
       <p v-else-if="context?.compaction === 'failed'" class="wb-context-note is-error" role="alert">{{ t('workbench.tasks.contextCompactFailed') }}</p>
-      <ul v-if="context?.categories?.length" class="wb-context-categories">
-        <li v-for="category in context.categories" :key="category.name">
-          <span>{{ category.name }}</span>
-          <strong>{{ fn4(category.tokens) }}</strong>
-        </li>
-        <li class="is-total">
-          <span>{{ t('workbench.tasks.contextTotal') }}</span>
-          <strong>{{ fn4(computedValue4) }}</strong>
-        </li>
-      </ul>
+      <details v-if="context?.categories?.length" class="wb-context-details">
+        <summary>{{ t('workbench.tasks.contextDetails') }}</summary>
+        <ul class="wb-context-categories">
+          <li v-for="category in context.categories" :key="category.name">
+            <span>{{ category.name }}</span>
+            <strong>{{ fn4(category.tokens) }}</strong>
+          </li>
+          <li class="is-total">
+            <span>{{ t('workbench.tasks.contextTotal') }}</span>
+            <strong>{{ fn4(computedValue4) }}</strong>
+          </li>
+        </ul>
+      </details>
       <p v-else class="wb-context-note">{{ t('workbench.tasks.contextNoCategories') }}</p>
       <p v-if="readonly" class="wb-context-note" data-context-state="readonly">{{ t('workbench.tasks.contextReadonly') }}</p>
       <div class="wb-context-actions">
@@ -372,12 +375,13 @@ watch(() => props.sessionId, () => {
 
 <style>
 .wb-context-inline {
-  border-bottom: 1px solid var(--wb-border);
-  margin-bottom: 14px;
-  padding-bottom: 14px;
+  border-top: 1px solid var(--wb-border);
+  margin-top: 14px;
+  padding-top: 14px;
 }
 
 .wb-context-popover-shell {
+  border-radius: 14px;
   width: min(320px,calc(100vw - 24px));
 }
 
@@ -458,6 +462,26 @@ watch(() => props.sessionId, () => {
   margin-top: 10px;
 }
 
+/* Twenty pixel blocks, as in a game. */
+.wb-context-meter .wb-meter__track {
+  border-radius: 3px;
+  height: 14px;
+  padding: 2px;
+}
+
+.wb-context-meter .wb-meter__indicator {
+  background: var(--wb-primary);
+  border-radius: 0;
+}
+
+.wb-context-meter .wb-meter__track:after {
+  background: repeating-linear-gradient(90deg,transparent 0 calc(5% - 2px),var(--wb-bg-popover) calc(5% - 2px) 5%);
+  content: "";
+  inset: 2px;
+  pointer-events: none;
+  position: absolute;
+}
+
 .wb-context-link {
   background: transparent;
   border: 0;
@@ -469,6 +493,13 @@ watch(() => props.sessionId, () => {
   padding: 0;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+.wb-context-details>summary {
+  color: var(--wb-fg-2);
+  cursor: pointer;
+  font-size: var(--wb-text-xs);
+  margin-top: 10px;
 }
 
 .wb-context-categories {

@@ -130,7 +130,7 @@ const {
   border-radius: var(--radius-sm);
   color: var(--text-1);
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 14px;
   padding: 6px var(--sp-3);
   width: 100%;
 }
@@ -176,7 +176,7 @@ html.lite .dir-modal {
 .dir-modal-title {
   color: var(--text-1);
   font-family: var(--font-content);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 500;
 }
 
@@ -266,13 +266,13 @@ html.lite .dir-modal {
 
 .dir-export-code {
   color: var(--text-1);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .dir-export-empty {
   color: var(--text-3);
-  font-size: 13px;
+  font-size: 14px;
   padding: var(--sp-4) 0;
   text-align: center;
 }
@@ -281,7 +281,7 @@ html.lite .dir-modal {
   align-items: center;
   color: var(--state-done);
   display: flex;
-  font-size: 13px;
+  font-size: 14px;
   gap: var(--sp-3);
   justify-content: space-between;
 }
@@ -295,13 +295,13 @@ html.lite .dir-modal {
 
 .dir-export-error {
   color: var(--error);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .dir-export-progress {
   color: var(--text-2);
   display: flex;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .btn,
@@ -316,7 +316,7 @@ html.lite .dir-modal {
   cursor: pointer;
   display: inline-flex;
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   height: var(--button-height);
   justify-content: center;
@@ -350,7 +350,7 @@ html.lite .dir-modal {
 }
 
 .btn-sm {
-  font-size: 12px;
+  font-size: 13px;
   height: var(--button-height-sm);
   padding: 0 12px;
 }

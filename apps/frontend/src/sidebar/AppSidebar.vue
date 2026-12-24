@@ -1938,7 +1938,7 @@ onBeforeUnmount(() => {
   border-radius: var(--sh-radius-sm);
   color: var(--text-0);
   display: inline-flex;
-  font: 500 12px/1.2 var(--font-body);
+  font: 500 13px/1.2 var(--font-body);
   gap: 8px;
   max-width: 280px;
   min-height: 28px;
@@ -2077,7 +2077,7 @@ onBeforeUnmount(() => {
 .sh-brand-name {
   color: var(--text-0);
   font-family: var(--font-body);
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 600;
   letter-spacing: 0;
 }
@@ -2119,7 +2119,7 @@ onBeforeUnmount(() => {
 
 .sh-nav-row {
   border-radius: 8px;
-  font-size: 13.5px;
+  font-size: 14.5px;
   height: 34px;
   min-height: 34px;
   padding: 0 8px;
@@ -2319,7 +2319,7 @@ onBeforeUnmount(() => {
   color: var(--text-2);
   cursor: pointer;
   flex: 1 0 auto;
-  font: 500 12px/1 var(--font-body);
+  font: 500 13px/1 var(--font-body);
   height: 24px;
   padding: 0 4px;
   position: relative;
@@ -2374,7 +2374,7 @@ onBeforeUnmount(() => {
   background: linear-gradient(to bottom,var(--sh-bg-sidebar) 76%,transparent 100%);
   color: var(--text-3);
   font-family: var(--font-content);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: .04em;
   padding: 12px 8px 6px;
@@ -2393,7 +2393,7 @@ onBeforeUnmount(() => {
 
 .sh-item-row {
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 15px;
   gap: 9px;
   height: 34px;
   min-height: 34px;
@@ -2567,7 +2567,7 @@ onBeforeUnmount(() => {
   border: none;
   color: var(--text-0);
   flex: 1;
-  font: 500 14px/1 var(--font-content);
+  font: 500 15px/1 var(--font-content);
   height: 24px;
   min-width: 0;
   outline: none;
@@ -2597,7 +2597,7 @@ onBeforeUnmount(() => {
 .sh-empty-text {
   color: var(--text-3);
   font-family: var(--font-content);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 400;
   line-height: var(--sh-leading);
   padding: var(--sp-5) var(--sp-2);
@@ -2663,7 +2663,7 @@ onBeforeUnmount(() => {
 
 .sh-avatar-initial {
   color: var(--text-0);
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 600;
   line-height: 1;
 }
@@ -2687,7 +2687,7 @@ onBeforeUnmount(() => {
   color: var(--text-0);
   flex: 0 1 auto;
   font-family: var(--font-body);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
   line-height: 1.3;
   min-width: 0;
@@ -2699,7 +2699,7 @@ onBeforeUnmount(() => {
 .sh-account-dot {
   color: var(--text-3);
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1;
 }
 
@@ -2709,7 +2709,7 @@ onBeforeUnmount(() => {
   border-radius: var(--sh-radius-pill);
   color: var(--brand);
   flex-shrink: 0;
-  font: 500 11px/1.35 var(--font-body);
+  font: 500 12px/1.35 var(--font-body);
   padding: 1px 6px;
 }
 
@@ -2751,7 +2751,7 @@ onBeforeUnmount(() => {
 }
 
 .sh-login-btn {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
 }
 
@@ -2773,7 +2773,7 @@ onBeforeUnmount(() => {
 
 .sh-menu-label {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   padding: 6px var(--sp-2) 2px;
   -webkit-user-select: none;

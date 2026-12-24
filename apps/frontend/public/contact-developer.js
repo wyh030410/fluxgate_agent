@@ -10,12 +10,22 @@
  * once. The rest of the key press that opened or closed the dialog is now swallowed until its keyup,
  * and Enter / Space on 关闭 are handled on keydown, so focus returned to a menu trigger cannot reopen
  * the menu either. D-3: pointer events on the dialog or its backdrop are stopped at window capture,
- * so a modal below (Settings) never sees them as an outside click; only the dialog closes. */
+ * so a modal below (Settings) never sees them as an outside click; only the dialog closes.
+ * It looks like the support dialog: the pet with a speech bubble (styles/pixel-pet.css), then the contact
+ * with a copy button. */
 (function () {
   "use strict";
   var w = window;
-  var TEXT = "请联系开发者 微信：wyh17808353591";
+  var WECHAT = "wyh17808353591";
+  var TEXT = "请联系开发者 微信：" + WECHAT;
   var CLOSE = "关闭";
+  function words() {
+    var en = false; // the language chosen in the app (src/shared/lib/i18n.js)
+    try { en = localStorage.getItem("fluxgate-agent:locale") === "en"; } catch (e) { /* Chinese */ }
+    return en
+      ? { title: "Contact the developer", hello: "Top-ups and plans: just add the developer on WeChat!", thanks: "Copied! Talk to you soon!", kind: "WeChat", copy: "Copy", copied: "Copied", close: "Close" }
+      : { title: "联系开发者", hello: "充值和套餐，加开发者的微信就好！", thanks: "复制好啦，等你来找我！", kind: "微信", copy: "复制", copied: "已复制", close: CLOSE };
+  }
   var open = null;
 
   function injectStyle() {
@@ -24,12 +34,18 @@
       // pointer-events:auto: a modal below (Settings) sets pointer-events:none on <body>; without this the
       // backdrop click falls through to <html>, which that modal takes as an outside click (QA 0.6.4 D-3).
       ".fx-contact-overlay{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);padding:16px;pointer-events:auto}" +
-      ".fx-contact-dialog{min-width:280px;max-width:420px;border-radius:12px;padding:20px 20px 16px;background:var(--bg-elevated,var(--bg-base,#fff));color:var(--text-0,#171717);border:1px solid var(--border-subtle,rgba(127,127,127,.25));box-shadow:0 12px 40px rgba(0,0,0,.35);font:14px/1.6 inherit}" +
-      ".fx-contact-text{margin:0 0 16px;font-size:15px;user-select:text;-webkit-user-select:text;word-break:break-all}" +
-      ".fx-contact-actions{display:flex;justify-content:flex-end}" +
-      ".fx-contact-close{cursor:pointer;border-radius:8px;padding:6px 16px;border:1px solid var(--border-subtle,rgba(127,127,127,.35));background:var(--bg-hover,transparent);color:inherit;font:inherit}" +
-      ".fx-contact-close:focus-visible{outline:2px solid var(--accent,#c96442);outline-offset:2px}" +
-      "html:not([data-theme=dark]) .fx-contact-dialog{background:var(--bg-elevated,#fff);color:var(--text-0,#171717)}";
+      ".fx-contact-dialog{box-sizing:border-box;width:420px;max-width:100%;border-radius:14px;padding:20px 24px;background:var(--wb-bg-popover,#27211d);color:var(--wb-fg-0,#fbeee0);border:1px solid var(--wb-border,#4a3d35);box-shadow:0 18px 50px rgba(0,0,0,.5);font-size:14px;line-height:1.6}" +
+      ".fx-contact-title{margin:0;font-size:18px;font-weight:600}" +
+      ".fx-contact-title::after{content:\"\";display:inline-block;width:3px;height:3px;margin-left:14px;vertical-align:middle;background:#e9a274;box-shadow:0 -3px #e9a274,0 3px #e9a274,-3px 0 #e9a274,3px 0 #e9a274,18px -3px #f3d3a4}" +
+      ".fx-contact-hello{display:flex;align-items:center;gap:14px;margin:0 0 14px}" +
+      ".fx-contact-item{display:flex;align-items:center;gap:12px;padding:8px 10px;border:1px solid var(--wb-border,#4a3d35);border-radius:8px;background:var(--wb-bg-subtle,#302925)}" +
+      ".fx-contact-id{flex:1;user-select:text;-webkit-user-select:text;word-break:break-all}" +
+      ".fx-contact-actions{display:flex;justify-content:flex-end;margin-top:16px}" +
+      ".fx-contact-dialog button{cursor:pointer;border-radius:3px;padding:4px 14px;border:0;font:inherit}" +
+      ".fx-contact-copy{background:#e9a274;color:#2b1a10}" +
+      ".fx-contact-close{background:#3a2b23;color:#fbeee0;box-shadow:0 -2px #b98a66,0 2px #b98a66,-2px 0 #b98a66,2px 0 #b98a66}" +
+      ".fx-contact-dialog button:hover{filter:brightness(1.12)}" +
+      ".fx-contact-dialog button:focus-visible{outline:2px solid #ffd970;outline-offset:3px}";
     var style = document.createElement("style");
     style.id = "fluxgate-contact-style";
     style.textContent = css;
@@ -98,21 +114,40 @@
     dialog.setAttribute("aria-modal", "true");
     dialog.setAttribute("aria-labelledby", "fx-contact-text");
     dialog.setAttribute("data-testid", "contact-developer-dialog");
-    var p = document.createElement("p");
-    p.id = "fx-contact-text";
-    p.className = "fx-contact-text";
-    p.textContent = TEXT;
-    var actions = document.createElement("div");
-    actions.className = "fx-contact-actions";
-    var button = document.createElement("button");
+    var word = words();
+    function add(parent, tag, className, text) {
+      var el = document.createElement(tag);
+      el.className = className;
+      if (text) el.textContent = text;
+      parent.appendChild(el);
+      return el;
+    }
+    add(dialog, "h2", "fx-contact-title", word.title).id = "fx-contact-text";
+    var hello = add(dialog, "div", "fx-contact-hello");
+    var pet = add(hello, "div", "wb-pixel-pet is-pet-happy");
+    pet.setAttribute("aria-hidden", "true");
+    var bubble = add(hello, "p", "px-bubble", word.hello);
+    bubble.setAttribute("role", "status");
+    var item = add(dialog, "div", "fx-contact-item");
+    add(item, "span", "fx-contact-kind", word.kind);
+    add(item, "span", "fx-contact-id", WECHAT);
+    var copy = add(item, "button", "fx-contact-copy", word.copy);
+    copy.type = "button";
+    copy.setAttribute("data-testid", "contact-developer-copy");
+    var button = add(add(dialog, "div", "fx-contact-actions"), "button", "fx-contact-close", word.close);
     button.type = "button";
-    button.className = "fx-contact-close";
-    button.textContent = CLOSE;
     button.setAttribute("data-testid", "contact-developer-close");
+    function copyId() {
+      var select = function () { var r = document.createRange(); r.selectNodeContents(item.children[1]); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); };
+      try {
+        navigator.clipboard.writeText(WECHAT).then(function () {
+          copy.textContent = word.copied;
+          bubble.textContent = word.thanks;
+          pet.className = "wb-pixel-pet is-pet-love";
+        }, select);
+      } catch (e) { select(); }
+    }
 
-    actions.appendChild(button);
-    dialog.appendChild(p);
-    dialog.appendChild(actions);
     overlay.appendChild(dialog);
     // Pointer events on the dialog or its backdrop are handled here at window capture and go no
     // further, so no handler of the app (a modal's outside-click check, a menu) ever sees them. A click
@@ -120,7 +155,8 @@
     var onPointer = function (e) {
       if (!open || !(e.target instanceof Node) || !overlay.contains(e.target)) return;
       e.stopPropagation();
-      if (e.type === "click" && (e.target === overlay || button.contains(e.target))) close();
+      if (e.type === "click" && copy.contains(e.target)) copyId();
+      else if (e.type === "click" && (e.target === overlay || button.contains(e.target))) close();
     };
 
     var onKey = function (e) {
@@ -128,9 +164,11 @@
       if (swallowing && e.key === swallowing.key) return; // the key press that opened us (swallowKey)
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); swallowKey(e.key); return; }
       if ((e.key === "Enter" || e.key === " ") && dialog.contains(e.target)) {
-        e.preventDefault(); e.stopPropagation(); close(); swallowKey(e.key); return;
+        e.preventDefault(); e.stopPropagation();
+        if (e.target === copy) copyId(); else close();
+        swallowKey(e.key); return;
       }
-      if (e.key === "Tab") { e.preventDefault(); e.stopPropagation(); button.focus(); return; }
+      if (e.key === "Tab") { e.preventDefault(); e.stopPropagation(); (document.activeElement === button ? copy : button).focus(); return; }
       // Keys belong to the dialog while it is open (no app shortcuts behind it).
       if (!dialog.contains(e.target)) { e.stopPropagation(); }
     };
@@ -138,7 +176,7 @@
     var onFocus = function (e) {
       if (!open || dialog.contains(e.target)) return;
       if (!(e.target.closest && e.target.closest('[role="menu"]'))) open.restore = e.target; // e.g. the account button a closing menu refocused
-      setTimeout(function () { if (open) button.focus(); }, 0);
+      setTimeout(function () { if (open && !dialog.contains(document.activeElement)) button.focus(); }, 0);
     };
     // Everything else is inert while the dialog is open, so another modal's focus trap (e.g. the
     // settings dialog) cannot pull focus back behind it and nothing below can be clicked or tabbed to.
@@ -154,7 +192,7 @@
     document.addEventListener("focusin", onFocus, true);
     document.body.appendChild(overlay);
     button.focus();
-    setTimeout(function () { if (open) button.focus(); }, 50);
+    setTimeout(function () { if (open && !dialog.contains(document.activeElement)) button.focus(); }, 50);
   }
 
   w.__fluxgateContactDeveloper = show;
@@ -182,7 +220,7 @@
       var st = document.createElement("style");
       st.id = "fluxgate-site-notice-style";
       st.textContent =
-        ".fx-site-notice{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147482000;max-width:min(520px,calc(100vw - 32px));border-radius:12px;padding:14px 16px;background:var(--bg-elevated,var(--bg-base,#fff));color:var(--text-0,#171717);border:1px solid var(--border-subtle,rgba(127,127,127,.25));box-shadow:0 12px 40px rgba(0,0,0,.3);font:14px/1.6 inherit;pointer-events:auto}" +
+        ".fx-site-notice{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147482000;max-width:min(520px,calc(100vw - 32px));border-radius:12px;padding:14px 16px;background:var(--wb-bg-popover,#27211d);color:var(--wb-fg-0,#fbeee0);border:1px solid var(--wb-border,#4a3d35);box-shadow:0 12px 40px rgba(0,0,0,.4);font:14px/1.6 inherit;pointer-events:auto}" +
         ".fx-site-notice.is-error{border-color:var(--danger,#d4483b)}" +
         ".fx-site-notice p{margin:0 0 8px}" +
         ".fx-site-notice code{display:block;margin:0 0 10px;padding:6px 8px;border-radius:6px;background:var(--bg-hover,rgba(127,127,127,.12));user-select:all;-webkit-user-select:all;word-break:break-all;font:13px/1.5 ui-monospace,Consolas,monospace}" +

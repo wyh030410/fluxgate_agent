@@ -259,7 +259,7 @@ function handleKeydown(arg) {
 .qmc-failed-text {
   color: var(--text-1);
   display: -webkit-box;
-  font-size: 12.5px;
+  font-size: 13.5px;
   -webkit-line-clamp: 3;
   line-height: 1.5;
   margin: 0;

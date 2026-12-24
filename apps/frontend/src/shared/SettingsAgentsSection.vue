@@ -478,7 +478,7 @@ onBeforeUnmount(() => {
 .settings-title {
   color: var(--text-0);
   font-family: var(--font-content);
-  font-size: 22px;
+  font-size: 23px;
   font-weight: 500;
   letter-spacing: -.01em;
   margin: 0;
@@ -486,7 +486,7 @@ onBeforeUnmount(() => {
 
 .settings-desc {
   color: var(--text-2);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
   margin-top: 4px;
 }
@@ -522,13 +522,13 @@ onBeforeUnmount(() => {
 
 .svc-group-title {
   color: var(--text-0);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 
 .svc-group-sub {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 2px;
 }
 
@@ -552,7 +552,7 @@ onBeforeUnmount(() => {
   color: var(--on-accent);
   display: flex;
   flex-shrink: 0;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   height: 34px;
   justify-content: center;
@@ -606,18 +606,18 @@ onBeforeUnmount(() => {
 
 .config-name {
   color: var(--text-0);
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
 }
 
 .config-sub {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 
 .config-empty {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   padding: 14px 20px;
 }
 
@@ -662,7 +662,7 @@ onBeforeUnmount(() => {
   border-radius: 6px;
   color: var(--text-2);
   cursor: pointer;
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   font-weight: 500;
   line-height: 1;
@@ -696,13 +696,13 @@ onBeforeUnmount(() => {
 
 .field-label {
   color: var(--text-1);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 550;
 }
 
 .field-hint {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 2px;
 }
 
@@ -722,7 +722,7 @@ onBeforeUnmount(() => {
 
 .dialog-sub {
   color: var(--text-2);
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 4px;
 }
 
@@ -747,7 +747,7 @@ onBeforeUnmount(() => {
 
 .skills-agent-title {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: .04em;
   padding: 6px 10px 4px;
@@ -761,7 +761,7 @@ onBeforeUnmount(() => {
   color: var(--text-1);
   cursor: pointer;
   display: flex;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   gap: 8px;
   padding: 7px 10px;
@@ -783,7 +783,7 @@ onBeforeUnmount(() => {
 
 .skills-agent-item .agent-type-badge {
   border-radius: 8px;
-  font-size: 13px;
+  font-size: 14px;
   height: 26px;
   width: 26px;
 }
@@ -801,7 +801,7 @@ onBeforeUnmount(() => {
   border-radius: 99px;
   color: var(--text-2);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   padding: 1px 6px;
 }
@@ -828,14 +828,14 @@ onBeforeUnmount(() => {
   color: var(--accent-text);
   display: flex;
   flex-shrink: 0;
-  font-size: 16px;
+  font-size: 17px;
   height: 34px;
   justify-content: center;
   width: 34px;
 }
 
 .skills-head-badge {
-  font-size: 16px;
+  font-size: 17px;
   height: 32px;
   width: 32px;
 }
@@ -894,7 +894,7 @@ onBeforeUnmount(() => {
   border-radius: 7px;
   color: var(--text-2);
   cursor: pointer;
-  font: 600 12px var(--font-body);
+  font: 600 13px var(--font-body);
   padding: 5px 18px;
   text-align: center;
   white-space: nowrap;
@@ -910,20 +910,20 @@ onBeforeUnmount(() => {
 }
 
 .agent-lang-follow {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .agent-fallback-tag {
   background: var(--bg-2);
   color: var(--text-3);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
   margin-left: 6px;
 }
 
 .agent-prompt-input {
   font-family: var(--font-content);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.7;
   min-height: 300px;
   resize: vertical;
@@ -962,13 +962,13 @@ onBeforeUnmount(() => {
 .skills-empty-title {
   color: var(--text-0);
   font-family: var(--font-content);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
 }
 
 .skills-empty-desc {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 4px;
 }
 

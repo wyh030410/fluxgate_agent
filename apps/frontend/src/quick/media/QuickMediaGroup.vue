@@ -117,7 +117,7 @@ async function handleClick() {
   color: var(--text-3);
   cursor: pointer;
   display: inline-flex;
-  font: 400 12px/1 var(--font-body);
+  font: 400 13px/1 var(--font-body);
   gap: 4px;
   height: 24px;
   margin-left: -4px;
@@ -153,7 +153,7 @@ async function handleClick() {
 
 .qmg-polished-text {
   color: var(--text-1);
-  font: 400 13px/1.65 var(--font-content);
+  font: 400 14px/1.65 var(--font-content);
   margin: 0;
   -webkit-user-select: text;
   -moz-user-select: text;
@@ -171,7 +171,7 @@ async function handleClick() {
   border-radius: 6px;
   color: var(--text-3);
   cursor: pointer;
-  font-size: 12px;
+  font-size: 13px;
   margin: 6px 0 0 -6px;
   padding: 3px 6px;
 }

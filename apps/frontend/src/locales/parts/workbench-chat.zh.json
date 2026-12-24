@@ -602,6 +602,7 @@
       "personal_key_refused": "没有可用的 API 密钥，请重新连接",
       "workbench_disconnected": "工作台已断开 Fluxgate 接入",
       "network_error": "暂时连不上 Fluxgate，联网后重新发送即可",
+      "allow_bypass_setting": "先在 设置 > 默认值与权限 里打开「允许跳过权限模式」",
       "policy_disabled": "管理策略已禁用这项功能",
       "worktree_removed": "会话的独立工作区已被删除，可以在原位置重建",
       "worktree_uncommitted_changes": "工作区里有尚未提交的改动",

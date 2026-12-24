@@ -281,13 +281,13 @@ watch(state2, fn3);
 
 .cp-version-meta {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
 .cp-version-current {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 

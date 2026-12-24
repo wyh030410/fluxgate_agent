@@ -898,7 +898,7 @@ function fn8(arg) {
 
 .wb-collab-role-tag {
   border-radius: var(--wb-radius-pill,9999px);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.4;
   padding: 1px 6px;
@@ -927,13 +927,13 @@ function fn8(arg) {
   align-items: center;
   color: var(--wb-fg-3);
   display: inline-flex;
-  font-size: 11px;
+  font-size: 12px;
   gap: 3px;
 }
 
 .wb-collab-node-err {
   color: var(--wb-danger-fg);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
 }
 

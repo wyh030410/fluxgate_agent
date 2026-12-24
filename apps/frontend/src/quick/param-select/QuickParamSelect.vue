@@ -234,7 +234,7 @@ defineExpose({
   color: var(--text-2);
   cursor: pointer;
   display: inline-flex;
-  font: 400 13px/1 var(--font-body);
+  font: 400 14px/1 var(--font-body);
   gap: 3px;
   height: 26px;
   padding: 0 6px;
@@ -269,7 +269,7 @@ defineExpose({
   border: 1px solid var(--border);
   border-radius: var(--radius-sm,6px);
   color: var(--text-1);
-  font: 500 12px/1 var(--font-body);
+  font: 500 13px/1 var(--font-body);
   gap: 6px;
   height: 28px;
   justify-content: space-between;
@@ -303,7 +303,7 @@ defineExpose({
 
 .qps-hint {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
   margin-left: auto;
   white-space: nowrap;
 }

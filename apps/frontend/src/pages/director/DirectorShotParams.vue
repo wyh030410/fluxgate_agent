@@ -273,7 +273,7 @@ const modelValue = computed(() => {
 .dir-field-label {
   color: var(--text-3);
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: .04em;
   text-transform: uppercase;
@@ -297,7 +297,7 @@ const modelValue = computed(() => {
   color: var(--text-2);
   cursor: pointer;
   flex: 1;
-  font-size: 11px;
+  font-size: 12px;
   padding: 4px 8px;
   transition: background .12s,color .12s;
   white-space: nowrap;
@@ -319,7 +319,7 @@ const modelValue = computed(() => {
   color: var(--text-1);
   cursor: pointer;
   display: inline-flex;
-  font: 500 12px/1 var(--font-body);
+  font: 500 13px/1 var(--font-body);
   gap: 6px;
   height: 28px;
   max-width: 196px;
@@ -374,7 +374,7 @@ const modelValue = computed(() => {
   color: var(--text-2);
   cursor: pointer;
   display: flex;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   gap: 5px;
   padding: 3px 10px;

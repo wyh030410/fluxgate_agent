@@ -333,7 +333,7 @@ export default defineComponent({
 .settings-title {
   color: var(--text-0);
   font-family: var(--font-content);
-  font-size: 22px;
+  font-size: 23px;
   font-weight: 500;
   letter-spacing: -.01em;
   margin: 0;
@@ -341,7 +341,7 @@ export default defineComponent({
 
 .settings-desc {
   color: var(--text-2);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
   margin-top: 4px;
 }
@@ -377,13 +377,13 @@ export default defineComponent({
 
 .svc-group-title {
   color: var(--text-0);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 
 .svc-group-sub {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 2px;
 }
 
@@ -407,7 +407,7 @@ export default defineComponent({
   color: var(--on-accent);
   display: flex;
   flex-shrink: 0;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   height: 34px;
   justify-content: center;
@@ -461,18 +461,18 @@ export default defineComponent({
 
 .config-name {
   color: var(--text-0);
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
 }
 
 .config-sub {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 
 .config-empty {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   padding: 14px 20px;
 }
 
@@ -517,7 +517,7 @@ export default defineComponent({
   border-radius: 6px;
   color: var(--text-2);
   cursor: pointer;
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   font-weight: 500;
   line-height: 1;
@@ -551,13 +551,13 @@ export default defineComponent({
 
 .field-label {
   color: var(--text-1);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 550;
 }
 
 .field-hint {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 2px;
 }
 
@@ -577,7 +577,7 @@ export default defineComponent({
 
 .dialog-sub {
   color: var(--text-2);
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 4px;
 }
 
@@ -595,7 +595,7 @@ export default defineComponent({
   border-radius: var(--sh-radius-pill);
   color: var(--brand);
   display: inline-flex;
-  font: 500 11.5px/1.35 var(--font-body);
+  font: 500 12.5px/1.35 var(--font-body);
   padding: 2px 8px;
 }
 
@@ -621,7 +621,7 @@ export default defineComponent({
 .usage-card-title {
   color: var(--text-0);
   font-family: var(--font-content);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 500;
   margin: 0;
 }
@@ -814,7 +814,7 @@ export default defineComponent({
 
 .usage-range-amount {
   color: var(--text-0);
-  font-size: 19px;
+  font-size: 20px;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   line-height: 1.25;
@@ -925,7 +925,7 @@ export default defineComponent({
   border-top: 1px solid var(--border);
   color: var(--text-3);
   display: flex;
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   justify-content: space-between;
   margin-top: 8px;
@@ -975,7 +975,7 @@ export default defineComponent({
 
 .usage-mono {
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 .usage-tabular {
@@ -997,7 +997,7 @@ export default defineComponent({
   border-radius: var(--sh-radius-pill);
   color: var(--text-2);
   display: inline-flex;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   height: 18px;
   margin-right: 6px;

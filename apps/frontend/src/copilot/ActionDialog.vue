@@ -219,7 +219,7 @@ async function handleClick3() {
 
 .ad-message {
   color: var(--text-2);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.65;
   margin: 0;
   white-space: pre-line;
@@ -227,7 +227,7 @@ async function handleClick3() {
 
 .ad-input {
   border-radius: var(--sh-radius-md);
-  font-size: 13px;
+  font-size: 14px;
   height: 36px;
 }
 
@@ -242,7 +242,7 @@ async function handleClick3() {
   border: 1px solid var(--border);
   border-radius: var(--sh-radius-md);
   box-shadow: none;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.7;
   max-height: 52vh;
   min-height: 240px;
@@ -257,7 +257,7 @@ async function handleClick3() {
 
 .ad-count {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 
 .ad-confirm {

@@ -119,14 +119,14 @@ const {
 .dir-field-label {
   color: var(--text-3);
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: .04em;
   text-transform: uppercase;
 }
 
 .dir-field-label-sm {
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .dir-ref-grid {
@@ -155,7 +155,7 @@ const {
   background: #0009;
   bottom: 0;
   color: #fff;
-  font-size: 9px;
+  font-size: 10px;
   left: 0;
   overflow: hidden;
   padding: 2px 4px;
@@ -190,7 +190,7 @@ const {
 .dir-ref-first {
   background: var(--brand);
   border-radius: 4px;
-  font-size: 9px;
+  font-size: 10px;
   left: 3px;
   line-height: 14px;
   padding: 0 4px;
@@ -218,7 +218,7 @@ const {
 
 .dir-ref-note {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
   margin: var(--sp-2) 0 0;
 }
@@ -287,7 +287,7 @@ const {
   border-radius: var(--radius-pill);
   color: var(--text-2);
   cursor: pointer;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   padding: 2px 10px;
   transition: background .12s,border-color .12s;
@@ -306,7 +306,7 @@ const {
   cursor: pointer;
   display: inline-flex;
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   gap: var(--sp-2);
   height: var(--button-height);
@@ -332,7 +332,7 @@ const {
 }
 
 .btn-sm {
-  font-size: 12px;
+  font-size: 13px;
   height: var(--button-height-sm);
   padding: 0 12px;
 }

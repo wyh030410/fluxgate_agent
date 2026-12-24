@@ -2034,7 +2034,7 @@ defineExpose({
   cursor: pointer;
   display: flex;
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 700;
   gap: 8px;
   margin: 4px 0 14px;
@@ -2060,7 +2060,7 @@ defineExpose({
   background: var(--bg-2);
   border-radius: 99px;
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 600;
   margin-left: auto;
   padding: 1px 9px;
@@ -2095,7 +2095,7 @@ defineExpose({
   align-items: center;
   color: var(--text-2);
   display: inline-flex;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   gap: 3px;
   justify-content: flex-end;
@@ -2255,7 +2255,7 @@ defineExpose({
 
 .character-name {
   color: var(--text-0);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.25;
 }
 
@@ -2268,7 +2268,7 @@ defineExpose({
   border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  font-size: 10.5px;
+  font-size: 11.5px;
   gap: 2px;
   line-height: 1.5;
   padding-top: 7px;
@@ -2276,7 +2276,7 @@ defineExpose({
 
 .afp-label {
   color: var(--text-3);
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 700;
   letter-spacing: .05em;
 }
@@ -2310,7 +2310,7 @@ defineExpose({
 .character-visual-summary {
   color: var(--text-3);
   display: flex;
-  font-size: 10.5px;
+  font-size: 11.5px;
   gap: 8px;
   line-height: 1.45;
   max-width: 100%;
@@ -2361,7 +2361,7 @@ defineExpose({
   box-shadow: var(--shadow-xs);
   color: var(--text-2);
   display: inline-flex;
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 700;
   left: 7px;
   padding: 2px 7px;
@@ -2399,7 +2399,7 @@ defineExpose({
 
 .asset-name {
   color: var(--text-0);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2407,7 +2407,7 @@ defineExpose({
 }
 
 .asset-meta {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -2502,13 +2502,13 @@ defineExpose({
 
 .empty-title {
   color: var(--text-2);
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 500;
 }
 
 .empty-desc {
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.5;
   max-width: 320px;
 }
@@ -2536,7 +2536,7 @@ defineExpose({
 
 .viewer-title {
   color: var(--text-0);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
 }
 
@@ -2582,14 +2582,14 @@ defineExpose({
 
 .mat-detail-kicker {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
 }
 
 .mat-detail-title {
   color: var(--text-0);
   font-family: var(--font-body);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
   line-height: 1.3;
   margin: 0;
@@ -2632,7 +2632,7 @@ defineExpose({
   align-items: center;
   color: var(--text-1);
   display: flex;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 820;
   gap: 10px;
   justify-content: space-between;
@@ -2641,7 +2641,7 @@ defineExpose({
 }
 
 .mat-detail-section-title .dim {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 560;
   letter-spacing: 0;
   text-align: right;
@@ -2667,7 +2667,7 @@ defineExpose({
   border-radius: var(--radius);
   color: var(--text-0);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.6;
   margin-top: 10px;
   min-height: 112px;
@@ -2696,7 +2696,7 @@ defineExpose({
   border-radius: 999px;
   color: var(--text-3);
   display: inline-flex;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 760;
   min-height: 20px;
   padding: 0 7px;
@@ -2767,7 +2767,7 @@ defineExpose({
 .mat-detail-meta-item span {
   color: var(--text-3);
   display: block;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 780;
   letter-spacing: .04em;
 }
@@ -2775,7 +2775,7 @@ defineExpose({
 .mat-detail-meta-item strong {
   color: var(--text-0);
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.35;
   margin-top: 4px;
   min-width: 0;
@@ -2805,7 +2805,7 @@ defineExpose({
 .mat-detail-edit-field>input::-moz-placeholder,
 .mat-detail-textarea::-moz-placeholder {
   color: var(--text-3);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 780;
   letter-spacing: .04em;
 }
@@ -2814,7 +2814,7 @@ defineExpose({
 .mat-detail-edit-field>span,
 .mat-detail-textarea::placeholder {
   color: var(--text-3);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 780;
   letter-spacing: .04em;
 }
@@ -2864,13 +2864,13 @@ defineExpose({
 
 .gen-all-progress {
   color: var(--text-2);
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
 .gen-no-model {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 
 .btn-danger-ghost {
@@ -2896,7 +2896,7 @@ defineExpose({
 .asset-tier-title {
   color: var(--text-1);
   flex: 1;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   min-width: 0;
   overflow: hidden;
@@ -2936,14 +2936,14 @@ defineExpose({
 
 .asl-ep-root-title {
   color: var(--text-0);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: .01em;
 }
 
 .asl-ep-root-sub {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .asl-ep-nodes-wrap {
@@ -3031,7 +3031,7 @@ defineExpose({
 
 .asl-ep-node-kicker {
   color: var(--text-3);
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 800;
   letter-spacing: .08em;
   text-transform: uppercase;
@@ -3039,7 +3039,7 @@ defineExpose({
 
 .asl-ep-node-title {
   color: var(--text-1);
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 600;
   max-width: 100px;
   overflow: hidden;
@@ -3052,7 +3052,7 @@ defineExpose({
   background: var(--bg-2);
   border-radius: 999px;
   color: var(--text-3);
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 600;
   padding: 1px 7px;
 }
@@ -3113,13 +3113,13 @@ defineExpose({
 
 .asl-tier-root-title {
   color: var(--text-0);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
 }
 
 .asl-tier-root-sub {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .asl-tier-nodes-row {
@@ -3162,7 +3162,7 @@ defineExpose({
 
 .asl-tier-node-label {
   color: var(--text-0);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -3170,7 +3170,7 @@ defineExpose({
   background: var(--bg-2);
   border-radius: 999px;
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   padding: 1px 9px;
 }
@@ -3195,7 +3195,7 @@ defineExpose({
   border-radius: var(--radius);
   color: var(--text-0);
   display: flex;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   gap: 10px;
   padding: 6px 12px;
@@ -3203,14 +3203,14 @@ defineExpose({
 
 .asset-tier-count {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 600;
   margin-left: auto;
 }
 
 .asset-tier-empty {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   padding: 12px;
   text-align: center;
 }
@@ -3228,7 +3228,7 @@ defineExpose({
   color: var(--text-2);
   cursor: pointer;
   display: flex;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 600;
   gap: 8px;
   list-style: none;
@@ -3288,7 +3288,7 @@ defineExpose({
 
 .deleted-name {
   color: var(--text-1);
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 .deleted-eps,
@@ -3301,7 +3301,7 @@ defineExpose({
 
 .deleted-eps,
 .deleted-time {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .mat-delete-overlay {
@@ -3327,7 +3327,7 @@ defineExpose({
 
 .mat-delete-title {
   color: var(--text-0);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
   margin: 0;
 }
@@ -3349,21 +3349,21 @@ defineExpose({
   align-items: center;
   color: var(--action-danger);
   display: flex;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   gap: 8px;
 }
 
 .mat-delete-impact-label {
   color: var(--text-1);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .mat-delete-episodes {
   color: var(--text-2);
   display: flex;
   flex-direction: column;
-  font-size: 12.5px;
+  font-size: 13.5px;
   gap: 4px;
   list-style: none;
   margin: 0;
@@ -3388,7 +3388,7 @@ defineExpose({
 .mat-delete-ep-badge {
   border-radius: 999px;
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   padding: 1px 7px;
   white-space: nowrap;
@@ -3414,7 +3414,7 @@ defineExpose({
   color: var(--text-1);
   cursor: pointer;
   display: flex;
-  font-size: 12.5px;
+  font-size: 13.5px;
   gap: 8px;
   -webkit-user-select: none;
   -moz-user-select: none;
@@ -3473,7 +3473,7 @@ defineExpose({
 }
 
 .gen-settings-link {
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 
 .mat-detail-prompt-stream {

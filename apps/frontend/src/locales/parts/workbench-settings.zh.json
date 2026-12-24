@@ -1,6 +1,27 @@
 {
   "wbSettings": {
     "actionFailed": "无法完成此操作。",
+    "petSays": {
+      "wb-account": "这是你的小名片～",
+      "wb-billing": "钱包君，今天也要撑住！",
+      "wb-usage": "来看看用了多少～",
+      "wb-appearance": "要不要换身新衣服？",
+      "wb-assistant": "想让我怎么陪你干活？",
+      "wb-features": "想要哪个，打开就好",
+      "wb-notifications": "做完了我会叫你的！",
+      "wb-privacy": "嘘——这里管的是小秘密",
+      "wb-wellbeing": "坐久了要起来动一动哦",
+      "wb-plugins": "给我装点新道具吧！",
+      "wb-code": "代码时间，开工！",
+      "wb-desktop": "这里是我住的地方",
+      "workbench": "新会话都照这里的来",
+      "general": "常用的开关都在这里",
+      "styles": "今天是什么画风？",
+      "storage": "东西都收在这个箱子里",
+      "usage": "来看看用了多少～",
+      "account": "这是你的小名片～",
+      "about": "想认识我吗？"
+    },
     "dialogDesc": "管理工作台账户、外观、插件、编程与桌面设置。",
     "cloudBadge": "需要 Fluxgate 云端服务",
     "localBadge": "仅限本地",

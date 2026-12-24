@@ -374,7 +374,7 @@ defineExpose({
 .wb-prompt-card__recap {
   color: var(--wb-fg-3);
   flex: 1;
-  font-size: 13.5px;
+  font-size: 14.5px;
   line-height: 1.55;
   min-width: 0;
 }

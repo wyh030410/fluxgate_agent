@@ -54,7 +54,8 @@
     },
     "supportDialog": {
       "title": "联系支持",
-      "empty": "暂无联系方式，请到 fluxgate.tech 官网查看",
+      "hello": "遇到问题就加开发者的微信吧！",
+      "thanks": "复制好啦，去微信里粘贴～",
       "copy": "复制",
       "copied": "已复制"
     },
