@@ -18,7 +18,7 @@ test.before(async () => {
   await buildBackend(file, { entry: "test/gh-client-entry.ts" });
   mod = await import(pathToFileURL(file).href);
 });
-test.after(() => rm(dir, { recursive: true, force: true }));
+test.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const PR = "https://github.com/acme/shop/pull/7";
 const NOT_PUSHED = "aborted: you must first push the current branch to a remote, or use the --head flag";

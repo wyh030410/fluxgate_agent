@@ -11,7 +11,7 @@ import { buildBackend } from "./helpers/backend-process.mjs";
 
 await mkdir("test/.generated", { recursive: true });
 const dir = await mkdtemp(path.resolve("test/.generated/telemetry-"));
-test.after(() => rm(dir, { recursive: true, force: true }));
+test.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 const entry = path.join(dir, "entry.ts");
 await writeFile(entry, `import { trackFeatureUsage } from "@mastra/core/telemetry";
 trackFeatureUsage("test");

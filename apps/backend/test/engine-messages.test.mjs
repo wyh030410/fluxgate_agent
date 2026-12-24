@@ -16,7 +16,7 @@ async function load(contents, options = {}) {
   await build({ stdin: { contents, resolveDir: process.cwd(), loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile, target: "node22", logLevel: "error", packages: "external", ...options });
   return import(pathToFileURL(outfile).href);
 }
-test.after(() => fs.rmSync(generated, { recursive: true, force: true }));
+test.after(() => fs.rmSync(generated, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const back = load(`
   export { SdkEventMapper } from "./src/workbench/runners/sdk-mapping";

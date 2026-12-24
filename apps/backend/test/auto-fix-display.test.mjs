@@ -17,7 +17,7 @@ test.before(async () => {
   await build({ entryPoints: [path.join(dir, "e.js")], bundle: true, platform: "node", format: "esm", packages: "external", outfile: path.join(dir, "e.mjs"), logLevel: "error", alias: { "@": src } });
   mod = await import(pathToFileURL(path.join(dir, "e.mjs")).href);
 });
-test.after(() => rm(dir, { recursive: true, force: true }));
+test.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const pr = { prNumber: 7, prUrl: "https://github.com/a/b/pull/7", headBranch: "x" };
 test("both kinds of request are recognised, with what they are about", () => {

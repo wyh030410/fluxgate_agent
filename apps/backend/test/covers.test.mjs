@@ -35,6 +35,6 @@ test("GET /episodes/:id returns art_url and image_url for each cover", async () 
   } finally {
     if (prior === undefined) delete process.env.SQLITE_PATH; else process.env.SQLITE_PATH = prior;
     mod?.db?.$client?.close();
-    await rm(generated, { recursive: true, force: true });
+    await rm(generated, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

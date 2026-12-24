@@ -17,7 +17,7 @@ test.before(async () => {
   await mkdir("test/.generated", { recursive: true });
   dir = await mkdtemp(path.resolve("test/.generated/engine-only-"));
 });
-test.after(() => rm(dir, { recursive: true, force: true }));
+test.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const REFUSED = [
   "/quick/sessions/1/chat", "/quick/polish", "/assistant/threads/1/chat", "/agent/script_rewriter/chat", "/dramas/1/text-jobs",

@@ -38,7 +38,7 @@ if (openssl) {
   await listen(gateway);
 }
 const skip = !openssl && "openssl not found";
-test.after(() => { gateway?.closeAllConnections(); gateway?.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+test.after(() => { gateway?.closeAllConnections(); gateway?.close(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
 /** A proxy on 127.0.0.1 that leads every name to the test gateway. */
 async function proxyServer(t, { status = 200 } = {}) {

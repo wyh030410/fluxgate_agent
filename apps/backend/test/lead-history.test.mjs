@@ -15,7 +15,7 @@ test.before(async () => {
   await buildBackend(file, { entry: path.join(dir, "entry.ts") });
   mod = await import(pathToFileURL(file).href);
 });
-test.after(() => rm(dir, { recursive: true, force: true }));
+test.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 let seq = 0;
 const at = (kind, payload, turnId = null) => ({ id: `e${++seq}`, seq, kind, payload, turnId, ts: new Date(1e12 + seq * 1000).toISOString() });

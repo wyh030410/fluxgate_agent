@@ -23,7 +23,7 @@ test.before(async () => {
   await build({ entryPoints: [path.join(dir, "w.js")], bundle: true, format: "esm", outfile: path.join(dir, "words.mjs"), logLevel: "error", alias: { "@": src } });
   words = await import(pathToFileURL(path.join(dir, "words.mjs")).href);
 });
-test.after(() => rm(dir, { recursive: true, force: true }));
+test.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 test("the folder of a read is offered, places with secrets or program data are not", () => {
   const home = path.join(dir, "home"), put = (...p) => { const f = path.join(home, ...p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, "x"); return f; };

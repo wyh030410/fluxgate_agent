@@ -10,7 +10,7 @@ import { bundle } from "./helpers/integration.mjs";
 
 fs.mkdirSync("test/.generated", { recursive: true });
 const dir = fs.mkdtempSync(path.resolve("test/.generated/shell-"));
-test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+test.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 const m = await import(pathToFileURL(await bundle("test/shell-parity-entry.ts", dir)).href);
 
 const cwd = "C:\\work\\app";

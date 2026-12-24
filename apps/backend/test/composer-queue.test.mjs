@@ -18,7 +18,7 @@ function load(entry, name) {
   })());
   return loaded.get(name);
 }
-test.after(async () => rm(generated, { recursive: true, force: true }));
+test.after(async () => rm(generated, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const SESSION = "11111111-1111-4111-8111-111111111111";
 const uuid = (n) => `22222222-2222-4222-8222-${String(n).padStart(12, "0")}`;

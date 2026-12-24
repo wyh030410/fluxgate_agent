@@ -16,7 +16,7 @@ test.before(async () => {
   await buildBackend(file, { entry: "test/panes-entry.ts" });
   mod = await import(pathToFileURL(file).href);
 });
-test.after(() => rm(dir, { recursive: true, force: true }));
+test.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const A = "fluxgate:a", B = "fluxgate:b", url = (n) => `https://github.com/acme/shop/pull/${n}`;
 const S = "11111111-1111-4111-8111-111111111111", S2 = "22222222-2222-4222-8222-222222222222";

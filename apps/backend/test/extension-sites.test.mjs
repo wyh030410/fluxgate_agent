@@ -12,7 +12,7 @@ test.before(async () => {
   dir = await mkdtemp(path.resolve("test/.generated/extension-sites-"));
   mod = await import(pathToFileURL(await bundle("test/extension-sites-entry.ts", dir)).href);
 });
-test.after(() => rm(dir, { recursive: true, force: true }));
+test.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 function setup({ sessionId = "s1", accountId = "a", clock = { now: 1000 }, sites = mod.createSessionSites({ now: () => clock.now }), allowed = () => true } = {}) {
   const asked = [], done = [], saved = [], answers = [];

@@ -18,7 +18,7 @@ test.before(async () => {
   await buildBackend(file, { entry: "test/sessions-parity-entry.ts" });
   mod = await import(pathToFileURL(file).href);
 });
-test.after(() => rm(dir, { recursive: true, force: true }));
+test.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const A = "fluxgate:a";
 const quiet = { info() {}, warn() {}, error() {} };

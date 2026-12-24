@@ -14,7 +14,7 @@ test.before(async () => {
   dir = await mkdtemp(path.resolve("test/.generated/web-search-"));
   mod = await import(pathToFileURL(await bundle("test/web-search-entry.ts", dir)).href);
 });
-test.after(() => rm(dir, { recursive: true, force: true }));
+test.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const SEARCH = { model: "claude-sonnet-4-5", max_tokens: 100, stream: true, messages: [{ role: "user", content: "Perform a web search for the query: x" }], tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 8 }], tool_choice: { type: "tool", name: "web_search" } };
 async function setup(t, search) {

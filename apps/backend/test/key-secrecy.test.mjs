@@ -18,7 +18,7 @@ test("canary key: using the account leaves no plaintext key in files, output or 
   const generated = path.resolve("test/.generated");
   await mkdir(generated, { recursive: true });
   const dir = await mkdtemp(path.join(generated, "canary-"));
-  defer(() => rm(dir, { recursive: true, force: true }));
+  defer(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const gateway = await startMockGateway();
   defer(() => gateway.close());
   const dataDir = path.join(dir, "data");

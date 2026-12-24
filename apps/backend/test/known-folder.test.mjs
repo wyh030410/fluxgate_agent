@@ -28,13 +28,13 @@ const stubChildProcess = {
 
 let mod;
 test.before(async () => {
-  await rm(generated, { recursive: true, force: true });
+  await rm(generated, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   await mkdir(generated, { recursive: true });
   const outfile = path.join(generated, "known-folder.mjs");
   await build({ entryPoints: ["test/known-folder-entry.ts"], bundle: true, platform: "node", format: "esm", outfile, target: "node20", logLevel: "error", plugins: [stubChildProcess] });
   mod = await import(pathToFileURL(outfile).href);
 });
-test.after(() => rm(generated, { recursive: true, force: true }));
+test.after(() => rm(generated, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 test.beforeEach(() => { calls.length = 0; mod.resetWindowsKnownFolderCache(); });
 
 const timeoutError = () => Object.assign(new Error("spawnSync powershell.exe ETIMEDOUT"), { code: "ETIMEDOUT" });

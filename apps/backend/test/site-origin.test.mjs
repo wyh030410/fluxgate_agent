@@ -18,7 +18,7 @@ const EVIL = "https://gateway.example";
 
 await mkdir("test/.generated", { recursive: true });
 const dir = await mkdtemp(path.resolve("test/.generated/site-"));
-test.after(() => rm(dir, { recursive: true, force: true }));
+test.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const main = async (kind) => {
   const outfile = path.join(dir, `main-${kind}.js`);

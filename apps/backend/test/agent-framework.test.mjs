@@ -10,7 +10,7 @@ import { bundle } from "./helpers/integration.mjs";
 
 await fs.mkdir("test/.generated", { recursive: true });
 const dir = await fs.mkdtemp(path.resolve("test/.generated/agent-framework-"));
-test.after(() => fs.rm(dir, { recursive: true, force: true }));
+test.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 const m = await import(pathToFileURL(await bundle("src/agents/framework.ts", dir)).href);
 
 test("files outside the workspace are refused, also through a link", async () => {

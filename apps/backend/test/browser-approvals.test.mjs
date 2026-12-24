@@ -19,7 +19,7 @@ test.before(async () => {
   await buildBackend(file, { entry: "test/panes-entry.ts" });
   mod = await import(pathToFileURL(file).href);
 });
-test.after(() => rm(dir, { recursive: true, force: true }));
+test.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 test("the shipped computer-use helper is the one the app expects", () => {
   const script = readFileSync(HELPER, "utf8");

@@ -18,13 +18,13 @@ const A = "fluxgate:101", B = "fluxgate:202", LOCAL = "local:0123456789abcdef012
 let mod;
 
 test.before(async () => {
-  await rm(generated, { recursive: true, force: true });
+  await rm(generated, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   await mkdir(generated, { recursive: true });
   const outfile = path.join(generated, "account-read.mjs");
   await build({ entryPoints: ["test/account-read-entry.ts"], bundle: true, platform: "node", format: "esm", outfile, target: "node20", logLevel: "error", packages: "external" });
   mod = await import(pathToFileURL(outfile).href);
 });
-test.after(() => rm(generated, { recursive: true, force: true }));
+test.after(() => rm(generated, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 test("7. /local-data names only the current account's worktrees; others are only counted", async () => {
   const db = new Database(":memory:");

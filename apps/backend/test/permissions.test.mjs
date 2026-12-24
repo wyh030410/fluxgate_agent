@@ -22,7 +22,7 @@ test.before(async () => {
   await build({ entryPoints: [path.join(src, "shared/lib/lineDiff.js")], bundle: true, format: "esm", outfile: path.join(dir, "diff.mjs"), logLevel: "error", alias: { "@": src }, treeShaking: true });
   diff = await import(pathToFileURL(path.join(dir, "diff.mjs")).href);
 });
-test.after(() => rm(dir, { recursive: true, force: true }));
+test.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const edit = { kind: "tool", toolName: "Edit", risk: "normal", sessionMode: "acceptEdits", input: { file_path: "a.txt" }, suggestions: [] };
 

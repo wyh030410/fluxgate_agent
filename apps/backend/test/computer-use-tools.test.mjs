@@ -16,7 +16,7 @@ test.before(async () => {
   dir = await mkdtemp(path.resolve("test/.generated/computer-use-"));
   mod = await import(pathToFileURL(await bundle("test/computer-use-entry.ts", dir)).href);
 });
-test.after(() => rm(dir, { recursive: true, force: true }));
+test.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const CALC = { id: "calc", name: "Calculator", exePath: "C:\\Apps\\Calc\\calc.exe", signer: "Example Corp", window: { id: "77", title: "Calculator" } };
 const APPS = [CALC,

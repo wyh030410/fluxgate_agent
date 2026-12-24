@@ -17,7 +17,7 @@ test.before(async () => {
   await buildBackend(file, { entry: "test/panes-entry.ts" });
   mod = await import(pathToFileURL(file).href);
 });
-test.after(() => rm(dir, { recursive: true, force: true }));
+test.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 /** A page that answers the scripts of the tools with `state` and remembers the input it got. */
 class FakePage extends EventEmitter {

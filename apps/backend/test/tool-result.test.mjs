@@ -15,7 +15,7 @@ before(async () => {
   await buildBackend(path.join(dir, "lib.mjs"), { entry: "test/tool-result-entry.ts" });
   lib = await import(pathToFileURL(path.join(dir, "lib.mjs")));
 });
-after(() => { for (const d of [dir, store]) fs.rmSync(d, { recursive: true, force: true }); });
+after(() => { for (const d of [dir, store]) fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 const ACCOUNT = "11111111-1111-4111-8111-111111111111", OTHER = "22222222-2222-4222-8222-222222222222", SESSION = "33333333-3333-4333-8333-333333333333";
