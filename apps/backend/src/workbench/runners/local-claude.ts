@@ -533,7 +533,12 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         return this.folderNowMoved(await this.folderNow(how));
       }
       async folderNow(how = {}) {
-        return this.opts.folderSetup ? await this.opts.folderSetup(this.spec, { skillDirs: [...this.skillDirs], ...how }).catch(() => NO_FOLDER_SETUP) : null;
+        if (!this.opts.folderSetup) return null;
+        try {
+          return await this.opts.folderSetup(this.spec, { skillDirs: [...this.skillDirs], ...how });
+        } catch {
+          return NO_FOLDER_SETUP;
+        }
       }
       folderNowMoved(now5) {
         let had = this.folderSetup, off = (s) => `${!!s.settings.disableAllHooks} ${!!s.settings.disableSkillShellExecution}`;
