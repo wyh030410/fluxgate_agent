@@ -67,6 +67,8 @@ import ComputerUseAccessPrompt from "@/workbench/ComputerUseAccessPrompt.vue";
 import ComputerUseIndicator from "@/workbench/ComputerUseIndicator.vue";
 import OrchTail from "@/workbench/OrchTail.vue";
 import SessionW5Details from "@/workbench/SessionW5Details.vue";
+import { useModeLimits } from "@/workbench/lib/modeLimits.js";
+import WorkbenchDeniedNotice from "@/workbench/WorkbenchDeniedNotice.vue";
 import SessionExpiredStatusBar from "@/workbench/SessionExpiredStatusBar.vue";
 import { const_Bd, fn_Vd2, fn_al2, fn_jd } from "@/workbench/lib/splitWindow.js";
 
@@ -525,7 +527,7 @@ const state3 = reactive({});
 const state4 = reactive({});
 const hooks = {
   openLink: arg => emit('openLink', arg),
-  openSettings: arg => emit('openSettings', arg),
+  openSettings: (arg, target) => emit('openSettings', arg, target),
   rebuild: arg => emit('rebuild', arg),
   reviewChanges: arg => transcriptViewMode.openArchiveReview(arg),
   chooseWorktreeMode: arg => transcriptViewMode.openInitRepo(arg),
@@ -1481,6 +1483,7 @@ const computedValue16 = computed(() => {
   const activeDecision = computedValue15.value.activeDecision;
   return !activeDecision || !value18.value || state15.value === value18.value ? null : activeDecision;
 });
+const modeLimits = useModeLimits(() => props.models, () => computedValue.value.view?.model ?? null);
 const composerHasDraft = computed(() => computedValue.value.draft.text.trim().length > 0 || computedValue.value.draft.attachments.length > 0 || (computedValue.value.elementRefs?.length ?? 0) > 0);
 const enableGlobalShortcut = computed(() => {
   const activeSessionId = focus?.snapshot().activeSessionId;
@@ -1638,9 +1641,6 @@ watch(() => props.sessionId, sessionId2 => {
 }, {
   immediate: true
 });
-function handleFeedback() {
-  computedValue.value.composer?.focus?.();
-}
 function fn23(arg) {
   if (arg.defaultPrevented || arg.isComposing || arg.keyCode === 229) return;
   const value24 = arg.target?.closest?.('[data-wb-session]')?.getAttribute('data-wb-session') ?? focus?.snapshot().activeSessionId;
@@ -2046,9 +2046,10 @@ defineExpose({
                 :error="computedValue.approvalErrors[item.id] ?? null"
                 :allow-bypass="allowBypass"
                 :available-modes="availableModes"
+                :disabled-modes="modeLimits.disabledModes.value"
+                :composer-draft="computedValue.draft.text"
                 @respond="computedValue.respond"
                 @open-link="handleCardLink"
-                @feedback="handleFeedback"
               />
             </template>
             <template #empty>
@@ -2093,6 +2094,14 @@ defineExpose({
         :data-wb-session="sessionId"
       >
         <SessionExpiredStatusBar :open="showSessionExpiredDialog" @close="closeSessionExpired" />
+        <WorkbenchDeniedNotice
+          v-if="!items.length &amp;&amp; !computedValue.archived"
+          class="wb-session__denied"
+          :transcript="computedValue.view?.transcript"
+          :permission-mode="computedValue.view?.permissionMode"
+          :busy="!!computedValue.pending.permissionMode"
+          @set-permission-mode="computedValue.setPermissionMode($event)"
+        />
         <ComputerUseIndicator v-if="computedValue20" :session-id="sessionId" class="wb-session__cu" />
         <WorkbenchApprovalDock
           v-if="items.length"
@@ -2113,11 +2122,12 @@ defineExpose({
             :error="computedValue.approvalErrors[item.id] ?? null"
             :allow-bypass="allowBypass"
             :available-modes="availableModes"
+            :disabled-modes="modeLimits.disabledModes.value"
+            :composer-draft="computedValue.draft.text"
             :composer-has-draft="composerHasDraft"
             :enable-global-shortcut="enableGlobalShortcut"
             @respond="computedValue.respond"
             @open-link="handleCardLink"
-            @feedback="handleFeedback"
           />
         </WorkbenchApprovalDock>
         <WorkbenchDecisionCard
@@ -2694,6 +2704,12 @@ defineExpose({
 .wb-session button:focus-visible {
   box-shadow: var(--wb-ring);
   outline: none;
+}
+
+.wb-session__denied {
+  margin-bottom: 8px;
+  max-width: 100%;
+  width: fit-content;
 }
 
 .wb-session__cu {

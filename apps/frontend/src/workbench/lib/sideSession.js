@@ -230,6 +230,13 @@ function fn_SP(arg, arg2 = {}) {
   return value ? set6.has(value) ? 'allow' : set7.has(value) ? 'deny' : null : null;
 }
 
+/** The waiting question a message without files answers, or null. `expired(item)`: the engine no longer waits for it. */
+export function pendingQuestion(transcript, message, expired) {
+  const text = message.text.trim();
+  if (!text || text.length > 10000 || message.attachmentIds.length) return null;
+  return transcript?.find(item => item.type === 'permission' && item.kind === 'question' && !item.site && item.status === 'pending' && !expired(item)) ?? null;
+}
+
 export function fn_xd(arg) {
   if (arg.pendingApprovalIds.length === 0) return {
     kind: 'passthrough'
@@ -689,7 +696,7 @@ export function fn_compact(sessionId, arg) {
   }
   function fn7(text) {
     const value16 = fn_context(text);
-    return value16.kind === 'message' ? false : (draft.text === text && (draft.text = ''), value16.kind === 'context' ? showContext() : value16.kind === 'config' || value16.kind === 'outputStyle' && !value16.name ? hooks.openSettings('workbench') : value16.kind === 'outputStyle' ? setOutputStyle(value16.name) : value16.kind === 'btw' ? value16.question ? startSide(value16.question) : openSide() : (draft.text = text, sendError.value = t(value16.messageKey)), true);
+    return value16.kind === 'message' ? false : (draft.text === text && (draft.text = ''), value16.kind === 'context' ? showContext() : value16.kind === 'config' || value16.kind === 'outputStyle' && !value16.name ? hooks.openSettings('workbench') : value16.kind === 'outputStyle' ? setOutputStyle(value16.name) : value16.kind === 'config' ? hooks.openSettings('workbench') : value16.kind === 'permissions' ? hooks.openSettings('workbench', 'workbench-approval-rules') : value16.kind === 'btw' ? value16.question ? startSide(value16.question) : openSide() : (draft.text = text, sendError.value = t(value16.messageKey)), true);
   }
   async function deliver(arg2, arg3) {
     if (sending.value || archived.value) return;
@@ -749,6 +756,25 @@ export function fn_compact(sessionId, arg) {
     if (!arg3.attachmentIds.length && fn7(arg3.text)) return;
     approvalHint.value = null;
     const value17 = fn_ao(view.value?.transcript, stalePending.value).filter(item => !expired(item));
+    if (arg2 !== 'queue.add' && !value17.length && !elementRefs.value.length) {
+      const question = pendingQuestion(view.value?.transcript, arg3, item => stalePending.value.has(item.id) || expired(item));
+      if (question) {
+        // Typed instead of picked: the user's own words answer the card.
+        if (draft.text === arg3.text) {
+          draft.text = '';
+        }
+        await respond({
+          requestId: question.id,
+          decision: 'allow',
+          scope: 'once',
+          response: arg3.text.trim()
+        });
+        if (approvalErrors.value[question.id] && !draft.text) {
+          draft.text = arg3.text;
+        }
+        return;
+      }
+    }
     if (arg2 !== 'queue.add' && value17.length > 0) {
       const value18 = fn_xd({
         text: arg3.text,
@@ -1032,6 +1058,9 @@ export function fn_compact(sessionId, arg) {
         } : {}),
         ...(arg2.answers ? {
           answers: arg2.answers
+        } : {}),
+        ...(arg2.response ? {
+          response: arg2.response
         } : {}),
         ...(arg2.nextMode ? {
           mode: arg2.nextMode,

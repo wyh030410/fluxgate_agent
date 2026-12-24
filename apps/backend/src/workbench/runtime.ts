@@ -355,6 +355,7 @@ function getApprovalsDomain() {
     service: getWorkbenchService,
     store: () => workbenchStore(),
     refresher: (ctx) => getWorkbenchService().refreshApprovalRules({ accountId: ctx.accountId, projectId: ctx.projectId }),
+    applyRules: (ctx) => getWorkbenchService().applyUserRule(ctx),
     logger: console
   });
 }
@@ -742,6 +743,7 @@ function getWorkbenchService() {
         submitted: (accountId, sessionId2, ids2) => getDiffService().markSubmitted(accountId, sessionId2, ids2)
       },
       approvals: {
+        add: (accountId, cmd) => getApprovalsDomain().rules.add(accountId, cmd),
         revoke: async (accountId, cmd) => cmd.kind === "browser_site" ? revokeBrowserSite(accountId, cmd.site) : getApprovalsDomain().rules.revoke(accountId, cmd.ruleId, { projectId: cmd.projectId ?? null })
       },
       sideQuestions: sideQuestionHandler(side, st2),

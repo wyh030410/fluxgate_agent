@@ -13,7 +13,9 @@ import { fn_ao } from "@/workbench/lib/newSessionDraft.js";
 import WorkbenchTranscript from "@/workbench/WorkbenchTranscript.vue";
 import WorkbenchApprovalCard from "@/workbench/WorkbenchApprovalCard.vue";
 import ContextUsagePopover from "@/workbench/ContextUsagePopover.vue";
-import { fn_xd } from "@/workbench/lib/sideSession.js";
+import { useModeLimits } from "@/workbench/lib/modeLimits.js";
+import WorkbenchDeniedNotice from "@/workbench/WorkbenchDeniedNotice.vue";
+import { fn_xd, pendingQuestion } from "@/workbench/lib/sideSession.js";
 
 function fn_workbenchLeadLineReopened(arg, arg2, arg3 = {}) {
   const list = [],
@@ -267,6 +269,24 @@ async function fn8(arg, arg2) {
   if (sending.value || archived.value) return;
   approvalHint.value = null;
   const value8 = fn_ao(computedValue.value?.transcript, expiredPermissionIds.value);
+  if (arg !== 'queue.add' && !value8.length) {
+    const question = pendingQuestion(computedValue.value?.transcript, arg2, item => expiredPermissionIds.value.has(item.id) || fn11(item));
+    if (question) {
+      if (value6.text === arg2.text) {
+        value6.text = '';
+      }
+      await handleRespond({
+        requestId: question.id,
+        decision: 'allow',
+        scope: 'once',
+        response: arg2.text.trim()
+      });
+      if (state2.value[question.id] && !value6.text) {
+        value6.text = arg2.text;
+      }
+      return;
+    }
+  }
   if (arg !== 'queue.add' && value8.length > 0) {
     const value9 = fn_xd({
       text: arg2.text,
@@ -451,6 +471,9 @@ async function handleRespond(arg) {
       } : {}),
       ...(arg.answers ? {
         answers: arg.answers
+      } : {}),
+      ...(arg.response ? {
+        response: arg.response
       } : {})
     });
     if (!value9.ok) {
@@ -554,6 +577,8 @@ defineExpose({
             :error="state2[item.id] ?? null"
             :allow-bypass="allowBypass"
             :available-modes="availableModes"
+            :disabled-modes="modeLimits.disabledModes.value"
+            :composer-draft="value6.text"
             @respond="handleRespond"
             @open-link="emit('openLink', $event)"
           />
@@ -577,6 +602,14 @@ defineExpose({
           @click="emit('reopen', sessionId)"
         ><RotateCcwIcon :size="13" :stroke-width="1.75" aria-hidden="true" />{{ t('workbenchLead.view.reopen') }}</WbButton>
       </div>
+      <WorkbenchDeniedNotice
+        v-if="!attentionRequired &amp;&amp; !archived"
+        class="wb-side-denied"
+        :transcript="items"
+        :permission-mode="computedValue?.permissionMode"
+        :busy="!!computedValue3.permissionMode"
+        @set-permission-mode="handleSetPermissionMode"
+      />
       <WorkbenchComposer
         v-model="value6.text"
         :placeholder="compactControls ? t('workbenchLead.view.messagePlaceholder') : undefined"
@@ -724,6 +757,10 @@ defineExpose({
   flex-shrink: 0;
   min-width: 0;
   padding: 4px 12px 10px;
+}
+
+.wb-side-denied {
+  margin-bottom: 8px;
 }
 
 .wb-side-resolved {

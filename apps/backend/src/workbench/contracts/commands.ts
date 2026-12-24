@@ -8,7 +8,7 @@ import { c3, isPlainObject5 } from "./common";
 import { WORKBENCH_ERRORS } from "./errors";
 import { CLIENT_KINDS, DIFF_COMMENTS_MAX, DIFF_COMMENT_CHECK } from "./events";
 import { THINKING_SELECTION_CHECK } from "./models";
-import { EFFORT_LEVELS, PERMISSION_DECISIONS, PERMISSION_MODES, PERMISSION_SCOPES, STEER_PRIORITIES } from "./permissions";
+import { EFFORT_LEVELS, PERMISSION_DECISIONS, PERMISSION_MODES, PERMISSION_SCOPES, RULE_BEHAVIORS, STEER_PRIORITIES } from "./permissions";
 import { PLUGIN_SCOPES } from "./plugins";
 import { REVIEW_FINDING_INPUT_CHECK } from "./review";
 import { SETTING_SCOPES, WORKBENCH_SETTING_KEYS } from "./settings";
@@ -116,6 +116,7 @@ let COMMAND_TYPES, USER_CLIENT_ONLY_COMMANDS, TEXT_MAX, WORKTREE_MODES, ARCHIVE_
       "worktree.recreate",
       "worktree.trust_repo",
       "approval.revoke",
+      "approval.add",
       "side.ask",
       "side.close",
       "context.request",
@@ -151,7 +152,7 @@ let COMMAND_TYPES, USER_CLIENT_ONLY_COMMANDS, TEXT_MAX, WORKTREE_MODES, ARCHIVE_
       "auto_archive.run",
       "task.start_offered",
       "task.dismiss_offered"
-    ], USER_CLIENT_ONLY_COMMANDS = [...COLLAB_COMMAND_TYPES, ...C6_COMMAND_TYPES, "task.start_offered", "task.dismiss_offered", ...Object.keys(C5_COMMAND_CHECKS)];
+    ], USER_CLIENT_ONLY_COMMANDS = [...COLLAB_COMMAND_TYPES, ...C6_COMMAND_TYPES, "approval.add", "task.start_offered", "task.dismiss_offered", ...Object.keys(C5_COMMAND_CHECKS)];
     TEXT_MAX = 2e5, WORKTREE_MODES = ["auto", "project_dir"], ARCHIVE_DECISIONS = ["keep", "discard"], fingerprint = c3.optional(c3.nullable(c3.string({ max: 128 }))), ADDITIONAL_DIRECTORIES_MAX = 16;
     title = c3.string({ min: 1, max: 200 }), sid3 = c3.uuid(), mentions = c3.optional(c3.array(c3.object({ path: c3.string({ min: 1, max: 1e3 }) }), { max: 200 })), attachmentIds = c3.optional(c3.array(c3.uuid(), { max: ATTACHMENTS_PER_MESSAGE_MAX })), absoluteDir = (value, path107) => isAbsoluteLocalPath(value) ? null : `${path107}: expected an absolute local folder path`, FOLDER_HANDLE_MAX = 49152, folderHandleItem = (value, path107) => typeof value == "string" && value.length <= FOLDER_HANDLE_MAX && /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(value) ? null : `${path107}: expected a folder authorization handle`, folderHandle = c3.optional(folderHandleItem), requiredFolderHandle = (value, path107) => value === void 0 ? `${path107}: required` : folderHandle(value, path107), extId = (value, path107) => typeof value == "string" && /^[A-Za-z0-9_-]{1,100}$/.test(value) ? null : `${path107}: expected an id`, pattern = (re6, what) => (value, path107) => typeof value == "string" && re6.test(value) ? null : `${path107}: expected ${what}`, childDirName = (value, path107) => typeof value != "string" || !value.length || value.length > 255 ? `${path107}: expected folder name` : value === "." || value === ".." || /[\\/\0:\x00-\x1f]/.test(value) ? `${path107}: invalid folder name` : null, COMMAND_PAYLOAD_CHECKS = {
       ...C5_COMMAND_CHECKS,
@@ -202,6 +203,7 @@ let COMMAND_TYPES, USER_CLIENT_ONLY_COMMANDS, TEXT_MAX, WORKTREE_MODES, ARCHIVE_
         scope: c3.optional(c3.oneOf(PERMISSION_SCOPES)),
         message: c3.optional(c3.string({ max: 2e3 })),
         answers: c3.optional(c3.record(c3.string({ max: 1e4 }))),
+        response: c3.optional(c3.string({ min: 1, max: 1e4 })),
         mode: c3.optional(c3.oneOf(PLAN_EXECUTION_MODES)),
         bypassConfirmed: c3.optional(c3.boolean()),
         alwaysScope: c3.optional(c3.oneOf(["mcp_tool", "mcp_server"]))
@@ -224,6 +226,11 @@ let COMMAND_TYPES, USER_CLIENT_ONLY_COMMANDS, TEXT_MAX, WORKTREE_MODES, ARCHIVE_
       "worktree.remove": c3.object({ sessionId: sid3, fingerprint }),
       "worktree.recreate": c3.object({ sessionId: sid3 }),
       "worktree.trust_repo": c3.object({ projectId: sid3, confirm: c3.boolean(), fingerprint: c3.optional(c3.string({ min: 1, max: 128 })) }),
+      "approval.add": c3.object({
+        rule: c3.string({ min: 1, max: 500 }),
+        behavior: c3.oneOf(RULE_BEHAVIORS),
+        projectId: c3.nullable(c3.uuid())
+      }),
       "approval.revoke": c3.object({
         kind: c3.optional(c3.oneOf(APPROVAL_TARGET_KINDS)),
         ruleId: c3.optional(c3.uuid()),

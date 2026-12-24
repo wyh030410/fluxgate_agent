@@ -10,9 +10,12 @@ function createApprovalsDomain(opts) {
       listProjects: (a, o) => store2().listProjects(a, o),
       getProject: (a, id) => store2().getProject(a, id),
       listApprovalRules: (a, p) => store2().listApprovalRules(a, p),
-      revokeApprovalRule: (a, id) => store2().revokeApprovalRule(a, id)
+      revokeApprovalRule: (a, id) => store2().revokeApprovalRule(a, id),
+      addApprovalRule: (input) => store2().addApprovalRule(input),
+      restrictiveRules: () => store2().restrictiveRules
     },
     refresher: opts.refresher ?? null,
+    applyRules: opts.applyRules ?? null,
     liveEngines,
     logger
   }), pending = new PendingApprovalsReader({

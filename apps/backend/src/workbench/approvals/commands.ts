@@ -51,6 +51,7 @@ let base5, CHECKS, ApprovalsCommandHandler;
         scope: c3.optional(c3.oneOf(PERMISSION_SCOPES)),
         message: c3.optional(c3.string({ max: 2e3 })),
         answers: c3.optional(c3.record(c3.string({ max: 1e4 }))),
+        response: c3.optional(c3.string({ min: 1, max: 1e4 })),
         mode: c3.optional(c3.oneOf(PLAN_EXECUTION_MODES)),
         bypassConfirmed: c3.optional(c3.boolean())
       })

@@ -5,6 +5,10 @@ const const_Hp2 = [{
   description: null,
   source: 'builtin'
 }, {
+  name: 'permissions',
+  description: null,
+  source: 'builtin'
+}, {
   name: 'clear',
   description: null,
   source: 'builtin'
@@ -34,7 +38,7 @@ const const_Hp2 = [{
   source: 'builtin'
 }];
 
-const set = new Set(['permissions', 'login', 'logout', 'upgrade', 'install', 'uninstall', 'mcp']);
+const set = new Set(['login', 'logout', 'upgrade', 'install', 'uninstall', 'mcp']);
 
 function fn_slashUnavailableInDesktop(arg) {
   return set.has(arg.toLowerCase()) ? 'slash.unavailableInDesktop' : null;
@@ -124,6 +128,9 @@ export function fn_context(arg) {
   };
   if (fn_config(value)) return {
     kind: 'config'
+  };
+  if (value === '/permissions') return {
+    kind: 'permissions'
   };
   if (value === '/context') return {
     kind: 'context'

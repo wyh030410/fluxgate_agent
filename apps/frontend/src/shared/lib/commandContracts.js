@@ -21,9 +21,9 @@ const const_X8 = ['user', 'project', 'machine'];
 
 const const_J8 = ['user', 'project'];
 
-const const_projectCreate = [...const_Gk, ...const_Lk, ...Object.keys(const_sessionDelete), 'project.create', 'project.rename', 'session.create', 'message.send', 'message.steer', 'queue.add', 'queue.update', 'queue.remove', 'turn.interrupt', 'session.set_permission_mode', 'session.set_model', 'session.set_effort', 'permission.respond', 'session.resume', 'session.fork', 'session.rename', 'session.archive', 'session.restore', 'session.relocate', 'settings.set', 'background.stop', 'diff.comments.submit', 'worktree.init_repo', 'worktree.remove', 'worktree.recreate', 'worktree.trust_repo', 'approval.revoke', 'side.ask', 'side.close', 'context.request', 'session.add_directory', 'session.restart_engine', 'session.set_thinking', 'session.import_cli', 'shell.run', 'mcp.add', 'mcp.update', 'mcp.remove', 'mcp.set_enabled', 'mcp.test', 'mcp.install', 'mcp.import_desktop', 'mcp.project_decide', 'skill.import', 'skill.remove', 'skill.hook_toggle', 'plugin.install', 'plugin.set_enabled', 'plugin.uninstall', 'plugin.set_hook_enabled', 'plugin.adopt_mcp', 'review.run', 'review.finding.dismiss', 'review.finding.reopen', 'review.finding.fix', 'review.apply_fixes', 'folders.pin', 'folders.remove', 'auto_archive.run', 'task.start_offered', 'task.dismiss_offered'];
+const const_projectCreate = [...const_Gk, ...const_Lk, ...Object.keys(const_sessionDelete), 'project.create', 'project.rename', 'session.create', 'message.send', 'message.steer', 'queue.add', 'queue.update', 'queue.remove', 'turn.interrupt', 'session.set_permission_mode', 'session.set_model', 'session.set_effort', 'permission.respond', 'session.resume', 'session.fork', 'session.rename', 'session.archive', 'session.restore', 'session.relocate', 'settings.set', 'background.stop', 'diff.comments.submit', 'worktree.init_repo', 'worktree.remove', 'worktree.recreate', 'worktree.trust_repo', 'approval.revoke', 'approval.add', 'side.ask', 'side.close', 'context.request', 'session.add_directory', 'session.restart_engine', 'session.set_thinking', 'session.import_cli', 'shell.run', 'mcp.add', 'mcp.update', 'mcp.remove', 'mcp.set_enabled', 'mcp.test', 'mcp.install', 'mcp.import_desktop', 'mcp.project_decide', 'skill.import', 'skill.remove', 'skill.hook_toggle', 'plugin.install', 'plugin.set_enabled', 'plugin.uninstall', 'plugin.set_hook_enabled', 'plugin.adopt_mcp', 'review.run', 'review.finding.dismiss', 'review.finding.reopen', 'review.finding.fix', 'review.apply_fixes', 'folders.pin', 'folders.remove', 'auto_archive.run', 'task.start_offered', 'task.dismiss_offered'];
 
-export const const_taskStartOffered = [...const_Gk, ...const_Lk, 'task.start_offered', 'task.dismiss_offered', ...Object.keys(const_sessionDelete)];
+export const const_taskStartOffered = [...const_Gk, ...const_Lk, 'approval.add', 'task.start_offered', 'task.dismiss_offered', ...Object.keys(const_sessionDelete)];
 
 export function fn_tF(arg) {
   return typeof arg == 'string' && const_projectCreate.includes(arg);
@@ -203,6 +203,10 @@ export const const_projectCreate2 = {
     answers: schema.optional(schema.record(schema.string({
       max: 10000
     }))),
+    response: schema.optional(schema.string({
+      min: 1,
+      max: 10000
+    })),
     mode: schema.optional(schema.oneOf(const_Y82)),
     bypassConfirmed: schema.optional(schema.boolean()),
     alwaysScope: schema.optional(schema.oneOf(['mcp_tool', 'mcp_server']))
@@ -281,6 +285,14 @@ export const const_projectCreate2 = {
       min: 1,
       max: 128
     }))
+  }),
+  'approval.add': schema.object({
+    rule: schema.string({
+      min: 1,
+      max: 500
+    }),
+    behavior: schema.oneOf(['allow', 'ask', 'deny']),
+    projectId: schema.nullable(schema.uuid())
   }),
   'approval.revoke': schema.object({
     kind: schema.optional(schema.oneOf(const_Q8)),

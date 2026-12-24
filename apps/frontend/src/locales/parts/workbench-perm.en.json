@@ -18,8 +18,6 @@
     "proposedChanges": "Proposed changes",
     "editPair": "Change {n}",
     "replaceAll": "Replaces every match",
-    "before": "Before",
-    "after": "After",
     "writeContent": "Content to write",
     "notebookContent": "Cell source",
     "fullDetails": "View full input",

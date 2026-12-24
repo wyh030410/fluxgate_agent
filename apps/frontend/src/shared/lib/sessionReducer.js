@@ -405,6 +405,19 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         fn_Fs(arg, value2);
         break;
       }
+    case 'tool.denied':
+      {
+        const {
+            toolUseId,
+            toolName,
+            ...denial
+          } = arg2.payload,
+          value2 = fn_ui(arg, toolUseId, arg2.ts, toolName);
+        value2.denial = denial;
+        value2.status = 'denied';
+        fn_Fs(arg, value2);
+        break;
+      }
     case 'permission.requested':
       {
         const payload = arg2.payload;
@@ -427,6 +440,12 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
           risk: risk === 'normal' || risk === 'dangerous' || risk === 'outside_workspace' ? risk : null,
           site: payload.site ?? null,
           siteReason: payload.site ? payload.siteReason ?? 'unapproved_site' : null,
+          sessionGrant: payload.sessionGrant ?? null,
+          defaultToNo: payload.defaultToNo === true,
+          askRule: payload.askRule ?? null,
+          agentId: payload.agentId ?? null,
+          message: null,
+          response: null,
           status: 'pending',
           decision: null,
           scope: null,
@@ -448,7 +467,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         if (!value2) break;
         if (value2.status = payload.decision === 'allow' ? 'allowed' : payload.decision === 'deny' ? 'denied' : 'cancelled', payload.answers && (value2.answers = {
           ...payload.answers
-        }), value2.decision = payload.decision === 'cancelled' ? null : payload.decision, value2.scope = payload.scope, value2.resolvedAt = payload.resolvedAt, value2.resolvedBy = payload.resolvedBy.clientId === null ? null : {
+        }), value2.message = payload.message, value2.response = payload.response ?? null, value2.decision = payload.decision === 'cancelled' ? null : payload.decision, value2.scope = payload.scope, value2.resolvedAt = payload.resolvedAt, value2.resolvedBy = payload.resolvedBy.clientId === null ? null : {
           clientId: payload.resolvedBy.clientId,
           clientKind: payload.resolvedBy.kind
         }, arg.pendingApprovals = arg.pendingApprovals.filter(pendingApproval => pendingApproval !== payload.requestId), value2.toolUseId) {

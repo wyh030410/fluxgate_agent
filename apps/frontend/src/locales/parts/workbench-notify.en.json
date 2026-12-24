@@ -1,6 +1,7 @@
 {
   "workbench": {
     "notify": {
+      "auto_mode_reset": "Auto mode is not available for this model. Permissions are back to Manual.",
       "effort_reset": "The new model does not support the current thinking effort; it was reset to the model's default.",
       "approval_not_delivered": "The engine is no longer waiting for this approval.",
       "engine_settings_quarantined": "Settings that could change the endpoint or keys were found in the workbench's own config folder and moved aside before start (the original is backed up).",

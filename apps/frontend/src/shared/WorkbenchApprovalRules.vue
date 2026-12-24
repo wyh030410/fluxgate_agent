@@ -2,6 +2,9 @@
 import { computed, onMounted, ref, unref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { fn_planErrorAlreadyResolved } from "@/shared/lib/planErrors.js";
+import WbButton from "@/shared/WbButton.vue";
+import WbInput from "@/shared/WbInput.vue";
+import WbSelect from "@/shared/WbSelect.vue";
 
 function fn_ele(arg, arg2 = null) {
   const map5 = new Map();
@@ -51,6 +54,13 @@ function fn_planRulesRevokedRestart(arg) {
 const props = defineProps({
   load: {},
   revoke: {},
+  add: {
+    type: [Function, null],
+    default: null
+  },
+  projects: {
+    default: () => []
+  },
   revokeSite: {
     type: [Function, null],
     default: null
@@ -105,8 +115,8 @@ const computedValue2 = computed(() => {
 });
 const state10 = ref(null);
 const computedValue3 = computed(() => fn_ele(fn_tle(state4.value, state6.value), props.projectId));
-async function handleClick() {
-  state5.value = 'loading';
+async function handleClick(quiet) {
+  if (quiet !== true) state5.value = 'loading';
   try {
     const loadResult = await props.load(props.onlyProject ? props.projectId : null);
     state4.value = Array.isArray(loadResult) ? loadResult : loadResult.rules;
@@ -118,14 +128,16 @@ async function handleClick() {
 }
 async function fn(value) {
   state7.value = value;
+  addNotice.value = null;
   state8.value = null;
   site.value = null;
   state10.value = null;
+  const restrictive = ['ask', 'deny'].includes(state4.value.find(rule => rule.id === value)?.behavior);
   try {
     const value2 = await props.revoke(value, props.projectId);
     if (value2.ok) {
       state4.value = fn_Ly2(state4.value, value);
-      state8.value = fn_planRulesRevokedRestart(value2.data);
+      state8.value = restrictive && !value2.data?.sessionsNeedingRestart?.length ? 'workbenchApproval.rules.removed' : fn_planRulesRevokedRestart(value2.data);
     } else {
       if (value2.error?.hint === 'rule_not_found') {
         state4.value = fn_Ly2(state4.value, value);
@@ -163,6 +175,37 @@ async function fn2(value) {
     }
   }
 }
+const newRule = ref('');
+const newBehavior = ref('allow');
+const newScope = ref('all');
+const adding = ref(false);
+const addError = ref(null);
+const addNotice = ref(null);
+watch([newRule, newBehavior], () => { addError.value = null; });
+const behaviorOptions = computed(() => ['allow', 'ask', 'deny'].map(value => ({ value, label: t(`workbenchApproval.rules.${value}`) })));
+const scopeOptions = computed(() => [{ value: 'all', label: t('workbench.plan.rules.scopeAll') }, ...props.projects.map(project => ({ value: project.id, label: project.title || project.rootPath }))]);
+const addErrors = { rule_invalid: 'invalid', rule_behavior: 'invalid', rule_too_broad: 'tooBroad' };
+async function addRule() {
+  if (adding.value || !newRule.value.trim()) return;
+  adding.value = true;
+  addError.value = null;
+  addNotice.value = null;
+  state8.value = null;
+  try {
+    const result = await props.add({ rule: newRule.value.trim(), behavior: newBehavior.value, projectId: newScope.value === 'all' ? null : newScope.value });
+    if (!result.ok) {
+      addError.value = `workbenchApproval.rules.${addErrors[result.error?.hint] ?? 'failed'}`;
+      return;
+    }
+    newRule.value = '';
+    addNotice.value = result.data?.sessionsNeedingRestart?.length ? 'workbenchApproval.rules.addedRestart' : 'workbenchApproval.rules.added';
+    await handleClick(true);
+  } catch {
+    addError.value = 'workbenchApproval.rules.failed';
+  } finally {
+    adding.value = false;
+  }
+}
 onMounted(() => {
   if (!props.initialRules) {
     handleClick();
@@ -176,7 +219,7 @@ watch(() => [props.projectId, props.onlyProject], () => {
 <template>
   <section class="wb-rules" :aria-labelledby="ariaLabelledby">
     <header class="wb-rules__head">
-      <h3 :id="ariaLabelledby" class="wb-rules__title">{{ t('workbench.plan.rules.title') }}</h3>
+      <h3 :id="ariaLabelledby" class="wb-rules__title">{{ t('workbenchApproval.rules.title') }}</h3>
       <input
         v-if="state4.length > 0 || state9.length > 0"
         v-model="state6"
@@ -187,7 +230,40 @@ watch(() => [props.projectId, props.onlyProject], () => {
         @keydown.esc="state6 = ''"
       >
     </header>
-    <p class="wb-rules__intro">{{ t('workbench.plan.rules.intro') }}</p>
+    <p class="wb-rules__intro">{{ t('workbenchApproval.rules.intro') }}</p>
+    <form v-if="add" class="wb-rules__form" data-testid="workbench-rule-form" @submit.prevent="addRule">
+      <div class="wb-rules__fields">
+        <WbSelect
+          v-model="newBehavior"
+          class="wb-rules__behavior"
+          :options="behaviorOptions"
+          :aria-label="t('workbenchApproval.rules.behavior')"
+          data-testid="workbench-rule-behavior"
+        />
+        <WbInput
+          v-model="newRule"
+          class="wb-rules__pattern"
+          maxlength="500"
+          spellcheck="false"
+          autocomplete="off"
+          :placeholder="t('workbenchApproval.rules.placeholder')"
+          :aria-label="t('workbenchApproval.rules.pattern')"
+          data-testid="workbench-rule-pattern"
+        />
+        <WbSelect
+          v-if="projects.length"
+          v-model="newScope"
+          class="wb-rules__where"
+          :options="scopeOptions"
+          :aria-label="t('workbenchApproval.rules.scope')"
+          data-testid="workbench-rule-scope"
+        />
+        <WbButton type="submit" variant="outline" size="md" :loading="adding" :disabled="adding || !newRule.trim()" data-testid="workbench-rule-add">{{ t('workbenchApproval.rules.add') }}</WbButton>
+      </div>
+      <p v-if="addError" class="wb-rules__fail" role="alert" data-testid="workbench-rule-error">{{ t(addError) }}</p>
+      <p v-else-if="addNotice" class="wb-rules__notice" role="status" data-testid="workbench-rule-added">{{ t(addNotice) }}</p>
+      <p v-else class="wb-rules__intro">{{ t('workbenchApproval.rules.help') }}</p>
+    </form>
     <div v-if="state5 === 'loading'" class="wb-rules__skeleton" aria-hidden="true">
       <span v-for="item in 3" :key="item" class="wb-rules__bar" />
     </div>
@@ -201,7 +277,10 @@ watch(() => [props.projectId, props.onlyProject], () => {
         <h4 class="wb-rules__group-title" :title="item.root ?? ''">{{ item.scope === 'all_projects' ? t('workbench.plan.rules.scopeAll') : item.title ?? t('workbench.plan.rules.unknownProject') }} <span v-if="item.current" class="wb-rules__chip">{{ t('workbench.plan.rules.scopeThisProject') }}</span></h4>
         <ul class="wb-rules__list">
           <li v-for="rule in item.rules" :key="rule.id" class="wb-rules__row" :data-rule-id="rule.id">
-            <code class="wb-rules__rule" :title="rule.rule">{{ rule.rule }}</code>
+            <span class="wb-rules__name">
+              <span class="wb-rules__chip" :class="`is-${rule.behavior ?? 'allow'}`">{{ t(`workbenchApproval.rules.${rule.behavior ?? 'allow'}`) }}</span>
+              <code class="wb-rules__rule" :title="rule.rule">{{ rule.rule }}</code>
+            </span>
             <span class="wb-rules__scope">{{ t(fn_planRulesScopeAll(rule, projectId, rule.projectId)) }}</span>
             <span class="wb-rules__time">{{ t('workbench.plan.rules.createdAt', { time: fn_My(rule.createdAt) }) }}</span>
             <span class="wb-rules__actions">
@@ -326,6 +405,52 @@ watch(() => [props.projectId, props.onlyProject], () => {
   color: var(--wb-fg-3);
   font-size: var(--wb-text-xs,12px);
   margin: 0;
+}
+
+.wb-rules__form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wb-rules__fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wb-rules__fields :deep(.wb-rules__behavior) {
+  flex: none;
+  width: 104px;
+}
+
+.wb-rules__fields :deep(.wb-rules__pattern) {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.wb-rules__fields :deep(.wb-rules__where) {
+  flex: none;
+  width: 140px;
+}
+
+.wb-rules__name {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wb-rules__name .wb-rules__chip {
+  flex: none;
+}
+
+.wb-rules__chip.is-deny {
+  color: var(--wb-danger-fg);
+}
+
+.wb-rules__chip.is-ask {
+  color: var(--wb-warning-fg);
 }
 
 .wb-rules__skeleton {

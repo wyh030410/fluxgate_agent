@@ -62,8 +62,6 @@
         "progress": "{done} / {total} answered"
       },
       "rules": {
-        "title": "Always-allow rules",
-        "intro": "Rules saved with \"Always allow\". After you revoke one, the same action asks again.",
         "empty": "No saved rules yet",
         "search": "Search rules",
         "scopeAll": "All projects",

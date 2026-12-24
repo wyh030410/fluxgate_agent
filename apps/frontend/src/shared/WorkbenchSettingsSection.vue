@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ChevronRightIcon } from "lucide-vue-next";
-import { computed, onMounted, ref, unref, useId } from "vue";
+import { computed, onMounted, ref, unref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { request } from "@/shared/lib/api.js";
 import { const_Mk } from "@/shared/lib/deepReviewContracts.js";
 import { Class_Ps } from "@/shared/lib/workbenchClient.js";
+import { settingsTarget } from "@/shared/lib/settingsDialogState.js";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
 import WbButton from "@/shared/WbButton.vue";
 import WbFrame from "@/shared/WbFrame.vue";
@@ -88,6 +89,21 @@ const revokeSite = async site => fn2(await workbenchHost.command({
   kind: 'browser_site',
   site
 }));
+const addRule = async rule => fn2(await workbenchHost.command({
+  type: 'approval.add',
+  ...rule
+}));
+const rulesFrame = ref(null);
+watch([settingsTarget, rulesFrame], ([target, frame]) => {
+  if (target !== 'workbench-approval-rules' || !frame) return;
+  settingsTarget.value = null;
+  (frame.$el ?? frame).scrollIntoView({
+    block: 'start'
+  });
+}, {
+  flush: 'post',
+  immediate: true
+});
 const sitesGroupId = `wb-sites-${useId()}`;
 const siteCount = ref(null);
 const approvalRules = ref(null);
@@ -188,6 +204,7 @@ onMounted(() => {
     />
     <WbFrame
       v-if="!state6 &amp;&amp; (!state5 || workbenchHost.settings.value)"
+      ref="rulesFrame"
       panel-padding="md"
       class="wb-settings-host__frame"
       data-testid="workbench-approval-rules"
@@ -198,6 +215,8 @@ onMounted(() => {
         :sites-group-id="sitesGroupId"
         :load="load"
         :revoke="revoke"
+        :add="addRule"
+        :projects="workbenchHost.projects.value"
         :revoke-site="revokeSite"
         @site-count="siteCount = $event"
       />

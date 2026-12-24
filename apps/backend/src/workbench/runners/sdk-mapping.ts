@@ -289,7 +289,15 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
             }));
             break;
           case "permission_denied":
-            out2.push(ev2("notification", { level: "warning", key: "permission_denied", text: `${String(m.tool_name ?? "")}: ${String(m.message ?? "")}`, source: "engine" }));
+            out2.push(typeof m.tool_use_id == "string" && m.tool_use_id ? ev2("tool.denied", {
+              toolUseId: m.tool_use_id,
+              toolName: String(m.tool_name ?? ""),
+              reasonType: typeof m.decision_reason_type == "string" ? m.decision_reason_type : null,
+              reasonCode: typeof m.decision_reason_code == "string" ? m.decision_reason_code : null,
+              reason: typeof m.decision_reason == "string" ? m.decision_reason.slice(0, 2e3) : null,
+              message: String(m.message ?? "").slice(0, 4e3),
+              agentId: typeof m.agent_id == "string" ? m.agent_id : null
+            }) : ev2("notification", { level: "warning", key: "permission_denied", text: `${String(m.tool_name ?? "")}: ${String(m.message ?? "")}`, source: "engine" }));
             break;
           case "local_command_output":
             typeof m.content == "string" && out2.push(ev2("assistant.message", { messageId: this.newId(), blockIndex: 0, text: m.content, model: null, parentToolUseId: null, engineRef: typeof m.uuid == "string" ? m.uuid : null }));

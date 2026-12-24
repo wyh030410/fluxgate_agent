@@ -1047,6 +1047,19 @@ END`
   )`,
       `CREATE UNIQUE INDEX IF NOT EXISTS idx_workbench_approvals_rule
     ON workbench_approvals (account_id, COALESCE(project_id, ''), rule) WHERE revoked_at IS NULL`,
+      // Ask / deny rules only (approvals/user-rules.ts): an older version would read them as "allow" in the table above.
+      `CREATE TABLE IF NOT EXISTS workbench_permission_rules (
+    id TEXT PRIMARY KEY,
+    account_id TEXT NOT NULL,
+    project_id TEXT,
+    rule TEXT NOT NULL,
+    behavior TEXT NOT NULL CHECK (behavior IN ('ask', 'deny')),
+    tool_name TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    revoked_at TEXT
+  )`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS idx_workbench_permission_rules_rule
+    ON workbench_permission_rules (account_id, COALESCE(project_id, ''), rule, behavior) WHERE revoked_at IS NULL`,
       // scope = 'machine' | 'account'; owner = 'machine' for machine settings, else the account id (ARCH-CLOUD-07).
       `CREATE TABLE IF NOT EXISTS workbench_settings (
     scope TEXT NOT NULL,

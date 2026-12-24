@@ -58,7 +58,7 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
   const keys = new Map(Object.entries(MOCK_KEYS).map(([user, key]) => [key, { user, code: "" }]));
   const requests = [];
   const held = new Map();
-  let n = 0;
+  let n = 0, tools = null, steps = [];
 
   const server = createServer(async (req, res) => {
     let raw = "";
@@ -74,7 +74,7 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     };
     const entryError = (code, status = ENTRY_STATUS[code] ?? 401) => json(status, { code, message: `mock ${code}` });
 
-    if (p === "/__mock/mode") { for (const [k, v] of url.searchParams) mode[k] = v; return json(200, mode); }
+    if (p === "/__mock/mode") { if (url.searchParams.has("messages")) tools = null; for (const [k, v] of url.searchParams) mode[k] = v; return json(200, mode); }
     if (p === "/__mock/requests") return json(200, requests);
     if (p === "/__mock/key") { keys.get(MOCK_KEYS[url.searchParams.get("user")]).code = url.searchParams.get("code") ?? ""; return json(200, {}); }
 
@@ -90,6 +90,10 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
       if (entry.kind === "main") entry.tools = body.tools.map((t) => t.name);
       if (mode.marks) entry.marks = mode.marks.split("|").filter((m) => raw.includes(m));
       entry.toolResult = Array.isArray(last?.content) && last.content.some((c) => c.type === "tool_result");
+      // The safety check of auto mode, a request without tools.
+      if (entry.kind === "aux" && JSON.stringify(body?.system ?? "").includes("You are a security monitor")) entry.kind = "classifier";
+      // Only in "tools" mode, whose files and commands are the scenario's own: what the model was told last.
+      if (mode.messages.startsWith("tools ") && entry.kind === "main") entry.told = JSON.stringify(last?.content ?? "").replaceAll(sent || "\0", "<key>").slice(0, 4000);
     }
     requests.push(entry);
     if (logFile) fs.appendFileSync(logFile, JSON.stringify(entry) + "\n");
@@ -125,9 +129,14 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     // "write <absolute file>": the model asks to write that file, then answers in text once it has the result.
     const write = entry.kind === "main" && !entry.toolResult && body?.stream && /^write (.+)$/.exec(mode.messages);
     // "tool <Name> <JSON input>": the model asks for this tool, then answers in text once it has the result.
-    const toolUse = write ? { name: "Write", input: { file_path: write[1], content: "mock" } } : entry.kind === "main" && !entry.toolResult && body?.stream && ((m) => m && { name: m[1], input: JSON.parse(m[2]) })(/^tool (\S+) (.+)$/s.exec(mode.messages));
+    const single = entry.kind === "main" && !entry.toolResult && body?.stream && /^tool (\S+) (.+)$/s.exec(mode.messages);
+    // "tools <JSON [[name, input], …]>": the model makes these calls, one an answer, then answers in text.
+    if (mode.messages !== tools) steps = (tools = mode.messages).startsWith("tools ") ? JSON.parse(tools.slice(6)) : [];
+    const call = write ? ["Write", { file_path: write[1], content: "mock" }] : single ? [single[1], JSON.parse(single[2])] : entry.kind === "main" && body?.stream ? steps.shift() : null;
+    // classifier: "allow" (default) or "block": how the safety check of auto mode grades every action.
+    const grade = entry.kind === "classifier" ? `<severity>${mode.classifier === "block" ? 90 : 0}</severity>` : null;
     // "say <text>": the model answers with this text (Markdown).
-    const text = reply ?? (/^say (.+)$/s.exec(mode.messages)?.[1] || `MOCK-REPLY #${n}`);
+    const text = grade ?? reply ?? (/^say (.+)$/s.exec(mode.messages)?.[1] || `MOCK-REPLY #${n}`);
     const usageOf = { input_tokens: 12, output_tokens: 9 };
     const message = { id: `msg_mock_${n}`, type: "message", role: "assistant", model: body?.model ?? MOCK_MODELS[0].id, stop_sequence: null };
     const failure = inStream?.[2] && { type: "error", error: { type: inStream[2], message: `${STREAM_ERRORS[inStream[2]] ?? `mock ${inStream[2]}`}${inStream[3] ? ` for ${sent}` : ""}` } };
@@ -139,9 +148,9 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     const fail = () => res.end(`data: ${JSON.stringify(failure)}\n\n`);
     if (inStream?.[1] === "ping") return fail();
     ev("message_start", { message: { ...message, content: [], stop_reason: null, usage: { input_tokens: 12, output_tokens: 1 } } });
-    if (toolUse) {
-      ev("content_block_start", { index: 0, content_block: { type: "tool_use", id: `toolu_mock_${n}`, name: toolUse.name, input: {} } });
-      ev("content_block_delta", { index: 0, delta: { type: "input_json_delta", partial_json: JSON.stringify(toolUse.input) } });
+    if (call) {
+      ev("content_block_start", { index: 0, content_block: { type: "tool_use", id: `toolu_mock_${n}`, name: call[0], input: {} } });
+      ev("content_block_delta", { index: 0, delta: { type: "input_json_delta", partial_json: JSON.stringify(call[1]) } });
       ev("content_block_stop", { index: 0 });
       ev("message_delta", { delta: { stop_reason: "tool_use", stop_sequence: null }, usage: { output_tokens: 9 } });
       ev("message_stop", {});
