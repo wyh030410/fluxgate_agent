@@ -8,14 +8,14 @@ export function fn_workbenchPermModeReasonsPolicyDisabled(arg = {}) {
   const set25 = new Set(arg.availableModes ?? const_Mk),
     set26 = new Set(arg.policyDisabledModes ?? []);
   return const_cre.map(mode => {
-    const reason2 = arg.unavailableReasons?.[mode] ?? null;
+    const reason2 = set25.has(mode) ? arg.unavailableReasons?.[mode] ?? null : null;
     return set26.has(mode) ? {
       mode,
       disabled: true,
       reason: reason2,
       reasonKey: 'workbenchPerm.modeReasons.policyDisabled',
       action: null
-    } : mode === 'bypassPermissions' && arg.allowBypass !== true ? {
+    } : mode === 'bypassPermissions' && arg.allowBypass !== true && set25.has(mode) ? {
       mode,
       disabled: true,
       reason: reason2,

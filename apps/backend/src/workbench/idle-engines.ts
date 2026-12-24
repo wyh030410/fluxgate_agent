@@ -1,10 +1,15 @@
-// Every session that was used has an engine process of its own (about 190 MB and up). An engine that has had nothing to do for a
+// Every session that was used has an engine process of its own (about 300 MB). An engine that has had nothing to do for a
 // while ends; the next message starts it again and resumes the conversation, as after a restart of the app.
 // It stays while the session is on screen or could still go on by itself.
 export const IDLE_ENGINE_MS = 15 * 60_000;
 /** An MCP server started for the session (a browser, say) may hold a state the user comes back to. */
 export const IDLE_ENGINE_WITH_SERVERS_MS = 60 * 60_000;
 const CHECK_EVERY_MS = 60_000;
+/** Another waiting time (at least 10 s) from the environment: the hidden UI run cannot wait 15 minutes. Only affects memory use. */
+export function idleEngineMsOf(env: Record<string, string | undefined>): number | undefined {
+  const ms = Number(env.FLUXGATE_WORKBENCH_IDLE_ENGINE_MS);
+  return ms > 0 ? Math.max(ms, 10_000) : undefined;
+}
 
 type Runner = { idleHold?(): string | null };
 type Live = { id: string; accountId: string; seq: number; state: string; busy: boolean; runner: Runner | null; starting: unknown; closing: boolean; pending: Map<string, unknown>; queue: unknown[]; listeners: Set<unknown> };

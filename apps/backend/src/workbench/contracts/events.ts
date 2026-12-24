@@ -285,6 +285,8 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
         alwaysRules: c3.optional(c3.nullable(strArr)),
         // Mode the "allow all edits this session" answer switches to; absent or null = not offered.
         sessionGrant: c3.optional(c3.nullable(c3.oneOf(["acceptEdits"]))),
+        // Folder the "allow this folder for this session" answer adds to the session; absent = not offered.
+        folderGrant: c3.optional(nstr3),
         sessionMode: c3.optional(c3.nullable(c3.oneOf(["acceptEdits"]))),
         suppressAlways: c3.optional(c3.boolean()),
         defaultToNo: c3.optional(c3.boolean()),
@@ -395,7 +397,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       },
       "side.closed": c3.object({ sideId: c3.uuid(), reason: c3.oneOf(SIDE_CLOSE_REASONS) }),
       error: c3.object({ ...errorBody, scope: c3.literal("turn", "session", "engine") }),
-      notification: c3.object({ level: c3.literal("info", "warning", "error"), key: str6, text: str6, source: c3.literal("engine", "host"), params: c3.optional(c3.record(c3.string({ max: 200 }))) }),
+      notification: c3.object({ level: c3.literal("info", "warning", "error"), key: str6, text: str6, source: c3.literal("engine", "host"), params: c3.optional(c3.record(c3.string({ max: 200 }))), memories: c3.optional(c3.array(c3.object({ path: c3.nullable(c3.string({ max: 1e3 })), scope: c3.literal("personal", "team", "organization"), text: c3.optional(c3.string({ max: 2e3 })) }), { max: 20 })) }),
       "shell.command": c3.object({
         sessionId: c3.uuid(),
         commandId: c3.uuid(),

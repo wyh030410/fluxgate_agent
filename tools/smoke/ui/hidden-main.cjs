@@ -36,7 +36,9 @@ const menus = [];
 /** The folder the next folder dialog answers with (ui.pickFolder); without one it is cancelled. */
 let nextFolder = null;
 // What dialogs answer: ui.pick.path, the chosen folder from now on; ui.pick.button, the number of the button.
-const ui_pick = { path: null, button: 0 };
+const ui_pick = { path: null, button: 0, notifications: false };
+/** Tray icons and system notifications the app asked for (none is ever shown). */
+const trays = [], notifications = [];
 const openFails = process.env.FLUXGATE_UI_OPEN_EXTERNAL === "fail";
 const recorder = pathToFileURL(path.join(repo, "tools/smoke/outbound-recorder.mjs")).href;
 // The backend loads the harness's own Electron-ABI better-sqlite3 (run.mjs, sqlite-redirect.mjs).
@@ -61,7 +63,7 @@ Module._load = function (request, ...rest) {
         if (process.env.FLUXGATE_UI_NO_ANIM !== "0") this.webContents.insertCSS("*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;transition-delay:0s!important}").catch(() => {});
       });
     }
-    show() {}
+    show() { shellUi.push("window.show"); }
     showInactive() {}
     focus() {}
     maximize() {}
@@ -128,8 +130,14 @@ Module._load = function (request, ...rest) {
   });
   // System notifications and the tray icon would appear on the desktop: never created, recorded.
   const inert = (label) => new Proxy(function () {}, { get: (_t, p) => (p === "then" ? undefined : p === "isDestroyed" ? () => false : (..._a) => { shellUi.push(`${label}.${String(p)}`); return inert(label); }) });
-  const Notification = class Notification { constructor(o) { shellUi.push(`notification: ${String(o?.title ?? "").slice(0, 40)}`); } static isSupported() { return false; } show() { shellUi.push("notification.show"); } close() {} on() { return this; } once() { return this; } removeAllListeners() { return this; } };
-  const Tray = function Tray() { shellUi.push("tray"); return inert("tray"); };
+  const Notification = class Notification { constructor(o) { notifications.push({ title: o?.title, body: o?.body }); shellUi.push(`notification: ${String(o?.title ?? "").slice(0, 40)}`); } static isSupported() { return ui_pick.notifications; } show() { shellUi.push("notification.show"); } close() {} on() { return this; } once() { return this; } removeAllListeners() { return this; } };
+  // The icon's menu and click handlers are kept, so that a scenario can use them (ui.trays).
+  const Tray = function Tray() {
+    shellUi.push("tray");
+    const icon = { handlers: {}, menu: null }, rest = inert("tray");
+    trays.push(icon);
+    return new Proxy(rest, { get: (t, p) => p === "on" ? (name, fn) => { (icon.handlers[name] ??= []).push(fn); } : p === "setContextMenu" ? (menu) => { icon.menu = menu; } : t[p] });
+  };
   wrapped = new Proxy(mod, {
     get(t, k) {
       if (k === "Notification") return Notification;
@@ -183,6 +191,8 @@ function driver() {
     dialogCalls,
     menus,
     pick: ui_pick,
+    trays,
+    notifications,
     shellUi,
     pickFolder(dir) { nextFolder = dir; },
     sleep,

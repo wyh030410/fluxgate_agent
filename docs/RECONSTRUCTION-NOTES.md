@@ -329,3 +329,37 @@ Owner decision: the gateway serves Claude Code only, and nothing in the app may 
 - Schedules: a form with pickers, manual tasks, a description, one catch-up for the latest missed time of the last seven days, reasons in
   the history. The model has its own tools (`scheduler/mcp.ts`): only listing is allowed without a question.
 - Tests: `sessions-parity.test.mjs`, `turn-notices.test.mjs`; UI scenarios `se`, `sc`, `rq`.
+
+## Start-up time and memory (Claude Code)
+
+Measured in the hidden harness on one Windows 11 PC, medians, milliseconds after the main process started
+(`tools/smoke/ui/measure-startup.mjs`; the times come from `logs/startup.log`):
+
+| | before | after |
+| --- | --- | --- |
+| backend process started | 1413 | 859 |
+| backend answers | 2706 | 1679 |
+| page loaded | 3124 | 1879 |
+| memory of the backend | about 201 MB | about 133 MB |
+| backend bundle | 24.6 MB | 8.9 MB |
+
+- `agents/framework.ts` replaces `@mastra/core`, which only the retired agents used; the start page has no minimum time any more.
+- Each used session has an engine process of about 300 MB. `workbench/idle-engines.ts` ends one that has had nothing to do for 15 minutes
+  (60 with MCP servers of its own) unless the session is on screen, works, waits or has a goal or a background task. Ten used sessions:
+  10 engines with 3470 MB, afterwards 1 with 318 MB; the next message resumes the conversation and reaches the gateway in about 1.4 s.
+  `FLUXGATE_WORKBENCH_IDLE_ENGINE_MS` (at least 10 s) changes the waiting time for tests.
+- Not changed: the installed size, of which the engine (claude.exe) is about half.
+- Tests: `agent-framework.test.mjs`, `idle-engines.test.mjs`; UI scenario `ie`.
+
+## Limits of a session (Claude Code)
+
+- The card of a read outside the project offers "本会话允许此文件夹" (`approvals/folder-grant.ts`): the folder joins the session, as "Add folder"
+  does. Not offered for the home folder and above, hidden, system and protected folders, network paths, ask rules, automation and remote
+  sessions. A refused write outside shows a notice with "Add folder"; writes there are never allowed from a card.
+- `GET /workbench/info` has `runnerModes`: WSL and SSH sessions show only the permission modes they take. Auto and bypass stay off there.
+- The command check's reasons are texts of the interface (`workbench/lib/guardReasons.js`); a new reason in the backend needs one there.
+- `memory_recall` of the engine is a notice with the memories (`MemoryRecall.vue`); the file is read through the project memory route.
+- The preview tools tell the model the value of auto-verify now, so that the switch counts in a running session.
+- The first close to the tray is explained once by a system notification (`userData/tray-hint-shown`).
+- Search, the lead overview and the session tools read `visibleHistory()`; `tool.denied` belongs to the conversation too.
+- Tests: `folder-grant`, `lead-history`, `sessions-parity`, `engine-messages`, `browser-approvals` (backend), `tray-hint` (desktop); UI scenario `lm`.

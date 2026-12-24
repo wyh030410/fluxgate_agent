@@ -43,8 +43,7 @@ import { createPermissionGuard } from "./guards";
 import { createDomainCommandHandler, engineHookCommands, environmentHook, sessionOf, thinkingCheck, thinkingEnvFor, withSessionExtras } from "./integration-w4";
 import { createWave5CommandHandler } from "./integration-w5";
 import { createWave6CommandHandler, remoteArchiveCheck, remoteRecoveryDecision, wslAwarePermissionGuard } from "./integration-w6";
-import { devSwitch } from "./dev-switches";
-import { IdleEngines } from "./idle-engines";
+import { IdleEngines, idleEngineMsOf } from "./idle-engines";
 import { composeBeforeArchive, createDiffStatsRefresher, createModelCatalog, projectFolderOptions } from "./integration";
 import { credentialResolverFromAuth } from "./keyproxy/engine-auth";
 import { createKeyProxy } from "./keyproxy/proxy";
@@ -819,7 +818,7 @@ function initWorkbench() {
     }), recovered > 0 && console.log(`[workbench] recovered ${recovered} interrupted session(s)`), cleanedEmpty > 0 && console.log(`[workbench] cleaned ${cleanedEmpty} empty session(s) on startup`), getWorktreeService().startCleanup(), diffRefresher ??= createDiffStatsRefresher({ service: getWorkbenchService, diff: getDiffService, log: log("workbench-diff") }), diffRefresher.start(), (idleEngines ??= new IdleEngines({
       service: getWorkbenchService,
       inUse: (acc, id) => !!side?.isAsking(acc, id),
-      idleMs: Number(devSwitch("FLUXGATE_WORKBENCH_IDLE_ENGINE_MS")) || undefined,
+      idleMs: idleEngineMsOf(process.env),
       log: log("workbench-idle")
     })).start(), getBehaviors().autoArchive?.start(), getReviewService(), getChrome().start(), getPullRequests(), getScheduler().startup().catch((err) => console.warn("[workbench-scheduler] startup failed", err)), getComputerUse().prepare().catch((err) => console.warn("[workbench-cu] preparation failed", err)), getPreviewServers().toolkit.loadSdk().catch(() => {
     }), managedSettingsInspector()().catch(() => {

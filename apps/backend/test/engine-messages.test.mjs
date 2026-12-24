@@ -267,3 +267,20 @@ test("the SSH engine host carries the same mapping", async () => {
   const { SdkEventMapper } = new Function("newUuid", "mapEngineError", "redactSecrets", "stripEngineEnv", "spawn4", `${block}; return engineMessages;`)(randomUUID, () => ({ code: "X" }), (t) => t, () => ({}), null);
   assert.deepEqual(new SdkEventMapper().map({ type: "system", subtype: "status", permissionMode: "plan" }), [{ kind: "engine.mode", payload: { mode: "plan" } }]);
 });
+
+test("recalled memories become one row with the files, distilled ones with their words", async () => {
+  const file = "C:/data/projects/p/memory/build.md";
+  const { state, events } = await run([
+    { type: "system", subtype: "memory_recall", mode: "select", memories: [{ path: file, scope: "personal" }, { path: "https://example.test/m/1", scope: "organization", content: "org note" }] },
+    { type: "system", subtype: "memory_recall", mode: "synthesize", memories: [{ path: "<synthesis:C:/data/memory>", scope: "personal", content: "Uses pnpm. sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789" }, { path: "<synthesis:x>", scope: "personal" }] },
+    { type: "system", subtype: "memory_recall", mode: "select", memories: [] },
+    { type: "system", subtype: "memory_recall", memories: [null, { path: 5 }] }
+  ]);
+  assert.equal(events.length, 2, "nothing recalled, nothing shown");
+  const [files, distilled] = notices(state);
+  assert.deepEqual(files.memories, [{ path: file, scope: "personal" }, { path: "https://example.test/m/1", scope: "organization", text: "org note" }]);
+  assert.equal(distilled.memories.length, 1);
+  assert.equal(distilled.memories[0].path, null);
+  assert.match(distilled.memories[0].text, /^Uses pnpm\./);
+  assert.ok(!JSON.stringify(distilled).includes("abcdefghijklmnop"), "secrets are taken out");
+});

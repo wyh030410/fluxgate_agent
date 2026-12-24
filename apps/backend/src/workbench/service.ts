@@ -3,6 +3,7 @@
 import { collectEvidence, matchesAll, terms } from "./orchestrator/transcript";
 import { alwaysRulesFor, previewAlwaysRules } from "./always-rules";
 import { answeredByMode, askRuleFor, sessionGrantOf } from "./approvals/edit-grants";
+import { coveredBy, folderGrantOf } from "./approvals/folder-grant";
 import { bypassNeedsHostConfirmation } from "./approvals/host-policy";
 import { keepPlanningMessage } from "./approvals/plan";
 import { QUESTION_DECLINED_MESSAGE, checkAnswers, parseQuestions } from "./approvals/questions";
@@ -282,6 +283,10 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         if (!runner) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", `runner ${kind} not available`);
         return runner.capabilities();
       }
+      /** Permission modes by kind of session: WSL and SSH sessions take fewer than this computer. */
+      runnerModes() {
+        return Object.fromEntries(Object.entries(this.runners).map(([kind, runner]) => [kind, [...runner.capabilities().permissionModes]]));
+      }
       listProjects(accountId) {
         return this.store.listProjects(accountId);
       }
@@ -305,6 +310,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         for (let e10 of this.store.searchMessageEvents(accountId, ts2)) bySession.set(e10.sessionId, [...bySession.get(e10.sessionId) ?? [], e10]);
         let hit = (s, found, event) => ({ sessionId: s.id, title: s.title, archived: s.archivedAt !== null, projectId: s.projectId, ts: event?.ts ?? s.updatedAt, messageId: event?.payload.messageId ?? null, blockIndex: event?.payload.blockIndex ?? null, snippet: found?.snippet ?? "" }), hits = [];
         for (let [id, events] of bySession) {
+          events = this.stillSaid(accountId, id, events);
           let s = this.store.getSession(accountId, id), found = s && collectEvidence("", events, query).evidence[0];
           found && hits.push(hit(s, found, events.find((e10) => e10.seq === found.seq)));
         }
@@ -313,8 +319,28 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         return hits.sort((a, b) => b.ts.localeCompare(a.ts)).slice(0, limit);
       }
       /** First user message excerpt per session for sidebar search matching (OB3-B). */
+      firstAfterReset = /* @__PURE__ */ new Map();
       firstUserMessages(accountId) {
-        return this.store.listFirstUserMessages?.(accountId) ?? /* @__PURE__ */ new Map();
+        let first = this.store.listFirstUserMessages?.(accountId) ?? /* @__PURE__ */ new Map();
+        for (let { id, seq } of first.size > 0 ? this.store.listResetSessions?.(accountId) ?? [] : []) {
+          // The first message there is stays the first one until the next reset.
+          let known = this.firstAfterReset.get(id);
+          if (known?.seq !== seq) {
+            let text9 = this.saidNow(accountId, id).find((e10) => e10.kind === "message.user" && e10.payload.text?.trim())?.payload.text.trim().slice(0, 300);
+            known = { seq, text: text9 }, text9 && this.firstAfterReset.set(id, known);
+          }
+          known.text ? first.set(id, known.text) : first.delete(id);
+        }
+        return first;
+      }
+      /** The messages of the conversation as the user sees it: without what was rewound or cleared. */
+      saidNow(accountId, sessionId2) {
+        return visibleHistory(storedEvents(this.store, accountId, sessionId2, ["message.user", "assistant.message", "conversation.reset"]));
+      }
+      stillSaid(accountId, sessionId2, events) {
+        if (!this.store.lastEvent(accountId, sessionId2, ["conversation.reset"])) return events;
+        let seen = new Set(this.saidNow(accountId, sessionId2).map((e10) => e10.id));
+        return events.filter((e10) => seen.has(e10.id));
       }
       getSession(accountId, id) {
         let r = this.store.getSession(accountId, id);
@@ -842,6 +868,11 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         if (!resolve10) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "folder authorization is not available", { hint: "folder_authorization_unavailable" });
         let folder = await resolve10(accountId, cmd.folderHandle);
         if (this.isProtectedFolder(folder)) throw new WorkbenchError("FORBIDDEN", "this folder cannot be added to a session", { detail: folder, hint: "folder_not_allowed" });
+        return this.includeFolder(live, folder, cmd.commandId);
+      }
+      /** Second half of `addDirectory`: `folder` was authorized by the picker or by the user's answer to a card. */
+      includeFolder(live, folder, commandId) {
+        let accountId = live.accountId, cmd = { commandId };
         return this.serialConfig(live, async () => {
           this.assertNotArchived(live);
           let record4 = this.store.getSession(accountId, live.id) ?? live.record, before2 = engineDirectories(record4.cwd, record4.additionalDirectories, this.platform).slice(1), next = engineDirectories(record4.cwd, [...before2, folder], this.platform).slice(1);
@@ -1589,7 +1620,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           throw new WorkbenchError("INVALID_COMMAND", "an execution mode can only be chosen when approving a plan", { hint: "mode_only_for_plan" });
         let allow = cmd.decision === "allow", message = cmd.message, answers = cmd.answers, response = allow && cmd.response?.trim() ? cmd.response.trim() : null;
         if (response && pending.kind !== "question") throw new WorkbenchError("INVALID_COMMAND", "only a question can be answered in the user's own words", { hint: "response_only_for_question" });
-        if (allow && cmd.scope === "session" && !pending.sessionGrant && !pending.host?.siteScopes?.includes("session")) throw new WorkbenchError("INVALID_COMMAND", "this request can only be allowed once", { hint: "session_not_offered" });
+        if (allow && cmd.scope === "session" && !pending.sessionGrant && !pending.folderGrant && !pending.host?.siteScopes?.includes("session")) throw new WorkbenchError("INVALID_COMMAND", "this request can only be allowed once", { hint: "session_not_offered" });
         if (pending.kind === "question")
           if (allow) {
             if (cmd.scope === "always") throw new WorkbenchError("INVALID_COMMAND", "question cards are answered once", { hint: "scope_once_only" });
@@ -1625,7 +1656,15 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           if (!always.ok) throw new WorkbenchError("INVALID_COMMAND", "this request cannot be allowed permanently; allow it once", { hint: always.hint });
           alwaysRules = always.rules;
         }
-        if (allow && cmd.scope === "session" && !pending.host) {
+        if (allow && cmd.scope === "session" && pending.folderGrant) {
+          pending.claimed = !0;
+          try {
+            await this.includeFolder(live, pending.folderGrant, cmd.commandId);
+            if (!live.pending.has(cmd.requestId)) throw new WorkbenchError("PERMISSION_ALREADY_RESOLVED", "the request ended before it was answered");
+          } finally {
+            pending.claimed = !1;
+          }
+        } else if (allow && cmd.scope === "session" && !pending.host) {
           let current = live.record.permissionMode;
           pending.claimed = !0;
           try {
@@ -1643,7 +1682,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let scope = allow ? cmd.scope ?? "once" : null;
         (pending.kind === "plan" || pending.kind === "question" || pending.host && !pending.host.allowAlways) && (scope = allow ? "once" : null);
         // "For this session" exists only on a site card or an edit card that offers it.
-        scope === "session" && !(pending.host ? pending.host.siteScopes?.includes("session") : pending.sessionGrant) && (scope = "once");
+        scope === "session" && !(pending.host ? pending.host.siteScopes?.includes("session") : pending.sessionGrant || pending.folderGrant) && (scope = "once");
         let rules = [];
         if (allow && scope === "always" && !pending.host && !pending.site) {
           rules = alwaysRules ?? [];
@@ -1669,7 +1708,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           let syncPromise2 = this.syncAddedApprovalRules({ accountId, projectId: live.record.projectId, sourceSessionId: live.id, rules });
           syncPromise2 && await syncPromise2;
         }
-        allow && cmd.scope === "session" && await this.answerEditsByMode(live);
+        allow && cmd.scope === "session" && (pending.folderGrant ? await this.answerReadsIn(live, pending.folderGrant) : await this.answerEditsByMode(live));
         return live.runner && await live.runner.respondPermission(cmd.requestId, allow ? { decision: "allow", scope: scope === "always" ? "always" : "once", rules, ...updatedInput ? { updatedInput } : {} } : { decision: "deny", message: message ?? "The user denied this action." }) || (switchedFrom !== null && await this.restoreMode(live, switchedFrom, cmd.commandId), this.emit(live, "notification", { level: "warning", key: "approval_not_delivered", text: "The engine no longer waits for this request.", source: "host" })), {};
       }
       /** Change this session's mode without remembering it for the folder. */
@@ -2343,8 +2382,10 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         }
         let sessionGrant = sessionGrantOf(payload, { permissionMode: live.record.permissionMode, disabledModes, automation: this.automation.has(live.id) });
         sessionGrant && (payload = { ...payload, sessionGrant });
+        let folderGrant = this.capabilities(live.record.runnerKind)?.remote ? null : folderGrantOf(payload, { automation: this.automation.has(live.id), isProtected: (dir) => this.isProtectedFolder(dir) });
+        folderGrant && (payload = { ...payload, folderGrant });
         let { toolName, input, suggestions, kind, site, risk, sessionMode, decisionReasonType, askRule, suppressAlways, defaultToNo } = payload;
-        live.pending.set(payload.requestId, { toolName, input, suggestions, kind, site, risk, sessionMode, decisionReasonType, askRule, suppressAlways, defaultToNo, sessionGrant });
+        live.pending.set(payload.requestId, { toolName, input, suggestions, kind, site, risk, sessionMode, decisionReasonType, askRule, suppressAlways, defaultToNo, sessionGrant, folderGrant });
         let preview2 = kind === "tool" && !site && payload.alwaysRules === void 0 ? { ...payload, alwaysRules: previewAlwaysRules({ toolName, input, suggestions, risk, suppressAlways }) } : payload;
         this.emit(live, "permission.requested", preview2), live.state === "running" && this.setState(live, "waiting_approval", "permission_requested");
         // The mode was loosened while this request was on its way here.
@@ -2352,16 +2393,22 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       }
       /** Edits still waiting that the session's mode now accepts are answered for the user; every other card stays. */
       async answerEditsByMode(live) {
-        if (this.automation.has(live.id)) return;
+        if (!this.automation.has(live.id)) await this.answerWaiting(live, "mode", (pending) => answeredByMode(pending, live.record.permissionMode));
+      }
+      /** Reads still waiting in a folder the user just added to the session. */
+      answerReadsIn(live, folder) {
+        return this.answerWaiting(live, "rule", (pending) => !!pending.folderGrant && coveredBy(pending.folderGrant, folder));
+      }
+      async answerWaiting(live, reason, covers) {
         for (let [requestId, pending] of [...live.pending]) {
-          if (pending.claimed || !live.runner || !answeredByMode(pending, live.record.permissionMode)) continue;
+          if (pending.claimed || !live.runner || !covers(pending)) continue;
           this.markResolved(live, requestId), this.emit(live, "permission.resolved", {
             requestId,
             decision: "allow",
             scope: "once",
             resolvedBy: { clientId: null, kind: "system" },
             resolvedAt: nowIso(),
-            reason: "mode",
+            reason,
             rules: [],
             message: null
           }), live.state === "waiting_approval" && live.pending.size === 0 && this.setState(live, "running", "approval_answered");

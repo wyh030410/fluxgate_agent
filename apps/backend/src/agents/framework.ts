@@ -54,7 +54,7 @@ export class LocalFilesystem {
     return fs.existsSync(this.#resolve(file));
   }
   async readFile(file: string, options?: { encoding?: BufferEncoding }): Promise<string | Buffer> {
-    return fs.promises.readFile(this.#resolve(file), options);
+    return fs.promises.readFile(this.#resolve(file), options ?? {});
   }
   async writeFile(file: string, content: string, options: { recursive?: boolean; overwrite?: boolean } = {}): Promise<void> {
     const full = this.#resolve(file);

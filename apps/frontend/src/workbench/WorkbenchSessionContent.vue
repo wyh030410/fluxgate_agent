@@ -15,7 +15,7 @@ import WbTooltip from "@/shared/WbTooltip.vue";
 import { fn_hie } from "@/shared/lib/settingsText.js";
 import { useComputerUse } from "@/shared/lib/computerUseApi.js";
 import { openResume, sessionJumps } from "@/workbench/lib/sessionJumps.js";
-import { fn_Jxe2, fn_Qxe2, useSessionMarks } from "@/shared/lib/workbenchSettings.js";
+import { fn_projects, fn_Jxe2, fn_Qxe2, useSessionMarks } from "@/shared/lib/workbenchSettings.js";
 import { fn_usage } from "@/shared/lib/usageApi.js";
 import WbEmpty from "@/shared/WbEmpty.vue";
 import { fn_commands as fn_commands2 } from "@/shared/lib/guideAndTour.js";
@@ -83,6 +83,9 @@ import OrchTail from "@/workbench/OrchTail.vue";
 import SessionW5Details from "@/workbench/SessionW5Details.vue";
 import { useModeLimits } from "@/workbench/lib/modeLimits.js";
 import WorkbenchDeniedNotice from "@/workbench/WorkbenchDeniedNotice.vue";
+import { MEMORY_READER } from "@/workbench/lib/memoryRecall.js";
+import { modesOfRunner } from "@/workbench/lib/runnerModes.js";
+import WorkbenchOutsideWriteNotice from "@/workbench/WorkbenchOutsideWriteNotice.vue";
 import SessionExpiredStatusBar from "@/workbench/SessionExpiredStatusBar.vue";
 import { const_Bd, fn_Vd2, fn_al2, fn_jd } from "@/workbench/lib/splitWindow.js";
 
@@ -678,6 +681,9 @@ const computedValue5 = computed(() => {
   const view = computedValue.value?.view;
   return view?.noFolder || computedValue.value?.row?.noFolder ? true : view?.cwd ? fn_la(view.cwd) : false;
 });
+const projectFiles = fn_projects({ request: (method, path, body) => request(method, path, body), clientId: `win-${globalThis.crypto.randomUUID()}` });
+provide(MEMORY_READER, async name => (await projectFiles.memoryFile(computedValue.value.view.projectId, name)).text);
+const sessionModes = computed(() => modesOfRunner(workbenchHost.runnerInfo.value, computedValue.value?.view?.runnerKind, props.availableModes));
 const nativeFolderPicker = computed(() => typeof window < 'u' && typeof window.studioDesktop?.workbench?.pickFolder == 'function');
 const githubIssuesStatus = ref({
   available: false,
@@ -2161,7 +2167,7 @@ defineExpose({
                 :view="computedValue.view"
                 :models="models"
                 :fallback-efforts="fallbackEfforts"
-                :available-modes="availableModes"
+                :available-modes="sessionModes"
                 :allow-bypass="allowBypass"
                 :inline="inline"
                 @open-session="handleOpenSession"
@@ -2223,7 +2229,7 @@ defineExpose({
                 :expired="computedValue.expired(item)"
                 :error="computedValue.approvalErrors[item.id] ?? null"
                 :allow-bypass="allowBypass"
-                :available-modes="availableModes"
+                :available-modes="sessionModes"
                 :disabled-modes="modeLimits.disabledModes.value"
                 :composer-draft="computedValue.draft.text"
                 @respond="computedValue.respond"
@@ -2281,6 +2287,13 @@ defineExpose({
           :busy="!!computedValue.pending.permissionMode"
           @set-permission-mode="computedValue.setPermissionMode($event)"
         />
+        <WorkbenchOutsideWriteNotice
+          v-if="!items.length &amp;&amp; !computedValue.archived &amp;&amp; !computedValue5"
+          class="wb-session__denied"
+          :session-id="sessionId"
+          :transcript="computedValue.view?.transcript"
+          :folders="computedValue.view?.additionalDirectories"
+        />
         <ComputerUseIndicator v-if="computedValue20" :session-id="sessionId" class="wb-session__cu" />
         <WorkbenchApprovalDock
           v-if="items.length"
@@ -2300,7 +2313,7 @@ defineExpose({
             :expired="computedValue.expired(item)"
             :error="computedValue.approvalErrors[item.id] ?? null"
             :allow-bypass="allowBypass"
-            :available-modes="availableModes"
+            :available-modes="sessionModes"
             :disabled-modes="modeLimits.disabledModes.value"
             :composer-draft="computedValue.draft.text"
             :composer-has-draft="composerHasDraft"
@@ -2359,7 +2372,7 @@ defineExpose({
           :pending-model="computedValue.pending.model"
           :pending-effort="computedValue.pending.effort"
           :permission-mode="computedValue.view?.permissionMode ?? 'default'"
-          :available-modes="availableModes"
+          :available-modes="sessionModes"
           :allow-bypass="allowBypass"
           :pending-permission="computedValue.pending.permissionMode"
           :attention-required="attentionRequired"
@@ -2709,7 +2722,7 @@ defineExpose({
         :models="models"
         :channels="props.channels ?? []"
         :fallback-efforts="fallbackEfforts"
-        :available-modes="availableModes"
+        :available-modes="sessionModes"
         :allow-bypass="allowBypass"
         :refresh-catalog="props.refreshCatalog ?? (() => workbenchHost.refreshModels({ refresh: true }))"
         :plugin-menu-items="props.pluginMenuItems ?? []"
