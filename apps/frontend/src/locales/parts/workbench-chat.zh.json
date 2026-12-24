@@ -1,5 +1,14 @@
 {
   "workbenchChat": {
+    "find": {
+      "label": "在对话中查找",
+      "placeholder": "查找",
+      "count": "第 {index} 处，共 {total} 处",
+      "none": "没有结果",
+      "next": "下一处",
+      "previous": "上一处",
+      "close": "关闭查找"
+    },
     "transcript": {
       "label": "对话转录",
       "archived": "已归档，只读",
@@ -29,6 +38,11 @@
       "mentions": "引用的文件",
       "notDelivered": "未送达",
       "openImage": "查看图片 {name}",
+      "copyImage": "复制图片",
+      "saveImage": "保存图片",
+      "imageCopied": "已复制图片",
+      "imageCopyFailed": "图片复制失败，请重试",
+      "toolImage": "图片 {n}",
       "closePreview": "关闭预览",
       "imagePreview": "图片预览"
     },

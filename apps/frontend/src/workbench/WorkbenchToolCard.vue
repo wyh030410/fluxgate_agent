@@ -1,6 +1,6 @@
 <script lang="ts">
 import { BotIcon, CheckIcon, ChevronRightIcon, ClipboardListIcon, CopyIcon, FilePenIcon, FilePlusIcon, FileSymlinkIcon, FileTextIcon, FolderSearchIcon, GlobeIcon, ListTodoIcon, MessageCircleQuestionIcon, PlugIcon, SearchIcon, SquareTerminalIcon, WrenchIcon } from "lucide-vue-next";
-import { computed, inject, onBeforeUnmount, ref, unref, useId, useSlots } from "vue";
+import { computed, inject, onBeforeUnmount, ref, unref, useId, useSlots, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { fn_D2e, fn_L2e } from "@/shared/lib/crossSession.js";
 import { fn_M2e, fn_N2e } from "@/shared/lib/toolSummaries.js";
@@ -11,6 +11,9 @@ import WbTooltip from "@/shared/WbTooltip.vue";
 import WbBadge from "@/shared/WbBadge.vue";
 import WbCollapsible from "@/shared/WbCollapsible.vue";
 import { const_sd } from "@/ssh/lib/workbenchUiState.js";
+import { FIND_TARGET, TOOL_RESULT_SHOWN, shownResult } from "@/workbench/lib/findInTranscript.js";
+import WorkbenchDiffLines from "@/workbench/WorkbenchDiffLines.vue";
+import WorkbenchToolImages from "@/workbench/WorkbenchToolImages.vue";
 import { const_td, fn_Wa, fn_ea, fn_ed } from "@/workbench/lib/fileMenu.js";
 
 function fn_Xy(arg) {
@@ -28,7 +31,7 @@ function fn_Zy(arg) {
     seconds: value % 60
   };
 }
-const const_mi = 4000;
+const const_mi = TOOL_RESULT_SHOWN;
 </script>
 
 <script setup lang="ts">
@@ -99,6 +102,12 @@ function handleKeydown(arg) {
 }
 const state2 = ref(null);
 const ariaExpanded = computed(() => state2.value ?? props.defaultExpanded);
+const findTarget = inject(FIND_TARGET, null);
+watch(() => findTarget?.value?.open && findTarget.value.id === props.item.id, found => {
+  if (found) state2.value = true;
+}, {
+  immediate: true
+});
 const open = ref(true);
 const open2 = ref(true);
 const state3 = ref(false);
@@ -172,11 +181,21 @@ const computedValue14 = computed(() => {
     removed
   };
 });
+const contentLines = computed(() => {
+  const lines = computedValue13.value.text.split(/\r?\n/);
+  if (lines.length > 1 && !lines.at(-1)) lines.pop();
+  return lines.map((text, index) => ({
+    type: 'same',
+    text,
+    newLine: index + 1
+  }));
+});
 const computedValue15 = computed(() => fn_N2e(props.item));
 const computedValue16 = computed(() => props.item.result);
-const computedValue17 = computed(() => (computedValue16.value?.content.length ?? 0) > const_mi);
+const resultText = computed(() => shownResult(computedValue16.value));
+const computedValue17 = computed(() => resultText.value.length > const_mi);
 const computedValue18 = computed(() => {
-  const content = computedValue16.value?.content ?? '';
+  const content = resultText.value;
   return computedValue17.value && !state3.value ? `${content.slice(0, const_mi)}\u2026` : content;
 });
 const isTerminal = computed(() => computedValue.value.kind === 'command');
@@ -227,6 +246,7 @@ onBeforeUnmount(() => {
 <template>
   <article
     class="wb-tool"
+    :data-find-id="item.id"
     :class="[`is-${item.status}`, { 'is-open': ariaExpanded }]"
     :data-tool-kind="computedValue.kind"
     data-testid="workbench-tool-card"
@@ -247,6 +267,7 @@ onBeforeUnmount(() => {
         v-if="computedValue.primary"
         class="wb-tool__arg"
         :class="{ 'is-description': computedValue.hasDescription }"
+        data-find=""
         data-testid="workbench-tool-primary"
       >{{ computedValue.primary }}</span>
       <span v-if="computedValue6" class="wb-tool__secondary">{{ computedValue6 }}</span>
@@ -318,7 +339,7 @@ onBeforeUnmount(() => {
         </template>
         <template v-if="computedValue13.type === 'command'">
           <p v-if="computedValue13.description" class="wb-tool__note">{{ computedValue13.description }}</p>
-          <pre class="wb-tool__block is-terminal" data-testid="workbench-tool-command"><span class="wb-tool__prompt" aria-hidden="true">$ </span>{{ computedValue13.command }}</pre>
+          <pre class="wb-tool__block is-terminal" data-testid="workbench-tool-command"><span class="wb-tool__prompt" aria-hidden="true">$ </span><span data-find="">{{ computedValue13.command }}</span></pre>
         </template>
         <template v-else-if="computedValue13.type === 'diff'">
           <p
@@ -333,18 +354,7 @@ onBeforeUnmount(() => {
             data-testid="workbench-tool-diff"
           >
             <p v-if="hunk.replaceAll" class="wb-tool__note">{{ t('workbenchChat.tool.replaceAll') }}</p>
-            <div class="wb-tool__block is-diff">
-              <div
-                v-for="(line, index2) in hunk.lines"
-                :key="index2"
-                class="wb-diff-line"
-                :class="`is-${line.type}`"
-                :data-diff="line.type"
-              >
-                <span class="wb-diff-line__mark" aria-hidden="true">{{ line.type === 'add' ? '+' : line.type === 'remove' ? '-' : '' }}</span>
-                <span class="wb-diff-line__text">{{ line.text }}</span>
-              </div>
-            </div>
+            <WorkbenchDiffLines class="wb-tool__block is-diff" :lines="hunk.lines" :path="computedValue13.path" data-find="" />
           </div>
         </template>
         <template v-else-if="computedValue13.type === 'content'">
@@ -353,12 +363,12 @@ onBeforeUnmount(() => {
             class="wb-tool__path"
             :title="computedValue13.path"
           >{{ computedValue13.path }}</p>
-          <pre class="wb-tool__block" data-testid="workbench-tool-content">{{ computedValue13.text }}</pre>
+          <WorkbenchDiffLines class="wb-tool__block is-diff" :lines="contentLines" :path="computedValue13.path" data-find="" data-testid="workbench-tool-content" />
         </template>
         <dl v-else-if="computedValue13.type === 'fields'" class="wb-tool__fields">
           <template v-for="field in computedValue13.fields" :key="field.key">
             <dt>{{ field.key }}</dt>
-            <dd :class="{ 'is-block': field.block }">{{ field.value }}</dd>
+            <dd :class="{ 'is-block': field.block }" data-find="">{{ field.value }}</dd>
           </template>
         </dl>
       </WbCollapsible>
@@ -404,8 +414,11 @@ onBeforeUnmount(() => {
             </WbTooltip>
           </header>
         </template>
+        <WorkbenchToolImages v-if="computedValue16.images?.length" :images="computedValue16.images" />
         <pre
+          v-if="computedValue18 || !computedValue16.images?.length"
           class="wb-tool__block"
+          data-find=""
           :class="{ 'is-terminal': isTerminal, 'is-error': computedValue16.isError }"
           data-testid="workbench-tool-output"
         >{{ computedValue18 }}</pre>
@@ -750,43 +763,6 @@ onBeforeUnmount(() => {
 .wb-tool__diff {
   display: grid;
   gap: 4px;
-}
-
-.wb-diff-line {
-  display: flex;
-  gap: 8px;
-  padding: 1px 10px;
-}
-
-.wb-diff-line.is-add {
-  background: var(--wb-diff-add);
-}
-
-.wb-diff-line.is-remove {
-  background: var(--wb-diff-remove);
-}
-
-.wb-diff-line__mark {
-  color: var(--wb-fg-3);
-  flex: none;
-  -webkit-user-select: none;
-  -moz-user-select: none;
-  user-select: none;
-  width: 10px;
-}
-
-.wb-diff-line.is-add .wb-diff-line__mark {
-  color: var(--wb-success-fg);
-}
-
-.wb-diff-line.is-remove .wb-diff-line__mark {
-  color: var(--wb-danger-fg);
-}
-
-.wb-diff-line__text {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
 }
 
 .wb-tool__note {

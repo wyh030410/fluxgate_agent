@@ -49,7 +49,8 @@
         "menuItem": "Select a numbered menu item",
         "comments": "Submit all diff comments",
         "sidebar": "Show or hide the sidebar",
-        "search": "Focus search"
+        "search": "Focus search",
+        "find": "Find in the conversation"
       }
     }
   }
