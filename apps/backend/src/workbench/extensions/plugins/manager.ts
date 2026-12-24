@@ -32,7 +32,7 @@ function hashWithEntry(contentHash, entry2) {
   let { description: _d2, author: _a2, license: _l2, ...parts } = entry2;
   return crypto13.createHash("sha256").update(`${contentHash}\n${JSON.stringify(parts)}`).digest("hex");
 }
-let PluginsManager;
+let PluginsManager: any;
 
 
 

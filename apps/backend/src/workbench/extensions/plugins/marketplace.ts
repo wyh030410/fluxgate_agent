@@ -64,7 +64,7 @@ export class PluginMarketplaces {
       try {
         c = readCatalogue(r.root_dir);
       } catch (err) {
-        problem = err instanceof WorkbenchError ? err.hint ?? "marketplace_file_invalid" : "marketplace_file_invalid";
+        problem = err instanceof WorkbenchError ? (err as { hint?: string }).hint ?? "marketplace_file_invalid" : "marketplace_file_invalid";
       }
       for (const { entry: _e, source: _s, ...p } of c?.plugins ?? []) plugins.push({ ...p, marketplaceId: r.id, marketplace: r.name, installed: installed.filter((i) => i.source === `${p.name}@${r.name}`).map((i) => ({ pluginId: i.id, scope: i.scope, projectId: i.projectId, version: i.version })) });
       return summary(r, c, problem);
