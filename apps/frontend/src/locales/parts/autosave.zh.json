@@ -1,0 +1,7 @@
+{
+  "autosave": {
+    "failedShort": "保存失败",
+    "failedRetry": "保存失败，重试",
+    "retryTip": "点击重新保存"
+  }
+}

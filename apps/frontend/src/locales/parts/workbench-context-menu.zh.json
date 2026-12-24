@@ -1,0 +1,43 @@
+{
+  "workbenchContextMenu": {
+    "actions": "文件与会话操作",
+    "openIn": "打开方式",
+    "sessionFolder": "当前会话目录",
+    "attach": "附加到下一条消息",
+    "attachUnavailable": "当前草稿无法添加附件。",
+    "attached": "已附加到草稿，消息尚未发送。",
+    "detecting": "正在检测已安装的编辑器…",
+    "noEditors": "未找到支持的编辑器。请安装 VS Code、Cursor 或 Zed 后重试。",
+    "reveal": "在文件管理器中显示",
+    "copyPath": "复制路径",
+    "absolute": "绝对路径",
+    "relative": "相对于会话目录的路径",
+    "filename": "文件名",
+    "copyBranch": "复制分支名",
+    "checkingBranch": "正在检查会话仓库…",
+    "copied": "已复制到剪贴板。",
+    "opened": "已打开。",
+    "retry": "重试",
+    "branch": {
+      "available": "此分支已存在于会话仓库中。",
+      "missing": "本地尚无此分支。请先核对仓库与远端，再对该远端运行 git fetch，然后检出分支。不会自动拉取或切换分支。",
+      "not_repository": "无法确认此会话的已授权 Git 仓库。请先检查会话目录，再拉取或检出分支。",
+      "git_unavailable": "无法运行 Git。请检查安装与 PATH 后重试。",
+      "no_branch": "此会话没有有效的命名分支，可能处于分离 HEAD 状态或当前目录尚无分支。"
+    },
+    "errors": {
+      "FORBIDDEN": "此路径或窗口不在会话授权范围内。请重新打开会话后重试。",
+      "INVALID_ARGUMENT": "文件操作参数无效。请重新打开菜单后重试。",
+      "SESSION_UNAVAILABLE": "当前账号无法访问此会话。",
+      "LOCAL_ONLY": "外部应用仅支持本地会话，不会在本机打开远端或 WSL 路径。",
+      "PATH_UNAVAILABLE": "文件或会话目录不存在或无法读取。请检查目录后重试。",
+      "EDITOR_NOT_FOUND": "所选编辑器已不可用。请重新打开菜单以再次检测编辑器。",
+      "OPEN_FAILED": "无法打开此项目。请检查应用后重试。",
+      "CLIPBOARD_FAILED": "无法复制到剪贴板，请重试。",
+      "DESKTOP_REQUIRED": "请在桌面端打开本机应用或复制本机路径。",
+      "ATTACH_UNAVAILABLE": "无法将此文件附加到当前草稿。",
+      "ATTACH_FAILED": "无法添加此附件，消息尚未发送。请重试。",
+      "BRANCH_CHANGED": "会话分支已变化。请核对更新后的分支名，再重试复制。"
+    }
+  }
+}

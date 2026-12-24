@@ -1,0 +1,199 @@
+{
+  "workbench": {
+    "sshRemote": {
+      "stop": {
+        "closed": "The task on {host} was closed. Send a message to continue from the saved conversation.",
+        "archived": "The session was archived and its process on {host} ended.",
+        "engine_exited": "The engine on {host} ended on its own. Files there are kept; send a message to continue.",
+        "auth_expired": "The task on {host} stopped because its sign-in or credential expired. Send a message to continue.",
+        "remote_restarted": "{host} restarted, so the running task ended. Nothing starts it again while you are away. Files are kept; send a message to continue.",
+        "helper_stopped": "{host} ended the helper and the task (for example systemd-logind KillUserProcesses). Files are kept; send a message to continue. To keep tasks running there, ask the administrator to exempt your user (KillExcludeUsers).",
+        "helper_replaced": "The helper on {host} was updated, which ended the running task. Files are kept; send a message to continue.",
+        "long_absence": "Nobody connected to {host} for 30 days, so the helper stopped with every task under it. Files are kept; send a message to continue.",
+        "helper_shutdown": "The helper on {host} was removed. Files are kept; send a message to continue.",
+        "unknown": "The task on {host} is no longer running. Files are kept; send a message to continue."
+      },
+      "notice": {
+        "disconnected": "Lost the connection to {host}. The task keeps running there; reconnecting. Sign-ins and credentials can expire while you are away.",
+        "reconnected": "Reconnected to {host}.",
+        "rejoined": "Rejoined the running task on {host}.",
+        "restarting": "Restarting the engine on {host}…",
+        "output_missing": "Some output produced while you were disconnected may be missing here. The task did not stop.",
+        "message_held": "Your organization's settings haven't loaded, so your message to {host} wasn't sent. Retry to send it.",
+        "message_released": "Settings loaded; the held message was sent.",
+        "messages_not_delivered": "Messages written while disconnected were not delivered because the task stopped. Send them again.",
+        "cleanup_pending": "Archived while offline: the process on {host} ends at the next connection.",
+        "detached_elsewhere": "Another window or connection took over this session."
+      },
+      "banner": {
+        "loading_output": "Loading recent output from {host}…",
+        "connected": "Connected to {host}.",
+        "needs_input": "{host} asks for a sign-in to reconnect.",
+        "manual_prompts": "Stopped reconnecting to {host} after {unanswered} unanswered sign-in requests. Retry or send a message when you are back.",
+        "manual_cancelled": "Automatic reconnect to {host} is off.",
+        "manual_failed": "Cannot reconnect to {host} on its own. Check the details, then retry.",
+        "connecting": "Reconnecting to {host}…",
+        "waiting": "Disconnected from {host}. Next try in {seconds} s.",
+        "risk_undetectable": "On this computer the app cannot tell whether a sign-in request on the jump host was answered, so each try can send another request (for example a phone push). Turn automatic reconnect off to stop them.",
+        "attempts": "Tries so far: {attempts}"
+      },
+      "action": {
+        "answer": "Sign in",
+        "stop_auto": "Stop reconnecting",
+        "resume_auto": "Reconnect automatically",
+        "retry": "Retry",
+        "retry_held": "Retry",
+        "export": "Export",
+        "cancel": "Cancel"
+      },
+      "prompt": {
+        "otp": "Verification code for {host}",
+        "password": "Password for {user} on {host}",
+        "passphrase": "Key passphrase",
+        "confirm": "Confirm the sign-in on {host}",
+        "other": "{host} asks for a sign-in"
+      },
+      "files": {
+        "view_only": "Files of an SSH session are view-only here. Ask the AI to make changes."
+      },
+      "preview": {
+        "allow_scripts": "Allow scripts",
+        "no_network": "This preview doesn't load anything from the web.",
+        "no_scripts_no_network": "This preview doesn't run scripts or load anything from the web.",
+        "export_warning": "The exported file opens in your browser, where its scripts run and content from the web loads."
+      },
+      "terminal": {
+        "windows_path": "The terminal doesn't open in a session whose folder is a Windows path.",
+        "no_ssh_client": "No OpenSSH client found on this computer, so the remote terminal is unavailable. It never opens a local shell instead.",
+        "not_connected": "Connect to the remote machine first."
+      },
+      "limits": {
+        "connect_to_load_history": "With a cmd or PowerShell server shell, earlier messages may show only after you connect.",
+        "fork_first_message": "With a cmd or PowerShell server shell, this session can be forked only at its first message.",
+        "mcp_host_proxy": "MCP servers that go through this computer cannot be used while you are disconnected.",
+        "test_first": "A task keeps running while you are disconnected only if the SSH server lets programs outlive the connection. Test it first.",
+        "leftover_processes": "After a session ends, check the machine for programs the engine started; the helper does not stop them on its own there.",
+        "worktree_default": "Worktrees always go into the project's .claude/worktrees folder on this machine.",
+        "offline_edits_fail_after_30s": "While disconnected, edits in this worktree wait about 30 seconds and then fail (reasons: {reasons}). Shell commands still run.",
+        "offline_edits_fail_after_10min": "While disconnected, file reads, searches and edits wait up to 10 minutes for this computer and then fail, because your organization restricts folders."
+      },
+      "offline_reason": {
+        "folders_restricted": "folders restricted by your organization",
+        "builtin_client": "built-in SSH client",
+        "repo_is_home_or_above": "the repository is the home folder or above it",
+        "repo_is_claude_dir": "the repository is inside ~/.claude",
+        "macos_volumes": "the repository is under /Volumes",
+        "macos_special_name": "a folder name contains ~ or non-ASCII characters",
+        "windows_remote": "Windows remote machine"
+      },
+      "mcp": {
+        "remote_stdio": "Runs on the remote machine",
+        "remote_network": "Reached from the remote machine",
+        "desktop_proxied": "Goes through this computer",
+        "keeps_working": "Keeps working while disconnected",
+        "fails_after_30s": "Calls fail about 30 seconds after a disconnect"
+      },
+      "check": {
+        "login_without_prompt": "Login works without a prompt",
+        "process_survives_disconnect": "A process outlives the SSH connection",
+        "helper_rejoin": "The app rejoins the same helper",
+        "kill_user_processes": "KillUserProcesses",
+        "idle_logout": "Idle terminal logout",
+        "credentials_expire": "Sign-in and credentials",
+        "helper_version": "Helper version"
+      },
+      "check_advice": {
+        "login_without_prompt": "Use a key your SSH agent holds (also for jump hosts) so the app can reconnect on its own.",
+        "process_survives_disconnect": "The remote machine ends programs when the connection closes. Ask the administrator before leaving a long task.",
+        "helper_rejoin": "The helper restarted during the test; tasks may not survive a disconnect here.",
+        "kill_user_processes": "systemd-logind ends your processes when you log out. Ask the administrator to exempt your user (KillExcludeUsers).",
+        "idle_logout": "Idle terminals are logged out. Run your own commands from an SSH login outside the app.",
+        "credentials_expire": "Sign-ins and credentials can expire while you are away; the task then stops with an authentication error.",
+        "helper_version": "A newer helper replaces this one at a later connection when no task runs."
+      },
+      "layout": {
+        "bin": "Launcher of the helper",
+        "helper": "The helper, one folder per version",
+        "engine": "The engine (Claude Code), one folder per pinned version",
+        "runtime": "Runtime for the helper (when installed)",
+        "run": "Runtime files of this computer's helper",
+        "config": "Isolated engine settings per account and sign-in method",
+        "plugins": "Plugins copied from this computer",
+        "uploads": "Files attached to messages, one folder per session",
+        "socket": "Helper socket (mode 600, folder 700; other users cannot connect)",
+        "log": "Helper log"
+      },
+      "cleanup": {
+        "title": "Remove the helper from this machine",
+        "stop_engines": "Stop the engine processes of this computer's sessions",
+        "stop_helper": "Then stop the helper",
+        "list_leftovers": "List programs left in the background (they are not ended for you)",
+        "remove_folder": "Delete ~/.fluxgate/remote after you confirm",
+        "other_computers": "Another computer's helper still runs here, so the folder is kept."
+      },
+      "attribution": {
+        "ssh_login": "SSH login: {user} on {host}, port {port}",
+        "runs_as": "The helper and the engine run as {user}",
+        "no_sudo": "Nothing is installed or started with sudo",
+        "logins": "Each connection, terminal tab and ! command is its own login in the server's log",
+        "logins_max_sessions": "With MaxSessions 1, expect at least two logins per connect, plus one per terminal tab and per ! command"
+      },
+      "logs": {
+        "current": "Log of the helper's latest run",
+        "old": "Log of the run before that (lost at the next helper start)",
+        "not_in_zip": "These logs are on the remote machine and are not in this computer's log ZIP.",
+        "confirm_download": "Download and redact the remote log? Look it over before you send it to anyone."
+      }
+    }
+  },
+  "workbenchChat": {
+    "errorHints": {
+      "ssh_node_musl_unsupported": "Install Node.js 18 or newer with the system package manager on this musl host.",
+      "ssh_node_glibc_too_old": "The bundled Node.js needs glibc 2.28 or newer. Install Node.js 18+ from the distribution or upgrade glibc.",
+      "ssh_node_checksum_mismatch": "The Node.js download failed verification and was deleted. Retry the download.",
+      "ssh_node_download_failed": "Neither this computer nor the remote host could download Node.js. Check access to nodejs.org or npmmirror.",
+      "ssh_node_download_busy": "The Node.js download source is busy. Try again later.",
+      "ssh_node_run_failed": "The installed Node.js could not run. Check the remote operating system version.",
+      "ssh_node_runtime_path_taken": "Another file occupies ~/.fluxgate/remote/runtime/node. Check that path before retrying.",
+      "ssh_node_install_busy": "Another Node.js installation is in progress. Retry when it finishes.",
+      "ssh_node_upload_failed": "Could not upload Node.js. Check the SSH connection and retry.",
+      "ssh_node_folder_not_writable": "Allow your SSH user to write to the runtime directory.",
+      "ssh_node_local_no_space": "Free space on this computer for the Node.js download.",
+      "ssh_node_unsupported_platform": "Install Node.js 18 or newer for this remote platform.",
+      "wsl_path_unsupported": "Choose a Windows drive folder or a folder in this WSL distribution.",
+      "wsl_official_login_unsupported": "Choose Fluxgate or API key sign-in for this WSL session.",
+      "wsl_host_unreachable": "WSL can't reach this computer. Check the distribution's network, or turn on mirrored networking.",
+      "wsl_executable_script": "Select the wsl.exe executable.",
+      "wsl_distro_name": "Select a valid WSL distribution name.",
+      "wsl_config_dir_failed": "Check permissions on the engine configuration folder inside WSL.",
+      "wsl_prepare_failed": "WSL preparation failed. Check the distribution and retry.",
+      "wsl_shell_broken": "The WSL shell could not report its home folder. Check the default shell.",
+      "wsl_unsupported_os": "Choose a Linux WSL distribution.",
+      "wsl_no_distro": "Install or select a WSL distribution.",
+      "ssh_helper_runtime_missing": "Install Node.js 18 or newer on the remote machine and reconnect.",
+      "ssh_helper_checksum": "The remote helper failed verification. Reconnect to reinstall it.",
+      "ssh_helper_upload_failed": "Could not upload the helper. Check the SSH connection and remote disk space.",
+      "ssh_helper_replacing": "The helper is updating. Retry after the update.",
+      "ssh_helper_protocol": "The helper protocol is incompatible. Reconnect to update the helper.",
+      "wsl_libc_unsupported": "On Linux the engine needs glibc 2.17 or later, or musl. Run ldd --version there to check. Use a newer machine or ask the administrator.",
+      "wsl_unsupported_arch": "The engine needs an x86_64 or arm64 processor. Use a machine with a supported processor.",
+      "wsl_enospc": "The disk is full. Free space on the machine named here, then try again.",
+      "wsl_engine_checksum_mismatch": "The file's SHA-256 differs from the pinned value, so it was deleted and never run. Try again. If it keeps failing, something between you and the download source changes the file.",
+      "wsl_engine_download_failed": "Neither the remote machine nor this computer could reach an approved download source. Check the network and try again.",
+      "wsl_download_busy": "The download source or a proxy reported that it is busy. Wait a few minutes and try again. The app only uses the approved download sources. If this keeps coming back, ask the network administrator whether a proxy limits downloads.",
+      "wsl_cli_unresponsive": "The engine did not answer in time. Wait a minute and try again. If it keeps failing, run the command below on the remote machine to see whether it answers there. Other sessions on that machine are not touched.",
+      "wsl_setup_dir_noexec": "The app's folder ~/.fluxgate/remote/ is on a file system that does not allow running programs (noexec). Ask the administrator to allow programs to run from ~/.fluxgate/remote/. The app never uses sudo or changes permissions outside that folder.",
+      "wsl_server_not_runnable": "Programs cannot be created or started in the app's folder in your home directory. Ask the administrator to allow programs to run from ~/.fluxgate/remote/. The app never uses sudo or changes permissions outside that folder.",
+      "ssh_helper_bundle_missing": "The remote helper package is missing. Reinstall Fluxgate, then connect again.",
+      "ssh_remote_folder_kept": "Remote project folders are kept when you archive. They are never deleted.",
+      "ssh_workspace_unavailable": "This SSH session's remote folder can't be read. Reconnect and try again.",
+      "ssh_folder_restricted": "Your organization doesn't allow this remote folder.",
+      "ssh_terminal": "The remote terminal can't open right now.",
+      "ssh_terminal_windows_path": "The remote folder is on a Windows path, so there is no terminal.",
+      "ssh_terminal_no_ssh_client": "No SSH client was found on this computer, so the remote terminal can't open.",
+      "ssh_terminal_not_connected": "Not connected to the remote machine yet. Open the terminal once it connects.",
+      "wsl_auth_switch_unsupported": "A WSL session can't switch sign-in. Start a new WSL session.",
+      "browser_bridge_unavailable": "The browser extension bridge isn't running. Restart Fluxgate and try again."
+    }
+  }
+}

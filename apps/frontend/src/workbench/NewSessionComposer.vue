@@ -1,0 +1,741 @@
+<script lang="ts">
+import { FolderIcon, FolderOpenIcon, LaptopIcon, ServerIcon, TerminalIcon } from "lucide-vue-next";
+import { computed, ref, unref, useId, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { SelectGroup, SelectItem, SelectItemIndicator, SelectItemText, SelectSeparator } from "@/vendor/reka-ui.js";
+import WbButton from "@/shared/WbButton.vue";
+import WbTooltip from "@/shared/WbTooltip.vue";
+import WbAlert from "@/shared/WbAlert.vue";
+import WbInput from "@/shared/WbInput.vue";
+import WbSelect from "@/shared/WbSelect.vue";
+import WbCheckbox from "@/shared/WbCheckbox.vue";
+import WbCombobox from "@/ui/combobox/WbCombobox.vue";
+import SnowFall from "@/workbench/SnowFall.vue";
+import WorkbenchComposer from "@/workbench/WorkbenchComposer.vue";
+import { fn_la } from "@/workbench/lib/newSessionDraft.js";
+
+const noFolderText = '__no_folder__';
+function fn_tp(arg) {
+  return arg?.noFolder === true;
+}
+</script>
+
+<script setup lang="ts">
+const props = defineProps({
+  draft: {},
+  attachments: {
+    default: () => []
+  },
+  models: {
+    default: () => []
+  },
+  channels: {
+    default: () => []
+  },
+  deprecatedDefaultNotice: {
+    default: null
+  },
+  fallbackEfforts: {
+    default: () => []
+  },
+  availableModes: {
+    default: () => ['default', 'acceptEdits', 'plan']
+  },
+  allowBypass: {
+    type: Boolean,
+    default: false
+  },
+  recentProjects: {
+    default: () => []
+  },
+  sshEnvironments: {
+    default: () => []
+  },
+  isWindows: {
+    type: Boolean,
+    default: () => typeof navigator < 'u' && /Win/i.test(navigator.platform || navigator.userAgent)
+  },
+  nativePicker: {
+    type: Boolean,
+    default: true
+  },
+  picking: {
+    type: Boolean,
+    default: false
+  },
+  sending: {
+    type: Boolean,
+    default: false
+  },
+  error: {
+    default: null
+  },
+  isGitRepo: {
+    type: Boolean,
+    default: false
+  },
+  worktreeChecked: {
+    type: Boolean,
+    default: false
+  },
+  modelLoading: {
+    type: Boolean,
+    default: false
+  },
+  refreshCatalog: {
+    type: [Function, null],
+    default: null
+  },
+  githubIssuesStatus: {
+    default: null
+  },
+  loadGithubIssues: {
+    type: [Function, null],
+    default: null
+  },
+  pluginMenuItems: {
+    default: () => []
+  }
+});
+const emit = defineEmits(['update:text', 'send', 'selectRunner', 'selectSsh', 'openWizard', 'chooseFolder', 'selectNoFolder', 'selectProject', 'useRawPath', 'toggleWorktree', 'setModel', 'setEffort', 'setPermissionMode', 'openBypassSettings', 'addFolder', 'removeAdditionalFolder', 'openPluginsSettings', 'filesSelected', 'removeAttachment', 'retryAttachment', 'dismissDeprecatedNotice']);
+const {
+  t
+} = useI18n();
+// The title is picked at random every time the new chat page opens or "New" is chosen again.
+const pickGreeting = () => Math.random() < 0.5 ? 'greetingSnow' : 'greetingNoodle';
+const greeting = ref(pickGreeting());
+// It stops snowing as soon as a message is sent, until the next new chat.
+const messageSent = ref(false);
+watch(() => props.sending, sending => {
+  if (sending) messageSent.value = true;
+});
+const composerRef = ref(null);
+const open = ref(false);
+const open2 = ref(false);
+const searchTerm = ref('');
+const modelValue = ref('');
+const state2 = ref(false);
+const id = useId();
+const additionalFolders = computed(() => (props.draft.additionalFolders ?? []).map((additionalFolder, index) => ({
+  id: String(index),
+  displayPath: additionalFolder.displayPath,
+  removable: true
+})));
+const computedValue = computed(() => {
+  if (props.draft.runner === 'wsl') return t('workbenchSession.draftRunnerWsl');
+  if (props.draft.runner === 'ssh') {
+    const value = props.sshEnvironments.find(sshEnvironment => sshEnvironment.id === props.draft.folder?.sshEnvironmentId);
+    return value ? value.name : t('workbenchSession.draftRunnerSsh');
+  }
+  return t('workbenchSession.draftRunnerLocal');
+});
+const modelValue2 = computed(() => props.draft.runner === 'ssh' && props.draft.folder?.sshEnvironmentId ? `ssh:${props.draft.folder.sshEnvironmentId}` : props.draft.runner === 'wsl' ? 'wsl' : 'local');
+const disabled = computed(() => fn_tp(props.draft.folder) && (props.draft.runner ?? 'local') !== 'ssh');
+const computedValue2 = computed(() => {
+  if (disabled.value) return t('workbenchSession.draftNoFolder');
+  const displayPath = props.draft.folder?.displayPath;
+  return displayPath ? displayPath.replace(/[\\/]+$/, '').split(/[\\/]/).filter(Boolean).pop() || displayPath : t('workbenchSession.draftFolderPlaceholder');
+});
+const computedValue3 = computed(() => {
+  const set21 = new Set(),
+    list = [];
+  for (const recentProject of props.recentProjects) {
+    if (fn_la(recentProject.rootPath) || recentProject.noFolder) continue;
+    const lowerCase = recentProject.rootPath.replace(/[\\/]+$/, '').toLowerCase();
+    if (!set21.has(lowerCase) && (set21.add(lowerCase), list.push(recentProject), list.length >= 8)) break;
+  }
+  return list;
+});
+const options = computed(() => {
+  const list = [];
+  if ((props.draft.runner ?? 'local') !== 'ssh') {
+    list.push({
+      value: noFolderText,
+      label: t('workbenchSession.draftNoFolder'),
+      description: t('workbenchSession.draftNoFolderDesc'),
+      testId: 'workbench-draft-no-folder'
+    });
+  }
+  for (const item of computedValue3.value) {
+    list.push({
+      value: item.id,
+      label: item.title,
+      description: item.rootPath,
+      group: t('workbenchSession.draftRecentFolders')
+    });
+  }
+  return list;
+});
+const modelValue3 = computed(() => {
+  if (disabled.value) return noFolderText;
+  const folder = props.draft.folder;
+  if (!folder) return '';
+  const value = computedValue3.value.find(item => item.id === folder.projectId || item.rootPath === folder.displayPath);
+  return value ? value.id : folder.displayPath;
+});
+watch([() => props.draft.folder?.displayPath, () => disabled.value, open2], ([,, arg]) => {
+  if (!arg) {
+    searchTerm.value = props.draft.folder ? computedValue2.value : '';
+    state2.value = false;
+  }
+}, {
+  immediate: true
+});
+const placeholder = computed(() => disabled.value ? t('workbenchSession.draftNoFolderMessagePlaceholder') : props.draft.folder ? t('workbenchSession.draftFolderMessagePlaceholder') : t('workbenchSession.messagePlaceholder'));
+const computedValue4 = computed(() => !disabled.value && (props.draft.runner ?? 'local') !== 'ssh' && !!props.draft.folder && props.isGitRepo);
+const text = computed(() => props.draft.folder ? !props.isGitRepo && (props.draft.runner ?? 'local') !== 'ssh' ? t('workbenchSession.draftWorktreeNotGit') : t('workbenchSession.draftWorktree') : t('workbenchSession.draftWorktreeNeedFolder'));
+let count = 0;
+function handlePointerup() {
+  count = Date.now();
+}
+function handleUpdateModelValue(arg) {
+  if (arg === 'local') {
+    emit('selectRunner', 'local');
+    return;
+  }
+  if (arg === 'wsl') {
+    if (!props.isWindows) return;
+    emit('selectRunner', 'wsl');
+    return;
+  }
+  if (arg.startsWith('ssh:')) {
+    const value = arg.slice(4),
+      value2 = props.sshEnvironments.find(sshEnvironment => sshEnvironment.id === value);
+    if (value2) {
+      emit('selectSsh', value2);
+    }
+  }
+}
+function fn(arg, arg2 = false) {
+  arg2 || Date.now() - count < 1000 || (handleUpdateModelValue(arg), open.value = false);
+}
+function handleUpdateModelValue2(arg) {
+  if (arg === noFolderText) {
+    emit('selectNoFolder');
+    open2.value = false;
+    return;
+  }
+  const value = computedValue3.value.find(item => item.id === arg);
+  if (value) {
+    emit('selectProject', value);
+    open2.value = false;
+  }
+}
+function handleClick() {
+  if (props.nativePicker) {
+    open2.value = false;
+    emit('chooseFolder');
+    return;
+  }
+  state2.value = true;
+}
+function handleClick2() {
+  const value = modelValue.value.trim();
+  if (value) {
+    emit('useRawPath', value);
+    modelValue.value = '';
+    state2.value = false;
+    open2.value = false;
+  }
+}
+function fn2() {
+  !computedValue4.value || props.sending || emit('toggleWorktree', !props.worktreeChecked);
+}
+defineExpose({
+  focus: () => composerRef.value?.focus(),
+  greet: () => {
+    greeting.value = pickGreeting();
+    messageSent.value = false;
+  }
+});
+</script>
+
+<template>
+  <section class="wb-draft" data-testid="workbench-new-session-draft">
+    <Transition name="wb-snow">
+      <SnowFall v-if="greeting === 'greetingSnow' &amp;&amp; !messageSent" />
+    </Transition>
+    <header class="wb-draft__header">
+      <h1 class="wb-draft__greeting">{{ t(`workbenchShell.page.${greeting}`) }}</h1>
+      <p class="wb-draft__sub">{{ t('workbenchSession.draftWelcomeHint') }}</p>
+    </header>
+    <div class="wb-draft__composer">
+      <WbAlert
+        v-if="deprecatedDefaultNotice"
+        variant="warning"
+        role="status"
+        class="wb-draft__notice"
+        data-testid="workbench-deprecated-default-notice"
+        :description="deprecatedDefaultNotice"
+      >
+        <template #action>
+          <WbButton
+            variant="ghost"
+            size="xs"
+            data-testid="workbench-deprecated-default-dismiss"
+            @click="emit('dismissDeprecatedNotice')"
+          >{{ t('workbenchSession.dismiss') }}</WbButton>
+        </template>
+      </WbAlert>
+      <WorkbenchComposer
+        ref_key="composerRef"
+        ref="composerRef"
+        :model-value="draft.text"
+        :placeholder="placeholder"
+        :attachments="attachments"
+        :models="models"
+        :channels="channels"
+        :model="draft.model"
+        :effort="draft.effort"
+        :model-loading="modelLoading"
+        :refresh-catalog="refreshCatalog"
+        :fallback-efforts="fallbackEfforts"
+        :permission-mode="draft.permissionMode"
+        :available-modes="availableModes"
+        :allow-bypass="allowBypass"
+        :sending="sending"
+        :error="error"
+        :show-context-ring="false"
+        :pet="{ sessionKey: 'new', status: sending ? 'running' : error ? 'error' : 'idle' }"
+        :additional-folders="additionalFolders"
+        :can-add-folder="(draft.runner ?? 'local') !== 'ssh'"
+        :native-folder-picker="nativePicker"
+        :github-issues-status="disabled ? { available: false, reason: 'no_folder' } : githubIssuesStatus"
+        :load-github-issues="loadGithubIssues"
+        :plugin-menu-items="pluginMenuItems"
+        @update:modelValue="emit('update:text', $event)"
+        @send="emit('send', $event)"
+        @set-model="emit('setModel', $event)"
+        @set-effort="emit('setEffort', $event)"
+        @set-permission-mode="emit('setPermissionMode', $event)"
+        @open-bypass-settings="emit('openBypassSettings')"
+        @add-folder="emit('addFolder', $event)"
+        @remove-additional-folder="emit('removeAdditionalFolder', $event)"
+        @open-plugins-settings="emit('openPluginsSettings')"
+        @files-selected="emit('filesSelected', $event)"
+        @remove-attachment="emit('removeAttachment', $event)"
+        @retry-attachment="emit('retryAttachment', $event)"
+      >
+        <template #bottom-left>
+          <div class="wb-draft__left">
+            <WbSelect
+              v-model:open="open"
+              :model-value="modelValue2"
+              trigger-variant="ghost"
+              size="sm"
+              side="top"
+              align="start"
+              :disabled="sending"
+              :aria-label="t('workbenchSession.draftRunnerAria')"
+              data-testid="workbench-draft-runner"
+              content-test-id="workbench-draft-runner-menu"
+              @update:modelValue="handleUpdateModelValue"
+            >
+              <SelectGroup data-slot="select-group">
+                <SelectItem
+                  class="wb-select-item"
+                  value="local"
+                  :text-value="t('workbenchSession.draftRunnerLocal')"
+                  data-slot="select-item"
+                  @pointerup="handlePointerup"
+                  @click="fn('local')"
+                >
+                  <SelectItemIndicator class="wb-select-indicator">
+                    <svg
+                      aria-hidden="true"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M5.252 12.7 10.2 18.63 18.748 5.37" />
+                    </svg>
+                  </SelectItemIndicator>
+                  <span class="wb-draft__opt-row">
+                    <LaptopIcon :size="14" :stroke-width="1.75" aria-hidden="true" />
+                    <SelectItemText class="wb-select-item-text">{{ t('workbenchSession.draftRunnerLocal') }}</SelectItemText>
+                  </span>
+                </SelectItem>
+                <SelectItem
+                  class="wb-select-item"
+                  value="wsl"
+                  :disabled="!isWindows"
+                  :text-value="t('workbenchSession.draftRunnerWsl')"
+                  data-slot="select-item"
+                  @pointerup="handlePointerup"
+                  @click="fn('wsl', !isWindows)"
+                >
+                  <SelectItemIndicator class="wb-select-indicator">
+                    <svg
+                      aria-hidden="true"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M5.252 12.7 10.2 18.63 18.748 5.37" />
+                    </svg>
+                  </SelectItemIndicator>
+                  <span class="wb-draft__opt-row">
+                    <TerminalIcon :size="14" :stroke-width="1.75" aria-hidden="true" />
+                    <span class="wb-draft__opt-body">
+                      <SelectItemText class="wb-select-item-text">{{ t('workbenchSession.draftRunnerWsl') }}</SelectItemText>
+                      <span v-if="!isWindows" class="wb-draft__opt-hint">{{ t('workbenchSession.draftWslUnavailable') }}</span>
+                    </span>
+                  </span>
+                </SelectItem>
+              </SelectGroup>
+              <template v-if="sshEnvironments.length">
+                <SelectSeparator class="wb-select-separator" data-slot="select-separator" />
+                <SelectGroup data-slot="select-group">
+                  <SelectItem
+                    v-for="sshEnvironment in sshEnvironments"
+                    :key="sshEnvironment.id"
+                    class="wb-select-item"
+                    :value="`ssh:${sshEnvironment.id}`"
+                    :disabled="disabled"
+                    :text-value="sshEnvironment.name"
+                    data-slot="select-item"
+                    @pointerup="handlePointerup"
+                    @click="fn(`ssh:${sshEnvironment.id}`, disabled)"
+                  >
+                    <SelectItemIndicator class="wb-select-indicator">
+                      <svg
+                        aria-hidden="true"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M5.252 12.7 10.2 18.63 18.748 5.37" />
+                      </svg>
+                    </SelectItemIndicator>
+                    <span class="wb-draft__opt-row">
+                      <ServerIcon :size="14" :stroke-width="1.75" aria-hidden="true" />
+                      <span class="wb-draft__opt-body">
+                        <SelectItemText class="wb-select-item-text">{{ sshEnvironment.name }}</SelectItemText>
+                        <span class="wb-draft__opt-hint">{{ disabled ? t('workbenchSession.draftNoFolderSshDisabled') : sshEnvironment.remoteFolder }}</span>
+                      </span>
+                    </span>
+                  </SelectItem>
+                </SelectGroup>
+              </template>
+              <template #value>
+                <span class="wb-draft__select-val">
+                  <TerminalIcon v-if="draft.runner === 'wsl'" :size="14" :stroke-width="1.75" aria-hidden="true" />
+                  <ServerIcon
+                    v-else-if="draft.runner === 'ssh'"
+                    :size="14"
+                    :stroke-width="1.75"
+                    aria-hidden="true"
+                  />
+                  <LaptopIcon v-else :size="14" :stroke-width="1.75" aria-hidden="true" />
+                  <span class="wb-draft__chip-text">{{ computedValue }}</span>
+                </span>
+              </template>
+              <template v-if="!disabled" #footer="{ close }">
+                <button type="button" class="wb-draft__footer-btn" @click="close(), emit('openWizard');">
+                  <ServerIcon :size="14" :stroke-width="1.75" aria-hidden="true" />
+                  <span>{{ t('workbenchSession.draftManageSsh') }}</span>
+                </button>
+              </template>
+            </WbSelect>
+            <WbTooltip
+              :text="disabled ? t('workbenchSession.draftNoFolderDesc') : draft.folder?.displayPath || t('workbenchSession.chooseFolder')"
+              side="top"
+            >
+              <span class="wb-draft__folder-wrap" :class="{ 'is-unselected': !draft.folder }">
+                <WbCombobox
+                  v-model:open="open2"
+                  :search-term="searchTerm"
+                  @update:searchTerm="searchTerm = $event"
+                  :model-value="modelValue3"
+                  :display-label="draft.folder ? computedValue2 : ''"
+                  :options="options"
+                  :placeholder="t('workbenchSession.draftFolderPlaceholder')"
+                  :empty-text="t('workbenchSession.noResults')"
+                  variant="ghost"
+                  size="sm"
+                  side="top"
+                  align="start"
+                  :disabled="sending || picking"
+                  :aria-label="t('workbenchSession.draftFolderAria')"
+                  :trigger-label="t('workbenchSession.draftFolderAria')"
+                  data-testid="workbench-draft-folder"
+                  content-test-id="workbench-draft-folder-menu"
+                  @update:modelValue="handleUpdateModelValue2"
+                >
+                  <template #leading>
+                    <FolderIcon :size="14" :stroke-width="1.75" aria-hidden="true" />
+                  </template>
+                  <template #footer>
+                    <button
+                      type="button"
+                      class="wb-draft__footer-btn"
+                      data-testid="workbench-draft-choose-folder"
+                      @click="handleClick"
+                    >
+                      <FolderOpenIcon :size="14" :stroke-width="1.75" aria-hidden="true" />
+                      <span>{{ t('workbenchSession.draftFolderChoose') }}</span>
+                    </button>
+                    <div v-if="state2" class="wb-draft__raw" @click.stop>
+                      <WbInput
+                        v-model="modelValue"
+                        size="sm"
+                        :placeholder="t('workbenchShell.wizard.devPathPlaceholder')"
+                        data-testid="workbench-draft-raw-path"
+                        @keydown.enter.prevent="handleClick2"
+                      />
+                      <WbButton
+                        variant="outline"
+                        size="sm"
+                        :disabled="!modelValue.trim()"
+                        data-testid="workbench-draft-raw-use"
+                        @click="handleClick2"
+                      >{{ t('workbenchShell.wizard.usePath') }}</WbButton>
+                    </div>
+                  </template>
+                </WbCombobox>
+              </span>
+            </WbTooltip>
+            <WbTooltip v-if="!disabled" :text="text" side="top">
+              <div
+                class="wb-draft__worktree"
+                :class="{ 'is-disabled': !computedValue4 || sending }"
+                data-testid="workbench-draft-worktree"
+              >
+                <WbCheckbox
+                  :id="id"
+                  :model-value="computedValue4 &amp;&amp; worktreeChecked"
+                  :disabled="!computedValue4 || sending"
+                  data-testid="workbench-draft-worktree-input"
+                  @update:modelValue="emit('toggleWorktree', $event)"
+                />
+                <label :for="id" class="wb-draft__worktree-label" @click.prevent="fn2">{{ t('workbenchSession.draftWorktree') }}</label>
+              </div>
+            </WbTooltip>
+          </div>
+        </template>
+        <template v-if="$slots['collab-bar']" #collab-bar>
+          <slot name="collab-bar" />
+        </template>
+      </WorkbenchComposer>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.wb-draft {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 28px;
+  justify-content: center;
+  min-width: 0;
+  padding: 24px 0 10vh;
+  width: 100%;
+}
+
+.wb-draft__header {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  padding: 0 24px;
+  /* above the snow */
+  position: relative;
+  text-align: center;
+}
+
+.wb-draft__greeting {
+  color: var(--wb-fg-0);
+  font: 400 30px/1.3 var(--font-content);
+  margin: 0;
+}
+
+.wb-draft__sub {
+  color: var(--wb-fg-3);
+  font-size: var(--wb-text-sm);
+  line-height: 1.45;
+  margin: 0;
+}
+
+.wb-draft__composer {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0 24px;
+  position: relative;
+  width: min(880px,100%);
+}
+
+.wb-draft__notice {
+  margin-bottom: 10px;
+}
+
+.wb-draft__left {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wb-draft__select-val {
+  align-items: center;
+  display: inline-flex;
+  gap: 5px;
+  max-width: 180px;
+  min-width: 0;
+}
+
+.wb-draft__chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-draft__opt-row {
+  align-items: center;
+  display: inline-flex;
+  gap: 8px;
+  grid-column: 2;
+  min-width: 0;
+}
+
+.wb-draft__opt-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.wb-draft__opt-hint {
+  color: var(--wb-fg-3);
+  font-size: var(--wb-text-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-draft__folder-wrap {
+  align-items: center;
+  display: inline-flex;
+  min-width: 0;
+}
+
+.wb-draft__folder-wrap :deep(.wb-combobox-anchor) {
+  max-width: 220px;
+  min-width: 0;
+  width: auto;
+}
+
+.wb-draft__folder-wrap.is-unselected :deep(.wb-combobox-anchor.is-ghost) {
+  background: var(--wb-bg-subtle);
+  border: 1px dashed var(--wb-border-control);
+}
+
+.wb-draft__folder-wrap.is-unselected :deep(.wb-combobox-anchor.is-ghost:hover) {
+  border-color: var(--wb-border-hover);
+}
+
+.wb-draft__folder-wrap :deep(.wb-combobox-input) {
+  width: 76px;
+  field-sizing: content;
+  max-width: 170px;
+  min-width: 44px;
+}
+
+.wb-draft__footer-btn {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--wb-radius-sm);
+  color: var(--wb-fg-1);
+  cursor: pointer;
+  display: flex;
+  font-family: inherit;
+  font-size: var(--wb-text-sm);
+  gap: 8px;
+  min-height: var(--wb-h-sm);
+  outline: none;
+  padding: 4px 10px 4px 8px;
+  text-align: left;
+  transition: background-color var(--wb-dur-fast) var(--wb-ease-out),color var(--wb-dur-fast) var(--wb-ease-out);
+  width: 100%;
+}
+
+.wb-draft__footer-btn:hover {
+  background: var(--wb-bg-hover);
+  color: var(--wb-fg-0);
+}
+
+.wb-draft__footer-btn:focus-visible {
+  box-shadow: var(--wb-ring);
+}
+
+.wb-draft__raw {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  padding: 6px 4px 2px;
+}
+
+.wb-draft__worktree {
+  align-items: center;
+  border-radius: var(--wb-radius-sm);
+  color: var(--wb-fg-2);
+  display: inline-flex;
+  font-size: var(--wb-text-sm);
+  gap: 6px;
+  height: var(--wb-h-sm);
+  padding: 0 7px;
+  transition: background-color var(--wb-dur-fast) var(--wb-ease-out),color var(--wb-dur-fast) var(--wb-ease-out);
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  user-select: none;
+}
+
+.wb-draft__worktree:hover:not(.is-disabled) {
+  background: var(--wb-bg-hover);
+  color: var(--wb-fg-0);
+}
+
+.wb-draft__worktree.is-disabled {
+  cursor: not-allowed;
+  opacity: var(--wb-disabled-opacity);
+}
+
+.wb-draft__worktree-label {
+  cursor: pointer;
+  line-height: 1;
+}
+
+.wb-draft__worktree.is-disabled .wb-draft__worktree-label {
+  cursor: not-allowed;
+}
+
+@media (max-width:640px) {
+  .wb-draft__greeting {
+    font-size: 24px;
+  }
+}
+
+html.lite .wb-draft__footer-btn,
+html.lite .wb-draft__worktree {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .wb-draft__footer-btn,
+  .wb-draft__worktree {
+    transition: none !important;
+  }
+}
+</style>

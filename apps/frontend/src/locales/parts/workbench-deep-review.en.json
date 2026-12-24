@@ -1,0 +1,62 @@
+{
+  "workbench": {
+    "deepReview": {
+      "title": "Local deep review",
+      "localDeepBadge": "Local /deep-review · 3 subagents",
+      "localDistinctionHint": "Runs 3 parallel read-only review subagents on the local engine adapter (distinct from official cloud Ultrareview; never alters system preset)",
+      "entryButton": "Start local deep review",
+      "stopButton": "Stop deep review",
+      "stoppingButton": "Stopping…",
+      "confirmDialog": {
+        "title": "Confirm local deep review",
+        "scopeLabel": "Local deep review (not official Ultrareview)",
+        "usageNotice": "Deep review will launch {count} parallel read-only review subagents locally across three directions and will consume higher model quota and token usage.",
+        "plannedAgentsLabel": "Planned read-only subagents: {count}",
+        "permissionNotice": "Each subagent is strictly read-only (never exceeding main session permissions) and does not modify the claude_code system preset.",
+        "confirmBtn": "Confirm & start ({count} subagents)",
+        "cancelBtn": "Cancel (0 agents started)"
+      },
+      "cancelledTitle": "Local deep review cancelled",
+      "cancelledDesc": "Usage confirmation was cancelled. Number of subagents started: 0.",
+      "noChangesTitle": "No working-tree changes to review",
+      "noChangesDesc": "No uncommitted diff was detected. Parallel deep review subagents were not started.",
+      "runningTitle": "Running parallel local deep review…",
+      "incompleteBanner": "Incomplete review: {completed} of {planned} subagents completed, {failed} failed. Results from completed subagents are preserved.",
+      "stoppedBanner": "Deep review stopped: all local subagent process trees reclaimed within {ms} ms; partial results preserved.",
+      "noAutoFixNotice": "Deep review never auto-applies fixes without your explicit selection of Fix this one or Apply fixes.",
+      "directions": {
+        "correctness": "Logic & Correctness",
+        "security": "Security & Boundaries",
+        "maintainability": "Performance & Maintainability"
+      },
+      "directionDesc": {
+        "correctness": "Control flow, null/error boundaries, type contracts, and regressions",
+        "security": "Path traversal, injection risks, auth boundaries, and secret exposure",
+        "maintainability": "Resource leaks, algorithmic complexity, duplication, and maintainability"
+      },
+      "subagentStatus": {
+        "pending": "Pending",
+        "running": "Running in parallel",
+        "completed": "Completed",
+        "failed": "Failed",
+        "stopped": "Stopped"
+      },
+      "progress": {
+        "header": "Parallel read-only subagents ({completed}/{planned} completed)",
+        "overlapVerified": "Parallel overlap verified (peak concurrency {maxConcurrent}, overlapping pairs {pairs})",
+        "readOnlyTag": "Read-only",
+        "rawFindingsCount": "{count} raw findings"
+      },
+      "dedup": {
+        "summaryBadge": "{raw} raw → {merged} deduplicated ({deduped} duplicates merged)",
+        "mergedFromCount": "Reported by {count} subagents",
+        "sourcesLabel": "Sources:",
+        "toggleRawShow": "View raw subagent findings ({count})",
+        "toggleRawHide": "Hide raw subagent findings ({count})",
+        "rawTableTitle": "Original raw subagent findings ({count} items before deduplication, all traceable)",
+        "rawCanonicalTag": "Canonical → #{ordinal}",
+        "rawDuplicateTag": "Merged duplicate → #{ordinal}"
+      }
+    }
+  }
+}

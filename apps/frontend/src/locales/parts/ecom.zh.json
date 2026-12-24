@@ -1,0 +1,84 @@
+{
+  "shell": {
+    "newMenu": {
+      "ecom": "商品套图"
+    },
+    "newSession": {
+      "ecom": "商品套图"
+    }
+  },
+  "workflow": {
+    "config": "配置",
+    "closeConfig": "收起配置",
+    "empty": "生成的图片会出现在这里",
+    "waitingAnchor": "等待主图",
+    "rerunAll": "全部重新生成",
+    "rerunAllTitle": "重新生成整套",
+    "rerunAllConfirm": "按这一批当时的提示词与素材，重新生成 {n} 张图片？",
+    "rerunAllAction": "重新生成",
+    "runCount": "{n} 张",
+    "runProgress": "{n} / {m}"
+  },
+  "ecom": {
+    "section": {
+      "product": "商品",
+      "assets": "素材",
+      "slots": "套图",
+      "settings": "生成设置"
+    },
+    "field": {
+      "name": "名称",
+      "namePlaceholder": "商品名称",
+      "category": "品类",
+      "platform": "平台",
+      "language": "文案语言",
+      "customLanguage": "自定义",
+      "customLanguagePlaceholder": "输入语言名称",
+      "info": "描述与要求",
+      "infoPlaceholder": "卖点、材质、要保留的细节、想要的风格",
+      "white": "白底主图",
+      "whiteRatioLocked": "主图固定为 1:1"
+    },
+    "assets": {
+      "add": "添加图片",
+      "empty": "没有图片也可以生成，商品以文字描述为准",
+      "name": "名称",
+      "role": "用途",
+      "remove": "移除",
+      "uploading": "上传中",
+      "uploadFailed": "图片上传失败",
+      "full": "最多保留 {n} 张",
+      "refLimit": "所选模型每张图最多带 {n} 张参考图，多出的素材不会发送",
+      "noRefs": "所选模型不支持参考图，素材不会发送"
+    },
+    "role": {
+      "product": "商品",
+      "detail": "细节",
+      "layout": "版式",
+      "none": "不使用"
+    },
+    "slots": {
+      "count": "×{n}",
+      "countLabel": "张数",
+      "refRole": "参考素材",
+      "prompt": "提示词",
+      "polish": "润色",
+      "stopPolish": "停止",
+      "restore": "恢复默认",
+      "expand": "查看提示词",
+      "over": "一次最多 {max} 张，多出的 {n} 张不会生成",
+      "polishFailed": "润色失败，请重试"
+    },
+    "settings": {
+      "model": "模型",
+      "noModel": "未设置"
+    },
+    "footer": {
+      "count": "{n} 张",
+      "countWithCost": "{n} 张 · 预计 ${amount}",
+      "generate": "生成套图",
+      "progress": "生成中 {n} / {m}",
+      "stop": "停止"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+export { const_inputComplete as autoCloseTags } from "@/vendor/codemirror-javascript.js";
+export { fn_VO as completionPath } from "@/vendor/codemirror-javascript.js";
+export { fn_aa as esLint } from "@/vendor/codemirror-javascript.js";
+export { fn_Oa as javascript } from "@/vendor/codemirror-javascript.js";
+export { const_p as javascriptLanguage } from "@/vendor/codemirror-javascript.js";
+export { const_EO as jsxLanguage } from "@/vendor/codemirror-javascript.js";
+export { autocomplete as localCompletionSource } from "@/vendor/codemirror-javascript.js";
+export { fn_HO as scopeCompletionSource } from "@/vendor/codemirror-javascript.js";
+export { const_W2 as snippets } from "@/vendor/codemirror-javascript.js";
+export { const_AO as tsxLanguage } from "@/vendor/codemirror-javascript.js";
+export { const_MO2 as typescriptLanguage } from "@/vendor/codemirror-javascript.js";
+export { const_WO2 as typescriptSnippets } from "@/vendor/codemirror-javascript.js";

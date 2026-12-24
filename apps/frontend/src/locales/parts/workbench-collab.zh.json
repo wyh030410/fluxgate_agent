@@ -1,0 +1,229 @@
+{
+  "workbenchCollab": {
+    "entry": {
+      "label": "协作模式",
+      "openConfig": "配置协作模式",
+      "off": "协作模式",
+      "shortActive": "协作 · {count} 个成员",
+      "shortSummary": "{parts}",
+      "leaderTag": "{name} 领导",
+      "collabTag": "{name} 协作",
+      "workerTag": "{name} 工作",
+      "unavailableBadge": "需修复模型",
+      "recommendBanner": "{label} 已支持，推荐作为协作者",
+      "recommendApply": "切换",
+      "recommendDismiss": "忽略"
+    },
+    "hostNotice": {
+      "kinds": {
+        "call_result": "协作任务结果",
+        "reminder": "系统提醒",
+        "decision_choice": "决议确认",
+        "review_decision": "审核裁决",
+        "config_updated": "协作配置已更新"
+      },
+      "resultLine": "{member}（{model}）「{title}」{status}",
+      "resultLineNoTitle": "{member}（{model}）{status}",
+      "fields": {
+        "status": "状态",
+        "member": "成员",
+        "files": "改动文件",
+        "tests": "测试",
+        "summary": "摘要",
+        "decision": "需要你决定",
+        "error": "错误"
+      },
+      "decisionNeeded": "是"
+    },
+    "roles": {
+      "leader": "领导者",
+      "collaborator": "协作者",
+      "worker": "工作者",
+      "collaborators": "协作者",
+      "workers": "工作者"
+    },
+    "permissions": {
+      "read_only": "只读",
+      "edit_worktree": "可改文件",
+      "edit_worktree_full": "可改文件（限独立工作树）",
+      "edit_and_command": "可改文件 + 运行命令",
+      "follow_leader": "跟随领导者",
+      "elevatedFrom": "已从「{from}」临时提升"
+    },
+    "config": {
+      "title": "协作模式配置",
+      "description": "安排领导者、协作者与工作者分工协作",
+      "enableToggle": "本会话启用协作模式",
+      "enableHint": "开启后领导者可与协作者独立讨论，并派发独立任务给工作者",
+      "treeAria": "协作分工结构树",
+      "addCollaborator": "添加协作者",
+      "addWorker": "添加工作者",
+      "limitReached": "已达上限（{max}）",
+      "branchCount": "{count} / {max}",
+      "unavailableAlert": "配置中有模型或渠道已不可用，请重新选择；协作派活已暂停直到修复。",
+      "unavailableTag": "已不可用",
+      "unavailableMemberHint": "此模型已不可用，请重新选择",
+      "unavailableChannelHint": "该渠道已下架，请重新选择",
+      "nodeModel": "模型",
+      "nodeEffort": "推理强度",
+      "nodePermission": "权限",
+      "effortByLeader": "推理强度：由领导者按任务决定",
+      "effortMaxFixed": "最高（固定）",
+      "moreSettings": "更多设置（名字与身份说明）",
+      "customName": "自定义名字",
+      "customNamePlaceholder": "可选，例如：架构审查员",
+      "identity": "身份说明",
+      "identityPlaceholder": "可选，补充该角色关注的重点或职责",
+      "removeMember": "移除此成员",
+      "advancedSettings": "高级设置",
+      "autoGrantCeiling": "模型自动审批权限上限",
+      "autoGrantCeilingHint": "不超过此上限的临时提权自动通过，超出需你确认",
+      "discussionRounds": "讨论轮数上限",
+      "discussionRoundsUnit": "{n} 轮",
+      "done": "完成",
+      "chooseModel": "选择模型",
+      "noChannels": "默认渠道",
+      "priceTag": "倍率 {price}",
+      "syncLeaderHint": "与输入框模型及推理强度同步",
+      "saveFailed": "保存协作配置失败"
+    },
+    "defaults": {
+      "title": "协作模式默认设置",
+      "desc": "新建会话默认跟随此配置；领导者始终跟随当前会话模型与强度，不在此设置",
+      "enableDefault": "新会话默认开启协作模式",
+      "reset": "恢复默认",
+      "resetDone": "已恢复默认协作配置",
+      "saved": "已保存",
+      "saveFailed": "保存协作默认设置失败"
+    },
+    "call": {
+      "kind": {
+        "consult": "独立讨论",
+        "dispatch": "派发任务",
+        "review": "代码审查"
+      },
+      "status": {
+        "queued": "排队中",
+        "queuedAt": "排队中 · 第 {pos} 位",
+        "waiting_confirm": "等待确认",
+        "running": "运行中",
+        "retrying": "重试中 ({count}/{max})",
+        "completed": "已完成",
+        "failed": "失败",
+        "cancelled": "已取消",
+        "timed_out": "已超时",
+        "awaitingApproval": "等待你批准"
+      },
+      "round": "第 {round} 轮",
+      "effort": "强度：{effort}",
+      "effortAdjusted": "已从 {from} 调整为 {to}",
+      "duration": "耗时 {duration}",
+      "tokens": "{tokens} 词元",
+      "cost": "花费 {cost}",
+      "retry": "重试",
+      "cancel": "取消",
+      "confirmAllow": "允许继续",
+      "confirmDeny": "拒绝",
+      "openChild": "查看子会话",
+      "goApprove": "去批准",
+      "detailsToggle": "查看详情",
+      "detailsCollapse": "收起详情",
+      "changedFiles": "改动文件（{count}）",
+      "testSummary": "测试结果",
+      "reviewMustFix": "必须修",
+      "reviewSuggestion": "建议",
+      "reviewAccept": "仍然接受",
+      "reviewContinue": "继续修复",
+      "reviewStop": "停止任务"
+    },
+    "decisions": {
+      "title": "决定清单",
+      "panelTitle": "决定清单汇总",
+      "panelEmptyTitle": "暂无决定清单",
+      "panelEmptyDesc": "在协作模式下进行讨论后，领导者整理的决定清单会汇总在这里。",
+      "missingTitle": "本次讨论未出清单",
+      "missingDesc": "本轮讨论结束前未收到结构化决定清单，你可以让领导者补充整理。",
+      "pendingCount": "{count} 项待你拍板",
+      "totalCount": "共 {count} 项",
+      "filterAll": "全部",
+      "filterPending": "仅看待拍板",
+      "copyMarkdown": "复制为 Markdown",
+      "copied": "已复制",
+      "openPanel": "在右侧汇总查看",
+      "columns": {
+        "topic": "事项",
+        "leaderView": "领导者观点",
+        "collaboratorView": "协作者观点",
+        "conclusion": "结论",
+        "reason": "理由 / 依据",
+        "status": "状态"
+      },
+      "status": {
+        "pending_user": "待你拍板",
+        "agreed": "一致",
+        "adopted_collaborator": "采纳协作者",
+        "verified": "已核实",
+        "rejected": "不采纳"
+      },
+      "adoptA": "采纳 A",
+      "adoptB": "采纳 B",
+      "chosenA": "已采纳 A（领导者）",
+      "chosenB": "已采纳 B（协作者）",
+      "chosenCustom": "已自定义拍板",
+      "chooseFailed": "提交选择失败"
+    },
+    "permissionGrant": {
+      "activeTitle": "已把「{member}」的权限从「{from}」提升为「{to}」",
+      "pendingTitle": "请求把「{member}」的权限从「{from}」提升为「{to}」",
+      "revokedTitle": "已撤销「{member}」的临时权限提升",
+      "deniedTitle": "已拒绝「{member}」的权限提升请求",
+      "revoke": "撤销",
+      "allow": "允许",
+      "deny": "拒绝"
+    },
+    "usage": {
+      "tabAccount": "账户用量",
+      "tabByRole": "按角色",
+      "title": "协作模式按角色用量",
+      "emptyTitle": "暂无按角色用量数据",
+      "emptyDesc": "开启协作模式并完成讨论或派发任务后，这里会展示领导者、协作者与工作者各自的词元与花费。",
+      "totalTokens": "总词元",
+      "totalCost": "总花费",
+      "calls": "{count} 次调用",
+      "inputOutput": "输入 {input} · 输出 {output}",
+      "cache": "缓存读 {read}",
+      "unknownCost": "—"
+    },
+    "tour": {
+      "replayMenu": "重新查看引导",
+      "stepCounter": "第 {current} / {total} 步",
+      "prev": "上一步",
+      "next": "下一步",
+      "finish": "完成",
+      "skip": "跳过",
+      "ariaLabel": "工作台新手引导",
+      "steps": {
+        "composer": {
+          "title": "切换模型、推理强度与权限",
+          "desc": "输入框下方可随时切换当前模型、推理强度和权限模式。"
+        },
+        "collab": {
+          "title": "开启协作模式",
+          "desc": "点击输入框上方的「协作模式」，让领导者、协作者与工作者各司其职。"
+        },
+        "decisions": {
+          "title": "查看决定清单并拍板",
+          "desc": "讨论结束后会生成结构化决定清单，标「待你拍板」的条目可直接点「采纳 A / B」。"
+        },
+        "billing": {
+          "title": "计费方式",
+          "desc": "工作台目前只按账户余额计费，不扣订阅额度；余额和充值在设置 → 账单。"
+        },
+        "help": {
+          "title": "随时获取帮助",
+          "desc": "遇到问题可打开左下角帮助菜单，或在这里随时重新查看本引导。"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,320 @@
+{
+  "workbench": {
+    "ext": {
+      "title": "Extensions",
+      "sections": {
+        "mcp": "MCP servers",
+        "skills": "Skills",
+        "plugins": "Plugins"
+      },
+      "mcp": {
+        "title": "MCP servers",
+        "desc": "The workbench connects only to servers you add and confirm here. Changes apply the next time the engine starts.",
+        "add": "Add",
+        "importFromDesktop": "Import from Claude Desktop",
+        "empty": "No MCP servers yet",
+        "groupUser": "All projects",
+        "groupProject": "This project",
+        "tools": "{n} tools",
+        "overridden": "This project has a server with the same name; that one is used",
+        "enable": "Enable",
+        "test": "Test connection",
+        "logs": "Logs",
+        "edit": "Edit",
+        "remove": "Remove",
+        "install": "Install",
+        "removeTitle": "Remove MCP server",
+        "removeMessage": "Remove \"{name}\"? Other servers are not affected.",
+        "processGone": "Process exited after the test",
+        "processAlive": "Process still running after the test",
+        "loadFailed": "Failed to load",
+        "retry": "Retry",
+        "close": "Close",
+        "state": {
+          "disabled": "Disabled",
+          "install_required": "Install needed",
+          "untested": "Not tested",
+          "connected": "Connected",
+          "failed": "Failed",
+          "testing": "Testing"
+        },
+        "error": {
+          "command_not_found": "Command not found",
+          "invalid_config": "Invalid configuration",
+          "timeout": "Connection timed out",
+          "auth_failed": "Authentication failed",
+          "crashed": "Server process exited",
+          "protocol_error": "Not a working MCP server",
+          "connect_failed": "Could not connect",
+          "install_required": "Install it first",
+          "secret_unavailable": "The saved credentials cannot be opened on this computer; enter them again",
+          "cancelled": "Cancelled",
+          "unknown": "Connection failed"
+        },
+        "errorHint": {
+          "command_not_found": "Check the command and PATH. On Windows, commands like npx can be written as cmd /c npx.",
+          "timeout": "The server did not answer in time; check its output in the logs.",
+          "auth_failed": "Check this server's key or token.",
+          "crashed": "Check the error output in the logs.",
+          "protocol_error": "Make sure the address or command starts an MCP server.",
+          "connect_failed": "Make sure the server is running and the address and network work."
+        },
+        "field": {
+          "required": "Required",
+          "invalid": "Invalid format",
+          "reserved": "Managed by the workbench; cannot be set",
+          "duplicate": "Duplicate",
+          "model_endpoint": "This is a model endpoint, not an MCP server address",
+          "model_api_path": "This is a model API path, not an MCP server address",
+          "cloud_connector": "Official cloud connectors are not supported",
+          "https_required": "Use https for addresses outside this computer",
+          "credentials_in_url": "Do not put credentials in the address; use a header",
+          "unsupported_protocol": "Only http and https",
+          "not_supported": "Not used by this connection type",
+          "too_long": "Too long",
+          "too_many": "Too many",
+          "too_large": "Configuration too large",
+          "no_stored_value": "Nothing saved yet; enter a value",
+          "not_allowed": "Not on the allowed list",
+          "reserved_name": "Names starting with fluxgate_ or fluxgate- belong to the workbench's own servers; pick another name",
+          "cmd_unsafe": "This argument has characters cmd.exe would run as commands (quote, percent, exclamation mark, ^, &, vertical bar, angle brackets or a line break); start the server with node or an .exe directly"
+        },
+        "editor": {
+          "titleAdd": "Add MCP server",
+          "titleEdit": "Edit MCP server",
+          "name": "Name",
+          "transport": "Connection",
+          "stdio": "Local command",
+          "http": "HTTP",
+          "sse": "SSE",
+          "scope": "Scope",
+          "scopeUser": "All projects",
+          "scopeProject": "This project",
+          "command": "Command",
+          "args": "Arguments (one per line)",
+          "env": "Environment variables",
+          "envNote": "Passed only to this server's process. Encrypted values show their last 4 characters only.",
+          "addVar": "Add variable",
+          "pasteVars": "Paste KEY=value",
+          "pasteApply": "Add",
+          "key": "Name",
+          "value": "Value",
+          "secret": "Encrypt",
+          "keepSecret": "Leave empty to keep the saved value",
+          "url": "Server address",
+          "urlNote": "The MCP server's address, not a model endpoint.",
+          "headers": "Headers",
+          "addHeader": "Add header",
+          "timeout": "Tool timeout (seconds)",
+          "npxNote": "This command downloads an npm package every time it starts. After saving, install it in the workbench first (domestic mirror by default); the engine then starts it without downloading.",
+          "save": "Save",
+          "cancel": "Cancel",
+          "restartNote": "Applies the next time the engine starts.",
+          "removeRow": "Remove"
+        },
+        "import": {
+          "title": "Import from Claude Desktop",
+          "note": "Only the servers you tick are imported; the workbench manages them afterwards. The standalone Claude Code CLI does not read this file, and official cloud connectors are not imported.",
+          "readDefault": "Read default location",
+          "pickFile": "Choose file",
+          "path": "File: {path}",
+          "importAs": "Import as",
+          "run": "Import selected",
+          "result": "Imported {n}",
+          "skipped": "Not imported: {names}",
+          "fileError": {
+            "not_found": "No Claude Desktop configuration at the default location",
+            "invalid_json": "The file is not valid JSON",
+            "no_servers": "The file has no MCP servers",
+            "too_large": "The file is too large",
+            "unreadable": "The file cannot be read"
+          },
+          "skip": {
+            "cloud_connector": "Official cloud connector, not imported",
+            "model_endpoint": "Model endpoint, not imported",
+            "model_api_path": "Model API, not imported",
+            "invalid_entry": "Malformed entry",
+            "unsupported_transport": "Unsupported connection type",
+            "invalid_url": "Invalid address",
+            "not_in_file": "Not in the file",
+            "reserved_name": "Name starts with fluxgate_ or fluxgate-, reserved for the workbench's own servers; not imported"
+          }
+        },
+        "warning": {
+          "reserved_env_dropped": "Removed variable {param} (managed by the workbench)",
+          "invalid_env_dropped": "Removed invalid variable {param}",
+          "install_required": "The npm package must be installed first",
+          "downloads_on_start": "Downloads with {param} at start; not managed by the workbench",
+          "name_taken": "Name already used; renamed",
+          "name_changed": "Name had unsupported characters; renamed",
+          "missing_variable": "Variable {param} not found"
+        },
+        "logsDialog": {
+          "title": "Logs: {name}",
+          "empty": "No logs yet",
+          "copy": "Copy",
+          "refresh": "Refresh",
+          "lastTest": "Last test",
+          "install": "Install output"
+        },
+        "installDialog": {
+          "title": "Install npm package",
+          "package": "Package",
+          "registry": "Registry",
+          "registryNote": "Uses the domestic mirror npmmirror by default; same contents and checksums as the official npm registry.",
+          "scriptsOff": "Install scripts do not run by default.",
+          "allowScripts": "Allow install scripts (only if you trust this package)",
+          "start": "Install",
+          "retry": "Retry",
+          "running": "Installing",
+          "succeeded": "Installed {version}",
+          "scriptsSkipped": "This package declares install scripts ({scripts}); they were not run.",
+          "registries": {
+            "npmmirror": "Domestic mirror (npmmirror)",
+            "npmjs": "Official npm registry"
+          },
+          "error": {
+            "network": "Network unreachable. Try another registry or retry later.",
+            "not_found": "The registry does not have this package",
+            "version_not_found": "No such version",
+            "npm_missing": "npm not found",
+            "node_missing": "Node.js not found; install it first",
+            "no_bin": "This package has no command to run",
+            "timeout": "Install timed out",
+            "failed": "Install failed",
+            "not_installable": "Cannot be installed",
+            "invalid_package": "Invalid package name"
+          }
+        },
+        "project": {
+          "title": ".mcp.json in this project",
+          "note": "Servers from the project file never connect by themselves; allow each one to use it in this project's sessions.",
+          "approve": "Allow",
+          "reject": "Don't allow",
+          "state": {
+            "pending": "Waiting for you",
+            "approved": "Allowed",
+            "rejected": "Not allowed",
+            "changed": "File changed; confirm again"
+          },
+          "variables": {
+            "title": "Environment variables this entry uses: only the ones you tick are filled in; the rest stay empty and are never read from the workbench's environment.",
+            "remote": "Send the value of {name} to {host} ({fields})",
+            "local": "Give the value of {name} to the local command {command} ({fields})",
+            "unavailable": "{name}: not set on this computer, not filled in ({fields})",
+            "reserved": "{name}: managed by the workbench, never filled in ({fields})",
+            "filled": "Filled in: {names}",
+            "noneFilled": "No environment variables filled in"
+          }
+        },
+        "session": {
+          "restart": "Restart engine",
+          "restartRequired": "MCP settings changed. Restart the engine to apply them.",
+          "skipped": "Not attached: {name}",
+          "skipReason": {
+            "install_required": "install needed",
+            "stale_install": "install out of date",
+            "secret_unavailable": "credentials cannot be opened",
+            "reserved_name": "Name reserved for the workbench's own servers",
+            "invalid_config": "Invalid configuration (cmd.exe would run an argument as a command)"
+          },
+          "status": {
+            "connected": "Connected",
+            "failed": "Failed",
+            "pending": "Connecting",
+            "needs-auth": "Needs authentication",
+            "disabled": "Disabled"
+          },
+          "processGone": "Process has exited"
+        },
+        "requestFailed": "Could not complete ({code})"
+      },
+      "skills": {
+        "title": "Skills",
+        "desc": "Import skills, agents, memory, and permissions from your Claude config directory. Import is read-only on the source directory.",
+        "empty": "No skills imported yet",
+        "recordTitle": "From {dir}",
+        "recordSummary": "{skills} skills · {agents} agents · {hooks} hooks",
+        "scope": {
+          "user": "All projects",
+          "project": "This project"
+        },
+        "hooks": "Enabled hooks",
+        "removeTitle": "Remove skill import",
+        "removeMessage": "Remove import from \"{dir}\"?",
+        "hook": {
+          "risk": {
+            "low": "Low risk",
+            "medium": "Medium risk",
+            "high": "High risk"
+          }
+        },
+        "import": {
+          "title": "Import skills",
+          "note": "Only reads the directory you name; never modifies it. Credentials and env vars are not imported.",
+          "sourceDirLabel": "Source directory",
+          "sourceDirPlaceholder": "e.g. C:\\Users\\you\\.claude",
+          "scan": "Scan",
+          "scanFailed": "Scan failed — check that the path is correct",
+          "back": "Back",
+          "run": "Import selected",
+          "failed": "Import failed",
+          "empty": "Nothing importable found in this directory",
+          "skillsLabel": "Skills",
+          "agentsLabel": "Agents",
+          "memoryLabel": "Memory (CLAUDE.md)",
+          "permissionsLabel": "Permissions (allowedTools / blockedTools)",
+          "allowedBlocked": "{a} allowed · {b} blocked",
+          "hooksLabel": "Hooks (require separate confirmation)",
+          "hooksNote": "Hooks run commands on session events. Off by default — only tick ones you trust."
+        }
+      },
+      "plugins": {
+        "title": "Plugins",
+        "desc": "Install and manage skill, agent, MCP server, or hook plugins. Hooks are off by default and must be enabled explicitly.",
+        "empty": "No plugins installed yet",
+        "scopeUser": "All projects",
+        "scopeProject": "This project",
+        "scopeMachine": "This machine (not in repo)",
+        "scope": {
+          "user": "All projects",
+          "project": "This project",
+          "machine": "This machine"
+        },
+        "hooksLabel": "Hooks",
+        "hookEnable": "Enable hook",
+        "hookDisable": "Disable hook",
+        "noComponents": "No components",
+        "componentCount": {
+          "skill": "{n} skill | {n} skills",
+          "agent": "{n} agent | {n} agents",
+          "mcp": "{n} MCP",
+          "hook": "{n} hook | {n} hooks"
+        },
+        "removeTitle": "Uninstall plugin",
+        "removeMessage": "Uninstall \"{name}\"?",
+        "install": {
+          "action": "Install plugin",
+          "title": "Install plugin",
+          "sourceLabel": "Source (local directory)",
+          "sourcePlaceholder": "e.g. F:\\Plugins\\my-plugin",
+          "preview": "Preview",
+          "previewFailed": "Preview failed — check that the path is correct",
+          "confirm": "Install",
+          "failed": "Install failed",
+          "components": "Components",
+          "permissions": "Declared permissions",
+          "unsupported": "Not supported by this workbench version",
+          "warning": {
+            "lsp_not_supported": "Contains LSP components — not supported in this version; they will be skipped",
+            "hooks_require_enablement": "Contains hook components — off by default; enable them manually after install",
+            "mcp_requires_approval": "Contains MCP servers — they are not started with the plugin; review and add them in MCP servers",
+            "commands_not_supported": "Contains slash commands — not supported in this version; they will be skipped",
+            "unsupported_components": "Some components are not recognised or not allowed — they are listed and will not be loaded",
+            "duplicate_hook_ids": "The same hook is declared more than once — this plugin cannot be installed"
+          }
+        }
+      }
+    }
+  }
+}

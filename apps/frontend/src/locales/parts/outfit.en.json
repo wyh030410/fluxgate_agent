@@ -1,0 +1,203 @@
+{
+  "shell": {
+    "newMenu": {
+      "outfit": "Try-on"
+    },
+    "newSession": {
+      "outfit": "Try-on"
+    }
+  },
+  "settings": {
+    "storage": {
+      "assetCache": {
+        "title": "Asset cache",
+        "usage": "{size} / {limit} · {n} files",
+        "clear": "Clear"
+      }
+    }
+  },
+  "assets": {
+    "pickerTitle": "Choose an asset",
+    "kind": {
+      "people": "People",
+      "clothing": "Clothing",
+      "pose": "Pose"
+    },
+    "sources": "Asset sources",
+    "library": "Library",
+    "mine": "My assets",
+    "search": "Search",
+    "sourceFilter": "Source",
+    "allSources": "All sources",
+    "allCategories": "All",
+    "upload": "Upload",
+    "uploading": "Uploading",
+    "uploadFailed": "Upload failed",
+    "untitled": "Untitled",
+    "rename": "Rename",
+    "loadMore": "Load more",
+    "noMatch": "No matching assets",
+    "libraryUnavailable": "The library is not available",
+    "libraryEmpty": "This library is empty",
+    "refresh": "Refresh",
+    "choose": "Choose",
+    "chooseN": "Choose ({n})",
+    "deleteTitle": "Delete asset",
+    "deleteConfirm": "Delete \"{title}\"? Drafts that use it will need a new pick.",
+    "saveAsMine": "Save to my assets",
+    "saveKind": "Asset kind",
+    "titlePlaceholder": "Name",
+    "save": "Save",
+    "saved": "Saved to my assets · {kind}",
+    "block": {
+      "withdrawn": "Withdrawn",
+      "unavailable": "Not available",
+      "deleted": "Deleted"
+    },
+    "sync": {
+      "syncing": "Syncing",
+      "none": "The library is not available",
+      "never": "Not synced yet",
+      "at": "Last synced {time}",
+      "offline": "Offline, cannot sync",
+      "offlineAt": "Offline, showing content synced {time}"
+    },
+    "portraitAck": {
+      "title": "Upload a photo of a person",
+      "text": "I have the right to use this photo and will follow the portrait and content rules. The photo stays on this computer and is only sent as a reference image when you confirm a generation.",
+      "confirm": "Confirm and upload"
+    },
+    "packs": {
+      "manage": "Asset packs",
+      "import": "Import an asset pack",
+      "kind": "Kind",
+      "folder": "Folder",
+      "noFolder": "None chosen",
+      "chooseFolder": "Choose folder",
+      "folderPath": "Folder path",
+      "start": "Import",
+      "importing": "Importing",
+      "progress": "{n} / {total}",
+      "summary": "{created} added, {duplicates} duplicates, {rejected} rejected",
+      "failed": "Import failed: {reason}",
+      "list": "Imported packs",
+      "empty": "No packs imported yet",
+      "count": "{n} items",
+      "delete": "Delete pack",
+      "deleteConfirm": "Delete the pack \"{name}\" and its {n} assets?",
+      "name": "Name",
+      "defaultName": "导入包"
+    },
+    "maxReached": "Up to {n}",
+    "facet": {
+      "clear": "Clear filters",
+      "shot": {
+        "label": "Framing",
+        "full": "Full body",
+        "upper": "Upper body",
+        "other": "Other"
+      },
+      "style": {
+        "label": "Style",
+        "standard": "Standard",
+        "sexy": "Sexy",
+        "cute": "Cute",
+        "cleavage": "Cleavage",
+        "other": "Other"
+      },
+      "action": {
+        "label": "Action",
+        "stand": "Standing",
+        "sit": "Sitting",
+        "kneel": "Kneeling",
+        "lie": "Lying",
+        "squat": "Squatting",
+        "other": "Other"
+      },
+      "angle": {
+        "label": "Angle",
+        "front": "Front",
+        "diagonal": "Three-quarter",
+        "side": "Side",
+        "high": "High angle",
+        "low": "Low angle",
+        "other": "Other"
+      },
+      "type": {
+        "label": "Type",
+        "face": "Face",
+        "styling": "Styling",
+        "other": "Other"
+      },
+      "length": {
+        "label": "Length",
+        "short": "Short",
+        "medium": "Medium",
+        "mediumLong": "Medium-long",
+        "long": "Long",
+        "other": "Other"
+      },
+      "hairstyle": {
+        "label": "Hair",
+        "curly": "Curly",
+        "straight": "Straight",
+        "bob": "Bob",
+        "bangs": "Bangs",
+        "other": "Other"
+      }
+    }
+  },
+  "outfit": {
+    "pickPortrait": "Choose a person",
+    "pickCostume": "Add clothing",
+    "pickPose": "Choose a pose (optional)",
+    "clear": "Remove",
+    "useDepth": "Use depth view",
+    "scene": "Scene",
+    "sceneCustom": "Custom",
+    "scenePlaceholder": "Describe the scene",
+    "extra": "Extra requirements",
+    "extraPlaceholder": "Lighting, camera, details to stress",
+    "noRefs": "The selected model takes no reference images; choose another model for try-on",
+    "sheetNote": "The selected model carries {n} reference image(s) at a time; the assets are sent as one numbered sheet and details may be lost",
+    "costumeHint": "Up to {n} pieces, worn together",
+    "imageCount": "{n} images",
+    "overCap": "Up to {max} images at once; {n} selected",
+    "generate": "Generate",
+    "resultLabel": "Try-on",
+    "modelLabel": "Model",
+    "stagePoseTitle": "3D layout pose",
+    "blockedHint": "Some assets cannot be used; replace them first",
+    "model": {
+      "open": "Generate a model",
+      "placeholder": "Describe the model: gender, age, build, hair, look",
+      "generate": "Generate",
+      "generating": "Generating"
+    },
+    "need": {
+      "portrait": "Product try-on needs a person first",
+      "costume": "Product try-on needs at least one clothing image"
+    },
+    "block": {
+      "withdrawn": "This asset was withdrawn",
+      "unavailable": "This asset is not available (offline and not cached)",
+      "deleted": "This asset was deleted"
+    },
+    "confirm": {
+      "title": "Confirm generation",
+      "refN": "Image {n}",
+      "rolePortrait": "Person",
+      "roleCostume": "Clothing {n}",
+      "rolePose": "Pose",
+      "sheetNote": "The selected model cannot carry all references, so the {n} assets are sent as the single numbered sheet below; details may be lost.",
+      "sheetAlt": "Numbered reference sheet",
+      "prompt": "Prompt",
+      "back": "Back",
+      "submit": "Confirm",
+      "combos": "{n} images",
+      "comboN": "Image {n}",
+      "comboDetail": "References and prompt of image {n}",
+      "noPose": "No pose"
+    }
+  }
+}

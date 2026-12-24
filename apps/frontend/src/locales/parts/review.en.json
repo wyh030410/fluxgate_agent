@@ -1,0 +1,79 @@
+{
+  "review": {
+    "run": "Review",
+    "rerun": "Review again",
+    "tab": "Review",
+    "running": "Reviewing…",
+    "rerunning": "Reviewing again…",
+    "about": "An independent reviewer reads only this episode's script, like a first-time viewer, and looks for problems: internal logic, bystander reactions, a weak opening, whether it can be told in one sentence, and writing that video models struggle to film. It only suggests and never edits the script; it is entirely optional and never blocks the next step.",
+    "verdict": {
+      "pass": "Pass",
+      "revise": "Needs work"
+    },
+    "oneLine": "In one line",
+    "hook": "Opening",
+    "hookStrong": "Grabs attention",
+    "hookWeak": "Weak",
+    "noIssues": "No problems found",
+    "severity": {
+      "major": "Major",
+      "minor": "Minor"
+    },
+    "kind": {
+      "logic": "Logic",
+      "reaction": "Reactions",
+      "hook": "Opening",
+      "clarity": "Clarity",
+      "hard_to_shoot": "Hard to shoot"
+    },
+    "uncertain": "Unsure",
+    "fix": "Fix",
+    "selectAll": "Select all",
+    "selected": "{n} selected",
+    "apply": "Rewrite with selected",
+    "applyTip": "Use the selected fixes as the change request and rewrite this episode",
+    "stale": "The script changed — review it again",
+    "lockedTip": "Locked episodes can show their review but cannot be rewritten",
+    "noScriptTip": "Rewrite or upload the script first",
+    "queuedTip": "The batch review is processing this episode",
+    "applied": "Rewritten with the selected fixes",
+    "done": "Review done: {n} problem(s)",
+    "donePass": "Review passed",
+    "node": {
+      "pass": "Review passed",
+      "issues": "Review: {n} problem(s)",
+      "stale": "Review outdated: the script changed"
+    },
+    "batch": {
+      "run": "Review all",
+      "title": "Script review",
+      "start": "Start",
+      "nothing": "No episode needs a review",
+      "process": "{n} episode(s) will be reviewed, one text call each, sending only that episode's script",
+      "skipped": "{n} skipped: {reasons}",
+      "concurrency": "Concurrency {n}; you can cancel any time",
+      "reason": {
+        "no_script": "no script yet",
+        "reviewed": "already reviewed, script unchanged",
+        "not_found": "deleted"
+      }
+    },
+    "shootability": {
+      "label": "Shootability",
+      "tip": "When on, the script rewrite and the storyboard avoid writing that video models struggle with (readable screens or letters, mirror reflections, characters crossing paths, lighting changes within a shot, too many extras, …). Only the presentation changes, never the plot. Turn it off any time and everything works exactly as before."
+    }
+  },
+  "errors": {
+    "reason": {
+      "no_review": "This episode has not been reviewed yet",
+      "review_stale": "The script changed after the review; review it again first",
+      "invalid_issues": "Select at least one problem",
+      "review_not_saved": "The model did not return a valid review; retry or switch the text model"
+    }
+  },
+  "settings": {
+    "agents": {
+      "storyReviewer": "Script review"
+    }
+  }
+}

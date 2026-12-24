@@ -1,0 +1,616 @@
+{
+  "workbenchChat": {
+    "transcript": {
+      "label": "对话转录",
+      "archived": "已归档，只读",
+      "loading": "正在加载会话…",
+      "rateLimitQueued": "请求较多，排队中…",
+      "running": "正在运行…",
+      "loaded": "会话已加载",
+      "replyReady": "回复已就绪，可以阅读",
+      "ended": "本次运行已结束",
+      "jumpToLatest": "回到最新",
+      "newContent": "新内容",
+      "permissionPending": "等待审批"
+    },
+    "message": {
+      "sending": "发送中",
+      "interjection": "插话",
+      "expand": "展开消息",
+      "collapse": "收起消息",
+      "copyCode": "复制",
+      "copyFailed": "复制失败，请重试",
+      "copyMessage": "复制消息",
+      "copied": "已复制",
+      "wrapCode": "自动换行",
+      "foldCode": "折叠代码",
+      "unfoldCode": "展开代码",
+      "attachments": "附件",
+      "mentions": "引用的文件",
+      "notDelivered": "未送达",
+      "openImage": "查看图片 {name}",
+      "closePreview": "关闭预览",
+      "imagePreview": "图片预览"
+    },
+    "time": {
+      "justNow": "刚刚",
+      "minutesAgo": "{n} 分钟前",
+      "hoursAgo": "{n} 小时前"
+    },
+    "thinking": {
+      "label": "思考",
+      "streaming": "正在思考…",
+      "seconds": "思考了 {n} 秒"
+    },
+    "mode": {
+      "label": "转录视图",
+      "normal": "普通",
+      "thinking": "思考",
+      "verbose": "详细"
+    },
+    "stopReason": {
+      "end_turn": "已完成",
+      "interrupted": "已中止",
+      "error": "发生错误",
+      "max_turns": "达到回合上限",
+      "max_budget": "达到预算上限",
+      "max_tokens": "达到输出上限",
+      "refusal": "请求被拒绝",
+      "other": "回合已结束"
+    },
+    "turn": {
+      "continue": "继续",
+      "rerun": "重新运行"
+    },
+    "tool": {
+      "status": {
+        "pending_input": "等待参数",
+        "running": "运行中",
+        "waiting_approval": "等待审批",
+        "ok": "已完成",
+        "error": "失败",
+        "denied": "已拒绝",
+        "expired": "已过期",
+        "interrupted": "已停止"
+      },
+      "verb": {
+        "read": {
+          "done": "读取",
+          "active": "正在读取"
+        },
+        "list": {
+          "done": "列出",
+          "active": "正在列出"
+        },
+        "edit": {
+          "done": "编辑",
+          "active": "正在编辑"
+        },
+        "write": {
+          "done": "写入",
+          "active": "正在写入"
+        },
+        "command": {
+          "done": "运行",
+          "active": "正在运行"
+        },
+        "search": {
+          "done": "搜索",
+          "active": "正在搜索"
+        },
+        "fetch": {
+          "done": "访问",
+          "active": "正在访问"
+        },
+        "websearch": {
+          "done": "联网搜索",
+          "active": "正在联网搜索"
+        },
+        "task": {
+          "done": "子代理",
+          "active": "子代理运行中"
+        },
+        "todo": {
+          "done": "更新了任务清单",
+          "active": "正在更新任务清单"
+        },
+        "question": {
+          "done": "提问",
+          "active": "正在提问"
+        },
+        "plan": {
+          "done": "提交计划",
+          "active": "正在提交计划"
+        }
+      },
+      "parameters": "参数",
+      "command": "命令",
+      "changes": "改动",
+      "content": "内容",
+      "replaceAll": "全部替换",
+      "output": "输出",
+      "result": "结果",
+      "error": "错误",
+      "approvalNote": "审批说明",
+      "showAll": "显示全部",
+      "truncated": "输出已截断",
+      "empty": "还没有参数或结果。",
+      "preparing": "正在准备参数…",
+      "copyParameters": "复制参数",
+      "copyOutput": "复制输出",
+      "copied": "已复制",
+      "startedAt": "开始 {time}",
+      "finishedAt": "完成 {time}",
+      "elapsed": "用时 {duration}",
+      "steps": "{n} 个步骤",
+      "name": {
+        "AskUserQuestion": "提问",
+        "ExitPlanMode": "计划"
+      },
+      "collab": {
+        "consult": "讨论",
+        "consultWith": "讨论：{detail}",
+        "dispatch": "派活",
+        "dispatchWith": "派活：{detail}",
+        "decisions": "决定清单",
+        "decisionsWith": "决定清单：{detail}",
+        "permission": "权限调整",
+        "permissionWith": "权限调整：{detail}"
+      }
+    },
+    "group": {
+      "command": "已运行 {n} 个命令",
+      "read": "读取了 {n} 个文件",
+      "edit": "编辑了 {n} 个文件",
+      "search": "搜索了 {n} 次",
+      "web": "联网查询 {n} 次",
+      "tools": "使用了 {n} 个工具",
+      "separator": "，",
+      "background": "（含 {n} 个后台命令）",
+      "failed": "（{n} 个失败）",
+      "waitingCount": "{n} 个等待审批",
+      "deniedCount": "{n} 个已拒绝",
+      "expiredCount": "{n} 个已过期",
+      "waiting": {
+        "command": "{n} 个命令等待审批",
+        "read": "{n} 个文件读取等待审批",
+        "edit": "{n} 个文件编辑等待审批",
+        "search": "{n} 次搜索等待审批",
+        "web": "{n} 次联网查询等待审批",
+        "tools": "{n} 个工具等待审批"
+      },
+      "denied": {
+        "command": "{n} 个命令已拒绝",
+        "read": "{n} 个文件读取已拒绝",
+        "edit": "{n} 个文件编辑已拒绝",
+        "search": "{n} 次搜索已拒绝",
+        "web": "{n} 次联网查询已拒绝",
+        "tools": "{n} 个工具已拒绝"
+      },
+      "expired": {
+        "command": "{n} 个命令已过期",
+        "read": "{n} 个文件读取已过期",
+        "edit": "{n} 个文件编辑已过期",
+        "search": "{n} 次搜索已过期",
+        "web": "{n} 次联网查询已过期",
+        "tools": "{n} 个工具已过期"
+      }
+    },
+    "duration": {
+      "seconds": "{n} 秒",
+      "minutes": "{m} 分 {s} 秒"
+    },
+    "tasks": {
+      "title": "任务清单",
+      "empty": "暂无任务",
+      "progress": "已完成 {done}/{total}",
+      "collapse": "收起任务清单",
+      "expand": "展开任务清单",
+      "elapsedSeconds": "{s}秒",
+      "elapsedMinutes": "{m}分{s}秒",
+      "tokens": "{n} 个 token",
+      "status": {
+        "pending": "待办",
+        "in_progress": "进行中",
+        "completed": "已完成"
+      }
+    },
+    "preview": {
+      "title": "开发服务器",
+      "openInBrowser": "在浏览器中打开",
+      "stop": "停止",
+      "stopping": "停止中…",
+      "logs": "日志",
+      "hideLogs": "收起日志",
+      "noLogs": "暂无日志输出",
+      "portMoved": "端口 {from} 被占用，已改用 {to}",
+      "attached": "外部运行中（停止预览不会结束它）",
+      "browserUnavailable": "浏览器面板不可用",
+      "actionFailed": "操作失败，请重试",
+      "status": {
+        "starting": "启动中",
+        "running": "运行中",
+        "stopped": "已停止",
+        "failed": "出错"
+      }
+    },
+    "noFolder": {
+      "environment": "无文件夹",
+      "diffTitle": "暂不可用",
+      "diffDisabled": "无文件夹会话未关联仓库，Git、工作区和改动对比功能已停用。"
+    },
+    "timeline": {
+      "title": "活动时间线",
+      "empty": "暂无活动",
+      "filterLabel": "按类型筛选",
+      "filter": {
+        "all": "全部",
+        "read": "读取",
+        "write": "写入",
+        "command": "命令",
+        "approval": "审批"
+      },
+      "kind": {
+        "read": "读取",
+        "write": "写入",
+        "command": "命令",
+        "search": "搜索",
+        "web": "网络",
+        "subagent": "子代理",
+        "other": "其他",
+        "approval": "审批"
+      },
+      "status": {
+        "running": "进行中",
+        "done": "已完成",
+        "failed": "失败",
+        "pending": "等待审批",
+        "allowed": "已允许",
+        "denied": "已拒绝",
+        "cancelled": "已取消"
+      },
+      "requestId": "请求 ID：{id}",
+      "locate": "在对话中定位"
+    },
+    "recovery": {
+      "none": "",
+      "retry": "重试",
+      "resume": "继续会话",
+      "switch_model": "更换模型",
+      "compact": "压缩上下文",
+      "login": "登录",
+      "relogin": "重新登录",
+      "open_billing": "打开设置",
+      "recharge": "去充值",
+      "contact_support": "联系支持",
+      "reinstall": "修复安装",
+      "choose_folder": "选择文件夹",
+      "diagnose": "网络诊断",
+      "review_changes": "查看改动",
+      "install_lfs": "安装 Git LFS",
+      "choose_worktree_mode": "选择处理方式"
+    },
+    "error": {
+      "copyDiagnostics": "复制诊断",
+      "copied": "已复制",
+      "separator": "：",
+      "period": "。",
+      "codeLabel": "错误码"
+    },
+    "errors": {
+      "AUTH_REQUIRED": {
+        "title": "需要登录",
+        "reason": "当前没有登录账号",
+        "next": "登录后再试"
+      },
+      "AUTH_INVALID": {
+        "title": "认证失败",
+        "reason": "登录状态已失效或被撤销",
+        "next": "重新登录"
+      },
+      "SUBSCRIPTION_EXHAUSTED": {
+        "title": "订阅额度已用完",
+        "reason": "当前套餐在本计费周期内的额度已用完",
+        "next": "查看余额扣费设置，或等额度重置后再试"
+      },
+      "INSUFFICIENT_BALANCE": {
+        "title": "余额不足",
+        "reason": "账户余额不够本次请求",
+        "next": "充值后重试"
+      },
+      "GATEWAY_FORBIDDEN": {
+        "title": "无权使用",
+        "reason": "当前账号不能使用这项服务",
+        "next": "联系支持"
+      },
+      "MODEL_NOT_AVAILABLE": {
+        "title": "模型不可用",
+        "reason": "当前线路暂时不提供这个模型",
+        "next": "换一个模型"
+      },
+      "RATE_LIMITED": {
+        "title": "请求过于频繁",
+        "reason": "已达到速率限制",
+        "next": "稍等片刻后重试"
+      },
+      "UPSTREAM_OVERLOADED": {
+        "title": "服务繁忙",
+        "reason": "上游服务暂时过载",
+        "next": "稍后重试"
+      },
+      "UPSTREAM_ERROR": {
+        "title": "上游出错",
+        "reason": "上游服务返回了错误",
+        "next": "稍后重试"
+      },
+      "CONTEXT_TOO_LONG": {
+        "title": "上下文已满",
+        "reason": "对话内容超过了模型的上下文上限",
+        "next": "压缩上下文后继续"
+      },
+      "NETWORK_ERROR": {
+        "title": "网络连接失败",
+        "reason": "无法连接到服务",
+        "next": "检查网络或代理设置"
+      },
+      "ENGINE_BINARY_MISSING": {
+        "title": "找不到引擎",
+        "reason": "内置引擎文件缺失或已损坏",
+        "next": "修复安装"
+      },
+      "ENGINE_START_FAILED": {
+        "title": "引擎启动失败",
+        "reason": "引擎没有正常启动",
+        "next": "重试"
+      },
+      "ENGINE_CRASHED": {
+        "title": "引擎意外退出",
+        "reason": "引擎进程意外结束，已产生的内容会保留",
+        "next": "继续会话"
+      },
+      "ENGINE_PROTOCOL_ERROR": {
+        "title": "引擎通信异常",
+        "reason": "收到了无法识别的引擎消息",
+        "next": "继续会话"
+      },
+      "ENGINE_VERSION_BLOCKED": {
+        "title": "引擎版本不可用",
+        "reason": "当前引擎版本已停用",
+        "next": "更新应用或联系支持"
+      },
+      "TURN_FAILED": {
+        "title": "本轮失败",
+        "reason": "本轮任务没有完成",
+        "next": "重试"
+      },
+      "PROJECT_NOT_FOUND": {
+        "title": "找不到项目",
+        "reason": "项目已被删除或不属于当前账号",
+        "next": "返回会话列表"
+      },
+      "SESSION_NOT_FOUND": {
+        "title": "找不到会话",
+        "reason": "会话已被删除或不属于当前账号",
+        "next": "返回会话列表"
+      },
+      "SESSION_ARCHIVED": {
+        "title": "会话已归档",
+        "reason": "归档的会话只读",
+        "next": "先恢复会话"
+      },
+      "SESSION_BUSY": {
+        "title": "会话正忙",
+        "reason": "会话还在处理上一条请求",
+        "next": "稍后重试"
+      },
+      "SESSION_LOAD_FAILED": {
+        "title": "加载会话失败",
+        "reason": "项目目录已被移动或无法读取",
+        "next": "重选文件夹"
+      },
+      "PERMISSION_REQUEST_NOT_FOUND": {
+        "title": "审批已失效",
+        "reason": "这条审批请求已不存在",
+        "next": "无需操作"
+      },
+      "PERMISSION_ALREADY_RESOLVED": {
+        "title": "审批已处理",
+        "reason": "这条请求已在别处处理",
+        "next": "无需操作"
+      },
+      "CAPABILITY_UNAVAILABLE": {
+        "title": "暂不支持",
+        "reason": "当前引擎不支持这个操作",
+        "next": "换一种方式或更新应用"
+      },
+      "INVALID_COMMAND": {
+        "title": "无法执行",
+        "reason": "请求内容无效",
+        "next": "检查输入后重试"
+      },
+      "FORBIDDEN": {
+        "title": "操作不被允许",
+        "reason": "当前设置或策略禁止这个操作",
+        "next": "检查设置"
+      },
+      "PROJECT_DIR_INVALID": {
+        "title": "目录不可读",
+        "reason": "项目文件夹不存在或无法访问",
+        "next": "重选文件夹"
+      },
+      "WORKSPACE_PATH_OUTSIDE": {
+        "title": "路径不在工作区",
+        "reason": "这个路径不在项目文件夹内",
+        "next": "改用项目内的路径"
+      },
+      "WORKSPACE_IO_ERROR": {
+        "title": "读写失败",
+        "reason": "读取或写入工作区文件时出错",
+        "next": "重试"
+      },
+      "ATTACHMENT_TOO_LARGE": {
+        "title": "附件过大",
+        "reason": "单个附件不能超过 20 MB",
+        "next": "压缩或拆分后再添加"
+      },
+      "ATTACHMENT_UNSUPPORTED": {
+        "title": "附件类型不支持",
+        "reason": "这种文件不能发送给当前模型",
+        "next": "换一种格式或换一个模型"
+      },
+      "ATTACHMENT_CORRUPT": {
+        "title": "附件无法读取",
+        "reason": "文件已损坏或无法转换",
+        "next": "检查文件后重新添加"
+      },
+      "ATTACHMENT_NOT_FOUND": {
+        "title": "附件已失效",
+        "reason": "附件不存在或已过期",
+        "next": "重新添加附件"
+      },
+      "INTERNAL": {
+        "title": "发生意外错误",
+        "reason": "应用内部出错",
+        "next": "重试，问题持续时复制诊断并联系支持"
+      },
+      "GIT_UNAVAILABLE": {
+        "title": "找不到 Git",
+        "reason": "这台电脑上没有可用的 Git，无法建立独立工作区",
+        "next": "安装 Git，或改为直接使用项目文件夹"
+      },
+      "GIT_LFS_MISSING": {
+        "title": "缺少 Git LFS",
+        "reason": "这个仓库使用 Git LFS，但电脑上没有安装",
+        "next": "安装 Git LFS 并运行 git lfs install"
+      },
+      "GIT_REPO_UNTRUSTED": {
+        "title": "Git 不信任这个文件夹",
+        "reason": "Git 的 safe.directory 设置拒绝了这个仓库",
+        "next": "在 Git 里把该文件夹标记为安全后重试"
+      },
+      "GIT_REPO_LOCKED": {
+        "title": "仓库正被占用",
+        "reason": "另一个 Git 操作正在进行",
+        "next": "稍后重试"
+      },
+      "WORKTREE_NOT_GIT": {
+        "title": "不是 Git 仓库",
+        "reason": "这个文件夹还不能建立独立工作区",
+        "next": "初始化为 Git 仓库，或直接使用文件夹"
+      },
+      "WORKTREE_LOCATION_INVALID": {
+        "title": "工作区位置不可用",
+        "reason": "设置的存放位置不存在或无法写入",
+        "next": "在设置里换一个位置"
+      },
+      "WORKTREE_DISK_FULL": {
+        "title": "磁盘空间不足",
+        "reason": "存放位置没有足够空间建立独立工作区",
+        "next": "清理空间或换一个磁盘"
+      },
+      "WORKTREE_BRANCH_INVALID": {
+        "title": "分支前缀无效",
+        "reason": "分支前缀不符合 Git 分支名规则",
+        "next": "在设置里修改分支前缀"
+      },
+      "WORKTREE_CREATE_FAILED": {
+        "title": "建立工作区失败",
+        "reason": "创建独立工作区时出错，已全部撤回",
+        "next": "重试"
+      },
+      "WORKTREE_CWD_LOCKED": {
+        "title": "工作位置已确定",
+        "reason": "会话已有自己的工作位置，不会被移动",
+        "next": "新建一个会话"
+      },
+      "WORKTREE_DIRTY": {
+        "title": "还有未提交的改动",
+        "reason": "工作区里有尚未提交的改动",
+        "next": "查看改动后选择保留或丢弃"
+      },
+      "WORKTREE_IN_USE": {
+        "title": "工作区仍在使用",
+        "reason": "另一个会话还在这个工作区里工作",
+        "next": "先结束或归档那个会话"
+      },
+      "WORKTREE_NOT_MANAGED": {
+        "title": "不是工作台建立的工作区",
+        "reason": "这个文件夹不是工作台创建的，不会被删除",
+        "next": "手动处理该文件夹"
+      },
+      "WORKTREE_REMOVE_FAILED": {
+        "title": "删除工作区失败",
+        "reason": "文件可能正被其他程序占用",
+        "next": "关闭占用的程序后重试"
+      },
+      "WORKTREE_NOT_FOUND": {
+        "title": "没有独立工作区",
+        "reason": "这个会话直接使用项目文件夹",
+        "next": "无需处理"
+      },
+      "SESSION_NOT_ARCHIVED": {
+        "title": "会话尚未归档",
+        "reason": "只有归档的会话才能立即删除工作区",
+        "next": "先归档会话"
+      },
+      "CONFIRMATION_REQUIRED": {
+        "title": "需要确认",
+        "reason": "这个操作会写入文件，需要先确认",
+        "next": "确认后再试"
+      },
+      "TERMINAL_NOT_FOUND": {
+        "title": "终端已关闭",
+        "reason": "这个终端已经不存在",
+        "next": "新建一个终端"
+      },
+      "TERMINAL_LIMIT_REACHED": {
+        "title": "终端数量已满",
+        "reason": "这个会话打开的终端已达上限",
+        "next": "关闭不用的终端后再新建"
+      },
+      "ENGINE_INTEGRITY_FAILED": {
+        "title": "引擎校验未通过",
+        "reason": "随附的引擎或便携 Git 与安装时锁定的版本不一致，或没有经过启动校验",
+        "next": "重新安装应用"
+      },
+      "EXTENSION_NOT_FOUND": {
+        "title": "扩展不存在",
+        "reason": "这个 MCP 服务器、技能或插件已被删除，或不属于当前账号",
+        "next": "刷新扩展列表后再试"
+      },
+      "ENGINE_SETTINGS_OVERRIDDEN": {
+        "title": "本机的引擎托管设置阻止了启动",
+        "reason": "本机给内置引擎配置的托管设置改了模型地址或认证方式，Fluxgate 登录方式下不能启动引擎",
+        "next": "请联系管理员移除这些托管设置"
+      }
+    },
+    "errorHints": {
+      "managed_settings_override": "Program Files 里的托管设置文件或注册表策略给引擎设置了模型地址、代理或凭据助手",
+      "managed_settings_unchecked": "无法检查本机的引擎托管设置",
+      "preview_node_unavailable": "请安装 Node.js 并加入 PATH，然后重启应用以运行此预览",
+      "known_folder_unavailable": "无法确定 Windows 系统文件夹，请检查用户配置后重启应用",
+      "model_no_images": "当前模型不能读取图片",
+      "model_no_pdf": "当前模型不能读取 PDF",
+      "group_dispatch_disabled": "当前分组暂停了调度",
+      "official_network": "无法连接到官方服务",
+      "official_login_required": "需要先完成官方登录",
+      "queue_full": "待发送队列已满",
+      "effort_unsupported": "当前模型不支持这个思考强度",
+      "request_too_large": "请求内容过大",
+      "cwd_missing": "工作目录不存在",
+      "key_missing": "没有配置 API Key",
+      "personal_key_refused": "没有可用的 API 密钥，请重新连接",
+      "workbench_disconnected": "工作台已断开 Fluxgate 接入",
+      "network_error": "暂时连不上 Fluxgate，联网后重新发送即可",
+      "policy_disabled": "管理策略已禁用这项功能",
+      "worktree_removed": "会话的独立工作区已被删除，可以在原位置重建",
+      "worktree_uncommitted_changes": "工作区里有尚未提交的改动",
+      "worktree_changes_changed": "改动在确认之后又有变化，请重新查看",
+      "repo_has_no_commits": "这个仓库还没有任何提交",
+      "not_git_repository": "这个文件夹不是 Git 仓库",
+      "diff_comment_stale": "有评论指向的行已经变化，请先重新定位",
+      "diff_comment_not_found": "评论不存在或已经提交",
+      "terminal_limit": "这个会话的终端数量已达上限"
+    }
+  }
+}

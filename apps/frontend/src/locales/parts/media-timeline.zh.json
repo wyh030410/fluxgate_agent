@@ -1,0 +1,31 @@
+{
+  "mediaTimeline": {
+    "bucket": {
+      "today": "今天",
+      "yesterday": "昨天",
+      "week": "近 7 天",
+      "earlier": "更早"
+    },
+    "group": {
+      "outfit": "试穿",
+      "ecom": "商品套图"
+    },
+    "select": "选择",
+    "selectGroup": "全选本组",
+    "deselectGroup": "取消全选",
+    "selectedCount": "已选 {n} 张",
+    "menu": "图片与视频操作",
+    "action": {
+      "open": "查看大图",
+      "export": "导出",
+      "redo": "重做",
+      "toVideo": "用这张图生成视频",
+      "toVideoMany": "生成视频",
+      "toDirector": "添加到导演台",
+      "saveAsset": "保存到我的素材"
+    },
+    "promptCopied": "提示词已复制",
+    "refsTruncated": "所选视频模型最多带 {n} 张参考图，已带入前 {n} 张",
+    "zoomLevel": "{n}%"
+  }
+}

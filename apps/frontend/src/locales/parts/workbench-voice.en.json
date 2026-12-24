@@ -1,0 +1,38 @@
+{
+  "workbench": {
+    "voice": {
+      "settingsTitle": "Speech recognition",
+      "fluxgateGateway": "Fluxgate speech service (default)",
+      "windowsOffline": "Windows offline speech recognition",
+      "offlineNote": "Audio stays on this device. Windows Chinese speech recognition must be installed.",
+      "remoteNote": "Each recording requires confirmation before audio is sent to the Fluxgate gateway.",
+      "startRecording": "Start voice input",
+      "stopRecording": "Stop recording",
+      "cancel": "Cancel",
+      "requestingPermission": "Waiting for microphone permission…",
+      "recording": "Recording… Select stop when finished.",
+      "transcribing": "Transcribing…",
+      "confirmDestination": "Review the audio destination.",
+      "remoteTitle": "Send audio for transcription?",
+      "remoteDescription": "Your recording will be sent to the Fluxgate speech service for transcription:",
+      "sendAudio": "Send audio",
+      "errors": {
+        "permission_denied": "Microphone access was denied. You can continue typing.",
+        "no_device": "No microphone is available. You can continue typing.",
+        "capture_unavailable": "Microphone capture is unavailable. You can continue typing.",
+        "capture_failed": "Recording failed. Your draft was kept; try again.",
+        "recognition_timeout": "Transcription timed out. Your draft was kept; try again.",
+        "VOICE_TIMEOUT": "Transcription timed out. Your draft was kept; try again.",
+        "VOICE_CANCELLED": "Voice input was cancelled. Your draft was kept.",
+        "VOICE_AUDIO_INVALID": "The recording could not be read. Your draft was kept; try again.",
+        "VOICE_AUDIO_TOO_LARGE": "The recording is too large. Try a shorter recording.",
+        "VOICE_PROVIDER_UNAVAILABLE": "The selected transcription service is unavailable.",
+        "VOICE_CONSENT_REQUIRED": "Confirm the audio destination before using the Fluxgate speech service.",
+        "VOICE_SERVICE_FAILED": "Transcription failed. Your draft was kept; try again.",
+        "VOICE_LANGUAGE_UNAVAILABLE": "Install the Windows Chinese speech recognition language feature to use offline recognition.",
+        "VOICE_SERVICE_UNAVAILABLE": "Voice transcription isn't available yet.",
+        "recognition_failed": "Transcription failed. Your draft was kept; try again."
+      }
+    }
+  }
+}

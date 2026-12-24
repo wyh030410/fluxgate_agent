@@ -1,0 +1,93 @@
+{
+  "workbench": {
+    "preview": {
+      "title": "预览",
+      "empty": "选择一个输出文件以预览（支持 HTML、PDF、图片、视频）",
+      "loading": "正在加载预览…",
+      "close": "关闭预览",
+      "reload": "重新加载",
+      "retry": "重试",
+      "copyPath": "复制路径",
+      "copied": "已复制",
+      "kind": {
+        "html": "HTML",
+        "pdf": "PDF",
+        "image": "图片",
+        "video": "视频"
+      },
+      "pdf": {
+        "prevPage": "上一页",
+        "nextPage": "下一页",
+        "pageStatus": "第 {current} / {total} 页",
+        "zoomIn": "放大",
+        "zoomOut": "缩小",
+        "zoomReset": "重置缩放",
+        "fitWidth": "适应宽度",
+        "rendering": "正在渲染页面…"
+      },
+      "image": {
+        "zoomIn": "放大图片",
+        "zoomOut": "缩小图片",
+        "zoomReset": "原始比例",
+        "fitContain": "适应窗口"
+      },
+      "video": {
+        "ready": "可播放",
+        "playing": "播放中",
+        "paused": "已暂停"
+      },
+      "htmlNotice": {
+        "sandboxed": "受控沙箱预览",
+        "noNetwork": "不加载网络",
+        "noScripts": "不运行脚本"
+      },
+      "error": {
+        "NOT_FOUND": {
+          "title": "文件不存在",
+          "reason": "目标输出文件不存在或已被移除",
+          "action": "请确认路径后重试"
+        },
+        "PERMISSION_DENIED": {
+          "title": "无权限访问",
+          "reason": "当前进程没有读取该文件的权限",
+          "action": "请检查文件权限后重试"
+        },
+        "FORBIDDEN": {
+          "title": "访问被拒绝",
+          "reason": "该文件属于受保护配置或未授权的工作目录",
+          "action": "请选择已授权工作区内的输出文件"
+        },
+        "WORKSPACE_PATH_OUTSIDE": {
+          "title": "越出工作区边界",
+          "reason": "不能通过预览协议读取工作区目录以外的文件",
+          "action": "请打开当前工作区内的输出路径"
+        },
+        "UNSUPPORTED_TYPE": {
+          "title": "不支持的预览类型",
+          "reason": "输出预览仅支持 HTML、PDF、图片和视频文件",
+          "action": "请在文件面板中查看该文件"
+        },
+        "NOT_A_FILE": {
+          "title": "不是有效文件",
+          "reason": "所选路径是文件夹而非输出文件",
+          "action": "请选择具体的输出文件"
+        },
+        "CORRUPT_FILE": {
+          "title": "文件损坏或无法解析",
+          "reason": "无法解析该文件内容（文件可能未写完或格式已损坏）",
+          "action": "请重新生成输出文件后重试"
+        },
+        "BRIDGE_UNAVAILABLE": {
+          "title": "预览服务未就绪",
+          "reason": "当前环境未连接受控本地预览协议",
+          "action": "请等待桌面端就绪后重试"
+        },
+        "LOAD_FAILED": {
+          "title": "加载预览失败",
+          "reason": "读取输出资源时发生错误",
+          "action": "请点击重试"
+        }
+      }
+    }
+  }
+}

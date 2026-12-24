@@ -20,6 +20,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { assertDeclaredUpdateChannel, assertPatchedFrontend, assertStagedMain } from "../update-channel-check.mjs";
+import { packagedFrontendDir } from "../frontend-dist.mjs";
 import { assertPackagedKind, kindOfPackage } from "../build-kind.mjs";
 import { createRequire } from "node:module";
 import { buildRuntimeManifest, checkPackageLock, readEngineLock, tarballUrl, unpackVerifiedTarball, verifyDist, assertEngineBinary, extractEmbeddedLock, embeddedLockProblems } from "./engine.mjs";
@@ -107,7 +108,7 @@ const pkg = {
     asarUnpack: ["node_modules/better-sqlite3/**", "node_modules/sharp/**", "node_modules/@img/**", `node_modules/${engineLock.package}/**`],
     npmRebuild: false,
     extraResources: [
-      { from: path.join(root, "apps/frontend/prebuilt"), to: "frontend" },
+      { from: packagedFrontendDir(root), to: "frontend" },
       { from: path.join(root, "resources/workspace-template"), to: "workspace-template" },
       { from: path.join(root, "resources/workbench-w5"), to: "workbench-w5" },
       { from: path.join(root, "resources/licenses"), to: "licenses" },

@@ -1,0 +1,48 @@
+{
+  "launcher": {
+    "dramaCard": {
+      "title": "短剧创作",
+      "desc": "导入原文，AI 分集、改写剧本、生成资产与分镜",
+      "step1": "剧本分集",
+      "step2": "改写",
+      "step3": "角色道具",
+      "step4": "分镜",
+      "step5": "视频"
+    },
+    "videoCard": {
+      "title": "视频创作",
+      "desc": "镜头节点画布，逐个生成接续，时间线拼接导出",
+      "step1": "镜头节点",
+      "step2": "生成接续",
+      "step3": "时间线导出",
+      "shots": "{n} 个镜头",
+      "done": "{done}/{total} 已生成",
+      "delete": "删除项目",
+      "open": "打开项目"
+    },
+    "recent": "最近项目",
+    "tab": {
+      "drama": "短剧",
+      "video": "视频"
+    },
+    "dramaCount": "{n} 个短剧",
+    "videoCount": "{n} 个视频",
+    "videoEmpty": "还没有视频项目",
+    "videoEmptyDesc": "点「开始视频创作」新建第一个",
+    "videoLoadError": "视频项目加载失败",
+    "createVideo": {
+      "title": "新建视频项目",
+      "desc": "创建导演台项目，以镜头节点画布逐步制作视频",
+      "name": "项目名称",
+      "namePlaceholder": "我的视频项目",
+      "ratio": "画幅",
+      "ratioPlaceholder": "选择画幅",
+      "submit": "创建",
+      "creating": "创建中…"
+    },
+    "deleteVideo": {
+      "title": "删除视频项目",
+      "message": "将永久删除「{title}」及所有镜头和生成素材，无法撤销。"
+    }
+  }
+}

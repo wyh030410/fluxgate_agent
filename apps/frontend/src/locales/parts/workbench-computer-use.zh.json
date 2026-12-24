@@ -1,0 +1,126 @@
+{
+  "workbench": {
+    "computerUse": {
+      "title": "电脑操控",
+      "desc": "让工作台在你授权的应用里截图、点击和输入。只截取单个窗口，截图只留在本机并发给当前模型。",
+      "enable": "启用电脑操控",
+      "enableDesc": "默认关闭。关闭时模型拿不到任何电脑操控工具。",
+      "restartHint": "改动在下一次启动引擎时生效。",
+      "status": {
+        "off": "已关闭",
+        "unsupported": "当前系统不支持",
+        "needs_permission": "缺少系统权限",
+        "checking": "正在检查",
+        "ready": "可以使用"
+      },
+      "system": {
+        "title": "系统权限",
+        "check": "重新检查",
+        "openSettings": "打开系统设置"
+      },
+      "permission": {
+        "screen_capture": "屏幕截图",
+        "input_control": "键盘和鼠标控制"
+      },
+      "state": {
+        "granted": "已允许",
+        "denied": "未允许",
+        "not_determined": "未检查",
+        "unsupported": "不支持"
+      },
+      "reason": {
+        "constrained_language": "设备策略（AppLocker / WDAC）把 PowerShell 限制在受限语言模式，电脑操控无法运行。需要管理员调整策略。",
+        "compile_failed": "电脑操控组件启动失败。",
+        "helper_integrity": "电脑操控组件校验失败，请重新安装应用。",
+        "helper_missing": "找不到电脑操控组件，请重新安装应用。",
+        "helper_timeout": "电脑操控组件启动超时，请稍后重新检查。",
+        "unsupported_platform": "当前系统暂不支持电脑操控（目前只支持 Windows）。",
+        "macos_permission": "在系统设置的「隐私与安全性」里允许 Fluxgate。",
+        "capture_unavailable": "无法截取窗口画面。",
+        "input_unavailable": "无法发送键盘和鼠标输入。",
+        "desktop_locked": "屏幕已锁定。",
+        "not_checked": "尚未检查。",
+        "other": "暂时无法使用。"
+      },
+      "apps": {
+        "title": "应用权限",
+        "desc": "第一次操作某个应用时会先问你。浏览器和终端默认只能查看。",
+        "add": "添加应用",
+        "addPick": "选择正在运行的应用",
+        "addEmpty": "没有可添加的应用",
+        "empty": "还没有设置过应用。",
+        "denied": "已拒绝的应用",
+        "deniedEmpty": "没有被拒绝的应用。",
+        "allowed": "已允许",
+        "ask": "先询问",
+        "revoke": "撤销",
+        "reset": "恢复默认",
+        "broadReach": "此应用权限范围很广",
+        "raiseConfirm": "提高后 Fluxgate 可以在「{app}」里点击或输入。确定吗？",
+        "raiseConfirmBrowser": "提高后 Fluxgate 可以在「{app}」里点击或输入，包括你已登录的所有网站和浏览器的设置、扩展页面。Fluxgate 扩展的「交给工作台」弹窗和 Fluxgate 自己的页面始终不能操作，浏览器弹出的权限提示和扩展弹窗也不会被点击。确定吗？",
+        "allowConfirmFileManager": "「{app}」包括任务栏、开始菜单和「运行」框：允许后 Fluxgate 不再每次询问，能借它启动任意程序或执行命令（包括被限为仅查看的终端）。确定吗？",
+        "warn": {
+          "browser": "可以操作你已登录的网站和浏览器设置页；Fluxgate 的扩展弹窗和 Fluxgate 页面始终禁止",
+          "fileManager": "包括任务栏、开始菜单和「运行」框：能借它启动任意程序"
+        },
+        "protected": "受保护的应用不能操作"
+      },
+      "access": {
+        "deny": "拒绝",
+        "ask": "先询问",
+        "allow": "允许"
+      },
+      "level": {
+        "view": "仅查看",
+        "click": "仅点击和滚动",
+        "full": "完全控制"
+      },
+      "category": {
+        "self": "Fluxgate",
+        "protected": "系统安全",
+        "password_manager": "密码管理器",
+        "browser": "浏览器",
+        "terminal": "终端",
+        "ide": "编辑器",
+        "trading": "交易软件",
+        "file_manager": "文件管理",
+        "system_settings": "系统设置",
+        "other": "应用"
+      },
+      "options": {
+        "title": "操作方式",
+        "unhide": "完成后恢复被隐藏的窗口",
+        "hideOthers": "操作时隐藏其他应用的窗口",
+        "inputMode": "输入方式",
+        "foreground": "真实键盘和鼠标",
+        "background": "后台窗口消息（不移动鼠标，部分应用不支持）"
+      },
+      "hidden": {
+        "title": "被隐藏的窗口",
+        "restore": "全部恢复",
+        "empty": "没有被隐藏的窗口。",
+        "sep": "、"
+      },
+      "confirmTitle": "确认应用权限变更",
+      "confirmOk": "确认",
+      "confirmCancel": "取消",
+      "prompt": {
+        "title": "允许 Fluxgate 操作「{app}」吗？",
+        "level": "权限：{level}",
+        "allow": "本次会话允许",
+        "deny": "拒绝",
+        "signer": "签名：{signer}",
+        "expires": "{s} 秒后自动拒绝"
+      },
+      "indicator": {
+        "controlling": "正在操作「{app}」",
+        "viewing": "正在查看「{app}」",
+        "esc": "按 Esc 停止",
+        "stop": "停止"
+      },
+      "noUndo": "已经执行的操作不会被撤销。",
+      "loadFailed": "加载失败",
+      "retry": "重试"
+    }
+  }
+}

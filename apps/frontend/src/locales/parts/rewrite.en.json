@@ -1,0 +1,68 @@
+{
+  "rewrite": {
+    "episodeList": {
+      "title": "Script Rewrite",
+      "total": "episodes",
+      "phase": "Phase",
+      "status": {
+        "unwritten": "Not written",
+        "rewritten": "Rewritten",
+        "userEdited": "User edited",
+        "sourceChanged": "Source changed",
+        "locked": "Locked",
+        "running": "Processing"
+      },
+      "empty": "Complete episode planning first"
+    },
+    "batch": {
+      "rewriteAll": "Rewrite All",
+      "includeEdited": "Include user edits",
+      "estimateHint": "Will process {n} episodes",
+      "estimateCache": "Shared context cache applies",
+      "startPrompt": "About to rewrite {total} episode(s) ({skip} with existing scripts will be skipped)",
+      "confirmTitle": "Rewrite all",
+      "start": "Start",
+      "nothing": "No episodes to rewrite"
+    },
+    "episode": {
+      "rewrite": "Rewrite",
+      "upload": "Upload",
+      "compare": "Compare",
+      "close": "Close",
+      "save": "Save",
+      "saving": "Saving…",
+      "scriptPlaceholder": "Script content…",
+      "sourcePlaceholder": "(Source text)",
+      "instruction": "Instructions",
+      "instructionPlaceholder": "Optional: specific instructions for this rewrite…",
+      "confirmOverwrite": "This episode was user-edited. Overwrite?",
+      "confirmOverwriteTitle": "Overwrite Script",
+      "uploadHint": "Supports .txt / .md files",
+      "uploadOk": "Upload successful",
+      "rewriting": "Rewriting…",
+      "sourceChangedBadge": "Source changed",
+      "regenHint": "Regenerate",
+      "scriptLabel": "Rewritten Script",
+      "sourceLabel": "Source",
+      "charCount": "{n} chars",
+      "overwrite": "Overwrite",
+      "busyTip": "The batch job is processing this episode",
+      "sourceEmpty": "No source text for this episode"
+    },
+    "flow": {
+      "hint": "Click an episode node to view its details",
+      "goPlan": "Go to Planning",
+      "close": "Close"
+    },
+    "interrupted": "Last rewrite job was interrupted — resume it?",
+    "resume": "Resume",
+    "cancel": "Cancel",
+    "progress": {
+      "titleReview": "Rewriting episode {ep} with {n} suggestions",
+      "titleManual": "Rewriting episode {ep}",
+      "elapsed": "{t} elapsed",
+      "hint": "The AI is rewriting the script. This usually takes {min}–{max} minutes; the new script appears automatically when it is done.",
+      "done": "Rewrite finished"
+    }
+  }
+}

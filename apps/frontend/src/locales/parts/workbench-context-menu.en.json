@@ -1,0 +1,43 @@
+{
+  "workbenchContextMenu": {
+    "actions": "File and session actions",
+    "openIn": "Open in",
+    "sessionFolder": "Current session folder",
+    "attach": "Attach to next message",
+    "attachUnavailable": "Attachments are unavailable for this draft.",
+    "attached": "Attached to draft. The message has not been sent.",
+    "detecting": "Looking for installed editors…",
+    "noEditors": "No supported editor found. Install VS Code, Cursor, or Zed, then retry.",
+    "reveal": "Show in file manager",
+    "copyPath": "Copy path",
+    "absolute": "Absolute path",
+    "relative": "Relative to session folder",
+    "filename": "File name",
+    "copyBranch": "Copy branch name",
+    "checkingBranch": "Checking the session repository…",
+    "copied": "Copied to clipboard.",
+    "opened": "Opened.",
+    "retry": "Retry",
+    "branch": {
+      "available": "This branch exists in the session repository.",
+      "missing": "This branch does not exist locally. Verify this is the intended repository and remote, run git fetch for that remote, then check out the branch. Nothing is fetched or checked out automatically.",
+      "not_repository": "Could not verify an authorized Git repository for this session. Check the session folder before fetching or checking out a branch.",
+      "git_unavailable": "Git could not be run. Check its installation and PATH, then retry.",
+      "no_branch": "This session has no valid named branch. It may use a detached HEAD or a folder without a branch."
+    },
+    "errors": {
+      "FORBIDDEN": "This path or window is outside the authorized session. Reopen the session and retry.",
+      "INVALID_ARGUMENT": "This file action is invalid. Reopen the menu and retry.",
+      "SESSION_UNAVAILABLE": "This session is unavailable for the current account.",
+      "LOCAL_ONLY": "External apps can open local sessions only. Remote and WSL paths are not opened on this computer.",
+      "PATH_UNAVAILABLE": "This file or session folder is missing or unreadable. Check the folder and retry.",
+      "EDITOR_NOT_FOUND": "The selected editor is no longer installed. Reopen the menu to detect editors again.",
+      "OPEN_FAILED": "Could not open this item. Check the application and retry.",
+      "CLIPBOARD_FAILED": "Could not copy to the clipboard. Retry.",
+      "DESKTOP_REQUIRED": "Opening local apps and copying local paths requires the desktop app.",
+      "ATTACH_UNAVAILABLE": "This file cannot be attached to the current draft.",
+      "ATTACH_FAILED": "Could not attach this file. The message has not been sent. Retry.",
+      "BRANCH_CHANGED": "The session branch changed. Review the updated branch name, then retry copying."
+    }
+  }
+}

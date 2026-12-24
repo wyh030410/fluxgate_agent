@@ -1,0 +1,151 @@
+{
+  "workbenchShell": {
+    "mode": {
+      "label": "模式",
+      "code": "编程",
+      "create": "创作",
+      "enterCreate": "历史作品",
+      "backToCode": "返回Code/任务"
+    },
+    "title": {
+      "empty": "新会话",
+      "menu": "会话菜单",
+      "view": "转录视图",
+      "rename": "重命名",
+      "archive": "归档",
+      "restore": "恢复"
+    },
+    "view": {
+      "normal": "普通",
+      "thinking": "思考",
+      "verbose": "详细"
+    },
+    "details": {
+      "toggle": "详情",
+      "title": "会话详情",
+      "tasks": "任务"
+    },
+    "sidebar": {
+      "search": "搜索",
+      "projects": "项目",
+      "newProject": "新建项目",
+      "collapseProjects": "折叠项目分区",
+      "expandProjects": "展开项目分区",
+      "sessions": "会话",
+      "noFolder": "无文件夹",
+      "relocateFolder": "关联文件夹…",
+      "showArchived": "查看已归档",
+      "backToActive": "返回进行中的会话",
+      "loadFailed": "无法加载会话列表。"
+    },
+    "modelProviders": {
+      "claude": "Claude",
+      "gpt": "GPT",
+      "gemini": "Gemini",
+      "other": "其他"
+    },
+    "page": {
+      "emptyPrompt": "想做点什么？",
+      "greetingSnow": "下雪啦",
+      "greetingNoodle": "Let's noodle!",
+      "recentProjects": "最近的项目",
+      "loadFailed": "加载会话失败",
+      "slowLoad": "仍在加载会话…",
+      "continueText": "继续",
+      "modelUnavailable": "暂时不可用"
+    },
+    "wizard": {
+      "changeFolder": "更换文件夹",
+      "devPath": "文件夹路径（开发模式）",
+      "devPathPlaceholder": "例如 F:\\项目\\我的仓库",
+      "devPathHint": "浏览器开发模式没有系统选择器；需要后端以 FLUXGATE_WORKBENCH_ALLOW_RAW_PATHS=1 启动。",
+      "usePath": "使用此路径",
+      "pickFailed": "无法使用这个文件夹（{code}）。",
+      "blocked": {
+        "projectName": "请先输入项目名称",
+        "folder": "请先选择文件夹",
+        "permission": "请选择权限模式",
+        "loading": "正在加载模型…",
+        "catalogFailed": "模型清单加载失败，请重试",
+        "noModels": "当前接入没有可用模型",
+        "model": "所选模型不可用",
+        "effort": "所选模型不支持这个思考强度"
+      }
+    },
+    "settings": {
+      "nav": "编程项目",
+      "title": "账号与模型",
+      "loadFailed": "无法读取编程项目的设置，请重试。",
+      "retry": "重试"
+    },
+    "worktree": {
+      "archiveTitle": "归档前还有未提交的改动",
+      "archiveSummary": "「{title}」的独立工作区里有 {tracked} 个已跟踪文件的改动、{untracked} 个新文件。",
+      "commitsAhead": "分支上另有 {n} 个提交，会随分支保留。",
+      "archiveHint": "保留：改动和分支都留着，恢复会话后可以继续。丢弃：改动会随工作区一起清理（归档 {days} 天后或手动删除时）。",
+      "loadingChanges": "正在读取改动…",
+      "checkFailed": "无法读取改动列表，可以稍后再试。",
+      "keep": "保留并归档",
+      "discard": "丢弃改动",
+      "remoteSummary": "「{title}」的远端文件夹里有未提交的改动。归档后，文件夹和改动都会留在远端机器上。",
+      "keepRemote": "归档并保留远端文件夹",
+      "more": "还有 {n} 个",
+      "kind": {
+        "modified": "修改",
+        "added": "新增",
+        "deleted": "删除",
+        "renamed": "重命名",
+        "copied": "复制",
+        "type_changed": "类型变化",
+        "conflicted": "冲突",
+        "untracked": "新文件"
+      },
+      "removed": "这个会话的独立工作区已被删除，可以在原位置重建后继续。",
+      "recreate": "重建工作区",
+      "notice": {
+        "not_git_repository": "项目文件夹不是 Git 仓库，这个会话直接在项目文件夹里改动。",
+        "container_dir": "这里有多个仓库，选一个作为项目目录，以免改动跨到别的仓库。",
+        "repo_has_no_commits": "仓库还没有提交，这个会话直接在项目文件夹里改动。"
+      },
+      "initRepo": "初始化仓库",
+      "pickRepo": "选一个仓库",
+      "containerTitle": "选择 Git 仓库",
+      "containerHint": "「{folder}」下有多个仓库（按最近修改排序，最多显示 50 个）。",
+      "containerSearch": "搜索仓库…",
+      "containerEmpty": "没有匹配的仓库",
+      "containerTruncated": "结果已截断，仅展示前 50 个或 1.5 秒内扫描到的仓库。",
+      "keepContainerFolder": "仍用这个文件夹",
+      "initTitle": "初始化 Git 仓库",
+      "initSummary": "会在「{path}」执行 git init，并把现有的 {files} 个文件（{size}）作为第一次提交。之后新建的会话会在独立工作区里运行。",
+      "initConfirm": "初始化",
+      "initDone": "已初始化（提交 {commit}）。之后新建的会话会在独立工作区里运行。",
+      "alreadyRepo": "这个文件夹已经是 Git 仓库，不需要初始化。",
+      "close": "完成",
+      "warning": {
+        "no_gitignore": "文件夹里没有 .gitignore，所有文件都会进入第一次提交。",
+        "large_folder": "文件夹较大，第一次提交可能需要一些时间。",
+        "possible_secret_files": "可能包含密钥文件（如 .env），请先确认不要提交它们。"
+      }
+    },
+    "panels": {
+      "diffLoadFailed": "无法读取改动，可以点刷新重试。",
+      "output": "任务输出",
+      "outputOf": "输出 · {name}",
+      "outputLoading": "正在读取输出…",
+      "outputEmpty": "暂无输出。",
+      "outputFailed": "无法读取任务输出。",
+      "outputTruncated": "只显示末尾部分（共 {size} 字节）。",
+      "refreshOutput": "刷新输出",
+      "closeOutput": "关闭输出",
+      "stopNotRunning": "任务已结束，或引擎没有在运行。"
+    },
+    "context": {
+      "notReported": "引擎还没有报告分类明细，下一轮结束后再看。"
+    },
+    "connection": {
+      "offline": "当前网络已离线，恢复连接后会自动重连。",
+      "backend": "无法连接到工作台服务，请检查服务状态后重试。",
+      "retry": "重连"
+    }
+  }
+}

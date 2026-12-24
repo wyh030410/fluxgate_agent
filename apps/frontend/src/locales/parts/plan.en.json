@@ -1,0 +1,146 @@
+{
+  "plan": {
+    "source": {
+      "title": "Source Text",
+      "charCount": "{n} chars",
+      "paraCount": "{n} paragraphs",
+      "import": "Import",
+      "importHint": "Supports .txt / .md files",
+      "appendMode": "Episodes are locked — append only",
+      "append": "Append",
+      "appendPlaceholder": "Append new story content…",
+      "textPlaceholder": "Paste source text here, or click Import to load a text file…",
+      "appendTextPlaceholder": "Paste new content here…",
+      "tooLong": "Source text too long (> 200,000 chars). Please split and import in batches.",
+      "importing": "Importing…",
+      "empty": "No source text. Import or paste text to begin.",
+      "jobRunning": "A batch job is running; the source is read-only for now",
+      "jobInterrupted": "An interrupted batch job is pending; the source is read-only for now"
+    },
+    "splitMode": {
+      "title": "Split Mode",
+      "auto": "Auto",
+      "duration": "By Duration",
+      "count": "By Count",
+      "minMin": "Min (min)",
+      "maxMin": "Max (min)",
+      "episodeCount": "Target Episodes",
+      "minPlaceholder": "1",
+      "maxPlaceholder": "3",
+      "countPlaceholder": "8"
+    },
+    "run": "Split Episodes",
+    "single": "No Split",
+    "running": "Planning…",
+    "replan": "Replan with New Targets",
+    "confirmClear": {
+      "title": "Confirm Replan?",
+      "noClear": "No scripts or storyboards will be cleared",
+      "clearCount": "{n} episode(s) will have their scripts and storyboards cleared",
+      "clearItem": "Ep {n} \"{title}\" (script + {storyboards} storyboard shots)",
+      "clearItemNoSb": "Ep {n} \"{title}\" (script)",
+      "confirm": "Continue",
+      "cancel": "Cancel"
+    },
+    "errors": {
+      "no_source": "Please import source text first",
+      "plan_infeasible": "Episode constraints cannot be satisfied",
+      "plan_not_saved": "Plan not saved — please try again",
+      "episode_locked": "An episode's lock status changed during planning"
+    },
+    "tree": {
+      "title": "Story Structure",
+      "phaseShare": "Share",
+      "targetShare": "Target",
+      "adjustShare": "Adjust",
+      "rebalance": "Replan with New Targets",
+      "locked": "Locked",
+      "ep": "Ep {n}",
+      "phaseKey": {
+        "setup": "Setup",
+        "rising": "Rising",
+        "turn": "Turn",
+        "climax": "Climax",
+        "resolution": "Resolution"
+      },
+      "emptyHint": "Run Auto-Split to view story structure",
+      "shareSum": "Total: {n}%",
+      "episodes": "eps",
+      "noEps": "No episodes"
+    },
+    "style": {
+      "title": "Style Match",
+      "adopt": "Adopt",
+      "current": "Current",
+      "heat": {
+        "label": "Popularity",
+        "hot": "Hot",
+        "rising": "Rising",
+        "steady": "Steady",
+        "niche": "Niche",
+        "editorial": "Editorial estimate"
+      },
+      "emptyHint": "Run episode planning to see style recommendations",
+      "notInLibrary": "(removed)"
+    },
+    "video": {
+      "title": "Video Model Suggestions",
+      "notConfigured": "Not configured",
+      "goSettings": "Settings",
+      "useThis": "Use for Drama",
+      "current": "Current",
+      "emptyHint": "Run episode planning to see model suggestions",
+      "setOk": "Set as default for this drama"
+    },
+    "bible": {
+      "title": "Story Bible",
+      "edit": "Edit",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saving": "Saving…",
+      "empty": "Generated automatically after episode planning",
+      "logline": "Logline",
+      "world": "World",
+      "tone": "Tone",
+      "characters": "Characters",
+      "threads": "Threads",
+      "outline": "Outline",
+      "jsonEditorLabel": "JSON Editor",
+      "validationError": "Validation failed",
+      "saveSuccess": "Story bible saved",
+      "notGenerated": "This planning run did not generate a story bible",
+      "missing": "No story bible yet",
+      "retry": "Retry",
+      "manual": "Write it"
+    },
+    "revision": {
+      "title": "Edit Settings",
+      "button": "Edit",
+      "instruction": "What to change",
+      "instructionPlaceholder": "e.g. Change Lin Xiaoyu's role from journalist to lawyer…",
+      "preview": "Preview Impact",
+      "previewing": "Analyzing…",
+      "apply": "Apply",
+      "applying": "Applying…",
+      "cancel": "Cancel",
+      "noBiblePatch": "No story bible changes",
+      "affectedEpisodes": "{n} episode(s) affected",
+      "noEpisodes": "No episodes to rewrite",
+      "includeUserAuthored": "Include user-edited episodes",
+      "applyOk": "Settings updated — rewrite job started",
+      "applyOkNoop": "Settings updated",
+      "bibleChanged": "Story Bible",
+      "episodesLabel": "Episodes to rewrite",
+      "selectAll": "All",
+      "selectNone": "None",
+      "userAuthoredBadge": "user edited",
+      "lockedBadge": "locked",
+      "errors": {
+        "no_instruction": "Please enter what to change",
+        "instruction_too_long": "Instructions too long (max 4000 chars)",
+        "nothing_to_revise": "No unlocked episodes to analyze",
+        "revision_not_saved": "Preview failed to save, please retry"
+      }
+    }
+  }
+}

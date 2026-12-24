@@ -1,0 +1,49 @@
+{
+  "models": {
+    "type": {
+      "text": "Text",
+      "image": "Image",
+      "video": "Video"
+    },
+    "label": {
+      "text": "Text",
+      "image": "Image",
+      "video": "Video"
+    },
+    "default": "Global default",
+    "defaultModels": "Default Models",
+    "notSet": "Not set",
+    "saved": "{type} default set to {model}",
+    "cleared": "{type} default cleared, auto-select restored",
+    "notConfigured": "Not set",
+    "selectModel": "Select model",
+    "platform": "Platform",
+    "clearDefault": "Clear default",
+    "openModelSettings": "Model settings…",
+    "switcherTitle": "Switch default model",
+    "groupLabel": "{name}",
+    "reasoning": {
+      "sectionTitle": "Reasoning Effort",
+      "sectionSub": "Adjust thinking depth separately for quick chat and text processing",
+      "chatLabel": "Chat reasoning effort",
+      "chatNote": "Applies to quick chat on Home and Session pages (default: Medium)",
+      "textLabel": "Text processing reasoning effort",
+      "textNote": "Applies to planning, rewriting, extraction, storyboards, prompts and polishing (default: Off). Multi-episode batch jobs run noticeably slower and use more tokens at higher effort.",
+      "footerHint": "Higher effort takes longer and consumes more tokens",
+      "unsupportedModel": "Not supported by this model",
+      "unsupportedTasksPrefix": "Reasoning is not supported for: ",
+      "savedToast": "{target} set to {level}",
+      "level": {
+        "off": "Off",
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      }
+    },
+    "priceUnit": {
+      "image": "image",
+      "request": "request",
+      "second": "second"
+    }
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "jobs": {
+    "panel": {
+      "title": "Job Progress",
+      "done": "Done",
+      "failed": "Failed",
+      "skipped": "Skipped",
+      "total": "{n} episodes",
+      "cancel": "Cancel",
+      "resume": "Resume",
+      "close": "Close",
+      "retry": "Retry",
+      "retryAll": "Retry failed",
+      "retrying": "Retrying",
+      "summary": "{done} done · {failed} failed · {skipped} skipped",
+      "status": {
+        "queued": "Queued",
+        "running": "Running",
+        "completed": "Completed",
+        "failed": "Failed",
+        "cancelled": "Cancelled",
+        "interrupted": "Interrupted",
+        "interrupted_hint": "Last job was interrupted"
+      },
+      "ep": "Ep {n}",
+      "epStatus": {
+        "queued": "Waiting",
+        "running": "Running",
+        "done": "Done",
+        "failed": "Failed",
+        "skipped": "Skipped",
+        "cancelled": "Cancelled",
+        "interrupted": "Interrupted"
+      },
+      "error": "Error",
+      "skipReason": "Skip reason",
+      "dotsAria": "Per-episode progress",
+      "type": {
+        "rewrite": "Script rewrite",
+        "extract": "Character & prop extraction",
+        "storyboard": "Storyboards",
+        "advisor": "Storyboard advice"
+      }
+    }
+  }
+}

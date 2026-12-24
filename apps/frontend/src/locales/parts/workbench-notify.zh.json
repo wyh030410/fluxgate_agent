@@ -1,0 +1,18 @@
+{
+  "workbench": {
+    "notify": {
+      "effort_reset": "新模型不支持当前的思考强度，已恢复为该模型的默认强度。",
+      "approval_not_delivered": "引擎已不再等待这条审批。",
+      "engine_settings_quarantined": "工作台的独立配置目录里出现了可能改动连接地址或密钥的设置，已在启动前移走（原文件已备份）。",
+      "project_local_memory_blocked": "项目的 .claude/settings.local.json 含有不安全的设置，本次没有读取 CLAUDE.local.md。",
+      "auth_switched": "已切换接入：此会话之后的回复走新的登录方式。",
+      "channel_switched": "已切换到 {channel}，本轮需要重新建立缓存"
+    },
+    "modelReason": {
+      "not_in_group": "当前接入的分组没有这个模型",
+      "upstream_missing": "上游暂时没有这个模型",
+      "policy": "组织策略不允许使用这个模型",
+      "model_unavailable": "这个模型暂时不可用"
+    }
+  }
+}

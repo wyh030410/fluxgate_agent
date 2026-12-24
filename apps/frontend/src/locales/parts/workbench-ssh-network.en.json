@@ -1,0 +1,113 @@
+{
+  "workbench": {
+    "sshNetwork": {
+      "title": "SSH Network Diagnostics",
+      "loading": "Loading…",
+      "settings": {
+        "title": "Remote tool network settings",
+        "httpsProxy": "HTTPS proxy",
+        "httpProxy": "HTTP proxy",
+        "noProxy": "Proxy bypass list",
+        "caFile": "Remote CA bundle path",
+        "invalidProxy": "Use an HTTP or HTTPS origin without credentials, a path, a query or a fragment.",
+        "invalidBypass": "Use letters, digits, spaces or these characters: . * : , / _ - [ ]",
+        "invalidCa": "Enter an absolute remote path starting with a single slash."
+      },
+      "tabs": {
+        "label": "Diagnostic sections",
+        "proxy": "Proxy / CA",
+        "remoteDiag": "Remote Vars",
+        "container": "Containers",
+        "matchHost": "Match Host",
+        "portForward": "Port Forward",
+        "windows": "Windows",
+        "probe": "Probes"
+      },
+      "proxy": {
+        "heading": "Proxy and CA certificate (SSH-07)",
+        "urlLabel": "HTTPS proxy URL",
+        "urlPlaceholder": "https://proxy.corp.example.com:8080",
+        "caLabel": "CA certificate file path (NODE_EXTRA_CA_CERTS)",
+        "caPlaceholder": "/etc/ssl/corp-ca-bundle.pem",
+        "validate": "Validate",
+        "ok": "Proxy URL and CA cert are valid.",
+        "err": "Validation failed: {reason}"
+      },
+      "remoteDiag": {
+        "heading": "Remote proxy variable diagnosis (SSH-08)",
+        "hint": "Copy the diagnostic script, run it on the remote host over SSH, then paste its output here.",
+        "copyScript": "Copy diagnostic script",
+        "outputLabel": "Paste script output here",
+        "outputPlaceholder": "HTTPS_PROXY=shell:0\nNODE_EXTRA_CA_CERTS=service:0\nFLUXGATE_SSH_DIAG_DONE",
+        "parse": "Parse output",
+        "source": {
+          "shell": "shell",
+          "profile": "profile",
+          "service": "system service",
+          "unknown": "unknown"
+        },
+        "hasSecret": "contains secret",
+        "overridden": "overridden",
+        "requiresRestart": "One or more variables are set at the service level. The remote service must be restarted to pick up changes."
+      },
+      "container": {
+        "heading": "Container ProxyCommand (SSH-13/14)",
+        "proxyCommandLabel": "ProxyCommand string",
+        "proxyCommandPlaceholder": "docker exec -i %h sh",
+        "parse": "Detect kind",
+        "kind": "Kind",
+        "noMatch": "No known container ProxyCommand pattern detected.",
+        "templates": "ProxyCommand templates",
+        "use": "Use"
+      },
+      "matchHost": {
+        "heading": "Match host block difference (SSH-18)",
+        "hostLabel": "SSH host / alias",
+        "hostPlaceholder": "myserver",
+        "userLabel": "User (optional)",
+        "userPlaceholder": "ubuntu",
+        "resolvedLabel": "Resolved hostname (optional)",
+        "resolvedPlaceholder": "10.0.0.5 or ec2-…",
+        "run": "Compare",
+        "noDiff": "No difference found between the two invocations."
+      },
+      "portForward": {
+        "heading": "Port forwarding commands (SSH-20)",
+        "kind": {
+          "local": "Local (-L)",
+          "remote": "Remote (-R)",
+          "dynamic": "SOCKS5 (-D)"
+        },
+        "sshHost": "SSH host (bastion)",
+        "localPort": "Local port",
+        "remoteHost": "Remote host",
+        "remotePort": "Remote port",
+        "build": "Build command"
+      },
+      "windows": {
+        "heading": "Windows remote compatibility (SSH-21)",
+        "hint": "Items marked \"not tested\" are based on Microsoft documentation only. Verify on your environment before deploying.",
+        "status": {
+          "supported": "Supported",
+          "limited": "Limited",
+          "unsupported": "Not supported"
+        },
+        "untested": "not tested by Fluxgate"
+      },
+      "probe": {
+        "heading": "Pre-login probe log (SSH-43)",
+        "linesLabel": "Paste sshd log lines",
+        "linesPlaceholder": "Nov 20 03:12:01 server sshd[1234]: Connection closed by 1.2.3.4 port 44182 [preauth]",
+        "detect": "Analyse lines"
+      },
+      "fail2ban": {
+        "heading": "fail2ban / PerSourcePenalty (SSH-44)",
+        "versionLabel": "Remote sshd version (from ssh -V on the server)",
+        "guide": "Get guidance",
+        "perSourceSnippet": "PerSourcePenalty config snippet",
+        "jailSnippet": "fail2ban jail snippet"
+      },
+      "requestFailed": "The request failed. Try again."
+    }
+  }
+}

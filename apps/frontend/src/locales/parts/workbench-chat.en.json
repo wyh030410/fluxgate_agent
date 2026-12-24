@@ -1,0 +1,616 @@
+{
+  "workbenchChat": {
+    "transcript": {
+      "label": "Conversation transcript",
+      "archived": "Archived · read-only",
+      "loading": "Loading session…",
+      "rateLimitQueued": "Requests are busy. Waiting to retry…",
+      "running": "Running…",
+      "loaded": "Session loaded",
+      "replyReady": "Reply ready to read",
+      "ended": "Run ended",
+      "jumpToLatest": "Jump to latest",
+      "newContent": "New messages",
+      "permissionPending": "Waiting for approval"
+    },
+    "message": {
+      "sending": "Sending",
+      "interjection": "Follow-up",
+      "expand": "Expand message",
+      "collapse": "Collapse message",
+      "copyCode": "Copy",
+      "copyFailed": "Could not copy. Try again.",
+      "copyMessage": "Copy message",
+      "copied": "Copied",
+      "wrapCode": "Wrap lines",
+      "foldCode": "Collapse code",
+      "unfoldCode": "Expand code",
+      "attachments": "Attachments",
+      "mentions": "Mentioned files",
+      "notDelivered": "Not delivered",
+      "openImage": "View image {name}",
+      "closePreview": "Close preview",
+      "imagePreview": "Image preview"
+    },
+    "time": {
+      "justNow": "Just now",
+      "minutesAgo": "{n}m ago",
+      "hoursAgo": "{n}h ago"
+    },
+    "thinking": {
+      "label": "Thinking",
+      "streaming": "Thinking…",
+      "seconds": "Thought for {n}s"
+    },
+    "mode": {
+      "label": "Transcript view",
+      "normal": "Normal",
+      "thinking": "Thinking",
+      "verbose": "Verbose"
+    },
+    "stopReason": {
+      "end_turn": "Completed",
+      "interrupted": "Stopped",
+      "error": "Error",
+      "max_turns": "Turn limit reached",
+      "max_budget": "Budget limit reached",
+      "max_tokens": "Output limit reached",
+      "refusal": "Request declined",
+      "other": "Turn ended"
+    },
+    "turn": {
+      "continue": "Continue",
+      "rerun": "Run again"
+    },
+    "tool": {
+      "status": {
+        "pending_input": "Waiting for input",
+        "running": "Running",
+        "waiting_approval": "Waiting for approval",
+        "ok": "Completed",
+        "error": "Failed",
+        "denied": "Denied",
+        "expired": "Expired",
+        "interrupted": "Stopped"
+      },
+      "verb": {
+        "read": {
+          "done": "Read",
+          "active": "Reading"
+        },
+        "list": {
+          "done": "Listed",
+          "active": "Listing"
+        },
+        "edit": {
+          "done": "Edited",
+          "active": "Editing"
+        },
+        "write": {
+          "done": "Wrote",
+          "active": "Writing"
+        },
+        "command": {
+          "done": "Ran",
+          "active": "Running"
+        },
+        "search": {
+          "done": "Searched",
+          "active": "Searching"
+        },
+        "fetch": {
+          "done": "Fetched",
+          "active": "Fetching"
+        },
+        "websearch": {
+          "done": "Searched the web",
+          "active": "Searching the web"
+        },
+        "task": {
+          "done": "Agent",
+          "active": "Agent running"
+        },
+        "todo": {
+          "done": "Updated the task list",
+          "active": "Updating the task list"
+        },
+        "question": {
+          "done": "Asked",
+          "active": "Asking"
+        },
+        "plan": {
+          "done": "Proposed plan",
+          "active": "Proposing plan"
+        }
+      },
+      "parameters": "Parameters",
+      "command": "Command",
+      "changes": "Changes",
+      "content": "Content",
+      "replaceAll": "Replace all",
+      "output": "Output",
+      "result": "Result",
+      "error": "Error",
+      "approvalNote": "Approval note",
+      "showAll": "Show all",
+      "truncated": "Output truncated",
+      "empty": "No parameters or result yet.",
+      "preparing": "Preparing parameters…",
+      "copyParameters": "Copy parameters",
+      "copyOutput": "Copy output",
+      "copied": "Copied",
+      "startedAt": "Started {time}",
+      "finishedAt": "Finished {time}",
+      "elapsed": "Took {duration}",
+      "steps": "{n} step | {n} steps",
+      "name": {
+        "AskUserQuestion": "Question",
+        "ExitPlanMode": "Plan"
+      },
+      "collab": {
+        "consult": "Discuss",
+        "consultWith": "Discuss: {detail}",
+        "dispatch": "Dispatch",
+        "dispatchWith": "Dispatch: {detail}",
+        "decisions": "Decisions",
+        "decisionsWith": "Decisions: {detail}",
+        "permission": "Permission",
+        "permissionWith": "Permission: {detail}"
+      }
+    },
+    "group": {
+      "command": "Ran {n} command | Ran {n} commands",
+      "read": "Read {n} file | Read {n} files",
+      "edit": "Edited {n} file | Edited {n} files",
+      "search": "Searched {n} time | Searched {n} times",
+      "web": "Looked up the web {n} time | Looked up the web {n} times",
+      "tools": "Used {n} tool | Used {n} tools",
+      "separator": " · ",
+      "background": "({n} background)",
+      "failed": "({n} failed)",
+      "waitingCount": "{n} waiting for approval",
+      "deniedCount": "{n} denied",
+      "expiredCount": "{n} expired",
+      "waiting": {
+        "command": "{n} command waiting for approval | {n} commands waiting for approval",
+        "read": "{n} file read waiting for approval | {n} file reads waiting for approval",
+        "edit": "{n} file edit waiting for approval | {n} file edits waiting for approval",
+        "search": "{n} search waiting for approval | {n} searches waiting for approval",
+        "web": "{n} web lookup waiting for approval | {n} web lookups waiting for approval",
+        "tools": "{n} tool waiting for approval | {n} tools waiting for approval"
+      },
+      "denied": {
+        "command": "{n} command denied | {n} commands denied",
+        "read": "{n} file read denied | {n} file reads denied",
+        "edit": "{n} file edit denied | {n} file edits denied",
+        "search": "{n} search denied | {n} searches denied",
+        "web": "{n} web lookup denied | {n} web lookups denied",
+        "tools": "{n} tool denied | {n} tools denied"
+      },
+      "expired": {
+        "command": "{n} command expired | {n} commands expired",
+        "read": "{n} file read expired | {n} file reads expired",
+        "edit": "{n} file edit expired | {n} file edits expired",
+        "search": "{n} search expired | {n} searches expired",
+        "web": "{n} web lookup expired | {n} web lookups expired",
+        "tools": "{n} tool expired | {n} tools expired"
+      }
+    },
+    "duration": {
+      "seconds": "{n}s",
+      "minutes": "{m}m {s}s"
+    },
+    "tasks": {
+      "title": "Tasks",
+      "empty": "No tasks yet",
+      "progress": "{done} of {total} done",
+      "collapse": "Collapse tasks",
+      "expand": "Expand tasks",
+      "elapsedSeconds": "{s}s",
+      "elapsedMinutes": "{m}m {s}s",
+      "tokens": "{n} tokens",
+      "status": {
+        "pending": "To do",
+        "in_progress": "In progress",
+        "completed": "Completed"
+      }
+    },
+    "preview": {
+      "title": "Dev server",
+      "openInBrowser": "Open in Browser",
+      "stop": "Stop",
+      "stopping": "Stopping…",
+      "logs": "Logs",
+      "hideLogs": "Hide logs",
+      "noLogs": "No log output yet",
+      "portMoved": "Port {from} in use; using {to}",
+      "attached": "Running externally (stopping preview leaves it running)",
+      "browserUnavailable": "Browser pane unavailable",
+      "actionFailed": "Action failed, please try again",
+      "status": {
+        "starting": "Starting",
+        "running": "Running",
+        "stopped": "Stopped",
+        "failed": "Error"
+      }
+    },
+    "noFolder": {
+      "environment": "No folder",
+      "diffTitle": "Unavailable",
+      "diffDisabled": "No-folder sessions have no repository, so Git, worktree, and diff controls are disabled."
+    },
+    "timeline": {
+      "title": "Activity",
+      "empty": "No activity yet",
+      "filterLabel": "Filter by type",
+      "filter": {
+        "all": "All",
+        "read": "Read",
+        "write": "Write",
+        "command": "Commands",
+        "approval": "Approvals"
+      },
+      "kind": {
+        "read": "Read",
+        "write": "Write",
+        "command": "Command",
+        "search": "Search",
+        "web": "Web",
+        "subagent": "Agent",
+        "other": "Other",
+        "approval": "Approval"
+      },
+      "status": {
+        "running": "In progress",
+        "done": "Done",
+        "failed": "Failed",
+        "pending": "Waiting for approval",
+        "allowed": "Allowed",
+        "denied": "Denied",
+        "cancelled": "Cancelled"
+      },
+      "requestId": "Request ID: {id}",
+      "locate": "Show in conversation"
+    },
+    "recovery": {
+      "none": "",
+      "retry": "Try again",
+      "resume": "Resume session",
+      "switch_model": "Choose another model",
+      "compact": "Compact context",
+      "login": "Sign in",
+      "relogin": "Sign in again",
+      "open_billing": "Open settings",
+      "recharge": "Top up",
+      "contact_support": "Contact support",
+      "reinstall": "Repair installation",
+      "choose_folder": "Choose folder",
+      "diagnose": "Diagnose network",
+      "review_changes": "Review changes",
+      "install_lfs": "Install Git LFS",
+      "choose_worktree_mode": "Choose what to do"
+    },
+    "error": {
+      "copyDiagnostics": "Copy diagnostics",
+      "copied": "Copied",
+      "separator": ": ",
+      "period": ". ",
+      "codeLabel": "Error code"
+    },
+    "errors": {
+      "AUTH_REQUIRED": {
+        "title": "Sign-in required",
+        "reason": "no account is signed in",
+        "next": "Sign in and try again"
+      },
+      "AUTH_INVALID": {
+        "title": "Authentication failed",
+        "reason": "the sign-in has expired or was revoked",
+        "next": "Sign in again"
+      },
+      "SUBSCRIPTION_EXHAUSTED": {
+        "title": "Subscription quota exhausted",
+        "reason": "The current subscription window has no quota remaining",
+        "next": "Check your billing settings or try again after the quota resets"
+      },
+      "INSUFFICIENT_BALANCE": {
+        "title": "Balance too low",
+        "reason": "the account balance cannot cover this request",
+        "next": "Add balance and try again"
+      },
+      "GATEWAY_FORBIDDEN": {
+        "title": "Access denied",
+        "reason": "this account cannot use the service",
+        "next": "Contact support"
+      },
+      "MODEL_NOT_AVAILABLE": {
+        "title": "Model unavailable",
+        "reason": "this model is not offered on the current channel",
+        "next": "Choose another model"
+      },
+      "RATE_LIMITED": {
+        "title": "Too many requests",
+        "reason": "the rate limit was reached",
+        "next": "Wait a moment and try again"
+      },
+      "UPSTREAM_OVERLOADED": {
+        "title": "Service busy",
+        "reason": "the upstream service is overloaded",
+        "next": "Try again shortly"
+      },
+      "UPSTREAM_ERROR": {
+        "title": "Upstream error",
+        "reason": "the upstream service returned an error",
+        "next": "Try again shortly"
+      },
+      "CONTEXT_TOO_LONG": {
+        "title": "Context window is full",
+        "reason": "the conversation exceeds the model's context limit",
+        "next": "Compact the context to continue"
+      },
+      "NETWORK_ERROR": {
+        "title": "Network error",
+        "reason": "the service could not be reached",
+        "next": "Check your network or proxy"
+      },
+      "ENGINE_BINARY_MISSING": {
+        "title": "Engine missing",
+        "reason": "the bundled engine is missing or damaged",
+        "next": "Repair the installation"
+      },
+      "ENGINE_START_FAILED": {
+        "title": "Engine failed to start",
+        "reason": "the engine did not start",
+        "next": "Try again"
+      },
+      "ENGINE_CRASHED": {
+        "title": "Engine stopped",
+        "reason": "the engine exited unexpectedly; output so far is kept",
+        "next": "Resume the session"
+      },
+      "ENGINE_PROTOCOL_ERROR": {
+        "title": "Engine communication failed",
+        "reason": "an engine message could not be read",
+        "next": "Resume the session"
+      },
+      "ENGINE_VERSION_BLOCKED": {
+        "title": "Engine version blocked",
+        "reason": "this engine version has been disabled",
+        "next": "Update the app or contact support"
+      },
+      "TURN_FAILED": {
+        "title": "Turn failed",
+        "reason": "this turn did not complete",
+        "next": "Try again"
+      },
+      "PROJECT_NOT_FOUND": {
+        "title": "Project not found",
+        "reason": "the project was removed or belongs to another account",
+        "next": "Go back to the session list"
+      },
+      "SESSION_NOT_FOUND": {
+        "title": "Session not found",
+        "reason": "the session was removed or belongs to another account",
+        "next": "Go back to the session list"
+      },
+      "SESSION_ARCHIVED": {
+        "title": "Session archived",
+        "reason": "archived sessions are read-only",
+        "next": "Restore the session first"
+      },
+      "SESSION_BUSY": {
+        "title": "Session busy",
+        "reason": "the session is still handling the previous request",
+        "next": "Try again shortly"
+      },
+      "SESSION_LOAD_FAILED": {
+        "title": "Failed to load session",
+        "reason": "the project folder moved or is unreadable",
+        "next": "Choose another folder"
+      },
+      "PERMISSION_REQUEST_NOT_FOUND": {
+        "title": "Approval expired",
+        "reason": "this approval request no longer exists",
+        "next": "No action needed"
+      },
+      "PERMISSION_ALREADY_RESOLVED": {
+        "title": "Approval already handled",
+        "reason": "this request was handled elsewhere",
+        "next": "No action needed"
+      },
+      "CAPABILITY_UNAVAILABLE": {
+        "title": "Not supported",
+        "reason": "the current engine does not support this action",
+        "next": "Try another way or update the app"
+      },
+      "INVALID_COMMAND": {
+        "title": "Action failed",
+        "reason": "the request was invalid",
+        "next": "Check the input and try again"
+      },
+      "FORBIDDEN": {
+        "title": "Not allowed",
+        "reason": "settings or policy forbid this action",
+        "next": "Check your settings"
+      },
+      "PROJECT_DIR_INVALID": {
+        "title": "Folder is not readable",
+        "reason": "the project folder is missing or inaccessible",
+        "next": "Choose another folder"
+      },
+      "WORKSPACE_PATH_OUTSIDE": {
+        "title": "Path outside workspace",
+        "reason": "this path is outside the project folder",
+        "next": "Use a path inside the project"
+      },
+      "WORKSPACE_IO_ERROR": {
+        "title": "File access failed",
+        "reason": "reading or writing a workspace file failed",
+        "next": "Try again"
+      },
+      "ATTACHMENT_TOO_LARGE": {
+        "title": "Attachment too large",
+        "reason": "each attachment must be 20 MB or smaller",
+        "next": "Compress or split it, then add it again"
+      },
+      "ATTACHMENT_UNSUPPORTED": {
+        "title": "Attachment type not supported",
+        "reason": "this file cannot be sent to the current model",
+        "next": "Convert it or choose another model"
+      },
+      "ATTACHMENT_CORRUPT": {
+        "title": "Attachment unreadable",
+        "reason": "the file is damaged or could not be converted",
+        "next": "Check the file and add it again"
+      },
+      "ATTACHMENT_NOT_FOUND": {
+        "title": "Attachment expired",
+        "reason": "the attachment no longer exists",
+        "next": "Add the file again"
+      },
+      "INTERNAL": {
+        "title": "Unexpected error",
+        "reason": "something went wrong inside the app",
+        "next": "Try again; if it keeps happening, copy the diagnostics for support"
+      },
+      "GIT_UNAVAILABLE": {
+        "title": "Git not found",
+        "reason": "no usable Git on this computer, so no separate worktree can be made",
+        "next": "Install Git, or use the project folder directly"
+      },
+      "GIT_LFS_MISSING": {
+        "title": "Git LFS missing",
+        "reason": "this repository uses Git LFS, which is not installed",
+        "next": "Install Git LFS and run git lfs install"
+      },
+      "GIT_REPO_UNTRUSTED": {
+        "title": "Git does not trust this folder",
+        "reason": "Git refused the repository (safe.directory)",
+        "next": "Mark the folder as safe in Git, then retry"
+      },
+      "GIT_REPO_LOCKED": {
+        "title": "Repository busy",
+        "reason": "another Git operation is running",
+        "next": "Try again shortly"
+      },
+      "WORKTREE_NOT_GIT": {
+        "title": "Not a Git repository",
+        "reason": "this folder cannot get a separate worktree yet",
+        "next": "Initialize a repository, or use the folder directly"
+      },
+      "WORKTREE_LOCATION_INVALID": {
+        "title": "Worktree location unusable",
+        "reason": "the configured location is missing or not writable",
+        "next": "Choose another location in Settings"
+      },
+      "WORKTREE_DISK_FULL": {
+        "title": "Not enough disk space",
+        "reason": "the location has no room for a separate worktree",
+        "next": "Free some space or use another drive"
+      },
+      "WORKTREE_BRANCH_INVALID": {
+        "title": "Invalid branch prefix",
+        "reason": "the branch prefix breaks Git branch name rules",
+        "next": "Change the branch prefix in Settings"
+      },
+      "WORKTREE_CREATE_FAILED": {
+        "title": "Could not create the worktree",
+        "reason": "creating the worktree failed and was rolled back",
+        "next": "Try again"
+      },
+      "WORKTREE_CWD_LOCKED": {
+        "title": "Working folder already set",
+        "reason": "the session keeps its working folder; it is never moved",
+        "next": "Start a new session"
+      },
+      "WORKTREE_DIRTY": {
+        "title": "Uncommitted changes",
+        "reason": "the worktree has changes that are not committed",
+        "next": "Review them, then keep or discard"
+      },
+      "WORKTREE_IN_USE": {
+        "title": "Worktree still in use",
+        "reason": "another session still works in this worktree",
+        "next": "Finish or archive that session first"
+      },
+      "WORKTREE_NOT_MANAGED": {
+        "title": "Not a workbench worktree",
+        "reason": "this folder was not created by the workbench and is never deleted",
+        "next": "Handle the folder manually"
+      },
+      "WORKTREE_REMOVE_FAILED": {
+        "title": "Could not remove the worktree",
+        "reason": "files may be in use by another program",
+        "next": "Close that program and try again"
+      },
+      "WORKTREE_NOT_FOUND": {
+        "title": "No separate worktree",
+        "reason": "this session uses the project folder directly",
+        "next": "Nothing to do"
+      },
+      "SESSION_NOT_ARCHIVED": {
+        "title": "Session not archived",
+        "reason": "only archived sessions can delete their worktree now",
+        "next": "Archive the session first"
+      },
+      "CONFIRMATION_REQUIRED": {
+        "title": "Confirmation needed",
+        "reason": "this action writes files and needs your confirmation",
+        "next": "Confirm and try again"
+      },
+      "TERMINAL_NOT_FOUND": {
+        "title": "Terminal closed",
+        "reason": "this terminal no longer exists",
+        "next": "Open a new terminal"
+      },
+      "TERMINAL_LIMIT_REACHED": {
+        "title": "Too many terminals",
+        "reason": "this session has reached its terminal limit",
+        "next": "Close a terminal you do not need"
+      },
+      "ENGINE_INTEGRITY_FAILED": {
+        "title": "Engine check failed",
+        "reason": "the bundled engine or portable Git does not match the locked version, or was not verified at start-up",
+        "next": "Reinstall the app"
+      },
+      "EXTENSION_NOT_FOUND": {
+        "title": "Extension not found",
+        "reason": "this MCP server, skill or plugin was removed or belongs to another account",
+        "next": "Refresh the extensions list and try again"
+      },
+      "ENGINE_SETTINGS_OVERRIDDEN": {
+        "title": "Blocked by the engine's managed settings",
+        "reason": "managed settings for the built-in engine on this computer change the model address or sign-in, so the engine cannot start with the Fluxgate sign-in",
+        "next": "Ask your administrator to remove them"
+      }
+    },
+    "errorHints": {
+      "managed_settings_override": "a managed settings file in Program Files or a policy in the registry sets a model address, proxy or credential helper for the engine",
+      "managed_settings_unchecked": "the engine's managed settings on this computer could not be checked",
+      "preview_node_unavailable": "install Node.js and add it to PATH, then restart the app to run this preview",
+      "known_folder_unavailable": "the Windows system folder could not be resolved; check your user profile and restart the app",
+      "model_no_images": "the current model cannot read images",
+      "model_no_pdf": "the current model cannot read PDFs",
+      "group_dispatch_disabled": "dispatch is paused for this account group",
+      "official_network": "the official service could not be reached",
+      "official_login_required": "official sign-in is required",
+      "queue_full": "the message queue is full",
+      "effort_unsupported": "the model does not support this effort level",
+      "request_too_large": "the request is too large",
+      "cwd_missing": "the working directory does not exist",
+      "key_missing": "no API key is configured",
+      "personal_key_refused": "there is no working API key; reconnect",
+      "workbench_disconnected": "the workbench is disconnected from Fluxgate",
+      "network_error": "Fluxgate could not be reached; send again once you are online",
+      "policy_disabled": "a managed policy disabled this feature",
+      "worktree_removed": "the session worktree was deleted; it can be rebuilt at the same place",
+      "worktree_uncommitted_changes": "the worktree has uncommitted changes",
+      "worktree_changes_changed": "the changes moved on after you confirmed; review them again",
+      "repo_has_no_commits": "this repository has no commit yet",
+      "not_git_repository": "this folder is not a Git repository",
+      "diff_comment_stale": "a comment points at a line that changed; relocate it first",
+      "diff_comment_not_found": "the comment does not exist or was already submitted",
+      "terminal_limit": "this session has reached its terminal limit"
+    }
+  }
+}

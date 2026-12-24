@@ -1,0 +1,140 @@
+{
+  "shell": {
+    "sidebar": {
+      "brand": "Fluxgate",
+      "openWebsite": "打开官网",
+      "resizeHandle": "拖动调整侧栏宽度",
+      "collapse": "收起侧栏",
+      "expand": "展开侧栏",
+      "new": "新建",
+      "search": "搜索",
+      "searchPlaceholder": "搜索标题…",
+      "clearSearch": "清空搜索",
+      "untitled": "未命名",
+      "group": {
+        "today": "今天",
+        "yesterday": "昨天",
+        "week": "近 7 天",
+        "older": "更早"
+      },
+      "empty": "暂无项目",
+      "noMatch": "没有匹配的项目",
+      "showMore": "显示更多",
+      "more": "更多操作",
+      "rename": "重命名",
+      "status": "项目状态",
+      "delete": "删除",
+      "login": "登录",
+      "payAsYouGo": "按量",
+      "accountMenu": "账户与设置",
+      "filter": {
+        "chat": "对话",
+        "media": "图片/视频",
+        "project": "导演台/短剧"
+      },
+      "quickCreate": {
+        "chat": "新建对话",
+        "image": "新建图片",
+        "project": "新建项目"
+      }
+    },
+    "newMenu": {
+      "chat": "对话",
+      "image": "图片",
+      "video": "视频",
+      "director": "导演台",
+      "drama": "短剧"
+    },
+    "accountMenu": {
+      "accountAndUsage": "账户与用量",
+      "usage": "用量",
+      "settings": "设置",
+      "language": "语言",
+      "langSimpZh": "简体中文",
+      "langEnglish": "English",
+      "learnMore": "了解更多",
+      "getHelp": "获取帮助",
+      "viewPlans": "查看所有套餐",
+      "balanceLine": "余额 {v}",
+      "uiLang": "界面语言",
+      "uiLangZh": "中",
+      "uiLangEn": "EN",
+      "theme": "主题",
+      "themeSystem": "跟随系统",
+      "themeLight": "亮",
+      "themeDark": "暗",
+      "liteToggleOn": "开",
+      "liteToggleOff": "关",
+      "versionShort": "版本 {v}"
+    },
+    "moreMenu": {
+      "advancedSettings": "高级设置",
+      "storage": "存储位置",
+      "checkUpdate": "检查更新",
+      "liteMode": "流畅模式",
+      "liteModeOn": "精简模式：开",
+      "liteModeOff": "精简模式：关",
+      "langZh": "中文",
+      "langEn": "English",
+      "contentLang": "AI 内容语言",
+      "contentLangZh": "中文",
+      "contentLangEn": "英文",
+      "textConcurrency": "文本并发",
+      "imageConcurrency": "生图并发",
+      "about": "关于",
+      "version": "版本 {v}",
+      "upToDate": "已是最新版",
+      "updateAvailable": "可更新到 {v}"
+    },
+    "goHome": "返回首页",
+    "settingsDialog": {
+      "title": "设置",
+      "close": "关闭设置",
+      "searchPlaceholder": "搜索设置…",
+      "searchNoMatch": "未找到匹配的设置项",
+      "groupPreferences": "偏好",
+      "groupAccount": "账户",
+      "groupAbout": "关于",
+      "tabUsage": "用量",
+      "tabAccount": "账号",
+      "licensesTitle": "开源与字体许可",
+      "licensesSub": "本软件随附组件的版权与开放许可声明",
+      "fontLicenseName": "思源宋体（Noto Serif SC）",
+      "fontLicenseDesc": "SIL Open Font License 1.1 · Copyright 2014–2021 Adobe, Google",
+      "stage3dLicenseName": "3D 摆位（dsh-imagegen-video）",
+      "stage3dLicenseDesc": "Apache License 2.0 · Copyright 2026 q253595422 · 含 dickpy 的 dsh-imagegen 代码 · 经 Fluxgate 修改",
+      "threeLicenseName": "three.js",
+      "threeLicenseDesc": "MIT License · Copyright 2010–2026 three.js authors",
+      "appLicenseName": "Fluxgate Agent",
+      "appLicenseDesc": "第三方依赖与开放源代码许可详见项目根目录 NOTICE.md"
+    },
+    "splash": {
+      "signUp": "Sign up",
+      "logIn": "Log in",
+      "openWebsite": "打开官网",
+      "pendingHint": "请在登录窗口中完成登录",
+      "copyLoginLink": "复制登录链接",
+      "loginLinkCopied": "已复制，请粘贴到浏览器打开",
+      "copyFailedHint": "自动复制不可用，请手动复制下方链接：",
+      "cancelLogin": "取消登录",
+      "cancelLoginHint": "登录进行中，点击取消",
+      "offlineEnter": "离线进入"
+    },
+    "newSession": {
+      "chat": "新对话",
+      "image": "新图片",
+      "video": "新视频"
+    },
+    "projectDialog": {
+      "type": "项目类型"
+    },
+    "updateCard": {
+      "label": "软件更新",
+      "title": "发现新版本 v{v}",
+      "notes": "本次更新说明",
+      "install": "下载并安装",
+      "later": "稍后",
+      "installing": "正在准备安装…"
+    }
+  }
+}

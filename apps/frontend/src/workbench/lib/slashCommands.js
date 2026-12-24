@@ -1,0 +1,134 @@
+
+
+const const_Hp2 = [{
+  name: 'config',
+  description: null,
+  source: 'builtin'
+}, {
+  name: 'clear',
+  description: null,
+  source: 'builtin'
+}, {
+  name: 'compact',
+  description: null,
+  source: 'builtin'
+}, {
+  name: 'resume',
+  description: null,
+  source: 'builtin'
+}, {
+  name: 'memory',
+  description: null,
+  source: 'builtin'
+}, {
+  name: 'context',
+  description: null,
+  source: 'builtin'
+}, {
+  name: 'review',
+  description: null,
+  source: 'builtin'
+}, {
+  name: 'help',
+  description: null,
+  source: 'builtin'
+}];
+
+const set = new Set(['permissions', 'login', 'logout', 'upgrade', 'install', 'uninstall', 'mcp']);
+
+function fn_slashUnavailableInDesktop(arg) {
+  return set.has(arg.toLowerCase()) ? 'slash.unavailableInDesktop' : null;
+}
+
+function fn_Qp(arg) {
+  const value = arg.trim();
+  if (!value.startsWith('/')) return null;
+  const lowerCase = value.slice(1).split(/\s/)[0].toLowerCase();
+  return fn_slashUnavailableInDesktop(lowerCase);
+}
+
+function fn_config(arg) {
+  return arg.trim() === '/config';
+}
+
+function fn_Xp(arg, arg2, arg3) {
+  const set21 = new Set(),
+    list = [];
+  function fn(name, source) {
+    const lowerCase = name.toLowerCase();
+    if (!set21.has(lowerCase)) {
+      set21.add(lowerCase);
+      list.push({
+        name,
+        description: null,
+        source
+      });
+    }
+  }
+  for (const item of const_Hp2) {
+    fn(item.name, 'builtin');
+  }
+  for (const item of arg) {
+    if (item && typeof item == 'string') {
+      fn(item, 'builtin');
+    }
+  }
+  for (const item of arg2) {
+    if (item && typeof item == 'string') {
+      fn(item, 'skill');
+    }
+  }
+  for (const item of arg3) {
+    if (item && typeof item == 'string') {
+      fn(item, 'agent');
+    }
+  }
+  return list;
+}
+
+const const_Jl = [{
+  name: 'code-review',
+  description: null,
+  source: 'local'
+}, {
+  name: 'deep-review',
+  description: null,
+  source: 'local'
+}, {
+  name: 'btw',
+  description: null,
+  source: 'local'
+}];
+
+const fn_go = arg => arg.trim().replace(/^\/+/, '');
+
+export function buildSlashCommands(arg, arg2 = [], arg3 = []) {
+  const value = fn_Xp(arg.filter(item => typeof item == 'string').map(fn_go).filter(Boolean), arg2.filter(item => typeof item == 'string').map(fn_go).filter(Boolean), arg3.filter(item => typeof item == 'string').map(fn_go).filter(Boolean)),
+    set21 = new Set(const_Jl.map(item => item.name));
+  return [...const_Jl, ...value.filter(item => !set21.has(item.name.toLowerCase()))];
+}
+
+export function fn_context(arg) {
+  const value = arg.trim();
+  if (!value.startsWith('/')) return {
+    kind: 'message'
+  };
+  if (fn_config(value)) return {
+    kind: 'config'
+  };
+  if (value === '/context') return {
+    kind: 'context'
+  };
+  const value2 = /^\/btw(?:\s+([\s\S]*))?$/i.exec(value);
+  if (value2) return {
+    kind: 'btw',
+    question: (value2[1] ?? '').trim()
+  };
+  const messageKey = fn_Qp(value);
+  return messageKey ? {
+    kind: 'unavailable',
+    messageKey
+  } : {
+    kind: 'message'
+  };
+}

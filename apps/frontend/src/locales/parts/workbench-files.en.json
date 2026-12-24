@@ -1,0 +1,118 @@
+{
+  "workbenchFiles": {
+    "title": "Files",
+    "files": "Project files",
+    "refresh": "Refresh files",
+    "more": "More file options",
+    "autoSave": "Auto save",
+    "toggleTree": "Toggle file tree",
+    "resizeTree": "Resize file tree",
+    "conflictTitle": "File conflict",
+    "empty": "This folder is empty",
+    "truncated": "Showing the first 1,000 items",
+    "loadingFiles": "Loading files",
+    "loadingFile": "Loading file",
+    "viewOnly": "View only",
+    "chooseFile": "Choose a file to view or edit",
+    "save": "Save",
+    "cancel": "Cancel",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "saveFailed": "Save failed",
+    "unsaved": "Unsaved changes",
+    "conflict": "The file changed on disk while you were editing.",
+    "conflictShort": "Changed on disk",
+    "override": "Override",
+    "discard": "Discard",
+    "deleted": "The file was deleted on disk. Your text is still here.",
+    "deletedShort": "Deleted on disk",
+    "recreate": "Recreate",
+    "closeFile": "Close file",
+    "readOnlyBadge": "Read-only",
+    "readOnly": {
+      "wsl": "Files in WSL sessions are read-only.",
+      "protected": "Engine configuration files are read-only here. Open the file in an external editor to change it.",
+      "outside": "This folder is outside the session's working folder, so it is view-only. Open the file in an external editor to change it.",
+      "archived": "This session is archived, so its files are view-only."
+    },
+    "retry": "Retry",
+    "copyDiagnostics": "Copy diagnostics",
+    "copied": "Copied",
+    "dismiss": "Dismiss",
+    "pathNotice": {
+      "outside": {
+        "title": "Can't open this path here.",
+        "reason": "It is outside the session's folders. Open it in an external editor."
+      },
+      "invalid": {
+        "title": "Not a file path.",
+        "reason": "Choose a file in the list instead."
+      }
+    },
+    "guard": {
+      "title": "Save your changes?",
+      "body": "{file} has changes that are not on disk yet.",
+      "save": "Save",
+      "discard": "Don't save",
+      "cancel": "Cancel"
+    },
+    "problem": {
+      "notFound": {
+        "title": "File not found",
+        "reason": "It may have been moved or deleted."
+      },
+      "binary": {
+        "title": "Binary file",
+        "reason": "Only text files open here. Open it in another app."
+      },
+      "notUtf8": {
+        "title": "Not UTF-8 text",
+        "reason": "This file uses an encoding the editor can't show. Open it in an external editor."
+      },
+      "tooLarge": {
+        "title": "File larger than 2 MB",
+        "reason": "Open it in an external editor."
+      },
+      "notAFile": {
+        "title": "Not a regular file",
+        "reason": "Folders and links open from the file list."
+      },
+      "outside": {
+        "title": "Outside the session's folders",
+        "reason": "The editor only opens files in this session's folders."
+      },
+      "cwdMissing": {
+        "title": "Working folder is missing",
+        "reason": "It may have been moved, deleted, or its worktree removed."
+      },
+      "rootMissing": {
+        "title": "Folder is missing",
+        "reason": "This additional folder may have been moved or deleted."
+      },
+      "sessionMissing": {
+        "title": "Session not available",
+        "reason": "It may have been deleted or belong to another account."
+      },
+      "readOnly": {
+        "title": "Read-only file",
+        "reason": "Open it in an external editor to change it."
+      },
+      "offline": {
+        "title": "Can't reach the local service",
+        "reason": "Check that Fluxgate is still running, then retry."
+      },
+      "readFailed": {
+        "title": "Couldn't open the file",
+        "reason": "Your draft is kept. Try again."
+      },
+      "saveFailed": {
+        "title": "Save failed",
+        "reason": "Your changes are kept. Try again."
+      },
+      "listFailed": {
+        "title": "Couldn't load this folder",
+        "reason": "Try again."
+      }
+    }
+  }
+}

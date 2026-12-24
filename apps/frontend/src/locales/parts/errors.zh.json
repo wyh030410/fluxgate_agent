@@ -1,0 +1,26 @@
+{
+  "errors": {
+    "localAuth": "本地服务校验失败，请重新打开应用",
+    "reason": {
+      "job_running": "已有批处理任务在运行，请等它结束或先取消",
+      "content_changed": "改写期间本集原文变了，结果未保存，请重新运行",
+      "episode_locked": "该集已标记成片完成并锁定",
+      "nothing_to_process": "没有需要处理的集",
+      "job_not_resumable": "只有中断的任务可以继续",
+      "job_finished": "任务已结束",
+      "plan_infeasible": "分集约束无法满足，请调整分集方式",
+      "plan_not_saved": "规划未保存，请重试",
+      "no_source": "请先导入原文",
+      "source_too_long": "原文过长（超过 20 万字），请分批导入",
+      "unauthorized": "本地服务校验失败，请重新打开应用",
+      "plan_running": "正在分集规划，请等规划完成再试",
+      "job_superseded": "这个任务已被更新的任务取代，进度已刷新",
+      "forbidden_host": "本地服务拒绝了请求，请重新打开应用",
+      "forbidden_origin": "本地服务拒绝了请求，请重新打开应用",
+      "unsupported_media_type": "请求格式不被接受，请刷新页面后重试",
+      "PROVIDER_LOCKED": "当前版本仅支持使用 Fluxgate 平台模型",
+      "AUTH_REQUIRED": "请先登录 Fluxgate 平台以使用 AI 功能",
+      "STUDIO_SERVICE_DISABLED": "平台文本服务暂时不可用，请稍后再试"
+    }
+  }
+}

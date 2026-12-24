@@ -1,0 +1,58 @@
+{
+  "workbench": {
+    "review": {
+      "title": "Code review",
+      "localBadge": "Local /code-review",
+      "localDistinctionHint": "Local code review on uncommitted working-tree changes (distinct from cloud Code Review service)",
+      "loading": "Running local code review…",
+      "noChangesTitle": "No changes to review",
+      "noChangesDesc": "No working-tree diff was detected. Modify files before running /code-review.",
+      "cleanTitle": "No issues found",
+      "cleanDesc": "Local code review completed on current changes with no findings.",
+      "walkthroughInChanges": "Walk through in Changes",
+      "exitWalkthrough": "Exit walkthrough",
+      "walkthroughStep": "{current} of {total}",
+      "prevFinding": "Previous finding",
+      "nextFinding": "Next finding",
+      "applyFixes": "Apply fixes ({n})",
+      "applyingFixes": "Applying fixes…",
+      "allResolved": "All findings addressed",
+      "fixThisOne": "Fix this one",
+      "fixingThisOne": "Fixing…",
+      "dismiss": "Dismiss",
+      "reopen": "Reopen",
+      "locateInDiff": "Locate in Changes",
+      "lineLabel": "Line {line}",
+      "oldLineLabel": "Old line {line}",
+      "fileLevelLabel": "File-level",
+      "suggestionLabel": "Suggested fix:",
+      "status": {
+        "open": "Open",
+        "fix_requested": "Fixing",
+        "fixed": "Fixed",
+        "dismissed": "Dismissed"
+      },
+      "severity": {
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low",
+        "info": "Info"
+      },
+      "summaryCounts": "{total} total · {open} open · {fixed} fixed · {dismissed} dismissed",
+      "fileCounts": "{open} open / {total} total",
+      "unlocatable": {
+        "badge": "Not in current diff",
+        "file_not_in_diff": "This file is not in the current working-tree diff and cannot be located in Changes.",
+        "line_not_in_diff": "This line is outside the current diff hunks and cannot be located in Changes.",
+        "binary_file": "Binary files do not support line-level diff location.",
+        "diff_outdated": "The diff has been updated and the original line is no longer in the current diff."
+      },
+      "traceability": {
+        "originVersion": "Found in v:{version}",
+        "resolvedVersion": "Fixed in v:{version}",
+        "historyCount": "{n} status updates"
+      },
+      "archivedReadonly": "Archived session: code review card is read-only"
+    }
+  }
+}

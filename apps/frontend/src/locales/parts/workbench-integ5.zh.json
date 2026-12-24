@@ -1,0 +1,37 @@
+{
+  "workbenchW5": {
+    "panelWindow": {
+      "open": "{panel}已在独立窗口中打开",
+      "dock": "收回到此处",
+      "detach": "在新窗口中打开"
+    },
+    "sidebar": {
+      "newInProject": "在此项目中新建会话",
+      "newFailed": "新建会话失败，请重试"
+    },
+    "lead": {
+      "roleFailed": "更改主导会话失败，请重试"
+    },
+    "schedules": {
+      "failed": "操作失败，请重试",
+      "back": "返回",
+      "close": "关闭"
+    },
+    "runner": {
+      "local": "本机",
+      "wsl": "WSL",
+      "ssh": "SSH",
+      "wslDescription": "在本机的默认 WSL 发行版中运行，文件夹仍从 Windows 中选择。"
+    },
+    "ssh": {
+      "title": "新建 SSH 环境",
+      "connectFailed": "连接失败，请检查主机设置后重试",
+      "createFailed": "保存 SSH 环境失败，请重试",
+      "folderRestricted": "你的组织不允许使用这个远端文件夹。请选择允许的文件夹。",
+      "listFailed": "读取 SSH 环境失败"
+    },
+    "policy": {
+      "title": "托管策略"
+    }
+  }
+}

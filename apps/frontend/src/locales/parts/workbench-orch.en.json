@@ -1,0 +1,147 @@
+{
+  "workbench": {
+    "orch": {
+      "task": {
+        "cardTitle": "New session",
+        "status": {
+          "proposed": "Not started",
+          "queued": "Queued",
+          "starting": "Starting",
+          "started": "Started",
+          "done_here": "Done here",
+          "dismissed": "Dismissed",
+          "failed": "Could not start"
+        },
+        "queuePosition": "Queued, #{n} in line",
+        "actions": {
+          "start": "Start",
+          "doHere": "Do it here",
+          "options": "Options",
+          "startAll": "Start all",
+          "dismiss": "Dismiss",
+          "open": "Open",
+          "showDetails": "Details",
+          "hideDetails": "Hide"
+        },
+        "options": {
+          "title": "Settings before starting",
+          "model": "Model",
+          "effort": "Effort",
+          "permission": "Permission mode",
+          "worktree": "Location",
+          "worktreeAuto": "Own worktree",
+          "worktreeProject": "Project folder",
+          "inherit": "Same as this session",
+          "note": "The new session runs in this session's project."
+        },
+        "startedIn": "Running in {title}"
+      },
+      "sessionState": {
+        "idle": "Completed",
+        "starting": "Starting",
+        "running": "Running",
+        "waiting_approval": "Waiting for approval",
+        "stopping": "Stopping",
+        "error": "Error",
+        "archived": "Archived"
+      },
+      "msg": {
+        "dispatched": "Dispatched by session “{title}”",
+        "unavailable": "This session was deleted or archived",
+        "loadFailed": "Could not load the session. Try again.",
+        "from": "Side session “{title}” sent a message",
+        "to": "To {title}",
+        "fromReply": "Side session “{title}” replied",
+        "toReply": "Reply to {title}",
+        "reportTurnDone": "Side session “{title}” finished a turn",
+        "reportNeedsYou": "Side session “{title}” needs attention",
+        "reportError": "Side session “{title}” hit an error",
+        "status": {
+          "held": "Waiting for you",
+          "queued": "Queued",
+          "delivered": "Delivered",
+          "refused": "Refused",
+          "failed": "Not delivered",
+          "discarded": "Discarded"
+        },
+        "actions": {
+          "release": "Deliver",
+          "discard": "Discard"
+        },
+        "refusedBody": "This session's inbound setting refused this message; its text was not given to the model."
+      },
+      "report": {
+        "label": {
+          "status": "Status",
+          "duration": "Duration",
+          "tasks": "Tasks",
+          "changes": "Changes",
+          "activity": "Activity",
+          "excerpt": "Reply excerpt"
+        },
+        "status": {
+          "idle": "Completed",
+          "running": "Running",
+          "needs_you": "Needs attention",
+          "stopped": "Stopped",
+          "error": "Error",
+          "resolved": "Resolved"
+        },
+        "waitingFor": {
+          "approval": "Waiting for approval",
+          "question": "Waiting for answer",
+          "plan": "Waiting for plan approval"
+        },
+        "activity": {
+          "command": "Running command",
+          "edit": "Editing files",
+          "read": "Reading files",
+          "search": "Searching",
+          "web": "Web lookup",
+          "subagent": "Subagent",
+          "tool": "Using tool",
+          "working": "Working"
+        },
+        "durationSeconds": "{s}s",
+        "durationMinutes": "{m}m {s}s",
+        "durationHours": "{h}h {m}m",
+        "tasksValue": "{done}/{total} done",
+        "changesValue": "{n} file | {n} files",
+        "activityCount": "{n} actions",
+        "excerptOmitted": "Reply excerpt not included (that session runs with fewer permissions).",
+        "noExcerpt": "No reply excerpt."
+      },
+      "reason": {
+        "inbound_refuse": "The receiving session refuses messages from other sessions",
+        "inbound_hold": "The receiving session holds messages for review",
+        "inbound_rank": "This session runs with more permissions than the sender, so it waits for you",
+        "cross_project": "The sender belongs to another project, so it waits for you",
+        "hop_limit": "Too many automatic messages in a row, so it waits for you",
+        "peer_turn_limit": "Other sessions already started several turns here since you last wrote, so it waits for you",
+        "rate_limit": "The hourly limit of automatic messages is reached, so it waits for you",
+        "target_busy": "The session is working; it reads the message when it finishes",
+        "waiting_after_stop": "The session's last turn was stopped or failed; it waits for the next normal end or for you",
+        "target_archived": "The session is archived",
+        "target_missing": "The session no longer exists",
+        "discarded_by_user": "The receiving side discarded it",
+        "delivery_error": "The session did not accept the message"
+      },
+      "inbound": {
+        "title": "Messages from other sessions",
+        "policy": {
+          "parity": "Accept from this project's sessions with at least these permissions",
+          "hold": "Ask me first",
+          "refuse": "Refuse"
+        },
+        "source": {
+          "session": "This session",
+          "account": "Account default",
+          "default": "Default"
+        },
+        "note": "Received messages are information only; this session still follows its own permission mode."
+      },
+      "scope": "Only sessions this app runs; terminal CLI and IDE sessions are not included.",
+      "children": "Started from here"
+    }
+  }
+}

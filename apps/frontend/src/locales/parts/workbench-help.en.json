@@ -1,0 +1,150 @@
+{
+  "workbench": {
+    "help": {
+      "title": "Help",
+      "close": "Close",
+      "retry": "Retry",
+      "loading": "Loading…",
+      "copied": "Copied",
+      "unknown": "Not reported",
+      "pages": {
+        "about": "About Fluxgate",
+        "updates": "Check for updates",
+        "troubleshoot": "Troubleshooting",
+        "network": "Network diagnostics",
+        "support": "Get support",
+        "layout": "Layout and migration"
+      },
+      "about": {
+        "product": "Fluxgate programming projects",
+        "appVersion": "Application version",
+        "engineVersion": "Bundled engine version",
+        "copyVersion": "Copy application version",
+        "bundled": "The bundled Claude Code engine is pinned and is updated only as part of a reviewed Fluxgate application release."
+      },
+      "updates": {
+        "check": "Check for updates",
+        "administrator": "Your administrator manages Fluxgate updates. Ask them for the approved application package or deployment channel.",
+        "unavailable": "Automatic updates are off in this package, so it cannot tell whether a newer version exists. See the current release on https://fluxgate.tech/ and install the new package over this one.",
+        "states": {
+          "idle": "Ready",
+          "checking": "Checking Fluxgate updates…",
+          "up-to-date": "Fluxgate is up to date",
+          "available": "A Fluxgate update is available",
+          "downloading": "Downloading the Fluxgate update",
+          "downloaded": "The Fluxgate update is ready",
+          "error": "The update check failed"
+        }
+      },
+      "logs": {
+        "description": "Reveal local application logs or export a redacted support ZIP.",
+        "reveal": "Show logs in Explorer",
+        "revealUnavailable": "This host has not connected the local log reveal action.",
+        "privacy": "Nothing is uploaded automatically. Only operational metadata is retained; log messages, tool inputs, credentials and project contents are omitted.",
+        "optional": "Optional local logs (off by default)",
+        "empty": "No readable local logs were found.",
+        "export": "Export local ZIP",
+        "exported": "The ZIP was handed to your local save action. Nothing was uploaded.",
+        "omitted": "Lines without safe metadata omitted: {count}.",
+        "truncated": "Only the last 512 KiB of the source log was examined.",
+        "noMetadata": "No safe operational metadata was found in this log.",
+        "remoteExcluded": "The local ZIP does not include remote helper logs. SSH logs are selectable once the SSH feature writes its local ssh.log."
+      },
+      "support": {
+        "description": "Preview an issue report for Fluxgate support. It includes application and engine versions, OS, known error codes and time. Logs are optional.",
+        "preview": "Preview report",
+        "reviewed": "I checked the report, filenames and usernames before sharing.",
+        "copy": "Copy report",
+        "open": "Open Fluxgate support",
+        "opened": "The Fluxgate support channel was opened. Paste the report and attach the ZIP only if you choose to share them."
+      },
+      "network": {
+        "description": "Check the fixed domains needed by your current sign-in mode. This sends no model request or account credential, follows no redirects and does not change the model endpoint.",
+        "run": "Run diagnostics",
+        "mode": "Current access",
+        "checkedAt": "Checked at",
+        "proxy": "Application proxy",
+        "ca": "Certificate authority",
+        "mtls": "Client certificate (mTLS)",
+        "dns": "DNS",
+        "configured": "Configured",
+        "notConfigured": "Supported, not configured",
+        "direct": "Direct connection",
+        "strictTls": "TLS verification stays enabled. Only the application's approved proxy and CA are used; system proxy environment variables are not inherited.",
+        "parityWarning": "This diagnostic profile is not yet connected to the engine. Results do not establish the engine's network configuration.",
+        "overseas": "Official sign-in and the official API may require an overseas network connection in your region.",
+        "noAccountValidation": "HTTP 401, 404 or 405 can confirm transport reachability without validating account access. Redirects are shown without following them. The domain list is a baseline, not permission to open every vendor CDN.",
+        "modes": {
+          "fluxgate": "Fluxgate sign-in",
+          "official": "Official sign-in",
+          "anthropic_key": "Anthropic Key"
+        },
+        "caSources": {
+          "system": "System trust store",
+          "custom": "Approved custom CA"
+        },
+        "steps": {
+          "ok": "Passed",
+          "failed": "Failed",
+          "not_checked": "Not checked",
+          "via_proxy": "Resolved by proxy"
+        },
+        "results": {
+          "reachable": "Endpoint reachable",
+          "dns": "DNS resolution failed; check DNS or the proxy host",
+          "tcp": "Connection failed; check firewall and network access",
+          "tls": "TLS verification failed; check the CA, certificate and system clock",
+          "http": "The server returned an HTTP error; check access policy and service status",
+          "proxy": "Proxy connection failed; check the application proxy and its authentication",
+          "timeout": "Timed out; check network and proxy availability",
+          "configuration": "Invalid proxy, CA or client certificate configuration"
+        }
+      },
+      "layout": {
+        "current": "Fluxgate uses one current layout.",
+        "parameters": "Environment and folder are selected in the new-session parameters. Model, effort and permission mode use the text row below the composer.",
+        "unavailable": "Legacy layout migration has not been connected on this host.",
+        "empty": "No pending legacy layout settings.",
+        "apply": "Import reviewed settings",
+        "applied": "Settings imported. Reselect the folder to authorize access before starting a new session.",
+        "failed": "Settings changed or could not be saved. Refresh the preview and retry.",
+        "entries": "Related settings",
+        "fields": {
+          "environmentId": "Environment",
+          "folderHint": "Previous folder",
+          "permissionMode": "Permission mode",
+          "model": "Model",
+          "effort": "Effort"
+        },
+        "modes": {
+          "default": "Ask before acting",
+          "acceptEdits": "Accept edits",
+          "plan": "Plan"
+        },
+        "entriesLabels": {
+          "environments": "Environments",
+          "folders": "Choose folder",
+          "permissions": "Permissions",
+          "models": "Models"
+        },
+        "notices": {
+          "unsupported_environment": "This saved environment is unavailable. Choose an available environment.",
+          "unsafe_mode": "An unavailable permission mode was not imported. Choose a supported mode in Permissions.",
+          "unknown_model": "The previous model is not in the approved list. Choose a model.",
+          "unknown_effort": "The previous effort is unsupported by this model and was not imported.",
+          "catalog_unavailable": "Model capabilities are not ready. Previous model and effort were not imported.",
+          "folder_reselect": "The previous folder is a hint only. Reselect it to authorize access.",
+          "kept_current": "Existing current-layout values take priority.",
+          "invalid_legacy": "The legacy settings format was not recognized."
+        }
+      },
+      "errors": {
+        "unavailable": "The action failed or is unavailable. Retry or contact Fluxgate support.",
+        "administrator": "Your administrator manages updates. Ask for the approved Fluxgate package.",
+        "review_required": "Preview and review the report before exporting or sharing it.",
+        "preview_expired": "The preview expired. Create and review a new preview.",
+        "copy_failed": "Copy failed. Check clipboard permission and retry."
+      }
+    }
+  }
+}

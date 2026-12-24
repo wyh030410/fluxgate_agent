@@ -1,0 +1,51 @@
+{
+  "shots": {
+    "toggle": {
+      "shotLanguage": "Shot language",
+      "shotLanguageTip": "Each sub-shot gets a shot size, angle, camera move and point of motion; blocking is written by screen left/right, and adjacent shots avoid repeating the same setup. Saving checks each segment's shot size and angle.\nCost: longer output, slightly slower generation. The plot is unchanged; applies to both the rule plan and the AI suggestion, not to imports; turn it off any time.",
+      "shootability": "Shootability",
+      "shootabilityTip": "Rewrites what video models struggle with into what they film well: read text aloud, split actions, stagger reactions, close-ups for small props, split crowded moments. Same switch as in the Script stage.\nWhen on, this stage shows a risk marker for each segment and which ones to try first.\nCost: longer instructions, slightly slower generation. The plot is unchanged; turn it off any time."
+    },
+    "strip": {
+      "title": "Shootability",
+      "tip": "Estimated from the storyboard text, without calling a model: number of characters, reference-image slots, sub-shot density, speakers, hard-to-film keywords. A hint only; generation is never blocked. Hover a segment number for the reasons.",
+      "trial": "Try first: segments {list}",
+      "trialTip": "Generate these segments on their own first; once they work, generate the rest in a batch and save money.",
+      "listSep": ", ",
+      "none": "No obvious risks"
+    },
+    "seg": "Segment {n}",
+    "noReasons": "No obvious risks",
+    "level": {
+      "low": "Low risk",
+      "medium": "Medium risk",
+      "high": "High risk",
+      "short": {
+        "low": "Low",
+        "medium": "Med",
+        "high": "High"
+      }
+    },
+    "risk": {
+      "reason": {
+        "manyCharacters": "{n} characters in one segment; models mix people up when it gets crowded",
+        "refOverflow": "{n} reference images, over the limit of {limit}; the extra ones are dropped",
+        "denseShots": "{n} sub-shots in {duration} s (about {sec} s each); cuts come too fast",
+        "manySpeakers": "{n} people speak; lip-sync easily lands on the wrong person",
+        "busyLine": "{n} actions in one sentence; models skip or scramble some of them",
+        "kw": {
+          "mirror": "Mirror / reflection ({words}): models rarely get reflections right",
+          "text": "On-screen text ({words}): models cannot write it reliably; read it aloud instead",
+          "together": "People acting at the same time ({words}): looks fake; stagger them",
+          "crossing": "Characters crossing paths ({words}): bodies merge or faces swap",
+          "fight": "Fighting ({words}): tangled limbs deform easily",
+          "embrace": "Hugging ({words}): overlapping bodies deform easily",
+          "crowd": "Crowd scene ({words}): many people get messy",
+          "costume": "Costume change ({words}): clothes are hard to keep consistent within a segment",
+          "lighting": "Sudden lighting change ({words}): light changes inside one shot flicker",
+          "smallProp": "Small prop ({words}): small objects in a hand deform or vanish"
+        }
+      }
+    }
+  }
+}

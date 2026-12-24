@@ -1,0 +1,25 @@
+{
+  "stageflow": {
+    "stepper": {
+      "aria": "Creation stage progress",
+      "stepAria": "Step {n}: {name}"
+    },
+    "nav": {
+      "prev": "Previous",
+      "next": "Next: {name}",
+      "prevAria": "Switch to previous stage",
+      "nextAria": "Switch to next stage"
+    },
+    "hint": {
+      "rewrite": "{n} episode(s) not yet rewritten",
+      "assets": "{n} asset(s) without an image",
+      "storyboard": "{n} episode(s) without storyboard",
+      "production": "{n} episode(s) not yet completed",
+      "continue": "{n} episode(s) not yet completed"
+    },
+    "progress": {
+      "done": "{done}/{total}",
+      "todo": "Not started"
+    }
+  }
+}

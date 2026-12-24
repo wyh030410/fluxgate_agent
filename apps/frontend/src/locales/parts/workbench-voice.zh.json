@@ -1,0 +1,38 @@
+{
+  "workbench": {
+    "voice": {
+      "settingsTitle": "语音识别方式",
+      "fluxgateGateway": "Fluxgate 语音服务（默认）",
+      "windowsOffline": "Windows 离线语音识别",
+      "offlineNote": "音频仅在本机处理；需安装 Windows 中文语音识别功能。",
+      "remoteNote": "每次录音都会先确认目的地，再发送到 Fluxgate 网关。",
+      "startRecording": "开始语音输入",
+      "stopRecording": "停止录音",
+      "cancel": "取消",
+      "requestingPermission": "正在等待麦克风权限…",
+      "recording": "正在录音…完成后点击停止。",
+      "transcribing": "正在转写…",
+      "confirmDestination": "请确认音频发送目的地。",
+      "remoteTitle": "发送音频进行转写？",
+      "remoteDescription": "录音将发送到 Fluxgate 语音服务进行转写：",
+      "sendAudio": "发送音频",
+      "errors": {
+        "permission_denied": "麦克风权限被拒绝。你仍可继续输入文字。",
+        "no_device": "没有可用的麦克风。你仍可继续输入文字。",
+        "capture_unavailable": "麦克风录音暂不可用。你仍可继续输入文字。",
+        "capture_failed": "录音失败。草稿已保留，请重试。",
+        "recognition_timeout": "转写超时。草稿已保留，请重试。",
+        "VOICE_TIMEOUT": "转写超时。草稿已保留，请重试。",
+        "VOICE_CANCELLED": "语音输入已取消，草稿已保留。",
+        "VOICE_AUDIO_INVALID": "无法读取录音。草稿已保留，请重试。",
+        "VOICE_AUDIO_TOO_LARGE": "录音太长，请缩短录音后重试。",
+        "VOICE_PROVIDER_UNAVAILABLE": "所选转写服务暂不可用。",
+        "VOICE_CONSENT_REQUIRED": "使用 Fluxgate 语音服务前，请确认音频发送目的地。",
+        "VOICE_SERVICE_FAILED": "转写失败。草稿已保留，请重试。",
+        "VOICE_LANGUAGE_UNAVAILABLE": "离线识别需要安装 Windows 中文语音识别语言功能。",
+        "VOICE_SERVICE_UNAVAILABLE": "语音转写暂未开放。",
+        "recognition_failed": "转写失败。草稿已保留，请重试。"
+      }
+    }
+  }
+}

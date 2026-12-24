@@ -1,0 +1,49 @@
+{
+  "wbInteg": {
+    "pin": "置顶",
+    "unpin": "取消置顶",
+    "access": "访问权限",
+    "name": "名称",
+    "cli": "导入 CLI 会话",
+    "noCli": "未找到 CLI 会话",
+    "summary": "摘要和后续步骤",
+    "nextSteps": "建议的下一步",
+    "taskMode": "将以「{mode}」模式开新会话",
+    "taskStarted": "已在新会话中开始（{mode}）",
+    "openTask": "打开会话",
+    "suggestion": {
+      "review_changes": "查看改动",
+      "commit_changes": "提交改动",
+      "check_failed_command": "检查失败的命令",
+      "answer_question": "回答问题",
+      "retry_turn": "重试本轮",
+      "continue_turn": "继续任务"
+    },
+    "newSessionHeader": "新建会话",
+    "options": "选项",
+    "start": "开始",
+    "here": "在此处操作",
+    "dismiss": "关闭",
+    "mode": "权限模式",
+    "shell": "命令输出",
+    "facts": "已改动 {count} 个文件",
+    "blocked": "待处理",
+    "blockedReason": {
+      "needs_input": "待回复",
+      "error": "出错",
+      "limit": "已达上限",
+      "refusal": "被拒绝"
+    },
+    "review": "待审核",
+    "done": "已完成",
+    "gateway": "Fluxgate 网关",
+    "offline": "Windows 离线",
+    "catchUp": "启动时补跑错过的任务",
+    "unavailable": "此版本未提供此操作",
+    "retry": "重试",
+    "folders": "常用文件夹",
+    "break": "该休息一下了",
+    "late_night": "已到深夜",
+    "noSources": "没有已记录的变量来源"
+  }
+}

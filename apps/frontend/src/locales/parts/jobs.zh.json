@@ -1,0 +1,46 @@
+{
+  "jobs": {
+    "panel": {
+      "title": "任务进度",
+      "done": "完成",
+      "failed": "失败",
+      "skipped": "跳过",
+      "total": "共 {n} 集",
+      "cancel": "取消",
+      "resume": "继续",
+      "close": "关闭",
+      "retry": "重试",
+      "retryAll": "重试失败",
+      "retrying": "重试中",
+      "summary": "{done} 完成 · {failed} 失败 · {skipped} 跳过",
+      "status": {
+        "queued": "排队中",
+        "running": "运行中",
+        "completed": "已完成",
+        "failed": "失败",
+        "cancelled": "已取消",
+        "interrupted": "已中断",
+        "interrupted_hint": "上次任务被中断"
+      },
+      "ep": "第 {n} 集",
+      "epStatus": {
+        "queued": "等待",
+        "running": "运行中",
+        "done": "完成",
+        "failed": "失败",
+        "skipped": "跳过",
+        "cancelled": "已取消",
+        "interrupted": "已中断"
+      },
+      "error": "错误",
+      "skipReason": "跳过原因",
+      "dotsAria": "每集进度",
+      "type": {
+        "rewrite": "剧本改写",
+        "extract": "角色与道具提取",
+        "storyboard": "分镜生成",
+        "advisor": "分镜建议"
+      }
+    }
+  }
+}

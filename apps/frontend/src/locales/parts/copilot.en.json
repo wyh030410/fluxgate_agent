@@ -1,0 +1,167 @@
+{
+  "copilot": {
+    "title": "Assistant",
+    "open": "Open assistant",
+    "close": "Collapse",
+    "resize": "Drag to resize",
+    "empty": "Discuss how to revise the content on the left. Once you agree, the assistant marks its edits on the text for you to confirm.",
+    "loadFailed": "Failed to load the assistant",
+    "aborted": "Reply stopped",
+    "rebuilt": "The conversation will be reorganised from the latest content on the next turn",
+    "accept": "Accept",
+    "reject": "Reject",
+    "autoApply": "Auto-apply",
+    "askSelection": "Ask AI about this",
+    "stage": {
+      "plan": "Episode planning",
+      "rewrite": "Rewrite overview",
+      "assets": "Assets",
+      "storyboard": "Storyboard plan",
+      "ep_script": "Script rewrite",
+      "ep_assets": "Episode assets",
+      "ep_videos": "Shot prompts",
+      "ep_storyboard": "Storyboard planning",
+      "withEpisode": "{stage} · Episode {n}"
+    },
+    "menu": {
+      "more": "More",
+      "rename": "Rename",
+      "fresh": "New conversation",
+      "history": "History",
+      "rebuild": "Reorganise conversation",
+      "clear": "Clear conversation",
+      "delete": "Delete conversation"
+    },
+    "history": {
+      "active": "Current",
+      "archived": "Archived",
+      "messages": "{n} messages",
+      "readonly": "Archived conversation (read-only)",
+      "backToActive": "Back to current"
+    },
+    "confirm": {
+      "clearTitle": "Clear conversation",
+      "clearMessage": "Clear every message in this conversation? The stage requirements are kept; the text and its versions are not affected.",
+      "deleteTitle": "Delete conversation",
+      "deleteMessage": "Delete this conversation? Only the conversation is removed; the text and its versions are not affected.",
+      "pending": "This conversation still has {n} unconfirmed edit proposals. They will be discarded if you continue."
+    },
+    "memo": {
+      "bar": "Project memo ({project}) · Stage requirements ({stage})",
+      "project": "Project memo",
+      "projectItems": "Constraints for the whole drama",
+      "projectHint": "Shared by every stage: character red lines, tone, taboos, forms of address.",
+      "projectPlaceholder": "e.g. Lin Wan never begs first",
+      "stage": "Stage requirements",
+      "stageHint": "Only applies to this stage; wins over the project memo on conflict.",
+      "stagePlaceholder": "e.g. Keep the rainy-night imagery in scene 3",
+      "add": "Add",
+      "empty": "None yet",
+      "overLimit": "Close to the limit; trim or merge a few items first."
+    },
+    "composer": {
+      "placeholder": "How should it change?",
+      "send": "Send",
+      "stop": "Stop",
+      "model": "Model",
+      "noModel": "No model available",
+      "effort": "Reasoning effort",
+      "modelWarning": "Switching models rebuilds this conversation's cache",
+      "clearQuote": "Remove quote"
+    },
+    "effort": {
+      "default": "Follow settings",
+      "off": "Off",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    },
+    "live": {
+      "starting": "Replying…",
+      "thinking": "Thinking…",
+      "tool": "Preparing edits…",
+      "memo": "Noting the requirement…",
+      "writing": "Replying…"
+    },
+    "usage": {
+      "input": "In",
+      "cacheHit": "Cache hit",
+      "cacheWrite": "Cache write",
+      "output": "Out"
+    },
+    "proposal": {
+      "untitled": "Edit proposal",
+      "editCount": "{n} edits",
+      "more": "{n} more",
+      "locate": "Show in text",
+      "acceptAll": "Accept all",
+      "acceptRest": "Accept the rest",
+      "addMemo": "Add to project memo",
+      "ignore": "Ignore",
+      "undo": "Undo",
+      "undone": "Undone; the text is back to how it was",
+      "conflict": "This passage was edited by hand, so the proposal no longer applies",
+      "openTarget": "Open \"{label}\" first",
+      "memoAdd": "Proposed for the project memo",
+      "memoUpdate": "Proposed change to the project memo",
+      "memoRemove": "Proposed removal from the project memo",
+      "status": {
+        "pending": "Pending",
+        "accepted": "Accepted",
+        "partially_accepted": "Partly accepted",
+        "rejected": "Rejected",
+        "auto_applied": "Auto-applied",
+        "undone": "Undone",
+        "conflicted": "No longer applies"
+      }
+    },
+    "review": {
+      "title": "Pending edits",
+      "pending": "{n} pending edits",
+      "prev": "Previous",
+      "next": "Next",
+      "acceptAll": "Accept all",
+      "rejectAll": "Reject all",
+      "manual": "Edit by hand",
+      "show": "Show edits",
+      "stale": "The text changed; this edit no longer applies",
+      "dismiss": "Dismiss"
+    },
+    "versions": {
+      "title": "Version history",
+      "target": "Content",
+      "noTarget": "Nothing to roll back in this stage yet.",
+      "empty": "No versions yet. Applied assistant edits are recorded here.",
+      "current": "Current",
+      "chars": "{n} chars",
+      "compare": "Compare with version {n}",
+      "legend": "Strikethrough: removed by the rollback. Green: restored by the rollback.",
+      "same": "Same as the current content",
+      "restore": "Roll back to version {n}",
+      "restored": "Rolled back as version {n}",
+      "source": {
+        "before_ai_snapshot": "Before the edit",
+        "ai_apply": "Assistant edit",
+        "ai_auto_apply": "Assistant edit (auto-applied)",
+        "rollback": "Rollback / undo",
+        "manual_checkpoint": "Manual edit checkpoint"
+      }
+    },
+    "target": {
+      "source": "Source text",
+      "raw": "Episode source",
+      "script": "Script",
+      "assetPrompt": "Image prompt",
+      "videoPrompt": "Video prompt",
+      "shotDescription": "Shot description",
+      "shotAtmosphere": "Atmosphere"
+    },
+    "sidebar": {
+      "expand": "Show stage conversations",
+      "collapse": "Hide stage conversations",
+      "showAll": "Show all ({n})",
+      "showLess": "Show fewer",
+      "pending": "{n} edits to confirm"
+    }
+  }
+}

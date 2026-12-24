@@ -1,0 +1,320 @@
+{
+  "workbench": {
+    "ext": {
+      "title": "扩展",
+      "sections": {
+        "mcp": "MCP 服务器",
+        "skills": "技能",
+        "plugins": "插件"
+      },
+      "mcp": {
+        "title": "MCP 服务器",
+        "desc": "工作台只连接你在这里添加并确认过的服务器。改动在下次启动引擎时生效。",
+        "add": "添加",
+        "importFromDesktop": "从 Claude 桌面版导入",
+        "empty": "还没有 MCP 服务器",
+        "groupUser": "所有项目",
+        "groupProject": "本项目",
+        "tools": "{n} 个工具",
+        "overridden": "本项目里有同名服务器，会用那一个",
+        "enable": "启用",
+        "test": "测试连接",
+        "logs": "日志",
+        "edit": "编辑",
+        "remove": "删除",
+        "install": "安装",
+        "removeTitle": "删除 MCP 服务器",
+        "removeMessage": "删除「{name}」？其他服务器不受影响。",
+        "processGone": "测试结束后进程已退出",
+        "processAlive": "测试结束后进程仍在运行",
+        "loadFailed": "加载失败",
+        "retry": "重试",
+        "close": "关闭",
+        "state": {
+          "disabled": "已停用",
+          "install_required": "需要安装",
+          "untested": "未测试",
+          "connected": "已连接",
+          "failed": "连接失败",
+          "testing": "正在测试"
+        },
+        "error": {
+          "command_not_found": "找不到命令",
+          "invalid_config": "配置无效",
+          "timeout": "连接超时",
+          "auth_failed": "认证失败",
+          "crashed": "服务器进程退出了",
+          "protocol_error": "不是可用的 MCP 服务器",
+          "connect_failed": "连不上服务器",
+          "install_required": "需要先安装",
+          "secret_unavailable": "保存的凭据在这台电脑上打不开，请重新填写",
+          "cancelled": "已取消",
+          "unknown": "连接失败"
+        },
+        "errorHint": {
+          "command_not_found": "检查命令和 PATH。Windows 上 npx 这类命令可以写成 cmd /c npx。",
+          "timeout": "服务器没有按时应答，查看日志里的输出。",
+          "auth_failed": "检查这个服务器的密钥或令牌。",
+          "crashed": "查看日志里的错误输出。",
+          "protocol_error": "确认地址或命令启动的是 MCP 服务器。",
+          "connect_failed": "确认服务器在运行、地址和网络可用。"
+        },
+        "field": {
+          "required": "必填",
+          "invalid": "格式不对",
+          "reserved": "这个变量由工作台管理，不能设置",
+          "duplicate": "重复了",
+          "model_endpoint": "这是模型地址，不是 MCP 服务器地址",
+          "model_api_path": "这是模型接口，不是 MCP 服务器地址",
+          "cloud_connector": "官方云端连接器不支持",
+          "https_required": "本机以外的地址要用 https",
+          "credentials_in_url": "不要把账号密码写进地址，改用请求头",
+          "unsupported_protocol": "只支持 http 和 https",
+          "not_supported": "这种连接方式不用这一项",
+          "too_long": "太长了",
+          "too_many": "太多了",
+          "too_large": "配置太大",
+          "no_stored_value": "没有已保存的值，请填写",
+          "not_allowed": "不在允许的列表里",
+          "reserved_name": "以 fluxgate_ 或 fluxgate- 开头的名称留给工作台自己的服务器，请换一个名称",
+          "cmd_unsafe": "这个参数含有 cmd.exe 会当作命令执行的符号（引号、百分号、感叹号、^、&、竖线、尖括号或换行），请改用 node 或 .exe 直接启动"
+        },
+        "editor": {
+          "titleAdd": "添加 MCP 服务器",
+          "titleEdit": "编辑 MCP 服务器",
+          "name": "名称",
+          "transport": "连接方式",
+          "stdio": "本机命令",
+          "http": "HTTP",
+          "sse": "SSE",
+          "scope": "范围",
+          "scopeUser": "所有项目",
+          "scopeProject": "本项目",
+          "command": "命令",
+          "args": "参数（每行一个）",
+          "env": "环境变量",
+          "envNote": "只传给这个服务器的进程。加密保存的值只显示末尾 4 位。",
+          "addVar": "添加变量",
+          "pasteVars": "粘贴 KEY=value",
+          "pasteApply": "加入",
+          "key": "名称",
+          "value": "值",
+          "secret": "加密保存",
+          "keepSecret": "留空保持已保存的值",
+          "url": "服务器地址",
+          "urlNote": "这里填 MCP 服务器的地址，不是模型地址。",
+          "headers": "请求头",
+          "addHeader": "添加请求头",
+          "timeout": "工具超时（秒）",
+          "npxNote": "这个命令每次启动都会联网下载 npm 包。保存后先在工作台里安装（默认国内镜像），引擎启动时不再下载。",
+          "save": "保存",
+          "cancel": "取消",
+          "restartNote": "保存后在下次启动引擎时生效。",
+          "removeRow": "移除"
+        },
+        "import": {
+          "title": "从 Claude 桌面版导入",
+          "note": "只导入你勾选的服务器，导入后由工作台管理。独立的命令行版 Claude Code 不会读取这个文件；官方云端连接器不会导入。",
+          "readDefault": "读取默认位置",
+          "pickFile": "选择文件",
+          "path": "文件：{path}",
+          "importAs": "导入为",
+          "run": "导入所选",
+          "result": "已导入 {n} 个",
+          "skipped": "没有导入：{names}",
+          "fileError": {
+            "not_found": "默认位置没有 Claude 桌面版的配置文件",
+            "invalid_json": "文件不是有效的 JSON",
+            "no_servers": "文件里没有 MCP 服务器",
+            "too_large": "文件太大",
+            "unreadable": "文件读不了"
+          },
+          "skip": {
+            "cloud_connector": "官方云端连接器，不导入",
+            "model_endpoint": "模型地址，不导入",
+            "model_api_path": "模型接口，不导入",
+            "invalid_entry": "条目格式不对",
+            "unsupported_transport": "不支持的连接方式",
+            "invalid_url": "地址无效",
+            "not_in_file": "文件里没有",
+            "reserved_name": "名称以 fluxgate_ 或 fluxgate- 开头，留给工作台自己的服务器，不导入"
+          }
+        },
+        "warning": {
+          "reserved_env_dropped": "已去掉变量 {param}（由工作台管理）",
+          "invalid_env_dropped": "已去掉无效的变量 {param}",
+          "install_required": "需要先安装 npm 包",
+          "downloads_on_start": "启动时会用 {param} 联网下载，工作台不代管",
+          "name_taken": "名称已被占用，已改名",
+          "name_changed": "名称含不支持的字符，已改名",
+          "missing_variable": "没有找到变量 {param}"
+        },
+        "logsDialog": {
+          "title": "日志：{name}",
+          "empty": "暂无日志",
+          "copy": "复制",
+          "refresh": "刷新",
+          "lastTest": "上次测试",
+          "install": "安装输出"
+        },
+        "installDialog": {
+          "title": "安装 npm 包",
+          "package": "包",
+          "registry": "下载源",
+          "registryNote": "默认用国内镜像 npmmirror，内容和校验值与 npm 官方源一致。",
+          "scriptsOff": "安装脚本默认不运行。",
+          "allowScripts": "允许运行安装脚本（只在信任这个包时勾选）",
+          "start": "安装",
+          "retry": "重试",
+          "running": "正在安装",
+          "succeeded": "已安装 {version}",
+          "scriptsSkipped": "这个包声明了安装脚本（{scripts}），没有运行。",
+          "registries": {
+            "npmmirror": "国内镜像（npmmirror）",
+            "npmjs": "npm 官方源"
+          },
+          "error": {
+            "network": "网络不通。换个下载源或稍后重试。",
+            "not_found": "下载源里没有这个包",
+            "version_not_found": "没有这个版本",
+            "npm_missing": "没有找到 npm",
+            "node_missing": "没有找到 Node.js，请先安装",
+            "no_bin": "这个包没有可以运行的命令",
+            "timeout": "安装超时",
+            "failed": "安装失败",
+            "not_installable": "不能安装",
+            "invalid_package": "包名无效"
+          }
+        },
+        "project": {
+          "title": "项目里的 .mcp.json",
+          "note": "项目文件里的服务器不会自动连接，逐个允许后才会用在本项目的会话里。",
+          "approve": "允许",
+          "reject": "不允许",
+          "state": {
+            "pending": "待确认",
+            "approved": "已允许",
+            "rejected": "已拒绝",
+            "changed": "文件改过了，需要重新确认"
+          },
+          "variables": {
+            "title": "这个条目引用的环境变量：只填入你勾选的，其余一律留空，不会从工作台的环境里读取。",
+            "remote": "把环境变量 {name} 的值发送到 {host}（{fields}）",
+            "local": "把环境变量 {name} 的值交给本机命令 {command}（{fields}）",
+            "unavailable": "{name}：这台电脑上没有这个变量，不会填入（{fields}）",
+            "reserved": "{name}：由工作台管理，不会填入（{fields}）",
+            "filled": "已填入：{names}",
+            "noneFilled": "没有填入任何环境变量"
+          }
+        },
+        "session": {
+          "restart": "重启引擎",
+          "restartRequired": "MCP 设置改过了，重启引擎后生效。",
+          "skipped": "没有接入：{name}",
+          "skipReason": {
+            "install_required": "需要安装",
+            "stale_install": "安装已过期",
+            "secret_unavailable": "凭据打不开",
+            "reserved_name": "名称留给工作台自己的服务器",
+            "invalid_config": "配置无效（参数会被 cmd.exe 当作命令）"
+          },
+          "status": {
+            "connected": "已连接",
+            "failed": "失败",
+            "pending": "连接中",
+            "needs-auth": "需要认证",
+            "disabled": "已停用"
+          },
+          "processGone": "进程已经退出"
+        },
+        "requestFailed": "操作没有完成（{code}）"
+      },
+      "skills": {
+        "title": "技能",
+        "desc": "从你的 Claude 配置目录导入技能、代理、记忆和权限。导入只读取原目录，不会修改它。",
+        "empty": "还没有导入技能",
+        "recordTitle": "来自 {dir}",
+        "recordSummary": "{skills} 个技能 · {agents} 个代理 · {hooks} 个钩子",
+        "scope": {
+          "user": "所有项目",
+          "project": "本项目"
+        },
+        "hooks": "已启用的钩子",
+        "removeTitle": "删除技能导入",
+        "removeMessage": "删除来自「{dir}」的导入？",
+        "hook": {
+          "risk": {
+            "low": "低风险",
+            "medium": "中风险",
+            "high": "高风险"
+          }
+        },
+        "import": {
+          "title": "导入技能",
+          "note": "只会读取你指定的目录，不会修改它。凭据和环境变量不会导入。",
+          "sourceDirLabel": "源目录",
+          "sourceDirPlaceholder": "例如 C:\\Users\\你的名字\\.claude",
+          "scan": "扫描",
+          "scanFailed": "扫描失败，请检查路径是否正确",
+          "back": "返回",
+          "run": "导入所选",
+          "failed": "导入失败",
+          "empty": "没有找到可以导入的内容",
+          "skillsLabel": "技能",
+          "agentsLabel": "代理",
+          "memoryLabel": "记忆（CLAUDE.md）",
+          "permissionsLabel": "权限（allowedTools / blockedTools）",
+          "allowedBlocked": "允许 {a} 个 · 拒绝 {b} 个",
+          "hooksLabel": "钩子（需要单独确认）",
+          "hooksNote": "钩子会在会话事件时运行命令，默认关闭，请仅勾选你信任的。"
+        }
+      },
+      "plugins": {
+        "title": "插件",
+        "desc": "安装和管理技能、代理、MCP 服务器或钩子插件。钩子默认关闭，需要手动开启。",
+        "empty": "还没有安装插件",
+        "scopeUser": "所有项目",
+        "scopeProject": "本项目",
+        "scopeMachine": "本机（不进版本库）",
+        "scope": {
+          "user": "所有项目",
+          "project": "本项目",
+          "machine": "本机"
+        },
+        "hooksLabel": "钩子",
+        "hookEnable": "开启钩子",
+        "hookDisable": "关闭钩子",
+        "noComponents": "无组件",
+        "componentCount": {
+          "skill": "{n} 个技能",
+          "agent": "{n} 个代理",
+          "mcp": "{n} 个 MCP",
+          "hook": "{n} 个钩子"
+        },
+        "removeTitle": "卸载插件",
+        "removeMessage": "卸载插件「{name}」？",
+        "install": {
+          "action": "安装插件",
+          "title": "安装插件",
+          "sourceLabel": "插件来源（本地目录）",
+          "sourcePlaceholder": "例如 F:\\Plugins\\my-plugin",
+          "preview": "预览",
+          "previewFailed": "预览失败，请检查路径是否正确",
+          "confirm": "安装",
+          "failed": "安装失败",
+          "components": "组件",
+          "permissions": "声明的权限",
+          "unsupported": "此工作台版本不支持",
+          "warning": {
+            "lsp_not_supported": "包含 LSP 组件，当前版本不支持，已跳过",
+            "hooks_require_enablement": "包含钩子组件，默认关闭，安装后可手动开启",
+            "mcp_requires_approval": "包含 MCP 服务器，不会随插件启动，需在 MCP 服务器里查看后添加",
+            "commands_not_supported": "包含斜杠命令，当前版本不支持，已跳过",
+            "unsupported_components": "部分组件无法识别或不允许，只列出、不加载",
+            "duplicate_hook_ids": "同一个钩子声明了多次，无法安装此插件"
+          }
+        }
+      }
+    }
+  }
+}

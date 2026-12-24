@@ -1,0 +1,194 @@
+{
+  "workbench": {
+    "ssh_provision": {
+      "badge": {
+        "managed": "Managed",
+        "user": "User",
+        "allowed": "Allowed",
+        "blocked": "Blocked",
+        "readonly": "Read-only"
+      },
+      "deeplink": {
+        "confirm_existing": {
+          "title": "Open session with existing SSH connection?",
+          "body": "This link asks to use your saved connection \"{name}\" ({host}). Nothing is selected or connected until you confirm."
+        },
+        "confirm_new": {
+          "title": "Add and connect to new SSH host from link?",
+          "body": "This link asks to add a new SSH host {host}. Nothing is saved or connected until you confirm."
+        },
+        "before_confirm_hint": "Anyone can write a link. Check the host and remote folder before you confirm, and check the prompt and selected environment before you send.",
+        "plain_text_notice": "The prompt from the link is filled as plain text only (leading /, !, and {'@'} do not act as commands or file mentions) and is never sent automatically.",
+        "field": {
+          "host": "SSH host",
+          "folder": "Remote folder",
+          "prompt": "Pre-filled prompt (plain text, never auto-sent)"
+        },
+        "blocked": {
+          "signed_out": {
+            "title": "Sign in before opening an SSH link",
+            "body": "You are signed out. Sign in to the workbench first, then open the SSH link again."
+          },
+          "dialog_open": {
+            "title": "Close the open dialog first",
+            "body": "Another dialog is currently open. Close it first, then open the SSH link again."
+          },
+          "ssh_disabled": {
+            "title": "SSH sessions are turned off",
+            "body": "Your administrator set sshHostAllowlist to an empty array, so SSH links are refused."
+          },
+          "invalid_link": {
+            "title": "Invalid SSH deep link",
+            "body": "The link contains invalid or disallowed parameters. The prompt and connection were not filled in."
+          },
+          "unavailable": {
+            "title": "Can't open SSH links right now",
+            "body": "The workbench can't check whether SSH links are allowed yet, so this link was refused. Open it again later."
+          }
+        },
+        "error": {
+          "not_a_url": "The deep link is not a valid URL.",
+          "wrong_scheme": "The deep link must use the fluxgate:// scheme.",
+          "wrong_target": "The deep link path must be fluxgate://code/new.",
+          "url_has_credentials": "The deep link must not carry a username or password in the URL.",
+          "sensitive_parameter": "The deep link cannot carry a password, key file, or command parameter ({param}).",
+          "unknown_parameter": "The deep link contains an unsupported parameter ({param}).",
+          "duplicate_parameter": "The deep link parameter ({param}) cannot be repeated.",
+          "sensitive_content": "The deep link contains a private key block or sensitive material.",
+          "host_missing": "The deep link is missing the required ssh_host parameter.",
+          "host_leading_dash": "ssh_host cannot start with a dash (-).",
+          "host_invalid": "ssh_host contains invalid characters (only letters, digits, ., _, :, and - are allowed).",
+          "port_invalid": "ssh_port must be an integer from 1 to 65535.",
+          "folder_invalid": "ssh_folder must start with / or ~/, or be ~.",
+          "prompt_invalid": "The prompt parameter q contains invalid control characters."
+        },
+        "action": {
+          "use_connection": "Confirm and use connection",
+          "add_and_connect": "Confirm and add connection",
+          "cancel": "Cancel",
+          "close": "Close"
+        }
+      },
+      "host_command": {
+        "section_title": "Create SSH host from a command",
+        "create_label": "Create {name}",
+        "create_another_label": "Create another {name}",
+        "current_host": "Current host: {host}",
+        "earlier_hosts_count": "Earlier machines: {count} (continue their sessions from the sidebar)",
+        "running_title": "Running host command: {name}",
+        "running_hint": "Running with no shell, no input, and no terminal (10-minute time limit). Standard output is hidden while running.",
+        "cancel_run": "Cancel",
+        "view_details": "View details (last stderr line)",
+        "retry_window_hint": "If a new host does not answer yet, leave the page open for up to 10 minutes while it retries, or select \"Create another {name}\".",
+        "hourly_confirm": {
+          "title": "Confirm running host command again",
+          "body": "You have run \"{name}\" {count} times in the last hour (threshold: {threshold}). Each run can create a billable machine. Confirm the command to run:",
+          "confirm": "Confirm and run command",
+          "cancel": "Cancel"
+        },
+        "gray": {
+          "policy_loading": "Organization managed settings are still loading.",
+          "user_settings_broken": "Your settings file {file} contains invalid JSON. Fix the file first.",
+          "hooks_disabled_all": "Host commands are turned off because disableAllHooks is set in managed settings.",
+          "hooks_managed_only": "Your organization allows only administrator-distributed commands (allowManagedHooksOnly).",
+          "hooks_strict_plugin_only": "Your organization turned off user hooks and host commands (strictPluginOnlyCustomization includes \"hooks\").",
+          "id_conflict": "The id \"{id}\" is already used by another entry or sshConfigs connection. Give the entry a unique id.",
+          "schema_error": "The entry has an invalid field in settings.json. Check id, name, command, and folder format.",
+          "command_invalid": "The command path or arguments are invalid for this platform (on Windows, start with a full drive-letter path to an .exe, .cmd, or .bat file).",
+          "cooldown": "Create another is unavailable for 1 minute after saving a host ({seconds}s remaining)."
+        },
+        "hidden": {
+          "local_sessions_disabled": "Your administrator turned off local sessions, so no Create items are listed.",
+          "ssh_sessions_disabled": "Your administrator turned off SSH sessions (empty sshHostAllowlist), so no Create items are listed.",
+          "no_openssh_client": "No usable OpenSSH client was found on this computer. Install OpenSSH and restart the app."
+        },
+        "failure": {
+          "ENTRY_NOT_FOUND": "The sshHostCommands entry was not found.",
+          "ENTRY_GRAY": "This host command entry is currently unavailable.",
+          "COOLDOWN_ACTIVE": "Please wait 1 minute after saving a host before creating another machine.",
+          "CONFIRMATION_REQUIRED": "Repeated runs within an hour require confirming the command.",
+          "COMMAND_SPAWN_FAILED": "Could not start the program. Check its full path and permissions.",
+          "COMMAND_TIMEOUT": "The command was stopped after running for 10 minutes.",
+          "COMMAND_CANCELLED": "The command was cancelled and its process tree was stopped.",
+          "COMMAND_EXIT_NONZERO": "The command exited with a non-zero exit code.",
+          "OUTPUT_EMPTY": "The command printed nothing on standard output.",
+          "OUTPUT_TOO_LARGE": "The command output exceeded the size limit and was truncated.",
+          "OUTPUT_EXTRA_LINES": "The command printed extra lines besides the host. Wrap the tool so it prints only the host line or a single JSON object.",
+          "OUTPUT_INVALID_JSON": "The command printed invalid JSON (only sshHost, optional numeric sshPort, and startDirectory are allowed).",
+          "OUTPUT_INVALID_HOST": "The printed host is not a valid SSH host string.",
+          "HOST_ALREADY_EXISTS": "Another SSH connection already uses the printed host.",
+          "HOST_NOT_ALLOWED": "The printed host is not allowed by your organization's sshHostAllowlist."
+        },
+        "windows_wrapper": {
+          "title": "Wrap a Windows tool that prints other lines (.cmd)",
+          "explain": "If your tool prints progress lines before the host, wrap it in a batch file (.cmd) that captures output, preserves %ERRORLEVEL%, and prints only the last line with delayed expansion so malicious host characters never run as a command:",
+          "copy": "Copy .cmd example"
+        }
+      },
+      "cost_warning": {
+        "title": "Machine cost and running instance warning",
+        "reason": {
+          "timeout": "Your command timed out, but it may have already created a remote machine.",
+          "cancelled": "You cancelled the command while it was running; a machine may have already been created.",
+          "command_failed": "The command failed, but your tool may have already created a machine.",
+          "invalid_output": "The printed host could not be saved, but your command may have already made a machine.",
+          "output_too_large": "The command output was rejected as too large, but a machine may have been created.",
+          "duplicate_host": "Another connection already uses the printed host, so it was not saved, but the machine may be running.",
+          "policy_disallowed": "Your organization does not allow connecting to the printed host ({host}), but the machine already exists.",
+          "replaced_machine": "New sessions now use the new machine for \"{name}\", while the earlier machine ({host}) keeps running.",
+          "entry_removed": "Removing an entry or changing its id does not stop or delete its existing machine ({host})."
+        },
+        "cleanup_guidance": "The app does not stop or delete remote machines. Each machine keeps running and can keep costing money until you delete it with your own tool ({command}).",
+        "cloud_reservation_gray": "Stop / delete cloud machine automatically (reserved for Fluxgate Cloud managed instances; local user tools must be cleaned up manually)."
+      },
+      "deactivate": {
+        "title": "Stop using a machine",
+        "subtitle": "To stop the app from connecting on its own to a machine ({host}), complete these steps:",
+        "active_sessions_label": "Active sessions on this machine ({count})",
+        "no_active_sessions": "No active (unarchived) sessions on this machine.",
+        "step": {
+          "find_sessions": "1. Find the machine's sessions in the sidebar (the details panel shows the host).",
+          "archive_sessions": "2. Archive each session on the machine and leave it archived.",
+          "replace_or_remove_entry": "3. If this machine is still the current host of an sshHostCommands entry, create another machine or remove the entry from settings.json.",
+          "delete_other_connections": "4. Delete any other SSH connection to the machine in the app, or remove its sshConfigs entry.",
+          "restart_app": "5. Quit and reopen the app to close active connections and stop reconnect attempts.",
+          "delete_with_tool": "6. Delete the machine with your provisioning tool."
+        },
+        "action": {
+          "archive_all": "Archive all active sessions on this machine",
+          "remove_local_connection": "Delete local saved connection",
+          "cloud_stop_reserved": "Stop cloud machine (Fluxgate Cloud reserved)",
+          "close": "Done"
+        }
+      },
+      "team": {
+        "section_title": "Team SSH connections and host allowlist",
+        "ssh_configs_title": "Pre-configured SSH connections (sshConfigs)",
+        "ssh_configs_empty": "No sshConfigs entries are configured.",
+        "effective_user": "Effective user: {user} (host: {host}:{port})",
+        "worktree_label": "Personal worktree folder",
+        "worktree_placeholder": "e.g. ~/worktrees or /srv/worktrees",
+        "worktree_save": "Save folder",
+        "worktree_locked": "Your organization locked the remote folder setting; custom worktree folders are disabled.",
+        "managed_readonly_hint": "Managed connections are distributed by your administrator. You can set your own Worktree folder, but cannot edit other fields or delete the entry.",
+        "local_disabled_banner": "Local coding sessions on this computer are turned off by your organization (disableDesktopLocalSessions = true). New sessions default to the first allowed SSH connection.",
+        "all_blocked_banner": "Local sessions are turned off and no allowed SSH connection is available under sshHostAllowlist. Contact your administrator.",
+        "allowlist_title": "Managed SSH host allowlist (sshHostAllowlist)",
+        "allowlist_unrestricted": "No managed sshHostAllowlist is set (all SSH hosts are allowed).",
+        "allowlist_disabled": "sshHostAllowlist is set to an empty array []; all SSH sessions are disabled.",
+        "allowlist_patterns": "Allowed host patterns (source: {source}):",
+        "check_route_title": "Check target host and jump-host route",
+        "check_route_placeholder": "Enter host or alias (e.g. devbox)",
+        "check_route_btn": "Check allowlist & jump hosts",
+        "hop_target": "Target host: {host} (resolved: {resolved})",
+        "hop_jump": "Jump host: {host} (resolved: {resolved})",
+        "notice": {
+          "non_ssh_proxy_command": "ProxyCommand runs a program other than ssh; only the target host can be checked against the allowlist.",
+          "allowlist_not_bash_restriction": "sshHostAllowlist governs which hosts the desktop app connects to; it does not restrict ssh commands run through the Bash tool.",
+          "allowlist_not_egress_firewall": "The host allowlist is not a network egress firewall. Pair it with network or zero-trust controls for a hard boundary.",
+          "jump_host_can_run_sessions": "The allowlist has one kind of entry: users can also start a session directly on any jump host that you list."
+        }
+      }
+    }
+  }
+}

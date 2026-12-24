@@ -1,0 +1,44 @@
+{
+  "settings": {
+    "cfg": {
+      "keyKeep": "Saved {last4}. Leave blank to keep it",
+      "clearKey": "Clear",
+      "keyWillClear": "The saved key will be cleared on save",
+      "undoClear": "Undo"
+    },
+    "ai": {
+      "keyMissing": "Not set"
+    },
+    "skills": {
+      "builtinDesc": "Rules are built into the system prompt; no Skill needed"
+    },
+    "modules": {
+      "title": "Feature Modules",
+      "sub": "Choose which creation modes appear in the New menu",
+      "chat": "Chat",
+      "image": "Image Gen",
+      "video": "Video Gen",
+      "drama": "Drama",
+      "director": "Director",
+      "ecom": "Product Suite",
+      "outfit": "Outfit",
+      "directorNote": "Open from a Drama project",
+      "saved": "Module settings saved"
+    },
+    "git": {
+      "title": "Git Tool",
+      "sub": "AI Agent (coding projects) requires Git ≥ 2.30 for commit and merge operations",
+      "sourceSystem": "System Git",
+      "sourceDownloaded": "Downloaded",
+      "sourceNone": "Not installed",
+      "version": "v{v}",
+      "path": "Path: {p}",
+      "okHint": "Version meets requirements",
+      "oldHint": "Version too old (need ≥ 2.30)",
+      "detecting": "Detecting…",
+      "redetect": "Detect again",
+      "ready": "Git detected. Restart the app to use it.",
+      "notFound": "Git was not detected. Install Git 2.30 or later from git-scm.com, then click Detect again."
+    }
+  }
+}

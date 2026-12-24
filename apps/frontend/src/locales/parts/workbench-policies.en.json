@@ -1,0 +1,78 @@
+{
+  "workbench": {
+    "policies": {
+      "title": "Managed Policies",
+      "subtitle": "Policies set by your organization or device administrator override user and project settings",
+      "noPolicy": "No managed policy configured",
+      "noPolicyDescription": "This device has no organization-managed policy in effect.",
+      "source": {
+        "machine-high": "Device (GPO/MDM)",
+        "machine": "Device",
+        "user": "User",
+        "project": "Project",
+        "default": "Default"
+      },
+      "editable": "Editable",
+      "notEditable": "Locked by policy",
+      "parseError": "Policy file failed to parse",
+      "parseErrorDescription": "The policy file has errors and is not in effect. Contact your administrator.",
+      "awareOnlyKeys": "The following keys have no effect in the desktop app (CLI-only)",
+      "unknownKeys": "The following keys were not recognized by this version (may be for a newer engine)",
+      "tightenedBy": "made stricter by {source}",
+      "failClosed": {
+        "title": "Invalid device policy values",
+        "description": "These device policy values are invalid, so the strictest setting applies until your administrator fixes them.",
+        "badge": "Invalid value, strictest setting applied"
+      },
+      "rejected": {
+        "title": "Ignored user and project policy values",
+        "description": "User and project policy can only make settings stricter. These values were ignored.",
+        "reason": {
+          "machine_only": "Only device policy can set this",
+          "not_tightening": "Not stricter than the current setting",
+          "empty_result": "Would leave the list empty",
+          "invalid": "Invalid value"
+        }
+      },
+      "keys": {
+        "permissions.disableBypassPermissionsMode": "Disable Bypass Permissions mode",
+        "permissions.disableAutoMode": "Disable Auto mode",
+        "permissions.defaultMode": "Default permission mode",
+        "availableModels": "Available model list",
+        "disableSshSavedPasswords": "Disable saving SSH passwords",
+        "managedMcpServers": "Managed MCP servers",
+        "allowManagedPermissionRulesOnly": "Allow only managed permission rules",
+        "allowManagedHooksOnly": "Allow only managed hooks",
+        "sshHostAllowlist": "Allowed SSH hosts",
+        "sshFolderAllowlist": "Allowed SSH folders",
+        "sshConfigs": "Managed SSH connections",
+        "sshHostCommands": "SSH provisioning commands",
+        "strictPluginOnlyCustomization": "Customize only through plugins",
+        "disableAllHooks": "Disable all hooks",
+        "browserAllowList": "External site allow list",
+        "browserBlockList": "External site block list",
+        "browserExternalPageTools": "External page tool policy",
+        "disableBrowserExternalNavigation": "Disable external site navigation",
+        "disableRemotePreviewScripts": "Disable remote preview scripts",
+        "disableSideload": "Disable sideloading plugins",
+        "managedPlugins": "Managed plugins",
+        "disableDesktopLocalSessions": "Disable local sessions",
+        "requiredMaximumVersion": "Required maximum engine version",
+        "otelEnabled": "OpenTelemetry export",
+        "otelEndpoint": "OTel collector endpoint",
+        "disableDesktopCodeMode": "Disable coding mode entry"
+      },
+      "diagnostic": {
+        "title": "Policy Diagnostics",
+        "sourcesFound": "{count} policy source(s) found",
+        "keysConfigured": "{count} effective policy key(s)",
+        "warnings": "Warnings",
+        "runDiagnostics": "Run Diagnostics",
+        "colPolicy": "Policy",
+        "colValue": "Effective value",
+        "colSource": "Source",
+        "colStatus": "Status"
+      }
+    }
+  }
+}

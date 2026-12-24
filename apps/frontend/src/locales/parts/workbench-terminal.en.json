@@ -1,0 +1,44 @@
+{
+  "workbench": {
+    "terminal": {
+      "title": "Terminal",
+      "tab": "Terminal {n}",
+      "new": "New terminal",
+      "close": "Close terminal",
+      "rename": "Rename",
+      "clear": "Clear",
+      "copy": "Copy output",
+      "copied": "Copied",
+      "scrollLock": "Scroll lock",
+      "cwd": "Working directory",
+      "copyCwd": "Copy working directory",
+      "empty": "No terminals yet",
+      "archived": "Session archived; terminals are read-only",
+      "limit": "Up to {n} terminals",
+      "retry": "Retry",
+      "reconnect": "Reconnect",
+      "more": "More terminal actions",
+      "dismiss": "Dismiss",
+      "state": {
+        "connecting": "Connecting…",
+        "reconnecting": "Connection lost, reconnecting…",
+        "exited": "Exited with code {code}",
+        "exitedNoCode": "Exited",
+        "closed": "Terminal ended",
+        "failed": "Cannot connect to the terminal"
+      },
+      "error": {
+        "folderMissing": "The working directory is missing or was moved",
+        "unavailable": "The terminal component is not available",
+        "generic": "Terminal action failed"
+      },
+      "protected": {
+        "title": "Protected variables",
+        "hint": "The terminal shares the model's working directory and environment; these variables differ (names only).",
+        "engine_credential": "Engine only: sign-in credential and endpoint",
+        "engine_setting": "Engine only: host-fixed settings",
+        "removed": "Removed from both the model and the terminal"
+      }
+    }
+  }
+}

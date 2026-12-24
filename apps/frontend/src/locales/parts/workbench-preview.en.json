@@ -1,0 +1,93 @@
+{
+  "workbench": {
+    "preview": {
+      "title": "Preview",
+      "empty": "Select an output file to preview (HTML, PDF, image, video)",
+      "loading": "Loading preview…",
+      "close": "Close preview",
+      "reload": "Reload",
+      "retry": "Retry",
+      "copyPath": "Copy path",
+      "copied": "Copied",
+      "kind": {
+        "html": "HTML",
+        "pdf": "PDF",
+        "image": "Image",
+        "video": "Video"
+      },
+      "pdf": {
+        "prevPage": "Previous page",
+        "nextPage": "Next page",
+        "pageStatus": "Page {current} of {total}",
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "zoomReset": "Reset zoom",
+        "fitWidth": "Fit width",
+        "rendering": "Rendering page…"
+      },
+      "image": {
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "zoomReset": "Actual size",
+        "fitContain": "Fit to view"
+      },
+      "video": {
+        "ready": "Ready to play",
+        "playing": "Playing",
+        "paused": "Paused"
+      },
+      "htmlNotice": {
+        "sandboxed": "Sandboxed preview",
+        "noNetwork": "No external network",
+        "noScripts": "Scripts disabled"
+      },
+      "error": {
+        "NOT_FOUND": {
+          "title": "File not found",
+          "reason": "The output file does not exist or was moved",
+          "action": "Verify the output path and retry"
+        },
+        "PERMISSION_DENIED": {
+          "title": "Permission denied",
+          "reason": "The host does not have permission to read this file",
+          "action": "Check file permissions and retry"
+        },
+        "FORBIDDEN": {
+          "title": "Access denied",
+          "reason": "The file is a protected configuration or outside authorized roots",
+          "action": "Choose an output file inside the authorized workspace"
+        },
+        "WORKSPACE_PATH_OUTSIDE": {
+          "title": "Outside workspace boundary",
+          "reason": "Preview protocol refuses files outside the workspace directory",
+          "action": "Open an output path inside the current workspace"
+        },
+        "UNSUPPORTED_TYPE": {
+          "title": "Unsupported preview format",
+          "reason": "Output preview supports HTML, PDF, image, and video files only",
+          "action": "Open this file in the Files pane instead"
+        },
+        "NOT_A_FILE": {
+          "title": "Not a regular file",
+          "reason": "The target path is a folder rather than an output file",
+          "action": "Select a specific output file"
+        },
+        "CORRUPT_FILE": {
+          "title": "Corrupt or unreadable file",
+          "reason": "The file could not be decoded (it may be incomplete or corrupted)",
+          "action": "Regenerate the output file and retry"
+        },
+        "BRIDGE_UNAVAILABLE": {
+          "title": "Preview bridge unavailable",
+          "reason": "The controlled local preview protocol is not connected",
+          "action": "Wait for the desktop host and retry"
+        },
+        "LOAD_FAILED": {
+          "title": "Failed to load preview",
+          "reason": "An error occurred while reading the output resource",
+          "action": "Click Retry to try again"
+        }
+      }
+    }
+  }
+}

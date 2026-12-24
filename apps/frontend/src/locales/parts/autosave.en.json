@@ -1,0 +1,7 @@
+{
+  "autosave": {
+    "failedShort": "Save failed",
+    "failedRetry": "Save failed, retry",
+    "retryTip": "Click to save again"
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "director": {
+    "flow": {
+      "role": {
+        "input": "Prompt",
+        "reference": "Reference",
+        "first": "First frame",
+        "last": "Last frame",
+        "switchHint": "Click to change how this picture is used"
+      },
+      "add": {
+        "title": "Add node",
+        "videoShot": "Video shot",
+        "imageShot": "Image shot",
+        "text": "Text",
+        "image": "Image asset",
+        "upload": "Upload image",
+        "library": "Asset library",
+        "stage": "3D staging"
+      },
+      "node": {
+        "textTitle": "Text",
+        "textPlaceholder": "Double-click to write",
+        "imageTitle": "Image asset",
+        "imageEmpty": "Add an image",
+        "stageTitle": "3D staging",
+        "stageMark": "Staging",
+        "stageHint": "A 3D staging picture is a composition reference only",
+        "delete": "Delete node",
+        "deleteTitle": "Delete node",
+        "deleteConfirm": "Delete this node?",
+        "deleteWired": "This node has {n} connection(s); they will be removed with it. Delete?"
+      },
+      "shot": {
+        "imageMark": "IMG",
+        "image": "Image"
+      },
+      "refuse": {
+        "target_not_shot": "Connections must end at a shot",
+        "self": "A node cannot connect to itself",
+        "duplicate": "These two nodes are already connected",
+        "text_role": "Text can only be prompt input",
+        "picture_role": "A picture cannot be prompt input",
+        "first_into_image": "Image shots have no first frame; pictures are references only",
+        "last_into_image": "Image shots have no last frame; pictures are references only",
+        "last_unsupported": "The selected model does not support a last frame",
+        "second_first": "This shot already has a first frame; change it to a reference or disconnect it first",
+        "stage_frame": "A 3D staging picture is a composition reference and cannot be a first or last frame",
+        "video_into_image": "A video shot cannot be an input of an image shot",
+        "video_source_role": "A video shot can only continue into another video shot",
+        "cycle": "This connection would create a loop"
+      },
+      "inputs": {
+        "title": "Inputs",
+        "focusHint": "Click to locate this node on the canvas",
+        "emptyText": "(empty)",
+        "parentFrame": "Previous shot's last frame",
+        "stageRole": "Staging reference",
+        "stageRef": "3D staging picture",
+        "panelRef": "Panel reference",
+        "panelDropped": "{n} reference image(s) in the panel will not be sent (over the model's limit, or the model only takes a first frame)",
+        "droppedToast": "{n} input(s) were not sent: {list}",
+        "skip": {
+          "max_refs": "Over the limit, not sent",
+          "stage_first_frame_only": "Model takes a first frame only, not sent",
+          "stage_extra": "Only one staging picture is sent",
+          "duplicate": "Same picture as an earlier one",
+          "empty_text": "Empty",
+          "last_unsupported": "Model has no last frame input",
+          "reference_needs_first_frame": "This model's reference images need a first frame"
+        },
+        "blocked": {
+          "no_image": "Image asset \"{name}\" has no picture yet; generation will be blocked",
+          "no_result": "Image shot {name} has no selected picture yet; generate and select one first",
+          "file_missing": "The picture of image asset \"{name}\" is no longer on this computer",
+          "result_missing": "The selected picture of image shot {name} is no longer on this computer",
+          "asset_withdrawn": "The asset used by image asset \"{name}\" has been withdrawn",
+          "asset_deleted": "The asset used by image asset \"{name}\" has been deleted"
+        }
+      },
+      "image": {
+        "model": "Image model",
+        "quality": "Quality",
+        "qualityLevel": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High",
+          "standard": "Standard",
+          "hd": "HD"
+        },
+        "takes": "Generated images",
+        "generate": "Generate image",
+        "asNode": "Keep as an asset node",
+        "noModelTip": "No image model is available yet"
+      }
+    }
+  }
+}

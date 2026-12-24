@@ -1,0 +1,68 @@
+{
+  "rewrite": {
+    "episodeList": {
+      "title": "剧本改写",
+      "total": "集",
+      "phase": "阶段",
+      "status": {
+        "unwritten": "未改写",
+        "rewritten": "已改写",
+        "userEdited": "用户修改",
+        "sourceChanged": "原文已变更",
+        "locked": "已锁定",
+        "running": "处理中"
+      },
+      "empty": "请先完成分集规划"
+    },
+    "batch": {
+      "rewriteAll": "全部改写",
+      "includeEdited": "含用户修改",
+      "estimateHint": "将处理 {n} 集",
+      "estimateCache": "可复用全剧缓存",
+      "startPrompt": "即将改写 {total} 集（已有脚本 {skip} 集将跳过）",
+      "confirmTitle": "全部改写",
+      "start": "开始",
+      "nothing": "没有需要改写的集"
+    },
+    "episode": {
+      "rewrite": "重写",
+      "upload": "上传",
+      "compare": "对比",
+      "close": "关闭",
+      "save": "保存",
+      "saving": "保存中…",
+      "scriptPlaceholder": "剧本内容…",
+      "sourcePlaceholder": "（原文内容）",
+      "instruction": "修改要求",
+      "instructionPlaceholder": "可选：输入具体修改要求…",
+      "confirmOverwrite": "该集由用户编辑，确认覆盖？",
+      "confirmOverwriteTitle": "覆盖剧本",
+      "uploadHint": "支持 .txt / .md 文件",
+      "uploadOk": "上传成功",
+      "rewriting": "改写中…",
+      "sourceChangedBadge": "原文已变更",
+      "regenHint": "重新生成",
+      "scriptLabel": "改写剧本",
+      "sourceLabel": "原文",
+      "charCount": "{n} 字",
+      "overwrite": "覆盖",
+      "busyTip": "批处理任务正在处理这一集",
+      "sourceEmpty": "本集没有原文"
+    },
+    "flow": {
+      "hint": "点击集节点展开详情",
+      "goPlan": "去规划",
+      "close": "关闭"
+    },
+    "interrupted": "上次改写任务被中断，可继续运行",
+    "resume": "继续",
+    "cancel": "取消",
+    "progress": {
+      "titleReview": "正在按 {n} 条建议重写第 {ep} 集",
+      "titleManual": "正在重写第 {ep} 集",
+      "elapsed": "已用 {t}",
+      "hint": "AI 正在改写剧本，通常需要 {min}–{max} 分钟，完成后自动显示新剧本。",
+      "done": "改写完成"
+    }
+  }
+}

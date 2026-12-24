@@ -1,0 +1,56 @@
+{
+  "workbench": {
+    "keys": {
+      "title": "快捷键",
+      "close": "关闭",
+      "empty": "这里暂时没有可用的快捷键。",
+      "noMatch": "没有匹配的快捷键。",
+      "searchPlaceholder": "搜索快捷键或功能…",
+      "focus": "当前焦点：{area}",
+      "groups": {
+        "general": "通用与导航",
+        "sessions": "会话与环境",
+        "panes": "面板与分屏",
+        "composer": "输入与对话"
+      },
+      "areas": {
+        "workspace": "工作台",
+        "composer": "消息输入框",
+        "editor": "文件编辑器",
+        "browser": "浏览器",
+        "terminal": "终端",
+        "diff": "改动",
+        "menu": "菜单",
+        "dialog": "对话框"
+      },
+      "actions": {
+        "help": "打开快捷键表",
+        "newSession": "打开新会话页",
+        "environment": "按序号选择环境",
+        "newEnvironment": "打开新环境对话框",
+        "closeSession": "关闭当前会话视图",
+        "nextTab": "切换到下一会话",
+        "previousTab": "切换到上一会话",
+        "nextSession": "下一个可见会话",
+        "previousSession": "上一个可见会话",
+        "escape": "关闭菜单或帮助，否则停止响应",
+        "suggestion": "在空输入框采用建议",
+        "diff": "显示或隐藏改动",
+        "browser": "显示或隐藏浏览器",
+        "element": "选择网页元素",
+        "terminal": "显示或隐藏终端",
+        "closePane": "关闭聚焦面板",
+        "unsplit": "让聚焦会话退出分屏",
+        "sideChat": "打开侧问",
+        "transcript": "切换转录视图",
+        "permissions": "打开权限菜单",
+        "model": "打开模型菜单",
+        "effort": "打开思考强度菜单",
+        "menuItem": "按序号选择菜单项",
+        "comments": "提交全部改动评论",
+        "sidebar": "展开或收起侧栏",
+        "search": "聚焦搜索"
+      }
+    }
+  }
+}

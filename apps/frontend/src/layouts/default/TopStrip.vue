@@ -1,0 +1,52 @@
+<script setup lang="ts">
+import { unref } from "vue";
+import { fn_AP2 } from "@/shared/lib/theme.js";
+import { fn_Xl2 } from "@/sidebar/lib/projectCards.js";
+import WorkbenchTopBar from "@/layouts/default/WorkbenchTopBar.vue";
+
+const {
+  isRailCollapsed
+} = fn_Xl2();
+const {
+  mode
+} = fn_AP2();
+</script>
+
+<template>
+  <header class="sh-topstrip app-drag" :class="{ 'is-rail-collapsed': isRailCollapsed }" data-testid="top-strip">
+    <WorkbenchTopBar v-if="mode === 'code'" />
+  </header>
+</template>
+
+<style scoped>
+.sh-topstrip {
+  align-items: center;
+  background: var(--sh-bg-page);
+  border: none;
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--sp-3);
+  height: var(--titlebar-h,48px);
+  min-height: var(--titlebar-h,48px);
+  padding-left: var(--sp-3);
+  padding-right: calc(var(--sp-3) + var(--titlebar-controls-w, 0px));
+  position: relative;
+  z-index: 10;
+}
+
+.sh-topstrip.is-rail-collapsed {
+  padding-left: calc(var(--sp-3) + max(0px,var(--titlebar-controls-left, 0px) - var(--sh-sidebar-collapsed-w, 52px)));
+}
+</style>
+
+<style>
+html[data-wb-mode=code] {
+  background: var(--wb-bg-canvas);
+}
+
+html.os-darwin[data-wb-mode=code] {
+  height: calc(var(--titlebar-h, 48px) + 24px);
+  min-height: calc(var(--titlebar-h, 48px) + 24px);
+  padding-top: 28px;
+}
+</style>

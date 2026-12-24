@@ -1,0 +1,142 @@
+{
+  "account": {
+    "login": "登录 Fluxgate Agent",
+    "loginDesc": "登录后享受 Fluxgate Agent 模型与余额管理",
+    "loggingIn": "正在登录…",
+    "loginFailed": "登录失败，请重试",
+    "logout": "退出登录",
+    "openConsole": "账户中心",
+    "balance": "余额",
+    "todaySpend": "今日消费",
+    "localToday": "本机今日",
+    "localImages": "{n} 张图片",
+    "localVideos": "{n} 条视频",
+    "todayText": "模型 ${cost} · 输入 {input} / 输出 {output} tokens",
+    "todayImage": "图片 ${cost} · {count} 张",
+    "todayVideo": "视频 ${cost} · {count} 条",
+    "statUnit": {
+      "image": " 张",
+      "video": " 条"
+    },
+    "recharge": "充值",
+    "viewPlans": "查看套餐",
+    "website": "官网",
+    "help": "帮助",
+    "support": "联系支持",
+    "community": "加入社群",
+    "loginPending": {
+      "title": "正在登录",
+      "desc": "请在登录窗口中完成登录",
+      "copyLink": "复制登录链接",
+      "copyFailedHint": "自动复制不可用，请手动复制下方链接：",
+      "timeout": "授权超时，请重新登录",
+      "cancel": "取消登录"
+    },
+    "loginWindow": {
+      "loadFailed": "登录页面打不开，请检查网络后重试",
+      "unavailable": "登录窗口没有打开，请重试"
+    },
+    "loginRequired": {
+      "title": "请先登录",
+      "desc": "登录 Fluxgate Agent 后即可使用平台模型。"
+    },
+    "insufficientBalance": {
+      "title": "余额不足",
+      "desc": "账户余额不足以完成本次生成，请充值后重试",
+      "recharge": "去充值",
+      "later": "稍后"
+    },
+    "sessionExpired": {
+      "title": "API 密钥已失效",
+      "desc": "这把密钥已被删除、停用或过期，请粘贴一把有效的密钥重新连接。本机的会话都还在。",
+      "relogin": "重新连接",
+      "later": "稍后"
+    },
+    "supportDialog": {
+      "title": "联系支持",
+      "empty": "暂无联系方式，请到 fluxgate.tech 官网查看",
+      "copy": "复制",
+      "copied": "已复制"
+    },
+    "communityDialog": {
+      "title": "加入社群",
+      "qqGroup": "QQ 群号",
+      "copy": "复制",
+      "copied": "已复制",
+      "scanQr": "扫码加群",
+      "empty": "暂无社群信息，请到 fluxgate.tech 官网查看"
+    },
+    "stat": {
+      "text": "模型",
+      "image": "图片",
+      "video": "视频",
+      "tokens": "输入 {input} · 输出 {output}",
+      "tokensExact": "输入 {input} tokens · 输出 {output} tokens",
+      "imageCount": "{n} 张",
+      "videoCount": "{n} 条",
+      "localImage": "今日图片",
+      "localVideo": "今日视频",
+      "unitImage": "张",
+      "unitVideo": "条"
+    },
+    "defaultName": "Fluxgate 用户",
+    "contactKind": {
+      "wechat": "微信",
+      "qq": "QQ",
+      "email": "邮箱",
+      "phone": "电话",
+      "telegram": "Telegram",
+      "other": "其他"
+    },
+    "meter": {
+      "percentUsed": "已使用 {pct}%",
+      "unlimited": "不限"
+    },
+    "page": {
+      "title": "用量",
+      "yourUsageTitle": "你的用量",
+      "accountDesc": "管理当前登录的 Fluxgate Agent 账号。",
+      "loginGuideTitle": "登录 Fluxgate Agent 查看用量",
+      "loginGuideDesc": "登录后可查看可用余额、订阅限额与消费明细。",
+      "availableBalance": "可用余额",
+      "billingNote": "按美元计费，从余额扣除。下面的消费只统计当前连接的这把 API 密钥。",
+      "subTitle": "订阅",
+      "manageSub": "管理订阅",
+      "subEmpty": "暂未开通 Fluxgate Agent 订阅",
+      "subStudioEmpty": "暂未开通 Fluxgate Agent 订阅",
+      "subExpires": "{date} 到期",
+      "subWin5h": "当前周期",
+      "subWinDay": "日限额",
+      "subWinWeek": "周限额",
+      "subWinMonth": "月限额",
+      "subWinQuota": "密钥总额度",
+      "subWin1d": "1 天限额",
+      "subWin7d": "7 天限额",
+      "spendTitle": "消费",
+      "usageTitle": "消费",
+      "rangeToday": "今日",
+      "range7d": "近 7 天",
+      "range30d": "近 30 天",
+      "byTypeTitle": "按类型拆分",
+      "actualCost": "实际扣费",
+      "requests": "请求数",
+      "inputTokens": "输入 Tokens",
+      "outputTokens": "输出 Tokens",
+      "trendTitle": "消费趋势",
+      "trendSub7d": "近 7 天每日实际扣费",
+      "trendSub30d": "近 30 天每日实际扣费",
+      "trendEmpty": "所选时间段暂无消费记录",
+      "modelsTitle": "按模型汇总",
+      "modelsEmpty": "暂无模型调用记录",
+      "colModel": "模型",
+      "colRequests": "请求数",
+      "colTokens": "输入 / 输出 Tokens",
+      "colCost": "实际扣费",
+      "logsTitle": "逐条用量",
+      "logsDesc": "每次请求的明细在网页的用量页查看。",
+      "logsOpen": "打开网页用量页",
+      "unavailable": "暂时读不到用量",
+      "accountTitle": "账号"
+    }
+  }
+}

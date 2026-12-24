@@ -1,0 +1,38 @@
+{
+  "streaming": {
+    "cancel": "Cancel",
+    "cancelled": "Polish cancelled",
+    "cancelledTask": "Generation cancelled",
+    "jumpToBottom": "↓ Jump to bottom",
+    "hintCount": "{n} items identified",
+    "polishingProgress": "Polishing {done}/{total}",
+    "cancelPolishAll": "Cancel polish",
+    "waitingFirstChunk": "Generating polished prompt…",
+    "waitingScript": "Reading context and writing script…",
+    "waitingPrompt": "Generating prompt…",
+    "charsGenerated": "{n} chars generated",
+    "epLivePrefix": "EP{ep}",
+    "planSavedProgress": "{done}/4 steps saved",
+    "storyboardsSaved": "{n} shots saved",
+    "step": {
+      "starting": "Connecting to model…",
+      "thinking": "Thinking…",
+      "writing": "Writing…",
+      "reading_context": "Reading context…",
+      "planning_episodes": "Drafting episode plan…",
+      "writing_story_bible": "Organizing story bible…",
+      "recommending_styles": "Evaluating visual styles…",
+      "recommending_models": "Matching video models…",
+      "writing_script": "Writing episode script…",
+      "extracting_characters": "Extracting characters…",
+      "extracting_scenes": "Extracting scenes…",
+      "extracting_props": "Extracting key props…",
+      "breaking_storyboards": "Breaking down storyboards…",
+      "advising_storyboards": "Proposing storyboard plan…",
+      "reviewing_script": "Reviewing episode script…",
+      "evaluating_revision": "Analyzing global revision…",
+      "writing_prompt": "Composing prompt…",
+      "processing": "Processing…"
+    }
+  }
+}

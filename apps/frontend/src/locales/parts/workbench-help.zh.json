@@ -1,0 +1,150 @@
+{
+  "workbench": {
+    "help": {
+      "title": "帮助",
+      "close": "关闭",
+      "retry": "重试",
+      "loading": "加载中…",
+      "copied": "已复制",
+      "unknown": "尚未报告",
+      "pages": {
+        "about": "关于 Fluxgate",
+        "updates": "检查更新",
+        "troubleshoot": "排错",
+        "network": "网络诊断",
+        "support": "获取支持",
+        "layout": "布局与迁入"
+      },
+      "about": {
+        "product": "Fluxgate 编程项目",
+        "appVersion": "应用版本",
+        "engineVersion": "内置引擎版本",
+        "copyVersion": "复制应用版本",
+        "bundled": "内置 Claude Code 引擎版本已锁定，仅随经过审定的 Fluxgate 应用更新一起升级。"
+      },
+      "updates": {
+        "check": "检查更新",
+        "administrator": "Fluxgate 更新由管理员管理。请向管理员获取审定的应用安装包或部署渠道。",
+        "unavailable": "此安装包未启用自动更新，无法在本机自动判断是否有新版本。请到官网 https://fluxgate.tech/ 查看当前发布的版本号，下载安装包覆盖安装即可。",
+        "states": {
+          "idle": "已就绪",
+          "checking": "正在检查 Fluxgate 更新…",
+          "up-to-date": "Fluxgate 已是最新版本",
+          "available": "有可用的 Fluxgate 更新",
+          "downloading": "正在下载 Fluxgate 更新",
+          "downloaded": "Fluxgate 更新已就绪",
+          "error": "检查更新失败"
+        }
+      },
+      "logs": {
+        "description": "在资源管理器查看本机应用日志，或导出脱敏排错 ZIP。",
+        "reveal": "在资源管理器显示日志",
+        "revealUnavailable": "此宿主尚未接入本机日志定位功能。",
+        "privacy": "默认不上传任何内容。日志仅保留运行元数据；消息、工具参数、凭据与项目正文均被省略。",
+        "optional": "可选本机日志（默认不选）",
+        "empty": "未找到可读取的本机日志。",
+        "export": "导出本机 ZIP",
+        "exported": "已交给本机保存功能，未上传任何内容。",
+        "omitted": "已省略不含安全元数据的行：{count}。",
+        "truncated": "仅检查了原日志末尾 512 KiB。",
+        "noMetadata": "此日志中没有可安全导出的运行元数据。",
+        "remoteExcluded": "本机 ZIP 不包含远端 helper 日志。SSH 功能写入本机 ssh.log 后，即可在此选择。"
+      },
+      "support": {
+        "description": "预览发给 Fluxgate 支持的问题报告。报告包含应用与引擎版本、操作系统、已知错误代码和时间，日志可选。",
+        "preview": "预览报告",
+        "reviewed": "我已检查报告、文件名和用户名，确认后再分享。",
+        "copy": "复制报告",
+        "open": "打开 Fluxgate 支持",
+        "opened": "已打开 Fluxgate 支持渠道。是否粘贴报告、附加 ZIP，由你自行选择。"
+      },
+      "network": {
+        "description": "检测当前登录方式所需的固定域名，不发送模型请求或账号凭据，不跟随重定向，也不改写模型端点。",
+        "run": "开始诊断",
+        "mode": "当前接入",
+        "checkedAt": "检测时间",
+        "proxy": "应用代理",
+        "ca": "证书颁发机构",
+        "mtls": "客户端证书（mTLS）",
+        "dns": "DNS",
+        "configured": "已配置",
+        "notConfigured": "支持，尚未配置",
+        "direct": "直接连接",
+        "strictTls": "始终校验证书，仅使用应用审定的代理和 CA，不继承系统代理环境变量。",
+        "parityWarning": "此诊断配置尚未与引擎接线，结果不能代表引擎实际使用的网络配置。",
+        "overseas": "所在地区使用官方登录及官方 API 时，可能需要海外网络。",
+        "noAccountValidation": "HTTP 401、404 或 405 可说明网络通路可达，不代表账号鉴权成功。重定向只显示，不跟随。此域名清单为基础诊断，不表示应开放厂商的所有 CDN。",
+        "modes": {
+          "fluxgate": "Fluxgate 登录",
+          "official": "官方登录",
+          "anthropic_key": "Anthropic Key"
+        },
+        "caSources": {
+          "system": "系统信任库",
+          "custom": "审定的自定义 CA"
+        },
+        "steps": {
+          "ok": "通过",
+          "failed": "失败",
+          "not_checked": "未检查",
+          "via_proxy": "由代理解析"
+        },
+        "results": {
+          "reachable": "端点可达",
+          "dns": "DNS 解析失败，请检查 DNS 或代理主机",
+          "tcp": "连接失败，请检查防火墙和网络",
+          "tls": "TLS 校验失败，请检查 CA、证书及系统时间",
+          "http": "服务器返回 HTTP 错误，请检查访问策略和服务状态",
+          "proxy": "代理连接失败，请检查应用代理及代理认证",
+          "timeout": "连接超时，请检查网络和代理",
+          "configuration": "代理、CA 或客户端证书配置无效"
+        }
+      },
+      "layout": {
+        "current": "Fluxgate 统一使用当前布局。",
+        "parameters": "环境与文件夹在新会话参数区选择；模型、思考强度与权限模式在输入框下方的纯文字参数条选择。",
+        "unavailable": "此宿主尚未接入旧布局迁入。",
+        "empty": "没有待迁入的旧布局设置。",
+        "apply": "导入已审阅设置",
+        "applied": "设置已迁入。开始新会话前，请重新选择文件夹以授权访问。",
+        "failed": "设置已变化或未能保存，请刷新预览后重试。",
+        "entries": "相关设置",
+        "fields": {
+          "environmentId": "环境",
+          "folderHint": "原文件夹",
+          "permissionMode": "权限模式",
+          "model": "模型",
+          "effort": "思考强度"
+        },
+        "modes": {
+          "default": "手动审批",
+          "acceptEdits": "接受编辑",
+          "plan": "计划"
+        },
+        "entriesLabels": {
+          "environments": "环境",
+          "folders": "选择文件夹",
+          "permissions": "权限",
+          "models": "模型"
+        },
+        "notices": {
+          "unsupported_environment": "此保存环境尚不可用，请选择可用环境。",
+          "unsafe_mode": "未导入不可用的权限模式，请在权限入口选择支持的模式。",
+          "unknown_model": "原模型不在审定清单中，请重新选择模型。",
+          "unknown_effort": "原思考强度不受此模型支持，因此未导入。",
+          "catalog_unavailable": "模型能力尚未准备就绪，因此未导入旧模型和思考强度。",
+          "folder_reselect": "原文件夹仅作提示，请重新选择以授权访问。",
+          "kept_current": "已存在的当前布局设置优先保留。",
+          "invalid_legacy": "无法识别此旧布局设置格式。"
+        }
+      },
+      "errors": {
+        "unavailable": "操作失败或尚不可用，请重试或联系 Fluxgate 支持。",
+        "administrator": "更新由管理员管理，请获取审定的 Fluxgate 安装包。",
+        "review_required": "请先预览并检查报告，再导出或分享。",
+        "preview_expired": "预览已过期，请重新生成并检查。",
+        "copy_failed": "复制失败，请检查剪贴板权限后重试。"
+      }
+    }
+  }
+}

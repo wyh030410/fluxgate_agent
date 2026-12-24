@@ -1,0 +1,2765 @@
+<script lang="ts">
+import { AppWindowIcon, GitBranchPlusIcon, RefreshCwIcon, Undo2Icon, XIcon } from "lucide-vue-next";
+import { computed, effectScope, inject, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, shallowRef, unref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { apiHeaders, request } from "@/shared/lib/api.js";
+import { fn_tF } from "@/shared/lib/commandContracts.js";
+import { fn_orchMsgReportNeedsYou, fn_uF, fn_x2e } from "@/shared/lib/orchestratorState.js";
+import { fn_E2e, fn_P2e, fn_R2e, fn_crossSessionMessage } from "@/shared/lib/crossSession.js";
+import { fn_U2e } from "@/shared/lib/toolSummaries.js";
+import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
+import { fn_am } from "@/shared/lib/workbenchHost.js";
+import { useAnchoredToast } from "@/shared/lib/anchoredToast.js";
+import { useDesktopStatus } from "@/shared/lib/desktopStatus.js";
+import WbTooltip from "@/shared/WbTooltip.vue";
+import { fn_hie } from "@/shared/lib/settingsText.js";
+import { useComputerUse } from "@/shared/lib/computerUseApi.js";
+import { fn_Jxe2, fn_Qxe2, useSessionMarks } from "@/shared/lib/workbenchSettings.js";
+import { fn_usage } from "@/shared/lib/usageApi.js";
+import WbEmpty from "@/shared/WbEmpty.vue";
+import { fn_commands as fn_commands2, fn_hSe } from "@/shared/lib/guideAndTour.js";
+import { const_a } from "@/ui/topbar-slot/lib/topbarPanels.js";
+import { const_ce, fn_ed as fn_ed2 } from "@/ssh/lib/sshRemoteApi.js";
+import SshRemoteHost from "@/ssh/SshRemoteHost.vue";
+import { const_ad as const_ad2, const_nd, const_sd, fn_od, useTranscriptViewMode } from "@/ssh/lib/workbenchUiState.js";
+import { fn_taskStart } from "@/ssh/lib/orchestratorApi.js";
+import CollabEntryBar from "@/collab/CollabEntryBar.vue";
+import CollabConfigDialog from "@/collab/CollabConfigDialog.vue";
+import CollabCallCard from "@/collab/CollabCallCard.vue";
+import CollabDecisionTableCard from "@/collab/CollabDecisionTableCard.vue";
+import WorkbenchTourOverlay from "@/collab/WorkbenchTourOverlay.vue";
+import { ELEMENT_PICKING } from "@/workbench/lib/previewServers.js";
+import WorkbenchComposer from "@/workbench/WorkbenchComposer.vue";
+import { lastTurnOutcome } from "@/workbench/lib/composerPet.js";
+import { const_Ko, fn_Xr, fn_ao, fn_la } from "@/workbench/lib/newSessionDraft.js";
+import WorkbenchContainerRepoDialog from "@/workbench/WorkbenchContainerRepoDialog.vue";
+import WorkbenchSessionLayout from "@/workbench/WorkbenchSessionLayout.vue";
+import { const_td } from "@/workbench/lib/fileMenu.js";
+import WorkbenchApprovalDock from "@/workbench/WorkbenchApprovalDock.vue";
+import WorkbenchTranscript from "@/workbench/WorkbenchTranscript.vue";
+import WorkbenchTaskList from "@/workbench/WorkbenchTaskList.vue";
+import WorkbenchApprovalCard from "@/workbench/WorkbenchApprovalCard.vue";
+import UsageRing from "@/workbench/UsageRing.vue";
+import WorkbenchDecisionCard from "@/workbench/WorkbenchDecisionCard.vue";
+import WorkbenchOfferedTaskCard from "@/workbench/WorkbenchOfferedTaskCard.vue";
+import WorkbenchHostEvents from "@/workbench/WorkbenchHostEvents.vue";
+import WorkbenchPreviewCard from "@/workbench/WorkbenchPreviewCard.vue";
+import { createWorkbenchToolsApi } from "@/workbench/lib/sessionFolders.js";
+import WorkbenchSessionOptions from "@/workbench/WorkbenchSessionOptions.vue";
+import WorkbenchFileMenu from "@/workbench/WorkbenchFileMenu.vue";
+import WorkbenchContentHost from "@/workbench/WorkbenchContentHost.vue";
+import ContextUsagePopover from "@/workbench/ContextUsagePopover.vue";
+import ContextReportCard from "@/workbench/ContextReportCard.vue";
+import { fn_W2, fn_contextUsage } from "@/workbench/lib/contextUsage.js";
+import SshRemoteFiles from "@/workbench/SshRemoteFiles.vue";
+import { fn_Sd, fn_compact } from "@/workbench/lib/sideSession.js";
+import { fn_Sd2 } from "@/workbench/lib/panelComponents.js";
+import BackgroundTasksHost from "@/workbench/BackgroundTasksHost.vue";
+import SideQuestionPanel from "@/workbench/SideQuestionPanel.vue";
+import ForkDialog from "@/workbench/ForkDialog.vue";
+import WorkbenchRepoTrustCard from "@/workbench/WorkbenchRepoTrustCard.vue";
+import { const_Ad2 } from "@/workbench/lib/shortcuts.js";
+import ProjectPauseBanner from "@/workbench/ProjectPauseBanner.vue";
+import ProjectLeadRail from "@/workbench/ProjectLeadRail.vue";
+import CrossSessionMessageCard from "@/workbench/CrossSessionMessageCard.vue";
+import ComputerUseAccessPrompt from "@/workbench/ComputerUseAccessPrompt.vue";
+import ComputerUseIndicator from "@/workbench/ComputerUseIndicator.vue";
+import OrchTail from "@/workbench/OrchTail.vue";
+import SessionW5Details from "@/workbench/SessionW5Details.vue";
+import SessionExpiredStatusBar from "@/workbench/SessionExpiredStatusBar.vue";
+import { const_Bd, fn_Vd2, fn_al2, fn_jd } from "@/workbench/lib/splitWindow.js";
+
+function fn_oi(arg) {
+  return arg.filter(item => !fn_la(item));
+}
+function fn_workspaceChanged(arg) {
+  const list = [];
+  for (const item of arg) {
+    if (!item || typeof item != 'object' || item.kind !== 'workspace.changed') continue;
+    const payload = item.payload,
+      value = payload && typeof payload == 'object' && Array.isArray(payload.changes) ? payload.changes : [];
+    for (const item2 of value) {
+      !item2 || typeof item2.path != 'string' || (item2.change === 'renamed' ? (typeof item2.oldPath == 'string' && list.push({
+        path: item2.oldPath,
+        type: 'deleted'
+      }), list.push({
+        path: item2.path,
+        type: 'created'
+      })) : list.push({
+        path: item2.path,
+        type: item2.change === 'added' ? 'created' : item2.change === 'deleted' ? 'deleted' : 'modified'
+      }));
+    }
+  }
+  return list;
+}
+function fn_H2(arg) {
+  return fn_W2(arg) !== null;
+}
+const const_MP3 = Symbol('workbench-panel-components');
+const const_f8 = ['purchase', 'payment_details', 'account_creation', 'captcha'];
+const browserTakeoverText = 'browser.takeover.';
+function fn_v8(arg) {
+  const value = arg;
+  if (!value || typeof value != 'object' || typeof value.key != 'string' || !value.key.startsWith(browserTakeoverText)) return null;
+  const kind = value.key.slice(browserTakeoverText.length);
+  if (!const_f8.includes(kind)) return null;
+  const value2 = typeof value.text == 'string' ? /^([a-z0-9.-]+\.[a-z0-9-]+|localhost):\s/i.exec(value.text) : null;
+  return {
+    kind,
+    site: value2 ? value2[1].toLowerCase() : null
+  };
+}
+function fn_p8(arg, arg2 = null) {
+  const list = [];
+  for (const item of arg) {
+    const value = item;
+    if (!value || typeof value != 'object' || value.kind !== 'notification' || arg2 !== null && (typeof value.ts != 'string' || Date.parse(value.ts) < arg2)) continue;
+    const value2 = fn_v8(value.payload);
+    if (value2) {
+      list.push(value2);
+    }
+  }
+  return list;
+}
+function fn_m8(arg) {
+  const {
+      focus
+    } = arg,
+    value = {
+      sessionId: arg.sessionId
+    },
+    list = [focus.commands.register('diff', () => (arg.togglePanel('diff'), true), value), focus.commands.register('browser', () => (arg.togglePanel('browser'), true), value), focus.commands.register('terminal', () => (arg.togglePanel('terminal'), true), value), focus.commands.register('closePane', () => (arg.closePanel(), true), value), focus.commands.register('sideChat', () => (arg.openSide(), true), value), focus.commands.register('permissions', () => (arg.openMenu('permission'), true), value), focus.commands.register('model', () => (arg.openMenu('model'), true), value), focus.commands.register('effort', () => (arg.openMenu('effort'), true), value), focus.commands.register('element', () => (arg.pickElement(), true), {
+      ...value,
+      available: arg.elementAvailable
+    }), focus.commands.declare('escape'), focus.commands.declare('transcript'), focus.commands.declare('suggestion')];
+  return () => {
+    for (const item of list) {
+      item();
+    }
+  };
+}
+const const_b8 = ['filter', 'hook', 'fsmonitor', 'textconv', 'include', 'attributes', 'other'];
+const worktreesTrustPath = '/worktrees/trust';
+const worktreeTrustRepoText = 'worktree.trust_repo';
+function fn_Di(arg) {
+  return arg && typeof arg == 'object' && !Array.isArray(arg) ? arg : null;
+}
+function fn_g8(arg, arg2) {
+  const value = fn_Di(arg);
+  if (!value || typeof value.trusted != 'boolean') return null;
+  const findings = [];
+  if (Array.isArray(value.findings)) for (const finding of value.findings) {
+    const value2 = fn_Di(finding);
+    if (!value2 || typeof value2.key != 'string' || !value2.key) continue;
+    const kind = const_b8.includes(String(value2.kind)) ? value2.kind : 'other';
+    findings.push({
+      kind,
+      key: value2.key,
+      value: typeof value2.value == 'string' ? value2.value : null
+    });
+  }
+  return {
+    projectId: typeof value.projectId == 'string' ? value.projectId : arg2,
+    trusted: value.trusted,
+    findings
+  };
+}
+function fn_y8(arg) {
+  const map2 = new Map();
+  return {
+    check(arg2, arg3 = {}) {
+      if (!arg3.force && map2.has(arg2)) return map2.get(arg2);
+      const value = Promise.resolve().then(() => arg.query(arg2)).then(result => fn_g8(result, arg2)).catch(() => null);
+      return map2.set(arg2, value), value;
+    },
+    async trust(projectId) {
+      const value = await arg.trust(projectId);
+      return value.ok && map2.set(projectId, Promise.resolve({
+        projectId,
+        trusted: true,
+        findings: []
+      })), value;
+    }
+  };
+}
+function fn_commands(arg) {
+  return {
+    query: arg2 => arg.get(`${worktreesTrustPath}?projectId=${encodeURIComponent(arg2)}`),
+    async trust(projectId) {
+      try {
+        const value = await arg.post('/commands', {
+          v: 1,
+          commandId: arg.newId(),
+          clientId: arg.clientId,
+          clientKind: 'desktop',
+          type: worktreeTrustRepoText,
+          projectId,
+          confirm: true
+        });
+        return value.ok ? {
+          ok: true
+        } : {
+          ok: false,
+          code: value.error?.code ?? 'INTERNAL',
+          message: value.error?.message ?? ''
+        };
+      } catch (error) {
+        return {
+          ok: false,
+          code: 'NETWORK_ERROR',
+          message: error instanceof Error ? error.message : String(error)
+        };
+      }
+    }
+  };
+}
+let const_Mi3 = null;
+function fn_workbench(arg) {
+  return const_Mi3 ??= fn_y8(fn_commands({
+    get: arg2 => arg.api.get(arg2),
+    post: async (arg2, arg3) => {
+      const value = await fetch(`/api/v1/workbench${arg2}`, {
+        method: 'POST',
+        body: JSON.stringify(arg3),
+        credentials: 'same-origin',
+        cache: 'no-store',
+        redirect: 'error',
+        headers: {
+          ...apiHeaders(true),
+          Accept: 'application/json'
+        }
+      });
+      let value2 = {};
+      try {
+        value2 = await value.json();
+      } catch {}
+      return {
+        ok: value.ok && value2.ok === true,
+        error: value2.error ?? null
+      };
+    },
+    newId: () => arg.api.newCommandId(),
+    clientId: 'workbench-trust'
+  })), const_Mi3;
+}
+function fn_S8(arg, arg2) {
+  const state2 = reactive({
+    current: null,
+    busy: false,
+    error: null,
+    done: false,
+    dismissed: new Set()
+  });
+  watch(arg2, async arg3 => {
+    if (state2.current = null, state2.error = null, state2.done = false, !arg3) return;
+    const checkResult = await fn_workbench(arg).check(arg3);
+    if (arg2() === arg3) {
+      state2.current = checkResult && !checkResult.trusted ? checkResult : null;
+    }
+  }, {
+    immediate: true
+  });
+  async function trust() {
+    const projectId = state2.current?.projectId;
+    if (!(!projectId || state2.busy)) {
+      state2.busy = true;
+      state2.error = null;
+      try {
+        const value = await fn_workbench(arg).trust(projectId);
+        if (value.ok) {
+          state2.done = true;
+        } else {
+          state2.error = value.message || value.code;
+        }
+      } finally {
+        state2.busy = false;
+      }
+    }
+  }
+  function dismiss() {
+    const projectId = state2.current?.projectId;
+    if (projectId) {
+      state2.dismissed = new Set([...state2.dismissed, projectId]);
+    }
+  }
+  return {
+    state: state2,
+    visible: () => !!state2.current && !state2.dismissed.has(state2.current.projectId),
+    trust,
+    dismiss
+  };
+}
+let const_ji3 = null;
+function fn_NT() {
+  return const_ji3 ??= `win-${globalThis.crypto.randomUUID()}`, const_ji3;
+}
+function fn_OT(arg, arg2 = {}) {
+  const client = arg2.client ?? fn_taskStart({
+      request: (arg3, arg4, arg5) => request(arg3, arg4, arg5),
+      clientId: arg2.clientId ?? fn_NT()
+    }),
+    cards = ref(null),
+    loading = ref(false),
+    error = ref(null),
+    busy = ref(new Set());
+  async function refresh() {
+    const value = arg();
+    if (!value) {
+      cards.value = null;
+      return;
+    }
+    loading.value = true;
+    try {
+      cards.value = await client.cards(value);
+      error.value = null;
+    } catch (error2) {
+      error.value = error2 instanceof Error ? error2.message : String(error2);
+    } finally {
+      loading.value = false;
+    }
+  }
+  async function fn(arg3, arg4) {
+    if (!busy.value.has(arg3)) {
+      busy.value = new Set([...busy.value, arg3]);
+      try {
+        await arg4();
+        error.value = null;
+      } catch (error2) {
+        error.value = error2 instanceof Error ? error2.message : String(error2);
+      } finally {
+        const set21 = new Set(busy.value);
+        set21.delete(arg3);
+        busy.value = set21;
+        await refresh();
+      }
+    }
+  }
+  return {
+    cards,
+    loading,
+    error,
+    busy,
+    taskCards: computed(() => fn_uF(cards.value?.tasks ?? [])),
+    messageCards: computed(() => (cards.value?.messages ?? []).map(fn_orchMsgReportNeedsYou)),
+    children: computed(() => fn_E2e(cards.value?.children ?? [])),
+    inbound: computed(() => cards.value?.inbound ?? null),
+    refresh,
+    start: (arg3, arg4) => fn(`start:${arg3}`, () => client.start(arg3, arg4)),
+    startAll: arg3 => fn(`all:${arg3}`, () => client.startAll(arg3)),
+    doHere: arg3 => fn(`here:${arg3}`, () => client.doHere(arg3)),
+    dismiss: arg3 => fn(`dismiss:${arg3}`, () => client.dismiss(arg3)),
+    release: arg3 => fn(`release:${arg3}`, () => client.release(arg3)),
+    discard: arg3 => fn(`discard:${arg3}`, () => client.discard(arg3)),
+    setInbound: arg3 => {
+      const value = arg();
+      return value ? fn('inbound', () => client.setInbound(value, arg3)) : Promise.resolve();
+    }
+  };
+}
+const apiV1WorkbenchVoiceTranscriptionsPath = '/api/v1/workbench/voice/transcriptions';
+const set16 = new Set(['VOICE_AUDIO_INVALID', 'VOICE_AUDIO_TOO_LARGE', 'VOICE_TIMEOUT', 'VOICE_CANCELLED', 'VOICE_PROVIDER_UNAVAILABLE', 'VOICE_CONSENT_REQUIRED', 'VOICE_SERVICE_FAILED', 'VOICE_LANGUAGE_UNAVAILABLE', 'VOICE_SERVICE_UNAVAILABLE']);
+const set17 = new Set([404, 405, 501]);
+function fn_Vi2(code) {
+  const error = new Error(code);
+  return error.code = code, error;
+}
+function fn_QT({
+  fetchImpl = globalThis.fetch,
+  getHeaders = () => ({})
+} = {}) {
+  return async ({
+    audio,
+    provider,
+    remoteConfirmed,
+    signal
+  }) => {
+    signal?.throwIfAborted();
+    const headers = new Headers(await getHeaders());
+    signal?.throwIfAborted();
+    headers.set('Content-Type', 'application/json');
+    let value = '';
+    for (let count = 0; count < audio.length; count += 16384) {
+      value += String.fromCharCode(...audio.subarray(count, count + 16384));
+    }
+    let body = JSON.stringify({
+      provider,
+      audioBase64: btoa(value),
+      remoteConfirmed
+    });
+    value = '';
+    try {
+      const value2 = await fetchImpl(apiV1WorkbenchVoiceTranscriptionsPath, {
+        method: 'POST',
+        headers,
+        body,
+        signal,
+        credentials: 'same-origin',
+        redirect: 'error'
+      });
+      if (set17.has(value2.status)) throw fn_Vi2('VOICE_SERVICE_UNAVAILABLE');
+      const value3 = await value2.json().catch(() => null);
+      if (!value2.ok || value3?.ok !== true || typeof value3?.data?.text != 'string') {
+        const code = value3?.error?.code;
+        throw fn_Vi2(set16.has(code) ? code : 'VOICE_SERVICE_FAILED');
+      }
+      return value3.data.text;
+    } finally {
+      body = '';
+    }
+  };
+}
+async function fn_XT(arg) {
+  const openSessionWindow = fn_jd()?.openSessionWindow;
+  if (!openSessionWindow) return false;
+  try {
+    return fn_al2(await openSessionWindow(arg));
+  } catch {
+    return false;
+  }
+}
+function fn_JT() {
+  return fn_QT({
+    getHeaders: () => apiHeaders(false)
+  });
+}
+const set18 = new Set(['crossSession.message', 'task.proposal', 'session.link']);
+const const_eD = /^mcp__fluxgate_sessions__/;
+function fn_tD(arg) {
+  const client = arg?.client;
+  return typeof client?.clientId == 'string' ? client.clientId : null;
+}
+function fn_messageUser(arg = 200) {
+  const set21 = new Set();
+  return arg2 => {
+    let value = false;
+    for (const item of arg2) {
+      const payload = item.payload ?? null;
+      if (set18.has(item.kind) || item.kind === 'message.user' && /^orch(-task)?:/.test(fn_tD(item.payload) ?? '')) {
+        value = true;
+      } else {
+        if ((item.kind === 'tool.started' || item.kind === 'tool.input') && typeof payload?.name == 'string' && const_eD.test(payload.name) && typeof payload.toolUseId == 'string') {
+          set21.add(payload.toolUseId);
+          if (set21.size > arg) {
+            set21.delete(set21.values().next().value);
+          }
+        } else {
+          if (item.kind === 'tool.result' && typeof payload?.toolUseId == 'string' && set21.delete(payload.toolUseId)) {
+            value = true;
+          }
+        }
+      }
+    }
+    return value;
+  };
+}
+function fn_sD3(arg) {
+  return arg.some(item => item.kind.startsWith('pr.'));
+}
+function fn_ns(arg, arg2) {
+  return `${arg}:${arg2}`;
+}
+const const_ID3 = true;
+</script>
+
+<script setup lang="ts">
+const props = defineProps({
+  sessionId: {},
+  models: {},
+  channels: {},
+  fallbackEfforts: {},
+  availableModes: {},
+  allowBypass: {
+    type: Boolean
+  },
+  refreshCatalog: {
+    type: [Function, null]
+  },
+  pluginMenuItems: {}
+});
+const emit = defineEmits(['openLink', 'openSettings', 'rebuild', 'openSession']);
+const {
+  t,
+  te
+} = useI18n();
+const workbenchHost = useWorkbenchHost();
+const {
+  context,
+  loadUsage
+} = fn_usage(workbenchHost);
+const transcriptViewMode = useTranscriptViewMode(workbenchHost);
+const computerUse = useComputerUse();
+const value = {
+  ...fn_Sd2(),
+  ...inject(const_MP3, {})
+};
+const value2 = fn_contextUsage({
+  send: async sessionId2 => {
+    const value24 = await workbenchHost.command({
+      type: 'context.request',
+      sessionId: sessionId2
+    });
+    if (!value24.ok) throw new Error(value24.error.code);
+    if (typeof value24.seq != 'number') throw new Error(t('workbenchShell.context.notReported'));
+    return {
+      seq: value24.seq
+    };
+  }
+});
+function fn(arg) {
+  const view = computedValue.value?.view;
+  return view && view.id === arg && view.context?.source === 'engine_report' ? view.context : null;
+}
+const state2 = reactive({});
+const value3 = value2.subscribe((arg, arg2) => {
+  state2[arg] = arg2;
+});
+const expanded = ref(false);
+const {
+  showSessionExpiredDialog,
+  closeSessionExpired
+} = useDesktopStatus();
+const map2 = new Map();
+const state3 = reactive({});
+const state4 = reactive({});
+const hooks = {
+  openLink: arg => emit('openLink', arg),
+  openSettings: arg => emit('openSettings', arg),
+  rebuild: arg => emit('rebuild', arg),
+  reviewChanges: arg => transcriptViewMode.openArchiveReview(arg),
+  chooseWorktreeMode: arg => transcriptViewMode.openInitRepo(arg),
+  contextRequestAvailable: () => const_ID3,
+  requestContext: (sessionId2, destination2, afterSeq) => value2.request({
+    sessionId: sessionId2,
+    destination: destination2,
+    afterSeq
+  }).then(result => result.context, result => {
+    const value24 = fn(sessionId2);
+    if (value24) return value24;
+    throw result;
+  }),
+  openSession: arg => emit('openSession', arg),
+  suggestionsEnabled: () => workbenchHost.settings.value?.account?.['suggestions.enabled'] === true && workbenchHost.settings.value?.account?.['summaries.enabled'] === false
+};
+const state5 = shallowRef(null);
+let value4 = null;
+watch(() => props.sessionId, (arg, arg2) => {
+  if (arg2) {
+    map2.get(arg2)?.flush?.();
+  }
+  state5.value?.dispose?.();
+  value4?.stop();
+  value4 = effectScope();
+  state5.value = value4.run(() => fn_compact(arg, {
+    runtime: workbenchHost,
+    shell: transcriptViewMode,
+    t,
+    te,
+    hooks
+  }));
+  expanded.value = false;
+}, {
+  immediate: true
+});
+const computedValue = computed(() => state5.value);
+const value5 = fn_hSe();
+const open = ref(false);
+const error = ref(null);
+const busyItemId = ref(null);
+const state6 = ref(null);
+let value6 = null;
+const config = computed(() => computedValue.value?.view?.collabConfig ?? state6.value);
+watch(() => [props.sessionId, computedValue.value?.view?.id ?? null, !!computedValue.value?.view?.collabConfig], ([arg, arg2, arg3]) => {
+  !arg || !arg2 || arg3 || value6 === arg || (value6 = arg, state6.value = null, workbenchHost.api.get(`/collab/sessions/${encodeURIComponent(arg)}`).then(result => {
+    if (value6 !== arg) return;
+    const config2 = result?.config ?? null;
+    if (config2) {
+      state6.value = config2;
+    }
+  }).catch(() => {
+    if (value6 === arg) {
+      value6 = null;
+    }
+  }));
+}, {
+  immediate: true
+});
+const collabDefaults = computed(() => workbenchHost.models.value?.collabDefaults ?? null);
+const workbenchConfig = computed(() => workbenchHost.models.value?.workbenchConfig ?? null);
+watch(() => [workbenchHost.accountId.value, computedValue.value?.view?.id], ([arg, arg2]) => {
+  if (arg2) {
+    value5.maybeAutoStart(arg, '/workbench');
+  }
+}, {
+  immediate: true
+});
+const sessionMarks = useSessionMarks();
+const computedValue2 = computed(() => sessionMarks.mark(props.sessionId));
+const computedValue3 = computed(() => computedValue2.value?.role === 'lead' || computedValue2.value?.role === 'side');
+const model = ref(null);
+const effort = ref(null);
+watch(() => [computedValue2.value?.role ?? null, computedValue2.value?.projectId ?? computedValue.value?.view?.projectId ?? null], async ([arg, arg2]) => {
+  if (arg !== 'lead' && arg !== 'side' || !arg2) {
+    model.value = null;
+    effort.value = null;
+    return;
+  }
+  try {
+    const value24 = await sessionMarks.client().projectDefaults(arg2),
+      value25 = arg === 'lead' ? value24.lead : value24.side;
+    model.value = value25.model ?? null;
+    effort.value = value25.effort ?? null;
+  } catch {
+    model.value = null;
+    effort.value = null;
+  }
+}, {
+  immediate: true
+});
+const computedValue4 = computed(() => fn_hie({
+  models: props.models,
+  sessionModel: computedValue.value?.view?.model ?? null,
+  sessionEffort: computedValue.value?.view?.effort ?? null,
+  projectModel: computedValue3.value ? model.value : null,
+  projectEffort: computedValue3.value ? effort.value : null,
+  accountModel: workbenchHost.settings.value?.account?.['defaults.model'] ?? null,
+  accountEffort: workbenchHost.settings.value?.account?.['defaults.effort'] ?? null,
+  fallbackEfforts: props.fallbackEfforts
+}));
+async function handleSetModel(arg) {
+  if ((await computedValue.value.setModel(arg)) && !computedValue3.value) {
+    if (arg.model !== null) {
+      workbenchHost.setSetting('defaults.model', arg.model);
+    }
+    if (arg.effort !== null) {
+      workbenchHost.setSetting('defaults.effort', arg.effort);
+    }
+  }
+}
+async function handleSetEffort(arg) {
+  if ((await computedValue.value.setEffort(arg)) && !computedValue3.value && arg.effort !== null) {
+    workbenchHost.setSetting('defaults.effort', arg.effort);
+  }
+}
+const additionalFolders = computed(() => fn_oi(computedValue.value?.view?.additionalDirectories ?? []).map((displayPath, index) => ({
+  id: `${index}:${displayPath}`,
+  displayPath,
+  removable: false
+})));
+const computedValue5 = computed(() => {
+  const view = computedValue.value?.view;
+  return view?.noFolder || computedValue.value?.row?.noFolder ? true : view?.cwd ? fn_la(view.cwd) : false;
+});
+const nativeFolderPicker = computed(() => typeof window < 'u' && typeof window.studioDesktop?.workbench?.pickFolder == 'function');
+const githubIssuesStatus = ref({
+  available: false,
+  reason: 'no_folder',
+  remoteUrl: null
+});
+watch(() => [props.sessionId, computedValue.value?.view?.cwd ?? null, computedValue.value?.view?.id ?? null, computedValue5.value], async ([sessionId2, arg, arg2, arg3]) => {
+  if (!sessionId2 || !arg2 || !arg || arg3 || computedValue.value?.view?.sshEnvironmentId) {
+    githubIssuesStatus.value = {
+      available: false,
+      reason: 'no_folder',
+      remoteUrl: null
+    };
+    return;
+  }
+  try {
+    const value24 = await workbenchHost.api.githubIssuesStatus({
+      sessionId: sessionId2
+    });
+    if (props.sessionId === sessionId2) {
+      githubIssuesStatus.value = value24;
+    }
+  } catch {
+    if (props.sessionId === sessionId2) {
+      githubIssuesStatus.value = {
+        available: false,
+        reason: 'not_github_repo',
+        remoteUrl: null
+      };
+    }
+  }
+}, {
+  immediate: true
+});
+async function loadGithubIssues(arg) {
+  return workbenchHost.api.githubIssues({
+    sessionId: props.sessionId
+  }, arg);
+}
+async function handleAddFolder(arg) {
+  if (!arg.folderHandle) {
+    computedValue.value.sendError = t('workbenchComposer.folderHandleRequired');
+    return;
+  }
+  const value24 = await workbenchHost.command({
+    type: 'session.add_directory',
+    sessionId: props.sessionId,
+    folderHandle: arg.folderHandle
+  });
+  if (!value24.ok) {
+    computedValue.value.sendError = t('workbenchComposer.folderAddFailed', {
+      reason: value24.error.message || value24.error.code
+    });
+  }
+}
+const modelLoading = computed(() => workbenchHost.modelsLoading?.value === true && workbenchHost.models.value === null && !computedValue.value?.view?.model);
+provide(ELEMENT_PICKING, {
+  picking: computed(() => computedValue.value.pickingElement),
+  async pick(arg) {
+    const value24 = computedValue.value;
+    return arg && (layoutRef.value?.openPanel('browser'), await nextTick(), await new Promise(resolve => requestAnimationFrame(() => resolve()))), value24 === computedValue.value ? value24.pickElement(arg) : false;
+  },
+  cancel() {
+    computedValue.value.cancelElementPick();
+  }
+});
+const set21 = new Set();
+let value7 = false;
+function fn2() {
+  const sessionId2 = props.sessionId,
+    id = computedValue.value?.view?.id;
+  !value7 || typeof document < 'u' && document.visibilityState === 'hidden' || sessionId2 !== id || set21.has(sessionId2) || (set21.add(sessionId2), fn_am()?.projectUnread?.shown(sessionId2)?.then(arg => {
+    if (!arg.ok) {
+      set21.delete(sessionId2);
+    }
+  }).catch(() => {
+    set21.delete(sessionId2);
+  }));
+}
+watch(() => [props.sessionId, computedValue.value?.view?.id], fn2, {
+  flush: 'post'
+});
+function fn3() {
+  set21.delete(props.sessionId);
+  fn2();
+}
+onMounted(() => {
+  value7 = true;
+  nextTick(fn2);
+  document.addEventListener('visibilitychange', fn3);
+  window.addEventListener('focus', fn3);
+});
+onBeforeUnmount(() => {
+  value7 = false;
+  document.removeEventListener('visibilitychange', fn3);
+  window.removeEventListener('focus', fn3);
+});
+const value8 = fn_Sd();
+const value9 = fn_S8(workbenchHost, () => computedValue.value.view?.projectId ?? null);
+provide(const_ad2, computed(() => computedValue.value.canFork ? computedValue.value.openFork : null));
+provide(const_nd, arg => {
+  const value24 = workbenchHost.sessions.value.find(session2 => session2.id === arg);
+  return value24?.title ? value24.title : arg === props.sessionId && computedValue.value?.view?.title ? computedValue.value.view.title : null;
+});
+const layoutRef = shallowRef(null);
+const transcriptRef = shallowRef(null);
+function fn4(id) {
+  const value24 = workbenchHost.sessions.value.find(session2 => session2.id === id);
+  return {
+    id,
+    projectId: value24?.projectId ?? '',
+    title: value24?.title ?? '',
+    state: value24?.state ?? 'idle',
+    model: null,
+    effort: null,
+    permissionMode: 'default',
+    pendingConfig: [],
+    authMode: null,
+    cwd: null,
+    additionalDirectories: [],
+    promptAdditions: {
+      enabled: false,
+      version: null
+    },
+    engine: {
+      ready: false,
+      version: null,
+      sessionId: null,
+      slashCommands: [],
+      skills: [],
+      agents: [],
+      pendingSuggestion: null
+    },
+    turnId: null,
+    transcript: [],
+    activity: [],
+    tasks: [],
+    subagents: [],
+    backgroundTasks: [],
+    previewServers: [],
+    diff: null,
+    worktreeNotice: null,
+    baseRef: null,
+    context: null,
+    queue: [],
+    pendingApprovals: [],
+    lastError: null,
+    lastSeq: 0,
+    diagnostics: []
+  };
+}
+const session = computed(() => {
+  const view = computedValue.value.view ?? fn4(props.sessionId);
+  return computedValue5.value ? {
+    ...view,
+    noFolder: true,
+    cwd: null,
+    additionalDirectories: fn_oi(view.additionalDirectories),
+    diff: null,
+    worktreeNotice: null
+  } : view;
+});
+const changes = computed(() => {
+  if (computedValue5.value) return null;
+  const diff = session.value.diff;
+  return diff ? {
+    sessionId: session.value.id,
+    files: diff.files,
+    additions: diff.additions,
+    deletions: diff.deletions,
+    status: 'ready'
+  } : null;
+});
+const diffBadge = computed(() => {
+  if (computedValue5.value) return null;
+  const diff = session.value.diff;
+  return diff && diff.files > 0 ? {
+    additions: diff.additions,
+    deletions: diff.deletions
+  } : null;
+});
+const availablePanels = [...const_Ko];
+const environmentName = computed(() => computedValue5.value ? t('workbenchChat.noFolder.environment') : workbenchHost.projects.value.find(project => project.id === session.value.projectId)?.title || null);
+const retainSessionIds = computed(() => workbenchHost.sessions.value.filter(session2 => !session2.archivedAt && session2.state !== 'archived').map(item => item.id));
+const fn5 = arg => arg?.state === 'archived' || !!workbenchHost.sessions.value.find(session2 => session2.id === arg?.id)?.archivedAt;
+function fn6(arg, arg2) {
+  const value24 = arg2;
+  if (value24 && typeof value24.canClose == 'function') {
+    map2.set(arg, value24);
+  } else {
+    map2.delete(arg);
+  }
+}
+async function canRelease(arg, arg2, arg3) {
+  if (!arg2.includes('files')) return true;
+  const value24 = map2.get(arg);
+  return value24 ? value24.canClose() : true;
+}
+function handleRelease({
+  sessionId: sessionId2,
+  panels,
+  reason
+}) {
+  if (panels.includes('files')) {
+    map2.delete(sessionId2);
+  }
+  if (reason === 'removed' && computerUse.available) {
+    computerUse.closeSession(sessionId2);
+  }
+}
+function openPath(path) {
+  const sessionId2 = props.sessionId;
+  if (computedValue.value?.view?.sshEnvironmentId && (path = fn_ed2(path, computedValue.value.view.cwd)), fn_H2(path)) {
+    state4[sessionId2] = {
+      path,
+      source: 'tool'
+    };
+    layoutRef.value?.openPanel('preview');
+    return;
+  }
+  const value24 = map2.get(sessionId2);
+  layoutRef.value?.openPanel('files');
+  if (value24) {
+    value24.openPath(path);
+  } else {
+    state3[sessionId2] = path;
+  }
+}
+provide(const_sd, openPath);
+const fileMenuRef = ref(null);
+provide(const_td, arg => {
+  fileMenuRef.value?.open(arg);
+});
+function fn7(arg, arg2) {
+  arg !== props.sessionId || arg2.target.kind !== 'file' || fileMenuRef.value?.open({
+    path: arg2.target.path,
+    source: 'files',
+    x: arg2.x,
+    y: arg2.y,
+    directory: arg2.entryType === 'dir'
+  });
+}
+function fn8(arg) {
+  if (arg === props.sessionId) {
+    layoutRef.value?.openPanel('files');
+  }
+}
+function locate(arg) {
+  transcriptRef.value?.locate(arg);
+}
+watch(() => computedValue.value.contextCards.length, (arg, arg2) => {
+  if (arg > (arg2 ?? 0)) {
+    nextTick(() => transcriptRef.value?.jumpToLatest());
+  }
+});
+function handleClose() {
+  layoutRef.value?.closeActivePanel();
+}
+const value10 = Date.now();
+const value11 = workbenchHost.onEvents((arg, arg2) => {
+  value2.handleEvents(arg, arg2);
+  value8.handleEvents(arg, arg2);
+  for (const item of fn_p8(arg2, value10 - 60000)) {
+    computerUse.showTakeover(arg, item);
+  }
+  const value24 = fn_workspaceChanged(arg2);
+  if (value24.length) {
+    map2.get(arg)?.notifyWorkspaceChanged(value24);
+  }
+});
+function handleRequestContext(arg) {
+  if (arg.destination === 'transcript') {
+    computedValue.value.showContext();
+    return;
+  }
+  value2.request({
+    sessionId: arg.sessionId,
+    destination: 'popover',
+    afterSeq: computedValue.value.view?.lastSeq ?? 0
+  });
+}
+function handleOpenContext(arg) {
+  if (arg === props.sessionId) {
+    expanded.value = true;
+  }
+}
+const set22 = ref(new Set());
+const computedValue6 = computed(() => {
+  if (computedValue5.value) return null;
+  const worktreeNotice = computedValue.value.view?.worktreeNotice;
+  return worktreeNotice && !set22.value.has(props.sessionId) && !computedValue.value.archived ? worktreeNotice : null;
+});
+function handleClick() {
+  set22.value = new Set([...set22.value, props.sessionId]);
+}
+const state7 = ref(null);
+const state8 = ref(false);
+const busy = ref(false);
+watch(() => [computedValue6.value, computedValue.value.view?.projectId], ([arg, projectId]) => {
+  if (arg !== 'not_git_repository' || !projectId) {
+    state7.value = null;
+    return;
+  }
+  if (state7.value?.projectId !== projectId) {
+    workbenchHost.api.folderProbe({
+      projectId
+    }).then(result => {
+      if (computedValue.value.view?.projectId === projectId) {
+        state7.value = {
+          projectId,
+          container: result.container,
+          repos: result.repos,
+          truncated: result.truncated
+        };
+      }
+    }).catch(() => {});
+  }
+}, {
+  immediate: true
+});
+const computedValue7 = computed(() => computedValue6.value === 'not_git_repository' && state7.value?.projectId === computedValue.value.view?.projectId && state7.value?.container === true);
+async function handleSelect(childDir) {
+  const projectId = computedValue.value.view?.projectId;
+  if (!(!projectId || busy.value)) {
+    busy.value = true;
+    try {
+      const value24 = await workbenchHost.command({
+          type: 'project.create',
+          parentProjectId: projectId,
+          childDir
+        }),
+        projectId2 = value24.ok && 'projectId' in value24 ? String(value24.projectId) : null;
+      if (!projectId2) return;
+      const value25 = await workbenchHost.command({
+          type: 'session.create',
+          projectId: projectId2
+        }),
+        value26 = value25.ok && 'sessionId' in value25 ? String(value25.sessionId) : null;
+      state8.value = false;
+      if (value26) {
+        emit('openSession', value26);
+      }
+    } finally {
+      busy.value = false;
+    }
+  }
+}
+function fn9(composer) {
+  computedValue.value.composer = composer;
+}
+function handleOpenLink(arg, arg2) {
+  const value24 = fn_x2e(arg);
+  if (value24) {
+    handleOpenSession(value24);
+    return;
+  }
+  computerUse.openLink(props.sessionId, arg, arg2);
+}
+const computedValue8 = computed(() => fn_Qxe2(computedValue2.value));
+const railRef = shallowRef(null);
+const busy2 = ref(false);
+let value12 = null;
+let set23 = new Set();
+async function fn10(arg) {
+  await nextTick();
+  layoutRef.value?.showAside();
+  if (!railRef.value?.activeSideId?.()) {
+    railRef.value?.openSide(arg);
+  }
+}
+async function fn11(arg, arg2 = false) {
+  if (await sessionMarks.load(arg, arg2 ? {
+    fresh: true
+  } : undefined), props.sessionId !== arg) return;
+  const value24 = sessionMarks.sideIds(arg);
+  if (value12 !== arg) {
+    value12 = arg;
+    set23 = new Set(value24);
+    const value26 = sessionMarks.peekPendingSide(arg);
+    if (value26 && set23.has(value26)) {
+      sessionMarks.consumePendingSide(arg);
+      fn10(value26);
+    }
+    return;
+  }
+  const value25 = value24.filter(item => !set23.has(item));
+  for (const item of value24) {
+    set23.add(item);
+  }
+  if (value25.length > 0) {
+    workbenchHost.refreshLists().catch(() => {});
+    fn10(value25[0]);
+  }
+}
+function handleNewSide(arg) {
+  layoutRef.value?.showAside();
+  const value24 = arg.filter(item => !set23.has(item));
+  for (const item of arg) {
+    set23.add(item);
+  }
+  if (arg.length > 0 && !railRef.value?.activeSideId?.()) {
+    railRef.value?.openSide(value24[0] ?? arg[0]);
+  }
+  workbenchHost.refreshLists().catch(() => {});
+}
+const value13 = fn_Jxe2(() => {
+  fn11(props.sessionId);
+}, 2000);
+watch(() => props.sessionId, arg => {
+  value12 = null;
+  set23 = new Set();
+  fn11(arg);
+}, {
+  immediate: true
+});
+watch(() => computedValue.value.view?.lastSeq ?? 0, (arg, arg2) => {
+  if (arg !== arg2 && arg2 !== undefined) {
+    value13();
+  }
+});
+const anchoredToast = useAnchoredToast();
+let count = 0;
+async function handleOpenSession(id) {
+  const value24 = ++count,
+    sessionId2 = props.sessionId,
+    activeElement = document.activeElement;
+  try {
+    const value25 = await workbenchHost.api.sessions(false);
+    if (value24 !== count || sessionId2 !== props.sessionId) return;
+    if (!value25.some(item => item.id === id && !item.archivedAt && item.state !== 'archived')) {
+      anchoredToast.show(activeElement ?? document.body, t('workbench.orch.msg.unavailable'));
+      return;
+    }
+    transcriptViewMode.revealSession.value = {
+      id
+    };
+    emit('openSession', id);
+  } catch {
+    if (value24 === count && sessionId2 === props.sessionId) {
+      anchoredToast.show(activeElement ?? document.body, t('workbench.orch.msg.loadFailed'));
+    }
+  }
+}
+function fn12() {
+  const value24 = sessionMarks.peekPendingSide(props.sessionId);
+  !value24 || !railRef.value || railRef.value.openSide(value24) && (sessionMarks.consumePendingSide(props.sessionId), layoutRef.value?.showAside());
+}
+watch([() => props.sessionId, () => sessionMarks.peekPendingSide(props.sessionId), () => computedValue2.value?.sideCount ?? 0, () => railRef.value], () => {
+  nextTick(fn12);
+}, {
+  immediate: true
+});
+const value14 = inject(const_Bd, null);
+async function fn13(arg, arg2) {
+  if (value14) {
+    value14(arg, arg2);
+    return;
+  }
+  arg2 === 'window' && (await fn_XT(arg)) || emit('openSession', arg);
+}
+function handleArchive(arg) {
+  const value24 = workbenchHost.sessions.value.find(session2 => session2.id === arg);
+  if (value24) {
+    transcriptViewMode.archive(value24);
+  }
+}
+async function handleResume() {
+  const projectId = computedValue2.value?.projectId;
+  if (!(!projectId || busy2.value)) {
+    busy2.value = true;
+    try {
+      await sessionMarks.client().projectCommand(projectId, 'project.resume');
+      await sessionMarks.projectChanged(projectId);
+    } catch {} finally {
+      busy2.value = false;
+    }
+  }
+}
+function handleProjectChanged() {
+  sessionMarks.projectChanged(computedValue2.value?.projectId ?? null);
+  workbenchHost.refreshLists().catch(() => {});
+}
+const state9 = ref(null);
+function handleOpenOutput(arg) {
+  if (arg.sessionId === props.sessionId) {
+    openPath(arg.path);
+    return;
+  }
+  state9.value = {
+    sessionId: arg.sessionId,
+    path: arg.path
+  };
+  emit('openSession', arg.sessionId);
+}
+watch(() => props.sessionId, arg => {
+  const value24 = state9.value;
+  if (!value24 || value24.sessionId !== arg) return;
+  state9.value = null;
+  const path = value24.path;
+  nextTick(() => openPath(path));
+});
+const orch = fn_OT(() => props.sessionId);
+const value15 = fn_messageUser();
+const value16 = fn_Jxe2(() => {
+  orch.refresh();
+}, 800);
+const state10 = ref({});
+let value17 = null;
+function fn14() {
+  if (value17) {
+    clearTimeout(value17);
+    value17 = null;
+  }
+}
+function fn15(arg) {
+  if (!arg.length) return;
+  const value24 = {
+    ...state10.value
+  };
+  for (const item of arg) {
+    value24[item.id] = item;
+  }
+  state10.value = value24;
+}
+watch(() => props.sessionId, () => {
+  fn14();
+  state10.value = {};
+  orch.refresh();
+}, {
+  immediate: true
+});
+const computedValue9 = computed(() => {
+  const map3 = new Map();
+  for (const item of Object.values(state10.value)) {
+    map3.set(item.id, item);
+  }
+  for (const message of orch.cards.value?.messages ?? []) {
+    const value24 = map3.get(message.id);
+    map3.set(message.id, value24?.deliveredMessageId && !message.deliveredMessageId ? value24 : message);
+  }
+  const map4 = new Map(workbenchHost.sessions.value.map(session2 => [session2.id, session2.title]));
+  return [...map3.values()].map(item => ({
+    ...item,
+    fromTitle: map4.get(item.fromSessionId) || item.fromTitle,
+    toTitle: map4.get(item.toSessionId) || item.toTitle
+  }));
+});
+const computedValue10 = computed(() => fn_P2e(computedValue9.value));
+const computedValue11 = computed(() => {
+  const map3 = new Map();
+  for (const message of computedValue10.value.messages) {
+    if (message.direction === 'inbound' && message.deliveredMessageId) {
+      map3.set(message.deliveredMessageId, fn_orchMsgReportNeedsYou(message));
+    }
+  }
+  return map3;
+});
+const state11 = ref('');
+const state12 = ref(false);
+const state13 = ref(null);
+watch(() => props.sessionId, () => {
+  state11.value = '';
+  state12.value = false;
+});
+const computedValue12 = computed(() => {
+  const map3 = new Map();
+  for (const item of computedValue.value.view?.transcript ?? []) {
+    if (item.type !== 'notice' || !item.key) continue;
+    if (item.key === 'wsl_endpoint_host_address') {
+      map3.set(item.id, {
+        i18nKey: 'wbWave6.wslEndpoint',
+        params: {},
+        level: item.level,
+        action: null,
+        notAStop: true
+      });
+      continue;
+    }
+    const value24 = fn_U2e({
+      ...item,
+      key: item.key
+    }, state11.value || t('wbWave6.remoteMachine'));
+    if (value24) {
+      map3.set(item.id, value24);
+    }
+  }
+  return map3;
+});
+async function fn16(messageId) {
+  if (!state13.value) {
+    state13.value = messageId;
+    state12.value = false;
+    try {
+      const type = 'message.retry_held';
+      if (fn_tF(type)) {
+        if (!(await workbenchHost.command({
+          type,
+          sessionId: props.sessionId,
+          messageId
+        })).ok) {
+          state12.value = true;
+        }
+      } else {
+        await const_ce.retryHeld(props.sessionId, messageId);
+      }
+    } catch {
+      state12.value = true;
+    } finally {
+      state13.value = null;
+    }
+  }
+}
+const state14 = reactive({});
+function handleOpenDiff(arg) {
+  state14[props.sessionId] = arg?.currentFinding ?? null;
+  layoutRef.value?.openPanel('diff');
+}
+const inline = computed(() => new Set(computedValue11.value.keys()));
+const computedValue13 = computed(() => {
+  const value24 = orch.cards.value ? {
+    ...orch.cards.value,
+    messages: computedValue10.value.messages
+  } : computedValue9.value.length ? {
+    messages: computedValue10.value.messages,
+    tasks: []
+  } : null;
+  return fn_R2e(value24, inline.value).map(data => ({
+    key: data.key,
+    createdAt: data.at,
+    data
+  }));
+});
+const workbenchToolsApi = createWorkbenchToolsApi(workbenchHost.api, '');
+const pending = ref(false);
+async function fn17(type, arg) {
+  if (!(pending.value || computedValue.value.archived)) {
+    pending.value = true;
+    try {
+      await workbenchHost.command({
+        type,
+        sessionId: props.sessionId,
+        ...arg
+      });
+    } finally {
+      pending.value = false;
+    }
+  }
+}
+async function openServer(arg) {
+  layoutRef.value?.openPanel('browser');
+  await computerUse.open(props.sessionId, arg, {
+    reuse: true
+  });
+}
+async function stopServer(arg) {
+  await workbenchToolsApi.stop(props.sessionId, arg);
+}
+async function fetchLogs(arg) {
+  return workbenchToolsApi.logs(props.sessionId, arg, 30);
+}
+const anchoredEntries = computed(() => {
+  const view = computedValue.value.view,
+    transcript = view?.transcript ?? [],
+    createdAt = transcript[transcript.length - 1]?.ts ?? '1970-01-01T00:00:00.000Z',
+    map3 = new Map();
+  for (const item of transcript) {
+    if (item.type === 'tool') {
+      map3.set(item.id, item.ts);
+    }
+  }
+  const value24 = computedValue13.value.map(item => ({
+    key: item.key,
+    createdAt: item.createdAt,
+    data: {
+      kind: 'orch',
+      entry: item.data
+    }
+  }));
+  for (const task of view?.offeredTasks ?? []) {
+    if (task.status === 'dismissed') continue;
+    const createdAt2 = view?.offeredTaskTimes?.[task.taskId] ?? createdAt;
+    value24.push({
+      key: `offered:${task.taskId}`,
+      createdAt: createdAt2,
+      data: {
+        kind: 'offered_task',
+        task
+      }
+    });
+  }
+  const taskLists = view?.taskLists ?? [];
+  if (taskLists.length > 0) for (const snapshot of taskLists) {
+    if (!snapshot.items.length) continue;
+    const createdAt2 = (snapshot.toolUseId ? map3.get(snapshot.toolUseId) : undefined) ?? snapshot.createdAt;
+    value24.push({
+      key: `tasks:${snapshot.id}:${snapshot.createdAt}`,
+      createdAt: createdAt2,
+      data: {
+        kind: 'task_list',
+        snapshot
+      }
+    });
+  } else {
+    if (view?.tasks?.length) {
+      value24.push({
+        key: 'tasks:latest',
+        createdAt,
+        data: {
+          kind: 'task_list',
+          snapshot: {
+            id: 'latest',
+            turnId: null,
+            toolUseId: null,
+            items: view.tasks,
+            createdAt,
+            updatedAt: createdAt,
+            turnBoundary: 0
+          }
+        }
+      });
+    }
+  }
+  for (const server of view?.previewServers ?? []) {
+    if (!server.toolUseId && server.source !== 'engine') continue;
+    const createdAt2 = (server.toolUseId ? map3.get(server.toolUseId) : undefined) ?? server.startedAt ?? server.updatedAt ?? createdAt;
+    value24.push({
+      key: `preview:${server.serverId}:${server.toolUseId ?? 'engine'}`,
+      createdAt: createdAt2,
+      data: {
+        kind: 'preview_server',
+        server
+      }
+    });
+  }
+  for (const call of view?.collabCalls ?? []) {
+    const createdAt2 = (call.toolUseId ? map3.get(call.toolUseId) : undefined) ?? call.createdAt ?? call.startedAt ?? createdAt;
+    value24.push({
+      key: `collab_call:${call.id}`,
+      createdAt: createdAt2,
+      toolUseId: call.toolUseId ?? null,
+      inlineByTime: true,
+      data: {
+        kind: 'collab_call',
+        call
+      }
+    });
+  }
+  for (const report of view?.collabDecisions ?? []) {
+    const createdAt2 = (report.toolUseId ? map3.get(report.toolUseId) : undefined) ?? report.createdAt ?? createdAt;
+    value24.push({
+      key: `collab_decision:${report.id}`,
+      createdAt: createdAt2,
+      toolUseId: report.toolUseId ?? null,
+      inlineByTime: true,
+      data: {
+        kind: 'collab_decision',
+        report
+      }
+    });
+  }
+  return value24;
+});
+const expiredPermissionIds = computed(() => {
+  const set24 = new Set();
+  for (const item of computedValue.value.view?.transcript ?? []) {
+    if (item.type === 'permission' && computedValue.value.expired(item)) {
+      set24.add(item.id);
+    }
+  }
+  return set24;
+});
+const items = computed(() => computedValue.value.archived ? [] : fn_ao(computedValue.value.view?.transcript, expiredPermissionIds.value));
+const attentionRequired = computed(() => computedValue.value.archived ? false : items.value.length > 0 ? true : (computedValue.value.view?.transcript ?? []).some(item => item.type === 'permission' && item.status === 'pending' && !expiredPermissionIds.value.has(item.id)));
+// What the pixel pet beside the chat box reacts to.
+const pet = computed(() => {
+  const { view, running, sending, archived, sendError } = computedValue.value;
+  if (!view) return { sessionKey: props.sessionId, status: null };
+  const { turnId, endedAt, status } = lastTurnOutcome(view);
+  return {
+    sessionKey: props.sessionId,
+    turnId,
+    endedAt,
+    status: archived ? 'idle' : attentionRequired.value || view.state === 'waiting_approval' ? 'needs_you' : running || sending ? 'running' : sendError ? 'error' : status
+  };
+});
+const computedValue14 = computed(() => {
+  const taskLists = computedValue.value.view?.taskLists ?? [],
+    value24 = taskLists[taskLists.length - 1];
+  return value24 ? `${value24.id}:${value24.createdAt}` : 'latest';
+});
+function fn18(arg) {
+  return !computedValue.value.running || attentionRequired.value ? false : (arg.id === 'latest' ? 'latest' : `${arg.id}:${arg.createdAt}`) === computedValue14.value;
+}
+const computedValue15 = computed(() => fn_Xr(computedValue.value.view, expiredPermissionIds.value));
+const state15 = ref(null);
+const loading = ref(false);
+const value18 = computed(() => {
+  const activeDecision = computedValue15.value.activeDecision;
+  return activeDecision ? `${props.sessionId}|${activeDecision.question}|${activeDecision.actions.join('|')}` : null;
+});
+watch(value18, (arg, arg2) => {
+  if (arg !== arg2) {
+    state15.value = null;
+  }
+});
+const computedValue16 = computed(() => {
+  const activeDecision = computedValue15.value.activeDecision;
+  return !activeDecision || !value18.value || state15.value === value18.value ? null : activeDecision;
+});
+const composerHasDraft = computed(() => computedValue.value.draft.text.trim().length > 0 || computedValue.value.draft.attachments.length > 0 || (computedValue.value.elementRefs?.length ?? 0) > 0);
+const enableGlobalShortcut = computed(() => {
+  const activeSessionId = focus?.snapshot().activeSessionId;
+  return !activeSessionId || activeSessionId === props.sessionId;
+});
+async function handleChoose(text) {
+  if (!(loading.value || computedValue.value.archived)) {
+    loading.value = true;
+    try {
+      await workbenchHost.command({
+        type: 'message.send',
+        sessionId: props.sessionId,
+        text
+      });
+    } finally {
+      loading.value = false;
+    }
+  }
+}
+function handleDismiss() {
+  if (value18.value) {
+    state15.value = value18.value;
+  }
+}
+const detailsRef = shallowRef(null);
+const value19 = workbenchHost.onEvents((arg, arg2) => {
+  if (arg !== props.sessionId) return;
+  const value24 = arg2,
+    {
+      messages,
+      sawOrchUser
+    } = fn_crossSessionMessage(value24, props.sessionId);
+  fn15(messages);
+  if (messages.length > 0) {
+    fn14();
+    orch.refresh();
+    fn11(props.sessionId, true);
+  } else {
+    if (value15(value24)) {
+      value16();
+      if (sawOrchUser && !value17) {
+        value17 = setTimeout(() => {
+          value17 = null;
+          orch.refresh();
+        }, 400);
+      }
+    }
+  }
+  if (value24.some(item => item.kind === 'session.link' || item.kind === 'task.proposal' || item.kind === 'session.role_changed' || item.kind === 'session.resolved' || item.kind === 'session.reopened')) {
+    fn11(props.sessionId, true);
+    railRef.value?.refresh?.();
+  }
+  if (fn_sD3(value24)) {
+    detailsRef.value?.refreshPr();
+  }
+});
+const value20 = fn_JT();
+const computedValue17 = computed(() => workbenchHost.settings.value?.machine ?? {});
+const computedValue18 = computed(() => computedValue17.value['voice.provider'] === 'windows_offline' ? 'windows_offline' : 'fluxgate_gateway');
+const computedValue19 = computed(() => computedValue17.value['voice.enabled'] === true);
+const computedValue20 = computed(() => computedValue17.value['computerUse.enabled'] === true);
+const value21 = fn_Vd2();
+const state16 = reactive({});
+const value22 = value21?.subscribe?.((arg, arg2, arg3) => {
+  state16[fn_ns(arg, arg2)] = arg3;
+}) ?? (() => {});
+watch(() => props.sessionId, async arg => {
+  if (value21?.list) try {
+    for (const item of await value21.list(arg)) {
+      state16[fn_ns(arg, item)] = true;
+    }
+  } catch {}
+}, {
+  immediate: true
+});
+const state17 = ref(null);
+async function fn19(arg, arg2) {
+  if (!value21) return;
+  state17.value = null;
+  state16[fn_ns(arg, arg2)] = true;
+  let value24 = false;
+  try {
+    value24 = await value21.open(arg, arg2);
+  } catch {
+    value24 = false;
+  }
+  if (!value24) {
+    state16[fn_ns(arg, arg2)] = false;
+    state17.value = fn_ns(arg, arg2);
+  }
+}
+async function fn20(arg, arg2) {
+  if (!value21) return;
+  let value24 = false;
+  try {
+    value24 = await value21.dock(arg, arg2);
+  } catch {
+    value24 = false;
+  }
+  if (value24) {
+    state16[fn_ns(arg, arg2)] = false;
+  }
+}
+const fn21 = (arg, arg2) => state16[fn_ns(arg, arg2)] === true;
+const value23 = computerUse.onSignal(arg => {
+  if (arg.type === 'reveal' && arg.sessionId === props.sessionId) {
+    layoutRef.value?.openPanel('browser');
+  }
+  if (arg.type === 'shortcut' && arg.action === 'pick-element' && arg.sessionId === props.sessionId && elementAvailable() === true) {
+    computedValue.value.pickElement();
+  }
+});
+function elementAvailable() {
+  return computerUse.available ? computerUse.store.settings.enabled === false ? t('workbench.browser.disabled.title') : true : t('workbenchW3.element.unavailable');
+}
+const focus = inject(const_Ad2, null);
+const state18 = reactive({});
+function handleLayoutChange({
+  sessionId: sessionId2,
+  layout
+}) {
+  state18[sessionId2] = {
+    active: layout.active,
+    opened: [...layout.opened]
+  };
+  if (sessionId2 === props.sessionId) {
+    focus?.focusPane(layout.active && layout.opened.includes(layout.active) ? `${sessionId2}:${layout.active}` : null);
+  }
+}
+function togglePanel(arg) {
+  const value24 = state18[props.sessionId];
+  if (value24?.active === arg && value24.opened.includes(arg)) {
+    layoutRef.value?.closeActivePanel();
+  } else {
+    layoutRef.value?.openPanel(arg);
+  }
+}
+let fn22 = () => {};
+watch(() => props.sessionId, sessionId2 => {
+  fn22();
+  fn22 = focus ? fn_m8({
+    focus,
+    sessionId: sessionId2,
+    togglePanel,
+    closePanel: () => {
+      layoutRef.value?.closeActivePanel();
+    },
+    openSide: () => computedValue.value.openSide(),
+    openMenu: arg => computedValue.value.composer?.openMenu?.(arg),
+    pickElement: () => {
+      computedValue.value.pickElement();
+    },
+    elementAvailable
+  }) : () => {};
+}, {
+  immediate: true
+});
+function handleFeedback() {
+  computedValue.value.composer?.focus?.();
+}
+function fn23(arg) {
+  if (arg.defaultPrevented || arg.isComposing || arg.keyCode === 229) return;
+  const value24 = arg.target?.closest?.('[data-wb-session]')?.getAttribute('data-wb-session') ?? focus?.snapshot().activeSessionId;
+  if (value24 && value24 !== props.sessionId) return;
+  const value25 = computedValue.value,
+    value26 = typeof document < 'u' && !!document.querySelector?.('[aria-modal="true"]:not(.wb-tour-root)');
+  if (arg.key === 'Escape' && value25.running && !value25.archived && !value26) {
+    arg.preventDefault();
+    value25.simple('turn.interrupt');
+    return;
+  }
+  if (arg.ctrlKey && !arg.shiftKey && !arg.altKey && !arg.metaKey && arg.key.toLowerCase() === 'o' && !arg.repeat) {
+    if (arg.target?.closest?.('[data-file-editor="true"]')) return;
+    arg.preventDefault();
+    transcriptViewMode.setTranscriptMode(fn_od(transcriptViewMode.transcriptMode.value, value25.view?.transcript ?? []));
+  }
+}
+onMounted(() => {
+  window.addEventListener('keydown', fn23);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', fn23);
+  value11();
+  value3();
+  value2.dispose();
+  value23();
+  fn22();
+  value19();
+  value22();
+  value13.dispose();
+  value16.dispose();
+  fn14();
+  state5.value?.dispose?.();
+  value4?.stop();
+});
+async function canCloseSession(arg) {
+  return layoutRef.value ? layoutRef.value.removeSession(arg) : true;
+}
+async function handleUpdateConfig(config2) {
+  if (!config.value) return;
+  error.value = null;
+  const value24 = await fn_commands2(workbenchHost, 'session.set_collab_config', {
+    sessionId: props.sessionId,
+    config: config2
+  });
+  if (!value24.ok) {
+    error.value = value24.error.message;
+  }
+}
+async function handleApplyRecommendation(modelId) {
+  await fn_commands2(workbenchHost, 'collab.recommendation.respond', {
+    targetSessionId: props.sessionId,
+    modelId,
+    action: 'apply'
+  });
+}
+async function handleDismissRecommendation(modelId) {
+  await fn_commands2(workbenchHost, 'collab.recommendation.respond', {
+    targetSessionId: props.sessionId,
+    modelId,
+    action: 'dismiss'
+  });
+}
+async function handleSetLeaderModel(arg) {
+  await computedValue.value.setModel(arg);
+}
+async function handleSetLeaderEffort(arg) {
+  await computedValue.value.setEffort(arg);
+}
+async function handleRetry(callId) {
+  await fn_commands2(workbenchHost, 'collab.call.retry', {
+    sessionId: props.sessionId,
+    callId
+  });
+}
+async function handleCancel(callId) {
+  await fn_commands2(workbenchHost, 'collab.call.cancel', {
+    sessionId: props.sessionId,
+    callId
+  });
+}
+async function handleConfirm(callId, decision) {
+  await fn_commands2(workbenchHost, 'collab.call.confirm', {
+    sessionId: props.sessionId,
+    callId,
+    decision
+  });
+}
+async function handleReviewDecide(callId, decision) {
+  await fn_commands2(workbenchHost, 'collab.review.decide', {
+    sessionId: props.sessionId,
+    callId,
+    decision
+  });
+}
+async function handleChoose2(arg) {
+  busyItemId.value = arg.itemId;
+  try {
+    await fn_commands2(workbenchHost, 'collab.decision.choose', {
+      sessionId: props.sessionId,
+      reportId: arg.reportId,
+      itemId: arg.itemId,
+      choice: arg.choice
+    });
+  } finally {
+    busyItemId.value = null;
+  }
+}
+defineExpose({
+  openPanel: arg => layoutRef.value?.openPanel(arg),
+  locate,
+  openPath,
+  canCloseSession
+});
+</script>
+
+<template>
+  <WorkbenchSessionLayout
+    ref_key="layoutRef"
+    ref="layoutRef"
+    class="wb-session"
+    :session="session"
+    :changes="changes"
+    :diff-badge="diffBadge"
+    :environment-name="environmentName"
+    :available-panels="availablePanels"
+    :loading="computedValue.state.status === 'loading'"
+    :show-toolbar="enableGlobalShortcut"
+    :toolbar-target="enableGlobalShortcut ? const_a : undefined"
+    :retain-session-ids="retainSessionIds"
+    :can-release="canRelease"
+    :aside-label="computedValue8 ? t('workbenchLead.rail.title') : null"
+    data-testid="workbench-session"
+    @open-context="handleOpenContext"
+    @open-path="openPath"
+    @release="handleRelease"
+    @layout-change="handleLayoutChange"
+  >
+    <template #conversation>
+      <section
+        :key="sessionId"
+        class="wb-session__main"
+        :aria-label="computedValue.row?.title || t('workbenchSession.session')"
+        :data-wb-session="sessionId"
+      >
+        <WorkbenchContentHost v-if="computedValue.view" :session="computedValue.view" />
+        <WorkbenchFileMenu
+          ref_key="fileMenuRef"
+          ref="fileMenuRef"
+          :session-id="sessionId"
+          :read-only="computedValue.archived"
+        />
+        <WorkbenchRepoTrustCard
+          v-if="value9.visible()"
+          :state="value9.state.current"
+          :busy="value9.state.busy"
+          :error="value9.state.error"
+          :done="value9.state.done"
+          @trust="value9.trust"
+          @dismiss="value9.dismiss"
+        />
+        <SideQuestionPanel
+          v-if="computedValue.side.open"
+          class="wb-session__side"
+          :side="computedValue.sideView"
+          :busy="computedValue.side.busy"
+          :error="computedValue.side.error"
+          @send="computedValue.askSide"
+          @close="computedValue.closeSide"
+          @open-link="emit('openLink', $event)"
+        />
+        <SshRemoteHost
+          v-if="computedValue.view?.sshEnvironmentId"
+          :key="computedValue.view.sshEnvironmentId"
+          class="wb-session__remote"
+          :environment-id="computedValue.view.sshEnvironmentId"
+          :panel="false"
+          @host="state11 = $event"
+        />
+        <p v-if="state12" class="wb-session__banner is-error" role="alert">{{ t('workbenchSession.requestFailed') }}</p>
+        <p v-if="computedValue.view?.preparingWsl" class="wb-session__notice" role="status">{{ t('wbWave6.wslPreparing') }}</p>
+        <ProjectPauseBanner
+          :paused="!!computedValue2?.projectPaused &amp;&amp; (computedValue2?.role === 'lead' || computedValue2?.role === 'side')"
+          :busy="busy2"
+          @resume="handleResume"
+        />
+        <div
+          v-if="computedValue.state.status === 'error'"
+          class="wb-session__state"
+          role="alert"
+          data-testid="workbench-session-error"
+        >
+          <p>{{ t('workbenchShell.page.loadFailed') }}<span v-if="computedValue.state.error" class="wb-session__code">{{ computedValue.state.error?.code }}</span></p>
+          <button
+            type="button"
+            class="sh-btn sh-btn-secondary"
+            data-testid="workbench-session-retry"
+            @click="computedValue.retryLoad()"
+          ><RefreshCwIcon :size="15" :stroke-width="1.75" />{{ t('workbenchSession.retry') }}</button>
+        </div>
+        <template v-else>
+          <div
+            v-if="computedValue.archived"
+            class="wb-session__banner"
+            role="status"
+            data-testid="workbench-archived-banner"
+          >
+            <span>{{ t('workbenchSession.archivedReadOnly') }}</span>
+            <button
+              type="button"
+              class="sh-btn sh-btn-secondary sh-btn-sm"
+              :disabled="transcriptViewMode.actionPending.value"
+              @click="$event => computedValue.row &amp;&amp; transcriptViewMode.restore(computedValue.row)"
+            ><Undo2Icon :size="14" :stroke-width="1.75" />{{ t('workbenchSession.restore') }}</button>
+          </div>
+          <div
+            v-if="computedValue.loadFailed"
+            class="wb-session__banner is-error"
+            role="alert"
+            data-testid="workbench-folder-failed"
+          >
+            <template v-if="computedValue.worktreeRemoved">
+              <span>{{ t('workbenchShell.worktree.removed') }}</span>
+              <button
+                type="button"
+                class="sh-btn sh-btn-secondary sh-btn-sm"
+                :disabled="computedValue.worktreeBusy"
+                data-testid="workbench-worktree-recreate"
+                @click="computedValue.recreateWorktree()"
+              ><GitBranchPlusIcon :size="14" :stroke-width="1.75" />{{ t('workbenchShell.worktree.recreate') }}</button>
+            </template>
+            <template v-else>
+              <span>{{ t('workbenchSession.folderFailed') }}</span>
+              <button
+                type="button"
+                class="sh-btn sh-btn-secondary sh-btn-sm"
+                @click="emit('rebuild', computedValue.view?.projectId ?? null)"
+              >{{ t('workbenchSession.rebuild') }}</button>
+            </template>
+          </div>
+          <div
+            v-if="computedValue6"
+            class="wb-session__notice"
+            role="status"
+            data-testid="workbench-worktree-notice"
+          >
+            <span>{{ t(computedValue7 ? 'workbenchShell.worktree.notice.container_dir' : `workbenchShell.worktree.notice.${computedValue6}`) }}</span>
+            <button
+              v-if="computedValue7"
+              type="button"
+              class="wb-session__link"
+              data-testid="workbench-pick-container-repo"
+              @click="state8 = true"
+            >{{ t('workbenchShell.worktree.pickRepo') }}</button>
+            <button
+              v-else-if="computedValue6 === 'not_git_repository'"
+              type="button"
+              class="wb-session__link"
+              data-testid="workbench-init-repo-open"
+              @click="transcriptViewMode.openInitRepo(computedValue.view?.projectId ?? null)"
+            >{{ t('workbenchShell.worktree.initRepo') }}</button>
+            <button
+              type="button"
+              class="wb-session__icon"
+              :aria-label="t('workbenchSession.dismiss')"
+              :title="t('workbenchSession.dismiss')"
+              @click="handleClick"
+            >
+              <XIcon :size="13" :stroke-width="1.75" />
+            </button>
+          </div>
+          <WorkbenchContainerRepoDialog
+            v-if="state8 &amp;&amp; state7"
+            :folder-path="computedValue.view?.cwd ?? ''"
+            :repos="state7.repos"
+            :truncated="state7.truncated"
+            :busy="busy"
+            :allow-keep="false"
+            @select="handleSelect"
+            @cancel="state8 = false"
+          />
+          <WorkbenchTranscript
+            ref_key="transcriptRef"
+            ref="transcriptRef"
+            :items="(computedValue.view?.transcript ?? []).filter(item => !computedValue10.hiddenRows.has(item.id))"
+            :mode="transcriptViewMode.transcriptMode.value"
+            :running="computedValue.running"
+            :rate-limit-label="computedValue.view?.rateLimitQueued ? workbenchConfig?.strings?.rateLimitQueued?.trim() || t('workbenchChat.transcript.rateLimitQueued') : null"
+            :loading="computedValue.state.status === 'loading'"
+            :archived="computedValue.archived"
+            :override-ids="new Set([...inline, ...computedValue12.keys()])"
+            :expired-permission-ids="expiredPermissionIds"
+            :external-approval-dock="true"
+            :anchored-entries="anchoredEntries"
+            :inline-decision-questions="computedValue15.inlineQuestions"
+            @recover="computedValue.recover"
+            @turn-action="computedValue.turnAction"
+            @open-link="handleOpenLink"
+          >
+            <template #override="{ item }">
+              <div
+                v-if="computedValue12.has(item.id)"
+                class="wb-session__remote-notice"
+                :class="`is-${computedValue12.get(item.id).level}`"
+                role="status"
+                data-remote-notice=""
+              >
+                <span>{{ t(computedValue12.get(item.id).i18nKey, computedValue12.get(item.id).params) }}</span>
+                <button
+                  v-if="computedValue12.get(item.id).action &amp;&amp; !computedValue.archived"
+                  type="button"
+                  :disabled="!!state13"
+                  @click="fn16(computedValue12.get(item.id).action.messageId)"
+                >{{ t('workbench.sshRemote.action.retry_held') }}</button>
+              </div>
+              <CrossSessionMessageCard
+                v-else-if="computedValue11.get(item.id)"
+                :message="computedValue11.get(item.id)"
+                :busy="orch.busy.value"
+                @release="orch.release"
+                @discard="orch.discard"
+                @open="handleOpenSession"
+              />
+            </template>
+            <template #anchor="{ entry }">
+              <OrchTail
+                v-if="entry.data.kind === 'orch'"
+                :entry="entry.data.entry"
+                :orch="orch"
+                :messages="computedValue10.messages"
+                :view="computedValue.view"
+                :models="models"
+                :fallback-efforts="fallbackEfforts"
+                :available-modes="availableModes"
+                :allow-bypass="allowBypass"
+                :inline="inline"
+                @open-session="handleOpenSession"
+              />
+              <WorkbenchOfferedTaskCard
+                v-else-if="entry.data.kind === 'offered_task'"
+                :task="entry.data.task"
+                :archived="computedValue.archived"
+                :pending="pending"
+                @open-session="emit('openSession', $event)"
+                @start="fn17('task.start_offered', { taskId: $event })"
+                @here="fn17('message.send', { text: $event })"
+                @dismiss="fn17('task.dismiss_offered', { taskId: $event })"
+              />
+              <WorkbenchTaskList
+                v-else-if="entry.data.kind === 'task_list'"
+                :items="entry.data.snapshot.items"
+                :running="fn18(entry.data.snapshot)"
+                :started-at="entry.data.snapshot.createdAt"
+                :tokens="entry.data.snapshot.tokens ?? null"
+              />
+              <WorkbenchPreviewCard
+                v-else-if="entry.data.kind === 'preview_server'"
+                :server="entry.data.server"
+                :session-id="sessionId"
+                :archived="computedValue.archived"
+                :browser-available="computerUse.available"
+                :open-server="openServer"
+                :stop-server="stopServer"
+                :fetch-logs="fetchLogs"
+              />
+              <CollabCallCard
+                v-else-if="entry.data.kind === 'collab_call'"
+                :call="entry.data.call"
+                :disabled="computedValue.archived"
+                @retry="handleRetry"
+                @cancel="handleCancel"
+                @confirm="handleConfirm"
+                @review-decide="handleReviewDecide"
+                @open-child="emit('openSession', $event)"
+              />
+              <CollabDecisionTableCard
+                v-else-if="entry.data.kind === 'collab_decision'"
+                :report="entry.data.report"
+                :disabled="computedValue.archived"
+                :busy-item-id="busyItemId"
+                :show-open-panel="true"
+                @choose="handleChoose2"
+                @open-panel="layoutRef?.openPanel('decisions')"
+              />
+            </template>
+            <template #permission="{ item }">
+              <WorkbenchApprovalCard
+                :item="item"
+                :session-id="sessionId"
+                :submit="computedValue.submitApproval"
+                :cwd="computedValue5 ? null : computedValue.view?.cwd ?? null"
+                :pending="computedValue.approvalPending.has(item.id)"
+                :expired="computedValue.expired(item)"
+                :error="computedValue.approvalErrors[item.id] ?? null"
+                :allow-bypass="allowBypass"
+                :available-modes="availableModes"
+                @respond="computedValue.respond"
+                @open-link="emit('openLink', $event)"
+                @feedback="handleFeedback"
+              />
+            </template>
+            <template #empty>
+              <div class="wb-session__empty">
+                <p>{{ t('workbenchShell.page.emptyPrompt') }}</p>
+              </div>
+            </template>
+            <template #tail>
+              <WorkbenchHostEvents
+                v-if="computedValue.view"
+                :key="sessionId"
+                :session="computedValue.view"
+                :archived="computedValue.archived"
+                :expired-permission-ids="expiredPermissionIds"
+                :show-decision="false"
+                :show-offered-tasks="false"
+                @open-session="emit('openSession', $event)"
+                @open-diff="handleOpenDiff"
+              />
+              <ContextReportCard
+                v-for="contextCard in computedValue.contextCards"
+                :key="contextCard.id"
+                :session-id="sessionId"
+                :context="contextCard.context"
+                :status="contextCard.status"
+                :error="contextCard.error"
+                @retry="computedValue.showContext(contextCard.id)"
+              />
+              <ComputerUseAccessPrompt v-if="computedValue20" :session-id="sessionId" />
+            </template>
+          </WorkbenchTranscript>
+          <p v-if="computedValue.slowLoad" class="wb-session__slow" role="status">{{ t('workbenchShell.page.slowLoad') }} <button type="button" class="wb-session__link" @click="computedValue.retryLoad()">{{ t('workbenchSession.retry') }}</button></p>
+        </template>
+      </section>
+    </template>
+    <template #composer>
+      <div
+        v-if="computedValue.state.status !== 'error'"
+        :key="sessionId"
+        class="wb-session__dock"
+        data-wb-area="composer"
+        :data-wb-session="sessionId"
+      >
+        <SessionExpiredStatusBar :open="showSessionExpiredDialog" @close="closeSessionExpired" />
+        <ComputerUseIndicator v-if="computedValue20" :session-id="sessionId" class="wb-session__cu" />
+        <WorkbenchApprovalDock
+          v-if="items.length"
+          :items="items"
+          :session-id="sessionId"
+          :composer-has-draft="composerHasDraft"
+          :enable-global-shortcut="enableGlobalShortcut"
+          class="wb-session__approvals"
+          v-slot="{ item }"
+        >
+          <WorkbenchApprovalCard
+            :item="item"
+            :session-id="sessionId"
+            :submit="computedValue.submitApproval"
+            :cwd="computedValue5 ? null : computedValue.view?.cwd ?? null"
+            :pending="computedValue.approvalPending.has(item.id)"
+            :expired="computedValue.expired(item)"
+            :error="computedValue.approvalErrors[item.id] ?? null"
+            :allow-bypass="allowBypass"
+            :available-modes="availableModes"
+            :composer-has-draft="composerHasDraft"
+            :enable-global-shortcut="enableGlobalShortcut"
+            @respond="computedValue.respond"
+            @open-link="emit('openLink', $event)"
+            @feedback="handleFeedback"
+          />
+        </WorkbenchApprovalDock>
+        <WorkbenchDecisionCard
+          v-else-if="computedValue16"
+          class="wb-session__decision"
+          :recap="computedValue16.recap"
+          :question="computedValue16.question"
+          :actions="computedValue16.actions"
+          :session-id="sessionId"
+          :disabled="computedValue.archived"
+          :loading="loading"
+          :composer-has-draft="composerHasDraft"
+          :enable-global-shortcut="enableGlobalShortcut"
+          @choose="handleChoose"
+          @dismiss="handleDismiss"
+        />
+        <WorkbenchComposer
+          :ref="fn9"
+          v-model="computedValue.draft.text"
+          :attachments="computedValue.draft.attachments"
+          :running="computedValue.running"
+          :sending="computedValue.sending"
+          :disabled="computedValue.state.status !== 'ready'"
+          :archived="computedValue.archived"
+          :queue="computedValue.view?.queue ?? []"
+          :mention-candidates="computedValue.mentionCandidates"
+          :slash-commands="computedValue.slashCommands"
+          :slash-items="computedValue.slashItems"
+          :suggestion="computedValue.suggestion"
+          :element-refs="computedValue.elementRefs"
+          :stale-element-refs="computedValue.staleElementRefs"
+          :models="models"
+          :channels="props.channels ?? []"
+          :model="computedValue4.model"
+          :effort="computedValue4.effort"
+          :model-loading="modelLoading"
+          :refresh-catalog="props.refreshCatalog ?? (() => workbenchHost.refreshModels({ refresh: true }))"
+          :fallback-efforts="fallbackEfforts"
+          :pending-model="computedValue.pending.model"
+          :pending-effort="computedValue.pending.effort"
+          :permission-mode="computedValue.view?.permissionMode ?? 'default'"
+          :available-modes="availableModes"
+          :allow-bypass="allowBypass"
+          :pending-permission="computedValue.pending.permissionMode"
+          :attention-required="attentionRequired"
+          :waiting-approval="attentionRequired || computedValue.view?.state === 'waiting_approval'"
+          :approval-hint="computedValue.approvalHint"
+          :context="computedValue.view?.context ?? null"
+          :error="computedValue.sendError"
+          :pet="pet"
+          :additional-folders="additionalFolders"
+          :can-add-folder="!computedValue.view?.sshEnvironmentId &amp;&amp; nativeFolderPicker"
+          :native-folder-picker="nativeFolderPicker"
+          :github-issues-status="githubIssuesStatus"
+          :load-github-issues="loadGithubIssues"
+          :plugin-menu-items="props.pluginMenuItems ?? []"
+          @send="computedValue.deliver('message.send', $event)"
+          @steer="computedValue.deliver('message.steer', $event)"
+          @queue-add="computedValue.deliver('queue.add', $event)"
+          @queue-update="computedValue.simple('queue.update', $event)"
+          @queue-remove="computedValue.simple('queue.remove', $event)"
+          @queue-send="computedValue.sendQueued"
+          @interrupt="computedValue.simple('turn.interrupt')"
+          @set-model="handleSetModel"
+          @set-effort="handleSetEffort"
+          @set-permission-mode="computedValue.setPermissionMode"
+          @open-bypass-settings="emit('openSettings', 'workbench')"
+          @add-folder="handleAddFolder"
+          @open-plugins-settings="emit('openSettings', 'wb-plugins')"
+          @files-selected="computedValue.addFiles"
+          @remove-attachment="computedValue.removeAttachment"
+          @retry-attachment="computedValue.retryAttachment"
+          @mention-query="computedValue.loadMentions"
+          @remove-element-ref="computedValue.removeElement"
+        >
+          <template #context="{ running }">
+            <UsageRing
+              v-if="context"
+              :context="context"
+              :load-usage="loadUsage"
+              :percent="computedValue.view?.context?.percent"
+              :running="running"
+              :expanded="expanded"
+              compact=""
+              @open="expanded = true"
+              @close="expanded = false"
+            >
+              <template #context>
+                <ContextUsagePopover
+                  embedded=""
+                  compact=""
+                  :running="running"
+                  :session-id="sessionId"
+                  :context="computedValue.view?.context ?? null"
+                  :readonly="computedValue.archived"
+                  :request-status="state2[sessionId]?.status ?? 'idle'"
+                  :request-error="state2[sessionId]?.error ?? null"
+                  data-testid="workbench-context-ring"
+                  @request-context="handleRequestContext"
+                  @compact="computedValue.deliver('message.send', { text: '/compact', attachmentIds: [], mentions: [] })"
+                />
+              </template>
+            </UsageRing>
+            <ContextUsagePopover
+              v-else
+              v-model:open="expanded"
+              compact=""
+              :running="running"
+              :session-id="sessionId"
+              :context="computedValue.view?.context ?? null"
+              :readonly="computedValue.archived"
+              @request-context="handleRequestContext"
+              @compact="computedValue.deliver('message.send', { text: '/compact', attachmentIds: [], mentions: [] })"
+            />
+          </template>
+          <template v-if="computedValue.view" #collab-bar>
+            <CollabEntryBar
+              :config="config"
+              :models="models"
+              :disabled="computedValue.archived"
+              @open="open = true"
+              @apply-recommendation="handleApplyRecommendation"
+              @dismiss-recommendation="handleDismissRecommendation"
+            />
+          </template>
+        </WorkbenchComposer>
+        <ForkDialog
+          :open="!!computedValue.fork.messageId"
+          :session-id="sessionId"
+          :from-message-id="computedValue.fork.messageId ?? ''"
+          :parent-title="computedValue.row?.title ?? ''"
+          :busy="computedValue.fork.busy"
+          :error="computedValue.fork.error"
+          @confirm="computedValue.confirmFork"
+          @cancel="computedValue.cancelFork"
+        />
+        <CollabConfigDialog
+          v-if="config"
+          :open="open"
+          :config="config"
+          :models="models"
+          :channels="props.channels ?? []"
+          :collab-defaults="collabDefaults"
+          :workbench-config="workbenchConfig"
+          :fallback-efforts="fallbackEfforts"
+          :disabled="computedValue.archived"
+          :error="error"
+          @update:open="open = $event"
+          @update-config="handleUpdateConfig"
+          @set-leader-model="handleSetLeaderModel"
+          @set-leader-effort="handleSetLeaderEffort"
+        />
+      </div>
+    </template>
+    <template #terminal="{ sessionId: sessionId2, session: session2, active, toolsTarget }">
+      <p v-if="session2?.runnerKind === 'wsl'" class="wb-session__notice">{{ t('wbWave6.wslTerminal') }}</p>
+      <div v-else-if="fn21(sessionId2, 'terminal')" class="wb-session__docked" data-panel-detached="terminal">
+        <AppWindowIcon :size="18" :stroke-width="1.5" aria-hidden="true" />
+        <p>{{ t('workbenchW5.panelWindow.open', { panel: t('workbenchPanels.terminal') }) }}</p>
+        <button
+          type="button"
+          class="sh-btn sh-btn-secondary sh-btn-sm"
+          data-panel-dock="terminal"
+          @click="fn20(sessionId2, 'terminal')"
+        >{{ t('workbenchW5.panelWindow.dock') }}</button>
+      </div>
+      <component
+        v-else
+        :is="value.terminal"
+        :session-id="sessionId2"
+        :archived="fn5(session2)"
+        :visible="active"
+        embedded=""
+        :tools-target="toolsTarget"
+      />
+      <Teleport
+        v-if="session2?.runnerKind !== 'wsl' &amp;&amp; value21 &amp;&amp; toolsTarget &amp;&amp; !fn21(sessionId2, 'terminal')"
+        :to="toolsTarget"
+      >
+        <button
+          type="button"
+          class="wb-session__detach"
+          :title="t('workbenchW5.panelWindow.detach')"
+          :aria-label="t('workbenchW5.panelWindow.detach')"
+          data-panel-detach="terminal"
+          @click="fn19(sessionId2, 'terminal')"
+        >
+          <AppWindowIcon :size="15" :stroke-width="1.75" />
+        </button>
+      </Teleport>
+    </template>
+    <template #files="{ sessionId: sessionId2, session: session2, toolsTarget }">
+      <SshRemoteFiles
+        v-if="session2?.sshEnvironmentId"
+        :key="session2.sshEnvironmentId"
+        :environment-id="session2.sshEnvironmentId"
+        :path="state3[sessionId2]"
+        @preview-file="openPath"
+      />
+      <component
+        v-else
+        :is="value.files"
+        :ref="arg => fn6(sessionId2, arg)"
+        :session-id="sessionId2"
+        :project-id="session2?.projectId || null"
+        :wsl-read-only="session2?.runnerKind === 'wsl'"
+        :open-path="state3[sessionId2] ?? null"
+        embedded=""
+        :tools-target="toolsTarget"
+        @path-opened="fn8(sessionId2)"
+        @file-context-menu="fn7(sessionId2, $event)"
+      />
+    </template>
+    <template #diff="{ sessionId: sessionId2, session: session2, active, toolsTarget }">
+      <div
+        v-if="computedValue5 || session2?.noFolder"
+        class="wb-session__nofolder-diff"
+        data-testid="workbench-nofolder-diff"
+      >
+        <WbTooltip :text="t('workbenchChat.noFolder.diffDisabled')">
+          <div>
+            <WbEmpty
+              variant="compact"
+              :title="t('workbenchChat.noFolder.diffTitle')"
+              :description="t('workbenchChat.noFolder.diffDisabled')"
+            />
+          </div>
+        </WbTooltip>
+      </div>
+      <div v-else-if="fn21(sessionId2, 'diff')" class="wb-session__docked" data-panel-detached="diff">
+        <AppWindowIcon :size="18" :stroke-width="1.5" aria-hidden="true" />
+        <p>{{ t('workbenchW5.panelWindow.open', { panel: t('workbenchPanels.diff') }) }}</p>
+        <button
+          type="button"
+          class="sh-btn sh-btn-secondary sh-btn-sm"
+          data-panel-dock="diff"
+          @click="fn20(sessionId2, 'diff')"
+        >{{ t('workbenchW5.panelWindow.dock') }}</button>
+      </div>
+      <component
+        v-else
+        :is="value.diff"
+        :review-target="state14[sessionId2]"
+        :session-id="sessionId2"
+        :session="session2 ?? null"
+        :active="active"
+        embedded=""
+        :tools-target="toolsTarget"
+        @close="handleClose"
+      />
+      <Teleport
+        v-if="!computedValue5 &amp;&amp; !session2?.noFolder &amp;&amp; value21 &amp;&amp; toolsTarget &amp;&amp; !fn21(sessionId2, 'diff')"
+        :to="toolsTarget"
+      >
+        <button
+          type="button"
+          class="wb-session__detach"
+          :title="t('workbenchW5.panelWindow.detach')"
+          :aria-label="t('workbenchW5.panelWindow.detach')"
+          data-panel-detach="diff"
+          @click="fn19(sessionId2, 'diff')"
+        >
+          <AppWindowIcon :size="15" :stroke-width="1.75" />
+        </button>
+      </Teleport>
+    </template>
+    <template #browser="{ sessionId: sessionId2, session: session2, active, toolsTarget }">
+      <component
+        :is="value.browser"
+        :session-id="sessionId2"
+        :session="session2 ?? null"
+        :active="active"
+        embedded=""
+        :tools-target="toolsTarget"
+        @close="handleClose"
+      />
+    </template>
+    <template #preview="{ sessionId: sessionId2, session: session2, active, toolsTarget }">
+      <SshRemoteFiles
+        v-if="session2?.sshEnvironmentId"
+        :key="session2.sshEnvironmentId"
+        :environment-id="session2.sshEnvironmentId"
+        :path="state4[sessionId2]?.path"
+        :active="active"
+        preview=""
+      />
+      <component
+        v-else
+        :is="value.preview"
+        :session-id="sessionId2"
+        :session="session2 ?? null"
+        :active="active"
+        :target="state4[sessionId2] ?? null"
+        embedded=""
+        :tools-target="toolsTarget"
+        @close="handleClose"
+      />
+    </template>
+    <template #decisions="{ sessionId: sessionId2, session: session2, active, toolsTarget }">
+      <component
+        :is="value.decisions"
+        :session-id="sessionId2"
+        :session="session2 ?? null"
+        :active="active"
+        embedded=""
+        :tools-target="toolsTarget"
+        @close="handleClose"
+      />
+    </template>
+    <template #details-environment="{ session: session2 }">
+      <WorkbenchSessionOptions :key="session2.id" :session="session2" />
+      <SshRemoteHost
+        v-if="session2.sshEnvironmentId"
+        :key="`remote-${session2.sshEnvironmentId}`"
+        class="wb-session__remote-panel"
+        :environment-id="session2.sshEnvironmentId"
+        :worktree="!!session2.baseRef"
+        :banner="false"
+      />
+    </template>
+    <template #details-tasks="{ session: session2 }">
+      <BackgroundTasksHost :session-id="session2.id" :session="session2" @locate="locate" />
+    </template>
+    <template #details-extra="{ session: session2 }">
+      <SessionW5Details
+        ref_key="detailsRef"
+        ref="detailsRef"
+        :session="session2"
+        :title="computedValue.row?.title ?? ''"
+        :archived="fn5(session2)"
+        :orch="orch"
+      />
+    </template>
+    <template v-if="computedValue8" #aside="{ toggle }">
+      <ProjectLeadRail
+        ref_key="railRef"
+        ref="railRef"
+        :lead-session-id="sessionId"
+        :models="models"
+        :channels="props.channels ?? []"
+        :fallback-efforts="fallbackEfforts"
+        :available-modes="availableModes"
+        :allow-bypass="allowBypass"
+        :refresh-catalog="props.refreshCatalog ?? (() => workbenchHost.refreshModels({ refresh: true }))"
+        :plugin-menu-items="props.pluginMenuItems ?? []"
+        :pause-banner="false"
+        @open-session="emit('openSession', $event)"
+        @open-split="fn13($event, 'split')"
+        @open-window="fn13($event, 'window')"
+        @archive="handleArchive"
+        @new-side="handleNewSide"
+        @collapse="toggle()"
+        @open-link="handleOpenLink"
+        @open-settings="emit('openSettings', $event)"
+        @schedule="sessionMarks.openSchedules($event)"
+        @project-changed="handleProjectChanged"
+        @open-output="handleOpenOutput"
+      />
+    </template>
+  </WorkbenchSessionLayout>
+  <WorkbenchTourOverlay
+    v-if="value5.active.value"
+    :open="value5.active.value"
+    :step-index="value5.stepIndex.value"
+    :workbench-config="workbenchConfig"
+    @next="value5.next()"
+    @prev="value5.prev()"
+    @skip="value5.skip()"
+    @finish="value5.finish()"
+  />
+</template>
+
+<style scoped>
+.wb-session {
+  background: var(--wb-bg-canvas);
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.wb-session :deep(.wb-composer),
+.wb-session :deep(.wb-workspace) {
+  background: var(--wb-bg-canvas);
+}
+
+.wb-session__main {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+}
+
+.wb-session__side {
+  bottom: 0;
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: min(400px,100%);
+  z-index: 6;
+}
+
+.wb-session__state {
+  color: var(--wb-fg-2);
+  display: grid;
+  font-size: var(--wb-text-sm,13px);
+  gap: 12px;
+  justify-items: center;
+  margin: auto;
+  padding: 24px;
+  text-align: center;
+}
+
+.wb-session__state p {
+  margin: 0;
+}
+
+.wb-session__banner button,
+.wb-session__state button {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+}
+
+.wb-session__code {
+  color: var(--wb-fg-3);
+  font: var(--wb-text-xs,12px) var(--font-mono);
+  margin-left: 8px;
+}
+
+.wb-session__banner {
+  align-items: center;
+  color: var(--wb-fg-2);
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  font-size: var(--wb-text-xs,12px);
+  gap: 12px;
+  justify-content: center;
+  padding: 8px 16px;
+}
+
+.wb-session__banner.is-error {
+  color: var(--wb-danger-fg);
+}
+
+.wb-session__notice {
+  align-items: center;
+  color: var(--wb-fg-3);
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  font-size: var(--wb-text-xs,12px);
+  gap: 8px;
+  justify-content: center;
+  padding: 6px 16px;
+}
+
+.wb-session .wb-session__remote:empty {
+  display: none;
+}
+
+.wb-session .wb-session__remote {
+  flex-shrink: 0;
+  padding: 8px 16px 0;
+}
+
+.wb-session .wb-session__remote-panel {
+  border-top: 1px solid var(--wb-border);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+
+.wb-session__remote-notice {
+  align-items: center;
+  color: var(--wb-fg-2);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--wb-text-xs,12px);
+  gap: 8px;
+  justify-content: center;
+  padding: 6px 0;
+  text-align: center;
+}
+
+.wb-session__remote-notice.is-error,
+.wb-session__remote-notice.is-warning {
+  color: var(--wb-warning-fg);
+}
+
+.wb-session__remote-notice button {
+  background: transparent;
+  border: 0;
+  color: var(--wb-fg-1);
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.wb-session__remote-notice button:disabled {
+  cursor: default;
+  opacity: var(--wb-disabled-opacity,.56);
+}
+
+.wb-session__icon {
+  background: transparent;
+  border: 0;
+  border-radius: var(--wb-radius-sm,6px);
+  color: var(--wb-fg-3);
+  cursor: pointer;
+  display: inline-grid;
+  height: 22px;
+  padding: 0;
+  place-items: center;
+  width: 22px;
+}
+
+.wb-session__icon:hover {
+  background: var(--wb-bg-hover);
+  color: var(--wb-fg-0);
+}
+
+.wb-session__empty {
+  color: var(--wb-fg-0);
+  display: grid;
+  font: 400 26px/1.3 var(--font-content);
+  min-height: 40vh;
+  place-items: center;
+  text-align: center;
+}
+
+.wb-session__empty p {
+  margin: 0;
+}
+
+.wb-session__slow {
+  color: var(--wb-fg-3);
+  flex-shrink: 0;
+  font-size: var(--wb-text-xs,12px);
+  margin: 0;
+  padding: 4px 16px;
+  text-align: center;
+}
+
+.wb-session__link {
+  background: transparent;
+  border: 0;
+  color: var(--wb-fg-1);
+  cursor: pointer;
+  font: inherit;
+  padding: 0 4px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.wb-session__dock {
+  box-sizing: border-box;
+  margin: 0 auto;
+  max-width: 880px;
+  padding: 6px 24px 14px;
+  width: 100%;
+}
+
+.wb-session__nofolder-diff {
+  display: grid;
+  height: 100%;
+  padding: 24px;
+  place-items: center;
+}
+
+.wb-session__approvals,
+.wb-session__decision {
+  margin-bottom: 8px;
+}
+
+.wb-session button:focus-visible {
+  box-shadow: var(--wb-ring);
+  outline: none;
+}
+
+.wb-session__cu {
+  margin-bottom: 6px;
+}
+
+.wb-session__docked {
+  align-content: center;
+  animation: wb-session-fade var(--wb-dur-fast,.15s) var(--wb-ease-out);
+  color: var(--wb-fg-2);
+  display: grid;
+  font-size: var(--wb-text-sm,13px);
+  gap: 10px;
+  height: 100%;
+  justify-items: center;
+  padding: 24px;
+  text-align: center;
+}
+
+.wb-session__docked p {
+  margin: 0;
+}
+
+.wb-session__detach {
+  background: transparent;
+  border: 0;
+  border-radius: var(--wb-radius-sm,6px);
+  color: var(--wb-fg-2);
+  cursor: pointer;
+  display: inline-grid;
+  flex-shrink: 0;
+  height: 26px;
+  padding: 0;
+  place-items: center;
+  transition: background var(--wb-dur-fast,.15s) var(--wb-ease-out);
+  width: 26px;
+}
+
+.wb-session__detach:hover {
+  background: var(--wb-bg-hover);
+  color: var(--wb-fg-0);
+}
+
+.wb-session__voice {
+  position: relative;
+}
+
+.wb-session__voice :deep(.voice-capture__status) {
+  background: var(--wb-bg-popover);
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius-pill,9999px);
+  bottom: calc(100% + 8px);
+  box-shadow: var(--wb-shadow-md);
+  padding: 3px 10px;
+  position: absolute;
+  right: 0;
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.wb-session__voice :deep(.voice-capture__cancel) {
+  margin-right: 2px;
+  position: absolute;
+  right: 100%;
+  white-space: nowrap;
+}
+
+@keyframes wb-session-fade {
+  0% {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .wb-session__docked {
+    animation: none;
+  }
+  .wb-session__detach {
+    transition: none;
+  }
+}
+
+html.lite .wb-session__docked {
+  animation: none;
+}
+
+@media (max-width:899px) {
+  .wb-session__dock {
+    padding-inline: 12px;
+  }
+}
+</style>

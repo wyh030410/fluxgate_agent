@@ -1,0 +1,126 @@
+{
+  "workbench": {
+    "computerUse": {
+      "title": "Computer use",
+      "desc": "Let the workbench take screenshots, click and type in apps you allow. Only single windows are captured; screenshots stay on this computer and go to the current model only.",
+      "enable": "Enable computer use",
+      "enableDesc": "Off by default. While off, the model gets no computer-use tools.",
+      "restartHint": "Changes apply the next time the engine starts.",
+      "status": {
+        "off": "Off",
+        "unsupported": "Not supported on this system",
+        "needs_permission": "System permission missing",
+        "checking": "Checking",
+        "ready": "Ready"
+      },
+      "system": {
+        "title": "System permissions",
+        "check": "Check again",
+        "openSettings": "Open System Settings"
+      },
+      "permission": {
+        "screen_capture": "Screen capture",
+        "input_control": "Keyboard and mouse control"
+      },
+      "state": {
+        "granted": "Allowed",
+        "denied": "Not allowed",
+        "not_determined": "Not checked",
+        "unsupported": "Not supported"
+      },
+      "reason": {
+        "constrained_language": "A device policy (AppLocker / WDAC) keeps PowerShell in constrained language mode, so computer use cannot run. An administrator has to change the policy.",
+        "compile_failed": "The computer-use component failed to start.",
+        "helper_integrity": "The computer-use component failed its integrity check. Reinstall the app.",
+        "helper_missing": "The computer-use component is missing. Reinstall the app.",
+        "helper_timeout": "The computer-use component took too long to start. Check again later.",
+        "unsupported_platform": "Computer use is not available on this system yet (Windows only for now).",
+        "macos_permission": "Allow Fluxgate under Privacy & Security in System Settings.",
+        "capture_unavailable": "Window capture is not available.",
+        "input_unavailable": "Keyboard and mouse input is not available.",
+        "desktop_locked": "The screen is locked.",
+        "not_checked": "Not checked yet.",
+        "other": "Not available right now."
+      },
+      "apps": {
+        "title": "App permissions",
+        "desc": "The first time an app is needed you are asked. Browsers and terminals are view only by default.",
+        "add": "Add app",
+        "addPick": "Choose a running app",
+        "addEmpty": "No apps to add",
+        "empty": "No app settings yet.",
+        "denied": "Denied apps",
+        "deniedEmpty": "No denied apps.",
+        "allowed": "Allowed",
+        "ask": "Ask first",
+        "revoke": "Revoke",
+        "reset": "Reset",
+        "broadReach": "This app has broad reach",
+        "raiseConfirm": "Fluxgate will be able to click or type in {app}. Continue?",
+        "raiseConfirmBrowser": "Fluxgate will be able to click or type in {app}, including every site you are signed in to and the browser's settings and extension pages. The Fluxgate extension's \"Hand to workbench\" popup and Fluxgate's own pages always stay blocked, and browser permission prompts and extension popups are never clicked. Continue?",
+        "allowConfirmFileManager": "{app} includes the taskbar, the Start menu and the Run box: once allowed, Fluxgate no longer asks each session and can use it to start any program or run commands (including terminals limited to view only). Continue?",
+        "warn": {
+          "browser": "Can act on signed-in sites and browser settings pages; the Fluxgate extension popup and Fluxgate pages stay blocked",
+          "fileManager": "Includes the taskbar, Start menu and Run box: can start any program"
+        },
+        "protected": "Protected apps cannot be controlled"
+      },
+      "access": {
+        "deny": "Deny",
+        "ask": "Ask first",
+        "allow": "Allow"
+      },
+      "level": {
+        "view": "View only",
+        "click": "Click and scroll only",
+        "full": "Full control"
+      },
+      "category": {
+        "self": "Fluxgate",
+        "protected": "System security",
+        "password_manager": "Password manager",
+        "browser": "Browser",
+        "terminal": "Terminal",
+        "ide": "Editor",
+        "trading": "Trading",
+        "file_manager": "Files",
+        "system_settings": "System settings",
+        "other": "App"
+      },
+      "options": {
+        "title": "How it works",
+        "unhide": "Restore hidden windows when finished",
+        "hideOthers": "Hide other apps' windows while working",
+        "inputMode": "Input",
+        "foreground": "Real keyboard and mouse",
+        "background": "Background window messages (no mouse movement; some apps ignore them)"
+      },
+      "hidden": {
+        "title": "Hidden windows",
+        "restore": "Restore all",
+        "empty": "No hidden windows.",
+        "sep": ", "
+      },
+      "confirmTitle": "Confirm app permission change",
+      "confirmOk": "Confirm",
+      "confirmCancel": "Cancel",
+      "prompt": {
+        "title": "Allow Fluxgate to control {app}?",
+        "level": "Access: {level}",
+        "allow": "Allow for this session",
+        "deny": "Deny",
+        "signer": "Signed by {signer}",
+        "expires": "Denied automatically in {s} s"
+      },
+      "indicator": {
+        "controlling": "Controlling {app}",
+        "viewing": "Viewing {app}",
+        "esc": "Press Esc to stop",
+        "stop": "Stop"
+      },
+      "noUndo": "Actions already performed are not undone.",
+      "loadFailed": "Failed to load",
+      "retry": "Retry"
+    }
+  }
+}

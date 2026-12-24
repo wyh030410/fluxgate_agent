@@ -1,0 +1,83 @@
+{
+  "home": {
+    "greeting": {
+      "morning": "Good morning",
+      "noon": "Good afternoon",
+      "afternoon": "Good afternoon",
+      "evening": "Good evening"
+    },
+    "greetingNamed": {
+      "morning": "Good morning, {name}",
+      "noon": "Good afternoon, {name}",
+      "afternoon": "Good afternoon, {name}",
+      "evening": "Good evening, {name}"
+    },
+    "taglines": [
+      "Every story deserves to be told well",
+      "AI is your creative partner",
+      "From text to video, all in one place",
+      "Script adaptation, made fast",
+      "Let your imagination flow with AI",
+      "Your creative journey starts here",
+      "Scripts, storyboards, generation — all in one",
+      "Less back-and-forth, more creativity",
+      "One click from source text to storyboard",
+      "AI drafts, you refine",
+      "Video creation has never been smoother",
+      "Every shot, every character, in your hands",
+      "Explore your story universe",
+      "Drama creation at double speed",
+      "Bring your stories to more audiences",
+      "AI episode planning, adaptation made easy",
+      "From dialogue to storyboard, visually",
+      "Today, tell a great story",
+      "The new toolbox for content creators",
+      "Long text to video, seamlessly",
+      "Create anytime, inspiration always ready",
+      "Storytellers of the AI age",
+      "Plot, style, aspect ratio — your choice",
+      "Let creativity land, let stories soar"
+    ],
+    "recentTitle": "Recent Projects",
+    "searchPlaceholder": "Search projects...",
+    "sortUpdated": "Recently updated",
+    "sortTitle": "Title",
+    "allTypes": "All",
+    "showAll": "View all",
+    "quick": {
+      "heading": "What do you want to create today?"
+    },
+    "empty": {
+      "title": "No projects yet",
+      "desc": "Get started with one of the entry cards above"
+    },
+    "noResults": {
+      "title": "No matching projects",
+      "desc": "Try a different search term"
+    },
+    "module": {
+      "drama": {
+        "steps": [
+          "Episode split",
+          "Rewrite",
+          "Characters",
+          "Storyboard",
+          "Video"
+        ]
+      },
+      "director": {
+        "steps": [
+          "Shot nodes",
+          "Generate clips",
+          "Timeline export"
+        ]
+      },
+      "quick": {
+        "title": "Quick Create",
+        "desc": "Chat with AI for rapid drafts",
+        "label": "Chat",
+        "deleteConfirm": "Delete the chat “{title}” with its images and videos? This cannot be undone."
+      }
+    }
+  }
+}

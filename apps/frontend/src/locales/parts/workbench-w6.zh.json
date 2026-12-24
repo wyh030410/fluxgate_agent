@@ -1,0 +1,28 @@
+{
+  "wbWave6": {
+    "wslTerminal": "当前版本暂不支持 WSL 终端。",
+    "remoteStatus": "远端状态 · {host}",
+    "remoteMachine": "远端机器",
+    "versions": "助手 {helper} · 引擎 {engine}",
+    "helperOnline": "助手已连接",
+    "helperOffline": "助手已断开",
+    "engineSessions": "引擎会话：{count}",
+    "repair": "重新连接助手",
+    "diagnostics": "连接详情",
+    "longCheck": "检查长任务支持",
+    "download": "下载日志",
+    "confirmCleanup": "移除助手",
+    "cleanupResult": "已停止 {count} 个会话，剩余 {remaining} 个进程。",
+    "stopMachine": "停用这台机器",
+    "back": "返回",
+    "wslPreparing": "正在准备 WSL…",
+    "wslEndpoint": "WSL 通过本机连接模型服务。",
+    "check": {
+      "pass": "通过",
+      "fail": "失败",
+      "warn": "警告",
+      "skipped": "跳过"
+    },
+    "listSeparator": "、"
+  }
+}

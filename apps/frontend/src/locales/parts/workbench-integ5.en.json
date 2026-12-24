@@ -1,0 +1,37 @@
+{
+  "workbenchW5": {
+    "panelWindow": {
+      "open": "{panel} is open in its own window",
+      "dock": "Bring it back here",
+      "detach": "Open in new window"
+    },
+    "sidebar": {
+      "newInProject": "New session in this project",
+      "newFailed": "Could not create the session. Try again."
+    },
+    "lead": {
+      "roleFailed": "Could not change the lead session. Try again."
+    },
+    "schedules": {
+      "failed": "That did not work. Try again.",
+      "back": "Back",
+      "close": "Close"
+    },
+    "runner": {
+      "local": "Local",
+      "wsl": "WSL",
+      "ssh": "SSH",
+      "wslDescription": "Runs in this computer's default WSL distribution; the folder is still picked in Windows."
+    },
+    "ssh": {
+      "title": "New SSH environment",
+      "connectFailed": "Could not connect. Check the host settings and try again.",
+      "createFailed": "Could not save the SSH environment. Try again.",
+      "folderRestricted": "Your organization doesn't allow this remote folder. Choose a folder it allows.",
+      "listFailed": "Could not read the SSH environments"
+    },
+    "policy": {
+      "title": "Managed policy"
+    }
+  }
+}

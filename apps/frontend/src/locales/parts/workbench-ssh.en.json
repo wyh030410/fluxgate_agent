@@ -1,0 +1,337 @@
+{
+  "workbench": {
+    "ssh": {
+      "form": {
+        "title": "Add SSH connection",
+        "edit_title": "Edit connection",
+        "name": "Name (optional)",
+        "name_placeholder": "Uses the SSH host when empty",
+        "ssh_host": "SSH host",
+        "ssh_host_placeholder": "user{'@'}hostname or a Host from your SSH config",
+        "port": "SSH port",
+        "port_placeholder": "22, or the Port from your SSH config",
+        "key": "SSH key (optional)",
+        "key_placeholder": "~/.ssh/id_ed25519",
+        "key_explain": "With the OpenSSH client this key is offered in addition to your SSH config and agent keys. Pick a key in OpenSSH format.",
+        "worktree": "Worktree folder",
+        "worktree_placeholder": "~/worktrees (empty: the remote default)",
+        "submit": "Add SSH connection",
+        "save": "Save changes",
+        "cancel": "Cancel",
+        "error": {
+          "host_required": "Enter an SSH host.",
+          "host_invalid": "The SSH host can only be user and host name, without spaces, quotes or shell characters.",
+          "host_leading_dash": "The SSH host cannot start with a dash.",
+          "port_invalid": "Use a port from 1 to 65535, or leave it empty.",
+          "key_invalid": "Enter a file path for the key.",
+          "key_ppk": "PuTTY .ppk keys are not read by OpenSSH. Convert the key to OpenSSH format with PuTTYgen first.",
+          "folder_invalid": "Use a folder on the remote machine that starts with /, ~/ or ~.",
+          "name_too_long": "Use a name of at most 200 characters.",
+          "name_invalid": "The name must be a single line."
+        }
+      },
+      "prompt": {
+        "first_connect": "Connect to {host} for the first time?",
+        "first_connect_jump": "Connect through {host} for the first time?",
+        "first_connect_other": "Trust the key of {host}?",
+        "host_key_explain": "A host key proves which machine answers. Once you trust it, this computer connects to whatever presents this key without asking again.",
+        "host_key_check_independently": "Compare the fingerprint with the machine's own, from its console or its administrator, not over this connection. If they differ, or you cannot check, cancel.",
+        "host_key_command_hint": "On the machine itself: ssh-keygen -lf /etc/ssh/ssh_host_<type>_key.pub",
+        "algorithm": "Algorithm",
+        "fingerprint": "Fingerprint",
+        "trust_and_connect": "Trust and connect",
+        "cancel": "Cancel",
+        "reused_name_warning": "This connection trusted a different key for this name before. The name may now point at another machine, and messages meant for the old machine could reach the new one.",
+        "password_title": "Password for {login}",
+        "password_explain": "The password goes only to the ssh client, which sends it to this host.",
+        "password_label": "Password",
+        "remember_password": "Remember this password on this computer (encrypted)",
+        "passphrase_title": "Passphrase for key {key}",
+        "passphrase_explain": "Unlocks the private key on this computer. It is not saved.",
+        "passphrase_label": "Key passphrase",
+        "otp_title": "Verification code for {login}",
+        "otp_explain": "One-time codes are never saved. With MaxSessions 1, each login asks again.",
+        "otp_label": "Code",
+        "continue": "Continue",
+        "generic_title": "{host} asks a question",
+        "generic_explain": "The ssh client asks this while connecting.",
+        "question": "Question",
+        "answer_label": "Answer"
+      },
+      "review": {
+        "title": "Review new key",
+        "explain": "The key this machine presents differs from the one saved on this computer. A rebuilt machine presents a new key, and so does something that intercepts the connection.",
+        "confirm_checked": "I compared this fingerprint with the machine's own and they match",
+        "trust_new_key": "Trust new key",
+        "cannot_show": "Couldn't show the new key. Check the key from a terminal."
+      },
+      "error": {
+        "HOST_KEY_UNKNOWN": {
+          "title": "{host}'s host key is not trusted",
+          "reason": "ssh refused a key it does not know, without asking.",
+          "next": "Get the machine's known_hosts line from whoever manages it, add it to your known_hosts file and connect again."
+        },
+        "HOST_KEY_CHANGED": {
+          "title": "{host}'s host key has changed",
+          "reason": "The machine presents a key that differs from the one saved on this computer.",
+          "next": "Select Review new key and compare the fingerprint with the machine's own. Only if they match, trust the new key."
+        },
+        "HOST_KEY_UNVERIFIABLE": {
+          "title": "SSH host key verification failed",
+          "reason": "ssh refused the host key and the new key could not be shown here.",
+          "next": "Check the key from a terminal with the commands below, then try again."
+        },
+        "HOST_KEY_REJECTED": {
+          "title": "Not connected to {host}",
+          "reason": "You did not trust the host key, so nothing was saved and no session was started.",
+          "next": "Connect again once you have checked the fingerprint."
+        },
+        "KNOWN_HOSTS_DISABLED": {
+          "title": "Host keys are not recorded for {host}",
+          "reason": "Your SSH config sets UserKnownHostsFile to /dev/null or none, so a reused host name could reach a different machine without a warning.",
+          "next": "Set UserKnownHostsFile to ~/.ssh/known_hosts in your SSH config, then connect again."
+        },
+        "OPENSSH_CLIENT_MISSING": {
+          "title": "No usable OpenSSH client on this computer",
+          "reason": "The app needs Microsoft's OpenSSH client 9.4 or later on Windows (7.6 or later on macOS and Linux) to check saved host keys.",
+          "next": "Add the OpenSSH Client optional feature or install Microsoft's newer build, restart the app and connect again."
+        },
+        "SFTP_UNAVAILABLE": {
+          "title": "{host}'s SSH server has SFTP turned off",
+          "reason": "The server does not offer the SFTP subsystem.",
+          "next": "Ask the administrator to turn on SFTP with a Subsystem sftp line in sshd_config. The app does not change the server."
+        },
+        "SFTP_NOT_STARTED": {
+          "title": "SFTP doesn't start on {host}",
+          "reason": "The server accepted SFTP but no SFTP server answered. Text printed by the login shell can also break it.",
+          "next": "Connect to the same host and port with sftp in a terminal to see what stops it."
+        },
+        "SESSION_LIMIT": {
+          "title": "{host} allows too few SSH sessions per connection",
+          "reason": "The server refused another session on the same connection (MaxSessions).",
+          "next": "Connect through the OpenSSH client, which uses one login per session, or ask the administrator to raise MaxSessions, for example to 10."
+        },
+        "ENOSPC": {
+          "title": "Not enough disk space",
+          "reason": "The disk is full.",
+          "next": "Free space on the machine named here, then try again."
+        },
+        "EDQUOT": {
+          "title": "Disk quota exceeded",
+          "reason": "Your disk quota is used up.",
+          "next": "Free space or quota on the machine named here, then try again."
+        },
+        "CLI_UNRESPONSIVE": {
+          "title": "The engine won't start on {host}",
+          "reason": "The engine did not answer in time.",
+          "next": "Wait a minute and try again. If it keeps failing, run the command below on the remote machine to see whether it answers there. Other sessions on that machine are not touched."
+        },
+        "SERVER_NOT_RUNNABLE": {
+          "title": "Ask {host}'s administrator to let the engine run",
+          "reason": "Programs cannot be created or started in the app's folder in your home directory.",
+          "next": "Ask the administrator to allow programs to run from ~/.fluxgate/remote/. The app never uses sudo or changes permissions outside that folder."
+        },
+        "SETUP_DIR_NOEXEC": {
+          "title": "Ask {host}'s administrator to let the engine run",
+          "reason": "The app's folder ~/.fluxgate/remote/ is on a file system that does not allow running programs (noexec).",
+          "next": "Ask the administrator to allow programs to run from ~/.fluxgate/remote/. The app never uses sudo or changes permissions outside that folder."
+        },
+        "DOWNLOAD_BUSY": {
+          "title": "Try again in a few minutes",
+          "reason": "The download source or a proxy reported that it is busy.",
+          "next": "Wait a few minutes and try again. The app only uses the approved download sources. If this keeps coming back, ask the network administrator whether a proxy limits downloads."
+        },
+        "UNSUPPORTED_ARCH": {
+          "title": "{host}'s processor is not supported",
+          "reason": "The engine needs an x86_64 or arm64 processor.",
+          "next": "Use a machine with a supported processor."
+        },
+        "UNSUPPORTED_OS": {
+          "title": "{host}'s system is not supported here",
+          "reason": "This step supports Linux and macOS remote machines.",
+          "next": "Use a Linux or macOS machine for now."
+        },
+        "LIBC_UNSUPPORTED": {
+          "title": "{host}'s C library is too old",
+          "reason": "On Linux the engine needs glibc 2.17 or later, or musl. Run ldd --version there to check.",
+          "next": "Use a newer machine or ask the administrator."
+        },
+        "SHELL_BROKEN": {
+          "title": "{host}'s login shell does not run commands",
+          "reason": "The shell set for your account did not run the command the app sent (for example a no-login shell or a broken startup file).",
+          "next": "Make sure your account's shell is bash, zsh or sh and that a command over ssh works, as with the command below."
+        },
+        "ENGINE_CHECKSUM_MISMATCH": {
+          "title": "The engine download did not match",
+          "reason": "The file's SHA-256 differs from the pinned value, so it was deleted and never run.",
+          "next": "Try again. If it keeps failing, something between you and the download source changes the file."
+        },
+        "ENGINE_NOT_PINNED": {
+          "title": "No approved engine build for {host}",
+          "reason": "This app build has no pinned checksum for this machine's platform, so it refuses to install.",
+          "next": "Update the app, or contact support."
+        },
+        "ENGINE_DOWNLOAD_FAILED": {
+          "title": "Couldn't download the engine",
+          "reason": "Neither the remote machine nor this computer could reach an approved download source.",
+          "next": "Check the network and try again."
+        },
+        "CONNECT_TIMEOUT": {
+          "title": "Couldn't connect to {host} within {seconds} seconds",
+          "reason": "The connection, including any jump host or ProxyCommand, did not complete in time.",
+          "next": "Raise ConnectTimeout for this host in your SSH config (above any Host * entry), restart the app and try again."
+        },
+        "LOGIN_SILENT_TIMEOUT": {
+          "title": "{host} stopped answering during login",
+          "reason": "The remote machine sent nothing for 45 seconds, for example while waiting for an approval on your phone. This limit cannot be raised.",
+          "next": "Approve within 45 seconds, or use a login that needs no prompt."
+        },
+        "AUTH_FAILED": {
+          "title": "{host} refused the login",
+          "reason": "The server did not accept the key or password.",
+          "next": "Check the user, key and password, or test the login in a terminal with the command below."
+        },
+        "CONNECTION_REFUSED": {
+          "title": "{host} refused the connection",
+          "reason": "Nothing accepts SSH connections on that port.",
+          "next": "Check the host and port, then try again."
+        },
+        "HOST_UNRESOLVED": {
+          "title": "Couldn't find {host}",
+          "reason": "The host name could not be resolved.",
+          "next": "Check the SSH host value and your network."
+        },
+        "CONNECTION_CLOSED": {
+          "title": "{host} closed the connection",
+          "reason": "The remote side or something on the route closed the connection.",
+          "next": "Try again. With a container ProxyCommand, test the entry in a terminal first."
+        },
+        "PROXYJUMP_UNSUPPORTED": {
+          "title": "The built-in client cannot use ProxyJump",
+          "reason": "Your SSH config entry sets ProxyJump.",
+          "next": "Connect through the OpenSSH client to use ProxyJump."
+        },
+        "PROXYCOMMAND_NEEDS_SH": {
+          "title": "ProxyCommand needs an sh shell",
+          "reason": "The built-in client runs ProxyCommand with sh, and no sh is on your PATH.",
+          "next": "Connect through the OpenSSH client, or add sh to your PATH."
+        },
+        "PPK_KEY_UNSUPPORTED": {
+          "title": "PuTTY keys are not supported",
+          "reason": "OpenSSH does not read .ppk files.",
+          "next": "Convert the key to OpenSSH format with the command below and pick the converted file."
+        },
+        "BUILTIN_CLIENT_UNAVAILABLE": {
+          "title": "The built-in SSH client is not available",
+          "reason": "This build does not include the built-in client.",
+          "next": "Install Microsoft's OpenSSH client and restart the app."
+        },
+        "HOST_NOT_ALLOWED": {
+          "title": "{host} is not on your organization's list",
+          "reason": "Your organization restricts which SSH hosts and jump hosts you can connect to.",
+          "next": "Ask the administrator to allow the host name shown here."
+        },
+        "ASKPASS_UNAVAILABLE": {
+          "title": "Login questions cannot be shown",
+          "reason": "This computer has no safe program to pass SSH login questions to the app.",
+          "next": "Update the app, or open View details."
+        },
+        "PROMPT_CANCELLED": {
+          "title": "Login cancelled",
+          "reason": "The question from {host} was cancelled.",
+          "next": "Connect again when you are ready."
+        },
+        "CANCELLED": {
+          "title": "Connection cancelled",
+          "reason": "You cancelled the connection.",
+          "next": "Connect again when you are ready."
+        },
+        "SSH_FAILED": {
+          "title": "Couldn't connect to {host}",
+          "reason": "ssh stopped with an error.",
+          "next": "Check the remote machine requirements, or open View details."
+        }
+      },
+      "action": {
+        "review_key": "Review new key",
+        "retry": "Try again",
+        "retry_later": "Try again later",
+        "switch_openssh": "Use OpenSSH client",
+        "install_openssh": "How to install OpenSSH",
+        "copy_command": "Copy command",
+        "view_details": "View details",
+        "edit_connection": "Edit connection",
+        "cancel": "Cancel",
+        "free_local_space": "Free space on this computer",
+        "free_remote_space": "Free space on the remote machine",
+        "contact_admin": "Copy note for administrator",
+        "fix_known_hosts_setting": "How to fix the setting"
+      },
+      "command": {
+        "check_host_key": "Check the host key in a terminal",
+        "show_trusted_keys": "Show the keys ssh already trusts",
+        "show_trusted_keys_jump": "Show the jump host's key",
+        "remove_saved_key": "Remove the saved key (only after you checked the new one)",
+        "check_sftp": "Test SFTP with the same host and port",
+        "remote_check": "Run on the remote machine",
+        "remote_log": "List the app's remote logs",
+        "check_shell": "Test a command over ssh",
+        "check_login": "Test the login in a terminal",
+        "convert_ppk": "Convert the key with PuTTYgen",
+        "set_known_hosts": "Line for your SSH config",
+        "generic": "Command",
+        "copy": "Copy",
+        "copied": "Copied"
+      },
+      "side": {
+        "local": "On this computer",
+        "remote": "On the remote machine",
+        "network": "Between this computer and the remote machine"
+      },
+      "step": {
+        "resolving": "Read SSH configuration",
+        "connecting": "Log in and check the machine",
+        "sftp": "Check SFTP",
+        "preparing": "Prepare the engine",
+        "ready": "Ready"
+      },
+      "install": {
+        "check_existing": "Checking the installed engine",
+        "lock": "Waiting for another installation to finish",
+        "remote_download": "Downloading the engine on the remote machine ({attempt}/{max})",
+        "local_download": "Downloading the engine on this computer ({attempt}/{max})",
+        "upload": "Uploading the verified engine",
+        "verify_run": "Starting the engine once",
+        "done": "Engine ready"
+      },
+      "prepare": {
+        "title": "Preparing {host}",
+        "space_needed": "The first connection installs the engine in your home directory on the remote machine. Allow about {gb} GB of disk space there.",
+        "no_sudo": "Nothing is installed system-wide and sudo is never used.",
+        "forwarding_note": "The connection leaves agent, X11 and port forwarding off. Terminals and ! commands can start a separate ssh that follows your configuration, so this is not network isolation of the whole machine.",
+        "max_sessions_note": "This server allows one session per connection. The app logs in at least twice per connect, plus once per terminal tab and per session that runs ! commands. If every login asks for a one-time code, run commands in a terminal tab instead."
+      },
+      "notice": {
+        "forwarding_ignored": "Your SSH config turns on forwarding for this host; this connection leaves it off.",
+        "strict_checking_overridden": "Your SSH config relaxes host key checking; this connection still checks host keys.",
+        "password_not_saved": "The password was not saved.",
+        "max_sessions_logins": "This server allows one session per connection; each channel uses its own login.",
+        "proxy_command_unverified": "Your SSH config reaches this host through a ProxyCommand the app cannot check against your organization's host list."
+      },
+      "folder": {
+        "title": "Choose a folder on {host}",
+        "label": "Folder on the remote machine",
+        "placeholder": "~/project or /srv/app",
+        "trust": "I trust the files in this folder",
+        "trust_explain": "The engine reads and runs code from this folder on the remote machine.",
+        "create": "Create environment",
+        "missing": "This folder does not exist on the remote machine."
+      },
+      "details": {
+        "view": "View details",
+        "hide": "Hide details",
+        "technical": "Technical details"
+      }
+    }
+  }
+}

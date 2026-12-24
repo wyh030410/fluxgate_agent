@@ -1,0 +1,456 @@
+<script lang="ts">
+import { computed, onMounted, ref, unref, useId, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import { fn_planErrorAlreadyResolved } from "@/shared/lib/planErrors.js";
+
+function fn_ele(arg, arg2 = null) {
+  const map5 = new Map();
+  for (const item of arg) {
+    const value = item.scope === 'all_projects' || !item.projectId ? 'all' : `project:${item.projectId}`;
+    let value2 = map5.get(value);
+    if (!value2) {
+      value2 = {
+        key: value,
+        scope: value === 'all' ? 'all_projects' : 'project',
+        projectId: value === 'all' ? null : item.projectId,
+        title: value === 'all' ? null : item.projectTitle,
+        root: value === 'all' ? null : item.projectRoot,
+        current: value !== 'all' && item.projectId === arg2,
+        rules: []
+      };
+      map5.set(value, value2);
+    }
+    value2.rules.push(item);
+  }
+  const fn = arg3 => arg3.current ? 0 : arg3.scope === 'all_projects' ? 1 : 2;
+  return [...map5.values()].sort((value, value2) => fn(value) - fn(value2) || (value.title ?? '').localeCompare(value2.title ?? '') || value.key.localeCompare(value2.key));
+}
+function fn_tle(arg, arg2) {
+  const lowerCase = arg2.trim().toLowerCase();
+  return lowerCase ? arg.filter(item => [item.rule, item.toolName, item.projectTitle ?? '', item.projectRoot ?? ''].some(item2 => item2.toLowerCase().includes(lowerCase))) : [...arg];
+}
+function fn_planRulesScopeAll(arg, arg2, arg3) {
+  return arg.scope === 'all_projects' ? 'workbench.plan.rules.scopeAll' : arg3 && arg3 === arg2 ? 'workbench.plan.rules.scopeThisProject' : 'workbench.plan.rules.scopeProject';
+}
+function fn_Ly2(arg, arg2) {
+  return arg.filter(item => item.id !== arg2);
+}
+function fn_My(arg) {
+  const date = new Date(arg);
+  if (Number.isNaN(date.getTime())) return arg;
+  const fn = arg2 => String(arg2).padStart(2, '0');
+  return `${date.getFullYear()}-${fn(date.getMonth() + 1)}-${fn(date.getDate())} ${fn(date.getHours())}:${fn(date.getMinutes())}`;
+}
+function fn_planRulesRevokedRestart(arg) {
+  const sessionsNeedingRestart = arg?.sessionsNeedingRestart;
+  return (Array.isArray(sessionsNeedingRestart) ? sessionsNeedingRestart.length : 0) > 0 ? 'workbench.plan.rules.revokedRestart' : 'workbench.plan.rules.revoked';
+}
+</script>
+
+<script setup lang="ts">
+const props = defineProps({
+  load: {},
+  revoke: {},
+  revokeSite: {
+    type: [Function, null],
+    default: null
+  },
+  sitesGroupId: {},
+  projectId: {
+    default: null
+  },
+  onlyProject: {
+    type: Boolean,
+    default: false
+  },
+  initialRules: {
+    default: null
+  }
+});
+const emit = defineEmits(['site-count']);
+const sitesGroup = ref(null);
+function openSites() {
+  state6.value = '';
+  sitesGroup.value?.focus({
+    preventScroll: true
+  });
+  sitesGroup.value?.scrollIntoView({
+    block: 'nearest'
+  });
+}
+defineExpose({
+  openSites
+});
+const {
+  t
+} = useI18n();
+const ariaLabelledby = `wb-rules-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+const state4 = ref(props.initialRules ?? []);
+const state5 = ref(props.initialRules ? 'ready' : 'loading');
+const state6 = ref('');
+const id = ref(null);
+const state7 = ref(null);
+const state8 = ref(null);
+const state9 = ref([]);
+watch(() => state5.value === 'ready' ? state9.value.length : null, arg => emit('site-count', arg), {
+  immediate: true
+});
+const site = ref(null);
+const computedValue = computed(() => site.value ? t('workbench.plan.rules.siteRevoked', {
+  site: site.value
+}) : state8.value ? t(state8.value) : '');
+const computedValue2 = computed(() => {
+  const lowerCase = state6.value.trim().toLowerCase();
+  return lowerCase ? state9.value.filter(item => item.site.includes(lowerCase)) : state9.value;
+});
+const state10 = ref(null);
+const computedValue3 = computed(() => fn_ele(fn_tle(state4.value, state6.value), props.projectId));
+async function handleClick() {
+  state5.value = 'loading';
+  try {
+    const loadResult = await props.load(props.onlyProject ? props.projectId : null);
+    state4.value = Array.isArray(loadResult) ? loadResult : loadResult.rules;
+    state9.value = Array.isArray(loadResult) ? [] : loadResult.sites ?? [];
+    state5.value = 'ready';
+  } catch {
+    state5.value = 'error';
+  }
+}
+async function fn(value) {
+  state7.value = value;
+  state8.value = null;
+  site.value = null;
+  state10.value = null;
+  try {
+    const value2 = await props.revoke(value, props.projectId);
+    if (value2.ok) {
+      state4.value = fn_Ly2(state4.value, value);
+      state8.value = fn_planRulesRevokedRestart(value2.data);
+    } else {
+      if (value2.error?.hint === 'rule_not_found') {
+        state4.value = fn_Ly2(state4.value, value);
+        state8.value = 'workbench.plan.rules.revoked';
+      } else {
+        state10.value = fn_planErrorAlreadyResolved(value2.error?.code);
+      }
+    }
+  } catch {
+    state10.value = fn_planErrorAlreadyResolved(null);
+  } finally {
+    state7.value = null;
+    id.value = null;
+  }
+}
+async function fn2(value) {
+  if (props.revokeSite) {
+    state7.value = `site:${value}`;
+    state8.value = null;
+    site.value = null;
+    state10.value = null;
+    try {
+      const value2 = await props.revokeSite(value);
+      if (value2.ok || value2.error?.hint === 'site_not_found') {
+        state9.value = state9.value.filter(item => item.site !== value);
+        site.value = value;
+      } else {
+        state10.value = fn_planErrorAlreadyResolved(value2.error?.code);
+      }
+    } catch {
+      state10.value = fn_planErrorAlreadyResolved(null);
+    } finally {
+      state7.value = null;
+      id.value = null;
+    }
+  }
+}
+onMounted(() => {
+  if (!props.initialRules) {
+    handleClick();
+  }
+});
+watch(() => [props.projectId, props.onlyProject], () => {
+  handleClick();
+});
+</script>
+
+<template>
+  <section class="wb-rules" :aria-labelledby="ariaLabelledby">
+    <header class="wb-rules__head">
+      <h3 :id="ariaLabelledby" class="wb-rules__title">{{ t('workbench.plan.rules.title') }}</h3>
+      <input
+        v-if="state4.length > 0 || state9.length > 0"
+        v-model="state6"
+        class="wb-rules__search"
+        type="search"
+        :placeholder="t('workbench.plan.rules.search')"
+        :aria-label="t('workbench.plan.rules.search')"
+        @keydown.esc="state6 = ''"
+      >
+    </header>
+    <p class="wb-rules__intro">{{ t('workbench.plan.rules.intro') }}</p>
+    <div v-if="state5 === 'loading'" class="wb-rules__skeleton" aria-hidden="true">
+      <span v-for="item in 3" :key="item" class="wb-rules__bar" />
+    </div>
+    <div v-else-if="state5 === 'error'" class="wb-rules__error" role="alert">
+      <span>{{ t('workbench.plan.rules.loadFailed') }}</span>
+      <button type="button" class="btn btn-sm" data-action="retry" @click="handleClick">{{ t('workbench.plan.rules.retry') }}</button>
+    </div>
+    <p v-else-if="state4.length === 0 &amp;&amp; state9.length === 0" class="wb-rules__empty">{{ t('workbench.plan.rules.empty') }}</p>
+    <template v-else>
+      <div v-for="item in computedValue3" :key="item.key" class="wb-rules__group" :data-group="item.key">
+        <h4 class="wb-rules__group-title" :title="item.root ?? ''">{{ item.scope === 'all_projects' ? t('workbench.plan.rules.scopeAll') : item.title ?? t('workbench.plan.rules.unknownProject') }} <span v-if="item.current" class="wb-rules__chip">{{ t('workbench.plan.rules.scopeThisProject') }}</span></h4>
+        <ul class="wb-rules__list">
+          <li v-for="rule in item.rules" :key="rule.id" class="wb-rules__row" :data-rule-id="rule.id">
+            <code class="wb-rules__rule" :title="rule.rule">{{ rule.rule }}</code>
+            <span class="wb-rules__scope">{{ t(fn_planRulesScopeAll(rule, projectId, rule.projectId)) }}</span>
+            <span class="wb-rules__time">{{ t('workbench.plan.rules.createdAt', { time: fn_My(rule.createdAt) }) }}</span>
+            <span class="wb-rules__actions">
+              <template v-if="id === rule.id">
+                <button
+                  type="button"
+                  class="btn btn-danger btn-sm"
+                  data-action="confirm-revoke"
+                  :disabled="state7 === rule.id"
+                  @click="fn(rule.id)"
+                >{{ t('workbench.plan.rules.confirmRevoke') }}</button>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm"
+                  data-action="cancel"
+                  :disabled="state7 === rule.id"
+                  @click="id = null"
+                >{{ t('workbench.plan.rules.cancel') }}</button>
+              </template>
+              <button
+                v-else
+                type="button"
+                class="btn btn-ghost btn-sm"
+                data-action="revoke"
+                @click="id = rule.id"
+              >{{ t('workbench.plan.rules.revoke') }}</button>
+            </span>
+          </li>
+        </ul>
+      </div>
+    </template>
+    <div
+      v-if="state5 === 'ready' &amp;&amp; (sitesGroupId || state9.length)"
+      :id="sitesGroupId"
+      ref_key="sitesGroup"
+      ref="sitesGroup"
+      tabindex="-1"
+      class="wb-rules__group"
+      data-group="sites"
+    >
+      <h4 class="wb-rules__group-title">{{ t('workbench.plan.rules.sites') }}</h4>
+      <p v-if="!state9.length" class="wb-rules__empty">{{ t('workbench.plan.rules.sitesEmpty') }}</p>
+      <ul v-else class="wb-rules__list">
+        <li v-for="item in computedValue2" :key="item.site" class="wb-rules__row" :data-site="item.site">
+          <code class="wb-rules__rule" :title="item.site">{{ item.site }}</code>
+          <span class="wb-rules__scope" />
+          <span class="wb-rules__time">{{ t('workbench.plan.rules.createdAt', { time: fn_My(item.createdAt) }) }}</span>
+          <span class="wb-rules__actions">
+            <template v-if="id === `site:${item.site}`">
+              <button
+                type="button"
+                class="btn btn-danger btn-sm"
+                data-action="confirm-revoke-site"
+                :disabled="state7 === `site:${item.site}`"
+                @click="fn2(item.site)"
+              >{{ t('workbench.plan.rules.confirmRevoke') }}</button>
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm"
+                data-action="cancel"
+                :disabled="state7 === `site:${item.site}`"
+                @click="id = null"
+              >{{ t('workbench.plan.rules.cancel') }}</button>
+            </template>
+            <button
+              v-else
+              type="button"
+              class="btn btn-ghost btn-sm"
+              data-action="revoke-site"
+              :disabled="!revokeSite"
+              @click="id = `site:${item.site}`"
+            >{{ t('workbench.plan.rules.revoke') }}</button>
+          </span>
+        </li>
+      </ul>
+    </div>
+    <p v-if="computedValue" class="wb-rules__notice" role="status" data-testid="workbench-rules-notice">{{ computedValue }}</p>
+    <p v-if="state10" class="wb-rules__fail" role="alert">{{ t(state10) }}</p>
+  </section>
+</template>
+
+<style scoped>
+.wb-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.wb-rules__head {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+}
+
+.wb-rules__title {
+  color: var(--wb-fg-0);
+  font-size: var(--wb-text-base,14px);
+  font-weight: 600;
+  margin: 0;
+}
+
+.wb-rules__search {
+  background: var(--wb-bg-surface);
+  border: 1px solid var(--wb-border-control);
+  border-radius: var(--wb-radius-md,8px);
+  color: var(--wb-fg-0);
+  font: inherit;
+  font-size: var(--wb-text-xs,12px);
+  margin-left: auto;
+  padding: 4px 10px;
+  width: min(240px,50%);
+}
+
+.wb-rules__search:focus-visible {
+  border-color: var(--wb-ring-border);
+  box-shadow: var(--wb-ring-soft);
+  outline: none;
+}
+
+.wb-rules__intro {
+  color: var(--wb-fg-3);
+  font-size: var(--wb-text-xs,12px);
+  margin: 0;
+}
+
+.wb-rules__skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wb-rules__bar {
+  background: var(--wb-bg-subtle);
+  border-radius: var(--wb-radius-md,8px);
+  display: block;
+  height: 28px;
+}
+
+.wb-rules__error {
+  align-items: center;
+  color: var(--wb-danger-fg);
+  display: flex;
+  font-size: var(--wb-text-sm,13px);
+  gap: 12px;
+}
+
+.wb-rules__empty {
+  color: var(--wb-fg-3);
+  font-size: var(--wb-text-sm,13px);
+  margin: 0;
+}
+
+.wb-rules__group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wb-rules__group-title {
+  align-items: center;
+  color: var(--wb-fg-2);
+  display: flex;
+  font-size: var(--wb-text-xs,12px);
+  font-weight: 500;
+  gap: 8px;
+  margin: 0;
+}
+
+.wb-rules__chip {
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius-pill,9999px);
+  color: var(--wb-fg-3);
+  font-size: var(--wb-text-xs,12px);
+  font-weight: 400;
+  padding: 0 6px;
+}
+
+.wb-rules__list {
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius-md,8px);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.wb-rules__row {
+  align-items: center;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0,1fr) auto auto auto;
+  min-height: 36px;
+  padding: 6px 10px;
+  transition: background-color var(--wb-dur-fast,.15s) var(--wb-ease-out);
+}
+
+.wb-rules__row+.wb-rules__row {
+  border-top: 1px solid var(--wb-border);
+}
+
+.wb-rules__row:hover {
+  background: var(--wb-bg-hover);
+}
+
+.wb-rules__rule {
+  color: var(--wb-fg-0);
+  font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wb-rules__rule,
+.wb-rules__scope,
+.wb-rules__time {
+  font-size: var(--wb-text-xs,12px);
+  white-space: nowrap;
+}
+
+.wb-rules__scope,
+.wb-rules__time {
+  color: var(--wb-fg-3);
+}
+
+.wb-rules__actions {
+  display: flex;
+  gap: 4px;
+}
+
+.wb-rules__notice {
+  color: var(--wb-fg-2);
+}
+
+.wb-rules__fail,
+.wb-rules__notice {
+  font-size: var(--wb-text-xs,12px);
+  margin: 0;
+}
+
+.wb-rules__fail {
+  color: var(--wb-danger-fg);
+}
+
+@media (max-width:640px) {
+  .wb-rules__row {
+    grid-template-columns: minmax(0,1fr) auto;
+  }
+  .wb-rules__scope,
+  .wb-rules__time {
+    display: none;
+  }
+}
+</style>

@@ -1,0 +1,140 @@
+{
+  "shell": {
+    "sidebar": {
+      "brand": "Fluxgate",
+      "openWebsite": "Open website",
+      "resizeHandle": "Resize sidebar",
+      "collapse": "Collapse sidebar",
+      "expand": "Expand sidebar",
+      "new": "New",
+      "search": "Search",
+      "searchPlaceholder": "Search titles…",
+      "clearSearch": "Clear search",
+      "untitled": "Untitled",
+      "group": {
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "week": "Previous 7 days",
+        "older": "Older"
+      },
+      "empty": "No projects yet",
+      "noMatch": "No matching projects",
+      "showMore": "Show more",
+      "more": "More actions",
+      "rename": "Rename",
+      "status": "Status",
+      "delete": "Delete",
+      "login": "Sign in",
+      "payAsYouGo": "Pay-as-you-go",
+      "accountMenu": "Account & settings",
+      "filter": {
+        "chat": "Chats",
+        "media": "Image/Video",
+        "project": "Director/Drama"
+      },
+      "quickCreate": {
+        "chat": "New chat",
+        "image": "New image",
+        "project": "New project"
+      }
+    },
+    "newMenu": {
+      "chat": "Chat",
+      "image": "Image",
+      "video": "Video",
+      "director": "Director",
+      "drama": "Drama"
+    },
+    "accountMenu": {
+      "accountAndUsage": "Account & Usage",
+      "usage": "Usage",
+      "settings": "Settings",
+      "language": "Language",
+      "langSimpZh": "简体中文",
+      "langEnglish": "English",
+      "learnMore": "Learn more",
+      "getHelp": "Get help",
+      "viewPlans": "View all plans",
+      "balanceLine": "Balance {v}",
+      "uiLang": "UI Language",
+      "uiLangZh": "中文",
+      "uiLangEn": "EN",
+      "theme": "Theme",
+      "themeSystem": "Auto",
+      "themeLight": "Light",
+      "themeDark": "Dark",
+      "liteToggleOn": "On",
+      "liteToggleOff": "Off",
+      "versionShort": "v{v}"
+    },
+    "moreMenu": {
+      "advancedSettings": "Advanced Settings",
+      "storage": "Storage Location",
+      "checkUpdate": "Check for Updates",
+      "liteMode": "Lite Mode",
+      "liteModeOn": "Lite Mode: On",
+      "liteModeOff": "Lite Mode: Off",
+      "langZh": "中文",
+      "langEn": "English",
+      "contentLang": "AI Content Language",
+      "contentLangZh": "Chinese",
+      "contentLangEn": "English",
+      "textConcurrency": "Text Concurrency",
+      "imageConcurrency": "Image Concurrency",
+      "about": "About",
+      "version": "Version {v}",
+      "upToDate": "Up to date",
+      "updateAvailable": "Update to {v}"
+    },
+    "goHome": "Back to Home",
+    "settingsDialog": {
+      "title": "Settings",
+      "close": "Close settings",
+      "searchPlaceholder": "Search settings…",
+      "searchNoMatch": "No matching settings found",
+      "groupPreferences": "Preferences",
+      "groupAccount": "Account",
+      "groupAbout": "About",
+      "tabUsage": "Usage",
+      "tabAccount": "Account",
+      "licensesTitle": "Open Source & Font Licenses",
+      "licensesSub": "Copyright and license notices for bundled assets",
+      "fontLicenseName": "Noto Serif SC",
+      "fontLicenseDesc": "SIL Open Font License 1.1 · Copyright 2014–2021 Adobe, Google",
+      "stage3dLicenseName": "3D staging (dsh-imagegen-video)",
+      "stage3dLicenseDesc": "Apache License 2.0 · Copyright 2026 q253595422 · includes code from dsh-imagegen by dickpy · modified by Fluxgate",
+      "threeLicenseName": "three.js",
+      "threeLicenseDesc": "MIT License · Copyright 2010–2026 three.js authors",
+      "appLicenseName": "Fluxgate Agent",
+      "appLicenseDesc": "Third-party notices and licenses are listed in NOTICE.md"
+    },
+    "splash": {
+      "signUp": "Sign up",
+      "logIn": "Log in",
+      "openWebsite": "Open website",
+      "pendingHint": "Complete sign-in in the sign-in window",
+      "copyLoginLink": "Copy login link",
+      "loginLinkCopied": "Copied — paste it into your browser",
+      "copyFailedHint": "Copy unavailable — select and copy the link below:",
+      "cancelLogin": "Cancel",
+      "cancelLoginHint": "Signing in — click to cancel",
+      "offlineEnter": "Continue offline"
+    },
+    "newSession": {
+      "chat": "New chat",
+      "image": "New image",
+      "video": "New video"
+    },
+    "projectDialog": {
+      "type": "Project type"
+    },
+    "updateCard": {
+      "label": "Software update",
+      "title": "Version {v} is available",
+      "notes": "What is new in this update",
+      "install": "Download and install",
+      "later": "Later",
+      "installing": "Preparing to install…"
+    }
+  }
+}

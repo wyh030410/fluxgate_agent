@@ -1,0 +1,28 @@
+{
+  "productionStage": {
+    "done": "final",
+    "next": "Next",
+    "hint": "Click an episode to open its workbench",
+    "add": "Add",
+    "addTip": "Add an episode by hand (usually planned in Script & Planning)",
+    "addTitle": "Add an episode",
+    "addMsg": "Episode {n} will be added with the current image and video settings.",
+    "addPlaceholder": "Title (optional), e.g. Episode {n}",
+    "addConfirm": "Add",
+    "emptyTitle": "No episodes yet",
+    "emptyDesc": "Import the source text and plan episodes in Script & Planning first.",
+    "gotoPlan": "Plan",
+    "status": {
+      "not_started": "Not started",
+      "in_progress": "In progress",
+      "completed": "Final"
+    },
+    "more": "More actions",
+    "delete": "Delete",
+    "deleteTitle": "Delete episode {n}?",
+    "deleteMsg": "The script, storyboards and generations of \"{title}\" will no longer be shown. Locked episodes can't be deleted.",
+    "deleted": "Deleted",
+    "directorBtn": "Director",
+    "directorTip": "Create a director-canvas project to produce videos shot by shot"
+  }
+}

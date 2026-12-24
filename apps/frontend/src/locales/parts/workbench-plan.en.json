@@ -1,0 +1,94 @@
+{
+  "workbench": {
+    "plan": {
+      "card": {
+        "title": "Plan ready for review",
+        "approvedTitle": "Plan approved",
+        "keptTitle": "Keep planning",
+        "cancelledTitle": "Plan review ended",
+        "noText": "The engine sent no plan text.",
+        "file": "Plan file",
+        "lines": "{n} lines",
+        "modeLabel": "After approval",
+        "approve": "Approve",
+        "keepPlanning": "Keep planning",
+        "confirmBypass": "I understand the risk of bypassing permissions",
+        "bypassWarning": "With permissions bypassed, file edits and commands run without asking. Use it only in an isolated environment.",
+        "approved": "Approved.",
+        "approvedAs": "Approved, running in {mode}.",
+        "kept": "Sent back to planning. Write your feedback in the prompt box and send it.",
+        "cancelled": "This plan request is no longer active.",
+        "submitting": "Submitting",
+        "copy": "Copy",
+        "copied": "Copied",
+        "wrapCode": "Wrap lines",
+        "foldCode": "Collapse code",
+        "unfoldCode": "Expand code"
+      },
+      "mode": {
+        "acceptEdits": "Accept edits",
+        "default": "Manual",
+        "auto": "Auto",
+        "bypassPermissions": "Bypass permissions"
+      },
+      "modeHint": {
+        "acceptEdits": "File edits are accepted, commands still ask",
+        "default": "Asks before every edit and command",
+        "auto": "Routine actions run, a background check guards them",
+        "bypassPermissions": "Never asks; needs one more confirmation"
+      },
+      "pane": {
+        "title": "Plan",
+        "empty": "No plan yet",
+        "history": "Earlier plans",
+        "statusPending": "Waiting for approval",
+        "statusApproved": "Approved",
+        "statusKept": "Keep planning",
+        "statusCancelled": "No longer active"
+      },
+      "question": {
+        "title": "Your answer is needed",
+        "multiHint": "Choose any",
+        "other": "Other",
+        "otherPlaceholder": "Type your answer",
+        "submit": "Submit",
+        "skip": "Skip",
+        "answered": "Answered",
+        "skipped": "Skipped. You can reply in the chat.",
+        "cancelled": "This question is no longer active.",
+        "step": "Question {current} of {total}",
+        "previous": "Previous",
+        "next": "Next",
+        "progress": "{done} / {total} answered"
+      },
+      "rules": {
+        "title": "Always-allow rules",
+        "intro": "Rules saved with \"Always allow\". After you revoke one, the same action asks again.",
+        "empty": "No saved rules yet",
+        "search": "Search rules",
+        "scopeAll": "All projects",
+        "scopeThisProject": "This project",
+        "scopeProject": "Project",
+        "unknownProject": "Deleted project",
+        "revoke": "Revoke",
+        "confirmRevoke": "Confirm revoke",
+        "cancel": "Cancel",
+        "revoked": "Revoked. The same action will ask again.",
+        "revokedRestart": "Revoked. Running sessions pick it up when their engine restarts.",
+        "loadFailed": "Failed to load rules",
+        "retry": "Retry",
+        "createdAt": "Added {time}",
+        "sitesEmpty": "No sites are always allowed yet",
+        "sites": "Always-allowed sites",
+        "siteRevoked": "Revoked {site}. The next visit asks again."
+      },
+      "error": {
+        "alreadyResolved": "Already handled in another window.",
+        "notFound": "This request no longer exists.",
+        "modeUnavailable": "This mode is not available right now.",
+        "invalid": "Something is missing in the answer.",
+        "generic": "Could not submit. Try again."
+      }
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "workbench": {
+    "desktop": {
+      "chooseFolder": "Choose project folder",
+      "chooseFolderAgain": "Choose the project folder again to renew its authorization.",
+      "folderUnavailable": "The selected folder is unavailable. Check that it still exists and is accessible.",
+      "diagnostics": "Local tool diagnostics",
+      "diagnosticsUnavailable": "Local diagnostics are unavailable. Retry after the backend is ready.",
+      "toolAvailable": "Available",
+      "toolNotFound": "Not found in the host's startup PATH or configured bundled tools.",
+      "toolNotExecutable": "Found a candidate, but the host cannot execute or access it.",
+      "pathSource": "Tool lookup uses the backend process PATH captured at startup. The full PATH and environment values are hidden.",
+      "restartHost": "After changing system PATH or installing a tool, fully quit and restart Fluxgate, then start a new session. Changing system PATH does not update an already running host.",
+      "noProfile": "On Windows, the workbench does not load PowerShell profiles. Tools available only through a profile may not be found.",
+      "managedEngine": "The bundled Claude Code engine does not require system Node.js or npm. Project commands may still require local tools. Bundled Git is preferred when configured.",
+      "privateEnvironment": "Diagnostics do not expand environment variables or display keys, tokens, proxy credentials, or file contents.",
+      "pathChanged": "The process PATH changed after startup. Restart Fluxgate to refresh the host environment.",
+      "pathUnchanged": "Only changes inside this process can be detected. Restart after external PATH changes even if no change is shown.",
+      "actualPath": "Resolved tool path",
+      "source": "Path source",
+      "bundled": "Bundled tool",
+      "processPath": "Host startup PATH"
+    }
+  }
+}

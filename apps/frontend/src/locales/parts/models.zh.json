@@ -1,0 +1,49 @@
+{
+  "models": {
+    "type": {
+      "text": "文本",
+      "image": "图像",
+      "video": "视频"
+    },
+    "label": {
+      "text": "文本",
+      "image": "图片",
+      "video": "视频"
+    },
+    "default": "全局默认",
+    "defaultModels": "默认模型",
+    "notSet": "未设置",
+    "saved": "{type}默认模型已设为 {model}",
+    "cleared": "{type}默认模型已清除，恢复自动选择",
+    "notConfigured": "未配置",
+    "selectModel": "选择模型",
+    "platform": "平台",
+    "clearDefault": "清除默认",
+    "openModelSettings": "模型设置…",
+    "switcherTitle": "切换默认模型",
+    "groupLabel": "{name}",
+    "reasoning": {
+      "sectionTitle": "推理强度",
+      "sectionSub": "按任务类型分别调节当前文本模型的思考深度",
+      "chatLabel": "对话推理强度",
+      "chatNote": "作用于首页与会话页快速对话，默认「中」",
+      "textLabel": "文本处理推理强度",
+      "textNote": "作用于规划、改写、提取、分镜、提示词与润色，默认「关闭」。多集并发改写等批量任务在高强度下会明显变慢、消耗变多。",
+      "footerHint": "强度越高，回答越慢、消耗越多",
+      "unsupportedModel": "该模型不支持",
+      "unsupportedTasksPrefix": "此类任务暂不支持推理：",
+      "savedToast": "{target}已设为「{level}」",
+      "level": {
+        "off": "关闭",
+        "low": "低",
+        "medium": "中",
+        "high": "高"
+      }
+    },
+    "priceUnit": {
+      "image": "张",
+      "request": "次",
+      "second": "秒"
+    }
+  }
+}

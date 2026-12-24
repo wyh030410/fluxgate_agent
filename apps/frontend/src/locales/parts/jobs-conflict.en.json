@@ -1,0 +1,11 @@
+{
+  "jobConflict": {
+    "running": "A batch job is running. Wait for it or cancel it first",
+    "interrupted": "An interrupted batch job is pending. Resume or cancel it first",
+    "view": "View",
+    "resume": "Resume",
+    "cancel": "Cancel",
+    "resumed": "Job resumed",
+    "cancelled": "Job cancelled"
+  }
+}

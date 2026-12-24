@@ -1,0 +1,31 @@
+{
+  "mediaTimeline": {
+    "bucket": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "week": "Last 7 days",
+      "earlier": "Earlier"
+    },
+    "group": {
+      "outfit": "Try-on",
+      "ecom": "Product set"
+    },
+    "select": "Select",
+    "selectGroup": "Select all",
+    "deselectGroup": "Deselect",
+    "selectedCount": "{n} selected",
+    "menu": "Image and video actions",
+    "action": {
+      "open": "View full size",
+      "export": "Export",
+      "redo": "Redo",
+      "toVideo": "Make a video from this image",
+      "toVideoMany": "Make a video",
+      "toDirector": "Add to Director",
+      "saveAsset": "Save to my assets"
+    },
+    "promptCopied": "Prompt copied",
+    "refsTruncated": "The selected video model takes up to {n} reference images; the first {n} were added",
+    "zoomLevel": "{n}%"
+  }
+}

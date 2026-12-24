@@ -1,0 +1,133 @@
+{
+  "workbench": {
+    "browser": {
+      "title": "Browser",
+      "tabs": "Tabs",
+      "newTab": "New tab",
+      "closeTab": "Close tab",
+      "closePane": "Close browser",
+      "back": "Back",
+      "forward": "Forward",
+      "reload": "Reload",
+      "stop": "Stop loading",
+      "address": "Address",
+      "addressPlaceholder": "Enter an address, e.g. localhost:5173",
+      "loading": "Loading",
+      "cleanProfile": "Clean profile",
+      "cleanProfileHint": "Separate browsing data. Your personal browser is never read, and the data is cleared when the app quits. Pages cannot reach local files, Fluxgate's local service or sign-in credentials.",
+      "empty": "Enter an address to open a page",
+      "servers": "Dev servers in this session",
+      "unavailable": "The browser pane is only available in the desktop app",
+      "retry": "Retry",
+      "dismiss": "Dismiss",
+      "pageError": "This page could not be opened: {reason}. Check the address or the server and retry.",
+      "pageCrashed": "The page crashed. Retry to load it again.",
+      "blocked": "Blocked: {reason}",
+      "errors": {
+        "invalid": "Not a valid address",
+        "too_long": "The address is too long",
+        "scheme": "Only http and https addresses can be opened",
+        "credentials": "Addresses with a user name or password are not allowed",
+        "host_owned": "For security, Fluxgate's own local service cannot be opened in the browser pane",
+        "limit": "Tab limit reached",
+        "notFound": "The tab is closed",
+        "forbidden": "Not allowed",
+        "invalidRequest": "Invalid request",
+        "unavailable": "The browser is unavailable",
+        "disabled": "The browser is turned off in Settings"
+      },
+      "notice": {
+        "download": "download",
+        "popup_limit": "too many pop-ups",
+        "tab_limit": "tab limit reached, the pop-up was not opened"
+      },
+      "server": {
+        "title": "Dev server",
+        "open": "Open",
+        "openHint": "Open in this session's browser pane",
+        "starting": "Starting",
+        "running": "Running",
+        "stopped": "Stopped",
+        "failed": "Failed to start",
+        "detected": "Detected"
+      },
+      "cleanProfileKeptHint": "Separate browsing data; your personal browser is never read. Keep cookies is on: site sign-ins stay after the app quits. Pages cannot reach local files, Fluxgate's local service or sign-in credentials.",
+      "disabled": {
+        "title": "The browser is off",
+        "body": "Turn on Browser tools in Settings to use the built-in browser and the AI's browser tools.",
+        "openSettings": "Open settings"
+      },
+      "menu": {
+        "label": "More",
+        "keepCookies": "Keep cookies",
+        "keepCookiesHint": "Keep site sign-ins after the app quits",
+        "keepCookiesRemote": "SSH sessions always clear cookies when the app quits",
+        "keepCookiesOn": "Keep cookies is on: site sign-ins stay after the app quits",
+        "keepCookiesOff": "Keep cookies is off: cookies are cleared when the app quits",
+        "builtinLinks": "Open links in built-in browser",
+        "openExternal": "Open in system browser",
+        "openedExternal": "Opened in the system browser",
+        "clearData": "Clear browsing data"
+      },
+      "clear": {
+        "confirm": "Clear cookies, site data and cache? Sites will ask you to sign in again; session history is not affected.",
+        "action": "Clear",
+        "cancel": "Cancel",
+        "done": "Browsing data cleared. Sites ask you to sign in again after a reload."
+      },
+      "popup": {
+        "open": "Sign-in window: {host}",
+        "failed": "Sign-in window could not load ({host}): {reason}",
+        "retry": "Retry",
+        "show": "Show window",
+        "cancel": "Cancel",
+        "blank": "blank page"
+      },
+      "takeover": {
+        "title": "This step needs you.",
+        "purchase": "It is a purchase or payment ({site}). Do it yourself in the page, then tell the AI to continue.",
+        "payment_details": "It asks for payment details ({site}). Do it yourself in the page, then tell the AI to continue.",
+        "account_creation": "It creates an account ({site}). Do it yourself in the page, then tell the AI to continue.",
+        "captcha": "It is a CAPTCHA ({site}). Do it yourself in the page, then tell the AI to continue."
+      },
+      "links": {
+        "title": "Where should links open?",
+        "builtin": "Built-in browser",
+        "system": "Default browser",
+        "note": "You can change this later in the Browser pane's More menu (top right). Ctrl-click a link to always use the default browser.",
+        "cancel": "Cancel"
+      },
+      "approval": {
+        "title": "Allow the AI to use {site}?",
+        "fallbackTitle": "The safety check blocked several actions on {site}; you decide this one",
+        "once": "Allow once",
+        "always": "Always allow",
+        "deny": "Deny",
+        "note": "Local dev servers and project files never need approval.",
+        "resolved": {
+          "once": "Allowed once",
+          "always": "Always allowed {site}; you can revoke it in Settings",
+          "deny": "Denied; nothing was opened"
+        }
+      },
+      "settings": {
+        "title": "Browser",
+        "enabled": "Browser tools",
+        "enabledHint": "When off, the built-in browser is unavailable and the AI gets no browser tools. Only this switch turns it back on.",
+        "keepCookiesHint": "Keep site sign-ins after the app quits. SSH sessions always clear them.",
+        "links": "Links in the chat",
+        "linksOption": {
+          "ask": "Ask each time",
+          "builtin": "Built-in browser",
+          "system": "Default browser"
+        },
+        "siteCount": "Allowed sites: {count}",
+        "manageSites": "Manage sites",
+        "limits": "What the AI can do on web pages",
+        "limitLocal": "Local dev servers and project files never need approval.",
+        "limitWrites": "Typing, clicking and scripts on external sites are turned off: this app cannot reach the engine's safety check for external pages, so these actions are not allowed. The AI can still read pages.",
+        "limitSensitive": "Purchases, payment details, creating accounts and CAPTCHAs are always left to you, in every permission mode."
+      }
+    }
+  }
+}

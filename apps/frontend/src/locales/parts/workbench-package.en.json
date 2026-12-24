@@ -1,0 +1,31 @@
+{
+  "workbench": {
+    "package": {
+      "integrity": {
+        "manifest": "The bundled runtime's check list is missing or does not match this version.",
+        "engine": "The bundled Claude Code failed its file check (a file is missing or was changed).",
+        "git": "The bundled Git failed its file check (a file is missing or was changed).",
+        "repair": "The AI engine was not started, to be safe. Creative features still work. Run the installer again to repair."
+      },
+      "shell": {
+        "powershellFallback": "Git was not found, so commands run in PowerShell. Install Git for Windows and restart Fluxgate to use Bash.",
+        "systemGit": "Commands run with the Git installed on this computer.",
+        "bundledGitUnusable": "The bundled Git is unusable, so the Git on this computer or PowerShell is used. Run the installer again to repair."
+      },
+      "path": {
+        "restart": "The system PATH changed after Fluxgate started (for example, Git or Node was just installed). Restart Fluxgate so the AI engine and new terminals can use it. No node processes need to be ended."
+      },
+      "installer": {
+        "concurrent": "Another Fluxgate installer is already running. Let it finish or close it, then run this installer again."
+      },
+      "update": {
+        "delta": "The incremental update was downloaded and verified.",
+        "fullFallback": "The incremental update could not be used, so the full installer was downloaded (also checked with SHA-256).",
+        "unsignedBeta": "This is an unsigned beta. If Windows says it protected your PC, check the SHA-256, then choose More info, then Run anyway."
+      },
+      "offline": {
+        "externalAssets": "This page needs online resources (fonts, styles or scripts) and may look incomplete offline: {count} item(s)."
+      }
+    }
+  }
+}

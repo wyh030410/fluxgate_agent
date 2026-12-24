@@ -1,0 +1,42 @@
+{
+  "workbenchSplit": {
+    "session": "Session",
+    "openIn": "Open {title} in…",
+    "split": "Split view",
+    "unsplit": "Close split view",
+    "resize": "Resize split view",
+    "window": "New window",
+    "windowFailed": "Couldn't open a new window.",
+    "plan": "Plan",
+    "tasks": "Tasks",
+    "unread": "Unread",
+    "notifications": "Project notifications",
+    "delivery": {
+      "off": "Off",
+      "session": "Per session",
+      "project": "Group by project"
+    },
+    "osDenied": "System settings restrict desktop notifications. Unread notifications are available here.",
+    "osSettings": "System notification settings",
+    "pending": "Unread completions: {count}",
+    "openSession": "Open session",
+    "status": {
+      "pending": "Pending",
+      "in_progress": "In progress",
+      "completed": "Completed",
+      "running": "Running",
+      "failed": "Failed",
+      "stopped": "Stopped",
+      "unknown": "Unknown status"
+    },
+    "retry": "Retry",
+    "dismiss": "Dismiss",
+    "opening": "Opening…",
+    "openFailed": "Couldn't open the session. The notification stays unread.",
+    "nativeFailed": "The system notification failed. Unread completions stay here.",
+    "markAllRead": "Mark all read",
+    "empty": "No unread notifications",
+    "copyDiagnostics": "Copy diagnostics",
+    "diagnosticsCopied": "Diagnostics copied"
+  }
+}
