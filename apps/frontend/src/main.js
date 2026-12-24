@@ -1,6 +1,7 @@
 import "@/styles/fonts.css";
 import "@/styles/global.css";
 import "@/styles/pixel-pet.css";
+import "@/styles/tokens.css";
 import "@/vendor/nuxt.js";
 import "@/vendor/reka-ui.js";
 import "@/shared/lib/theme.js";

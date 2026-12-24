@@ -1,0 +1,32 @@
+/* Colours of code (tok-…) outside of .wb-md (diffs, edit cards), and the classes that .wb-md does not know;
+   formulas; marks of the find bar. */
+:is(.wb-md, .wb-hl) :is(.tok-meta, .tok-heading) { color: #a16207; }
+:is(.wb-md, .wb-hl) .tok-heading { font-weight: 600; }
+:is(.wb-md, .wb-hl) :is(.tok-function, .tok-macroName) { color: #1d4ed8; }
+:is(.wb-md, .wb-hl) .tok-inserted { color: var(--wb-success-fg); }
+:is(.wb-md, .wb-hl) .tok-deleted { color: var(--wb-danger-fg); }
+.wb-hl .tok-keyword { color: #7c3aed; }
+.wb-hl :is(.tok-string, .tok-string2) { color: #15803d; }
+.wb-hl :is(.tok-atom, .tok-bool, .tok-number) { color: #b45309; }
+.wb-hl .tok-comment { color: var(--wb-fg-3); font-style: italic; }
+.wb-hl :is(.tok-attributeName, .tok-propertyName) { color: #0369a1; }
+.wb-hl :is(.tok-className, .tok-typeName) { color: #0f766e; }
+.wb-hl :is(.tok-operator, .tok-punctuation) { color: var(--wb-fg-2); }
+[data-theme=dark] :is(.wb-md, .wb-hl) :is(.tok-meta, .tok-heading) { color: #fdba74; }
+[data-theme=dark] :is(.wb-md, .wb-hl) :is(.tok-function, .tok-macroName) { color: #93c5fd; }
+[data-theme=dark] .wb-hl .tok-keyword { color: #c4b5fd; }
+[data-theme=dark] .wb-hl :is(.tok-string, .tok-string2) { color: #86efac; }
+[data-theme=dark] .wb-hl :is(.tok-atom, .tok-bool, .tok-number) { color: #fcd34d; }
+[data-theme=dark] .wb-hl :is(.tok-attributeName, .tok-propertyName) { color: #7dd3fc; }
+[data-theme=dark] .wb-hl :is(.tok-className, .tok-typeName) { color: #5eead4; }
+
+.wb-math math { font-family: "Cambria Math", "STIX Two Math", math; font-size: 1.08em; }
+.wb-math.is-block { display: block; overflow: auto hidden; padding: 4px 0; }
+.wb-math .is-aligned mtd { padding-inline: 0; text-align: right; }
+.wb-math .is-aligned mtd:nth-child(even) { text-align: left; }
+.wb-math .is-aligned mtd:nth-child(odd):not(:first-child) { padding-left: 2em; }
+.wb-math .is-cases mtd { text-align: left; }
+.wb-math .is-boxed { border: 1px solid currentcolor; padding: 3px 5px; }
+
+::highlight(wb-find) { background-color: rgb(251 191 36 / 34%); }
+::highlight(wb-find-active) { background-color: #f59e0b; color: #1c1917; }
