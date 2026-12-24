@@ -50,6 +50,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       "conversation.reset": { durable: !0, fromRunner: !1 },
       "engine.ready": { durable: !0, fromRunner: !0 },
       "engine.commands": { durable: !0, fromRunner: !0 },
+      "mcp.status": { durable: !1, fromRunner: !0 },
       "engine.retry": { durable: !1, fromRunner: !0 },
       "engine.exited": { durable: !0, fromRunner: !0 },
       "message.retracted": { durable: !0, fromRunner: !0 },
@@ -185,6 +186,14 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
           aliases: c3.array(c3.string({ max: 200 }), { max: 20 }),
           builtin: c3.boolean()
         }), { max: 500 })
+      }),
+      "mcp.status": c3.object({
+        servers: c3.array(c3.object({
+          name: str6,
+          status: str6,
+          error: nstr3,
+          tools: c3.array(c3.object({ name: str6, description: nstr3, readOnly: c3.optional(c3.boolean()), destructive: c3.optional(c3.boolean()) }), { max: 500 })
+        }), { max: 200 })
       }),
       "engine.retry": c3.object({
         attempt: c3.number({ int: !0, min: 0 }),

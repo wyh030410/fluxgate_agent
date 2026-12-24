@@ -33,6 +33,7 @@ let ObservedSession;
         this.hooks = hooks2;
         this.log = log2;
         this.kind = inner.kind, this.engineSessionId = inner.engineSessionId, this.events = this.pass(), inner.supportedModels && (this.supportedModels = () => inner.supportedModels()), inner.stopTask && (this.stopTask = (taskId) => inner.stopTask(taskId)), inner.readTaskOutput && (this.readTaskOutput = (taskId, maxBytes) => inner.readTaskOutput(taskId, maxBytes)), inner.addDirectories && (this.addDirectories = (directories) => inner.addDirectories(directories)), inner.rewindFiles && (this.rewindFiles = (messageId, opts) => inner.rewindFiles(messageId, opts)), inner.addApprovalRules && (this.addApprovalRules = (rules) => inner.addApprovalRules(rules)), inner.setOutputStyle && (this.setOutputStyle = (style) => inner.setOutputStyle(style)), inner.setRestrictiveRules && (this.setRestrictiveRules = (rules) => inner.setRestrictiveRules(rules));
+        for (let name40 of ["mcpStatus", "reconnectMcp", "toggleMcp", "syncMcpServers"]) inner[name40] && (this[name40] = (...args) => inner[name40](...args));
       }
       inner;
       hooks;
@@ -49,6 +50,10 @@ let ObservedSession;
       setOutputStyle;
       setRestrictiveRules;
       rewindFiles;
+      mcpStatus;
+      reconnectMcp;
+      toggleMcp;
+      syncMcpServers;
       safe(fn) {
         try {
           fn();

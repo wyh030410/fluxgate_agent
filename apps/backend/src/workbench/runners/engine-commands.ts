@@ -19,7 +19,8 @@ export function engineCommands(list: unknown): EngineCommand[] {
   if (!Array.isArray(list)) return [];
   const out = new Map<string, EngineCommand>();
   for (const item of list) {
-    const name = line(item?.name, NAME_MAX).replace(/^\//, "");
+    // A prompt of an MCP server is listed as "server:prompt (MCP)"; the name the engine takes everywhere has no space.
+    const name = line(item?.name, NAME_MAX).replace(/^\//, "").replace(/^([^\s:]+):(\S+) \(MCP\)$/, (_m, server, prompt) => `mcp__${server.replace(/[^A-Za-z0-9_-]/g, "_")}__${prompt}`);
     if (!name || /\s/.test(name) || out.has(name)) continue;
     out.set(name, {
       name,

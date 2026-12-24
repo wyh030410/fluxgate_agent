@@ -3,7 +3,7 @@
 import { endsWithQuestion } from "../contracts/behaviors";
 
 function statusForApproval(kind) {
-  return { status: "blocked", reason: kind === "question" ? "question" : kind === "plan" ? "plan_approval" : "waiting_approval", source: "rules", changedFiles: null };
+  return { status: "blocked", reason: kind === "question" || kind === "elicitation" ? "question" : kind === "plan" ? "plan_approval" : "waiting_approval", source: "rules", changedFiles: null };
 }
 function statusAtTurnEnd(input2) {
   let base7 = { source: "rules", changedFiles: input2.changedFiles };

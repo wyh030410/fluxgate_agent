@@ -9,7 +9,8 @@ import { CONFIG_FILE_MAX_BYTES, allowedExpansionEnv, entryToInput, expansionEnv,
 import { buildEngineEntry, effectiveCommand, resolvePairs, shortHash } from "./engine-config";
 import { DEFAULT_MCP_REGISTRY, InstallFailure, MCP_NPM_REGISTRIES, installNpmPackage } from "./installer";
 import { detectLauncher } from "./launcher";
-import { probeMcpServer } from "./probe";
+import { McpAuth } from "./auth";
+import { baseResult, probeMcpServer } from "./probe";
 import { planSpawn } from "./spawn-plan";
 import { normalizeServerInput } from "./validate";
 
@@ -47,6 +48,7 @@ let LOG_LINES, McpManager;
 
 
     LOG_LINES = 300;
+    const RESOURCE_TEXT_MAX = 1e5;
     McpManager = class {
       store;
       opts;
@@ -57,7 +59,17 @@ let LOG_LINES, McpManager;
       jobRuns = /* @__PURE__ */ new Map();
       applied = /* @__PURE__ */ new Map();
       constructor(opts) {
-        this.store = opts.store, this.opts = opts, this.registries = opts.registries ?? MCP_NPM_REGISTRIES;
+        this.store = opts.store, this.opts = opts, this.registries = opts.registries ?? MCP_NPM_REGISTRIES, this.auth = new McpAuth(opts.store, (accountId, reason) => this.changed(accountId, reason), (line) => this.log(line));
+      }
+      auth;
+      /** Running sessions take the new set (service.ts syncMcpServers); set by the runtime. */
+      onChange = null;
+      changed(accountId, reason = "config") {
+        try {
+          this.onChange?.(accountId, reason);
+        } catch (err) {
+          this.log(`running sessions not told about an MCP change: ${String(err?.message ?? err).slice(0, 200)}`);
+        }
       }
       log(message) {
         try {
@@ -111,6 +123,7 @@ let LOG_LINES, McpManager;
           state: this.state(s, launcher),
           lastTest: s.lastTest,
           configVersion: this.configVersion(s),
+          auth: this.auth.view(s),
           overriddenBy,
           createdAt: s.createdAt,
           updatedAt: s.updatedAt
@@ -198,7 +211,7 @@ let LOG_LINES, McpManager;
           source,
           sourceRef
         }, values2);
-        return this.appendLog(created3.id, `added (${n.transport}, ${n.scope}${source !== "manual" ? `, from ${source}` : ""})`), this.log(`mcp server added: ${n.name} (${n.transport})`), this.view(created3);
+        return this.appendLog(created3.id, `added (${n.transport}, ${n.scope}${source !== "manual" ? `, from ${source}` : ""})`), this.log(`mcp server added: ${n.name} (${n.transport})`), this.changed(accountId), this.view(created3);
       }
       update(accountId, id, input2) {
         let current = this.mustGet(accountId, id), envSecrets = new Set(current.sealedSlots.filter((s) => s.startsWith("env:")).map((s) => s.slice(4))), headerSecrets = new Set(current.sealedSlots.filter((s) => s.startsWith("headers:")).map((s) => s.slice(8))), norm3 = normalizeServerInput(input2, { envSecrets, headerSecrets, enabled: current.enabled });
@@ -214,7 +227,9 @@ let LOG_LINES, McpManager;
           enabled: n.enabled,
           clearInstall
         }, values2, keep);
-        return clearInstall && current.install && this.removeInstallDir(current), this.appendLog(id, "definition changed; applies at the next engine start"), this.view(updated);
+        // Another address, or a credential of the user's own: the sign-in was not given for that.
+        current.config.url !== updated.config.url && this.auth.signOut(current, !1);
+        return clearInstall && current.install && this.removeInstallDir(current), this.appendLog(id, "definition changed"), this.changed(accountId), this.view(updated);
       }
       removeInstallDir(s) {
         let dir = s.install?.dir, root2 = path76.resolve(this.opts.dataDir, "packages");
@@ -226,12 +241,12 @@ let LOG_LINES, McpManager;
       }
       remove(accountId, id) {
         let s = this.mustGet(accountId, id);
-        return this.store.remove(accountId, id), this.removeInstallDir(s), this.logLines.delete(id), this.jobs.delete(id), s.source === "project_file" && s.projectId && s.sourceRef && this.store.setDecision(accountId, s.projectId, s.name, s.sourceRef, "reject"), this.log(`mcp server removed: ${s.name}`), { removed: !0, serverId: id };
+        return this.auth.signOut(s, !1), this.store.remove(accountId, id), this.changed(accountId), this.removeInstallDir(s), this.logLines.delete(id), this.jobs.delete(id), s.source === "project_file" && s.projectId && s.sourceRef && this.store.setDecision(accountId, s.projectId, s.name, s.sourceRef, "reject"), this.log(`mcp server removed: ${s.name}`), { removed: !0, serverId: id };
       }
       /** Toggle; enabling starts a connection test in the background (state `testing`, then the real result). */
       setEnabled(accountId, id, enabled) {
         let s = this.mustGet(accountId, id);
-        return this.store.setEnabled(accountId, id, enabled), this.appendLog(id, enabled ? "enabled" : "disabled; its tools are gone and its process ends at the next engine start"), enabled && this.test(accountId, id).catch(() => {
+        return this.store.setEnabled(accountId, id, enabled), this.appendLog(id, enabled ? "enabled" : "disabled"), this.changed(accountId), enabled && this.test(accountId, id).catch(() => {
         }), this.get(accountId, s.id);
       }
       // ------------------------------------------------------------------------------------------ tests
@@ -246,7 +261,8 @@ let LOG_LINES, McpManager;
           let install = this.validInstall(s, launcher), run3 = effectiveCommand(s.config, install, install && launcher?.kind === "npx" ? launcher.serverArgs : null);
           return { target: { transport: "stdio", command: run3.command, args: run3.args, env: resolvePairs("env", s.config, values2) }, secrets };
         }
-        return { target: { transport: s.transport, url: s.config.url ?? "", headers: resolvePairs("headers", s.config, values2) }, secrets };
+        let signIn = this.auth.header(s);
+        return { target: { transport: s.transport, url: s.config.url ?? "", headers: { ...resolvePairs("headers", s.config, values2), ...signIn } }, secrets: [...secrets, ...Object.values(signIn).map((v10) => v10.slice(7))] };
       }
       failedResult(kind, message) {
         return {
@@ -258,6 +274,7 @@ let LOG_LINES, McpManager;
           protocolVersion: null,
           tools: [],
           toolCount: 0,
+          resources: [],
           durationMs: 0,
           testedAt: nowIso(),
           pid: null,
@@ -266,26 +283,36 @@ let LOG_LINES, McpManager;
           logTail: ""
         };
       }
+      /** Connects with this server's own credentials; an expired sign-in is renewed first. */
+      async probe(accountId, s, extra = {}) {
+        await this.auth.refresh(s) && this.changed(accountId, "token");
+        let t2 = this.target(s);
+        if ("error" in t2)
+          return this.appendLog(s.id, `not started: ${t2.error}`), this.failedResult(t2.error, t2.message);
+        let cwd = s.scope === "project" && s.projectId ? this.opts.projectRoot?.(accountId, s.projectId) ?? void 0 : void 0;
+        let run3 = (at) => probeMcpServer(at.target, {
+          timeoutMs: this.opts.probeTimeoutMs ?? 15e3,
+          baseEnv: this.opts.baseEnv,
+          cwd,
+          secrets: at.secrets,
+          onLog: (line) => this.appendLog(s.id, line),
+          platform: this.opts.platform,
+          ...extra
+        });
+        this.appendLog(s.id, extra.readUri ? "reading a resource" : "connection test started");
+        let result2 = await run3(t2);
+        if (result2.errorKind !== "auth_failed" || !this.auth.signedIn(s) || !await this.auth.refresh(s, !0)) return result2;
+        // The server refused a sign-in that had not ended yet: once more with new tokens, if it still gives any.
+        this.changed(accountId, "token");
+        return this.auth.signedIn(s) ? run3(this.target(s)) : result2;
+      }
       async test(accountId, id) {
         let s = this.mustGet(accountId, id), running = this.tests.get(s.id);
         if (running) {
           let result3 = await running;
           return { server: this.get(accountId, id), result: result3 };
         }
-        let run3 = (async () => {
-          let t2 = this.target(s);
-          if ("error" in t2)
-            return this.appendLog(s.id, `not started: ${t2.error}`), this.failedResult(t2.error, t2.message);
-          let cwd = s.scope === "project" && s.projectId ? this.opts.projectRoot?.(accountId, s.projectId) ?? void 0 : void 0;
-          return this.appendLog(s.id, "connection test started"), probeMcpServer(t2.target, {
-            timeoutMs: this.opts.probeTimeoutMs ?? 15e3,
-            baseEnv: this.opts.baseEnv,
-            cwd,
-            secrets: t2.secrets,
-            onLog: (line) => this.appendLog(s.id, line),
-            platform: this.opts.platform
-          });
-        })();
+        let run3 = this.probe(accountId, s);
         this.tests.set(s.id, run3);
         let result2;
         try {
@@ -330,7 +357,7 @@ let LOG_LINES, McpManager;
 `).slice(-16 * 1024), this.appendLog(s.id, `npm: ${line}`);
             }
           }
-        ).then((record4) => (this.store.get(accountId, id) && this.store.setInstall(accountId, id, record4), job.state = "succeeded", job.finishedAt = nowIso(), job), (err) => (job.state = "failed", job.finishedAt = nowIso(), job.errorKind = err instanceof InstallFailure ? err.kind : "failed", job.message = String(err?.message ?? err).slice(0, 300), this.appendLog(s.id, `install failed: ${job.errorKind}`), job));
+        ).then((record4) => (this.store.get(accountId, id) && (this.store.setInstall(accountId, id, record4), this.changed(accountId)), job.state = "succeeded", job.finishedAt = nowIso(), job), (err) => (job.state = "failed", job.finishedAt = nowIso(), job.errorKind = err instanceof InstallFailure ? err.kind : "failed", job.message = String(err?.message ?? err).slice(0, 300), this.appendLog(s.id, `install failed: ${job.errorKind}`), job));
         return this.jobRuns.set(s.id, promise2), job;
       }
       /** Wait for the current install of a server (tests, CLI). */
@@ -477,7 +504,8 @@ let LOG_LINES, McpManager;
         let filled = parseMcpConfigText(read.text, { project: !0, expandEnv: allowedExpansionEnv(this.opts.baseEnv ?? process.env, allowed), allowVariables: allowed }).entries.find((e10) => e10.name === name40);
         if (!filled?.importable) throw new WorkbenchError("INVALID_COMMAND", "this .mcp.json entry cannot be used", { hint: `mcp_project_${filled?.skipReason ?? "invalid_entry"}` });
         let input2 = entryToInput(filled, sanitizeName(filled.name), { scope: "project", projectId, enabled: !0 }), server2 = existing ? this.update(accountId, existing.id, input2) : this.add(accountId, input2, "project_file", fingerprint3);
-        return this.store.setSourceRef(accountId, server2.id, fingerprint3), this.store.setDecision(accountId, projectId, name40, fingerprint3, "approve", allowed), { decision, server: this.get(accountId, server2.id) };
+        return this.store.setSourceRef(accountId, server2.id, fingerprint3), this.store.setDecision(accountId, projectId, name40, fingerprint3, "approve", allowed), this.test(accountId, server2.id).catch(() => {
+        }), { decision, server: this.get(accountId, server2.id) };
       }
       // ------------------------------------------------------------------------------------------ engine
       /** Enabled servers for a session: user scope + the project's (project wins by name), with skip reasons. No decryption. */
@@ -503,7 +531,7 @@ let LOG_LINES, McpManager;
         });
       }
       fingerprintOf(passed) {
-        return shortHash(passed.map((s) => ({ id: s.id, n: s.name, v: this.configVersion(s) })));
+        return shortHash(passed.map((s) => ({ id: s.id, n: s.name, v: this.configVersion(s), ...this.auth.signedIn(s) ? { a: 1 } : {} })));
       }
       /**
        * The MCP set for one engine start (RunnerSpec.mcpServers). Secrets are decrypted here, only into
@@ -522,9 +550,68 @@ let LOG_LINES, McpManager;
             continue;
           }
           let launcher = this.launcherOf(server2), install = this.validInstall(server2, launcher);
-          servers[server2.name] = buildEngineEntry({ transport: server2.transport, config: server2.config, secrets: values2, install }, install && launcher?.kind === "npx" ? launcher.serverArgs : null), passed.push(server2);
+          let entry2 = buildEngineEntry({ transport: server2.transport, config: server2.config, secrets: values2, install }, install && launcher?.kind === "npx" ? launcher.serverArgs : null), signIn = this.auth.header(server2);
+          signIn.Authorization && (entry2.headers = { ...entry2.headers, ...signIn });
+          servers[server2.name] = entry2, passed.push(server2);
         }
         return { servers, skipped, fingerprint: this.fingerprintOf(passed) };
+      }
+      /** Before an engine gets its servers: sign-ins that end soon are renewed. */
+      async prepare(accountId, projectId) {
+        let changed2 = await Promise.all(this.select(accountId, projectId).filter((x2) => !x2.skip).map((x2) => this.auth.refresh(x2.server)));
+        changed2.some(Boolean) && this.changed(accountId, "token");
+        this.watch(accountId);
+        return changed2.some(Boolean);
+      }
+      renewals = /* @__PURE__ */ new Map();
+      /** One timer per account, for the sign-in that ends first; a long turn keeps its servers that way. */
+      watch(accountId) {
+        clearTimeout(this.renewals.get(accountId)), this.renewals.delete(accountId);
+        let ends = this.store.list(accountId).map((s) => this.auth.renewAt(s)).filter((at) => at !== null);
+        if (ends.length === 0) return;
+        let timer = setTimeout(() => {
+          this.renewals.delete(accountId);
+          this.onChange && Promise.all(this.store.list(accountId).map((s) => this.auth.refresh(s))).then((r) => {
+            r.some(Boolean) && (this.changed(accountId, "token"), this.watch(accountId));
+          }).catch(() => {
+          });
+        }, Math.min(Math.max(Math.min(...ends) - Date.now(), 1e3), 2 ** 31 - 1));
+        timer.unref(), this.renewals.set(accountId, timer);
+      }
+      /**
+       * What a session's engine says about its servers. A refused sign-in is renewed once, a tool list the settings
+       * do not know yet is kept.
+       */
+      async noteStatus(accountId, projectId, statuses) {
+        let selected = this.select(accountId, projectId);
+        for (let status2 of statuses) {
+          let s = selected.find((x2) => x2.server.name === status2.name)?.server;
+          if (!s) continue;
+          if (status2.status === "needs-auth") {
+            this.auth.signedIn(s) ? await this.auth.refresh(s, !0) && this.changed(accountId, "token") : this.auth.noteRefused(s);
+            continue;
+          }
+          let known = s.lastTest?.ok ? s.lastTest : null;
+          if (status2.status !== "connected" || !Array.isArray(status2.tools) || this.tests.has(s.id) || known && JSON.stringify(known.tools.map((t2) => t2.name)) === JSON.stringify(status2.tools.map((t2) => t2.name))) continue;
+          this.store.setLastTest(accountId, s.id, { ...known ?? { ...baseResult(Date.now()), ok: !0 }, tools: status2.tools, toolCount: status2.tools.length });
+        }
+      }
+      /** Resources a message in this project can name as `@server:uri`. */
+      resources(accountId, projectId) {
+        return this.select(accountId, projectId).filter((x2) => !x2.skip).flatMap(({ server: s }) => (s.lastTest?.resources ?? []).map((r) => ({ ...r, server: s.name })));
+      }
+      /** The `@server:uri` mentions of a message as text (or image) blocks. A name that is no enabled server is plain text. */
+      async readMentions(accountId, projectId, text9) {
+        let found = [...new Set([...text9.matchAll(/(?:^|\s)@([A-Za-z0-9][A-Za-z0-9_-]{0,63}):([A-Za-z][A-Za-z0-9+.-]*:\/\/[^\s]{1,1000})/g)].map((m) => `${m[1]}\n${m[2]}`))].slice(0, 10);
+        if (found.length === 0) return [];
+        let selected = this.select(accountId, projectId).filter((x2) => !x2.skip), attr = (v10) => String(v10).replace(/[&<>"]/g, (c10) => `&#${c10.charCodeAt(0)};`);
+        return (await Promise.all(found.map(async (entry2) => {
+          let [name40, uri] = entry2.split("\n"), s = selected.find((x2) => x2.server.name === name40)?.server;
+          if (!s) return [];
+          let result2 = await this.probe(accountId, s, { readUri: uri }), head2 = `<mcp-resource server="${attr(name40)}" uri="${attr(uri)}"`;
+          if (!result2.ok) return [{ type: "text", text: `${head2} error="not available"/>` }];
+          return result2.contents.slice(0, 20).flatMap((c10) => typeof c10?.text == "string" ? [{ type: "text", text: `${head2}>\n${c10.text.slice(0, RESOURCE_TEXT_MAX)}${c10.text.length > RESOURCE_TEXT_MAX ? "\n[cut]" : ""}\n</mcp-resource>` }] : typeof c10?.blob == "string" && /^image\/(png|jpeg|gif|webp)$/.test(c10.mimeType) && c10.blob.length <= 5e6 ? [{ type: "text", text: `${head2}/>` }, { type: "image", mediaType: c10.mimeType, dataBase64: c10.blob }] : [{ type: "text", text: `${head2} type="${attr(c10?.mimeType ?? "binary")}">not text</mcp-resource>` }]);
+        }))).flat();
       }
       /** Record what an engine start received (called by the runner hook). */
       noteEngineStart(sessionId2, accountId, projectId, built) {
@@ -598,6 +685,23 @@ let LOG_LINES, McpManager;
           case "mcp.import_desktop":
             if (cmd.source !== "text" && cmd.source !== "default") throw invalid3([{ field: "source", reason: "invalid" }]);
             return this.importDesktop(accountId, cmd);
+          case "mcp.oauth_start": {
+            let s = this.mustGet(accountId, str16(cmd.serverId, "serverId"));
+            let { authorizeUrl } = await this.auth.start(s, {
+              client: cmd.oauthClientId === void 0 ? void 0 : cmd.oauthClientId ? { id: cmd.oauthClientId, secret: cmd.oauthClientSecret || null, port: cmd.callbackPort ?? null } : null,
+              lang: cmd.lang,
+              onSignedIn: () => this.test(accountId, s.id).catch(() => {
+              })
+            });
+            return { authorizeUrl, server: this.get(accountId, s.id) };
+          }
+          case "mcp.oauth_cancel":
+            return this.auth.cancel(str16(cmd.serverId, "serverId")), { server: this.get(accountId, cmd.serverId) };
+          case "mcp.oauth_sign_out": {
+            let s = this.mustGet(accountId, str16(cmd.serverId, "serverId"));
+            return this.auth.signOut(s), this.changed(accountId), this.test(accountId, s.id).catch(() => {
+            }), { server: this.get(accountId, s.id) };
+          }
           case "mcp.project_decide":
             return this.decideProjectServer(accountId, str16(cmd.projectId, "projectId"), str16(cmd.name, "name"), str16(cmd.fingerprint, "fingerprint"), cmd.decision, cmd.allowVariables);
         }

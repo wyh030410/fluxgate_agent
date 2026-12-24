@@ -19,8 +19,29 @@ function makeRedactor(secrets = []) {
 function toolsFrom(list) {
   return list.filter((t2) => t2 && typeof t2.name == "string").slice(0, MAX_TOOLS).map((t2) => ({
     name: String(t2.name).slice(0, 200),
-    description: typeof t2.description == "string" ? t2.description.slice(0, 300) : null
+    description: typeof t2.description == "string" ? t2.description.slice(0, 300) : null,
+    ...(t2.annotations?.readOnlyHint === !0 ? { readOnly: !0 } : t2.annotations?.destructiveHint === !0 ? { destructive: !0 } : {})
   }));
+}
+/** What a connected server offers; with `readUri` only that resource is read. */
+async function collect(call, capabilities, opts, result2) {
+  if (opts.readUri) {
+    let res = await call("resources/read", { uri: opts.readUri });
+    if (res.error) throw new ProbeFailure("protocol_error", "the server did not give this resource", String(res.error.message ?? "").slice(0, 300));
+    result2.contents = Array.isArray(res.result?.contents) ? res.result.contents : [];
+    return;
+  }
+  result2.tools = await listTools(call), result2.toolCount = result2.tools.length;
+  result2.resources = capabilities?.resources ? (await listPages(call, "resources/list", "resources")).filter((r) => typeof r?.uri == "string" && r.uri.length <= 1000).map((r) => ({ uri: r.uri, name: String(r.title || r.name || r.uri).slice(0, 200), description: typeof r.description == "string" ? r.description.slice(0, 300) : null })) : [];
+}
+async function listPages(call, method, field) {
+  let out2 = [], cursor2;
+  for (let page = 0; page < MAX_TOOL_PAGES; page++) {
+    let res = await call(method, cursor2 ? { cursor: cursor2 } : {});
+    if (res.error) break;
+    if (Array.isArray(res.result?.[field]) && out2.push(...res.result[field]), cursor2 = typeof res.result?.nextCursor == "string" ? res.result.nextCursor : void 0, !cursor2 || out2.length >= MAX_TOOLS) break;
+  }
+  return out2.slice(0, MAX_TOOLS);
 }
 function initializeRequest(id) {
   return { jsonrpc: "2.0", id, method: "initialize", params: { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {}, clientInfo: CLIENT_INFO } };
@@ -56,6 +77,7 @@ function baseResult(started) {
     protocolVersion: null,
     tools: [],
     toolCount: 0,
+    resources: [],
     durationMs: 0,
     testedAt: new Date(started).toISOString(),
     pid: null,
@@ -157,8 +179,7 @@ async function probeStdio(target, opts, logs, redact, result2) {
     let info2 = checkInitialize(init.result);
     result2.serverInfo = info2.serverInfo, result2.protocolVersion = info2.protocolVersion, child.stdin?.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}
 `);
-    let tools = await listTools(call);
-    if (result2.tools = tools, result2.toolCount = tools.length, exited) throw exitFailure();
+    if (await collect(call, init.result.capabilities, opts, result2), exited) throw exitFailure();
   } finally {
     for (let p of pending.values()) p.resolve({ error: { message: "closed" } });
     pending.clear(), await closeChild(child, () => exited !== null, plan.viaCmd), result2.processAlive = child.pid ? isProcessAlive(child.pid) && exited === null : !1;
@@ -287,8 +308,7 @@ async function probeHttp(target, opts, logs, redact, result2) {
     if (init?.error) throw rpcFailure("initialize", init.error, redact);
     let info2 = checkInitialize(init?.result);
     result2.serverInfo = info2.serverInfo, result2.protocolVersion = info2.protocolVersion, protocol = info2.protocolVersion, await post2({ jsonrpc: "2.0", method: "notifications/initialized" }, !1);
-    let tools = await listTools(async (method, params) => await post2({ jsonrpc: "2.0", id: nextId++, method, params }, !0) ?? {});
-    result2.tools = tools, result2.toolCount = tools.length;
+    await collect(async (method, params) => await post2({ jsonrpc: "2.0", id: nextId++, method, params }, !0) ?? {}, init.result.capabilities, opts, result2);
   } finally {
     sessionId2 && fetch(target.url, { method: "DELETE", headers: { ...target.headers, "mcp-session-id": sessionId2 }, redirect: "manual", signal: AbortSignal.timeout(2e3) }).catch(() => {
     });
@@ -376,8 +396,7 @@ async function probeSse(target, opts, logs, redact, result2) {
     let info2 = checkInitialize(init.result);
     result2.serverInfo = info2.serverInfo, result2.protocolVersion = info2.protocolVersion, await fetch(ep2, { method: "POST", headers: { ...target.headers, "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }), redirect: "manual", signal }).then((r) => r.body?.cancel()).catch(() => {
     });
-    let tools = await listTools(call);
-    result2.tools = tools, result2.toolCount = tools.length;
+    await collect(call, init.result.capabilities, opts, result2);
   } finally {
     local.abort();
     try {

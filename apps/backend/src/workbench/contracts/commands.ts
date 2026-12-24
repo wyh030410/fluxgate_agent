@@ -141,6 +141,11 @@ let COMMAND_TYPES, USER_CLIENT_ONLY_COMMANDS, TEXT_MAX, WORKTREE_MODES, ARCHIVE_
       "mcp.install",
       "mcp.import_desktop",
       "mcp.project_decide",
+      "mcp.oauth_start",
+      "mcp.oauth_cancel",
+      "mcp.oauth_sign_out",
+      "session.mcp_reconnect",
+      "session.mcp_toggle",
       "skill.import",
       "skill.remove",
       "skill.hook_toggle",
@@ -290,6 +295,17 @@ let COMMAND_TYPES, USER_CLIENT_ONLY_COMMANDS, TEXT_MAX, WORKTREE_MODES, ARCHIVE_
         decision: c3.oneOf(["approve", "reject"]),
         allowVariables: c3.optional(c3.array(c3.string({ min: 1, max: 200 }), { max: 100 }))
       }),
+      "mcp.oauth_start": c3.object({
+        serverId: extId,
+        oauthClientId: c3.optional(c3.nullable(c3.string({ min: 1, max: 1e3 }))),
+        oauthClientSecret: c3.optional(c3.nullable(c3.string({ min: 1, max: 4e3 }))),
+        callbackPort: c3.optional(c3.nullable(c3.number({ int: !0, min: 1024, max: 65535 }))),
+        lang: c3.optional(c3.oneOf(["zh", "en"]))
+      }),
+      "mcp.oauth_cancel": c3.object({ serverId: extId }),
+      "mcp.oauth_sign_out": c3.object({ serverId: extId }),
+      "session.mcp_reconnect": c3.object({ sessionId: sid3, name: c3.string({ min: 1, max: 200 }) }),
+      "session.mcp_toggle": c3.object({ sessionId: sid3, name: c3.string({ min: 1, max: 200 }), enabled: c3.boolean() }),
       "skill.import": c3.object({
         request: c3.object({
           // Exactly one source; checked where the folder is resolved (integration-w4.ts importSource).

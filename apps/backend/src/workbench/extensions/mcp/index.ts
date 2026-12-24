@@ -9,7 +9,7 @@ function createMcpService(opts) {
   return new McpManager({ ...rest2, store: new McpStore(db3, { secretKey }) });
 }
 function mcpRunnerOption(manager, opts) {
-  return (spec) => {
+  return async (spec) => {
     let projectId = null;
     try {
       projectId = opts.projectOf(spec.accountId, spec.sessionId);
@@ -17,6 +17,7 @@ function mcpRunnerOption(manager, opts) {
       projectId = null;
     }
     try {
+      await manager.prepare(spec.accountId, projectId);
       let built = manager.engineServers(spec.accountId, projectId);
       return manager.noteEngineStart(spec.sessionId, spec.accountId, projectId, built), Object.keys(built.servers).length > 0 ? built.servers : void 0;
     } catch (err) {
