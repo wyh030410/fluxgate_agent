@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import WbTabs from "@/shared/WbTabs.vue";
 import { const__i } from "@/shared/lib/mcpApi.js";
 import McpSection from "@/shared/McpSection.vue";
+import { pluginsRequest } from "@/settings/plugins/lib/pluginBrowser.js";
 
 function fn_nbe() {
   return [...const__i].sort((value, value2) => value.order - value2.order);
@@ -36,7 +37,10 @@ const tabs = computed(() => computedValue.value.map(item => ({
   id: item.id,
   label: t(item.labelKey)
 })));
-const modelValue2 = ref(props.section ?? 'mcp');
+const modelValue2 = ref(pluginsRequest.value ? 'plugins' : props.section ?? 'mcp');
+watch(pluginsRequest, request => {
+  if (request) modelValue2.value = 'plugins';
+});
 watch(() => props.section, value2 => {
   if (value2) {
     modelValue2.value = value2;

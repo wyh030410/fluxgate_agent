@@ -24,7 +24,8 @@ function fromRow3(row) {
     installedAt: row.installed_at,
     updatedAt: row.updated_at,
     installDir: row.install_dir,
-    contentHash: row.content_hash
+    contentHash: row.content_hash,
+    commit: row.commit_sha ?? null
   };
 }
 let PluginsStore;
@@ -66,9 +67,18 @@ let PluginsStore;
       save(accountId, fields) {
         let id = fields.id ?? newUuid(), now5 = nowIso();
         return this.db.prepare(
-          `INSERT INTO workbench_plugins (id, account_id, scope, project_id, source, name, version, enabled, enabled_hook_ids_json, install_dir, content_hash, manifest_json, installed_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 1, '[]', ?, ?, ?, ?, ?)`
-        ).run(id, accountId, fields.scope, fields.projectId ?? null, fields.source, fields.manifest.name, fields.version, fields.installDir, fields.contentHash, JSON.stringify(fields.manifest), now5, now5), this.get(accountId, id);
+          `INSERT INTO workbench_plugins (id, account_id, scope, project_id, source, name, version, enabled, enabled_hook_ids_json, install_dir, content_hash, manifest_json, installed_at, updated_at, commit_sha)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 1, '[]', ?, ?, ?, ?, ?, ?)`
+        ).run(id, accountId, fields.scope, fields.projectId ?? null, fields.source, fields.manifest.name, fields.version, fields.installDir, fields.contentHash, JSON.stringify(fields.manifest), now5, now5, fields.commit ?? null), this.get(accountId, id);
+      }
+      /** A new version of an installed plugin: hooks stay on only where the very same command is still there. */
+      replace(accountId, pluginId, fields) {
+        let hookIds = buildComponents(fields.manifest).filter((c10) => c10.kind === "hook").map((c10) => c10.id), kept = this.get(accountId, pluginId).enabledHookIds.filter((id) => hookIds.includes(id));
+        return this.db.prepare("UPDATE workbench_plugins SET name = ?, version = ?, install_dir = ?, content_hash = ?, manifest_json = ?, commit_sha = ?, enabled_hook_ids_json = ?, updated_at = ? WHERE id = ? AND account_id = ?").run(fields.manifest.name, fields.version, fields.installDir, fields.contentHash, JSON.stringify(fields.manifest), fields.commit ?? null, JSON.stringify(kept), nowIso(), pluginId, accountId), this.get(accountId, pluginId);
+      }
+      /** Every folder a plugin of any account is loaded from. */
+      installDirs() {
+        return this.db.prepare("SELECT install_dir FROM workbench_plugins").all().map((r) => r.install_dir);
       }
       setEnabled(accountId, pluginId, enabled) {
         let now5 = nowIso();

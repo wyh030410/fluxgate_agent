@@ -494,6 +494,23 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       async setOutputStyle(style) {
         this.alive() && await this.engine.query.applyFlagSettings({ outputStyle: style ?? "default" }), this.spec.outputStyle = style;
       }
+      /**
+       * Plugins changed while the engine is idle: load new folders and drop those that are gone, in the same conversation.
+       * False when that is not enough (other hooks, or a plugin that is off but still on the disk): the engine must start again.
+       */
+      async reloadPlugins(next) {
+        if (!this.alive() || this.spec.automation) return !1;
+        let hooks2 = (s) => JSON.stringify(s.disableAllHooks ? [] : s.hooks ?? []), paths = (s) => (s.plugins ?? []).map((p) => p.path), had = paths(this.spec), want = paths(next);
+        if (hooks2(this.spec) !== hooks2(next)) return !1;
+        let gone = had.filter((p) => !want.includes(p)), added = want.filter((p) => !had.includes(p));
+        if (gone.some((p) => fs32.existsSync(p))) return !1;
+        if (!gone.length && !added.length) return !0;
+        let engine = this.engine, r = await engine.query.reloadPlugins({ addPlugins: added.map((p) => ({ type: "local", path: p })) }), real = (p) => fs32.realpathSync.native(p).toLowerCase(), loaded = new Set(r.plugins.filter((p) => fs32.existsSync(p.path)).map((p) => real(p.path)));
+        if (!added.every((p) => loaded.has(real(p)))) return !1;
+        this.spec.plugins = next.plugins;
+        let commands = engineCommands(r.commands);
+        return !engine.exited && commands.length > 0 && (engine.commandsKnown = !0, engine.commandsAsked = null, this.emit({ kind: "engine.commands", payload: { commands } })), !0;
+      }
       /** EXT-16: record which memory files the engine really loaded. */
       instructionsLoaded = async (input2) => (input2.hook_event_name === "InstructionsLoaded" && this.memory.push({ path: input2.file_path, memoryType: input2.memory_type, loadReason: input2.load_reason }), {});
       async pump(engine) {

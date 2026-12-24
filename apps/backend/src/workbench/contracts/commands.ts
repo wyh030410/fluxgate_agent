@@ -9,7 +9,7 @@ import { WORKBENCH_ERRORS } from "./errors";
 import { CLIENT_KINDS, DIFF_COMMENTS_MAX, DIFF_COMMENT_CHECK } from "./events";
 import { THINKING_SELECTION_CHECK } from "./models";
 import { EFFORT_LEVELS, PERMISSION_DECISIONS, PERMISSION_MODES, PERMISSION_SCOPES, RULE_BEHAVIORS, STEER_PRIORITIES } from "./permissions";
-import { PLUGIN_SCOPES } from "./plugins";
+import { PLUGIN_COMPONENT_NAME_RE, PLUGIN_SCOPES } from "./plugins";
 import { REVIEW_FINDING_INPUT_CHECK } from "./review";
 import { SETTING_SCOPES, WORKBENCH_SETTING_KEYS } from "./settings";
 import { SKILL_SCOPES } from "./skills";
@@ -63,12 +63,14 @@ function parseCommand(raw2) {
     if (kind === "browser_site" && (obj2.site === void 0 || obj2.ruleId !== void 0 || obj2.projectId !== void 0))
       return { ok: !1, error: "$: kind browser_site needs site (and no ruleId / projectId)", commandId };
   }
-  return obj2.type === "side.ask" && String(obj2.text).trim() === "" ? { ok: !1, error: "$.text: empty question", commandId } : obj2.type === "plugin.install" && obj2.source === void 0 == (obj2.folderHandle === void 0) ? { ok: !1, error: "$: exactly one of source or folderHandle is required", commandId } : USER_CLIENT_ONLY_COMMANDS.includes(obj2.type) && obj2.clientKind !== "desktop" && obj2.clientKind !== "web" ? { ok: !1, error: `$.clientKind: ${obj2.type} is a user action (desktop / web clients only)`, commandId } : { ok: !0, command: raw2 };
+  return obj2.type === "side.ask" && String(obj2.text).trim() === "" ? { ok: !1, error: "$.text: empty question", commandId } : obj2.type === "plugin.install" && [obj2.source, obj2.folderHandle, obj2.marketplaceId].filter((v10) => v10 !== void 0).length !== 1 || obj2.type === "plugin.marketplace_add" && obj2.source === void 0 == (obj2.folderHandle === void 0) ? { ok: !1, error: "$: exactly one source is required", commandId } : obj2.type === "plugin.install" && obj2.marketplaceId === void 0 != (obj2.pluginName === void 0) ? { ok: !1, error: "$: marketplaceId and pluginName belong together", commandId } : USER_CLIENT_ONLY_COMMANDS.includes(obj2.type) && obj2.clientKind !== "desktop" && obj2.clientKind !== "web" ? { ok: !1, error: `$.clientKind: ${obj2.type} is a user action (desktop / web clients only)`, commandId } : { ok: !0, command: raw2 };
 }
 function commandHttpStatus(result2) {
   return result2.ok ? 200 : WORKBENCH_ERRORS[result2.error.code].http;
 }
 const ruleList = (value, path107) => c3.optional(c3.array(c3.string({ min: 1, max: 500 }), { max: 500 }))(value, path107);
+/** Marketplaces and updates: fetching happens only because the user clicked. */
+const MARKETPLACE_COMMAND_TYPES = ["plugin.update", "plugin.marketplace_add", "plugin.marketplace_refresh", "plugin.marketplace_remove"];
 let COMMAND_TYPES, USER_CLIENT_ONLY_COMMANDS, TEXT_MAX, WORKTREE_MODES, ARCHIVE_DECISIONS, fingerprint, ADDITIONAL_DIRECTORIES_MAX, title, sid3, mentions, attachmentIds, absoluteDir, FOLDER_HANDLE_MAX, folderHandleItem, folderHandle, requiredFolderHandle, extId, pattern, childDirName, COMMAND_PAYLOAD_CHECKS, baseCheck;
 
 
@@ -154,6 +156,7 @@ let COMMAND_TYPES, USER_CLIENT_ONLY_COMMANDS, TEXT_MAX, WORKTREE_MODES, ARCHIVE_
       "plugin.uninstall",
       "plugin.set_hook_enabled",
       "plugin.adopt_mcp",
+      ...MARKETPLACE_COMMAND_TYPES,
       "review.run",
       "review.finding.dismiss",
       "review.finding.reopen",
@@ -164,7 +167,7 @@ let COMMAND_TYPES, USER_CLIENT_ONLY_COMMANDS, TEXT_MAX, WORKTREE_MODES, ARCHIVE_
       "auto_archive.run",
       "task.start_offered",
       "task.dismiss_offered"
-    ], USER_CLIENT_ONLY_COMMANDS = [...COLLAB_COMMAND_TYPES, ...C6_COMMAND_TYPES, "approval.add", "task.start_offered", "task.dismiss_offered", ...Object.keys(C5_COMMAND_CHECKS)];
+    ], USER_CLIENT_ONLY_COMMANDS = [...COLLAB_COMMAND_TYPES, ...C6_COMMAND_TYPES, "approval.add", "task.start_offered", "task.dismiss_offered", ...MARKETPLACE_COMMAND_TYPES, ...Object.keys(C5_COMMAND_CHECKS)];
     TEXT_MAX = 2e5, WORKTREE_MODES = ["auto", "project_dir"], ARCHIVE_DECISIONS = ["keep", "discard"], fingerprint = c3.optional(c3.nullable(c3.string({ max: 128 }))), ADDITIONAL_DIRECTORIES_MAX = 16;
     title = c3.string({ min: 1, max: 200 }), sid3 = c3.uuid(), mentions = c3.optional(c3.array(c3.object({ path: c3.string({ min: 1, max: 1e3 }) }), { max: 200 })), attachmentIds = c3.optional(c3.array(c3.uuid(), { max: ATTACHMENTS_PER_MESSAGE_MAX })), absoluteDir = (value, path107) => isAbsoluteLocalPath(value) ? null : `${path107}: expected an absolute local folder path`, FOLDER_HANDLE_MAX = 49152, folderHandleItem = (value, path107) => typeof value == "string" && value.length <= FOLDER_HANDLE_MAX && /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(value) ? null : `${path107}: expected a folder authorization handle`, folderHandle = c3.optional(folderHandleItem), requiredFolderHandle = (value, path107) => value === void 0 ? `${path107}: required` : folderHandle(value, path107), extId = (value, path107) => typeof value == "string" && /^[A-Za-z0-9_-]{1,100}$/.test(value) ? null : `${path107}: expected an id`, pattern = (re6, what) => (value, path107) => typeof value == "string" && re6.test(value) ? null : `${path107}: expected ${what}`, childDirName = (value, path107) => typeof value != "string" || !value.length || value.length > 255 ? `${path107}: expected folder name` : value === "." || value === ".." || /[\\/\0:\x00-\x1f]/.test(value) ? `${path107}: invalid folder name` : null, COMMAND_PAYLOAD_CHECKS = {
       ...C5_COMMAND_CHECKS,
@@ -330,6 +333,8 @@ let COMMAND_TYPES, USER_CLIENT_ONLY_COMMANDS, TEXT_MAX, WORKTREE_MODES, ARCHIVE_
       "plugin.install": c3.object({
         source: c3.optional(pattern(/^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/, "an npm package name")),
         folderHandle,
+        marketplaceId: c3.optional(c3.uuid()),
+        pluginName: c3.optional(pattern(PLUGIN_COMPONENT_NAME_RE, "a plugin name")),
         version: c3.optional(c3.string({ min: 1, max: 100 })),
         scope: c3.oneOf(PLUGIN_SCOPES),
         projectId: c3.optional(c3.nullable(c3.uuid())),
@@ -338,6 +343,10 @@ let COMMAND_TYPES, USER_CLIENT_ONLY_COMMANDS, TEXT_MAX, WORKTREE_MODES, ARCHIVE_
       "plugin.set_enabled": c3.object({ pluginId: extId, enabled: c3.boolean() }),
       "plugin.uninstall": c3.object({ pluginId: extId }),
       "plugin.set_hook_enabled": c3.object({ pluginId: extId, hookId: c3.string({ min: 1, max: 200 }), enabled: c3.boolean() }),
+      "plugin.update": c3.object({ pluginId: extId, expectedContentHash: c3.string({ min: 64, max: 64 }) }),
+      "plugin.marketplace_add": c3.object({ source: c3.optional(c3.string({ min: 1, max: 1e3 })), folderHandle }),
+      "plugin.marketplace_refresh": c3.object({ marketplaceId: c3.uuid() }),
+      "plugin.marketplace_remove": c3.object({ marketplaceId: c3.uuid() }),
       "plugin.adopt_mcp": c3.object({ pluginId: extId, serverName: c3.string({ min: 1, max: 200 }), name: c3.optional(c3.string({ min: 1, max: 64 })) }),
       "review.run": c3.object({
         sessionId: sid3,
@@ -362,4 +371,4 @@ let COMMAND_TYPES, USER_CLIENT_ONLY_COMMANDS, TEXT_MAX, WORKTREE_MODES, ARCHIVE_
       type: c3.string({ min: 1 })
     });
 
-export { ADDITIONAL_DIRECTORIES_MAX, ARCHIVE_DECISIONS, COMMAND_PAYLOAD_CHECKS, COMMAND_TYPES, FOLDER_HANDLE_MAX, TEXT_MAX, USER_CLIENT_ONLY_COMMANDS, WORKTREE_MODES, absoluteDir, attachmentIds, baseCheck, childDirName, commandHttpStatus, extId, fingerprint, folderHandle, folderHandleItem, isAbsoluteLocalPath, isCommandType, mentions, parseCommand, pattern, requiredFolderHandle, sid3, title };
+export { MARKETPLACE_COMMAND_TYPES, ADDITIONAL_DIRECTORIES_MAX, ARCHIVE_DECISIONS, COMMAND_PAYLOAD_CHECKS, COMMAND_TYPES, FOLDER_HANDLE_MAX, TEXT_MAX, USER_CLIENT_ONLY_COMMANDS, WORKTREE_MODES, absoluteDir, attachmentIds, baseCheck, childDirName, commandHttpStatus, extId, fingerprint, folderHandle, folderHandleItem, isAbsoluteLocalPath, isCommandType, mentions, parseCommand, pattern, requiredFolderHandle, sid3, title };

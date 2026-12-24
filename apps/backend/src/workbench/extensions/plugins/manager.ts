@@ -26,7 +26,13 @@ function managedFile(p, root2) {
     return !1;
   }
 }
-let PluginsManager;
+/** What a marketplace entry adds to a plugin is part of what the user confirmed. */
+function hashWithEntry(contentHash, entry2) {
+  if (!entry2) return contentHash;
+  let { description: _d2, author: _a2, license: _l2, ...parts } = entry2;
+  return crypto13.createHash("sha256").update(`${contentHash}\n${JSON.stringify(parts)}`).digest("hex");
+}
+let PluginsManager: any;
 
 
 
@@ -41,7 +47,23 @@ let PluginsManager;
       limits;
       constructor(opts) {
         this.store = new PluginsStore(opts.db), this.dataDir = path81.resolve(opts.dataDir), this.projectRoot = opts.projectRoot, this.log = opts.log ?? (() => {
-        }), this.limits = { ...DEFAULT_SNAPSHOT_LIMITS, ...opts.limits ?? {} }, fs64.mkdirSync(this.dataDir, { recursive: !0 });
+        }), this.limits = { ...DEFAULT_SNAPSHOT_LIMITS, ...opts.limits ?? {} }, fs64.mkdirSync(this.dataDir, { recursive: !0 }), this.removeRetired();
+      }
+      /** Versions that an update left for engines that were still running, from an earlier start of the app. */
+      removeRetired() {
+        try {
+          let used = new Set(this.store.installDirs().map((d) => path81.resolve(d)));
+          for (let account2 of fs64.readdirSync(this.dataDir, { withFileTypes: !0 })) {
+            if (!account2.isDirectory() || !/-[0-9a-f]{8}$/.test(account2.name)) continue;
+            for (let plugin of fs64.readdirSync(path81.join(this.dataDir, account2.name), { withFileTypes: !0 }))
+              if (plugin.isDirectory() && /^[0-9a-f-]{36}$/.test(plugin.name)) for (let v10 of fs64.readdirSync(path81.join(this.dataDir, account2.name, plugin.name))) {
+                let dir = path81.join(this.dataDir, account2.name, plugin.name, v10);
+                used.has(path81.resolve(dir)) || removeManagedDir(dir, this.dataDir);
+              }
+          }
+        } catch (err) {
+          this.log("plugins:remove-retired-failed", { error: String(err?.message ?? err) });
+        }
       }
       /** Per-account managed directory (sanitized id + short hash so distinct ids never share it). */
       accountDir(accountId) {
@@ -66,14 +88,15 @@ let PluginsManager;
        * Preview a plugin from a local directory before installing. Reads a temporary snapshot (the
        * same copy rules as install) and returns its contentHash for install's expectedContentHash.
        */
-      preview(source) {
+      /** `from` (host only): the folder of a marketplace plugin, `{ dir, key, commit, entry }`; `source` is then only shown. */
+      preview(source, from = null) {
         this.log("plugins:preview", { source });
-        let abs = this.resolveSource(source);
+        let abs = from?.dir ?? this.resolveSource(source);
         this.checkSourceDir(abs, source);
         let stageDir = path81.join(this.dataDir, ".staging", `preview-${newUuid()}`);
         try {
           let filesDir = path81.join(stageDir, "files"), snap = snapshotTree(abs, filesDir, this.limits);
-          return previewFromSnapshot(filesDir, source, snap.contentHash);
+          return previewFromSnapshot(filesDir, source, hashWithEntry(snap.contentHash, from?.entry), from?.entry);
         } finally {
           removeManagedDir(stageDir, this.dataDir);
         }
@@ -92,19 +115,40 @@ let PluginsManager;
        * @param scope                user / project / machine (EXT-12).
        * @param expectedContentHash  contentHash of the approved preview; a different snapshot is refused.
        */
-      install(accountId, source, version4, scope, projectId, expectedContentHash) {
+      install(accountId, source, version4, scope, projectId, expectedContentHash, from = null) {
         if (this.log("plugins:install", { accountId, source, scope, projectId }), scope === "project" && !projectId)
           throw new WorkbenchError("INVALID_COMMAND", "projectId required for project scope");
-        let abs = this.resolveSource(source);
+        let abs = from?.key ?? this.resolveSource(source);
         if (this.store.findBySource(accountId, scope, projectId, abs))
           throw new WorkbenchError("INVALID_COMMAND", `plugin ${source} is already installed at this scope`, { hint: "plugin_already_installed" });
-        this.checkSourceDir(abs, source);
-        let id = newUuid(), accountDir = this.accountDir(accountId), stageDir = path81.join(accountDir, `.staging-${id}`);
+        let id = newUuid();
+        return this.copyIn(accountId, id, from?.dir ?? abs, source, expectedContentHash, from?.entry, (installDir, contentHash, manifest) => this.store.save(accountId, { id, scope, projectId, source: abs, version: manifest.version, installDir, contentHash, manifest, commit: from?.commit }));
+      }
+      /**
+       * Replace an installed plugin by what its source holds now, after the user saw that preview. The old copy stays for
+       * engines that are still running; the caller removes it (`retiredDir`).
+       */
+      update(accountId, pluginId, expectedContentHash, from = null) {
+        this.log("plugins:update", { accountId, pluginId });
+        let plugin = this.store.get(accountId, pluginId);
+        if (!plugin) throw new WorkbenchError("EXTENSION_NOT_FOUND", `plugin ${pluginId} not found`);
+        if (plugin.contentHash === expectedContentHash) throw new WorkbenchError("INVALID_COMMAND", "this version is already installed", { hint: "plugin_up_to_date" });
+        let next = this.copyIn(accountId, plugin.id, from?.dir ?? this.resolveSource(plugin.source), plugin.source, expectedContentHash, from?.entry, (installDir, contentHash, manifest) => this.store.replace(accountId, plugin.id, { version: manifest.version, installDir, contentHash, manifest, commit: from?.commit }));
+        return { plugin: next, retiredDir: plugin.installDir };
+      }
+      removeVersion(dir) {
+        this.store.installDirs().some((d) => path81.resolve(d) === path81.resolve(dir)) || removeManagedDir(dir, this.dataDir);
+      }
+      /** Copy a plugin folder into the managed place and record it, or leave nothing behind. */
+      copyIn(accountId, id, dir, source, expectedContentHash, entry2, save) {
+        this.checkSourceDir(dir, source);
+        let accountDir = this.accountDir(accountId), stageDir = path81.join(accountDir, `.staging-${newUuid()}`);
         try {
-          let filesDir = path81.join(stageDir, "files"), snap = snapshotTree(abs, filesDir, this.limits);
+          let filesDir = path81.join(stageDir, "files"), snap = snapshotTree(dir, filesDir, this.limits);
+          snap.contentHash = hashWithEntry(snap.contentHash, entry2);
           if (expectedContentHash != null && expectedContentHash !== snap.contentHash)
             throw new WorkbenchError("INVALID_COMMAND", "plugin source changed since the preview; preview it again", { hint: "plugin_source_changed" });
-          let manifest = readPluginManifest(filesDir), components = buildComponents(manifest);
+          let manifest = readPluginManifest(filesDir, entry2), components = buildComponents(manifest);
           if (duplicateHookIds(components).length > 0)
             throw new WorkbenchError("INVALID_COMMAND", "plugin declares the same hook more than once", { hint: "plugin_duplicate_hook" });
           let loadable = (list) => (list ?? []).filter((x2) => !x2.problem && typeof x2.path == "string" && isValidComponentName(x2.name));
@@ -117,11 +161,11 @@ let PluginsManager;
             commands: (manifest.components.commands ?? []).filter((c10) => !c10.problem && typeof c10.path == "string")
           }, this.limits);
           let pluginDir = path81.join(accountDir, id), installDir = path81.join(pluginDir, snap.contentHash.slice(0, 16));
-          fs64.mkdirSync(pluginDir, { recursive: !0 }), fs64.renameSync(stageDir, installDir);
+          fs64.existsSync(installDir) && (installDir += `-${newUuid().slice(0, 8)}`), fs64.mkdirSync(pluginDir, { recursive: !0 }), fs64.renameSync(stageDir, installDir);
           try {
-            return this.store.save(accountId, { id, scope, projectId, source: abs, version: manifest.version, installDir, contentHash: snap.contentHash, manifest });
+            return save(installDir, snap.contentHash, manifest);
           } catch (err) {
-            throw removeManagedDir(pluginDir, this.dataDir), err;
+            throw removeManagedDir(installDir, this.dataDir), err;
           }
         } finally {
           removeManagedDir(stageDir, this.dataDir);

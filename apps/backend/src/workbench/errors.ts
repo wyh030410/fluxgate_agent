@@ -13,7 +13,7 @@ function redactSecrets(text9) {
     out2 = out2.replace(re6, (match2, prefix) => typeof prefix == "string" && match2.startsWith(prefix) ? `${prefix}***` : "***");
   return out2;
 }
-let WorkbenchError, TOKEN_PATTERNS, SECRET_PATTERNS;
+let WorkbenchError: any, TOKEN_PATTERNS, SECRET_PATTERNS;
 
     WorkbenchError = class extends Error {
       code;

@@ -1,5 +1,6 @@
 <script lang="ts">
 import { AlignLeftIcon, ArrowUpIcon, CheckIcon, ChevronLeftIcon, CircleAlertIcon, CircleDotIcon, CornerDownRightIcon, FolderIcon, FolderPlusIcon, GripVerticalIcon, PaperclipIcon, PencilIcon, PlusIcon, PuzzleIcon, RotateCwIcon, SearchIcon, SlashIcon, XIcon } from "lucide-vue-next";
+import { requestPlugins } from "@/settings/plugins/lib/pluginBrowser.js";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, unref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbSpinner from "@/shared/WbSpinner.vue";
@@ -852,8 +853,9 @@ function fn16(arg) {
     kind: arg.kind
   });
 }
-function handleSelect6() {
+function handleSelect6(browse) {
   disabled2.value = false;
+  requestPlugins(browse);
   emit('openPluginsSettings');
 }
 function fn17(arg) {
@@ -1255,7 +1257,8 @@ onBeforeUnmount(() => {
               </span>
             </WbMenuCheckboxItem>
             <WbMenuSeparator v-if="pluginMenuItems.length" />
-            <WbMenuItem data-plugin-item="" data-testid="workbench-manage-plugins" @select="handleSelect6">{{ t('workbenchComposer.managePlugins') }}</WbMenuItem>
+            <WbMenuItem data-plugin-item="" data-testid="workbench-browse-plugins" @select="handleSelect6(true)">{{ t('workbenchPlugins.addPlugins') }}</WbMenuItem>
+            <WbMenuItem data-plugin-item="" data-testid="workbench-manage-plugins" @select="handleSelect6(false)">{{ t('workbenchComposer.managePlugins') }}</WbMenuItem>
             <template #icon>
               <PuzzleIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
             </template>

@@ -376,3 +376,16 @@ Measured in the hidden harness on one Windows 11 PC, medians, milliseconds after
 - Tool rules in the settings are ordinary permission rules `mcp__server__tool`.
 - `.mcp.json`: `WorkbenchProjectMcpCard.vue` asks per server, in the session and on the new-session page of a known project.
 - Tests: `mcp-live.test.mjs` with the servers in `tools/mock-mcp`; UI scenarios `mc`, `mo`.
+
+## Plugin marketplaces and updates (Claude Code)
+
+- `extensions/plugins/marketplace.ts`: a marketplace is a Git repository (`owner/repo[@ref]`, https or ssh address) or a folder with
+  `.claude-plugin/marketplace.json`. It is fetched only on a click (add, refresh, view, check for an update): `git-source.ts`, one commit, no
+  hooks, submodules or links. Entries that leave the repository, contain links or need npm/pip are refused. The names of the official
+  marketplaces are accepted only from github.com/anthropics; the official one is suggested, not added.
+- Installing needs the hash of the content that was previewed. Hooks stay off and MCP servers are adopted one by one, as before.
+- An update shows the difference; a hook stays on only when its command is unchanged. Idle conversations load the change with `reloadPlugins()`;
+  busy ones after their turn; other enabled hooks need a new engine, which starts with the next message.
+- `custom-paths.ts`: `commands`, `agents` (replace the default folder) and `skills` (add to it). Language servers, output styles, user options
+  and dependencies of plugins are not supported.
+- Interface: "+" > Plugins > Add plugins, and Settings > Plugins. Tests: `plugin-marketplaces.test.mjs` (Git on 127.0.0.1); UI scenario `pl`.

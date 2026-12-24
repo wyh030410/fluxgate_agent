@@ -1,5 +1,5 @@
 <script lang="ts">
-import { PlusIcon, Trash2Icon } from "lucide-vue-next";
+import { PlusIcon, RotateCwIcon, SearchIcon, Trash2Icon } from "lucide-vue-next";
 import { computed, onMounted, ref, shallowRef, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbButton from "@/shared/WbButton.vue";
@@ -10,7 +10,12 @@ import WbBadge from "@/shared/WbBadge.vue";
 import WbSkeleton from "@/shared/WbSkeleton.vue";
 import WbSwitch from "@/shared/WbSwitch.vue";
 import { const_pluginAdoptMcp } from "@/settings/plugins/lib/pluginsApi.js";
+import { OFFICIAL_MARKETPLACE, pluginError, pluginsRequest, versionOf } from "@/settings/plugins/lib/pluginBrowser.js";
+import MarketplaceAddDialog from "@/settings/plugins/MarketplaceAddDialog.vue";
+import MarketplacesPanel from "@/settings/plugins/MarketplacesPanel.vue";
+import PluginBrowserDialog from "@/settings/plugins/PluginBrowserDialog.vue";
 import PluginInstallDialog from "@/settings/plugins/PluginInstallDialog.vue";
+import PluginUpdateDialog from "@/settings/plugins/PluginUpdateDialog.vue";
 
 function fn_ke(arg) {
   const plugins = shallowRef([]),
@@ -58,7 +63,8 @@ const props = defineProps({
 });
 const emit = defineEmits(['changed']);
 const {
-  t
+  t,
+  te
 } = useI18n();
 const projectId2 = computed(() => props.projectId ?? null);
 const {
@@ -92,9 +98,69 @@ const state3 = ref(null);
 const loading2 = ref(false);
 const state4 = ref(new Set());
 const state5 = ref(new Set());
+// Marketplaces, the browser and updates.
+const catalogue = shallowRef({ marketplaces: [], plugins: [] });
+const browsing = ref(false);
+const adding = ref(false);
+const updates = ref(new Set());
+const checks = ref({});
+const update = ref(null);
+const suggest = computed(() => !catalogue.value.marketplaces.some(marketplace => marketplace.label === OFFICIAL_MARKETPLACE));
+async function loadCatalogue() {
+  try {
+    catalogue.value = await const_pluginAdoptMcp.marketplaces();
+  } catch {}
+}
+function handleBrowserInstalled(plugin) {
+  handleInstalled(plugin);
+  loadCatalogue();
+}
+function handleRefreshed(ids) {
+  updates.value = new Set([...updates.value, ...ids]);
+  loadCatalogue();
+}
+function handleMarketRemoved(removed) {
+  loadCatalogue();
+  if (removed.length) {
+    refresh();
+    emit('changed');
+  }
+}
+async function checkUpdate(plugin) {
+  if (checks.value[plugin.id]?.busy) return;
+  checks.value = { ...checks.value, [plugin.id]: { busy: true } };
+  let note = null;
+  try {
+    const check = await const_pluginAdoptMcp.checkUpdate(plugin.id);
+    if (check.available) {
+      updates.value = new Set([...updates.value, plugin.id]);
+      update.value = { plugin, check };
+    } else note = { text: t('workbenchPlugins.update.none') };
+    if (!plugin.source.includes(':')) loadCatalogue();
+  } catch (err) {
+    note = { text: pluginError(err, t, te), error: true };
+  }
+  checks.value = { ...checks.value, [plugin.id]: note };
+}
+function handleUpdated(plugin) {
+  update.value = null;
+  const left = new Set(updates.value);
+  left.delete(plugin.id);
+  updates.value = left;
+  checks.value = { ...checks.value, [plugin.id]: { text: t('workbenchPlugins.update.none') } };
+  put(plugin);
+  loadCatalogue();
+  emit('changed');
+}
 onMounted(() => {
   refresh();
+  loadCatalogue();
 });
+watch(pluginsRequest, request => {
+  if (!request) return;
+  browsing.value = request.browse;
+  pluginsRequest.value = null;
+}, { immediate: true });
 watch(projectId2, () => {
   refresh();
 });
@@ -158,6 +224,7 @@ async function handleConfirm() {
     try {
       await const_pluginAdoptMcp.uninstall(value.id);
       drop(value.id);
+      loadCatalogue();
       emit('changed');
     } finally {
       loading2.value = false;
@@ -175,7 +242,11 @@ async function handleConfirm() {
         <p class="wb-mcp-note">{{ t('workbench.ext.plugins.desc') }}</p>
       </div>
       <div class="wb-plugins-head-actions">
-        <WbButton variant="default" size="sm" @click="open = true">
+        <WbButton variant="default" size="sm" data-testid="wb-plugins-browse" @click="browsing = true">
+          <SearchIcon :size="14" :stroke-width="1.75" />
+          <span>{{ t('workbenchPlugins.browse') }}</span>
+        </WbButton>
+        <WbButton variant="outline" size="sm" @click="open = true">
           <PlusIcon :size="14" :stroke-width="1.75" />
           <span>{{ t('workbench.ext.plugins.install.action') }}</span>
         </WbButton>
@@ -195,16 +266,19 @@ async function handleConfirm() {
       <WbButton variant="outline" size="sm" @click="open = true">{{ t('workbench.ext.plugins.install.action') }}</WbButton>
     </div>
     <ul v-else class="wb-mcp-list">
-      <li v-for="value in plugins" :key="value.id" class="wb-mcp-row" :class="{ 'is-off': !value.enabled }">
+      <li v-for="value in plugins" :key="value.id" class="wb-mcp-row" data-testid="wb-plugin-row" :class="{ 'is-off': !value.enabled }">
         <span class="wb-mcp-dot" :class="value.enabled ? 'is-done' : ''" aria-hidden="true" />
         <div class="wb-mcp-row-main">
           <div class="wb-mcp-row-title">
             <span class="wb-mcp-name">{{ value.name }}</span>
-            <WbBadge variant="outline" size="sm">v{{ value.version }}</WbBadge>
+            <WbBadge v-if="versionOf(value.version, value.commit)" variant="outline" size="sm">{{ versionOf(value.version, value.commit) }}</WbBadge>
             <WbBadge variant="secondary" size="sm">{{ t(`workbench.ext.plugins.scope.${value.scope}`) }}</WbBadge>
+            <WbBadge v-if="updates.has(value.id)" variant="info" size="sm" data-testid="wb-plugin-has-update">{{ t('workbenchPlugins.update.available') }}</WbBadge>
           </div>
           <div v-if="value.description" class="wb-mcp-note">{{ value.description }}</div>
           <div class="wb-mcp-note">{{ fn4(value) }}</div>
+          <div class="wb-mcp-note wb-mcp-mono wb-plugins-source">{{ value.source }}</div>
+          <div v-if="checks[value.id]?.text" :class="checks[value.id].error ? 'wb-mcp-err' : 'wb-mcp-note'" role="status" data-testid="wb-plugin-note">{{ checks[value.id].text }}</div>
           <details
             v-if="value.components.some(component => component.kind === 'mcp')"
             class="wb-plugins-mcp-details"
@@ -240,6 +314,18 @@ async function handleConfirm() {
           </div>
         </div>
         <div class="wb-mcp-row-actions">
+          <WbTooltip :text="t('workbenchPlugins.update.check')">
+            <WbButton
+              variant="ghost"
+              size="icon-sm"
+              data-testid="wb-plugin-check"
+              :loading="!!checks[value.id]?.busy"
+              :aria-label="`${t('workbenchPlugins.update.check')} ${value.name}`"
+              @click="checkUpdate(value)"
+            >
+              <RotateCwIcon :size="15" :stroke-width="1.75" />
+            </WbButton>
+          </WbTooltip>
           <WbTooltip :text="t('workbench.ext.mcp.remove')">
             <WbButton
               variant="ghost"
@@ -261,6 +347,29 @@ async function handleConfirm() {
         </div>
       </li>
     </ul>
+    <MarketplacesPanel
+      :marketplaces="catalogue.marketplaces"
+      :updates="updates"
+      @add="adding = true"
+      @refreshed="handleRefreshed"
+      @removed="handleMarketRemoved"
+    />
+    <PluginBrowserDialog
+      :open="browsing"
+      :project-id="projectId2"
+      :marketplaces="catalogue.marketplaces"
+      :plugins="catalogue.plugins"
+      @close="browsing = false"
+      @installed="handleBrowserInstalled"
+      @add-marketplace="adding = true"
+    />
+    <MarketplaceAddDialog
+      :open="adding"
+      :suggest="suggest"
+      @close="adding = false"
+      @added="loadCatalogue"
+    />
+    <PluginUpdateDialog :update="update" @close="update = null" @updated="handleUpdated" />
     <PluginInstallDialog
       :open="open"
       :project-id="projectId2"
@@ -359,6 +468,10 @@ async function handleConfirm() {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 4px;
+}
+
+.wb-plugins-source {
+  overflow-wrap: anywhere;
 }
 
 .wb-plugins-switch-ctrl {

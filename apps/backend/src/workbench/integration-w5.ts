@@ -14,7 +14,7 @@ function createWave5CommandHandler(deps) {
     cliHistory: deps.fallback.cliHistory,
     async run(accountId, cmd, ctx) {
       let policy = deps.policy(accountId);
-      if ((policy?.disableSideload || policy?.strictPluginOnlyCustomization) && ["skill.import", "plugin.install", "plugin.adopt_mcp"].includes(cmd.type))
+      if ((policy?.disableSideload || policy?.strictPluginOnlyCustomization) && ["skill.import", "plugin.install", "plugin.adopt_mcp", "plugin.update", "plugin.marketplace_add", "plugin.marketplace_refresh"].includes(cmd.type))
         throw new WorkbenchError("FORBIDDEN", "customization is restricted by managed policy", { hint: "policy_disabled" });
       if ((policy?.disableAllHooks || policy?.allowManagedHooksOnly || policy?.strictPluginCategories?.includes("hooks")) && ["skill.hook_toggle", "plugin.set_hook_enabled"].includes(cmd.type))
         throw new WorkbenchError("FORBIDDEN", "hooks are restricted by managed policy", { hint: "policy_disabled" });

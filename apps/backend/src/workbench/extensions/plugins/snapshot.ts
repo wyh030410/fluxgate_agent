@@ -70,6 +70,10 @@ function copyTreeNoFollow(src, dest, limits) {
 function engineSafeName(name40) {
   return name40.normalize("NFKC").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[^A-Za-z0-9]+/, "").slice(0, 64) || "plugin";
 }
+/** The files a command, skill or agent names stay in the untouched copy next to the engine's own folder. */
+function atPluginFiles(text9) {
+  return text9.replaceAll("${CLAUDE_PLUGIN_ROOT}", "${CLAUDE_PLUGIN_ROOT}/../files");
+}
 function buildEngineDir(filesDir, engineDir, input2, limits = DEFAULT_SNAPSHOT_LIMITS) {
   fs62.mkdirSync(path79.join(engineDir, ".claude-plugin"), { recursive: !0 });
   let manifest = { name: engineSafeName(input2.name), version: input2.version };
@@ -78,17 +82,18 @@ function buildEngineDir(filesDir, engineDir, input2, limits = DEFAULT_SNAPSHOT_L
     let from = path79.join(filesDir, ...s.path.split("/"));
     if (!isInside2(from, filesDir)) continue;
     let to2 = path79.join(engineDir, "skills", s.name);
-    s.path.endsWith("/SKILL.md") ? copyTreeNoFollow(path79.dirname(from), to2, limits) : (fs62.mkdirSync(to2, { recursive: !0 }), fs62.writeFileSync(path79.join(to2, "SKILL.md"), readRegularFileNoFollow(from, limits.maxFileBytes), { flag: "wx" }));
+    s.path === "SKILL.md" || s.path.endsWith("/SKILL.md") ? copyTreeNoFollow(path79.dirname(from), to2, limits) : (fs62.mkdirSync(to2, { recursive: !0 }), fs62.writeFileSync(path79.join(to2, "SKILL.md"), readRegularFileNoFollow(from, limits.maxFileBytes), { flag: "wx" }));
+    let main = path79.join(to2, "SKILL.md");
+    fs62.writeFileSync(main, atPluginFiles(fs62.readFileSync(main, "utf8")));
   }
   for (let a of input2.agents) {
     let from = path79.join(filesDir, ...a.path.split("/"));
-    isInside2(from, filesDir) && (fs62.mkdirSync(path79.join(engineDir, "agents"), { recursive: !0 }), fs62.writeFileSync(path79.join(engineDir, "agents", `${a.name}.md`), readRegularFileNoFollow(from, limits.maxFileBytes), { flag: "wx" }));
+    isInside2(from, filesDir) && (fs62.mkdirSync(path79.join(engineDir, "agents"), { recursive: !0 }), fs62.writeFileSync(path79.join(engineDir, "agents", `${a.name}.md`), atPluginFiles(readRegularFileNoFollow(from, limits.maxFileBytes).toString("utf8")), { flag: "wx" }));
   }
   for (let c10 of input2.commands ?? []) {
-    let from = path79.join(filesDir, ...c10.path.split("/")), to2 = path79.join(engineDir, ...c10.path.split("/"));
-    if (!isInside2(from, path79.join(filesDir, "commands"))) continue;
-    // The files a command names stay in the untouched copy next to the engine's own folder.
-    let text9 = readRegularFileNoFollow(from, limits.maxFileBytes).toString("utf8").replaceAll("${CLAUDE_PLUGIN_ROOT}", "${CLAUDE_PLUGIN_ROOT}/../files");
+    let from = path79.join(filesDir, ...c10.path.split("/")), to2 = `${path79.join(engineDir, "commands", ...c10.name.split(":"))}.md`;
+    if (!isInside2(from, filesDir) || !isInside2(to2, path79.join(engineDir, "commands"))) continue;
+    let text9 = atPluginFiles(readRegularFileNoFollow(from, limits.maxFileBytes).toString("utf8"));
     fs62.mkdirSync(path79.dirname(to2), { recursive: !0 }), fs62.writeFileSync(to2, text9, { flag: "wx" });
   }
 }

@@ -11,7 +11,7 @@ import { QUESTION_DECLINED_MESSAGE, checkAnswers, parseQuestions } from "./appro
 import { copyEngineTranscript, relocateEngineTranscript } from "./auth";
 import { AUTH_MODES } from "./contracts/auth";
 import { COLLAB_COMMAND_TYPES, COLLAB_EVENT_META, DEFAULT_AUTO_GRANT_CEILING, validateCollabMembers } from "./contracts/collab";
-import { ADDITIONAL_DIRECTORIES_MAX, commandHttpStatus, parseCommand } from "./contracts/commands";
+import { ADDITIONAL_DIRECTORIES_MAX, MARKETPLACE_COMMAND_TYPES, commandHttpStatus, parseCommand } from "./contracts/commands";
 import { isAccountId, isIsoTime, newUuid, nowIso } from "./contracts/common";
 import { makeErrorBody } from "./contracts/errors";
 import { conversationText, exportConversation } from "./export";
@@ -170,6 +170,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       "plugin.uninstall",
       "plugin.set_hook_enabled",
       "plugin.adopt_mcp",
+      ...MARKETPLACE_COMMAND_TYPES,
       "review.run",
       "review.finding.dismiss",
       "review.finding.reopen",
@@ -1848,6 +1849,28 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         for (let live of targets)
           count4++, live.busy || BUSY_STATES.has(live.state) || live.starting ? live.refreshAfterTurn = !0 : await this.closeRunner(live).catch((err) => this.logger.warn("[workbench] engine refresh after a revoked rule failed", err));
         return count4;
+      }
+      /**
+       * Plugins were installed, updated, switched or removed: idle engines load the change at once where they can, so that the
+       * open session has the new commands; the others start again with their next message. `retiredDir` is the copy an update
+       * replaced: nobody needs it unless an engine is at work.
+       */
+      async refreshPlugins(accountId, { retiredDir = null, removeDir } = {}) {
+        let targets = [...this.live.values()].filter((l2) => l2.accountId === accountId && (l2.runner || l2.starting)), busy = (l2) => l2.busy || BUSY_STATES.has(l2.state) || l2.starting;
+        retiredDir && !targets.some(busy) && removeDir?.(retiredDir);
+        for (let live of targets) {
+          if (busy(live)) {
+            live.refreshAfterTurn = !0;
+            continue;
+          }
+          let rs = live.runner, applied = !1;
+          try {
+            applied = await rs.reloadPlugins?.() === !0;
+          } catch (err) {
+            this.logger.warn("[workbench] plugins not reloaded, the engine starts again instead", err);
+          }
+          applied || live.runner !== rs || (busy(live) ? live.refreshAfterTurn = !0 : await this.closeRunner(live).catch((err) => this.logger.warn("[workbench] engine refresh after a plugin change failed", err)));
+        }
       }
       /**
        * OB-D2 (C report §3.2 ⑤): propagate newly confirmed "Always allow" rules to other active
