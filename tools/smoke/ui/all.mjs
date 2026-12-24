@@ -145,6 +145,8 @@ const plan = [
     return a.ok ? run("pn", "pn-panes.cjs", { ...opts, phase: "2", fresh: false }) : a;
   }],
   ["ps", () => run("ps", "ps-page-approvals.cjs", { extra: E })],
+  ["ca", () => run("ca", "ca-computer-apps.cjs", { extra: E })],
+  ["cx", () => run("cx", "cx-extension-sites.cjs", { extra: E })],
   ["ws", () => run("ws", "ws-web-search.cjs", { extra: E })],
   ["bt", () => run("bt", "bt-browser-tools.cjs", { extra: E })],
   ["ph", () => run("ph", "ph-hidden-page.cjs", { extra: E })],

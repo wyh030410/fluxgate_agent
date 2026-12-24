@@ -124,7 +124,8 @@ function getComputerUse() {
   };
   computer = createComputerUse({
     sqlite: db.$client,
-    packaged: isPackagedRelease(),
+    // The desktop app always sets this: the real desktop. Only the hidden UI checks clear it to get the fake one.
+    packaged: process.env.FLUXGATE_STUDIO_PACKAGED === "1",
     helperPath: process.env.FLUXGATE_WORKBENCH_CU_HELPER_PATH,
     classify: { selfPids: [process.pid, process.ppid], selfExePaths: [process.execPath] },
     store: {

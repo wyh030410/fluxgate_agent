@@ -13,6 +13,10 @@ function demoFakeDriver() {
       { id: "1001", exePath: "C:\\Windows\\System32\\notepad.exe", title: "Untitled - Notepad", pid: 4101 },
       { id: "1002", exePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", title: "New Tab - Google Chrome", pid: 4102 }
     ],
+    apps: [
+      { id: "calc", name: "Calculator", exePath: "C:\\Program Files\\Calculator\\calculator.exe", signer: "Example Corp", window: { id: "1003", title: "Calculator", pid: 4103 } }
+    ],
+    launchMs: 800,
     typeDelayMs: 20
   });
 }
@@ -101,6 +105,15 @@ let UnsupportedDesktopDriver;
       }
       async restoreWindows() {
         return 0;
+      }
+      async listApps() {
+        throw new Error("unsupported");
+      }
+      async appInfo() {
+        throw new Error("unsupported");
+      }
+      async launchApp() {
+        throw new Error("unsupported");
       }
       cancelAll() {
       }

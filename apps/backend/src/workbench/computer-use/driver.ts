@@ -38,6 +38,8 @@ let CU_DRIVER_ERRORS, CuDriverError, TINY_PNG, FakeDesktopDriver;
       "bad_request",
       "unavailable",
       "timeout",
+      "app_changed",
+      "launch_failed",
       "internal"
     ], CuDriverError = class extends Error {
       code;
@@ -110,12 +112,12 @@ let CU_DRIVER_ERRORS, CuDriverError, TINY_PNG, FakeDesktopDriver;
           let w = this.target(t2);
           if (w.minimized) throw new CuDriverError("window_minimized", "the window is minimized");
           await abortable(this.opts.latencyMs ?? 0, s.signal);
-          let scale = Math.min(1, opts.maxWidth / w.bounds.width, opts.maxHeight / w.bounds.height);
-          return this.actions.push({ kind: "screenshot", windowId: w.id, detail: { scale }, at: Date.now() }), {
+          let [, , cw, ch] = opts.crop ?? [0, 0, w.bounds.width, w.bounds.height], scale = Math.min(opts.crop ? 2 : 1, opts.maxWidth / cw, opts.maxHeight / ch);
+          return this.actions.push({ kind: "screenshot", windowId: w.id, detail: { scale, ...(opts.crop ? { crop: opts.crop } : {}) }, at: Date.now() }), {
             windowId: w.id,
             png: TINY_PNG,
-            width: Math.round(w.bounds.width * scale),
-            height: Math.round(w.bounds.height * scale),
+            width: Math.round(cw * scale),
+            height: Math.round(ch * scale),
             windowWidth: w.bounds.width,
             windowHeight: w.bounds.height,
             blank: !1
@@ -165,6 +167,23 @@ let CU_DRIVER_ERRORS, CuDriverError, TINY_PNG, FakeDesktopDriver;
           !w || !w.minimized || (w.minimized = !1, n++, this.actions.push({ kind: "restore", windowId: h.windowId, detail: {}, at: Date.now() }));
         }
         return n;
+      }
+      /** Start menu of the fake desktop: opts.apps [{ id, name, exePath, signer, originalName, window }]. */
+      async listApps(signal) {
+        return await abortable(this.opts.latencyMs ?? 0, signal), (this.opts.apps ?? []).map((a) => ({ id: a.id, name: a.name, exePath: a.exePath, signer: null, originalName: null }));
+      }
+      async appInfo(id, signal) {
+        await abortable(this.opts.latencyMs ?? 0, signal);
+        let a = (this.opts.apps ?? []).find((x) => x.id === id);
+        if (!a) throw new CuDriverError("app_changed", "the app is not in the Start menu any more");
+        return { id, name: a.name, exePath: a.exePath, signer: a.signer ?? null, originalName: a.originalName ?? null };
+      }
+      async launchApp(app, signal) {
+        let a = await this.appInfo(app.id, signal);
+        if (a.exePath !== app.exePath || a.signer !== app.signer) throw new CuDriverError("app_changed", "the app is another program now");
+        this.actions.push({ kind: "launch", appId: a.id, detail: { exePath: a.exePath }, at: Date.now() });
+        let { window } = this.opts.apps.find((x) => x.id === app.id);
+        window && setTimeout(() => this.addWindow({ exePath: a.exePath, signer: a.signer, originalName: a.originalName, ...window }), this.opts.launchMs ?? 0);
       }
       cancelAll() {
         for (let c10 of this.running) c10.abort();

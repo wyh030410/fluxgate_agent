@@ -11,6 +11,7 @@
 //
 // Control, in process: gateway.mode, gateway.keys, gateway.hold(path); over HTTP: GET /__mock/mode?k=v,
 // GET /__mock/key?user=A&code=API_KEY_DISABLED (empty code: works again), GET /__mock/requests.
+// Mode "search" = ok (default) | ignored | error-frame | <status>: what a web search request gets.
 // Mode "marks" = "ONE|TWO": every model request is recorded with those of the words its body contains.
 // Requests are recorded without bodies; the key appears as its user name or "unknown". With mode record=1 the last
 // user turn is kept too: its text without the engine's reminders (`userText`) and its block types (`blocks`).

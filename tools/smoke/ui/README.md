@@ -73,4 +73,5 @@ The backend utility process gets `backend-preload.mjs` through `NODE_OPTIONS` (E
 ignores `--import` in execArgv): the outbound recorder, and a redirect of better-sqlite3's native binary to the
 harness's own Electron-ABI copy under `<work>/sqlite-electron` (the repository's node_modules binary is never
 replaced). A run fails if the backend preload did not load. System notifications and the tray icon are
-intercepted and recorded, like native dialogs.
+intercepted and recorded, like native dialogs. Computer use always gets the fake desktop
+(`FLUXGATE_WORKBENCH_CU_DRIVER=fake`), and Esc is never taken system-wide.
