@@ -141,9 +141,11 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     const write = entry.kind === "main" && !entry.toolResult && body?.stream && /^write (.+)$/.exec(mode.messages);
     // "tool <Name> <JSON input>": the model asks for this tool, then answers in text once it has the result.
     const single = entry.kind === "main" && !entry.toolResult && body?.stream && /^tool (\S+) (.+)$/s.exec(mode.messages);
-    // "tools <JSON [[name, input], …]>": the model makes these calls, one an answer, then answers in text.
+    // "tools <JSON [[name, input], …]>": the model makes these calls, one an answer, then answers in text
+    // (with mode `then`, e.g. "say …", in that one).
     if (mode.messages !== tools) steps = (tools = mode.messages).startsWith("tools ") ? JSON.parse(tools.slice(6)) : [];
     const call = write ? ["Write", { file_path: write[1], content: "mock" }] : single ? [single[1], JSON.parse(single[2])] : entry.kind === "main" && body?.stream ? steps.shift() : null;
+    if (call && !steps.length && mode.messages.startsWith("tools ") && mode.then) mode.messages = mode.then;
     // classifier: "allow" (default) or "block": how the safety check of auto mode grades every action.
     const grade = entry.kind === "classifier" ? `<severity>${mode.classifier === "block" ? 90 : 0}</severity>` : null;
     // "say <text>": the model answers with this text (Markdown).

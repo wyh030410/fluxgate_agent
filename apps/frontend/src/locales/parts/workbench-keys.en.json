@@ -52,7 +52,8 @@
         "search": "Focus search",
         "zoomIn": "Make the interface larger",
         "zoomOut": "Make the interface smaller",
-        "zoomReset": "Interface at normal size"
+        "zoomReset": "Interface at normal size",
+        "find": "Find in the conversation"
       }
     }
   }

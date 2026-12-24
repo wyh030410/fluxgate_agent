@@ -1758,7 +1758,7 @@ for (let name in tags) {
   value instanceof Tag2 && (value.name = name);
 }
 
-const classHighlighter = tagHighlighter([{
+export const classHighlighter = tagHighlighter([{
   tag: tags.link,
   class: "tok-link"
 }, {

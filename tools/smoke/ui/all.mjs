@@ -116,6 +116,15 @@ const plan = [
     process.env.CLAUDE_CONFIG_DIR = home;
     try { return run("ci", "ci-config-import.cjs", { extra: E }); } finally { delete process.env.CLAUDE_CONFIG_DIR; }
   }],
+  ["tx", () => run("tx", "tx-transcript.cjs", { extra: E })],
+  ["dp", () => run("dp", "dp-diff-pane.cjs", { extra: E })],
+  ["fi", () => {
+    const a = run("fi", "fi-find.cjs", { phase: "1", extra: E });
+    if (!a.ok) return a;
+    const seed = spawnSync(process.execPath, [path.join(repo, "tools/smoke/ui/seed-conversation.mjs"), "--user-data", path.join(work, "profiles", "fi"), "--messages", "200"], { encoding: "utf8" });
+    if (seed.status !== 0) return { name: "fi", ok: false, fails: [seed.stderr], out: seed.stdout };
+    return run("fi", "fi-find.cjs", { phase: "2", extra: E, fresh: false });
+  }],
   ["mm", () => run("mm", "mm-model-menu.cjs", { extra: [...E, "--gateway-mode", "models=many"] })]
 ];
 fs.mkdirSync(work, { recursive: true });

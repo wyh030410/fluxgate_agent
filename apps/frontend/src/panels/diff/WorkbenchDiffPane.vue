@@ -11,6 +11,8 @@ import WbEmpty from "@/shared/WbEmpty.vue";
 import { fn_Yx, fn__4, fn_ia, fn_y4 } from "@/workbench/lib/usagePopover.js";
 import DiffFileList from "@/panels/diff/DiffFileList.vue";
 import DiffLineComment from "@/panels/diff/DiffLineComment.vue";
+import { const_Jr as highlighterVersion, highlightCode } from "@/vendor/codemirror.js";
+import { highlightHunk, languageOfFile } from "@/workbench/lib/highlight.js";
 
 const ariaValuemin = 140;
 const const_ve = 220;
@@ -71,6 +73,17 @@ watch(() => props.archived, arg => {
   controller.state.archived = !!arg;
 });
 const computedValue = computed(() => controller.selectedFile());
+// Only the open file: line -> its text as escaped HTML with colours. A line that is not in it is shown as plain text.
+const highlighted = computed(() => {
+  highlighterVersion.value;
+  const file = computedValue.value, out = new Map(), language = languageOfFile(file?.path);
+  if (!file?.hunks || file.isBinary || !language || file.hunks.reduce((n, hunk) => n + hunk.lines.length, 0) > 8000) return out;
+  for (const hunk of file.hunks) {
+    const html = highlightHunk(hunk.lines, { text: line => line.content, kind: line => line.type === 'del' ? 'remove' : line.type, language, highlight: highlightCode });
+    if (html) hunk.lines.forEach((line, i) => out.set(line, html[i]));
+  }
+  return out;
+});
 const computedValue2 = computed(() => controller.pendingComments().length);
 const computedValue3 = computed(() => controller.staleComments().length);
 function fn(arg) {
@@ -445,7 +458,7 @@ defineExpose({
             data-testid="diff-invalid-notice"
           />
         </div>
-        <div v-else class="wb-diff-hunks" data-testid="diff-hunks-container">
+        <div v-else class="wb-diff-hunks wb-hl" data-testid="diff-hunks-container">
           <div
             v-for="(hunk, index) in computedValue.hunks"
             :key="`${computedValue.key}-hunk-${index}`"
@@ -468,23 +481,25 @@ defineExpose({
                 <span class="wb-diff-gutter-old">{{ item.oldLineNumber ?? '' }}</span>
                 <span class="wb-diff-gutter-new">{{ item.newLineNumber ?? '' }}</span>
                 <span class="wb-diff-gutter-action">
-                  <WbTooltip v-if="!archived" :text="t('workbench.diff.addComment')" side="right">
-                    <button
-                      type="button"
-                      class="wb-diff-add-comment-btn"
-                      :class="{ 'is-visible': fn7(computedValue.path, item.commentSide, item.commentLineNumber) }"
-                      :aria-label="`${t('workbench.diff.addComment')} (${computedValue.path}:${item.commentLineNumber})`"
-                      data-testid="diff-line-add-comment"
-                      @focus="fn6(computedValue.path, item.commentSide, item.commentLineNumber)"
-                      @blur="fn6(computedValue.path, item.commentSide, null)"
-                      @click="fn8(computedValue.path, item.commentSide, item.commentLineNumber)"
-                    >
-                      <PlusIcon :size="12" :stroke-width="2" aria-hidden="true" />
-                    </button>
-                  </WbTooltip>
+                  <!-- title, not WbTooltip: a long diff has thousands of these. -->
+                  <button
+                    v-if="!archived"
+                    :title="t('workbench.diff.addComment')"
+                    type="button"
+                    class="wb-diff-add-comment-btn"
+                    :class="{ 'is-visible': fn7(computedValue.path, item.commentSide, item.commentLineNumber) }"
+                    :aria-label="`${t('workbench.diff.addComment')} (${computedValue.path}:${item.commentLineNumber})`"
+                    data-testid="diff-line-add-comment"
+                    @focus="fn6(computedValue.path, item.commentSide, item.commentLineNumber)"
+                    @blur="fn6(computedValue.path, item.commentSide, null)"
+                    @click="fn8(computedValue.path, item.commentSide, item.commentLineNumber)"
+                  >
+                    <PlusIcon :size="12" :stroke-width="2" aria-hidden="true" />
+                  </button>
                 </span>
                 <span class="wb-diff-line-sign">{{ item.type === 'add' ? '+' : item.type === 'del' ? '−' : ' ' }}</span>
-                <code class="wb-diff-line-code">{{ item.content }}</code>
+                <code v-if="highlighted.has(item)" class="wb-diff-line-code" v-html="highlighted.get(item)" />
+                <code v-else class="wb-diff-line-code">{{ item.content }}</code>
               </div>
               <DiffLineComment
                 v-if="fn12(computedValue.path, item.commentSide, item.commentLineNumber)"
@@ -917,6 +932,7 @@ defineExpose({
 
 .wb-diff-line-code {
   color: inherit;
+  font-family: inherit;
   white-space: pre;
 }
 

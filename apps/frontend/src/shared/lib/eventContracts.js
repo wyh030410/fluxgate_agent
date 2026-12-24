@@ -677,7 +677,24 @@ export const const_sessionCreated2 = {
     isError: schema.boolean(),
     content: cwd,
     truncated: schema.boolean(),
-    parentToolUseId
+    parentToolUseId,
+    diff: schema.optional(schema.array(schema.object({
+      oldStart: schema.number({
+        min: 0
+      }),
+      newStart: schema.number({
+        min: 0
+      }),
+      lines: schema.array(cwd)
+    }))),
+    images: schema.optional(schema.array(schema.object({
+      attachmentId: schema.uuid(),
+      name: cwd,
+      mimeType: cwd,
+      size: schema.number({
+        min: 0
+      })
+    })))
   }),
   'tool.denied': schema.object({
     toolUseId: schema.string({

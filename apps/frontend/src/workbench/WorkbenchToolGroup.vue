@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ChevronRightIcon } from "lucide-vue-next";
-import { computed, ref } from "vue";
+import { computed, inject, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { fn_L2e, fn_OF } from "@/shared/lib/crossSession.js";
 import { fn_B2e, fn_F2e, fn_j2e } from "@/shared/lib/toolSummaries.js";
 import WbCollapsible from "@/shared/WbCollapsible.vue";
+import { FIND_TARGET } from "@/workbench/lib/findInTranscript.js";
 import WorkbenchToolCard from "@/workbench/WorkbenchToolCard.vue";
 
 const props = defineProps({
@@ -16,6 +17,12 @@ const {
   t
 } = useI18n();
 const isOpen = ref(false);
+const findTarget = inject(FIND_TARGET, null);
+watch(() => props.tools.some(tool => tool.id === findTarget?.value?.id), found => {
+  if (found) isOpen.value = true;
+}, {
+  immediate: true
+});
 const computedValue = computed(() => props.tools.filter(tool => !fn_OF(tool)));
 const computedValue2 = computed(() => fn_F2e(computedValue.value, props.approvals));
 const computedValue3 = computed(() => {

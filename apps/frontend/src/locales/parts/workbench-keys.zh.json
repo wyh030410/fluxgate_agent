@@ -52,7 +52,8 @@
         "search": "聚焦搜索",
         "zoomIn": "放大界面",
         "zoomOut": "缩小界面",
-        "zoomReset": "界面恢复正常大小"
+        "zoomReset": "界面恢复正常大小",
+        "find": "在对话中查找"
       }
     }
   }

@@ -13,6 +13,7 @@ import { const_Jr, fn_cs, fn_os } from "@/vendor/codemirror.js";
 import { fn_Js, fn_jr, isImageFile } from "@/workbench/lib/attachments.js";
 import { fn_Tr } from "@/shared/lib/collabTree.js";
 import { noticeParams } from "@/workbench/lib/engineMessages.js";
+import { installFormulaCopy } from "@/workbench/lib/math.js";
 import { fn_Ol } from "@/workbench/lib/newSessionDraft.js";
 import WorkbenchMessageDisclosure from "@/workbench/WorkbenchMessageDisclosure.vue";
 import WorkbenchImageLightbox from "@/workbench/WorkbenchImageLightbox.vue";
@@ -20,6 +21,7 @@ import WbCodeBlockActions from "@/workbench/WbCodeBlockActions.vue";
 import ForkSessionButton from "@/workbench/ForkSessionButton.vue";
 import CollabHostNotice from "@/workbench/CollabHostNotice.vue";
 
+installFormulaCopy();
 const const_Eg2 = 65;
 function fn_Rg(arg) {
   const intervalMs = arg.intervalMs ?? const_Eg2,
@@ -354,6 +356,7 @@ function handleAuxclick(arg) {
     v-else-if="item.type === 'user'"
     class="wb-msg is-user"
     :class="{ 'is-pending': !item.delivered }"
+    :data-find-id="item.id"
     data-testid="workbench-message-user"
   >
     <div class="wb-msg__user-col">
@@ -397,7 +400,7 @@ function handleAuxclick(arg) {
             </template>
           </Translation>
           <WorkbenchMessageDisclosure v-if="item.text" :key="item.id" :foldable="foldable" :text="item.text">
-            <div class="wb-msg__text">{{ item.text }}</div>
+            <div class="wb-msg__text" data-find="">{{ item.text }}</div>
           </WorkbenchMessageDisclosure>
           <ul
             v-if="computedValue9.length"
@@ -457,6 +460,7 @@ function handleAuxclick(arg) {
     class="wb-msg is-assistant"
     :class="{ 'is-nested': nested, 'is-streaming': item.streaming }"
     :aria-busy="item.streaming ? 'true' : undefined"
+    :data-find-id="item.id"
     data-testid="workbench-message-assistant"
   >
     <div class="wb-msg__assistant-flow">
@@ -464,6 +468,7 @@ function handleAuxclick(arg) {
         ref_key="mdContainerRef"
         ref="mdContainerRef"
         class="wb-md"
+        data-find=""
         @click="handleAuxclick"
         @auxclick="handleAuxclick"
         v-html="innerHTML"
@@ -493,7 +498,7 @@ function handleAuxclick(arg) {
       >{{ computedValue }}</time>
     </div>
   </article>
-  <p v-else class="wb-msg is-notice" :class="`is-${item.level}`" data-testid="workbench-message-notice">{{ computedValue5 }}</p>
+  <p v-else class="wb-msg is-notice" :class="`is-${item.level}`" :data-find-id="item.id" data-testid="workbench-message-notice"><span data-find="">{{ computedValue5 }}</span></p>
 </template>
 
 <style scoped>

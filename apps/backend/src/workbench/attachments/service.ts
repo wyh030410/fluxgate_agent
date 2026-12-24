@@ -67,6 +67,20 @@ let import_mammoth, WorkbenchAttachmentService, DOCX_MIME, ALLOWED_IMAGE_READ_MI
         }
         return this.records.set(id, { accountId, sessionId: sessionId2, info: info2, data: Buffer.from(file4.data) }), info2;
       }
+      /** Keep an image that a tool returned. Synchronous, so that the event that names it comes after the file. */
+      storeToolImage(accountId, sessionId2, data) {
+        if (data.length > this.maxBytes) throw new WorkbenchError("ATTACHMENT_TOO_LARGE", "image exceeds the configured size limit");
+        let detected = detect(data, "image");
+        if (!ALLOWED_IMAGE_READ_MIMES.has(detected.mimeType)) throw new WorkbenchError("ATTACHMENT_UNSUPPORTED", "only png, jpeg, webp, and gif images can be read");
+        let id = randomUUID17(), info2 = { attachmentId: id, name: `image.${detected.mimeType.slice(6).replace("jpeg", "jpg")}`, mimeType: detected.mimeType, size: data.length, kind: "image" }, file4 = this.filePath(accountId, id);
+        syncFs.mkdirSync(path56.dirname(file4), { recursive: !0 });
+        try {
+          syncFs.writeFileSync(file4, data, { flag: "wx" }), syncFs.writeFileSync(this.metaPath(accountId, id), JSON.stringify({ sessionId: sessionId2, info: info2 }), { flag: "wx" });
+        } catch (err) {
+          throw syncFs.rmSync(file4, { force: !0 }), syncFs.rmSync(this.metaPath(accountId, id), { force: !0 }), err;
+        }
+        return { attachmentId: id, name: info2.name, mimeType: info2.mimeType, size: info2.size };
+      }
       /** Session ids that have at least one uploaded attachment for this account. */
       sessionIdsWithAttachments(accountId) {
         let out2 = /* @__PURE__ */ new Set();

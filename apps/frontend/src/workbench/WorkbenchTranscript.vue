@@ -9,6 +9,7 @@ import { const_td as const_td2, effectiveViewMode } from "@/ssh/lib/workbenchUiS
 import { retryCause } from "@/workbench/lib/engineMessages.js";
 import { fn_ao, fn_gg } from "@/workbench/lib/newSessionDraft.js";
 import WorkbenchTranscriptRow from "@/workbench/WorkbenchTranscriptRow.vue";
+import { FIND_TARGET } from "@/workbench/lib/findInTranscript.js";
 import WorkbenchApprovalDock from "@/workbench/WorkbenchApprovalDock.vue";
 
 function fn_fg(arg, arg2) {
@@ -704,9 +705,45 @@ function locate(arg) {
     }, 1600);
   }), true;
 }
+// For the find bar: the card that has to be open, and a jump without the ring and the animation of locate().
+const findTarget = ref(null);
+provide(FIND_TARGET, findTarget);
+const rowOf = arg => computedValue6.value.findIndex(item => item.key === computedValue11.value.get(arg));
+function reveal(arg) {
+  const index = rowOf(arg),
+    value7 = scroller.value;
+  if (index < 0 || !value7) return;
+  releaseStick();
+  if (value7.querySelector(`[data-row-key="${CSS.escape(computedValue6.value[index].key)}"]`)) return;
+  forcedIndex.value = index;
+  clearTimeout(value);
+  value = setTimeout(() => {
+    forcedIndex.value = null;
+    value = null;
+  }, 2000);
+  const estimate = fn_Ig({
+    heights: map2
+  });
+  value7.scrollTop = Math.max(0, computedValue6.value.slice(0, index).reduce((sum, item) => sum + (map2.get(item.key) ?? estimate), 0) - value7.clientHeight / 3);
+  fn2(true);
+}
+/** Index of the first row in the view. */
+function firstVisibleRow() {
+  const value7 = scroller.value?.getBoundingClientRect().top ?? 0;
+  const row = [...listRef.value?.children ?? []].find(item => item.dataset.rowKey && item.getBoundingClientRect().bottom > value7 + 8);
+  return row ? computedValue6.value.findIndex(item => item.key === row.dataset.rowKey) : 0;
+}
 defineExpose({
   locate,
-  jumpToLatest: jumpToLatest2
+  jumpToLatest: jumpToLatest2,
+  rows: () => computedValue4.value.filter(row => !(row.kind === 'item' && props.overrideIds?.has(row.item.id))),
+  scroller: () => scroller.value,
+  setFindTarget: arg => {
+    findTarget.value = arg;
+  },
+  rowOf,
+  reveal,
+  firstVisibleRow
 });
 const computedValue12 = computed(() => {
   const value7 = computedValue.value,

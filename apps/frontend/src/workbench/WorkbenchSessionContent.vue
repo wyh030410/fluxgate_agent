@@ -36,6 +36,7 @@ import WorkbenchSessionLayout from "@/workbench/WorkbenchSessionLayout.vue";
 import { const_td } from "@/workbench/lib/fileMenu.js";
 import WorkbenchApprovalDock from "@/workbench/WorkbenchApprovalDock.vue";
 import WorkbenchTranscript from "@/workbench/WorkbenchTranscript.vue";
+import WorkbenchFindBar from "@/workbench/WorkbenchFindBar.vue";
 import WorkbenchTaskList from "@/workbench/WorkbenchTaskList.vue";
 import WorkbenchApprovalCard from "@/workbench/WorkbenchApprovalCard.vue";
 import UsageRing from "@/workbench/UsageRing.vue";
@@ -138,7 +139,7 @@ function fn_m8(arg) {
     list = [focus.commands.register('diff', () => (arg.togglePanel('diff'), true), value), focus.commands.register('browser', () => (arg.togglePanel('browser'), true), value), focus.commands.register('terminal', () => (arg.togglePanel('terminal'), true), value), focus.commands.register('closePane', () => (arg.closePanel(), true), value), focus.commands.register('sideChat', () => (arg.openSide(), true), value), focus.commands.register('permissions', () => (arg.openMenu('permission'), true), value), focus.commands.register('model', () => (arg.openMenu('model'), true), value), focus.commands.register('effort', () => (arg.openMenu('effort'), true), value), focus.commands.register('element', () => (arg.pickElement(), true), {
       ...value,
       available: arg.elementAvailable
-    }), focus.commands.declare('escape'), focus.commands.declare('transcript'), focus.commands.declare('suggestion')];
+    }), focus.commands.declare('escape'), focus.commands.declare('transcript'), focus.commands.declare('suggestion'), focus.commands.declare('find')];
   return () => {
     for (const item of list) {
       item();
@@ -1656,12 +1657,42 @@ watch(() => props.sessionId, sessionId2 => {
 }, {
   immediate: true
 });
+// Ctrl+F: the find bar of this conversation. Editors and terminals have their own.
+const findOpen = ref(false);
+const findBarRef = shallowRef(null);
+watch(() => props.sessionId, () => {
+  findOpen.value = false;
+});
+async function openFind() {
+  const text = String(document.getSelection() ?? '').trim();
+  findOpen.value = true;
+  await nextTick();
+  findBarRef.value?.focus(text && text.length <= 100 && !text.includes('\n') ? text : '');
+}
+function closeFind() {
+  findOpen.value = false;
+  computedValue.value.composer?.focus?.();
+}
+function handleFindKey(arg, modal) {
+  if (modal || arg.target?.closest?.('[data-file-editor="true"], .cm-editor, .xterm')) return false;
+  const key = arg.key.toLowerCase(),
+    command = /Mac/i.test(navigator.platform) ? arg.metaKey && !arg.ctrlKey : arg.ctrlKey && !arg.metaKey;
+  if (key === 'f' && command && !arg.shiftKey && !arg.altKey) {
+    if (!transcriptRef.value) return false;
+    openFind();
+  } else if (findOpen.value && (key === 'f3' && !command || key === 'g' && command) && !arg.altKey) {
+    findBarRef.value?.step(arg.shiftKey ? -1 : 1);
+  } else return false;
+  arg.preventDefault();
+  return true;
+}
 function fn23(arg) {
   if (arg.defaultPrevented || arg.isComposing || arg.keyCode === 229) return;
   const value24 = arg.target?.closest?.('[data-wb-session]')?.getAttribute('data-wb-session') ?? focus?.snapshot().activeSessionId;
   if (value24 && value24 !== props.sessionId) return;
   const value25 = computedValue.value,
     value26 = typeof document < 'u' && !!document.querySelector?.('[aria-modal="true"]');
+  if (handleFindKey(arg, value26)) return;
   if (arg.key === 'Escape' && value25.running && !value25.archived && !value26) {
     arg.preventDefault();
     value25.simple('turn.interrupt');
@@ -1946,6 +1977,7 @@ defineExpose({
             @select="handleSelect"
             @cancel="state8 = false"
           />
+          <WorkbenchFindBar v-if="findOpen &amp;&amp; transcriptRef" ref="findBarRef" :transcript="transcriptRef" @close="closeFind" />
           <WorkbenchTranscript
             ref_key="transcriptRef"
             ref="transcriptRef"
