@@ -271,6 +271,21 @@ function driver() {
     async api(pathname, init = {}) {
       return ui.js(`(async () => { const r = await fetch(${JSON.stringify(pathname)}, { ...${JSON.stringify(init)}, headers: { "Content-Type": "application/json", "X-Studio-Token": window.studioDesktop?.apiToken || "", ...(${JSON.stringify(init.headers || {})}) } }); let body = null; try { body = await r.json(); } catch {} return { status: r.status, body }; })()`);
     },
+    /** DevTools protocol, for input that sendInputEvent has no form of (files dragged from the system). */
+    async cdp(method, params = {}, w = ui.win()) {
+      const d = w.webContents.debugger;
+      if (!d.isAttached()) d.attach("1.3");
+      return d.sendCommand(method, params);
+    },
+    /** Drag `files` over the element and, unless `drop` is false, drop them. */
+    async dropFiles(selector, files, { drop = true } = {}) {
+      const r = await ui.rect(selector), at = { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+      const data = { items: [], files, dragOperationsMask: 1 };
+      await ui.cdp("Input.dispatchDragEvent", { type: "dragEnter", ...at, data });
+      await ui.cdp("Input.dispatchDragEvent", { type: "dragOver", ...at, data });
+      await sleep(250);
+      if (drop) await ui.cdp("Input.dispatchDragEvent", { type: "drop", ...at, data });
+    },
     async screenshot(file, w = ui.win()) {
       const img = await w.webContents.capturePage();
       fs.writeFileSync(file, img.toPNG());

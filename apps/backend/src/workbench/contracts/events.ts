@@ -49,6 +49,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       // /clear, a rewind and their undo: which stored events are the conversation now (see ../history.ts).
       "conversation.reset": { durable: !0, fromRunner: !1 },
       "engine.ready": { durable: !0, fromRunner: !0 },
+      "engine.commands": { durable: !0, fromRunner: !0 },
       "engine.retry": { durable: !1, fromRunner: !0 },
       "engine.exited": { durable: !0, fromRunner: !0 },
       "message.retracted": { durable: !0, fromRunner: !0 },
@@ -175,6 +176,15 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
         mcpServers: c3.array(c3.object({ name: str6, status: str6 })),
         capabilities: strArr,
         memoryFiles: c3.optional(c3.array(c3.object({ path: str6, memoryType: str6, loadReason: str6 })))
+      }),
+      "engine.commands": c3.object({
+        commands: c3.array(c3.object({
+          name: c3.string({ min: 1, max: 200 }),
+          description: c3.string({ max: 400 }),
+          argumentHint: c3.string({ max: 200 }),
+          aliases: c3.array(c3.string({ max: 200 }), { max: 20 }),
+          builtin: c3.boolean()
+        }), { max: 500 })
       }),
       "engine.retry": c3.object({
         attempt: c3.number({ int: !0, min: 0 }),

@@ -8,6 +8,9 @@ import { fn_hie } from "@/shared/lib/settingsText.js";
 import { const_nd } from "@/ssh/lib/workbenchUiState.js";
 import { const_Qr } from "@/ssh/lib/orchestratorApi.js";
 import { fn_Ml } from "@/workbench/lib/attachments.js";
+import { createMentionSearch } from "@/workbench/lib/mentionSearch.js";
+import { promptEntries } from "@/workbench/lib/promptHistory.js";
+import { buildSlashCommands } from "@/workbench/lib/slashCommands.js";
 import WorkbenchComposer from "@/workbench/WorkbenchComposer.vue";
 import { fn_ao } from "@/workbench/lib/newSessionDraft.js";
 import WorkbenchTranscript from "@/workbench/WorkbenchTranscript.vue";
@@ -230,8 +233,15 @@ const state2 = ref({});
 const approvalHint = ref(null);
 const log = ref([]);
 const map2 = new Map();
-const mentionCandidates = ref([]);
-let value7 = null;
+const mentionSearch = createMentionSearch((text, limit) => value4.searchFiles(computedValue.value?.projectId, text, {
+  sessionId: props.sessionId,
+  limit
+}));
+const {
+  known: mentionCandidates,
+  results: mentionResults,
+  loading: mentionLoading
+} = mentionSearch;
 const running = computed(() => ['starting', 'running', 'waiting_approval', 'stopping'].includes(computedValue.value?.state ?? ''));
 const archived = computed(() => computedValue.value?.state === 'archived');
 const computedValue2 = computed(() => fn_hie({
@@ -355,15 +365,9 @@ async function fn9(type, arg = {}) {
   return value8.ok || (error.value = fn7(value8.error)), value8.ok;
 }
 async function handleQueueSend(arg) {
-  if (await fn9('queue.remove', {
+  await fn9('queue.send_now', {
     itemId: arg.itemId
-  })) {
-    await fn8('message.send', {
-      text: arg.text,
-      attachmentIds: [],
-      mentions: []
-    });
-  }
+  });
 }
 async function fn10(arg) {
   const value8 = map2.get(arg);
@@ -402,14 +406,21 @@ function handleRetryAttachment(arg) {
   } : attachment);
   fn10(arg);
 }
-function handleMentionQuery() {
-  const projectId = computedValue.value?.projectId;
-  value7 || !projectId || !value4.listFiles || (value7 = value4.listFiles(projectId).then(value8 => {
-    mentionCandidates.value = value8;
-  }).catch(() => {
-    value7 = null;
-  }));
+function handleMentionQuery(text) {
+  if (computedValue.value?.projectId && value4.searchFiles) mentionSearch.query(text);
 }
+async function handleTakeBack(item) {
+  if ((await fn9('queue.remove', {
+    itemId: item.itemId
+  })) && !value6.text) value6.text = item.text;
+}
+const slashItems = computed(() => buildSlashCommands({
+  engine: computedValue.value?.engineCommands ?? [],
+  names: computedValue.value?.engine.slashCommands ?? [],
+  skills: computedValue.value?.engine.skills ?? [],
+  app: false
+}));
+const promptHistory = computed(() => promptEntries(computedValue.value?.transcript));
 function handleSetModel(arg) {
   fn9('session.set_model', arg);
 }
@@ -620,7 +631,10 @@ defineExpose({
         :archived="archived"
         :queue="computedValue?.queue ?? []"
         :mention-candidates="mentionCandidates"
-        :slash-commands="computedValue?.engine.slashCommands ?? []"
+        :mention-results="mentionResults"
+        :mention-loading="mentionLoading"
+        :history="promptHistory"
+        :slash-items="slashItems"
         :models="models"
         :channels="channels"
         :model="computedValue2.model"
@@ -646,6 +660,8 @@ defineExpose({
         @queue-update="fn9('queue.update', $event)"
         @queue-remove="fn9('queue.remove', $event)"
         @queue-send="handleQueueSend"
+        @queue-reorder="fn9('queue.reorder', { itemIds: $event })"
+        @queue-take-back="handleTakeBack"
         @interrupt="fn9('turn.interrupt')"
         @set-model="handleSetModel"
         @set-effort="handleSetEffort"

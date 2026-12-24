@@ -13,7 +13,8 @@
       "channel_switched": "已切换到 {channel}，本轮需要重新建立缓存",
       "folder_setup_blocked": "文件夹的部分 Claude 配置未使用，因为其中包含工作台不允许的设置。",
       "cli_imported": "从终端会话继续",
-      "cli_imported_partial": "从终端会话继续，更早的消息未显示"
+      "cli_imported_partial": "从终端会话继续，更早的消息未显示",
+      "queue_send_failed": "排队消息未能发送，仍保留在队列中，可以稍后重新发送。"
     },
     "modelReason": {
       "not_in_group": "当前接入的分组没有这个模型",

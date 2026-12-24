@@ -5,7 +5,11 @@ import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
 import { useDesktopStatus } from "@/shared/lib/desktopStatus.js";
 import { fn_kK, fn_wK2 } from "@/shared/lib/dialogStack.js";
 import { fn_Br } from "@/ssh/lib/workbenchUiState.js";
-import { buildSlashCommands, fn_context } from "@/workbench/lib/slashCommands.js";
+import { buildSlashCommands, resolveSlash } from "@/workbench/lib/slashCommands.js";
+import { availableActions, runSlashAction } from "@/workbench/lib/slashActions.js";
+import { createMentionSearch } from "@/workbench/lib/mentionSearch.js";
+import { promptEntries } from "@/workbench/lib/promptHistory.js";
+import { assistantReplies } from "@/workbench/lib/sessionText.js";
 import { elementRefKey, fn__h, fn_gh, fn_previewServersElementRefStaleNavigated, fn_ti } from "@/workbench/lib/previewServers.js";
 import { errorCode, fn_Dl, fn_Ml } from "@/workbench/lib/attachments.js";
 import { fn_ao } from "@/workbench/lib/newSessionDraft.js";
@@ -563,13 +567,15 @@ export function fn_compact(sessionId, arg) {
     approvalHint = ref(null),
     stalePending = ref(new Set()),
     slowLoad = ref(false),
-    mentionCandidates = ref([]),
+    mentionSearch = createMentionSearch((text, limit) => runtime.api.searchFiles(view.value?.projectId ?? row.value?.projectId, text, {
+      sessionId,
+      limit
+    })),
     contextCards = ref([]),
     styleNotice = ref(null),
     worktreeBusy = ref(false),
     composer = shallowRef(null);
-  let value7 = null,
-    value8 = null;
+  let value8 = null;
   const pending = computed(() => {
       const set21 = new Set(view.value?.pendingConfig.map(arg2 => arg2.field) ?? []);
       return {
@@ -582,15 +588,18 @@ export function fn_compact(sessionId, arg) {
     loadFailed = computed(() => view.value?.lastError?.code === 'SESSION_LOAD_FAILED' ? view.value.lastError : null),
     worktreeRemoved = computed(() => loadFailed.value?.hint === 'worktree_removed'),
     slashCommands = computed(() => view.value?.engine.slashCommands ?? []),
-    slashItems = computed(() => {
-      const engine = view.value?.engine,
-        names = folderSetup.state.names;
-      // Until the engine of this session has started, what it is going to offer.
-      if (!engine?.slashCommands?.length) return buildSlashCommands(names?.commands ?? [], names?.skills ?? [], names?.agents ?? []);
-      // The engine lists its own commands and the user's as one: what a folder or an import brought is no built-in.
-      const own = new Set([...(names?.commands ?? []), ...(names?.skills ?? [])]);
-      return buildSlashCommands(engine.slashCommands.filter(name => !own.has(name)), [...engine.slashCommands.filter(name => own.has(name)), ...(engine.skills ?? [])], engine.agents ?? []);
-    }),
+    engineCommands = computed(() => view.value?.engineCommands ?? []),
+    folderNames = computed(() => [...(folderSetup.state.names?.commands ?? []), ...(folderSetup.state.names?.skills ?? [])]),
+    slashItems = computed(() => buildSlashCommands({
+      engine: engineCommands.value,
+      names: slashCommands.value,
+      skills: view.value?.engine.skills ?? [],
+      own: folderNames.value,
+      actions: availableActions(hooks.slash)
+    })),
+    history = computed(() => promptEntries(view.value?.transcript)),
+    // Until the engine of this session has started, the agents that the folder brings.
+    agents = computed(() => (view.value?.engine.agents?.length ? view.value.engine.agents : folderSetup.state.names?.agents ?? []).filter(name => name !== 'statusline-setup')),
     suggestion = computed(() => hooks.suggestionsEnabled?.() === false ? null : view.value?.engine.pendingSuggestion ?? null);
   function errorText(arg2) {
     const value16 = `workbenchChat.errors.${arg2.code}`;
@@ -696,9 +705,99 @@ export function fn_compact(sessionId, arg) {
       sendError.value = t('workbenchFolderSetup.style.failed');
     }
   }
-  function fn7(text) {
-    const value16 = fn_context(text);
-    return value16.kind === 'message' ? false : (sendError.value = null, draft.text === text && (draft.text = ''), value16.kind === 'context' ? showContext() : value16.kind === 'config' || value16.kind === 'outputStyle' && !value16.name ? hooks.openSettings('workbench') : value16.kind === 'outputStyle' ? setOutputStyle(value16.name) : value16.kind === 'permissions' ? hooks.openSettings('workbench', 'workbench-approval-rules') : value16.kind === 'btw' ? value16.question ? startSide(value16.question) : openSide() : value16.kind === 'rewind' ? rewind.openList() : value16.kind === 'export' ? exportTo(value16.fileName, text) : (draft.text = text, sendError.value = t(value16.messageKey)), true);
+  /** Handle a typed command in the app. False: it is a message for the engine. */
+  function fn7(text, mentions, attached) {
+    const slash = resolveSlash(text, {
+      engine: engineCommands.value,
+      names: slashCommands.value
+    });
+    if (slash.kind === 'message') return false;
+    if (slash.kind === 'unavailable') {
+      sendError.value = t('slash.unavailableInDesktop');
+      return true;
+    }
+    const {
+      action,
+      arg: arg2
+    } = slash;
+    // Attached files stay in the box for the next message; what starts model work goes to the engine with them.
+    if (attached && (action === 'review' || action === 'clear' || action === 'btw')) return false;
+    // A review with files named by hand is the engine's; so is an action nobody handles here.
+    if (action === 'review' && mentions.length || action === 'deepReview' || !availableActions(hooks.slash).has(action)) return false;
+    if (draft.text === text) draft.text = '';
+    sendError.value = null;
+    if (action === 'context') showContext();else if (action === 'config') hooks.openSettings('workbench');else if (action === 'btw') arg2 ? startSide(arg2) : openSide();else if (action === 'review') runReview(text, arg2);else if (action === 'copy') copyReply(arg2);else if (action === 'fork') forkHere();else runSlashAction(action, {
+      session: api,
+      ui: hooks.slash ?? {},
+      arg: arg2
+    });
+    return true;
+  }
+  async function runReview(text, args) {
+    sending.value = true;
+    try {
+      const result = await runtime.command({
+        type: 'review.run',
+        sessionId,
+        args
+      });
+      if (!result.ok) {
+        if (!draft.text) draft.text = text;
+        sendError.value = errorText(result.error);
+      }
+    } finally {
+      sending.value = false;
+    }
+  }
+  /** `/copy [N]`: the Nth last reply. */
+  async function copyReply(arg2) {
+    const replies = assistantReplies(view.value?.transcript),
+      wanted = Math.max(1, Number.parseInt(arg2, 10) || 1),
+      reply = replies[wanted - 1];
+    if (!reply) {
+      sendError.value = t('wbCompose.copy.none');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(reply);
+      hooks.notify?.(t('wbCompose.copy.done'));
+    } catch {
+      sendError.value = t('wbCompose.copy.failed');
+    }
+  }
+  /** `/fork`: a copy of the whole conversation, from its last message. */
+  function forkHere() {
+    const transcript = view.value?.transcript ?? [];
+    for (let i = transcript.length - 1; i >= 0; i--) {
+      const item = transcript[i];
+      if (canFork.value && (item.type === 'user' && item.delivered || item.type === 'assistant' && !item.parentToolUseId)) {
+        openFork(item.type === 'assistant' ? item.messageId : item.id);
+        return;
+      }
+    }
+    sendError.value = t('wbCompose.fork.none');
+  }
+  /** Text for the engine as it is, without the routing of commands. */
+  function sendRaw(text) {
+    return simple(running.value ? 'message.steer' : 'message.send', {
+      text,
+      ...(running.value ? {
+        priority: 'next'
+      } : {})
+    });
+  }
+  /** The same message once more, with its files and mentions. */
+  function resend(item) {
+    if (!item || !item.text && !item.attachments?.length) return;
+    return deliver('message.send', {
+      text: item.text,
+      attachmentIds: (item.attachments ?? []).map(file => file.attachmentId).filter(Boolean),
+      mentions: (item.mentions ?? []).map(({
+        path
+      }) => ({
+        path
+      }))
+    });
   }
   async function deliver(arg2, arg3) {
     if (sending.value || archived.value) return;
@@ -730,18 +829,14 @@ export function fn_compact(sessionId, arg) {
       }
       return;
     }
-    if (arg2 === 'message.send' && !arg3.attachmentIds.length && !arg3.mentions.length && (/^!\S|^!\s+\S/.test(arg3.text) || /^\/code-review(?:\s|$)/.test(arg3.text))) {
+    if (!arg3.attachmentIds.length && /^!\s*\S/.test(arg3.text)) {
       sending.value = true;
       sendError.value = null;
       try {
-        const value18 = await runtime.command(arg3.text.startsWith('!') ? {
+        const value18 = await runtime.command({
           type: 'shell.run',
           sessionId,
           command: arg3.text.slice(1).trim()
-        } : {
-          type: 'review.run',
-          sessionId,
-          args: arg3.text.slice(12).trim()
         });
         if (value18.ok) {
           if (draft.text === arg3.text) {
@@ -755,7 +850,7 @@ export function fn_compact(sessionId, arg) {
       }
       return;
     }
-    if (!arg3.attachmentIds.length && fn7(arg3.text)) return;
+    if (fn7(arg3.text, arg3.mentions, arg3.attachmentIds.length > 0)) return;
     approvalHint.value = null;
     const value17 = fn_ao(view.value?.transcript, stalePending.value).filter(item => !expired(item));
     if (arg2 !== 'queue.add' && !value17.length && !elementRefs.value.length) {
@@ -811,6 +906,10 @@ export function fn_compact(sessionId, arg) {
     sendError.value = null;
     const text = arg3.text,
       set21 = new Set(draft.attachments.filter(attachment => attachment.attachmentId && arg3.attachmentIds.includes(attachment.attachmentId)).map(item => item.localId));
+    // The box is free for the next message at once; when the message does not go out, its text comes back.
+    const taken = draft.text === text;
+    let delivered = false;
+    if (taken) draft.text = '';
     try {
       let text2 = arg3.text;
       const value18 = elementRefs.value;
@@ -842,9 +941,7 @@ export function fn_compact(sessionId, arg) {
         } : {})
       });
       if (value19.ok) {
-        if (draft.text === text) {
-          draft.text = '';
-        }
+        delivered = true;
         draft.attachments = draft.attachments.filter(attachment => !set21.has(attachment.localId));
         for (const item of set21) {
           files.delete(item);
@@ -859,6 +956,7 @@ export function fn_compact(sessionId, arg) {
         });
       }
     } finally {
+      if (taken && !delivered) draft.text = draft.text ? `${text}\n${draft.text}` : text;
       sending.value = false;
       for (const attachment of draft.attachments) {
         if (attachment.status === 'staged') {
@@ -876,15 +974,16 @@ export function fn_compact(sessionId, arg) {
     return value16.ok || (sendError.value = errorText(value16.error)), value16.ok;
   }
   async function sendQueued(arg2) {
-    if (await simple('queue.remove', {
+    sendError.value = null;
+    return simple('queue.send_now', {
       itemId: arg2.itemId
-    })) {
-      await deliver('message.send', {
-        text: arg2.text,
-        attachmentIds: [],
-        mentions: []
-      });
-    }
+    });
+  }
+  /** Up in the empty box: the last queued message comes back for editing. */
+  async function takeBackQueued(item) {
+    if ((await simple('queue.remove', {
+      itemId: item.itemId
+    })) && !draft.text) draft.text = item.text;
   }
   function fn8(message) {
     return message === 'engine_not_running' ? t('workbenchW3.context.noAnswer') : message === 'timeout' ? t('workbench.tasks.contextError') : te(`workbenchChat.errors.${message}.title`) ? errorText({
@@ -1014,17 +1113,9 @@ export function fn_compact(sessionId, arg) {
     const value16 = draft.attachments.find(attachment => attachment.localId === arg2);
     value16?.status !== 'error' || !files.has(arg2) || (sending.value ? value16.status = 'staged' : fn10(arg2));
   }
-  function loadMentions() {
+  function loadMentions(text = '') {
     if (row.value?.noFolder || optimistic.value?.noFolder) return;
-    const projectId = view.value?.projectId ?? row.value?.projectId;
-    value7 || !projectId || (value7 = runtime.api.listFiles(projectId, {
-      recursive: true,
-      limit: 2000
-    }).then(value16 => {
-      mentionCandidates.value = value16;
-    }).catch(() => {
-      value7 = null;
-    }));
+    if (view.value?.projectId ?? row.value?.projectId) mentionSearch.query(text);
   }
   function setModel(arg2) {
     return simple('session.set_model', arg2);
@@ -1353,14 +1444,7 @@ export function fn_compact(sessionId, arg) {
         retryOptimisticSend();
         return;
       }
-      const value16 = fn11();
-      if (value16?.text) {
-        deliver('message.send', {
-          text: value16.text,
-          attachmentIds: [],
-          mentions: []
-        });
-      }
+      resend(fn11());
     } else {
       if (arg3 === 'switch_model') {
         composer.value?.openMenu?.('model');
@@ -1423,14 +1507,7 @@ export function fn_compact(sessionId, arg) {
         mentions: []
       });
     } else {
-      const value16 = fn11();
-      if (value16?.text) {
-        deliver('message.send', {
-          text: value16.text,
-          attachmentIds: [],
-          mentions: []
-        });
-      }
+      resend(fn11());
     }
   }
   function fn12() {
@@ -1449,6 +1526,7 @@ export function fn_compact(sessionId, arg) {
     fn12();
   }
   let value15 = false;
+  let api = null;
   return watch(() => state2.value.status, arg2 => {
     if (arg2 !== 'loading') {
       slowLoad.value = false;
@@ -1463,7 +1541,7 @@ export function fn_compact(sessionId, arg) {
     if (approvalHint.value && arg2 <= 1) {
       approvalHint.value = null;
     }
-  }), reactive({
+  }), api = reactive({
     sessionId,
     state: state2,
     view,
@@ -1477,7 +1555,15 @@ export function fn_compact(sessionId, arg) {
     approvalErrors,
     approvalHint,
     slowLoad,
-    mentionCandidates,
+    mentionCandidates: mentionSearch.known,
+    mentionResults: mentionSearch.results,
+    mentionLoading: mentionSearch.loading,
+    history,
+    agents,
+    sendRaw,
+    setOutputStyle,
+    exportTo,
+    resend,
     contextCards,
     folderSetup,
     styleNotice,
@@ -1505,6 +1591,7 @@ export function fn_compact(sessionId, arg) {
     deliver,
     simple,
     sendQueued,
+    takeBackQueued,
     showContext,
     addFiles,
     removeAttachment,
@@ -1535,6 +1622,7 @@ export function fn_compact(sessionId, arg) {
     reconcilePending,
     dispose() {
       value9 = true;
+      mentionSearch.dispose();
       cancelElementPick();
       if (value2 && value3) {
         fn_el(sessionId, draft);

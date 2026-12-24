@@ -9,7 +9,7 @@ import { AUTH_MODES } from "../../workbench/contracts/auth";
 import { createLocalDataService } from "../../workbench/local-data";
 import { getComputerUse, getDomainEvents, getPullRequests, getScheduler, getSessionPrs, getSshService, policyDiagnostics, voiceForAccount } from "../../workbench/runtime-w5";
 import { getSshProvision, getSshRemote, sshNetwork } from "../../workbench/runtime-w6";
-import { getApprovalsDomain, getBehaviors, getBrowserSites, getChrome, getCliImport, getCollab, getDeepReview, getDiffService, getEnvironments, getFolderSetup, cliConfigDir, outputStyleFiles, hooksState, getMcpService, getOrchestrator, getPluginsService, getPreviewServers, getProjectLead, getReviewService, getSkillsService, getSupportService, getTerminalService, getWorkbenchAttachments, getWorkbenchAuth, getWorkbenchDiagnostics, getWorkbenchMigrator, getWorkbenchService, getWorktreeService, hostOwnedPorts, mcpSessionInfo, processTreeOf, projectWorkspace, readAccountUsage, resolveFolderHandle, reviewedModels, revokeBrowserSite } from "../../workbench/runtime";
+import { getApprovalsDomain, getBehaviors, getBrowserSites, getChrome, getCliImport, getCollab, getDeepReview, getDiffService, getEnvironments, getFolderSetup, getGitClient, cliConfigDir, outputStyleFiles, hooksState, getMcpService, getOrchestrator, getPluginsService, getPreviewServers, getProjectLead, getReviewService, getSkillsService, getSupportService, getTerminalService, getWorkbenchAttachments, getWorkbenchAuth, getWorkbenchDiagnostics, getWorkbenchMigrator, getWorkbenchService, getWorktreeService, hostOwnedPorts, mcpSessionInfo, processTreeOf, projectWorkspace, readAccountUsage, resolveFolderHandle, reviewedModels, revokeBrowserSite } from "../../workbench/runtime";
 
 /* ---- */
 
@@ -66,6 +66,11 @@ var workbench = createWorkbenchRoutes({
   migrator: getWorkbenchMigrator,
   attachments: getWorkbenchAttachments,
   workspace: projectWorkspace,
+  // Only a trusted repository is read with git (same rule as the diff); others are walked.
+  searchGit: async (accountId, cwd) => {
+    let trust = getWorktreeService().trust;
+    return !trust || await trust.isTrusted(accountId, cwd) ? getGitClient() : null;
+  },
   // W2-FILES (fix round): the session's real working folder (worktree) + additional folders.
   sessionFiles: createSessionFileResolver({
     getSession: (accountId, sessionId2) => getWorkbenchService().getSession(accountId, sessionId2),

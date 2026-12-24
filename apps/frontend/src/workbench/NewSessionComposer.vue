@@ -1,6 +1,6 @@
 <script lang="ts">
 import { FolderIcon, FolderOpenIcon, LaptopIcon, ServerIcon, TerminalIcon } from "lucide-vue-next";
-import { computed, ref, unref, useId, watch } from "vue";
+import { computed, inject, nextTick, ref, unref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { SelectGroup, SelectItem, SelectItemIndicator, SelectItemText, SelectSeparator } from "@/vendor/reka-ui.js";
 import WbButton from "@/shared/WbButton.vue";
@@ -15,10 +15,17 @@ import SnowFall from "@/workbench/SnowFall.vue";
 import SunShine from "@/workbench/SunShine.vue";
 import GitMissingNotice from "@/workbench/GitMissingNotice.vue";
 import { useFolderSetup } from "@/workbench/lib/folderSetup.js";
-import { draftSlashCommands } from "@/workbench/lib/slashCommands.js";
 import WorkbenchFolderTrustCard from "@/workbench/WorkbenchFolderTrustCard.vue";
 import WorkbenchComposer from "@/workbench/WorkbenchComposer.vue";
 import { fn_la } from "@/workbench/lib/newSessionDraft.js";
+import SlashInfoDialog from "@/workbench/SlashInfoDialog.vue";
+import { useFileDrop } from "@/workbench/lib/fileDrop.js";
+import { createMentionSearch } from "@/workbench/lib/mentionSearch.js";
+import { const_Ad2 } from "@/workbench/lib/shortcuts.js";
+import { buildSlashCommands, resolveSlash } from "@/workbench/lib/slashCommands.js";
+import { openSettings, revealSetting } from "@/shared/lib/settingsDialogState.js";
+import { openResume } from "@/workbench/lib/sessionJumps.js";
+import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
 
 const noFolderText = '__no_folder__';
 function fn_tp(arg) {
@@ -140,7 +147,6 @@ const folderSetup = useFolderSetup(() => {
   if (folder.folderHandle && !folder.childDir) return { folderHandle: folder.folderHandle };
   return folder.rootPath ? { rootPath: folder.rootPath } : null;
 });
-const slashItems = computed(() => draftSlashCommands(folderSetup.state.names));
 const computedValue = computed(() => {
   if (props.draft.runner === 'wsl') return t('workbenchSession.draftRunnerWsl');
   if (props.draft.runner === 'ssh') {
@@ -262,6 +268,68 @@ function handleClick2() {
 function fn2() {
   !computedValue4.value || props.sending || emit('toggleWorktree', !props.worktreeChecked);
 }
+const host = useWorkbenchHost();
+const shortcuts = inject(const_Ad2, null);
+const helpOpen = ref(false);
+// Commands that work before the session exists; the others need its conversation.
+const slashActions = {
+  config: () => openSettings('workbench'),
+  permissions: () => {
+    openSettings('workbench');
+    revealSetting('workbench-approval-rules');
+  },
+  plugins: () => openSettings('wb-plugins'),
+  account: () => openSettings('wb-account'),
+  appearance: () => openSettings('wb-appearance'),
+  resume: arg => openResume(arg),
+  help: () => {
+    helpOpen.value = true;
+  },
+  model: () => composerRef.value?.openMenu('model'),
+  effort: () => composerRef.value?.openMenu('effort')
+};
+const slashItems = computed(() => buildSlashCommands({
+  draft: true,
+  own: [...(folderSetup.state.names?.commands ?? []), ...(folderSetup.state.names?.skills ?? [])],
+  actions: new Set(Object.keys(slashActions))
+}));
+function handleSend(message) {
+  const slash = resolveSlash(message.text, {
+    draft: true
+  });
+  if (slash.kind === 'action' && slashActions[slash.action]) {
+    emit('update:text', '');
+    slashActions[slash.action](slash.arg);
+    return;
+  }
+  emit('send', message);
+}
+function openShortcuts() {
+  helpOpen.value = false;
+  nextTick(() => shortcuts?.commands.dispatch({
+    id: 'help'
+  }));
+}
+const mentionSearch = createMentionSearch((text2, limit) => host.api.searchFiles(props.draft.folder.projectId, text2, {
+  folderHandle: props.draft.folder.folderHandle,
+  limit
+}));
+const {
+  known: mentionCandidates,
+  results: mentionResults,
+  loading: mentionLoading
+} = mentionSearch;
+function handleMentionQuery(text2) {
+  if (props.draft.folder?.projectId || props.draft.folder?.folderHandle) mentionSearch.query(text2);else mentionResults.value = [];
+}
+const draftEl = ref(null);
+const dropping = useFileDrop(() => draftEl.value, {
+  enabled: () => !props.sending,
+  onFiles: files => {
+    emit('filesSelected', files);
+    composerRef.value?.focus();
+  }
+});
 defineExpose({
   focus: () => composerRef.value?.focus(),
   greet: () => {
@@ -273,7 +341,17 @@ defineExpose({
 </script>
 
 <template>
-  <section class="wb-draft" data-testid="workbench-new-session-draft">
+  <section ref="draftEl" class="wb-draft" data-testid="workbench-new-session-draft">
+    <div v-if="dropping" class="wb-session__drop" data-testid="workbench-drop-overlay">
+      <p>{{ t('wbCompose.drop') }}</p>
+    </div>
+    <SlashInfoDialog
+      :open="helpOpen"
+      mode="help"
+      :commands="slashItems"
+      @close="helpOpen = false"
+      @shortcuts="openShortcuts"
+    />
     <Transition name="wb-snow">
       <SnowFall v-if="greeting === 'greetingSnow' &amp;&amp; !messageSent" />
       <SunShine v-else-if="greeting === 'greetingSun' &amp;&amp; !messageSent" />
@@ -335,9 +413,13 @@ defineExpose({
         :github-issues-status="disabled ? { available: false, reason: 'no_folder' } : githubIssuesStatus"
         :load-github-issues="loadGithubIssues"
         :plugin-menu-items="pluginMenuItems"
-        :slash-items="slashItems"
         @update:modelValue="emit('update:text', $event)"
-        @send="emit('send', $event)"
+        :slash-items="slashItems"
+        :mention-candidates="mentionCandidates"
+        :mention-results="mentionResults"
+        :mention-loading="mentionLoading"
+        @mention-query="handleMentionQuery"
+        @send="handleSend"
         @set-model="emit('setModel', $event)"
         @set-effort="emit('setEffort', $event)"
         @set-permission-mode="emit('setPermissionMode', $event)"

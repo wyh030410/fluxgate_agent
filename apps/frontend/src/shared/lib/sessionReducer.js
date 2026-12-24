@@ -223,6 +223,9 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         }
         break;
       }
+    case 'engine.commands':
+      arg.engineCommands = arg2.payload.commands;
+      break;
     case 'engine.retry':
       {
         const payload = arg2.payload,

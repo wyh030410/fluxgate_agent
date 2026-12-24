@@ -13,7 +13,8 @@
       "channel_switched": "Switched to {channel}; prompt cache will be rebuilt on this turn.",
       "folder_setup_blocked": "Part of the folder's Claude setup was not used because it contains settings the workbench does not allow.",
       "cli_imported": "Continued from a terminal session",
-      "cli_imported_partial": "Continued from a terminal session. Older messages are not shown."
+      "cli_imported_partial": "Continued from a terminal session. Older messages are not shown.",
+      "queue_send_failed": "The queued message could not be sent. It is still in the queue; send it again when you are ready."
     },
     "modelReason": {
       "not_in_group": "Not available in the current sign-in's group",

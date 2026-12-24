@@ -12,7 +12,8 @@
 // Control, in process: gateway.mode, gateway.keys, gateway.hold(path); over HTTP: GET /__mock/mode?k=v,
 // GET /__mock/key?user=A&code=API_KEY_DISABLED (empty code: works again), GET /__mock/requests.
 // Mode "marks" = "ONE|TWO": every model request is recorded with those of the words its body contains.
-// Requests are recorded without bodies; the key appears as its user name or "unknown".
+// Requests are recorded without bodies; the key appears as its user name or "unknown". With mode record=1 the last
+// user turn is kept too: its text without the engine's reminders (`userText`) and its block types (`blocks`).
 import fs from "node:fs";
 import { createServer } from "node:http";
 
@@ -93,6 +94,12 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
       if (mode.marks) entry.marks = mode.marks.split("|").filter((m) => raw.includes(m));
       // Bodies are not kept; mode find=<text> records whether the request holds that text.
       if (mode.find) entry.found = raw.includes(JSON.stringify(mode.find).slice(1, -1));
+      if (mode.record && last) {
+        const content = typeof last.content === "string" ? [{ type: "text", text: last.content }] : last.content ?? [];
+        const typed = content.filter((c) => c.type === "text").map((c) => c.text.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, "").trim()).filter(Boolean).join("\n");
+        entry.userText = (sent ? typed.replaceAll(sent, "[key]") : typed).slice(0, 40000);
+        entry.blocks = content.map((c) => c.type);
+      }
       entry.toolResult = Array.isArray(last?.content) && last.content.some((c) => c.type === "tool_result");
       // The safety check of auto mode, a request without tools.
       if (entry.kind === "aux" && JSON.stringify(body?.system ?? "").includes("You are a security monitor")) entry.kind = "classifier";

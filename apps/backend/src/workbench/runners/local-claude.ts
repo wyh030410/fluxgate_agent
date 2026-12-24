@@ -22,6 +22,7 @@ import { ToolTreeGuard } from "./tool-tree-guard";
 import { toolPolicyDecision } from "../tool-policy";
 import { releaseWriteLeases, writeLeaseDecision } from "../write-lease";
 
+import { engineCommands } from "./engine-commands";
 import { spawn as spawn5 } from "node:child_process";
 import fs32 from "node:fs";
 import path37 from "node:path";
@@ -503,6 +504,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
               } else event.kind === "engine.model" && (this.model = event.payload.model);
               this.emit(event);
             }
+            message?.type === "system" && (message.subtype === "commands_changed" ? (engine.commandsKnown = !0, engine.commandsAsked = null) : message.subtype === "init" && !engine.commandsKnown && this.reportCommands(engine));
           }
         } catch (err) {
           failure2 = err;
@@ -533,6 +535,17 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             signal: child?.signalCode ?? null
           }
         }), this.engine === engine && (this.engine = null);
+      }
+      /** Slash commands with their descriptions (control request, no model call); later changes arrive as `commands_changed`. */
+      async reportCommands(engine) {
+        engine.commandsKnown = !0;
+        let asked = engine.commandsAsked = {};
+        try {
+          let commands = engineCommands(await engine.query.supportedCommands());
+          !engine.exited && engine.commandsAsked === asked && commands.length > 0 && this.emit({ kind: "engine.commands", payload: { commands } });
+        } catch (err) {
+          this.log(`slash command list not available: ${redactSecrets(String(err?.message ?? err)).slice(0, 200)}`);
+        }
       }
       appendStderr(text9) {
         this.stderrTail = (this.stderrTail + text9).slice(-STDERR_TAIL);

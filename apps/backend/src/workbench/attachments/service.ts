@@ -35,6 +35,14 @@ function detect(data, name40) {
     }
     return { kind: "text", mimeType: "text/plain" };
   }
+  // Logs, dot files and source files without a known ending: whatever is readable text goes along as text.
+  if (!data.includes(0)) {
+    try {
+      new TextDecoder("utf-8", { fatal: !0 }).decode(data);
+      return { kind: "text", mimeType: "text/plain" };
+    } catch {
+    }
+  }
   return { kind: "other", mimeType: "application/octet-stream" };
 }
 let import_mammoth, WorkbenchAttachmentService, DOCX_MIME, ALLOWED_IMAGE_READ_MIMES, TEXT_EXT;
@@ -55,7 +63,10 @@ let import_mammoth, WorkbenchAttachmentService, DOCX_MIME, ALLOWED_IMAGE_READ_MI
         if (sessionId2 && !this.sessionBelongsToAccount(accountId, sessionId2)) throw new WorkbenchError("SESSION_NOT_FOUND", "session does not belong to this account");
         if (!file4.name.trim()) throw new WorkbenchError("INVALID_COMMAND", "attachment name is required");
         if (file4.data.length > this.maxBytes) throw new WorkbenchError("ATTACHMENT_TOO_LARGE", "attachment exceeds the configured size limit");
-        let detected = detect(file4.data, file4.name), id = randomUUID17(), name40 = safeName(file4.name), info2 = { attachmentId: id, name: name40, mimeType: detected.mimeType, size: file4.data.length, kind: detected.kind };
+        let detected = detect(file4.data, file4.name);
+        // Said at once, not after the message was sent: these files cannot go to the model.
+        if (detected.kind === "other") throw new WorkbenchError("ATTACHMENT_UNSUPPORTED", "attachment type cannot be sent to the model", { hint: "unsupported_type" });
+        let id = randomUUID17(), name40 = safeName(file4.name), info2 = { attachmentId: id, name: name40, mimeType: detected.mimeType, size: file4.data.length, kind: detected.kind };
         await fs43.mkdir(path56.dirname(this.filePath(accountId, id)), { recursive: !0 });
         try {
           await fs43.writeFile(this.filePath(accountId, id), file4.data, { flag: "wx" }), await fs43.writeFile(this.metaPath(accountId, id), JSON.stringify({ sessionId: sessionId2, info: info2 }), { flag: "wx" });

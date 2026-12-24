@@ -93,6 +93,13 @@ const plan = [
   ["pr", () => run("pr", "pr-permission-rules.cjs", { extra: E })],
   ["pm", () => run("pm", "pm-auto-mode.cjs", { extra: [...E, "--gateway-mode", "models=many"] })],
   ["fl", () => run("fl", "fl-file-links.cjs", { extra: E })],
+  ["cm-send", () => run("cm-send", "cm-composer-send.cjs", { extra: E })],
+  ["cm-restart", () => {
+    const a = run("cm-restart", "cm-composer-restart.cjs", { phase: "1", extra: E });
+    return a.ok ? run("cm-restart", "cm-composer-restart.cjs", { phase: "2", extra: E, fresh: false }) : a;
+  }],
+  ["cm-slash", () => run("cm-slash", "cm-composer-slash.cjs", { extra: E })],
+  ["cm-files", () => run("cm-files", "cm-composer-files.cjs", { extra: E })],
   ["ts", () => run("ts", "ts-thinking-spark.cjs", { extra: E })],
   ["em", () => run("em", "em-engine-messages.cjs", { extra: [...E, "--gateway-mode", "models=many"] })],
   ["ev", () => {

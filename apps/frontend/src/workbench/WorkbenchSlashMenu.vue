@@ -1,13 +1,10 @@
 <script lang="ts">
-import { FileTextIcon } from "lucide-vue-next";
+import { BotIcon, FileTextIcon, FolderIcon } from "lucide-vue-next";
 import { computed, nextTick, ref, unref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbSpinner from "@/shared/WbSpinner.vue";
-
-function fn_Jp(arg, arg2) {
-  const value = arg2.toLowerCase().trim();
-  return value ? arg.filter(item => item.name.toLowerCase().startsWith(value)) : arg.slice();
-}
+import { commandText } from "@/workbench/lib/commandText.js";
+import { filterCommands } from "@/workbench/lib/slashCommands.js";
 </script>
 
 <script setup lang="ts">
@@ -39,7 +36,7 @@ const props = defineProps({
   }
 });
 const emit = defineEmits(['select', 'selectMention', 'close']);
-const list = ['local', 'builtin', 'skill', 'agent', 'plugin'];
+const list = ['local', 'builtin', 'skill', 'plugin'];
 function fn(arg, arg2 = 52) {
   if (arg.length <= arg2) return arg;
   const value = arg.includes('\\') && !arg.includes('/') ? '\\' : '/',
@@ -56,11 +53,21 @@ function fn(arg, arg2 = 52) {
 }
 const computedValue = computed(() => {
   if (props.mode !== 'slash') return [];
-  const value = fn_Jp(props.commands, props.query);
-  return list.flatMap(item => value.filter(item2 => item2.source === item));
+  const value = filterCommands(props.commands, props.query, fn5);
+  // While something is typed the best match comes first; without a query the list is grouped.
+  return props.query.trim() ? value : list.flatMap(item => value.filter(item2 => item2.source === item));
 });
 const computedValue2 = computed(() => {
   let count = 0;
+  if (props.query.trim()) return computedValue.value.length ? [{
+    source: 'matches',
+    label: '',
+    items: computedValue.value.map((cmd, index2) => ({
+      cmd,
+      index: index2,
+      optionId: `${listboxId}-opt-${index2}`
+    }))
+  }] : [];
   return list.map(source => ({
     source,
     label: fn4(source),
@@ -74,12 +81,24 @@ const computedValue2 = computed(() => {
     })
   })).filter(item => item.items.length > 0);
 });
-const computedValue3 = computed(() => props.mode !== 'mention' ? [] : props.mentions.map((path, index2) => ({
-  path,
-  display: fn(path),
+const computedValue3 = computed(() => props.mode !== 'mention' ? [] : props.mentions.map(item => typeof item == 'string' ? {
+  path: item,
+  type: 'file'
+} : item).map((item, index2) => ({
+  ...item,
+  display: fn(item.path),
   index: index2,
   optionId: `${listboxId}-opt-${index2}`
 })));
+const mentionGroups = computed(() => [{
+  id: 'files',
+  label: t('workbenchComposer.completionGroupFiles'),
+  items: computedValue3.value.filter(item => item.type !== 'agent')
+}, {
+  id: 'agents',
+  label: t('slash.groupAgents'),
+  items: computedValue3.value.filter(item => item.type === 'agent')
+}].filter(item => item.items.length));
 const computedValue4 = computed(() => props.mode === 'mention' ? computedValue3.value.length : computedValue.value.length);
 const computedValue5 = computed(() => props.open && (computedValue4.value > 0 || props.mode === 'mention' && props.loading));
 const index = ref(0);
@@ -117,13 +136,10 @@ const activeOptionId = computed(() => {
 });
 const computedValue6 = computed(() => props.statusText ? props.statusText : props.loading ? t('workbenchComposer.completionSearching') : '');
 function fn4(arg) {
-  return t(arg === 'local' ? 'workbenchW3.slash.local' : arg === 'skill' ? 'slash.groupSkills' : arg === 'agent' || arg === 'plugin' ? 'slash.groupAgents' : 'slash.groupBuiltin');
+  return t(arg === 'local' ? 'workbenchW3.slash.local' : arg === 'skill' ? 'slash.groupSkills' : arg === 'plugin' ? 'slash.groupPlugins' : 'slash.groupBuiltin');
 }
 function fn5(arg) {
-  if (arg.description) return arg.description;
-  if (arg.source === 'local' && te(`workbenchW3.slash.${arg.name}`)) return t(`workbenchW3.slash.${arg.name}`);
-  const value = `slash.desc.${arg.name}`;
-  return (arg.source === 'builtin' || arg.source === 'local') && te(value) ? t(value) : '';
+  return commandText(arg, t, te);
 }
 function move(arg) {
   const value = computedValue4.value;
@@ -135,7 +151,7 @@ function move(arg) {
 function confirm() {
   if (props.mode === 'mention') {
     const value2 = computedValue3.value[index.value];
-    return value2 ? (emit('selectMention', value2.path), true) : false;
+    return value2 ? (emit('selectMention', value2.path, value2.type), true) : false;
   }
   const value = computedValue.value[index.value];
   return value ? (emit('select', value), true) : false;
@@ -144,7 +160,7 @@ function fn6(arg) {
   emit('select', arg);
 }
 function fn7(arg) {
-  emit('selectMention', arg);
+  emit('selectMention', arg.path, arg.type);
 }
 defineExpose({
   move,
@@ -178,14 +194,15 @@ defineExpose({
     <div class="wb-completion-scroll">
       <template v-if="mode === 'mention'">
         <div
-          v-if="computedValue3.length"
+          v-for="group in mentionGroups"
+          :key="group.id"
           class="wb-slash-group"
           role="group"
-          :aria-label="t('workbenchComposer.completionGroupFiles')"
+          :aria-label="group.label"
         >
-          <div class="wb-slash-group-label" aria-hidden="true">{{ t('workbenchComposer.completionGroupFiles') }}</div>
+          <div class="wb-slash-group-label" aria-hidden="true">{{ group.label }}</div>
           <button
-            v-for="item in computedValue3"
+            v-for="item in group.items"
             :id="item.optionId"
             :key="item.path"
             :ref="arg => fn2(item.index, arg)"
@@ -196,12 +213,19 @@ defineExpose({
             :aria-selected="item.index === index ? 'true' : 'false'"
             :aria-label="`@${item.path}`"
             :data-mention-path="item.path"
+            :data-mention-type="item.type"
             @mousedown.prevent
             @mouseenter="index = item.index"
-            @click="fn7(item.path)"
+            @click="fn7(item)"
           >
-            <FileTextIcon :size="14" :stroke-width="1.75" class="wb-completion-icon" aria-hidden="true" />
-            <span class="wb-completion-path"><span class="wb-slash-item-slash">@</span>{{ item.display }}</span>
+            <component
+              :is="item.type === 'dir' ? FolderIcon : item.type === 'agent' ? BotIcon : FileTextIcon"
+              :size="14"
+              :stroke-width="1.75"
+              class="wb-completion-icon"
+              aria-hidden="true"
+            />
+            <span class="wb-completion-path"><span class="wb-slash-item-slash">@</span>{{ item.display }}{{ item.type === 'dir' ? '/' : '' }}</span>
           </button>
         </div>
       </template>
@@ -211,9 +235,9 @@ defineExpose({
           :key="item.source"
           class="wb-slash-group"
           role="group"
-          :aria-label="item.label"
+          :aria-label="item.label || t('slash.menuAriaLabel')"
         >
-          <div class="wb-slash-group-label" aria-hidden="true">{{ item.label }}</div>
+          <div v-if="item.label" class="wb-slash-group-label" aria-hidden="true">{{ item.label }}</div>
           <button
             v-for="item2 in item.items"
             :id="item2.optionId"
@@ -230,6 +254,7 @@ defineExpose({
             @click="fn6(item2.cmd)"
           >
             <span class="wb-slash-item-name"><span class="wb-slash-item-slash">/</span>{{ item2.cmd.name }}</span>
+            <span v-if="item2.cmd.argumentHint" class="wb-slash-item-hint">{{ item2.cmd.argumentHint }}</span>
             <span v-if="fn5(item2.cmd)" class="wb-slash-item-desc">{{ fn5(item2.cmd) }}</span>
           </button>
         </div>
@@ -252,7 +277,7 @@ defineExpose({
   flex-direction: column;
   font-family: var(--wb-font-message,var(--font-body,system-ui,sans-serif));
   left: 0;
-  max-width: min(460px,calc(100vw - 24px));
+  max-width: min(560px,100%);
   min-width: min(320px,100%);
   position: absolute;
   transform-origin: bottom left;
@@ -363,7 +388,19 @@ defineExpose({
   color: var(--wb-fg-3);
 }
 
+.wb-slash-item-hint {
+  color: var(--wb-fg-3);
+  flex-shrink: 1;
+  font-family: var(--font-mono,ui-monospace,monospace);
+  font-size: var(--wb-text-xs);
+  max-width: 34%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .wb-slash-item-desc {
+  flex: 1;
   font-size: var(--wb-text-xs);
   min-width: 0;
   overflow: hidden;
