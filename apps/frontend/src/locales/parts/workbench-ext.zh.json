@@ -311,7 +311,7 @@
       },
       "plugins": {
         "title": "插件",
-        "desc": "安装和管理技能、代理、MCP 服务器或钩子插件。钩子默认关闭，需要手动开启。",
+        "desc": "安装和管理插件，包括技能、代理、输出风格、MCP 服务器、钩子和语言服务器。会自动运行的部分默认关闭，需要手动开启。",
         "empty": "还没有安装插件",
         "scopeUser": "所有项目",
         "scopeProject": "本项目",
@@ -330,7 +330,9 @@
           "agent": "{n} 个代理",
           "mcp": "{n} 个 MCP",
           "hook": "{n} 个钩子",
-          "command": "{n} 个命令"
+          "command": "{n} 个命令",
+          "style": "{n} 个输出风格",
+          "lsp": "{n} 个语言服务器"
         },
         "removeTitle": "卸载插件",
         "removeMessage": "卸载插件「{name}」？",
@@ -347,17 +349,17 @@
           "permissions": "声明的权限",
           "unsupported": "此工作台版本不支持",
           "warning": {
-            "lsp_not_supported": "包含 LSP 组件，当前版本不支持，已跳过",
             "hooks_require_enablement": "包含钩子组件，默认关闭，安装后可手动开启",
             "mcp_requires_approval": "包含 MCP 服务器，不会随插件启动，需在 MCP 服务器里查看后添加",
             "unsupported_components": "部分组件无法识别或不允许，只列出、不加载",
-            "duplicate_hook_ids": "同一个钩子声明了多次，无法安装此插件"
+            "duplicate_hook_ids": "同一个钩子声明了多次，无法安装此插件",
+            "lsp_requires_enablement": "包含语言服务器，默认关闭，安装后可手动开启"
           }
         }
       },
       "hooks": {
         "title": "钩子",
-        "desc": "在会话事件发生时自动运行的命令，来自受信任的文件夹、导入的配置和插件。",
+        "desc": "在会话事件发生时自动运行的命令、网络请求或模型提问，来自受信任的文件夹、导入的配置和插件。",
         "switch": "运行钩子",
         "locked": "组织策略已关闭这些钩子。",
         "empty": "没有生效的钩子。",
@@ -370,7 +372,12 @@
           "powershell": "不支持 PowerShell",
           "if": "不支持条件",
           "credential": "会拿到你的访问密钥",
-          "neighbour": "因该文件夹的另一个钩子而关闭"
+          "neighbour": "因该文件夹的另一个钩子而关闭",
+          "url": "不允许这个地址：请使用 https 或本机的服务器",
+          "prompt": "没有写要问模型的内容",
+          "user_config": "会把插件设置写进命令",
+          "mcp_tool": "会不经询问就运行 MCP 工具",
+          "worktree": "工作树由工作台自己创建和删除"
         },
         "source": {
           "project": "文件夹 {name}",
@@ -379,7 +386,14 @@
         },
         "folders": "受信任的文件夹",
         "trustedAt": "信任于 {date}",
-        "forget": "取消信任"
+        "forget": "取消信任",
+        "type": {
+          "command": "命令",
+          "http": "网络请求",
+          "prompt": "询问模型",
+          "agent": "询问代理",
+          "mcp_tool": "MCP 工具"
+        }
       },
       "withoutFolder": "无文件夹的对话"
     }

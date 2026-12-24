@@ -39,6 +39,9 @@ import { createPluginsService } from "./extensions/plugins/index";
 import { GitSource } from "./extensions/plugins/git-source";
 import { PluginMarketplaces } from "./extensions/plugins/marketplace";
 import { projectInstructions, projectPluginDir, syncEngineConfig } from "./extensions/skills/deliver";
+import { devSwitch } from "./dev-switches";
+import { modelHooksDir } from "./extensions/plugins/model-hooks";
+import { startUpdateChecks } from "./extensions/plugins/update-checks";
 import { listStyleFiles } from "./settings-behaviors/style-files";
 import { createSkillsService } from "./extensions/skills/index";
 import { FolderSetupService } from "./folder-setup/service";
@@ -453,6 +456,7 @@ async function outputStyleFiles(accountId, sessionId2) {
   let record4 = sessionId2 ? getWorkbenchService().getSession(accountId, sessionId2) : null, imports = getSkillsService().forSession(accountId, record4?.projectId ?? null), folders = [];
   for (let rec of [...imports.account, ...imports.project]) rec.dir && folders.push({ dir: path98.join(rec.dir, "output-styles"), prefix: rec.scope === "project" ? "fluxgate-skills:" : "", source: "import" });
   record4?.cwd && record4.runnerKind === "local-claude" && (await getFolderSetup().forEngine(accountId, { cwd: record4.cwd, additionalDirectories: record4.additionalDirectories })).sources.includes("project") && folders.push({ dir: path98.join(record4.cwd, ".claude", "output-styles"), prefix: "", source: "project" });
+  for (let e10 of getPluginsService().engineEntries(accountId, record4?.projectId ?? null)) folders.push({ dir: e10.stylesDir, prefix: `${e10.engineName}:`, source: "plugin" });
   return listStyleFiles(folders);
 }
 function hooksEnabled(accountId) {
@@ -658,7 +662,7 @@ function getWorkbenchService() {
       } catch {
         return [];
       }
-    })(), pluginDirs = pluginEntries.map((e10) => ({ type: "local", path: e10.sdkPluginDir })), imports = { account: [], project: [], allow: [], deny: [], ask: [], hooks: [] };
+    })(), pluginDirs = pluginEntries.map((e10) => ({ type: "local", path: e10.sdkPluginDir, rev: e10.rev })), imports = { account: [], project: [], allow: [], deny: [], ask: [], hooks: [] };
     try {
       imports = getSkillsService().forSession(spec.accountId, record4.projectId);
       let off = importsOff(policy);
@@ -672,6 +676,8 @@ function getWorkbenchService() {
     imports.allow.length > 0 && !policy?.allowManagedPermissionRulesOnly && !policy?.strictPluginOnlyCustomization && (out2.allowRules = [...new Set([...spec.allowRules ?? [], ...imports.allow])]);
     pluginDirs.length > 0 && (out2.plugins = pluginDirs);
     let hooks2 = engineHookCommands(pluginEntries.flatMap((e10) => e10.hookCommands), imports.hooks), hooksOff = !hooksEnabled(spec.accountId) || !!policy?.disableAllHooks || !!policy?.allowManagedHooksOnly || !!policy?.strictPluginCategories?.includes("hooks");
+    let configs = Object.fromEntries(pluginEntries.filter((e10) => Object.keys(e10.optionValues).length).map((e10) => [`${e10.engineName}@inline`, { options: e10.optionValues }])), hooksDir = hooksOff ? null : modelHooksDir(path98.join(DATA_ROOT, "workbench", "plugins", ".hooks"), hooks2);
+    Object.keys(configs).length && (out2.pluginConfigs = configs), hooksDir && (out2.plugins = [...out2.plugins ?? [], { type: "local", path: hooksDir }]), out2.advancedSettings = getWorkbenchService().getSettings(spec.accountId).account["engine.advanced"] ?? {};
     return out2.disableAllHooks = hooksOff, hooks2.length > 0 && !hooksOff && (out2.hooks = hooks2), (policy?.strictPluginOnlyCustomization || policy?.disableSideload) && (out2.plugins = []), out2;
   }, packaged = isPackagedRelease(), table = workbenchRunners(withPreviewAllowRules(local, { enabled: (spec) => previewServers.exposed(spec) }), { packaged }), defaultRunnerKind = table.defaultRunnerKind, wslPaths = /* @__PURE__ */ new Map(), localGuard2 = createPermissionGuard({ log: log("workbench-guard") }), wslStarting = /* @__PURE__ */ new Map(), wslRunner = createWslRunner({
     packaged,
@@ -880,7 +886,14 @@ function initWorkbench() {
       inUse: (acc, id) => !!side?.isAsking(acc, id),
       idleMs: idleEngineMsOf(process.env),
       log: log("workbench-idle")
-    })).start(), getBehaviors().autoArchive?.start(), getReviewService(), getChrome().start(), getPullRequests(), getScheduler().startup().catch((err) => console.warn("[workbench-scheduler] startup failed", err)), getComputerUse().prepare().catch((err) => console.warn("[workbench-cu] preparation failed", err)), getPreviewServers().toolkit.loadSdk().catch(() => {
+    })).start(), getBehaviors().autoArchive?.start(), getReviewService(), getChrome().start(), stopUpdateChecks ??= startUpdateChecks({
+      marketplaces: getPluginMarketplaces,
+      accountId: currentAccountId,
+      changed: (accountId, change) => getWorkbenchService().refreshPlugins(accountId, change),
+      removeDir: (dir) => getPluginsService().removeVersion(dir),
+      log: log("workbench-plugins"),
+      everyMs: Number(devSwitch("FLUXGATE_PLUGIN_CHECK_MS")) || void 0
+    }), getPullRequests(), getScheduler().startup().catch((err) => console.warn("[workbench-scheduler] startup failed", err)), getComputerUse().prepare().catch((err) => console.warn("[workbench-cu] preparation failed", err)), getPreviewServers().toolkit.loadSdk().catch(() => {
     }), managedSettingsInspector()().catch(() => {
     }), gitLfsAvailable(getGitClient()).catch(() => {
     });
@@ -889,7 +902,7 @@ function initWorkbench() {
   }
 }
 async function shutdownWorkbench(timeoutMs = 4e3) {
-  idleEngines?.stop(), titler?.stop(), diffRefresher?.stop(), worktrees?.stopCleanup();
+  idleEngines?.stop(), stopUpdateChecks?.(), titler?.stop(), diffRefresher?.stop(), worktrees?.stopCleanup();
   try {
     behaviors?.dispose();
   } catch {
@@ -941,7 +954,7 @@ function mcpSessionInfo(accountId, sessionId2) {
 function processTreeOf(pid) {
   return sharedProcessSnapshotter().tree(pid);
 }
-let loginAdoption = null, folderSetup = null, titler = null, idleEngines = null;
+let loginAdoption = null, folderSetup = null, titler = null, idleEngines = null, stopUpdateChecks = null;
 let pluginMarketplaces, service, store, wiring, attachments, diagnostics, unwireChannels, worktrees, terminals, diff, diffRefresher, keyProxy, packagedRuntime, git, browserSites, browserGate, preview, approvals, side, environments, mcp2, skills, plugins, cliImport, deepReview, chrome2, review, behaviors, support, reviewedCatalog, thinking, unwireReview, orchestration, collabWiring, collabEngineBinding, log;
 
 

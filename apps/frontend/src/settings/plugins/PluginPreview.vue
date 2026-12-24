@@ -12,7 +12,12 @@ defineProps({
   /** An update that keeps the hooks the user turned on: the update says so itself. */
   keepsHooks: { type: Boolean }
 });
-const { t } = useI18n();
+const { t, te } = useI18n();
+const RUNS = ['hook', 'mcp', 'lsp'];
+const reasonOf = component => {
+  const key = `workbenchPlugins.reason.${component.kind === 'hook' ? `hook_${component.reason}` : component.reason}`;
+  return t(component.reason && te(key) ? key : 'workbench.ext.plugins.install.unsupported');
+};
 const titleOf = component => component.kind === 'hook' ? `${component.event}${component.matcher ? ` · ${component.matcher}` : ''}` : component.name;
 </script>
 
@@ -41,10 +46,31 @@ const titleOf = component => component.kind === 'hook' ? `${component.event}${co
           <WbBadge class="wb-plugin-preview-kind" variant="secondary" size="sm">{{ t(`workbenchPlugins.kind.${component.kind}`) }}</WbBadge>
           <div class="wb-mcp-row-main">
             <span class="wb-mcp-name">{{ titleOf(component) }}</span>
-            <span v-if="component.kind === 'hook' || component.kind === 'mcp'" class="wb-mcp-mono wb-mcp-note">{{ [component.command || component.url, ...component.args ?? []].join(' ') }}</span>
-            <McpShownPairs v-if="component.kind === 'mcp'" :pairs="component.env" :remote="component.transport !== 'stdio'" />
-            <span v-if="component.kind !== 'hook' && component.kind !== 'mcp' && component.description" class="wb-mcp-note">{{ component.description }}</span>
-            <span v-if="!component.supported" class="wb-mcp-err">{{ t('workbench.ext.plugins.install.unsupported') }}</span>
+            <span v-if="RUNS.includes(component.kind)" class="wb-mcp-mono wb-mcp-note"><template v-if="component.type">{{ t(`workbench.ext.hooks.type.${component.type}`) }} · </template>{{ [component.command || component.url, ...component.args ?? []].join(' ') }}</span>
+            <McpShownPairs v-if="component.kind === 'mcp' || component.kind === 'lsp'" :pairs="component.env" :remote="component.kind === 'mcp' && component.transport !== 'stdio'" />
+            <span v-if="!RUNS.includes(component.kind) && component.description" class="wb-mcp-note">{{ component.description }}</span>
+            <span v-if="!component.supported" class="wb-mcp-err">{{ reasonOf(component) }}</span>
+          </div>
+        </li>
+      </ul>
+    </div>
+    <div v-if="preview.options?.length" class="wb-plugin-preview-group">
+      <div class="wb-plugin-preview-label">{{ t('workbenchPlugins.options.asks') }}</div>
+      <ul class="wb-plugin-preview-perms">
+        <li v-for="option in preview.options" :key="option.key" class="wb-mcp-note">{{ [option.title, option.required ? t('workbenchPlugins.options.required') : null, option.sensitive ? t('workbenchPlugins.options.secret') : null].filter(Boolean).join(' · ') }}</li>
+      </ul>
+    </div>
+    <div v-if="preview.needs?.length" class="wb-plugin-preview-group" data-testid="wb-plugin-needs">
+      <div class="wb-plugin-preview-label">{{ t('workbenchPlugins.needs.title') }}</div>
+      <ul class="wb-mcp-list">
+        <li v-for="need in preview.needs" :key="need.key ?? need.name" class="wb-mcp-row">
+          <div class="wb-mcp-row-main">
+            <div class="wb-mcp-row-title">
+              <span class="wb-mcp-name">{{ need.name }}</span>
+              <span v-if="need.version" class="wb-mcp-note">{{ need.version }}</span>
+              <WbBadge :variant="{ ok: 'success', install: 'info' }[need.state] ?? 'warning'" size="sm">{{ t(`workbenchPlugins.needs.${need.state}`, { marketplace: need.marketplace ?? '' }) }}</WbBadge>
+            </div>
+            <div v-for="(component, index) in need.preview?.components ?? []" :key="index" class="wb-mcp-note">{{ t(`workbenchPlugins.kind.${component.kind}`) }} · {{ titleOf(component) }}<span v-if="RUNS.includes(component.kind)" class="wb-mcp-mono"> · {{ [component.command || component.url, ...component.args ?? []].join(' ') }}</span></div>
           </div>
         </li>
       </ul>

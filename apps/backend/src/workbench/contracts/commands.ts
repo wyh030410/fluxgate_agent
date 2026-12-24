@@ -69,8 +69,8 @@ function commandHttpStatus(result2) {
   return result2.ok ? 200 : WORKBENCH_ERRORS[result2.error.code].http;
 }
 const ruleList = (value, path107) => c3.optional(c3.array(c3.string({ min: 1, max: 500 }), { max: 500 }))(value, path107);
-/** Marketplaces and updates: fetching happens only because the user clicked. */
-const MARKETPLACE_COMMAND_TYPES = ["plugin.update", "plugin.marketplace_add", "plugin.marketplace_refresh", "plugin.marketplace_remove"];
+/** Plugins beyond installing one: marketplaces, updates, options, language servers. */
+const MARKETPLACE_COMMAND_TYPES = ["plugin.set_lsp_enabled", "plugin.set_options", "plugin.marketplace_set_auto", "plugin.update", "plugin.marketplace_add", "plugin.marketplace_refresh", "plugin.marketplace_remove"];
 let COMMAND_TYPES, USER_CLIENT_ONLY_COMMANDS, TEXT_MAX, WORKTREE_MODES, ARCHIVE_DECISIONS, fingerprint, ADDITIONAL_DIRECTORIES_MAX, title, sid3, mentions, attachmentIds, absoluteDir, FOLDER_HANDLE_MAX, folderHandleItem, folderHandle, requiredFolderHandle, extId, pattern, childDirName, COMMAND_PAYLOAD_CHECKS, baseCheck;
 
 
@@ -339,6 +339,7 @@ let COMMAND_TYPES, USER_CLIENT_ONLY_COMMANDS, TEXT_MAX, WORKTREE_MODES, ARCHIVE_
         folderHandle,
         marketplaceId: c3.optional(c3.uuid()),
         pluginName: c3.optional(pattern(PLUGIN_COMPONENT_NAME_RE, "a plugin name")),
+        along: c3.optional(c3.array(c3.object({ key: c3.string({ min: 1, max: 300 }), expectedContentHash: c3.string({ min: 64, max: 64 }) }), { max: 20 })),
         version: c3.optional(c3.string({ min: 1, max: 100 })),
         scope: c3.oneOf(PLUGIN_SCOPES),
         projectId: c3.optional(c3.nullable(c3.uuid())),
@@ -347,6 +348,10 @@ let COMMAND_TYPES, USER_CLIENT_ONLY_COMMANDS, TEXT_MAX, WORKTREE_MODES, ARCHIVE_
       "plugin.set_enabled": c3.object({ pluginId: extId, enabled: c3.boolean() }),
       "plugin.uninstall": c3.object({ pluginId: extId }),
       "plugin.set_hook_enabled": c3.object({ pluginId: extId, hookId: c3.string({ min: 1, max: 200 }), enabled: c3.boolean() }),
+      "plugin.set_lsp_enabled": c3.object({ pluginId: extId, lspId: c3.string({ min: 64, max: 64 }), enabled: c3.boolean() }),
+      // Each value is checked against the option it is for (extensions/plugins/options.ts).
+      "plugin.set_options": c3.object({ pluginId: extId, values: (value, path107) => isPlainObject5(value) && Object.keys(value).length <= 50 ? null : `${path107}: expected an object` }),
+      "plugin.marketplace_set_auto": c3.object({ marketplaceId: c3.uuid(), enabled: c3.boolean() }),
       "plugin.update": c3.object({ pluginId: extId, expectedContentHash: c3.string({ min: 64, max: 64 }) }),
       "plugin.marketplace_add": c3.object({ source: c3.optional(c3.string({ min: 1, max: 1e3 })), folderHandle }),
       "plugin.marketplace_refresh": c3.object({ marketplaceId: c3.uuid() }),

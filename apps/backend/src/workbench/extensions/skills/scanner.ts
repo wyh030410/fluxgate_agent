@@ -1,5 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { hookSpecId, parseHookSpec } from "../plugins/extras";
 import { frontmatter, frontmatterHas } from "../../folder-setup/frontmatter";
 import { listItems } from "./items";
 
@@ -9,6 +10,8 @@ import crypto9 from "node:crypto";
 function isSensitiveValue(v10) {
   return typeof v10 != "string" ? !1 : SENSITIVE_PATTERNS2.some((re6) => re6.test(v10));
 }
+/** An http, prompt or agent hook may hold an address or speak of keys; what it must not hold is a key itself. */
+const specHoldsSecret = (spec) => [/sk-ant-/i, /sk-[A-Za-z0-9]{16,}/, /bearer\s+[^$\s"]/i, /ANTHROPIC_(API_KEY|AUTH_TOKEN)/i].some((re6) => re6.test(JSON.stringify(spec)));
 function hookRisk(command) {
   let low = /^(echo|printf|logger|notify-send|osascript|powershell.*Write-Host)/i;
   return /curl|wget|fetch|http|https|rm|del|rmdir|rd\s|format|mkfs|dd\s|shutdown|reboot|sudo|runas|chmod|chown|reg\s|registry/i.test(command) ? "high" : low.test(command) ? "low" : "medium";
@@ -134,9 +137,14 @@ function parseSettings(settingsPath) {
             let matcher2 = typeof item.matcher == "string" && item.matcher ? item.matcher : null;
             for (let h of Array.isArray(item.hooks) ? item.hooks : [item]) {
               if (!h || typeof h != "object") continue;
+              let own = parseHookSpec(event, h);
+              if (own && !own.problem) {
+                entries.push({ event, command: own.text, matcher: matcher2, timeoutSec: typeof h.timeout == "number" && h.timeout > 0 ? Math.min(600, Math.max(1, Math.round(h.timeout))) : null, spec: own.spec });
+                continue;
+              }
               if (typeof h.command != "string" || !h.command || h.type && h.type !== "command" || Array.isArray(h.args) || h.shell === "powershell" || typeof h.if == "string") {
                 result2.warnings.push("hook_type_skipped");
-                let kind = hookProblem(h), text9 = [h.command, h.url, h.prompt, h.tool].find((x) => typeof x == "string") ?? "";
+                let kind = own?.problem ?? hookProblem(h), text9 = [h.command, h.url, h.prompt, h.tool].find((x) => typeof x == "string") ?? "";
                 result2.skippedHooks.length < 200 && result2.skippedHooks.push({ event: event.slice(0, 100), matcher: matcher2?.slice(0, 500) ?? null, kind, command: isSensitiveValue(text9) ? "" : text9.slice(0, 500) });
                 continue;
               }
@@ -144,14 +152,14 @@ function parseSettings(settingsPath) {
             }
           }
     }
-    for (let { event, command, matcher: matcher2, timeoutSec } of entries)
-      if (!(event.length > 100 || command.length > 4e3 || (matcher2?.length ?? 0) > 500)) {
-        if (isSensitiveValue(command)) {
+    for (let { event, command, matcher: matcher2, timeoutSec, spec } of entries)
+      if (!(event.length > 100 || command.length > (spec ? 8e3 : 4e3) || (matcher2?.length ?? 0) > 500)) {
+        if (spec ? specHoldsSecret(spec) : isSensitiveValue(command)) {
           result2.warnings.push("hook_command_sensitive");
           continue;
         }
-        let id = hookId(event, command, matcher2, timeoutSec);
-        result2.hooks.some((h) => h.id === id) || result2.hooks.push({ id, event, command, matcher: matcher2, timeoutSec, riskLevel: hookRisk(command) });
+        let id = spec ? hookSpecId(event, matcher2, { ...spec, timeoutSec }) : hookId(event, command, matcher2, timeoutSec);
+        result2.hooks.some((h) => h.id === id) || result2.hooks.push({ id, event, command, matcher: matcher2, timeoutSec, riskLevel: spec ? "medium" : hookRisk(command), ...spec ? { spec } : {} });
       }
   }
   return result2.warnings = [...new Set(result2.warnings)], result2;

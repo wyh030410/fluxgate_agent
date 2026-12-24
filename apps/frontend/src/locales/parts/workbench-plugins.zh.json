@@ -9,7 +9,8 @@
       "agent": "代理",
       "mcp": "MCP",
       "hook": "钩子",
-      "lsp": "LSP",
+      "lsp": "语言服务器",
+      "style": "输出风格",
       "unknown": "其他"
     },
     "source": "来源",
@@ -31,7 +32,7 @@
     },
     "market": {
       "title": "插件市场",
-      "desc": "市场是一个 Git 仓库或文件夹，里面列出可安装的插件。只在你点击时联网获取。",
+      "desc": "市场是一个 Git 仓库或文件夹，里面列出可安装的插件。已添加的市场每天会检查一次更新。",
       "add": "添加市场",
       "addTitle": "添加插件市场",
       "sourceLabel": "仓库",
@@ -50,7 +51,10 @@
       "removeTitle": "移除插件市场",
       "removeMessage": "移除「{name}」？从它安装的插件也会一起卸载。",
       "refreshed": "已是最新，没有插件需要更新",
-      "refreshedUpdates": "{n} 个插件有更新"
+      "refreshedUpdates": "{n} 个插件有更新",
+      "checked": "检查于 {date}",
+      "auto": "自动安装更新",
+      "autoNote": "只自动安装仅改动文字的更新。钩子、服务器、命令或脚本有变化时，会先由你确认。"
     },
     "update": {
       "check": "检查更新",
@@ -61,10 +65,12 @@
       "confirm": "更新",
       "added": "新增",
       "removed": "移除",
-      "runs": "这次更新改动了钩子或 MCP 服务器，请先查看下面的内容。",
+      "runs": "这次更新改动了钩子、MCP 服务器或语言服务器，请先查看下面的内容。",
       "renamed": "这次更新把插件从「{from}」改名为「{to}」，它的命令会以新名字开头。",
       "contentOnly": "组件没有增减，文件内容有变化。",
-      "hooksKept": "你已开启的 {n} 个钩子会保持开启，并使用新版本的文件。新增的钩子默认关闭。"
+      "hooksKept": "你已开启的 {n} 个钩子会保持开启，并使用新版本的文件。新增的钩子默认关闭。",
+      "setup": "这次更新改动了插件的设置项或它依赖的插件。",
+      "byItself": "已于 {date} 自动更新"
     },
     "error": {
       "generic": "操作没有完成，请重试。",
@@ -101,7 +107,72 @@
       "plugin_already_installed": "这个插件已经安装。",
       "plugin_name_taken": "已经装了一个同名插件，两者的命令会混在一起。请先卸载那一个。",
       "plugin_up_to_date": "已是最新版本。",
-      "plugin_duplicate_hook": "同一个钩子声明了多次，无法安装。"
+      "plugin_duplicate_hook": "同一个钩子声明了多次，无法安装。",
+      "plugin_options_invalid": "插件的设置说明有误，无法安装。",
+      "plugin_dependencies_invalid": "插件的依赖说明有误，无法安装。",
+      "plugin_dependency_missing": "它依赖的插件无法安装，请看上面的列表。",
+      "plugin_option_invalid": "填写的内容不符合要求。",
+      "plugin_option_too_long": "填写的内容太长。",
+      "plugin_option_out_of_range": "数字超出允许的范围。",
+      "plugin_option_unknown": "插件已没有这个设置，请重新打开。",
+      "plugin_mcp_not_importable": "无法添加这个服务器。",
+      "secret_store_unavailable": "这台电脑目前无法加密保存，因此没有保存任何内容。"
+    },
+    "options": {
+      "open": "插件设置",
+      "title": "{name} 的设置",
+      "note": "插件会使用这些内容，保密内容加密保存。之前已从此插件添加的 MCP 服务器仍使用原来的值。",
+      "save": "保存",
+      "none": "不设置",
+      "range": "范围 {min} 到 {max}。",
+      "lines": "每行一个。",
+      "kept": "已保存，输入新内容可替换",
+      "forget": "删除已保存的内容",
+      "asks": "需要填写的设置",
+      "required": "必填",
+      "secret": "加密保存",
+      "missing": "还需要填写：{names}",
+      "fill": "去填写"
+    },
+    "needs": {
+      "title": "依赖的插件",
+      "ok": "已安装",
+      "off": "已安装，未启用",
+      "install": "会一起安装",
+      "missing": "找不到",
+      "marketplace": "在尚未添加的市场中：{marketplace}",
+      "version": "需要其他版本",
+      "broken": "无法使用",
+      "installAll": "安装 {n} 个插件",
+      "removeBreaks": "以下插件依赖它，卸载后将无法使用：{names}。",
+      "blocked": {
+        "missing": "未生效：需要先安装插件 {name}。",
+        "off": "未生效：需要先启用插件 {name}。",
+        "version": "未生效：需要插件 {name} 的 {version} 版本。",
+        "broken": "未生效：它依赖的插件 {name} 无法使用。"
+      }
+    },
+    "lsp": {
+      "label": "语言服务器",
+      "enable": "开启后会运行",
+      "disable": "关闭，正在运行",
+      "noProgram": "没有找到程序 {program}。请先安装，再新建会话。"
+    },
+    "reason": {
+      "option_missing": "请先填写插件的设置。",
+      "option_secret_place": "它会把保密内容写进命令行，其他程序可以看到，因此不能添加。",
+      "invalid_lsp_config": "语言服务器的说明有误。",
+      "lsp_transport": "不支持通过网络连接的语言服务器。",
+      "lsp_environment": "它要读取工作台的变量，因此不会运行。",
+      "lsp_secret": "它会把保密内容写进可读取的文件，因此不会运行。",
+      "hook_type_not_supported": "调用 MCP 工具的钩子不会运行：工具运行前不会征求你的同意。",
+      "hook_url": "不允许这个地址：请使用 https 或本机的服务器",
+      "hook_prompt": "没有写要问模型的内容",
+      "hook_user_config": "会把插件设置写进命令",
+      "hook_args": "不支持单独的参数",
+      "hook_powershell": "不支持 PowerShell",
+      "hook_if": "不支持条件",
+      "hook_event": "此事件不支持这类钩子"
     }
   }
 }

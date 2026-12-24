@@ -311,7 +311,7 @@
       },
       "plugins": {
         "title": "Plugins",
-        "desc": "Install and manage skill, agent, MCP server, or hook plugins. Hooks are off by default and must be enabled explicitly.",
+        "desc": "Install and manage plugins with skills, agents, output styles, MCP servers, hooks or language servers. What runs by itself is off until you turn it on.",
         "empty": "No plugins installed yet",
         "scopeUser": "All projects",
         "scopeProject": "This project",
@@ -330,7 +330,9 @@
           "agent": "{n} agent | {n} agents",
           "mcp": "{n} MCP",
           "hook": "{n} hook | {n} hooks",
-          "command": "{n} command | {n} commands"
+          "command": "{n} command | {n} commands",
+          "style": "{n} output style | {n} output styles",
+          "lsp": "{n} language server | {n} language servers"
         },
         "removeTitle": "Uninstall plugin",
         "removeMessage": "Uninstall \"{name}\"?",
@@ -347,17 +349,17 @@
           "permissions": "Declared permissions",
           "unsupported": "Not supported by this workbench version",
           "warning": {
-            "lsp_not_supported": "Contains LSP components — not supported in this version; they will be skipped",
             "hooks_require_enablement": "Contains hook components — off by default; enable them manually after install",
             "mcp_requires_approval": "Contains MCP servers — they are not started with the plugin; review and add them in MCP servers",
             "unsupported_components": "Some components are not recognised or not allowed — they are listed and will not be loaded",
-            "duplicate_hook_ids": "The same hook is declared more than once — this plugin cannot be installed"
+            "duplicate_hook_ids": "The same hook is declared more than once — this plugin cannot be installed",
+            "lsp_requires_enablement": "Contains language servers — off by default; turn them on after install"
           }
         }
       },
       "hooks": {
         "title": "Hooks",
-        "desc": "Commands that run by themselves on session events. They come from trusted folders, imported configuration and plugins.",
+        "desc": "They run by themselves on session events: commands, web requests or questions to the model. They come from trusted folders, imported configuration and plugins.",
         "switch": "Run hooks",
         "locked": "Your organization's policy turns these hooks off.",
         "empty": "No hooks are active.",
@@ -370,7 +372,12 @@
           "powershell": "PowerShell not supported",
           "if": "Condition not supported",
           "credential": "Would receive your access key",
-          "neighbour": "Off because of another hook of this folder"
+          "neighbour": "Off because of another hook of this folder",
+          "url": "This address is not allowed: use https, or a server on this computer",
+          "prompt": "It has no question for the model",
+          "user_config": "It would put plugin settings into a command",
+          "mcp_tool": "Would run an MCP tool without asking you",
+          "worktree": "The workbench creates and removes worktrees itself"
         },
         "source": {
           "project": "Folder {name}",
@@ -379,7 +386,14 @@
         },
         "folders": "Trusted folders",
         "trustedAt": "Trusted on {date}",
-        "forget": "Stop trusting"
+        "forget": "Stop trusting",
+        "type": {
+          "command": "Command",
+          "http": "Web request",
+          "prompt": "Asks the model",
+          "agent": "Asks an agent",
+          "mcp_tool": "MCP tool"
+        }
       },
       "withoutFolder": "Chats without a folder"
     }

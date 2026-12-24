@@ -27,11 +27,27 @@ export const const_pluginAdoptMcp = {
   removeMarketplace: marketplaceId => fn_lbe('plugin.marketplace_remove', {
     marketplaceId
   }),
-  previewFrom: (marketplaceId, plugin) => request('POST', `${workbenchPluginsPath}/marketplaces/${encodeURIComponent(marketplaceId)}/preview`, {
-    plugin
-  }),
-  installFrom: (marketplaceId, pluginName, scope, projectId, expectedContentHash) => fn_lbe('plugin.install', {
+  setAutoUpdate: (marketplaceId, enabled) => fn_lbe('plugin.marketplace_set_auto', {
     marketplaceId,
+    enabled
+  }),
+  options: pluginId => request('GET', `${workbenchPluginsPath}/${encodeURIComponent(pluginId)}/options`),
+  setOptions: (pluginId, values) => fn_lbe('plugin.set_options', {
+    pluginId,
+    values
+  }),
+  setLspEnabled: (pluginId, lspId, enabled) => fn_lbe('plugin.set_lsp_enabled', {
+    pluginId,
+    lspId,
+    enabled
+  }),
+  previewFrom: (marketplaceId, plugin, projectId) => request('POST', `${workbenchPluginsPath}/marketplaces/${encodeURIComponent(marketplaceId)}/preview`, {
+    plugin,
+    projectId
+  }),
+  installFrom: (marketplaceId, pluginName, scope, projectId, expectedContentHash, along) => fn_lbe('plugin.install', {
+    marketplaceId,
+    along,
     pluginName,
     scope,
     projectId: scope === 'project' ? projectId : null,

@@ -18,7 +18,7 @@ function unavailable(what) {
 }
 function domainError(error48) {
   let code = error48?.code && Object.hasOwn(WORKBENCH_ERRORS, error48.code) ? error48.code : "INVALID_COMMAND";
-  return new WorkbenchError(code, error48?.message ?? "command failed", { hint: error48?.hint ?? null });
+  return new WorkbenchError(code, error48?.message ?? "command failed", { hint: error48?.hint ?? null, ...error48?.detail ? { detail: error48.detail } : {} });
 }
 async function withMcpFields(run3) {
   try {
@@ -93,6 +93,8 @@ function createDomainCommandHandler(deps) {
         }
         case "plugin.marketplace_refresh":
           return need(deps.marketplaces, "plugin").refresh(accountId, cmd.marketplaceId);
+        case "plugin.marketplace_set_auto":
+          return need(deps.marketplaces, "plugin").setAutoUpdate(accountId, cmd.marketplaceId, cmd.enabled);
         case "plugin.marketplace_remove": {
           let r = await need(deps.marketplaces, "plugin").remove(accountId, cmd.marketplaceId);
           return r.removed.length && await pluginsChanged(accountId), r;
@@ -103,8 +105,8 @@ function createDomainCommandHandler(deps) {
         }
         case "plugin.install": {
           if (cmd.marketplaceId !== void 0) {
-            let plugin = await need(deps.marketplaces, "plugin").install(accountId, cmd.marketplaceId, cmd.pluginName, cmd.scope, cmd.projectId ?? null, cmd.expectedContentHash);
-            return await pluginsChanged(accountId), { plugin };
+            let { along, ...plugin } = await need(deps.marketplaces, "plugin").install(accountId, cmd.marketplaceId, cmd.pluginName, cmd.scope, cmd.projectId ?? null, cmd.expectedContentHash, cmd.along);
+            return await pluginsChanged(accountId), { plugin, along };
           }
           let plugins2 = need(deps.plugins, "plugin"), source = cmd.source;
           if (cmd.folderHandle !== void 0) {
@@ -126,7 +128,9 @@ function createDomainCommandHandler(deps) {
         }
         case "plugin.set_enabled":
         case "plugin.uninstall":
-        case "plugin.set_hook_enabled": {
+        case "plugin.set_hook_enabled":
+        case "plugin.set_lsp_enabled":
+        case "plugin.set_options": {
           let r = need(deps.plugins, "plugin").dispatch(accountId, { type: cmd.type, commandId: cmd.commandId, ...p });
           if (!r.ok) throw domainError(r.error);
           await pluginsChanged(accountId);
@@ -282,9 +286,9 @@ async function thinkingEnvFor(check3, record4, log2) {
   return verdict.ok ? Object.keys(verdict.env).length > 0 ? verdict.env : null : (log2?.(`thinking choice of session ${record4.id} not applied at engine start: ${verdict.reason}`), null);
 }
 function engineHookCommands(pluginHooks, importedHooks) {
-  let out2 = pluginHooks.map((h) => ({ id: h.id, event: h.event, matcher: h.matcher ?? null, command: h.command, timeoutSec: h.timeoutSec ?? null, pluginRoot: h.pluginRoot }));
+  let out2 = pluginHooks.map((h) => ({ id: h.id, event: h.event, matcher: h.matcher ?? null, command: h.command, timeoutSec: h.timeoutSec ?? null, pluginRoot: h.pluginRoot, ...h.spec ? { spec: h.spec } : {}, ...h.optionEnv ? { optionEnv: h.optionEnv, rev: h.rev } : {} }));
   for (let h of importedHooks)
-    out2.push({ id: createHash29("sha256").update(`${h.event}\0${h.matcher ?? ""}\0${h.command}`).digest("hex"), event: h.event, matcher: h.matcher ?? null, command: h.command, timeoutSec: h.timeoutSec ?? null, pluginRoot: null });
+    out2.push({ id: h.spec ? h.id : createHash29("sha256").update(`${h.event}\0${h.matcher ?? ""}\0${h.command}`).digest("hex"), ...h.spec ? { spec: h.spec } : {}, event: h.event, matcher: h.matcher ?? null, command: h.command, timeoutSec: h.timeoutSec ?? null, pluginRoot: null });
   return out2;
 }
 function sessionOf(service2, accountId, sessionId2) {

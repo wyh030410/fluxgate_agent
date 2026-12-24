@@ -10,7 +10,7 @@ export type MarketplaceSource = ({ kind: "github" | "git"; label: string } & Git
 /** What a marketplace entry says about the plugin's parts; the installer reads it together with plugin.json. */
 export interface PluginEntry {
   name: string; version?: string; description?: string; author?: string; license?: string; strict: boolean;
-  commands?: unknown; agents?: unknown; skills?: unknown; hooks?: unknown; mcpServers?: unknown; outputStyles?: unknown; lspServers?: unknown;
+  commands?: unknown; agents?: unknown; skills?: unknown; hooks?: unknown; mcpServers?: unknown; outputStyles?: unknown; lspServers?: unknown; dependencies?: unknown;
 }
 export type EntrySource = { kind: "path"; path: string } | ({ kind: "git"; path: string | null } & GitRef);
 export interface CatalogueItem {
@@ -110,7 +110,7 @@ export function readCatalogue(root: string): Catalogue {
     seen.add(p.name);
     const s = entrySource(p.source, pluginRoot), text = (v: unknown, max: number) => str12(v, max) ?? null;
     const entry: PluginEntry = { name: p.name, version: str12(p.version, 64), description: str12(p.description, 1000), author: authorOf(p.author), license: str12(p.license, 100), strict: p.strict !== false };
-    for (const key of ["commands", "agents", "skills", "hooks", "mcpServers", "outputStyles", "lspServers"] as const) if (p[key] !== undefined) entry[key] = p[key];
+    for (const key of ["commands", "agents", "skills", "hooks", "mcpServers", "outputStyles", "lspServers", "dependencies"] as const) if (p[key] !== undefined) entry[key] = p[key];
     plugins.push({
       name: p.name, description: text(p.description, 1000), version: text(p.version, 64), author: authorOf(p.author) ?? null, category: text(p.category, 60),
       homepage: typeof p.homepage === "string" && /^https:\/\//.test(p.homepage) ? p.homepage.slice(0, 500) : null,

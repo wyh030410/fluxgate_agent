@@ -26,7 +26,7 @@ function configHash(source, scan) {
   return hash.digest("hex");
 }
 function hookCommand(h) {
-  return { id: h.id, event: h.event, command: h.command, matcher: h.matcher ?? null, timeoutSec: h.timeoutSec ?? null };
+  return { id: h.id, event: h.event, command: h.command, matcher: h.matcher ?? null, timeoutSec: h.timeoutSec ?? null, ...h.spec ? { spec: h.spec } : {} };
 }
 function removeCopy(dir, root2) {
   let rel = path78.relative(root2, dir);
@@ -228,7 +228,7 @@ let SkillsManager;
         ];
         for (let h of data.enabledHookCommands)
           for (let re6 of LEAK_PATTERNS)
-            if (re6.test(h.command))
+            if (re6.test(h.command) || h.spec && re6.test(JSON.stringify(h.spec)))
               throw new WorkbenchError("INVALID_COMMAND", `hook command contains sensitive value: ${h.event}`, { hint: "sensitive_hook" });
         if (data.permissionsSnapshot) {
           for (let t2 of [...data.permissionsSnapshot.allow, ...data.permissionsSnapshot.deny, ...data.permissionsSnapshot.ask])

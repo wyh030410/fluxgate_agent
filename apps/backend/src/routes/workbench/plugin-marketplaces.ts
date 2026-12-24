@@ -24,7 +24,7 @@ export function pluginMarketplaceRoutes(deps: { marketplaces: () => PluginMarket
   app.post("/plugins/marketplaces/:id/preview", async (c) => {
     try {
       const body = await c.req.json().catch(() => ({}));
-      return c.json({ ok: true, data: { preview: await deps.marketplaces().preview(account(), c.req.param("id"), text(body?.plugin, "plugin")) } });
+      return c.json({ ok: true, data: { preview: await deps.marketplaces().preview(account(), c.req.param("id"), text(body?.plugin, "plugin"), typeof body?.projectId === "string" ? body.projectId : null) } });
     } catch (err) {
       return errorResponse(c, err);
     }

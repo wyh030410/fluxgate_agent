@@ -6,6 +6,7 @@ import ConfirmDialog from "@/shared/ConfirmDialog.vue";
 import WbAlert from "@/shared/WbAlert.vue";
 import WbButton from "@/shared/WbButton.vue";
 import WbSkeleton from "@/shared/WbSkeleton.vue";
+import WbSwitch from "@/shared/WbSwitch.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import { pluginError } from "@/settings/plugins/lib/pluginBrowser.js";
 import { const_pluginAdoptMcp } from "@/settings/plugins/lib/pluginsApi.js";
@@ -17,7 +18,7 @@ const props = defineProps({
   /** Ids of the plugins that have an update. */
   updates: { type: Set, required: true }
 });
-const emit = defineEmits(['add', 'refreshed', 'removed', 'retry']);
+const emit = defineEmits(['add', 'changed', 'refreshed', 'removed', 'retry']);
 const { t, te, locale } = useI18n();
 const busy = ref(null);
 const notes = ref({});
@@ -42,6 +43,20 @@ async function refresh(marketplace) {
     notes.value = { ...notes.value, [marketplace.id]: { text: pluginError(err, t, te), error: true } };
   } finally {
     busy.value = null;
+  }
+}
+const switching = ref(null);
+async function setAuto(marketplace) {
+  if (switching.value) return;
+  switching.value = marketplace.id;
+  notes.value = { ...notes.value, [marketplace.id]: null };
+  try {
+    await const_pluginAdoptMcp.setAutoUpdate(marketplace.id, !marketplace.autoUpdate);
+    emit('changed');
+  } catch (err) {
+    notes.value = { ...notes.value, [marketplace.id]: { text: pluginError(err, t, te), error: true } };
+  } finally {
+    switching.value = null;
   }
 }
 async function remove() {
@@ -87,7 +102,18 @@ async function remove() {
             <span class="wb-mcp-note">{{ t('workbenchPlugins.market.count', { n: marketplace.pluginCount }, marketplace.pluginCount) }}</span>
           </div>
           <div class="wb-mcp-note wb-mcp-mono wb-markets-label">{{ marketplace.label }}<template v-if="marketplace.commit"> · {{ marketplace.commit.slice(0, 7) }}</template></div>
-          <div class="wb-mcp-note">{{ t('workbenchPlugins.market.updated', { date: dateOf(marketplace.updatedAt) }) }}</div>
+          <div class="wb-mcp-note">{{ t('workbenchPlugins.market.updated', { date: dateOf(marketplace.updatedAt) }) }}<template v-if="marketplace.checkedAt"> · {{ t('workbenchPlugins.market.checked', { date: dateOf(marketplace.checkedAt) }) }}</template></div>
+          <div class="wb-markets-auto">
+            <WbSwitch
+              :model-value="marketplace.autoUpdate"
+              :disabled="switching === marketplace.id"
+              :aria-label="`${t('workbenchPlugins.market.auto')} ${marketplace.name}`"
+              data-testid="wb-market-auto"
+              @update:modelValue="setAuto(marketplace)"
+            />
+            <span class="wb-mcp-note">{{ t('workbenchPlugins.market.auto') }}</span>
+          </div>
+          <div v-if="marketplace.autoUpdate" class="wb-mcp-note">{{ t('workbenchPlugins.market.autoNote') }}</div>
           <div v-if="marketplace.problem" class="wb-mcp-err">{{ t(`workbenchPlugins.error.${marketplace.problem}`) }}</div>
           <div v-if="notes[marketplace.id]" :class="notes[marketplace.id].error ? 'wb-mcp-err' : 'wb-mcp-note'" role="status" data-testid="wb-market-note">{{ noteText(notes[marketplace.id]) }}</div>
         </div>
@@ -149,6 +175,13 @@ async function remove() {
 
 .wb-markets-text p {
   margin: 0;
+}
+
+.wb-markets-auto {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
 }
 
 .wb-markets-label {

@@ -391,7 +391,10 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           // C4: output style (W4-SETTINGS-BEHAVIOR item 10) sits next to env / permissions in the flag settings.
           // OB-C1: autoMemoryDirectory (server-computed per account+project) outranks repo/local/user settings.
           settings: {
+            // What the user wrote under "Advanced", below what a trusted folder says itself.
+            ...this.spec.automation ? {} : Object.fromEntries(Object.entries(this.spec.advancedSettings ?? {}).filter(([k2]) => !folder.settingKeys?.includes(k2))),
             ...folder.settings,
+            ...this.spec.pluginConfigs && !this.spec.automation ? { pluginConfigs: this.spec.pluginConfigs } : {},
             ...noBash ? { disableAllHooks: !0, disableSkillShellExecution: !0 } : {},
             // Hooks from settings files only; the callbacks below (our own guard) stay.
             ...this.spec.disableAllHooks ? { disableAllHooks: !0 } : {},
@@ -656,8 +659,10 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
        */
       async reloadPlugins(next) {
         if (!this.alive() || this.spec.automation) return !1;
-        let hooks2 = (s) => JSON.stringify(s.disableAllHooks ? [] : s.hooks ?? []), paths = (s) => (s.plugins ?? []).map((p) => p.path), had = paths(this.spec), want = paths(next);
+        let hooks2 = (s) => JSON.stringify(s.disableAllHooks ? [] : s.hooks ?? []), paths = (s) => (s.plugins ?? []).map((p) => p.path), had = paths(this.spec), want = paths(next), revOf = (s, path) => s.plugins?.find((p) => p.path === path)?.rev;
         if (hooks2(this.spec) !== hooks2(next)) return !1;
+        // Options and language servers are read when the engine starts.
+        if (want.some((p) => had.includes(p) && revOf(this.spec, p) !== revOf(next, p)) || JSON.stringify(this.spec.pluginConfigs ?? {}) !== JSON.stringify(next.pluginConfigs ?? {})) return !1;
         let gone = had.filter((p) => !want.includes(p)), added = want.filter((p) => !had.includes(p));
         if (gone.some((p) => fs32.existsSync(p))) return !1;
         if (!gone.length && !added.length) return !0;
