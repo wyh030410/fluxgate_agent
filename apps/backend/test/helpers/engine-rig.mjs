@@ -48,7 +48,7 @@ export async function model(script) {
   return { bodies, base: `http://127.0.0.1:${srv.address().port}`, close: () => (srv.closeAllConnections(), srv.close()) };
 }
 /** One engine run. Permission requests are answered with "deny" and listed in `asks`. */
-export async function engineRun(lib, s, { cwd, messages = ["hi"], script = [], spec = {}, runner = {}, between }) {
+export async function engineRun(lib, s, { cwd, messages = ["hi"], script = [], spec = {}, runner = {}, between, onAsk }) {
   const srv = await model(script), events = [], asks = [], home = s.at("home");
   fs.mkdirSync(home, { recursive: true });
   const base = { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, ComSpec: process.env.ComSpec, TEMP: s.root, TMP: s.root, USERPROFILE: home, HOME: home };
@@ -62,7 +62,7 @@ export async function engineRun(lib, s, { cwd, messages = ["hi"], script = [], s
     for await (const e of session.events) {
       events.push(e);
       if (e.kind === "engine.ready") ready = e.payload;
-      if (e.kind === "permission.requested") { asks.push(e.payload); await session.respondPermission(e.payload.requestId, { decision: "deny", scope: "once", message: "no" }); }
+      if (e.kind === "permission.requested") { asks.push(e.payload); await onAsk?.(e.payload, session); await session.respondPermission(e.payload.requestId, { decision: "deny", scope: "once", message: "no" }); }
       if (e.kind === "turn.completed") {
         if (++turns >= messages.length) break;
         await between?.(turns, session);

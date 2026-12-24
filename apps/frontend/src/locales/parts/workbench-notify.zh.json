@@ -12,6 +12,7 @@
       "auth_switched": "已切换接入：此会话之后的回复走新的登录方式。",
       "channel_switched": "已切换到 {channel}，本轮需要重新建立缓存",
       "folder_setup_blocked": "文件夹的部分 Claude 配置未使用，因为其中包含工作台不允许的设置。",
+      "folder_setup_changed": "文件夹的 Claude 配置有变化，重新确认之前不会使用。",
       "cli_imported": "从终端会话继续",
       "cli_imported_partial": "从终端会话继续，更早的消息未显示",
       "queue_send_failed": "排队消息未能发送，仍保留在队列中，可以稍后重新发送。"

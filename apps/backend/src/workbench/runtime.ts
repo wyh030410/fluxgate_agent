@@ -593,7 +593,7 @@ const engineRestrictions = new EngineRestrictions([
   (accountId, projectId) => getSkillsService().restrictions(accountId, projectId)
 ]);
 const guardAll = (runners) => Object.fromEntries(Object.entries(runners).map(([kind, runner]) => [kind, engineRestrictions.guard(runner)]));
-const folderSetupFor = (spec, restrictOnly) => getFolderSetup().forEngine(spec.accountId, { cwd: spec.cwd, additionalDirectories: spec.additionalDirectories }, { restrictOnly });
+const folderSetupFor = (spec, restrictOnly, how = {}) => getFolderSetup().forEngine(spec.accountId, { cwd: spec.cwd, additionalDirectories: spec.additionalDirectories }, { ...how, restrictOnly });
 function getWorkbenchService() {
   if (service) return service;
   let pkg2 = getPackagedRuntime(), previewServers = getPreviewServers(), userMcp = mcpRunnerOption(getMcpService(), { projectOf: (accountId, sessionId2) => sessionOf(getWorkbenchService, accountId, sessionId2)?.projectId ?? null, log: log("workbench-mcp") }), localOptions = {
@@ -609,9 +609,9 @@ function getWorkbenchService() {
   }, local = new LocalClaudeRunner({
     ...localOptions,
     shellPrefixDir: path98.join(DATA_ROOT, "workbench", "bin"),
-    folderSetup: (spec, { restrictOnly = !1 } = {}) => {
+    folderSetup: (spec, { restrictOnly = !1, ...how } = {}) => {
       let policy = managedPolicy(spec.accountId), categories = policy?.strictPluginCategories ?? [];
-      return folderSetupFor(spec, restrictOnly || !!(policy?.strictPluginOnlyCustomization || policy?.allowManagedPermissionRulesOnly || categories.includes("skills") || categories.includes("agents")));
+      return folderSetupFor(spec, restrictOnly || !!(policy?.strictPluginOnlyCustomization || policy?.allowManagedPermissionRulesOnly || categories.includes("skills") || categories.includes("agents")), how);
     },
     mcpServers: async (spec) => {
       if (spec.automation) return;

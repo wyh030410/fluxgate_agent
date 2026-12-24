@@ -362,13 +362,15 @@
         "locked": "Your organization's policy turns these hooks off.",
         "empty": "No hooks are active.",
         "skipped": "Not run",
-        "skippedDesc": "These hooks come with your imports or plugins, but do not run here.",
+        "skippedDesc": "These hooks come with your folders, imports or plugins, but do not run here.",
         "reason": {
           "event": "Event not supported",
           "type": "Type \"{type}\" not supported",
           "args": "Separate arguments not supported",
           "powershell": "PowerShell not supported",
-          "if": "Condition not supported"
+          "if": "Condition not supported",
+          "credential": "Would receive your access key",
+          "neighbour": "Off because of another hook of this folder"
         },
         "source": {
           "project": "Folder {name}",

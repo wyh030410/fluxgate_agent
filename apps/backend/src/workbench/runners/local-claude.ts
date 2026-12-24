@@ -6,7 +6,7 @@ import { ENGINE_ENV_OVERRIDE_KEYS, engineDirectories } from "../contracts/runner
 import { buildEngineEnv, checkProjectLocalSettings, engineEnvPins, sanitizeEngineConfigDir } from "../env";
 import { WorkbenchError, redactSecrets } from "../errors";
 import { NO_FOLDER_SETUP, restrictionsOnly } from "../folder-setup/service";
-import { repositoryOf } from "../folder-setup/scan";
+import { repositoryOf, skillDirsAbove } from "../folder-setup/scan";
 import { ensureShellPrefix } from "../folder-setup/shell-prefix";
 import { assessToolCall, preToolUseDecision } from "../guards";
 import { leaseEngineAuth } from "../keyproxy/engine-auth";
@@ -173,6 +173,14 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       localServers = !1;
       /** What this engine start takes from the folder's own Claude setup (folder-setup/service.ts). */
       folderSetup = NO_FOLDER_SETUP;
+      /** The folder's setup is no longer what this engine started with: it takes no more changes, the next message starts a new one. */
+      behind = !1;
+      /** A rule that forbids or asks could not be given to the engine: until the new start every tool asks. */
+      askAll = !1;
+      /** Folders with skills that this engine came to, as they were trusted then. */
+      skillDirs = /* @__PURE__ */ new Set();
+      /** Names of skills that this engine must not use. */
+      skillsOff = {};
       /** Start-up memory files that exist and that the engine always loads under this start's policy. */
       expectedMemory = [];
       /** Finished report of the last stop (tests, diagnostics). */
@@ -282,7 +290,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           } catch (err) {
             this.log(`folder setup not read, engine starts with its deny and ask rules only: ${String(err?.message ?? err).slice(0, 200)}`), folder = restrictionsOnly(this.spec.cwd);
           }
-        this.folderSetup = folder, sources.push(...folder.sources);
+        this.folderSetup = folder, this.behind = this.askAll = !1, this.skillDirs.clear(), this.skillsOff = {}, sources.push(...folder.sources);
         folder.notice && (this.log(`folder setup: ${folder.notice.text}`), this.emit({ kind: "notification", payload: { level: "warning", key: folder.notice.key, text: folder.notice.text, source: "host" } }));
         if (policy.localMd && !sources.includes("local")) {
           let check3 = checkProjectLocalSettings(this.spec.cwd);
@@ -335,6 +343,9 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         }, mode = this.bootMode, sessionOptions = mode.mode === "new" ? { sessionId: mode.engineSessionId } : mode.mode === "resume" ? { resume: mode.engineSessionId } : { resume: mode.fromEngineSessionId, forkSession: !0, sessionId: mode.engineSessionId, ...mode.atEngineRef ? { resumeSessionAt: mode.atEngineRef } : {} }, permissions = {};
         // The engine does not count allow rules and folders of a project's own settings here (it has a trust of its own,
         // which only its terminal can give); ours comes from the user's answer in the workbench.
+        // Without Git Bash the engine would run commands of the folder in PowerShell, with its credential (folder-setup/frontmatter.ts).
+        let noBash = folder.hooks && process.platform === "win32" && !env2.CLAUDE_CODE_GIT_BASH_PATH;
+        noBash && !this.hookNoticeShown && (this.hookNoticeShown = !0, this.emit({ kind: "notification", payload: { level: "warning", key: "hooks_need_git_bash", text: "Hooks were not run because Git Bash was not found on this computer.", source: "host" } }));
         let allow = [.../* @__PURE__ */ new Set([...this.spec.allowRules, ...folder.allow])];
         allow.length > 0 && (permissions.allow = allow), folder.directories.length > 0 && (permissions.additionalDirectories = folder.directories);
         // Rules that restrict need no trust: they hold for a folder whose own settings are not loaded, too.
@@ -372,6 +383,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           // OB-C1: autoMemoryDirectory (server-computed per account+project) outranks repo/local/user settings.
           settings: {
             ...folder.settings,
+            ...noBash ? { disableAllHooks: !0, disableSkillShellExecution: !0 } : {},
             // Hooks from settings files only; the callbacks below (our own guard) stay.
             ...this.spec.disableAllHooks ? { disableAllHooks: !0 } : {},
             env: engineEnvPins(auth),
@@ -479,11 +491,14 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         let lease = writeLeaseDecision(this.spec, input2.tool_name, input2.tool_input);
         if (lease)
           return this.log(`write lease: deny ${input2.tool_name}`), { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: lease.reason } };
+        let folderBlock = await this.folderToolCheck(input2);
+        if (folderBlock) return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: folderBlock } };
         if (!this.guardActive()) return {};
         if (this.spec.confirmOrchestratorStart && input2.tool_name === "mcp__fluxgate_sessions__start_session")
           return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "Confirm collaborating session start" } };
         if (this.spec.automation && !automationToolAllowed(input2.tool_name))
           return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "Automation repair allows file tools only; command execution and push are disabled." } };
+        if (this.askAll) return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "The permission rules changed during this turn." } };
         try {
           let strictReads = this.spec.readBoundary === "workspace";
           this.engineReadable ??= engineOwnedReadable({ configDir: this.spec.auth.configDir, engineSessionId: this.engineSessionId });
@@ -509,12 +524,66 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       /** Skills may change while the engine runs, but not gain powers the user has not accepted. */
       async skillsChange() {
         if (!this.settingSources.includes("project")) return {};
-        let now5 = await this.opts.folderSetup(this.spec).catch(() => NO_FOLDER_SETUP);
-        return now5.sources.includes("project") ? {} : (this.log("blocked a change of the folder's skills: its setup is not trusted as it is now"), { decision: "block", reason: "The folder's setup changed and must be reviewed first." });
+        return await this.folderMoved({ walk: "fresh" }) ? (this.behind = !0, this.log("blocked a change of the folder's skills: its setup is not trusted as it is now"), { decision: "block", reason: "The folder's setup changed and must be reviewed first." }) : {};
+      }
+      /** What the folder brings now is more than this engine started with, or not trusted as it is now. */
+      async folderMoved(how = {}) {
+        // Without a source of the folder there is nothing the engine could read again.
+        if (!this.settingSources?.some((s) => s !== "user")) return !1;
+        return this.folderNowMoved(await this.folderNow(how));
+      }
+      async folderNow(how = {}) {
+        return this.opts.folderSetup ? await this.opts.folderSetup(this.spec, { skillDirs: [...this.skillDirs], ...how }).catch(() => NO_FOLDER_SETUP) : null;
+      }
+      folderNowMoved(now5) {
+        let had = this.folderSetup, off = (s) => `${!!s.settings.disableAllHooks} ${!!s.settings.disableSkillShellExecution}`;
+        if (this.settingSources.includes("local") && !had.sources.includes("local") && !checkProjectLocalSettings(this.spec.cwd).safe) return !0;
+        return !!now5 && had.sources.length > 0 && (had.sources.some((s) => !now5.sources.includes(s)) || now5.hooks && !had.hooks || now5.hooks && off(now5) !== off(had));
+      }
+      /**
+       * Every change of the flag settings makes the engine read all settings files again, past the ConfigChange hook. So
+       * only while the folder is as it was at the start; otherwise the value holds from the next start on (false).
+       * A function is asked for its value right before it is sent, so that changes made together do not undo each other.
+       */
+      async applyFlags(settings) {
+        if (this.behind || await this.folderMoved({ walk: "known" })) return this.behind || this.log("the folder's setup changed: settings wait for the next engine start"), this.behind = !0, !1;
+        await this.engine.query.applyFlagSettings(typeof settings == "function" ? settings() : settings);
+        return !0;
+      }
+      /**
+       * Skills of a subfolder load when a tool touches a file there. Those the user has not accepted are switched off
+       * first; when even that would let something new in, the call is refused. Returns the reason of a refusal.
+       */
+      async folderToolCheck({ tool_name: tool, tool_input: input2 }) {
+        if (!this.folderSetup.sources.includes("project")) return null;
+        let refused = "The folder's Claude setup changed and the user has to review it first.";
+        if (tool === "Skill") {
+          let name40 = String(input2?.skill ?? "").replace(/^\//, ""), now5 = await this.folderNow({ walk: "fresh" });
+          if (!this.behind && !this.folderNowMoved(now5)) return null;
+          this.behind = !0;
+          return now5.skills.length === 0 || now5.skills.some((s) => s === name40 || s.split(":").pop() === name40.split(":").pop()) ? refused : null;
+        }
+        let file4 = input2?.file_path ?? input2?.notebook_path;
+        if (typeof file4 != "string" || !file4) return null;
+        let roots = [this.spec.cwd, ...this.spec.additionalDirectories ?? [], ...this.folderSetup.directories], dirs = skillDirsAbove(path37.resolve(this.spec.cwd, file4), roots).filter((d) => !this.skillDirs.has(d));
+        if (!dirs.length) return null;
+        let now6 = await this.folderNow({ walk: "known", skillDirs: [...this.skillDirs, ...dirs] });
+        if (!this.folderNowMoved(now6)) {
+          for (let d of dirs) this.skillDirs.add(d);
+          return null;
+        }
+        this.behind = !0;
+        // The card in the workbench reads the folder anew.
+        await this.folderNow({ walk: "fresh" });
+        if (!now6.settingsTrusted) return refused;
+        for (let d of dirs) for (let name40 of fs32.readdirSync(path37.join(d, ".claude", "skills"))) this.skillsOff[name40] = "off";
+        await this.engine.query.applyFlagSettings({ skillOverrides: { ...this.spec.skillOverrides, ...this.skillsOff } });
+        this.log("skills of a subfolder were switched off: the user has not accepted them");
+        return null;
       }
       /** Output style from the next message on; the start value lives in the same flag layer. */
       async setOutputStyle(style) {
-        this.alive() && await this.engine.query.applyFlagSettings({ outputStyle: style ?? "default" }), this.spec.outputStyle = style;
+        this.alive() && await this.applyFlags({ outputStyle: style ?? "default" }), this.spec.outputStyle = style;
       }
       /**
        * Plugins changed while the engine is idle: load new folders and drop those that are gone, in the same conversation.
@@ -538,7 +607,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         this.spec.skillOverrides = overrides;
         if (!this.alive()) return;
         let { query } = this.engine;
-        await query.applyFlagSettings({ skillOverrides: overrides });
+        if (!await this.applyFlags({ skillOverrides: overrides })) return;
         // The folder's own skills only as long as the user trusts them as they are now.
         (await this.skillsChange()).decision === "block" || await query.reloadSkills();
       }
@@ -585,7 +654,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           });
         }
         let child = engine.child;
-        this.emit({
+        engine.replaced || this.emit({
           kind: "engine.exited",
           payload: {
             reason: expected ? engine.stopping && !this.closed ? "killed" : "closed" : "crashed",
@@ -695,15 +764,40 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       async refreshWebFetchFlag() {
         let skip = this.opts.skipWebFetchPreflight?.() === !0;
         if (!this.alive() || skip === this.flagSkipPreflight) return;
-        await this.engine.query.applyFlagSettings({ skipWebFetchPreflight: skip }), this.flagSkipPreflight = skip;
+        await this.applyFlags({ skipWebFetchPreflight: skip }) && (this.flagSkipPreflight = skip);
       }
       async send(message) {
         await this.refreshWebFetchFlag().catch((err) => this.log(`WebFetch setting not applied: ${String(err?.message ?? err)}`));
-        await this.boot();
+        await this.leaveOldSetup(message), await this.boot();
         let engine = this.engine;
         _LocalClaudeSession.isCompactCommand(message) && engine.mapper.markManualCompact(), engine.mapper.markTurnRequested("user", message.messageId), engine.input.push(this.toSdkUserMessage(message));
       }
+      /** A command of the folder ("/name") that this engine may only run after the user reviewed the setup. */
+      async folderCommand(message) {
+        let name40 = /^\/([^\s]+)/.exec(message.blocks.find((b) => b.type === "text")?.text.trim() ?? "")?.[1];
+        if (!name40 || !this.folderSetup.sources.length) return !1;
+        let now5 = await this.folderNow({ walk: "fresh" });
+        if (!this.behind && !this.folderNowMoved(now5)) return !1;
+        this.behind = !0;
+        return !now5.skills.length || now5.skills.some((s) => s === name40 || s.split(":").pop() === name40.split(":").pop());
+      }
+      /** Before a message: an engine whose folder changed under it is replaced, in the same conversation. */
+      async leaveOldSetup(message) {
+        let engine = this.engine;
+        if (!this.alive() || engine.mapper.busy) return;
+        let command2 = await this.folderCommand(message);
+        if (!this.behind && !await this.folderMoved({ walk: "known" })) return;
+        this.behind = !0;
+        // Work in the background would end with the engine. Nothing new is read as long as no settings are applied.
+        if (engine.mapper.liveTasks.size && !command2) return;
+        this.log("the folder's setup changed: the engine starts again for the next message");
+        engine.replaced = !0, await this.hardStop(engine), this.engine === engine && (this.engine = null);
+        this.emit({ kind: "notification", payload: { level: "warning", key: "folder_setup_changed", text: "The folder's Claude setup changed. It is not used until you review it.", source: "host" } });
+      }
       async steer(message, priority) {
+        if (this.alive() && this.engine.mapper.busy) {
+          if (await this.folderCommand(message)) throw new WorkbenchError("CONFIRMATION_REQUIRED", "the folder's setup changed; review it first", { hint: "folder_setup_changed" });
+        } else await this.leaveOldSetup(message);
         await this.boot();
         let engine = this.engine;
         if (!engine.mapper.busy) {
@@ -772,7 +866,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
        * sent, always with the rules that restrict; it is kept before the answer, so that a change made meanwhile builds on it.
        */
       async changePermissions(patch = {}) {
-        if (!this.alive()) return;
+        if (!this.alive()) return !0;
         let before = this.flagPermissions, permissions = { ...before, ...patch };
         for (let kind of ["ask", "deny"]) {
           let rules = this.withFolderRestrictions(kind);
@@ -780,10 +874,10 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         }
         this.flagPermissions = permissions;
         try {
-          await this.engine.query.applyFlagSettings({
-            permissions,
+          return await this.applyFlags(() => ({
+            permissions: this.flagPermissions,
             ...this.flagAutoMemoryDirectory ? { autoMemoryDirectory: this.flagAutoMemoryDirectory } : {}
-          });
+          }));
         } catch (err) {
           let undone = { ...this.flagPermissions };
           for (let key of Object.keys(patch)) undone[key] === patch[key] && (before[key] === void 0 ? delete undone[key] : undone[key] = before[key]);
@@ -818,7 +912,8 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       /** The ask / deny rules of approvals/restrictions.ts, whole lists: also takes rules away. */
       async setRestrictiveRules({ ask, deny }) {
         this.spec.askRules = [...ask], this.spec.denyRules = [...deny];
-        await this.changePermissions();
+        // The running engine cannot take them: until the next start every tool asks.
+        await this.changePermissions() || (this.askAll = !0);
       }
       /** The user's MCP servers as the engine sees them; null when it is not running. */
       async mcpStatus() {
@@ -842,11 +937,11 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       }
       async setEffort(effort) {
         // A new level sent alone would also turn ultracode off.
-        this.alive() && await this.engine.query.applyFlagSettings({ effortLevel: effort, ...this.spec.ultracode ? { ultracode: !0 } : {} }), this.effort = effort;
+        this.alive() && await this.applyFlags({ effortLevel: effort, ...this.spec.ultracode ? { ultracode: !0 } : {} }), this.effort = effort;
       }
       /** Dynamic workflows for larger tasks, at the current effort level. */
       async setUltracode(on) {
-        this.alive() && await this.engine.query.applyFlagSettings({ ultracode: on }), this.spec.ultracode = on;
+        this.alive() && await this.applyFlags({ ultracode: on }), this.spec.ultracode = on;
       }
       async respondPermission(requestId, response) {
         let pending = this.pending.get(requestId);

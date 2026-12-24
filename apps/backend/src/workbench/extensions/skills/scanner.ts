@@ -1,5 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { frontmatterHas } from "../../folder-setup/frontmatter";
 import { listItems } from "./items";
 
 import fs60 from "node:fs";
@@ -181,7 +182,7 @@ function scanClaudeConfigDir(sourceDir) {
   let { permissions, hooks: hooks2, skippedHooks, warnings: sw2 } = parseSettings(settingsPath);
   let preview = (item) => {
     let content = readFileSafe(item.main.full) ?? "";
-    return { kind: item.kind, name: item.name, relPath: item.relPath, contentPreview: makePreview(content), size: item.files.reduce((n, f) => n + f.size, 0), files: item.files.length, ...FRONTMATTER_EXTRAS_RE.test(content) ? { problem: "frontmatter_hooks" } : {} };
+    return { kind: item.kind, name: item.name, relPath: item.relPath, contentPreview: makePreview(content), size: item.files.reduce((n, f) => n + f.size, 0), files: item.files.length, ...frontmatterHas(content, ["hooks", "mcpServers"]) ? { problem: "frontmatter_hooks" } : {} };
   }, items = listItems(sourceDir, (key) => linkWarnings.add(key)).slice(0, 2 * MAX_ITEMS).map(preview), of = (kind) => items.filter((i) => i.kind === kind), folders = of("skill");
   // A skill folder wins over a loose file of the same name.
   return skills2 = [...folders, ...skills2.filter((s) => !folders.some((f) => f.name === s.name))], warnings.push(...sw2, ...linkWarnings), { skills: skills2, commands: of("command"), agents, outputStyles: of("style"), rules: of("rule"), memory, permissions, hooks: hooks2, skippedHooks, warnings };
@@ -202,9 +203,9 @@ function readSkillFile(sourceDir, relPath) {
   if (content === null) throw new Error(`cannot read ${relPath}`);
   return content;
 }
-let SECRET_PATTERNS, FRONTMATTER_EXTRAS_RE, MAX_SCAN_BYTES, MAX_FILE_BYTES2, MAX_PREVIEW_CHARS, MAX_ITEMS, SENSITIVE_PATTERNS2, BLOCKED_SETTINGS_FIELDS, ITEM_NAME_RE, WIN_RESERVED_RE;
+let SECRET_PATTERNS, MAX_SCAN_BYTES, MAX_FILE_BYTES2, MAX_PREVIEW_CHARS, MAX_ITEMS, SENSITIVE_PATTERNS2, BLOCKED_SETTINGS_FIELDS, ITEM_NAME_RE, WIN_RESERVED_RE;
 
-    FRONTMATTER_EXTRAS_RE = /^---\r?\n(?:(?!---)[\s\S])*?^(?:hooks|mcpServers)\s*:/m, SECRET_PATTERNS = [/sk-ant-/i, /sk-[A-Za-z0-9]{16,}/, /bearer\s/i, /ANTHROPIC_(API_KEY|AUTH_TOKEN)/i];
+    SECRET_PATTERNS = [/sk-ant-/i, /sk-[A-Za-z0-9]{16,}/, /bearer\s/i, /ANTHROPIC_(API_KEY|AUTH_TOKEN)/i];
     MAX_SCAN_BYTES = 2 * 1024 * 1024, MAX_FILE_BYTES2 = 128 * 1024, MAX_PREVIEW_CHARS = 300, MAX_ITEMS = 200, SENSITIVE_PATTERNS2 = [
       /https?:\/\//i,
       /anthropic/i,

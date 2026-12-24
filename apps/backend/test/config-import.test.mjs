@@ -22,6 +22,9 @@ test.before(async () => {
   at("skills/folder/scripts/run.py", "print(1)");
   at("skills/loose.md", item("loose"));
   at("skills/hooked/SKILL.md", item("hooked", "hooks:\n  Stop: []\n"));
+  // Other forms the engine reads as well.
+  at("commands/zz-quoted.md", "--- \n\"hooks\":\n  Stop: []\nx: y---\nBODY");
+  at("commands/zz-flow.md", "\uFEFF---\n{name: a, hooks: {Stop: []}}\n ---\nBODY");
   at("commands/git/ship.md", "SHIP_CMD $ARGUMENTS");
   at("agents/helper.md", item("helper"));
   at("rules/ts.md", "MARK_RULE");
@@ -40,6 +43,7 @@ test("the preview names every part, with each hook of a group, its matcher and t
   const scan = manager.scan(s.at("claude"));
   assert.deepEqual(scan.skills.map((i) => [i.name, i.files ?? 1, i.problem ?? null]), [["folder", 2, null], ["hooked", 1, "frontmatter_hooks"], ["loose", 1, null]]);
   assert.deepEqual([scan.commands[0].name, scan.agents[0].name, scan.outputStyles[0].name, scan.rules[0].name], ["git:ship", "helper", "pirate", "ts"]);
+  assert.deepEqual(scan.commands.filter((i) => i.problem).map((i) => [i.name, i.problem]), [["zz-flow", "frontmatter_hooks"], ["zz-quoted", "frontmatter_hooks"]]);
   assert.deepEqual(scan.permissions, { allow: ["Bash(touch:*)", "WebFetch"], deny: ["Read(./no.txt)"], ask: ["Bash(git push:*)"] });
   assert.deepEqual(scan.hooks.map((h) => [h.event, h.matcher, h.command, h.timeoutSec]), [["PreToolUse", "Bash", "echo one", 7], ["PreToolUse", "Bash", "echo two", null], ["PostToolBatch", null, "echo batch", null]]);
   assert.equal(new Set(scan.hooks.map((h) => h.id)).size, 3);

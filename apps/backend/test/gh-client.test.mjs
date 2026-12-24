@@ -3,7 +3,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import Database from "better-sqlite3";
@@ -90,6 +91,18 @@ test("an unpushed branch is pushed under its own name, then created", async (t) 
     assert.equal(r.remoteGit("rev-parse", "main"), main, "main is untouched");
     assert.equal(r.git("rev-parse", "--abbrev-ref", "@{u}"), `${remote}/feat/x`);
     assert.equal(calls.filter((c) => c[1] === "create").length, 2);
+  }
+});
+
+test("publishing a branch runs no hook of the repository", async (t) => {
+  for (const setup of [() => ".git/hooks", (r) => (r.git("config", "core.hooksPath", ".husky"), ".husky")]) {
+    const r = await repo(t), folder = path.join(r.work, setup(r));
+    await mkdir(folder, { recursive: true });
+    for (const name of ["pre-push", "reference-transaction"]) await writeFile(path.join(folder, name), "#!/bin/sh\necho ran >> \"$(git rev-parse --show-toplevel)/ran\"\n", { mode: 0o755 });
+    const { gh } = client({ create: [`!${NOT_PUSHED}`, `${PR}\n`] });
+    await gh.createPr({ cwd: r.work, title: "T" });
+    assert.deepEqual(r.heads(), ["feat/x", "main"]);
+    assert.equal(existsSync(path.join(r.work, "ran")), false);
   }
 });
 

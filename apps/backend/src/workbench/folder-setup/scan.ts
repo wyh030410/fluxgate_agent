@@ -10,8 +10,9 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { frontmatter, getsCredential, ownShell } from "./frontmatter";
 
-export type SetupHook = { event: string; matcher: string | null; type: string; command: string; source: string };
+export type SetupHook = { event: string; matcher: string | null; type: string; command: string; source: string; credential?: true };
 export type SetupItem = { kind: "skill" | "command" | "agent"; name: string; description: string | null; source: string; power: boolean };
 export type BlockedSettings = { file: string; keys: string[] };
 export type SettingsPart = { file: string; exists: boolean; blockedKeys: string[]; hooks: SetupHook[]; allow: string[]; deny: string[]; ask: string[]; directories: string[]; cleanup: boolean };
@@ -25,9 +26,14 @@ export type FolderSetup = {
   truncated: boolean;
   /** Something is loaded that takes effect only after the user trusted the folder. */
   needsTrust: boolean;
+  /** A hook, or a command a skill runs while it is read, that would inherit the engine's credential (frontmatter.ts). */
+  credentialHooks: boolean;
+  credentialShell: boolean;
   fingerprint: string;
   /** One hash for each power; the trust is stored as the set the user accepted. */
   powers: string[];
+  /** Those of the two settings files. */
+  settingsPowers: string[];
 };
 
 /** Settings keys a folder may bring. Anything else (env, helpers, endpoints, plugins, unknown) keeps the file out. */
@@ -40,7 +46,7 @@ export const FOLDER_SETTINGS_ALLOWED_KEYS = new Set([
   "enableAllProjectMcpServers", "enabledMcpjsonServers", "disabledMcpjsonServers"
 ]);
 const PERMISSION_KEYS = new Set(["allow", "deny", "ask", "additionalDirectories", "defaultMode", "disableBypassPermissionsMode", "disableAutoMode"]);
-const MAX_TEXT = 512 * 1024, MAX_ITEMS = 500, MAX_WALK_DIRS = 4000, WALK_TTL_MS = 30_000, MAX_DEPTH = 6;
+const MAX_TEXT = 512 * 1024, MAX_ITEMS = 500, MAX_WALK_DIRS = 4000, MAX_LINKED_DIRS = 1000, WALK_TTL_MS = 30_000, MAX_DEPTH = 6;
 /** Frontmatter keys that only describe an item. */
 const PLAIN_FRONTMATTER = new Set(["name", "description", "when_to_use", "when-to-use", "argument-hint", "arguments", "version", "license", "color", "model", "effort", "disable-model-invocation", "user-invocable", "tools", "disallowedtools", "disallowed-tools", "maxturns", "paths", "metadata", "compatibility", "context", "agent", "skills", "memory", "background"]);
 
@@ -57,6 +63,7 @@ function readText(file: string): string | null {
     return null;
   }
 }
+const real = (p: string) => { try { return fs.realpathSync.native(p); } catch { return path.resolve(p); } };
 const isDir = (p: string) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 
 /** Repository top of `dir`, and its main checkout when `dir` is in a worktree that the main checkout knows about. */
@@ -70,7 +77,8 @@ export function repositoryOf(dir: string): { top: string; main: string } | null 
         const admin = path.resolve(at, link), common = readText(path.join(admin, "commondir"))?.trim(), back = readText(path.join(admin, "gitdir"))?.trim();
         if (common && back && same(back, dotGit)) {
           const gitDir = path.resolve(admin, common);
-          if (path.basename(gitDir) === ".git") return { top: at, main: path.dirname(gitDir) };
+          // git keeps the files of its worktrees in one place; a `commondir` elsewhere may name any repository.
+          if (path.basename(gitDir) === ".git" && same(path.dirname(real(admin)), path.join(real(gitDir), "worktrees"))) return { top: at, main: path.dirname(gitDir) };
         }
       }
       return { top: at, main: at };
@@ -92,7 +100,7 @@ export function parseHooks(value: unknown, source: string): SetupHook[] {
     for (const h of Array.isArray(group.hooks) ? group.hooks : []) {
       if (!plain(h)) continue;
       const text = [h.command, h.url, h.prompt, h.tool].find((x) => typeof x === "string") as string | undefined;
-      out.push({ event, matcher: typeof group.matcher === "string" && group.matcher ? group.matcher : null, type: String(h.type ?? "command"), command: [text ?? JSON.stringify(h), ...strings(h.args)].join(" "), source });
+      out.push({ event, matcher: typeof group.matcher === "string" && group.matcher ? group.matcher : null, type: String(h.type ?? "command"), command: [text ?? JSON.stringify(h), ...strings(h.args)].join(" "), source, ...(getsCredential(h) ? { credential: true as const } : {}) });
     }
   }
   return out;
@@ -126,9 +134,9 @@ export const folderHooks = (cwd: string): SetupHook[] => settingsOf(cwd).filter(
 
 /** Name, description and the powers of one Markdown item. */
 export function parseItem(text: string): { name: string | null; description: string | null; powers: string[] } {
-  const m = /^---[ \t]*[\r\n]+([\s\S]*?)[\r\n]+---[ \t]*(?:[\r\n]|$)/.exec(text), front = m?.[1] ?? "", body = m ? text.slice(m[0].length) : text;
+  const { front, body } = frontmatter(text);
   const powers: string[] = [], plainValue = (v: string) => v.trim().replace(/^(["'])(.*)\1$/, "$2") || null;
-  let name: string | null = null, description: string | null = null, keep = false;
+  let name: string | null = null, description: string | null = null, keep = false, first = true;
   for (const line of front.split(/\r\n|[\r\n\u0085\u2028\u2029]/)) {
     if (!line.trim() || /^\s*#/.test(line)) continue;
     const key = /^([A-Za-z][\w-]*)\s*:(.*)$/.exec(line);
@@ -136,15 +144,17 @@ export function parseItem(text: string): { name: string | null; description: str
       keep = !PLAIN_FRONTMATTER.has(key[1].toLowerCase());
       if (key[1] === "name") name = plainValue(key[2]);
       if (key[1] === "description") description = /^\s*[|>]/.test(key[2]) ? null : plainValue(key[2]);
-    } else if (!/^\s|^- /.test(line)) keep = true; // Not a form we read: it counts as a power.
+    } else if (first || !/^\s|^- /.test(line)) keep = true; // Not a form we read: it counts as a power.
+    first = false;
     if (keep) powers.push(line);
   }
-  // Commands that run while the text is read: !`command` and ```! blocks.
-  for (const run of body.matchAll(/!`[^`]*`|^[ \t]*```!.*\r?\n[\s\S]*?^[ \t]*```/gm)) powers.push(run[0]);
+  // Commands that run while the text is read: !`command` and ```! blocks. An argument that is left out can complete one.
+  const runs = (t: string) => [...t.matchAll(/!`[^`]*`|```!\s*[\s\S]*?```/g)].map((r) => r[0]);
+  powers.push(...new Set([...runs(body), ...runs(body.replace(/\$(?:ARGUMENTS(?:\[\d+\])?|\d+|\{[\w.]+\}|[A-Za-z_]\w*)/g, ""))]));
   return { name, description, powers };
 }
 
-type Found = SetupItem & { powers: string[] };
+type Found = SetupItem & { powers: string[]; shell: ReturnType<typeof ownShell> };
 class Collector {
   readonly found: Found[] = [];
   readonly root: string;
@@ -173,17 +183,38 @@ class Collector {
       if (text === null) { this.truncated = true; continue; }
       const item = parseItem(text), asSkill = /^skill\.md$/i.test(entry);
       const base = kind === "agent" ? item.name ?? entry.replace(/\.md$/i, "") : (kind === "skill" || asSkill ? at : [...at, entry.replace(/\.md$/i, "")]).join(":");
-      this.found.push({ kind, name: base, description: item.description, source: `${label}.claude/${kind}s/${[...at, entry].join("/")}`, power: item.powers.length > 0, powers: item.powers });
+      this.found.push({ kind, name: base, description: item.description, source: `${label}.claude/${kind}s/${[...at, entry].join("/")}`, power: item.powers.length > 0, powers: item.powers, shell: ownShell(text) });
     }
   }
 }
 
+/** "fresh" looks again now, "known" takes the last look of any age, otherwise one of the last half minute. */
+export type Walk = "fresh" | "known";
 const walks = new Map<string, { at: number; dirs: string[]; truncated: boolean }>();
 /** Subfolders of `top` with a .claude folder of their own. */
-async function nestedSetups(top: string): Promise<{ dirs: string[]; truncated: boolean }> {
+async function nestedSetups(top: string, walk?: Walk): Promise<{ dirs: string[]; truncated: boolean }> {
   const cached = walks.get(pathKey(top));
-  if (cached && Date.now() - cached.at < WALK_TTL_MS) return cached;
-  const out: string[] = [], list = async (d: string) => (await fs.promises.readdir(d, { withFileTypes: true }).catch(() => [])).filter((e) => e.isDirectory()).map((e) => e.name);
+  if (cached && walk !== "fresh" && (walk === "known" || Date.now() - cached.at < WALK_TTL_MS)) return cached;
+  // Links are followed like the engine does, each target once. What lies behind them has a limit of its own: the engine
+  // also asks for every folder with skills as it comes to it (skillDirsAbove).
+  const out: string[] = [], links = new Set([pathKey(real(top))]), linked = new Set<string>();
+  let linkBudget = MAX_LINKED_DIRS;
+  const list = async (d: string) => {
+    const names: string[] = [];
+    for (const e of await fs.promises.readdir(d, { withFileTypes: true }).catch(() => [])) {
+      if (e.isDirectory()) { names.push(e.name); continue; }
+      if (!e.isSymbolicLink()) continue;
+      const full = path.join(d, e.name), to = await fs.promises.realpath(full).catch(() => null);
+      if (!to || /^[\\/]{2}/.test(to) || !isDir(to)) continue;
+      if (e.name !== ".claude") {
+        if (links.has(pathKey(to)) || path.dirname(to) === to) continue;
+        links.add(pathKey(to));
+        linked.add(full);
+      }
+      names.push(e.name);
+    }
+    return names;
+  };
   let level = [top], count = 0, truncated = false;
   while (level.length && !truncated) {
     const next: string[] = [];
@@ -195,6 +226,7 @@ async function nestedSetups(top: string): Promise<{ dirs: string[]; truncated: b
         if (name === ".claude") { if (!same(dir, top)) out.push(dir); return; }
         if (name === ".git") return;
         const full = path.join(dir, name);
+        if (linked.has(dir) || linked.has(full)) { if (--linkBudget < 0) return; linked.add(full); }
         // Packages: their own top folders only, or every project with dependencies would be too large.
         if (path.basename(dir) === "node_modules" && !name.startsWith("@")) { if (isDir(path.join(full, ".claude"))) out.push(full); return; }
         if (path.basename(path.dirname(dir)) === "node_modules" && path.basename(dir).startsWith("@")) { if (isDir(path.join(full, ".claude"))) out.push(full); return; }
@@ -210,6 +242,13 @@ async function nestedSetups(top: string): Promise<{ dirs: string[]; truncated: b
 }
 export const forgetWalks = () => walks.clear();
 
+/** Folders with skills between a file and the working folder it is in: the engine loads them when a tool touches the file. */
+export function skillDirsAbove(file: string, roots: string[]): string[] {
+  const out: string[] = [], top = roots.find((r) => pathKey(file).startsWith(pathKey(r) + path.sep));
+  if (top) for (let at = path.dirname(path.resolve(file)); !same(at, top); at = path.dirname(at)) if (isDir(path.join(at, ".claude", "skills"))) out.push(at);
+  return out;
+}
+
 /** The working folder and its parents the engine looks into, nearest first. */
 function setupDirs(cwd: string, repo: ReturnType<typeof repositoryOf>, home: string | null): string[] {
   const out = [path.resolve(cwd)];
@@ -221,7 +260,7 @@ function setupDirs(cwd: string, repo: ReturnType<typeof repositoryOf>, home: str
   return out;
 }
 
-export async function scanFolderSetup(cwd: string, opts: { additionalDirectories?: string[]; home?: string | null } = {}): Promise<FolderSetup> {
+export async function scanFolderSetup(cwd: string, opts: { additionalDirectories?: string[]; home?: string | null; walk?: Walk; skillDirs?: string[] } = {}): Promise<FolderSetup> {
   const at = path.resolve(cwd), repo = repositoryOf(at), root = repo?.main ?? at, items = new Collector(root);
   const settings = readSettings(at, "settings.json"), localSettings = readSettings(at, "settings.local.json");
   const label = (dir: string) => (same(dir, at) ? "" : `${slash(path.relative(at, dir))}/`);
@@ -231,23 +270,29 @@ export async function scanFolderSetup(cwd: string, opts: { additionalDirectories
   for (const dir of [at, ...(opts.additionalDirectories ?? [])]) {
     if (/^[\\/]{2}/.test(dir) || !isDir(dir)) continue;
     if (!same(dir, at)) items.addDir(dir, `${path.basename(dir)}/`);
-    const nested = await nestedSetups(dir);
+    const nested = await nestedSetups(dir, opts.walk);
     truncated ||= nested.truncated;
     for (const d of nested.dirs) items.addDir(d, `${same(dir, at) ? "" : `${path.basename(dir)}/`}${slash(path.relative(dir, d))}/`, ["skill"]);
   }
+  // Folders with skills the engine came to in the meantime.
+  for (const dir of opts.skillDirs ?? []) items.addDir(dir, label(dir), ["skill"]);
   truncated ||= items.truncated;
   const live = [settings, localSettings].filter((s) => s.blockedKeys.length === 0);
+  const ofSettings = live.flatMap((s) => [...(s.raw ? [`hooks\0${s.raw}`] : []), ...s.allow.map((r) => `allow\0${r}`), ...s.directories.map((d) => `dir\0${d}`)]);
   const powers = [
-    ...live.flatMap((s) => [...(s.raw ? [`hooks\0${s.raw}`] : []), ...s.allow.map((r) => `allow\0${r}`), ...s.directories.map((d) => `dir\0${d}`)]),
+    ...ofSettings,
     ...items.found.filter((i) => i.power).map((i) => `${i.kind}\0${i.name}\0${i.powers.join("\n")}`),
     ...(truncated ? ["truncated"] : [])
   ].sort();
   const strip = ({ raw: _raw, ...part }: SettingsPart & { raw: string }): SettingsPart => part;
   return {
     cwd: at, root, settings: strip(settings), localSettings: strip(localSettings), truncated,
-    items: items.found.map(({ powers: _powers, ...item }) => item),
+    items: items.found.map(({ powers: _powers, shell: _shell, ...item }) => item),
+    credentialHooks: live.some((s) => s.hooks.some((h) => h.credential)) || items.found.some((i) => i.shell.hooks),
+    credentialShell: items.found.some((i) => i.shell.commands),
     needsTrust: powers.length > 0 || items.found.length > 0,
     fingerprint: sha(powers.join("\n")),
-    powers: [...new Set(powers.map(sha))]
+    powers: [...new Set(powers.map(sha))],
+    settingsPowers: ofSettings.map(sha)
   };
 }

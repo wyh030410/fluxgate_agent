@@ -69,9 +69,12 @@ export function folderSetupRoutes(deps) {
       const accountId = deps.accountId(), out = [], folders = deps.folderSetup().trustedFolders(accountId), file = (p) => p.split(/[\\/]/).filter(Boolean).pop();
       for (const r of deps.skills().list(accountId, null)) for (const h of r.enabledHookCommands ?? []) out.push({ source: "import", name: file(r.sourceDir), event: h.event, matcher: h.matcher ?? null, command: h.command });
       for (const p of deps.plugins().list(accountId, null)) if (p.enabled) for (const c of p.components) if (c.kind === "hook" && p.enabledHookIds.includes(c.id)) out.push({ source: "plugin", name: p.name, event: c.event, matcher: c.matcher ?? null, command: c.command });
-      for (const f of folders) for (const h of f.hooks) out.push({ source: "project", name: file(f.cwd), event: h.event, matcher: h.matcher, command: h.command });
+      // A hook that would get the engine's credential turns off all hooks of its folder (folder-setup/frontmatter.ts).
+      const off = (f) => f.hooks.some((h) => h.credential);
+      for (const f of folders) if (!off(f)) for (const h of f.hooks) out.push({ source: "project", name: file(f.cwd), event: h.event, matcher: h.matcher, command: h.command });
       // An event that the workbench never raises, and types of hooks it does not start.
       const skipped = out.filter((h) => h.source !== "project" && !KNOWN_EVENTS.has(h.event)).map((h) => ({ ...h, kind: "event" })), active = out.filter((h) => h.source === "project" || KNOWN_EVENTS.has(h.event));
+      for (const f of folders) if (off(f)) for (const h of f.hooks) skipped.push({ source: "project", name: file(f.cwd), event: h.event, matcher: h.matcher, command: h.command, kind: h.credential ? "credential" : "neighbour" });
       for (const r of deps.skills().list(accountId, null)) for (const h of r.skippedHooks ?? []) skipped.push({ source: "import", name: file(r.sourceDir), ...h });
       for (const p of deps.plugins().list(accountId, null)) if (p.enabled) for (const c of p.components) if (!c.supported && c.reason === "hook_type_not_supported") { const [type, event] = c.name.split(":").reverse(); skipped.push({ source: "plugin", name: p.name, event, matcher: null, kind: type, command: "" }); }
       return ctx.json({ ok: true, data: { ...deps.hooksPolicy(accountId), hooks: active, skipped, folders: folders.map(({ hooks: _hooks, ...f }) => f) } });
