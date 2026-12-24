@@ -159,7 +159,8 @@ const computedValue9 = computed(() => {
 });
 const computedValue10 = computed(() => guardReason(props.approval?.decisionReason, t) ?? (props.approval?.decisionReason?.trim() || ''));
 const computedValue11 = computed(() => dataStatus.value === 'expired' ? t('workbenchChat.tool.status.expired') : dataStatus.value === 'denied' ? t('workbenchChat.tool.status.denied') : dataStatus.value === 'cancelled' ? t('workbenchPerm.approvalStatuses.cancelled') : '');
-const computedValue12 = computed(() => !!(computedValue10.value || computedValue9.value || computedValue11.value));
+const comment = computed(() => props.approval?.status === 'allowed' || props.approval?.status === 'denied' ? props.approval.message?.trim() || '' : '');
+const computedValue12 = computed(() => !!(computedValue10.value || computedValue9.value || computedValue11.value || comment.value));
 function fn2(arg) {
   const value5 = fn_Zy(arg);
   return value5.minutes > 0 ? t('workbenchChat.duration.minutes', {
@@ -480,6 +481,7 @@ onBeforeUnmount(() => {
         </header>
         <p v-if="computedValue9" class="wb-tool__approval-risk" data-testid="workbench-tool-approval-risk">{{ computedValue9 }}</p>
         <p v-if="computedValue10" class="wb-tool__note" data-testid="workbench-tool-approval-reason">{{ computedValue10 }}</p>
+        <p v-if="comment" class="wb-tool__note" data-testid="workbench-tool-approval-comment">{{ t('workbenchApproval.yourComment', { text: comment }) }}</p>
       </section>
       <p
         v-if="computedValue13.type === 'none' &amp;&amp; !computedValue16 &amp;&amp; !computedValue12"

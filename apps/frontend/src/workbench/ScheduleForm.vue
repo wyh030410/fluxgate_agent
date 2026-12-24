@@ -23,6 +23,8 @@ const props = defineProps({
   models: { default: () => [] },
   efforts: { default: () => [] },
   allowBypass: { type: Boolean },
+  /** The permission modes this computer offers. */
+  modes: { default: () => [] },
   catchUpDefault: { type: Boolean, default: true },
   /** Opens the folder dialog and answers the id of the project for the chosen folder (or null). */
   pickFolder: { type: Function },
@@ -61,8 +63,8 @@ const kindOptions = computed(() => FORM_KINDS.map(value => ({ value, label: t(`s
 const dayOptions = computed(() => [1, 2, 3, 4, 5, 6, 0].map(day => ({
   value: String(day), label: new Intl.DateTimeFormat(locale.value, { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(1970, 0, 4 + day))), testId: `sched-day-${day}`
 })));
-const modeOptions = computed(() => [['default', 'permDefault'], ['acceptEdits', 'permAcceptEdits'], ['plan', 'permPlan'], ['auto', 'permAuto'], ['bypassPermissions', 'permBypass']]
-  .filter(([value]) => value !== 'bypassPermissions' || props.allowBypass || start?.permissionMode === value)
+const modeOptions = computed(() => [['default', 'permDefault'], ['acceptEdits', 'permAcceptEdits'], ['plan', 'permPlan'], ['auto', 'permAuto'], ['bypassPermissions', 'permBypass'], ['dontAsk', 'permDontAsk']]
+  .filter(([value]) => value === start?.permissionMode || (value === 'bypassPermissions' ? props.allowBypass : value !== 'dontAsk' || props.modes.includes(value)))
   .map(([value, key]) => ({ value, label: t(`sched.fields.${key}`) })));
 const modelOptions = computed(() => {
   const known = props.models.filter(model => model.available !== false).map(model => ({ value: model.id, label: model.label || model.id }));
@@ -279,6 +281,7 @@ function submit() {
         />
       </WbField>
     </div>
+    <p v-if="form.permissionMode === 'auto'" class="sched-form-hint" data-testid="sched-auto-cost">{{ t('workbenchPerm.autoCost') }}</p>
     <div class="sched-switch">
       <span class="sched-switch-text"><span>{{ t('sched.fields.worktree') }}</span><small>{{ t('sched.fields.worktreeHint') }}</small></span>
       <WbSwitch v-model="form.worktree" :disabled="loading" :aria-label="t('sched.fields.worktree')" data-testid="sched-worktree" />
@@ -376,6 +379,12 @@ function submit() {
 
 .sched-preview-list li {
   line-height: 1.6;
+}
+
+.sched-form-hint {
+  color: var(--wb-fg-3);
+  font-size: var(--wb-text-xs);
+  margin: -6px 0 0;
 }
 
 .sched-form-actions {

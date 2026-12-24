@@ -64,7 +64,8 @@
       "worktree": "Use a separate worktree",
       "worktreeHint": "Each run works in its own git worktree and leaves the folder alone",
       "catchUp": "Catch up on missed runs",
-      "catchUpHint": "If the app was closed or the computer asleep, the latest missed run of the past 7 days still runs"
+      "catchUpHint": "If the app was closed or the computer asleep, the latest missed run of the past 7 days still runs",
+      "permDontAsk": "Don't ask (refuses what was not allowed beforehand)"
     },
     "preview": {
       "label": "Next {n} run times",
@@ -133,6 +134,12 @@
       "config": "The task's settings are not valid. Edit the task and try again."
     },
     "manualOnly": "Runs only when you start it",
-    "noNext": "No next run"
+    "noNext": "No next run",
+    "rules": {
+      "title": "Always allowed",
+      "hint": "Sessions of this task do these without asking. Take one back and they ask again. Changing the folder of the task clears the list.",
+      "empty": "Nothing yet. What you always allow in a session of this task is listed here.",
+      "revoke": "Take back"
+    }
   }
 }

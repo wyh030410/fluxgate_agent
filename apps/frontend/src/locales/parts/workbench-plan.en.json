@@ -34,7 +34,7 @@
       "modeHint": {
         "acceptEdits": "File edits are accepted, commands still ask",
         "default": "Asks before every edit and command",
-        "auto": "Routine actions run, a background check guards them",
+        "auto": "Routine actions run, a background check guards them. Each check is an extra billed request",
         "bypassPermissions": "Never asks; needs one more confirmation"
       },
       "pane": {

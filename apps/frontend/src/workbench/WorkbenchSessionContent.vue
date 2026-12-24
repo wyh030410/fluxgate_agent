@@ -2358,6 +2358,7 @@ defineExpose({
         <WorkbenchDeniedNotice
           v-if="!items.length &amp;&amp; !computedValue.archived"
           class="wb-session__denied"
+          :session-id="sessionId"
           :transcript="computedValue.view?.transcript"
           :permission-mode="computedValue.view?.permissionMode"
           :busy="!!computedValue.pending.permissionMode"

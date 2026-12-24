@@ -1,4 +1,4 @@
-import { buildSessionTree, fn_Je, fn_Li, fn_Ui, fn_dt, fn_pt, isLeadEnabled, isLeadSession, noFolderText, projectTitle } from "@/ssh/lib/sessionSidebarState.js";
+import { buildSessionTree, fn_Je, fn_Li, fn_Ui, fn_dt, fn_pt, isLeadEnabled, isLeadSession, noFolderText, projectTitle, scheduledText } from "@/ssh/lib/sessionSidebarState.js";
 
 export function fn_Id(arg, arg2, arg3, arg4) {
   let value = false,
@@ -85,7 +85,7 @@ export function fn_xd(arg, arg2, arg3) {
         value6 = value4 && fn_Ui(item, map2);
       if (arg3.archived) {
         if (!value3 && !value6) return false;
-      } else if (value3 || arg3.excludeIds?.has(item.id) || !localeLowerCase && sessionTree.parentOf.has(item.id) || (value4 || value5) && !localeLowerCase) return false;
+      } else if (value3 || arg3.excludeIds?.has(item.id) || !localeLowerCase && sessionTree.parentOf.has(item.id) || (value4 || value5) && !localeLowerCase || arg3.filter && !arg3.filter(item)) return false;
       return !localeLowerCase || `${item.title}
 ${map.get(item.projectId)?.title ?? ''}
 ${item.firstMessage ?? ''}`.normalize('NFKC').toLocaleLowerCase().includes(localeLowerCase);
@@ -98,8 +98,8 @@ ${item.firstMessage ?? ''}`.normalize('NFKC').toLocaleLowerCase().includes(local
     map3 = new Map();
   for (const item of value2) {
     const value3 = arg3.groupBy === 'project' && fn_dt(item),
-      id = arg3.groupBy === 'project' ? value3 ? noFolderText : item.projectId : fn_Li(item.updatedAt, arg3.now),
-      label = arg3.groupBy === 'project' ? value3 ? '' : map.get(id)?.title ?? '' : id;
+      id = !arg3.archived && item.scheduleId ? scheduledText : arg3.groupBy === 'project' ? value3 ? noFolderText : item.projectId : fn_Li(item.updatedAt, arg3.now),
+      label = id === scheduledText ? '' : arg3.groupBy === 'project' ? value3 ? '' : map.get(id)?.title ?? '' : id;
     if (!map3.has(id)) {
       map3.set(id, {
         id,
@@ -109,9 +109,10 @@ ${item.firstMessage ?? ''}`.normalize('NFKC').toLocaleLowerCase().includes(local
     }
     map3.get(id).items.push(item);
   }
-  return [...map3.values()].sort((value3, value4) => arg3.groupBy === 'date' ? ['today', 'yesterday', 'week', 'older'].indexOf(value3.id) - ['today', 'yesterday', 'week', 'older'].indexOf(value4.id) : value3.id === noFolderText && value4.id !== noFolderText ? -1 : value4.id === noFolderText && value3.id !== noFolderText ? 1 : value3.label.localeCompare(value4.label, 'zh-Hans', {
+  // Sessions of scheduled tasks come first, however the rest is grouped.
+  return [...map3.values()].sort((value3, value4) => Number(value4.id === scheduledText) - Number(value3.id === scheduledText) || (arg3.groupBy === 'date' ? ['today', 'yesterday', 'week', 'older'].indexOf(value3.id) - ['today', 'yesterday', 'week', 'older'].indexOf(value4.id) : value3.id === noFolderText && value4.id !== noFolderText ? -1 : value4.id === noFolderText && value3.id !== noFolderText ? 1 : value3.label.localeCompare(value4.label, 'zh-Hans', {
     numeric: true
-  }) || value3.id.localeCompare(value4.id));
+  }) || value3.id.localeCompare(value4.id)));
 }
 
 export function fn_Nd(arg, arg2, arg3) {

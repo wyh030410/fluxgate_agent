@@ -3,6 +3,7 @@ import { ChevronDownIcon, MessageSquareIcon } from "lucide-vue-next";
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, unref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbButton from "@/shared/WbButton.vue";
+import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import WbAlert from "@/shared/WbAlert.vue";
 import WbAlertDialog from "@/shared/WbAlertDialog.vue";
@@ -82,6 +83,9 @@ const {
 } = useI18n();
 const value = inject(const_ad, false);
 const value2 = inject(APPROVAL_DOCK, null);
+// In a session of a scheduled task "always" holds for the task, not for the folder.
+const workbenchHost = useWorkbenchHost();
+const scheduled = computed(() => !!workbenchHost.sessions.value.find(session => session.id === props.sessionId)?.scheduleId);
 const isDocked = computed(() => props.docked || value);
 const rootEl = ref(null);
 const ariaLabelledby = useId();
@@ -99,9 +103,10 @@ const clickOnly = computed(() => computedValue3.value || props.item.defaultToNo 
 const sessionGrant = computed(() => !!props.item.sessionGrant && !computedValue3.value);
 // The folder this read is in can join the session, so it need not ask again (backend: approvals/folder-grant.ts).
 const folderGrant = computed(() => props.item.folderGrant ?? null);
-const denying = ref(false);
-const denyText = ref('');
-const denyInput = ref(null);
+// One line for Claude that goes with either answer.
+const commenting = ref(false);
+const comment = ref('');
+const commentInput = ref(null);
 const computedValue4 = computed(() => fn_Pxe(props.item, props.cwd));
 const computedValue5 = computed(() => fn_Sxe2(props.item));
 const dataKind = computed(() => props.item.site ? 'site' : props.item.kind === 'plan' ? 'plan' : props.item.kind === 'elicitation' ? 'elicitation' : props.item.kind === 'question' && Array.isArray(props.item.input?.questions) ? 'question' : 'tool');
@@ -264,7 +269,7 @@ const computedValue17 = computed(() => {
 const dataStatus = computed(() => props.expired && props.item.status === 'pending' ? 'expired' : props.item.status);
 const computedValue18 = computed(() => dataStatus.value === 'expired' ? t('workbenchPerm.expired') : t(`workbenchPerm.approvalStatuses.${dataStatus.value}`));
 const title2 = computed(() => state3.value?.kind === 'folder' ? t('workbenchApproval.folderSessionTitle') : state3.value?.kind === 'always' ? t(computedValue5.value ? 'workbenchPerm.alwaysAllowPreview' : 'workbenchPerm.alwaysAllow') : t('workbenchPerm.riskConfirmTitle'));
-const description = computed(() => state3.value?.kind === 'folder' ? t('workbenchApproval.folderSessionBody') : state3.value?.kind === 'always' ? computedValue5.value ? t('workbenchW3.previewStart.alwaysNote') : t('workbenchPerm.alwaysAllowScope') : t('workbenchPerm.riskConfirmBody'));
+const description = computed(() => state3.value?.kind === 'folder' ? t('workbenchApproval.folderSessionBody') : state3.value?.kind === 'always' ? computedValue5.value ? t('workbenchW3.previewStart.alwaysNote') : t(scheduled.value ? 'workbenchApproval.scheduledScope' : 'workbenchPerm.alwaysAllowScope') : t('workbenchPerm.riskConfirmBody'));
 function fn2(arg, arg2, arg3 = {}) {
   if (disabled.value) return;
   const value4 = fn_Dxe2(props.item, arg, arg2, props.expired, arg3);
@@ -283,7 +288,7 @@ function fn3(alwaysScope) {
     } : {}
   });
 }
-function fn4(decision, arg = 'once') {
+function fn4(decision, arg = 'once', extra = {}) {
   if (!(disabled.value || !needsInput.value)) {
     if (decision === 'allow' && arg === 'always') {
       fn3();
@@ -294,38 +299,42 @@ function fn4(decision, arg = 'once') {
         kind: 'risk',
         decision,
         scope: 'once',
-        extra: {}
+        extra
       };
       return;
     }
-    fn2(decision, arg);
+    fn2(decision, arg, extra);
   }
 }
 function askFolder() {
   if (!disabled.value && needsInput.value) state3.value = { kind: 'folder', decision: 'allow', scope: 'session', extra: {} };
 }
-function openDeny() {
+function openComment() {
   if (disabled.value || !needsInput.value) return;
-  denying.value = true;
-  nextTick(() => denyInput.value?.focus());
+  commenting.value = true;
+  nextTick(() => commentInput.value?.focus());
 }
-function closeDeny() {
-  denying.value = false;
+function closeComment() {
+  commenting.value = false;
   nextTick(() => rootEl.value?.querySelector('[data-testid="workbench-approval-deny-reason"]')?.focus());
 }
 function sendDeny() {
-  fn2('deny', 'once', { message: denyText.value });
+  fn2('deny', 'once', { message: comment.value });
 }
-function handleDenyKeydown(arg) {
+function sendAllow() {
+  fn4('allow', 'once', { message: comment.value });
+}
+function handleCommentKeydown(arg) {
   if (arg.isComposing || arg.keyCode === 229) return;
   if (arg.key === 'Enter' && !arg.shiftKey && !arg.altKey) {
     arg.preventDefault();
     arg.stopPropagation();
-    sendDeny();
+    if (!(computedValue.value ? arg.metaKey : arg.ctrlKey)) sendDeny();
+    else if (!clickOnly.value) sendAllow();
   } else if (arg.key === 'Escape') {
     arg.preventDefault();
     arg.stopPropagation();
-    closeDeny();
+    closeComment();
   }
 }
 function handleRespond(arg) {
@@ -365,9 +374,9 @@ function handleKeydown2(arg) {
     return;
   }
   const value4 = isTextField(arg.target);
-  if (arg.key === 'Tab' && !arg.shiftKey && !arg.altKey && !arg.ctrlKey && !arg.metaKey && arg.target === arg.currentTarget && needsInput.value && !denying.value) {
+  if (arg.key === 'Tab' && !arg.shiftKey && !arg.altKey && !arg.ctrlKey && !arg.metaKey && arg.target === arg.currentTarget && needsInput.value && !commenting.value) {
     arg.preventDefault();
-    openDeny();
+    openComment();
     return;
   }
   if (!value4 && needsInput.value && value2 && value2.pager.value && value2.pager.value.total > 1 && !arg.altKey && !arg.ctrlKey && !arg.metaKey) {
@@ -411,8 +420,8 @@ watch(() => props.item.id, () => {
   state2.value = false;
   state4.value = needsInput.value;
   state3.value = null;
-  denying.value = false;
-  denyText.value = '';
+  commenting.value = false;
+  comment.value = '';
   isOpen.value = false;
   nextTick(fn5);
 });
@@ -659,22 +668,32 @@ watch(needsInput, arg => {
             data-testid="workbench-approval-risk"
           />
           <WbInput
-            v-if="needsInput &amp;&amp; denying"
-            ref="denyInput"
-            v-model="denyText"
+            v-if="needsInput &amp;&amp; commenting"
+            ref="commentInput"
+            v-model="comment"
             maxlength="2000"
-            :placeholder="t('workbenchApproval.denyReasonPlaceholder')"
-            :aria-label="t('workbenchApproval.denyReasonLabel')"
+            :placeholder="t('workbenchApproval.commentPlaceholder')"
+            :aria-label="t('workbenchApproval.commentLabel')"
             :disabled="disabled"
             data-testid="workbench-approval-deny-input"
-            @keydown="handleDenyKeydown"
+            @keydown="handleCommentKeydown"
           />
           <p v-if="error" class="wb-error" role="alert" data-testid="workbench-approval-error">{{ error }}</p>
         </div>
       </template>
-      <template v-if="needsInput &amp;&amp; denying" #footer-right>
-        <WbButton variant="ghost" size="md" :disabled="disabled" data-testid="workbench-approval-deny-back" @click="closeDeny">{{ t('workbenchApproval.back') }}</WbButton>
-        <WbButton variant="default" size="md" :loading="disabled" :disabled="disabled" data-testid="workbench-approval-deny-send" @click="sendDeny">{{ denyText.trim() ? t('workbenchApproval.sendDenial') : t('workbenchPerm.deny') }}</WbButton>
+      <template v-if="needsInput &amp;&amp; commenting" #footer-right>
+        <WbButton variant="ghost" size="md" :disabled="disabled" data-testid="workbench-approval-deny-back" @click="closeComment">{{ t('workbenchApproval.back') }}</WbButton>
+        <WbButton variant="secondary" size="md" class="wb-approval-deny" :disabled="disabled" data-testid="workbench-approval-deny-send" @click="sendDeny">
+          <span>{{ t('workbenchPerm.deny') }}</span>
+          <span class="wb-approval-keys" aria-hidden="true"><WbKbd size="xs">↵</WbKbd></span>
+        </WbButton>
+        <WbButton variant="default" size="md" :loading="disabled &amp;&amp; !state3" :disabled="disabled" data-testid="workbench-approval-allow-send" @click="sendAllow">
+          <span>{{ t('workbenchPerm.allowOnce') }}</span>
+          <span v-if="!clickOnly" class="wb-approval-keys" aria-hidden="true">
+            <WbKbd variant="inverted" size="xs">{{ computedValue2 }}</WbKbd>
+            <WbKbd variant="inverted" size="xs">↵</WbKbd>
+          </span>
+        </WbButton>
       </template>
       <template v-else-if="needsInput" #footer-right>
         <WbButton
@@ -685,15 +704,15 @@ watch(needsInput, arg => {
           data-testid="workbench-approval-deny"
           @click="fn4('deny')"
         >{{ t('workbenchPerm.deny') }}</WbButton>
-        <WbTooltip :text="t('workbenchApproval.denyWithReason')">
+        <WbTooltip :text="t('workbenchApproval.addComment')">
           <WbButton
             variant="secondary"
             size="icon"
             class="wb-approval-deny"
             :disabled="disabled"
-            :aria-label="t('workbenchApproval.denyWithReason')"
+            :aria-label="t('workbenchApproval.addComment')"
             data-testid="workbench-approval-deny-reason"
-            @click="openDeny"
+            @click="openComment"
           >
             <MessageSquareIcon :size="14" :stroke-width="1.75" aria-hidden="true" />
           </WbButton>

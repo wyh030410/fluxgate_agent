@@ -1832,7 +1832,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           if (!rs.allowOnce) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "this engine cannot take a single allowance", { hint: "allow_once_unsupported" });
           takeBack = rs.allowOnce({ toolName: call.name, input: call.input });
           let sent = await this.sendMessage(accountId, live.id, cmd.text, [], [], client, "next");
-          return this.emit(live, "tool.denied", { ...denied, reasonCode: USER_ALLOWED }), sent;
+          return this.emit(live, "tool.denied", { ...denied, reasonCode: USER_ALLOWED, allowedBy: sent.messageId }), sent;
         } catch (err) {
           throw takeBack?.(), err;
         } finally {

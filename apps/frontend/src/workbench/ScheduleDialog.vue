@@ -17,6 +17,7 @@ import { fn_Dd2 } from "@/ssh/lib/sessionFilters.js";
 import { fn_la as isOwnFolder } from "@/workbench/lib/newSessionDraft.js";
 import ScheduleList from "@/workbench/ScheduleList.vue";
 import ScheduleForm from "@/workbench/ScheduleForm.vue";
+import ScheduleRules from "@/workbench/ScheduleRules.vue";
 import ScheduleRunHistory from "@/workbench/ScheduleRunHistory.vue";
 
 const props = defineProps({
@@ -49,6 +50,7 @@ const toList = () => {
 };
 const state4 = ref(null);
 const runs = ref([]);
+const rules = ref([]);
 const loading3 = ref(false);
 const settings = computed(() => workbenchHost.settings.value ?? {});
 const projects = computed(() => workbenchHost.projects.value.filter(project => !project.archivedAt && project.workspaceKind !== 'remote' && !isOwnFolder(project.rootPath)));
@@ -102,7 +104,10 @@ async function fn4(value) {
   state4.value = value;
   loading3.value = true;
   try {
-    runs.value = await client2.runs(value.id);
+    const [foundRuns, foundRules] = await Promise.all([client2.runs(value.id), client2.rules(value.id)]);
+    if (state4.value?.id !== value.id) return;
+    runs.value = foundRuns;
+    rules.value = foundRules;
     description.value = null;
   } catch (error) {
     description.value = fn(error);
@@ -119,8 +124,10 @@ async function refreshRuns() {
     state4.value = null;
     return;
   }
-  const found = await client2.runs(current.id).catch(() => null);
-  if (found && state4.value?.id === current.id) runs.value = found;
+  const [found, foundRules] = await Promise.all([client2.runs(current.id), client2.rules(current.id)].map(answer => answer.catch(() => null)));
+  if (state4.value?.id !== current.id) return;
+  if (found) runs.value = found;
+  if (foundRules) rules.value = foundRules;
 }
 const poll = setInterval(() => {
   if (state3.value === 'list' && !loading2.value && runs.value.some(run => run.status === 'running' || run.status === 'pending')) refreshRuns();
@@ -207,6 +214,12 @@ onMounted(() => {
           @run-now="fn3(() => client2.runNow($event.id))"
           @select="fn4($event)"
         />
+        <ScheduleRules
+          v-if="state4 &amp;&amp; !loading3"
+          :rules="rules"
+          :busy="loading2"
+          @revoke="fn3(() => client2.revokeRule(state4.id, $event.id))"
+        />
         <ScheduleRunHistory v-if="state4" :runs="runs" :loading="loading3" @open-session="handleOpenSession" />
         <div v-if="schedules.length" class="w5-sched__awake">
           <div>
@@ -232,6 +245,7 @@ onMounted(() => {
         :models="workbenchHost.models.value?.models ?? []"
         :efforts="workbenchHost.models.value?.runnerEfforts ?? []"
         :allow-bypass="settings.account?.['permissions.allowBypass'] === true"
+        :modes="workbenchHost.runnerInfo.value?.permissionModes ?? []"
         :catch-up-default="settings.machine?.['schedules.catchUp'] !== false"
         :pick-folder="canPickFolder ? pickFolder : undefined"
         :preview-fn="client2.previewTimes"

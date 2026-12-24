@@ -79,21 +79,24 @@
       "acceptEdits": "Accept edits",
       "plan": "Plan",
       "auto": "Auto",
-      "bypassPermissions": "Bypass permissions"
+      "bypassPermissions": "Bypass permissions",
+      "dontAsk": "Don't ask"
     },
     "permissionModesShort": {
       "default": "Manual",
       "acceptEdits": "Accept edits",
       "plan": "Plan",
       "auto": "Auto",
-      "bypassPermissions": "Bypass permissions"
+      "bypassPermissions": "Bypass permissions",
+      "dontAsk": "Don't ask"
     },
     "permissionModeDescriptions": {
-      "auto": "Let AI handle permission decisions",
+      "auto": "Let AI handle permission decisions. Each check is an extra billed request",
       "default": "Always ask before making changes",
       "acceptEdits": "Automatically accept all file edits",
       "plan": "Create a plan before making changes",
-      "bypassPermissions": "AI can edit or delete files without asking"
+      "bypassPermissions": "AI can edit or delete files without asking",
+      "dontAsk": "Only runs what was allowed beforehand and refuses everything else"
     },
     "modeReasons": {
       "autoUnsupported": "Not supported by current access mode",
@@ -199,6 +202,7 @@
     "customInstructions": "Custom instructions",
     "customInstructionsPlaceholder": "Add your own instructions (empty by default)",
     "close": "Close",
-    "settingsError": "Settings action failed. Try again."
+    "settingsError": "Settings action failed. Try again.",
+    "autoCost": "Auto mode: each check is an extra billed request."
   }
 }

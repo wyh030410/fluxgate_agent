@@ -272,7 +272,9 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
         reasonCode: nstr3,
         reason: c3.nullable(c3.string({ max: 2e3 })),
         message: c3.string({ max: 4e3 }),
-        agentId: nstr3
+        agentId: nstr3,
+        /** Allowed once after the refusal: the message of the user that says so. */
+        allowedBy: c3.optional(c3.uuid())
       }),
       "permission.requested": c3.object({
         requestId: c3.uuid(),
