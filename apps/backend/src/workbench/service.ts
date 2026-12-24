@@ -17,6 +17,7 @@ import { makeErrorBody } from "./contracts/errors";
 import { conversationText, exportConversation } from "./export";
 import { SAID_KINDS, visibleHistory } from "./history";
 import { engineSessionChanged, engineSessionIds, engineSourceOf, forkOrigin, openGoal, previewRewind, restoreConversation, rewindSession, storedEvents } from "./rewind";
+import { summarizeConversation } from "./summarize";
 import { EVENT_KINDS, WORKTREE_NOTICES, checkEventPayload } from "./contracts/events";
 import { MODEL_PROVIDERS, modelProviderOf, thinkingValue } from "./contracts/models";
 import { EFFORT_LEVELS, PERMISSION_MODES, PERMISSION_RISKS } from "./contracts/permissions";
@@ -260,6 +261,8 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       }
       store;
       runners;
+      /** Runners for an engine that is no session of its own (a summary, workbench/summarize.ts). */
+      helperRunners;
       defaultRunnerKind;
       auth;
       platform;
@@ -280,7 +283,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       globalListeners = /* @__PURE__ */ new Set();
       shuttingDown = !1;
       constructor(opts) {
-        if (this.store = opts.store, this.runners = opts.runners, this.defaultRunnerKind = opts.defaultRunnerKind, this.auth = opts.auth, this.platform = opts.platform ?? process.platform, this.attachments = opts.attachments ?? null, this.hooks = opts.hooks ?? {}, this.permissionGuardTimeoutMs = opts.permissionGuardTimeoutMs ?? 5e3, this.folderProbe = { ...defaultFolderProbe, ...opts.folderProbe }, this.projectFolders = opts.projectFolders ?? { resolveHandle: null, allowRawPaths: !0 }, this.scratchRoot = opts.scratchRoot ? path25.resolve(opts.scratchRoot) : null, this.strictEvents = opts.strictEvents ?? !1, this.logger = opts.logger ?? console, !this.runners[this.defaultRunnerKind]) throw new Error(`default runner ${this.defaultRunnerKind} not registered`);
+        if (this.store = opts.store, this.runners = opts.runners, this.helperRunners = opts.helperRunners ?? opts.runners, this.defaultRunnerKind = opts.defaultRunnerKind, this.auth = opts.auth, this.platform = opts.platform ?? process.platform, this.attachments = opts.attachments ?? null, this.hooks = opts.hooks ?? {}, this.permissionGuardTimeoutMs = opts.permissionGuardTimeoutMs ?? 5e3, this.folderProbe = { ...defaultFolderProbe, ...opts.folderProbe }, this.projectFolders = opts.projectFolders ?? { resolveHandle: null, allowRawPaths: !0 }, this.scratchRoot = opts.scratchRoot ? path25.resolve(opts.scratchRoot) : null, this.strictEvents = opts.strictEvents ?? !1, this.logger = opts.logger ?? console, !this.runners[this.defaultRunnerKind]) throw new Error(`default runner ${this.defaultRunnerKind} not registered`);
       }
       // ── queries ───────────────────────────────────────────────────────────────
       capabilities(kind = this.defaultRunnerKind) {
@@ -703,6 +706,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             return this.createSession(accountId, cmd);
           case "session.delete": {
             let live = this.liveFor(accountId, cmd.sessionId);
+            await live.summarizing?.cancel();
             if (live.closing) throw new WorkbenchError("SESSION_BUSY", "session is already closing");
             if (!this.store.deleteSession) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "session deletion unavailable");
             let noFolder = this.isNoFolderSession(accountId, live.record), hasScratch = !1;
@@ -767,6 +771,8 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             return previewRewind(this, accountId, cmd);
           case "session.rewind":
             return rewindSession(this, accountId, cmd);
+          case "session.summarize":
+            return summarizeConversation(this, accountId, cmd);
           case "conversation.restore":
             return restoreConversation(this, accountId, cmd);
           case "session.export":
@@ -1561,6 +1567,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       }
       async interrupt(accountId, sessionId2) {
         let live = this.liveFor(accountId, sessionId2);
+        if (live.summarizing) return live.summarizing.cancel(), { wasRunning: !0 };
         return !(live.busy || BUSY_STATES.has(live.state)) || !live.runner ? { wasRunning: !1 } : (live.state !== "stopping" && this.setState(live, "stopping", "interrupt"), this.cancelHostRequests(live, "interrupted"), await live.runner.interrupt(), { wasRunning: !0 });
       }
       /** Run config changes of one session one at a time (a failure does not block the next one). */
@@ -2082,6 +2089,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let noFolder = this.isNoFolderSession(accountId, live.record), scratchInspection = null;
         if (noFolder && this.scratchRoot && (scratchInspection = inspectScratchDir(this.scratchRoot, live.record.cwd, live.id, this.platform), scratchInspection.hasFiles && confirmDeleteFiles !== !0 && confirmDeleteFiles !== !1))
           throw new WorkbenchError("CONFIRMATION_REQUIRED", "no-folder session workspace contains user files", { hint: "confirm_delete_files", detail: String(scratchInspection.fileCount) });
+        await live.summarizing?.cancel();
         live.runner && (live.busy || BUSY_STATES.has(live.state)) && await live.runner.interrupt(), await this.hooks.beforeArchive?.(live.record, { worktree: worktree ? { decision: worktree.decision, fingerprint: worktree.fingerprint ?? null } : null }), this.cancelHostRequests(live, "session_closed");
         try {
           await this.hooks.sideQuestions?.closeForSession?.(accountId, sessionId2);
@@ -2794,6 +2802,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
        * account. Returns the number of engines closed.
        */
       async closeEngines(opts) {
+        await Promise.all([...this.live.values()].filter((l2) => l2.summarizing && (!opts.accountId || l2.accountId === opts.accountId) && l2.record.authMode === opts.authMode).map((l2) => l2.summarizing.cancel()));
         let targets = [...this.live.values()].filter((l2) => (!opts.accountId || l2.accountId === opts.accountId) && l2.record.authMode === opts.authMode && (l2.runner || l2.starting)), closed = 0;
         return await Promise.allSettled(targets.map(async (live) => {
           live.closing = !0;
@@ -2820,7 +2829,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             }
         for (let live of this.live.values()) this.cancelHostRequests(live, "session_closed");
         await Promise.allSettled([...this.live.values()].map(async (live) => {
-          live.starting && await live.starting.catch(() => null), await this.closeRunner(live);
+          await live.summarizing?.cancel(), live.starting && await live.starting.catch(() => null), await this.closeRunner(live);
         }));
       }
       /**

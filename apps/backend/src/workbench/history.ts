@@ -44,7 +44,7 @@ function visibleHistory(events) {
       branch.push(e);
       continue;
     }
-    const { action, resetId, messageId, trigger } = e.payload;
+    const { action, resetId, messageId, trigger, direction } = e.payload;
     if (action === "undo" || action === "redo") {
       const back = other.get(resetId);
       if (!back) continue;
@@ -54,7 +54,17 @@ function visibleHistory(events) {
       if (action === "undo" && !marked) branch.push(e);
       continue;
     }
-    const cut = action === "rewind" ? branch.findIndex((x) => x.kind === "message.user" && x.payload.messageId === messageId) : 0;
+    // The part up to a message became a summary that stands where it was; the rest stays, but not how full the context was.
+    if (action === "summarize" && direction === "up_to") {
+      const from = branch.findIndex((x) => x.kind === "message.user" && x.payload.messageId === messageId);
+      if (from < 0) continue;
+      other.set(resetId, branch);
+      const next = at(branch[from]);
+      place.set(e.id, from ? (at(branch[from - 1]) + next) / 2 : next - 0.5);
+      branch = [...state(branch.slice(0, from)), e, ...branch.slice(from).filter((x) => x.kind !== "context.usage")];
+      continue;
+    }
+    const cut = action === "rewind" || action === "summarize" ? branch.findIndex((x) => x.kind === "message.user" && x.payload.messageId === messageId) : 0;
     if (cut < 0) continue;
     const waiting = action === "clear" ? sentAfterClear(branch, e) : [];
     waiting.forEach((x, i) => place.set(x.id, e.seq + (i + 1) / (waiting.length + 1)));

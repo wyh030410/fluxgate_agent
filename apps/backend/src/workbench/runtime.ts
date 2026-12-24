@@ -744,6 +744,7 @@ function getWorkbenchService() {
   }), service = new ProjectSessionService({
     store: st2,
     runners,
+    helperRunners: baseRunners,
     defaultRunnerKind,
     auth,
     attachments: getWorkbenchAttachments(),

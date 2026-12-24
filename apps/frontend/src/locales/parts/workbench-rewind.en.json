@@ -3,7 +3,7 @@
     "button": "Rewind to here",
     "title": "Rewind",
     "choosePrompt": "Go back to the moment before one of your messages.",
-    "chooseScope": "Go back to the moment before this message. What should be restored?",
+    "chooseScope": "Go back to the moment before this message, or replace a part of the conversation with a summary.",
     "checking": "Checking what changed…",
     "scope": {
       "both": "Restore code and conversation",
@@ -23,6 +23,35 @@
     "note": "Only files Claude edited with its file tools are restored. Changes made by commands or by you stay.",
     "back": "Back",
     "cancel": "Cancel",
+    "summarize": {
+      "from": {
+        "name": "Summarize from here",
+        "hint": "This message and everything after it become a short summary; your message returns to the message box.",
+        "long": "This message and everything after it are replaced by a summary. What came before stays word for word, and files stay as they are.",
+        "divider": "Later messages summarized"
+      },
+      "up_to": {
+        "name": "Summarize up to here",
+        "hint": "Everything before this message becomes a short summary; this message and what follows stay.",
+        "long": "Everything before this message is replaced by a summary. This message and what follows stay word for word, and files stay as they are.",
+        "divider": "Earlier messages summarized"
+      },
+      "focus": "What should the summary keep in mind? (optional)",
+      "focusHint": "For example: keep the decisions about the sign-in page",
+      "note": "Claude writes the summary, which uses some of your balance. You can undo it afterwards.",
+      "busy": "Claude is writing the summary…",
+      "start": "Summarize",
+      "stop": "Stop",
+      "show": "Show summary",
+      "hide": "Hide summary",
+      "errors": {
+        "nothing": "There is nothing to summarize here.",
+        "compacted": "The conversation was compacted after this message, so Claude no longer has it word for word.",
+        "goal": "A goal is still open. Finish or clear it first.",
+        "message": "This message cannot be used as the border of a summary.",
+        "failed": "The summary could not be written. Nothing was changed."
+      }
+    },
     "divider": {
       "clear": "Context cleared",
       "rewind": "Conversation rewound",

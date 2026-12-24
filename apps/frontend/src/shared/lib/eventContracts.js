@@ -484,7 +484,9 @@ export const const_sessionCreated2 = {
   }),
   'conversation.reset': schema.object({
     resetId: schema.uuid(),
-    action: schema.literal('clear', 'rewind', 'undo', 'redo'),
+    action: schema.literal('clear', 'rewind', 'summarize', 'undo', 'redo'),
+    direction: schema.optional(schema.literal('from', 'up_to')),
+    summary: schema.optional(schema.string()),
     messageId: schema.nullable(schema.uuid()),
     trigger: parentToolUseId,
     files: schema.nullable(schema.object({

@@ -148,8 +148,10 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       "session.renamed": c3.object({ title: str6, source: c3.literal("user", "auto") }),
       "conversation.reset": c3.object({
         resetId: c3.uuid(),
-        action: c3.literal("clear", "rewind", "undo", "redo"),
+        action: c3.literal("clear", "rewind", "summarize", "undo", "redo"),
         messageId: c3.nullable(c3.uuid()),
+        direction: c3.optional(c3.literal("from", "up_to")),
+        summary: c3.optional(str6),
         trigger: nstr3,
         files: c3.nullable(c3.object({ changed: c3.number({ int: !0, min: 0 }), insertions: c3.number({ int: !0, min: 0 }), deletions: c3.number({ int: !0, min: 0 }), skipped: c3.number({ int: !0, min: 0 }) })),
         engine: enginePositionCheck,

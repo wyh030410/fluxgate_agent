@@ -126,7 +126,8 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         reset: {
           resetId: arg2.payload.resetId,
           action: arg2.payload.action,
-          files: arg2.payload.files?.changed ?? 0
+          files: arg2.payload.files?.changed ?? 0,
+          ...(arg2.payload.action === 'summarize' ? { direction: arg2.payload.direction, summary: arg2.payload.summary ?? '' } : {})
         }
       });
       break;

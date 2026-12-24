@@ -195,8 +195,9 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     // "context": the model answers with the prompts it was sent, so a test can see what the conversation still holds.
     const prompts = () => (body?.messages ?? []).filter((m) => m.role === "user").flatMap((m) => typeof m.content === "string" ? [m.content] : m.content.filter((c) => c.type === "text").map((c) => c.text))
       .map((t) => t.replace(/<(system-reminder|command-[a-z]+|local-command-[a-z]+)>[\s\S]*?<\/\1>/g, "").trim()).filter(Boolean);
+    // summary=<text>: what a compaction gets as its summary, in every mode.
     // "say <text>": the model answers with this text (Markdown).
-    const text = entry.kind === "title" ? mode.title ?? "" : grade ?? step?.text ?? reply ?? (mode.messages === "context" && entry.kind === "main" ? `CONTEXT ${prompts().join(" / ")} END` : null) ?? (/^say (.+)$/s.exec(mode.messages)?.[1] || `MOCK-REPLY #${n}`);
+    const text = mode.summary && /<summary>/.test(prompts().at(-1) ?? "") ? `<analysis>mock</analysis>\n<summary>\n${mode.summary}\n</summary>` : entry.kind === "title" ? mode.title ?? "" : grade ?? step?.text ?? reply ?? (mode.messages === "context" && entry.kind === "main" ? `CONTEXT ${prompts().join(" / ")} END` : null) ?? (/^say (.+)$/s.exec(mode.messages)?.[1] || `MOCK-REPLY #${n}`);
     const usageOf = { input_tokens: 12, output_tokens: 9 };
     const message = { id: `msg_mock_${n}`, type: "message", role: "assistant", model: body?.model ?? MOCK_MODELS[0].id, stop_sequence: null };
     const failure = inStream?.[2] && { type: "error", error: { type: inStream[2], message: `${STREAM_ERRORS[inStream[2]] ?? `mock ${inStream[2]}`}${inStream[3] ? ` for ${sent}` : ""}` } };
