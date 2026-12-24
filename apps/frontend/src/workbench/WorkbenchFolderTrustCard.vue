@@ -141,6 +141,10 @@ const groups = computed(() => {
   min-width: 0;
 }
 
+.wb-folder-trust.is-folded {
+  flex-shrink: 0;
+}
+
 .wb-folder-trust.is-folded h3 {
   font-size: var(--wb-text-sm);
   font-weight: 500;

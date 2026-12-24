@@ -150,6 +150,10 @@ async function decide(item, decision) {
   margin: 0;
 }
 
+.wb-project-mcp.is-folded {
+  flex-shrink: 0;
+}
+
 .wb-project-mcp.is-folded h3 {
   font-size: var(--wb-text-sm);
   font-weight: 500;
