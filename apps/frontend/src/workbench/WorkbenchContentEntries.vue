@@ -178,6 +178,7 @@ function fn5(arg) {
 .entries {
   color: var(--wb-fg-1);
   min-width: 0;
+  padding: 8px 18px;
 }
 
 .tabs {

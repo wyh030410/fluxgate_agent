@@ -220,6 +220,7 @@ const request2 = computed(() => ({
   site: props.item.site ?? '',
   url: typeof props.item.input?.url == 'string' ? props.item.input.url : undefined,
   action: typeof props.item.input?.action == 'string' ? props.item.input.action : undefined,
+  step: props.item.input?.step ?? null,
   reason: props.item.siteReason ?? 'unapproved_site',
   pageScopes: !!props.item.siteScopes,
   scopes: props.item.siteScopes ?? (props.item.siteReason && props.item.siteReason !== 'unapproved_site' ? ['once'] : ['once', 'always'])

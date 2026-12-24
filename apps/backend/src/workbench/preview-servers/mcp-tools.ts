@@ -311,7 +311,7 @@ let PREVIEW_MCP_SERVER_NAME, PREVIEW_TOOL_NAMES, PREVIEW_AUTO_ALLOWED, PREVIEW_A
         try {
           d = await approvals2.request(hostContext(ctx), {
             toolName: engineToolName(req2.tool),
-            input: { url: verdict.url, action: req2.action },
+            input: { url: verdict.url, action: req2.action, ...req2.step ? { step: req2.step } : {} },
             title: prompt.title,
             description: prompt.description,
             toolUseId: call.toolUseId ?? null,
@@ -395,7 +395,7 @@ let PREVIEW_MCP_SERVER_NAME, PREVIEW_TOOL_NAMES, PREVIEW_AUTO_ALLOWED, PREVIEW_A
       rawHandlers(ctx) {
         let m = this.opts.manager, a = this.automation, sid4 = ctx.sessionId, readTool = async (tool4, input2, action, call, run3) => {
           let pc2 = await a.pageContext(sid4);
-          return await this.siteCheck(ctx, call, { tool: tool4, input: input2, url: pc2.url, page: signalsOf(pc2), action }) ?? run3(expectOf(pc2));
+          return await this.siteCheck(ctx, call, { tool: tool4, input: input2, url: pc2.url, page: signalsOf(pc2), action, step: { kind: tool4 === "preview_screenshot" ? "screenshot" : tool4 === "preview_console" ? "console" : "read" } }) ?? run3(expectOf(pc2));
         }, isResult = (v10) => !!v10 && typeof v10 == "object" && "content" in v10 && Array.isArray(v10.content);
         return {
           preview_start: async ({ name: name40 }, call) => this.startServer(ctx, name40, call),
@@ -438,7 +438,7 @@ ${r.text || "(empty page)"}${r.truncated ? `
           preview_click: async ({ ref, selector }, call) => {
             let probe = await this.probe(ctx, { ref, selector }, "click");
             if (isResult(probe)) return probe;
-            let req2 = { tool: "preview_click", input: { ref, selector }, target: probe.target, page: signalsOf(probe.page), action: `click ${probe.desc}` }, blocked = probe.frame ? await this.frameSiteCheck(ctx, call, req2, probe.page, probe.frame) : await this.siteCheck(ctx, call, { ...req2, url: probe.page.url });
+            let req2 = { tool: "preview_click", input: { ref, selector }, target: probe.target, page: signalsOf(probe.page), action: `click ${probe.desc}`, step: { kind: "click", target: probe.desc } }, blocked = probe.frame ? await this.frameSiteCheck(ctx, call, req2, probe.page, probe.frame) : await this.siteCheck(ctx, call, { ...req2, url: probe.page.url });
             blocked ??= await this.stillThere(ctx, { ref, selector }, "click", probe);
             if (blocked) return blocked;
             let r = await a.click(sid4, { ref, selector }, { expect: expectOf(probe.page, probe.frame) }), errors = r.newConsole.filter((e10) => e10.level === "error" || e10.level === "exception" || e10.level === "dialog");
@@ -454,7 +454,8 @@ Console after the click: ${formatConsole(errors.length ? errors : r.newConsole.s
               url: probe.page.url,
               target: probe.target,
               page: signalsOf(probe.page),
-              action: `type ${JSON.stringify(String(value ?? ""))} into ${probe.desc}${submit ? " and press Enter" : ""}`
+              action: `type ${JSON.stringify(String(value ?? ""))} into ${probe.desc}${submit ? " and press Enter" : ""}`,
+              step: { kind: submit ? "type_enter" : "type", target: probe.desc, text: String(value ?? "") }
             });
             blocked ??= await this.stillThere(ctx, { ref, selector }, "fill", probe);
             if (blocked) return blocked;
@@ -471,6 +472,7 @@ Console after: ${formatConsole(errors.length ? errors : r.newConsole.slice(-10))
                 url: pc2.url,
                 page: { ...signalsOf(pc2), doc: null },
                 opens,
+                step: { kind: target },
                 action: target === "reload" ? "reload the page" : `go ${target} in the history`
               });
               if (blocked2) return blocked2;
@@ -494,7 +496,7 @@ Console after: ${formatConsole(errors.length ? errors : r.newConsole.slice(-10))
             if (u2.protocol !== "http:" && u2.protocol !== "https:") return fail7(`Only http and https URLs can be opened (${u2.protocol} refused).`);
             if (u2.username || u2.password) return fail7("URLs with a user name or password are refused.");
             if (this.hostOwnedUrl(u2.href)) return fail7(HOST_OWNED_MESSAGE);
-            let blocked = await this.siteCheck(ctx, call, { tool: "preview_navigate", input: { url: u2.href }, url: u2.href, opens, action: `open ${u2.href}` });
+            let blocked = await this.siteCheck(ctx, call, { tool: "preview_navigate", input: { url: u2.href }, url: u2.href, opens, step: { kind: "open" }, action: `open ${u2.href}` });
             if (blocked) return blocked;
             let moved = await a.navigate(sid4, u2.href);
             return await this.opened(ctx, opens), this.landed(ctx, moved);
@@ -565,7 +567,7 @@ ${log2.lines.map((l2) => l2.text).join(`
         else {
           let plan = planned.plan, approvedExternalUrl;
           if (plan.mode === "attach" && !plan.urlLocal) {
-            let blocked = await this.siteCheck(ctx, call, { tool: "preview_start", input: { name: plan.name, url: plan.url, action: "navigate" }, url: plan.url, opens, action: `open ${plan.url}` });
+            let blocked = await this.siteCheck(ctx, call, { tool: "preview_start", input: { name: plan.name, url: plan.url, action: "navigate" }, url: plan.url, opens, step: { kind: "open" }, action: `open ${plan.url}` });
             if (blocked) return blocked;
             approvedExternalUrl = plan.url;
           }

@@ -459,6 +459,7 @@ fn_ca2({
 
 .wb-plan-card__title {
   color: var(--wb-fg-0);
+  flex: none;
   font-size: var(--wb-text-base,14px);
   font-weight: 600;
 }

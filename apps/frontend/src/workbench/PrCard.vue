@@ -254,6 +254,12 @@ function fn3(arg) {
   transition: border-color var(--wb-dur-fast) var(--wb-ease-out);
 }
 
+.pr-card :deep(.wb-frame__panel) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .pr-card--ci-failed {
   border-color: var(--wb-danger-border);
 }

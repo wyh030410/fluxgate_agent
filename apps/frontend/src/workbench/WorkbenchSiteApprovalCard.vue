@@ -33,6 +33,14 @@ const {
 } = useI18n();
 const ariaLabelledby = `wb-site-card-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
 const value = inject(APPROVAL_DOCK, null);
+const STEPS = ['open', 'reload', 'back', 'forward', 'read', 'screenshot', 'console', 'click', 'type', 'type_enter'];
+const action = computed(() => {
+  const step = props.request.step;
+  return STEPS.includes(step?.kind) ? t(`workbench.browser.approval.step.${step.kind}`, {
+    target: step.target ?? '',
+    text: step.text ?? ''
+  }) : props.request.action;
+});
 // At most two ways to allow; the first one is the main button.
 const scopes = computed(() => props.request.scopes ?? ['once']);
 const question = computed(() => props.request.reason === 'external_write' ? t('workbench.browser.approval.writeTitle', {
@@ -116,7 +124,7 @@ fn_ca2({
     </template>
     <template #body>
       <div class="wb-site-card__body">
-        <p v-if="request.action" class="wb-site-card__action">{{ request.action }}</p>
+        <p v-if="action" class="wb-site-card__action">{{ action }}</p>
         <p v-if="request.url" class="wb-site-card__url" :title="request.url">{{ request.url }}</p>
         <p v-if="resolved" class="wb-site-card__resolved" role="status">{{ t(`workbench.browser.approval.resolved.${resolved === 'once' && request.reason !== 'unapproved_site' ? 'action' : resolved}`, { site: request.site }) }}</p>
         <p class="wb-site-card__note">{{ t(request.reason === 'unapproved_site' ? props.request.pageScopes ? `workbench.browser.approval.scopeNote.${scopes[0]}` : 'workbench.browser.approval.note' : 'workbench.browser.approval.writeNote') }}</p>

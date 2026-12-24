@@ -107,6 +107,7 @@ function fn__g(arg) {
   const stick = ref(true),
     hasNewContent = ref(false);
   let scrollTop = 0,
+    clientHeight = 0,
     value = null,
     value2 = null;
   function fn(arg2) {
@@ -164,7 +165,12 @@ function fn__g(arg) {
     const value3 = arg.value;
     if (!value3) return;
     const scrollTop2 = value3.scrollTop;
-    if (scrollTop2 < scrollTop - 1) {
+    // A card below the transcript that comes or goes moves the text too; only the user leaves the end.
+    const resized = value3.clientHeight !== clientHeight;
+    clientHeight = value3.clientHeight;
+    if (resized && stick.value) {
+      scheduleStick();
+    } else if (scrollTop2 < scrollTop - 1) {
       stick.value = isNearBottom(value3);
     } else {
       if (isNearBottom(value3)) {
@@ -734,7 +740,14 @@ onMounted(() => {
   scheduleStick();
   fn2(true);
   if (typeof ResizeObserver == 'function' && listRef.value) {
+    let width = listRef.value.clientWidth;
     resizeObserver = new ResizeObserver(() => {
+      // A panel beside the conversation makes the lines wrap anew; who was at the end stays at the end.
+      const wrapped = listRef.value && listRef.value.clientWidth !== width;
+      width = listRef.value?.clientWidth ?? width;
+      if (wrapped && stick.value) {
+        jumpToLatest();
+      }
       fn2();
       fn4(180);
     });

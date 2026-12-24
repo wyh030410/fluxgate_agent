@@ -100,6 +100,18 @@
       "approval": {
         "title": "Allow the AI to use {site}?",
         "fallbackTitle": "The safety check blocked several actions on {site}; you decide this one",
+        "step": {
+          "open": "Open this page",
+          "reload": "Reload the page",
+          "back": "Go back to the previous page",
+          "forward": "Go forward to the next page",
+          "read": "Read the page",
+          "screenshot": "Take a screenshot of the page",
+          "console": "Read the console of the page",
+          "click": "Click {target}",
+          "type": "Type “{text}” into {target}",
+          "type_enter": "Type “{text}” into {target} and press Enter"
+        },
         "writeTitle": "Allow this action on {site}?",
         "once": "Allow once",
         "session": "Allow for this session",

@@ -1520,8 +1520,21 @@ function handleDismiss() {
   }
 }
 const detailsRef = shallowRef(null);
+// A page that Claude opened is shown beside the conversation; pages opened long ago (a replayed history) are not.
+const openingPages = new Set();
+function showOpenedPage(events) {
+  for (const event of events) {
+    const { toolUseId, name, isError } = event.payload ?? {};
+    if (event.kind === 'tool.input' && /^mcp__fluxgate_preview__preview_(navigate|start)$/.test(name)) {
+      openingPages.add(toolUseId);
+    } else if (event.kind === 'tool.result' && openingPages.delete(toolUseId) && !isError && Date.now() - Date.parse(event.ts) < 15000) {
+      layoutRef.value?.revealPanel('browser');
+    }
+  }
+}
 const value19 = workbenchHost.onEvents((arg, arg2) => {
   if (arg !== props.sessionId) return;
+  showOpenedPage(arg2);
   const value24 = arg2,
     {
       messages,

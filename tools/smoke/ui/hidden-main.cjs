@@ -27,6 +27,8 @@ const resultFile = process.env.FLUXGATE_UI_RESULT;
 const scenarioFile = process.env.FLUXGATE_UI_SCENARIO;
 const opened = [];
 const revealed = [];
+// The folder the next folder dialog answers with (ui.nextFolder); it is still never shown.
+let nextFolder = null;
 const dialogs = [];
 const openFails = process.env.FLUXGATE_UI_OPEN_EXTERNAL === "fail";
 const recorder = pathToFileURL(path.join(repo, "tools/smoke/outbound-recorder.mjs")).href;
@@ -87,7 +89,7 @@ Module._load = function (request, ...rest) {
   // answered as cancelled, and recorded.
   const stub = (fn) => Object.assign(fn, { __fluxgateDialogStub: true });
   const stubs = {
-    showOpenDialog: stub(async () => { dialogs.push("showOpenDialog"); return { canceled: true, filePaths: [] }; }),
+    showOpenDialog: stub(async () => { dialogs.push("showOpenDialog"); const folder = nextFolder; nextFolder = null; return folder ? { canceled: false, filePaths: [folder] } : { canceled: true, filePaths: [] }; }),
     showSaveDialog: stub(async () => { dialogs.push("showSaveDialog"); return { canceled: true, filePath: undefined }; }),
     showOpenDialogSync: stub(() => { dialogs.push("showOpenDialogSync"); return undefined; }),
     showSaveDialogSync: stub(() => { dialogs.push("showSaveDialogSync"); return undefined; }),
@@ -156,6 +158,7 @@ function driver() {
   const ui = {
     opened,
     revealed,
+    nextFolder: (folder) => { nextFolder = folder; },
     dialogs,
     shellUi,
     sleep,

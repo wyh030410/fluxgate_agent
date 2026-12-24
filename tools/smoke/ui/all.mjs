@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { MOCK_KEYS } from "../../mock-gateway/server.mjs";
 import { containsKey, searchKey } from "../find-key.mjs";
+import { fakeGh } from "./fake-gh.mjs";
 import { assertScratchPath } from "./paths.mjs";
 
 const repo = path.resolve(import.meta.dirname, "../..", "..");
@@ -18,10 +19,10 @@ const sqlite = opt("--electron-sqlite");
 if (!opt("--work") || !sqlite) { console.error("--work <dir> and --electron-sqlite <file> are required"); process.exit(2); }
 try { assertScratchPath(work, "--work"); } catch (e) { console.error(e.message); process.exit(2); }
 const only = opt("--only")?.split(",") ?? null;
-const run = (name, scenario, { phase, extra = [], profile = name, fresh = true } = {}) => {
+const run = (name, scenario, { phase, extra = [], profile = name, fresh = true, env = process.env } = {}) => {
   const userData = path.join(work, "profiles", profile);
   if (fresh) fs.rmSync(userData, { recursive: true, force: true });
-  const r = spawnSync(process.execPath, [path.join(repo, "tools/smoke/ui/run.mjs"), ...extra, "--user-data", userData, "--electron-sqlite", sqlite, "--timeout", "500", ...(fresh ? [] : ["--reuse-profile"]), ...(scenario ? ["--scenario", path.join(repo, "tools/smoke/ui/scenarios", scenario)] : [])], { cwd: repo, encoding: "utf8", env: { ...process.env, ...(phase ? { FLUXGATE_UI_PHASE: phase } : {}) } });
+  const r = spawnSync(process.execPath, [path.join(repo, "tools/smoke/ui/run.mjs"), ...extra, "--user-data", userData, "--electron-sqlite", sqlite, "--timeout", "500", ...(fresh ? [] : ["--reuse-profile"]), ...(scenario ? ["--scenario", path.join(repo, "tools/smoke/ui/scenarios", scenario)] : [])], { cwd: repo, encoding: "utf8", env: { ...env, ...(phase ? { FLUXGATE_UI_PHASE: phase } : {}) } });
   const out = `${r.stdout}${r.stderr}`;
   const fails = out.split("\n").filter((l) => /^FAIL|scenario error/.test(l));
   // What the network verdict let through is shown for a passed run too.
@@ -91,7 +92,15 @@ const plan = [
   ["ts", () => run("ts", "ts-thinking-spark.cjs", { extra: E })],
   ["we", () => run("we", "we-start-page-weather.cjs", { extra: E })],
   ["t1", () => run("t1", "t1-no-tour-browser.cjs", { extra: E })],
-  ["mm", () => run("mm", "mm-model-menu.cjs", { extra: [...E, "--gateway-mode", "models=many"] })]
+  ["mm", () => run("mm", "mm-model-menu.cjs", { extra: [...E, "--gateway-mode", "models=many"] })],
+  // Panels of a project session, with a fake gh; the second start finds them again.
+  ["pn", () => {
+    const opts = { extra: [...E, "--gateway-port", "47993"], env: fakeGh(path.join(work, "gh-pn")) };
+    const a = run("pn", "pn-panes.cjs", { ...opts, phase: "1" });
+    return a.ok ? run("pn", "pn-panes.cjs", { ...opts, phase: "2", fresh: false }) : a;
+  }],
+  ["ps", () => run("ps", "ps-page-approvals.cjs", { extra: E })],
+  ["ph", () => run("ph", "ph-hidden-page.cjs", { extra: E })]
 ];
 fs.mkdirSync(work, { recursive: true });
 let bad = 0;

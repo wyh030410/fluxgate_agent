@@ -641,6 +641,15 @@ function handleOpen(panel) {
     panel
   });
 }
+/** For something Claude shows: beside the conversation, never over it, and the cursor stays where it is. */
+function revealPanel(panel) {
+  if (!computedValue2.value.narrow) {
+    fn12({
+      type: 'open',
+      panel
+    }, false);
+  }
+}
 function toggleDetails() {
   fn12({
     type: 'details.toggle',
@@ -703,6 +712,7 @@ function handleKeydown(arg) {
 const fn14 = (arg, arg2) => arg === props.session.id && computedValue2.value.panels && computedValue.value.active === arg2 && computedValue.value.opened.includes(arg2);
 defineExpose({
   openPanel: handleOpen,
+  revealPanel,
   toggleDetails,
   togglePanels,
   toggleAside,

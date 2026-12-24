@@ -47,7 +47,8 @@ function previewPaneFromBrowser(getManager) {
     list: (sessionId) => getManager()?.list(sessionId) ?? unavailable,
     navigate: (sessionId, tabId, url) => getManager()?.navigate(sessionId, tabId, url) ?? unavailable,
     command: (sessionId, tabId, op) => getManager()?.command(sessionId, tabId, op) ?? unavailable,
-    webContentsOf: (sessionId, tabId) => getManager()?.webContentsOf(sessionId, tabId) ?? null
+    webContentsOf: (sessionId, tabId) => getManager()?.webContentsOf(sessionId, tabId) ?? null,
+    isShown: (wc) => getManager()?.isShown(wc) ?? false
   };
 }
 var SESSION_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -64,6 +65,14 @@ function httpUrl(v) {
   } catch {
     return null;
   }
+}
+/** A page that the panel has never shown has no size, and Claude's clicks would miss: it gets that of a usual window. */
+async function giveSize(wc, isShown, draw) {
+  if (isShown(wc)) return;
+  const width = (await wc.debugger.sendCommand("Runtime.evaluate", { expression: "innerWidth", returnByValue: true }))?.result?.value;
+  if (width === 0 && !isShown(wc)) await wc.debugger.sendCommand("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 0, mobile: false });
+  // Chromium drops clicks on a page that was never drawn; a picture draws it.
+  if (draw) await Promise.race([wc.debugger.sendCommand("Page.captureScreenshot", { format: "jpeg", quality: 1 }), new Promise((resolve) => setTimeout(resolve, 1500))]);
 }
 function createPreviewAutomationHost(opts) {
   const attachments = /* @__PURE__ */ new Map();
@@ -195,6 +204,8 @@ function createPreviewAutomationHost(opts) {
           return fail("NOT_FOUND", "tab closed");
         }
         try {
+          if (/^(Runtime\.evaluate|Runtime\.callFunctionOn|Input\.dispatchMouseEvent|Page\.captureScreenshot)$/.test(m.method)) await giveSize(a.wc, (wc) => opts.pane.isShown?.(wc) ?? true, m.params?.type === "mouseMoved").catch(() => {
+          });
           return { ok: true, result: await a.wc.debugger.sendCommand(m.method, m.params ?? {}) };
         } catch (err) {
           return fail("CDP_ERROR", String(err?.message ?? err).slice(0, 500));

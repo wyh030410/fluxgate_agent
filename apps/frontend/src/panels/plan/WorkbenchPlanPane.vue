@@ -11,6 +11,8 @@ import WbTextarea from "@/shared/WbTextarea.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import { fn_planErrorAlreadyResolved } from "@/shared/lib/planErrors.js";
 import { fn_cs, fn_os } from "@/vendor/codemirror.js";
+import WbCodeBlockActions from "@/workbench/WbCodeBlockActions.vue";
+import { fn_Ol } from "@/workbench/lib/newSessionDraft.js";
 import { FEEDBACK_MAX, feedbackText, latestPlan, quoteOf } from "@/workbench/lib/planComments.js";
 
 const props = defineProps({
@@ -48,6 +50,17 @@ const html = computed(() => {
 });
 const pane = ref(null);
 const body = ref(null);
+fn_Ol(body, () => html.value ?? '', {
+  actionsComponent: WbCodeBlockActions,
+  foldLabel: () => t('workbench.plan.card.foldCode'),
+  unfoldLabel: () => t('workbench.plan.card.unfoldCode'),
+  wrapLabel: () => t('workbench.plan.card.wrapCode'),
+  copyLabel: () => t('workbench.plan.card.copy'),
+  copiedLabel: () => t('workbench.plan.card.copied'),
+  onCopy: text => {
+    globalThis.navigator?.clipboard?.writeText(text);
+  }
+});
 const input = ref(null);
 const list = ref(null);
 const selection = ref(null);
@@ -333,6 +346,21 @@ function handleClick(event) {
   font-size: var(--wb-text-xs,12px);
   justify-content: space-between;
   padding: 3px 10px;
+}
+
+.wb-plan-pane__md :deep(.wb-md-code__actions) {
+  align-items: center;
+  display: inline-flex;
+  gap: 2px;
+}
+
+.wb-plan-pane__md :deep(.wb-md-code.is-folded pre) {
+  display: none;
+}
+
+.wb-plan-pane__md :deep(.wb-md-code.is-wrapped pre code) {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .wb-plan-pane__md :deep(pre) {
