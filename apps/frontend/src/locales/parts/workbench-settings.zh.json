@@ -282,6 +282,8 @@
       "remoteAllowDesc": "电脑名、文件夹名、路径、Git 分支和仓库地址会发给 Fluxgate 服务器。",
       "keepAwake": "保持这台电脑唤醒",
       "keepAwakeDesc": "有会话运行或开着远程控制时阻止系统睡眠。",
+      "keepAwakeSchedules": "有定时任务时也保持唤醒",
+      "keepAwakeSchedulesDesc": "只要有启用的定时任务，就阻止系统睡眠，让任务按时运行。会更费电（默认关闭）。",
       "keepAwakeRecommended": "推荐",
       "folders": "文件夹",
       "foldersDesc": "最常用的项目文件夹，可置顶或移除。",

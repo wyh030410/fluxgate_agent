@@ -106,11 +106,15 @@ const props = defineProps({
     type: [Function, null],
     default: null
   },
+  ultracode: {
+    type: [Boolean, null],
+    default: null
+  },
   pluginMenuItems: {
     default: () => []
   }
 });
-const emit = defineEmits(['update:text', 'send', 'selectRunner', 'selectSsh', 'openWizard', 'chooseFolder', 'selectNoFolder', 'selectProject', 'useRawPath', 'toggleWorktree', 'setModel', 'setEffort', 'setPermissionMode', 'openBypassSettings', 'addFolder', 'removeAdditionalFolder', 'openPluginsSettings', 'filesSelected', 'removeAttachment', 'retryAttachment', 'dismissDeprecatedNotice']);
+const emit = defineEmits(['update:text', 'send', 'selectRunner', 'selectSsh', 'openWizard', 'chooseFolder', 'selectNoFolder', 'selectProject', 'useRawPath', 'toggleWorktree', 'setModel', 'setEffort', 'setUltracode', 'setPermissionMode', 'openBypassSettings', 'addFolder', 'removeAdditionalFolder', 'openPluginsSettings', 'filesSelected', 'removeAttachment', 'retryAttachment', 'dismissDeprecatedNotice']);
 const {
   t
 } = useI18n();
@@ -421,7 +425,9 @@ defineExpose({
         @mention-query="handleMentionQuery"
         @send="handleSend"
         @set-model="emit('setModel', $event)"
+        :ultracode="ultracode"
         @set-effort="emit('setEffort', $event)"
+        @set-ultracode="emit('setUltracode', $event)"
         @set-permission-mode="emit('setPermissionMode', $event)"
         @open-bypass-settings="emit('openBypassSettings')"
         @add-folder="emit('addFolder', $event)"

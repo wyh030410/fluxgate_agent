@@ -282,6 +282,8 @@
       "remoteAllowDesc": "Your computer name, folder names, paths, Git branch and repository addresses will be sent to Fluxgate servers.",
       "keepAwake": "Keep this computer awake",
       "keepAwakeDesc": "Prevent the system from sleeping while a session is running or remote control is on.",
+      "keepAwakeSchedules": "Also stay awake for scheduled tasks",
+      "keepAwakeSchedulesDesc": "Prevents the system from sleeping while a scheduled task is active, so that it runs on time. Uses more power. Off by default.",
       "keepAwakeRecommended": "Recommended",
       "folders": "Folders",
       "foldersDesc": "Your most-used project folders. Pin or remove them here.",

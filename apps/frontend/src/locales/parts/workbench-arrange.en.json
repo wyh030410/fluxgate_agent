@@ -11,6 +11,8 @@
     "sideQuestion": "Side question",
     "preview": "Desktop preview",
     "drop": "Drop tab here",
+    "splitHint": "Drag to the upper or lower half; Alt+Up/Down moves it",
+    "splitResize": "Resize the upper and lower panels",
     "moveHint": "Drag to move; Alt+Left/Right moves between groups",
     "position": "Floating panel position",
     "tl": "Top left",

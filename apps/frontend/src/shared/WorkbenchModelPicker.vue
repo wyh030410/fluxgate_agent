@@ -8,6 +8,7 @@ import { modelFamily, shortModelName, splitModels } from "@/shared/lib/modelMenu
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
 import PixelModelIcon from "@/shared/PixelModelIcon.vue";
 import WbProviderIcon from "@/shared/WbProviderIcon.vue";
+import WbMenuCheckboxItem from "@/shared/WbMenuCheckboxItem.vue";
 import WbMenuSeparator from "@/shared/WbMenuSeparator.vue";
 import WbMenuSub from "@/shared/WbMenuSub.vue";
 import WbMenuRadioGroup from "@/shared/WbMenuRadioGroup.vue";
@@ -92,9 +93,14 @@ const props = defineProps({
   compact: {
     type: Boolean,
     default: false
+  },
+  /** On or off; null where it is not offered. */
+  ultracode: {
+    type: [Boolean, null],
+    default: null
   }
 });
-const emit = defineEmits(['setModel', 'setEffort', 'select']);
+const emit = defineEmits(['setModel', 'setEffort', 'setUltracode', 'select']);
 const {
   t
 } = useI18n();
@@ -134,6 +140,8 @@ const computedValue2 = computed(() => {
 const computedValue3 = computed(() => fn_Mm2(currentModel.value, props.fallbackEfforts));
 const computedValue4 = computed(() => props.showEffortPicker && computedValue3.value.length > 0 && !(props.modelLoading && props.modelValue === null));
 const computedValue5 = computed(() => props.effortValue ? t(`workbenchPerm.effortLevels.${props.effortValue}`) : t('workbenchPerm.effortDefault'));
+const ultracodeOffered = computed(() => props.ultracode !== null && computedValue3.value.includes('xhigh'));
+const effortText = computed(() => ultracodeOffered.value && props.ultracode ? `${computedValue5.value} · ${t('workbenchPerm.ultracode')}` : computedValue5.value);
 const modelValue2 = computed(() => props.effortValue === null ? '__default__' : props.effortValue);
 const computedValue6 = computed(() => props.models.length > 0 || props.allowEngineDefault);
 const computedValue7 = computed(() => {
@@ -331,7 +339,7 @@ defineExpose({
                 <WbProviderIcon v-if="provider &amp;&amp; provider !== 'claude'" :icon="icon" :provider="provider" :size="16" />
                 <span class="wb-mp-label" data-testid="workbench-model-label">{{ computedValue2 }}</span>
                 <span v-if="isDeprecated" class="wb-mp-deprecated" data-testid="workbench-model-deprecated">{{ t('workbenchPerm.deprecatedBadge') }}</span>
-                <span v-if="computedValue4" class="wb-mp-effort" data-testid="workbench-effort-label">{{ computedValue5 }}</span>
+                <span v-if="computedValue4" class="wb-mp-effort" data-testid="workbench-effort-label">{{ effortText }}</span>
               </template>
               <span
                 v-if="pendingModel || pendingEffort"
@@ -366,7 +374,7 @@ defineExpose({
           >
             <template #trigger>
               <span class="wb-menu-text">{{ t('workbenchPerm.effortMenuLabel') }}</span>
-              <span class="wb-mm-value">{{ computedValue5 }}</span>
+              <span class="wb-mm-value">{{ effortText }}</span>
             </template>
             <p class="wb-mm-hint">{{ t('workbenchPerm.effortHint') }}</p>
             <WbMenuRadioGroup :model-value="modelValue2" @update:modelValue="handleUpdateModelValue">
@@ -381,6 +389,22 @@ defineExpose({
                 <span v-else-if="value3.value === 'max'" class="wb-mm-badge is-warning">{{ t('workbenchPerm.effortCostly') }}</span>
               </WbMenuRadioItem>
             </WbMenuRadioGroup>
+            <template v-if="ultracodeOffered">
+              <WbMenuSeparator />
+              <WbMenuCheckboxItem
+                variant="switch"
+                class="wb-mm-ultracode"
+                :model-value="ultracode"
+                :disabled="pendingEffort || disabled"
+                data-testid="workbench-ultracode"
+                @update:modelValue="emit('setUltracode', $event)"
+              >
+                <span class="wb-mp-row-copy">
+                  <span>{{ t('workbenchPerm.ultracode') }}</span>
+                  <small class="wb-mp-row-reason">{{ t('workbenchPerm.ultracodeHint') }}</small>
+                </span>
+              </WbMenuCheckboxItem>
+            </template>
           </WbMenuSub>
         </template>
         <template v-if="moreRows.length &amp;&amp; quickRows.length">
@@ -552,6 +576,11 @@ defineExpose({
 
 .wb-mp-effort {
   color: var(--wb-fg-3);
+  flex-shrink: 100;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Rows of the model and effort menus: name on the left, tick on the right. */
@@ -642,5 +671,12 @@ defineExpose({
 
 .wb-mm-effort {
   width: 290px;
+}
+
+.wb-mm .wb-mm-ultracode {
+  border-radius: 9px;
+  color: var(--wb-fg-0);
+  font-size: 15px;
+  padding: 8px 10px;
 }
 </style>

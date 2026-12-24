@@ -316,6 +316,7 @@ export const const_sessionStatusEnabled = {
   'browser.enabled': true,
   'computerUse.enabled': false,
   'keepAwake.enabled': true,
+  'keepAwake.schedules': false,
   'appearance.codeTheme': 'default',
   'appearance.codeFontFamily': '',
   'appearance.codeFontSize': 14,

@@ -351,6 +351,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             env: engineEnvPins(auth),
             permissions,
             ...this.spec.outputStyle ? { outputStyle: this.spec.outputStyle } : {},
+            ...this.spec.ultracode ? { ultracode: !0 } : {},
             ...autoMemoryDirectory ? { autoMemoryDirectory } : {},
             ...(this.flagSkipPreflight = this.opts.skipWebFetchPreflight?.() === !0) ? { skipWebFetchPreflight: !0 } : {},
             crossSessionInbound: "refuse"
@@ -742,7 +743,12 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         }), this.flagPermissions = permissions;
       }
       async setEffort(effort) {
-        this.alive() && await this.engine.query.applyFlagSettings({ effortLevel: effort }), this.effort = effort;
+        // A new level sent alone would also turn ultracode off.
+        this.alive() && await this.engine.query.applyFlagSettings({ effortLevel: effort, ...this.spec.ultracode ? { ultracode: !0 } : {} }), this.effort = effort;
+      }
+      /** Dynamic workflows for larger tasks, at the current effort level. */
+      async setUltracode(on) {
+        this.alive() && await this.engine.query.applyFlagSettings({ ultracode: on }), this.spec.ultracode = on;
       }
       async respondPermission(requestId, response) {
         let pending = this.pending.get(requestId);
@@ -795,6 +801,26 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           })
         ]);
         return clearTimeout(timer), ok3 ? !0 : (guard?.cancel(), !1);
+      }
+      /**
+       * Move ONE running foreground command or subagent to the background, like Ctrl+B in the terminal: its tool call
+       * returns at once, the turn goes on and the task keeps running. False = nothing runs under that tool call, or
+       * the engine refused.
+       */
+      async backgroundTool(toolUseId) {
+        let engine = this.engine;
+        if (typeof toolUseId != "string" || !toolUseId) return !1;
+        // A command can be moved only some seconds after its start: ask again until then.
+        for (let end = Date.now() + (this.opts.backgroundWaitMs ?? 4e3); engine && !engine.exited; ) {
+          try {
+            if (await engine.query.backgroundTasks(toolUseId) === !0) return !0;
+          } catch (err) {
+            return this.log(`backgroundTasks refused by the engine: ${String(err?.message ?? err).slice(0, 200)}`), !1;
+          }
+          if (Date.now() >= end) return !1;
+          await new Promise((resolve10) => setTimeout(resolve10, 250));
+        }
+        return !1;
       }
       /**
        * PANEL-14: the end (at most `maxBytes`, default 64 KiB) of a background shell task's output,

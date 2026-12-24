@@ -66,9 +66,11 @@ let ActivityTracker, KeepAwakeMonitor;
       activity;
       enabled;
       remoteControl;
+      /** Active schedules that have a next run, 0 unless the user wants the computer kept awake for them. */
+      schedules;
       settingsPollMs;
       constructor(opts) {
-        this.activity = opts.activity, this.enabled = opts.enabled, this.remoteControl = opts.remoteControl ?? (() => !1), this.settingsPollMs = opts.settingsPollMs ?? 500;
+        this.activity = opts.activity, this.enabled = opts.enabled, this.remoteControl = opts.remoteControl ?? (() => !1), this.schedules = opts.schedules ?? (() => 0), this.settingsPollMs = opts.settingsPollMs ?? 500;
       }
       /** Current state; bumps the version when anything changed since the last call. */
       state() {
@@ -84,7 +86,13 @@ let ActivityTracker, KeepAwakeMonitor;
           } catch {
             return !1;
           }
-        })(), hold = enabled && (running > 0 || remote2), reason = enabled ? running > 0 ? "running" : remote2 ? "remote_control" : "idle" : "disabled", next = { hold, enabled, running, reason };
+        })(), scheduled = (() => {
+          try {
+            return this.schedules();
+          } catch {
+            return 0;
+          }
+        })() > 0, hold = scheduled || enabled && (running > 0 || remote2), reason = enabled && running > 0 ? "running" : enabled && remote2 ? "remote_control" : scheduled ? "schedule" : enabled ? "idle" : "disabled", next = { hold, enabled, running, reason };
         return (!this.last || this.last.hold !== hold || this.last.enabled !== enabled || this.last.running !== running || this.last.reason !== reason) && (this.version++, this.last = next), { version: this.version, ...next };
       }
       /**

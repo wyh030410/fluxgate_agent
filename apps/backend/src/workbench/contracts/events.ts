@@ -38,7 +38,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       "error",
       "notification",
       "engine.retry"
-    ], TURN_STOP_REASONS = ["end_turn", "interrupted", "error", "max_turns", "max_budget", "max_tokens", "refusal", "other"], SESSION_CONFIG_FIELDS = ["model", "effort", "permissionMode", "authMode", "thinking", "additionalDirectories", "collabConfig"], EVENT_KINDS = {
+    ], TURN_STOP_REASONS = ["end_turn", "interrupted", "error", "max_turns", "max_budget", "max_tokens", "refusal", "other"], SESSION_CONFIG_FIELDS = ["model", "effort", "permissionMode", "authMode", "thinking", "ultracode", "additionalDirectories", "collabConfig"], EVENT_KINDS = {
       ...C5_EVENT_META,
       ...C6_EVENT_META,
       ...COLLAB_EVENT_META,

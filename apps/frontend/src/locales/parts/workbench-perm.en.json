@@ -107,6 +107,8 @@
     "effortHint": "Higher effort gives more thorough replies, but takes longer and uses your balance faster.",
     "effortRecommended": "Recommended",
     "effortCostly": "Uses the most",
+    "ultracode": "Ultracode",
+    "ultracodeHint": "Larger tasks run as dynamic workflows with several subagents. Uses noticeably more tokens.",
     "moreModels": "More models",
     "effortLevels": {
       "low": "Low",

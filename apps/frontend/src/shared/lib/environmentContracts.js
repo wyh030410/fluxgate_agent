@@ -512,6 +512,12 @@ export const const_promptAdditionsEnabled = {
     check: schema.boolean(),
     doc: '有会话运行时保持这台电脑唤醒（powerSaveBlocker，可关；总指挥定默认开）'
   },
+  'keepAwake.schedules': {
+    scope: 'machine',
+    default: false,
+    check: schema.boolean(),
+    doc: '有启用的定时任务时也保持这台电脑唤醒（默认关）'
+  },
   'appearance.codeTheme': {
     scope: 'machine',
     default: 'default',

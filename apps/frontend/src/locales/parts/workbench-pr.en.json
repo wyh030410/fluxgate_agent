@@ -18,6 +18,15 @@
       "ciFailed": "Checks failed",
       "ciSuccess": "All checks passed",
       "ciUnknown": "No checks",
+      "checks": {
+        "count": "Checks: {n}",
+        "failedCount": "{n} failed",
+        "failed": "Failed",
+        "pending": "Running",
+        "success": "Passed",
+        "cancelled": "Cancelled",
+        "skipped": "Skipped"
+      },
       "lastChecked": "Last checked {time}",
       "justNow": "Just now",
       "minutesAgo": "{n} min ago",

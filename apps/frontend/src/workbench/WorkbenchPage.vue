@@ -53,6 +53,7 @@ const fn_Xl = () => ({
   permissionMode: 'default',
   model: null,
   effort: null,
+  ultracode: false,
   touched: {
     permissionMode: false,
     model: false,
@@ -651,7 +652,16 @@ const fn2 = () => {
 };
 const projectDefaults = ref(null);
 const state2 = ref('session');
-const value = fn_messageSend(workbenchHost, () => workbenchHost.api.newCommandId());
+const value = fn_messageSend(workbenchHost, () => workbenchHost.api.newCommandId(), {
+  // Before the first message, so that it already counts for it.
+  sessionCreated: async (sessionId, _projectId, sent) => {
+    if (sent.ultracode && (sent.runner ?? 'local') === 'local') await workbenchHost.command({
+      type: 'session.set_ultracode',
+      sessionId,
+      on: true
+    });
+  }
+});
 const value2 = fn_messageSend(workbenchHost, () => workbenchHost.api.newCommandId(), {
   projectReady: async (projectId2, arg, arg2) => {
     const title = arg.projectName?.trim();
@@ -1360,6 +1370,7 @@ function handleSetEffort(arg) {
     workbenchHost.setSetting('defaults.effort', arg.effort);
   }
 }
+const draftUltracode = computed(() => (draft.value.runner ?? 'local') === 'local' && workbenchHost.settings.value?.account?.['workflows.dynamic'] !== false ? draft.value.ultracode === true : null);
 function handleSetPermissionMode(arg) {
   draft.value = {
     ...draft.value,
@@ -1607,6 +1618,7 @@ async function handleSend(arg) {
         });
       fn_Wi2('');
       draft.value.text = '';
+      draft.value.ultracode = false;
       draft.value.additionalFolders = [];
       transcriptViewMode.drafts.delete('__new__');
       map3.clear();
@@ -2280,6 +2292,8 @@ onBeforeUnmount(() => {
         :error="error2"
         :is-git-repo="isRepo"
         :worktree-checked="worktreeChecked"
+        :ultracode="draftUltracode"
+        @set-ultracode="draft.ultracode = $event"
         @update:text="draft.text = $event, error2 = null;"
         @send="handleSend"
         @select-runner="handleSelectRunner"

@@ -288,6 +288,10 @@ let SchedulerService;
       _activeSchedules() {
         return this.store.listAllSchedules(!0).filter((s) => s.status === "active");
       }
+      /** Active schedules of the account that will start by themselves. */
+      upcomingCount(accountId) {
+        return this.store.listAllSchedules().filter((s) => s.accountId === accountId && s.status === "active" && s.nextRunAt).length;
+      }
       _computeNextRunAt(cronExpr, kind, spec, timezone, after2) {
         if (cronExpr === ONCE_CRON_SENTINEL || cronExpr === MANUAL_CRON_SENTINEL)
           return null;

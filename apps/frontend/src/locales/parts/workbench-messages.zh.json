@@ -37,6 +37,11 @@
       "clear": "清除目标",
       "clearBusy": "这一轮结束后才能清除目标"
     },
+    "background": {
+      "run": "转到后台运行",
+      "moving": "正在转到后台…",
+      "failed": "没能转到后台，它可能已经结束。"
+    },
     "agent": {
       "open": "查看对话",
       "using": "正在使用 {tool}",

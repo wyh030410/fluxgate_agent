@@ -18,6 +18,15 @@
       "ciFailed": "检查未通过",
       "ciSuccess": "全部检查通过",
       "ciUnknown": "暂无检查",
+      "checks": {
+        "count": "{n} 项检查",
+        "failedCount": "{n} 项未通过",
+        "failed": "未通过",
+        "pending": "运行中",
+        "success": "通过",
+        "cancelled": "已取消",
+        "skipped": "已跳过"
+      },
       "lastChecked": "最后检查于 {time}",
       "justNow": "刚刚",
       "minutesAgo": "{n} 分钟前",

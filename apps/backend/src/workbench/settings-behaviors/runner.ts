@@ -32,7 +32,7 @@ let ObservedSession;
         this.inner = inner;
         this.hooks = hooks2;
         this.log = log2;
-        this.kind = inner.kind, this.engineSessionId = inner.engineSessionId, this.events = this.pass(), inner.supportedModels && (this.supportedModels = () => inner.supportedModels()), inner.stopTask && (this.stopTask = (taskId) => inner.stopTask(taskId)), inner.readTaskOutput && (this.readTaskOutput = (taskId, maxBytes) => inner.readTaskOutput(taskId, maxBytes)), inner.addDirectories && (this.addDirectories = (directories) => inner.addDirectories(directories)), inner.rewindFiles && (this.rewindFiles = (messageId, opts) => inner.rewindFiles(messageId, opts)), inner.addApprovalRules && (this.addApprovalRules = (rules) => inner.addApprovalRules(rules)), inner.setOutputStyle && (this.setOutputStyle = (style) => inner.setOutputStyle(style)), inner.setRestrictiveRules && (this.setRestrictiveRules = (rules) => inner.setRestrictiveRules(rules));
+        this.kind = inner.kind, this.engineSessionId = inner.engineSessionId, this.events = this.pass(), inner.supportedModels && (this.supportedModels = () => inner.supportedModels()), inner.stopTask && (this.stopTask = (taskId) => inner.stopTask(taskId)), inner.backgroundTool && (this.backgroundTool = (toolUseId) => inner.backgroundTool(toolUseId)), inner.setUltracode && (this.setUltracode = (on) => inner.setUltracode(on)), inner.readTaskOutput && (this.readTaskOutput = (taskId, maxBytes) => inner.readTaskOutput(taskId, maxBytes)), inner.addDirectories && (this.addDirectories = (directories) => inner.addDirectories(directories)), inner.rewindFiles && (this.rewindFiles = (messageId, opts) => inner.rewindFiles(messageId, opts)), inner.addApprovalRules && (this.addApprovalRules = (rules) => inner.addApprovalRules(rules)), inner.setOutputStyle && (this.setOutputStyle = (style) => inner.setOutputStyle(style)), inner.setRestrictiveRules && (this.setRestrictiveRules = (rules) => inner.setRestrictiveRules(rules));
       }
       inner;
       hooks;
@@ -43,6 +43,8 @@ let ObservedSession;
       supportedModels;
       stopTask;
       // W4-INTEG: every optional runner method is forwarded (task output tail W2, live folders C4, OB-D2 rules).
+      backgroundTool;
+      setUltracode;
       readTaskOutput;
       addDirectories;
       addApprovalRules;

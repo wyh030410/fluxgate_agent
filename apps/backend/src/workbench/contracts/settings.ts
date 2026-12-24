@@ -205,6 +205,7 @@ let SETTING_SCOPES, BRANCH_PREFIX_EXAMPLE_SUFFIX, numberIn, OUTPUT_STYLE_CHOICES
       "computerUse.hideOtherWindows": { scope: "machine", default: !1, check: c3.boolean(), doc: "\u64CD\u63A7\u65F6\u9690\u85CF\u5176\u4ED6\u7A97\u53E3\uFF08W5-CU\uFF09" },
       "computerUse.inputMode": { scope: "machine", default: "foreground", check: c3.oneOf(["foreground", "background"]), doc: "\u64CD\u63A7\u8F93\u5165\u65B9\u5F0F\uFF08W5-CU\uFF09" },
       "keepAwake.enabled": { scope: "machine", default: !0, check: c3.boolean(), doc: "\u6709\u4F1A\u8BDD\u8FD0\u884C\u65F6\u4FDD\u6301\u8FD9\u53F0\u7535\u8111\u5524\u9192\uFF08powerSaveBlocker\uFF0C\u53EF\u5173\uFF1B\u603B\u6307\u6325\u5B9A\u9ED8\u8BA4\u5F00\uFF09" },
+      "keepAwake.schedules": { scope: "machine", default: !1, check: c3.boolean(), doc: "While a schedule is active, keep this computer awake for it (off by default)." },
       "appearance.codeTheme": { scope: "machine", default: "default", check: c3.string({ min: 1, max: 64 }), doc: "\u4EE3\u7801\u4E3B\u9898\uFF08\u6587\u4EF6 / diff / \u7EC8\u7AEF\u89C6\u56FE\uFF09" },
       "appearance.codeFontFamily": { scope: "machine", default: "", check: c3.string({ max: 200 }), doc: "\u4EE3\u7801\u5B57\u4F53\uFF08\u7A7A = \u5E94\u7528\u9ED8\u8BA4\uFF09" },
       "appearance.codeFontSize": { scope: "machine", default: 14, check: c3.number({ int: !0, min: 10, max: 24 }), doc: "\u4EE3\u7801\u5B57\u53F7" },

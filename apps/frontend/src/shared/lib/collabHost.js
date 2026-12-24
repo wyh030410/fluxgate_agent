@@ -200,6 +200,7 @@ export function fn_VF(arg) {
       noFolder: payload.noFolder
     } : {}),
     effort: payload.effort,
+    ultracode: payload.ultracode === true,
     permissionMode: payload.permissionMode,
     authMode: payload.authMode,
     cwd: payload.cwd || null,

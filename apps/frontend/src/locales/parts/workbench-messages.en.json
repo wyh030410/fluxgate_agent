@@ -37,6 +37,11 @@
       "clear": "Clear goal",
       "clearBusy": "The goal can be cleared when this turn ends"
     },
+    "background": {
+      "run": "Run in background",
+      "moving": "Moving to the background…",
+      "failed": "Could not move it to the background. It may have ended already."
+    },
     "agent": {
       "open": "Open conversation",
       "using": "Using {tool}",

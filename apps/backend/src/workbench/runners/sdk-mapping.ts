@@ -419,7 +419,8 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
           background: m.is_backgrounded === !0 || taskType === "workflow",
           emitted: !1,
           final: !1,
-          outputFile: null
+          outputFile: null,
+          ...isAgent2 ? { subagentType: typeof m.subagent_type == "string" ? m.subagent_type : null, parentTaskId: typeof m.parent_task_id == "string" ? m.parent_task_id : null } : {}
         };
         this.tasks.set(taskId, info2), isAgent2 ? (info2.emitted = !0, out2.push(ev2("subagent.started", {
           taskId,
@@ -432,6 +433,11 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
       }
       mapTaskUpdated(m, out2) {
         let taskId = String(m.task_id), info2 = this.tasks.get(taskId), patch = m.patch ?? {};
+        // A running subagent the user moved to the background: told again, now as a background one.
+        if (info2?.kind === "agent" && patch.is_backgrounded === !0 && !info2.background && !info2.final) {
+          info2.background = !0, out2.push(ev2("subagent.started", { taskId, toolUseId: info2.toolUseId, description: info2.description, subagentType: info2.subagentType, background: !0, parentTaskId: info2.parentTaskId }));
+          return;
+        }
         if (!info2 || info2.kind !== "background") return;
         patch.is_backgrounded === !0 && !info2.emitted && (info2.emitted = !0, info2.background = !0, out2.push(ev2("background.task", { taskId, taskType: info2.taskType, status: "running", description: info2.description, toolUseId: info2.toolUseId, outputFile: null })));
         let status2 = patch.status;

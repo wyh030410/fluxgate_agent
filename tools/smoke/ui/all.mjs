@@ -30,6 +30,10 @@ const run = (name, scenario, { phase, extra = [], profile = name, fresh = true, 
   return { name, ok: r.status === 0, fails, allowed, out };
 };
 const G = ["--gateway"], E = ["--gateway", "--engine-verified"];
+function gitBash() {
+  const gits = (spawnSync("where", ["git"], { encoding: "utf8" }).stdout ?? "").split(/\r?\n/).filter(Boolean);
+  return gits.flatMap((g) => ["..", "../.."].map((up) => path.join(path.dirname(g), up, "bin", "bash.exe"))).find((f) => fs.existsSync(f)) ?? "";
+}
 const plan = [
   ["d1", () => {
     const a = run("d1-create", null, { profile: "d1", extra: ["--timeout", "40"] });
@@ -114,11 +118,15 @@ const plan = [
   }],
   ["sn", () => run("sn", "sn-shell-native.cjs", { extra: E })],
   ["np", () => run("np", "np-network-powershell.cjs", { extra: E })],
+  ["sp", () => run("sp", "sp-split-panels.cjs", { extra: E, env: fakeGh(path.join(work, "gh-sp")) })],
+  ["tp", () => {
+    const bash = gitBash();
+    process.env.FLUXGATE_WORKBENCH_GIT_BASH_PATH = bash;
+    try { return run("tp", "tp-tasks-pane.cjs", { extra: [...E, "--gateway-mode", "models=many"] }); } finally { delete process.env.FLUXGATE_WORKBENCH_GIT_BASH_PATH; }
+  }],
   ["fs", () => {
     // The engine's Bash tool and the hooks need Git Bash; the packaged app brings its own.
-    const gits = (spawnSync("where", ["git"], { encoding: "utf8" }).stdout ?? "").split(/\r?\n/).filter(Boolean);
-    const bash = gits.flatMap((g) => ["..", "../.."].map((up) => path.join(path.dirname(g), up, "bin", "bash.exe"))).find((f) => fs.existsSync(f));
-    process.env.FLUXGATE_WORKBENCH_GIT_BASH_PATH = bash ?? "";
+    process.env.FLUXGATE_WORKBENCH_GIT_BASH_PATH = gitBash();
     try { return run("fs", "fs-folder-setup.cjs", { extra: E }); } finally { delete process.env.FLUXGATE_WORKBENCH_GIT_BASH_PATH; }
   }],
   ["ci", () => {

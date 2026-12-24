@@ -23,11 +23,16 @@ export function loadPanes(sessionId) {
     opened,
     active: opened.includes(saved.active) ? saved.active : opened[0] ?? null,
     panelsVisible: saved.panelsVisible === true && opened.length > 0,
-    preview
+    preview,
+    // Which of them stand below the divider, and the open tab of both groups.
+    ...(Array.isArray(saved.lower) && saved.lower.some(panel => opened.includes(panel)) ? {
+      lower: opened.filter(panel => saved.lower.includes(panel)),
+      shown: { upper: saved.shown?.upper ?? null, lower: saved.shown?.lower ?? null }
+    } : {})
   };
 }
 
-/** `patch`: opened, active, panelsVisible or preview (path of the file in the preview panel). */
+/** `patch`: opened, active, panelsVisible, lower, shown or preview (path of the file in the preview panel). */
 export function savePanes(sessionId, patch) {
   const all = readAll(),
     { [sessionId]: before, ...others } = all,

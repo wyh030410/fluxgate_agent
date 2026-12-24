@@ -10,6 +10,7 @@ import WbAlert from "@/shared/WbAlert.vue";
 import WbBadge from "@/shared/WbBadge.vue";
 import WbInput from "@/shared/WbInput.vue";
 import WbSwitch from "@/shared/WbSwitch.vue";
+import PrChecks from "@/workbench/PrChecks.vue";
 
 const const_jA = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
 const const_VA2 = 20;
@@ -170,6 +171,7 @@ function fn3(arg) {
       </WbTooltip>
       <span v-if="record.lastCiCheck" class="pr-ci-last-check">{{ t('workbench.pr.lastChecked', { time: fn3(record.lastCiCheck) }) }}</span>
     </div>
+    <PrChecks :checks="record.checks ?? []" :safe-link="fn_UA" />
     <div v-if="record.prState === 'open'" class="pr-card-toggle-row">
       <WbTooltip :text="t('workbench.pr.autoFixTip')">
         <span class="pr-toggle-trigger">

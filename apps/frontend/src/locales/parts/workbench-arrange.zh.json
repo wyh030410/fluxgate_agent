@@ -11,6 +11,8 @@
     "sideQuestion": "侧问",
     "preview": "桌面软件预览",
     "drop": "将标签拖到这里",
+    "splitHint": "拖到上半或下半；Alt+上/下键移动",
+    "splitResize": "调整上下面板高度",
     "moveHint": "拖动换位；Alt+左/右键切换分组",
     "position": "浮动面板位置",
     "tl": "左上角",

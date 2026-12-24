@@ -464,6 +464,8 @@ function getBehaviors() {
       let trust = getWorktreeService().trust;
       return trust ? trust.isTrusted(accountId, cwd) : !0;
     }),
+    // Only the schedules of the account in use run.
+    activeSchedules: () => getScheduler().upcomingCount(currentAccountId()),
     log: log("workbench-settings")
   });
 }

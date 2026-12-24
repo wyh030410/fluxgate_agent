@@ -9,6 +9,7 @@ import WbButton from "@/shared/WbButton.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import WbAlert from "@/shared/WbAlert.vue";
 import WbDialog from "@/shared/WbDialog.vue";
+import WbSwitch from "@/shared/WbSwitch.vue";
 import { Class_Hi, fn_workbenchSchedules } from "@/ssh/lib/sessionsStore.js";
 import { fn_Dd2 } from "@/ssh/lib/sessionFilters.js";
 import { fn_la as isOwnFolder } from "@/workbench/lib/newSessionDraft.js";
@@ -192,6 +193,19 @@ onMounted(() => {
           @select="fn4($event)"
         />
         <ScheduleRunHistory v-if="state4" :runs="runs" :loading="loading3" @open-session="handleOpenSession" />
+        <div v-if="schedules.length" class="w5-sched__awake">
+          <div>
+            <label for="sched-keep-awake">{{ t('sched.keepAwake') }}</label>
+            <p>{{ t('sched.keepAwakeHint') }}</p>
+          </div>
+          <WbSwitch
+            id="sched-keep-awake"
+            :model-value="settings.machine?.['keepAwake.schedules'] === true"
+            :aria-label="t('sched.keepAwake')"
+            data-testid="sched-keep-awake"
+            @update:modelValue="workbenchHost.setSetting('keepAwake.schedules', $event)"
+          />
+        </div>
       </template>
       <ScheduleForm
         v-else
@@ -230,6 +244,22 @@ onMounted(() => {
 .w5-sched__body {
   display: grid;
   gap: 16px;
+}
+
+.w5-sched__awake {
+  align-items: center;
+  border-top: 1px solid var(--wb-border);
+  display: flex;
+  font-size: var(--wb-text-sm,13px);
+  gap: 16px;
+  justify-content: space-between;
+  padding-top: 12px;
+}
+
+.w5-sched__awake p {
+  color: var(--wb-fg-3);
+  font-size: var(--wb-text-xs,12px);
+  margin: 2px 0 0;
 }
 
 .w5-sched__body :deep(.sched-list-title) {

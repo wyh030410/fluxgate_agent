@@ -1,5 +1,5 @@
 <script lang="ts">
-import { EllipsisIcon, EyeIcon, FileDiffIcon, FolderIcon, GlobeIcon, ListIcon, NotebookTextIcon, ScaleIcon, TerminalIcon, UsersIcon } from "lucide-vue-next";
+import { EllipsisIcon, EyeIcon, FileDiffIcon, FolderIcon, GlobeIcon, ListChecksIcon, ListIcon, NotebookTextIcon, ScaleIcon, TerminalIcon, UsersIcon } from "lucide-vue-next";
 import { computed, unref } from "vue";
 import { useI18n } from "vue-i18n";
 import WbTooltip from "@/shared/WbTooltip.vue";
@@ -41,7 +41,8 @@ const value = {
   files: FolderIcon,
   preview: EyeIcon,
   plan: NotebookTextIcon,
-  decisions: ScaleIcon
+  decisions: ScaleIcon,
+  tasks: ListChecksIcon
 };
 const fn = arg => t(`workbenchPanels.${arg}`);
 const computedValue = computed(() => props.diffBadge ? `${fn('diff')} +${props.diffBadge.additions} \u2212${props.diffBadge.deletions}` : fn('diff'));

@@ -9,6 +9,9 @@ import WbEmpty from "@/shared/WbEmpty.vue";
 import WbTabs from "@/shared/WbTabs.vue";
 import WbSheet from "@/ui/combobox/WbSheet.vue";
 import { const_Ko } from "@/workbench/lib/newSessionDraft.js";
+import { SPLIT_MAX, SPLIT_MIN, canMove, groupOf, isShown, movePanel, panelsIn, settle, splitRatio } from "@/workbench/lib/paneGroups.js";
+import { usePaneTabDrag } from "@/workbench/lib/usePaneTabDrag.js";
+import PaneDropZone from "@/workbench/PaneDropZone.vue";
 import { loadPanes, savePanes } from "@/workbench/lib/paneLayoutStore.js";
 import WorkbenchPanelToolbar from "@/workbench/WorkbenchPanelToolbar.vue";
 import WorkbenchBackgroundTasks from "@/workbench/WorkbenchBackgroundTasks.vue";
@@ -46,6 +49,8 @@ function fn_panelsToggle(arg, arg2, arg3) {
           drawer: opened.length ? arg.drawer : null
         };
       }
+    case 'move':
+      return movePanel(arg, arg2.panel, arg2.group);
     case 'panels.toggle':
       return {
         ...arg,
@@ -92,6 +97,7 @@ const const_xt = {
 };
 const const_ow = 0.6;
 const fluxgateAgentWorkbenchPanelWidthKey = 'fluxgate-agent:workbench-panel-width';
+const PANEL_SPLIT_KEY = 'fluxgate-agent:workbench-panel-split';
 const fluxgateAgentWorkbenchAsideWidthKey = 'fluxgate-agent:workbench-aside-width';
 const const_Fl = {
   railInline: 1016,
@@ -302,12 +308,12 @@ const computedValue = computed(() => {
   const layout = state3[props.session.id] ?? fn_yo(),
     opened = layout.opened.filter(panel => available.value.includes(panel));
   // A restored panel may not be there yet (the plan, before the conversation has loaded).
-  return opened.length === layout.opened.length ? layout : {
+  return opened.length === layout.opened.length ? layout : settle({
     ...layout,
     opened,
     active: opened.includes(layout.active) ? layout.active : opened[0] ?? null,
     panelsVisible: layout.panelsVisible && opened.length > 0
-  };
+  });
 });
 const detailsEnabled = computed(() => props.session.transcript.some(item => item.type === 'user'));
 const state6 = ref(!!slots.aside);
@@ -317,10 +323,9 @@ onBeforeUpdate(() => {
 const computedValue2 = computed(() => fn_lw(computedValue.value, state2.value, detailsEnabled.value, state6.value, widthRef2.value ?? props.asideWidth));
 const available = computed(() => props.availablePanels.filter(availablePanel => const_Ko.includes(availablePanel) && !!slots[availablePanel]));
 const fn = (arg, arg2) => value2.owner(arg, arg2) === hostId;
-const computedValue3 = computed(() => {
-  const active = computedValue.value.active;
-  return !!active && computedValue.value.opened.includes(active) && !fn(props.session.id, active);
-});
+const split = computed(() => !!computedValue.value.lower?.length);
+// Panels another window of the app shows.
+const elsewhere = computed(() => computedValue.value.opened.filter(panel => isShown(computedValue.value, panel) && !fn(props.session.id, panel)));
 const open = computed(() => computedValue2.value.narrow && (computedValue2.value.panels || computedValue2.value.details));
 function fn2(arg, arg2) {
   try {
@@ -357,7 +362,7 @@ const ariaValuenow2 = computed(() => fn__o(widthRef.value ?? fn_iw(state2.value)
 const ariaValuemax2 = computed(() => fn__o(const_xt.panelMax, state2.value, computedValue8.value, computedValue7.value));
 const width = computed(() => computedValue2.value.panels ? `min(${ariaValuenow2.value}px, calc(100% - 24px))` : `min(${const_xt.rail}px, calc(100% - 24px))`);
 const description = computed(() => computedValue2.value.panels ? t('workbenchPanels.panels') : t('workbenchPanels.details'));
-const tabs = computed(() => computedValue.value.opened.map(dataPanelTab => ({
+const tabsOf = group => panelsIn(computedValue.value, group).map(dataPanelTab => ({
   id: dataPanelTab,
   label: t(`workbenchPanels.${dataPanelTab}`),
   closable: true,
@@ -367,10 +372,84 @@ const tabs = computed(() => computedValue.value.opened.map(dataPanelTab => ({
   tabAttrs: {
     id: `wb-tab-${hostId}-${props.session.id}-${dataPanelTab}`,
     'data-panel-tab': dataPanelTab,
+    title: canMove(computedValue.value, dataPanelTab, group === 'lower' ? 'upper' : 'lower') ? t('wbArrange.splitHint') : undefined,
     'data-pane-heading': computedValue.value.active === dataPanelTab ? '' : undefined,
     'aria-controls': `wb-panel-${hostId}-${props.session.id}-${dataPanelTab}`
   }
-})));
+}));
+const tabs = computed(() => tabsOf('upper'));
+const lowerTabs = computed(() => tabsOf('lower'));
+const lowerToolsEl = shallowRef(null);
+const paneEl = shallowRef(null);
+const dividerEl = shallowRef(null);
+const ratio = ref(fn2(PANEL_SPLIT_KEY, splitRatio) ?? 0.5);
+let splitDrag = null;
+function saveRatio() {
+  try {
+    globalThis.localStorage?.setItem(PANEL_SPLIT_KEY, ratio.value.toFixed(3));
+  } catch {}
+}
+function startSplit(event) {
+  if (event.button !== 0) return;
+  event.preventDefault();
+  const bars = [...paneEl.value.querySelectorAll('.wb-tabbar')].reduce((total, bar) => total + bar.offsetHeight, 0);
+  splitDrag = { pointerId: event.pointerId, y: event.clientY, ratio: ratio.value, height: Math.max(1, paneEl.value.clientHeight - bars) };
+  target.value = 'split';
+  event.currentTarget.setPointerCapture?.(event.pointerId);
+}
+function moveSplit(event) {
+  if (splitDrag?.pointerId === event.pointerId) ratio.value = splitRatio(splitDrag.ratio + (event.clientY - splitDrag.y) / splitDrag.height);
+}
+function endSplit(event) {
+  if (splitDrag?.pointerId !== event.pointerId) return;
+  splitDrag = null;
+  target.value = null;
+  saveRatio();
+}
+function keySplit(event) {
+  const step = event.shiftKey ? 0.1 : 0.03,
+    next = { ArrowUp: ratio.value - step, ArrowDown: ratio.value + step, Home: SPLIT_MIN, End: SPLIT_MAX }[event.key];
+  if (next === undefined) return;
+  event.preventDefault();
+  ratio.value = splitRatio(next);
+  saveRatio();
+}
+function resetSplit() {
+  ratio.value = 0.5;
+  saveRatio();
+}
+function moveTab(panel, group) {
+  return fn12({
+    type: 'move',
+    panel,
+    group
+  }, false);
+}
+const { drag, start: startTabDrag } = usePaneTabDrag({
+  area: () => paneEl.value,
+  divider: () => split.value ? dividerEl.value : null,
+  target: (panel, group) => canMove(computedValue.value, panel, group),
+  drop: moveTab
+});
+/** Alt+Up and Alt+Down on a tab. */
+async function handleTabKey(event) {
+  const panel = event.altKey && ['ArrowUp', 'ArrowDown'].includes(event.key) && event.target.closest?.('[data-panel-tab]')?.dataset.panelTab,
+    group = event.key === 'ArrowUp' ? 'upper' : 'lower';
+  if (!panel || !canMove(computedValue.value, panel, group)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  await moveTab(panel, group);
+  root.value?.querySelector('[data-pane-heading]')?.focus();
+}
+/** With two groups the one in use is the one that closes, or is left, with the shortcuts. */
+function usePanel(panel) {
+  if (split.value && computedValue.value.active !== panel && isShown(computedValue.value, panel)) {
+    fn12({
+      type: 'open',
+      panel
+    }, false);
+  }
+}
 function fn5(arg) {
   let value9 = null;
   return {
@@ -509,12 +588,14 @@ async function fn8() {
 watch(() => props.session.id, arg => {
   if (!state3[arg]) {
     const saved = loadPanes(arg);
-    state3[arg] = saved ? {
+    state3[arg] = saved ? settle({
       ...fn_yo(),
+      lower: saved.lower ?? [],
+      shown: saved.shown ?? null,
       opened: saved.opened,
       active: saved.active,
       panelsVisible: saved.panelsVisible
-    } : fn_yo();
+    }) : fn_yo();
     restored[arg] = saved?.opened ?? [];
   }
   state4[arg] ??= [];
@@ -606,7 +687,7 @@ async function fn12(arg, arg2 = true) {
     }
   }
   const value9 = state3[sessionId] ?? fn_yo();
-  state3[sessionId] = fn_panelsToggle(value9, arg, available.value);
+  state3[sessionId] = settle(fn_panelsToggle(value9, arg, available.value), value9);
   if (arg.type === 'open') {
     fn6(sessionId, arg.panel);
     restored[sessionId] = restored[sessionId]?.filter(panel => panel !== arg.panel);
@@ -615,7 +696,9 @@ async function fn12(arg, arg2 = true) {
   savePanes(sessionId, {
     opened: value10.opened,
     active: value10.active,
-    panelsVisible: value10.panelsVisible
+    panelsVisible: value10.panelsVisible,
+    lower: value10.lower ?? [],
+    shown: value10.shown ?? null
   });
   emit('layoutChange', {
     sessionId,
@@ -627,9 +710,7 @@ async function fn12(arg, arg2 = true) {
   await nextTick();
   !(!arg2 || sessionId !== props.session.id) && (arg.type === 'open' || arg.type === 'panels.toggle' && computedValue2.value.panels ? root.value?.querySelector('[data-pane-heading]')?.focus() : arg.type === 'details.toggle' && computedValue2.value.details ? root.value?.querySelector('[data-details-heading]')?.focus() : value5?.isConnected && value5.focus());
 }
-async function handleClick() {
-  const active = computedValue.value.active;
-  if (!active) return;
+async function handleClick(active) {
   const id = props.session.id;
   if (await value2.take(hostId, id, active)) {
     fn6(id, active);
@@ -709,7 +790,7 @@ function handleKeydown(arg) {
     }
   }
 }
-const fn14 = (arg, arg2) => arg === props.session.id && computedValue2.value.panels && computedValue.value.active === arg2 && computedValue.value.opened.includes(arg2);
+const fn14 = (arg, arg2) => arg === props.session.id && computedValue2.value.panels && isShown(computedValue.value, arg2);
 defineExpose({
   openPanel: handleOpen,
   revealPanel,
@@ -757,7 +838,7 @@ defineExpose({
       ref_key="workspaceEl"
       ref="workspaceEl"
       class="wb-workspace"
-      :class="{ narrow: computedValue2.narrow, resizing: resizing }"
+      :class="{ narrow: computedValue2.narrow, resizing: resizing, 'resizing-rows': target === 'split' }"
       :data-panels-inline="computedValue2.panels &amp;&amp; !computedValue2.narrow ? '' : undefined"
       :data-aside-inline="computedValue4 ? '' : undefined"
     >
@@ -855,16 +936,19 @@ defineExpose({
         :disabled="!computedValue2.narrow || !computedValue2.panels || !sheetBodyEl"
       >
         <section
+          ref_key="paneEl"
+          ref="paneEl"
           class="wb-pane"
-          :class="{ drawer: computedValue2.narrow }"
+          :class="{ drawer: computedValue2.narrow, 'is-split': split }"
+          :style="{ '--wb-split': ratio, '--wb-split-rest': 1 - ratio }"
           :aria-label="t('workbenchPanels.panels')"
           data-panel-area=""
           v-show="computedValue2.panels &amp;&amp; (!computedValue2.narrow || !!sheetBodyEl)"
         >
-          <div class="wb-tabbar">
+          <div class="wb-tabbar" @pointerdown="startTabDrag" @keydown.capture="handleTabKey">
             <WbTabs
               v-if="computedValue.opened.length"
-              :model-value="computedValue.active ?? ''"
+              :model-value="(split ? computedValue.shown.upper : computedValue.active) ?? ''"
               :tabs="tabs"
               variant="underline"
               size="sm"
@@ -903,12 +987,15 @@ defineExpose({
                 v-if="fn(sessionId, item2)"
                 :id="`wb-panel-${hostId}-${sessionId}-${item2}`"
                 class="wb-panel-body"
+                :class="{ 'is-lower': sessionId === session.id &amp;&amp; groupOf(computedValue, item2) === 'lower' }"
+                @focusin="usePanel(item2)"
+                @pointerdown.capture="usePanel(item2)"
                 role="tabpanel"
                 :aria-labelledby="`wb-tab-${hostId}-${sessionId}-${item2}`"
                 :aria-hidden="fn14(sessionId, item2) ? undefined : 'true'"
                 :inert="!fn14(sessionId, item2) || undefined"
                 :data-panel-instance="`${sessionId}:${item2}`"
-                v-show="sessionId === session.id &amp;&amp; computedValue.active === item2 &amp;&amp; computedValue.opened.includes(item2)"
+                v-show="sessionId === session.id &amp;&amp; isShown(computedValue, item2)"
               >
                 <slot
                   :name="item2"
@@ -916,18 +1003,63 @@ defineExpose({
                   :sessionId="sessionId"
                   :active="fn14(sessionId, item2)"
                   :restored="restored[sessionId]?.includes(item2) === true"
-                  :toolsTarget="fn14(sessionId, item2) ? toolsEl : null"
+                  :toolsTarget="fn14(sessionId, item2) ? groupOf(computedValue, item2) === 'lower' ? lowerToolsEl : toolsEl : null"
                 />
               </div>
             </template>
           </template>
-          <div v-if="computedValue3" class="wb-panel-elsewhere" role="tabpanel" data-panel-elsewhere="">
+          <div
+            v-for="panel in elsewhere"
+            :key="panel"
+            class="wb-panel-elsewhere"
+            :class="{ 'is-lower': groupOf(computedValue, panel) === 'lower' }"
+            role="tabpanel"
+            data-panel-elsewhere=""
+          >
             <WbEmpty variant="compact" :title="t('workbenchPanels.elsewhere')">
               <template #action>
-                <WbButton variant="outline" size="sm" @click="handleClick">{{ t('workbenchPanels.showHere') }}</WbButton>
+                <WbButton variant="outline" size="sm" @click="handleClick(panel)">{{ t('workbenchPanels.showHere') }}</WbButton>
               </template>
             </WbEmpty>
           </div>
+          <template v-if="split">
+            <div
+              ref_key="dividerEl"
+              ref="dividerEl"
+              class="wb-split"
+              :class="{ 'is-resizing': target === 'split' }"
+              role="separator"
+              aria-orientation="horizontal"
+              tabindex="0"
+              :aria-label="t('wbArrange.splitResize')"
+              :aria-valuemin="SPLIT_MIN * 100"
+              :aria-valuemax="SPLIT_MAX * 100"
+              :aria-valuenow="Math.round(ratio * 100)"
+              data-panel-split=""
+              @pointerdown="startSplit"
+              @pointermove="moveSplit"
+              @pointerup="endSplit"
+              @pointercancel="endSplit"
+              @lostpointercapture="endSplit"
+              @dblclick.prevent="resetSplit"
+              @keydown="keySplit"
+            />
+            <div class="wb-tabbar is-lower" data-panel-lower="" @pointerdown="startTabDrag" @keydown.capture="handleTabKey">
+              <WbTabs
+                :model-value="computedValue.shown.lower"
+                :tabs="lowerTabs"
+                variant="underline"
+                size="sm"
+                closable=""
+                :aria-label="t('workbenchPanels.panels')"
+                class="wb-pane-tabs"
+                @update:modelValue="fn12({ type: 'open', panel: $event }, false)"
+                @close="fn12({ type: 'close', panel: $event })"
+              />
+              <div ref_key="lowerToolsEl" ref="lowerToolsEl" class="wb-pane-tools" data-pane-tools="" />
+            </div>
+          </template>
+          <PaneDropZone :drag="drag" :label="drag ? t(`workbenchPanels.${drag.panel}`) : ''" />
         </section>
       </Teleport>
       <Teleport
@@ -1160,6 +1292,11 @@ defineExpose({
   user-select: none;
 }
 
+.resizing-rows,
+.resizing-rows :deep(*) {
+  cursor: row-resize !important;
+}
+
 .resizing .wb-conversation,
 .resizing .wb-panel-body {
   pointer-events: none;
@@ -1219,12 +1356,79 @@ defineExpose({
   overflow: visible;
 }
 
+/* The layout sets the width; a panel with a minimum of its own would get a scrollbar in the narrowest one. */
 .wb-panel-body {
+  --wb-pane-min: 0px;
   animation: wb-fade-in .12s var(--wb-ease-out);
   flex: 1;
   min-height: 0;
   min-width: 0;
   overflow: auto;
+}
+
+/* Two groups: the bodies stay where they are in the document, so that nothing in them starts again. */
+.is-split > .wb-panel-body,
+.is-split > .wb-panel-elsewhere {
+  flex: var(--wb-split) 1 0;
+  order: 1;
+}
+
+.is-split > .wb-panel-body :deep(.wb-diff-pane) {
+  min-height: 0;
+}
+
+.is-split > .wb-split {
+  order: 2;
+}
+
+.is-split > .wb-tabbar.is-lower {
+  border-top: 1px solid var(--wb-border);
+  order: 3;
+}
+
+.is-split > .wb-panel-body.is-lower,
+.is-split > .wb-panel-elsewhere.is-lower {
+  flex-grow: var(--wb-split-rest);
+  order: 4;
+}
+
+.wb-split {
+  cursor: row-resize;
+  flex: 0 0 0;
+  outline: none;
+  position: relative;
+  touch-action: none;
+  z-index: 3;
+}
+
+.wb-split:before {
+  content: "";
+  height: 8px;
+  left: 0;
+  position: absolute;
+  right: 0;
+  top: -4px;
+}
+
+.wb-split:after {
+  background: transparent;
+  content: "";
+  height: 2px;
+  left: 0;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  top: -.5px;
+  transition: background-color var(--wb-dur-fast) var(--wb-ease-out);
+}
+
+.wb-split:focus-visible:after,
+.wb-split:hover:after {
+  background: var(--wb-border-hover);
+}
+
+.wb-split.is-resizing:after {
+  background: var(--wb-primary);
 }
 
 .wb-pane-empty,
