@@ -215,7 +215,7 @@ onUnmounted(() => {
 
 .field-label {
   color: var(--text-2);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
 }
 

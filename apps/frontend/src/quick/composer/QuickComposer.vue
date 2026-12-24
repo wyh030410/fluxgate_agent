@@ -1097,7 +1097,7 @@ onUnmounted(() => {
   column-gap: 2px;
   display: flex;
   flex-wrap: wrap;
-  font: 400 13px/1 var(--font-body);
+  font: 400 14px/1 var(--font-body);
   left: 0;
   max-height: 54px;
   min-height: 26px;
@@ -1172,7 +1172,7 @@ onUnmounted(() => {
   color: var(--text-2);
   cursor: pointer;
   display: inline-flex;
-  font: 400 13px/1 var(--font-body);
+  font: 400 14px/1 var(--font-body);
   gap: 3px;
   height: 26px;
   padding: 0 6px;
@@ -1282,7 +1282,7 @@ onUnmounted(() => {
 }
 
 .qc-inline-mirror {
-  font: 400 15px/24px var(--font-content);
+  font: 400 16px/24px var(--font-content);
   left: 0;
   margin: 0;
   padding: 0;
@@ -1440,7 +1440,7 @@ onUnmounted(() => {
   background: transparent;
   border: none;
   color: var(--text-0);
-  font: 400 15px/24px var(--font-content);
+  font: 400 16px/24px var(--font-content);
   grid-area: input;
   height: 24px;
   max-height: 216px;
@@ -1461,13 +1461,13 @@ onUnmounted(() => {
 .qc-textarea::-moz-placeholder {
   color: var(--text-3);
   font-family: var(--font-body);
-  font-size: 14.5px;
+  font-size: 15.5px;
 }
 
 .qc-textarea::placeholder {
   color: var(--text-3);
   font-family: var(--font-body);
-  font-size: 14.5px;
+  font-size: 15.5px;
 }
 
 .qc-textarea:disabled {
@@ -1518,7 +1518,7 @@ onUnmounted(() => {
 
 .qc-cost {
   color: var(--text-2);
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -1534,7 +1534,7 @@ onUnmounted(() => {
   color: var(--text-2);
   cursor: pointer;
   display: inline-flex;
-  font: 400 13px/1 var(--font-body);
+  font: 400 14px/1 var(--font-body);
   gap: 6px;
   height: 32px;
   max-width: 216px;
@@ -1632,7 +1632,7 @@ onUnmounted(() => {
 
 .qc-menu-unsupported {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   margin-left: auto;
   white-space: nowrap;
 }

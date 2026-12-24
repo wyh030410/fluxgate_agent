@@ -105,9 +105,14 @@
     },
     "modelMenuLabel": "模型",
     "effortMenuLabel": "思考强度",
+    "modelMenuTooltip": "模型和思考强度",
+    "effortHint": "思考强度越高，回复越详尽，但耗时更长，也会更快消耗余额。",
+    "effortRecommended": "推荐",
+    "effortCostly": "耗用最多",
+    "moreModels": "更多模型",
     "effortLevels": {
       "low": "低",
-      "medium": "中",
+      "medium": "中等",
       "high": "高",
       "xhigh": "超高",
       "max": "最高"

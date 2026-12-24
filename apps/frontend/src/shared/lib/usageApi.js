@@ -18,7 +18,9 @@ export function useSettingValue(arg, arg2) {
 
 export function fn_usage(arg) {
   const context = ref(null);
-  return watch(() => [arg.accountId.value, arg.settings.value?.machine['auth.mode']], async ([accountId, authMode], arg2, arg3) => {
+  // Two sources, not one that returns a new array: that would count as a change with every refresh of the
+  // settings and close the usage panel while it is being read.
+  return watch([() => arg.accountId.value, () => arg.settings.value?.machine['auth.mode']], async ([accountId, authMode], arg2, arg3) => {
     if (context.value = null, !accountId || !authMode) return;
     let value = true;
     arg3(() => {

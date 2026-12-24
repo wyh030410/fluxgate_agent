@@ -405,7 +405,7 @@ function handleBlur(arg) {
 
 .mention-group-label {
   color: var(--text-3);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: .02em;
   padding: 6px 8px 3px;
@@ -435,7 +435,7 @@ function handleBlur(arg) {
   color: var(--text-2);
   display: inline-flex;
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   height: 20px;
   justify-content: center;
@@ -469,7 +469,7 @@ function handleBlur(arg) {
 .mention-name {
   color: var(--text-0);
   flex: 1;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 550;
   min-width: 0;
   overflow: hidden;
@@ -480,12 +480,12 @@ function handleBlur(arg) {
 .mention-type {
   color: var(--text-3);
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .mention-empty {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   padding: 10px;
   text-align: center;
 }

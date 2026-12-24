@@ -344,7 +344,7 @@ defineExpose({
 .pt-root-title {
   color: var(--text-0);
   font-family: var(--font-body);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   max-width: 320px;
 }
@@ -354,7 +354,7 @@ defineExpose({
   color: var(--text-3);
   display: inline-flex;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   gap: 8px;
 }
 
@@ -375,7 +375,7 @@ defineExpose({
 }
 
 .pt-phase-count {
-  font-size: 10.5px;
+  font-size: 11.5px;
   opacity: .7;
 }
 
@@ -416,7 +416,7 @@ defineExpose({
 
 .legend {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   gap: 6px;
 }
 
@@ -461,7 +461,7 @@ defineExpose({
 
 .ptn-num {
   color: var(--text-3);
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 600;
   letter-spacing: .04em;
 }
@@ -497,14 +497,14 @@ defineExpose({
 
 .ptn-title {
   color: var(--text-0);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   max-width: 100%;
 }
 
 .ptn-meta {
   color: var(--text-3);
-  font-size: 10.5px;
+  font-size: 11.5px;
 }
 
 .pt-body :deep(.rail-node.ptn-not_started) {
@@ -550,7 +550,7 @@ defineExpose({
   align-items: center;
   color: var(--text-2);
   display: flex;
-  font-size: 12.5px;
+  font-size: 13.5px;
   gap: 8px;
   line-height: 22px;
   min-width: 0;
@@ -559,7 +559,7 @@ defineExpose({
 .pt-hint-text b {
   color: var(--text-0);
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .stage-wrap {
@@ -591,7 +591,7 @@ defineExpose({
 .stage-bar-meta b {
   color: var(--text-0);
   font-family: var(--font-body);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   letter-spacing: 0;
   margin-right: 4px;
@@ -623,13 +623,13 @@ defineExpose({
 
 .sec-title {
   color: var(--text-0);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 
 .sec-sub {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .sec-body {
@@ -646,7 +646,7 @@ defineExpose({
 }
 
 .seg.seg-sm .seg-item {
-  font-size: 12px;
+  font-size: 13px;
   padding: 4px 12px;
 }
 
@@ -677,7 +677,7 @@ defineExpose({
   box-shadow: none;
   color: var(--text-2);
   display: inline-flex;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 500;
   gap: 4px;
   height: 22px;
@@ -812,14 +812,14 @@ defineExpose({
 .stage-empty-title {
   color: var(--text-2);
   font-family: var(--font-content);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 400;
   margin: 0;
 }
 
 .stage-empty-desc {
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.5;
   margin: 0;
   max-width: 360px;

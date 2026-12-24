@@ -260,3 +260,24 @@ Owner decision: the gateway serves Claude Code only, and nothing in the app may 
 - Old dramas, director projects and image/video sessions still open, can be edited by hand and exported. Text chats are kept in the
   database but not listed. Script tasks that were cut off are closed at the start.
 - The changes are in `apps/frontend/src` only; the pinned `prebuilt` copy still has the old controls.
+
+## Pass 13 (Claude Code) — no first-run tour, one menu for model and effort
+
+- The five-step tour and its entries in the help menus are removed. The settings key `onboarding.workbenchTourSeen` stays in the
+  contract; nothing reads it. UI scenario `t1`.
+- `shared/WorkbenchModelPicker.vue`: one button for model and effort. The menu lists the newest model of each Claude family
+  (`shared/lib/modelMenu.js`); older ones are under "更多模型". Several providers or channels keep the nested lists. UI scenario `mm`.
+- The usage ring is a bar; the popover shows the balance first.
+- "联系支持" always lists the developer's WeChat (`shared/SupportDialog.vue`); the site's `contact_info` follows when it differs.
+- Settings: pixel drawings in the list (`PixelSettingIcon.vue`) and the pet with a line per page (`SettingsPetBanner.vue`). UI scenario `st`.
+- The pet (`workbench/composer-pet.png`) is the first drawing, unchanged; the sheet repeats its ten moods for each accessory (Santa hat,
+  straw hat, beret, witch hat, cat ears, headphones), 60 x 90 a frame. `ComposerPet.vue` puts one on now and then; Settings names its own
+  (`styles/pixel-pet.css`). She is never shown twice at once.
+- The new chat page picks snow, sun (`workbench/SunShine.vue`) or neither; the pet may wear the Santa or the straw hat with it. UI scenario `we`.
+- "跳过权限确认" can be chosen in a session that was open before the setting was turned on: its engine is restarted
+  (`restartForBypass` in `workbench/service.ts`); it used to be refused with "暂不支持". UI scenarios `bp`, `bp-busy`.
+- The account menu uses the pixel drawings too (`PixelSettingIcon.vue`), and the top-up window (`public/contact-developer.js`) looks like the support dialog.
+- Every text up to 24 px is one pixel larger; the sidebar is 340 px wide (260 to 480) and widths saved before gain 40 px.
+- Dark colours are warm (charcoal, cream, the orange of the pet as `--wb-primary`): the token blocks of `styles/global.css`, and the
+  window colour `#171412` in `window-theme.ts`, `starting.html`, `launch-recovery.ts` and `index.html`.
+- Interface changes are in `apps/frontend/src` only, like Pass 12.

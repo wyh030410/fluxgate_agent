@@ -403,7 +403,7 @@ const {
   background: #00000080;
   color: #ffffffb3;
   display: flex;
-  font-size: 12px;
+  font-size: 13px;
   justify-content: space-between;
   padding: 8px 12px;
 }

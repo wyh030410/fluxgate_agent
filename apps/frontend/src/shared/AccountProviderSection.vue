@@ -271,7 +271,7 @@ onBeforeUnmount(() => {
 
 .wb-section-head h2 {
   color: var(--wb-fg-0);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
   line-height: 1.4;
   margin: 0;

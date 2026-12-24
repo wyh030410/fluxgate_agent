@@ -57,7 +57,7 @@ watch(() => props.open, arg => {
 
 .dialog-desc {
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 .modal-icon {
@@ -108,7 +108,7 @@ watch(() => props.open, arg => {
 
 .field-label {
   color: var(--text-1);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 

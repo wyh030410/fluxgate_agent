@@ -411,7 +411,7 @@ onBeforeUnmount(() => {
 .settings-title {
   color: var(--text-0);
   font-family: var(--font-content);
-  font-size: 22px;
+  font-size: 23px;
   font-weight: 500;
   letter-spacing: -.01em;
   margin: 0;
@@ -419,7 +419,7 @@ onBeforeUnmount(() => {
 
 .settings-desc {
   color: var(--text-2);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
   margin-top: 4px;
 }
@@ -455,13 +455,13 @@ onBeforeUnmount(() => {
 
 .svc-group-title {
   color: var(--text-0);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 
 .svc-group-sub {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 2px;
 }
 
@@ -485,7 +485,7 @@ onBeforeUnmount(() => {
   color: var(--on-accent);
   display: flex;
   flex-shrink: 0;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   height: 34px;
   justify-content: center;
@@ -539,18 +539,18 @@ onBeforeUnmount(() => {
 
 .config-name {
   color: var(--text-0);
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
 }
 
 .config-sub {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 
 .config-empty {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   padding: 14px 20px;
 }
 
@@ -595,7 +595,7 @@ onBeforeUnmount(() => {
   border-radius: 6px;
   color: var(--text-2);
   cursor: pointer;
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   font-weight: 500;
   line-height: 1;
@@ -629,13 +629,13 @@ onBeforeUnmount(() => {
 
 .field-label {
   color: var(--text-1);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 550;
 }
 
 .field-hint {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 2px;
 }
 
@@ -655,7 +655,7 @@ onBeforeUnmount(() => {
 
 .dialog-sub {
   color: var(--text-2);
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 4px;
 }
 
@@ -668,7 +668,7 @@ onBeforeUnmount(() => {
 
 .tag-custom,
 .tag-system {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: .03em;
   padding: 1px 6px;
@@ -686,7 +686,7 @@ onBeforeUnmount(() => {
   border-radius: 3px;
   cursor: default;
   display: inline-flex;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   gap: 3px;
   line-height: 1.6;
@@ -724,7 +724,7 @@ onBeforeUnmount(() => {
 }
 
 .heat-editorial {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 400;
   margin-left: 2px;
   opacity: .65;
@@ -739,7 +739,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   color: var(--text-0);
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 4px;
   outline: none;
   padding: 6px 10px;

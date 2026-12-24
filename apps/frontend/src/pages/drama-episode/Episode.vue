@@ -4573,7 +4573,7 @@ onMounted(() => setTimeout(() => {}, 900));
 <style scoped>
 .voice-reference-hint {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
   margin: 8px 0 0;
 }
@@ -4642,7 +4642,7 @@ onMounted(() => setTimeout(() => {}, 900));
 .stage-subnav-item {
   align-items: center;
   display: inline-flex;
-  font-size: 12px;
+  font-size: 13px;
   gap: 6px;
   padding: 4px 13px;
   white-space: nowrap;
@@ -4742,7 +4742,7 @@ onMounted(() => setTimeout(() => {}, 900));
   color: var(--text-0);
   flex: 1;
   font-family: var(--font-content);
-  font-size: 15px;
+  font-size: 16px;
   letter-spacing: 0;
   line-height: 1.85;
   outline: none;
@@ -4790,13 +4790,13 @@ onMounted(() => setTimeout(() => {}, 900));
 .empty-title {
   color: var(--text-2);
   font-family: var(--font-content);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 400;
 }
 
 .empty-desc {
   color: var(--text-3);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.6;
   margin: 0;
   max-width: 440px;
@@ -4824,7 +4824,7 @@ onMounted(() => setTimeout(() => {}, 900));
 
 .loading-text {
   color: var(--text-2);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .storyboard-ref-list {
@@ -4864,7 +4864,7 @@ onMounted(() => setTimeout(() => {}, 900));
 
 .storyboard-ref-group-label {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   grid-column: 1/-1;
   letter-spacing: .02em;
@@ -4879,7 +4879,7 @@ onMounted(() => setTimeout(() => {}, 900));
   color: var(--text-1);
   cursor: pointer;
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   padding: 0 4px;
 }
@@ -4938,7 +4938,7 @@ onMounted(() => setTimeout(() => {}, 900));
   border-radius: 6px;
   color: var(--text-3);
   display: flex;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   justify-content: center;
   overflow: hidden;
@@ -4968,7 +4968,7 @@ onMounted(() => setTimeout(() => {}, 900));
 .storyboard-ref-name {
   color: var(--text-0);
   flex: none;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   max-width: 44%;
   overflow: hidden;
@@ -4979,7 +4979,7 @@ onMounted(() => setTimeout(() => {}, 900));
 .storyboard-ref-state {
   color: var(--text-3);
   flex-shrink: 0;
-  font-size: 10.5px;
+  font-size: 11.5px;
   margin-left: auto;
 }
 
@@ -4990,7 +4990,7 @@ onMounted(() => setTimeout(() => {}, 900));
 .storyboard-ref-meta {
   color: var(--text-3);
   flex: 1;
-  font-size: 11px;
+  font-size: 12px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -5001,7 +5001,7 @@ onMounted(() => setTimeout(() => {}, 900));
   border: 1px solid var(--border);
   border-radius: var(--sh-radius-md);
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
   padding: 14px 12px;
 }
@@ -5031,7 +5031,7 @@ onMounted(() => setTimeout(() => {}, 900));
 
 .detail-head-title {
   color: var(--text-0);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
 }
 
@@ -5061,7 +5061,7 @@ onMounted(() => setTimeout(() => {}, 900));
 
 .detail-hero-label {
   color: var(--text-3);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: .12em;
   text-transform: uppercase;
@@ -5069,7 +5069,7 @@ onMounted(() => setTimeout(() => {}, 900));
 
 .detail-hero-text {
   color: var(--text-1);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.7;
 }
 
@@ -5100,13 +5100,13 @@ onMounted(() => setTimeout(() => {}, 900));
 
 .detail-section-title {
   color: var(--text-0);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
 .detail-section-copy {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .field {
@@ -5117,7 +5117,7 @@ onMounted(() => setTimeout(() => {}, 900));
 
 .field-label {
   color: var(--text-1);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
 }
 
@@ -5146,7 +5146,7 @@ onMounted(() => setTimeout(() => {}, 900));
   border-radius: 999px;
   color: var(--text-1);
   display: inline-flex;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   height: 30px;
   padding: 0 12px;
@@ -5173,7 +5173,7 @@ onMounted(() => setTimeout(() => {}, 900));
   color: var(--text-2);
   cursor: pointer;
   display: flex;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
   gap: 4px;
   line-height: 1;
@@ -5206,7 +5206,7 @@ onMounted(() => setTimeout(() => {}, 900));
   background: var(--bg-3);
   border-radius: 99px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   padding: 0 4px;
 }
 
@@ -5247,7 +5247,7 @@ onMounted(() => setTimeout(() => {}, 900));
   border-radius: 6px;
   color: var(--text-2);
   display: inline-flex;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 1.4;
   padding: 1px 6px;
@@ -5258,7 +5258,7 @@ onMounted(() => setTimeout(() => {}, 900));
   align-items: center;
   color: var(--text-1);
   display: flex;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   gap: 8px;
   margin-top: 4px;
@@ -5332,7 +5332,7 @@ onMounted(() => setTimeout(() => {}, 900));
   border: none;
   color: var(--text-2);
   cursor: pointer;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   padding: 0;
   white-space: nowrap;
@@ -5383,7 +5383,7 @@ onMounted(() => setTimeout(() => {}, 900));
   border: 1px solid var(--border);
   border-radius: var(--sh-radius-md);
   color: var(--text-3);
-  font-size: 13px;
+  font-size: 14px;
   padding: 16px;
   text-align: center;
 }
@@ -5527,7 +5527,7 @@ onMounted(() => setTimeout(() => {}, 900));
 
 .character-name {
   color: var(--text-0);
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
   line-height: 1.3;
 }
@@ -5541,7 +5541,7 @@ onMounted(() => setTimeout(() => {}, 900));
   border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  font-size: 11px;
+  font-size: 12px;
   gap: 3px;
   line-height: 1.5;
   padding-top: 8px;
@@ -5549,7 +5549,7 @@ onMounted(() => setTimeout(() => {}, 900));
 
 .afp-label {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
 }
 
@@ -5582,7 +5582,7 @@ onMounted(() => setTimeout(() => {}, 900));
 .character-visual-summary {
   color: var(--text-3);
   display: flex;
-  font-size: 11.5px;
+  font-size: 12.5px;
   gap: 8px;
   line-height: 1.45;
   max-width: 100%;
@@ -5628,7 +5628,7 @@ onMounted(() => setTimeout(() => {}, 900));
   border-radius: var(--sh-radius-sm);
   color: var(--text-2);
   display: inline-flex;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   gap: 5px;
   left: 8px;
@@ -5663,7 +5663,7 @@ onMounted(() => setTimeout(() => {}, 900));
 
 .asset-name {
   color: var(--text-0);
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -5671,7 +5671,7 @@ onMounted(() => setTimeout(() => {}, 900));
 }
 
 .asset-meta {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -5742,7 +5742,7 @@ onMounted(() => setTimeout(() => {}, 900));
 .frame-num {
   color: var(--accent);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 800;
 }
 
@@ -5751,7 +5751,7 @@ onMounted(() => setTimeout(() => {}, 900));
   border: 1px solid var(--accent-glow);
   border-radius: 20px;
   color: var(--accent);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   padding: 2px 8px;
   white-space: nowrap;
@@ -5760,7 +5760,7 @@ onMounted(() => setTimeout(() => {}, 900));
 .frame-desc {
   color: var(--text-1);
   display: -webkit-box;
-  font-size: 12px;
+  font-size: 13px;
   -webkit-line-clamp: 2;
   line-height: 1.5;
   -webkit-box-orient: vertical;
@@ -5788,7 +5788,7 @@ onMounted(() => setTimeout(() => {}, 900));
 
 .frame-thumb-label {
   color: var(--text-3);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
 }
 
@@ -5881,7 +5881,7 @@ onMounted(() => setTimeout(() => {}, 900));
 
 .locked-config-banner {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .video-task-workbench {
@@ -5997,7 +5997,7 @@ onMounted(() => setTimeout(() => {}, 900));
 .vt-chip-label {
   color: var(--text-1);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -6016,7 +6016,7 @@ onMounted(() => setTimeout(() => {}, 900));
 
 .vt-chip-status-text {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
   white-space: nowrap;
 }
@@ -6073,7 +6073,7 @@ onMounted(() => setTimeout(() => {}, 900));
   border: 1px solid var(--border);
   border-radius: var(--sh-radius-sm);
   color: var(--error);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
   margin: 10px 16px 2px;
   padding: 10px 12px;
@@ -6140,7 +6140,7 @@ onMounted(() => setTimeout(() => {}, 900));
   border-radius: var(--sh-radius-md);
   box-shadow: none;
   font-family: var(--font-content);
-  font-size: 14px;
+  font-size: 15px;
   letter-spacing: 0;
   line-height: 1.7;
 }
@@ -6148,13 +6148,13 @@ onMounted(() => setTimeout(() => {}, 900));
 .video-flat-textarea::-moz-placeholder,
 :deep(.video-flat-textarea::-moz-placeholder) {
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .video-flat-textarea::placeholder,
 :deep(.video-flat-textarea::placeholder) {
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 :deep(.video-flat-textarea.mention-backdrop) {
@@ -6184,7 +6184,7 @@ onMounted(() => setTimeout(() => {}, 900));
   color: var(--text-2);
   display: flex;
   flex-direction: column;
-  font-size: 12px;
+  font-size: 13px;
   gap: 8px;
   padding: 10px 16px 2px;
 }
@@ -6206,7 +6206,7 @@ onMounted(() => setTimeout(() => {}, 900));
   align-items: center;
   color: var(--text-1);
   display: flex;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   gap: 6px;
   margin-bottom: 7px;
@@ -6214,7 +6214,7 @@ onMounted(() => setTimeout(() => {}, 900));
 
 .video-player-history-count {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
 }
 
@@ -6267,7 +6267,7 @@ onMounted(() => setTimeout(() => {}, 900));
 .video-history-badge,
 .video-history-time {
   border-radius: 4px;
-  font-size: 9px;
+  font-size: 10px;
   position: absolute;
 }
 
@@ -6329,14 +6329,14 @@ onMounted(() => setTimeout(() => {}, 900));
 
 .video-player-title {
   color: var(--text-0);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
 }
 
 .video-player-sub {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
   white-space: nowrap;
 }
 
@@ -6384,12 +6384,12 @@ onMounted(() => setTimeout(() => {}, 900));
 
 .video-player-empty-title {
   color: var(--text-1);
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 600;
 }
 
 .video-player-empty-desc {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
   margin-top: 2px;
 }
@@ -6421,14 +6421,14 @@ onMounted(() => setTimeout(() => {}, 900));
 
 .video-task-title {
   color: var(--text-1);
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 600;
   line-height: 1.3;
 }
 
 .video-task-meta {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
   line-height: 1.3;
 }
 
@@ -6449,7 +6449,7 @@ onMounted(() => setTimeout(() => {}, 900));
   border-radius: var(--sh-radius-sm);
   color: var(--text-2);
   display: inline-flex;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 500;
   gap: 5px;
   height: 24px;
@@ -6529,7 +6529,7 @@ button.video-task-metric.on {
 .video-inspector-effective {
   color: var(--text-3);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
   line-height: 1.4;
   margin: 0;
@@ -6550,7 +6550,7 @@ button.video-task-metric.on {
 
 .video-param-hint {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.4;
 }
 
@@ -6621,7 +6621,7 @@ button.video-task-metric.on {
   border-radius: 3px;
   color: #fff;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
   left: 3px;
   padding: 0 4px;
@@ -6642,7 +6642,7 @@ button.video-task-metric.on {
 
 .video-task-name {
   color: var(--text-0);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.35;
   text-overflow: ellipsis;
 }
@@ -6658,7 +6658,7 @@ button.video-task-metric.on {
   align-items: center;
   color: var(--text-3);
   display: flex;
-  font-size: 10.5px;
+  font-size: 11.5px;
   gap: 5px;
   margin-top: 2px;
 }
@@ -6674,7 +6674,7 @@ button.video-task-metric.on {
 
 .video-task-error {
   color: var(--error);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.45;
   margin-top: 5px;
 }
@@ -6689,7 +6689,7 @@ button.video-task-metric.on {
   color: var(--text-3);
   display: inline-flex;
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   gap: 4px;
   white-space: nowrap;
@@ -6743,13 +6743,13 @@ button.video-task-metric.on {
 
 .video-inspector-title {
   color: var(--text-0);
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
 }
 
 .video-inspector-sub {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 2px;
 }
 
@@ -6779,7 +6779,7 @@ button.video-task-metric.on {
 
 .video-inspector-label {
   color: var(--text-0);
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 600;
 }
 
@@ -6787,7 +6787,7 @@ button.video-task-metric.on {
   align-items: center;
   color: var(--text-0);
   display: flex;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   gap: 6px;
 }
@@ -6837,7 +6837,7 @@ button.video-task-metric.on {
   border-radius: 6px;
   color: var(--text-2);
   cursor: pointer;
-  font: 500 11.5px var(--font-body);
+  font: 500 12.5px var(--font-body);
   height: 22px;
   min-width: 42px;
   padding: 0 10px;
@@ -6880,7 +6880,7 @@ button.video-task-metric.on {
   border: 1px solid var(--border);
   border-radius: 6px;
   color: var(--text-2);
-  font: 500 10.5px/1.6 var(--font-body);
+  font: 500 11.5px/1.6 var(--font-body);
 }
 
 .vp-format-tag,
@@ -6894,7 +6894,7 @@ button.video-task-metric.on {
   border-radius: var(--sh-radius-sm);
   color: var(--text-3);
   display: inline-flex;
-  font: 500 11.5px var(--font-body);
+  font: 500 12.5px var(--font-body);
   gap: 5px;
   transition: color var(--sh-dur-hover) var(--sh-ease);
   white-space: nowrap;
@@ -6944,7 +6944,7 @@ button.video-task-metric.on {
   cursor: pointer;
   display: inline-flex;
   flex: none;
-  font: 500 12px var(--font-body);
+  font: 500 13px var(--font-body);
   gap: 5px;
   height: 32px;
   padding: 0 10px;
@@ -6998,7 +6998,7 @@ button.video-task-metric.on {
   border-radius: var(--sh-radius-md);
   box-shadow: var(--sh-shadow-float);
   color: var(--text-1);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.55;
   max-height: min(60vh,420px);
   overflow-y: auto;
@@ -7011,7 +7011,7 @@ button.video-task-metric.on {
   align-items: baseline;
   color: var(--text-0);
   display: flex;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 600;
   gap: 8px;
   justify-content: space-between;
@@ -7020,7 +7020,7 @@ button.video-task-metric.on {
 
 .vp-lint-meta {
   color: var(--text-3);
-  font: 500 10.5px var(--font-mono);
+  font: 500 11.5px var(--font-mono);
 }
 
 .vp-lint-list {
@@ -7054,7 +7054,7 @@ button.video-task-metric.on {
 .vp-lint-foot {
   border-top: 1px solid var(--border);
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 8px;
   padding-top: 7px;
 }
@@ -7094,7 +7094,7 @@ button.video-task-metric.on {
 
 :deep(.video-inspector-prompt) {
   font-family: var(--font-content);
-  font-size: 14px;
+  font-size: 15px;
   letter-spacing: 0;
   line-height: 1.7;
   min-height: 176px;
@@ -7107,7 +7107,7 @@ button.video-task-metric.on {
 
 .video-inspector-params div {
   display: flex;
-  font-size: 12px;
+  font-size: 13px;
   gap: 12px;
   justify-content: space-between;
 }
@@ -7123,7 +7123,7 @@ button.video-task-metric.on {
 }
 
 .video-inspector-action {
-  font-size: 13px;
+  font-size: 14px;
   height: 32px;
   min-height: 32px;
   padding: 0 12px;
@@ -7173,7 +7173,7 @@ button.video-task-metric.on {
   background: #0009;
   bottom: 0;
   color: #fff;
-  font-size: 9.5px;
+  font-size: 10.5px;
   left: 0;
   overflow: hidden;
   padding: 2px 5px;
@@ -7187,7 +7187,7 @@ button.video-task-metric.on {
 .video-bound-ref-empty {
   align-items: center;
   display: flex;
-  font-size: 11px;
+  font-size: 12px;
   height: 100%;
   justify-content: center;
   width: 100%;
@@ -7197,7 +7197,7 @@ button.video-task-metric.on {
   border: 1px solid var(--border);
   border-radius: var(--sh-radius-sm);
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
   padding: 10px 12px;
 }
@@ -7205,7 +7205,7 @@ button.video-task-metric.on {
 .video-param-row {
   align-items: center;
   display: flex;
-  font-size: 12px;
+  font-size: 13px;
   gap: 10px;
   justify-content: space-between;
   white-space: nowrap;
@@ -7219,7 +7219,7 @@ button.video-task-metric.on {
 
 .video-param-value {
   color: var(--text-1);
-  font-size: 11px;
+  font-size: 12px;
   text-align: right;
 }
 
@@ -7231,12 +7231,12 @@ button.video-task-metric.on {
 
 .video-param-unit {
   color: var(--text-2);
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 
 .video-duration-input {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   height: 28px;
   padding: 2px 8px;
@@ -7306,7 +7306,7 @@ button.video-task-metric.on {
 .prod-idx,
 .prod-overlay-badge {
   border-radius: 3px;
-  font-size: 10px;
+  font-size: 11px;
   padding: 1px 5px;
   position: absolute;
 }
@@ -7324,12 +7324,12 @@ button.video-task-metric.on {
 }
 
 .prod-desc {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.4;
 }
 
 .prod-meta-line {
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .prod-dots,
@@ -7346,7 +7346,7 @@ button.video-task-metric.on {
 
 .prod-error {
   color: var(--error);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.45;
   margin-top: 6px;
 }
@@ -7399,7 +7399,7 @@ button.video-task-metric.on {
 }
 
 .ep-step-title-sub {
-  font-size: 16px;
+  font-size: 17px;
 }
 
 .cover-studio-trigger.is-muted {
@@ -7444,7 +7444,7 @@ button.video-task-metric.on {
   background: var(--bg-1);
   color: var(--text-3);
   display: flex;
-  font-size: 11.5px;
+  font-size: 12.5px;
   justify-content: center;
   padding: 0 12px;
   text-align: center;
@@ -7460,7 +7460,7 @@ button.video-task-metric.on {
   align-items: center;
   color: var(--text-3);
   display: flex;
-  font-size: 11.5px;
+  font-size: 12.5px;
   gap: 6px;
   min-width: 0;
 }
@@ -7504,7 +7504,7 @@ button.video-task-metric.on {
   border: 1px solid var(--border);
   border-radius: var(--sh-radius-md);
   color: var(--text-3);
-  font-size: 13px;
+  font-size: 14px;
   padding: 18px;
   text-align: center;
 }
@@ -7597,7 +7597,7 @@ button.video-task-metric.on {
 
 .exp-thumb-index {
   background: #00000094;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   left: 6px;
   top: 6px;
@@ -7615,7 +7615,7 @@ button.video-task-metric.on {
 .exp-thumb-duration {
   background: #0009;
   bottom: 6px;
-  font-size: 9.5px;
+  font-size: 10.5px;
   right: 6px;
 }
 
@@ -7655,7 +7655,7 @@ button.video-task-metric.on {
 .exp-row-desc {
   color: var(--text-1);
   flex: 1;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .dim {
@@ -7794,7 +7794,7 @@ button.video-task-metric.on {
   color: var(--text-2);
   display: flex;
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: 13px;
   gap: 8px;
   height: 36px;
   min-height: 36px;
@@ -7809,7 +7809,7 @@ button.video-task-metric.on {
 
 .lock-banner-date {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .lock-banner-spacer {
@@ -7850,7 +7850,7 @@ button.video-task-metric.on {
   color: var(--warning);
   cursor: pointer;
   display: inline-flex;
-  font: 500 12px var(--font-body);
+  font: 500 13px var(--font-body);
   gap: 5px;
   height: 24px;
   padding: 0 8px;

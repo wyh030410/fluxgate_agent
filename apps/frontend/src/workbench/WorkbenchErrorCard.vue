@@ -180,7 +180,7 @@ onBeforeUnmount(() => {
 
 .wb-error__meta code {
   color: var(--wb-fg-3);
-  font: 12px/1.5 var(--font-mono);
+  font: 13px/1.5 var(--font-mono);
 }
 
 .wb-error__actions {

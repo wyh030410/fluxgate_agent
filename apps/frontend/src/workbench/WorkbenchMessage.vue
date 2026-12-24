@@ -697,7 +697,7 @@ function handleAuxclick(arg) {
 
 .wb-msg.is-notice {
   color: var(--wb-fg-3);
-  font-size: 12.5px;
+  font-size: 13.5px;
   margin: 0;
 }
 
@@ -917,7 +917,7 @@ function handleAuxclick(arg) {
 .wb-md :deep(pre code) {
   background: transparent;
   color: var(--wb-code-fg,var(--wb-fg-1));
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.58;
   padding: 0;
   white-space: pre;

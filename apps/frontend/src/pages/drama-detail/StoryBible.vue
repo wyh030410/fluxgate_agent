@@ -230,7 +230,7 @@ defineExpose({
 
 .story-bible-title {
   color: var(--text-1);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -275,7 +275,7 @@ defineExpose({
   border: 1px dashed var(--border);
   border-radius: var(--radius);
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 13.5px;
   padding: 16px;
   text-align: center;
 }
@@ -315,7 +315,7 @@ defineExpose({
 
 .bible-field-label {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 600;
   letter-spacing: .04em;
   text-transform: uppercase;
@@ -323,7 +323,7 @@ defineExpose({
 
 .bible-field-value {
   color: var(--text-0);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.6;
   margin: 0;
 }
@@ -344,7 +344,7 @@ defineExpose({
   border-radius: var(--radius);
   display: flex;
   flex-direction: column;
-  font-size: 12px;
+  font-size: 13px;
   gap: 2px;
   min-width: 110px;
   padding: 8px 12px;
@@ -357,12 +357,12 @@ defineExpose({
 
 .bible-char-identity {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .bible-char-arc {
   color: var(--text-2);
-  font-size: 11px;
+  font-size: 12px;
   font-style: italic;
 }
 
@@ -376,7 +376,7 @@ defineExpose({
 
 .bible-threads li {
   color: var(--text-1);
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.5;
 }
 
@@ -388,13 +388,13 @@ defineExpose({
 
 .bible-json-label {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 600;
 }
 
 .bible-json-textarea {
   font-family: var(--font-mono,monospace);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
   min-height: 280px;
   resize: vertical;
@@ -404,7 +404,7 @@ defineExpose({
   align-items: flex-start;
   color: var(--error);
   display: flex;
-  font-size: 11.5px;
+  font-size: 12.5px;
   gap: 6px;
   line-height: 1.5;
 }

@@ -255,14 +255,14 @@ function fn7(arg) {
 
 .task-drawer-title {
   color: var(--text-0);
-  font: 600 15px/1.3 var(--font-body);
+  font: 600 16px/1.3 var(--font-body);
   margin: 0;
   white-space: nowrap;
 }
 
 .task-drawer-meta {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
 }
 
@@ -286,7 +286,7 @@ function fn7(arg) {
   align-items: center;
   color: var(--text-2);
   display: inline-flex;
-  font-size: 12px;
+  font-size: 13px;
   gap: 5px;
   white-space: nowrap;
 }
@@ -304,13 +304,13 @@ function fn7(arg) {
 
 .empty-title {
   color: var(--text-2);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
 }
 
 .empty-desc {
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.6;
   margin: 0;
   max-width: 280px;
@@ -377,7 +377,7 @@ function fn7(arg) {
   border-radius: 3px;
   color: #fff;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
   left: 3px;
   padding: 0 4px;
@@ -403,7 +403,7 @@ function fn7(arg) {
 .gen-task-name {
   color: var(--text-0);
   flex: 1;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 600;
   line-height: 1.35;
   min-width: 0;
@@ -414,7 +414,7 @@ function fn7(arg) {
   color: var(--text-2);
   display: inline-flex;
   flex-shrink: 0;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 500;
   gap: 5px;
   white-space: nowrap;
@@ -428,7 +428,7 @@ function fn7(arg) {
   align-items: center;
   color: var(--text-3);
   display: flex;
-  font-size: 11px;
+  font-size: 12px;
   gap: 5px;
   min-width: 0;
   overflow: hidden;
@@ -448,7 +448,7 @@ function fn7(arg) {
   color: var(--error);
   display: flex;
   flex-direction: column;
-  font-size: 11.5px;
+  font-size: 12.5px;
   gap: 4px;
   line-height: 1.45;
   margin-top: 4px;

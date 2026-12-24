@@ -43,7 +43,7 @@ const emit = defineEmits(['update:modelValue']);
   color: var(--text-2);
   cursor: pointer;
   display: inline-flex;
-  font: 600 12px var(--font-body);
+  font: 600 13px var(--font-body);
   gap: 7px;
   min-height: 30px;
   padding: 0 10px 0 6px;

@@ -71,7 +71,7 @@ function fn2(arg) {
 
 .dir-inputs-label {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: .04em;
   text-transform: uppercase;
@@ -92,7 +92,7 @@ function fn2(arg) {
   color: var(--text-1);
   cursor: pointer;
   display: flex;
-  font-size: 12px;
+  font-size: 13px;
   gap: 7px;
   min-height: 30px;
   padding: 3px 6px;
@@ -118,7 +118,7 @@ function fn2(arg) {
 .dir-input-n {
   color: var(--text-3);
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   text-align: center;
@@ -155,7 +155,7 @@ function fn2(arg) {
 .dir-input-text+.dir-input-name {
   color: var(--text-3);
   flex: 0 1 auto;
-  font-size: 11px;
+  font-size: 12px;
   max-width: 40%;
 }
 
@@ -164,7 +164,7 @@ function fn2(arg) {
   border-radius: 8px;
   color: var(--text-2);
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   padding: 1px 6px;
 }
@@ -178,12 +178,12 @@ function fn2(arg) {
 .dir-input-skip {
   color: var(--warning);
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .dir-inputs-note {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
   margin: 0;
 }

@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { ChartColumnIcon, CheckIcon, ChevronRightIcon, CompassIcon, CreditCardIcon, GlobeIcon, HeadphonesIcon, HelpCircleIcon, InfoIcon, LanguagesIcon, LogInIcon, LogOutIcon, NetworkIcon, PanelsTopLeftIcon, RefreshCwIcon, SettingsIcon, StarsIcon, StethoscopeIcon } from "lucide-vue-next";
+import { CheckIcon, ChevronRightIcon, NetworkIcon, PanelsTopLeftIcon, StethoscopeIcon } from "lucide-vue-next";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { fn_AP2, studioDesktop } from "@/shared/lib/theme.js";
 import { fn_sN } from "@/shared/lib/i18n.js";
 import { serverUpdateAPI } from "@/shared/lib/api.js";
 import { const_S2e, const_W62, const_Yh, fluxgate } from "@/shared/lib/collabConfig.js";
-import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
 import { openSettings } from "@/shared/lib/settingsDialogState.js";
 import WbSpinner from "@/shared/WbSpinner.vue";
 import WbButton from "@/shared/WbButton.vue";
@@ -21,9 +20,9 @@ import WbMenuSeparator from "@/shared/WbMenuSeparator.vue";
 import WbMenuSub from "@/shared/WbMenuSub.vue";
 import WbMenuItem from "@/shared/WbMenuItem.vue";
 import WbMenu from "@/shared/WbMenu.vue";
-import { fn_hSe } from "@/shared/lib/guideAndTour.js";
 import SupportDialog from "@/shared/SupportDialog.vue";
 import WorkbenchHelpEntry from "@/shared/WorkbenchHelpEntry.vue";
+import PixelSettingIcon from "@/shared/PixelSettingIcon.vue";
 import WbKbd from "@/ui/kbd/WbKbd.vue";
 import CommunityDialog from "@/account/menu/CommunityDialog.vue";
 
@@ -70,12 +69,6 @@ const list = [{
 function fn(value9) {
   fn2();
   initialPage.value = value9;
-}
-const workbenchHost = useWorkbenchHost();
-const value4 = fn_hSe();
-function handleSelect() {
-  fn2();
-  value4.replay(workbenchHost.accountId.value);
 }
 const {
   loggedIn,
@@ -339,7 +332,7 @@ onBeforeUnmount(() => {
           data-testid="account-menu-login"
           @click="handleClick"
         >
-          <LogInIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+          <PixelSettingIcon name="login" />
           <span>{{ t('account.login') }}</span>
         </WbButton>
       </div>
@@ -348,13 +341,13 @@ onBeforeUnmount(() => {
         <span class="am-wb-label">{{ t('shell.accountMenu.settings') }}</span>
         <WbKbd class="am-wb-end">{{ value3 }}</WbKbd>
         <template #icon>
-          <SettingsIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+          <PixelSettingIcon name="general" />
         </template>
       </WbMenuItem>
       <WbMenuItem v-if="loggedIn" data-testid="account-menu-usage" @select="fn7(computedValue3)">
         <span class="am-wb-label">{{ t('shell.accountMenu.usage') }}</span>
         <template #icon>
-          <ChartColumnIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+          <PixelSettingIcon name="usage" />
         </template>
       </WbMenuItem>
       <WbMenuSub
@@ -367,7 +360,7 @@ onBeforeUnmount(() => {
           <WbMenuRadioItem value="en" data-testid="account-menu-lang-en" @select="fn9('en')">{{ t('shell.accountMenu.langEnglish') }}</WbMenuRadioItem>
         </WbMenuRadioGroup>
         <template #icon>
-          <LanguagesIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+          <PixelSettingIcon name="language" />
         </template>
       </WbMenuSub>
       <WbMenuSub
@@ -378,7 +371,7 @@ onBeforeUnmount(() => {
         <WbMenuItem data-testid="account-menu-help-docs" @select="fn8(value.help)">
           <span class="am-wb-label">{{ t('shell.accountMenu.getHelp') }}</span>
           <template #icon>
-            <HelpCircleIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+            <PixelSettingIcon name="help" />
           </template>
         </WbMenuItem>
         <WbMenuSeparator />
@@ -393,21 +386,14 @@ onBeforeUnmount(() => {
             <component :is="item.icon" :size="15" :stroke-width="1.75" aria-hidden="true" />
           </template>
         </WbMenuItem>
-        <WbMenuSeparator />
-        <WbMenuItem data-testid="account-menu-wb-tour" @select="handleSelect">
-          <span class="am-wb-label">{{ t('workbenchCollab.tour.replayMenu') }}</span>
-          <template #icon>
-            <CompassIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
-          </template>
-        </WbMenuItem>
         <template #icon>
-          <HelpCircleIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+          <PixelSettingIcon name="help" />
         </template>
       </WbMenuSub>
       <WbMenuItem data-testid="account-menu-support" @select="handleSelect2">
         <span class="am-wb-label">{{ t('account.support') }}</span>
         <template #icon>
-          <HeadphonesIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+          <PixelSettingIcon name="support" />
         </template>
       </WbMenuItem>
       <WbMenuSub
@@ -418,18 +404,18 @@ onBeforeUnmount(() => {
         <WbMenuItem data-testid="account-menu-website" @select="fn8(value.website)">
           <span class="am-wb-label">{{ t('account.website') }}</span>
           <template #icon>
-            <GlobeIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+            <PixelSettingIcon name="website" />
           </template>
         </WbMenuItem>
         <WbMenuItem data-testid="account-menu-about" @select="fn7('about')">
           <span class="am-wb-label">{{ t('shell.moreMenu.about') }}</span>
           <span v-if="currentVersion" class="am-version-hint am-wb-end">v{{ currentVersion }}</span>
           <template #icon>
-            <InfoIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+            <PixelSettingIcon name="about" />
           </template>
         </WbMenuItem>
         <template #icon>
-          <InfoIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+          <PixelSettingIcon name="about" />
         </template>
       </WbMenuSub>
       <WbMenuSeparator />
@@ -437,13 +423,13 @@ onBeforeUnmount(() => {
         <WbMenuItem data-testid="account-menu-recharge" @select="fn2(), $window.__fluxgateContactDeveloper?.()">
           <span class="am-wb-label">{{ t('account.recharge') }}</span>
           <template #icon>
-            <CreditCardIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+            <PixelSettingIcon name="recharge" />
           </template>
         </WbMenuItem>
         <WbMenuItem data-testid="account-menu-plans" @select="fn2(), $window.__fluxgateContactDeveloper?.()">
           <span class="am-wb-label">{{ t('shell.accountMenu.viewPlans') }}</span>
           <template #icon>
-            <StarsIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+            <PixelSettingIcon name="plans" />
           </template>
         </WbMenuItem>
       </template>
@@ -458,7 +444,7 @@ onBeforeUnmount(() => {
         >{{ computedValue7 }}</WbBadge>
         <template #icon>
           <WbSpinner v-if="disabled" :size="15" />
-          <RefreshCwIcon v-else :size="15" :stroke-width="1.75" aria-hidden="true" />
+          <PixelSettingIcon v-else name="update" />
         </template>
       </WbMenuItem>
       <template v-if="loggedIn">
@@ -466,7 +452,7 @@ onBeforeUnmount(() => {
         <WbMenuItem data-testid="account-menu-logout" @select="handleSelect3">
           <span class="am-wb-label">{{ t('account.logout') }}</span>
           <template #icon>
-            <LogOutIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+            <PixelSettingIcon name="logout" />
           </template>
         </WbMenuItem>
       </template>
@@ -510,7 +496,7 @@ onBeforeUnmount(() => {
           data-testid="account-menu-login"
           @click="handleClick"
         >
-          <LogInIcon :size="15" :stroke-width="1.75" />
+          <PixelSettingIcon name="login" />
           <span>{{ t('account.login') }}</span>
         </button>
       </div>
@@ -525,7 +511,7 @@ onBeforeUnmount(() => {
           @click="computedValue ? fn7('wb-code') : fn7('general')"
         >
           <span class="sh-row-icon">
-            <SettingsIcon :size="16" :stroke-width="1.75" />
+            <PixelSettingIcon name="general" />
           </span>
           <span class="sh-row-title">{{ t('shell.accountMenu.settings') }}</span>
           <span class="am-shortcut">{{ value3 }}</span>
@@ -540,7 +526,7 @@ onBeforeUnmount(() => {
           @click="computedValue ? fn7('wb-usage') : fn7('usage')"
         >
           <span class="sh-row-icon">
-            <ChartColumnIcon :size="16" :stroke-width="1.75" />
+            <PixelSettingIcon name="usage" />
           </span>
           <span class="sh-row-title">{{ t('shell.accountMenu.usage') }}</span>
         </button>
@@ -560,7 +546,7 @@ onBeforeUnmount(() => {
           @keydown.right.prevent="fn5('lang')"
         >
           <span class="sh-row-icon">
-            <LanguagesIcon :size="16" :stroke-width="1.75" />
+            <PixelSettingIcon name="language" />
           </span>
           <span class="sh-row-title">{{ t('shell.accountMenu.language') }}</span>
           <span class="am-caret">
@@ -583,7 +569,7 @@ onBeforeUnmount(() => {
           @keydown.right.prevent="$event => computedValue &amp;&amp; fn5('help')"
         >
           <span class="sh-row-icon">
-            <HelpCircleIcon :size="16" :stroke-width="1.75" />
+            <PixelSettingIcon name="help" />
           </span>
           <span class="sh-row-title">{{ t('shell.accountMenu.getHelp') }}</span>
           <span v-if="computedValue" class="am-caret">
@@ -599,7 +585,7 @@ onBeforeUnmount(() => {
           @click="handleSelect2"
         >
           <span class="sh-row-icon">
-            <HeadphonesIcon :size="16" :stroke-width="1.75" />
+            <PixelSettingIcon name="support" />
           </span>
           <span class="sh-row-title">{{ t('account.support') }}</span>
         </button>
@@ -619,7 +605,7 @@ onBeforeUnmount(() => {
           @keydown.right.prevent="fn5('more')"
         >
           <span class="sh-row-icon">
-            <InfoIcon :size="16" :stroke-width="1.75" />
+            <PixelSettingIcon name="about" />
           </span>
           <span class="sh-row-title">{{ t('shell.accountMenu.learnMore') }}</span>
           <span class="am-caret">
@@ -638,7 +624,7 @@ onBeforeUnmount(() => {
             @click="fn2(), $window.__fluxgateContactDeveloper?.()"
           >
             <span class="sh-row-icon">
-              <CreditCardIcon :size="16" :stroke-width="1.75" />
+              <PixelSettingIcon name="recharge" />
             </span>
             <span class="sh-row-title">{{ t('account.recharge') }}</span>
           </button>
@@ -650,7 +636,7 @@ onBeforeUnmount(() => {
             @click="fn2(), $window.__fluxgateContactDeveloper?.()"
           >
             <span class="sh-row-icon">
-              <StarsIcon :size="16" :stroke-width="1.75" />
+              <PixelSettingIcon name="plans" />
             </span>
             <span class="sh-row-title">{{ t('shell.accountMenu.viewPlans') }}</span>
           </button>
@@ -664,7 +650,7 @@ onBeforeUnmount(() => {
           @click="handleSelect4"
         >
           <span class="sh-row-icon">
-            <RefreshCwIcon :size="16" :stroke-width="1.75" :class="{ 'am-spin sh-no-lite-anim': disabled }" />
+            <PixelSettingIcon name="update" :class="{ 'am-spin sh-no-lite-anim': disabled }" />
           </span>
           <span class="sh-row-title">{{ t('shell.moreMenu.checkUpdate') }}</span>
           <span
@@ -686,7 +672,7 @@ onBeforeUnmount(() => {
             @click="handleSelect3"
           >
             <span class="sh-row-icon">
-              <LogOutIcon :size="16" :stroke-width="1.75" />
+              <PixelSettingIcon name="logout" />
             </span>
             <span class="sh-row-title">{{ t('account.logout') }}</span>
           </button>
@@ -738,7 +724,7 @@ onBeforeUnmount(() => {
           @click="fn8(value.help)"
         >
           <span class="sh-row-icon">
-            <HelpCircleIcon :size="16" :stroke-width="1.75" />
+            <PixelSettingIcon name="help" />
           </span>
           <span class="sh-row-title">{{ t('shell.accountMenu.getHelp') }}</span>
         </button>
@@ -767,7 +753,7 @@ onBeforeUnmount(() => {
           @click="fn8(value.website)"
         >
           <span class="sh-row-icon">
-            <GlobeIcon :size="16" :stroke-width="1.75" />
+            <PixelSettingIcon name="website" />
           </span>
           <span class="sh-row-title">{{ t('account.website') }}</span>
         </button>
@@ -779,7 +765,7 @@ onBeforeUnmount(() => {
           @click="fn7('about')"
         >
           <span class="sh-row-icon">
-            <InfoIcon :size="16" :stroke-width="1.75" />
+            <PixelSettingIcon name="about" />
           </span>
           <span class="sh-row-title">{{ t('shell.moreMenu.about') }}</span>
           <span v-if="currentVersion" class="am-version-hint">v{{ currentVersion }}</span>
@@ -804,11 +790,26 @@ onBeforeUnmount(() => {
   padding: 6px;
 }
 
+/* A strip of night with stars above a pixel ground, like the top of the settings pages. */
 .am-account-head {
-  padding: 8px 10px 6px;
+  background: linear-gradient(90deg,#8a5a3c 50%,#744a31 0) 0 100%/18px 4px repeat-x,#2e211b;
+  border-radius: 6px;
+  padding: 10px 12px 14px;
+  position: relative;
   -webkit-user-select: none;
   -moz-user-select: none;
   user-select: none;
+}
+
+.am-account-head::after {
+  background: #fff6d8;
+  box-shadow: 14px 12px #e9a274,-16px 16px #ff8fb3,26px -4px #fff6d8,-30px 2px #e9a274,34px 20px #fff6d8;
+  content: "";
+  height: 2px;
+  position: absolute;
+  right: 44px;
+  top: 14px;
+  width: 2px;
 }
 
 .am-account-email {
@@ -879,7 +880,7 @@ onBeforeUnmount(() => {
 
 .am-shortcut {
   font-family: var(--font-body);
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: .01em;
 }
 
@@ -916,7 +917,7 @@ onBeforeUnmount(() => {
 .am-version-hint {
   color: var(--wb-fg-3,var(--text-3));
   font-family: var(--font-mono,ui-monospace,monospace);
-  font-size: 12px;
+  font-size: 13px;
   margin-left: auto;
 }
 
@@ -934,5 +935,12 @@ onBeforeUnmount(() => {
 <style>
 .am-wb-menu {
   width: 268px;
+}
+
+/* the stepped selection of the settings pages */
+.am-wb-menu .wb-menu-item[data-highlighted],
+.am-wb-menu [data-slot="menu-sub-trigger"][data-highlighted] {
+  border-radius: 0;
+  box-shadow: inset 3px 0 var(--wb-primary);
 }
 </style>

@@ -192,7 +192,7 @@ function fn4() {
 .sf-num {
   color: var(--text-3);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 500;
   line-height: 1;
 }
@@ -218,7 +218,7 @@ function fn4() {
 .sf-progress-text {
   color: var(--text-3);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1;
   white-space: nowrap;
 }

@@ -67,7 +67,7 @@ watch(() => props.open, arg => {
   color: var(--text-2);
   cursor: pointer;
   display: inline-flex;
-  font: 500 13px/1 var(--font-body);
+  font: 500 14px/1 var(--font-body);
   gap: 7px;
   height: 30px;
   padding: 0 12px 0 8px;

@@ -323,7 +323,7 @@ const title = computed(() => {
 
 .character-name {
   color: var(--text-0);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.25;
 }
 
@@ -335,7 +335,7 @@ const title = computed(() => {
 .character-visual-summary {
   color: var(--text-3);
   display: flex;
-  font-size: 10.5px;
+  font-size: 11.5px;
   gap: 8px;
   line-height: 1.45;
   max-width: 100%;
@@ -358,7 +358,7 @@ const title = computed(() => {
   border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  font-size: 10.5px;
+  font-size: 11.5px;
   gap: 2px;
   line-height: 1.5;
   padding-top: 7px;
@@ -366,7 +366,7 @@ const title = computed(() => {
 
 .afp-label {
   color: var(--text-3);
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 700;
   letter-spacing: .05em;
 }
@@ -445,7 +445,7 @@ const title = computed(() => {
   border-radius: var(--sh-radius-sm);
   color: var(--text-2);
   display: inline-flex;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   gap: 5px;
   left: 8px;
@@ -480,7 +480,7 @@ const title = computed(() => {
 
 .asset-name {
   color: var(--text-0);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -488,7 +488,7 @@ const title = computed(() => {
 }
 
 .asset-meta {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -586,7 +586,7 @@ const title = computed(() => {
 
 .star {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .star.filled {

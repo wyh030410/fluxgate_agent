@@ -193,37 +193,6 @@
       "inputOutput": "In {input} · Out {output}",
       "cache": "Cache read {read}",
       "unknownCost": "—"
-    },
-    "tour": {
-      "replayMenu": "Replay Tour",
-      "stepCounter": "Step {current} of {total}",
-      "prev": "Back",
-      "next": "Next",
-      "finish": "Done",
-      "skip": "Skip",
-      "ariaLabel": "Workbench onboarding tour",
-      "steps": {
-        "composer": {
-          "title": "Model, effort & permissions",
-          "desc": "Switch the active model, reasoning effort, and permission mode below the input box."
-        },
-        "collab": {
-          "title": "Collaboration mode",
-          "desc": "Click Collab Mode above the composer to organize a leader, collaborators, and workers."
-        },
-        "decisions": {
-          "title": "Decision checklists",
-          "desc": "Discussions produce a structured decision table. Pick Adopt A or B on items marked Your call."
-        },
-        "billing": {
-          "title": "Billing",
-          "desc": "Workbench usage is currently billed only to your account balance, not your subscription quota. See Settings → Billing for balance and top-ups."
-        },
-        "help": {
-          "title": "Help & replay tour",
-          "desc": "Open Help in the bottom-left corner for diagnostics, support, or to replay this tour anytime."
-        }
-      }
     }
   }
 }

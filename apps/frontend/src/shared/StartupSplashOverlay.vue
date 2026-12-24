@@ -540,7 +540,7 @@ onUnmounted(() => {
 .splash-pill-label {
   color: var(--sh-splash-pill-fg);
   font-family: var(--font-serif);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
   letter-spacing: .01em;
   line-height: 1;
@@ -604,7 +604,7 @@ onUnmounted(() => {
   cursor: pointer;
   display: inline-flex;
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
   height: 44px;
   justify-content: center;
@@ -666,12 +666,12 @@ onUnmounted(() => {
 
 .splash-aux-text {
   color: var(--text-3);
-  font: 400 12px/1.4 var(--font-body);
+  font: 400 13px/1.4 var(--font-body);
 }
 
 .splash-aux-error {
   color: var(--wb-status-error,#dc2626);
-  font: 400 12px/1.4 var(--font-body);
+  font: 400 13px/1.4 var(--font-body);
 }
 
 .splash-aux-link {
@@ -683,7 +683,7 @@ onUnmounted(() => {
   border-radius: 6px;
   color: var(--text-3);
   cursor: pointer;
-  font: 400 12px/1.4 var(--font-body);
+  font: 400 13px/1.4 var(--font-body);
   padding: 2px 8px;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -710,7 +710,7 @@ onUnmounted(() => {
 
 .splash-copy-fallback-hint {
   color: var(--text-3);
-  font: 400 12px/1.4 var(--font-body);
+  font: 400 13px/1.4 var(--font-body);
 }
 
 .splash-copy-fallback-input {
@@ -719,7 +719,7 @@ onUnmounted(() => {
   border-radius: 8px;
   box-sizing: border-box;
   color: var(--sh-splash-pill-fg);
-  font: 400 12px/1 var(--font-mono,monospace);
+  font: 400 13px/1 var(--font-mono,monospace);
   height: 30px;
   padding: 0 10px;
   width: 100%;
@@ -738,7 +738,7 @@ onUnmounted(() => {
 }
 
 :global(html[data-wb-mode=code][data-theme=dark]) {
-  --sh-splash-bg: #111113;
+  --sh-splash-bg: #171412;
 }
 
 :global(html.lite) {

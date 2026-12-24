@@ -18,6 +18,8 @@ module.exports = async (ui) => {
   const shown = await ui.js(`(() => { const t = document.querySelector('[data-testid="workbench-suggestions-enabled"]'); const h = document.querySelector('[data-testid="workbench-suggestions-hint"]'); return { toggle: !!t && t.getClientRects().length > 0, label: t?.getAttribute("aria-label"), hint: h?.textContent ?? null }; })()`);
   ui.check("默认值与权限 shows the 输入建议 toggle", shown.toggle && shown.label === "输入建议", shown);
   ui.check("its explanation says each turn makes an extra billed model request, off by default, not while summaries are on", /额外调用一次模型/.test(shown.hint || "") && /计费/.test(shown.hint || "") && /默认关闭/.test(shown.hint || "") && /摘要和后续步骤/.test(shown.hint || ""), shown.hint);
+  // Below the fold: scroll to it first, as a person would.
+  await ui.js(`document.querySelector('[data-testid="workbench-suggestions-enabled"]').scrollIntoView({ block: "center" })`);
   const before = await setting();
   await ui.click('[data-testid="workbench-suggestions-enabled"]');
   await ui.sleep(800);

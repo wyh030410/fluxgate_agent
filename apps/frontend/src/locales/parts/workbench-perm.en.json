@@ -105,6 +105,11 @@
     },
     "modelMenuLabel": "Model",
     "effortMenuLabel": "Effort",
+    "modelMenuTooltip": "Model and effort",
+    "effortHint": "Higher effort gives more thorough replies, but takes longer and uses your balance faster.",
+    "effortRecommended": "Recommended",
+    "effortCostly": "Uses the most",
+    "moreModels": "More models",
     "effortLevels": {
       "low": "Low",
       "medium": "Medium",

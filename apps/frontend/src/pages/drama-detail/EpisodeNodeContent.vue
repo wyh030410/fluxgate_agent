@@ -187,7 +187,7 @@ const title = computed(() => {
   color: var(--text-3);
   flex-shrink: 0;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1;
   opacity: .7;
@@ -196,7 +196,7 @@ const title = computed(() => {
 .ep-node-title {
   color: var(--text-0);
   flex: 1;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 500;
   line-height: 1.35;
   min-width: 0;
@@ -216,7 +216,7 @@ const title = computed(() => {
   display: inline-flex;
   flex-shrink: 0;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 700;
   height: 15px;
   justify-content: center;
@@ -317,7 +317,7 @@ const title = computed(() => {
   border: none;
   color: var(--text-3);
   flex-shrink: 1;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
   line-height: 1.5;
   overflow: hidden;

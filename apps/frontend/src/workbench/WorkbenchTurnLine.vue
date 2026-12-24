@@ -47,7 +47,7 @@ const computedValue = computed(() => t(`workbenchChat.stopReason.${props.item.st
   color: var(--wb-fg-3);
   display: flex;
   flex-wrap: wrap;
-  font-size: 12.5px;
+  font-size: 13.5px;
   gap: 6px 8px;
   min-height: 26px;
 }

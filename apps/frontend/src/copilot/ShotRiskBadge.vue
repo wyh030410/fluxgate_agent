@@ -113,7 +113,7 @@ const ariaLabel = computed(() => {
   background: var(--surface-raised);
   box-shadow: inset 0 0 0 1px var(--border);
   color: var(--text-1);
-  font: 600 11px var(--font-body);
+  font: 600 12px var(--font-body);
   height: 20px;
   padding: 0 7px 0 6px;
 }

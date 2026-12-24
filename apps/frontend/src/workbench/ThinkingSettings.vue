@@ -103,7 +103,7 @@ function fn2() {
 <style scoped>
 .wb-thinking {
   color: var(--text-0);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 fieldset {

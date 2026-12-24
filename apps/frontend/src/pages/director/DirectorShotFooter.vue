@@ -58,7 +58,7 @@ const computedValue = computed(() => selectedIsImageShot.value ? hasImageConfig.
 .dir-field-label {
   color: var(--text-3);
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: .04em;
   text-transform: uppercase;
@@ -75,7 +75,7 @@ const computedValue = computed(() => selectedIsImageShot.value ? hasImageConfig.
   border-radius: var(--radius-sm);
   color: var(--text-2);
   cursor: pointer;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   height: 24px;
   transition: background .12s,border-color .12s;
@@ -100,7 +100,7 @@ const computedValue = computed(() => selectedIsImageShot.value ? hasImageConfig.
   color: var(--text-2);
   display: flex;
   flex-wrap: wrap;
-  font-size: 12px;
+  font-size: 13px;
   gap: var(--sp-2);
   padding: var(--sp-3);
 }
@@ -114,7 +114,7 @@ const computedValue = computed(() => selectedIsImageShot.value ? hasImageConfig.
 .btn,
 .dir-gen-btn {
   align-items: center;
-  font-size: 13px;
+  font-size: 14px;
   gap: var(--sp-2);
   justify-content: center;
 }
@@ -157,7 +157,7 @@ const computedValue = computed(() => selectedIsImageShot.value ? hasImageConfig.
 }
 
 .btn-sm {
-  font-size: 12px;
+  font-size: 13px;
   height: var(--button-height-sm);
   padding: 0 12px;
 }

@@ -1129,14 +1129,14 @@ async function handleChange(arg) {
 
 .rewrite-toolbar-title {
   color: var(--text-0);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 
 .rewrite-toolbar-count {
   color: var(--text-3);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .rewrite-toolbar-right {
@@ -1192,7 +1192,7 @@ async function handleChange(arg) {
 
 .toggle-label {
   color: var(--text-2);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 @media (prefers-reduced-motion:reduce) {
@@ -1221,7 +1221,7 @@ async function handleChange(arg) {
   border-radius: var(--sh-radius-sm);
   color: var(--error);
   display: flex;
-  font-size: 12.5px;
+  font-size: 13.5px;
   gap: 8px;
   padding: 8px 12px;
 }
@@ -1249,7 +1249,7 @@ async function handleChange(arg) {
 }
 
 .rewrite-empty p {
-  font-size: 13px;
+  font-size: 14px;
   margin: 0;
 }
 
@@ -1300,7 +1300,7 @@ async function handleChange(arg) {
   align-items: center;
   color: var(--text-3);
   display: flex;
-  font-size: 12px;
+  font-size: 13px;
   gap: 6px;
   opacity: .7;
   padding: 4px 4px 8px;

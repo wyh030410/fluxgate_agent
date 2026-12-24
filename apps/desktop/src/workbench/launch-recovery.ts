@@ -214,7 +214,7 @@ function recoveryPageHtml(o) {
   .btn.primary { background: #171717; border-color: #171717; color: #ffffff; }
   .btn.primary:hover { background: #333333; }
   @media (prefers-color-scheme: dark) {
-    html, body { background: #111113; color: #fafafa; }
+    html, body { background: #171412; color: #fafafa; }
     .muted { color: #a1a1aa; }
     .btn { border-color: rgba(255, 255, 255, 0.16); color: #fafafa; background: #1c1c1f; }
     .btn:hover { background: #27272a; }

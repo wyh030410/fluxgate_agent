@@ -12,6 +12,7 @@ import WbCheckbox from "@/shared/WbCheckbox.vue";
 import WbCombobox from "@/ui/combobox/WbCombobox.vue";
 import { appMode } from "@/sidebar/lib/appMode.js";
 import SnowFall from "@/workbench/SnowFall.vue";
+import SunShine from "@/workbench/SunShine.vue";
 import WorkbenchComposer from "@/workbench/WorkbenchComposer.vue";
 import { fn_la } from "@/workbench/lib/newSessionDraft.js";
 
@@ -103,9 +104,12 @@ const {
   t
 } = useI18n();
 // The title is picked at random every time the new chat page opens or "New" is chosen again.
-const pickGreeting = () => Math.random() < 0.5 ? 'greetingSnow' : 'greetingNoodle';
+const GREETINGS = ['greetingSnow', 'greetingSun', 'greetingNoodle'];
+const pickGreeting = () => GREETINGS[Math.floor(Math.random() * GREETINGS.length)];
 const greeting = ref(pickGreeting());
-// It stops snowing as soon as a message is sent, until the next new chat.
+// Counts the visits, so that the pet changes clothes with every one.
+const visit = ref(0);
+// Snow and sun go as soon as a message is sent, until the next new chat.
 const messageSent = ref(false);
 watch(() => props.sending, sending => {
   if (sending) messageSent.value = true;
@@ -247,6 +251,7 @@ defineExpose({
   focus: () => composerRef.value?.focus(),
   greet: () => {
     greeting.value = pickGreeting();
+    visit.value++;
     messageSent.value = false;
   }
 });
@@ -256,6 +261,7 @@ defineExpose({
   <section class="wb-draft" data-testid="workbench-new-session-draft">
     <Transition name="wb-snow">
       <SnowFall v-if="greeting === 'greetingSnow' &amp;&amp; !messageSent" />
+      <SunShine v-else-if="greeting === 'greetingSun' &amp;&amp; !messageSent" />
     </Transition>
     <header class="wb-draft__header">
       <h1 class="wb-draft__greeting">{{ t(`workbenchShell.page.${greeting}`) }}</h1>
@@ -298,7 +304,7 @@ defineExpose({
         :sending="sending"
         :error="error"
         :show-context-ring="false"
-        :pet="{ sessionKey: 'new', status: sending ? 'running' : error ? 'error' : 'idle' }"
+        :pet="{ sessionKey: `new-${visit}`, weather: { greetingSnow: 'snow', greetingSun: 'sun' }[greeting], status: sending ? 'running' : error ? 'error' : 'idle' }"
         :additional-folders="additionalFolders"
         :can-add-folder="(draft.runner ?? 'local') !== 'ssh'"
         :native-folder-picker="nativePicker"
@@ -725,7 +731,7 @@ defineExpose({
 
 @media (max-width:640px) {
   .wb-draft__greeting {
-    font-size: 24px;
+    font-size: 25px;
   }
 }
 

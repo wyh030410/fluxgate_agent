@@ -43,6 +43,7 @@
       "contextCompactFailed": "上次压缩失败，可以重试。",
       "contextReadonly": "已归档 · 只读",
       "contextNoCategories": "暂无分类用量",
+      "contextDetails": "查看明细",
       "contextTotal": "分类合计",
       "contextCategory": "分类",
       "contextTokens": "词元",

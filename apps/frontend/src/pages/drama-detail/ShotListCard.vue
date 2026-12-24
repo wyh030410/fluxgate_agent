@@ -114,7 +114,7 @@ function fn(arg) {
 
 .plan-title {
   color: var(--text-0);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 
@@ -141,14 +141,14 @@ function fn(arg) {
 
 .plan-none {
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 13.5px;
   justify-content: center;
   min-height: 64px;
 }
 
 .plan-hint {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .plan-stats {
@@ -166,19 +166,19 @@ function fn(arg) {
 
 .plan-stat-label {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 
 .plan-stat-value {
   color: var(--text-2);
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 .plan-stat-value b {
   color: var(--text-0);
   font-family: var(--font-body);
-  font-size: 20px;
+  font-size: 21px;
   font-weight: 600;
   letter-spacing: 0;
   line-height: 1.15;
@@ -187,7 +187,7 @@ function fn(arg) {
 
 .plan-stat-sub {
   color: var(--text-2);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .stage-wrap {
@@ -219,7 +219,7 @@ function fn(arg) {
 .stage-bar-meta b {
   color: var(--text-0);
   font-family: var(--font-body);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   letter-spacing: 0;
   margin-right: 4px;
@@ -251,13 +251,13 @@ function fn(arg) {
 
 .sec-title {
   color: var(--text-0);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 
 .sec-sub {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .sec-body {
@@ -274,7 +274,7 @@ function fn(arg) {
 }
 
 .seg.seg-sm .seg-item {
-  font-size: 12px;
+  font-size: 13px;
   padding: 4px 12px;
 }
 
@@ -305,7 +305,7 @@ function fn(arg) {
   box-shadow: none;
   color: var(--text-2);
   display: inline-flex;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 500;
   gap: 4px;
   height: 22px;
@@ -440,14 +440,14 @@ function fn(arg) {
 .stage-empty-title {
   color: var(--text-2);
   font-family: var(--font-content);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 400;
   margin: 0;
 }
 
 .stage-empty-desc {
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.5;
   margin: 0;
   max-width: 360px;
@@ -477,7 +477,7 @@ function fn(arg) {
 
 .shot-count {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -530,7 +530,7 @@ function fn(arg) {
 .shot-num {
   color: var(--text-3);
   flex: none;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   width: 20px;
 }
@@ -546,7 +546,7 @@ function fn(arg) {
 .shot-title {
   color: var(--text-0);
   flex: none;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   max-width: 40%;
 }
@@ -561,14 +561,14 @@ function fn(arg) {
 .shot-desc {
   color: var(--text-2);
   flex: 1;
-  font-size: 12.5px;
+  font-size: 13.5px;
   min-width: 0;
 }
 
 .shot-dur {
   color: var(--text-3);
   flex: none;
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -577,7 +577,7 @@ function fn(arg) {
   border-radius: var(--sh-radius-pill);
   color: var(--sh-bg-page);
   flex: none;
-  font: 600 10px/16px var(--font-body);
+  font: 600 11px/16px var(--font-body);
   font-variant-numeric: tabular-nums;
   height: 16px;
   min-width: 16px;
@@ -621,14 +621,14 @@ function fn(arg) {
 
 .shot-field-label {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 
 .shot-field-text {
   color: var(--text-1);
   font-family: var(--font-content);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.7;
   margin: 0;
   overflow-wrap: anywhere;

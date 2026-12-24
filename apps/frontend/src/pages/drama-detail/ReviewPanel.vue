@@ -216,7 +216,7 @@ const computedValue6 = computed(() => {
   border-bottom: 1px solid var(--border);
   color: var(--warning);
   display: flex;
-  font-size: 12px;
+  font-size: 13px;
   gap: 8px;
   padding: 7px 16px;
 }
@@ -234,7 +234,7 @@ const computedValue6 = computed(() => {
   border-bottom: 1px solid var(--border);
   color: var(--text-2);
   display: flex;
-  font-size: 12px;
+  font-size: 13px;
   gap: 8px;
   overflow: hidden;
   padding: 8px 16px;
@@ -339,7 +339,7 @@ const computedValue6 = computed(() => {
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   display: inline-flex;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   gap: 5px;
   padding: 3px 10px;
@@ -371,7 +371,7 @@ const computedValue6 = computed(() => {
 
 .rv-facts {
   display: grid;
-  font-size: 12.5px;
+  font-size: 13.5px;
   gap: 8px 10px;
   grid-template-columns: auto 1fr;
   line-height: 1.6;
@@ -394,7 +394,7 @@ const computedValue6 = computed(() => {
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   display: inline-block;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 18px;
   margin-left: 6px;
   padding: 0 7px;
@@ -412,13 +412,13 @@ const computedValue6 = computed(() => {
 .rv-hook-note {
   color: var(--text-2);
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 2px;
 }
 
 .rv-meta {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   margin-top: auto;
 }
 
@@ -430,7 +430,7 @@ const computedValue6 = computed(() => {
 
 .rv-empty {
   color: var(--text-3);
-  font-size: 13px;
+  font-size: 14px;
   margin: 0;
   padding: 28px 16px;
   text-align: center;
@@ -493,7 +493,7 @@ const computedValue6 = computed(() => {
 
 .rv-scene {
   color: var(--text-0);
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 700;
 }
 
@@ -502,7 +502,7 @@ const computedValue6 = computed(() => {
 .rv-unsure {
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 18px;
   padding: 0 7px;
   white-space: nowrap;
@@ -531,14 +531,14 @@ const computedValue6 = computed(() => {
 
 .rv-problem {
   color: var(--text-0);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.6;
   margin: 6px 0 0 24px;
 }
 
 .rv-fix {
   color: var(--text-2);
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.6;
   margin: 4px 0 0 24px;
 }
@@ -566,7 +566,7 @@ const computedValue6 = computed(() => {
   color: var(--text-2);
   cursor: pointer;
   display: inline-flex;
-  font-size: 12px;
+  font-size: 13px;
   gap: 2px;
   -webkit-user-select: none;
   -moz-user-select: none;
@@ -575,7 +575,7 @@ const computedValue6 = computed(() => {
 
 .rv-count {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 
 .rv-apply {

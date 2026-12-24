@@ -110,7 +110,7 @@ function fn(arg) {
 
 .model-select-label {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -123,7 +123,7 @@ function fn(arg) {
   color: var(--text-1);
   cursor: pointer;
   display: inline-flex;
-  font: 400 12px/1 var(--font-body);
+  font: 400 13px/1 var(--font-body);
   gap: 6px;
   height: var(--sh-btn-h-sm,28px);
   max-width: 210px;
@@ -149,7 +149,7 @@ function fn(arg) {
   border-radius: var(--sh-radius-sm,8px);
   box-shadow: none;
   color: var(--text-2);
-  font: 400 12.5px/1 var(--font-body);
+  font: 400 13.5px/1 var(--font-body);
   height: var(--sh-btn-h-sm,28px);
   max-width: 176px;
   padding: 0 8px;
@@ -198,7 +198,7 @@ function fn(arg) {
 .model-select-provider {
   color: var(--text-3);
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
 }
 

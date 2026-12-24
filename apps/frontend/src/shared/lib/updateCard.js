@@ -7,7 +7,7 @@ import { appUpdateText, fn_settingsAboutFound, showError } from "@/shared/lib/di
 
 const fluxgateAgentUpdateCardSnoozeKey = 'fluxgate-agent:update-card-snooze';
 
-const const_uz = ['[data-testid="startup-splash-overlay"]', '.wb-tour-root', '[role="dialog"]:not([data-update-card])', '[role="alertdialog"]', '[aria-modal="true"]:not([data-update-card])'].join(', ');
+const const_uz = ['[data-testid="startup-splash-overlay"]', '[role="dialog"]:not([data-update-card])', '[role="alertdialog"]', '[aria-modal="true"]:not([data-update-card])'].join(', ');
 
 export function fn_DS(arg = typeof document > 'u' ? undefined : document) {
   return arg ? !!arg.querySelector(const_uz) : true;

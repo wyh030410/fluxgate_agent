@@ -204,7 +204,7 @@ async function handleConfirm() {
   border-radius: 8px;
   color: var(--text-2);
   cursor: pointer;
-  font: 400 13px/1 var(--font-body);
+  font: 400 14px/1 var(--font-body);
   gap: 6px;
   height: 30px;
   min-height: 30px;
@@ -279,7 +279,7 @@ async function handleConfirm() {
 .sb-count {
   border-radius: var(--sh-radius-pill);
   color: var(--sh-bg-sidebar);
-  font: 600 10px/16px var(--font-body);
+  font: 600 11px/16px var(--font-body);
   font-variant-numeric: tabular-nums;
   height: 16px;
   min-width: 16px;
@@ -331,7 +331,7 @@ async function handleConfirm() {
   border-radius: 6px;
   color: var(--text-0);
   flex: 1;
-  font: 400 13px/1 var(--font-body);
+  font: 400 14px/1 var(--font-body);
   height: 24px;
   min-width: 0;
   outline: none;
@@ -340,7 +340,7 @@ async function handleConfirm() {
 
 .sb-branch-all {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
 }
 </style>
 

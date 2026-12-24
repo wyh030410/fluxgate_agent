@@ -129,7 +129,7 @@ onBeforeUnmount(() => {
 
 .st-content {
   color: var(--text-0);
-  font: 400 14px/1.75 var(--font-content);
+  font: 400 15px/1.75 var(--font-content);
   letter-spacing: 0;
   min-height: 54px;
   white-space: pre-wrap;
@@ -137,7 +137,7 @@ onBeforeUnmount(() => {
 }
 
 .st-wrap.is-compact .st-content {
-  font-size: 13.5px;
+  font-size: 14.5px;
   line-height: 1.65;
 }
 

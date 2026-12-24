@@ -177,13 +177,16 @@ function fn_ss(arg) {
 
 fn_ss(const_drama), fn_ss(const_director), fn_ss(quickModule);
 
-const fluxgateAgentShellSidebarWidthKey = 'fluxgate-agent:shell-sidebar-width';
+const fluxgateAgentShellSidebarWidthKey = 'fluxgate-agent:shell-sidebar-width:v2';
 
-export const previewWidth = 300;
+// Widths saved before the text and the sidebar grew by a size.
+const oldSidebarWidthKey = 'fluxgate-agent:shell-sidebar-width';
 
-export const ariaValuemin = 220;
+export const previewWidth = 340;
 
-export const ariaValuemax = 420;
+export const ariaValuemin = 260;
+
+export const ariaValuemax = 480;
 
 const const_Ol = 480;
 
@@ -249,7 +252,9 @@ function fn_ql2(arg) {
 function fn_to() {
   if (typeof window > 'u') return previewWidth;
   try {
-    return fn_jl(localStorage.getItem(fluxgateAgentShellSidebarWidthKey));
+    const saved = localStorage.getItem(fluxgateAgentShellSidebarWidthKey);
+    const old = saved === null ? parseFloat(localStorage.getItem(oldSidebarWidthKey)) : NaN;
+    return fn_jl(Number.isFinite(old) ? old + 40 : saved);
   } catch {
     return previewWidth;
   }

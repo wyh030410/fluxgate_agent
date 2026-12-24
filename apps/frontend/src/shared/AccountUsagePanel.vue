@@ -29,11 +29,9 @@ const computedValue = computed(() => fn_jm(props.snapshot, props.context) ? prop
 <template>
   <section class="wb-account-usage" :aria-label="t('workbench.usage.accountTitle')" data-testid="account-usage">
     <h3>{{ t('workbench.usage.accountTitle') }}</h3>
-    <p>{{ t('workbench.usage.connection') }}: <strong data-testid="usage-connection">{{ t(`workbench.usage.auth.${context.authMode}`) }}</strong></p>
-    <p data-testid="usage-source">{{ t('workbench.usage.source') }}: {{ t(`workbench.usage.sourceLabel.${context.authMode}`) }}</p>
     <p v-if="context.authMode === 'anthropic_key'" data-testid="usage-no-plan">{{ t('workbench.usage.keyNoPlan') }}</p>
     <p v-else-if="context.authMode === 'official'" data-testid="usage-no-plan">{{ t('workbench.usage.officialNoQuota') }}</p>
-    <p v-if="loading" role="status">{{ t('workbench.usage.loading') }}</p>
+    <p v-if="loading &amp;&amp; computedValue?.status !== 'ready'" role="status">{{ t('workbench.usage.loading') }}</p>
     <p v-else-if="error || computedValue?.status === 'error'" role="alert">{{ t('workbench.usage.usageError') }}</p>
     <template v-else-if="context.authMode === 'fluxgate'">
       <dl v-if="computedValue?.status === 'ready'">
@@ -43,6 +41,8 @@ const computedValue = computed(() => fn_jm(props.snapshot, props.context) ? prop
       <p v-else>{{ t('workbench.usage.noPlatformData') }}</p>
       <p v-if="computedValue?.usage">{{ t('workbench.usage.period') }}: {{ fn_uc(computedValue.usage.periodStart, locale) }} – {{ fn_uc(computedValue.usage.periodEnd, locale) }}</p>
     </template>
+    <p>{{ t('workbench.usage.connection') }}: <strong data-testid="usage-connection">{{ t(`workbench.usage.auth.${context.authMode}`) }}</strong></p>
+    <p data-testid="usage-source">{{ t('workbench.usage.source') }}: {{ t(`workbench.usage.sourceLabel.${context.authMode}`) }}</p>
     <p data-testid="usage-asof">{{ t('workbench.usage.asOf') }}: {{ fn_uc(computedValue?.asOf ?? null, locale) }}</p>
     <p v-if="computedValue">{{ t('workbench.usage.checkedAt') }}: {{ fn_uc(computedValue.checkedAt, locale) }}</p>
     <p class="wb-quota-note">{{ t('workbench.usage.localNotQuota') }}</p>
@@ -64,19 +64,21 @@ const computedValue = computed(() => fn_jm(props.snapshot, props.context) ? prop
 <style scoped>
 .wb-account-usage {
   color: var(--text-0);
-  font-size: 13px;
+  font-size: 14px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
 h3 {
-  font-size: 14px;
+  font-size: 15px;
   margin: 0 0 10px;
 }
 
 p {
   color: var(--text-2);
+  font-size: 13px;
   line-height: 1.5;
+  margin: 0 0 4px;
 }
 
 dd,
@@ -85,6 +87,8 @@ strong {
 }
 
 dl {
+  align-items: baseline;
+  margin: 8px 0;
   display: grid;
   gap: 8px;
   grid-template-columns: minmax(0,1fr) minmax(0,1fr);
@@ -96,12 +100,15 @@ dt {
 }
 
 dd {
+  font-size: 21px;
   font-variant-numeric: tabular-nums;
+  font-weight: 600;
   text-align: end;
 }
 
 .wb-quota-note {
   border-top: 1px solid var(--border);
+  margin: 10px 0;
   padding-top: 10px;
 }
 

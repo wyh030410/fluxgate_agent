@@ -504,7 +504,7 @@ onBeforeUnmount(() => {
 
 .wb-tool__arg {
   color: var(--wb-fg-1);
-  font: 12.5px/1.4 var(--font-mono);
+  font: 13.5px/1.4 var(--font-mono);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -655,7 +655,7 @@ onBeforeUnmount(() => {
   background: var(--wb-code-bg,var(--wb-bg-subtle));
   border-radius: var(--wb-radius-sm,6px);
   color: var(--wb-code-fg,var(--wb-fg-1));
-  font: 12px/1.55 var(--font-mono);
+  font: 13px/1.55 var(--font-mono);
   margin: 0;
   max-height: 320px;
   overflow: auto;
@@ -687,7 +687,7 @@ onBeforeUnmount(() => {
   color: var(--wb-fg-1);
   cursor: pointer;
   display: flex;
-  font: 12px/1.45 var(--font-mono);
+  font: 13px/1.45 var(--font-mono);
   gap: 6px;
   margin: 0 0 0 -6px;
   max-width: 100%;
@@ -718,7 +718,7 @@ onBeforeUnmount(() => {
 
 .wb-tool__path {
   color: var(--wb-fg-2);
-  font: 12px/1.45 var(--font-mono);
+  font: 13px/1.45 var(--font-mono);
   margin: 0;
   overflow-wrap: anywhere;
 }

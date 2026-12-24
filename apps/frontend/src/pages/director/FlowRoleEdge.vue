@@ -83,7 +83,7 @@ const computedValue3 = computed(() => fn_Yr({
   border-radius: 9px;
   color: var(--text-2);
   cursor: pointer;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   height: 18px;
   line-height: 16px;

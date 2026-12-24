@@ -482,7 +482,7 @@ onMounted(handleCancel);
 
 .cu-h {
   color: var(--wb-fg-0);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
   margin: 0;
 }

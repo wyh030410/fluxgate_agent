@@ -187,7 +187,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', fn3));
 
 .atd-desc {
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 13.5px;
   margin: 0;
 }
 
@@ -226,7 +226,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', fn3));
   color: var(--text-1);
   cursor: pointer;
   display: flex;
-  font: 400 14px/1.4 var(--font-body);
+  font: 400 15px/1.4 var(--font-body);
   gap: 10px;
   min-height: 36px;
   padding: 0 10px;
@@ -280,7 +280,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', fn3));
 .atd-option-meta {
   color: var(--text-3);
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .atd-field {
@@ -291,7 +291,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', fn3));
 
 .atd-field-label {
   color: var(--text-1);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 </style>

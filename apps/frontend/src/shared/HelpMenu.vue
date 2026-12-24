@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { CompassIcon, HeadphonesIcon, HelpCircleIcon, InfoIcon, NetworkIcon, PanelsTopLeftIcon, RefreshCwIcon, StethoscopeIcon } from "lucide-vue-next";
+import { HeadphonesIcon, HelpCircleIcon, InfoIcon, NetworkIcon, PanelsTopLeftIcon, RefreshCwIcon, StethoscopeIcon } from "lucide-vue-next";
 import { ref, unref } from "vue";
 import { useI18n } from "vue-i18n";
-import WbMenuSeparator from "@/shared/WbMenuSeparator.vue";
 import WbMenuItem from "@/shared/WbMenuItem.vue";
 import WbMenu from "@/shared/WbMenu.vue";
 
-const emit = defineEmits(['select', 'replayTour']);
+const emit = defineEmits(['select']);
 const {
   t
 } = useI18n();
@@ -36,12 +35,6 @@ function fn(arg) {
     emit('select', arg);
   }
 }
-function handleSelect() {
-  if (open2.value) {
-    open2.value = false;
-    emit('replayTour');
-  }
-}
 </script>
 
 <template>
@@ -56,10 +49,6 @@ function handleSelect() {
       ><template #icon>
           <component :is="item.icon" :size="16" :stroke-width="1.75" class="wb-menu-icon" />
         </template> {{ t(`workbench.help.pages.${item.page}`) }}</WbMenuItem>
-      <WbMenuSeparator />
-      <WbMenuItem data-testid="help-menu-tour" @select="handleSelect" @click="handleSelect"><template #icon>
-          <CompassIcon :size="16" :stroke-width="1.75" class="wb-menu-icon" />
-        </template> {{ t('workbenchCollab.tour.replayMenu') }}</WbMenuItem>
       <template #trigger>
         <button
           type="button"

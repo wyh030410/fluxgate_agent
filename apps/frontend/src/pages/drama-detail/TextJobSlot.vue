@@ -102,7 +102,7 @@ function fn(arg) {
 .tjs-head {
   align-items: center;
   display: flex;
-  font-size: 12.5px;
+  font-size: 13.5px;
   gap: 10px;
   min-height: 30px;
 }
@@ -118,7 +118,7 @@ function fn(arg) {
 
 .tjs-count {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 
 .tjs-dots {

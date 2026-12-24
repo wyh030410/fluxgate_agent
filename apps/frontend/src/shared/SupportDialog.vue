@@ -5,7 +5,7 @@ import WbButton from "@/shared/WbButton.vue";
 import { useDesktopStatus } from "@/shared/lib/desktopStatus.js";
 import WbDialog from "@/shared/WbDialog.vue";
 import WbBadge from "@/shared/WbBadge.vue";
-import WbEmpty from "@/shared/WbEmpty.vue";
+import PixelPet from "@/shared/PixelPet.vue";
 
 defineProps({
   open: {
@@ -19,14 +19,20 @@ const {
 const {
   support
 } = useDesktopStatus();
+const DEVELOPER_WECHAT = 'wyh17808353591';
+// The developer is always listed; what the site gives comes after it unless it only repeats that contact.
 const computedValue = computed(() => {
   const value = String(support.value.contact_info || '').trim();
-  return value ? [{
+  const rest = value.replaceAll(DEVELOPER_WECHAT, '').replace(/微信号?|we\s?chat|wx|[\s:：,，;；/|·()（）-]/gi, '');
+  return [{
+    kind: 'wechat',
+    value: DEVELOPER_WECHAT
+  }, ...(rest ? [{
     kind: 'other',
     value
-  }] : [];
+  }] : [])];
 });
-const list = ['wechat', 'qq', 'email', 'phone', 'telegram'];
+const list = ['wechat', 'qq', 'email', 'phone', 'telegram', 'other'];
 function fn(arg) {
   const lowerCase = String(arg || '').toLowerCase();
   return list.includes(lowerCase) ? t(`account.contactKind.${lowerCase}`) : arg || t('account.contactKind.other');
@@ -50,22 +56,31 @@ async function fn2(value) {
     :open="open"
     size="sm"
     :title="t('account.supportDialog.title')"
-    :description="t('account.supportDialog.title')"
     data-testid="support-dialog"
     @update:open="$event || emit('close');"
   >
-    <div v-if="computedValue.length" class="sd-list">
+    <div class="sd-hello">
+      <PixelPet :mood="state4 ? 'love' : 'happy'" />
+      <p class="px-bubble">{{ state4 ? t('account.supportDialog.thanks') : t('account.supportDialog.hello') }}</p>
+    </div>
+    <div class="sd-list">
       <div v-for="item in computedValue" :key="item.kind + item.value" class="sd-item">
         <WbBadge variant="neutral" size="sm" class="sd-kind">{{ fn(item.kind) }}</WbBadge>
         <span class="sd-value">{{ item.value }}</span>
         <WbButton variant="outline" size="xs" class="sd-copy" @click="fn2(item.value)">{{ state4 === item.value ? t('account.supportDialog.copied') : t('account.supportDialog.copy') }}</WbButton>
       </div>
     </div>
-    <WbEmpty v-else variant="compact" :title="t('account.supportDialog.empty')" />
   </WbDialog>
 </template>
 
 <style scoped>
+.sd-hello {
+  align-items: center;
+  display: flex;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
 .sd-list {
   flex-direction: column;
 }

@@ -184,7 +184,7 @@ watch(computedValue, () => {
 
 .ct-label {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
 }
 
@@ -209,12 +209,12 @@ watch(computedValue, () => {
 
 .ct-of {
   color: var(--text-3);
-  font-size: 16px;
+  font-size: 17px;
 }
 
 .ct-unit {
   color: var(--text-2);
-  font-size: 12.5px;
+  font-size: 13.5px;
   margin-left: 4px;
 }
 
@@ -256,13 +256,13 @@ watch(computedValue, () => {
 
 .ct-next-num {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .ct-next-title {
   color: var(--text-0);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
   min-width: 0;
 }
@@ -270,7 +270,7 @@ watch(computedValue, () => {
 .ct-next-summary {
   color: var(--text-2);
   display: -webkit-box;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.6;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
@@ -300,7 +300,7 @@ watch(computedValue, () => {
 }
 
 .ct-none {
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 .ct-locked {
@@ -320,7 +320,7 @@ watch(computedValue, () => {
   cursor: pointer;
   display: flex;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   gap: 8px;
   height: 36px;
   padding: 0 12px;
@@ -351,7 +351,7 @@ watch(computedValue, () => {
 
 .ct-locked-num {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 
@@ -364,7 +364,7 @@ watch(computedValue, () => {
 
 .ct-locked-date {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 
 .ct-list-enter-active,
@@ -420,7 +420,7 @@ watch(computedValue, () => {
 .stage-bar-meta b {
   color: var(--text-0);
   font-family: var(--font-body);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   letter-spacing: 0;
   margin-right: 4px;
@@ -452,13 +452,13 @@ watch(computedValue, () => {
 
 .sec-title {
   color: var(--text-0);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 
 .sec-sub {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .sec-body {
@@ -475,7 +475,7 @@ watch(computedValue, () => {
 }
 
 .seg.seg-sm .seg-item {
-  font-size: 12px;
+  font-size: 13px;
   padding: 4px 12px;
 }
 
@@ -506,7 +506,7 @@ watch(computedValue, () => {
   box-shadow: none;
   color: var(--text-2);
   display: inline-flex;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 500;
   gap: 4px;
   height: 22px;
@@ -641,14 +641,14 @@ watch(computedValue, () => {
 .stage-empty-title {
   color: var(--text-2);
   font-family: var(--font-content);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 400;
   margin: 0;
 }
 
 .stage-empty-desc {
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.5;
   margin: 0;
   max-width: 360px;

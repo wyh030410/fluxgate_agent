@@ -302,7 +302,7 @@ function fn(arg) {
 
 .orch-msg__muted {
   color: var(--wb-fg-2);
-  font-size: 12.5px;
+  font-size: 13.5px;
   margin: 0;
 }
 

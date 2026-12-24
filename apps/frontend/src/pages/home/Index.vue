@@ -69,7 +69,7 @@ const computedValue = computed(() => {
 
 .home-hint {
   color: var(--text-2);
-  font-size: 14px;
+  font-size: 15px;
   margin: 0;
 }
 
@@ -78,7 +78,7 @@ const computedValue = computed(() => {
     padding: 20px 16px 6vh;
   }
   .home-greeting {
-    font-size: 24px;
+    font-size: 25px;
   }
 }
 </style>

@@ -193,37 +193,6 @@
       "inputOutput": "输入 {input} · 输出 {output}",
       "cache": "缓存读 {read}",
       "unknownCost": "—"
-    },
-    "tour": {
-      "replayMenu": "重新查看引导",
-      "stepCounter": "第 {current} / {total} 步",
-      "prev": "上一步",
-      "next": "下一步",
-      "finish": "完成",
-      "skip": "跳过",
-      "ariaLabel": "工作台新手引导",
-      "steps": {
-        "composer": {
-          "title": "切换模型、推理强度与权限",
-          "desc": "输入框下方可随时切换当前模型、推理强度和权限模式。"
-        },
-        "collab": {
-          "title": "开启协作模式",
-          "desc": "点击输入框上方的「协作模式」，让领导者、协作者与工作者各司其职。"
-        },
-        "decisions": {
-          "title": "查看决定清单并拍板",
-          "desc": "讨论结束后会生成结构化决定清单，标「待你拍板」的条目可直接点「采纳 A / B」。"
-        },
-        "billing": {
-          "title": "计费方式",
-          "desc": "工作台目前只按账户余额计费，不扣订阅额度；余额和充值在设置 → 账单。"
-        },
-        "help": {
-          "title": "随时获取帮助",
-          "desc": "遇到问题可打开左下角帮助菜单，或在这里随时重新查看本引导。"
-        }
-      }
     }
   }
 }

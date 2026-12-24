@@ -252,12 +252,12 @@ function fn(arg) {
 
 .wb-host-notice__file code {
   font-family: var(--wb-font-mono);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .wb-host-notice__stat {
   color: var(--wb-fg-3);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .wb-host-notice__text {

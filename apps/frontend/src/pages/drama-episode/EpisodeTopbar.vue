@@ -228,7 +228,7 @@ function fn3(arg) {
 
 .studio-title {
   font-family: var(--font-content);
-  font-size: 14.5px;
+  font-size: 15.5px;
   font-weight: 500;
   letter-spacing: 0;
   line-height: 1.35;
@@ -325,7 +325,7 @@ function fn3(arg) {
   color: var(--text-0);
   display: inline-flex;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 600;
   height: 16px;
   justify-content: center;
@@ -336,7 +336,7 @@ function fn3(arg) {
 
 .topbar-menu-group {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   padding: 6px 10px 4px;
   -webkit-user-select: none;

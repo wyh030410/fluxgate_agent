@@ -117,7 +117,7 @@ onUnmounted(() => {
   border-radius: var(--sh-radius-sm);
   color: var(--text-2);
   display: flex;
-  font-size: 13px;
+  font-size: 14px;
   gap: 12px;
   justify-content: space-between;
   padding: 9px 12px;
@@ -130,7 +130,7 @@ onUnmounted(() => {
 
 .batch-video-note {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.55;
   margin: 4px 0 0;
 }

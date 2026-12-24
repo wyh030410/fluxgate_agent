@@ -988,7 +988,7 @@ const computedValue14 = computed(() => computedValue.value.length === 0 && !prop
 
 .wb-row-permission {
   color: var(--wb-warning-fg);
-  font-size: 12.5px;
+  font-size: 13.5px;
   margin: 0;
 }
 
@@ -1062,7 +1062,7 @@ const computedValue14 = computed(() => computedValue.value.length === 0 && !prop
   align-items: center;
   color: var(--wb-fg-3);
   display: flex;
-  font-size: 12.5px;
+  font-size: 13.5px;
   gap: 8px;
   margin-top: 14px;
 }
@@ -1100,7 +1100,7 @@ const computedValue14 = computed(() => computedValue.value.length === 0 && !prop
 
 .wb-transcript__hint {
   color: var(--wb-fg-3);
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 .wb-transcript__jump-wrap {

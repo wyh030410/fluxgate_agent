@@ -654,7 +654,7 @@ function handleClick6() {
   box-shadow: none;
   color: var(--text-2);
   display: flex;
-  font-size: 12.5px;
+  font-size: 13.5px;
   gap: 8px;
   padding: 8px 12px;
 }
@@ -693,12 +693,12 @@ function handleClick6() {
 
 .plan-confirm-noop {
   color: var(--text-2);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .plan-confirm-count {
   color: var(--text-1);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   margin-bottom: 10px;
 }
@@ -715,7 +715,7 @@ function handleClick6() {
 
 .plan-confirm-list li {
   color: var(--text-2);
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.5;
 }
 
@@ -738,7 +738,7 @@ function handleClick6() {
 }
 
 .revision-open-btn {
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 .revision-panel {
@@ -758,12 +758,12 @@ function handleClick6() {
 
 .revision-panel-title {
   color: var(--text-1);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 
 .revision-textarea {
-  font-size: 13px;
+  font-size: 14px;
   resize: vertical;
 }
 
@@ -781,7 +781,7 @@ function handleClick6() {
 }
 
 .revision-bible-patch {
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 .revision-bible-label {
@@ -808,19 +808,19 @@ function handleClick6() {
 
 .revision-episodes-label {
   color: var(--text-1);
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 600;
 }
 
 .revision-ep-count {
   color: var(--text-3);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 
 .revision-ep-empty {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   font-style: italic;
 }
 
@@ -866,13 +866,13 @@ function handleClick6() {
   color: var(--text-3);
   flex-shrink: 0;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 
 .revision-ep-title {
   color: var(--text-0);
   flex-shrink: 0;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 500;
   min-width: 60px;
 }
@@ -883,7 +883,7 @@ function handleClick6() {
   box-shadow: none;
   color: var(--text-3);
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: 11px;
   padding: 1px 7px;
 }
 
@@ -895,7 +895,7 @@ function handleClick6() {
 .revision-ep-change {
   color: var(--text-2);
   flex: 1;
-  font-size: 11.5px;
+  font-size: 12.5px;
   line-height: 1.4;
   min-width: 0;
 }
@@ -952,7 +952,7 @@ function handleClick6() {
 
 .toggle-label {
   color: var(--text-2);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 @media (prefers-reduced-motion:reduce) {
@@ -970,7 +970,7 @@ function handleClick6() {
 
 .field-label {
   color: var(--text-1);
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 600;
 }
 </style>

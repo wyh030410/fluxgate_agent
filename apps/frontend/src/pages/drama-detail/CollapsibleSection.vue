@@ -80,7 +80,7 @@ const {
 
 .cs-summary {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 400;
   white-space: nowrap;
 }
@@ -106,7 +106,7 @@ const {
   color: var(--text-2);
   cursor: pointer;
   display: inline-flex;
-  font: 500 12px var(--font-body);
+  font: 500 13px var(--font-body);
   gap: 4px;
   height: var(--sh-btn-h-sm);
   justify-content: center;
@@ -201,7 +201,7 @@ const {
 .stage-bar-meta b {
   color: var(--text-0);
   font-family: var(--font-body);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   letter-spacing: 0;
   margin-right: 4px;
@@ -233,13 +233,13 @@ const {
 
 .sec-title {
   color: var(--text-0);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 
 .sec-sub {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .sec-body {
@@ -256,7 +256,7 @@ const {
 }
 
 .seg.seg-sm .seg-item {
-  font-size: 12px;
+  font-size: 13px;
   padding: 4px 12px;
 }
 
@@ -287,7 +287,7 @@ const {
   box-shadow: none;
   color: var(--text-2);
   display: inline-flex;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 500;
   gap: 4px;
   height: 22px;
@@ -422,14 +422,14 @@ const {
 .stage-empty-title {
   color: var(--text-2);
   font-family: var(--font-content);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 400;
   margin: 0;
 }
 
 .stage-empty-desc {
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.5;
   margin: 0;
   max-width: 360px;

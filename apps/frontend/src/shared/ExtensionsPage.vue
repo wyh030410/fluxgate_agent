@@ -106,7 +106,7 @@ function handleUpdateModelValue(value2) {
 .wb-ext-title {
   color: var(--wb-fg-0);
   font-family: var(--font-serif,Georgia,serif);
-  font-size: 20px;
+  font-size: 21px;
   font-weight: 600;
   letter-spacing: -.01em;
   line-height: 1.3;

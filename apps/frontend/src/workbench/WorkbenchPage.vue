@@ -2449,7 +2449,7 @@ onBeforeUnmount(() => {
 
 .wb-page__error code {
   color: var(--text-3);
-  font: 11px var(--font-mono);
+  font: 12px var(--font-mono);
 }
 
 .wb-page__icon {
@@ -2531,7 +2531,7 @@ onBeforeUnmount(() => {
   box-sizing: border-box;
   color: var(--wb-primary-fg);
   display: inline-flex;
-  font-size: 10px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   height: 14px;
@@ -2558,7 +2558,7 @@ onBeforeUnmount(() => {
 
 .wb-page__confirm h2 {
   color: var(--text-0);
-  font: 500 17px/1.35 var(--font-content);
+  font: 500 18px/1.35 var(--font-content);
   margin: 0 0 var(--sp-2);
 }
 
@@ -2583,7 +2583,7 @@ onBeforeUnmount(() => {
 
 @media (max-width:640px) {
   .wb-page__greeting {
-    font-size: 24px;
+    font-size: 25px;
   }
 }
 </style>

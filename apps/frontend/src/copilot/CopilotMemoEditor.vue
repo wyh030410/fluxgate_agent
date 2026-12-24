@@ -170,7 +170,7 @@ async function fn6(arg) {
 
 .cp-memo-count {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 

@@ -602,6 +602,7 @@
       "personal_key_refused": "there is no working API key; reconnect",
       "workbench_disconnected": "the workbench is disconnected from Fluxgate",
       "network_error": "Fluxgate could not be reached; send again once you are online",
+      "allow_bypass_setting": "Turn on \"Allow bypass permissions mode\" in Settings first",
       "policy_disabled": "a managed policy disabled this feature",
       "worktree_removed": "the session worktree was deleted; it can be rebuilt at the same place",
       "worktree_uncommitted_changes": "the worktree has uncommitted changes",

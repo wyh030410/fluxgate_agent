@@ -90,7 +90,7 @@ const {
 .dir-timeline-label {
   color: var(--text-3);
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: .04em;
   text-transform: uppercase;
@@ -99,7 +99,7 @@ const {
 .dir-timeline-dur {
   color: var(--text-3);
   flex: 1;
-  font-size: 11px;
+  font-size: 12px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -108,7 +108,7 @@ const {
 
 .dir-timeline-empty {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   padding: var(--sp-2) 0;
   text-align: center;
 }
@@ -128,7 +128,7 @@ const {
   cursor: pointer;
   display: inline-flex;
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   gap: var(--sp-2);
   height: var(--button-height);
@@ -154,7 +154,7 @@ const {
 }
 
 .btn-sm {
-  font-size: 12px;
+  font-size: 13px;
   height: var(--button-height-sm);
   padding: 0 12px;
 }
@@ -261,13 +261,13 @@ const {
 
 .dir-tl-full-code {
   color: var(--text-1);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .dir-tl-full-dur {
   color: var(--text-3);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 @keyframes spin {

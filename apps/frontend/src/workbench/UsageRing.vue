@@ -42,8 +42,8 @@ const label = computed(() => t('workbench.usage.openUsage', {
   percent: fn_Zxe2(props.percent, locale.value)
 }));
 const valueText = computed(() => fn_Zxe2(props.percent, locale.value));
+// The figures stay while they are read again; the panel shows them only for the connection they belong to.
 async function handleRefresh() {
-  snapshot.value = null;
   error.value = false;
   loading.value = true;
   const loadResult = await value.load(props.context);
@@ -154,7 +154,6 @@ onBeforeUnmount(() => value.cancel());
             </button>
           </WbTooltip>
         </div>
-        <slot name="context" />
         <AccountUsagePanel
           :context="context"
           :snapshot="snapshot"
@@ -162,6 +161,7 @@ onBeforeUnmount(() => value.cancel());
           :error="error"
           @refresh="handleRefresh"
         />
+        <slot name="context" />
       </div>
       <template #trigger>
         <WbContextRing
@@ -190,7 +190,12 @@ onBeforeUnmount(() => value.cancel());
 }
 
 .wb-usage-popover-shell {
+  border-radius: 14px;
   width: min(360px,calc(100vw - 24px));
+}
+
+.wb-usage-popover-shell .wb-popover-viewport {
+  max-height: min(var(--reka-popover-content-available-height,600px),600px);
 }
 
 .wb-usage-popover-body {

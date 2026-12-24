@@ -82,7 +82,7 @@ function fn2(arg) {
   border: 1px solid var(--border);
   border-radius: var(--radius,8px);
   color: var(--text-1);
-  font-size: 12px;
+  font-size: 13px;
   max-width: 560px;
   padding: 12px 14px;
 }
@@ -95,13 +95,13 @@ header {
 }
 
 header strong {
-  font: 600 12px var(--font-mono);
+  font: 600 13px var(--font-mono);
 }
 
 .wb-context-report-note,
 header span {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .wb-context-report-note {
@@ -136,7 +136,7 @@ header span {
 
 .wb-context-report-total strong {
   color: var(--text-0);
-  font: 500 12px var(--font-mono);
+  font: 500 13px var(--font-mono);
 }
 
 table {
@@ -161,7 +161,7 @@ th:first-child {
 thead th {
   border-top: 0;
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 td {

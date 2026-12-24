@@ -159,7 +159,7 @@ const slots = useSlots();
 }
 
 .wb-empty--full .wb-empty__title {
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .wb-empty__description {

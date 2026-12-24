@@ -48,6 +48,7 @@
     "page": {
       "emptyPrompt": "想做点什么？",
       "greetingSnow": "下雪啦",
+      "greetingSun": "晒晒太阳吧",
       "greetingNoodle": "Let's noodle!",
       "recentProjects": "最近的项目",
       "loadFailed": "加载会话失败",

@@ -262,7 +262,7 @@ fn();
 
 .plan-tree-title {
   color: var(--text-1);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -283,7 +283,7 @@ fn();
 }
 
 .plan-tree-empty p {
-  font-size: 13px;
+  font-size: 14px;
   margin: 0;
 }
 
@@ -325,13 +325,13 @@ fn();
 .pt-root-label {
   color: var(--text-0);
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 
 .pt-root-count {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .pt-phase-row {
@@ -425,7 +425,7 @@ fn();
 
 .pt-phase-name {
   color: var(--text-0);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   margin-top: 2px;
 }
@@ -433,7 +433,7 @@ fn();
 .pt-phase-share {
   color: var(--text-3);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11.5px;
 }
 
 .pt-phase-bar {
@@ -518,7 +518,7 @@ fn();
 
 .pt-eps-empty-hint {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .pt-ep-chip {
@@ -530,7 +530,7 @@ fn();
   cursor: default;
   display: inline-flex;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   gap: 2px;
   padding: 2px 5px;
   transition: border-color .15s var(--ease-out),background .15s var(--ease-out),transform .12s var(--ease-out);
@@ -577,14 +577,14 @@ fn();
 
 .phase-adj-title {
   color: var(--text-0);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 
 .phase-adj-share {
   color: var(--text-3);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .phase-adj-controls {
@@ -596,7 +596,7 @@ fn();
 
 .phase-adj-label {
   color: var(--text-2);
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 .phase-adj-stepper {
@@ -613,7 +613,7 @@ fn();
   color: var(--text-1);
   cursor: pointer;
   display: flex;
-  font-size: 16px;
+  font-size: 17px;
   height: 28px;
   justify-content: center;
   line-height: 1;
@@ -633,7 +633,7 @@ fn();
 
 .adj-value {
   color: var(--text-0);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   min-width: 40px;
   text-align: center;
@@ -646,7 +646,7 @@ fn();
 
 .phase-adj-sum {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 
 .phase-adj-sum.error {

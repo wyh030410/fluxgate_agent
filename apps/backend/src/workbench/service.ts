@@ -1350,12 +1350,23 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         if (!caps[what] && (live.runner || live.starting))
           throw new WorkbenchError("CAPABILITY_UNAVAILABLE", `this engine cannot ${what === "setModel" ? "switch models" : "change effort"} while it runs`, { hint: `${what}_unsupported` });
       }
+      /**
+       * An engine takes bypassPermissions only when it was started with it allowed. One from before the user
+       * turned the setting on ends here, and the next message resumes the conversation in the new mode; a running
+       * turn is not cut off: it goes on accepting edits (still asking for the rest) and the engine ends after it.
+       */
+      async restartForBypass(live, rs) {
+        if (live.busy || BUSY_STATES.has(live.state)) {
+          await rs.setPermissionMode("acceptEdits");
+          live.refreshAfterTurn = !0;
+        } else await this.closeRunner(live);
+      }
       async setPermissionMode(accountId, cmd) {
         let live = this.liveFor(accountId, cmd.sessionId);
         this.assertNotArchived(live);
         let problem = this.permissionModeProblem(accountId, this.capabilities(live.record.runnerKind), cmd.mode, await this.policy(accountId));
         if (problem) throw problem;
-        return await this.serialConfig(live, () => this.applyConfig(live, "permissionMode", cmd.mode, cmd.commandId, (rs) => rs.setPermissionMode(cmd.mode), () => {
+        return await this.serialConfig(live, () => this.applyConfig(live, "permissionMode", cmd.mode, cmd.commandId, (rs) => cmd.mode === "bypassPermissions" && live.engineBypass === !1 ? this.restartForBypass(live, rs) : rs.setPermissionMode(cmd.mode), () => {
           this.updateRecord(live, { permissionMode: cmd.mode });
           let project2 = this.store.getProject(accountId, live.record.projectId);
           project2 && this.rememberPermissionMode(accountId, project2.rootPath, cmd.mode);
@@ -1936,6 +1947,8 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         await this.checkModel(live.accountId, record4.authMode, record4.runnerKind, record4.model, !0);
         let modelMs = performance2.now() - tModel;
         policy?.allowManagedPermissionRulesOnly && (spec.allowRules = []), this.automation.get(live.id)?.ready && (spec.automation = { maxPermissionMode: "acceptEdits", allowPush: !1 }, spec.permissionMode = record4.permissionMode === "plan" ? "plan" : record4.permissionMode === "default" ? "default" : "acceptEdits", spec.allowBypassPermissions = !1, spec.allowRules = [], spec.engineSession = { mode: "new", engineSessionId: newUuid() }, spec.promptAppend = null);
+        // null: an automation engine, which refuses the mode itself.
+        live.engineBypass = spec.automation ? null : spec.allowBypassPermissions || spec.permissionMode === "bypassPermissions";
         let tRunner = performance2.now(), started = await runner.start(spec), runnerMs = performance2.now() - tRunner;
         return this.logTiming(`[workbench-timing] startRunner kind=${record4.runnerKind} checkFolder=${folderMs.toFixed(1)}ms auth=${authMs.toFixed(1)}ms model=${modelMs.toFixed(1)}ms runnerStart=${runnerMs.toFixed(1)}ms total=${(performance2.now() - tTotal).toFixed(1)}ms`), started;
       }

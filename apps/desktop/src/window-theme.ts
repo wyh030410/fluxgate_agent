@@ -12,8 +12,8 @@ function resolveWindowThemeColors(theme, mode) {
   }
   if (mode === "code") {
     return {
-      backgroundColor: "#111113",
-      titleBarColor: "#111113",
+      backgroundColor: "#171412",
+      titleBarColor: "#171412",
       symbolColor: "#fafafa",
       height: 48
     };

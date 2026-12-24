@@ -233,7 +233,7 @@ function handleKeydown2(arg) {
   display: inline-flex;
   flex-shrink: 0;
   font-family: var(--font-body);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   gap: 6px;
   justify-content: space-between;
@@ -307,7 +307,7 @@ function handleKeydown2(arg) {
   color: var(--text-0);
   flex: 1;
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 14px;
   outline: none;
 }
 
@@ -326,7 +326,7 @@ function handleKeydown2(arg) {
 
 .base-select-empty {
   color: var(--text-3);
-  font-size: 13px;
+  font-size: 14px;
   padding: 16px 12px;
   text-align: center;
 }

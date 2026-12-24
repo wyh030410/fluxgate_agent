@@ -102,7 +102,7 @@ const {
 
 .wb-row-permission {
   color: var(--wb-warning-fg);
-  font-size: 12.5px;
+  font-size: 13.5px;
   margin: 0;
 }
 </style>

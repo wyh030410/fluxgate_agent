@@ -569,7 +569,7 @@ function handleClick2() {
 .wb-wizard__heading {
   border-radius: var(--wb-radius-xs);
   color: var(--wb-fg-0);
-  font: 500 15px/1.4 var(--font-body,system-ui,sans-serif);
+  font: 500 16px/1.4 var(--font-body,system-ui,sans-serif);
   margin: 0;
 }
 

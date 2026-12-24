@@ -336,7 +336,7 @@ function handlePointerDownOutside(arg) {
 .wb-sheet-title {
   color: var(--wb-fg-0);
   font-family: var(--font-serif,Georgia,serif);
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 600;
   line-height: 1.25;
   margin: 0;

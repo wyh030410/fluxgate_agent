@@ -377,7 +377,7 @@ async function handleClick3() {
   border: 1px solid var(--wb-border);
   border-radius: var(--wb-radius-md,8px);
   color: var(--wb-code-fg,var(--wb-fg-1));
-  font: 12px/1.5 var(--font-mono,ui-monospace,monospace);
+  font: 13px/1.5 var(--font-mono,ui-monospace,monospace);
   margin: 0;
   max-height: 160px;
   overflow: auto;

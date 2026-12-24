@@ -370,7 +370,7 @@ onBeforeUnmount(() => {
 .wb-settings-title {
   color: var(--wb-fg-0);
   font-family: var(--font-serif,"Noto Serif SC",Georgia,serif);
-  font-size: 20px;
+  font-size: 21px;
   font-weight: 600;
   line-height: 1.3;
   margin: 0;

@@ -1,10 +1,15 @@
 <script lang="ts">
-import { computed, inject, ref, unref } from "vue";
+import { computed, inject, nextTick, ref, unref } from "vue";
 import { useI18n } from "vue-i18n";
 import { fn_ll } from "@/shared/lib/engineContracts.js";
 import WbTooltip from "@/shared/WbTooltip.vue";
-import { const_YS, fn_Mm2, fn_nh, fn_ns } from "@/shared/lib/settingsText.js";
+import { const_YS, fn_Mm2, fn_fie, fn_nh, fn_ns } from "@/shared/lib/settingsText.js";
+import { modelFamily, shortModelName, splitModels } from "@/shared/lib/modelMenu.js";
+import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
+import PixelModelIcon from "@/shared/PixelModelIcon.vue";
 import WbProviderIcon from "@/shared/WbProviderIcon.vue";
+import WbMenuSeparator from "@/shared/WbMenuSeparator.vue";
+import WbMenuSub from "@/shared/WbMenuSub.vue";
 import WbMenuRadioGroup from "@/shared/WbMenuRadioGroup.vue";
 import WbMenuRadioItem from "@/shared/WbMenuRadioItem.vue";
 import WorkbenchModelMenuContent from "@/shared/WorkbenchModelMenuContent.vue";
@@ -95,12 +100,11 @@ const {
 } = useI18n();
 const value = typeof navigator < 'u' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
 const shortcut = value ? ['⌘', '⇧', 'I'] : ['Ctrl', 'Shift', 'I'];
-const shortcut2 = value ? ['⌘', '⇧', 'E'] : ['Ctrl', 'Shift', 'E'];
 const state4 = ref(null);
 const refreshingCatalog = ref(false);
 const state5 = ref(null);
 const modelTriggerEl = ref(null);
-const effortTriggerEl = ref(null);
+const effortOpen = ref(false);
 const side = computed(() => props.placement === 'down' ? 'bottom' : 'top');
 const currentModel = computed(() => props.modelValue === null ? null : props.models.find(model => model.id === props.modelValue) ?? null);
 const provider = computed(() => props.modelValue === null ? null : currentModel.value ? fn_ns(currentModel.value) : fn_ns({
@@ -124,8 +128,8 @@ const computedValue = computed(() => fn_uie({
   allowEngineDefault: props.allowEngineDefault
 }));
 const computedValue2 = computed(() => {
-  const value3 = computedValue.value;
-  return props.compact && value3.replace(/^(?:Claude|Anthropic|OpenAI|Google)\s+/i, '').trim() || value3;
+  const value3 = shortModelName(computedValue.value);
+  return props.compact && value3.replace(/^(?:OpenAI|Google)\s+/i, '').trim() || value3;
 });
 const computedValue3 = computed(() => fn_Mm2(currentModel.value, props.fallbackEfforts));
 const computedValue4 = computed(() => props.showEffortPicker && computedValue3.value.length > 0 && !(props.modelLoading && props.modelValue === null));
@@ -150,9 +154,38 @@ const computedValue7 = computed(() => {
     testId: 'workbench-effort-option-default'
   }), value3;
 });
-function fn(arg) {
-  return arg === 'model' ? props.pendingModel : props.pendingEffort;
+const split = computed(() => splitModels(props.models, currentModel.value?.channelId ?? null));
+// Several providers or channels keep their own nested lists.
+const nestedMore = computed(() => new Set(split.value.more.map(model => fn_ns(model))).size > 1 || props.channels.length > 1);
+function modelRow(model) {
+  return {
+    id: model.id,
+    label: shortModelName(model.label || model.baseModel || model.id),
+    family: modelFamily(model),
+    disabled: !model.available,
+    reason: model.available ? null : model.reason || t('workbenchPerm.unavailable')
+  };
 }
+const quickRows = computed(() => split.value.quick.map(modelRow));
+const moreRows = computed(() => [...(isDeprecated.value && !currentModel.value ? [{
+  id: props.modelValue,
+  label: shortModelName(fn_nh(props.modelValue, props.models, value2)),
+  family: modelFamily({
+    id: props.modelValue
+  }),
+  disabled: true,
+  reason: t('workbenchPerm.deprecatedReason')
+}] : []), ...split.value.more.map(modelRow)]);
+// The model that new chats start with.
+const workbenchHost = useWorkbenchHost();
+const defaultModelId = computed(() => {
+  if (props.allowEngineDefault) return null;
+  const setting = workbenchHost.settings.value?.account?.['defaults.model'] ?? null;
+  return props.models.find(model => model.id === setting && model.available)?.id ?? fn_fie(props.models, setting)?.id ?? null;
+});
+const moreLabel = computed(() => props.modelValue !== null && !quickRows.value.some(row => row.id === props.modelValue) ? computedValue2.value : '');
+// The gateway does not always name one; new chats then start with medium (settingsText.js, fn_hie).
+const recommendedEffort = computed(() => currentModel.value ? currentModel.value.defaultEffort ?? 'medium' : null);
 async function fn2() {
   if (!props.refreshCatalog) return;
   if (!computedValue6.value) {
@@ -174,25 +207,27 @@ async function fn2() {
   }));
 }
 async function open2(value3) {
-  props.disabled || fn(value3) || value3 === 'effort' && !computedValue4.value || (state4.value = value3, value3 === 'model' && (await fn2()));
-}
-function fn3(value3, arg) {
-  if (arg) {
-    if (props.disabled || fn(value3) || value3 === 'effort' && !computedValue4.value) return;
-    state4.value = value3;
-    if (value3 === 'model') {
-      fn2();
-    }
+  if (props.disabled || props.pendingModel || props.pendingEffort || value3 === 'effort' && !computedValue4.value) return;
+  state4.value = 'model';
+  if (value3 === 'effort') {
+    await nextTick();
+    effortOpen.value = true;
   } else {
-    if (state4.value === value3) {
-      state4.value = null;
-    }
+    await fn2();
   }
+}
+function close() {
+  effortOpen.value = false;
+  state4.value = null;
+}
+function handleOpen(arg) {
+  if (arg) open2('model');
+  else close();
 }
 function handleSelect(arg) {
   if (!(props.disabled || props.pendingModel)) {
     if (arg.model === props.modelValue) {
-      state4.value = null;
+      close();
       return;
     }
     emit('setModel', {
@@ -200,7 +235,7 @@ function handleSelect(arg) {
       effort: arg.effort
     });
     emit('select', arg);
-    state4.value = null;
+    close();
   }
 }
 function handleUpdateModelValue(arg) {
@@ -215,26 +250,35 @@ function fn4(arg) {
   const value3 = computedValue7.value[arg];
   if (value3) {
     if (value3.current) {
-      state4.value = null;
+      close();
       return;
     }
     emit('setEffort', {
       effort: value3.key === 'effort:default' ? null : computedValue3.value[arg] ?? null
     });
-    state4.value = null;
+    close();
   }
 }
-function fn5(arg, arg2) {
-  state4.value === arg2 || arg.key !== 'ArrowUp' && arg.key !== 'ArrowDown' || (arg.preventDefault(), open2(arg2));
+function selectModel(id) {
+  if (id === '__default__') {
+    handleSelect({
+      model: null,
+      effort: null
+    });
+    return;
+  }
+  const model = props.models.find(item => item.id === id);
+  if (model?.available) {
+    handleSelect({
+      model: id,
+      effort: model.efforts.includes(props.effortValue) ? props.effortValue : null
+    });
+  }
 }
-function fn6(arg, arg2) {
-  if (!(arg.defaultPrevented || arg.isComposing || arg.keyCode === 229) && arg2 === 'effort' && /^[1-9]$/.test(arg.key) && !arg.altKey && !arg.ctrlKey && !arg.metaKey) {
+function handleTriggerKeydown(arg) {
+  if (state4.value === null && (arg.key === 'ArrowUp' || arg.key === 'ArrowDown')) {
     arg.preventDefault();
-    arg.stopPropagation();
-    const value3 = Number(arg.key) - 1,
-      value4 = computedValue7.value[value3];
-    if (!value4 || value4.disabled) return;
-    fn4(value3);
+    open2('model');
   }
 }
 defineExpose({
@@ -247,21 +291,20 @@ defineExpose({
     <span v-if="error" class="wb-mp-error" role="alert" data-testid="workbench-model-error">{{ error }}</span>
     <div class="wb-mp-anchor">
       <WbMenu
-        :open="state4 === 'model'"
+        :open="state4 !== null"
         :side="side"
         align="end"
         :side-offset="6"
         :aria-label="t('workbenchPerm.modelMenuLabel')"
-        :content-class="`wb-mp-menu is-${placement}`"
+        :content-class="`wb-mp-menu wb-mm is-${placement}`"
         data-testid="workbench-model-menu"
-        @update:open="fn3('model', $event)"
-        @keydown="fn6($event, 'model')"
+        @update:open="handleOpen"
       >
         <template #trigger>
           <WbTooltip
-            :text="t('workbenchPerm.modelMenuLabel')"
+            :text="t('workbenchPerm.modelMenuTooltip')"
             :shortcut="shortcut"
-            :disabled="state4 === 'model'"
+            :disabled="state4 !== null"
             side="top"
           >
             <button
@@ -271,11 +314,11 @@ defineExpose({
               class="wb-inline-choice"
               :class="{ 'is-deprecated': isDeprecated }"
               :disabled="disabled"
-              :aria-disabled="pendingModel ? 'true' : undefined"
+              :aria-disabled="pendingModel || pendingEffort ? 'true' : undefined"
               aria-haspopup="menu"
-              :aria-expanded="state4 === 'model' ? 'true' : 'false'"
+              :aria-expanded="state4 !== null ? 'true' : 'false'"
               data-testid="workbench-model-trigger"
-              @keydown="fn5($event, 'model')"
+              @keydown="handleTriggerKeydown"
             >
               <WbSkeleton
                 v-if="modelLoading &amp;&amp; modelValue === null"
@@ -285,12 +328,13 @@ defineExpose({
                 data-testid="workbench-model-skeleton"
               />
               <template v-else>
-                <WbProviderIcon v-if="provider" :icon="icon" :provider="provider" :size="16" />
+                <WbProviderIcon v-if="provider &amp;&amp; provider !== 'claude'" :icon="icon" :provider="provider" :size="16" />
                 <span class="wb-mp-label" data-testid="workbench-model-label">{{ computedValue2 }}</span>
                 <span v-if="isDeprecated" class="wb-mp-deprecated" data-testid="workbench-model-deprecated">{{ t('workbenchPerm.deprecatedBadge') }}</span>
+                <span v-if="computedValue4" class="wb-mp-effort" data-testid="workbench-effort-label">{{ computedValue5 }}</span>
               </template>
               <span
-                v-if="pendingModel"
+                v-if="pendingModel || pendingEffort"
                 class="wb-pending-dot"
                 aria-hidden="true"
                 data-testid="workbench-model-pending"
@@ -298,69 +342,95 @@ defineExpose({
             </button>
           </WbTooltip>
         </template>
+        <WbMenuRadioGroup v-if="quickRows.length || allowEngineDefault" :model-value="modelValue ?? '__default__'" @update:modelValue="selectModel">
+          <WbMenuRadioItem v-if="allowEngineDefault" value="__default__" data-testid="workbench-model-option-default">{{ t('workbenchPerm.defaultModel') }}</WbMenuRadioItem>
+          <WbMenuRadioItem
+            v-for="row in quickRows"
+            :key="row.id"
+            :value="row.id"
+            :data-testid="`workbench-model-option-${row.id}`"
+          >
+            <PixelModelIcon :family="row.family" />
+            <span>{{ row.label }}</span>
+            <span v-if="row.id === defaultModelId" class="wb-mm-badge">{{ t('workbenchPerm.effortDefault') }}</span>
+          </WbMenuRadioItem>
+        </WbMenuRadioGroup>
+        <template v-if="computedValue4">
+          <WbMenuSeparator v-if="quickRows.length || allowEngineDefault" />
+          <WbMenuSub
+            v-model:open="effortOpen"
+            trigger-test-id="workbench-effort-trigger"
+            content-test-id="workbench-effort-menu"
+            content-class="wb-mm wb-mm-effort"
+            :side-offset="8"
+          >
+            <template #trigger>
+              <span class="wb-menu-text">{{ t('workbenchPerm.effortMenuLabel') }}</span>
+              <span class="wb-mm-value">{{ computedValue5 }}</span>
+            </template>
+            <p class="wb-mm-hint">{{ t('workbenchPerm.effortHint') }}</p>
+            <WbMenuRadioGroup :model-value="modelValue2" @update:modelValue="handleUpdateModelValue">
+              <WbMenuRadioItem
+                v-for="value3 in computedValue7"
+                :key="value3.key"
+                :value="value3.value"
+                :data-testid="value3.testId"
+              >
+                <span>{{ value3.label }}</span>
+                <span v-if="value3.value === recommendedEffort" class="wb-mm-badge">{{ t('workbenchPerm.effortRecommended') }}</span>
+                <span v-else-if="value3.value === 'max'" class="wb-mm-badge is-warning">{{ t('workbenchPerm.effortCostly') }}</span>
+              </WbMenuRadioItem>
+            </WbMenuRadioGroup>
+          </WbMenuSub>
+        </template>
+        <template v-if="moreRows.length &amp;&amp; quickRows.length">
+          <WbMenuSeparator />
+          <WbMenuSub
+            trigger-test-id="workbench-model-more"
+            content-test-id="workbench-model-more-menu"
+            content-class="wb-mm"
+            :side-offset="8"
+          >
+            <template #trigger>
+              <span class="wb-menu-text">{{ t('workbenchPerm.moreModels') }}</span>
+              <span v-if="moreLabel" class="wb-mm-value">{{ moreLabel }}</span>
+            </template>
+            <WorkbenchModelMenuContent
+              v-if="nestedMore"
+              :models="split.more"
+              :channels="channels"
+              :model-value="moreLabel ? modelValue : null"
+              :effort-value="effortValue"
+              :placement="placement"
+              @select="handleSelect"
+            />
+            <WbMenuRadioGroup v-else :model-value="modelValue ?? '__default__'" @update:modelValue="selectModel">
+              <WbMenuRadioItem
+                v-for="row in moreRows"
+                :key="row.id"
+                :value="row.id"
+                :disabled="row.disabled"
+                :data-testid="`workbench-model-option-${row.id}`"
+              >
+                <PixelModelIcon :family="row.family" />
+                <span class="wb-mp-row-copy">
+                  <span>{{ row.label }}</span>
+                  <small v-if="row.reason" class="wb-mp-row-reason">{{ row.reason }}</small>
+                </span>
+              </WbMenuRadioItem>
+            </WbMenuRadioGroup>
+          </WbMenuSub>
+        </template>
         <WorkbenchModelMenuContent
+          v-if="!quickRows.length &amp;&amp; (moreRows.length || !allowEngineDefault)"
           :models="models"
           :channels="channels"
           :model-value="modelValue"
           :effort-value="effortValue"
-          :allow-engine-default="allowEngineDefault"
           :placement="placement"
           :refreshing-catalog="refreshingCatalog"
           @select="handleSelect"
         />
-      </WbMenu>
-    </div>
-    <div v-if="computedValue4" class="wb-mp-anchor">
-      <WbMenu
-        :open="state4 === 'effort'"
-        :side="side"
-        align="end"
-        :side-offset="6"
-        :aria-label="t('workbenchPerm.effortMenuLabel')"
-        :content-class="`wb-mp-menu wb-mp-menu-effort is-${placement}`"
-        data-testid="workbench-effort-menu"
-        @update:open="fn3('effort', $event)"
-        @keydown="fn6($event, 'effort')"
-      >
-        <template #trigger>
-          <WbTooltip
-            :text="t('workbenchPerm.effortMenuLabel')"
-            :shortcut="shortcut2"
-            :disabled="state4 === 'effort'"
-            side="top"
-          >
-            <button
-              ref_key="effortTriggerEl"
-              ref="effortTriggerEl"
-              type="button"
-              class="wb-inline-choice is-muted"
-              :disabled="disabled"
-              :aria-disabled="pendingEffort ? 'true' : undefined"
-              aria-haspopup="menu"
-              :aria-expanded="state4 === 'effort' ? 'true' : 'false'"
-              data-testid="workbench-effort-trigger"
-              @keydown="fn5($event, 'effort')"
-            >
-              <span data-testid="workbench-effort-label">{{ computedValue5 }}</span>
-              <span
-                v-if="pendingEffort"
-                class="wb-pending-dot"
-                aria-hidden="true"
-                data-testid="workbench-effort-pending"
-              />
-            </button>
-          </WbTooltip>
-        </template>
-        <WbMenuRadioGroup :model-value="modelValue2" @update:modelValue="handleUpdateModelValue">
-          <WbMenuRadioItem
-            v-for="(value3, index) in computedValue7"
-            :key="value3.key"
-            :value="value3.value"
-            :shortcut="index < 9 ? String(index + 1) : undefined"
-            :aria-keyshortcuts="index < 9 ? String(index + 1) : undefined"
-            :data-testid="value3.testId"
-          >{{ value3.label }}</WbMenuRadioItem>
-        </WbMenuRadioGroup>
       </WbMenu>
     </div>
     <span class="sr-only" role="status">{{ pendingModel || pendingEffort ? t('workbenchPerm.pending') : '' }}</span>
@@ -458,7 +528,7 @@ defineExpose({
   border-radius: var(--wb-radius-sm);
   color: var(--wb-warning-fg);
   display: inline-flex;
-  font-size: 11px;
+  font-size: 12px;
   height: 16px;
   line-height: 1;
   padding: 0 5px;
@@ -466,7 +536,7 @@ defineExpose({
 
 .wb-pending-dot {
   animation: wb-mp-pulse 1s ease-in-out infinite alternate;
-  background: var(--wb-info);
+  background: var(--wb-primary);
   border-radius: var(--wb-radius-pill);
   height: 5px;
   pointer-events: none;
@@ -480,7 +550,97 @@ defineExpose({
   min-width: 180px;
 }
 
-.wb-mp-menu-effort {
-  min-width: 150px;
+.wb-mp-effort {
+  color: var(--wb-fg-3);
+}
+
+/* Rows of the model and effort menus: name on the left, tick on the right. */
+.wb-mm {
+  border-radius: 14px;
+  max-width: min(340px,calc(100vw - 20px));
+  min-width: 250px;
+}
+
+.wb-mm:before {
+  border-radius: 13px;
+}
+
+.wb-mm .wb-menu-scroll {
+  max-height: min(var(--reka-dropdown-menu-content-available-height,460px),460px);
+  padding: 6px;
+}
+
+.wb-mm .wb-menu-radio-item,
+.wb-mm .wb-menu-sub-trigger {
+  border-radius: 9px;
+  color: var(--wb-fg-0);
+  font-size: 15px;
+  min-height: 34px;
+  padding-inline: 10px;
+}
+
+.wb-mm .wb-menu-radio-item {
+  grid-template-columns: minmax(0,1fr) 18px;
+}
+
+.wb-mm .wb-menu-radio-item>.wb-menu-check-label {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.wb-mm .wb-menu-radio-item>.wb-menu-indicator,
+.wb-mm .wb-menu-radio-item>.wb-menu-shortcut {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+  margin: 0;
+  padding: 0;
+}
+
+.wb-mm .wb-menu-radio-item>.wb-menu-indicator {
+  color: var(--wb-primary);
+}
+
+.wb-mm .wb-menu-radio-item[data-state=checked]>.wb-menu-shortcut {
+  display: none;
+}
+
+.wb-mm-badge {
+  background: var(--wb-bg-active);
+  border-radius: var(--wb-radius-pill);
+  color: var(--wb-fg-2);
+  flex-shrink: 0;
+  font-size: 12px;
+  line-height: 18px;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+.wb-mm-badge.is-warning {
+  background: var(--wb-warning-bg);
+  color: var(--wb-warning-fg);
+}
+
+.wb-mm-value {
+  color: var(--wb-fg-2);
+  margin-inline-start: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-mm-value+.wb-menu-sub-chevron {
+  margin-inline-start: 0;
+}
+
+.wb-mm-hint {
+  color: var(--wb-fg-2);
+  font-size: var(--wb-text-sm);
+  line-height: 1.5;
+  margin: 6px 10px 8px;
+}
+
+.wb-mm-effort {
+  width: 290px;
 }
 </style>

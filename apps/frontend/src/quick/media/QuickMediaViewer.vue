@@ -397,7 +397,7 @@ onBeforeUnmount(() => {
   border-radius: 13px;
   color: #ffffffb8;
   display: inline-flex;
-  font: 400 13px/1 var(--font-body);
+  font: 400 14px/1 var(--font-body);
   font-variant-numeric: tabular-nums;
   gap: 10px;
   height: 26px;
@@ -525,7 +525,7 @@ onBeforeUnmount(() => {
   bottom: 20px;
   color: #ffffffc7;
   display: -webkit-box;
-  font: 400 13px/1.6 var(--font-content);
+  font: 400 14px/1.6 var(--font-content);
   left: 50%;
   -webkit-line-clamp: 2;
   margin: 0;

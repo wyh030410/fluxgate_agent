@@ -358,7 +358,7 @@ function fn(arg) {
 
 .ep-num-label {
   font-family: var(--font-mono);
-  font-size: 7.5px;
+  font-size: 8.5px;
   font-weight: 600;
   letter-spacing: .1em;
   opacity: .45;
@@ -366,7 +366,7 @@ function fn(arg) {
 
 .ep-panel-num b {
   font-family: var(--font-mono);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
 }
 
@@ -403,7 +403,7 @@ function fn(arg) {
   color: var(--text-0);
   flex: 1;
   font-family: var(--font-content);
-  font-size: 14.5px;
+  font-size: 15.5px;
   letter-spacing: 0;
   line-height: 1.4;
   min-width: 0;
@@ -424,7 +424,7 @@ function fn(arg) {
   box-shadow: none;
   color: var(--text-2);
   flex-shrink: 0;
-  font-size: 11.5px;
+  font-size: 12.5px;
   padding: 2px 8px;
 }
 
@@ -475,7 +475,7 @@ function fn(arg) {
   border-bottom: 2px solid transparent;
   color: var(--text-3);
   cursor: pointer;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 500;
   margin-bottom: -1px;
   padding: 8px 14px;
@@ -504,7 +504,7 @@ function fn(arg) {
   border-radius: 8px;
   color: var(--text-2);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   height: 16px;
   line-height: 16px;
@@ -565,7 +565,7 @@ function fn(arg) {
   border-bottom: 1px solid var(--border);
   color: var(--text-2);
   display: flex;
-  font-size: 12px;
+  font-size: 13px;
   gap: 8px;
   padding: 7px 16px;
 }
@@ -618,7 +618,7 @@ function fn(arg) {
 .ep-col-label {
   color: var(--text-3);
   display: block;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 600;
 }
 
@@ -650,7 +650,7 @@ function fn(arg) {
 .ep-script-textarea {
   flex: 1;
   font-family: var(--font-content);
-  font-size: 14px;
+  font-size: 15px;
   letter-spacing: 0;
   line-height: 1.75;
   min-height: 200px;
@@ -659,12 +659,12 @@ function fn(arg) {
 
 .ep-script-textarea::-moz-placeholder {
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .ep-script-textarea::placeholder {
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .ep-script-foot {
@@ -677,7 +677,7 @@ function fn(arg) {
 .ep-char-count {
   color: var(--text-3);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12.5px;
   margin-right: auto;
 }
 
@@ -687,7 +687,7 @@ function fn(arg) {
 
 .ep-source-text {
   color: var(--text-2);
-  font-size: 13.5px;
+  font-size: 14.5px;
   line-height: 1.75;
   margin: 0;
   white-space: pre-wrap;
@@ -715,7 +715,7 @@ function fn(arg) {
 
 .ep-compare-label {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 600;
 }
 
@@ -723,7 +723,7 @@ function fn(arg) {
   color: var(--text-1);
   flex: 1;
   font-family: var(--font-mono,monospace);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
   margin: 0;
   max-height: 280px;

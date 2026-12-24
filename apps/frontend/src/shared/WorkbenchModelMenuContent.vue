@@ -213,15 +213,6 @@ function handleUpdateModelValue(arg) {
     emit('select', fn_mp2(value2, value3.effort, props.channels));
   }
 }
-function fn3(arg, arg2) {
-  if (!(arg.defaultPrevented || arg.isComposing || arg.keyCode === 229) && /^[1-9]$/.test(arg.key) && !arg.altKey && !arg.ctrlKey && !arg.metaKey) {
-    arg.preventDefault();
-    arg.stopPropagation();
-    const value2 = arg2[Number(arg.key) - 1];
-    if (!value2 || value2.disabled) return;
-    handleUpdateModelValue(value2.value);
-  }
-}
 defineExpose({
   hasAnyModelRows
 });
@@ -237,7 +228,6 @@ defineExpose({
       :content-test-id="`workbench-model-submenu-${item.provider}`"
       :content-class="`wb-mp-menu wb-mp-submenu is-${placement}`"
       :data-active-provider="item.hasCurrent ? 'true' : undefined"
-      @content-keydown="$event => !item.hasChannels &amp;&amp; fn3($event, item.rows)"
     >
       <template v-if="item.hasChannels">
         <WbMenuSub
@@ -248,16 +238,13 @@ defineExpose({
           :content-test-id="`workbench-model-channel-submenu-${channel.id}`"
           :content-class="`wb-mp-menu wb-mp-submenu wb-mp-channel-submenu is-${placement}`"
           :data-active-channel="channel.hasCurrent ? 'true' : undefined"
-          @content-keydown="fn3($event, channel.rows)"
         >
           <WbMenuRadioGroup :model-value="modelValue2" @update:modelValue="handleUpdateModelValue">
             <WbMenuRadioItem
-              v-for="(value2, index) in channel.rows"
+              v-for="value2 in channel.rows"
               :key="value2.key"
               :value="value2.value"
               :disabled="value2.disabled"
-              :shortcut="index < 9 ? String(index + 1) : undefined"
-              :aria-keyshortcuts="index < 9 ? String(index + 1) : undefined"
               :data-testid="value2.testId"
             >
               <span class="wb-mp-row-inner">
@@ -304,12 +291,10 @@ defineExpose({
       </template>
       <WbMenuRadioGroup v-else :model-value="modelValue2" @update:modelValue="handleUpdateModelValue">
         <WbMenuRadioItem
-          v-for="(value2, index) in item.rows"
+          v-for="value2 in item.rows"
           :key="value2.key"
           :value="value2.value"
           :disabled="value2.disabled"
-          :shortcut="index < 9 ? String(index + 1) : undefined"
-          :aria-keyshortcuts="index < 9 ? String(index + 1) : undefined"
           :data-testid="value2.testId"
         >
           <span class="wb-mp-row-inner">

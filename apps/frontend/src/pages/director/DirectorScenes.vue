@@ -134,7 +134,7 @@ const {
   align-items: center;
   border: 1px solid var(--border);
   display: flex;
-  font-size: 12px;
+  font-size: 13px;
   gap: 6px;
   justify-content: center;
   width: 100%;
@@ -174,7 +174,7 @@ const {
   color: var(--text-1);
   flex: 1;
   font-family: var(--font-content);
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 400;
   line-height: 1.4;
   overflow: hidden;
@@ -198,13 +198,13 @@ const {
 
 .dir-scene-shots-count {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 1px;
 }
 
 .dir-scene-empty {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
   padding: var(--sp-6) var(--sp-4);
   text-align: center;
 }
@@ -248,7 +248,7 @@ const {
   cursor: pointer;
   display: inline-flex;
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   gap: var(--sp-2);
   height: var(--button-height);
@@ -274,18 +274,18 @@ const {
 }
 
 .btn-sm {
-  font-size: 12px;
+  font-size: 13px;
   height: var(--button-height-sm);
   padding: 0 12px;
 }
 
 .dir-scene-done-count {
   color: var(--state-done);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .dir-scene-progress-count {
   color: var(--brand);
-  font-size: 11px;
+  font-size: 12px;
 }
 </style>

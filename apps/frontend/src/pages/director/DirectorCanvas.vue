@@ -235,7 +235,7 @@ function fn(arg) {
   display: flex;
   flex-direction: column;
   font-family: var(--font-content);
-  font-size: 14px;
+  font-size: 15px;
   gap: var(--sp-4);
   inset: 0;
   justify-content: center;
@@ -253,7 +253,7 @@ function fn(arg) {
 
 .dir-canvas-empty-hint {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .btn {
@@ -263,7 +263,7 @@ function fn(arg) {
   cursor: pointer;
   display: inline-flex;
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   gap: var(--sp-2);
   height: var(--button-height);
@@ -298,7 +298,7 @@ function fn(arg) {
 }
 
 .btn-sm {
-  font-size: 12px;
+  font-size: 13px;
   height: var(--button-height-sm);
   padding: 0 12px;
 }
@@ -317,7 +317,7 @@ function fn(arg) {
   align-items: center;
   box-shadow: var(--shadow-sm);
   display: flex;
-  font-size: 12px;
+  font-size: 13px;
   gap: 5px;
 }
 
@@ -360,12 +360,12 @@ html.lite .dir-compose-bar-fade-leave-active {
 
 .dir-compose-count {
   color: var(--text-2);
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
 }
 
 .dir-compose-hint {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
 }
 </style>

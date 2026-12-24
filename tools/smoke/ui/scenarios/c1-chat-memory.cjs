@@ -26,10 +26,15 @@ module.exports = async (ui) => {
   await ui.waitFor(`${field}?.value === "likes tea"`, { timeout: 5000 });
   await ui.js(`${field}.focus(); ${field}.setSelectionRange(9, 9)`);
   await ui.type(" a lot");
-  await ui.click('[data-testid="wb-chat-memory-save"]');
+  // The page is longer than the dialog: scroll to a button first, as a person would.
+  const press = async (id) => {
+    await ui.js(`document.querySelector('[data-testid="${id}"]')?.scrollIntoView({ block: "center" })`);
+    await ui.click(`[data-testid="${id}"]`);
+  };
+  await press("wb-chat-memory-save");
   await ui.sleep(600);
   ui.check("a change is saved", fs.readFileSync(path.join(memory, "tea.md"), "utf8") === "likes tea a lot");
-  await ui.click('[data-testid="wb-chat-memory-delete"]');
+  await press("wb-chat-memory-delete");
   await ui.waitFor(seen('[data-testid="wb-chat-memory-empty"]'), { timeout: 5000 });
   ui.check("a deleted file is gone", !fs.existsSync(path.join(memory, "tea.md")));
 };

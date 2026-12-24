@@ -183,7 +183,7 @@ export function fn_Mm2(arg, arg2 = []) {
   return arg ? [...arg.efforts] : [...arg2];
 }
 
-function fn_fie(arg, label) {
+export function fn_fie(arg, label) {
   if (!arg.length) return null;
   if (label) {
     const value = arg.find(item => item.id === label),

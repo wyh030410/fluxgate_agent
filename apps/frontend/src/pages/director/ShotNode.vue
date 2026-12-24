@@ -191,7 +191,7 @@ const computedValue7 = computed(() => {
   bottom: 4px;
   color: #fff;
   display: flex;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   height: 16px;
   justify-content: center;
@@ -224,7 +224,7 @@ const computedValue7 = computed(() => {
 .shot-image-mark,
 .shot-takes-badge {
   color: #fff;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   position: absolute;
 }
@@ -244,7 +244,7 @@ const computedValue7 = computed(() => {
 
 .shot-node-prompt {
   color: var(--text-2);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.45;
   overflow: hidden;
   padding: 5px 8px 4px;
@@ -268,7 +268,7 @@ const computedValue7 = computed(() => {
 .shot-node-code {
   color: var(--text-1);
   flex: 1;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   min-width: 0;
   overflow: hidden;
@@ -279,7 +279,7 @@ const computedValue7 = computed(() => {
 .shot-node-mode {
   border-radius: 3px;
   flex-shrink: 0;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 500;
   padding: 1px 5px;
 }
@@ -297,7 +297,7 @@ const computedValue7 = computed(() => {
 .shot-node-dur {
   color: var(--text-3);
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: 11px;
   white-space: nowrap;
 }
 
@@ -321,7 +321,7 @@ const computedValue7 = computed(() => {
   border-radius: 4px;
   color: #fff;
   display: flex;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   height: 16px;
   justify-content: center;
@@ -346,7 +346,7 @@ const computedValue7 = computed(() => {
   border-radius: 50%;
   color: var(--bg-1);
   display: inline-flex;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   height: 16px;
   justify-content: center;
@@ -364,7 +364,7 @@ const computedValue7 = computed(() => {
   border-radius: 10px;
   box-shadow: 0 0 0 2px var(--bg-1);
   color: #fff;
-  font-size: 11px;
+  font-size: 12px;
   height: 20px;
   left: 4px;
   min-width: 20px;
@@ -376,7 +376,7 @@ const computedValue7 = computed(() => {
   background: var(--bg-3);
   border-radius: 8px;
   color: var(--text-2);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 500;
   padding: 0 5px;
   white-space: nowrap;
@@ -391,7 +391,7 @@ const computedValue7 = computed(() => {
   cursor: pointer;
   display: none;
   flex-shrink: 0;
-  font-size: 13px;
+  font-size: 14px;
   height: 18px;
   justify-content: center;
   line-height: 1;
