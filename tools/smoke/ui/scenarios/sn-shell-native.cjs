@@ -23,13 +23,16 @@ async function scenario(ui, exits) {
   const answer = (channel, fn) => { ipcMain.removeHandler(channel); ipcMain.handle(channel, fn); };
   answer("studio:git-status", () => git);
   answer("studio:reset-git", () => git);
+  // The page may have asked before the answer was replaced, and it asks only once: load it again.
+  await ui.js("window.__snOld = true");
+  await ui.js("location.reload()").catch(() => {});
+  await ui.waitFor("!window.__snOld && document.readyState === 'complete'", { timeout: 30000 });
 
   await loginFromWelcome(ui, "A");
   await ui.waitFor(seen(T("workbench-composer-input")));
-  await ui.sleep(1000);
 
   // ── no Git ──
-  ui.check("without Git the new session page says so", await ui.js(seen(T("workbench-git-notice"))));
+  ui.check("without Git the new session page says so", await ui.waitFor(seen(T("workbench-git-notice")), { timeout: 10000 }).then(() => true, () => false));
   await shot("git-notice");
   await ui.click(T("workbench-git-notice-get"));
   ui.check("'Get Git' opens git-scm.com in the browser", ui.opened.some((u) => /^https:\/\/git-scm\.com\//.test(u)), ui.opened);

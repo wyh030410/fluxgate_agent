@@ -21,7 +21,8 @@ const props = defineProps({
 });
 const emit = defineEmits(['retry']);
 const {
-  t
+  t,
+  locale
 } = useI18n();
 const computedValue = computed(() => fn_Yr(props.context));
 const computedValue2 = computed(() => fn_Gr(props.context));
@@ -58,14 +59,14 @@ function fn2(arg) {
         <tbody>
           <tr v-for="category in context.categories" :key="category.name">
             <th scope="row">{{ category.name }}</th>
-            <td>{{ category.tokens.toLocaleString() }}</td>
+            <td>{{ category.tokens.toLocaleString(locale) }}</td>
             <td>{{ fn2(category.tokens) }}</td>
           </tr>
         </tbody>
         <tfoot>
           <tr>
             <th scope="row">{{ t('workbench.tasks.contextTotal') }}</th>
-            <td>{{ computedValue == null ? '--' : computedValue.toLocaleString() }}</td>
+            <td>{{ computedValue == null ? '--' : computedValue.toLocaleString(locale) }}</td>
             <td />
           </tr>
         </tfoot>

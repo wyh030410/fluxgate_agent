@@ -8,7 +8,8 @@ import { showError } from "@/shared/lib/diagnostics.js";
 import ConfirmDialog from "@/shared/ConfirmDialog.vue";
 
 const {
-  t
+  t,
+  locale
 } = useI18n();
 const state4 = ref([]);
 const state5 = ref(false);
@@ -103,7 +104,7 @@ function fn5(arg) {
     level
   });
   return arg.heat_note && (value += ` \xB7 ${arg.heat_note}`), arg.heat_updated_at && (value += ` \xB7 ${t('settings.styles.heat.updated', {
-    time: new Date(arg.heat_updated_at).toLocaleDateString()
+    time: new Date(arg.heat_updated_at).toLocaleDateString(locale.value)
   })}`), value;
 }
 async function fn6(arg) {

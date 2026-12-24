@@ -16,7 +16,11 @@ const props = defineProps({
   open: {
     type: Boolean
   },
-  projectId: {}
+  projectId: {},
+  /** The project is the one that chats without a folder share. */
+  withoutFolder: {
+    type: Boolean
+  }
 });
 const emit = defineEmits(['close', 'installed']);
 const {
@@ -50,7 +54,7 @@ const options = computed(() => [{
   label: t('workbench.ext.plugins.scopeUser')
 }, {
   value: 'project',
-  label: t('workbench.ext.plugins.scopeProject')
+  label: t(props.withoutFolder ? 'workbench.ext.withoutFolder' : 'workbench.ext.plugins.scopeProject')
 }, {
   value: 'machine',
   label: t('workbench.ext.plugins.scopeMachine')
@@ -65,7 +69,7 @@ watch(() => props.open, arg => {
     state.value = 'source';
     modelValue.value = '';
     folderHandle.value = null;
-    modelValue2.value = props.projectId ? 'project' : 'user';
+    modelValue2.value = props.projectId && !props.withoutFolder ? 'project' : 'user';
     preview.value = null;
     description.value = null;
     description2.value = null;

@@ -388,11 +388,13 @@ watch(computedValue, () => {
   gap: 4px;
   height: var(--wb-h-sm);
   max-width: min(520px,50vw);
+  min-width: 0;
   padding: 0 8px;
   transition: background-color var(--wb-dur-fast) var(--wb-ease-out),color var(--wb-dur-fast) var(--wb-ease-out);
 }
 
 .wb-topbar__trigger.is-chev {
+  flex-shrink: 0;
   justify-content: center;
   padding: 0 4px;
 }
@@ -437,6 +439,11 @@ watch(computedValue, () => {
   margin-left: auto;
 }
 
+.wb-topbar__rename {
+  flex: 0 1 min(420px,45vw);
+  min-width: 0;
+}
+
 .wb-topbar__rename-input {
   background: var(--wb-bg-surface);
   border: 1px solid var(--wb-ring-border);
@@ -447,7 +454,8 @@ watch(computedValue, () => {
   height: var(--wb-h-sm);
   outline: none;
   padding: 0 8px;
-  width: min(420px,45vw);
+  box-sizing: border-box;
+  width: 100%;
 }
 
 .wb-topbar__spacer {
@@ -479,6 +487,7 @@ watch(computedValue, () => {
   border: 0;
   border-radius: 0;
   box-shadow: none;
+  flex-shrink: 0;
   padding: 0;
 }
 

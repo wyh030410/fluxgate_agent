@@ -4,6 +4,7 @@ import { computed, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAnchoredToast } from "@/shared/lib/anchoredToast.js";
 import WbAnchoredToast from "@/shared/WbAnchoredToast.vue";
+import WbAlert from "@/shared/WbAlert.vue";
 import WbButton from "@/shared/WbButton.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import WbDialog from "@/shared/WbDialog.vue";
@@ -24,6 +25,7 @@ const {
 const anchoredToast = useAnchoredToast();
 const copyAnchorRef = ref(null);
 const state4 = ref(null);
+const failed = ref(false);
 const computedValue = computed(() => {
   const value = state4.value;
   if (!value) return '';
@@ -36,10 +38,12 @@ ${value.install}`), list.filter(Boolean).join(`
 `).trim();
 });
 async function handleClick() {
+  failed.value = false;
   if (props.server) try {
     state4.value = await const_mcpAdd.logs(props.server.id);
   } catch {
     state4.value = null;
+    failed.value = true;
   }
 }
 async function handleClick2() {
@@ -94,7 +98,8 @@ watch(() => [props.open, props.server?.id], ([arg]) => {
           </WbTooltip>
         </div>
       </div>
-      <WbScrollArea v-if="computedValue" max-height="46vh">
+      <WbAlert v-if="failed" variant="danger" :title="t('workbench.ext.mcp.loadFailed')" />
+      <WbScrollArea v-else-if="computedValue" max-height="46vh">
         <pre class="wb-mcp-log">{{ computedValue }}</pre>
       </WbScrollArea>
       <p v-else class="wb-mcp-note">{{ t('workbench.ext.mcp.logsDialog.empty') }}</p>

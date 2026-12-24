@@ -49,7 +49,8 @@ const props = defineProps({
 });
 const emit = defineEmits(['set-auto-fix', 'set-allowed-reviewers', 'set-auto-archive', 'enable-merge-when-ready', 'disable-merge-when-ready', 'refresh-ci']);
 const {
-  t
+  t,
+  locale
 } = useI18n();
 const set21 = new Set(['open', 'merged', 'closed']);
 const set22 = new Set(['pending', 'failed', 'success', 'unknown']);
@@ -111,7 +112,7 @@ function fn3(arg) {
       value2 = Date.now() - date.getTime();
     return Number.isNaN(value2) ? arg : value2 < 60000 ? t('workbench.pr.justNow') : value2 < 3600000 ? t('workbench.pr.minutesAgo', {
       n: Math.floor(value2 / 60000)
-    }) : date.toLocaleString();
+    }) : date.toLocaleString(locale.value);
   } catch {
     return arg;
   }

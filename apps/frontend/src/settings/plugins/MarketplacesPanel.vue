@@ -3,17 +3,21 @@ import { PlusIcon, RotateCwIcon, Trash2Icon } from "lucide-vue-next";
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import ConfirmDialog from "@/shared/ConfirmDialog.vue";
+import WbAlert from "@/shared/WbAlert.vue";
 import WbButton from "@/shared/WbButton.vue";
+import WbSkeleton from "@/shared/WbSkeleton.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import { pluginError } from "@/settings/plugins/lib/pluginBrowser.js";
 import { const_pluginAdoptMcp } from "@/settings/plugins/lib/pluginsApi.js";
 
 const props = defineProps({
   marketplaces: { type: Array, required: true },
+  /** 'loading' | 'ready' | 'failed' */
+  state: { type: String, required: true },
   /** Ids of the plugins that have an update. */
   updates: { type: Set, required: true }
 });
-const emit = defineEmits(['add', 'refreshed', 'removed']);
+const emit = defineEmits(['add', 'refreshed', 'removed', 'retry']);
 const { t, te, locale } = useI18n();
 const busy = ref(null);
 const notes = ref({});
@@ -68,8 +72,14 @@ async function remove() {
         <span>{{ t('workbenchPlugins.market.add') }}</span>
       </WbButton>
     </header>
-    <div v-if="!marketplaces.length" class="wb-markets-empty wb-mcp-note">{{ t('workbenchPlugins.market.empty') }}</div>
-    <ul v-else class="wb-mcp-list">
+    <WbAlert v-if="state === 'failed'" variant="danger" :title="t('workbench.ext.mcp.loadFailed')">
+      <template #action>
+        <WbButton variant="outline" size="sm" data-testid="wb-market-retry" @click="emit('retry')">{{ t('workbench.ext.mcp.retry') }}</WbButton>
+      </template>
+    </WbAlert>
+    <WbSkeleton v-else-if="state === 'loading'" height="56px" />
+    <div v-else-if="!marketplaces.length" class="wb-markets-empty wb-mcp-note">{{ t('workbenchPlugins.market.empty') }}</div>
+    <ul v-if="marketplaces.length" class="wb-mcp-list">
       <li v-for="marketplace in marketplaces" :key="marketplace.id" class="wb-mcp-row" data-testid="wb-market-row">
         <div class="wb-mcp-row-main">
           <div class="wb-mcp-row-title">

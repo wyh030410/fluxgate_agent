@@ -380,7 +380,8 @@
         "folders": "Trusted folders",
         "trustedAt": "Trusted on {date}",
         "forget": "Stop trusting"
-      }
+      },
+      "withoutFolder": "Chats without a folder"
     }
   }
 }

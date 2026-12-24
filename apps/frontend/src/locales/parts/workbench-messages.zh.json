@@ -12,8 +12,10 @@
       "compacted": "上下文已压缩：{before} → {after} tokens",
       "compacted_plain": "上下文已压缩",
       "web_search_unavailable": "网关没有执行网页搜索，所以这次没有搜索结果。可以把网址发给 Claude，让它直接打开网页。",
-      "compaction_failed": "上下文压缩失败。"
-    }
+      "compaction_failed": "上下文压缩失败。",
+      "skill_off": "技能“{skill}”已关闭。可在“设置 > 插件 > 技能”中重新开启。"
+    },
+    "openSkills": "打开技能设置"
   },
   "workbenchMsg": {
     "compacting": "正在压缩对话…",

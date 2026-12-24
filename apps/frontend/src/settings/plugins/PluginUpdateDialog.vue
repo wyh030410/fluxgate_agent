@@ -45,7 +45,7 @@ async function run() {
     @update:open="$event || busy || emit('close')"
   >
     <div v-if="update" class="wb-plugin-update" data-testid="wb-plugin-update">
-      <PluginPreview :preview="update.check.preview" :source="update.plugin.source">
+      <PluginPreview :preview="update.check.preview" :source="update.plugin.source" :keeps-hooks="update.check.hooksKept > 0">
         <WbAlert v-if="update.check.runsChanged" variant="warning" :description="t('workbenchPlugins.update.runs')" />
         <WbAlert v-if="update.check.renamed" variant="warning" data-testid="wb-plugin-renamed" :description="t('workbenchPlugins.update.renamed', update.check.renamed)" />
         <div class="wb-plugin-update-diff" data-testid="wb-plugin-update-diff">

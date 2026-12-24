@@ -268,6 +268,17 @@ test("goal: set, checked, cleared, met", async () => {
   assert.equal(b.state.goal, null, "a turn that ends by itself met its goal");
 });
 
+test("the command of a skill that is off is answered in the app's words, not the engine's", async () => {
+  const say = (t, model = "<synthetic>") => assistant(randomUUID(), randomUUID(), text(t), { message: { id: randomUUID(), model, content: text(t) } });
+  const off = 'Skill "tidy-notes" is disabled via skillOverrides. Remove the override from your settings to run it. If your organization set it, only an admin can remove it.';
+  for (const m of [say(off), { type: "system", subtype: "local_command_output", uuid: ID(9), content: 'Skill "tidy-notes" is disabled via skillOverrides. Re-enable it in /skills.' }]) {
+    const { events } = await run([m]);
+    assert.deepEqual(events.filter((e) => /notification|assistant/.test(e.kind)).map((e) => [e.kind, e.payload.key, e.payload.params]), [["notification", "skill_off", { skill: "tidy-notes" }]]);
+  }
+  // The same words from the model are a reply.
+  assert.ok((await run([say(off, "claude-x")])).kinds.includes("assistant.message"));
+});
+
 test("a finished turn has a line from three seconds on", async () => {
   const { rows } = await front;
   const turn = (durationMs) => ({ type: "turn", id: "t", turnId: "t", stopReason: "end_turn", durationMs, usage: null, ts: "" });

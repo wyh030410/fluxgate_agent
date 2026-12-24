@@ -21,6 +21,9 @@ const props = defineProps({
   confirmText: {
     default: ''
   },
+  cancelText: {
+    default: ''
+  },
   loadingText: {
     default: ''
   },
@@ -61,7 +64,7 @@ function handleConfirm() {
     :open="open"
     :title="title2"
     :description="message"
-    :cancel-label="t('common.cancel')"
+    :cancel-label="cancelText || t('common.cancel')"
     :confirm-label="loading &amp;&amp; loadingText ? loadingText : computedValue"
     :variant="variant"
     :loading="loading"
@@ -80,7 +83,7 @@ function handleConfirm() {
         :disabled="disabled"
         data-testid="confirm-dialog-cancel"
         @click="handleCancel"
-      >{{ t('common.cancel') }}</WbButton>
+      >{{ cancelText || t('common.cancel') }}</WbButton>
     </template>
     <template #action="{ loading: loading2 }">
       <WbButton

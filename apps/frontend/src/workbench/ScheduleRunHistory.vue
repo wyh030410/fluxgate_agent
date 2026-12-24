@@ -18,7 +18,8 @@ defineProps({
 });
 defineEmits(['openSession']);
 const {
-  t
+  t,
+  locale
 } = useI18n();
 const columns = computed(() => [{
   key: 'triggeredAt',
@@ -52,7 +53,7 @@ function fn(arg) {
 }
 function fn2(arg) {
   try {
-    return new Date(arg).toLocaleString(undefined, {
+    return new Date(arg).toLocaleString(locale.value, {
       month: 'short',
       day: 'numeric',
       hour: '2-digit',

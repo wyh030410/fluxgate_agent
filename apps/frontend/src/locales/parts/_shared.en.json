@@ -1,5 +1,11 @@
 {
   "stagesShared": {
     "_": ""
+  },
+  "unsaved": {
+    "title": "Discard what you typed?",
+    "message": "It has not been saved.",
+    "keep": "Keep editing",
+    "discard": "Discard"
   }
 }

@@ -9,6 +9,7 @@ import WbDialog from "@/shared/WbDialog.vue";
 import WbField from "@/shared/WbField.vue";
 import WbInput from "@/shared/WbInput.vue";
 import WbSelect from "@/shared/WbSelect.vue";
+import WbSkeleton from "@/shared/WbSkeleton.vue";
 import { matchesPlugin, pluginError } from "@/settings/plugins/lib/pluginBrowser.js";
 import { const_pluginAdoptMcp } from "@/settings/plugins/lib/pluginsApi.js";
 import PluginPreview from "@/settings/plugins/PluginPreview.vue";
@@ -16,10 +17,14 @@ import PluginPreview from "@/settings/plugins/PluginPreview.vue";
 const props = defineProps({
   open: { type: Boolean },
   projectId: {},
+  /** The project is the one that chats without a folder share. */
+  withoutFolder: { type: Boolean },
+  /** Of the marketplaces: 'loading' | 'ready' | 'failed' */
+  state: { type: String, required: true },
   marketplaces: { type: Array, required: true },
   plugins: { type: Array, required: true }
 });
-const emit = defineEmits(['close', 'installed', 'addMarketplace']);
+const emit = defineEmits(['close', 'installed', 'addMarketplace', 'retry']);
 const { t, te } = useI18n();
 const PAGE = 60;
 const query = ref('');
@@ -42,7 +47,7 @@ watch([query, market], () => {
   shown.value = PAGE;
 });
 const markets = computed(() => [{ value: 'all', label: t('workbenchPlugins.browser.all') }, ...props.marketplaces.map(m => ({ value: m.id, label: m.name }))]);
-const scopes = computed(() => [{ value: 'user', label: t('workbench.ext.plugins.scopeUser') }, ...props.projectId ? [{ value: 'project', label: t('workbench.ext.plugins.scopeProject') }] : [], { value: 'machine', label: t('workbench.ext.plugins.scopeMachine') }]);
+const scopes = computed(() => [{ value: 'user', label: t('workbench.ext.plugins.scopeUser') }, ...props.projectId ? [{ value: 'project', label: t(props.withoutFolder ? 'workbench.ext.withoutFolder' : 'workbench.ext.plugins.scopeProject') }] : [], { value: 'machine', label: t('workbench.ext.plugins.scopeMachine') }]);
 const found = computed(() => props.plugins.filter(p => (market.value === 'all' || p.marketplaceId === market.value) && matchesPlugin(p, query.value)));
 const isInstalled = plugin => plugin.installed.some(i => i.scope !== 'project' || i.projectId === props.projectId);
 function back() {
@@ -91,11 +96,17 @@ async function install() {
     @update:open="$event || installing || emit('close')"
   >
     <div v-if="!chosen" class="wb-plugin-browser" data-testid="wb-plugin-browser">
-      <div v-if="!marketplaces.length" class="wb-plugin-browser-empty">
+      <WbAlert v-if="state === 'failed'" variant="danger" :title="t('workbench.ext.mcp.loadFailed')">
+        <template #action>
+          <WbButton variant="outline" size="sm" data-testid="wb-browser-retry" @click="emit('retry')">{{ t('workbench.ext.mcp.retry') }}</WbButton>
+        </template>
+      </WbAlert>
+      <WbSkeleton v-else-if="state === 'loading'" height="56px" />
+      <div v-else-if="!marketplaces.length" class="wb-plugin-browser-empty">
         <span class="wb-mcp-note">{{ t('workbenchPlugins.browser.noMarketplaces') }}</span>
         <WbButton variant="default" size="sm" data-testid="wb-browser-add-market" @click="emit('addMarketplace')">{{ t('workbenchPlugins.browser.addMarketplace') }}</WbButton>
       </div>
-      <template v-else>
+      <template v-if="marketplaces.length">
         <div class="wb-plugin-browser-bar">
           <div class="wb-plugin-browser-search">
             <SearchIcon :size="15" :stroke-width="1.75" aria-hidden="true" />

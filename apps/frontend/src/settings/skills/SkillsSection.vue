@@ -12,6 +12,7 @@ import { const_skillImport } from "@/settings/skills/lib/skillsApi.js";
 import { recordCounts } from "@/settings/skills/lib/importModel.js";
 import SkillImportDialog from "@/settings/skills/SkillImportDialog.vue";
 import LibrarySection from "@/settings/library/LibrarySection.vue";
+import { useWithoutFolder } from "@/shared/lib/projectScope.js";
 import { libraryVersion } from "@/settings/library/libraryApi.js";
 
 function fn_ve(arg) {
@@ -64,6 +65,7 @@ const {
   locale
 } = useI18n();
 const projectId2 = computed(() => props.projectId ?? null);
+const withoutFolder = useWithoutFolder(() => props.projectId);
 const {
   records,
   loading,
@@ -75,13 +77,14 @@ const {
 const open = ref(false);
 const state = ref(null);
 const loading2 = ref(false);
+const removeFailed = ref(false);
 // The user's own Claude Code folder, offered when it is there and was not copied yet.
 const home = ref(null);
 // Records whose folder has changed since it was copied.
 const changed = ref(new Set());
 const preset = ref(null);
 async function load() {
-  const [, homeState] = await Promise.all([refresh(), projectId2.value ? null : const_skillImport.home().catch(() => null)]);
+  const [, homeState] = await Promise.all([refresh(), projectId2.value && !withoutFolder.value ? null : const_skillImport.home().catch(() => null)]);
   home.value = homeState;
   const states = await Promise.all(records.value.map(record => const_skillImport.sourceState(record.id).catch(() => null)));
   changed.value = new Set(records.value.filter((record, index) => states[index]?.available && states[index].changed).map(record => record.id));
@@ -105,12 +108,15 @@ async function handleConfirm() {
   const value = state.value;
   if (value) {
     loading2.value = true;
+    removeFailed.value = false;
     try {
       await const_skillImport.remove(value.id);
       drop(value.id);
       libraryVersion.value++;
       load();
       emit('changed');
+    } catch {
+      removeFailed.value = true;
     } finally {
       loading2.value = false;
       state.value = null;
@@ -152,6 +158,7 @@ async function handleConfirm() {
         @click="openImport({ source: { home: true }, dir: home.dir, record: null })"
       >{{ t('workbench.ext.skills.home.use') }}</WbButton>
     </div>
+    <WbAlert v-if="removeFailed" variant="danger" :description="t('wbLibrary.actionFailed')" />
     <div v-if="loading && !records.length" class="wb-skills-skeleton-list" aria-busy="true">
       <WbSkeleton height="56px" />
       <WbSkeleton height="56px" />
@@ -170,7 +177,7 @@ async function handleConfirm() {
         <div class="wb-mcp-row-main">
           <div class="wb-mcp-row-title">
             <span class="wb-mcp-name">{{ t('workbench.ext.skills.recordTitle', { dir: value.sourceDir.split(/[\\/]/).pop() }) }}</span>
-            <WbBadge variant="secondary" size="sm">{{ t(`workbench.ext.skills.scope.${value.scope}`) }}</WbBadge>
+            <WbBadge variant="secondary" size="sm">{{ t(value.scope === 'project' &amp;&amp; withoutFolder ? 'workbench.ext.withoutFolder' : `workbench.ext.skills.scope.${value.scope}`) }}</WbBadge>
           </div>
           <div class="wb-mcp-note" data-testid="wb-skills-summary">{{ summary(value) }}</div>
           <div class="wb-mcp-target wb-mcp-mono" :title="value.sourceDir">{{ value.sourceDir }}</div>
@@ -201,7 +208,7 @@ async function handleConfirm() {
       :open="open"
       :preset="preset"
       :project-id="projectId2"
-      :default-scope="projectId2 ? 'project' : 'user'"
+      :default-scope="projectId2 &amp;&amp; !withoutFolder ? 'project' : 'user'"
       @close="open = false"
       @imported="handleImported"
     />

@@ -131,6 +131,7 @@ function firstProblem() {
   }
   return null;
 }
+defineExpose({ content: () => form.value });
 const timeTouched = ref(false);
 watch(() => JSON.stringify([form.value.kind, form.value.date, form.value.time, form.value.minute, form.value.day, form.value.cron]), () => {
   timeTouched.value = true;

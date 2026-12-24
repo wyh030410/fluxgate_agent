@@ -8,7 +8,9 @@ import { versionOf } from "@/settings/plugins/lib/pluginBrowser.js";
 /** What a plugin brings, shown before it is installed or updated. */
 defineProps({
   preview: { type: Object, required: true },
-  source: { default: null }
+  source: { default: null },
+  /** An update that keeps the hooks the user turned on: the update says so itself. */
+  keepsHooks: { type: Boolean }
 });
 const { t } = useI18n();
 const titleOf = component => component.kind === 'hook' ? `${component.event}${component.matcher ? ` · ${component.matcher}` : ''}` : component.name;
@@ -27,7 +29,7 @@ const titleOf = component => component.kind === 'hook' ? `${component.event}${co
     <slot />
     <WbAlert variant="warning" :description="t('workbenchPlugins.trust')" />
     <WbAlert
-      v-for="warning in preview.warnings"
+      v-for="warning in preview.warnings.filter(item => !(keepsHooks &amp;&amp; item === 'hooks_require_enablement'))"
       :key="warning"
       variant="info"
       :description="t(`workbench.ext.plugins.install.warning.${warning}`)"

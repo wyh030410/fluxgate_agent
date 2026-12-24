@@ -150,6 +150,9 @@ function fn2() {
   errors.value = [];
   emit('submit', value.value);
 }
+defineExpose({
+  content: () => state
+});
 onMounted(() => hostInput.value?.focus?.());
 </script>
 
