@@ -297,11 +297,7 @@ async function handleClick3() {
           <rect x="3" y="11" width="18" height="11" rx="2" />
           <path d="M7 11V7a5 5 0 0 1 10 0v4" />
         </svg>
-        <span class="source-job-text">{{ state5.status === 'interrupted' ? t('plan.source.jobInterrupted') : t('plan.source.jobRunning') }}</span>
-        <template v-if="state5.status === 'interrupted'">
-          <button type="button" class="btn btn-sm" :disabled="disabled2" @click="fn4('cancel')">{{ t('jobConflict.cancel') }}</button>
-          <button type="button" class="btn btn-sm btn-primary" :disabled="disabled2" @click="fn4('resume')">{{ t('jobConflict.resume') }}</button>
-        </template>
+        <span class="source-job-text">{{ t('plan.source.jobRunning') }}</span>
       </div>
     </Transition>
     <div v-if="append_only" class="source-append-hint"><svg

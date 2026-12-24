@@ -82,13 +82,6 @@ const {
             <div v-for="item in PROMPT_EXAMPLES" :key="item" class="dir-example-item" @click="pickExample(item)">{{ item }}</div>
           </div>
         </div>
-        <button
-          v-if="!selectedIsImageShot"
-          class="dir-polish-btn"
-          :disabled="polishing"
-          :title="polishModelLabel ? t('director.shot.polishWith', { model: polishModelLabel }) : t('director.shot.polishNoModel')"
-          @click="polishPrompt"
-        ><span v-if="polishing" class="btn-spin" /><StarsIcon v-else :size="11" /> {{ polishing ? t('director.shot.polishing') : t('director.shot.polish') }}</button>
       </div>
       <span v-if="promptSaved" class="dir-save-status">{{ t('director.shot.saved') }}</span>
     </div>

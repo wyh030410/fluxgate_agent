@@ -16,7 +16,6 @@ import { fn_as } from "@/vendor/codemirror.js";
 import { greetingPeriod } from "@/ui/greeting/lib/greeting.js";
 import { quickAPI } from "@/quick/api/lib/quickApi.js";
 import { const_As, const_Os, fn_Bs, fn_Ls } from "@/quick/composer/lib/composerFlight.js";
-import QuickComposer from "@/quick/composer/QuickComposer.vue";
 import LiveStatusLine from "@/ui/live-status/LiveStatusLine.vue";
 import { fn_Dn, fn_Pn } from "@/quick/media/lib/mediaActions.js";
 import ContextMenu from "@/quick/media/ContextMenu.vue";
@@ -166,8 +165,8 @@ const state = ref(null);
 const messages = ref([]);
 const sessionLoaded = ref(false);
 const state2 = ref(false);
-const pendingFromHome = ref(route.query.send === '1');
-const hasSentInSession = ref(route.query.send === '1');
+const pendingFromHome = ref(false);
+const hasSentInSession = ref(false);
 const state3 = ref('text');
 const composerBoxRef = ref(null);
 let value3 = null;
@@ -413,7 +412,7 @@ async function fn10(arg = sessionId.value) {
   }
 }
 onMounted(async () => {
-  if (count = sessionId.value, value.enterSession(count), value5 = value.onSessionSettled(async arg => {
+  count = sessionId.value, value.enterSession(count), value5 = value.onSessionSettled(async arg => {
     if (arg === sessionId.value) {
       await fn10(arg);
       if (!state6.value) {
@@ -424,30 +423,7 @@ onMounted(async () => {
     if (arg === sessionId.value && !state6.value) {
       fn20();
     }
-  }), fn14(), fn12(), window.addEventListener(studioFocusComposerKey, fn9), window.addEventListener(quickMediaSubmittedKey, fn17), route.query.send === '1') {
-    let value9 = null;
-    const item = sessionStorage.getItem('quick:composer-origin-rect');
-    if (item) {
-      sessionStorage.removeItem('quick:composer-origin-rect');
-      try {
-        value9 = JSON.parse(item);
-      } catch {}
-    }
-    const item2 = sessionStorage.getItem('quick:pending');
-    if (sessionStorage.removeItem('quick:pending'), router.replace({
-      path: route.path,
-      query: {}
-    }), fn6(value9), item2) try {
-      const value10 = JSON.parse(item2);
-      hasSentInSession.value = true;
-      handleSubmit(value10, {
-        skipDockAnim: true
-      });
-    } catch {}
-    pendingFromHome.value = false;
-  } else {
-    sessionStorage.removeItem('quick:composer-origin-rect');
-  }
+  }), fn14(), fn12(), window.addEventListener(studioFocusComposerKey, fn9), window.addEventListener(quickMediaSubmittedKey, fn17);
   await fn10(count);
   if (isEmptyStage.value) {
     fn8();
@@ -859,7 +835,7 @@ const value8 = {
 function fn33() {
   return {
     canShowInFolder: canShowInFolder.value,
-    hasComposer: computedValue2.value === null
+    hasComposer: false
   };
 }
 const items2 = computed(() => fn_Dn(state10.targets, fn33()).map(item => ({
@@ -1064,7 +1040,7 @@ function fn35(arg) {
         class="qs-messages-scroll sh-scroll"
         data-testid="quick-messages"
         @scroll="handleScroll"
-        v-show="!isEmptyStage &amp;&amp; computedValue2 === null"
+        v-show="computedValue2 === null"
       >
         <div class="qs-messages">
           <div
@@ -1078,6 +1054,7 @@ function fn35(arg) {
             <CircleAlertIcon :size="18" :stroke-width="1.75" />
             <span>{{ t('quick.session.loadError') }}</span>
           </div>
+          <p v-else-if="state &amp;&amp; messages.length === 0" class="qs-virt-hint" data-testid="quick-session-empty">{{ t('quick.session.emptyHint') }}</p>
           <p v-if="messages.length > const_Ls" class="qs-virt-hint">{{ t('quick.session.olderHidden', { n: messages.length - const_Ds }) }}</p>
           <template v-for="block in computedValue8" :key="block.key">
             <div
@@ -1109,11 +1086,6 @@ function fn35(arg) {
                   </div>
                   <div v-if="item.status === 'done' &amp;&amp; item.content" class="qs-msg-actions">
                     <button class="qs-action-btn" type="button" @click="fn22(item.content, item.id)">{{ state5 === item.id ? t('quick.session.copied') : t('quick.session.copy') }}</button>
-                    <button class="qs-action-btn" type="button" @click="fn23(item)">{{ t('quick.session.regenerate') }}</button>
-                    <button class="qs-action-btn" type="button" @click="fn24(item)">{{ t('quick.session.useForImage') }}</button>
-                  </div>
-                  <div v-if="item.status === 'failed'" class="qs-msg-actions">
-                    <button class="qs-action-btn" type="button" @click="fn35(item)">{{ t('quick.session.retry') }}</button>
                   </div>
                 </div>
               </template>
@@ -1146,27 +1118,6 @@ function fn35(arg) {
               <button class="qs-action-btn" type="button" @click="handleClick2">{{ t('quick.composer.stop') }}</button>
             </div>
           </div>
-        </div>
-      </div>
-      <div
-        v-if="computedValue2 === null"
-        class="qs-composer-bar"
-        :class="{ 'is-empty-stage': isEmptyStage, 'is-docked': !isEmptyStage, 'is-concealed': !computedValue6, 'has-params': state3 !== 'text' }"
-        data-testid="quick-composer-stage"
-      >
-        <h2 v-if="isEmptyStage" class="qs-empty-greeting serif" data-testid="quick-empty-greeting">{{ computedValue }}</h2>
-        <div ref_key="composerBoxRef" ref="composerBoxRef" class="qs-composer" data-testid="quick-composer-box">
-          <QuickComposer
-            :key="sessionId"
-            variant="session"
-            :session-id="sessionId"
-            :initial-mode="initialMode"
-            :disabled="isStreaming || isSubmitting2"
-            :streaming="isStreaming"
-            @submit="handleSubmit"
-            @stop="handleClick2"
-            @mode-change="state3 = $event;"
-          />
         </div>
       </div>
     </main>

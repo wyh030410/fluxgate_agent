@@ -345,7 +345,7 @@ export function fn_quickSessions(arg) {
       anchorNote: plan.value.anchorNote,
       title: draft.value.product.productName.trim(),
       jobs: fn_Yi(plan.value)
-    })) !== null) : (!loggedIn.value && !hasModels('image') ? showLoginRequired() : openSettings('models'), false);
+    })) !== null) : (!loggedIn.value && !hasModels('image') ? showLoginRequired() : undefined, false);
   }
   async function stop() {
     await quickRuns.cancelRuns(sessionId, activeRuns.value.filter(activeRun => activeRun.cancellable).map(item => item.runId));

@@ -63,7 +63,7 @@
         "climax": "高潮",
         "resolution": "结局"
       },
-      "emptyHint": "运行「自动分集」后展示剧情结构",
+      "emptyHint": "还没有剧情结构",
       "shareSum": "合计：{n}%",
       "episodes": "集",
       "noEps": "暂无集"
@@ -80,7 +80,7 @@
         "niche": "小众",
         "editorial": "编辑预估"
       },
-      "emptyHint": "运行分集规划后展示推荐风格",
+      "emptyHint": "还没有推荐风格",
       "notInLibrary": "（已移除）"
     },
     "video": {
@@ -89,7 +89,7 @@
       "goSettings": "去设置",
       "useThis": "本剧使用",
       "current": "当前",
-      "emptyHint": "运行分集规划后展示推荐模型",
+      "emptyHint": "还没有推荐模型",
       "setOk": "已设为本剧默认"
     },
     "bible": {
@@ -98,7 +98,7 @@
       "save": "保存",
       "cancel": "取消",
       "saving": "保存中…",
-      "empty": "运行分集后自动生成",
+      "empty": "还没有全剧设定",
       "logline": "一句话梗概",
       "world": "世界设定",
       "tone": "基调",
@@ -108,7 +108,7 @@
       "jsonEditorLabel": "JSON 编辑器",
       "validationError": "格式校验失败",
       "saveSuccess": "全剧设定已保存",
-      "notGenerated": "本次分集没有生成全剧设定",
+      "notGenerated": "还没有全剧设定",
       "missing": "还没有全剧设定",
       "retry": "重试",
       "manual": "手动填写"

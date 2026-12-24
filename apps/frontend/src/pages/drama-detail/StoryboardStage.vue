@@ -17,12 +17,9 @@ import ActionDialog from "@/copilot/ActionDialog.vue";
 import { fn_Ir, fn_textJobs } from "@/copilot/lib/textJobs.js";
 import { fn_Mr } from "@/copilot/lib/episodePipelineApi.js";
 import LiveStatusLine from "@/ui/live-status/LiveStatusLine.vue";
-import PipelineToggle from "@/pages/drama-detail/PipelineToggle.vue";
 import BranchAnchor from "@/pages/drama-detail/BranchAnchor.vue";
 import EpisodeRail from "@/pages/drama-detail/EpisodeRail.vue";
-import TextJobSlot from "@/pages/drama-detail/TextJobSlot.vue";
 import RulePlanCard from "@/pages/drama-detail/RulePlanCard.vue";
-import AiPlanCard from "@/pages/drama-detail/AiPlanCard.vue";
 import ShotRiskStrip from "@/pages/drama-detail/ShotRiskStrip.vue";
 import ShotListCard from "@/pages/drama-detail/ShotListCard.vue";
 
@@ -510,37 +507,8 @@ watch(computedValue, () => {
         <span class="mono">{{ fn2(computedValue2.duration) }}</span>
       </div>
       <div class="stage-bar-actions">
-        <Tip :text="t('storyboardStage.batchStoryboardTip')">
-          <button
-            type="button"
-            class="btn"
-            :disabled="job.active.value || !!state11 || !computedValue2.total"
-            @click="fn17('storyboard')"
-          >
-            <span class="btn-busy-wrap" :class="{ busy: state11 === 'storyboard' }">
-              <ClapperboardIcon :size="14" />
-              <span>{{ t('storyboardStage.batchStoryboard') }}</span>
-              <LoaderCircleIcon v-if="state11 === 'storyboard'" :size="14" class="animate-spin btn-spin" />
-            </span>
-          </button>
-        </Tip>
-        <Tip :text="t('storyboardStage.batchAdvisorTip')">
-          <button
-            type="button"
-            class="btn"
-            :disabled="job.active.value || !!state11 || !computedValue2.total"
-            @click="fn17('advisor')"
-          >
-            <span class="btn-busy-wrap" :class="{ busy: state11 === 'advisor' }">
-              <StarsIcon :size="14" />
-              <span>{{ t('storyboardStage.batchAdvisor') }}</span>
-              <LoaderCircleIcon v-if="state11 === 'advisor'" :size="14" class="animate-spin btn-spin" />
-            </span>
-          </button>
-        </Tip>
       </div>
     </div>
-    <TextJobSlot :job="job" :label="label" />
     <FlowLinks :links="links" direction="vertical" :animate="true" :arrow="true" :curvature="0.5" :gap="4" />
     <section class="sec">
       <div class="sec-body sb-tree-body">
@@ -581,12 +549,6 @@ watch(computedValue, () => {
               <span class="sbn-meta">
                 <span class="mono">{{ fn3(ep.total_duration) }}</span>
                 <span v-if="ep.applied_kind" class="sbn-kind" :class="ep.applied_kind">{{ ep.applied_kind === 'ai' ? 'AI' : t('storyboardStage.kindRule') }}</span>
-                <span
-                  v-if="ep.has_ai_plan &amp;&amp; ep.applied_kind !== 'ai'"
-                  class="sbn-dot"
-                  :class="{ stale: ep.ai_plan_status === 'stale' }"
-                  :title="t('storyboardStage.hasAiPlan')"
-                />
               </span>
             </template>
           </template>
@@ -604,56 +566,6 @@ watch(computedValue, () => {
             <span v-if="computedValue5" class="chip outline">{{ computedValue5 }}</span>
           </div>
           <div class="sb-detail-actions">
-            <div class="sb-opts">
-              <PipelineToggle
-                :model-value="options.shotLanguage"
-                :label="t('shots.toggle.shotLanguage')"
-                :tip="t('shots.toggle.shotLanguageTip')"
-                @update:modelValue="set('shotLanguage', $event)"
-              />
-              <PipelineToggle
-                :model-value="options.shootability"
-                :label="t('shots.toggle.shootability')"
-                :tip="t('shots.toggle.shootabilityTip')"
-                @update:modelValue="set('shootability', $event)"
-              />
-            </div>
-            <Tip :text="computedValue4.locked ? t('workbench.lockedTip') : t('storyboardStage.importTip')">
-              <button
-                type="button"
-                class="btn btn-sm"
-                :disabled="computedValue4.locked || fn9(computedValue4.id)"
-                @click="handleClick2"
-              >
-                <span class="btn-busy-wrap" :class="{ busy: fn10(computedValue4.id) === 'import' }">
-                  <FileUpIcon :size="13" />
-                  <span>{{ t('storyboardStage.import') }}</span>
-                  <LoaderCircleIcon
-                    v-if="fn10(computedValue4.id) === 'import'"
-                    :size="14"
-                    class="animate-spin btn-spin"
-                  />
-                </span>
-              </button>
-            </Tip>
-            <Tip :text="computedValue4.locked ? t('workbench.lockedTip') : t('storyboardStage.regenTip')">
-              <button
-                type="button"
-                :class="['btn', 'btn-sm', !computedValue4.segment_count &amp;&amp; !computedValue4.locked ? 'btn-primary' : '']"
-                :disabled="computedValue4.locked || fn9(computedValue4.id)"
-                @click="handleClick"
-              >
-                <span class="btn-busy-wrap" :class="{ busy: fn10(computedValue4.id) === 'regen' }">
-                  <RotateCcwIcon :size="13" />
-                  <span>{{ computedValue4.segment_count ? t('storyboardStage.regen') : t('storyboardStage.generate') }}</span>
-                  <LoaderCircleIcon
-                    v-if="fn10(computedValue4.id) === 'regen'"
-                    :size="14"
-                    class="animate-spin btn-spin"
-                  />
-                </span>
-              </button>
-            </Tip>
             <Tip :text="t('workbench.openWorkbench')">
               <button type="button" class="btn btn-sm sb-open-btn" @click="fn16(computedValue4)">
                 <ArrowUpRightIcon :size="13" />
@@ -680,19 +592,6 @@ watch(computedValue, () => {
           :loading="loading2"
         />
         <RulePlanCard :plans="plans" :loading="loading" />
-        <AiPlanCard
-          :plans="plans"
-          :loading="loading"
-          :running="fn10(computedValue4.id) === 'ai'"
-          :step="state7[computedValue4.id]?.step || 'advising_storyboards'"
-          :hint-count="state7[computedValue4.id]?.hintCount || 0"
-          :cancellable="fn10(computedValue4.id) === 'ai'"
-          :adopting="fn10(computedValue4.id) === 'adopt'"
-          :locked="computedValue4.locked || fn9(computedValue4.id) &amp;&amp; !['ai', 'adopt'].includes(fn10(computedValue4.id))"
-          @run="handleRun"
-          @adopt="handleAdopt"
-          @cancel="fn12(computedValue4.id)"
-        />
         <ShotListCard
           v-if="shots.length || loading3 &amp;&amp; computedValue4.segment_count"
           :shots="shots"

@@ -1,18 +1,18 @@
 {
   "rewrite": {
     "episodeList": {
-      "title": "剧本改写",
+      "title": "剧本",
       "total": "集",
       "phase": "阶段",
       "status": {
-        "unwritten": "未改写",
-        "rewritten": "已改写",
+        "unwritten": "没有剧本",
+        "rewritten": "有剧本",
         "userEdited": "用户修改",
         "sourceChanged": "原文已变更",
         "locked": "已锁定",
         "running": "处理中"
       },
-      "empty": "请先完成分集规划"
+      "empty": "还没有分集"
     },
     "batch": {
       "rewriteAll": "全部改写",
@@ -42,7 +42,7 @@
       "rewriting": "改写中…",
       "sourceChangedBadge": "原文已变更",
       "regenHint": "重新生成",
-      "scriptLabel": "改写剧本",
+      "scriptLabel": "剧本",
       "sourceLabel": "原文",
       "charCount": "{n} 字",
       "overwrite": "覆盖",

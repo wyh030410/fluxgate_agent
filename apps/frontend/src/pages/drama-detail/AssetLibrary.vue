@@ -1690,25 +1690,6 @@ defineExpose({
                   <span v-if="episode.storyboard_bindings > 0" class="mat-delete-ep-badge badge-sb">{{ t('assetsStage.lib.sbBindings', { n: episode.storyboard_bindings }) }}</span>
                 </li>
               </ul>
-              <label v-if="state14.impact.episodes?.length" class="mat-delete-rewrite-check">
-                <span class="custom-checkbox" :class="{ checked: checked }" @click.stop="checked = !checked">
-                  <svg
-                    v-if="checked"
-                    width="10"
-                    height="10"
-                    viewBox="0 0 12 12"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <polyline points="1 6 4.5 9.5 11 2.5" />
-                  </svg>
-                </span>
-                <input v-model="checked" type="checkbox" class="sr-only">
-                <span>{{ t('assetsStage.lib.deleteRewrite', { kind: state14.material.kind }) }}</span>
-              </label>
             </template>
           </template>
         </div>
@@ -1940,26 +1921,6 @@ defineExpose({
           <section class="mat-detail-prompt-panel">
             <div class="mat-detail-section-title">
               <span>{{ t('detail.mat.finalPromptLabel') }}</span>
-              <span class="dim">{{ t('detail.mat.finalPromptSub') }}</span>
-              <button
-                class="btn btn-sm mat-detail-prompt-gen"
-                :disabled="state5 || !computedValue2"
-                :title="computedValue2 ? t('detail.mat.genPromptTitle') : t('detail.mat.needEpisodeFirst')"
-                @click="fn15(character)"
-              ><svg
-                  v-if="!state5"
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="M12 3v3m0 12v3m9-9h-3M6 12H3m13.5-6.5L14 8m-4 8-2.5 2.5m11 0L16 16M8 8 5.5 5.5" />
-                  <circle cx="12" cy="12" r="3" />
-                </svg> {{ state5 ? t('episode.asset.generating') + '…' : state4.finalPrompt ? t('episode.sb.regenPrompt') : t('episode.asset.genPrompt') }}</button>
             </div>
             <template v-if="state5">
               <div class="mat-detail-prompt-stream">

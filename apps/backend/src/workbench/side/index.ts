@@ -235,7 +235,9 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
           promptAppend: meta3.promptAppend,
           allowRules: [],
           engineSession,
-          promptSuggestions: !1
+          promptSuggestions: !1,
+          // The memory of the chat it was asked in.
+          autoMemoryDirectory: this.deps.memoryDirectory?.(session.accountId, session.mainSessionId, runner.kind, auth.configDir)
         }, rs = await runner.start(spec);
         session.runner = rs, session.pumpPromise = this.pumpRunner(session, rs);
       }

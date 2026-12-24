@@ -98,7 +98,11 @@
       "customInstructionsDesc": "你自己写的指令，会追加在 Fluxgate 补充指令之后（如果开启）。默认为空。",
       "customInstructionsPlaceholder": "在新会话里加入你的自定义指令…",
       "customInstructionsSave": "保存",
-      "customInstructionsLen": "{n} / 20000"
+      "customInstructionsLen": "{n} / 20000",
+      "chatMemory": "聊天记忆",
+      "chatMemoryDesc": "没选文件夹的聊天共用这份记忆，删掉聊天后它仍然保留。选了文件夹的会话用各自项目的记忆。",
+      "chatMemoryEmpty": "还没有记忆",
+      "chatMemoryDelete": "删除"
     },
     "features": {
       "title": "功能",

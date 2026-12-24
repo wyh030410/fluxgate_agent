@@ -1,7 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { db, getInsertId } from "../db/index";
-import { isMediaSessionKind, mediaCreationDisabledResponse } from "../services/media-retired";
+import { MEDIA_SESSION_KINDS, isMediaSessionKind, mediaCreationDisabledResponse } from "../services/media-retired";
 import { schema_exports } from "../db/schema";
 import { extractStudioServiceError } from "../integration/gateway-errors";
 import { withoutKeys } from "../integration/key-mask";
@@ -16,7 +16,7 @@ import { REASONING_EFFORTS, getChatReasoningEffort, isReasoningEffort } from "..
 import { badRequest, conflict, created, notFound, now, serverError, success } from "../utils/response";
 import { posterPathFor } from "../utils/video-poster";
 import { Hono } from "hono";
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { streamSSE } from "hono/streaming";
 
 /* ---- */
@@ -72,8 +72,12 @@ function tryParse(s) {
     return s;
   }
 }
+// Only sessions that hold images or videos are listed. Quick text chat was removed (services/engine-only.ts):
+// its old sessions stay in the database, but the app no longer shows them.
 app26.get("/sessions", async (c10) => {
-  let rows = await db.select().from(schema_exports.quickSessions).where(isNull(schema_exports.quickSessions.deletedAt)).orderBy(desc(schema_exports.quickSessions.updatedAt));
+  let { quickSessions, quickMessages } = schema_exports,
+    withMedia = db.select({ id: quickMessages.sessionId }).from(quickMessages).where(inArray(quickMessages.kind, ["image", "video"]));
+  let rows = await db.select().from(quickSessions).where(and(isNull(quickSessions.deletedAt), or(inArray(quickSessions.kind, [...MEDIA_SESSION_KINDS]), inArray(quickSessions.id, withMedia)))).orderBy(desc(schema_exports.quickSessions.updatedAt));
   return success(c10, rows.map(mapSession));
 });
 app26.post("/sessions", async (c10) => {

@@ -11,7 +11,7 @@
       "nextAria": "切换到下一阶段"
     },
     "hint": {
-      "rewrite": "还有 {n} 集未改写",
+      "rewrite": "还有 {n} 集没有剧本",
       "assets": "还有 {n} 个资产未生图",
       "storyboard": "还有 {n} 集未分镜",
       "production": "还有 {n} 集未完成",

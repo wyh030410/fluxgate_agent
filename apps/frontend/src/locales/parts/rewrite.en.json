@@ -1,18 +1,18 @@
 {
   "rewrite": {
     "episodeList": {
-      "title": "Script Rewrite",
+      "title": "Scripts",
       "total": "episodes",
       "phase": "Phase",
       "status": {
         "unwritten": "Not written",
-        "rewritten": "Rewritten",
+        "rewritten": "Has script",
         "userEdited": "User edited",
         "sourceChanged": "Source changed",
         "locked": "Locked",
         "running": "Processing"
       },
-      "empty": "Complete episode planning first"
+      "empty": "No episodes yet"
     },
     "batch": {
       "rewriteAll": "Rewrite All",
@@ -42,7 +42,7 @@
       "rewriting": "Rewriting…",
       "sourceChangedBadge": "Source changed",
       "regenHint": "Regenerate",
-      "scriptLabel": "Rewritten Script",
+      "scriptLabel": "Script",
       "sourceLabel": "Source",
       "charCount": "{n} chars",
       "overwrite": "Overwrite",

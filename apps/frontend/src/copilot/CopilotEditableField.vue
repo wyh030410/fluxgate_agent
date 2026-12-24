@@ -138,14 +138,6 @@ async function handleDecideAll(arg) {
     <div class="cp-field-slot" :inert="isLocked || undefined" v-show="!computedValue">
       <slot />
     </div>
-    <button
-      v-if="copilotBridge.state.enabled &amp;&amp; state &amp;&amp; !computedValue"
-      type="button"
-      class="cp-ask"
-      data-testid="copilot-ask-selection"
-      @mousedown.prevent
-      @click="handleClick"
-    ><MessageSquareQuoteIcon :size="14" :stroke-width="1.75" />{{ t('copilot.askSelection') }}</button>
   </div>
 </template>
 

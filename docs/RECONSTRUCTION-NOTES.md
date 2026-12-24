@@ -248,3 +248,15 @@ The retired gateway and its desktop protocol are gone; there is no compatibility
   (part of `npm test`) fails when a page can call the tool downloads of the desktop bridge again. The bridge still has them.
 - Test builds refuse the data directory of an installed Fluxgate however its path is written (`apps/desktop/src/qa-build.ts`);
   packaged runs need the owner's approval (`tools/smoke/ui/packaged/approval.mjs`).
+
+## Pass 12 (Claude Code) — every model request goes through the built-in Claude Code
+
+Owner decision: the gateway serves Claude Code only, and nothing in the app may pose as it.
+
+- Quick text chat, the drama assistant, the script AI tasks (planning, rewriting, review, extraction, storyboard advice, prompts,
+  polish) and the model-assisted status judge are gone from the UI, without a notice. Their code partly remains, unreachable.
+- `services/engine-only.ts`: 410 `DIRECT_MODEL_DISABLED` for the routes that would start such a request, and a last check in each
+  old sender before the network. Test: `engine-only.test.mjs`; screens: UI scenario `r1`.
+- Old dramas, director projects and image/video sessions still open, can be edited by hand and exported. Text chats are kept in the
+  database but not listed. Script tasks that were cut off are closed at the start.
+- The changes are in `apps/frontend/src` only; the pinned `prebuilt` copy still has the old controls.

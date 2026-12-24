@@ -1,5 +1,5 @@
 // The personal key must not reach the disk or the output in clear. The real backend process connects with
-// a canary key, has a conversation, meets an error and stops; then every file it wrote and everything it
+// a canary key, reads the account, meets an error and stops; then every file it wrote and everything it
 // printed is searched. The desktop side (Electron logs, crash dumps, the engine's own files) is covered
 // the same way by tools/smoke/ui (scenario "key-canary").
 import test from "node:test";
@@ -13,7 +13,7 @@ import { buildBackend, cleanups, startBackend } from "./helpers/backend-process.
 const CANARY = MOCK_KEYS.CANARY;
 const findKey = (data) => containsKey(data, CANARY);
 
-test("canary key: a conversation leaves no plaintext key in files, output or answers", { timeout: 120_000 }, async (t) => {
+test("canary key: using the account leaves no plaintext key in files, output or answers", { timeout: 120_000 }, async (t) => {
   const defer = cleanups(t);
   const generated = path.resolve("test/.generated");
   await mkdir(generated, { recursive: true });
@@ -32,21 +32,12 @@ test("canary key: a conversation leaves no plaintext key in files, output or ans
 
   assert.equal((await api("POST", "/integration/connect", { key: `${CANARY}!` })).ok, false, "a mistyped key is refused");
   assert.deepEqual(await api("POST", "/integration/connect", { key: CANARY }), { ok: true });
-  const chat = async (text) => {
-    const session = await api("POST", "/quick/sessions", { title: "canary" });
-    const res = await run.fetch(`/quick/sessions/${session.id}/chat`, { method: "POST", headers: { Accept: "text/event-stream" }, body: JSON.stringify({ text }) });
-    const sse = await res.text();
-    answers.push(sse);
-    return sse;
-  };
-  assert.match(await chat("hello"), /MOCK/, "the conversation reached the gateway and was answered");
-  assert.equal(gateway.requests.some((r) => r.path === "/v1/messages" && r.user === "CANARY"), true, "with the canary key");
-  for (const p of ["/integration/status", "/integration/overview?fresh=1", "/integration/subscription", "/ai-configs", "/settings"]) answers.push(await (await run.fetch(p)).text());
-  gateway.mode.messages = "404-model";
-  await chat("model gone");
-  gateway.mode.messages = "ok";
+  // The conversation itself runs in the engine (UI scenario "key-canary"); here the backend's own requests.
+  const read = async () => { for (const p of ["/integration/status", "/integration/overview?fresh=1", "/integration/subscription", "/ai-configs", "/settings"]) answers.push(await (await run.fetch(p)).text()); };
+  await read();
+  assert.equal(gateway.requests.some((r) => r.user === "CANARY"), true, "the gateway was asked with the canary key");
   gateway.keys.get(CANARY).code = "API_KEY_DISABLED";
-  await chat("refused");
+  await read();
   assert.equal((await api("GET", "/integration/status")).reconnect, true);
   gateway.keys.get(CANARY).code = "";
   assert.deepEqual(await api("POST", "/integration/connect", { key: CANARY }), { ok: true });

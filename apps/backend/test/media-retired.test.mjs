@@ -532,15 +532,15 @@ test("upgrade from a synthetic legacy data directory: nothing resumes, assets st
     assert.equal(exp.data.exported.length, 1, JSON.stringify(exp));
     assert.ok(fs.existsSync(exp.data.exported[0].file));
     const sessions = (await (await api("/quick/sessions")).json()).data;
-    for (const id of [11, 12, 13, 14]) assert.ok(sessions.some((s) => s.id === id), `session ${id} still listed`);
+    for (const id of [11, 12, 13]) assert.ok(sessions.some((s) => s.id === id), `session ${id} still listed`);
+    assert.equal(sessions.some((s) => s.id === 14), false, "a text chat is not shown any more");
+    assert.equal((await api("/quick/sessions/14")).status, 200, "but it is not deleted");
     const project = await api("/director/projects/21");
     assert.equal(project.status, 200);
     assert.match(await project.text(), /legacy\.mp4/);
     assert.equal((await api("/tasks")).status, 200);
 
-    // Text features, login state, workbench, attachments.
-    const chat = await api("/quick/sessions", { method: "POST", body: JSON.stringify({ title: "text", kind: "chat" }) });
-    assert.equal(chat.status, 201);
+    // Past dramas, login state, workbench, attachments.
     assert.equal((await api("/dramas")).status, 200);
     assert.equal((await api("/integration/status")).status, 200);
     const form = new FormData();

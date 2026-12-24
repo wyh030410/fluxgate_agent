@@ -2,26 +2,14 @@ import { nextTick, readonly, ref } from "vue";
 import { fn_AP2, fn_W0, fn_q0 } from "@/shared/lib/theme.js";
 import { const_tm } from "@/shared/lib/uiMode.js";
 
-export const const_d1 = ['general', 'models', 'performance', 'styles', 'storage', 'agents', 'usage', 'account', 'workbench', 'about'];
+export const const_d1 = ['general', 'styles', 'storage', 'usage', 'account', 'workbench', 'about'];
 
 export const const_i7 = [{
   id: 'general',
   group: 'preferences',
   labelZh: '通用',
   labelEn: 'General',
-  keywords: ['通用', '语言', '界面语言', '简体中文', '英文', 'ai 内容语言', '内容语言', '流畅模式', '动画', 'general', 'language', 'locale', 'lite']
-}, {
-  id: 'models',
-  group: 'preferences',
-  labelZh: '模型',
-  labelEn: 'Models',
-  keywords: ['模型', '默认模型', 'ai 服务', '手动配置', '接口', '文本', '图片', '视频', '生图', '生视频', '推理强度', '推理', '思考', '深度思考', '对话推理强度', '文本处理推理强度', 'api key', 'base url', 'temperature', 'anthropic', 'claude', 'gemini', 'openai', 'gpt', 'deepseek', 'volcengine', 'seedance', 'minimax', 'aliyun', 'wan', 'muse', 'models', 'default model', 'provider', 'service', 'reasoning', 'reasoning effort', 'thinking']
-}, {
-  id: 'performance',
-  group: 'preferences',
-  labelZh: '性能',
-  labelEn: 'Performance',
-  keywords: ['性能', '并发', '文本并发', '生图并发', '批量', '批处理', '速度', '队列', 'performance', 'concurrency', 'batch', 'parallel']
+  keywords: ['通用', '语言', '界面语言', '简体中文', '英文', '流畅模式', '动画', 'general', 'language', 'locale', 'lite']
 }, {
   id: 'styles',
   group: 'preferences',
@@ -34,12 +22,6 @@ export const const_i7 = [{
   labelZh: '存储',
   labelEn: 'Storage',
   keywords: ['存储', '存储位置', '数据目录', '空间占用', '磁盘', '迁移', '数据库', 'sqlite', '缓存', 'storage', 'directory', 'data dir', 'disk', 'migration', 'database']
-}, {
-  id: 'agents',
-  group: 'preferences',
-  labelZh: 'Agent',
-  labelEn: 'Agent',
-  keywords: ['agent', 'agents', 'prompt', 'system prompt', 'skill', 'skills', '提示词', '技能', '剧本改写', '资产提取', '分镜拆解', '提示词生成', '分集规划', '分镜顾问', '剧本体检', 'script_rewriter', 'extractor', 'storyboard_breaker', 'prompt_generator', 'episode_planner', 'storyboard_advisor', 'story_reviewer']
 }, {
   id: 'usage',
   group: 'account',
@@ -71,13 +53,13 @@ const set18 = new Set([...const_d1, ...const_tm]);
 function fn_nm(arg) {
   if (typeof arg != 'string') return 'general';
   const lowerCase = arg.trim().toLowerCase();
-  return lowerCase === 'ai' ? 'models' : lowerCase === 'skills' ? 'agents' : set18.has(lowerCase) ? lowerCase : 'general';
+  return set18.has(lowerCase) ? lowerCase : 'general';
 }
 
 function fn_r7(arg) {
   if (typeof arg != 'string') return false;
   const lowerCase = arg.trim().toLowerCase();
-  return lowerCase === 'ai' || lowerCase === 'skills' || set18.has(lowerCase);
+  return set18.has(lowerCase);
 }
 
 export function fn_account(arg, arg2) {

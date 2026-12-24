@@ -235,4 +235,5 @@
     Promise.resolve(result).then(function (r) { showSiteNotice(!!(r && r.ok === false), url); }, function () { showSiteNotice(true, url); });
   };
   w.__fluxgateOpenOfficialSite.url = SITE;
+  w.__fluxgateOpenOfficialSite.close = closeSiteNotice; // the start screen takes its notice along when it goes
 })();

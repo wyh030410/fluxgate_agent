@@ -93,10 +93,19 @@ async function send(ui, text) {
   await ui.type(text);
   await ui.press("Enter");
 }
-/** A new session without a folder whose first turn (real engine) is answered by the mock. */
-async function firstTurn(ui, text = "first") {
+/** Choose "no folder" for the new session. The source interface offers it in the chat mode, the prebuilt one always. */
+async function chooseNoFolder(ui) {
+  if (await ui.js(seen('[data-testid="shell-mode-chat"]'))) {
+    await ui.click('[data-testid="shell-mode-chat"]');
+    await ui.sleep(400);
+    if (!(await ui.js(seen('[data-testid="workbench-draft-folder"]')))) return; // a chat has no folder to choose
+  }
   await ui.click('[data-testid="workbench-draft-folder"]');
   await ui.click('[data-testid="workbench-draft-no-folder"]');
+}
+/** A new session without a folder whose first turn (real engine) is answered by the mock. */
+async function firstTurn(ui, text = "first") {
+  await chooseNoFolder(ui);
   await send(ui, text);
   await ui.waitFor(`document.body.innerText.includes("MOCK-REPLY")`, { timeout: 60000, every: 500 });
   await skipTour(ui);
@@ -104,4 +113,4 @@ async function firstTurn(ui, text = "first") {
 const errorCard = (ui, timeout = 60000) => ui.waitFor(`document.querySelector('[data-testid="workbench-error-card"]')?.innerText`, { timeout, every: 300 }).catch(() => null);
 const goTo = (ui, path) => ui.js(`document.getElementById("__nuxt").__vue_app__.config.globalProperties.$router.push(${JSON.stringify(path)}).then(() => true)`);
 const workbenchAccount = async (ui) => (await ui.api("/api/v1/workbench/info")).body?.data?.accountId ?? null;
-module.exports = { D, connect, dialogError, dialogOpen, errorCard, firstTurn, goTo, gw, gwRequests, loginFromWelcome, loginInApp, logoutFromMenu, mockKeys, openLoginDialog, seen, send, setKey, skipTour, splashGone, status, submitKey, workbenchAccount };
+module.exports = { D, chooseNoFolder, connect, dialogError, dialogOpen, errorCard, firstTurn, goTo, gw, gwRequests, loginFromWelcome, loginInApp, logoutFromMenu, mockKeys, openLoginDialog, seen, send, setKey, skipTour, splashGone, status, submitKey, workbenchAccount };

@@ -63,7 +63,7 @@
         "climax": "Climax",
         "resolution": "Resolution"
       },
-      "emptyHint": "Run Auto-Split to view story structure",
+      "emptyHint": "No story structure yet",
       "shareSum": "Total: {n}%",
       "episodes": "eps",
       "noEps": "No episodes"
@@ -80,7 +80,7 @@
         "niche": "Niche",
         "editorial": "Editorial estimate"
       },
-      "emptyHint": "Run episode planning to see style recommendations",
+      "emptyHint": "No style recommendations",
       "notInLibrary": "(removed)"
     },
     "video": {
@@ -89,7 +89,7 @@
       "goSettings": "Settings",
       "useThis": "Use for Drama",
       "current": "Current",
-      "emptyHint": "Run episode planning to see model suggestions",
+      "emptyHint": "No model suggestions",
       "setOk": "Set as default for this drama"
     },
     "bible": {
@@ -98,7 +98,7 @@
       "save": "Save",
       "cancel": "Cancel",
       "saving": "Saving…",
-      "empty": "Generated automatically after episode planning",
+      "empty": "No story bible yet",
       "logline": "Logline",
       "world": "World",
       "tone": "Tone",
@@ -108,7 +108,7 @@
       "jsonEditorLabel": "JSON Editor",
       "validationError": "Validation failed",
       "saveSuccess": "Story bible saved",
-      "notGenerated": "This planning run did not generate a story bible",
+      "notGenerated": "No story bible yet",
       "missing": "No story bible yet",
       "retry": "Retry",
       "manual": "Write it"

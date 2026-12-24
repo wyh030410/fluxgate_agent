@@ -663,23 +663,6 @@ onBeforeUnmount(() => {
             <ChevronRightIcon :size="14" :stroke-width="1.8" class="mp-vendor-chevron" />
           </button>
         </div>
-        <div class="sh-sep mp-foot-sep" />
-        <button
-          ref_key="settingsBtnRef"
-          ref="settingsBtnRef"
-          type="button"
-          role="menuitem"
-          class="sh-row mp-settings-row"
-          :class="{ 'is-kb-focus': isKbFocus }"
-          data-testid="model-picker-open-settings"
-          @pointerenter="handlePointerenter2"
-          @click="handleClick2"
-        >
-          <span class="sh-row-icon">
-            <SlidersHorizontalIcon :size="14" :stroke-width="1.75" />
-          </span>
-          <span class="sh-row-title">{{ t('models.openModelSettings') }}</span>
-        </button>
       </template>
       <button
         v-else

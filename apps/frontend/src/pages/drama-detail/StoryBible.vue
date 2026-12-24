@@ -153,7 +153,6 @@ defineExpose({
     >
       <span>{{ notGenerated ? t('plan.bible.notGenerated') : t('plan.bible.missing') }}</span>
       <div class="bible-missing-actions">
-        <button type="button" class="btn btn-sm" :disabled="retryDisabled" @click="emit('retry')">{{ t('plan.bible.retry') }}</button>
         <button type="button" class="btn btn-sm btn-primary" @click="handleClick2">{{ t('plan.bible.manual') }}</button>
       </div>
     </div>

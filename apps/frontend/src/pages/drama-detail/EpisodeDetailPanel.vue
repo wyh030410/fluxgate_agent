@@ -6,7 +6,6 @@ import SaveIndicator from "@/copilot/SaveIndicator.vue";
 import CopilotEditableField from "@/copilot/CopilotEditableField.vue";
 import LiveStatusLine from "@/ui/live-status/LiveStatusLine.vue";
 import RewriteProgress from "@/pages/drama-detail/RewriteProgress.vue";
-import ReviewPanel from "@/pages/drama-detail/ReviewPanel.vue";
 
 const props = defineProps({
   ep: {
@@ -160,20 +159,6 @@ function fn(arg) {
         <span class="ep-panel-status ep-status-badge" :class="`badge-${computedValue3}`">{{ fn(computedValue3) }}</span>
       </div>
       <div class="ep-panel-actions">
-        <button
-          type="button"
-          class="btn btn-sm btn-ghost ep-review-btn"
-          :disabled="!canRun"
-          :title="title"
-          @click="$emit('review')"
-        ><span v-if="reviewRunning" class="ring-spinner sm" /> {{ review ? t('review.rerun') : t('review.run') }}</button>
-        <button
-          type="button"
-          class="btn btn-sm"
-          :disabled="ep.locked || isBusy"
-          :title="ep.locked ? fn('locked') : isBusy ? t('rewrite.episode.busyTip') : ''"
-          @click="$emit('rewrite')"
-        >{{ t('rewrite.episode.rewrite') }}</button>
         <button type="button" class="btn btn-sm" :disabled="ep.locked || isBusy" @click="$emit('upload')">{{ t('rewrite.episode.upload') }}</button>
         <button
           type="button"
@@ -222,15 +207,6 @@ function fn(arg) {
         :aria-selected="state === 'compare'"
         @click="state = 'compare'"
       >{{ t('rewrite.episode.compare') }}</button>
-      <button
-        v-if="review || reviewRunning"
-        type="button"
-        role="tab"
-        class="ep-tab ep-tab-review"
-        :class="{ on: state === 'review' }"
-        :aria-selected="state === 'review'"
-        @click="state = 'review'"
-      >{{ t('review.tab') }} <span v-if="reviewRunning" class="ep-tab-dot" aria-hidden="true" /><span v-else-if="review" class="ep-tab-badge" :class="computedValue2">{{ computedValue }}</span></button>
     </div>
     <RewriteProgress
       v-if="rewriteProgress"
@@ -253,7 +229,7 @@ function fn(arg) {
             <circle cx="12" cy="12" r="10" />
             <line x1="12" y1="8" x2="12" y2="12" />
             <line x1="12" y1="16" x2="12.01" y2="16" />
-          </svg> {{ t('rewrite.episode.sourceChangedBadge') }} <button type="button" class="btn btn-sm" @click="$emit('rewrite')">{{ t('rewrite.episode.regenHint') }}</button></div>
+          </svg> {{ t('rewrite.episode.sourceChangedBadge') }}</div>
         <div class="ep-script-layout">
           <div v-if="hasSource" class="ep-script-source-col">
             <span class="ep-col-label">{{ t('rewrite.episode.sourceLabel') }}</span>
@@ -313,21 +289,6 @@ function fn(arg) {
       <div v-else-if="state === 'source'" class="ep-source-panel">
         <p class="ep-source-text ep-mono">{{ sourceText || t('rewrite.episode.sourceEmpty') }}</p>
       </div>
-      <ReviewPanel
-        v-else-if="state === 'review'"
-        :review="review"
-        :running="reviewRunning"
-        :step="reviewStep"
-        :hint-count="reviewHintCount"
-        :cancellable="reviewRunning"
-        :applying="reviewApplying"
-        :locked="ep.locked"
-        :busy="isBusy"
-        :can-run="canRun"
-        @run="$emit('review')"
-        @cancel="$emit('cancel-review')"
-        @apply="$emit('apply-review', $event)"
-      />
       <div v-else-if="state === 'compare'" class="ep-compare-panel">
         <div class="ep-compare-col">
           <span class="ep-compare-label">{{ t('rewrite.episode.sourceLabel') }}</span>

@@ -2,7 +2,6 @@
 import { ref, unref } from "vue";
 import { useI18n } from "vue-i18n";
 import { api } from "@/shared/lib/api.js";
-import { openSettings } from "@/shared/lib/settingsDialogState.js";
 import { toast2 } from "@/vendor/reka-ui.js";
 
 const props = defineProps({
@@ -54,9 +53,6 @@ async function fn3(arg) {
   } finally {
     state.value = null;
   }
-}
-function handleClick() {
-  openSettings('models');
 }
 </script>
 
@@ -129,12 +125,6 @@ function handleClick() {
             <div class="style-rec-info">
               <span class="style-rec-name">{{ videoModel.name || videoModel.model }}</span>
               <span v-if="!videoModel.configured" class="video-not-configured">{{ t('plan.video.notConfigured') }}</span>
-              <button
-                v-if="!videoModel.configured"
-                type="button"
-                class="btn btn-sm btn-ghost"
-                @click="handleClick"
-              >{{ t('plan.video.goSettings') }}</button>
             </div>
             <div class="style-rec-score-col">
               <span class="style-rec-score">{{ videoModel.score }}%</span>

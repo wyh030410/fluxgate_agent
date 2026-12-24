@@ -1469,6 +1469,17 @@ html.lite .seg-item.on {
   -webkit-app-region: no-drag;
 }
 
+/* Windows goes by the drag area even where something covers it: without this, clicks in a dialog
+   or menu over a header or the start screen would move the window instead. */
+dialog,
+[role=dialog],
+[role=alertdialog],
+[role=menu],
+[role=listbox],
+.fx-site-notice {
+  -webkit-app-region: no-drag;
+}
+
 html.lite *,
 html.lite :after,
 html.lite :before {

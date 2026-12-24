@@ -119,6 +119,7 @@ function fn8() {
   fn4();
   fn5();
   fn2(studioSplashDoneKey);
+  window.__fluxgateOpenOfficialSite?.close?.();
   state4.value = false;
   fn6();
 }

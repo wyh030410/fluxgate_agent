@@ -11,7 +11,7 @@
       "nextAria": "Switch to next stage"
     },
     "hint": {
-      "rewrite": "{n} episode(s) not yet rewritten",
+      "rewrite": "{n} episode(s) without a script",
       "assets": "{n} asset(s) without an image",
       "storyboard": "{n} episode(s) without storyboard",
       "production": "{n} episode(s) not yet completed",

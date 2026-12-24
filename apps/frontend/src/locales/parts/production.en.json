@@ -10,7 +10,7 @@
     "addPlaceholder": "Title (optional), e.g. Episode {n}",
     "addConfirm": "Add",
     "emptyTitle": "No episodes yet",
-    "emptyDesc": "Import the source text and plan episodes in Script & Planning first.",
+    "emptyDesc": "This drama has no episodes yet.",
     "gotoPlan": "Plan",
     "status": {
       "not_started": "Not started",

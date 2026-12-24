@@ -35,6 +35,7 @@
 import { onAccountReady } from "../../integration/login-hooks";
 import { describeError } from "../../utils/error-summary";
 import { engineConfigDir } from "../auth";
+import { mergeChatMemory } from "../projects/chat-memory";
 import { isAccountId } from "../contracts/common";
 
 import fs from "node:fs";
@@ -346,6 +347,21 @@ function filesOfSession(dataRoot: string, attachmentsDir: string | null | undefi
  * Transfer the files of every queued session that is not done yet (oldest first). Safe to call any
  * time and repeatedly. Returns counts only (no ids or paths: safe to log).
  */
+// A signed-out "No folder" project whose chats join the account's own one: its memory joins too, so the account keeps it
+// and the next signed-out user does not get it. Queued like the session files: session_id is this prefix and the project
+// the memory leaves, engine_session_id the project it goes to.
+const MEMORY_ROW = "memory:";
+
+function moveChatMemory(dataRoot: string, src: string, dst: string): void {
+  const folder = (id: string) => path.join(dataRoot, "workbench", "projects", id, "memory");
+  const source = folder(src);
+  if (!fs.existsSync(source)) return;
+  fs.mkdirSync(folder(dst), { recursive: true });
+  const { stored, error } = mergeChatMemory(folder(dst), source);
+  for (const name of stored) fs.rmSync(path.join(source, name), { force: true });
+  if (error) throw error;
+}
+
 function processFileTransfers(opts: { db: AdoptionDb; dataRoot: string; attachmentsDir?: string | null; fileOps?: FileOps }): FileTransferResult {
   const { db, dataRoot, attachmentsDir } = opts;
   const ops = opts.fileOps ?? realFileOps;
@@ -358,7 +374,9 @@ function processFileTransfers(opts: { db: AdoptionDb; dataRoot: string; attachme
   // later leave the files at the intermediate owner.
   const blocked = new Set<string>();
   for (const r of rows) {
-    if (blocked.has(String(r.session_id))) {
+    const memory = String(r.session_id).startsWith(MEMORY_ROW);
+    const chain = memory ? MEMORY_ROW : String(r.session_id); // memory: each step's target is the next one's source
+    if (blocked.has(chain)) {
       out.pending++;
       continue;
     }
@@ -368,7 +386,8 @@ function processFileTransfers(opts: { db: AdoptionDb; dataRoot: string; attachme
     // could not be moved, the .json stays too, so the pair is found and retried together.
     const failed = new Set<string>();
     try {
-      for (const step of filesOfSession(dataRoot, attachmentsDir, String(r.from_account), String(r.to_account), String(r.session_id), r.engine_session_id ? String(r.engine_session_id) : null)) {
+      if (memory) moveChatMemory(dataRoot, String(r.session_id).slice(MEMORY_ROW.length), String(r.engine_session_id));
+      else for (const step of filesOfSession(dataRoot, attachmentsDir, String(r.from_account), String(r.to_account), String(r.session_id), r.engine_session_id ? String(r.engine_session_id) : null)) {
         if (step.after && failed.has(step.after)) continue;
         try {
           const how = placeFile(step.src, step.dst, ops);
@@ -388,7 +407,7 @@ function processFileTransfers(opts: { db: AdoptionDb; dataRoot: string; attachme
     }
     out.conflicts += conflicts;
     if (errorCode) {
-      blocked.add(String(r.session_id));
+      blocked.add(chain);
       out.errors++;
       out.pending++;
       db.prepare("UPDATE workbench_adoption_files SET attempts = attempts + 1, last_error = ? WHERE id = ?").run(errorCode, r.id);
@@ -531,6 +550,7 @@ async function adoptLocalConversations(opts: AdoptionOptions): Promise<AdoptionR
     db.prepare(FILE_QUEUE_DDL).run();
     const queue = db.prepare("INSERT INTO workbench_adoption_files (from_account, to_account, session_id, engine_session_id, created_at) VALUES (?, ?, ?, ?, ?)");
     for (const r of db.prepare("SELECT id, engine_session_id AS engine FROM workbench_sessions WHERE account_id = ? AND id IN (SELECT id FROM adopt_sessions)").all(to)) queue.run(from, to, String(r.id), r.engine ? String(r.engine) : null, at);
+    for (const [src, dst] of remap) queue.run(from, to, `${MEMORY_ROW}${src}`, dst, at);
     const logRow = db.prepare("INSERT INTO workbench_ownership_log (at, reason, kind, row_id, from_account, to_account) VALUES (?, ?, ?, ?, ?, ?)");
     for (const r of db.prepare("SELECT id FROM workbench_sessions WHERE account_id = ? AND id IN (SELECT id FROM adopt_sessions)").all(to)) logRow.run(at, kind, "session", String(r.id), from, to);
     for (const r of db.prepare("SELECT id FROM workbench_projects WHERE account_id = ? AND id IN (SELECT id FROM adopt_projects)").all(to)) logRow.run(at, kind, "project", String(r.id), from, to);

@@ -10,9 +10,9 @@
       "formatTagTip": "这条提示词是精细写法（按子镜头分段）"
     },
     "lint": {
-      "title": "提示词体检",
+      "title": "提示词检查",
       "count": "{n} 条建议",
-      "clean": "提示词体检：没有发现问题（{stats}）",
+      "clean": "提示词检查：没有发现问题（{stats}）",
       "statsChars": "共 {n} 字",
       "statsWords": "共 {n} 词",
       "foot": "只是建议，不影响生成。改完提示词会自动重新检查。",
@@ -25,7 +25,7 @@
       "timeline_gap": "第 {shot} 段从 {start} 秒开始，上一段到 {prev} 秒结束，时间没接上",
       "timeline_invalid": "第 {shot} 段的时间 {start}-{end} 秒不对",
       "timeline_total": "时间写到 {total} 秒，分镜时长是 {duration} 秒",
-      "refined_format_missing": "这条还是默认写法，点「重新生成」可按精细写法改写",
+      "refined_format_missing": "这条是默认写法",
       "sound_missing": "没写【声音】，模型可能自己加背景音乐",
       "constraints_missing": "没写【约束】（人物道具数量不变、无字幕水印）",
       "negative_phrasing": "有 {count} 处否定说法（如「{sample}」），改成写画面里应该有什么会更稳",

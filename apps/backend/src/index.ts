@@ -42,6 +42,7 @@ import { recoverInterruptedTurns } from "./services/copilot/runner";
 import { resumeDirectorTakes } from "./services/director";
 import { resumeInterruptedTasks } from "./services/generation";
 import { initImportService } from "./services/my-asset-import";
+import { directModelGate } from "./services/engine-only";
 import { mediaCreationGate, retireInterruptedMediaWork } from "./services/media-retired";
 import { recoverWorkflowRuns } from "./services/quick-workflow";
 import { resumeQuickMessages } from "./services/quick";
@@ -91,6 +92,8 @@ app35.get("/api/v1/health", (c10) => c10.json({
 var api = new Hono();
 // Image/video creation is retired: its endpoints answer 410 before any route runs.
 api.use("*", mediaCreationGate());
+// Only the built-in Claude Code engine asks a model; the older direct callers answer 410 too.
+api.use("*", directModelGate());
 api.route("/dramas", dramas_default);
 api.route("/episodes", episodes_default);
 api.route("/storyboards", storyboards_default);

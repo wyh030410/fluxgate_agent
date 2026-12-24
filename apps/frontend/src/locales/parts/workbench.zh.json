@@ -4,7 +4,7 @@
     "progressRatio": "进度 {done}/{total}",
     "switchEpisode": "切换集数",
     "moreActions": "更多操作",
-    "nextToRewrite": "下一步：AI 改写",
+    "nextToRewrite": "下一步：剧本",
     "nextStep": "下一步",
     "useOriginal": "直接使用原文",
     "useOriginalDone": "已把原文用作剧本",
@@ -113,7 +113,7 @@
     "lockedTip": "已标记成片完成的集，内容不会再被改动；新剧情会与它们衔接",
     "noneLocked": "还没有标记成片完成的集",
     "emptyTitle": "还没有分集",
-    "emptyDesc": "先在「剧本与分集」导入原文并规划分集。",
+    "emptyDesc": "这部短剧还没有分集。",
     "toPlan": "去规划"
   },
   "settings": {

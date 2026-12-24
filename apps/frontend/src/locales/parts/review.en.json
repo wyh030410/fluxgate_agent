@@ -32,7 +32,7 @@
     "selected": "{n} selected",
     "apply": "Rewrite with selected",
     "applyTip": "Use the selected fixes as the change request and rewrite this episode",
-    "stale": "The script changed — review it again",
+    "stale": "These results are for the script before your changes",
     "lockedTip": "Locked episodes can show their review but cannot be rewritten",
     "noScriptTip": "Rewrite or upload the script first",
     "queuedTip": "The batch review is processing this episode",

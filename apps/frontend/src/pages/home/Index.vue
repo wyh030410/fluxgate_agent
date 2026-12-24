@@ -4,7 +4,6 @@ import { useI18n } from "vue-i18n";
 import { useDesktopStatus } from "@/shared/lib/desktopStatus.js";
 import { fn_Eoe } from "@/shared/lib/settingsText.js";
 import { greetingPeriod } from "@/ui/greeting/lib/greeting.js";
-import QuickComposer from "@/quick/composer/QuickComposer.vue";
 
 const {
   t
@@ -26,7 +25,7 @@ const computedValue = computed(() => {
   <div class="home-page sh-scroll" data-testid="home-page">
     <div class="home-inner" data-testid="home-inner">
       <h1 class="home-greeting serif" data-testid="home-greeting">{{ computedValue }}</h1>
-      <QuickComposer variant="home" />
+      <p class="home-hint" data-testid="home-hint">{{ t('home.pickWork') }}</p>
     </div>
   </div>
 </template>
@@ -49,7 +48,7 @@ const computedValue = computed(() => {
 }
 
 .home-inner {
-  gap: 48px;
+  gap: 16px;
   max-width: 720px;
   width: 100%;
 }
@@ -68,15 +67,18 @@ const computedValue = computed(() => {
   user-select: none;
 }
 
+.home-hint {
+  color: var(--text-2);
+  font-size: 14px;
+  margin: 0;
+}
+
 @media (max-width:640px) {
   .home-page {
     padding: 20px 16px 6vh;
   }
   .home-greeting {
     font-size: 24px;
-  }
-  .home-inner {
-    gap: 40px;
   }
 }
 </style>

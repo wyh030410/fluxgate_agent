@@ -32,7 +32,7 @@
     "segTip": "第 {n} 段 · {sec} 秒",
     "barsAria": "{n} 段，共 {total}",
     "emptyTitle": "还没有分集",
-    "emptyDesc": "先在「剧本与分集」规划分集并完成剧本。",
+    "emptyDesc": "这部短剧还没有分集。",
     "nothingToDo": "没有可处理的集",
     "batchStoryboard": "批量分镜",
     "batchStoryboardTip": "按规则为所有未锁定的集生成分镜（跳过手动修改或导入的集）",

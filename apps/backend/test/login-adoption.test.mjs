@@ -228,7 +228,16 @@ test("No-folder drafts join the account's own No-folder project instead of addin
   ins("INSERT INTO workbench_projects (id, account_id, title, settings_json) VALUES ('nf-b', ?, 'No folder', '{\"noFolder\":true,\"appManaged\":true}')", B);
   ins("INSERT INTO workbench_sessions VALUES ('s-nf', ?, 'nf-local', 'scratch draft', null)", LOCAL);
   ins("INSERT INTO workbench_project_session_options VALUES ('o-nf', ?, 's-nf', 'nf-local')", LOCAL);
+  const memory = (id, files = null) => {
+    const d = path.join(f.root, "workbench", "projects", id, "memory");
+    if (files) { fs.mkdirSync(d, { recursive: true }); for (const [n, t] of Object.entries(files)) fs.writeFileSync(path.join(d, n), t); }
+    return Object.fromEntries(fs.readdirSync(d).sort().map((n) => [n, fs.readFileSync(path.join(d, n), "utf8")]));
+  };
+  memory("nf-local", { "MEMORY.md": "- [Tea](user.md)\n", "user.md": "likes tea" });
+  memory("nf-b", { "MEMORY.md": "- [Name](user.md)\n", "user.md": "is B" });
   await adopt(f, B);
+  assert.deepEqual(memory("nf-b"), { "MEMORY.md": "- [Name](user.md)\n- [Tea](user-2.md)\n", "user-2.md": "likes tea", "user.md": "is B" }, "what the chats remembered joins B's memory");
+  assert.deepEqual(memory("nf-local"), {}, "nothing of it is left for the next signed-out user");
   const nf = f.db.prepare("SELECT id FROM workbench_projects WHERE account_id = ? AND settings_json LIKE '%noFolder%'").all(B).map((r) => r.id);
   assert.deepEqual(nf, ["nf-b"], "still one No-folder project for B");
   assert.equal(f.db.prepare("SELECT project_id FROM workbench_sessions WHERE id = 's-nf'").get().project_id, "nf-b");

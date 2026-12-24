@@ -185,7 +185,7 @@ function fn6(arg) {
           @click="$emit('select', ep.episode_id)"
           @keydown="fn5($event, index)"
         >
-          <EpisodeNodeContent :ep="ep" :job-status="fn4(ep)" :review="reviews?.[ep.episode_id] || null" />
+          <EpisodeNodeContent :ep="ep" :job-status="fn4(ep)" />
         </button>
       </template>
       <template v-else>
@@ -203,7 +203,7 @@ function fn6(arg) {
           @click="$emit('select', ep.episode_id)"
           @keydown="fn5($event, index)"
         >
-          <EpisodeNodeContent :ep="ep" :job-status="fn4(ep)" :review="reviews?.[ep.episode_id] || null" />
+          <EpisodeNodeContent :ep="ep" :job-status="fn4(ep)" />
         </button>
       </template>
     </div>

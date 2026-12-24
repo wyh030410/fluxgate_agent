@@ -19,21 +19,14 @@ import { fn_Aoe, fn_Eoe } from "@/shared/lib/settingsText.js";
 import { useSessionMarks } from "@/shared/lib/workbenchSettings.js";
 import { useTranscriptViewMode } from "@/ssh/lib/workbenchUiState.js";
 import { fn_i } from "@/ui/greeting/lib/greeting.js";
-import { fn_Ge, fn_Me, fn_Ye, fn_copilotStageWithEpisode, fn_qe, threadPath } from "@/ui/app-menu/lib/assistantThreads.js";
 import ProjectTypeIcon from "@/projects/icon/ProjectTypeIcon.vue";
 import { fn_quick } from "@/projects/session-status/lib/quickSessionStatus.js";
 import AccountMenu from "@/account/menu/AccountMenu.vue";
-import SidebarThreadBranches from "@/sidebar/SidebarThreadBranches.vue";
-import NewMenu from "@/sidebar/NewMenu.vue";
 import { ariaValuemax, ariaValuemin, const_ia, fn_It, fn_Wa, fn_Ws, fn_Xl2, fn_os, previewWidth } from "@/sidebar/lib/projectCards.js";
 import WorkbenchSidebarPanel from "@/sidebar/WorkbenchSidebarPanel.vue";
 import WorkbenchSearchPalette from "@/sidebar/WorkbenchSearchPalette.vue";
 import ShellModeSwitch from "@/sidebar/ShellModeSwitch.vue";
 
-function fn_Ml(arg) {
-  const value = fn_Ws(arg);
-  return value === 'media' ? 'image' : value === 'project' ? 'project' : 'chat';
-}
 const const_Pl2 = 8 * 3600000;
 const const_Tl = 86400000;
 const const_gs = ['today', 'yesterday', 'week', 'older'];
@@ -123,9 +116,6 @@ function fn_Bl() {
   return const_ia.filter(item => !!item.recent);
 }
 const const_sidebarFilterChat = [{
-  id: 'chat',
-  labelKey: 'shell.sidebar.filter.chat'
-}, {
   id: 'media',
   labelKey: 'shell.sidebar.filter.media'
 }, {
@@ -550,45 +540,9 @@ const limit = ref(200);
 watch([typeFilter2, searchQuery2], () => {
   limit.value = 200;
 });
-const value12 = fn_qe();
-const state9 = reactive({});
-const titleOf = arg => fn_copilotStageWithEpisode(arg, t);
-function fn20(arg) {
-  return arg.moduleId === 'drama' ? value12.byProject.value.get(arg.uid) ?? [] : [];
-}
-function fn21(arg) {
-  const lowerCase = searchQuery2.value.trim().toLowerCase();
-  return !!lowerCase && String(arg.title || '').toLowerCase().includes(lowerCase);
-}
-function fn22(arg) {
-  const value19 = fn20(arg);
-  if (!value19.length) return null;
-  const value20 = fn_Ye(value19, {
-    keyword: searchQuery2.value,
-    projectMatches: fn21(arg),
-    showAll: !!state9[arg.uid],
-    titleOf
-  });
-  return value20.rows.length ? value20 : null;
-}
-function fn23(arg) {
-  return fn_Ge(value12.remembered.value, arg.uid, {
-    isActive: fn27(arg),
-    forced: !!searchQuery2.value.trim() && !fn21(arg)
-  });
-}
-function fn24(arg) {
-  value12.setExpanded(arg.uid, !fn23(arg));
-}
-function handleOpen(arg) {
-  fn36();
-  closeOverlay();
-  value7.push(threadPath(arg));
-}
 const computedValue11 = computed(() => fn_Ql(state7.value, {
   category: typeFilter2.value,
-  keyword: searchQuery2.value,
-  keywordExtraMatch: (arg, arg2) => fn20(arg).some(item => fn_Me(item, arg2, titleOf(item)))
+  keyword: searchQuery2.value
 }));
 const computedValue12 = computed(() => fn_Dl(computedValue11.value, {
   limit: limit.value,
@@ -614,7 +568,7 @@ async function fn25() {
         category: item.recent.category,
         list: () => item.recent.list()
       })),
-      [value20, value21] = await Promise.all([fn_Rl(value19), request('GET', '/activity').catch(() => null), value12.refresh()]);
+      [value20, value21] = await Promise.all([fn_Rl(value19), request('GET', '/activity').catch(() => null)]);
     state7.value = value20;
     if (value21) {
       state3.value = {
@@ -646,12 +600,12 @@ function fn27(arg) {
 }
 const computedValue13 = computed(() => state7.value.find(item => fn27(item)) ?? null);
 function fn28(arg) {
-  return arg.moduleId === 'quick' ? value8.isGenerating(arg.id) : arg.moduleId === 'drama' ? computedValue3.value.has(arg.id) || value12.streamingProjectIds.value.has(arg.id) : arg.moduleId === 'director' ? computedValue4.value.has(arg.id) : false;
+  return arg.moduleId === 'quick' ? value8.isGenerating(arg.id) : arg.moduleId === 'drama' ? computedValue3.value.has(arg.id) : arg.moduleId === 'director' ? computedValue4.value.has(arg.id) : false;
 }
 function fn29(arg) {
   return arg.moduleId === 'quick' && !fn28(arg) && !fn27(arg) && value8.unread.has(arg.id);
 }
-const computedValue14 = computed(() => value8.runs.size > 0 || value8.mediaPending.size > 0 || state3.value.drama.length > 0 || state3.value.director.length > 0 || value12.streamingProjectIds.value.size > 0);
+const computedValue14 = computed(() => value8.runs.size > 0 || value8.mediaPending.size > 0 || state3.value.drama.length > 0 || state3.value.director.length > 0);
 function fn30() {
   if (value16 && (clearInterval(value16), value16 = null), !value17) return;
   const value19 = computedValue14.value ? 5000 : 60000;
@@ -668,40 +622,6 @@ function fn31(arg) {
   value7.push(arg.route);
 }
 const ariaExpanded = ref(false);
-const anchorEl = ref(null);
-function fn32(arg) {
-  isActive.value = false;
-  fn36();
-  const currentTarget = arg.currentTarget;
-  if (ariaExpanded.value && anchorEl.value === currentTarget) {
-    ariaExpanded.value = false;
-    return;
-  }
-  anchorEl.value = currentTarget;
-  ariaExpanded.value = true;
-}
-const newMenuRef = ref(null);
-const computedValue15 = computed(() => fn_Ml(typeFilter2.value));
-const ariaLabel = computed(() => t(`shell.sidebar.quickCreate.${computedValue15.value}`));
-function fn33() {
-  ariaExpanded.value = false;
-  isActive.value = false;
-  fn36();
-  const value19 = computedValue15.value;
-  if (value19 === 'chat') {
-    closeOverlay();
-    newMenuRef.value?.handleNewSession(value19);
-  }
-}
-function fn34() {
-  ariaExpanded.value = false;
-  fn36();
-  closeOverlay();
-  value7.push('/');
-  if (typeof window < 'u') {
-    window.dispatchEvent(new Event('studio:new-chat'));
-  }
-}
 const isActive = ref(false);
 const anchorEl2 = ref(null);
 function fn35(arg) {
@@ -903,7 +823,7 @@ function fn45(arg) {
       }
       if (lowerCase === 'n') {
         arg.preventDefault();
-        fn34();
+        fn();
         return;
       }
       if (arg.key === ',') {
@@ -1114,24 +1034,6 @@ onBeforeUnmount(() => {
             </span>
           </button>
         </WbTooltip>
-        <button
-          v-else
-          type="button"
-          class="sh-rail-new-btn sh-no-lite-anim"
-          :class="{ 'is-active': ariaExpanded }"
-          :aria-label="t('shell.sidebar.new')"
-          :aria-expanded="ariaExpanded"
-          data-testid="sidebar-rail-new"
-          @mouseenter="fn10($event, t('shell.sidebar.new'), value3, 'right')"
-          @mouseleave="handleMouseleave"
-          @focus="fn10($event, t('shell.sidebar.new'), value3, 'right')"
-          @blur="handleMouseleave"
-          @click="handleMouseleave(), fn32($event);"
-        >
-          <span class="sh-new-circle sh-no-lite-anim">
-            <PlusIcon :size="13" :stroke-width="2.2" />
-          </span>
-        </button>
         <WbTooltip v-if="computedValue" :text="t('shell.sidebar.search')" :shortcut="shortcut3" side="right">
           <button
             type="button"
@@ -1389,19 +1291,6 @@ onBeforeUnmount(() => {
         <WorkbenchSidebarPanel v-if="computedValue" @navigated="closeOverlay" />
         <template v-else>
           <div class="sh-sidebar-nav sh-list">
-            <button
-              type="button"
-              class="sh-row sh-nav-row sh-new-row"
-              :class="{ 'is-active': ariaExpanded }"
-              :aria-expanded="ariaExpanded"
-              data-testid="sidebar-new-btn"
-              @click="fn32($event)"
-            >
-              <span class="sh-new-circle sh-no-lite-anim" aria-hidden="true">
-                <PlusIcon :size="13" :stroke-width="2.2" />
-              </span>
-              <span class="sh-row-title">{{ t('shell.sidebar.new') }}</span>
-            </button>
             <div v-if="searchActive2 || searchQuery2" class="sh-search-box" data-testid="sidebar-search-box">
               <SearchIcon :size="15" :stroke-width="1.75" class="sh-search-icon" />
               <input
@@ -1485,20 +1374,6 @@ onBeforeUnmount(() => {
                 @click="setTypeFilter(item.id)"
               >{{ t(item.labelKey) }}</button>
             </div>
-            <button
-              type="button"
-              class="sh-filter-plus"
-              :aria-label="ariaLabel"
-              :data-media-retired="computedValue15 === 'chat' ? undefined : ''"
-              data-testid="sidebar-quick-create"
-              @mouseenter="fn10($event, ariaLabel, '', 'bottom')"
-              @mouseleave="handleMouseleave"
-              @focus="fn10($event, ariaLabel, '', 'bottom')"
-              @blur="handleMouseleave"
-              @click="handleMouseleave(), fn33();"
-            >
-              <PlusIcon :size="15" :stroke-width="1.9" />
-            </button>
           </div>
           <div
             ref_key="listScrollRef"
@@ -1547,21 +1422,6 @@ onBeforeUnmount(() => {
                     >
                       <ProjectTypeIcon :type="item.iconType || item.moduleId" :size="22" :active="fn27(item)" />
                       <span class="sh-row-title">{{ item.title || t('shell.sidebar.untitled') }}</span>
-                      <button
-                        v-if="fn22(item)"
-                        type="button"
-                        class="sh-branch-toggle"
-                        :class="{ 'is-open': fn23(item) }"
-                        :title="fn23(item) ? t('copilot.sidebar.collapse') : t('copilot.sidebar.expand')"
-                        :aria-label="fn23(item) ? t('copilot.sidebar.collapse') : t('copilot.sidebar.expand')"
-                        :aria-expanded="fn23(item)"
-                        :data-testid="`sidebar-branch-toggle-${item.uid}`"
-                        @click.stop="fn24(item)"
-                        @keydown.enter.stop
-                        v-on:keydown.space.stop
-                      >
-                        <ChevronRightIcon :size="14" :stroke-width="1.75" />
-                      </button>
                       <span class="sh-row-tail" @click.stop>
                         <span
                           v-if="fn28(item)"
@@ -1590,14 +1450,6 @@ onBeforeUnmount(() => {
                         </button>
                       </span>
                     </div>
-                    <SidebarThreadBranches
-                      v-if="uid2 !== item.uid &amp;&amp; fn22(item) &amp;&amp; fn23(item)"
-                      :project-key="item.uid"
-                      :view="fn22(item)"
-                      :show-all="!!state9[item.uid]"
-                      @open="handleOpen"
-                      @toggle-all="state9[item.uid] = !state9[item.uid]"
-                    />
                   </template>
                 </div>
               </div>
@@ -1831,14 +1683,6 @@ onBeforeUnmount(() => {
         </button>
       </div>
     </Teleport>
-    <NewMenu
-      ref_key="newMenuRef"
-      ref="newMenuRef"
-      v-model:open="ariaExpanded"
-      :anchor-el="anchorEl"
-      :rail-collapsed="isRailCollapsed"
-      @navigated="closeOverlay"
-    />
     <AccountMenu
       v-if="!computedValue"
       v-model:open="isActive"

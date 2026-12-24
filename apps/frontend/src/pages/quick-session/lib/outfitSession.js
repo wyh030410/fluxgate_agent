@@ -347,7 +347,7 @@ export function fn_quickSessions2(arg) {
     return fn__u(value4, value6.results ?? [], set4);
   }
   function fn6() {
-    return imageOption.value ? false : (!loggedIn.value && !hasModels('image') ? showLoginRequired() : openSettings('models'), true);
+    return imageOption.value ? false : (!loggedIn.value && !hasModels('image') ? showLoginRequired() : undefined, true);
   }
   async function prepare() {
     if (preparing.value || isSubmitting2.value || overCap.value) return false;

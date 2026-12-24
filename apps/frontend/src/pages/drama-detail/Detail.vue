@@ -8,7 +8,6 @@ import { showError } from "@/shared/lib/diagnostics.js";
 import { const_gxe, fn_bxe, fn_vxe } from "@/shared/lib/modelSettings.js";
 import { fn_Xe } from "@/ui/app-menu/lib/assistantThreads.js";
 import { fn_Sr } from "@/copilot/lib/copilotBridge.js";
-import CopilotPanel from "@/copilot/CopilotPanel.vue";
 import PlanStage from "@/pages/drama-detail/PlanStage.vue";
 import RewriteStage from "@/pages/drama-detail/RewriteStage.vue";
 import AssetsStage from "@/pages/drama-detail/AssetsStage.vue";
@@ -16,7 +15,6 @@ import StoryboardStage from "@/pages/drama-detail/StoryboardStage.vue";
 import ProductionStage from "@/pages/drama-detail/ProductionStage.vue";
 import ContinueStage from "@/pages/drama-detail/ContinueStage.vue";
 import StageflowStepper from "@/pages/drama-detail/StageflowStepper.vue";
-import ProjectMemoDialog from "@/pages/drama-detail/ProjectMemoDialog.vue";
 
 function fn_dn() {
   const stages = {};
@@ -302,12 +300,6 @@ onMounted(() => {
           <span v-else class="sk-bar" style="width:180px;height:18px" />
         </nav>
         <div v-if="drama" class="page-meta">
-          <button
-            type="button"
-            class="sh-btn sh-btn-sm sh-btn-ghost"
-            data-testid="project-memo-open"
-            @click="open = true"
-          ><BookMarkedIcon :size="14" :stroke-width="1.75" />{{ t('copilot.memo.project') }}</button>
           <span class="meta-item"><UsersIcon :size="14" :stroke-width="1.75" />{{ t('detail.head.charCount', { n: fn(drama.characters) }) }}</span>
           <span class="meta-item"><MapPinIcon :size="14" :stroke-width="1.75" />{{ t('detail.head.sceneCount', { n: fn(drama.scenes) }) }}</span>
           <span class="meta-item"><FilmIcon :size="14" :stroke-width="1.75" />{{ t('detail.head.epCount', { n: drama.episodes?.length || 0 }) }}</span>
@@ -361,8 +353,6 @@ onMounted(() => {
         </div>
       </div>
     </div>
-    <CopilotPanel v-if="drama &amp;&amp; scope" :scope="scope" :default-target="defaultTarget" />
-    <ProjectMemoDialog :open="open" :project-id="project_id" @close="open = false" />
   </div>
 </template>
 

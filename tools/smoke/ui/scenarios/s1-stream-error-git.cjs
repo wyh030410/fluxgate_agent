@@ -1,25 +1,10 @@
-// A reply that breaks off inside the stream shows its text and the reason; Settings > 通用 > Git 工具 detects Git
+// Settings > 通用 > Git 工具 detects Git
 // again and never asks for a download. The Git answers are replaced here, so the computer's own Git does not matter.
 const { ipcMain } = require("electron");
-const { goTo, gw, loginFromWelcome, seen } = require("./lib.cjs");
+const { goTo, loginFromWelcome, seen } = require("./lib.cjs");
 
 module.exports = async (ui) => {
   await loginFromWelcome(ui, "A");
-  const replies = [
-    ["stream-ping-billing_error", "", "当前账户可用余额不足，请充值后再试。"],
-    ["stream-text-upstream_error", "MOCK-REPLY", "Upstream service temporarily unavailable"]
-  ];
-  for (const [mode, text, reason] of replies) {
-    const { body } = await ui.api("/api/v1/quick/sessions", { method: "POST", body: JSON.stringify({ title: mode }) });
-    const id = body.data.id;
-    await gw({ messages: mode });
-    await ui.js(`fetch("/api/v1/quick/sessions/${id}/chat", { method: "POST", headers: { "X-Studio-Token": window.studioDesktop.apiToken, "content-type": "application/json", Accept: "text/event-stream" }, body: JSON.stringify({ text: "hello" }) }).then((r) => r.text()).then(() => true)`);
-    await gw({ messages: "ok" });
-    await goTo(ui, `/quick/${id}`);
-    const bubble = await ui.waitFor(`document.querySelector('[data-testid="quick-msg-assistant"] .is-failed')?.innerText`, { timeout: 15000 }).catch(() => null);
-    ui.check(`${mode}: the reply shows ${text ? "its text and " : ""}the reason`, !!bubble && bubble.includes(text) && bubble.includes(reason), bubble);
-  }
-
   let git = { source: "none", version: null, path: null, ok: false }, resets = 0, downloads = 0;
   for (const [channel, answer] of [["studio:git-status", () => git], ["studio:reset-git", () => { resets++; return git; }], ["studio:download-tool", () => { downloads++; return { ok: false }; }]]) {
     ipcMain.removeHandler(channel);

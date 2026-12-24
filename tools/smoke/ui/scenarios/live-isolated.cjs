@@ -3,7 +3,7 @@
 // file FLUXGATE_UI_KEY_FILE names and is never printed.
 "use strict";
 const fs=require("node:fs");
-const { D, submitKey, splashGone, skipTour, send, status, goTo, openLoginDialog, logoutFromMenu, seen }=require("./lib.cjs");
+const { chooseNoFolder, D, submitKey, splashGone, skipTour, send, status, goTo, openLoginDialog, logoutFromMenu, seen }=require("./lib.cjs");
 const K=/^api_key=(.+)$/m.exec(fs.readFileSync(process.env.FLUXGATE_UI_KEY_FILE,"utf8"))[1].trim();
 const hide=(s)=>String(s??"").replaceAll(K,"<KEY>");
 module.exports=async(ui)=>{
@@ -20,7 +20,7 @@ module.exports=async(ui)=>{
   const cfg=await ui.api("/api/v1/ai-configs");
   const text=JSON.stringify(cfg.body);
   ui.check("model catalogue: 9 models of the group",["claude-haiku-5-5","claude-opus-5-5","claude-sonnet-5"].every(m=>text.includes(m)),[...new Set(text.match(/claude-[a-z]+-[0-9][0-9a-z-]*/g))].sort());
-  await ui.click('[data-testid="workbench-draft-folder"]');await ui.click('[data-testid="workbench-draft-no-folder"]');
+  await chooseNoFolder(ui);
   await send(ui,"live hello");
   const reply=await ui.waitFor(`document.querySelector('[data-testid="workbench-message-assistant"]')?.innerText?.trim()`,{timeout:60000,every:500}).catch(()=>null);
   const card=await ui.js(`document.querySelector('[data-testid="workbench-error-card"]')?.innerText??null`);

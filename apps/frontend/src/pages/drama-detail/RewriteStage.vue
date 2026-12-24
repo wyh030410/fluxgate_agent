@@ -12,10 +12,8 @@ import { createStreamingText } from "@/ui/streaming-text/lib/staticThumb.js";
 import { createDramaNavigator, fn_Ho, fn_Uo } from "@/copilot/lib/studioJobs.js";
 import ActionDialog from "@/copilot/ActionDialog.vue";
 import { fn_Ir, fn_textJobs } from "@/copilot/lib/textJobs.js";
-import TextJobPanel from "@/pages/drama-detail/TextJobPanel.vue";
 import EpisodeFlowChart from "@/pages/drama-detail/EpisodeFlowChart.vue";
 import EpisodeDetailPanel from "@/pages/drama-detail/EpisodeDetailPanel.vue";
-import PipelineToggle from "@/pages/drama-detail/PipelineToggle.vue";
 
 const const_episodes = {
   get: arg => api.get(`/episodes/${arg}/script`),
@@ -934,34 +932,6 @@ async function handleChange(arg) {
         <span class="rewrite-toolbar-title">{{ t('rewrite.episodeList.title') }}</span>
         <span class="rewrite-toolbar-count">{{ episodes.length }} {{ t('rewrite.episodeList.total') }}</span>
       </div>
-      <div class="rewrite-toolbar-right">
-        <PipelineToggle
-          :model-value="options.shootability"
-          :label="t('review.shootability.label')"
-          :tip="t('review.shootability.tip')"
-          @update:modelValue="set('shootability', $event)"
-        />
-        <button
-          type="button"
-          class="btn review-all-btn"
-          :disabled="computedValue2 || state5 || episodes.length === 0"
-          @click="handleClick"
-        ><span v-if="state5 || value3.starting.value" class="ring-spinner sm" /> {{ t('review.batch.run') }}</button>
-        <span class="rewrite-toolbar-sep" aria-hidden="true" />
-        <label class="rewrite-toggle" :title="t('rewrite.batch.includeEdited')">
-          <input v-model="include_user_authored" type="checkbox" class="sr-only">
-          <span class="toggle-track" :class="{ on: include_user_authored }">
-            <span class="toggle-thumb" />
-          </span>
-          <span class="toggle-label">{{ t('rewrite.batch.includeEdited') }}</span>
-        </label>
-        <button
-          type="button"
-          class="btn btn-primary rewrite-all-btn"
-          :disabled="computedValue2 || state13 || episodes.length === 0"
-          @click="handleClick2"
-        ><span v-if="state13 || value2.starting.value" class="ring-spinner sm" /> {{ t('rewrite.batch.rewriteAll') }}</button>
-      </div>
     </div>
     <Transition name="ep-expand">
       <div v-if="computedValue3" class="rewrite-job-error" role="alert">
@@ -981,21 +951,6 @@ async function handleChange(arg) {
         <span>{{ computedValue3 }}</span>
       </div>
     </Transition>
-    <TextJobPanel
-      v-if="value2.job.value"
-      :job="value2.job.value"
-      :live-summary="value2.liveSummary.value"
-      :on-cancel="value2.cancel"
-      :on-resume="onResume2"
-    />
-    <TextJobPanel
-      v-if="value3.job.value"
-      :job="value3.job.value"
-      :live-summary="value3.liveSummary.value"
-      :title="t('review.batch.title')"
-      :on-cancel="value3.cancel"
-      :on-resume="onResume"
-    />
     <div v-if="episodes.length === 0 &amp;&amp; !state" class="rewrite-empty">
       <svg
         width="28"

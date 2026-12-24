@@ -11,6 +11,7 @@ import WbScrollArea from "@/shared/WbScrollArea.vue";
 import WbSwitch from "@/shared/WbSwitch.vue";
 import WbTextarea from "@/shared/WbTextarea.vue";
 import WbCollapsible from "@/shared/WbCollapsible.vue";
+import ChatMemoryFrame from "@/shared/ChatMemoryFrame.vue";
 import { useSettingValue } from "@/shared/lib/usageApi.js";
 
 const {
@@ -130,6 +131,7 @@ onMounted(() => {
         </div>
       </div>
     </WbFrame>
+    <ChatMemoryFrame />
   </div>
 </template>
 

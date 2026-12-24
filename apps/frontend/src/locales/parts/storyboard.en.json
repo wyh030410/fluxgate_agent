@@ -32,7 +32,7 @@
     "segTip": "Segment {n} · {sec}s",
     "barsAria": "{n} segments, {total} total",
     "emptyTitle": "No episodes yet",
-    "emptyDesc": "Plan episodes and finish their scripts in Script & Planning first.",
+    "emptyDesc": "This drama has no episodes yet.",
     "nothingToDo": "No episode to process",
     "batchStoryboard": "Batch split",
     "batchStoryboardTip": "Generate storyboards by the rule plan for every unlocked episode (hand-edited or imported ones are skipped)",
