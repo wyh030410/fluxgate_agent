@@ -9,6 +9,7 @@ import ConfirmDialog from "@/shared/ConfirmDialog.vue";
 import WbBadge from "@/shared/WbBadge.vue";
 import WbSkeleton from "@/shared/WbSkeleton.vue";
 import { const_skillImport } from "@/settings/skills/lib/skillsApi.js";
+import { recordCounts } from "@/settings/skills/lib/importModel.js";
 import SkillImportDialog from "@/settings/skills/SkillImportDialog.vue";
 
 function fn_ve(arg) {
@@ -57,7 +58,8 @@ const props = defineProps({
 });
 const emit = defineEmits(['changed']);
 const {
-  t
+  t,
+  locale
 } = useI18n();
 const projectId2 = computed(() => props.projectId ?? null);
 const {
@@ -71,16 +73,31 @@ const {
 const open = ref(false);
 const state = ref(null);
 const loading2 = ref(false);
-onMounted(() => {
-  refresh();
-});
-watch(projectId2, () => {
-  refresh();
-});
-function handleImported(arg) {
-  put(arg);
+// The user's own Claude Code folder, offered when it is there and was not copied yet.
+const home = ref(null);
+// Records whose folder has changed since it was copied.
+const changed = ref(new Set());
+const preset = ref(null);
+async function load() {
+  const [, homeState] = await Promise.all([refresh(), projectId2.value ? null : const_skillImport.home().catch(() => null)]);
+  home.value = homeState;
+  const states = await Promise.all(records.value.map(record => const_skillImport.sourceState(record.id).catch(() => null)));
+  changed.value = new Set(records.value.filter((record, index) => states[index]?.available && states[index].changed).map(record => record.id));
+}
+onMounted(load);
+watch(projectId2, load);
+function openImport(value) {
+  preset.value = value;
+  open.value = true;
+}
+function handleImported(record, replaced) {
+  if (replaced) drop(replaced);
+  put(record);
+  load();
   emit('changed');
 }
+const day = value => new Date(value).toLocaleDateString(locale.value);
+const summary = record => recordCounts(record).map(([key, n]) => t(`workbench.ext.skills.count.${key}`, { n }, n)).join(' · ');
 async function handleConfirm() {
   const value = state.value;
   if (value) {
@@ -88,6 +105,7 @@ async function handleConfirm() {
     try {
       await const_skillImport.remove(value.id);
       drop(value.id);
+      load();
       emit('changed');
     } finally {
       loading2.value = false;
@@ -105,13 +123,25 @@ async function handleConfirm() {
         <p class="wb-mcp-note">{{ t('workbench.ext.skills.desc') }}</p>
       </div>
       <div class="wb-skills-head-actions">
-        <WbButton variant="default" size="sm" @click="open = true">
+        <WbButton variant="default" size="sm" @click="openImport(null)">
           <DownloadIcon :size="14" :stroke-width="1.75" />
           <span>{{ t('workbench.ext.skills.import.title') }}</span>
         </WbButton>
       </div>
     </header>
-    <div v-if="loading" class="wb-skills-skeleton-list" aria-busy="true">
+    <div v-if="home?.available && !home.recordId" class="wb-skills-home" data-testid="wb-skills-home">
+      <div class="wb-skills-head-text">
+        <div class="wb-mcp-name">{{ t('workbench.ext.skills.home.title') }}</div>
+        <p class="wb-mcp-note">{{ t('workbench.ext.skills.home.found', { dir: home.dir }) }}</p>
+      </div>
+      <WbButton
+        variant="outline"
+        size="sm"
+        data-testid="wb-skills-home-use"
+        @click="openImport({ source: { home: true }, dir: home.dir, record: null })"
+      >{{ t('workbench.ext.skills.home.use') }}</WbButton>
+    </div>
+    <div v-if="loading && !records.length" class="wb-skills-skeleton-list" aria-busy="true">
       <WbSkeleton height="56px" />
       <WbSkeleton height="56px" />
     </div>
@@ -122,7 +152,6 @@ async function handleConfirm() {
     </WbAlert>
     <div v-else-if="records.length === 0" class="wb-skills-empty">
       <span class="wb-mcp-note">{{ t('workbench.ext.skills.empty') }}</span>
-      <WbButton variant="outline" size="sm" @click="open = true">{{ t('workbench.ext.skills.import.title') }}</WbButton>
     </div>
     <ul v-else class="wb-mcp-list">
       <li v-for="value in records" :key="value.id" class="wb-mcp-row">
@@ -132,22 +161,18 @@ async function handleConfirm() {
             <span class="wb-mcp-name">{{ t('workbench.ext.skills.recordTitle', { dir: value.sourceDir.split(/[\\/]/).pop() }) }}</span>
             <WbBadge variant="secondary" size="sm">{{ t(`workbench.ext.skills.scope.${value.scope}`) }}</WbBadge>
           </div>
-          <div class="wb-mcp-note">{{ t('workbench.ext.skills.recordSummary', { skills: value.skills.length, agents: value.agents.length, hooks: value.enabledHookIds.length }) }}</div>
+          <div class="wb-mcp-note" data-testid="wb-skills-summary">{{ summary(value) }}</div>
           <div class="wb-mcp-target wb-mcp-mono" :title="value.sourceDir">{{ value.sourceDir }}</div>
-          <div
-            v-if="value.enabledHookCommands.length > 0 || value.enabledHookIds.length > 0"
-            class="wb-skills-hooks"
-          >
-            <span class="wb-mcp-note">{{ t('workbench.ext.skills.hooks') }}</span>
-            <WbBadge
-              v-for="enabledHookId in value.enabledHookIds"
-              :key="enabledHookId"
-              variant="warning"
-              size="sm"
-            >{{ enabledHookId }}</WbBadge>
-          </div>
+          <div class="wb-mcp-note">{{ t('workbench.ext.skills.importedAt', { date: day(value.importedAt) }) }}<template v-if="changed.has(value.id)"> · {{ t('workbench.ext.skills.changed') }}</template></div>
         </div>
         <div class="wb-mcp-row-actions">
+          <WbButton
+            v-if="changed.has(value.id)"
+            variant="outline"
+            size="sm"
+            data-testid="wb-skills-update"
+            @click="openImport({ source: { recordId: value.id }, dir: value.sourceDir, record: value })"
+          >{{ t('workbench.ext.skills.update') }}</WbButton>
           <WbTooltip :text="t('workbench.ext.mcp.remove')">
             <WbButton
               variant="ghost"
@@ -163,6 +188,7 @@ async function handleConfirm() {
     </ul>
     <SkillImportDialog
       :open="open"
+      :preset="preset"
       :project-id="projectId2"
       :default-scope="projectId2 ? 'project' : 'user'"
       @close="open = false"
@@ -225,6 +251,20 @@ async function handleConfirm() {
   gap: 8px;
 }
 
+.wb-skills-home {
+  align-items: center;
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius-lg);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 12px 16px;
+}
+
+.wb-skills-home .wb-mcp-note {
+  overflow-wrap: anywhere;
+}
+
 .wb-skills-empty {
   background: var(--wb-bg-subtle);
   border: 1px dashed var(--wb-border);
@@ -233,15 +273,9 @@ async function handleConfirm() {
   padding: 14px 16px;
 }
 
-.wb-skills-empty,
-.wb-skills-hooks {
+.wb-skills-empty {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-}
-
-.wb-skills-hooks {
-  gap: 6px;
-  margin-top: 2px;
 }
 </style>

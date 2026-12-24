@@ -301,6 +301,7 @@ export function useSessionMarks() {
 
 export const const_sessionStatusEnabled = {
   'sessionStatus.enabled': true,
+  'hooks.enabled': true,
   'workflows.dynamic': true,
   'summaries.enabled': true,
   'unrelatedTask.mode': 'ask',

@@ -98,9 +98,18 @@ const const_Jl = [{
   name: 'btw',
   description: null,
   source: 'local'
+}, {
+  name: 'output-style',
+  description: null,
+  source: 'local'
 }];
 
 const fn_go = arg => arg.trim().replace(/^\/+/, '');
+
+/** For the page of a new session: names the folder setup and the imports bring, without what needs a session. */
+export function draftSlashCommands(names) {
+  return buildSlashCommands(names?.commands ?? [], names?.skills ?? [], names?.agents ?? []).filter(item => item.name !== 'output-style');
+}
 
 export function buildSlashCommands(arg, arg2 = [], arg3 = []) {
   const value = fn_Xp(arg.filter(item => typeof item == 'string').map(fn_go).filter(Boolean), arg2.filter(item => typeof item == 'string').map(fn_go).filter(Boolean), arg3.filter(item => typeof item == 'string').map(fn_go).filter(Boolean)),
@@ -123,6 +132,11 @@ export function fn_context(arg) {
   if (value2) return {
     kind: 'btw',
     question: (value2[1] ?? '').trim()
+  };
+  const style = /^\/output-style(?:\s+([\s\S]*))?$/i.exec(value);
+  if (style) return {
+    kind: 'outputStyle',
+    name: (style[1] ?? '').trim()
   };
   const messageKey = fn_Qp(value);
   return messageKey ? {

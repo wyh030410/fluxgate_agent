@@ -28,6 +28,8 @@ const scenarioFile = process.env.FLUXGATE_UI_SCENARIO;
 const opened = [];
 const revealed = [];
 const dialogs = [];
+/** The folder the next folder dialog answers with (ui.pickFolder); without one it is cancelled. */
+let nextFolder = null;
 const openFails = process.env.FLUXGATE_UI_OPEN_EXTERNAL === "fail";
 const recorder = pathToFileURL(path.join(repo, "tools/smoke/outbound-recorder.mjs")).href;
 // The backend loads the harness's own Electron-ABI better-sqlite3 (run.mjs, sqlite-redirect.mjs).
@@ -87,7 +89,7 @@ Module._load = function (request, ...rest) {
   // answered as cancelled, and recorded.
   const stub = (fn) => Object.assign(fn, { __fluxgateDialogStub: true });
   const stubs = {
-    showOpenDialog: stub(async () => { dialogs.push("showOpenDialog"); return { canceled: true, filePaths: [] }; }),
+    showOpenDialog: stub(async () => { dialogs.push("showOpenDialog"); const dir = nextFolder; nextFolder = null; return { canceled: !dir, filePaths: dir ? [dir] : [] }; }),
     showSaveDialog: stub(async () => { dialogs.push("showSaveDialog"); return { canceled: true, filePath: undefined }; }),
     showOpenDialogSync: stub(() => { dialogs.push("showOpenDialogSync"); return undefined; }),
     showSaveDialogSync: stub(() => { dialogs.push("showSaveDialogSync"); return undefined; }),
@@ -158,6 +160,7 @@ function driver() {
     revealed,
     dialogs,
     shellUi,
+    pickFolder(dir) { nextFolder = dir; },
     sleep,
     windows: () => BW.getAllWindows(),
     // The app window: the one showing the backend origin.

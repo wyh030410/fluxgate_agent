@@ -103,7 +103,7 @@ function fn3(arg) {
 }
 function fn4(arg) {
   const list = [],
-    list2 = ['skill', 'agent', 'mcp', 'hook'];
+    list2 = ['skill', 'command', 'agent', 'mcp', 'hook'];
   for (const item of list2) {
     const length = arg.components.filter(component => component.kind === item && component.supported).length;
     if (length) {

@@ -13,7 +13,8 @@
     },
     "slash": {
       "btw": "侧问，不打断当前任务",
-      "local": "本机命令"
+      "local": "本机命令",
+      "output-style": "更改输出风格：/output-style 名称"
     },
     "suggestion": {
       "accept": "Tab 采用"

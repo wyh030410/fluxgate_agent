@@ -24,10 +24,18 @@ export function folderSetupRoutes(deps) {
     const cwd = await deps.service().authorizeFolder(accountId, { projectId: ref.projectId, folderHandle: ref.folderHandle, rootPath: ref.rootPath });
     return { cwd, additionalDirectories: [], projectId: ref.projectId ?? null };
   };
+  /** What a new session will offer after "/", before its engine runs. */
+  const names = (accountId, projectId, setup) => {
+    const out = { commands: [], skills: [], agents: [] }, imports = deps.skills().forSession(accountId, projectId);
+    for (const [records, prefix] of [[imports.account, ""], [imports.project, "fluxgate-skills:"]]) for (const r of records) for (const kind of ["commands", "skills", "agents"]) out[kind].push(...(r[kind] ?? []).map((n) => prefix + n));
+    for (const p of deps.plugins().list(accountId, projectId)) if (p.enabled) for (const c of p.components) if (c.supported && out[`${c.kind}s`]) out[`${c.kind}s`].push(`${p.name}:${c.name}`);
+    if (setup?.trusted) for (const i of setup.items) out[`${i.kind}s`].push(i.name);
+    return out;
+  };
   app.post("/folder-setup/view", async (ctx) => {
     try {
-      const accountId = deps.accountId(), at = await locate(accountId, await read(ctx, REF));
-      return ctx.json({ ok: true, data: { setup: at ? await deps.folderSetup().view(accountId, at) : null } });
+      const accountId = deps.accountId(), ref = await read(ctx, REF), at = Object.keys(ref).length ? await locate(accountId, ref) : null, setup = at ? await deps.folderSetup().view(accountId, at) : null;
+      return ctx.json({ ok: true, data: { setup, names: names(accountId, at?.projectId ?? null, setup) } });
     } catch (err) {
       return errorResponse(ctx, err);
     }
@@ -44,18 +52,23 @@ export function folderSetupRoutes(deps) {
       return errorResponse(ctx, err);
     }
   });
-  app.get("/hooks", async (ctx) => {
+  app.post("/folder-setup/forget", async (ctx) => {
     try {
-      const accountId = deps.accountId(), projectId = ctx.req.query("projectId") || null, out = [];
-      for (const r of deps.skills().list(accountId, projectId)) for (const h of r.enabledHookCommands ?? []) out.push({ source: "import", name: r.sourceDir.split(/[\\/]/).pop(), event: h.event, matcher: h.matcher ?? null, command: h.command });
-      for (const p of deps.plugins().list(accountId, projectId)) if (p.enabled) for (const c of p.components) if (c.kind === "hook" && p.enabledHookIds.includes(c.id)) out.push({ source: "plugin", name: p.name, event: c.event, matcher: c.matcher ?? null, command: c.command });
-      let setup = null;
-      if (projectId) try {
-        const at = await locate(accountId, { projectId });
-        setup = at ? await deps.folderSetup().view(accountId, at) : null;
-      } catch { /* The folder is gone or on another machine. */ }
-      if (setup?.trusted) for (const h of setup.hooks) out.push({ source: "project", name: h.source, event: h.event, matcher: h.matcher, command: h.command });
-      return ctx.json({ ok: true, data: { ...deps.hooksPolicy(accountId), hooks: out, setup } });
+      const accountId = deps.accountId(), { id } = await read(ctx, { id: c3.uuid() });
+      deps.folderSetup().forget(accountId, id);
+      await deps.service().refreshApprovalRules({ accountId, projectId: null });
+      return ctx.json({ ok: true, data: { folders: deps.folderSetup().trustedFolders(accountId) } });
+    } catch (err) {
+      return errorResponse(ctx, err);
+    }
+  });
+  app.get("/hooks", (ctx) => {
+    try {
+      const accountId = deps.accountId(), out = [], folders = deps.folderSetup().trustedFolders(accountId), file = (p) => p.split(/[\\/]/).filter(Boolean).pop();
+      for (const r of deps.skills().list(accountId, null)) for (const h of r.enabledHookCommands ?? []) out.push({ source: "import", name: file(r.sourceDir), event: h.event, matcher: h.matcher ?? null, command: h.command });
+      for (const p of deps.plugins().list(accountId, null)) if (p.enabled) for (const c of p.components) if (c.kind === "hook" && p.enabledHookIds.includes(c.id)) out.push({ source: "plugin", name: p.name, event: c.event, matcher: c.matcher ?? null, command: c.command });
+      for (const f of folders) for (const h of f.hooks) out.push({ source: "project", name: file(f.cwd), event: h.event, matcher: h.matcher, command: h.command });
+      return ctx.json({ ok: true, data: { ...deps.hooksPolicy(accountId), hooks: out, folders: folders.map(({ hooks: _hooks, ...f }) => f) } });
     } catch (err) {
       return errorResponse(ctx, err);
     }

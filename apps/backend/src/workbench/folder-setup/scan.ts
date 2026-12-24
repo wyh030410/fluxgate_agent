@@ -117,6 +117,9 @@ function readSettings(cwd: string, name: string): SettingsPart & { raw: string }
   return part;
 }
 
+/** Hooks the two settings files of a folder bring now. */
+export const folderHooks = (cwd: string): SetupHook[] => ["settings.json", "settings.local.json"].map((name) => readSettings(cwd, name)).filter((s) => !s.blockedKeys.length).flatMap((s) => s.hooks);
+
 /** Name, description and the powers of one Markdown item. */
 export function parseItem(text: string): { name: string | null; description: string | null; powers: string[] } {
   const m = /^---[ \t]*[\r\n]+([\s\S]*?)[\r\n]+---[ \t]*(?:[\r\n]|$)/.exec(text), front = m?.[1] ?? "", body = m ? text.slice(m[0].length) : text;

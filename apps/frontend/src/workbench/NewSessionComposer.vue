@@ -13,6 +13,9 @@ import WbCombobox from "@/ui/combobox/WbCombobox.vue";
 import { appMode } from "@/sidebar/lib/appMode.js";
 import SnowFall from "@/workbench/SnowFall.vue";
 import SunShine from "@/workbench/SunShine.vue";
+import { useFolderSetup } from "@/workbench/lib/folderSetup.js";
+import { draftSlashCommands } from "@/workbench/lib/slashCommands.js";
+import WorkbenchFolderTrustCard from "@/workbench/WorkbenchFolderTrustCard.vue";
 import WorkbenchComposer from "@/workbench/WorkbenchComposer.vue";
 import { fn_la } from "@/workbench/lib/newSessionDraft.js";
 
@@ -126,6 +129,17 @@ const additionalFolders = computed(() => (props.draft.additionalFolders ?? []).m
   displayPath: additionalFolder.displayPath,
   removable: true
 })));
+// The folder's own Claude setup. Sessions on other machines (WSL, SSH) do not use it.
+const folderSetup = useFolderSetup(() => {
+  const folder = props.draft.folder;
+  if ((props.draft.runner ?? 'local') !== 'local' || folder?.sshEnvironmentId) return null;
+  if (!folder || folder.noFolder) return {};
+  if (folder.projectId) return { projectId: folder.projectId };
+  if (folder.parentProjectId && folder.childDir) return { rootPath: folder.displayPath };
+  if (folder.folderHandle && !folder.childDir) return { folderHandle: folder.folderHandle };
+  return folder.rootPath ? { rootPath: folder.rootPath } : null;
+});
+const slashItems = computed(() => draftSlashCommands(folderSetup.state.names));
 const computedValue = computed(() => {
   if (props.draft.runner === 'wsl') return t('workbenchSession.draftRunnerWsl');
   if (props.draft.runner === 'ssh') {
@@ -285,6 +299,14 @@ defineExpose({
           >{{ t('workbenchSession.dismiss') }}</WbButton>
         </template>
       </WbAlert>
+      <WorkbenchFolderTrustCard
+        v-if="folderSetup.visible.value"
+        class="wb-draft__notice"
+        :setup="folderSetup.state.setup"
+        :busy="folderSetup.state.busy"
+        :error="folderSetup.state.error"
+        @decide="folderSetup.decide"
+      />
       <WorkbenchComposer
         ref_key="composerRef"
         ref="composerRef"
@@ -311,6 +333,7 @@ defineExpose({
         :github-issues-status="disabled ? { available: false, reason: 'no_folder' } : githubIssuesStatus"
         :load-github-issues="loadGithubIssues"
         :plugin-menu-items="pluginMenuItems"
+        :slash-items="slashItems"
         @update:modelValue="emit('update:text', $event)"
         @send="emit('send', $event)"
         @set-model="emit('setModel', $event)"

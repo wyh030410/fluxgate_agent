@@ -238,7 +238,7 @@
       "offTopicNewSession": "Open new session",
       "offTopicCurrent": "Handle in current session",
       "outputStyle": "Output style",
-      "outputStyleDesc": "How replies are organized in new sessions.",
+      "outputStyleDesc": "How replies are organized in new sessions. In a running session, type /output-style and a name.",
       "outputStyleDefault": "Default",
       "outputStyleExplanatory": "Explanatory",
       "outputStyleLearning": "Learning",
@@ -296,7 +296,9 @@
       "cloudName": "Name",
       "cloudAccess": "Access",
       "cloudNew": "+ New",
-      "cloudNewDisabled": "Requires Fluxgate cloud service"
+      "cloudNewDisabled": "Requires Fluxgate cloud service",
+      "outputStyleProactive": "Proactive",
+      "outputStyleConcise": "Concise"
     },
     "desktop": {
       "title": "Desktop App",

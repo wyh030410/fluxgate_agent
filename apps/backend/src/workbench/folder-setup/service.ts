@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { newUuid, nowIso } from "../contracts/common";
 import * as errors from "../errors";
-import { pathKey, scanFolderSetup } from "./scan";
+import { folderHooks, pathKey, scanFolderSetup } from "./scan";
 import type { BlockedSettings, FolderSetup, SetupHook, SetupItem } from "./scan";
 
 const WorkbenchError = (errors as Record<string, any>).WorkbenchError as new (code: string, message: string, more?: object) => Error;
@@ -14,13 +14,15 @@ const DDL = `CREATE TABLE IF NOT EXISTS ${FOLDER_TRUST_TABLE} (
   id TEXT PRIMARY KEY,
   account_id TEXT NOT NULL,
   root_key TEXT NOT NULL,
+  root TEXT NOT NULL,
+  cwd TEXT NOT NULL,
   accepted TEXT NOT NULL,
   trusted INTEGER NOT NULL,
   declined TEXT,
   decided_at TEXT NOT NULL,
   UNIQUE (account_id, root_key)
 )`;
-type Db = { exec(sql: string): unknown; prepare(sql: string): { get(...a: unknown[]): any; run(...a: unknown[]): unknown } };
+type Db = { exec(sql: string): unknown; prepare(sql: string): { get(...a: unknown[]): any; all(...a: unknown[]): any[]; run(...a: unknown[]): unknown } };
 type Row = { accepted: string; trusted: number; declined: string | null; decided_at: string };
 export type FolderRef = { cwd: string; additionalDirectories?: string[] };
 export type FolderSetupView = {
@@ -97,11 +99,21 @@ export class FolderSetupService {
     const setup = await this.scan(ref), row = this.row(accountId, setup.root);
     if (setup.fingerprint !== input.fingerprint) throw new WorkbenchError("CONFIRMATION_REQUIRED", "the folder's setup changed after it was shown; review it again", { hint: "folder_setup_changed" });
     const accepted = input.trust ? [...new Set([...(row?.trusted ? JSON.parse(row.accepted) as string[] : []), ...setup.powers])] : [];
-    this.db.prepare(`INSERT INTO ${FOLDER_TRUST_TABLE} (id, account_id, root_key, accepted, trusted, declined, decided_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT (account_id, root_key) DO UPDATE SET accepted = excluded.accepted, trusted = excluded.trusted, declined = excluded.declined, decided_at = excluded.decided_at`)
-      .run(newUuid(), accountId, pathKey(setup.root), JSON.stringify(accepted), input.trust ? 1 : 0, input.trust ? null : setup.fingerprint, nowIso());
+    this.db.prepare(`INSERT INTO ${FOLDER_TRUST_TABLE} (id, account_id, root_key, root, cwd, accepted, trusted, declined, decided_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (account_id, root_key) DO UPDATE SET cwd = excluded.cwd, accepted = excluded.accepted, trusted = excluded.trusted, declined = excluded.declined, decided_at = excluded.decided_at`)
+      .run(newUuid(), accountId, pathKey(setup.root), setup.root, setup.cwd, JSON.stringify(accepted), input.trust ? 1 : 0, input.trust ? null : setup.fingerprint, nowIso());
     this.log(`folder setup ${input.trust ? "trusted" : "not trusted"} by the user (${setup.items.length} items, ${setup.powers.length} powers)`);
     return this.view(accountId, ref);
+  }
+
+  /** Folders the user trusts, with the hooks they bring. */
+  trustedFolders(accountId: string): { id: string; root: string; cwd: string; trustedAt: string; hooks: SetupHook[] }[] {
+    return this.db.prepare(`SELECT id, root, cwd, decided_at FROM ${FOLDER_TRUST_TABLE} WHERE account_id = ? AND trusted = 1 ORDER BY decided_at DESC`).all(accountId)
+      .map((r) => ({ id: r.id, root: r.root, cwd: r.cwd, trustedAt: r.decided_at, hooks: folderHooks(r.cwd) }));
+  }
+  /** Take the trust back; the user is asked again when the folder is used. */
+  forget(accountId: string, id: string) {
+    this.db.prepare(`DELETE FROM ${FOLDER_TRUST_TABLE} WHERE account_id = ? AND id = ?`).run(accountId, id);
   }
 
   /** Read again at every engine start. */

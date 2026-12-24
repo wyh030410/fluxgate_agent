@@ -91,6 +91,20 @@ const plan = [
   ["ts", () => run("ts", "ts-thinking-spark.cjs", { extra: E })],
   ["we", () => run("we", "we-start-page-weather.cjs", { extra: E })],
   ["t1", () => run("t1", "t1-no-tour-browser.cjs", { extra: E })],
+  ["fs", () => {
+    // The engine's Bash tool and the hooks need Git Bash; the packaged app brings its own.
+    const gits = (spawnSync("where", ["git"], { encoding: "utf8" }).stdout ?? "").split(/\r?\n/).filter(Boolean);
+    const bash = gits.flatMap((g) => ["..", "../.."].map((up) => path.join(path.dirname(g), up, "bin", "bash.exe"))).find((f) => fs.existsSync(f));
+    process.env.FLUXGATE_WORKBENCH_GIT_BASH_PATH = bash ?? "";
+    try { return run("fs", "fs-folder-setup.cjs", { extra: E }); } finally { delete process.env.FLUXGATE_WORKBENCH_GIT_BASH_PATH; }
+  }],
+  ["ci", () => {
+    // The user's own Claude Code folder of this run: a scratch one, never the real ~/.claude.
+    const home = path.join(work, "claude-home");
+    fs.rmSync(home, { recursive: true, force: true });
+    process.env.CLAUDE_CONFIG_DIR = home;
+    try { return run("ci", "ci-config-import.cjs", { extra: E }); } finally { delete process.env.CLAUDE_CONFIG_DIR; }
+  }],
   ["mm", () => run("mm", "mm-model-menu.cjs", { extra: [...E, "--gateway-mode", "models=many"] })]
 ];
 fs.mkdirSync(work, { recursive: true });

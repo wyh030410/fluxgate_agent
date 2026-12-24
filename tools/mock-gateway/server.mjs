@@ -11,6 +11,7 @@
 //
 // Control, in process: gateway.mode, gateway.keys, gateway.hold(path); over HTTP: GET /__mock/mode?k=v,
 // GET /__mock/key?user=A&code=API_KEY_DISABLED (empty code: works again), GET /__mock/requests.
+// Mode "marks" = "ONE|TWO": every model request is recorded with those of the words its body contains.
 // Requests are recorded without bodies; the key appears as its user name or "unknown".
 import fs from "node:fs";
 import { createServer } from "node:http";
@@ -86,6 +87,7 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
       const text = !last ? "" : typeof last.content === "string" ? last.content : (last.content ?? []).filter((c) => c.type === "text").map((c) => c.text).join(" ");
       entry.kind = /\[SUGGESTION MODE/i.test(text) ? "suggest" : body?.tools?.length ? "main" : "aux";
       entry.model = body?.model;
+      if (mode.marks) entry.marks = mode.marks.split("|").filter((m) => raw.includes(m));
       entry.toolResult = Array.isArray(last?.content) && last.content.some((c) => c.type === "tool_result");
     }
     requests.push(entry);
@@ -121,6 +123,8 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     if (slow) await new Promise((r) => setTimeout(r, Number(slow[1] ?? 3) * 1000));
     // "write <absolute file>": the model asks to write that file, then answers in text once it has the result.
     const write = entry.kind === "main" && !entry.toolResult && body?.stream && /^write (.+)$/.exec(mode.messages);
+    // "tool <name> <JSON input>": the same with any tool.
+    const tool = entry.kind === "main" && !entry.toolResult && body?.stream && /^tool (\w+) (\{.*\})$/s.exec(mode.messages);
     // "say <text>": the model answers with this text (Markdown).
     const text = reply ?? (/^say (.+)$/s.exec(mode.messages)?.[1] || `MOCK-REPLY #${n}`);
     const usageOf = { input_tokens: 12, output_tokens: 9 };
@@ -134,9 +138,9 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     const fail = () => res.end(`data: ${JSON.stringify(failure)}\n\n`);
     if (inStream?.[1] === "ping") return fail();
     ev("message_start", { message: { ...message, content: [], stop_reason: null, usage: { input_tokens: 12, output_tokens: 1 } } });
-    if (write) {
-      ev("content_block_start", { index: 0, content_block: { type: "tool_use", id: `toolu_mock_${n}`, name: "Write", input: {} } });
-      ev("content_block_delta", { index: 0, delta: { type: "input_json_delta", partial_json: JSON.stringify({ file_path: write[1], content: "mock" }) } });
+    if (write || tool) {
+      ev("content_block_start", { index: 0, content_block: { type: "tool_use", id: `toolu_mock_${n}`, name: tool ? tool[1] : "Write", input: {} } });
+      ev("content_block_delta", { index: 0, delta: { type: "input_json_delta", partial_json: tool ? tool[2] : JSON.stringify({ file_path: write[1], content: "mock" }) } });
       ev("content_block_stop", { index: 0 });
       ev("message_delta", { delta: { stop_reason: "tool_use", stop_sequence: null }, usage: { output_tokens: 9 } });
       ev("message_stop", {});

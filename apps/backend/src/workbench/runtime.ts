@@ -763,6 +763,8 @@ function getWorkbenchService() {
           behaviors: getBehaviors,
           resolveFolder: resolveFolderHandle,
           claudeHome: cliConfigDir,
+          // Engines read imports and plugins when they start: the next message of a running session starts a new one.
+          extensionsChanged: (accountId) => getWorkbenchService().refreshApprovalRules({ accountId, projectId: null }),
           configDirFor: (accountId, mode) => auth.configDirFor(accountId, mode)
         })
       }))

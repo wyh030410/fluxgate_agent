@@ -56,6 +56,7 @@ import { fn_Sd2 } from "@/workbench/lib/panelComponents.js";
 import BackgroundTasksHost from "@/workbench/BackgroundTasksHost.vue";
 import SideQuestionPanel from "@/workbench/SideQuestionPanel.vue";
 import ForkDialog from "@/workbench/ForkDialog.vue";
+import WorkbenchFolderTrustCard from "@/workbench/WorkbenchFolderTrustCard.vue";
 import WorkbenchRepoTrustCard from "@/workbench/WorkbenchRepoTrustCard.vue";
 import { const_Ad2 } from "@/workbench/lib/shortcuts.js";
 import { fileOfLink, opensInFolder } from "@/workbench/lib/fileLinks.js";
@@ -1801,6 +1802,14 @@ defineExpose({
           @trust="value9.trust"
           @dismiss="value9.dismiss"
         />
+        <WorkbenchFolderTrustCard
+          v-if="computedValue.folderSetup.visible && !computedValue.archived"
+          class="wb-session__folder-trust"
+          :setup="computedValue.folderSetup.state.setup"
+          :busy="computedValue.folderSetup.state.busy"
+          :error="computedValue.folderSetup.state.error"
+          @decide="computedValue.folderSetup.decide"
+        />
         <SideQuestionPanel
           v-if="computedValue.side.open"
           class="wb-session__side"
@@ -1880,6 +1889,7 @@ defineExpose({
               >{{ t('workbenchSession.rebuild') }}</button>
             </template>
           </div>
+          <p v-if="computedValue.styleNotice" class="wb-session__notice" role="status" data-testid="workbench-style-notice">{{ computedValue.styleNotice }}</p>
           <div
             v-if="computedValue6"
             class="wb-session__notice"
@@ -2543,6 +2553,11 @@ defineExpose({
 
 .wb-session__banner.is-error {
   color: var(--wb-danger-fg);
+}
+
+.wb-session__folder-trust {
+  margin: 10px auto 0;
+  width: min(880px,calc(100% - 32px));
 }
 
 .wb-session__notice {

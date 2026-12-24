@@ -74,12 +74,14 @@ function createDomainCommandHandler(deps) {
           let skills2 = need(deps.skills, "skill");
           let { folderHandle: folderHandle2, recordId, home, ...request } = cmd.request, sourceDir = await importSource(accountId, { folderHandle: folderHandle2, recordId, home }, { skills: skills2, resolveFolder: deps.resolveFolder, home: deps.claudeHome }), r = skills2.dispatch(accountId, { type: "skill.import", commandId: cmd.commandId, request: { ...request, sourceDir } });
           if (!r.ok) throw domainError(r.error);
+          await deps.extensionsChanged?.(accountId);
           return { record: r.record ?? null };
         }
         case "skill.remove":
         case "skill.hook_toggle": {
           let r = need(deps.skills, "skill").dispatch(accountId, { type: cmd.type, commandId: cmd.commandId, ...p });
           if (!r.ok) throw domainError(r.error);
+          await deps.extensionsChanged?.(accountId);
           return { record: r.record ?? null };
         }
         case "plugin.install": {
@@ -98,6 +100,7 @@ function createDomainCommandHandler(deps) {
             expectedContentHash: cmd.expectedContentHash
           });
           if (!r.ok) throw domainError(r.error);
+          await deps.extensionsChanged?.(accountId);
           return { plugin: r.plugin ?? null };
         }
         case "plugin.set_enabled":
@@ -105,6 +108,7 @@ function createDomainCommandHandler(deps) {
         case "plugin.set_hook_enabled": {
           let r = need(deps.plugins, "plugin").dispatch(accountId, { type: cmd.type, commandId: cmd.commandId, ...p });
           if (!r.ok) throw domainError(r.error);
+          await deps.extensionsChanged?.(accountId);
           return { plugin: r.plugin ?? null };
         }
         case "plugin.adopt_mcp": {

@@ -5,7 +5,8 @@
       "sections": {
         "mcp": "MCP 服务器",
         "skills": "技能",
-        "plugins": "插件"
+        "plugins": "插件",
+        "hooks": "钩子"
       },
       "mcp": {
         "title": "MCP 服务器",
@@ -230,9 +231,9 @@
         "requestFailed": "操作没有完成（{code}）"
       },
       "skills": {
-        "title": "技能",
-        "desc": "从你的 Claude 配置目录导入技能、代理、记忆和权限。导入只读取原目录，不会修改它。",
-        "empty": "还没有导入技能",
+        "title": "Claude 配置",
+        "desc": "从 Claude 配置文件夹复制技能、命令、代理、说明、输出风格、规则和钩子。不会改动原文件夹。",
+        "empty": "还没有导入任何内容",
         "recordTitle": "来自 {dir}",
         "recordSummary": "{skills} 个技能 · {agents} 个代理 · {hooks} 个钩子",
         "scope": {
@@ -240,7 +241,7 @@
           "project": "本项目"
         },
         "hooks": "已启用的钩子",
-        "removeTitle": "删除技能导入",
+        "removeTitle": "移除导入",
         "removeMessage": "删除来自「{dir}」的导入？",
         "hook": {
           "risk": {
@@ -250,8 +251,8 @@
           }
         },
         "import": {
-          "title": "导入技能",
-          "note": "只会读取你指定的目录，不会修改它。凭据和环境变量不会导入。",
+          "title": "导入配置",
+          "note": "只读取你选择的文件夹并复制一份。不会复制凭据、环境变量和辅助脚本。",
           "sourceDirLabel": "源目录",
           "sourceDirPlaceholder": "例如 C:\\Users\\你的名字\\.claude",
           "scan": "扫描",
@@ -263,10 +264,49 @@
           "skillsLabel": "技能",
           "agentsLabel": "代理",
           "memoryLabel": "记忆（CLAUDE.md）",
-          "permissionsLabel": "权限（allowedTools / blockedTools）",
-          "allowedBlocked": "允许 {a} 个 · 拒绝 {b} 个",
+          "permissionsLabel": "权限规则",
           "hooksLabel": "钩子（需要单独确认）",
-          "hooksNote": "钩子会在会话事件时运行命令，默认关闭，请仅勾选你信任的。"
+          "hooksNote": "钩子会在会话事件时运行命令，默认关闭，请仅勾选你信任的。",
+          "commandsLabel": "命令",
+          "outputStylesLabel": "输出风格",
+          "rulesLabel": "规则文件",
+          "permissionsNote": "允许类规则默认不勾选，勾选后才生效。",
+          "rule": {
+            "allow": "允许",
+            "deny": "禁止",
+            "ask": "询问"
+          },
+          "files": "{n} 个文件",
+          "hasHooks": "未复制：它会自行启动钩子或 MCP 服务器",
+          "folderFrom": "来自 {dir}",
+          "warning": {
+            "env_vars_stripped": "不会复制 settings.json 中的环境变量、密钥和 MCP 服务器。",
+            "addresses_stripped": "不会复制 settings.json 中的服务器地址。",
+            "links_skipped": "已跳过指向其他位置的链接。",
+            "invalid_names_skipped": "已跳过名称特殊的文件。",
+            "too_large_skipped": "已跳过过大的技能文件夹。",
+            "hook_command_sensitive": "已跳过命令中含有地址或密钥的钩子。",
+            "hook_type_skipped": "已跳过无法导入的钩子类型。",
+            "rules_skipped": "已跳过疑似含有密钥的权限规则。"
+          }
+        },
+        "importedAt": "复制于 {date}",
+        "changed": "之后文件夹有变化",
+        "update": "更新…",
+        "home": {
+          "title": "你的 Claude Code 配置",
+          "found": "在这台电脑上找到了 {dir}。",
+          "use": "使用我的 Claude Code 配置…"
+        },
+        "count": {
+          "skills": "{n} 个技能",
+          "commands": "{n} 个命令",
+          "agents": "{n} 个代理",
+          "outputStyles": "{n} 个输出风格",
+          "rules": "{n} 个规则文件",
+          "memory": "CLAUDE.md",
+          "permissions": "{n} 条权限规则",
+          "hooks": "{n} 个钩子"
         }
       },
       "plugins": {
@@ -289,7 +329,8 @@
           "skill": "{n} 个技能",
           "agent": "{n} 个代理",
           "mcp": "{n} 个 MCP",
-          "hook": "{n} 个钩子"
+          "hook": "{n} 个钩子",
+          "command": "{n} 个命令"
         },
         "removeTitle": "卸载插件",
         "removeMessage": "卸载插件「{name}」？",
@@ -309,11 +350,25 @@
             "lsp_not_supported": "包含 LSP 组件，当前版本不支持，已跳过",
             "hooks_require_enablement": "包含钩子组件，默认关闭，安装后可手动开启",
             "mcp_requires_approval": "包含 MCP 服务器，不会随插件启动，需在 MCP 服务器里查看后添加",
-            "commands_not_supported": "包含斜杠命令，当前版本不支持，已跳过",
             "unsupported_components": "部分组件无法识别或不允许，只列出、不加载",
             "duplicate_hook_ids": "同一个钩子声明了多次，无法安装此插件"
           }
         }
+      },
+      "hooks": {
+        "title": "钩子",
+        "desc": "在会话事件发生时自动运行的命令，来自受信任的文件夹、导入的配置和插件。",
+        "switch": "运行钩子",
+        "locked": "组织策略已关闭这些钩子。",
+        "empty": "没有生效的钩子。",
+        "source": {
+          "project": "文件夹 {name}",
+          "import": "导入自 {name}",
+          "plugin": "插件 {name}"
+        },
+        "folders": "受信任的文件夹",
+        "trustedAt": "信任于 {date}",
+        "forget": "取消信任"
       }
     }
   }

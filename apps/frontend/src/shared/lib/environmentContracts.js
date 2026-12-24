@@ -84,7 +84,9 @@ function fn_O82(arg) {
 
 const fn_lv = arg => (arg2, arg3) => typeof arg2 == 'number' && arg.includes(arg2) ? null : `${arg3}: expected one of ${arg.join(', ')}`;
 
-const const_D82 = ['default', 'explanatory', 'learning', 'custom'];
+const const_D82 = ['default', 'proactive', 'concise', 'explanatory', 'learning', 'custom'];
+// `style:<name>` is a style file.
+const outputStyleCheck = (value, path) => const_D82.includes(value) || typeof value == 'string' && /^style:[^\x00-\x1f]{1,100}$/.test(value) ? null : `${path}: expected an output style`;
 
 const max7 = 20000;
 
@@ -332,6 +334,12 @@ export const const_promptAdditionsEnabled = {
     check: schema.boolean(),
     doc: '状态标记的小模型复核（可选，默认关）：每轮结束最多 1 次小模型请求'
   },
+  'hooks.enabled': {
+    scope: 'account',
+    default: true,
+    check: schema.boolean(),
+    doc: 'Run hooks from project folders, imports and plugins'
+  },
   'workflows.dynamic': {
     scope: 'account',
     default: true,
@@ -353,7 +361,7 @@ export const const_promptAdditionsEnabled = {
   outputStyle: {
     scope: 'account',
     default: 'default',
-    check: schema.oneOf(const_D82),
+    check: outputStyleCheck,
     doc: '输出风格：默认 / 解释型 / 学习型 / 自定义（新会话生效）'
   },
   'outputStyle.custom': {

@@ -73,6 +73,12 @@ const fn_o1 = (arg, arg2) => typeof arg == 'string' && arg.length <= const_aF2 &
 
 const folderHandle = schema.optional(fn_o1);
 
+const ruleList = schema.optional(schema.array(schema.string({
+  min: 1,
+  max: 500
+}), {
+  max: 500
+}));
 const folderHandle2 = (arg, arg2) => arg === undefined ? `${arg2}: required` : folderHandle(arg, arg2);
 
 const serverId = (arg, arg2) => typeof arg == 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(arg) ? null : `${arg2}: expected an id`;
@@ -404,7 +410,10 @@ export const const_projectCreate2 = {
   }),
   'skill.import': schema.object({
     request: schema.object({
-      folderHandle: folderHandle2,
+      folderHandle: schema.optional(folderHandle2),
+      recordId: schema.optional(serverId),
+      home: schema.optional(schema.boolean()),
+      replaceRecordId: schema.optional(serverId),
       scope: schema.oneOf(const_J8),
       projectId: schema.optional(schema.nullable(schema.uuid())),
       skills: schema.optional(schema.array(schema.string({
@@ -420,7 +429,29 @@ export const const_projectCreate2 = {
         max: 500
       })),
       includeMemory: schema.optional(schema.boolean()),
-      includePermissions: schema.optional(schema.boolean()),
+      commands: schema.optional(schema.array(schema.string({
+        min: 1,
+        max: 400
+      }), {
+        max: 500
+      })),
+      outputStyles: schema.optional(schema.array(schema.string({
+        min: 1,
+        max: 200
+      }), {
+        max: 500
+      })),
+      rules: schema.optional(schema.array(schema.string({
+        min: 1,
+        max: 400
+      }), {
+        max: 500
+      })),
+      permissions: schema.optional(schema.object({
+        allow: ruleList,
+        deny: ruleList,
+        ask: ruleList
+      })),
       confirmedHookIds: schema.optional(schema.array(schema.string({
         min: 1,
         max: 200
