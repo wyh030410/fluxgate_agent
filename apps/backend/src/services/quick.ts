@@ -10,6 +10,7 @@ import { StudioServiceError, parseGatewayError } from "../integration/gateway-er
 import { streamCutOff, streamFrameError } from "../integration/stream-errors";
 import { applyConversationCacheBreakpoints, applyPlatformSession, platformSessionId } from "../integration/platform-session";
 import { getTextProviderBaseUrl } from "./ai";
+import { assertDirectModelCall } from "./engine-only";
 import { onTaskCompletion } from "./generation";
 import { IdleStreamTimeoutError } from "./live-stream";
 import { isWorkflowMessageParams } from "./quick-workflow";
@@ -136,6 +137,7 @@ function createQuickIdleGuard(callerSignal, timeoutMs) {
   };
 }
 async function fetchWithReasoningFallback(args) {
+  assertDirectModelCall();
   let effectiveHeaders = args.isPlatform ? { ...args.headers, ...getStudioClientHeaders() } : args.headers;
   args.isPlatform && args.sessionId && applyPlatformSession(args.provider, args.body, effectiveHeaders, args.sessionId);
   let activeBody = args.body, resp = await globalThis.fetch(args.endpoint, {

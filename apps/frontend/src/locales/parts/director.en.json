@@ -82,7 +82,7 @@
       "promptStyle": "Prompt style",
       "promptStyle_simple": "Default",
       "promptStyle_refined": "Detailed",
-      "promptStyleTip": "Default: one description plus shot size, camera move and other parameters, as before. Detailed: sections for camera / picture / sound / constraints, with order of actions, left/right placement and counts spelled out; AI polish writes sections too. Usually steadier with fewer failed takes, but longer. Applies to this project only; switch any time."
+      "promptStyleTip": "Default: one description plus shot size, camera move and other parameters, as before. Detailed: sections for camera / picture / sound / constraints, with order of actions, left/right placement and counts spelled out. Usually steadier with fewer failed takes, but longer. Applies to this project only; switch any time."
     },
     "canvas": {
       "empty": "Select a scene from the sidebar, then click Add Shot",

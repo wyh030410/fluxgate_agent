@@ -131,7 +131,6 @@ const computedValue6 = computed(() => {
         <polyline points="21 3 21 9 15 9" />
       </svg>
       <span>{{ t('review.stale') }}</span>
-      <button type="button" class="btn btn-sm" :disabled="!canRun" @click="$emit('run')">{{ t('review.rerun') }}</button>
     </div>
     <div v-if="running" class="rv-progress" role="status">
       <LiveStatusLine
@@ -187,16 +186,8 @@ const computedValue6 = computed(() => {
             v-for="(item, index) in computedValue2"
             :key="`${review.id}-${index}`"
             class="rv-issue"
-            :class="{ on: set.has(index), disabled: !computedValue3 }"
           >
             <label class="rv-issue-head">
-              <input
-                type="checkbox"
-                class="rv-check"
-                :checked="set.has(index)"
-                :disabled="!computedValue3"
-                @change="fn(index)"
-              >
               <span class="rv-scene mono">{{ item.scene }}</span>
               <span class="rv-sev" :class="`rv-sev-${item.severity}`">{{ fn2(item.severity) }}</span>
               <span class="rv-kind">{{ fn3(item.kind) }}</span>
@@ -206,27 +197,6 @@ const computedValue6 = computed(() => {
             <p class="rv-fix"><span class="rv-fix-label">{{ t('review.fix') }}</span>{{ item.suggestion }}</p>
           </li>
         </ul>
-        <footer v-if="computedValue2.length" class="rv-foot">
-          <label class="rv-all">
-            <input
-              type="checkbox"
-              class="rv-check"
-              :checked="checked"
-              :indeterminate.prop="set.size > 0 &amp;&amp; !checked"
-              :disabled="!computedValue3"
-              @change="handleChange"
-            >
-            <span>{{ t('review.selectAll') }}</span>
-          </label>
-          <span class="rv-count mono">{{ t('review.selected', { n: set.size }) }}</span>
-          <button
-            type="button"
-            class="btn btn-sm btn-primary rv-apply"
-            :disabled="!computedValue4"
-            :title="title"
-            @click="handleClick"
-          ><span v-if="applying" class="ring-spinner sm" /> {{ t('review.apply') }}</button>
-        </footer>
       </section>
     </div>
   </div>

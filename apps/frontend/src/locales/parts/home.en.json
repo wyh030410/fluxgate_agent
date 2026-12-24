@@ -44,6 +44,7 @@
     "sortTitle": "Title",
     "allTypes": "All",
     "showAll": "View all",
+    "pickWork": "Choose a work on the left to view it",
     "quick": {
       "heading": "What do you want to create today?"
     },

@@ -259,15 +259,6 @@ function fn5(arg) {
                 <CopyIcon :size="14" :stroke-width="1.75" />
                 <span>{{ t('common.copy') }}</span>
               </button>
-              <button
-                type="button"
-                class="sh-btn sh-btn-secondary sh-btn-sm"
-                :disabled="generatingPrompt || imagePending"
-                @click="emit('gen-prompt')"
-              >
-                <LoaderCircleIcon v-if="generatingPrompt" :size="14" :stroke-width="1.75" class="animate-spin" />
-                <span>{{ generatingPrompt ? t('episode.asset.generating') : computedValue ? t('episode.asset.regenPrompt') : t('episode.asset.genPrompt') }}</span>
-              </button>
             </div>
           </div>
           <template v-if="streamingPrompt">

@@ -662,6 +662,7 @@ function getWorkbenchService() {
     defaultRunnerKind,
     auth,
     platform: process.platform,
+    memoryDirectory: (accountId, mainSessionId, runnerKind, configDir) => st2.sessionMemoryDir(accountId, mainSessionId, runnerKind, configDir),
     publish: (accountId, sessionId2, kind, payload) => {
       service?.emitSideEvent(accountId, sessionId2, kind, payload);
     }

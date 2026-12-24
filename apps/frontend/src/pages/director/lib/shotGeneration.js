@@ -299,7 +299,6 @@ export function fn_aiConfigs(arg) {
     });
   function handleShotModelBtnClick() {
     if (directorVideoOptions.value.length === 0) {
-      openSettings('models', shotModelBtnRef.value);
       return;
     }
     shotModelPopoverOpen.value = !shotModelPopoverOpen.value;

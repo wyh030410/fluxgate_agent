@@ -88,7 +88,6 @@ const ariaExpanded = ref(false);
 const src = computed(() => activeModelVendorIcon('image'));
 function handleClick() {
   if (!hasModels('image')) {
-    openSettings('models', modelBtnRef.value);
     return;
   }
   if (!ariaExpanded.value && loggedIn.value) {
@@ -419,21 +418,6 @@ watch(() => value.blocker.value, arg => {
                     :data-testid="`ecom-prompt-restore-${item.slot_key}`"
                     @click="value.restorePrompt(item.slot_key)"
                   >{{ t('ecom.slots.restore') }}</button>
-                  <button
-                    v-if="value.polishingKey.value === item.slot_key"
-                    type="button"
-                    class="sh-btn sh-btn-ghost sh-btn-sm"
-                    :data-testid="`ecom-prompt-polish-stop-${item.slot_key}`"
-                    @click="value.stopPolish()"
-                  ><span class="ep-spinner" aria-hidden="true" /> {{ t('ecom.slots.stopPolish') }}</button>
-                  <button
-                    v-else
-                    type="button"
-                    class="sh-btn sh-btn-ghost sh-btn-sm"
-                    :disabled="value.polishingKey.value !== null"
-                    :data-testid="`ecom-prompt-polish-${item.slot_key}`"
-                    @click="value.polishPrompt(item)"
-                  >{{ t('ecom.slots.polish') }}</button>
                 </span>
               </div>
               <textarea
@@ -467,6 +451,7 @@ watch(() => value.blocker.value, arg => {
           aria-haspopup="menu"
           :aria-expanded="ariaExpanded"
           data-testid="ecom-model-btn"
+          :disabled="!hasModels('image')"
           @click="handleClick"
         >
           <img v-if="src" :src="src" alt="" class="ep-model-icon">

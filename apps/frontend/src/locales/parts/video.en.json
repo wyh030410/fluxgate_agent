@@ -25,7 +25,7 @@
       "timeline_gap": "Segment {shot} starts at {start} s but the previous one ends at {prev} s",
       "timeline_invalid": "Segment {shot} has an invalid time range {start}-{end} s",
       "timeline_total": "Timing runs to {total} s, the shot is {duration} s long",
-      "refined_format_missing": "This prompt is still in the default style; Regenerate rewrites it in the detailed style",
+      "refined_format_missing": "This prompt is in the default style",
       "sound_missing": "No [Sound] line; the model may add background music on its own",
       "constraints_missing": "No [Constraints] line (fixed cast and prop counts, no subtitles or watermarks)",
       "negative_phrasing": "Negative phrasing ×{count} (e.g. \"{sample}\"); describing what should be on screen works more reliably",

@@ -134,7 +134,6 @@ function fn3(arg) {
           <span v-if="activeTaskCount" class="task-drawer-badge">{{ activeTaskCount }}</span>
         </button>
         <AppMenu v-model:open="isActive" placement="bottom-end" :min-width="190">
-          <AppMenuItem data-testid="episode-topbar-model-settings" @click="handleClick">{{ t('episode.topbar.modelSettings') }}</AppMenuItem>
           <AppMenuItem @click="handleClick2">{{ t('common.refresh') }}</AppMenuItem>
           <template v-if="resolutionOptions.length">
             <div class="sh-sep" />

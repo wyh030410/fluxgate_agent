@@ -9,7 +9,6 @@ import { createDramaNavigator } from "@/copilot/lib/studioJobs.js";
 import LiveStatusLine from "@/ui/live-status/LiveStatusLine.vue";
 import { const_dramas6, fn_As } from "@/pages/drama-detail/lib/dramaMeta.js";
 import SourceEditor from "@/pages/drama-detail/SourceEditor.vue";
-import SplitModeSelector from "@/pages/drama-detail/SplitModeSelector.vue";
 import PlanTree from "@/pages/drama-detail/PlanTree.vue";
 import StyleRecs from "@/pages/drama-detail/StyleRecs.vue";
 import StoryBible from "@/pages/drama-detail/StoryBible.vue";
@@ -396,20 +395,7 @@ function handleClick6() {
       />
       <div class="plan-divider" />
       <div class="plan-split-row">
-        <SplitModeSelector
-          v-model="modelValue"
-          :params="plan_params"
-          :inline="true"
-          @update:params="handleUpdateParams"
-        />
         <div class="plan-action-btns">
-          <button
-            type="button"
-            class="btn btn-primary plan-run-btn"
-            :disabled="replanDisabled || !state"
-            :title="state ? '' : t('plan.errors.no_source')"
-            @click="handleClick"
-          ><span v-if="replanDisabled" class="ring-spinner sm" /> {{ replanDisabled ? t('plan.running') : t('plan.run') }}</button>
           <button
             type="button"
             class="btn plan-single-btn"
@@ -517,9 +503,6 @@ function handleClick6() {
           @retry="handleClick"
           @saved="emit('changed')"
         />
-        <div class="revision-entry">
-          <button type="button" class="btn btn-sm btn-ghost revision-open-btn" @click="state6 = !state6">{{ t('plan.revision.button') }}</button>
-        </div>
         <Transition name="plan-progress">
           <div v-if="state6" class="revision-panel">
             <div class="revision-panel-head">

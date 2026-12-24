@@ -3,7 +3,7 @@
 //  D-8  suggestions on + "摘要和后续步骤" on (default): the window hides suggestions -> no request.
 //  D-9  turned on (summaries off) / off while the session's engine is running: takes effect for the
 //       running session (its engine ends and the next message restarts it with the new option).
-const { loginFromWelcome, gwRequests } = require("./lib.cjs");
+const { chooseNoFolder, loginFromWelcome, gwRequests } = require("./lib.cjs");
 
 module.exports = async (ui) => {
   const models = async () => (await gwRequests()).filter((r) => r.path === "/v1/messages");
@@ -25,8 +25,7 @@ module.exports = async (ui) => {
 
   await loginFromWelcome(ui, "A");
   ui.check("suggestions on, 摘要和后续步骤 left at its default (on)", (await setSetting("suggestions.enabled", true)) === 200);
-  await ui.click('[data-testid="workbench-draft-folder"]');
-  await ui.click('[data-testid="workbench-draft-no-folder"]');
+  await chooseNoFolder(ui);
   await send("turn one");
   await send("turn two");
   await send("turn three");

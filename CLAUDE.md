@@ -73,6 +73,10 @@ id made on this computer (`docs/LOGIN-RECOVERY.md`). The key must never reach lo
   Passes above that mention `/api/v1/desktop/*`, `studio_claude` or restore retries describe removed code. Details:
   docs/RECONSTRUCTION-NOTES.md "Pass 10".
 
+- Pass 12 (Claude Code): every model request goes through the built-in Claude Code; quick text chat, the drama assistant, the
+  script AI tasks and the status judge are removed from the UI and refused by the backend (`services/engine-only.ts`).
+  Details: docs/RECONSTRUCTION-NOTES.md "Pass 12".
+
 ## Current status
 - `npm run build` ✅  `npm test` ✅ (login flow vs mock gateway)  `npm run typecheck` ✅ (tsc + free-identifier scan).
 - `npm run smoke:backend` ✅ — backend launched like main.ts startBackend (temp data dir, random port): health,
@@ -103,4 +107,4 @@ id made on this computer (`docs/LOGIN-RECOVERY.md`). The key must never reach lo
 ## Workbench tools
 The local Claude runner exposes the Claude Code tool surface, managed MCP servers, browser automation, and computer use.
 See `docs/TOOLS.md` for the code-backed inventory, permissions, filesystem boundaries, MCP routes, and known gateway caveat
-for Anthropic server-side `WebSearch`. Copilot chat and pipeline/domain agents are intentionally separate from this surface.
+for Anthropic server-side `WebSearch`. Copilot chat and pipeline/domain agents no longer run (Pass 12).

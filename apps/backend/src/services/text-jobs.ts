@@ -494,16 +494,12 @@ function resumeTextJob(jobId) {
     );
   return assertNoActiveJob(job.dramaId, lang), assertNoPlanningRun(job.dramaId, lang), db.update(schema_exports.textJobItems).set({ status: "queued", attempts: 0, error: null, finishedAt: null }).where(and(eq(schema_exports.textJobItems.jobId, jobId), eq(schema_exports.textJobItems.status, "interrupted"))).run(), db.update(schema_exports.textJobs).set({ status: "queued", updatedAt: now() }).where(eq(schema_exports.textJobs.id, jobId)).run(), logTaskStart("TextJob", `${job.type}-resume`, { jobId }), startJob(jobId), getTextJob(jobId);
 }
+// Script tasks can no longer be started or resumed (engine-only.ts): one that the app's end cut off is closed
+// here, so it neither shows as waiting nor blocks editing the drama by hand.
 function recoverInterruptedTextJobs() {
-  let rows = db.select().from(schema_exports.textJobs).where(and(ne(schema_exports.textJobs.type, REVISION_JOB_TYPE), inArray(schema_exports.textJobs.status, [...ACTIVE_STATUSES]))).all().filter((r) => !activeJobs.has(r.id)), ts2 = now();
-  for (let r of rows)
-    db.update(schema_exports.textJobItems).set({ status: "interrupted" }).where(and(eq(schema_exports.textJobItems.jobId, r.id), eq(schema_exports.textJobItems.status, "running"))).run(), db.update(schema_exports.textJobs).set({ status: "interrupted", updatedAt: ts2 }).where(eq(schema_exports.textJobs.id, r.id)).run();
-  rows.length && logTaskProgress("TextJob", "interrupted-on-start", { jobs: rows.map((r) => r.id).join(",") });
-  let lang = currentLang(), dramaIds = new Set(db.select({ dramaId: schema_exports.textJobs.dramaId }).from(schema_exports.textJobs).where(and(ne(schema_exports.textJobs.type, REVISION_JOB_TYPE), eq(schema_exports.textJobs.status, "interrupted"))).all().map((r) => r.dramaId));
-  for (let dramaId of dramaIds) {
-    let latest = latestJobOf(dramaId);
-    latest && supersedeInterruptedJobs(dramaId, latest.id, ts2, lang);
-  }
+  let rows = db.select().from(schema_exports.textJobs).where(and(ne(schema_exports.textJobs.type, REVISION_JOB_TYPE), inArray(schema_exports.textJobs.status, [...ACTIVE_STATUSES, "interrupted"]))).all().filter((r) => !activeJobs.has(r.id));
+  for (let r of rows) cancelTextJob(r.id);
+  rows.length && logTaskProgress("TextJob", "closed-on-start", { jobs: rows.map((r) => r.id).join(",") });
   return rows.length;
 }
 function applyGlobalRevision(dramaId, rid, body6) {

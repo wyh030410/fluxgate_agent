@@ -11,11 +11,8 @@ import WbButton from "@/shared/WbButton.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import WbDialog from "@/shared/WbDialog.vue";
 import SettingsGeneralSection from "@/shared/SettingsGeneralSection.vue";
-import SettingsModelsSection from "@/shared/SettingsModelsSection.vue";
-import SettingsPerformanceSection from "@/shared/SettingsPerformanceSection.vue";
 import SettingsStylesSection from "@/shared/SettingsStylesSection.vue";
 import SettingsStorageSection from "@/shared/SettingsStorageSection.vue";
-import SettingsAgentsSection from "@/shared/SettingsAgentsSection.vue";
 import SettingsUsageSection from "@/shared/SettingsUsageSection.vue";
 import SettingsAccountSection from "@/shared/SettingsAccountSection.vue";
 import SettingsAboutSection from "@/shared/SettingsAboutSection.vue";
@@ -72,16 +69,6 @@ const computedValue3 = computed(() => [{
   label: t('settings.tabs.general'),
   icon: SlidersHorizontalIcon
 }, {
-  id: 'models',
-  group: 'preferences',
-  label: t('settings.tabs.models'),
-  icon: CpuIcon
-}, {
-  id: 'performance',
-  group: 'preferences',
-  label: t('settings.tabs.performance'),
-  icon: GaugeIcon
-}, {
   id: 'styles',
   group: 'preferences',
   label: t('settings.tabs.stylesShort'),
@@ -91,11 +78,6 @@ const computedValue3 = computed(() => [{
   group: 'preferences',
   label: t('settings.tabs.storageShort'),
   icon: HardDriveIcon
-}, {
-  id: 'agents',
-  group: 'preferences',
-  label: t('settings.tabs.agentsShort'),
-  icon: BotIcon
 }, {
   id: 'usage',
   group: 'account',
@@ -710,11 +692,8 @@ onBeforeUnmount(() => {
               data-testid="settings-main"
             >
               <SettingsGeneralSection v-if="activeSection === 'general'" />
-              <SettingsModelsSection v-else-if="activeSection === 'models'" />
-              <SettingsPerformanceSection v-else-if="activeSection === 'performance'" />
               <SettingsStylesSection v-else-if="activeSection === 'styles'" />
               <SettingsStorageSection v-else-if="activeSection === 'storage'" />
-              <SettingsAgentsSection v-else-if="activeSection === 'agents'" />
               <SettingsUsageSection v-else-if="activeSection === 'usage'" />
               <SettingsAccountSection v-else-if="activeSection === 'account'" />
               <SettingsAboutSection v-else-if="activeSection === 'about'" />

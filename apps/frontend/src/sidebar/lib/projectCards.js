@@ -118,15 +118,11 @@ const const_director = {
   }
 };
 
-const const_Cl2 = ['chat', 'media', 'project'];
+const const_Cl2 = ['media', 'project'];
 
 export function fn_Ws(arg) {
   const value = String(arg || '').trim();
   return const_Cl2.includes(value) ? value : '';
-}
-
-function fn_xl(arg) {
-  return arg === 'image' || arg === 'video' || arg === 'ecom' || arg === 'outfit' ? 'media' : 'chat';
 }
 
 function fn_Il(arg) {
@@ -143,7 +139,7 @@ const quickModule = {
   recent: {
     labelKey: 'home.module.quick.label',
     filterOrder: 1,
-    category: 'chat',
+    category: 'media',
     async list() {
       try {
         return ((await request('GET', '/quick/sessions')) || []).map(raw => ({
@@ -151,7 +147,7 @@ const quickModule = {
           title: raw.title || raw.preview || '',
           updated_at: raw.updated_at || '',
           route: `/quick/${raw.id}`,
-          category: fn_xl(raw.kind),
+          category: 'media',
           iconType: fn_Il(raw.kind),
           raw
         }));

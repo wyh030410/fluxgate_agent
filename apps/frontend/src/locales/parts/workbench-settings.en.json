@@ -98,7 +98,11 @@
       "customInstructionsDesc": "Your own instructions, appended after Fluxgate instructions (if enabled). Empty by default.",
       "customInstructionsPlaceholder": "Add custom instructions for new sessions…",
       "customInstructionsSave": "Save",
-      "customInstructionsLen": "{n} / 20000"
+      "customInstructionsLen": "{n} / 20000",
+      "chatMemory": "Chat memory",
+      "chatMemoryDesc": "Chats without a folder share this memory; it stays when a chat is deleted. Sessions with a folder use the memory of their project.",
+      "chatMemoryEmpty": "Nothing remembered yet",
+      "chatMemoryDelete": "Delete"
     },
     "features": {
       "title": "Features",

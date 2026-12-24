@@ -240,12 +240,6 @@ fn();
               :disabled="computedValue4 !== 100 || state2"
               @click="handleClick2"
             ><span v-if="state2" class="ring-spinner sm" /> {{ t('plan.tree.adjustShare') }}</button>
-            <button
-              type="button"
-              class="btn btn-sm btn-primary"
-              :disabled="computedValue4 !== 100 || replanDisabled"
-              @click="handleClick3"
-            >{{ t('plan.replan') }}</button>
           </div>
         </div>
       </Transition>

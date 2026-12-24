@@ -1,5 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { assertDirectModelCall } from "../services/engine-only";
 import { getAgentLanguage, getDramaId, getStoryboardMode } from "./context";
 import { buildLanguageDirective } from "./language";
 import { PIPELINE_FRAGMENT_DEFAULTS, pipelineFragmentNames } from "./pipeline-fragments";
@@ -516,6 +517,7 @@ function mergeHeaders(initHeaders, extra) {
 function buildTextFetch(providerName, baseURL, temperature, baseFetch, options4) {
   let provider2 = providerName.toLowerCase(), network = (input2, init) => (baseFetch || globalThis.fetch)(input2, { ...init, redirect: "error" }), isPlatform = !!(options4?.isPlatform || options4?.meta?.platform);
   return async (input2, init) => {
+    assertDirectModelCall();
     let activityHook = upstreamActivityStorage.getStore(), sessionId2 = isPlatform ? platformSessionId(options4?.sessionScope || ONE_OFF_SESSION_SCOPE) : "", mergedHeaders = isPlatform ? mergeHeaders(init?.headers, getStudioClientHeaders()) : void 0, baseInit = mergedHeaders ? { ...init, headers: mergedHeaders } : init;
     if (!baseInit?.body || typeof baseInit.body != "string") {
       let resp2 = await network(input2, baseInit);

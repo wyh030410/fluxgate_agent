@@ -6,6 +6,7 @@ import { AUTH_MODES } from "../contracts/auth";
 import { title } from "../contracts/commands";
 import { WorkbenchError } from "../errors";
 import { ProjectDefaultsStore } from "./defaults";
+import { mergeChatMemory } from "./chat-memory";
 import { MEMORY_LIMIT, ProjectFiles } from "./files";
 import { buildPromptAppend } from "../prompt-additions";
 import { SqliteWorkbenchStore } from "../store";
@@ -116,6 +117,12 @@ let ids, projectFields, PROJECT_SETTINGS, ProjectSettingsStore;
       resolveProjectMemoryDir(account2, id, extraConfigDir) {
         return this.project(account2, id), this.ensureEngineMemoryMigrated(account2, id, extraConfigDir), this.files.folder(id, "memory");
       }
+      /** The memory folder the engine of this session works with; undefined where it runs elsewhere (SSH, WSL, remote). */
+      sessionMemoryDir(account2, sessionId2, runnerKind, configDir) {
+        let row = this.getSession(account2, sessionId2), elsewhere = (kind) => kind === "ssh" || kind === "wsl";
+        if (!row || elsewhere(runnerKind) || elsewhere(row.runnerKind) || this.project(account2, row.projectId).workspaceKind !== "local") return;
+        return this.resolveProjectMemoryDir(account2, row.projectId, configDir);
+      }
       /**
        * OB-C1: copy `*.md` files once from legacy engine auto-memory directories into the project's
        * unified workbench memory folder. Existing same-named files are never overwritten (conflicts get
@@ -162,6 +169,10 @@ let ids, projectFields, PROJECT_SETTINGS, ProjectSettingsStore;
               "SELECT DISTINCT worktree_path FROM workbench_sessions WHERE account_id=? AND project_id=? AND worktree_path IS NOT NULL"
             ).all(account2, id);
             for (let r of wtRows) addPathCandidate(r.worktree_path);
+            // Chats without a folder: each one ran in a folder of its own, so that is where the engine kept its memory.
+            let noFolder = proj.settings?.noFolder === !0;
+            if (noFolder)
+              for (let r of this.connection.prepare("SELECT cwd FROM workbench_sessions WHERE account_id=? AND project_id=? ORDER BY created_at").all(account2, id)) addPathCandidate(r.cwd);
             let sanitizedKeys = [...new Set([...pathCandidates].map((p) => p.replace(/[^a-zA-Z0-9]/g, "-")).filter(Boolean))], matchesProjectDir = (entryName) => {
               for (let key of sanitizedKeys)
                 if (key.length <= 200) {
@@ -183,7 +194,14 @@ let ids, projectFields, PROJECT_SETTINGS, ProjectSettingsStore;
                 let legacyMemDir = path27.join(projectsDir, ent2.name, "memory");
                 if (!fs24.existsSync(legacyMemDir)) continue;
                 let mStat = fs24.lstatSync(legacyMemDir);
-                mStat.isSymbolicLink() || !mStat.isDirectory() || this.copyLegacyMemoryFolder(id, legacyMemDir);
+                if (mStat.isSymbolicLink() || !mStat.isDirectory()) continue;
+                if (!noFolder) this.copyLegacyMemoryFolder(id, legacyMemDir);
+                else
+                  try {
+                    mergeChatMemory(this.files.folder(id, "memory"), legacyMemDir);
+                  } catch {
+                    // One chat whose folder cannot be read must not hold back the others, nor the marker below.
+                  }
               }
             }
             let mergedSources = [...recordedSources], mergedKeys = new Set(recordedSources.map(normKey));

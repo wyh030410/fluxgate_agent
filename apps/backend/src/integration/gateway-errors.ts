@@ -4,7 +4,7 @@
 import { keyEntryError } from "./gateway-client";
 import { withoutKeys } from "./key-mask";
 
-export type GatewayErrorReason = "AUTH_REQUIRED" | "INSUFFICIENT_BALANCE" | "MODEL_UNAVAILABLE" | "RATE_LIMITED" | "ACCESS_DENIED" | "UPSTREAM_ERROR";
+export type GatewayErrorReason = "AUTH_REQUIRED" | "INSUFFICIENT_BALANCE" | "MODEL_UNAVAILABLE" | "RATE_LIMITED" | "ACCESS_DENIED" | "UPSTREAM_ERROR" | "DIRECT_MODEL_DISABLED";
 
 interface GatewayErrorInit {
   status: number;

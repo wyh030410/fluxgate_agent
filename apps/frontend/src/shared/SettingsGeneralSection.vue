@@ -190,48 +190,6 @@ onMounted(async () => {
           >{{ t('shell.accountMenu.langEnglish') }}</button>
         </div>
       </div>
-      <div class="config-row">
-        <div class="provider-badge style-badge">
-          <LanguagesIcon :size="15" />
-        </div>
-        <div class="config-main">
-          <div class="config-line">
-            <span class="config-name">{{ t('settings.general.contentLanguage') }}</span>
-          </div>
-          <div class="config-sub">{{ t('settings.general.contentLanguageOnlyNote') }}</div>
-        </div>
-        <div class="lang-picker" data-testid="settings-content-lang-picker">
-          <button
-            v-for="item in list"
-            :key="item.value"
-            type="button"
-            :data-testid="`settings-content-lang-${item.value}`"
-            class="lang-option"
-            :class="{ on: state4 === item.value }"
-            @click="fn4(item.value)"
-          >{{ item.label }}</button>
-        </div>
-      </div>
-    </section>
-    <section class="card svc-group" data-testid="settings-modules">
-      <div class="svc-group-head">
-        <div class="svc-group-heading">
-          <span class="svc-group-title">{{ t('settings.modules.title') }}</span>
-          <div class="svc-group-sub">{{ t('settings.modules.sub') }}</div>
-        </div>
-      </div>
-      <div v-for="item in list2" :key="item.id" class="config-row">
-        <div class="config-main">
-          <div class="config-line">
-            <span class="config-name">{{ t(`settings.modules.${item.id}`) }}</span>
-          </div>
-          <div v-if="item.note" class="config-sub">{{ t(item.note) }}</div>
-        </div>
-        <label class="config-switch" :data-testid="`settings-module-${item.id}`">
-          <input type="checkbox" class="sr-only" :checked="visible2.includes(item.id)" @change="fn(item.id)">
-          <span class="switch" :class="{ on: visible2.includes(item.id) }" />
-        </label>
-      </div>
     </section>
     <section v-if="computedValue" class="card svc-group" data-testid="settings-git">
       <div class="svc-group-head">

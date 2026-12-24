@@ -39,7 +39,7 @@
       "renamePlaceholder": "Enter new name",
       "renameConfirm": "OK",
       "renameCancel": "Cancel",
-      "emptyHint": "Type to start a conversation",
+      "emptyHint": "Nothing here",
       "sessions": "History",
       "noSessions": "No sessions yet",
       "back": "Back",

@@ -10,7 +10,6 @@ import Tip from "@/shared/Tip.vue";
 import { createDramaNavigator } from "@/copilot/lib/studioJobs.js";
 import ActionDialog from "@/copilot/ActionDialog.vue";
 import { fn_textJobs } from "@/copilot/lib/textJobs.js";
-import TextJobPanel from "@/pages/drama-detail/TextJobPanel.vue";
 import ColumnTree from "@/pages/drama-detail/ColumnTree.vue";
 import CollapsibleSection from "@/pages/drama-detail/CollapsibleSection.vue";
 import PropImportance from "@/pages/drama-detail/PropImportance.vue";
@@ -335,34 +334,8 @@ watch(computedValue, () => {
         <span><b>{{ computedValue6.props }}</b>{{ t('common.prop') }}</span>
       </div>
       <div class="stage-bar-actions">
-        <Tip :text="t('assetsStage.extractTip')">
-          <button
-            type="button"
-            class="btn btn-primary"
-            :disabled="value2.active.value || state5 || !computedValue5"
-            @click="handleClick2"
-          >
-            <span class="btn-busy-wrap" :class="{ busy: state5 || value2.starting.value }">
-              <StarsIcon :size="14" />
-              <span>{{ t('assetsStage.extract') }}</span>
-              <LoaderCircleIcon v-if="state5 || value2.starting.value" :size="14" class="animate-spin btn-spin" />
-            </span>
-          </button>
-        </Tip>
       </div>
     </div>
-    <Transition name="view-swap">
-      <div v-if="value2.job.value" class="extract-job-slot">
-        <TextJobPanel
-          :job="value2.job.value"
-          :title="t('assetsStage.extractJob')"
-          :live-summary="value2.liveSummary.value"
-          :on-cancel="value2.active.value ? value2.cancel : undefined"
-          :on-resume="value2.job.value?.status === 'interrupted' ? value2.resume : undefined"
-          :on-retry="onRetry"
-        />
-      </div>
-    </Transition>
     <CollapsibleSection
       :title="t('assetsStage.tree.title')"
       :collapsed="state3.tree"

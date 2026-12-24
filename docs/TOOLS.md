@@ -1,5 +1,8 @@
 # Workbench tool inventory
 
+> The Copilot chat and the pipeline/domain agents mentioned below no longer run: every model request goes through the local
+> Claude Code engine (`apps/backend/src/services/engine-only.ts`).
+
 This is the tool surface available to a **Workbench local-Claude session**. It is not the tool surface of the Copilot chat or the pipeline/domain agents: those assistants only receive their narrowly defined drama-production tools. The engine wiring is in `apps/backend/src/workbench/runners/local-claude.ts` and `apps/backend/src/workbench/runtime.ts`.
 
 ## Built-in Claude tools

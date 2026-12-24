@@ -272,6 +272,8 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         this.spec.allowRules.length > 0 && (permissions.allow = [...this.spec.allowRules]), this.blockWrites && (permissions.blockWritesOutsideWorkingDirectories = !0), this.flagPermissions = permissions;
         let autoMemoryDirectory = this.spec.automation ? null : validAutoMemoryDir(this.spec.autoMemoryDirectory, this.opts.configSanitizedInWsl);
         this.flagAutoMemoryDirectory = autoMemoryDirectory;
+        // The memory folder counts as a working folder: chats without a folder do not have it in their record.
+        autoMemoryDirectory && (this.spec.additionalDirectories = engineDirectories(this.spec.cwd, [...this.spec.additionalDirectories ?? [], autoMemoryDirectory]).slice(1));
         let hostHooks = hostHookCallbacks(this.spec.automation ? [] : this.spec.hooks, { cwd: this.spec.cwd, gitBashPath: this.opts.gitBashPath, baseEnv: this.spec.envBase ?? this.opts.baseEnv, log: (m) => this.log(m) }), tMcp = performance3.now(), merged = mergeMcpServers(this.spec.mcpServers, await this.opts.mcpServers?.(this.spec)), mcpMs = performance3.now() - tMcp;
         merged.overridden.length > 0 && this.log(`MCP server name(s) given by both the session and the host, host entry used: ${merged.overridden.join(", ")}`);
         let mcpServers = this.spec.automation ? {} : merged.servers, allowedTools = this.spec.automation ? [...AUTOMATION_TOOLS] : [.../* @__PURE__ */ new Set([...this.spec.allowedTools ?? [], ...this.opts.allowedTools?.(this.spec, mcpServers) ?? []])], options4 = {
@@ -567,7 +569,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
        * and the next restart use the new list too.
        */
       async addDirectories(directories) {
-        let dirs = engineDirectories(this.spec.cwd, directories).slice(1);
+        let dirs = engineDirectories(this.spec.cwd, [...directories, ...this.flagAutoMemoryDirectory ? [this.flagAutoMemoryDirectory] : []]).slice(1);
         if (this.alive()) {
           let permissions = { ...this.flagPermissions, additionalDirectories: dirs };
           await this.engine.query.applyFlagSettings({

@@ -40,18 +40,10 @@ module.exports = async (ui) => {
     ui.check(`历史作品 ${tab} tab: no create dialog`, !(await dialogOpen()));
   }
 
-  // "全部" / "对话": the "+" stays for a new text chat only; no project dialog appears.
+  // Quick text chat was removed: nothing in the sidebar creates one any more.
   await ui.click('[data-testid="sidebar-filter-all"]');
   await ui.sleep(300);
-  const label = await ui.js(`document.querySelector('[data-testid="sidebar-quick-create"]')?.getAttribute("aria-label")`);
-  ui.check(`全部 tab "+" is "新建对话"`, label === "新建对话", label);
-
-  // The sidebar "新建" menu: only "新建对话"; director / drama / media items are not offered.
-  await ui.click('[data-testid="sidebar-new-btn"]');
-  await ui.sleep(400);
-  const menu = await ui.js(`[...document.querySelectorAll('[data-testid="new-menu"] [role="menuitem"]')].filter((e) => e.offsetParent).map((e) => e.dataset.testid)`);
-  ui.check(`"新建" menu offers only a text chat`, JSON.stringify(menu) === JSON.stringify(["new-menu-chat"]), menu);
-  await ui.press("Escape");
+  ui.check('no "新建", "+" or "对话" in the sidebar', !(await ui.js(`!!document.querySelector('[data-testid="sidebar-new-btn"], [data-testid="sidebar-quick-create"], [data-testid="sidebar-filter-chat"]')`)));
 
   // Keyboard on the project tab: Tab through the filter bar, Enter/Space on whatever has focus.
   await ui.click('[data-testid="sidebar-filter-project"]');

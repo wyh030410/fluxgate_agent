@@ -28,7 +28,6 @@ import CharacterVoice from "@/copilot/CharacterVoice.vue";
 import { fn_Mr } from "@/copilot/lib/episodePipelineApi.js";
 import ShotRiskBadge from "@/copilot/ShotRiskBadge.vue";
 import CoverStudio from "@/copilot/CoverStudio.vue";
-import CopilotPanel from "@/copilot/CopilotPanel.vue";
 import { fn_static, thumbUrl, useImageFallback } from "@/ui/thumbnail/lib/staticUrl.js";
 import LiveStatusLine from "@/ui/live-status/LiveStatusLine.vue";
 import MentionTextarea from "@/pages/drama-episode/MentionTextarea.vue";
@@ -3353,27 +3352,8 @@ onMounted(() => setTimeout(() => {}, 900));
                 <div class="ep-step-head-left">
                   <h2 class="ep-step-title">{{ t('episode.script.rewrite') }}</h2>
                   <span v-if="computedValue4" class="ep-step-sub mono">{{ t('episode.script.charCount', { n: computedValue4 }) }}</span>
-                  <button
-                    v-if="script_stale &amp;&amp; computedValue2"
-                    type="button"
-                    class="stale-chip"
-                    :title="t('workbench.staleTip')"
-                    @click="handleClick8"
-                  ><span class="sh-dot is-warn" />{{ t('workbench.stale') }}</button>
                 </div>
                 <div class="ep-step-head-right">
-                  <button
-                    v-if="computedValue2"
-                    type="button"
-                    class="sh-btn sh-btn-primary"
-                    :title="t('workbench.rewriteTip')"
-                    :disabled="running || scriptRewrite"
-                    @click="handleClick8"
-                  >
-                    <LoaderCircleIcon v-if="scriptRewrite" :size="16" :stroke-width="1.75" class="animate-spin" />
-                    <RotateCcwIcon v-else :size="16" :stroke-width="1.75" />
-                    <span>{{ t('workbench.rewrite') }}</span>
-                  </button>
                 </div>
               </header>
               <div class="script-tool-row">
@@ -3422,31 +3402,7 @@ onMounted(() => setTimeout(() => {}, 900));
                   <span>{{ t('workbench.restoreOriginal') }}</span>
                 </button>
               </div>
-              <CopilotEditableField
-                v-if="!computedValue2 &amp;&amp; !computedValue33 &amp;&amp; !scriptRewrite"
-                fill=""
-                :target="{ type: 'episode_script', id: episode_id }"
-                :text="text2"
-                :label="t('copilot.target.script')"
-                :flush="flush2"
-                @applied="handleApplied2"
-              >
-                <div class="step-empty">
-                  <p class="empty-desc">{{ t('episode.script.emptyDesc') }}</p>
-                  <div class="step-empty-actions">
-                    <button
-                      type="button"
-                      class="sh-btn sh-btn-primary"
-                      :disabled="running || scriptRewrite"
-                      @click="handleClick7"
-                    >
-                      <StarsIcon :size="16" :stroke-width="1.75" />
-                      <span>{{ t('episode.script.startRewrite') }}</span>
-                    </button>
-                  </div>
-                </div>
-              </CopilotEditableField>
-              <div v-else-if="computedValue33 || scriptRewrite" class="script-stream-panel">
+              <div v-if="computedValue33 || scriptRewrite" class="script-stream-panel">
                 <div class="ep-live-bar">
                   <LiveStatusLine
                     :step="step"
@@ -3499,19 +3455,6 @@ onMounted(() => setTimeout(() => {}, 900));
                   <span class="ep-step-sub mono">{{ t('episode.prod.readyCount', { ready: ready, total: total }) }}</span>
                 </div>
                 <div class="ep-step-head-right asset-bar-actions">
-                  <button
-                    v-for="item in computedValue35"
-                    :key="item.key"
-                    type="button"
-                    class="sh-btn sh-btn-ghost sh-btn-sm asset-btn-extract"
-                    :disabled="disabled || fn80(item.key)"
-                    :title="disabled ? t('workbench.lockedTip') : undefined"
-                    @click="fn83(item.key)"
-                  >
-                    <LoaderCircleIcon v-if="fn80(item.key)" :size="16" :stroke-width="1.75" class="animate-spin" />
-                    <SearchIcon v-else :size="16" :stroke-width="1.75" />
-                    <span>{{ (item.key === 'characters' ? state3.length : item.key === 'scenes' ? state4.length : state5.length) ? t('episode.prod.reextract', { type: item.label }) : t('episode.prod.extract', { type: item.label }) }}</span>
-                  </button>
                 </div>
               </header>
               <div v-if="state35.length" class="ep-live-bar ep-extract-live-bar">
@@ -3534,16 +3477,6 @@ onMounted(() => setTimeout(() => {}, 900));
               >
                 <div class="empty-title">{{ t('episode.prod.emptyTitle') }}</div>
                 <p class="empty-desc">{{ t('episode.prod.emptyDesc') }}</p>
-                <button
-                  type="button"
-                  class="sh-btn sh-btn-primary"
-                  :disabled="disabled || !!state35.length"
-                  @click="handleClick12"
-                >
-                  <LoaderCircleIcon v-if="state35.length" :size="16" :stroke-width="1.75" class="animate-spin" />
-                  <StarsIcon v-else :size="16" :stroke-width="1.75" />
-                  <span>{{ state35.length ? t('episode.prod.extractingTypesDots', { types: types }) : t('episode.prod.startExtract') }}</span>
-                </button>
               </div>
               <template v-else>
                 <div class="asset-section-title">
@@ -3838,63 +3771,8 @@ onMounted(() => setTimeout(() => {}, 900));
                   <div class="ep-step-head-left">
                     <h2 class="ep-step-title">{{ t('episode.prod.videos') }}</h2>
                     <span class="ep-step-sub mono">{{ t('episode.sb.segmentStat', { n: state6.length, dur: dur2 }) }} · {{ aspect_ratio }}</span>
-                    <Tip :text="t('video.style.barTip', { mode: mode })" placement="bottom">
-                      <span
-                        class="vp-mode-tag"
-                        :class="{ 'is-refined': computedValue36 === 'refined' }"
-                        tabindex="0"
-                      >{{ t('video.style.barTag', { mode: mode }) }}</span>
-                    </Tip>
                   </div>
                   <div class="ep-step-head-right video-step-actions">
-                    <button
-                      type="button"
-                      class="sh-btn sh-btn-ghost sh-btn-sm"
-                      :title="t('storyboardStage.importTip')"
-                      :disabled="running || !!state41"
-                      @click="handleClick17"
-                    >
-                      <LoaderCircleIcon
-                        v-if="state41 === 'import'"
-                        :size="16"
-                        :stroke-width="1.75"
-                        class="animate-spin"
-                      />
-                      <FileUpIcon v-else :size="16" :stroke-width="1.75" />
-                      <span>{{ t('storyboardStage.import') }}</span>
-                    </button>
-                    <button
-                      type="button"
-                      class="sh-btn sh-btn-ghost sh-btn-sm"
-                      :title="t('storyboardStage.regenTip')"
-                      :disabled="running || !!state41"
-                      @click="handleClick16"
-                    >
-                      <LoaderCircleIcon
-                        v-if="state41 === 'regen'"
-                        :size="16"
-                        :stroke-width="1.75"
-                        class="animate-spin"
-                      />
-                      <RotateCcwIcon v-else-if="state6.length" :size="16" :stroke-width="1.75" />
-                      <StarsIcon v-else :size="16" :stroke-width="1.75" />
-                      <span>{{ state6.length ? t('storyboardStage.regen') : t('workbench.generateStoryboard') }}</span>
-                    </button>
-                    <button
-                      type="button"
-                      class="sh-btn sh-btn-ghost sh-btn-sm"
-                      :disabled="state37.running || !state6.length"
-                      @click="handleClick15"
-                    >
-                      <LoaderCircleIcon
-                        v-if="state37.running"
-                        :size="16"
-                        :stroke-width="1.75"
-                        class="animate-spin"
-                      />
-                      <FileTextIcon v-else :size="16" :stroke-width="1.75" />
-                      <span>{{ state37.running ? t('episode.sb.promptProgress', { done: state37.completed, total: state37.total }) : isOn && state27.length ? t('episode.sb.promptSelected', { n: state27.length }) : t('episode.sb.batchPrompts') }}</span>
-                    </button>
                     <span v-if="false" />
                     <button
                       type="button"
@@ -3920,38 +3798,6 @@ onMounted(() => setTimeout(() => {}, 900));
                   <div class="empty-title">{{ t('episode.sb.emptyTitle') }}</div>
                   <p class="empty-desc">{{ t('episode.sb.emptyDesc') }}</p>
                   <div class="locked-config-banner">{{ t('episode.vid.lockedModel') }}{{ modelLabel }}</div>
-                  <div class="step-empty-actions">
-                    <button
-                      type="button"
-                      class="sh-btn sh-btn-secondary"
-                      :disabled="running || !!state41"
-                      @click="handleClick17"
-                    >
-                      <LoaderCircleIcon
-                        v-if="state41 === 'import'"
-                        :size="16"
-                        :stroke-width="1.75"
-                        class="animate-spin"
-                      />
-                      <FileUpIcon v-else :size="16" :stroke-width="1.75" />
-                      <span>{{ t('storyboardStage.import') }}</span>
-                    </button>
-                    <button
-                      type="button"
-                      class="sh-btn sh-btn-primary"
-                      :disabled="running || !!state41"
-                      @click="handleClick16"
-                    >
-                      <LoaderCircleIcon
-                        v-if="state41 === 'regen'"
-                        :size="16"
-                        :stroke-width="1.75"
-                        class="animate-spin"
-                      />
-                      <StarsIcon v-else :size="16" :stroke-width="1.75" />
-                      <span>{{ t('workbench.generateStoryboard') }}</span>
-                    </button>
-                  </div>
                 </div>
                 <div v-else class="video-task-workbench">
                   <section class="vt-bar">
@@ -4137,43 +3983,6 @@ onMounted(() => setTimeout(() => {}, 900));
                                 <span class="vp-format-tag">{{ t('video.style.refined') }}</span>
                               </Tip></span>
                             <div class="vp-head-actions">
-                              <div
-                                class="vp-seg"
-                                :class="{ 'is-refined': computedValue36 === 'refined' }"
-                                role="radiogroup"
-                                :aria-label="t('video.style.label')"
-                              >
-                                <span class="vp-seg-thumb" aria-hidden="true" />
-                                <button
-                                  v-for="item in list"
-                                  :key="item"
-                                  type="button"
-                                  role="radio"
-                                  :aria-checked="computedValue36 === item"
-                                  class="vp-seg-btn"
-                                  :class="{ on: computedValue36 === item }"
-                                  @click="fn86(item)"
-                                >{{ t(`video.style.${item}`) }}</button>
-                              </div>
-                              <Tip :text="t('video.style.tip')">
-                                <span class="vp-info" tabindex="0" :aria-label="t('video.style.label')">
-                                  <InfoIcon :size="12" />
-                                </span>
-                              </Tip>
-                              <button
-                                type="button"
-                                class="sh-btn sh-btn-secondary sh-btn-sm"
-                                :disabled="state38.includes(state29?.id) || state37.running"
-                                @click="fn100(state29)"
-                              >
-                                <LoaderCircleIcon
-                                  v-if="state38.includes(state29?.id)"
-                                  :size="14"
-                                  :stroke-width="1.75"
-                                  class="animate-spin"
-                                />
-                                <span>{{ state29.video_prompt || state29.videoPrompt ? t('episode.sb.regenPrompt') : t('episode.sb.aiGenerate') }}</span>
-                              </button>
                             </div>
                           </div>
                           <template v-if="fn90(state29.id)">
@@ -4757,7 +4566,6 @@ onMounted(() => setTimeout(() => {}, 900));
           @cancel="state17.open = false"
         />
       </main>
-      <CopilotPanel v-if="scope" :scope="scope" :default-target="defaultTarget" />
     </div>
   </div>
 </template>

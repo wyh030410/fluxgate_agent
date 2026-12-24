@@ -10,7 +10,7 @@
     "addPlaceholder": "标题（可选），如：第{n}集",
     "addConfirm": "新增",
     "emptyTitle": "还没有分集",
-    "emptyDesc": "先在「剧本与分集」导入原文并规划分集。",
+    "emptyDesc": "这部短剧还没有分集。",
     "gotoPlan": "去规划",
     "status": {
       "not_started": "未开始",

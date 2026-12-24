@@ -11,6 +11,7 @@ import { applyPlatformSession } from "../../integration/platform-session";
 import { FLUXGATE_SITE_ORIGIN } from "../../workbench/contracts/site-urls";
 import { joinProviderUrl } from "../adapters/url";
 import { getDefaultModelSetting } from "../ai";
+import { assertDirectModelCall } from "../engine-only";
 import { COPILOT_TOOLS, SNAPSHOT_ACK, estimateTokens2, systemPrompt } from "./context";
 import { CopilotError, parseJson } from "./store";
 import { applyReasoningPlanToBody, buildReasoningConfigKey, getChatReasoningEffort, idleTimeoutMsForEffort, isConfigReasoningUnsupported, mapReasoningEffortToProtocol, markConfigReasoningUnsupported, normalizeReasoningEffort, parseReasoningConfigMeta, shouldFallbackStripReasoning, stripReasoningFromBody } from "../reasoning-effort";
@@ -199,6 +200,7 @@ function buildSummaryRequest(channel, thread, transcript) {
   }, headers.Authorization = `Bearer ${channel.apiKey}`), applyPlatformSession(channel.provider, body6, headers, thread.providerSessionSeed), { body: body6, headers, plainBody: null, reasoningKey: "", effort: "off" };
 }
 async function post(channel, request, body6, apiKey, signal) {
+  assertDirectModelCall();
   let headers = { ...request.headers };
   return channel.provider === "anthropic" ? headers["x-api-key"] = apiKey : headers.Authorization = `Bearer ${apiKey}`, retryUpstream(() => fetch(channel.endpoint, { method: "POST", headers, body: JSON.stringify(body6), redirect: "error", signal }), { signal, scope: "Copilot" });
 }

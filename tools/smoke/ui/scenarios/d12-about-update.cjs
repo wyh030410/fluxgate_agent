@@ -19,5 +19,5 @@ module.exports = async (ui) => {
   await ui.sleep(1500);
   t = await pane();
   ui.check("after 检查更新: 未启用自动更新 with 打开官网, still no contradiction", t.includes("未启用自动更新") && t.includes("打开官网") && !/自动换包重启|静默安装/.test(t), t.slice(0, 400));
-  ui.check("version shown", /v0\.6\.5/.test(t));
+  ui.check("version shown", t.includes(`v${require("../../../../apps/desktop/package.json").version}`));
 };

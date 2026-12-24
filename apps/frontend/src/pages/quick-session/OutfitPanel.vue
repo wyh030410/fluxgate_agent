@@ -92,7 +92,6 @@ const isOpen = ref(false);
 const src = computed(() => activeModelVendorIcon('image'));
 function handleClick3() {
   if (!hasModels('image')) {
-    openSettings('models', modelBtnRef.value);
     return;
   }
   if (!isOpen.value && loggedIn.value) {
@@ -270,6 +269,7 @@ const options3 = computed(() => value.caps.value.qualities.map(value3 => {
           :class="{ 'is-open': isOpen }"
           aria-haspopup="menu"
           data-testid="outfit-model-btn"
+          :disabled="!hasModels('image')"
           @click="handleClick3"
         >
           <img v-if="src" :src="src" alt="" class="op-model-icon">

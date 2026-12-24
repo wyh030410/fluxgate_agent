@@ -17,18 +17,11 @@ async function otherOrigin(t) {
   return { origin: `http://127.0.0.1:${server.address().port}`, seen };
 }
 
-/** Every way the app sends a model request with the key. */
+/** The older features that sent a model request with the key themselves (services/engine-only.ts). */
 const senders = {
   "quick chat": async (m) => {
     const config = await m.getTextConfig();
-    const res = await m.fetchWithReasoningFallback({ isPlatform: true, provider: "anthropic", endpoint: `${config.baseUrl}/v1/messages`, headers: { "x-api-key": config.apiKey, "content-type": "application/json" }, body: { model: config.model, messages: [] }, plan: {}, apiKey: config.apiKey });
-    await res.text();
-  },
-  "quick chat, second try without reasoning": async (m, gateway) => {
-    const config = await m.getTextConfig();
-    gateway.mode.messages = "400-thinking-then-" + gateway.mode.messages;
-    const res = await m.fetchWithReasoningFallback({ isPlatform: true, provider: "anthropic", endpoint: `${config.baseUrl}/v1/messages`, headers: { "x-api-key": config.apiKey, "content-type": "application/json" }, body: { model: config.model, messages: [], thinking: { type: "enabled" } }, plan: { injectedReasoning: true }, configKey: "k", model: config.model, baseMaxTokens: 100, baseTemperature: null, apiKey: config.apiKey });
-    await res.text();
+    await m.fetchWithReasoningFallback({ isPlatform: true, provider: "anthropic", endpoint: `${config.baseUrl}/v1/messages`, headers: { "x-api-key": config.apiKey, "content-type": "application/json" }, body: { model: config.model, messages: [] }, plan: {}, apiKey: config.apiKey });
   },
   "copilot": async (m) => {
     const channel = m.resolveChannel(null);
@@ -37,38 +30,20 @@ const senders = {
   "agents and pipeline": async (m) => {
     const config = await m.getTextConfig();
     await m.createTextModel(config, config.model).doGenerate({ prompt: [{ role: "user", content: [{ type: "text", text: "x" }] }] });
-  },
-  "workbench status judge": async (m) => {
-    let failure = null;
-    const judge = m.createMessagesStatusJudge({ log: (line) => { failure = line; } });
-    await judge({ auth: { baseUrl: m.AUTH_ENDPOINTS.fluxgate, credential: { kind: "bearer", token: m.currentKey() } }, userText: "x", finalText: "y" });
-    if (failure) throw new Error(failure);
   }
 };
 
-test("a redirect of the gateway is refused; the key does not reach the other origin", { timeout: 120_000 }, async (t) => {
+test("only Claude Code asks a model: the older senders are refused before any request", { timeout: 120_000 }, async (t) => {
   const gateway = await startMockGateway();
   t.after(() => gateway.close());
-  const other = await otherOrigin(t);
   const { m } = await loadIntegration(t, gateway, { entry: "test/key-requests-entry.ts", full: true });
   assert.deepEqual(await m.connectWithKey(MOCK_KEYS.A), { ok: true });
-  for (const [name, send] of Object.entries(senders)) {
-    gateway.mode.messages = "ok";
-    const before = gateway.requests.length;
-    await send(m, gateway);
-    assert.ok(gateway.requests.length > before, `${name}: works without a redirect`);
-    // Copilot and the agents retry with pauses of seconds; one status is enough for them.
-    for (const status of name.startsWith("quick chat") ? [307, 308, 302] : [307]) {
-      gateway.mode.messages = `${status} ${other.origin}/v1/messages`;
-      const sent = gateway.requests.length;
-      await assert.rejects(send(m, gateway), undefined, `${name}: ${status} fails`);
-      assert.ok(gateway.requests.length > sent, `${name}: the gateway was asked`);
-    }
-  }
-  assert.deepEqual(other.seen, []);
+  const before = gateway.requests.length;
+  for (const [name, send] of Object.entries(senders)) await assert.rejects(send(m), (e) => /这个功能已下线/.test(String(e?.message)), name);
+  assert.equal(gateway.requests.length, before, "the gateway was not asked");
 });
 
-test("an address of another site in the database is not used: requests with the key go to the current site", { timeout: 120_000 }, async (t) => {
+test("an address of another site in the database is not used: the key belongs to the current site", { timeout: 120_000 }, async (t) => {
   const gateway = await startMockGateway();
   t.after(() => gateway.close());
   const old = await otherOrigin(t);
@@ -83,13 +58,8 @@ test("an address of another site in the database is not used: requests with the 
   await again.refreshModels();
   const rows = again.db.select().from(again.schema_exports.aiServiceConfigs).all();
   assert.equal(rows.every((r) => r.baseUrl === old.origin), true, "the stored address is still the old one");
-  for (const [name, send] of Object.entries(senders)) {
-    gateway.mode.messages = "ok";
-    const before = gateway.requests.filter((r) => r.path === "/v1/messages" && r.user === "A").length;
-    await send(again, gateway);
-    assert.ok(gateway.requests.filter((r) => r.path === "/v1/messages" && r.user === "A").length > before, `${name}: sent to the current site`);
-  }
   assert.equal((await again.getConfigById(rows[0].id)).baseUrl, gateway.base);
+  assert.equal((await again.getTextConfig()).baseUrl, gateway.base);
   assert.deepEqual(old.seen, [], "nothing went to the stored address");
 });
 

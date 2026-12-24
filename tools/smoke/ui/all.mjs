@@ -36,6 +36,12 @@ const plan = [
     if (seed.status !== 0) return { name: "d1", ok: false, fails: [seed.stderr], out: seed.stdout };
     return run("d1", "d1-history-no-create.cjs", { fresh: false });
   }],
+  ["r1", () => {
+    run("r1-create", null, { profile: "r1", extra: ["--timeout", "40"] });
+    const seed = spawnSync(process.execPath, [path.join(repo, "tools/smoke/ui/seed-history.mjs"), "--user-data", path.join(work, "profiles", "r1")], { encoding: "utf8" });
+    if (seed.status !== 0) return { name: "r1", ok: false, fails: [seed.stderr], out: seed.stdout };
+    return run("r1", "r1-removed-features.cjs", { extra: G, fresh: false });
+  }],
   ["d2-d3", () => run("d2-d3", "d2-d3-contact-developer.cjs", { extra: G })],
   ["d4", () => run("d4", "d4-inapp-login-errors.cjs", { extra: G })],
   ["d5", () => run("d5", "d5-relogin-card.cjs", { extra: E })],
@@ -75,7 +81,9 @@ const plan = [
   ["f4", () => run("f4", "f4-upstream-401.cjs", { extra: E })],
   ["o1", () => run("o1", "o1-auth-required-cleared.cjs", { extra: E })],
   ["n2", () => run("n2", "n2-relogin-unmounted.cjs", { extra: E })],
-  ["m1", () => run("m1", "m1-session-window-draft.cjs", { extra: E })]
+  ["m1", () => run("m1", "m1-session-window-draft.cjs", { extra: E })],
+  ["w1", () => run("w1", "w1-dialog-hit-area.cjs", { extra: G })],
+  ["c1", () => run("c1", "c1-chat-memory.cjs", { extra: E })]
 ];
 fs.mkdirSync(work, { recursive: true });
 let bad = 0;

@@ -1,6 +1,5 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
 import { uploadFile } from "@/shared/lib/api.js";
-import { openSettings } from "@/shared/lib/settingsDialogState.js";
 import { toast2 } from "@/vendor/reka-ui.js";
 import { showError } from "@/shared/lib/diagnostics.js";
 import { fn_qS } from "@/shared/lib/modelSettings.js";
@@ -380,7 +379,6 @@ export function fn_uploadImage2(arg) {
     imageModelPopoverOpen = ref(false);
   function handleImageModelBtnClick() {
     if (!hasImageConfig.value) {
-      openSettings('models', imageModelBtnRef.value);
       return;
     }
     imageModelPopoverOpen.value = !imageModelPopoverOpen.value;
