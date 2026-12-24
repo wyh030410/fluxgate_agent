@@ -343,6 +343,7 @@ async function fn8(arg, arg2) {
       } : {})
     });
     if (value9.ok) {
+      if (type !== 'queue.add') showLatest();
       if (value6.text === text) {
         value6.text = '';
       }
@@ -365,9 +366,14 @@ async function fn9(type, arg = {}) {
   return value8.ok || (error.value = fn7(value8.error)), value8.ok;
 }
 async function handleQueueSend(arg) {
-  await fn9('queue.send_now', {
+  if (await fn9('queue.send_now', {
     itemId: arg.itemId
-  });
+  })) showLatest();
+}
+/** The user's own message has gone out: show it, wherever he was reading. */
+function showLatest() {
+  value2 = true;
+  fn4();
 }
 async function fn10(arg) {
   const value8 = map2.get(arg);

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { FolderCogIcon } from "lucide-vue-next";
-import { computed, useId } from "vue";
+import { computed, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import WbAlert from "@/shared/WbAlert.vue";
 import WbBadge from "@/shared/WbBadge.vue";
@@ -9,6 +9,11 @@ import WbFrame from "@/shared/WbFrame.vue";
 
 const props = defineProps({
   setup: {},
+  // Next to a conversation: one line until the user wants to read it.
+  compact: {
+    type: Boolean,
+    default: false
+  },
   busy: {
     type: Boolean,
     default: false
@@ -21,6 +26,8 @@ const emit = defineEmits(['decide']);
 const {
   t
 } = useI18n();
+const reading = ref(false);
+const folded = computed(() => props.compact && !reading.value);
 const titleId = `wb-folder-trust-${useId()}`;
 // What acts without Claude being asked first stands on top.
 const groups = computed(() => {
@@ -44,7 +51,8 @@ const groups = computed(() => {
 <template>
   <WbFrame
     class="wb-folder-trust"
-    panel-padding="md"
+    :class="{ 'is-folded': folded, 'is-compact': compact }"
+    :panel-padding="folded ? 'sm' : 'md'"
     role="region"
     :aria-labelledby="titleId"
     data-testid="workbench-folder-trust"
@@ -53,7 +61,17 @@ const groups = computed(() => {
       <header class="wb-folder-trust__head">
         <FolderCogIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
         <h3 :id="titleId">{{ t(setup.changed ? 'workbenchFolderSetup.titleChanged' : 'workbenchFolderSetup.title') }}</h3>
+        <WbButton
+          v-if="compact"
+          :variant="folded ? 'secondary' : 'ghost'"
+          size="sm"
+          :aria-expanded="folded ? 'false' : 'true'"
+          data-testid="workbench-folder-trust-review"
+          @click="reading = !reading"
+        >{{ t(folded ? 'workbenchFolderSetup.review' : 'workbenchFolderSetup.fold') }}</WbButton>
+        <WbButton v-if="folded" variant="ghost" size="sm" :disabled="busy" data-testid="workbench-folder-trust-decline" @click="emit('decide', false)">{{ t('workbenchFolderSetup.decline') }}</WbButton>
       </header>
+      <template v-if="!folded">
       <p class="wb-folder-trust__body">{{ t(setup.changed ? 'workbenchFolderSetup.bodyChanged' : 'workbenchFolderSetup.body') }}</p>
       <code class="wb-folder-trust__path">{{ setup.root }}</code>
       <div class="wb-folder-trust__list">
@@ -70,8 +88,9 @@ const groups = computed(() => {
       </div>
       <WbAlert v-if="setup.truncated" variant="warning" compact="">{{ t('workbenchFolderSetup.truncated') }}</WbAlert>
       <WbAlert v-for="part in setup.blocked" :key="part.file" variant="warning" compact="">{{ t('workbenchFolderSetup.blocked', { file: part.file.split(/[\\/]/).pop(), keys: part.keys.join(', ') }) }}</WbAlert>
+      </template>
       <WbAlert v-if="error" variant="danger" compact="">{{ t(`workbenchFolderSetup.error.${error}`) }}</WbAlert>
-      <footer class="wb-folder-trust__actions">
+      <footer v-if="!folded" class="wb-folder-trust__actions">
         <WbButton
           variant="ghost"
           size="sm"
@@ -114,10 +133,17 @@ const groups = computed(() => {
 
 .wb-folder-trust__head h3 {
   color: var(--wb-fg-0);
+  flex: 1;
   font-size: var(--wb-text-base);
   font-weight: 600;
   line-height: 1.45;
   margin: 0;
+  min-width: 0;
+}
+
+.wb-folder-trust.is-folded h3 {
+  font-size: var(--wb-text-sm);
+  font-weight: 500;
 }
 
 .wb-folder-trust__body {
@@ -146,6 +172,10 @@ const groups = computed(() => {
   margin: 4px 0;
   max-height: min(260px, 30vh);
   overflow-y: auto;
+}
+
+.wb-folder-trust.is-compact .wb-folder-trust__list {
+  max-height: min(260px, 22vh);
 }
 
 .wb-folder-trust__list section {

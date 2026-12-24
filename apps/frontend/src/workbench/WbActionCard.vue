@@ -68,9 +68,10 @@ const attrs = useAttrs();
 const slots = useSlots();
 const cardEl = ref(null);
 const computedValue = computed(() => props.needsInputLabel ? props.needsInputLabel : te('workbenchPerm.needsInput') ? t('workbenchPerm.needsInput') : '需要您的输入');
-const computedValue2 = computed(() => props.needsInput || !!slots['status-badge']);
-const hasHeader = computed(() => !!(props.title || slots.header || slots['header-actions'] || props.pager && props.pager.total > 1));
-const computedValue3 = computed(() => !!(slots.footer || slots['footer-left'] || slots['footer-right']));
+// Functions, not computed(): slots are not reactive, and a card loses its footer when it is answered.
+const hasBadge = () => props.needsInput || !!slots['status-badge'];
+const hasHeader = () => !!(props.title || slots.header || slots['header-actions'] || props.pager && props.pager.total > 1);
+const hasFooter = () => !!(slots.footer || slots['footer-left'] || slots['footer-right']);
 const dataTestid = computed(() => attrs['data-testid'] ?? props.cardTestId);
 const computedValue4 = computed(() => {
   const {
@@ -99,7 +100,7 @@ defineExpose({
     :style="$attrs.style"
     data-slot="action-card-wrap"
   >
-    <div v-if="computedValue2" class="wb-action-card__badge-row" data-slot="action-card-badge">
+    <div v-if="hasBadge()" class="wb-action-card__badge-row" data-slot="action-card-badge">
       <slot name="status-badge">
         <span class="wb-action-card__needs-dot" aria-hidden="true">
           <span class="wb-action-card__needs-dot-core" />
@@ -111,7 +112,7 @@ defineExpose({
       ref_key="cardEl"
       ref="cardEl"
       class="wb-action-card"
-      :class="[cardClass, { 'has-header': hasHeader, 'is-flush-body': flushBody }]"
+      :class="[cardClass, { 'has-header': hasHeader(), 'is-flush-body': flushBody }]"
       tabindex="-1"
       :role="role"
       :aria-label="ariaLabel"
@@ -122,7 +123,7 @@ defineExpose({
       v-bind="computedValue4"
       @keydown="handleKeydown"
     >
-      <header v-if="hasHeader" class="wb-action-card__header" data-slot="action-card-header">
+      <header v-if="hasHeader()" class="wb-action-card__header" data-slot="action-card-header">
         <div class="wb-action-card__header-main">
           <slot name="header">
             <h3 v-if="title" class="wb-action-card__title">{{ title }}</h3>
@@ -172,7 +173,7 @@ defineExpose({
           <slot />
         </slot>
       </div>
-      <footer v-if="computedValue3" class="wb-action-card__footer" data-slot="action-card-footer">
+      <footer v-if="hasFooter()" class="wb-action-card__footer" data-slot="action-card-footer">
         <slot name="footer">
           <div v-if="$slots['footer-left']" class="wb-action-card__footer-left">
             <slot name="footer-left" />

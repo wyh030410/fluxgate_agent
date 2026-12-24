@@ -1,3 +1,8 @@
+/* The browser's own `monospace` is NSimSun, a font with serifs, in Chinese Windows. */
+:where(code, kbd, pre, samp) {
+  font-family: var(--font-mono);
+}
+
 :root {
   --mat-canvas: #f5f5f3;
   --mat-canvas-soft: #f9f9f8;

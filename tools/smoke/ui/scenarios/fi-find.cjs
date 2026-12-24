@@ -82,4 +82,31 @@ module.exports = async (ui) => {
   await shot("fi-running.png");
   const answered = await ui.waitFor(`(() => { const v = document.querySelector('${VIEW}'); v.scrollTop = v.scrollHeight; return v.innerText.includes("a slow one") && v.innerText.includes("MOCK-REPLY"); })()`, { timeout: 30000 }).catch(() => false);
   ui.check("Esc in the find bar does not stop the running answer", answered);
+
+  // Sending while reading further up: the own message and its answer come into view.
+  const shown = (words) => ui.waitFor(`(() => { const v = document.querySelector('${VIEW}').getBoundingClientRect(); return [...document.querySelectorAll('${VIEW} p, ${VIEW} [data-find], ${VIEW} pre')].some((e) => { const r = e.getBoundingClientRect(); return e.innerText.includes(${JSON.stringify(words)}) && r.height > 0 && r.top >= v.top - 1 && r.bottom <= v.bottom + 1; }); })()`, { timeout: 12000 }).then(() => true, () => false);
+  const goUp = async () => { await ui.js(`(() => { const v = document.querySelector('${VIEW}'); v.dispatchEvent(new WheelEvent("wheel", { deltaY: -400, bubbles: true })); v.scrollTop = 0; })()`); await ui.sleep(700); };
+  const top = () => ui.js(`document.querySelector('${VIEW}').scrollTop`);
+  await ui.sleep(1500);
+  await gw({ messages: "say Here is the new answer." });
+  await goUp();
+  ui.check("reading at the top of the conversation", (await top()) < 50, await top());
+  await send(ui, "sent from far up");
+  ui.check("a message sent from there is shown", await shown("sent from far up"), await top());
+  ui.check("with its answer", await shown("Here is the new answer."), await top());
+  await shot("fi-sent-from-top.png");
+  await goUp();
+  await send(ui, "! echo shell-from-far-up");
+  ui.check("so is a command of one's own", await shown("shell-from-far-up"), await top());
+  await ui.sleep(1500);
+  await gw({ messages: "slow 5" });
+  await send(ui, "a second slow one");
+  await ui.sleep(1500);
+  await goUp();
+  await send(ui, "a word in between");
+  ui.check("and a message into the running answer", await shown("a word in between"), await top());
+  // New text alone does not pull the reader down.
+  await goUp();
+  await ui.sleep(6000);
+  ui.check("an answer that merely goes on leaves the reader where he is", (await top()) < 50, await top());
 };

@@ -1,5 +1,6 @@
 // Rewind of one session: the dialog's state, the two Escape presses that open it, and undo/redo of a /clear or a rewind.
 import { computed, nextTick, reactive } from "vue";
+import { autoFixRequest } from "@/workbench/lib/autoFixMessage.js";
 
 export const rewindKey = Symbol('workbench-rewind');
 
@@ -10,9 +11,11 @@ export const rewindPrompts = view => (view?.transcript ?? []).filter(item => ite
   id,
   text,
   ts,
-  attachments
+  attachments,
+  autoFix
 }) => ({
   id,
+  autoFix,
   text: text.trim() || (attachments ?? []).map(attachment => attachment.name).join(', '),
   ts
 }));
@@ -116,7 +119,7 @@ export function useRewind({
         return;
       }
       state.open = false;
-      if (result.prompt) giveBack(result.prompt);
+      if (result.prompt && !autoFixRequest(result.prompt.text)) giveBack(result.prompt);
       nextTick(() => composer.value?.focus?.());
     } finally {
       state.busy = false;

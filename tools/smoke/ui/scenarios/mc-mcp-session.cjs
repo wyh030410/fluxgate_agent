@@ -40,6 +40,8 @@ module.exports = async (ui) => {
   ui.check("nothing of the project was started", starts() === 0, lines());
   let last = (await gwRequests()).filter((r) => r.kind === "main").at(-1);
   ui.check("the model has none of its tools", !last.tools.some((t) => t.startsWith("mcp__std")), last.tools);
+  // Next to a conversation the card is one line until it is read.
+  await ui.click(`${CARD} [data-testid="workbench-project-mcp-review"]`);
   await ui.click(`${CARD} [data-mcp-server="other"] [data-mcp-decide="reject"]`);
   await until(`!document.querySelector('${CARD} [data-mcp-server="other"]')`, 8000);
   await ui.click(`${CARD} [data-mcp-server="std"] [data-mcp-decide="approve"]`);
@@ -107,6 +109,8 @@ module.exports = async (ui) => {
   ui.check("the values reach the tool with their types", (await told("Lindenweg 4")) && (await told('floor\\":7')) && (await told('gift\\":true')));
   await idle();
   await shot("mc-7-form-sent.png");
+  const sent = await ui.js(`(() => { const card = [...document.querySelectorAll('.wb-approval-host[data-kind="elicitation"] .wb-action-card, .wb-action-card')].at(-1), last = card.querySelector('[role="status"]'); return { gap: Math.round(card.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom), footer: !!card.querySelector(".wb-action-card__footer") }; })()`);
+  ui.check("the answered card ends below its last line", sent.gap <= 16 && !sent.footer, sent);
   await askTool("ask");
   await ui.click(`${ASK} [data-action="decline"]`);
   ui.check("declined: the tool hears it", await told("decline"));

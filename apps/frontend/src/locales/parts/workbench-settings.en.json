@@ -265,7 +265,7 @@
       "createAsDraft": "Open as draft",
       "createAsDraftDesc": "Create PRs in draft state (depends on Auto-create pull request).",
       "autoFix": "Auto-fix pull request",
-      "autoFixDesc": "Fix failing checks and reply to review comments. May publish content on your behalf.",
+      "autoFixDesc": "When a check fails or a reviewer you allowed leaves a comment, the AI commits a fix in the session. Nothing is pushed or posted automatically.",
       "autoArchivePr": "Auto-archive when PR is merged or closed",
       "autoArchivePrDesc": "Git-untracked files may be deleted.",
       "toolsSection": "Tools",

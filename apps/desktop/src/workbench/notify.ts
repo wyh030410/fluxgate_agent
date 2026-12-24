@@ -26,6 +26,8 @@ function registerNotify(ctx) {
   };
   function status(notice, next, meta) {
     notice.status = next;
+    // What happened, for the notice the app shows itself.
+    if (meta) notice.kind = meta.text ?? meta.kind;
     if (next === "failed" || next === "unavailable") {
       const kept = meta ?? retryable.get(notice.key)?.meta ?? { kind: "taskDone", requestId: null };
       retryable.delete(notice.key);

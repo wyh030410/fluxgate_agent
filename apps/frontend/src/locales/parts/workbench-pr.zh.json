@@ -33,6 +33,13 @@
       "offline": "GitHub 不可达",
       "offlineHint": "无法连接 GitHub，当前显示上次已知状态。请检查网络连接。",
       "autoFix": "自动修复",
+      "autoFixLine": {
+        "label": "自动修复",
+        "ci": "检查未通过：{names}（PR #{pr}）",
+        "ciUnnamed": "有检查未通过（PR #{pr}）",
+        "review": "{names} 的评审意见（PR #{pr}）",
+        "reviewUnnamed": "有评审意见（PR #{pr}）"
+      },
       "autoFixTip": "CI 检查失败，或你允许的评审者留下意见时，让 AI 在本会话里分析并提交修复；不会自动推送。",
       "autoFixEnabled": "自动修复已开启",
       "autoFixDisabled": "自动修复已关闭",

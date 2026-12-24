@@ -537,6 +537,7 @@ function registerProjectNotifications(ctx) {
       accountId: last.accountId,
       sessionId: last.sessionId,
       title: project.title,
+      kind: "projectDone",
       status: "sending"
     };
     if (!ctx.systemAllowed() || !ctx.isSupported()) {

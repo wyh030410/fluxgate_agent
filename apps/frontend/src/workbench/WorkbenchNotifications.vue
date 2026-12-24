@@ -20,7 +20,8 @@ const props = defineProps({
 });
 const emit = defineEmits(['openSession', 'dismiss', 'dismissHint', 'settings', 'retry']);
 const {
-  t
+  t,
+  te
 } = useI18n();
 const state2 = ref([]);
 watch(() => [...props.notices.map(notice => 'notice-' + notice.key), ...props.hints.map(hint => 'hint-' + hint.key)], arg => {
@@ -35,7 +36,11 @@ const computedValue2 = computed(() => props.notices.find(notice => 'notice-' + n
 const computedValue3 = computed(() => props.hints.find(hint => 'hint-' + hint.key === computedValue.value));
 const disabled = computed(() => !!computedValue2.value && (computedValue2.value.status === 'sending' || props.retrying === computedValue2.value.key));
 const computedValue4 = computed(() => disabled.value ? t('workbenchPanels.retrying') : t(computedValue2.value?.status === 'unavailable' ? 'workbenchPanels.notificationUnavailable' : 'workbenchPanels.notificationFailed'));
-const computedValue5 = computed(() => computedValue2.value ? [computedValue2.value.title, computedValue4.value].join('. ') : computedValue3.value?.text ?? '');
+const heading = computed(() => {
+  const key = `workbenchPanels.notice.${computedValue2.value?.kind}`;
+  return t(te(key) ? key : 'workbenchPanels.notice.taskDone');
+});
+const computedValue5 = computed(() => computedValue2.value ? [heading.value, computedValue2.value.title, computedValue4.value].join('. ') : computedValue3.value?.text ?? '');
 </script>
 
 <template>
@@ -44,7 +49,7 @@ const computedValue5 = computed(() => computedValue2.value ? [computedValue2.val
     <section v-if="computedValue2" :key="computedValue" class="wb-notice" :data-notice="computedValue2.key">
       <div class="wb-notice__head">
         <BellRingIcon :size="15" :stroke-width="1.75" class="wb-notice__icon" aria-hidden="true" />
-        <strong class="wb-notice__title">{{ t('workbenchPanels.completed') }}</strong>
+        <strong class="wb-notice__title">{{ heading }}</strong>
         <WbBadge v-if="state2.length > 1" variant="neutral" size="sm" class="wb-notice__queue"> 1/{{ state2.length }}</WbBadge>
         <WbTooltip :text="t('workbenchPanels.dismiss')">
           <button

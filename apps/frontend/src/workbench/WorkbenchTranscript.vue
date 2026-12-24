@@ -108,6 +108,9 @@ const const_yg = 56;
 function fn__g(arg) {
   const stick = ref(true),
     hasNewContent = ref(false);
+  // Until then only the user's wheel leaves the end: after a jump from far up the last rows are drawn and find their
+  // height, which moves the text by itself.
+  let settling = 0;
   let scrollTop = 0,
     clientHeight = 0,
     value = null,
@@ -170,7 +173,7 @@ function fn__g(arg) {
     // A card below the transcript that comes or goes moves the text too; only the user leaves the end.
     const resized = value3.clientHeight !== clientHeight;
     clientHeight = value3.clientHeight;
-    if (resized && stick.value) {
+    if ((resized || Date.now() < settling) && stick.value) {
       scheduleStick();
     } else if (scrollTop2 < scrollTop - 1) {
       stick.value = isNearBottom(value3);
@@ -186,6 +189,7 @@ function fn__g(arg) {
   }
   function handleWheel(arg2) {
     if (arg2.deltaY < 0) {
+      settling = 0;
       stick.value = false;
       cancelFrame();
     }
@@ -200,12 +204,14 @@ function fn__g(arg) {
     }
   }
   function jumpToLatest() {
+    settling = Date.now() + 500;
     stick.value = true;
     hasNewContent.value = false;
     cancelFrame();
     const value3 = arg.value;
     if (value3) {
       fn2(value3);
+      scheduleStick();
     }
   }
   function resetPinned() {
@@ -214,6 +220,7 @@ function fn__g(arg) {
     scrollTop = 0;
   }
   function releaseStick() {
+    settling = 0;
     stick.value = false;
     cancelFrame();
   }

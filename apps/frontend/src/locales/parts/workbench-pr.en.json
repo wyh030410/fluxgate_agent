@@ -33,6 +33,13 @@
       "offline": "GitHub unreachable",
       "offlineHint": "GitHub could not be reached. The last known status is shown. Check your network connection.",
       "autoFix": "Auto-fix",
+      "autoFixLine": {
+        "label": "Automatic repair",
+        "ci": "Check failed: {names} (PR #{pr})",
+        "ciUnnamed": "A check failed (PR #{pr})",
+        "review": "Review comment by {names} (PR #{pr})",
+        "reviewUnnamed": "Review comment (PR #{pr})"
+      },
       "autoFixTip": "When a CI check fails, or a reviewer you allowed leaves a review or comment, the AI investigates and commits a fix in this session. Nothing is pushed automatically.",
       "autoFixEnabled": "Auto-fix on",
       "autoFixDisabled": "Auto-fix off",

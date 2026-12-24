@@ -17,17 +17,18 @@ test.before(async () => {
 });
 test.after(() => rm(generated, { recursive: true, force: true }));
 
-function setup({ locale = "en", visible = false, off = null } = {}) {
-  const shown = [], focused = [];
+function setup({ locale = "en", visible = false, off = null, supported = true } = {}) {
+  const shown = [], focused = [], statuses = [];
   let listener, seq = 0;
-  mod.registerNotify({
-    getLocale: () => locale, getAccountId: () => "a", kindEnabled: (kind) => kind !== off, isSupported: () => true, ledger: { claim: () => true },
+  const notify = mod.registerNotify({
+    onStatus: (notice) => statuses.push(notice),
+    getLocale: () => locale, getAccountId: () => "a", kindEnabled: (kind) => kind !== off, isSupported: () => supported, ledger: { claim: () => true },
     getSession: () => ({ title: "Fix login", archived: false, scheduled: false }), isSessionVisible: () => visible, focusSession: (_, id) => focused.push(id),
     createNotification: ({ title, body }) => { const on = {}; shown.push({ title, body, click: () => on.click() }); return { on: (name, run) => { on[name] = run; }, show() {}, close() {} }; },
     subscribe: (run) => (listener = run, () => {})
   });
   const send = (kind, payload, delivery = "live") => listener({ v: 1, id: `e${++seq}`, seq, accountId: "a", sessionId: "s1", kind, payload }, delivery);
-  return { shown, focused, send, turn: (stopReason, errorCode = null) => send("turn.completed", { stopReason, errorCode }) };
+  return { shown, focused, statuses, notify, send, turn: (stopReason, errorCode = null) => send("turn.completed", { stopReason, errorCode }) };
 }
 
 test("good ends, errors and the turn limit are announced, each with its own text", () => {
@@ -47,4 +48,17 @@ test("a caught-up scheduled run is announced, a run on time is not", () => {
   const { shown, send } = setup({ locale: "zh" });
   send("schedule.run.started", { runId: "r", sessionId: "s1" }), send("schedule.run.started", { runId: "r", sessionId: "s1", catchUp: true });
   assert.deepEqual(shown.map((n) => n.title), ["正在补跑错过的定时任务"]);
+});
+test("the app's own notice knows what happened, now and after a reload of the page", async () => {
+  const { shown, statuses, notify, send, turn } = setup({ supported: false });
+  turn("end_turn"), turn("error", "UPSTREAM_ERROR"), turn("max_turns"), send("permission.requested", { requestId: "p1" }), send("schedule.run.started", { runId: "r", catchUp: true });
+  const kinds = ["taskDone", "stopped", "limited", "approvalNeeded", "catchUp"];
+  assert.deepEqual([shown, statuses.map((n) => n.kind), notify.pendingNotices().map((n) => n.kind)], [[], kinds, kinds]);
+  // It passes through the preload script, which copies known fields only.
+  const outfile = path.join(generated, "preload-notify.mjs"), got = [];
+  await build({ entryPoints: ["src/workbench/preload-notify.ts"], bundle: true, platform: "node", format: "esm", outfile, logLevel: "error" });
+  const on = {}, bridge = (await import(pathToFileURL(outfile).href)).createNotifyPreloadBridge({ on: (channel, run) => { on[channel] = run; } });
+  bridge.onNotifyStatus((n) => got.push(n.kind));
+  for (const notice of [...statuses, { ...statuses[0], kind: { bad: 1 } }]) Object.values(on)[0]({}, notice);
+  assert.deepEqual(got, [...kinds, "taskDone"]);
 });

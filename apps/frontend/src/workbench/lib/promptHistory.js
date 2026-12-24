@@ -36,7 +36,7 @@ export function promptEntries(transcript) {
   const out = [];
   for (let i = (transcript?.length ?? 0) - 1; i >= 0; i--) {
     const item = transcript[i];
-    if (item.type !== 'user' || item.brief || item.fromCollabHost || !item.text?.trim() || out[out.length - 1] === item.text) continue;
+    if (item.type !== 'user' || item.brief || item.fromCollabHost || item.autoFix || !item.text?.trim() || out[out.length - 1] === item.text) continue;
     out.push(item.text);
   }
   return out;

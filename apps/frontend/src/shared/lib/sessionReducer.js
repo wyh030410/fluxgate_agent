@@ -1,3 +1,4 @@
+import { autoFixRequest } from "@/workbench/lib/autoFixMessage.js";
 import { isPlainObject } from "@/shared/lib/routes.js";
 import { EFFORT_LEVELS, PERMISSION_MODES } from "@/shared/lib/deepReviewContracts.js";
 import { fn_Wk } from "@/shared/lib/collabCalls.js";
@@ -311,6 +312,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
       {
         const payload = arg2.payload;
         arg.engine.pendingSuggestion = null;
+        const autoFix = autoFixRequest(payload.text);
         const brief = fn_AF2(payload.text, payload.taskBrief?.taskId ?? (payload.client.kind === 'automation' ? fn_xF2(payload.client.clientId) : null), payload.taskBrief?.originSessionId);
         if (!fn_ps(arg, 'user', payload.messageId)) {
           arg.transcript.push({
@@ -322,6 +324,9 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
             } : {}),
             ...(payload.client?.clientId === collabHostText ? {
               fromCollabHost: true
+            } : {}),
+            ...(autoFix ? {
+              autoFix
             } : {}),
             attachments: fn_vv(payload.attachments),
             mentions: payload.mentions.map(mention => ({

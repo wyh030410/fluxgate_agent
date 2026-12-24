@@ -5,6 +5,7 @@ import { useI18n } from "vue-i18n";
 import WbButton from "@/shared/WbButton.vue";
 import WbDialog from "@/shared/WbDialog.vue";
 import WbSpinner from "@/shared/WbSpinner.vue";
+import { autoFixLine } from "@/workbench/lib/autoFixMessage.js";
 
 const props = defineProps({
   rewind: {}
@@ -17,6 +18,8 @@ const SHOWN_FILES = 5;
 const body = ref(null);
 const state = computed(() => props.rewind.state);
 const prompt = computed(() => props.rewind.prompts.find(item => item.id === state.value.messageId) ?? null);
+// A repair request of the app is named by its one line, like in the conversation.
+const words = item => item.autoFix ? `${t('workbench.pr.autoFixLine.label')} · ${autoFixLine(item.autoFix, t)}` : item.text;
 const time = ts => new Date(ts).toLocaleTimeString(locale.value, {
   hour: '2-digit',
   minute: '2-digit'
@@ -75,13 +78,13 @@ function handleKeydown(event) {
       <ul v-if="!state.messageId" class="wb-rewind__list">
         <li v-for="item in rewind.prompts" :key="item.id">
           <button type="button" class="wb-rewind__prompt" data-choice data-testid="workbench-rewind-prompt" @click="rewind.select(item.id, true)">
-            <span class="wb-rewind__text">{{ item.text }}</span>
+            <span class="wb-rewind__text">{{ words(item) }}</span>
             <time :datetime="item.ts">{{ time(item.ts) }}</time>
           </button>
         </li>
       </ul>
       <template v-else>
-        <p v-if="prompt" class="wb-rewind__quote">{{ prompt.text }}</p>
+        <p v-if="prompt" class="wb-rewind__quote">{{ words(prompt) }}</p>
         <p v-if="!state.preview &amp;&amp; !state.error" class="wb-rewind__loading"><WbSpinner :size="14" />{{ t('workbenchRewind.checking') }}</p>
         <template v-if="state.preview">
           <button

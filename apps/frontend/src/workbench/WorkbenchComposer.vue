@@ -2551,7 +2551,8 @@ onBeforeUnmount(() => {
 .wb-composer__row {
   align-items: center;
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   justify-content: flex-end;
   min-height: var(--wb-h-sm);
   padding: 0 10px 0 8px;

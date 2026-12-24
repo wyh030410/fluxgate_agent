@@ -41,6 +41,14 @@ module.exports = async (ui) => {
     ui.check("Claude is asked to repair the failed check", (await users()) > before && /pull request #7 \(CI failure\)/.test(events) && events.includes("git push"), events);
     ui.check("the card says that the setting archives", /按设置|设置/.test(await text('[data-detail-section="pull-request"] .pr-card')) && await ui.js(`document.querySelector('[id^="pr-archive"], [id^="pr-autoarchive"]')?.getAttribute("aria-checked")`) === "true", await text('[data-detail-section="pull-request"] .pr-card'));
     await shot("pn-7-repair.png");
+    const NOTE = '[data-testid="workbench-automation-message"]', mine = await ui.js(`[...document.querySelectorAll('[data-testid="workbench-message-user"]')].map((e) => e.innerText).join(" ")`);
+    ui.check("the request is not shown as words of the user", !/untrusted|Auto-fix request/.test(mine), mine.slice(0, 300));
+    const line = await text(`${NOTE} button`), folded = `document.querySelector('${NOTE} [data-find]').getBoundingClientRect().height < 1 || !document.querySelector('${NOTE} [data-find]').checkVisibility() || document.querySelector('${NOTE}').getBoundingClientRect().height < 50`;
+    ui.check("but as one line that says what the app does", /自动修复/.test(line ?? "") && /ci/.test(line) && /#7/.test(line) && await ui.js(folded), line);
+    await ui.click(`${NOTE} button`);
+    await ui.sleep(500);
+    ui.check("its full text opens on a click", await ui.js(`document.querySelector('${NOTE}').getBoundingClientRect().height > 150`) && /untrusted-ci-checks/.test((await text(NOTE)) ?? "") && /git push/.test(await text(NOTE)), await text(NOTE));
+    await shot("pn-8-repair-open.png");
     return;
   }
 

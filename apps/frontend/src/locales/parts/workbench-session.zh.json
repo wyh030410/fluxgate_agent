@@ -1,5 +1,6 @@
 {
   "workbenchSession": {
+    "messageGone": "这条消息已不在会话里：它被清除或回退了。",
     "codingProject": "编程项目",
     "sessions": "编程会话",
     "session": "会话",

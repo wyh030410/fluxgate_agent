@@ -120,6 +120,8 @@ const ariaLabelledby = `wb-trust-title-${useId()}`;
   gap: 6px;
   list-style: none;
   margin: 0;
+  max-height: min(200px, 22vh);
+  overflow-y: auto;
   padding: 0;
 }
 

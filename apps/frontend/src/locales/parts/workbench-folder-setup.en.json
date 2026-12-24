@@ -15,6 +15,8 @@
     "power": "runs commands or allows tools",
     "truncated": "The folder is too large to check completely. Skills in deeper subfolders may not be listed.",
     "blocked": "{file} is not used: it contains settings the workbench does not allow ({keys}).",
+    "review": "Review",
+    "fold": "Collapse",
     "decline": "Not now",
     "accept": "Trust folder",
     "error": {

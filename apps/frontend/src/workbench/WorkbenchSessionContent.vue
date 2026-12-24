@@ -564,6 +564,8 @@ const hooks = {
   }),
   openSession: arg => emit('openSession', arg),
   notify: arg => toast.success(arg),
+  // The user's own message has gone out: show it, wherever he was reading.
+  showLatest: () => nextTick(() => transcriptRef.value?.jumpToLatest()),
   // What the page does for a typed command (table: lib/slashCommands.js).
   slash: {
     startRename: () => transcriptViewMode.startRename(),
@@ -1056,6 +1058,8 @@ function fn8(arg) {
 function locate(arg) {
   transcriptRef.value?.locate(arg);
 }
+// The cards on top of the conversation make room for it.
+const talking = computed(() => !!computedValue.value.view?.transcript.length || items.value.length > 0);
 const openAgentId = ref(null);
 provide(SUBAGENTS, {
   byToolUseId: computed(() => new Map((computedValue.value.view?.subagents ?? []).filter(item => item.toolUseId).map(item => [item.toolUseId, item]))),
@@ -1090,8 +1094,21 @@ watch(() => {
   if (!wanted) return;
   sessionJumps.message = null;
   // After the transcript has laid itself out and pinned itself to its end.
-  setTimeout(() => transcriptRef.value?.locate(wanted.id), 300);
+  setTimeout(() => {
+    // What was kept of the session may still have had it; the events since then can have removed it.
+    if (computedValue.value.view?.transcript.some(item => item.id === wanted.id)) transcriptRef.value?.locate(wanted.id);else toast.info(t('workbenchSession.messageGone'));
+  }, 300);
 }, { immediate: true, flush: 'post' });
+// Cleared or rewound since the search: say so instead of waiting for it. The rest of the events gets a moment to arrive.
+watch(() => computedValue.value.state.status === 'ready' && sessionJumps.message?.sessionId === props.sessionId ? sessionJumps.message : null, (wanted, _old, onCleanup) => {
+  if (!wanted) return;
+  const timer = setTimeout(() => {
+    if (sessionJumps.message !== wanted) return;
+    sessionJumps.message = null;
+    toast.info(t('workbenchSession.messageGone'));
+  }, 1000);
+  onCleanup(() => clearTimeout(timer));
+}, { immediate: true });
 watch(() => computedValue.value.contextCards.length, (arg, arg2) => {
   if (arg > (arg2 ?? 0)) {
     nextTick(() => transcriptRef.value?.jumpToLatest());
@@ -2037,6 +2054,7 @@ defineExpose({
         <WorkbenchFolderTrustCard
           v-if="computedValue.folderSetup.visible && !computedValue.archived"
           class="wb-session__folder-trust"
+          :compact="talking"
           :setup="computedValue.folderSetup.state.setup"
           :busy="computedValue.folderSetup.state.busy"
           :error="computedValue.folderSetup.state.error"
@@ -2045,6 +2063,7 @@ defineExpose({
         <WorkbenchProjectMcpCard
           v-if="mcpProject && !computedValue.archived"
           class="wb-session__folder-trust"
+          :compact="talking"
           :project-id="mcpProject"
           :revision="computedValue.running"
         />
