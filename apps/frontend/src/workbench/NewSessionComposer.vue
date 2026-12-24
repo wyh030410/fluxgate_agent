@@ -13,6 +13,7 @@ import WbCombobox from "@/ui/combobox/WbCombobox.vue";
 import { appMode } from "@/sidebar/lib/appMode.js";
 import SnowFall from "@/workbench/SnowFall.vue";
 import SunShine from "@/workbench/SunShine.vue";
+import GitMissingNotice from "@/workbench/GitMissingNotice.vue";
 import WorkbenchComposer from "@/workbench/WorkbenchComposer.vue";
 import { fn_la } from "@/workbench/lib/newSessionDraft.js";
 
@@ -285,6 +286,7 @@ defineExpose({
           >{{ t('workbenchSession.dismiss') }}</WbButton>
         </template>
       </WbAlert>
+      <GitMissingNotice v-if="isWindows" class="wb-draft__notice" />
       <WorkbenchComposer
         ref_key="composerRef"
         ref="composerRef"

@@ -86,6 +86,7 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
       const text = !last ? "" : typeof last.content === "string" ? last.content : (last.content ?? []).filter((c) => c.type === "text").map((c) => c.text).join(" ");
       entry.kind = /\[SUGGESTION MODE/i.test(text) ? "suggest" : body?.tools?.length ? "main" : "aux";
       entry.model = body?.model;
+      if (entry.kind === "main") entry.tools = body.tools.map((t) => t.name);
       entry.toolResult = Array.isArray(last?.content) && last.content.some((c) => c.type === "tool_result");
     }
     requests.push(entry);
@@ -121,6 +122,8 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     if (slow) await new Promise((r) => setTimeout(r, Number(slow[1] ?? 3) * 1000));
     // "write <absolute file>": the model asks to write that file, then answers in text once it has the result.
     const write = entry.kind === "main" && !entry.toolResult && body?.stream && /^write (.+)$/.exec(mode.messages);
+    // "tool <Name> <JSON input>": the model asks for this tool, then answers in text once it has the result.
+    const toolUse = write ? { name: "Write", input: { file_path: write[1], content: "mock" } } : entry.kind === "main" && !entry.toolResult && body?.stream && ((m) => m && { name: m[1], input: JSON.parse(m[2]) })(/^tool (\S+) (.+)$/s.exec(mode.messages));
     // "say <text>": the model answers with this text (Markdown).
     const text = reply ?? (/^say (.+)$/s.exec(mode.messages)?.[1] || `MOCK-REPLY #${n}`);
     const usageOf = { input_tokens: 12, output_tokens: 9 };
@@ -134,9 +137,9 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     const fail = () => res.end(`data: ${JSON.stringify(failure)}\n\n`);
     if (inStream?.[1] === "ping") return fail();
     ev("message_start", { message: { ...message, content: [], stop_reason: null, usage: { input_tokens: 12, output_tokens: 1 } } });
-    if (write) {
-      ev("content_block_start", { index: 0, content_block: { type: "tool_use", id: `toolu_mock_${n}`, name: "Write", input: {} } });
-      ev("content_block_delta", { index: 0, delta: { type: "input_json_delta", partial_json: JSON.stringify({ file_path: write[1], content: "mock" }) } });
+    if (toolUse) {
+      ev("content_block_start", { index: 0, content_block: { type: "tool_use", id: `toolu_mock_${n}`, name: toolUse.name, input: {} } });
+      ev("content_block_delta", { index: 0, delta: { type: "input_json_delta", partial_json: JSON.stringify(toolUse.input) } });
       ev("content_block_stop", { index: 0 });
       ev("message_delta", { delta: { stop_reason: "tool_use", stop_sequence: null }, usage: { output_tokens: 9 } });
       ev("message_stop", {});

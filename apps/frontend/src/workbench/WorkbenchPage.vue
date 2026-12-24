@@ -146,7 +146,7 @@ function fn_h8(arg) {
       focus
     } = arg,
     fn = arg2 => arg2.sessionId ? (arg.openSession(arg2.sessionId), true) : false,
-    list = [focus.commands.register('help', () => (arg.openHelp(), true)), focus.commands.register('newSession', () => (arg.newSession(), true)), focus.commands.register('nextTab', fn), focus.commands.register('previousTab', fn), focus.commands.register('nextSession', fn), focus.commands.register('previousSession', fn)];
+    list = [focus.commands.register('help', () => (arg.openHelp(), true)), focus.commands.register('newSession', () => (arg.newSession(), true)), focus.commands.register('nextTab', fn), focus.commands.register('previousTab', fn), focus.commands.register('nextSession', fn), focus.commands.register('previousSession', fn), focus.commands.declare('zoomIn'), focus.commands.declare('zoomOut'), focus.commands.declare('zoomReset')];
   return () => {
     for (const item of list) {
       item();
@@ -1484,6 +1484,12 @@ function handleDraft(text) {
     draft.value.text = text;
   }
 }
+/** A link the user agreed to: the new session page with its folder and its message. Text typed before stays. */
+function handleLocalLink({ folder, promptDraft }) {
+  if (sending.value) return;
+  fn14(folder);
+  if (promptDraft) draft.value.text = [draft.value.text, promptDraft].filter(Boolean).join('\n\n');
+}
 function handleSelected(arg, arg2) {
   fn19();
   draft.value = {
@@ -2287,6 +2293,7 @@ onBeforeUnmount(() => {
       :environment-id="environmentId"
       @draft="handleDraft"
       @selected="handleSelected"
+      @local="handleLocalLink"
     />
     <WorkbenchNewProjectDialog
       v-if="dialogOpen"

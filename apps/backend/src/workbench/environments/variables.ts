@@ -2,11 +2,16 @@
 // @ts-nocheck
 import { STRIP_ENV_PATTERNS, stripEngineEnv } from "../env";
 import { WorkbenchError } from "../errors";
+import { isProxyVariable } from "../../utils/outbound-proxy";
 
 function invalid2(hint, line) {
   throw new WorkbenchError("INVALID_COMMAND", "Invalid environment input", { hint, detail: line?.toString() });
 }
-function protectedKey(key) {
+// Proxy variables are the user's to set (local or saved environments), never a settings file's.
+function protectedKey(key, source = "settings") {
+  return !(source !== "settings" && isProxyVariable(key)) && protectedName(key);
+}
+function protectedName(key) {
   return /^(TMPDIR|TEMP|TMP|__proto__|constructor|prototype)$/i.test(key) || STRIP_ENV_PATTERNS.some((rule) => rule.test(key));
 }
 function parseVariables(text9) {
@@ -17,7 +22,7 @@ function parseVariables(text9) {
     let match2 = /^([A-Za-z_][A-Za-z0-9_]*)=([^\0\r\n]*)$/.exec(line);
     match2 || invalid2("invalid_key", index + 1);
     let [, key, value] = match2;
-    protectedKey(key) && invalid2("protected_key", index + 1), seen.has(key.toUpperCase()) && invalid2("duplicate_key", index + 1), seen.add(key.toUpperCase()), result2[key] = value;
+    protectedKey(key, "local") && invalid2("protected_key", index + 1), seen.has(key.toUpperCase()) && invalid2("duplicate_key", index + 1), seen.add(key.toUpperCase()), result2[key] = value;
   }
   return result2;
 }
@@ -25,7 +30,7 @@ function resolveVariables(system, local, saved = {}, settings = {}, platform2 = 
   let env2 = /* @__PURE__ */ Object.create(null), sources = /* @__PURE__ */ Object.create(null), spellings = /* @__PURE__ */ new Map();
   function add2(source, layer) {
     for (let [key, value] of Object.entries(layer)) {
-      if (source !== "system" && (protectedKey(key) || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || typeof value != "string" || value.includes("\0"))) continue;
+      if (source !== "system" && (protectedKey(key, source) || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || typeof value != "string" || value.includes("\0"))) continue;
       let folded = platform2 === "win32" ? key.toUpperCase() : key, previous = spellings.get(folded);
       previous && (delete env2[previous], delete sources[previous]), spellings.set(folded, key), env2[key] = value, sources[key] = source;
     }

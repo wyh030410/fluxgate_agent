@@ -5,6 +5,7 @@ import { fetchOverview } from "../integration/fluxgate";
 import { clearSupersededOwner, supersededOwners } from "../integration/personal-key";
 import { DATA_ROOT } from "../utils/paths";
 import { isPackagedRelease } from "../utils/provider-lock";
+import { configureOutboundProxy, engineProxyEnv, proxyUrlFor } from "../utils/outbound-proxy";
 import { claimablePendingIds, currentAccountId, localAccountId, pendingAccountIdFor } from "./account";
 import { wireLoginAdoption } from "./credentials/login-adoption";
 import { createApprovalsDomain } from "./approvals/index";
@@ -200,10 +201,7 @@ function authWiring() {
   return wiring || (wiring = createWorkbenchAuth({
     sqlite: db.$client,
     // Our own proxy setting for the official sign-in CLI (system proxy variables are never inherited).
-    proxyUrl: () => {
-      let v10 = service?.getSettings(currentAccountId()).machine["network.proxyUrl"];
-      return typeof v10 == "string" && v10.trim() ? v10.trim() : null;
-    },
+    proxyUrl: () => proxyUrlFor("general"),
     // Explicit local -> Fluxgate migration: stop that account's engines and forget its cached sessions first.
     beforeMigrate: async (from) => {
       await getWorkbenchService().releaseAccount(from);
@@ -374,13 +372,10 @@ function getEnvironments() {
     approvedSettings: approvedSettingsReader(path98.join(DATA_ROOT, "workbench", "environment-settings.json"))
   });
 }
+// Read for each new connection, so a change in Settings counts at once (utils/outbound-proxy.ts).
+configureOutboundProxy({ setting: () => service?.getSettings(currentAccountId()).machine["network.proxyUrl"] ?? null });
 function machineProxyUrl() {
-  try {
-    let v10 = getWorkbenchService().getSettings(currentAccountId()).machine["network.proxyUrl"];
-    return typeof v10 == "string" && v10.trim() ? v10.trim() : null;
-  } catch {
-    return null;
-  }
+  return proxyUrlFor("general");
 }
 function projectRootOf(accountId, projectId) {
   try {
@@ -469,8 +464,8 @@ function getSupportService() {
     },
     network: () => createSupportNetworkDiagnostics({
       currentMode: () => getWorkbenchService().getSettings(currentAccountId()).machine["auth.mode"] ?? "fluxgate",
-      // Only our own proxy setting so far; custom CA / mTLS storage is not built yet, so the report says it does not mirror the engine.
-      profile: () => ({ proxyUrl: machineProxyUrl(), engineParity: !1 })
+      // The proxy that model requests use. Certificates are the same everywhere: bundled plus the system's.
+      profile: () => ({ proxyUrl: proxyUrlFor((getWorkbenchService().getSettings(currentAccountId()).machine["auth.mode"] ?? "fluxgate") === "fluxgate" ? "gateway" : "general"), engineParity: !0 })
     })(),
     secrets: () => []
   }), support;
@@ -529,6 +524,10 @@ function getWorkbenchService() {
     log: log("workbench-engine"),
     keyProxy: getWorkbenchKeyProxy(),
     gitBashPath: pkg2.gitBashPath,
+    proxyEnv: engineProxyEnv,
+    // Like Claude Code itself on Windows: PowerShell next to Bash. Only for engines on this computer.
+    powershellTool: process.platform === "win32",
+    skipWebFetchPreflight: () => getWorkbenchService().getSettings(currentAccountId()).machine["webFetch.skipDomainCheck"] === !0,
     resolveExecutable: guardedExecutableResolver(pkg2),
     loadSdk: () => previewServers.toolkit.loadSdk()
   }, local = new LocalClaudeRunner({

@@ -5,6 +5,7 @@
       "approval_not_delivered": "The engine is no longer waiting for this approval.",
       "engine_settings_quarantined": "Settings that could change the endpoint or keys were found in the workbench's own config folder and moved aside before start (the original is backed up).",
       "project_local_memory_blocked": "The project's .claude/settings.local.json contains unsafe settings, so CLAUDE.local.md was not read this time.",
+      "hooks_need_git_bash": "Hooks were not run: this computer has no Git Bash. Install Git for Windows, then detect Git again in Settings.",
       "auth_switched": "Switched sign-in: replies in this session now use the new channel.",
       "channel_switched": "Switched to {channel}; prompt cache will be rebuilt on this turn."
     },

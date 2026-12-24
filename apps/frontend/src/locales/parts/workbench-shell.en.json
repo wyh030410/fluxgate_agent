@@ -106,6 +106,7 @@
       "recreate": "Rebuild worktree",
       "notice": {
         "not_git_repository": "The project folder is not a Git repository; this session changes the folder directly.",
+        "git_unavailable": "Git was not found on this computer; this session changes the folder directly.",
         "container_dir": "This folder contains multiple repositories; choose one.",
         "repo_has_no_commits": "The repository has no commits yet; this session changes the folder directly."
       },

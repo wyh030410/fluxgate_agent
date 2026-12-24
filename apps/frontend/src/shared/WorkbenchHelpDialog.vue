@@ -311,12 +311,6 @@ function handleClick8() {
             </dl>
           </WbFrame>
           <p>{{ t('workbench.help.network.strictTls') }}</p>
-          <WbAlert
-            v-if="!state6.engineParity"
-            variant="warning"
-            :description="t('workbench.help.network.parityWarning')"
-            class="wb-help-alert"
-          />
           <p v-if="state6.needsOverseasNetwork">{{ t('workbench.help.network.overseas') }}</p>
           <ul class="wb-help-targets">
             <li v-for="target in state6.targets" :key="target.host">

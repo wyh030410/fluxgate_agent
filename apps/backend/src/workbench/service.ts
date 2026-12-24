@@ -983,6 +983,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let additionsEnabled = cmd.promptAdditions ?? this.setting(accountId, "promptAdditions.enabled"), append = buildPromptAppend({
           enabled: additionsEnabled,
           platform: this.platform,
+          ...runnerKind === "local-claude" ? {} : { powershellOnly: !1 },
           model,
           customInstructions: this.setting(accountId, "customInstructions"),
           // 0.6.2 (follow-up 2): a collaboration child gets its member's role description.
@@ -2312,6 +2313,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let live = this.liveFor(accountId, sessionId2), collabConfig = this.store.getSession(accountId, sessionId2)?.collabConfig ?? null, append = buildPromptAppend({
           enabled: live.record.promptAdditionsEnabled,
           platform: this.platform,
+          ...live.record.runnerKind === "local-claude" ? {} : { powershellOnly: !1 },
           model: live.record.model,
           customInstructions: this.setting(accountId, "customInstructions"),
           behaviors: {

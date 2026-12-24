@@ -9,6 +9,8 @@
 //     created (recorded);
 //   - outbound connections are recorded: the main process and the backend utility process through
 //     tools/smoke/outbound-recorder.mjs, renderers through Chromium's net log.
+//   - menus that would open at the mouse pointer (Menu.popup) are never shown: recorded in ui.menus, where a
+//     scenario can click an item (ui.menus.at(-1).click("Copy"));
 //   - nothing is registered with the system: the fluxgate:// protocol, start at login and the jump list are
 //     only recorded (a packaged app would register them for the user who runs this).
 // With FLUXGATE_UI_PAYLOAD (run.mjs --packaged) the app is the packaged one in that resources directory.
@@ -28,6 +30,9 @@ const scenarioFile = process.env.FLUXGATE_UI_SCENARIO;
 const opened = [];
 const revealed = [];
 const dialogs = [];
+// What a dialog said: { name, options }.
+const dialogCalls = [];
+const menus = [];
 const openFails = process.env.FLUXGATE_UI_OPEN_EXTERNAL === "fail";
 const recorder = pathToFileURL(path.join(repo, "tools/smoke/outbound-recorder.mjs")).href;
 // The backend loads the harness's own Electron-ABI better-sqlite3 (run.mjs, sqlite-redirect.mjs).
@@ -96,6 +101,20 @@ Module._load = function (request, ...rest) {
     showErrorBox: stub(() => { dialogs.push("showErrorBox"); }),
     showCertificateTrustDialog: stub(async () => { dialogs.push("showCertificateTrustDialog"); })
   };
+  for (const [name, fn] of Object.entries(stubs)) stubs[name] = stub((...args) => {
+    dialogCalls.push({ name, options: name === "showErrorBox" ? { title: args[0], message: args[1] } : args.find((a) => a && typeof a === "object" && !(a instanceof mod.BrowserWindow)) ?? null });
+    return fn(...args);
+  });
+  const popup = function () {
+    const item = (i) => ({ label: i.label, type: i.type, enabled: i.enabled });
+    menus.push({ items: this.items.map(item), click: (label) => {
+      const hit = this.items.find((i) => i.label === label);
+      if (!hit?.enabled) throw new Error(`no such menu item: ${label}`);
+      hit.click();
+    } });
+  };
+  mod.Menu.prototype.popup = popup;
+  if (mod.Menu.prototype.popup !== popup) { process.stderr.write("ui harness: Menu.popup not intercepted: refusing to start\n"); process.exit(3); }
   const dialog = new Proxy(mod.dialog, {
     get(t, k) {
       if (Object.prototype.hasOwnProperty.call(stubs, k)) return stubs[k];
@@ -157,6 +176,8 @@ function driver() {
     opened,
     revealed,
     dialogs,
+    dialogCalls,
+    menus,
     shellUi,
     sleep,
     windows: () => BW.getAllWindows(),
@@ -208,6 +229,15 @@ function driver() {
     },
     async rect(selector, w = ui.win()) {
       return ui.js(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, visible: !!(r.width && r.height) && getComputedStyle(el).visibility !== "hidden", onTop: (() => { const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && (el.contains(t) || t.contains(el)); })() }; })()`, w);
+    },
+    async rightClick(selector, w = ui.win()) {
+      const r = await ui.rect(selector, w);
+      if (!r?.visible) throw new Error(`not clickable: ${selector}`);
+      const at = { x: Math.round(r.x + r.w / 2), y: Math.round(r.y + r.h / 2), button: "right", clickCount: 1 };
+      w.webContents.sendInputEvent({ type: "mouseDown", ...at });
+      await sleep(30);
+      w.webContents.sendInputEvent({ type: "mouseUp", ...at });
+      await sleep(250);
     },
     async clickAt(x, y, { w = ui.win() } = {}) {
       const wc = w.webContents;

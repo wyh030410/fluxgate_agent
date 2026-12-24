@@ -37,6 +37,7 @@
       "oldHint": "版本过旧（需 ≥ 2.30）",
       "detecting": "正在检测…",
       "redetect": "重新检测",
+      "restart": "立即重启",
       "ready": "已检测到 Git，重启应用后生效",
       "notFound": "未检测到 Git，请从 git-scm.com 安装 Git 2.30 或更高版本，然后点重新检测"
     }

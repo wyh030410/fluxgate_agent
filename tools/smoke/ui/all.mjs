@@ -91,6 +91,8 @@ const plan = [
   ["ts", () => run("ts", "ts-thinking-spark.cjs", { extra: E })],
   ["we", () => run("we", "we-start-page-weather.cjs", { extra: E })],
   ["t1", () => run("t1", "t1-no-tour-browser.cjs", { extra: E })],
+  ["sn", () => run("sn", "sn-shell-native.cjs", { extra: E })],
+  ["np", () => run("np", "np-network-powershell.cjs", { extra: E })],
   ["mm", () => run("mm", "mm-model-menu.cjs", { extra: [...E, "--gateway-mode", "models=many"] })]
 ];
 fs.mkdirSync(work, { recursive: true });

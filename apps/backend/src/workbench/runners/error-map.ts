@@ -29,7 +29,11 @@ function codeForStatus(status2, text9) {
 }
 function mapEngineError(input2) {
   let text9 = input2.text ?? "", status2 = input2.httpStatus ?? statusFromText(text9), code = "TURN_FAILED", hint = null;
-  if ((status2 === null || status2 === 429 || status2 === 402 || status2 === 403) && /(?:5-hour|weekly|daily|monthly) usage limit exceeded|(?:FIVE_HOUR|WEEKLY|DAILY|MONTHLY)_LIMIT_EXCEEDED|SUBSCRIPTION_QUOTA_EXHAUSTED/i.test(text9))
+  // The key proxy's own words (keyproxy/proxy.ts): the proxy of this computer, not the service behind it.
+  let proxyCode = /\((PROXY_(?:UNREACHABLE|AUTH_REQUIRED|REFUSED))\)/.exec(text9)?.[1];
+  if (proxyCode)
+    code = "NETWORK_ERROR", hint = proxyCode.toLowerCase();
+  else if ((status2 === null || status2 === 429 || status2 === 402 || status2 === 403) && /(?:5-hour|weekly|daily|monthly) usage limit exceeded|(?:FIVE_HOUR|WEEKLY|DAILY|MONTHLY)_LIMIT_EXCEEDED|SUBSCRIPTION_QUOTA_EXHAUSTED/i.test(text9))
     code = "SUBSCRIPTION_EXHAUSTED";
   else if (status2 !== null)
     ({ code, hint } = codeForStatus(status2, text9));

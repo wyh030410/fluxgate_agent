@@ -1,6 +1,6 @@
 import { createI18n } from "vue-i18n";
 import { fn_zn } from "@/vendor/nuxt.js";
-import { const_DM, const_XM, const_YM, lite } from "@/shared/lib/theme.js";
+import { const_DM, const_XM, const_YM, lite, studioDesktop } from "@/shared/lib/theme.js";
 import { const_JM } from "@/shared/lib/part-JM.js";
 
 function fn_zh(arg, arg2) {
@@ -57,10 +57,19 @@ export const i18n = createI18n({
 export function fn_sN(value) {
   i18n.global.locale.value = value;
   fn_oN(value);
+  tellMainProcess();
+}
+
+// Native dialogs, menus and notifications follow the language of the interface.
+function tellMainProcess() {
+  try {
+    studioDesktop()?.setUiLocale?.(i18n.global.locale.value);
+  } catch {}
 }
 
 export const const_aN = fn_zn(arg => {
   arg.vueApp.use(i18n);
+  tellMainProcess();
 });
 
 const weakMap = new WeakMap();

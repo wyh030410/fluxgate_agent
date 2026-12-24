@@ -297,6 +297,35 @@ function writeTargets(cmd, args) {
   }
   return COPY_LIKE.has(cmd) ? positional.length >= 2 && out2.push(positional.at(-1)) : cmd === "mklink" ? positional[0] && out2.push(positional[0]) : out2.push(...positional), out2;
 }
+/**
+ * PowerShell writes the same commands in more ways than the POSIX reading below understands: a backtick escapes,
+ * a backslash does not, and script blocks hold commands. This form is judged in addition to the text as written.
+ */
+function powershellForm(command) {
+  return command.replace(/`\r?\n/g, " ").replace(/`(.)/g, "$1").replace(/\\(?=["'\s;|&<>()]|$)/g, "/").replace(/\$\{([^}]*)\}/g, "$$$1").replace(/[{}]/g, " ; ");
+}
+function analyzePowerShell(command, ctx, depth = 0) {
+  let raw2 = analyzeShell(command, ctx, depth), plain = powershellForm(command), f = analyzeShell(plain, ctx, depth), extra = [
+    [/\[(system\.)?io\.(directory|file)\]\s*::\s*["']?(delete|move|copy|replace|create|open(?!text)|append|write|set|encrypt)/i.test(plain) || /\.delete\s*\(/i.test(plain), "Changes files through .NET"],
+    [/\b(get-childitem|gci|dir|ls)\b[^;\n]*\s-r[a-z]*\b[^\n]*\b(remove-item|ri|rm|rmdir|rd|del|erase)\b/i.test(plain), "Recursive delete"],
+    [/(^|[;|&(]|\s)&\s*\(|\[scriptblock\]\s*::\s*create|\binvokescript\s*\(/i.test(plain), "Runs dynamically built code"],
+    [/\b(start-process|saps|start)\b[^;\n]*-verb\s+["']?runas/i.test(plain), "Starts a program as administrator"]
+  ].filter(([hit]) => hit).map(([, reason]) => reason);
+  return {
+    level: Math.max(raw2.level, f.level, extra.length ? 1 : 0),
+    reasons: [.../* @__PURE__ */ new Set([...f.level >= raw2.level ? [...f.reasons, ...raw2.reasons] : [...raw2.reasons, ...f.reasons], ...extra])],
+    outside: [.../* @__PURE__ */ new Set([...raw2.outside, ...f.outside])]
+  };
+}
+/** -EncodedCommand in the short forms PowerShell accepts (-e, -ec, -enc, ...), and -Command (-c, -com, ...). */
+function isEncodedFlag(word) {
+  let w = word.toLowerCase().replace(/^[/\u2013\u2014]/, "-");
+  return w === "-ec" || w.length > 1 && "-encodedcommand".startsWith(w);
+}
+function isCommandFlag(word) {
+  let w = word.toLowerCase().replace(/^[/\u2013\u2014]/, "-");
+  return w.length > 1 && "-command".startsWith(w);
+}
 function analyzeShell(command, ctx, depth = 0) {
   let findings = { level: 0, reasons: [], outside: [] }, add2 = (level, reason) => {
     level > findings.level && (findings.level = level), level > 0 && reason && !findings.reasons.includes(reason) && findings.reasons.push(reason);
@@ -306,15 +335,25 @@ function analyzeShell(command, ctx, depth = 0) {
   for (let seg of segs) {
     let cw2 = commandWords(seg.words), cmd = cw2.length ? baseName2(cw2[0]) : "", v10 = judgeCommand(seg.words, ctx);
     if (add2(v10.level, v10.reason), SHELL_EXES.has(cmd) && depth < 3) {
-      let idx = cw2.findIndex((w, i) => i > 0 && /^(-c|-command|\/c|\/k|-encodedcommand)$/i.test(w));
+      let ps = cmd === "powershell" || cmd === "pwsh", idx = cw2.findIndex((w, i) => i > 0 && (/^(-c|-command|\/c|\/k|-encodedcommand)$/i.test(w) || ps && (isEncodedFlag(w) || isCommandFlag(w))));
+      if (ps && idx < 0) {
+        // Without -Command or -File the first word that is no option starts the command.
+        let at = 1;
+        for (; at < cw2.length && /^[-/]/.test(cw2[at]) && !/^[-/]f/i.test(cw2[at]); at++) /^[-/](ex|ep|w|v|o|i|co|cu|wo)/i.test(cw2[at]) && !/^[-/](in|wa)/i.test(cw2[at]) && at++;
+        if (at < cw2.length && !/^[-/]f/i.test(cw2[at])) {
+          let n = analyzePowerShell(cw2.slice(at).join(" "), ctx, depth + 1);
+          for (let r of n.reasons) add2(n.level, r);
+          findings.outside.push(...n.outside);
+        }
+      }
       if (idx > 0 && cw2[idx + 1]) {
-        let nested = /^-encodedcommand$/i.test(cw2[idx]) ? (() => {
+        let nested = isEncodedFlag(cw2[idx]) ? (() => {
           try {
             return Buffer.from(cw2[idx + 1], "base64").toString("utf16le");
           } catch {
             return "";
           }
-        })() : cw2.slice(idx + 1).join(" "), n = analyzeShell(nested, ctx, depth + 1);
+        })() : cw2.slice(idx + 1).join(" "), n = (ps ? analyzePowerShell : analyzeShell)(nested, ctx, depth + 1);
         add2(n.level, n.reasons[0] ?? "");
         for (let r of n.reasons.slice(1)) add2(n.level, r);
         findings.outside.push(...n.outside);
@@ -392,7 +431,7 @@ function assessToolCall(c10) {
   if (SHELL_TOOL_NAMES.has(c10.toolName)) {
     let command = typeof input2.command == "string" ? input2.command : "";
     if (!command.trim()) return NORMAL;
-    let f = analyzeShell(command, ctx);
+    let f = c10.toolName === "PowerShell" ? analyzePowerShell(command, ctx) : analyzeShell(command, ctx);
     return f.level === 2 ? { risk: "dangerous", block: !0, reason: f.reasons.join("; ") || "Catastrophic command", paths: f.outside, access: "command", via: "shell" } : f.level === 1 ? { risk: "dangerous", block: !1, reason: f.reasons.join("; "), paths: f.outside, access: "command", via: "shell" } : f.outside.length > 0 ? { risk: "outside_workspace", block: !1, reason: `Command writes outside the workspace: ${f.outside[0]}`, paths: f.outside, access: "write", via: "shell" } : NORMAL;
   }
   return NORMAL;
@@ -473,6 +512,9 @@ let NORMAL, FILE_WRITE_TOOLS, FILE_READ_TOOLS, SHELL_TOOL_NAMES, WRITE_COMMANDS,
       "rni",
       "clear-content",
       "clc",
+      "tee-object",
+      "invoke-webrequest",
+      "iwr",
       "expand-archive",
       "compress-archive"
     ]), CMD_STYLE_COMMANDS = /* @__PURE__ */ new Set([
@@ -506,4 +548,4 @@ let NORMAL, FILE_WRITE_TOOLS, FILE_READ_TOOLS, SHELL_TOOL_NAMES, WRITE_COMMANDS,
     ]);
     SHELL_EXES = /* @__PURE__ */ new Set(["bash", "sh", "zsh", "dash", "powershell", "pwsh", "cmd"]), COPY_LIKE = /* @__PURE__ */ new Set(["cp", "copy", "xcopy", "robocopy", "install", "rsync", "ln", "copy-item", "cpi", "expand-archive", "compress-archive"]);
 
-export { CMD_STYLE_COMMANDS, COPY_LIKE, FILE_READ_TOOLS, FILE_WRITE_TOOLS, NORMAL, SHELL_EXES, SHELL_TOOL_NAMES, WRITE_COMMANDS, analyzeShell, assessRead, assessToolCall, baseName2, commandWords, createPermissionGuard, defaultRealpath3, fileToolPaths, flagSet, hasPsParam, isCriticalTarget, isOutside, isRecursive, judgeCommand, lowerArgs, pathCtx, preToolUseDecision, resolveReal3, sameOrInside3, segments, shellWordToPath, tokenizeShell, writeTargets };
+export { CMD_STYLE_COMMANDS, COPY_LIKE, FILE_READ_TOOLS, FILE_WRITE_TOOLS, NORMAL, SHELL_EXES, SHELL_TOOL_NAMES, WRITE_COMMANDS, analyzePowerShell, analyzeShell, assessRead, assessToolCall, baseName2, commandWords, createPermissionGuard, defaultRealpath3, fileToolPaths, flagSet, hasPsParam, isCriticalTarget, isOutside, isRecursive, judgeCommand, lowerArgs, pathCtx, preToolUseDecision, resolveReal3, sameOrInside3, segments, shellWordToPath, tokenizeShell, writeTargets };

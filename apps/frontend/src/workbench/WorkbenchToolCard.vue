@@ -4,6 +4,7 @@ import { computed, inject, onBeforeUnmount, ref, unref, useId, useSlots } from "
 import { useI18n } from "vue-i18n";
 import { fn_D2e, fn_L2e } from "@/shared/lib/crossSession.js";
 import { fn_M2e, fn_N2e } from "@/shared/lib/toolSummaries.js";
+import { openSettings } from "@/shared/lib/settingsDialogState.js";
 import { useAnchoredToast } from "@/shared/lib/anchoredToast.js";
 import WbButton from "@/shared/WbButton.vue";
 import { fn_SW } from "@/shared/lib/desktopStatus.js";
@@ -179,6 +180,8 @@ const computedValue18 = computed(() => {
   const content = computedValue16.value?.content ?? '';
   return computedValue17.value && !state3.value ? `${content.slice(0, const_mi)}\u2026` : content;
 });
+// WebFetch asks api.anthropic.com about a host name first. Where that address cannot be reached every fetch fails.
+const domainCheckFailed = computed(() => computedValue.value.kind === 'fetch' && computedValue16.value?.isError === true && /^\W*(?:<\w+>)?(?:Error: )?Unable to verify if domain /i.test(computedValue16.value.content));
 const isTerminal = computed(() => computedValue.value.kind === 'command');
 const computedValue19 = computed(() => {
   switch (computedValue13.value.type) {
@@ -417,6 +420,15 @@ onBeforeUnmount(() => {
           data-testid="workbench-tool-show-all"
           @click="state3 = true"
         >{{ t('workbenchChat.tool.showAll') }}</WbButton>
+        <p v-if="domainCheckFailed" class="wb-tool__note" data-testid="workbench-tool-webfetch-hint">
+          {{ t('workbenchShellParts.webFetch.hint') }}
+          <WbButton
+            variant="outline"
+            size="xs"
+            data-testid="workbench-tool-webfetch-settings"
+            @click="openSettings('wb-desktop')"
+          >{{ t('workbenchShellParts.webFetch.open') }}</WbButton>
+        </p>
         <p v-if="computedValue16.truncated" class="wb-tool__note" data-testid="workbench-tool-truncated">{{ t('workbenchChat.tool.truncated') }}</p>
       </WbCollapsible>
       <section
