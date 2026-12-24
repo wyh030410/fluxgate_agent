@@ -1780,6 +1780,14 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           }
         }
       }
+      /** A file saved in the files panel: sessions that read it as instructions get the new text with the next message. */
+      async instructionsSaved(accountId, file) {
+        for (let live of [...this.live.values()])
+          if (live.accountId === accountId && live.runner?.needsRestartFor?.(file)) {
+            if (live.busy || BUSY_STATES.has(live.state) || live.starting) live.refreshAfterTurn = !0;
+            else await this.closeRunner(live).catch((err) => this.logger.warn("[workbench] engine not ended after a change of its instructions", err));
+          }
+      }
       async refreshApprovalRules(ctx) {
         let targets = [...this.live.values()].filter((l2) => l2.accountId === ctx.accountId && (ctx.projectId === null || l2.record.projectId === ctx.projectId) && (l2.runner || l2.starting)), count4 = 0;
         for (let live of targets)

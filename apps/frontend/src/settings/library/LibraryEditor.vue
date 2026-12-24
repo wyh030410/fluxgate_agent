@@ -199,6 +199,7 @@ async function save() {
 }
 
 .wb-library-body :deep(textarea) {
+  min-height: 200px;
   font-family: var(--font-mono,ui-monospace,monospace);
 }
 </style>

@@ -3355,7 +3355,7 @@ var engineMessages = (() => {
           child.kill();
         } catch {
         }
-      }, Math.max(1, hook.timeoutSec ?? 60) * 1e3);
+      }, hookTimeout(hook) * 1e3);
       child.stdout?.on("data", (b) => {
         stdout.length < OUTPUT_MAX && (stdout += b.toString("utf8"));
       }), child.stderr?.on("data", (b) => {
@@ -3403,7 +3403,7 @@ ${stderr}`;
           }
         return text9 && CONTEXT_EVENTS.has(hook.event) ? { hookSpecificOutput: { hookEventName: hook.event, additionalContext: redactSecrets(text9).slice(0, CONTEXT_MAX) } } : {};
       }, list = out2[hook.event] ?? [];
-      list.push({ ...hook.matcher ? { matcher: hook.matcher } : {}, hooks: [callback] }), out2[hook.event] = list;
+      list.push({ ...hook.matcher ? { matcher: hook.matcher } : {}, hooks: [callback], timeout: hookTimeout(hook) + CALLBACK_GRACE_S }), out2[hook.event] = list;
     }
     if (opts.startSource && out2.SessionStart) {
       let started = false, start = async (input2) => {
@@ -3425,6 +3425,9 @@ ${stderr}`;
       return matcher === source;
     }
   }
+  var HOOK_TIMEOUT_S = 600;
+  var CALLBACK_GRACE_S = 5;
+  var hookTimeout = (hook) => Math.max(1, hook.timeoutSec ?? HOOK_TIMEOUT_S);
   var START_TIMEOUT_S = 600;
   var CONTEXT_EVENTS = /* @__PURE__ */ new Set(["UserPromptSubmit", "UserPromptExpansion", "SessionStart"]);
   var CONTEXT_MAX = 1e4;

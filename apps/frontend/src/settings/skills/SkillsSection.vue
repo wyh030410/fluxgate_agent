@@ -134,7 +134,7 @@ async function handleConfirm() {
         <p class="wb-mcp-note">{{ t('workbench.ext.skills.desc') }}</p>
       </div>
       <div class="wb-skills-head-actions">
-        <WbButton variant="default" size="sm" @click="openImport(null)">
+        <WbButton variant="outline" size="sm" @click="openImport(null)">
           <DownloadIcon :size="14" :stroke-width="1.75" />
           <span>{{ t('workbench.ext.skills.import.title') }}</span>
         </WbButton>

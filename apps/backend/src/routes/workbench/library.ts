@@ -97,7 +97,7 @@ export function libraryRoutes(deps) {
     const { name, visibility } = await read(ctx, { name: text(200), visibility: c3.oneOf(SKILL_VISIBILITIES) });
     const { [name]: _old, ...value } = deps.library.overrides(accountId);
     // The setting reaches running sessions through the settingChanged hook.
-    const result = await deps.service().dispatch(accountId, { type: "settings.set", commandId: randomUUID(), scope: "account", key: "skills.overrides", value: visibility === "on" ? value : { ...value, [name]: visibility } });
+    const result = await deps.service().dispatch(accountId, { v: 1, clientId: "workbench-library", clientKind: "system", type: "settings.set", commandId: randomUUID(), scope: "account", key: "skills.overrides", value: visibility === "on" ? value : { ...value, [name]: visibility } });
     if (!result.ok) throw new WorkbenchError(result.error?.code ?? "INTERNAL", result.error?.message ?? "setting not saved");
   });
   return app;

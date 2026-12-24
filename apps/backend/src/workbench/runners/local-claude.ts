@@ -212,9 +212,18 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
               continue;
             }
             let files = this.memoryFiles(), seen = new Set(files.map((f) => normalizeMemoryPath(f.path))), missed = this.expectedMemory.filter((f) => !seen.has(normalizeMemoryPath(f)));
-            missed.length > 0 ? (this.log(`engine did not report ${missed.length} start-up memory file(s) it loads (InstructionsLoaded raced the engine start); engine.ready.memoryFiles left out`), this.deliver(e10)) : this.deliver({ kind: "engine.ready", payload: { ...e10.payload, memoryFiles: files } });
+            missed.length > 0 && this.log(`engine did not report ${missed.length} start-up memory file(s) it loads (InstructionsLoaded raced the engine start); listed from the folder`);
+            this.deliver({ kind: "engine.ready", payload: { ...e10.payload, memoryFiles: [...files, ...missed.map((path) => ({ path, memoryType: this.memoryTypeOf(path), loadReason: "session_start" }))] } });
           }
         }
+      }
+      /**
+       * The engine reads its instruction files as it starts, sometimes before it knows this hook, and then never
+       * reports them. They exist and belong to the loaded sources, so the list names them all the same.
+       */
+      memoryTypeOf(file) {
+        if (path37.basename(file) === "CLAUDE.local.md") return "Local";
+        return normalizeMemoryPath(file) === normalizeMemoryPath(path37.join(this.spec.auth.configDir, "CLAUDE.md")) ? "User" : "Project";
       }
       deliver(event) {
         this.stopGuard?.observe(event), this.events.push(event);
@@ -234,6 +243,16 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       memoryFiles() {
         let agents = this.settingSources.includes("project") ? agentsMemory(this.spec.cwd).map((path) => ({ path, memoryType: "Project", loadReason: "session_start" })) : [];
         return [...this.memory.map((m) => ({ ...m })), ...agents];
+      }
+      /**
+       * The user saved a file. The engine reads instruction files once, at its start: true when it should start again
+       * for this one. Not while background work runs in it, which would end; the next start brings the new text then.
+       */
+      needsRestartFor(file) {
+        if (!this.alive() || this.engine.mapper.liveTasks.size) return !1;
+        const key = normalizeMemoryPath(file), loaded = this.memoryFiles().map((m) => m.path);
+        const own = memoryFolders(this.spec.cwd).flatMap((dir) => ["CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", path37.join(".claude", "CLAUDE.md")].map((name) => path37.join(dir, name)));
+        return [...loaded, ...own].some((f) => normalizeMemoryPath(f) === key);
       }
       /** Setting sources of the current engine start (EXT-16 diagnostics). */
       activeSettingSources() {

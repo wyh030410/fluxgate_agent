@@ -68,11 +68,11 @@
     },
     "agent": {
       "title": "Agents",
-      "desc": "Sub-agents work on a part of the task with a context of their own and report back. Mention one with @, or let Claude choose.",
+      "desc": "Sub-agents work on a part of the task with a context of their own and report back. Mention one with {'@'}, or let Claude choose.",
       "create": "New agent",
       "edit": "Edit agent",
       "empty": "No agents of your own yet",
-      "nameHint": "Lowercase letters, digits and hyphens. You type it after @.",
+      "nameHint": "Lowercase letters, digits and hyphens. You type it after {'@'}.",
       "descriptionHint": "When Claude should hand work to this agent.",
       "bodyHint": "The system prompt of the agent: its role and how it should work.",
       "removeTitle": "Delete agent",

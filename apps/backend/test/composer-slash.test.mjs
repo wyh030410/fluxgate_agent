@@ -46,6 +46,9 @@ test("before the engine started, and before the session exists, only usable comm
     assert.ok(typed.kind === "action" ? ["config", "help", "model"].includes(typed.action) : !NOT_IN_ENGINE.includes(item.name), item.name);
   }
   assert.deepEqual(buildSlashCommands({ app: false, names: ["init", "heapdump", "config", "s1"], skills: ["s1"] }).map((i) => [i.name, i.source]), [["init", "builtin"], ["config", "builtin"], ["s1", "skill"]]);
+  // What the folder brings after the engine's list is there too; what the engine left out before is not.
+  const late = buildSlashCommands({ app: false, engine: [{ name: "init", builtin: true, aliases: [] }], own: ["hidden-one", "late"], added: ["late", "init"] });
+  assert.deepEqual(late.map((i) => [i.name, i.source]), [["init", "builtin"], ["late", "skill"]]);
 });
 
 test("typed commands: screens, arguments for the engine, names of the terminal", () => {

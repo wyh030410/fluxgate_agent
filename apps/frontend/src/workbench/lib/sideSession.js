@@ -590,11 +590,14 @@ export function fn_compact(sessionId, arg) {
     slashCommands = computed(() => view.value?.engine.slashCommands ?? []),
     engineCommands = computed(() => view.value?.engineCommands ?? []),
     folderNames = computed(() => [...(folderSetup.state.names?.commands ?? []), ...(folderSetup.state.names?.skills ?? [])]),
+    // What the folder brought when the engine told its commands.
+    namesAtReport = shallowRef(null),
     slashItems = computed(() => buildSlashCommands({
       engine: engineCommands.value,
       names: slashCommands.value,
       skills: view.value?.engine.skills ?? [],
       own: folderNames.value,
+      added: namesAtReport.value ? folderNames.value.filter(name => !namesAtReport.value.has(name)) : [],
       actions: availableActions(hooks.slash)
     })),
     history = computed(() => promptEntries(view.value?.transcript)),
@@ -684,6 +687,9 @@ export function fn_compact(sessionId, arg) {
       map2.value = map3;
     }
   }
+  const stopNamesAtReport = watch([engineCommands, () => folderSetup.state.names], ([commands, names], [before] = []) => {
+    if (names && (commands !== before || !namesAtReport.value)) namesAtReport.value = new Set(folderNames.value);
+  }, { immediate: true });
   // A turn may have changed the folder's skills or settings.
   const stopSetupReload = watch(running, now => {
     if (!now) folderSetup.reload();
@@ -1633,6 +1639,7 @@ export function fn_compact(sessionId, arg) {
       value14();
       folderSetup.dispose();
       stopSetupReload();
+      stopNamesAtReport();
       if (value8) {
         clearTimeout(value8);
       }
