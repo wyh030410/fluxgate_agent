@@ -132,11 +132,12 @@ async function fn(value) {
   state8.value = null;
   site.value = null;
   state10.value = null;
+  const restrictive = ['ask', 'deny'].includes(state4.value.find(rule => rule.id === value)?.behavior);
   try {
     const value2 = await props.revoke(value, props.projectId);
     if (value2.ok) {
       state4.value = fn_Ly2(state4.value, value);
-      state8.value = fn_planRulesRevokedRestart(value2.data);
+      state8.value = restrictive && !value2.data?.sessionsNeedingRestart?.length ? 'workbenchApproval.rules.removed' : fn_planRulesRevokedRestart(value2.data);
     } else {
       if (value2.error?.hint === 'rule_not_found') {
         state4.value = fn_Ly2(state4.value, value);
@@ -197,7 +198,7 @@ async function addRule() {
       return;
     }
     newRule.value = '';
-    addNotice.value = result.data?.sessionsNeedingRestart?.length || result.data?.data?.sessionsNeedingRestart?.length ? 'workbenchApproval.rules.addedRestart' : 'workbenchApproval.rules.added';
+    addNotice.value = result.data?.sessionsNeedingRestart?.length ? 'workbenchApproval.rules.addedRestart' : 'workbenchApproval.rules.added';
     await handleClick(true);
   } catch {
     addError.value = 'workbenchApproval.rules.failed';
@@ -418,19 +419,18 @@ watch(() => [props.projectId, props.onlyProject], () => {
   gap: 8px;
 }
 
-.wb-rules__behavior {
+.wb-rules__fields :deep(.wb-rules__behavior) {
   flex: none;
   width: 104px;
 }
 
-.wb-rules__pattern {
+.wb-rules__fields :deep(.wb-rules__pattern) {
   flex: 1 1 180px;
   min-width: 0;
 }
 
-.wb-rules__where {
+.wb-rules__fields :deep(.wb-rules__where) {
   flex: none;
-  max-width: 180px;
   width: 140px;
 }
 

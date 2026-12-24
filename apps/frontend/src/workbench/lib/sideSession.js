@@ -229,10 +229,11 @@ function fn_SP(arg, arg2 = {}) {
   return value ? set6.has(value) ? 'allow' : set7.has(value) ? 'deny' : null : null;
 }
 
-/** The waiting question a message without files answers, or null. */
-export function pendingQuestion(items, message) {
+/** The waiting question a message without files answers, or null. `expired(item)`: the engine no longer waits for it. */
+export function pendingQuestion(transcript, message, expired) {
   const text = message.text.trim();
-  return text && text.length <= 10000 && !message.attachmentIds.length ? items.find(item => item.kind === 'question') ?? null : null;
+  if (!text || text.length > 10000 || message.attachmentIds.length) return null;
+  return transcript?.find(item => item.type === 'permission' && item.kind === 'question' && !item.site && item.status === 'pending' && !expired(item)) ?? null;
 }
 
 export function fn_xd(arg) {
@@ -722,8 +723,8 @@ export function fn_compact(sessionId, arg) {
     if (!arg3.attachmentIds.length && fn7(arg3.text)) return;
     approvalHint.value = null;
     const value17 = fn_ao(view.value?.transcript, stalePending.value).filter(item => !expired(item));
-    if (arg2 !== 'queue.add' && value17.length > 0) {
-      const question = elementRefs.value.length ? null : pendingQuestion(value17, arg3);
+    if (arg2 !== 'queue.add' && !value17.length && !elementRefs.value.length) {
+      const question = pendingQuestion(view.value?.transcript, arg3, item => stalePending.value.has(item.id) || expired(item));
       if (question) {
         // Typed instead of picked: the user's own words answer the card.
         if (draft.text === arg3.text) {
@@ -740,6 +741,8 @@ export function fn_compact(sessionId, arg) {
         }
         return;
       }
+    }
+    if (arg2 !== 'queue.add' && value17.length > 0) {
       const value18 = fn_xd({
         text: arg3.text,
         pendingApprovalIds: value17.map(item => item.id),

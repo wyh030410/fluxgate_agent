@@ -17,6 +17,7 @@
       "feedbackTitle": "What should change in the plan?",
       "send": "Send feedback",
       "skip": "Skip feedback",
+      "kept": "Sent back to planning. Your feedback: {text}",
       "useDraft": "Use the text in the message box"
     },
     "denied": {
@@ -33,7 +34,6 @@
     "modeReason": {
       "modelUnsupported": "Not available for the selected model"
     },
-    "autoReset": "Auto mode is not available for this model. Permissions are back to Manual.",
     "rules": {
       "title": "Permission rules",
       "intro": "What Claude may do without asking, must always ask about, or must never do. Deny wins over ask, and ask over allow. Ask and deny rules do not reach sessions on a remote computer (SSH).",
@@ -50,6 +50,7 @@
       "addedRestart": "Rule added. Running sessions pick it up when their engine restarts.",
       "invalid": "Write the rule as Tool or Tool(pattern).",
       "tooBroad": "An allow rule for a shell must name a command, for example Bash(npm test:*).",
+      "removed": "Removed. The rule no longer applies.",
       "failed": "Could not add the rule. Try again."
     }
   }

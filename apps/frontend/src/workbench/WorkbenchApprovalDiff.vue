@@ -57,6 +57,11 @@ const totals = computed(() => (hunks.value ?? []).reduce((sum, hunk) => ({ added
   min-width: 0;
 }
 
+.wb-approval-diff__head,
+.wb-approval-diff__hunk {
+  flex: none;
+}
+
 .wb-approval-diff__head {
   align-items: center;
   display: flex;

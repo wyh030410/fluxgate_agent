@@ -269,8 +269,8 @@ async function fn8(arg, arg2) {
   if (sending.value || archived.value) return;
   approvalHint.value = null;
   const value8 = fn_ao(computedValue.value?.transcript, expiredPermissionIds.value);
-  if (arg !== 'queue.add' && value8.length > 0) {
-    const question = pendingQuestion(value8, arg2);
+  if (arg !== 'queue.add' && !value8.length) {
+    const question = pendingQuestion(computedValue.value?.transcript, arg2, item => expiredPermissionIds.value.has(item.id) || fn11(item));
     if (question) {
       if (value6.text === arg2.text) {
         value6.text = '';
@@ -286,6 +286,8 @@ async function fn8(arg, arg2) {
       }
       return;
     }
+  }
+  if (arg !== 'queue.add' && value8.length > 0) {
     const value9 = fn_xd({
       text: arg2.text,
       pendingApprovalIds: value8.map(item => item.id),

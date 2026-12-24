@@ -1,6 +1,6 @@
 {
   "workbenchApproval": {
-    "sessionEdits": "本次会话允许所有编辑",
+    "sessionEdits": "本会话允许所有编辑",
     "sessionEditsHint": "本次会话切换为「接受编辑」。受保护的文件和命令仍会询问。",
     "denyWithReason": "拒绝并说明",
     "denyReasonLabel": "告诉 Claude 应该怎么做",
@@ -17,6 +17,7 @@
       "feedbackTitle": "计划需要改什么？",
       "send": "发送意见",
       "skip": "跳过意见",
+      "kept": "已退回继续规划。你的意见：{text}",
       "useDraft": "使用输入框里的文字"
     },
     "denied": {
@@ -33,7 +34,6 @@
     "modeReason": {
       "modelUnsupported": "所选模型不支持"
     },
-    "autoReset": "这个模型不支持自动模式，权限已恢复为手动。",
     "rules": {
       "title": "权限规则",
       "intro": "设定 Claude 哪些操作可以直接做、哪些每次都要询问、哪些禁止。禁止优先于询问，询问优先于允许。询问和禁止规则对远程电脑（SSH）上的会话不生效。",
@@ -50,6 +50,7 @@
       "addedRestart": "规则已添加。正在运行的会话在引擎重启后生效。",
       "invalid": "请按「工具」或「工具(匹配内容)」的格式填写。",
       "tooBroad": "允许终端命令时必须写明具体命令，例如 Bash(npm test:*)。",
+      "removed": "已撤销，这条规则不再生效。",
       "failed": "添加失败，请重试。"
     }
   }

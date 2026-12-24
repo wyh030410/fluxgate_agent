@@ -50,7 +50,7 @@ const mark = { add: '+', remove: '-' };
   background: var(--wb-code-bg,var(--wb-bg-subtle));
   color: var(--wb-code-fg,var(--wb-fg-1));
   font: 400 var(--wb-text-xs,12px)/1.6 var(--font-mono);
-  max-height: 300px;
+  max-height: var(--wb-line-diff-max,300px);
   overflow: auto;
   padding: 4px 0;
 }

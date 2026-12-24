@@ -914,6 +914,12 @@ watch(needsInput, arg => {
   max-height: calc(9.3em + 22px);
 }
 
+.wb-approval.is-docked .wb-approval-diff {
+  --wb-line-diff-max: none;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
 .wb-code.is-open {
   max-height: none;
 }

@@ -4,7 +4,7 @@ export function deniedReason(denial, t) {
   if (denial.reasonCode === 'auto_mode_no_check_in_session') return t('workbenchApproval.denied.noCheck');
   if (denial.reason === 'Classifier unavailable') return t('workbenchApproval.denied.unavailable');
   if (denial.reason?.startsWith('Auto mode could not evaluate')) return t('workbenchApproval.denied.unclear');
-  if (denial.reasonType === 'classifier') return denial.reason ? `${t('workbenchApproval.denied.blocked')} ${t('workbenchApproval.denied.reason', { reason: denial.reason })}` : t('workbenchApproval.denied.blocked');
+  if (denial.reasonType === 'classifier') return denial.reason && denial.reason !== 'Blocked by classifier' ? `${t('workbenchApproval.denied.blocked')} ${t('workbenchApproval.denied.reason', { reason: denial.reason })}` : t('workbenchApproval.denied.blocked');
   return denial.reason || denial.message;
 }
 

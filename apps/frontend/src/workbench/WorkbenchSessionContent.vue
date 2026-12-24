@@ -2693,6 +2693,8 @@ defineExpose({
 
 .wb-session__denied {
   margin-bottom: 8px;
+  max-width: 100%;
+  width: fit-content;
 }
 
 .wb-session__cu {

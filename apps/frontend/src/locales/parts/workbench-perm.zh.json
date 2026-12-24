@@ -18,8 +18,6 @@
     "proposedChanges": "拟议更改",
     "editPair": "第 {n} 处",
     "replaceAll": "替换全部匹配",
-    "before": "更改前",
-    "after": "更改后",
     "writeContent": "写入内容",
     "notebookContent": "单元格内容",
     "fullDetails": "查看完整参数",

@@ -229,9 +229,10 @@ const question = computed(() => {
       return t('workbench.plan.card.title');
   }
 });
+const sentFeedback = computed(() => /User feedback: ([\s\S]+)$/.exec(props.item.message ?? '')?.[1].trim() ?? '');
 const computedValue14 = computed(() => {
   if (computedValue11.value === 'cancelled') return t('workbench.plan.card.cancelled');
-  if (computedValue11.value === 'kept_planning' || state2.value && state2.value.mode === null) return t('workbench.plan.card.kept');
+  if (computedValue11.value === 'kept_planning' || state2.value && state2.value.mode === null) return sentFeedback.value ? t('workbenchApproval.plan.kept', { text: sentFeedback.value }) : t('workbench.plan.card.kept');
   const mode = state2.value?.mode ?? null;
   return mode ? t('workbench.plan.card.approvedAs', {
     mode: t(`workbench.plan.mode.${mode}`)

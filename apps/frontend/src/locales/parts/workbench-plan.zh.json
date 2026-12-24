@@ -62,8 +62,6 @@
         "progress": "已答 {done} / {total}"
       },
       "rules": {
-        "title": "总是允许的规则",
-        "intro": "选「总是允许」时保存的规则。撤销后，同样的操作会再次询问。",
         "empty": "还没有保存的规则",
         "search": "搜索规则",
         "scopeAll": "所有项目",
