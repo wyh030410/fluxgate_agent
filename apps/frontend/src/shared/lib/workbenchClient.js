@@ -138,9 +138,9 @@ function fn_messageSend(command) {
     ok: false,
     error: '$.text: empty question',
     commandId
-  } : value.type === 'plugin.install' && value.source === undefined == (value.folderHandle === undefined) ? {
+  } : value.type === 'plugin.install' && [value.source, value.folderHandle, value.marketplaceId].filter(item => item !== undefined).length !== 1 ? {
     ok: false,
-    error: '$: exactly one of source or folderHandle is required',
+    error: '$: exactly one source is required',
     commandId
   } : const_taskStartOffered.includes(value.type) && value.clientKind !== 'desktop' && value.clientKind !== 'web' ? {
     ok: false,

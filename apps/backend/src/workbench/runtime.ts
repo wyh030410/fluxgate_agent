@@ -35,6 +35,8 @@ import { approvedSettingsReader } from "./environments/settings";
 import { WorkbenchError, redactSecrets } from "./errors";
 import { createMcpService, mcpRunnerOption } from "./extensions/mcp/index";
 import { createPluginsService } from "./extensions/plugins/index";
+import { GitSource } from "./extensions/plugins/git-source";
+import { PluginMarketplaces } from "./extensions/plugins/marketplace";
 import { projectInstructions, projectPluginDir, syncEngineConfig } from "./extensions/skills/deliver";
 import { listStyleFiles } from "./settings-behaviors/style-files";
 import { createSkillsService } from "./extensions/skills/index";
@@ -99,6 +101,7 @@ __export(runtime_exports, {
   getOrchestrator: () => getOrchestrator,
   getPackagedRuntime: () => getPackagedRuntime,
   getPluginsService: () => getPluginsService,
+  getPluginMarketplaces: () => getPluginMarketplaces,
   getPreviewServers: () => getPreviewServers,
   getProjectLead: () => getProjectLead,
   getProjectStore: () => getProjectStore,
@@ -404,6 +407,19 @@ function getSkillsService() {
 }
 function getPluginsService() {
   return plugins ??= createPluginsService({ db: db.$client, dataDir: path98.join(DATA_ROOT, "workbench", "plugins"), projectRoot: projectRootOf, log: log("workbench-plugins") });
+}
+function getPluginMarketplaces() {
+  return pluginMarketplaces ??= new PluginMarketplaces({
+    db: db.$client,
+    dataDir: path98.join(DATA_ROOT, "workbench", "plugin-marketplaces"),
+    plugins: getPluginsService,
+    git: new GitSource({ git: getGitClient, proxyEnv: () => engineProxyEnv(), log: log("workbench-plugins") }),
+    allowed: (accountId) => {
+      let policy = managedPolicy(accountId);
+      return !(policy?.disableSideload || policy?.strictPluginOnlyCustomization);
+    },
+    log: log("workbench-plugins")
+  });
 }
 /** The Claude setup a project folder brings itself (.claude/, CLAUDE.md of its parents) and the user's trust in it. */
 function getFolderSetup() {
@@ -759,6 +775,8 @@ function getWorkbenchService() {
           mcp: getMcpService,
           skills: getSkillsService,
           plugins: getPluginsService,
+          marketplaces: getPluginMarketplaces,
+          pluginsChanged: (accountId, change) => getWorkbenchService().refreshPlugins(accountId, change),
           cliImport: getCliImport,
           review: getReviewService,
           behaviors: getBehaviors,
@@ -876,7 +894,7 @@ function processTreeOf(pid) {
   return sharedProcessSnapshotter().tree(pid);
 }
 let loginAdoption = null, folderSetup = null, titler = null;
-let service, store, wiring, attachments, diagnostics, unwireChannels, worktrees, terminals, diff, diffRefresher, keyProxy, packagedRuntime, git, browserSites, browserGate, preview, approvals, side, environments, mcp2, skills, plugins, cliImport, deepReview, chrome2, review, behaviors, support, reviewedCatalog, thinking, unwireReview, orchestration, collabWiring, collabEngineBinding, log;
+let pluginMarketplaces, service, store, wiring, attachments, diagnostics, unwireChannels, worktrees, terminals, diff, diffRefresher, keyProxy, packagedRuntime, git, browserSites, browserGate, preview, approvals, side, environments, mcp2, skills, plugins, cliImport, deepReview, chrome2, review, behaviors, support, reviewedCatalog, thinking, unwireReview, orchestration, collabWiring, collabEngineBinding, log;
 
 
 
@@ -941,4 +959,4 @@ let service, store, wiring, attachments, diagnostics, unwireChannels, worktrees,
     review = null, behaviors = null, support = null, reviewedCatalog = null, thinking = null, unwireReview = null, orchestration = null, collabWiring = null, collabEngineBinding = null;
     log = (scope) => (message) => console.log(`[${scope}] ${message}`);
 
-export { approvals, attachments, authWiring, behaviors, browserEnabled, browserGate, browserSites, chrome2, cliConfigDir, cliImport, collabEngineBinding, collabWiring, createHashHex, deepReview, diagnostics, diff, diffRefresher, environments, getApprovalsDomain, getBehaviors, getBrowserGate, getBrowserSites, getChrome, getCliImport, getCollab, getCollabWiring, getDeepReview, getDiffService, getEnvironments, getFolderSetup, getGitClient, getMcpService, getOrchestration, getOrchestrator, getPackagedRuntime, getPluginsService, getPreviewServers, getProjectLead, getProjectStore, getReviewService, getSkillsService, getSupportService, getTerminalService, getWorkbenchAttachments, getWorkbenchAuth, getWorkbenchDiagnostics, getWorkbenchKeyProxy, getWorkbenchMigrator, getWorkbenchService, getWorktreeService, git, hostOwnedPorts, initWorkbench, isProtectedChildOrSideSession, keyProxy, loadModelReviews, log, machineProxyUrl, mcp2, hooksState, mcpSessionInfo, outputStyleFiles, orchestration, packagedRuntime, plugins, preview, previewEventPayload, processTreeOf, projectRootOf, projectWorkspace, readAccountUsage, resolveFolderHandle, review, reviewFallbackDirectory, reviewedCatalog, reviewedModels, revokeBrowserSite, runtime_exports, service, shutdownWorkbench, side, skills, store, support, terminals, thinking, unwireChannels, unwireReview,  wiring, workbenchStore, worktrees };
+export { getPluginMarketplaces, approvals, attachments, authWiring, behaviors, browserEnabled, browserGate, browserSites, chrome2, cliConfigDir, cliImport, collabEngineBinding, collabWiring, createHashHex, deepReview, diagnostics, diff, diffRefresher, environments, getApprovalsDomain, getBehaviors, getBrowserGate, getBrowserSites, getChrome, getCliImport, getCollab, getCollabWiring, getDeepReview, getDiffService, getEnvironments, getFolderSetup, getGitClient, getMcpService, getOrchestration, getOrchestrator, getPackagedRuntime, getPluginsService, getPreviewServers, getProjectLead, getProjectStore, getReviewService, getSkillsService, getSupportService, getTerminalService, getWorkbenchAttachments, getWorkbenchAuth, getWorkbenchDiagnostics, getWorkbenchKeyProxy, getWorkbenchMigrator, getWorkbenchService, getWorktreeService, git, hostOwnedPorts, initWorkbench, isProtectedChildOrSideSession, keyProxy, loadModelReviews, log, machineProxyUrl, mcp2, hooksState, mcpSessionInfo, outputStyleFiles, orchestration, packagedRuntime, plugins, preview, previewEventPayload, processTreeOf, projectRootOf, projectWorkspace, readAccountUsage, resolveFolderHandle, review, reviewFallbackDirectory, reviewedCatalog, reviewedModels, revokeBrowserSite, runtime_exports, service, shutdownWorkbench, side, skills, store, support, terminals, thinking, unwireChannels, unwireReview,  wiring, workbenchStore, worktrees };

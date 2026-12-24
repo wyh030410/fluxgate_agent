@@ -18,6 +18,7 @@ import { filesRoutes } from "./files";
 import { localDataRoutes } from "./local-data";
 import { mcpRoutes } from "./mcp";
 import { orchestratorRoutes } from "./orchestrator";
+import { pluginMarketplaceRoutes } from "./plugin-marketplaces";
 import { pluginsRoutes } from "./plugins";
 import { policyRoutes } from "./policies";
 import { previewServerRoutes } from "./preview-servers";
@@ -69,7 +70,7 @@ function createWorkbenchRoutes(deps) {
     accountId: deps.accountId,
     session: deps.mcpSession,
     processTree: deps.processTree
-  })), deps.skills && app36.route("/", skillsRoutes({ manager: deps.skills, accountId: deps.accountId, claudeHome: deps.claudeHome })), deps.folderSetup && app36.route("/", folderSetupRoutes({ ...deps, folderSetup: deps.folderSetup })), deps.plugins && app36.route("/", pluginsRoutes({ manager: deps.plugins, accountId: deps.accountId })), deps.cliImport && app36.route("/", cliImportRoutes({ ...deps, cliImport: deps.cliImport })), deps.review && app36.route("/", reviewRoutes({ ...deps, review: deps.review })), deps.behaviors && app36.route("/", settingsBehaviorRoutes({ accountId: deps.accountId, service: deps.service, behaviors: deps.behaviors, outputStyleFiles: deps.outputStyleFiles })), deps.support && app36.route("/support", supportRoutes({ service: deps.support(), accountId: () => deps.accountId() }));
+  })), deps.skills && app36.route("/", skillsRoutes({ manager: deps.skills, accountId: deps.accountId, claudeHome: deps.claudeHome })), deps.folderSetup && app36.route("/", folderSetupRoutes({ ...deps, folderSetup: deps.folderSetup })), deps.marketplaces && app36.route("/", pluginMarketplaceRoutes({ marketplaces: deps.marketplaces, accountId: deps.accountId })), deps.plugins && app36.route("/", pluginsRoutes({ manager: deps.plugins, accountId: deps.accountId })), deps.cliImport && app36.route("/", cliImportRoutes({ ...deps, cliImport: deps.cliImport })), deps.review && app36.route("/", reviewRoutes({ ...deps, review: deps.review })), deps.behaviors && app36.route("/", settingsBehaviorRoutes({ accountId: deps.accountId, service: deps.service, behaviors: deps.behaviors, outputStyleFiles: deps.outputStyleFiles })), deps.support && app36.route("/support", supportRoutes({ service: deps.support(), accountId: () => deps.accountId() }));
   for (let route of ["/orchestrator/commands", "/lead/commands"]) app36.post(route, async (c10) => {
     try {
       let raw2 = await c10.req.json();

@@ -50,7 +50,7 @@ function createDomainCommandHandler(deps) {
   let need = (get3, what) => {
     if (!get3) throw unavailable(what);
     return get3();
-  };
+  }, pluginsChanged = (accountId, change) => deps.pluginsChanged ? deps.pluginsChanged(accountId, change) : deps.extensionsChanged?.(accountId);
   return {
     async run(accountId, cmd, ctx) {
       let p = payloadOf(cmd);
@@ -84,7 +84,25 @@ function createDomainCommandHandler(deps) {
           await deps.extensionsChanged?.(accountId);
           return { record: r.record ?? null };
         }
+        case "plugin.marketplace_add": {
+          let folder = cmd.folderHandle === void 0 ? void 0 : await importSource(accountId, cmd, deps);
+          return { marketplace: await need(deps.marketplaces, "plugin").add(accountId, { source: cmd.source, folder }) };
+        }
+        case "plugin.marketplace_refresh":
+          return need(deps.marketplaces, "plugin").refresh(accountId, cmd.marketplaceId);
+        case "plugin.marketplace_remove": {
+          let r = await need(deps.marketplaces, "plugin").remove(accountId, cmd.marketplaceId);
+          return r.removed.length && await pluginsChanged(accountId), r;
+        }
+        case "plugin.update": {
+          let { plugin, retiredDir } = await need(deps.marketplaces, "plugin").update(accountId, cmd.pluginId, cmd.expectedContentHash);
+          return await pluginsChanged(accountId, { retiredDir, removeDir: (dir) => deps.plugins().removeVersion(dir) }), { plugin };
+        }
         case "plugin.install": {
+          if (cmd.marketplaceId !== void 0) {
+            let plugin = await need(deps.marketplaces, "plugin").install(accountId, cmd.marketplaceId, cmd.pluginName, cmd.scope, cmd.projectId ?? null, cmd.expectedContentHash);
+            return await pluginsChanged(accountId), { plugin };
+          }
           let plugins2 = need(deps.plugins, "plugin"), source = cmd.source;
           if (cmd.folderHandle !== void 0) {
             if (!deps.resolveFolder) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "folder authorization is not available", { hint: "folder_authorization_unavailable" });
@@ -100,7 +118,7 @@ function createDomainCommandHandler(deps) {
             expectedContentHash: cmd.expectedContentHash
           });
           if (!r.ok) throw domainError(r.error);
-          await deps.extensionsChanged?.(accountId);
+          await pluginsChanged(accountId);
           return { plugin: r.plugin ?? null };
         }
         case "plugin.set_enabled":
@@ -108,7 +126,7 @@ function createDomainCommandHandler(deps) {
         case "plugin.set_hook_enabled": {
           let r = need(deps.plugins, "plugin").dispatch(accountId, { type: cmd.type, commandId: cmd.commandId, ...p });
           if (!r.ok) throw domainError(r.error);
-          await deps.extensionsChanged?.(accountId);
+          await pluginsChanged(accountId);
           return { plugin: r.plugin ?? null };
         }
         case "plugin.adopt_mcp": {
@@ -205,8 +223,9 @@ function withSessionExtras(runner, extras) {
     kind: runner.kind,
     capabilities: () => runner.capabilities(),
     async start(spec) {
-      let more = await extras(spec);
-      return runner.start({ ...spec, ...more });
+      let more = await extras(spec), session = await runner.start({ ...spec, ...more }), reload = session.reloadPlugins;
+      // The runner compares; what the session should have now comes from the same place as at its start.
+      return reload && (session.reloadPlugins = async () => reload.call(session, await extras(spec))), session;
     }
   };
 }
