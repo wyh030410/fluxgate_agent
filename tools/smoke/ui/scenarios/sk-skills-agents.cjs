@@ -121,6 +121,9 @@ module.exports = async (ui) => {
   const exits = await engineStarts();
   await settings(SKILLS);
   await ui.waitFor(seen('[data-library-group="builtin"]'), { timeout: 15000 });
+  await shot("sk-19-closed-group.png");
+  await ui.click(id("wb-library-builtin"));
+  await ui.waitFor(seen('[data-library-group="builtin"] [data-library-item]'), { timeout: 5000 });
   const builtin = await ui.js(`document.querySelector('[data-library-group="builtin"]').innerText`);
   ui.check("skills that come with Claude Code are listed, without those that do not work here", /\/simplify/.test(builtin) && !/\/loop\b|\/design/.test(builtin), builtin);
   const choose = async (name, value) => {

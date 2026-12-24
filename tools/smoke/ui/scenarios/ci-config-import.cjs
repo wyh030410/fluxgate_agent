@@ -91,6 +91,8 @@ module.exports = async (ui) => {
   put("skills/second/SKILL.md", "---\nname: second\ndescription: new\n---\nx");
   await openImports();
   await ui.waitFor(seen('[data-testid="wb-skills-update"]'), { timeout: 10000 });
+  await ui.js(`document.querySelector('[data-testid="wb-skills-update"]').scrollIntoView({ block: "center" })`);
+  await ui.sleep(300);
   await shot("ci-7-update.png");
   await ui.click('[data-testid="wb-skills-update"]');
   await ui.click('[data-testid="wb-import-run"]');

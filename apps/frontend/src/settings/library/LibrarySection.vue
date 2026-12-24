@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PencilIcon, PlusIcon, SparklesIcon, Trash2Icon } from "lucide-vue-next";
+import { ChevronDownIcon, ChevronRightIcon, PencilIcon, PlusIcon, SparklesIcon, Trash2Icon } from "lucide-vue-next";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
@@ -60,6 +60,8 @@ async function load() {
 }
 onMounted(load);
 watch(() => JSON.stringify(where.value), load);
+// Long, and seldom of interest.
+const builtinOpen = ref(false);
 const shown = item => (props.kind === 'agent') === (item.kind === 'agent') && !(['builtin', 'other'].includes(item.source) && isHiddenCommand(item.name));
 const groups = computed(() => GROUPS.map(source => ({
   source,
@@ -152,9 +154,23 @@ async function createWithClaude() {
       class="wb-library-group"
       :data-library-group="group.source"
     >
-      <h4>{{ t(`wbLibrary.source.${group.source}`) }}</h4>
+      <h4 v-if="group.source === 'builtin'">
+        <button
+          type="button"
+          class="wb-library-toggle"
+          data-testid="wb-library-builtin"
+          :aria-expanded="builtinOpen"
+          @click="builtinOpen = !builtinOpen"
+        >
+          <ChevronDownIcon v-if="builtinOpen" :size="14" :stroke-width="1.75" aria-hidden="true" />
+          <ChevronRightIcon v-else :size="14" :stroke-width="1.75" aria-hidden="true" />
+          <span>{{ t('wbLibrary.source.builtin') }}</span>
+          <span class="wb-library-count">{{ group.items.length }}</span>
+        </button>
+      </h4>
+      <h4 v-else>{{ t(`wbLibrary.source.${group.source}`) }}</h4>
       <p v-if="group.source === 'project' && !state.project?.trusted" class="wb-mcp-note">{{ t('wbLibrary.untrusted') }}</p>
-      <ul class="wb-mcp-list">
+      <ul v-if="group.source !== 'builtin' || builtinOpen" class="wb-mcp-list">
         <li
           v-for="item in group.items"
           :key="`${item.kind}:${item.name}:${item.from}`"
@@ -247,6 +263,29 @@ async function createWithClaude() {
 
 .wb-library-group {
   gap: 6px;
+}
+
+.wb-library-toggle {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: var(--wb-radius-sm);
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  gap: 6px;
+  padding: 2px 6px 2px 0;
+}
+
+.wb-library-toggle:focus-visible {
+  box-shadow: var(--wb-ring);
+  outline: none;
+}
+
+.wb-library-count {
+  color: var(--wb-fg-3);
+  font-weight: 400;
 }
 
 .wb-library-head {
