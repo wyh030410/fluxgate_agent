@@ -2,6 +2,7 @@
 // @ts-nocheck
 import { WorkbenchError } from "../../errors";
 import { newUuid } from "../../contracts/common";
+import { libraryRecord } from "./library";
 import { copyItem, listItems, memoryImports } from "./items";
 import { readSkillFile, scanClaudeConfigDir } from "./scanner";
 import { SkillsStore } from "./store";
@@ -44,6 +45,13 @@ let SkillsManager;
         this.store = new SkillsStore(opts.db), this.dataDir = opts.dataDir, this.projectRoot = opts.projectRoot, this.log = opts.log ?? (() => {
         }), fs61.mkdirSync(this.dataDir, { recursive: !0 });
       }
+      accountDir(accountId) {
+        return path78.join(this.dataDir, accountId.replace(/[:<>?"|*\\/]/g, "_"));
+      }
+      /** Skills and sub-agents the user wrote in the app (library.ts). */
+      libraryDir(accountId) {
+        return path78.join(this.accountDir(accountId), "library");
+      }
       /** UNC / device source paths would make the backend open SMB connections: never touched. */
       checkSourceDir(sourceDir) {
         if (typeof sourceDir != "string" || !sourceDir.trim()) throw new WorkbenchError("INVALID_COMMAND", "sourceDir is required");
@@ -73,7 +81,7 @@ let SkillsManager;
         this.checkSourceDir(req2.sourceDir);
         let old = req2.replaceRecordId ? this.store.get(accountId, req2.replaceRecordId) : null;
         if (req2.replaceRecordId && !old) throw new WorkbenchError("EXTENSION_NOT_FOUND", `skills import record ${req2.replaceRecordId} not found`);
-        let source = req2.sourceDir, scan = scanClaudeConfigDir(source), dir = path78.join(this.dataDir, accountId.replace(/[:<>?"|*\\/]/g, "_"), newUuid()), chosen = (list, names3) => (list ?? []).filter((i) => !i.problem && (names3 ?? []).includes(i.name));
+        let source = req2.sourceDir, scan = scanClaudeConfigDir(source), dir = path78.join(this.accountDir(accountId), newUuid()), chosen = (list, names3) => (list ?? []).filter((i) => !i.problem && (names3 ?? []).includes(i.name));
         let picked = { skills: chosen(scan.skills, req2.skills), commands: chosen(scan.commands, req2.commands), agents: chosen(scan.agents, req2.agents), outputStyles: chosen(scan.outputStyles, req2.outputStyles), rules: chosen(scan.rules, req2.rules) };
         fs61.mkdirSync(dir, { recursive: !0 });
         try {
@@ -122,6 +130,7 @@ let SkillsManager;
             memoryFilePath: null,
             permissionsSnapshot: rules,
             hooks: scan.hooks,
+            skippedHooks: scan.skippedHooks,
             enabledHookCommands: enabledHooks.map(hookCommand)
           });
           return old && this.remove(accountId, old.id), record4;
@@ -167,9 +176,10 @@ let SkillsManager;
       }
       /** What a session gets: account-wide imports, imports of its project, and the rules and hooks of both. */
       forSession(accountId, projectId) {
-        let records = this.store.list(accountId, projectId ?? "").filter((r) => r.scope !== "project" || r.projectId === projectId), rules = (kind) => [...new Set(records.flatMap((r) => r.permissionsSnapshot?.[kind] ?? []))];
+        let records = this.store.list(accountId, projectId ?? "").filter((r) => r.scope !== "project" || r.projectId === projectId), own = libraryRecord(this.libraryDir(accountId)), rules = (kind) => [...new Set(records.flatMap((r) => r.permissionsSnapshot?.[kind] ?? []))];
         return {
-          account: records.filter((r) => r.scope !== "project"),
+          // What the user wrote comes before what was imported under the same name.
+          account: [...own ? [own] : [], ...records.filter((r) => r.scope !== "project")],
           project: records.filter((r) => r.scope === "project"),
           allow: rules("allow"),
           deny: rules("deny"),

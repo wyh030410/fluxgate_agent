@@ -1,0 +1,92 @@
+{
+  "wbLibrary": {
+    "withClaude": "让 Claude 创建",
+    "command": "命令",
+    "save": "保存",
+    "name": "名称",
+    "description": "描述",
+    "instructions": "指令",
+    "tools": "工具",
+    "toolsHint": "用逗号分隔名称，例如 Read, Grep, Bash。留空表示可用全部工具。",
+    "model": "模型",
+    "modelInherit": "与对话相同",
+    "actionFailed": "操作没有成功，请重试。",
+    "restricted": "组织策略不允许使用个人技能和代理。",
+    "untrusted": "尚未生效：Claude 会在对话中询问你是否信任此文件夹。",
+    "visibilityOf": "谁可以使用 {name}",
+    "source": {
+      "personal": "个人",
+      "project": "此项目",
+      "import": "已导入",
+      "plugin": "来自插件",
+      "builtin": "内置",
+      "other": "已更改，不在此项目中"
+    },
+    "scope": {
+      "label": "位置",
+      "personal": "个人",
+      "project": "此项目"
+    },
+    "scopeHint": {
+      "personal": "在这台电脑上你的所有会话中可用。",
+      "project": "保存在项目的 .claude 文件夹中，参与此项目的其他人也能使用。"
+    },
+    "visibility": {
+      "on": "开启",
+      "name-only": "仅名称",
+      "user-invocable-only": "仅限我使用",
+      "off": "关闭"
+    },
+    "visibilityHint": {
+      "on": "合适时 Claude 会自动使用",
+      "name-only": "Claude 只看到名称，看不到描述",
+      "user-invocable-only": "只有你输入命令时才使用",
+      "off": "谁都不能使用"
+    },
+    "error": {
+      "library_name": "请使用小写字母、数字和连字符，最多 64 个字符。",
+      "library_exists": "已有同名项目。",
+      "library_missing": "它已不存在。",
+      "library_link": ".claude 文件夹指向其他位置，因此没有做任何更改。",
+      "library_no_project": "没有可以保存的项目文件夹。",
+      "library_too_large": "文件过大，无法在这里编辑。",
+      "policy_disabled": "组织策略不允许此操作。"
+    },
+    "skill": {
+      "title": "技能",
+      "desc": "Claude 在合适的任务中加载的指令。你也可以输入 / 加名称自己启动。",
+      "create": "新建技能",
+      "edit": "编辑技能",
+      "empty": "还没有技能",
+      "nameHint": "小写字母、数字和连字符。在 / 后输入。",
+      "descriptionHint": "它做什么、何时使用。Claude 根据这段文字判断。",
+      "bodyHint": "Claude 应该做什么。$ARGUMENTS 代表命令后面的文字。",
+      "removeTitle": "删除技能",
+      "removePersonal": "删除技能“{name}”？此操作无法撤销。",
+      "removeProject": "从项目中删除技能“{name}”及其文件夹？此操作无法撤销。",
+      "prompt": "帮我为这个项目写一个新技能。先问我它要做什么、何时使用，然后创建 .claude/skills/<名称>/SKILL.md，开头写名称和描述（YAML frontmatter），下面写清楚的指令。\n\n它要做的事："
+    },
+    "agent": {
+      "title": "代理",
+      "desc": "子代理用自己的上下文处理任务的一部分，然后汇报结果。用 {'@'} 提及，或让 Claude 自行选择。",
+      "create": "新建代理",
+      "edit": "编辑代理",
+      "empty": "还没有自己的代理",
+      "nameHint": "小写字母、数字和连字符。在 {'@'} 后输入。",
+      "descriptionHint": "Claude 何时应把工作交给这个代理。",
+      "bodyHint": "代理的系统提示词：它的角色和工作方式。",
+      "removeTitle": "删除代理",
+      "removePersonal": "删除代理“{name}”？此操作无法撤销。",
+      "removeProject": "从项目中删除代理“{name}”？此操作无法撤销。",
+      "prompt": "帮我为这个项目写一个新的子代理。先问我它要做什么、你何时应该使用它，然后创建 .claude/agents/<名称>.md，开头写名称和描述（YAML frontmatter），下面写它的系统提示词。\n\n它要做的事："
+    }
+  },
+  "wbMemoryFiles": {
+    "title": "指令文件",
+    "loaded": "已加载的指令文件",
+    "none": "没有加载指令文件",
+    "outside": "在此文件夹之外：{path}",
+    "imported": "导入的 CLAUDE.md",
+    "create": "用 /init 创建 CLAUDE.md"
+  }
+}

@@ -368,11 +368,17 @@ export const const_promptAdditionsEnabled = {
     check: schema.boolean(),
     doc: 'Run hooks from project folders, imports and plugins'
   },
+  'skills.overrides': {
+    scope: 'account',
+    default: {},
+    check: schema.record(schema.oneOf(['on', 'name-only', 'user-invocable-only', 'off'])),
+    doc: 'Which skills Claude and the / menu get'
+  },
   'workflows.dynamic': {
     scope: 'account',
     default: true,
     check: schema.boolean(),
-    doc: '动态工作流程：允许子代理 / Workflow 工具；关掉后下次引擎启动时移除这些工具'
+    doc: '动态工作流程：允许 Workflow 工具；关掉后下次引擎启动时移除这些工具'
   },
   'summaries.enabled': {
     scope: 'account',

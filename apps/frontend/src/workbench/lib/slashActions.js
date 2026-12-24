@@ -23,5 +23,5 @@ export function availableActions(ui = {}) {
 export function runSlashAction(name, context) {
   const own = SLASH_ACTIONS[name];
   if (own) return own(context);
-  return context.ui[name]?.(context.arg);
+  return context.ui[name]?.(context.arg, context.name);
 }

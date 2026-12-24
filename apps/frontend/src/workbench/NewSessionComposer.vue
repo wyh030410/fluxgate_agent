@@ -425,6 +425,7 @@ defineExpose({
         @update:modelValue="emit('update:text', $event)"
         :slash-items="slashItems"
         :resource-project="isLocal ? mcpProject : undefined"
+        :agents="folderSetup.state.names?.agents ?? []"
         :mention-candidates="mentionCandidates"
         :mention-results="mentionResults"
         :mention-loading="mentionLoading"

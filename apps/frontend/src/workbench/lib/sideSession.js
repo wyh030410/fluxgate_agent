@@ -590,16 +590,19 @@ export function fn_compact(sessionId, arg) {
     slashCommands = computed(() => view.value?.engine.slashCommands ?? []),
     engineCommands = computed(() => view.value?.engineCommands ?? []),
     folderNames = computed(() => [...(folderSetup.state.names?.commands ?? []), ...(folderSetup.state.names?.skills ?? [])]),
+    // What the folder brought when the engine told its commands.
+    namesAtReport = shallowRef(null),
     slashItems = computed(() => buildSlashCommands({
       engine: engineCommands.value,
       names: slashCommands.value,
       skills: view.value?.engine.skills ?? [],
       own: folderNames.value,
+      added: namesAtReport.value ? folderNames.value.filter(name => !namesAtReport.value.has(name)) : [],
       actions: availableActions(hooks.slash)
     })),
     history = computed(() => promptEntries(view.value?.transcript)),
-    // Until the engine of this session has started, the agents that the folder brings.
-    agents = computed(() => (view.value?.engine.agents?.length ? view.value.engine.agents : folderSetup.state.names?.agents ?? []).filter(name => name !== 'statusline-setup')),
+    // Those of the running engine, and those that the next one brings.
+    agents = computed(() => [...new Set([...(view.value?.engine.agents ?? []), ...(folderSetup.state.names?.agents ?? [])])].filter(name => name !== 'statusline-setup')),
     suggestion = computed(() => hooks.suggestionsEnabled?.() === false ? null : view.value?.engine.pendingSuggestion ?? null);
   function errorText(arg2) {
     const value16 = `workbenchChat.errors.${arg2.code}`;
@@ -684,6 +687,9 @@ export function fn_compact(sessionId, arg) {
       map2.value = map3;
     }
   }
+  const stopNamesAtReport = watch([engineCommands, () => folderSetup.state.names], ([commands, names], [before] = []) => {
+    if (names && (commands !== before || !namesAtReport.value)) namesAtReport.value = new Set(folderNames.value);
+  }, { immediate: true });
   // A turn may have changed the folder's skills or settings.
   const stopSetupReload = watch(running, now => {
     if (!now) folderSetup.reload();
@@ -729,7 +735,8 @@ export function fn_compact(sessionId, arg) {
     if (action === 'context') showContext();else if (action === 'config') hooks.openSettings('workbench');else if (action === 'btw') arg2 ? startSide(arg2) : openSide();else if (action === 'review') runReview(text, arg2);else if (action === 'copy') copyReply(arg2);else if (action === 'fork') forkHere();else runSlashAction(action, {
       session: api,
       ui: hooks.slash ?? {},
-      arg: arg2
+      arg: arg2,
+      name: slash.name
     });
     return true;
   }
@@ -1632,6 +1639,7 @@ export function fn_compact(sessionId, arg) {
       value14();
       folderSetup.dispose();
       stopSetupReload();
+      stopNamesAtReport();
       if (value8) {
         clearTimeout(value8);
       }

@@ -70,6 +70,8 @@ import ExportDialog from "@/workbench/ExportDialog.vue";
 import { rewindKey } from "@/workbench/lib/rewind.js";
 import SlashInfoDialog from "@/workbench/SlashInfoDialog.vue";
 import ProjectSettingsDialog from "@/ssh/ProjectSettingsDialog.vue";
+import { requestedSection } from "@/settings/library/libraryApi.js";
+import MemoryFiles from "@/workbench/MemoryFiles.vue";
 import { const_workbenchSplitCopyDiagnostics as toast } from "@/shared/lib/diagnostics.js";
 import { useFileDrop } from "@/workbench/lib/fileDrop.js";
 import WorkbenchRepoTrustCard from "@/workbench/WorkbenchRepoTrustCard.vue";
@@ -575,7 +577,10 @@ const hooks = {
     effort: arg => pickEffort(arg),
     permissions: () => emit('openSettings', 'workbench', 'workbench-approval-rules'),
     outputStyles: () => emit('openSettings', 'workbench'),
-    plugins: () => emit('openSettings', 'wb-plugins'),
+    plugins: (_arg, name) => {
+      requestedSection.value = { skills: 'skills', agents: 'agents', hooks: 'hooks', plugin: 'plugins' }[name] ?? 'mcp';
+      emit('openSettings', 'wb-plugins');
+    },
     account: () => emit('openSettings', 'wb-account'),
     appearance: () => emit('openSettings', 'wb-appearance')
   },
@@ -814,7 +819,30 @@ function openShortcuts() {
   }));
 }
 function openMemory() {
-  if (computedValue5.value || !computedValue.value.view?.projectId) computedValue.value.sendError = t('wbCompose.memory.noProject');else memoryOpen.value = true;
+  const view = computedValue.value.view;
+  if (!computedValue5.value && view?.projectId) {
+    memoryOpen.value = true;
+    return;
+  }
+  if (!view?.engine?.memoryFiles?.length) {
+    computedValue.value.sendError = t('wbCompose.memory.noProject');
+    return;
+  }
+  // No project, but instruction files: they are listed with the environment of the session.
+  if (!layoutRef.value?.focusPane('details')) layoutRef.value?.toggleDetails();
+  nextTick(() => {
+    const toggle = document.querySelector('[data-detail-toggle="environment"]');
+    if (toggle?.getAttribute('aria-expanded') === 'false') toggle.click();
+  });
+}
+/** An instruction file, in the editor of the files panel (a preview could not change it). */
+function openMemoryFile(path) {
+  memoryOpen.value = false;
+  openInFiles(props.sessionId, path);
+}
+function initMemory() {
+  memoryOpen.value = false;
+  computedValue.value.sendRaw('/init');
 }
 function openTasks() {
   const view = computedValue.value.view;
@@ -1961,6 +1989,8 @@ defineExpose({
     data-testid="workbench-session"
     @open-context="handleOpenContext"
     @open-path="openPath"
+    @open-memory="openMemoryFile"
+    @init-memory="initMemory"
     @release="handleRelease"
     @layout-change="handleLayoutChange"
   >
@@ -2510,7 +2540,11 @@ defineExpose({
           :runner-efforts="fallbackEfforts"
           initial-pane="memory"
           @close="memoryOpen = false"
-        />
+        >
+          <template v-if="computedValue.view?.engine?.memoryFiles" #instructions>
+            <MemoryFiles :session="computedValue.view" @open="openMemoryFile" @init="initMemory" />
+          </template>
+        </ProjectSettingsDialog>
         <Teleport v-if="dropping &amp;&amp; paneEl" :to="paneEl">
           <div class="wb-session__drop" data-testid="workbench-drop-overlay">
             <p>{{ t('wbCompose.drop') }}</p>

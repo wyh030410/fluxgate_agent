@@ -3,6 +3,7 @@
 import { errorResponse } from "./deps";
 import { UUID_RE, c3, runCheck } from "../../workbench/contracts/common";
 import { WorkbenchError } from "../../workbench/errors";
+import { KNOWN_EVENTS } from "../../workbench/runners/host-hooks";
 import { Hono } from "hono";
 
 const text = c3.optional(c3.string({ min: 1, max: 49152 })), REF = { sessionId: text, projectId: text, folderHandle: text, rootPath: text };
@@ -30,7 +31,8 @@ export function folderSetupRoutes(deps) {
     for (const [records, prefix] of [[imports.account, ""], [imports.project, "fluxgate-skills:"]]) for (const r of records) for (const kind of ["commands", "skills", "agents"]) out[kind].push(...(r[kind] ?? []).map((n) => prefix + n));
     for (const p of deps.plugins().list(accountId, projectId)) if (p.enabled) for (const c of p.components) if (c.supported && out[`${c.kind}s`]) out[`${c.kind}s`].push(`${p.name}:${c.name}`);
     if (setup?.trusted) for (const i of setup.items) out[`${i.kind}s`].push(i.name);
-    return out;
+    const off = deps.library?.overrides(accountId) ?? {}, on = (n) => off[n] !== "off";
+    return { ...out, commands: out.commands.filter(on), skills: out.skills.filter(on) };
   };
   app.post("/folder-setup/view", async (ctx) => {
     try {
@@ -68,7 +70,11 @@ export function folderSetupRoutes(deps) {
       for (const r of deps.skills().list(accountId, null)) for (const h of r.enabledHookCommands ?? []) out.push({ source: "import", name: file(r.sourceDir), event: h.event, matcher: h.matcher ?? null, command: h.command });
       for (const p of deps.plugins().list(accountId, null)) if (p.enabled) for (const c of p.components) if (c.kind === "hook" && p.enabledHookIds.includes(c.id)) out.push({ source: "plugin", name: p.name, event: c.event, matcher: c.matcher ?? null, command: c.command });
       for (const f of folders) for (const h of f.hooks) out.push({ source: "project", name: file(f.cwd), event: h.event, matcher: h.matcher, command: h.command });
-      return ctx.json({ ok: true, data: { ...deps.hooksPolicy(accountId), hooks: out, folders: folders.map(({ hooks: _hooks, ...f }) => f) } });
+      // An event that the workbench never raises, and types of hooks it does not start.
+      const skipped = out.filter((h) => h.source !== "project" && !KNOWN_EVENTS.has(h.event)).map((h) => ({ ...h, kind: "event" })), active = out.filter((h) => h.source === "project" || KNOWN_EVENTS.has(h.event));
+      for (const r of deps.skills().list(accountId, null)) for (const h of r.skippedHooks ?? []) skipped.push({ source: "import", name: file(r.sourceDir), ...h });
+      for (const p of deps.plugins().list(accountId, null)) if (p.enabled) for (const c of p.components) if (!c.supported && c.reason === "hook_type_not_supported") { const [type, event] = c.name.split(":").reverse(); skipped.push({ source: "plugin", name: p.name, event, matcher: null, kind: type, command: "" }); }
+      return ctx.json({ ok: true, data: { ...deps.hooksPolicy(accountId), hooks: active, skipped, folders: folders.map(({ hooks: _hooks, ...f }) => f) } });
     } catch (err) {
       return errorResponse(ctx, err);
     }

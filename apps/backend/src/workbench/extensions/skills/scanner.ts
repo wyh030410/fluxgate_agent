@@ -87,10 +87,16 @@ function collectMarkdownFiles(dir, kind, prefix, counter, total2, warnings) {
   }
   return items;
 }
+/** Why a hook of a settings file cannot be run here: its type, or a form of a command that we do not start. */
+function hookProblem(h) {
+  if (h.type && h.type !== "command") return String(h.type).slice(0, 40);
+  return Array.isArray(h.args) ? "args" : h.shell === "powershell" ? "powershell" : typeof h.if == "string" ? "if" : "command";
+}
 function parseSettings(settingsPath) {
   let result2 = {
     permissions: null,
     hooks: [],
+    skippedHooks: [],
     warnings: []
   }, raw2 = readFileSafe(settingsPath);
   if (raw2 === null) return result2;
@@ -135,6 +141,8 @@ function parseSettings(settingsPath) {
               if (!h || typeof h != "object") continue;
               if (typeof h.command != "string" || !h.command || h.type && h.type !== "command" || Array.isArray(h.args) || h.shell === "powershell" || typeof h.if == "string") {
                 result2.warnings.push("hook_type_skipped");
+                let kind = hookProblem(h), text9 = [h.command, h.url, h.prompt, h.tool].find((x) => typeof x == "string") ?? "";
+                result2.skippedHooks.length < 200 && result2.skippedHooks.push({ event: event.slice(0, 100), matcher: matcher2?.slice(0, 500) ?? null, kind, command: isSensitiveValue(text9) ? "" : text9.slice(0, 500) });
                 continue;
               }
               entries.push({ event, command: h.command, matcher: matcher2, timeoutSec: typeof h.timeout == "number" && h.timeout > 0 ? Math.min(600, Math.max(1, Math.round(h.timeout))) : null });
@@ -170,13 +178,13 @@ function scanClaudeConfigDir(sourceDir) {
   }
   let settingsPath = path77.join(sourceDir, "settings.json");
   lstatOrNull(settingsPath)?.isSymbolicLink() && linkWarnings.add("links_skipped");
-  let { permissions, hooks: hooks2, warnings: sw2 } = parseSettings(settingsPath);
+  let { permissions, hooks: hooks2, skippedHooks, warnings: sw2 } = parseSettings(settingsPath);
   let preview = (item) => {
     let content = readFileSafe(item.main.full) ?? "";
     return { kind: item.kind, name: item.name, relPath: item.relPath, contentPreview: makePreview(content), size: item.files.reduce((n, f) => n + f.size, 0), files: item.files.length, ...FRONTMATTER_EXTRAS_RE.test(content) ? { problem: "frontmatter_hooks" } : {} };
   }, items = listItems(sourceDir, (key) => linkWarnings.add(key)).slice(0, 2 * MAX_ITEMS).map(preview), of = (kind) => items.filter((i) => i.kind === kind), folders = of("skill");
   // A skill folder wins over a loose file of the same name.
-  return skills2 = [...folders, ...skills2.filter((s) => !folders.some((f) => f.name === s.name))], warnings.push(...sw2, ...linkWarnings), { skills: skills2, commands: of("command"), agents, outputStyles: of("style"), rules: of("rule"), memory, permissions, hooks: hooks2, warnings };
+  return skills2 = [...folders, ...skills2.filter((s) => !folders.some((f) => f.name === s.name))], warnings.push(...sw2, ...linkWarnings), { skills: skills2, commands: of("command"), agents, outputStyles: of("style"), rules: of("rule"), memory, permissions, hooks: hooks2, skippedHooks, warnings };
 }
 function readSkillFile(sourceDir, relPath) {
   let full = path77.resolve(sourceDir, relPath);

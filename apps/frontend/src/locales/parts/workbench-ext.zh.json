@@ -361,6 +361,15 @@
         "switch": "运行钩子",
         "locked": "组织策略已关闭这些钩子。",
         "empty": "没有生效的钩子。",
+        "skipped": "未运行",
+        "skippedDesc": "这些钩子来自你的导入或插件，但不会在这里运行。",
+        "reason": {
+          "event": "不支持此事件",
+          "type": "不支持类型“{type}”",
+          "args": "不支持单独的参数",
+          "powershell": "不支持 PowerShell",
+          "if": "不支持条件"
+        },
         "source": {
           "project": "文件夹 {name}",
           "import": "导入自 {name}",

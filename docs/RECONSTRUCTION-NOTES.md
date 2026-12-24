@@ -389,3 +389,19 @@ Measured in the hidden harness on one Windows 11 PC, medians, milliseconds after
 - `custom-paths.ts`: `commands`, `agents` (replace the default folder) and `skills` (add to it). Language servers, output styles, user options
   and dependencies of plugins are not supported.
 - Interface: "+" > Plugins > Add plugins, and Settings > Plugins. Tests: `plugin-marketplaces.test.mjs` (Git on 127.0.0.1); UI scenario `pl`.
+
+## Skills, sub-agents, hooks and instruction files (Claude Code)
+
+- Settings > Plugins > Skills / Agents: write one's own (`extensions/skills/library.ts`, routes `/library/*`). Personal ones are in
+  `workbench/skills/<account>/library` and reach the engine like an import; project ones are files in `.claude/` and wait for the trust of the folder.
+- Visibility of a skill is the setting `skills.overrides` = the engine's `skillOverrides`. It applies in running engines
+  (`refreshSkills`: `applyFlagSettings` + `reloadSkills`). Skills of plugins and of an import limited to projects have no switch: the engine ignores
+  the setting for them. A list of skills that a conversation has already sent stays in its history; the skill itself is refused.
+- A new sub-agent needs a new engine: idle ones end and the next message resumes the conversation. Sub-agents work with workflows off
+  (`DYNAMIC_WORKFLOW_TOOLS` is `Workflow` only).
+- Hooks without a time limit get 600 s as in Claude Code. Hooks of an import or plugin that cannot run are listed with the reason; an import made
+  before this change has no such list until it is updated.
+- `engine.ready.memoryFiles` is in the details (Environment) and under `/memory`. The engine sometimes reads its instruction files before it knows our
+  InstructionsLoaded hook and never reports them; the files that it is known to load are listed then. It reads them once: after a save in the
+  files panel an idle engine ends (`needsRestartFor`), unless background work runs in it.
+- Tests: `library.test.mjs`; UI scenario `sk`.

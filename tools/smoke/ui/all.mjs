@@ -129,6 +129,12 @@ const plan = [
     try { return run("ci", "ci-config-import.cjs", { extra: E }); } finally { delete process.env.CLAUDE_CONFIG_DIR; }
   }],
   ["pl", () => run("pl", "pl-plugin-marketplaces.cjs", { extra: E })],
+  // Skills, sub-agents, hooks that do not run, instruction files; the user's Claude folder is a scratch one here too.
+  ["sk", () => {
+    process.env.CLAUDE_CONFIG_DIR = path.join(work, "claude-home-sk");
+    fs.rmSync(process.env.CLAUDE_CONFIG_DIR, { recursive: true, force: true });
+    try { return run("sk", "sk-skills-agents.cjs", { extra: E }); } finally { delete process.env.CLAUDE_CONFIG_DIR; }
+  }],
   ["tx", () => run("tx", "tx-transcript.cjs", { extra: E })],
   ["dp", () => run("dp", "dp-diff-pane.cjs", { extra: E })],
   ["fi", () => {

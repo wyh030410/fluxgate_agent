@@ -366,6 +366,10 @@ function handleClick2() {
           </WbAlertDialog>
         </template>
         <template v-else-if="dataProjectPane === 'memory'">
+          <div v-if="$slots.instructions" class="wb-psd-section">
+            <h3 class="wb-psd-subhead">{{ t('wbMemoryFiles.loaded') }}</h3>
+            <slot name="instructions" />
+          </div>
           <WbField :label="fn('instructions')">
             <WbTextarea
               :model-value="state.instructions"

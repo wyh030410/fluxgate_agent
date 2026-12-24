@@ -303,6 +303,7 @@ export const const_sessionStatusEnabled = {
   'sessionStatus.enabled': true,
   'hooks.enabled': true,
   'sessionTitles.enabled': true,
+  'skills.overrides': {},
   'workflows.dynamic': true,
   'summaries.enabled': true,
   'unrelatedTask.mode': 'ask',

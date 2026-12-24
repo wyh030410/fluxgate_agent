@@ -229,7 +229,7 @@
       "openAccount": "打开账户",
       "openAccountDesc": "跳到账户分区，管理 Fluxgate / 官方 / API Key 登录方式。",
       "dynamicWorkflows": "动态工作流程",
-      "dynamicWorkflowsDesc": "允许引擎同时运行多个子代理处理复杂任务。会更快消耗额度。关掉时禁用子代理和任务类工具。",
+      "dynamicWorkflowsDesc": "允许 Claude 编写并运行工作流程，协调多个子代理处理大型任务。会更快消耗额度。关掉后仍可使用单个子代理。",
       "suggestions": "输入建议",
       "suggestionsDesc": "输入框为空时显示下一句建议。开启后每轮对话结束会额外调用一次模型，产生额外的计费用量（默认关闭）。「摘要和后续步骤」开着时不显示建议，也不会发出这类请求。",
       "summary": "摘要和后续步骤",

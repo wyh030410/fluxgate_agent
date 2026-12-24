@@ -38,6 +38,11 @@ fn_fC({
   order: 20,
   component: defineAsyncComponent(() => import('@/settings/skills/SkillsSection.vue'))
 }), fn_fC({
+  id: 'agents',
+  labelKey: 'wbLibrary.agent.title',
+  order: 22,
+  component: defineAsyncComponent(() => import('@/settings/library/AgentsSection.vue'))
+}), fn_fC({
   id: 'hooks',
   labelKey: 'workbench.ext.sections.hooks',
   order: 25,

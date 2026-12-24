@@ -34,6 +34,8 @@ export type FolderSetup = {
 export const FOLDER_SETTINGS_ALLOWED_KEYS = new Set([
   "$schema", "permissions", "hooks", "disableAllHooks", "outputStyle", "language", "model", "effortLevel", "alwaysThinkingEnabled",
   "spinnerTipsEnabled", "cleanupPeriodDays", "includeCoAuthoredBy", "attribution", "includeGitInstructions", "respectGitignore", "claudeMdExcludes",
+  // Both only take skills away.
+  "skillOverrides", "disableBundledSkills",
   // Lists about .mcp.json: the engine never reads that file here (strictMcpConfig).
   "enableAllProjectMcpServers", "enabledMcpjsonServers", "disabledMcpjsonServers"
 ]);

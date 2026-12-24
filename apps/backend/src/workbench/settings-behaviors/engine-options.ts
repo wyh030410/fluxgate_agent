@@ -46,6 +46,7 @@ let ENGINE_OUTPUT_STYLE_NAMES, DYNAMIC_WORKFLOW_TOOLS, OUTPUT_STYLES_DIR, CUSTOM
       concise: "Concise",
       explanatory: "Explanatory",
       learning: "Learning"
-    }, DYNAMIC_WORKFLOW_TOOLS = ["Task", "Agent", "Workflow", "ListAgents", "SendMessage"], OUTPUT_STYLES_DIR = "output-styles", CUSTOM_STYLE_MAX = 2e4;
+    }, // Only the workflow scripts: sub-agents (Agent, SendMessage) are a part of Claude Code of their own.
+    DYNAMIC_WORKFLOW_TOOLS = ["Workflow"], OUTPUT_STYLES_DIR = "output-styles", CUSTOM_STYLE_MAX = 2e4;
 
 export { CUSTOM_STYLE_MAX, DYNAMIC_WORKFLOW_TOOLS, ENGINE_OUTPUT_STYLE_NAMES, OUTPUT_STYLES_DIR, OUTPUT_STYLE_CHOICES2, customStyleFileContent, customStyleName, engineOptionsFor, ensureCustomOutputStyle, isOutputStyleChoice };

@@ -73,9 +73,10 @@ function sourceOf(item) {
 /**
  * The entries of the `/` menu. `engine` is the list of `engine.commands`; sessions of an earlier version
  * only have the bare names (`names`, `skills`). `own` names what the folder and the imports bring: known before the
- * engine starts, and no built-in once it has. `actions` tells which app actions exist (see slashActions.js).
+ * engine starts, and no built-in once it has. `added` are those that came after its list (the folder was trusted just
+ * now): the engine of the next message has them. `actions` tells which app actions exist (see slashActions.js).
  */
-export function buildSlashCommands({ engine = [], names = [], skills = [], own = [], actions = null, draft = false, app = true } = {}) {
+export function buildSlashCommands({ engine = [], names = [], skills = [], own = [], added = [], actions = null, draft = false, app = true } = {}) {
   const entries = new Map();
   const add = entry => {
     const key = entry.name.toLowerCase();
@@ -110,6 +111,7 @@ export function buildSlashCommands({ engine = [], names = [], skills = [], own =
     }
     for (const name of skillNames) if (!isHiddenCommand(name) && !taken(name)) add({ name, source: sourceOf({ name, builtin: false }) });
   }
+  for (const name of added.map(clean)) if (name && !isHiddenCommand(name) && !taken(name)) add({ name, source: sourceOf({ name, builtin: false }) });
   return [...entries.values()];
 }
 

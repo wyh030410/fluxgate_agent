@@ -1,5 +1,6 @@
 import { computed, getCurrentScope, onScopeDispose, reactive, watch } from "vue";
 import { fn_workbench } from "@/shared/lib/workbenchClient.js";
+import { libraryVersion } from "@/settings/library/libraryApi.js";
 
 const errorCode = error => error?.data?.error?.hint ?? error?.error?.hint ?? error?.hint ?? null;
 
@@ -47,9 +48,12 @@ export function useFolderSetup(source, api = fn_workbench()) {
     state.error = null;
     load();
   }, { immediate: true });
+  // Skills or sub-agents were written, removed or switched in the settings.
+  const stopLibrary = watch(libraryVersion, load);
   function dispose() {
     run++;
     stop();
+    stopLibrary();
   }
   if (getCurrentScope()) onScopeDispose(dispose);
   return {
