@@ -69,14 +69,6 @@ function openGoal(store, record, before = Infinity) {
   return parent ? openGoal(store, parent, cutAt && seqOf(parent.id, cutAt) || seqOf(parent.id, record.forkFromMessageId)) : null;
 }
 
-/** This conversation, or one it was forked from, had a /goal at some time. A copy cut at any message may have it open. */
-function hadGoal(store, record) {
-  if (storedEvents(store, record.accountId, record.id, ["goal.updated"]).some((e) => e.payload.goal)) return true;
-  if (!record.parentSessionId || !record.forkFromMessageId) return false;
-  const parent = store.getSession(record.accountId, record.parentSessionId);
-  return !parent || hadGoal(store, parent);
-}
-
 /** Every engine session this session may go back to (they move along when its folder or sign-in changes). */
 function engineSessionIds(store, record) {
   const ids = new Set(), add = (p) => { if (p.engineVersion) ids.add(p.engineSessionId); if (p.source) ids.add(p.source.engineSessionId); };
@@ -215,4 +207,4 @@ function engineSessionChanged(svc, live, p) {
   else svc.updateRecord(live, { engineSessionId: engine.engineSessionId, engineVersion: engine.engineVersion });
 }
 
-export { engineSessionChanged, engineSessionIds, engineSourceOf, forkOrigin, hadGoal, openGoal, previewRewind, promptParent, restoreConversation, rewindSession, storedEvents };
+export { engineSessionChanged, engineSessionIds, engineSourceOf, forkOrigin, openGoal, previewRewind, promptParent, restoreConversation, rewindSession, storedEvents };

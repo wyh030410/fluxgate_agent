@@ -422,7 +422,8 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             ...hostHooks,
             // A role tool policy (D6) or a write lease group (0.6.2 B6) keeps the hook even when the guard is switched off.
             PreToolUse: [...!this.guardActive() && !this.spec.writeLeaseGroup && !this.opts.mcpRuleHolds ? [] : [{ hooks: [this.preToolUse] }], ...hostHooks.PreToolUse ?? []],
-            PostToolUse: [{ matcher: "Bash|PowerShell|EnterWorktree|ExitWorktree", hooks: [this.cwdMoved] }, ...hostHooks.PostToolUse ?? []],
+            // A command may leave the engine in another folder also when it fails or is stopped; the end of the turn is the last net.
+            ...Object.fromEntries(["PostToolUse", "PostToolUseFailure", "CwdChanged", "Stop", "StopFailure", "Interrupt"].map((event) => [event, [{ ...event.startsWith("PostToolUse") ? { matcher: "Bash|PowerShell|EnterWorktree|ExitWorktree" } : {}, hooks: [this.cwdMoved] }, ...hostHooks[event] ?? []]])),
             ConfigChange: [{ hooks: [this.configChange] }, ...hostHooks.ConfigChange ?? []],
             InstructionsLoaded: [{ hooks: [this.instructionsLoaded] }, ...hostHooks.InstructionsLoaded ?? []]
           },
@@ -530,7 +531,10 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           return this.log(`tool guard failed: ${String(err?.message ?? err)}`), this.unboundMcpRule(input2);
         }
       };
-      cwdMoved = async ({ cwd }) => (typeof cwd == "string" && cwd && this.cwds.add(cwd), {});
+      cwdMoved = async ({ cwd, new_cwd: moved }) => {
+        for (let dir of [cwd, moved]) typeof dir == "string" && dir && this.cwds.add(dir);
+        return {};
+      };
       /** An allow rule given for another server of the same name must not count: then the tool asks like any other. */
       unboundMcpRule({ tool_name: tool, permission_mode: mode }) {
         if (!this.opts.mcpRuleHolds || !tool.startsWith("mcp__") || (mode || this.permissionMode) === "bypassPermissions") return {};
@@ -619,8 +623,8 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       /** Folders with skills around these files that this engine has not come to yet. */
       newSkillDirs(files) {
         // Every folder the engine can be in now: a "cd" may run next to the call that is checked.
-        let cwds = [this.spec.cwd, ...this.cwds], roots = [...cwds, ...this.spec.additionalDirectories ?? [], ...this.folderSetup.directories];
-        return [...new Set(files.flatMap((f) => cwds.flatMap((cwd) => skillDirsAbove(path37.resolve(cwd, f), roots))))].filter((d) => !this.skillDirs.has(d));
+        let roots = [...new Set([this.spec.cwd, ...this.cwds, ...this.spec.additionalDirectories ?? [], ...this.folderSetup.directories])];
+        return [...new Set(files.flatMap((f) => roots.flatMap((cwd) => skillDirsAbove(path37.resolve(cwd, f), roots))))].filter((d) => !this.skillDirs.has(d));
       }
       /** The same for "@path" in a message: the engine attaches such files itself, without a tool call. A folder may be named, too. */
       namedSkillDirs(message) {

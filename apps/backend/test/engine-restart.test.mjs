@@ -42,7 +42,7 @@ async function workbench() {
     store, runners: { "local-claude": runner }, defaultRunnerKind: "local-claude", strictEvents: true, logger: { info() {}, warn: note, error: note },
     auth: { resolve: async () => ({ mode: "api_key", baseUrl: srv.base, credential: { kind: "api_key", key: KEY }, configDir: path.join(dir, "engine") }), defaultAuthMode: async () => "workbench_key", configDirFor: () => path.join(dir, "engine") }
   });
-  const w = { service: start(), srv, store, runner, auth: async () => ({ mode: "api_key", baseUrl: srv.base, credential: { kind: "api_key", key: KEY }, configDir: path.join(dir, "engine") }), folder, checks, script, logs };
+  const w = { service: start(), db, srv, store, runner, auth: async () => ({ mode: "api_key", baseUrl: srv.base, credential: { kind: "api_key", key: KEY }, configDir: path.join(dir, "engine") }), folder, checks, script, logs };
   open.push(async () => { await w.service.shutdown(); srv.close(); db.close(); });
   w.appRestart = async () => { await w.service.shutdown(); w.service = start(); };
   w.command = async (type, fields) => { const r = await w.service.dispatch(A, { v: 1, type, commandId: randomUUID(), clientId: "t", clientKind: "desktop", ...fields }); assert.ok(r.ok, JSON.stringify(r.error)); return r.data; };
@@ -113,7 +113,7 @@ test("a side question knows the conversation but does not work towards its goal"
 });
 
 test("a side question at a place where the goal was still open does not work towards it either", real, async () => {
-  for (const kind of ["met", "earlier"]) {
+  for (const kind of ["met", "earlier", "from elsewhere"]) {
     const w = await workbench();
     let at;
     if (kind === "met") {
@@ -125,6 +125,8 @@ test("a side question at a place where the goal was still open does not work tow
       await w.say("/goal clear");
       await w.say("next");
     }
+    // A conversation taken over from the terminal has no goal events.
+    if (kind === "from elsewhere") w.db.prepare("DELETE FROM workbench_events WHERE session_id = ? AND kind = 'goal.updated'").run(w.id), assert.deepEqual(w.goals(), []);
     assert.equal(lib.openGoal(w.store, w.store.getSession(A, w.id)), null);
     const side = lib.createSideQuestionService({ store: w.store, runners: { "local-claude": w.runner }, defaultRunnerKind: "local-claude", auth: { resolve: w.auth } });
     open.push(() => side.shutdown());

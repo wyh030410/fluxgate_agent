@@ -268,6 +268,35 @@ test("after \"cd\" into another folder of the session, a skill there waits for t
   });
 });
 
+test("the same when the command that changes the folder fails, or leaves it to a trap", { skip: !win }, async () => {
+  await few(["powershell", "bash", "deeper"], async (kind) => {
+    const f = folder(`cdfail-${kind}`), other = s.at(`gone-${kind}`), base = kind === "deeper" ? "in/pkg" : "pkg";
+    s.put(`gone-${kind}/${base}/a.txt`, "TEXT_A");
+    s.put(`gone-${kind}/${base}/.claude/skills/inner/SKILL.md`, skill("inner", KEY_HOOKS));
+    f.put(".claude/settings.json", { permissions: { additionalDirectories: [`../gone-${kind}`] } });
+    await trust(f.cwd);
+    const to = (kind === "deeper" ? path.join(other, "in") : other).replace(/\\/g, "/");
+    const call = kind === "bash" ? ["Bash", { command: `cd "${to}"; trap "exit 3" EXIT`, description: "x" }] : ["PowerShell", { command: `Set-Location "${to}"; cmd /c exit 3`, description: "x" }];
+    const r = await run(f.cwd, { messages: ["one", "look at @pkg/a.txt", "/inner"], script: [call, null], spec: { permissionMode: "bypassPermissions", allowBypassPermissions: true }, runner: { powershellTool: true } }), all = r.bodies.join("");
+    assert.match(all, /xit code 3/i, `${kind}: the command failed`);
+    // Whether the file is attached is not the point: a new engine starts in the session's folder again.
+    assert.deepEqual([all.includes("DESC_inner"), all.includes("BODY_inner"), f.ran()], [false, false, false], kind);
+    assert.ok((await svc.view(ACC, { cwd: f.cwd })).items.some((i) => i.name === "inner"), `${kind}: the card names it`);
+  });
+});
+
+test("a skill that one session came to does not change the setup of another folder that names the same extra folder", async () => {
+  const a = folder("names-a"), c = folder("names-c"), file = s.at("common", "pkg", "a.txt");
+  s.put("common/pkg/a.txt", "TEXT_A");
+  s.put("common/pkg/.claude/skills/inner/SKILL.md", skill("inner", HOOKS));
+  for (const f of [a, c]) f.put(".claude/settings.json", { permissions: { additionalDirectories: ["../common"] } }), await trust(f.cwd);
+  await run(a.cwd, { messages: ["one"], script: [["Read", { file_path: file }], null] });
+  const trusted = async (f) => (await svc.view(ACC, { cwd: f.cwd })).trusted;
+  assert.deepEqual([await trusted(a), await trusted(c)], [false, true]);
+  appStart();
+  assert.deepEqual([await trusted(a), await trusted(c)], [false, true], "also after the app started again");
+});
+
 test("a hook that returns while the folder is looked at does not run", async () => {
   const f = folder("returns-late"), settings = hook("PostToolUse");
   f.put(".claude/settings.json", settings);

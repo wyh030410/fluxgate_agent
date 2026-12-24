@@ -22,7 +22,7 @@ const DDL = `CREATE TABLE IF NOT EXISTS ${FOLDER_TRUST_TABLE} (
   decided_at TEXT NOT NULL,
   UNIQUE (account_id, root_key)
 )`;
-/** Folders with skills that engines came to; also after a restart of the app the first look counts them. */
+/** Folders with skills that engines came to, by the folder they worked in; also after a restart of the app the first look counts them. */
 const MET_TABLE = "workbench_folder_skill_dirs", MET_MAX = 1000;
 type Db = { exec(sql: string): unknown; prepare(sql: string): { get(...a: unknown[]): any; all(...a: unknown[]): any[]; run(...a: unknown[]): unknown } };
 type Row = { accepted: string; trusted: number; declined: string | null; decided_at: string };
@@ -78,16 +78,25 @@ export class FolderSetupService {
   private readonly protectedRoots: string[];
   private readonly home: string;
   private readonly log: (m: string) => void;
-  /** Folders with skills that engines came to: from then on every look at a folder they are in counts them. */
-  private readonly met = new Set<string>();
+  /**
+   * Folders with skills that engines came to, with the folders of those engines. From then on every look at a folder they
+   * are in counts them; in an extra folder, only the looks at a folder whose own engine came there.
+   */
+  private readonly met = new Map<string, Set<string>>();
   constructor(opts: { db: Db; protectedRoots?: string[]; home?: string; log?: (m: string) => void }) {
     this.db = opts.db;
     this.protectedRoots = opts.protectedRoots ?? [];
     this.home = opts.home ?? os.homedir();
     this.log = opts.log ?? (() => {});
     this.db.exec(DDL);
-    this.db.exec(`CREATE TABLE IF NOT EXISTS ${MET_TABLE} (dir TEXT PRIMARY KEY)`);
-    for (const r of this.db.prepare(`SELECT dir FROM ${MET_TABLE} ORDER BY rowid`).all()) this.met.add(r.dir);
+    this.db.exec(`CREATE TABLE IF NOT EXISTS ${MET_TABLE} (dir TEXT NOT NULL, cwd_key TEXT NOT NULL, PRIMARY KEY (dir, cwd_key))`);
+    for (const r of this.db.prepare(`SELECT dir, cwd_key FROM ${MET_TABLE} ORDER BY rowid`).all()) this.meet(r.dir, r.cwd_key);
+  }
+  /** False when it was known. */
+  private meet(dir: string, cwdKey: string) {
+    const by = this.met.get(dir) ?? new Set<string>(), known = by.has(cwdKey);
+    this.met.set(dir, by.add(cwdKey));
+    return !known;
   }
 
   /** Our own folders (chats without a folder) and network paths have no setup. */
@@ -95,18 +104,16 @@ export class FolderSetupService {
   private scan(ref: FolderRef, more: { walk?: Walk; skillDirs?: string[] } = {}) {
     const extra = (ref.additionalDirectories ?? []).filter((d) => this.usable(d));
     const asked = (more.skillDirs ?? []).map((d) => path.resolve(d));
-    for (const dir of asked) if (!this.met.has(dir)) {
-      this.met.add(dir);
-      this.db.prepare(`INSERT OR IGNORE INTO ${MET_TABLE} (dir) VALUES (?)`).run(dir);
-    }
+    const own = pathKey(path.resolve(ref.cwd));
+    for (const dir of asked) if (this.meet(dir, own)) this.db.prepare(`INSERT OR IGNORE INTO ${MET_TABLE} (dir, cwd_key) VALUES (?, ?)`).run(dir, own);
     while (this.met.size > MET_MAX) {
-      const oldest = this.met.values().next().value as string;
+      const oldest = this.met.keys().next().value as string;
       this.met.delete(oldest);
       this.db.prepare(`DELETE FROM ${MET_TABLE} WHERE dir = ?`).run(oldest);
     }
     // Every folder that Claude can change to ("cd"): there the engine looks for skills as in the working folder.
-    const parts = settingsOf(ref.cwd).filter((s) => !s.blockedKeys.length), roots = [ref.cwd, ...(ref.additionalDirectories ?? []), ...this.directoriesOf(parts, ref.cwd)].flatMap((d) => [d, real(d)]);
-    return scanFolderSetup(ref.cwd, { additionalDirectories: extra, home: this.home, walk: more.walk, skillDirs: [...new Set([...asked, ...[...this.met].filter((d) => roots.some((r) => inside(d, r)))])] });
+    const parts = settingsOf(ref.cwd).filter((s) => !s.blockedKeys.length), near = [ref.cwd, real(ref.cwd)], roots = [...(ref.additionalDirectories ?? []), ...this.directoriesOf(parts, ref.cwd)].flatMap((d) => [d, real(d)]);
+    return scanFolderSetup(ref.cwd, { additionalDirectories: extra, home: this.home, walk: more.walk, skillDirs: [...new Set([...asked, ...[...this.met].filter(([d, by]) => near.some((r) => inside(d, r)) || (by.has(own) && roots.some((r) => inside(d, r)))).map(([d]) => d)])] });
   }
   /** Folders these settings files name. */
   private directoriesOf(parts: { directories: string[] }[], cwd: string) {

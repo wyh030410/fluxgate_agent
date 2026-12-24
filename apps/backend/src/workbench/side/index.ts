@@ -5,7 +5,7 @@ import { SIDE_OUTPUT_KINDS } from "../contracts/events";
 import { engineDirectories } from "../contracts/runner";
 import { WorkbenchError } from "../errors";
 import { SAID_KINDS, visibleHistory } from "../history";
-import { forkOrigin, hadGoal, storedEvents } from "../rewind";
+import { forkOrigin, storedEvents } from "../rewind";
 
 import { EventEmitter as EventEmitter8 } from "node:events";
 function createSideQuestionService(deps) {
@@ -76,8 +76,7 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
             engineSessionId: newUuid(),
             // fresh engine session for the side question
             fromEngineSessionId: forkOrigin(this.deps.store, mainRecord),
-            atEngineRef: atEngineRef ?? null,
-            goal: hadGoal(this.deps.store, mainRecord)
+            atEngineRef: atEngineRef ?? null
           };
         }
         let sideId = newUuid(), session = {
@@ -254,14 +253,14 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
         }, rs = await runner.start(spec), events = rs.events[Symbol.asyncIterator]();
         session.runner = rs;
         try {
-          engineSession.mode === "fork" && meta3.goal && await this.dropGoal(session, rs, events);
+          engineSession.mode === "fork" && await this.dropGoal(session, rs, events);
         } catch (err) {
           throw session.runner = null, await rs.close().catch(() => {
           }), err;
         }
         session.pumpPromise = this.pumpRunner(session, rs, events);
       }
-      /** The copy may have a /goal open, also one that was met or cleared after its last message, and the engine would work towards it. The command makes no model call, with or without a goal. */
+      /** The copy may have a /goal open, also one that was met or cleared after its last message or came with a conversation from the terminal, and the engine would work towards it. The command makes no model call, with or without a goal. */
       async dropGoal(session, rs, events) {
         let timer, late = new Promise((_resolve, reject) => {
           timer = setTimeout(() => reject(new WorkbenchError("ENGINE_START_FAILED", "the side question could not start", { hint: "side_engine_failed" })), GOAL_CLEAR_MS);
