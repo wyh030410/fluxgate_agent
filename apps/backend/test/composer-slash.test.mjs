@@ -16,7 +16,7 @@ const c = (name, extra = {}) => ({ name, description: `${name} description`, arg
 const ENGINE = [c("my-skill", { builtin: false, description: "Does a synthetic thing", argumentHint: "<file>" }), c("tools:deploy", { builtin: false }), c("batch"), c("debug"),
   c("code-review", { aliases: ["review"], argumentHint: "[low|high]" }), c("simplify"), c("agents", { description: "(removed)" }), c("clear", { aliases: ["reset", "new"], argumentHint: "[name]" }), c("color"), c("compact"),
   c("config", { argumentHint: "key=value" }), c("context"), c("effort"), c("focus"), c("heapdump"), c("init"), c("mcp", { argumentHint: "[reconnect|enable|disable]" }), c("model"), c("__remote-workflow"), c("workflow-launch-exec"),
-  c("design-consent"), c("design-revoke"), c("rename"), c("security-review"), c("usage", { aliases: ["cost"] })];
+  c("design-consent"), c("design"), c("design-sync"), c("design-revoke"), c("rename"), c("security-review"), c("usage", { aliases: ["cost"] })];
 // Checked against the engine itself: it answers these with "isn't available in this environment".
 const NOT_IN_ENGINE = ["help", "memory", "export", "status", "copy", "branch", "fork", "tasks", "resume", "permissions", "hooks", "skills", "plugin", "rewind", "diff"];
 const PAGE = Object.fromEntries(["startRename", "resume", "help", "status", "memory", "tasks", "diff", "export", "model", "effort", "permissions", "plugins", "account", "appearance"].map((name) => [name, () => name]));
@@ -35,7 +35,7 @@ test("every offered command is handled by the app or known to the engine", () =>
   }
   const names = items.map((i) => i.name);
   for (const name of ["resume", "memory", "help", "model", "effort", "permissions", "mcp", "tasks", "fork", "copy", "status", "export", "init", "my-skill", "tools:deploy"]) assert.ok(names.includes(name), name);
-  for (const name of ["heapdump", "__remote-workflow", "workflow-launch-exec", "design-consent", "design-revoke", "agents", "focus", "color"]) assert.ok(!names.includes(name), `${name} is hidden`);
+  for (const name of ["heapdump", "__remote-workflow", "workflow-launch-exec", "design-consent", "design-revoke", "design", "design-sync", "agents", "focus", "color"]) assert.ok(!names.includes(name), `${name} is hidden`);
   assert.equal(new Set(names).size, names.length);
   assert.ok(names.includes("rewind") === !!SLASH_ACTIONS.rewind, "/rewind is offered only when something handles it");
 });

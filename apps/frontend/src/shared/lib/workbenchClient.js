@@ -412,9 +412,9 @@ export function fn_workbench(arg = {}) {
     return data.filter(item => isPlainObject(item) && typeof item.path == 'string' && item.type === 'file').map(item => item.path);
   }
   /** Ranked search over all files and folders of a project (the `@` menu). */
-  async function searchFiles(projectId, query, { sessionId = null, limit = 30 } = {}) {
+  async function searchFiles(projectId, query, { sessionId = null, folderHandle = null, limit = 30 } = {}) {
     const params = new URLSearchParams({
-        projectId,
+        ...(projectId ? { projectId } : { folderHandle }),
         query,
         limit: String(limit)
       });

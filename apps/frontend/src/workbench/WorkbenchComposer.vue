@@ -538,14 +538,29 @@ function fn8(arg) {
   }
 }
 const promptHistory = createPromptHistory();
+/** Lines on screen. The box is taller than a short text, so its height is measured without the minimum. */
+function visibleLines(input) {
+  const style = getComputedStyle(input),
+    lineHeight = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.5,
+    padding = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom),
+    {
+      height,
+      minHeight
+    } = input.style;
+  input.style.height = '0';
+  input.style.minHeight = '0';
+  const lines = Math.round((input.scrollHeight - padding) / lineHeight);
+  input.style.height = height;
+  input.style.minHeight = minHeight;
+  return lines;
+}
 /** Up / Down: queued message back into the empty box first, then the earlier messages of the session. */
 function recall(direction) {
   const input = textarea.value,
     text2 = props.modelValue;
   if (!input || !caretOnEdge(text2, input.selectionStart, input.selectionEnd, direction)) return false;
   // In a line that wraps, the arrow first walks through the visible lines.
-  const lineHeight = Number.parseFloat(getComputedStyle(input).lineHeight),
-    wrapped = lineHeight > 0 && Math.floor(input.scrollHeight / lineHeight) > text2.split('\n').length;
+  const wrapped = visibleLines(input) > text2.split('\n').length;
   if (wrapped && (direction < 0 ? input.selectionStart > 0 : input.selectionEnd < text2.length)) return false;
   const last = props.queue[props.queue.length - 1];
   if (direction < 0 && !text2 && !promptHistory.active && last && !last.attachments?.length && !props.attachments.length) {

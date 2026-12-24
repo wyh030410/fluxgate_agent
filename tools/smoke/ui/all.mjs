@@ -88,6 +88,13 @@ const plan = [
   ["bp", () => run("bp", "bp-skip-permissions.cjs", { phase: "idle", extra: E })],
   ["bp-busy", () => run("bp-busy", "bp-skip-permissions.cjs", { phase: "busy", extra: E })],
   ["fl", () => run("fl", "fl-file-links.cjs", { extra: E })],
+  ["cm-send", () => run("cm-send", "cm-composer-send.cjs", { extra: E })],
+  ["cm-restart", () => {
+    const a = run("cm-restart", "cm-composer-restart.cjs", { phase: "1", extra: E });
+    return a.ok ? run("cm-restart", "cm-composer-restart.cjs", { phase: "2", extra: E, fresh: false }) : a;
+  }],
+  ["cm-slash", () => run("cm-slash", "cm-composer-slash.cjs", { extra: E })],
+  ["cm-files", () => run("cm-files", "cm-composer-files.cjs", { extra: E })],
   ["ts", () => run("ts", "ts-thinking-spark.cjs", { extra: E })],
   ["we", () => run("we", "we-start-page-weather.cjs", { extra: E })],
   ["t1", () => run("t1", "t1-no-tour-browser.cjs", { extra: E })],

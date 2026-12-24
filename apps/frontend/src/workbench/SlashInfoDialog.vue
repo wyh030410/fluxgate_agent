@@ -33,8 +33,11 @@ const rows = computed(() => props.commands.map(item => ({ ...item, text: command
         <WbFrame class="wb-slash-info__frame">
           <dl>
             <div v-for="item in rows" :key="item.name" :data-help-command="item.name">
-              <dt>/{{ item.name }}<span v-if="item.argumentHint"> {{ item.argumentHint }}</span></dt>
-              <dd>{{ item.text }}</dd>
+              <dt>/{{ item.name }}</dt>
+              <dd>
+                {{ item.text }}
+                <code v-if="item.argumentHint" :title="item.argumentHint">{{ item.argumentHint }}</code>
+              </dd>
             </div>
           </dl>
         </WbFrame>
@@ -91,8 +94,13 @@ const rows = computed(() => props.commands.map(item => ({ ...item, text: command
   overflow-wrap: anywhere;
 }
 
-.wb-slash-info dt span {
+.wb-slash-info dd code {
   color: var(--wb-fg-3);
+  display: block;
+  font-family: var(--font-mono,ui-monospace,monospace);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .wb-slash-info dt.is-label {
@@ -102,13 +110,10 @@ const rows = computed(() => props.commands.map(item => ({ ...item, text: command
 
 .wb-slash-info dd {
   color: var(--wb-fg-2);
-  display: -webkit-box;
   font-size: var(--wb-text-xs);
   line-height: 1.45;
   margin: 0;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  min-width: 0;
 }
 
 .wb-slash-info dd.is-value {

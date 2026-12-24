@@ -49,7 +49,7 @@ export function useFileDrop(element, { enabled, onFiles }) {
     over.value = enabled();
     // dragover repeats while the file is over the pane; when it stops, the file has left or was dropped elsewhere.
     clearTimeout(timer);
-    timer = setTimeout(leave, 400);
+    timer = setTimeout(leave, 600);
   }
   const events = ['dragenter', 'dragover', 'dragleave', 'drop'];
   function detach() {

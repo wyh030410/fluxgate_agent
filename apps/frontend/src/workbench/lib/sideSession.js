@@ -670,7 +670,7 @@ export function fn_compact(sessionId, arg) {
     }
   }
   /** Handle a typed command in the app. False: it is a message for the engine. */
-  function fn7(text, mentions) {
+  function fn7(text, mentions, attached) {
     const slash = resolveSlash(text, {
       engine: engineCommands.value,
       names: slashCommands.value
@@ -684,6 +684,8 @@ export function fn_compact(sessionId, arg) {
       action,
       arg: arg2
     } = slash;
+    // Attached files stay in the box for the next message; what starts model work goes to the engine with them.
+    if (attached && (action === 'review' || action === 'clear' || action === 'btw')) return false;
     // A review with files named by hand is the engine's; so is an action nobody handles here.
     if (action === 'review' && mentions.length || action === 'deepReview' || !availableActions(hooks.slash).has(action)) return false;
     if (draft.text === text) draft.text = '';
@@ -811,7 +813,7 @@ export function fn_compact(sessionId, arg) {
       }
       return;
     }
-    if (!arg3.attachmentIds.length && fn7(arg3.text, arg3.mentions)) return;
+    if (fn7(arg3.text, arg3.mentions, arg3.attachmentIds.length > 0)) return;
     approvalHint.value = null;
     const value17 = fn_ao(view.value?.transcript, stalePending.value).filter(item => !expired(item));
     if (arg2 !== 'queue.add' && value17.length > 0) {
@@ -848,6 +850,10 @@ export function fn_compact(sessionId, arg) {
     sendError.value = null;
     const text = arg3.text,
       set21 = new Set(draft.attachments.filter(attachment => attachment.attachmentId && arg3.attachmentIds.includes(attachment.attachmentId)).map(item => item.localId));
+    // The box is free for the next message at once; when the message does not go out, its text comes back.
+    const taken = draft.text === text;
+    let delivered = false;
+    if (taken) draft.text = '';
     try {
       let text2 = arg3.text;
       const value18 = elementRefs.value;
@@ -879,9 +885,7 @@ export function fn_compact(sessionId, arg) {
         } : {})
       });
       if (value19.ok) {
-        if (draft.text === text) {
-          draft.text = '';
-        }
+        delivered = true;
         draft.attachments = draft.attachments.filter(attachment => !set21.has(attachment.localId));
         for (const item of set21) {
           files.delete(item);
@@ -896,6 +900,7 @@ export function fn_compact(sessionId, arg) {
         });
       }
     } finally {
+      if (taken && !delivered) draft.text = draft.text ? `${text}\n${draft.text}` : text;
       sending.value = false;
       for (const attachment of draft.attachments) {
         if (attachment.status === 'staged') {

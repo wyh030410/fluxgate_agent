@@ -277,10 +277,10 @@ const slashItems = buildSlashCommands({
   actions: new Set(Object.keys(slashActions))
 });
 function handleSend(message) {
-  const slash = message.attachmentIds.length ? null : resolveSlash(message.text, {
+  const slash = resolveSlash(message.text, {
     draft: true
   });
-  if (slash?.kind === 'action' && slashActions[slash.action]) {
+  if (slash.kind === 'action' && slashActions[slash.action]) {
     emit('update:text', '');
     slashActions[slash.action]();
     return;
@@ -294,6 +294,7 @@ function openShortcuts() {
   }));
 }
 const mentionSearch = createMentionSearch((text2, limit) => host.api.searchFiles(props.draft.folder.projectId, text2, {
+  folderHandle: props.draft.folder.folderHandle,
   limit
 }));
 const {
@@ -302,7 +303,7 @@ const {
   loading: mentionLoading
 } = mentionSearch;
 function handleMentionQuery(text2) {
-  if (props.draft.folder?.projectId) mentionSearch.query(text2);else mentionResults.value = [];
+  if (props.draft.folder?.projectId || props.draft.folder?.folderHandle) mentionSearch.query(text2);else mentionResults.value = [];
 }
 const draftEl = ref(null);
 const dropping = useFileDrop(() => draftEl.value, {

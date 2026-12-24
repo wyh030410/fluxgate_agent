@@ -8,7 +8,9 @@ function filesQueryRoutes(deps) {
   let app36 = new Hono(), open2 = (c10) => deps.workspace(deps.accountId(), c10.req.query("projectId") ?? "", c10.req.query("sessionId") || null);
   return app36.get("/files", async (c10) => {
     try {
-      let workspace = await open2(c10), query = c10.req.query("query");
+      let query = c10.req.query("query"), folderHandle = c10.req.query("folderHandle");
+      // A folder the user has just chosen for a new session has no project yet: its signed handle stands for it.
+      let workspace = query !== void 0 && folderHandle ? { kind: "local", realRoot: await deps.service().authorizeFolder(deps.accountId(), { folderHandle }) } : await open2(c10);
       if (query !== void 0) {
         // The `@` menu: ranked search over the whole project, so a file of a large repository is found too.
         let limit = Math.max(1, Math.min(Math.floor(Number(c10.req.query("limit"))) || 50, FILE_SEARCH_LIMIT_MAX)), entries;

@@ -375,11 +375,11 @@ function handleAuxclick(arg) {
             <span v-if="item.delivery === 'steer'">{{ t('workbenchChat.message.interjection') }}</span>
             <span v-if="!item.delivered">{{ t(computedValue2 ? 'workbenchChat.message.notDelivered' : 'workbenchChat.message.sending') }}</span>
             <button
-              v-if="computedValue2 && !nested && typeof resend?.value === 'function'"
+              v-if="computedValue2 && !nested && typeof resend === 'function'"
               type="button"
               class="wb-msg__resend"
               data-testid="workbench-message-resend"
-              @click="resend.value(item)"
+              @click="resend(item)"
             >{{ t('wbCompose.resend') }}</button>
           </p>
           <Translation
