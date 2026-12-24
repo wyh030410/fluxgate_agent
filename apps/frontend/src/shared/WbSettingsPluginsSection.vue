@@ -1,14 +1,24 @@
 <script setup lang="ts">
-import { computed, unref } from "vue";
+import { computed, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
 import ExtensionsPage from "@/shared/ExtensionsPage.vue";
+import { requestedSection } from "@/settings/library/libraryApi.js";
 
 const {
   t
 } = useI18n();
 const workbenchHost = useWorkbenchHost();
 const projectId2 = computed(() => workbenchHost.sessions.value.find(session => session.id === workbenchHost.activeSessionId.value)?.projectId ?? null);
+// The page a typed /skills, /agents or /hooks asked for.
+const section = ref(undefined);
+watch(requestedSection, value => {
+  if (!value) return;
+  section.value = value;
+  requestedSection.value = null;
+}, {
+  immediate: true
+});
 </script>
 
 <template>
@@ -17,7 +27,7 @@ const projectId2 = computed(() => workbenchHost.sessions.value.find(session => s
       <h2 class="wb-settings-title">{{ t('wbSettings.plugins.title') }}</h2>
       <p class="wb-settings-desc">{{ t('wbSettings.plugins.desc') }}</p>
     </div>
-    <ExtensionsPage :project-id="projectId2" embedded="" />
+    <ExtensionsPage v-model:section="section" :project-id="projectId2" embedded="" />
   </div>
 </template>
 

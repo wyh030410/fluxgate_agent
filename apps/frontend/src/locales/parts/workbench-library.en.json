@@ -1,0 +1,92 @@
+{
+  "wbLibrary": {
+    "withClaude": "Create with Claude",
+    "command": "Command",
+    "save": "Save",
+    "name": "Name",
+    "description": "Description",
+    "instructions": "Instructions",
+    "tools": "Tools",
+    "toolsHint": "Names separated by commas, e.g. Read, Grep, Bash. Leave empty for all tools.",
+    "model": "Model",
+    "modelInherit": "Same as the conversation",
+    "actionFailed": "That did not work. Try again.",
+    "restricted": "Your organization's policy does not allow personal skills and agents.",
+    "untrusted": "Not in use yet: Claude asks you in the conversation whether you trust this folder.",
+    "visibilityOf": "Who can use {name}",
+    "source": {
+      "personal": "Personal",
+      "project": "This project",
+      "import": "Imported",
+      "plugin": "From plugins",
+      "builtin": "Built in",
+      "other": "Changed, not in this project"
+    },
+    "scope": {
+      "label": "Where",
+      "personal": "Personal",
+      "project": "This project"
+    },
+    "scopeHint": {
+      "personal": "Available in all your sessions on this computer.",
+      "project": "Saved in the .claude folder of the project, so that others who work on it get it too."
+    },
+    "visibility": {
+      "on": "On",
+      "name-only": "Name only",
+      "user-invocable-only": "Only for me",
+      "off": "Off"
+    },
+    "visibilityHint": {
+      "on": "Claude uses it by itself when it fits",
+      "name-only": "Claude sees the name without the description",
+      "user-invocable-only": "Only when you type its command",
+      "off": "Nobody can use it"
+    },
+    "error": {
+      "library_name": "Use lowercase letters, digits and hyphens, up to 64 characters.",
+      "library_exists": "There is already one with this name.",
+      "library_missing": "It is no longer there.",
+      "library_link": "The .claude folder leads to another place, so nothing was changed.",
+      "library_no_project": "There is no project folder to save it in.",
+      "library_too_large": "This file is too large to edit here.",
+      "policy_disabled": "Your organization's policy does not allow this."
+    },
+    "skill": {
+      "title": "Skills",
+      "desc": "Instructions Claude loads when they fit the task. You can also start one yourself with / and its name.",
+      "create": "New skill",
+      "edit": "Edit skill",
+      "empty": "No skills yet",
+      "nameHint": "Lowercase letters, digits and hyphens. You type it after /.",
+      "descriptionHint": "What it does and when to use it. Claude decides by this text.",
+      "bodyHint": "What Claude should do. $ARGUMENTS stands for the text after the command.",
+      "removeTitle": "Delete skill",
+      "removePersonal": "Delete the skill \"{name}\"? This cannot be undone.",
+      "removeProject": "Delete the skill \"{name}\" with its folder from the project? This cannot be undone.",
+      "prompt": "Help me write a new skill for this project. First ask me what it should do and when it should be used. Then create it as .claude/skills/<name>/SKILL.md with a name and a description at the top (YAML frontmatter) and clear instructions below.\n\nWhat it should do: "
+    },
+    "agent": {
+      "title": "Agents",
+      "desc": "Sub-agents work on a part of the task with a context of their own and report back. Mention one with @, or let Claude choose.",
+      "create": "New agent",
+      "edit": "Edit agent",
+      "empty": "No agents of your own yet",
+      "nameHint": "Lowercase letters, digits and hyphens. You type it after @.",
+      "descriptionHint": "When Claude should hand work to this agent.",
+      "bodyHint": "The system prompt of the agent: its role and how it should work.",
+      "removeTitle": "Delete agent",
+      "removePersonal": "Delete the agent \"{name}\"? This cannot be undone.",
+      "removeProject": "Delete the agent \"{name}\" from the project? This cannot be undone.",
+      "prompt": "Help me write a new sub-agent for this project. First ask me what it should do and when you should use it. Then create it as .claude/agents/<name>.md with a name and a description at the top (YAML frontmatter) and its system prompt below.\n\nWhat it should do: "
+    }
+  },
+  "wbMemoryFiles": {
+    "title": "Instructions",
+    "loaded": "Loaded instructions",
+    "none": "No instruction files loaded",
+    "outside": "Outside this folder: {path}",
+    "imported": "Imported CLAUDE.md",
+    "create": "Create CLAUDE.md with /init"
+  }
+}

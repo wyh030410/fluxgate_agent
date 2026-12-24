@@ -229,7 +229,7 @@
       "openAccount": "Open Account",
       "openAccountDesc": "Go to Account to manage Fluxgate / Official / API Key login methods.",
       "dynamicWorkflows": "Dynamic workflows",
-      "dynamicWorkflowsDesc": "Allow the engine to run multiple sub-agents simultaneously for complex tasks. Consumes quota faster. When off, sub-agents and task-class tools are disabled.",
+      "dynamicWorkflowsDesc": "Let Claude write and run workflows that coordinate many sub-agents for large tasks. Uses your quota faster. Single sub-agents stay available when this is off.",
       "suggestions": "Prompt suggestions",
       "suggestionsDesc": "Show a greyed-out next-sentence suggestion in the input box after a reply. Slightly increases usage. Hidden when Summary and next steps is on.",
       "summary": "Summary and next steps",

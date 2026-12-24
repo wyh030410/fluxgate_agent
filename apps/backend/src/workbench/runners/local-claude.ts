@@ -351,6 +351,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             env: engineEnvPins(auth),
             permissions,
             ...this.spec.outputStyle ? { outputStyle: this.spec.outputStyle } : {},
+            ...this.spec.skillOverrides && Object.keys(this.spec.skillOverrides).length ? { skillOverrides: this.spec.skillOverrides } : {},
             ...autoMemoryDirectory ? { autoMemoryDirectory } : {},
             ...(this.flagSkipPreflight = this.opts.skipWebFetchPreflight?.() === !0) ? { skipWebFetchPreflight: !0 } : {},
             crossSessionInbound: "refuse"
@@ -486,6 +487,15 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       /** Output style from the next message on; the start value lives in the same flag layer. */
       async setOutputStyle(style) {
         this.alive() && await this.engine.query.applyFlagSettings({ outputStyle: style ?? "default" }), this.spec.outputStyle = style;
+      }
+      /** New visibility of skills, and skill files that changed, for the next request of this engine. */
+      async refreshSkills(overrides) {
+        this.spec.skillOverrides = overrides;
+        if (!this.alive()) return;
+        let { query } = this.engine;
+        await query.applyFlagSettings({ skillOverrides: overrides });
+        // The folder's own skills only as long as the user trusts them as they are now.
+        (await this.skillsChange()).decision === "block" || await query.reloadSkills();
       }
       /** EXT-16: record which memory files the engine really loaded. */
       instructionsLoaded = async (input2) => (input2.hook_event_name === "InstructionsLoaded" && this.memory.push({ path: input2.file_path, memoryType: input2.memory_type, loadReason: input2.load_reason }), {});

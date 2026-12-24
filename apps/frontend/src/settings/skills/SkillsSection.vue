@@ -11,6 +11,8 @@ import WbSkeleton from "@/shared/WbSkeleton.vue";
 import { const_skillImport } from "@/settings/skills/lib/skillsApi.js";
 import { recordCounts } from "@/settings/skills/lib/importModel.js";
 import SkillImportDialog from "@/settings/skills/SkillImportDialog.vue";
+import LibrarySection from "@/settings/library/LibrarySection.vue";
+import { libraryVersion } from "@/settings/library/libraryApi.js";
 
 function fn_ve(arg) {
   const records = shallowRef([]),
@@ -93,6 +95,7 @@ function openImport(value) {
 function handleImported(record, replaced) {
   if (replaced) drop(replaced);
   put(record);
+  libraryVersion.value++;
   load();
   emit('changed');
 }
@@ -105,6 +108,7 @@ async function handleConfirm() {
     try {
       await const_skillImport.remove(value.id);
       drop(value.id);
+      libraryVersion.value++;
       load();
       emit('changed');
     } finally {
@@ -116,6 +120,13 @@ async function handleConfirm() {
 </script>
 
 <template>
+  <LibrarySection
+    :key="records.length"
+    class="wb-skills-library"
+    kind="skill"
+    :project-id="projectId2"
+    @changed="emit('changed')"
+  />
   <section class="wb-skills-section" :aria-label="t('workbench.ext.skills.title')">
     <header class="wb-skills-head">
       <div class="wb-skills-head-text">
@@ -207,6 +218,10 @@ async function handleConfirm() {
 </template>
 
 <style scoped>
+.wb-skills-library {
+  margin-bottom: 28px;
+}
+
 .wb-skills-section {
   display: flex;
   flex-direction: column;

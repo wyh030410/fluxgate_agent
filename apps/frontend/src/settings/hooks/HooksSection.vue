@@ -48,6 +48,8 @@ async function forget(id) {
     busy.value = false;
   }
 }
+const KNOWN_REASONS = ['event', 'args', 'powershell', 'if'];
+const reason = hook => t(`workbench.ext.hooks.reason.${KNOWN_REASONS.includes(hook.kind) ? hook.kind : 'type'}`, { type: hook.kind });
 const day = value => new Date(value).toLocaleDateString(locale.value);
 onMounted(load);
 </script>
@@ -89,6 +91,25 @@ onMounted(load);
           </div>
         </li>
       </ul>
+      <template v-if="state.skipped?.length">
+        <div>
+          <h3>{{ t('workbench.ext.hooks.skipped') }}</h3>
+          <p class="wb-mcp-note">{{ t('workbench.ext.hooks.skippedDesc') }}</p>
+        </div>
+        <ul class="wb-mcp-list">
+          <li v-for="(hook, index) in state.skipped" :key="index" class="wb-mcp-row" data-testid="wb-hooks-skipped">
+            <div class="wb-mcp-row-main">
+              <div class="wb-mcp-row-title">
+                <span class="wb-mcp-name">{{ hook.event }}</span>
+                <span v-if="hook.matcher" class="wb-mcp-note">{{ hook.matcher }}</span>
+                <WbBadge variant="secondary" size="sm">{{ t(`workbench.ext.hooks.source.${hook.source}`, { name: hook.name }) }}</WbBadge>
+                <WbBadge variant="warning" size="sm">{{ reason(hook) }}</WbBadge>
+              </div>
+              <div v-if="hook.command" class="wb-hooks-command wb-mcp-mono wb-mcp-note">{{ hook.command }}</div>
+            </div>
+          </li>
+        </ul>
+      </template>
       <template v-if="state.folders.length">
         <h3>{{ t('workbench.ext.hooks.folders') }}</h3>
         <ul class="wb-mcp-list">

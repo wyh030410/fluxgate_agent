@@ -598,8 +598,8 @@ export function fn_compact(sessionId, arg) {
       actions: availableActions(hooks.slash)
     })),
     history = computed(() => promptEntries(view.value?.transcript)),
-    // Until the engine of this session has started, the agents that the folder brings.
-    agents = computed(() => (view.value?.engine.agents?.length ? view.value.engine.agents : folderSetup.state.names?.agents ?? []).filter(name => name !== 'statusline-setup')),
+    // Those of the running engine, and those that the next one brings.
+    agents = computed(() => [...new Set([...(view.value?.engine.agents ?? []), ...(folderSetup.state.names?.agents ?? [])])].filter(name => name !== 'statusline-setup')),
     suggestion = computed(() => hooks.suggestionsEnabled?.() === false ? null : view.value?.engine.pendingSuggestion ?? null);
   function errorText(arg2) {
     const value16 = `workbenchChat.errors.${arg2.code}`;
@@ -729,7 +729,8 @@ export function fn_compact(sessionId, arg) {
     if (action === 'context') showContext();else if (action === 'config') hooks.openSettings('workbench');else if (action === 'btw') arg2 ? startSide(arg2) : openSide();else if (action === 'review') runReview(text, arg2);else if (action === 'copy') copyReply(arg2);else if (action === 'fork') forkHere();else runSlashAction(action, {
       session: api,
       ui: hooks.slash ?? {},
-      arg: arg2
+      arg: arg2,
+      name: slash.name
     });
     return true;
   }

@@ -31,7 +31,7 @@ function runHookCommand(hook, input2, opts) {
         child.kill();
       } catch {
       }
-    }, Math.max(1, hook.timeoutSec ?? 60) * 1e3);
+    }, hookTimeout(hook) * 1e3);
     child.stdout?.on("data", (b) => {
       stdout.length < OUTPUT_MAX && (stdout += b.toString("utf8"));
     }), child.stderr?.on("data", (b) => {
@@ -80,7 +80,7 @@ function hostHookCallbacks(hooks2, opts) {
       // Claude Code: what these two hooks print as plain text is context for the model.
       return text9 && CONTEXT_EVENTS.has(hook.event) ? { hookSpecificOutput: { hookEventName: hook.event, additionalContext: redactSecrets(text9).slice(0, CONTEXT_MAX) } } : {};
     }, list = out2[hook.event] ?? [];
-    list.push({ ...hook.matcher ? { matcher: hook.matcher } : {}, hooks: [callback] }), out2[hook.event] = list;
+    list.push({ ...hook.matcher ? { matcher: hook.matcher } : {}, hooks: [callback], timeout: hookTimeout(hook) + CALLBACK_GRACE_S }), out2[hook.event] = list;
   }
   // The engine calls SessionStart callbacks only after a compaction: at a start it has not read them yet.
   // They run with the first message instead, and what they say goes along with it.
@@ -105,6 +105,9 @@ function matchesSource(matcher, source) {
     return matcher === source;
   }
 }
+/** Seconds a hook command may take: its own limit, else the limit of Claude Code (10 minutes). */
+const HOOK_TIMEOUT_S = 600, CALLBACK_GRACE_S = 5;
+const hookTimeout = (hook) => Math.max(1, hook.timeoutSec ?? HOOK_TIMEOUT_S);
 const START_TIMEOUT_S = 600;
 const CONTEXT_EVENTS = new Set(["UserPromptSubmit", "UserPromptExpansion", "SessionStart"]), CONTEXT_MAX = 1e4;
 let OUTPUT_MAX, KNOWN_EVENTS;
@@ -114,4 +117,4 @@ let OUTPUT_MAX, KNOWN_EVENTS;
     // worktrees are made, and the workbench makes them itself.
     KNOWN_EVENTS = /* @__PURE__ */ new Set(["PreToolUse", "PostToolUse", "PostToolUseFailure", "PostToolBatch", "Notification", "UserPromptSubmit", "UserPromptExpansion", "SessionStart", "SessionEnd", "Stop", "StopFailure", "Interrupt", "SubagentStart", "SubagentStop", "PreCompact", "PostCompact", "PreModelSwitch", "PostModelSwitch", "PermissionRequest", "PermissionDenied", "Setup", "TeammateIdle", "TaskCreated", "TaskCompleted", "Elicitation", "ElicitationResult", "ConfigChange", "InstructionsLoaded", "CwdChanged", "FileChanged", "DirectoryAdded", "MessageDisplay", "PreSkillShellCommand"]);
 
-export { KNOWN_EVENTS, OUTPUT_MAX, hookShell, hostHookCallbacks, runHookCommand };
+export { HOOK_TIMEOUT_S, KNOWN_EVENTS, OUTPUT_MAX, hookShell, hostHookCallbacks, runHookCommand };

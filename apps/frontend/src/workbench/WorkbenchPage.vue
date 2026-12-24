@@ -2009,6 +2009,20 @@ const value11 = fn_h8({
   }
 });
 const fn27 = () => openHelp();
+/** A prepared request from another page: a new session of that project with the text in the message box. */
+function handleCompose(event) {
+  const { text, projectId } = event.detail ?? {},
+    project = workbenchHost.projects.value.find(item => item.id === projectId);
+  setAppMode('code');
+  fn14(project && !project.sshEnvironmentId ? {
+    displayPath: project.rootPath,
+    projectId: project.id
+  } : null);
+  draft.value = {
+    ...draft.value,
+    text: draft.value.text.trim() ? `${draft.value.text}\n\n${text}` : text
+  };
+}
 let value12 = null;
 const hints = ref([]);
 watch(const_Td2, arg => {
@@ -2083,6 +2097,7 @@ onMounted(() => {
   window.addEventListener('focus', fn28);
   document.addEventListener('visibilitychange', fn28);
   window.addEventListener('workbench:open-shortcuts', fn27);
+  window.addEventListener('workbench:compose', handleCompose);
   const value13 = typeof document < 'u' ? document.documentElement : null;
   if (value13 && typeof value13.addEventListener == 'function') {
     value12 = fn_yM(value13, {
@@ -2138,6 +2153,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('focus', fn28);
   document.removeEventListener('visibilitychange', fn28);
   window.removeEventListener('workbench:open-shortcuts', fn27);
+  window.removeEventListener('workbench:compose', handleCompose);
   value12?.();
   value9();
   value11();

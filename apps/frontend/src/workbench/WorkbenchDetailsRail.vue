@@ -12,6 +12,7 @@ import WbMeter from "@/shared/WbMeter.vue";
 import { fn_Kr } from "@/workbench/lib/newSessionDraft.js";
 import { createWorkbenchFetch } from "@/ssh/lib/sshApi.js";
 import { absolutePath, finishedFiles, pathInside } from "@/workbench/lib/fileLinks.js";
+import MemoryFiles from "@/workbench/MemoryFiles.vue";
 import WorkbenchBackgroundTasks from "@/workbench/WorkbenchBackgroundTasks.vue";
 
 const fn_Zs = arg => typeof arg == 'number' && Number.isSafeInteger(arg) && arg >= 0 ? arg : null;
@@ -149,7 +150,7 @@ const props = defineProps({
     default: null
   }
 });
-const emit = defineEmits(['close', 'open', 'context', 'openPath']);
+const emit = defineEmits(['close', 'open', 'context', 'openPath', 'openMemory', 'initMemory']);
 const {
   t,
   n: value
@@ -313,6 +314,10 @@ onBeforeUnmount(() => {
               :title="title"
             >{{ title }}</span>
             <p v-if="state3" role="status" class="note">{{ t(`workbenchPanels.${state3 === 'ok' ? 'copied' : 'copyFailed'}`) }}</p>
+            <div v-if="session.engine?.memoryFiles" class="wb-env-memory">
+              <span class="wb-env-label">{{ t('wbMemoryFiles.title') }}</span>
+              <MemoryFiles :session="session" @open="emit('openMemory', $event)" @init="emit('initMemory')" />
+            </div>
             <slot name="environment" :session="session" />
           </div>
           <template #trigger="{ open: open4, toggle, panelId }">
@@ -710,6 +715,18 @@ onBeforeUnmount(() => {
   gap: 6px;
   grid-template-columns: minmax(0,1fr);
   margin-top: 10px;
+}
+
+.wb-env-memory {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: minmax(0,1fr);
+  margin-top: 4px;
+}
+
+.wb-env-label {
+  color: var(--wb-fg-3);
+  font-size: var(--wb-text-xs);
 }
 
 .wb-path-row {

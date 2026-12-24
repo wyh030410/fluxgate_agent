@@ -212,7 +212,9 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
           agents: payload.agents,
           pendingSuggestion: null,
           tools: payload.tools,
-          mcpServers: payload.mcpServers
+          mcpServers: payload.mcpServers,
+          // Left out when the engine did not name them all at this start.
+          memoryFiles: payload.memoryFiles ?? arg.engine?.memoryFiles ?? null
         };
         arg.model = payload.model;
         if (payload.cwd) {
