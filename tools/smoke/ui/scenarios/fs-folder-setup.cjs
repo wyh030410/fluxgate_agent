@@ -78,7 +78,10 @@ module.exports = async (ui) => {
   await ui.sleep(3000);
   const menu = await slash("/d");
   ui.check("the menu offers the project's skill and command", menu.includes("deploy-shop") && menu.includes("db:reset"), menu);
-  ui.check("in the group of the user's own, not among the built-in ones", Math.min(menu.indexOf("deploy-shop"), menu.indexOf("db:reset")) > menu.search(/技能|Skills/) && menu.search(/技能|Skills/) >= 0 && !/内置命令[^技]*(deploy-shop|db:reset)/.test(menu), menu);
+  // The list has its groups only while nothing is typed behind the slash.
+  const groups = await slash("/");
+  const own = groups.search(/技能|Skills/), builtIn = groups.search(/内置命令|Built-in/);
+  ui.check("in the group of the user's own, not among the built-in ones", own > builtIn && builtIn >= 0 && ["deploy-shop", "db:reset"].every((name) => groups.indexOf(name) > own), groups);
   await shot("fs-3-slash-menu.png");
   await clear();
   await send(ui, "/db:reset now");
