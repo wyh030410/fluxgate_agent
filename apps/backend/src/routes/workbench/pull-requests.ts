@@ -119,8 +119,9 @@ function pullRequestRoutes(deps) {
   }), app36.post("/pull-requests/:sessionId/merge-when-ready", async (ctx) => {
     try {
       let accountId = deps.accountId(), sessionId2 = uuidParam(ctx.req.param("sessionId"), "sessionId"), body6 = await jsonBody4(ctx, {
+        enabled: c3.optional(c3.boolean()),
         strategy: c3.optional(c3.oneOf(["squash", "merge", "rebase"]))
-      }), record4 = await deps.prService().enableMergeWhenReady(
+      }), record4 = body6.enabled === !1 ? await deps.prService().disableMergeWhenReady(accountId, sessionId2) : await deps.prService().enableMergeWhenReady(
         accountId,
         sessionId2,
         body6.strategy

@@ -70,6 +70,10 @@ let PrStore;
           at2
         ), this.getById(id);
       }
+      /** A session manages one pull request; a new one takes the place of the one before. */
+      replace(input2) {
+        return this.db.prepare(`DELETE FROM ${PR_TABLE} WHERE account_id = ? AND session_id = ?`).run(input2.accountId, input2.sessionId), this.create(input2);
+      }
       getById(id) {
         let r = this.db.prepare(`SELECT * FROM ${PR_TABLE} WHERE id = ?`).get(id);
         return r ? fromRow(r) : null;

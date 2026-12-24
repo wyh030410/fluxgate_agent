@@ -55,15 +55,22 @@ function getScheduler() {
   });
 }
 function getPullRequests() {
-  return pr2 ??= createPrService({
+  if (pr2) return pr2;
+  pr2 = createPrService({
     db: db.$client,
     gh: new ProcessGhClient(),
+    activeAccountId: currentAccountId,
+    autoArchiveDefault: (account2) => getWorkbenchService().getSettings(account2).account["pr.autoArchive"] === !0,
     sessions: { getSession(account2, id) {
       let s = getWorkbenchService().getSession(account2, id);
       return { ...s, state: s.live.state };
     } },
     triggerAutoFix(account2, id, message) {
-      getWorkbenchService().triggerAutomation(account2, id, message).catch((error48) => console.warn("[workbench-pr] repair refused", error48 instanceof WorkbenchError ? error48.code : "INTERNAL"));
+      return getWorkbenchService().triggerAutomation(account2, id, message).catch((error48) => {
+        // Busy is normal: the repair waits for the next round.
+        let code = error48 instanceof WorkbenchError ? error48.code : "INTERNAL";
+        throw code !== "SESSION_BUSY" && console.warn("[workbench-pr] repair refused", code), error48;
+      });
     },
     async autoArchive(account2, id) {
       let { getWorktreeService: getWorktreeService2 } = await import("./runtime");
@@ -76,11 +83,12 @@ function getPullRequests() {
       publishWave5(account2, payload.kind, payload, [payload.sessionId]);
     }
   });
+  return pr2.startResuming(), pr2;
 }
 function getSessionPrs() {
   if (sessionPrs) return sessionPrs;
   let gh = new ProcessGhClient();
-  return sessionPrs = new SessionPrs({ db: db.$client, getPr: (url2) => gh.getPr(url2), accountId: currentAccountId });
+  return sessionPrs = new SessionPrs({ db: db.$client, getPr: (url2) => gh.getPr(url2), accountId: currentAccountId, onOpen: (account2, id, url2) => getPullRequests().adopt(account2, id, url2) });
 }
 function sshOptions() {
   return {
