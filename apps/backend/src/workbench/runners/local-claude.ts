@@ -28,6 +28,7 @@ import { engineCommands } from "./engine-commands";
 import { LiveMcp } from "./live-mcp";
 import { spawn as spawn5 } from "node:child_process";
 import fs32 from "node:fs";
+import os37 from "node:os";
 import path37 from "node:path";
 import { performance as performance3 } from "node:perf_hooks";
 function ruleText(rule) {
@@ -183,6 +184,9 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       askAll = !1;
       /** Folders with skills that this engine came to, as they were trusted then. */
       skillDirs = /* @__PURE__ */ new Set();
+      /** Folders this engine worked in ("cd" moves it), and what "~" may mean to it. */
+      cwds = /* @__PURE__ */ new Set();
+      homes = [];
       /** Names of skills that this engine must not use. */
       skillsOff = {};
       /** Start-up memory files that exist and that the engine always loads under this start's policy. */
@@ -294,7 +298,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           } catch (err) {
             this.log(`folder setup not read, engine starts with its deny and ask rules only: ${String(err?.message ?? err).slice(0, 200)}`), folder = restrictionsOnly(this.spec.cwd);
           }
-        this.folderSetup = folder, this.behind = this.askAll = !1, this.skillDirs.clear(), this.skillsOff = {}, sources.push(...folder.sources);
+        this.folderSetup = folder, this.behind = this.askAll = !1, this.skillDirs.clear(), this.cwds.clear(), this.skillsOff = {}, sources.push(...folder.sources);
         folder.notice && (this.log(`folder setup: ${folder.notice.text}`), this.emit({ kind: "notification", payload: { level: "warning", key: folder.notice.key, text: folder.notice.text, source: "host" } }));
         if (policy.localMd && !sources.includes("local")) {
           let check3 = checkProjectLocalSettings(this.spec.cwd);
@@ -320,6 +324,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             projectMemory: policy.claudeMd,
             ownsEndpoint: this.opts.ownsEndpoint
           }), Object.assign(env2, this.opts.proxyEnv?.(this.spec.envBase), this.opts.powershellTool ? { CLAUDE_CODE_USE_POWERSHELL_TOOL: "1" } : null, this.opts.toolEnv?.(this.spec));
+          this.homes = [env2.USERPROFILE, env2.HOME, os37.homedir()].filter(Boolean);
           folder.hooks && !this.spec.disableAllHooks && this.opts.shellPrefixDir && (env2.CLAUDE_CODE_SHELL_PREFIX = ensureShellPrefix(this.opts.shellPrefixDir));
           for (let key of ENGINE_ENV_OVERRIDE_KEYS) {
             let value = this.spec.engineEnv?.[key];
@@ -417,6 +422,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             ...hostHooks,
             // A role tool policy (D6) or a write lease group (0.6.2 B6) keeps the hook even when the guard is switched off.
             PreToolUse: [...!this.guardActive() && !this.spec.writeLeaseGroup && !this.opts.mcpRuleHolds ? [] : [{ hooks: [this.preToolUse] }], ...hostHooks.PreToolUse ?? []],
+            PostToolUse: [{ matcher: "Bash|PowerShell|EnterWorktree|ExitWorktree", hooks: [this.cwdMoved] }, ...hostHooks.PostToolUse ?? []],
             ConfigChange: [{ hooks: [this.configChange] }, ...hostHooks.ConfigChange ?? []],
             InstructionsLoaded: [{ hooks: [this.instructionsLoaded] }, ...hostHooks.InstructionsLoaded ?? []]
           },
@@ -489,6 +495,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
        */
       preToolUse = async (input2) => {
         if (input2.hook_event_name !== "PreToolUse") return {};
+        await this.cwdMoved(input2);
         let policy = toolPolicyDecision(this.spec.toolPolicy, input2.tool_name, input2.tool_input);
         if (policy)
           return this.log(`tool policy: deny ${input2.tool_name} (${this.spec.toolPolicy})`), { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: policy.reason } };
@@ -523,6 +530,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           return this.log(`tool guard failed: ${String(err?.message ?? err)}`), this.unboundMcpRule(input2);
         }
       };
+      cwdMoved = async ({ cwd }) => (typeof cwd == "string" && cwd && this.cwds.add(cwd), {});
       /** An allow rule given for another server of the same name must not count: then the tool asks like any other. */
       unboundMcpRule({ tool_name: tool, permission_mode: mode }) {
         if (!this.opts.mcpRuleHolds || !tool.startsWith("mcp__") || (mode || this.permissionMode) === "bypassPermissions") return {};
@@ -584,7 +592,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       /**
        * Skills of a subfolder load when a tool touches a file there. Those the user has not accepted are switched off
        * first; when even that would let something new in, the call is refused. Returns the reason of a refusal.
-       * Measured: the engine looks for them between the file and the working folder, never in other folders.
+       * Measured: the engine looks for them between the file and the folder it works in at that moment, which "cd" moves.
        */
       async folderToolCheck({ tool_name: tool, tool_input: input2 }) {
         if (!this.folderSetup.sources.includes("project")) return null;
@@ -597,10 +605,10 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         }
         let file4 = input2?.file_path ?? input2?.notebook_path;
         if (typeof file4 != "string" || !file4) return null;
-        let dirs = this.newSkillDirs([file4]), now6 = await this.comeTo(dirs);
-        if (!now6) return null;
-        // The card in the workbench reads the folder anew.
-        await this.folderNow({ walk: "fresh" });
+        let dirs = this.newSkillDirs([file4]);
+        if (!await this.comeTo(dirs)) return null;
+        // The card in the workbench reads the folder anew. This last look decides; nothing is awaited between it and the flags.
+        let now6 = await this.folderNow({ walk: "fresh", skillDirs: [...this.skillDirs, ...dirs] });
         // The skills are not what changed: they may load. The settings files stay as this engine read them.
         if (!this.unprepared(now6.only.items)) return null;
         for (let d of dirs) for (let name40 of fs32.readdirSync(path37.join(d, ".claude", "skills"))) this.skillsOff[name40] = "off";
@@ -610,12 +618,16 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       }
       /** Folders with skills around these files that this engine has not come to yet. */
       newSkillDirs(files) {
-        return [...new Set(files.flatMap((f) => skillDirsAbove(path37.resolve(this.spec.cwd, f), [this.spec.cwd])))].filter((d) => !this.skillDirs.has(d));
+        // Every folder the engine can be in now: a "cd" may run next to the call that is checked.
+        let cwds = [this.spec.cwd, ...this.cwds], roots = [...cwds, ...this.spec.additionalDirectories ?? [], ...this.folderSetup.directories];
+        return [...new Set(files.flatMap((f) => cwds.flatMap((cwd) => skillDirsAbove(path37.resolve(cwd, f), roots))))].filter((d) => !this.skillDirs.has(d));
       }
       /** The same for "@path" in a message: the engine attaches such files itself, without a tool call. A folder may be named, too. */
       namedSkillDirs(message) {
         let text9 = message.blocks.filter((b) => b.type === "text").map((b) => b.text).join("\n");
-        return this.newSkillDirs([...text9.matchAll(/@(?:"([^"\n]+)"|([^\s"]+))/g)].map((m) => path37.join((m[1] ?? m[2]).replace(/#.*$/, ""), "x")));
+        // The engine also reads "~/x" and, on Windows, "/c/x".
+        let forms = (p) => /^~(?=[\\/]|$)/.test(p) ? this.homes.map((home) => home + p.slice(1)) : [process.platform === "win32" ? p.replace(/^\/(?:cygdrive\/)?([A-Za-z])(?=\/|$)/, "$1:/") : p];
+        return this.newSkillDirs([...text9.matchAll(/@(?:"([^"\n]+)"|([^\s"]+))/g)].flatMap((m) => forms((m[1] ?? m[2]).replace(/#.*$/, ""))).map((p) => path37.join(p, "x")));
       }
       /** The engine is about to load the skills of these folders. Returns the folder's setup when it is no longer as at the start. */
       async comeTo(dirs) {
@@ -645,7 +657,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         let gone = had.filter((p) => !want.includes(p)), added = want.filter((p) => !had.includes(p));
         if (gone.some((p) => fs32.existsSync(p))) return !1;
         if (!gone.length && !added.length) return !0;
-        if (this.behind || await this.folderMoved({ walk: "fresh" })) return this.behind = !0, this.log("plugins not reloaded: the folder's setup is not trusted as it is now"), this.tellFolderChanged(), !1;
+        if (this.behind || await this.folderMoved({ walk: "fresh" })) return this.behind = !0, this.log("plugins not reloaded: the folder's setup is not trusted as it is now"), await this.tellFolderChanged(), !1;
         let engine = this.engine, r = await engine.query.reloadPlugins({ addPlugins: added.map((p) => ({ type: "local", path: p })) }), real = (p) => fs32.realpathSync.native(p).toLowerCase(), loaded = new Set(r.plugins.filter((p) => fs32.existsSync(p.path)).map((p) => real(p.path)));
         if (!added.every((p) => loaded.has(real(p)))) return !1;
         this.spec.plugins = next.plugins;
@@ -848,9 +860,12 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         if (engine.mapper.liveTasks.size && !command2) return;
         this.log("the folder's setup changed: the engine starts again for the next message");
         engine.replaced = !0, await this.hardStop(engine), this.engine === engine && (this.engine = null);
-        this.tellFolderChanged();
+        await this.tellFolderChanged();
       }
-      tellFolderChanged() {
+      async tellFolderChanged() {
+        // Trusted as it is now: the new engine takes it, and there is nothing to review.
+        let had = this.folderSetup.sources, now5 = await this.folderNow({ walk: "known" });
+        if (now5 && had.length && !this.localUnsafe() && had.every((s) => now5.sources.includes(s))) return;
         this.emit({ kind: "notification", payload: { level: "warning", key: "folder_setup_changed", text: "The folder's Claude setup changed. It is not used until you review it.", source: "host" } });
       }
       async steer(message, priority) {

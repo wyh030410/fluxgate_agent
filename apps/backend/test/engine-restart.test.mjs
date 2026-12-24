@@ -112,6 +112,32 @@ test("a side question knows the conversation but does not work towards its goal"
   assert.ok(lib.openGoal(w.store, w.store.getSession(A, w.id)), "the session keeps its goal");
 });
 
+test("a side question at a place where the goal was still open does not work towards it either", real, async () => {
+  for (const kind of ["met", "earlier"]) {
+    const w = await workbench();
+    let at;
+    if (kind === "met") {
+      w.checks.verdicts = ['{"ok": false, "reason": "x"}', '{"ok": true, "reason": "fine"}'];
+      await w.say("/goal the tests pass");
+    } else {
+      await w.openGoal();
+      at = w.events(["assistant.message"]).at(-1).payload.messageId;
+      await w.say("/goal clear");
+      await w.say("next");
+    }
+    assert.equal(lib.openGoal(w.store, w.store.getSession(A, w.id)), null);
+    const side = lib.createSideQuestionService({ store: w.store, runners: { "local-claude": w.runner }, defaultRunnerKind: "local-claude", auth: { resolve: w.auth } });
+    open.push(() => side.shutdown());
+    const { checks, srv } = w, asked = checks.asked, bodies = srv.bodies.length;
+    checks.verdicts = Array(200).fill('{"ok": false, "reason": "no"}');
+    const { sideId } = await side.open(A, w.id, at ?? w.events(["message.user", "assistant.message"]).at(-1).payload.messageId);
+    await side.send(A, sideId, "what was that");
+    await until("it was answered", () => srv.bodies.length > bodies && !side.isAsking(A, w.id));
+    await new Promise((r) => setTimeout(r, 1000));
+    assert.deepEqual([checks.asked - asked, srv.bodies.length - bodies], [0, 1], kind);
+  }
+});
+
 test("the goal follows the conversation through rewind, undo and fork, as it does in the engine", real, async () => {
   const w = await workbench();
   await w.say("first");

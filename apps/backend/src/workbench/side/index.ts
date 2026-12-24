@@ -5,7 +5,7 @@ import { SIDE_OUTPUT_KINDS } from "../contracts/events";
 import { engineDirectories } from "../contracts/runner";
 import { WorkbenchError } from "../errors";
 import { SAID_KINDS, visibleHistory } from "../history";
-import { forkOrigin, openGoal, storedEvents } from "../rewind";
+import { forkOrigin, hadGoal, storedEvents } from "../rewind";
 
 import { EventEmitter as EventEmitter8 } from "node:events";
 function createSideQuestionService(deps) {
@@ -77,7 +77,7 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
             // fresh engine session for the side question
             fromEngineSessionId: forkOrigin(this.deps.store, mainRecord),
             atEngineRef: atEngineRef ?? null,
-            goal: openGoal(this.deps.store, mainRecord)
+            goal: hadGoal(this.deps.store, mainRecord)
           };
         }
         let sideId = newUuid(), session = {
@@ -261,7 +261,7 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
         }
         session.pumpPromise = this.pumpRunner(session, rs, events);
       }
-      /** The copy of the conversation has its open /goal too, and the engine would work towards it. The command makes no model call. */
+      /** The copy may have a /goal open, also one that was met or cleared after its last message, and the engine would work towards it. The command makes no model call, with or without a goal. */
       async dropGoal(session, rs, events) {
         let timer, late = new Promise((_resolve, reject) => {
           timer = setTimeout(() => reject(new WorkbenchError("ENGINE_START_FAILED", "the side question could not start", { hint: "side_engine_failed" })), GOAL_CLEAR_MS);

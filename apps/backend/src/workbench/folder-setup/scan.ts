@@ -252,9 +252,9 @@ async function nestedSetups(top: string, walk?: Walk): Promise<{ dirs: string[];
 }
 export const forgetWalks = () => walks.clear();
 
-/** Folders with skills between a file and the working folder it is in: the engine loads them when a tool touches the file. */
+/** Folders with skills between a file and the outermost of these folders it is in: the engine loads them when a tool touches the file. */
 export function skillDirsAbove(file: string, roots: string[]): string[] {
-  const out: string[] = [], top = roots.find((r) => pathKey(file).startsWith(pathKey(r) + path.sep));
+  const out: string[] = [], top = roots.filter((r) => pathKey(file).startsWith(pathKey(r).replace(/[\\/]$/, "") + path.sep)).sort((a, b) => pathKey(a).length - pathKey(b).length)[0];
   if (top) for (let at = path.dirname(path.resolve(file)); !same(at, top); at = path.dirname(at)) if (isDir(path.join(at, ".claude", "skills"))) out.push(at);
   return out;
 }
@@ -272,6 +272,9 @@ function setupDirs(cwd: string, repo: ReturnType<typeof repositoryOf>, home: str
 
 export async function scanFolderSetup(cwd: string, opts: { additionalDirectories?: string[]; home?: string | null; walk?: Walk; skillDirs?: string[] } = {}): Promise<FolderSetup> {
   const at = path.resolve(cwd), repo = repositoryOf(at), root = repo?.main ?? at, items = new Collector(root);
+  const looked = [];
+  for (const dir of [at, ...(opts.additionalDirectories ?? [])]) if (!/^[\\/]{2}/.test(dir) && isDir(dir)) looked.push({ dir, nested: await nestedSetups(dir, opts.walk) });
+  // Nothing is awaited from here on: what is returned is how the files are now, not how they were before the walk.
   const settings = readSettings(at, "settings.json"), localSettings = readSettings(at, "settings.local.json");
   const label = (dir: string) => (same(dir, at) ? "" : `${slash(path.relative(at, dir))}/`);
   for (const dir of setupDirs(at, repo, opts.home ?? null)) items.addDir(dir, label(dir));
@@ -279,10 +282,8 @@ export async function scanFolderSetup(cwd: string, opts: { additionalDirectories
   // Folders with skills the engine came to in the meantime, also those the walk below does not reach.
   for (const dir of opts.skillDirs ?? []) items.addDir(dir, label(dir), ["skill"]);
   let truncated = false;
-  for (const dir of [at, ...(opts.additionalDirectories ?? [])]) {
-    if (/^[\\/]{2}/.test(dir) || !isDir(dir)) continue;
+  for (const { dir, nested } of looked) {
     if (!same(dir, at)) items.addDir(dir, `${path.basename(dir)}/`);
-    const nested = await nestedSetups(dir, opts.walk);
     truncated ||= nested.truncated;
     for (const d of nested.dirs) items.addDir(d, `${same(dir, at) ? "" : `${path.basename(dir)}/`}${slash(path.relative(dir, d))}/`, ["skill"]);
   }
