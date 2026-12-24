@@ -72,7 +72,11 @@ const const_Qb = {
   }), {
     max: 16
   })),
-  catchUp: schema.optional(schema.nullable(schema.boolean()))
+  catchUp: schema.optional(schema.nullable(schema.boolean())),
+  description: schema.optional(schema.string({
+    max: 500
+  })),
+  worktree: schema.optional(schema.boolean())
 };
 
 const const_Ku = {
@@ -342,7 +346,8 @@ export const const_crossSessionMessage = {
   }),
   'schedule.run.started': fn_Yt({
     runId: projectId,
-    sessionId: projectId
+    sessionId: projectId,
+    catchUp: schema.optional(schema.boolean())
   }),
   'schedule.run.completed': fn_Yt({
     runId: projectId,

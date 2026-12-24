@@ -29,26 +29,20 @@ function isRemoteSession(events2) {
   }
   return !1;
 }
+/** Text of a transcript entry: `message.content` as the engine writes it (string or blocks), `content` of older files. */
+function entryText(obj2) {
+  let content = obj2.message?.content ?? obj2.content;
+  if (typeof content == "string") return content.trim();
+  return Array.isArray(content) ? content.filter((b) => b?.type === "text" && typeof b.text == "string").map((b) => b.text).join("\n").trim() : "";
+}
+/** Where the session left off: the last few replies. */
 function extractPreview(lines) {
   let snippets = [];
   for (let i = lines.length - 1; i >= 0 && snippets.length < PREVIEW_MAX_ENTRIES; i--) {
     let obj2 = tryParseLine(lines[i]);
-    if (!obj2 || (strField(obj2, "role") ?? strField(obj2, "type")) !== "assistant") continue;
-    let text9 = strField(obj2, "content", 1e4);
-    if (!text9) {
-      let arr = obj2.content;
-      if (Array.isArray(arr)) {
-        for (let block of arr)
-          if (typeof block == "object" && block !== null && !Array.isArray(block)) {
-            let b = block;
-            if (b.type === "text" && typeof b.text == "string") {
-              text9 = b.text;
-              break;
-            }
-          }
-      }
-    }
-    !text9 || text9.trim().length === 0 || snippets.unshift(text9.trim().slice(0, PREVIEW_MAX_CHARS));
+    if (!obj2 || obj2.isSidechain || (strField(obj2, "role") ?? strField(obj2, "type")) !== "assistant") continue;
+    let text9 = entryText(obj2);
+    text9 && snippets.unshift(text9.slice(0, PREVIEW_MAX_CHARS));
   }
   return snippets;
 }
@@ -61,16 +55,24 @@ function extractTimestamp(lines) {
   }
   return null;
 }
-function extractTitle(lines) {
-  for (let line of lines.slice(0, 50)) {
+/** The name given to the session (the latest wins), else the engine's own title or summary, else what was asked first. */
+function extractTitle(headLines, tailLines = []) {
+  let titles = {}, first2 = null;
+  for (let line of [...headLines, ...tailLines]) {
     let obj2 = tryParseLine(line);
     if (!obj2) continue;
-    if ((obj2.type === "summary" || obj2.type === "sessionTitle") && typeof obj2.title == "string")
-      return obj2.title.trim().slice(0, 200) || null;
-    let title2 = strField(obj2, "title", 200);
-    if (title2) return title2;
+    let custom = strField(obj2, "customTitle") ?? (obj2.type === "sessionTitle" ? strField(obj2, "title") : null);
+    if (custom?.trim()) titles.custom = custom;
+    else if (strField(obj2, "aiTitle")?.trim()) titles.ai = obj2.aiTitle;
+    else if (obj2.type === "summary" && (strField(obj2, "summary") ?? strField(obj2, "title"))) titles.summary = strField(obj2, "summary") ?? obj2.title;
+    else if (strField(obj2, "title")?.trim()) titles.other ??= obj2.title;
+    else if (!first2 && obj2.type === "user" && !obj2.isMeta && !obj2.isSidechain) {
+      let text9 = entryText(obj2).replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, "").trim(), command = /<command-name>\s*([^<]+?)\s*<\/command-name>/.exec(text9)?.[1];
+      first2 = command ? command.startsWith("/") ? command : `/${command}` : text9.startsWith("<") || text9.startsWith("[Request interrupted") ? null : text9 || null;
+    }
   }
-  return null;
+  let title2 = titles.custom ?? titles.ai ?? titles.summary ?? titles.other ?? first2;
+  return title2 ? title2.trim().split("\n")[0].slice(0, 200) || null : null;
 }
 function extractCwd(lines) {
   for (let line of lines.slice(0, 20)) {
@@ -115,12 +117,25 @@ function readTailLines(filePath, n) {
   }
 }
 function readHeadLines(filePath, n) {
+  let fd2;
   try {
-    return fs66.readFileSync(filePath, { encoding: "utf8", flag: "r" }).split(`
-`).filter((l2) => l2.trim().length > 0).slice(0, n);
+    fd2 = fs66.openSync(filePath, "r");
+    let buf = Buffer.allocUnsafe(HEAD_BYTES), bytesRead = fs66.readSync(fd2, buf, 0, buf.length, 0), lines = buf.toString("utf8", 0, bytesRead).split("\n");
+    // Longer files: the last line is a piece of one.
+    return bytesRead === buf.length && lines.length > 1 && lines.pop(), lines.filter((l2) => l2.trim().length > 0).slice(0, n);
   } catch {
     return [];
+  } finally {
+    if (fd2 !== void 0) fs66.closeSync(fd2);
   }
+}
+/** The model of the last reply; "<synthetic>" marks lines the terminal wrote itself. */
+function extractModel(lines) {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    let model = tryParseLine(lines[i])?.message?.model;
+    if (typeof model == "string" && model && !model.startsWith("<")) return model;
+  }
+  return null;
 }
 function parseSessionFile(filePath, projectHash) {
   let fileName = path83.basename(filePath);
@@ -131,14 +146,14 @@ function parseSessionFile(filePath, projectHash) {
   if (headLines.length === 0 && tailLines.length === 0) return null;
   let allHeadObjects = headLines.map(tryParseLine).filter((x2) => x2 !== null);
   if (isRemoteSession(allHeadObjects)) return null;
-  let title2 = extractTitle(headLines), cwd = extractCwd(headLines), branch = extractBranch([...headLines, ...tailLines]), preview2 = extractPreview(tailLines), lastActivity = extractTimestamp(tailLines);
+  let title2 = extractTitle(headLines, tailLines), cwd = extractCwd(headLines), branch = extractBranch([...headLines, ...tailLines].reverse()), preview2 = extractPreview(tailLines), lastActivity = extractTimestamp(tailLines);
   if (!lastActivity)
     try {
       lastActivity = fs66.statSync(filePath).mtime.toISOString();
     } catch {
       lastActivity = null;
     }
-  return { sessionId: sessionId2, title: title2, cwd, branch, lastActivity, projectHash, filePath, preview: preview2 };
+  return { sessionId: sessionId2, title: title2, cwd, branch, lastActivity, projectHash, filePath, preview: preview2, model: extractModel(tailLines) };
 }
 function resolveSessionFile(configDir, projectHash, sessionId2) {
   if (!isValidProjectHash(projectHash))
@@ -175,6 +190,7 @@ function resolveSessionFile(configDir, projectHash, sessionId2) {
   if (!parseSessionFile(realFile, projectHash)) throw notFound5();
   return realFile;
 }
+const HEAD_BYTES = 512 * 1024, SCAN_FILES_MAX = 3000;
 let SCAN_SESSION_LIMIT, TAIL_LINES, PREVIEW_MAX_CHARS, PREVIEW_MAX_ENTRIES, BLOCKED_FILENAME_PATTERNS, CliSessionScanner;
 
 
@@ -205,9 +221,8 @@ let SCAN_SESSION_LIMIT, TAIL_LINES, PREVIEW_MAX_CHARS, PREVIEW_MAX_ENTRIES, BLOC
         } catch {
           return [];
         }
-        let sessions = [];
+        let sessions = [], files = [];
         for (let projectEntry of projectDirs) {
-          if (sessions.length >= limit * 2) break;
           if (!projectEntry.isDirectory() || projectEntry.isSymbolicLink()) continue;
           let projectHash = projectEntry.name;
           if (!isValidProjectHash(projectHash)) continue;
@@ -218,17 +233,26 @@ let SCAN_SESSION_LIMIT, TAIL_LINES, PREVIEW_MAX_CHARS, PREVIEW_MAX_ENTRIES, BLOC
             continue;
           }
           for (let fileEntry of sessionFiles) {
-            if (!fileEntry.isFile() || fileEntry.isSymbolicLink()) continue;
-            let fileName = fileEntry.name;
-            if (!fileName.endsWith(".jsonl") || isBlockedFilename(fileName)) continue;
-            let filePath = path83.join(projectPath, fileName), info2 = parseSessionFile(filePath, projectHash);
-            info2 && (q10 && ![
-              info2.title ?? "",
-              info2.cwd ?? "",
-              info2.branch ?? ""
-            ].join(`
-`).toLowerCase().includes(q10) || sessions.push(info2));
+            if (!fileEntry.isFile() || fileEntry.isSymbolicLink() || !fileEntry.name.endsWith(".jsonl") || isBlockedFilename(fileEntry.name)) continue;
+            let filePath = path83.join(projectPath, fileEntry.name);
+            try {
+              files.push({ filePath, projectHash, at: fs66.statSync(filePath).mtimeMs });
+            } catch {
+            }
           }
+        }
+        // Newest files first, and only as many as the answer needs: a home folder can hold thousands.
+        for (let { filePath, projectHash } of files.sort((a, b) => b.at - a.at).slice(0, SCAN_FILES_MAX)) {
+          if (sessions.length >= limit) break;
+          let info2 = parseSessionFile(filePath, projectHash);
+          // A file without a word in it (a session that was opened and closed) is nothing to continue.
+          if (!info2 || !info2.title && info2.preview.length === 0) continue;
+          q10 && ![
+            info2.title ?? "",
+            info2.cwd ?? "",
+            info2.branch ?? ""
+          ].join(`
+`).toLowerCase().includes(q10) || sessions.push(info2);
         }
         return sessions.sort((a, b) => !a.lastActivity && !b.lastActivity ? 0 : a.lastActivity ? b.lastActivity ? b.lastActivity.localeCompare(a.lastActivity) : -1 : 1), sessions.slice(0, limit);
       }

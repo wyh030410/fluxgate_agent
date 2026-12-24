@@ -7,7 +7,7 @@
     "edit": "Edit",
     "delete": "Delete",
     "deleteConfirmTitle": "Delete scheduled task?",
-    "deleteConfirmMsg": "Task \"{name}\" and its run history will be soft-deleted. History remains viewable.",
+    "deleteConfirmMsg": "The task \"{name}\" is deleted. Its finished sessions move to the archive.",
     "deleteConfirm": "Delete",
     "runNow": "Run Now",
     "pause": "Pause",
@@ -27,17 +27,15 @@
       "hourly": "Hourly",
       "daily": "Daily",
       "weekly": "Weekly",
-      "cron": "Custom cron"
+      "cron": "Custom cron",
+      "manual": "Manual",
+      "weekdays": "Weekdays"
     },
     "spec": {
-      "onceAt": "Run at",
-      "onceAtPlaceholder": "ISO timestamp, e.g. 2026-12-01T09:00:00Z",
+      "date": "Date",
+      "day": "Day",
+      "time": "Time",
       "minute": "Minute (0-59)",
-      "minutePlaceholder": "e.g. 30 means :30 past every hour",
-      "dailyTime": "Time (M H)",
-      "dailyTimePlaceholder": "e.g. 30 9 means 09:30",
-      "weeklySpec": "Time (M H DOW)",
-      "weeklySpecPlaceholder": "e.g. 0 9 1 means Mon 09:00",
       "cronExpr": "Cron expression",
       "cronExprPlaceholder": "min hr dom month dow — e.g. 0 9 * * 1-5"
     },
@@ -46,14 +44,25 @@
       "namePlaceholder": "Give the task a name",
       "task": "Task prompt",
       "taskPlaceholder": "Instructions sent to the AI on each trigger…",
-      "beijingTime": "Beijing time",
       "timezone": "Timezone",
       "permMode": "Permission mode",
       "permDefault": "Default (manual approval)",
       "permAcceptEdits": "Accept edits",
       "permPlan": "Plan only",
       "permBypass": "Bypass approvals",
-      "permAuto": "Full auto"
+      "permAuto": "Full auto",
+      "description": "Description",
+      "descriptionPlaceholder": "What this task is for (optional)",
+      "folder": "Folder",
+      "folderPlaceholder": "Choose the folder the task runs in",
+      "otherFolder": "Choose another folder…",
+      "model": "Model",
+      "effort": "Effort",
+      "accountDefault": "Default",
+      "worktree": "Use a separate worktree",
+      "worktreeHint": "Each run works in its own git worktree and leaves the folder alone",
+      "catchUp": "Catch up on missed runs",
+      "catchUpHint": "If the app was closed or the computer asleep, the latest missed run of the past 7 days still runs"
     },
     "preview": {
       "label": "Next {n} run times",
@@ -92,6 +101,36 @@
     "notify": {
       "sessionCreateError": "Session creation failed — this run was stopped",
       "approvalPending": "Task triggered an approval request and needs your attention"
-    }
+    },
+    "effort": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "xhigh": "Extra high",
+      "max": "Max"
+    },
+    "errors": {
+      "name": "Give the task a name",
+      "task": "Write what the task should do",
+      "project": "Choose the folder the task runs in",
+      "timezone": "Unknown time zone",
+      "time": "Enter a valid time",
+      "past": "That time has passed. Choose a later one.",
+      "folder": "That folder cannot be used"
+    },
+    "notes": {
+      "overlap": "The previous run had not finished",
+      "busy": "Too many scheduled tasks were running",
+      "account": "The account this task belongs to is not connected",
+      "catchUpOff": "The app was not running and catching up is off",
+      "tooLate": "Missed by more than 7 days",
+      "stale": "No sign of completion for a long time",
+      "messageFailed": "The prompt could not be sent",
+      "sessionFailed": "The session could not be created",
+      "folder": "The task's folder is not available. Edit the task and choose another.",
+      "config": "The task's settings are not valid. Edit the task and try again."
+    },
+    "manualOnly": "Runs only when you start it",
+    "noNext": "No next run"
   }
 }

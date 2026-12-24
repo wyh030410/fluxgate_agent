@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BookOpenIcon, CalendarClockIcon, CodeIcon, CornerDownLeftIcon, FileDiffIcon, FolderIcon, FolderOpenIcon, FolderPlusIcon, Layers3Icon, MessageSquarePlusIcon, SearchXIcon, SettingsIcon, StarIcon, TerminalIcon, XIcon } from "lucide-vue-next";
+import { BookOpenIcon, CalendarClockIcon, CodeIcon, CornerDownLeftIcon, FileDiffIcon, FolderIcon, FolderOpenIcon, FolderPlusIcon, Layers3Icon, MessageSquarePlusIcon, MessageSquareTextIcon, SearchXIcon, SettingsIcon, StarIcon, TerminalIcon, XIcon } from "lucide-vue-next";
 import { computed, nextTick, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
@@ -18,6 +18,7 @@ import { fn_hd } from "@/ssh/lib/sessionSidebarState.js";
 import { const_Td2, fn_Kd2, fn_Rd2, fn_workbenchSchedules } from "@/ssh/lib/sessionsStore.js";
 import { fn_Dd2 } from "@/ssh/lib/sessionFilters.js";
 import WbCommandShell from "@/ui/command-shell/WbCommandShell.vue";
+import { openResume, showMessage } from "@/workbench/lib/sessionJumps.js";
 import { fn_collabSessions } from "@/sidebar/lib/collabSessions.js";
 
 const {
@@ -48,6 +49,11 @@ const list = [{
   labelKey: 'workbenchSession.searchPalette.newSession',
   icon: MessageSquarePlusIcon,
   keywords: ['new', 'session', '新建', '会话']
+}, {
+  id: 'resume-cli',
+  labelKey: 'workbenchResume.entry',
+  icon: TerminalIcon,
+  keywords: ['resume', 'cli', 'terminal', 'continue', '继续', '终端']
 }, {
   id: 'new-project',
   labelKey: 'workbenchSession.searchPalette.newProject',
@@ -91,6 +97,29 @@ const value2 = {
   layers: Layers3Icon,
   star: StarIcon
 };
+// What was said, found by the backend in every session, archived ones too; the lists above only know titles.
+const messageHits = ref([]);
+let hitRound = 0, hitTimer = null;
+watch([query, modelValue, open], () => {
+  const current = ++hitRound, text = query.value.trim();
+  clearTimeout(hitTimer);
+  if (!open.value || text.length < 2 || !['all', 'sessions'].includes(modelValue.value)) {
+    messageHits.value = [];
+    return;
+  }
+  hitTimer = setTimeout(async () => {
+    const found = await workbenchHost.api.get(`/sessions/search?q=${encodeURIComponent(text)}`).catch(() => null);
+    if (current === hitRound) messageHits.value = found?.hits ?? [];
+  }, 200);
+});
+const messageItems = computed(() => messageHits.value.map(hit => ({
+  id: `message:${hit.sessionId}`,
+  label: hit.title || t('workbenchResume.untitled'),
+  description: hit.snippet,
+  icon: MessageSquareTextIcon,
+  testId: `workbench-search-message-${hit.sessionId}`,
+  data: { type: 'message', hit, relTime: fn2(hit.ts) }
+})));
 function fn(arg) {
   return arg.kind === 'schedule' ? CalendarClockIcon : arg.kind === 'project' ? value2[arg.icon ?? 'folder'] ?? FolderIcon : CodeIcon;
 }
@@ -197,6 +226,13 @@ const groups = computed(() => {
         items: items5
       });
     }
+  }
+  if (messageItems.value.length) {
+    list2.push({
+      id: 'messages',
+      label: t('workbenchSession.searchPalette.groups.messages'),
+      items: messageItems.value
+    });
   }
   return items.value.length && list2.push({
     id: 'actions',
@@ -311,6 +347,10 @@ function fn11(arg) {
       router.push('/workbench');
     }
   } else {
+    if (arg === 'resume-cli') {
+      openResume();
+      return;
+    }
     if (arg === 'new-project') {
       transcriptViewMode.openNewProject();
       if (!route.path.startsWith('/workbench')) {
@@ -338,7 +378,13 @@ function fn11(arg) {
 function handleSelect(arg) {
   const data = arg.data;
   if (data) {
-    if (data.type === 'entry' && data.entry) {
+    if (data.type === 'message') {
+      const { sessionId, messageId, blockIndex } = data.hit;
+      fn8(false);
+      if (messageId) showMessage(sessionId, messageId, blockIndex);
+      workbenchHost.activeSessionId.value = sessionId;
+      router.push(`/workbench/${sessionId}`);
+    } else if (data.type === 'entry' && data.entry) {
       fn9(data.entry);
     } else {
       if (data.type === 'action' && data.actionId) {
@@ -458,7 +504,7 @@ watch(open, async arg => {
       </template>
       <template #before-groups>
         <WbEmpty
-          v-if="query.trim() &amp;&amp; !computedValue2.length"
+          v-if="query.trim() &amp;&amp; !computedValue2.length &amp;&amp; !messageItems.length"
           variant="compact"
           :icon="SearchXIcon"
           :title="t('workbenchSession.searchPalette.noMatches')"
@@ -513,6 +559,7 @@ watch(open, async arg => {
             size="sm"
             data-testid="workbench-session-worker-badge"
           >{{ t('workbenchCollab.roles.worker') }}</WbBadge>
+          <WbBadge v-if="item.data?.hit?.archived" variant="secondary" size="sm">{{ t('workbenchSession.archived') }}</WbBadge>
           <span v-if="fn5(item)" class="wb-search-row__time">{{ fn5(item) }}</span>
           <CornerDownLeftIcon
             v-if="highlighted"

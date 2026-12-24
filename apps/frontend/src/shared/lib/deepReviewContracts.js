@@ -288,6 +288,6 @@ export const const_MN = ['allow', 'deny'];
 
 export const const_NN = ['once', 'session', 'always'];
 
-export const const_Fk = ['once', 'hourly', 'daily', 'weekly', 'cron'];
+export const const_Fk = ['once', 'hourly', 'daily', 'weekly', 'cron', 'manual'];
 
 export const const_FN = ['pending', 'running', 'completed', 'failed', 'skipped', 'missed', 'approval_pending'];

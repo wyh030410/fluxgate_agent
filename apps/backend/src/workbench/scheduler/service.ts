@@ -4,7 +4,7 @@ import { newUuid } from "../contracts/common";
 import { SCHEDULE_KINDS } from "../contracts/scheduler";
 import { redactSecrets } from "../errors";
 import { RealClock } from "./clock";
-import { ONCE_CRON_SENTINEL, kindToCron, nextFire, nextFireForKind, nextFireTimes, parseCron } from "./cron";
+import { MANUAL_CRON_SENTINEL, ONCE_CRON_SENTINEL, kindToCron, lastFire, nextFire, nextFireForKind, nextFireTimes, parseCron } from "./cron";
 import { SchedulerStore } from "./store";
 import { MAX_NAME_CHARS, MAX_TASK_CHARS, ScheduleConfigError, checkConfigShape, configProblem } from "./validate";
 
@@ -26,6 +26,8 @@ function checkText(value, field, max3) {
   if (trimmed.length > max3) throw new Error(`${field} is too long (max ${max3} characters)`);
   return trimmed;
 }
+// Later than this counts as missed (the app was closed or the computer asleep), and a miss is caught up for a week.
+const LATE_MS = 5 * 6e4, CATCH_UP_MS = 7 * 864e5, MAX_TIMER_MS = 36e5;
 let SchedulerService;
 
 
@@ -55,7 +57,7 @@ let SchedulerService;
       _cancelTimer = null;
       _started = !1;
       constructor(opts) {
-        this.onEvent = opts.onEvent, this.store = new SchedulerStore(opts.db), this.clock = opts.clock ?? new RealClock(), this.createSessionFn = opts.createSession, this.notifyFn = opts.notify, this.globalCatchUp = opts.catchUp ?? !0, this.activeAccountFn = typeof opts.activeAccountId == "function" ? opts.activeAccountId : () => null, this.validateConfigFn = opts.validateConfig, this.maxConcurrentRuns = Math.max(1, Math.floor(opts.maxConcurrentRuns ?? 2)), this.staleRunMs = Math.max(6e4, opts.staleRunMs ?? 216e5);
+        this.onEvent = opts.onEvent, this.store = new SchedulerStore(opts.db), this.clock = opts.clock ?? new RealClock(), this.createSessionFn = opts.createSession, this.notifyFn = opts.notify, this.globalCatchUp = opts.catchUp ?? !0, this.activeAccountFn = typeof opts.activeAccountId == "function" ? opts.activeAccountId : () => null, this.validateConfigFn = opts.validateConfig, this.archiveSessionFn = opts.archiveSession, this.maxConcurrentRuns = Math.max(1, Math.floor(opts.maxConcurrentRuns ?? 2)), this.staleRunMs = Math.max(6e4, opts.staleRunMs ?? 216e5);
       }
       /** The signed-in account, or null (never throws). */
       _activeAccount() {
@@ -97,8 +99,8 @@ let SchedulerService;
       /**
        * Call on application startup.
        * 1. Recomputes nextRunAt for any schedule whose nextRunAt may now be in the past.
-       * 2. For schedules that missed their last trigger within the past 24 h, optionally
-       *    fires one catch-up run (respecting the per-schedule and global catchUp setting).
+       * 2. For schedules that missed triggers within the past 7 days, optionally fires one
+       *    catch-up run for the latest one (respecting the per-schedule and global catchUp setting).
        * 3. Arms the first tick timer.
        */
       async startup() {
@@ -110,40 +112,7 @@ let SchedulerService;
             this._setNextRunAt(sched);
             continue;
           }
-          let nextAt = new Date(sched.nextRunAt);
-          if (nextAt <= now5 && sched.accountId !== activeAccount) {
-            this._recordInactive(sched, nextAt);
-            continue;
-          }
-          if (nextAt <= now5) {
-            let missedAt = nextAt, withinWindow = now5.getTime() - missedAt.getTime() <= 864e5, globalCatchUp = !1;
-            try {
-              globalCatchUp = typeof this.globalCatchUp == "function" ? this.globalCatchUp() : this.globalCatchUp;
-            } catch {
-            }
-            if ((sched.catchUp !== null ? sched.catchUp : globalCatchUp) && withinWindow) {
-              let triggerKey = `${sched.id}::${missedAt.toISOString()}::catchup`;
-              this.store.runByTriggerKey(triggerKey) || await this._fireSchedule(sched, missedAt, triggerKey);
-            } else {
-              let triggerKey = `${sched.id}::${missedAt.toISOString()}::missed`;
-              if (!this.store.runByTriggerKey(triggerKey)) {
-                let run3 = this.store.createRun({
-                  id: newUuid(),
-                  scheduleId: sched.id,
-                  accountId: sched.accountId,
-                  triggerKey,
-                  sessionId: null,
-                  status: "missed",
-                  triggeredAt: missedAt.toISOString(),
-                  startedAt: null,
-                  endedAt: now5.toISOString(),
-                  note: withinWindow ? "Catch-up disabled (schedules.catchUp=false)" : `Missed window: ${Math.round((now5.getTime() - missedAt.getTime()) / 36e5)}h ago`
-                });
-                this.event(sched.accountId, "schedule.run.skipped", { runId: run3.id, reason: withinWindow ? "catchup_disabled" : "catchup_window_expired" });
-              }
-            }
-            sched.kind === "once" ? this.store.updateSchedule(sched.accountId, sched.id, { firedOnce: !0, nextRunAt: null }) : this._setNextRunAt(sched);
-          }
+          new Date(sched.nextRunAt) <= now5 && await this._runDue(sched, activeAccount);
         }
         this._armTimer();
       }
@@ -172,6 +141,8 @@ let SchedulerService;
           projectId: cfg.projectId,
           additionalDirectories: cfg.additionalDirectories,
           catchUp: input2.catchUp ?? null,
+          description: String(input2.description ?? "").trim().slice(0, 500),
+          worktree: input2.worktree === !0,
           status: "active",
           lastRunAt: null,
           lastRunId: null,
@@ -214,6 +185,9 @@ let SchedulerService;
           projectId: cfg.projectId,
           additionalDirectories: cfg.additionalDirectories,
           catchUp: patch.catchUp !== void 0 ? patch.catchUp : existing.catchUp,
+          description: patch.description !== void 0 ? String(patch.description).trim().slice(0, 500) : existing.description,
+          worktree: patch.worktree !== void 0 ? patch.worktree === !0 : existing.worktree,
+          ...newKind === "once" && nextRunAt ? { firedOnce: !1 } : {},
           nextRunAt: nextRunAt?.toISOString() ?? null
         });
         if (!updated) throw new Error("update failed");
@@ -241,6 +215,10 @@ let SchedulerService;
       async delete(accountId, id) {
         if (!this.store.getSchedule(accountId, id)) throw new Error(`schedule not found: ${id}`);
         this.store.updateSchedule(accountId, id, { status: "deleted", nextRunAt: null }), this.store.logAction({ scheduleId: id, accountId, kind: "delete", detail: null }), this.event(accountId, "schedule.deleted", { scheduleId: id }), this._started && this._armTimer();
+        // Its finished sessions go to the archive; one that is still running stays (archiveSession leaves it).
+        for (let sessionId2 of new Set(this.store.listRuns(accountId, id, 1e3).map((r) => r.sessionId).filter(Boolean)))
+          await this.archiveSessionFn?.(accountId, sessionId2)?.catch(() => {
+          });
       }
       /** Run a schedule immediately regardless of its next scheduled time. */
       async runNow(accountId, id) {
@@ -282,7 +260,7 @@ let SchedulerService;
        * Does not require an existing schedule (useful for form validation UI).
        */
       nextFireTimes(cronExpr, timezone, n, after2) {
-        if (cronExpr === ONCE_CRON_SENTINEL) return [];
+        if (cronExpr === ONCE_CRON_SENTINEL || cronExpr === MANUAL_CRON_SENTINEL) return [];
         let parsed = parseCron(cronExpr);
         return nextFireTimes(parsed, after2 ?? this.clock.now(), timezone, n);
       }
@@ -311,28 +289,71 @@ let SchedulerService;
         return this.store.listAllSchedules(!0).filter((s) => s.status === "active");
       }
       _computeNextRunAt(cronExpr, kind, spec, timezone, after2) {
-        if (cronExpr === ONCE_CRON_SENTINEL)
+        if (cronExpr === ONCE_CRON_SENTINEL || cronExpr === MANUAL_CRON_SENTINEL)
           return null;
         let parsed = parseCron(cronExpr);
         return nextFire(parsed, after2, timezone);
       }
       _setNextRunAt(sched) {
-        if (sched.kind === "once" && sched.firedOnce || sched.cronExpr === ONCE_CRON_SENTINEL) return;
+        if (sched.kind === "once" && sched.firedOnce || sched.cronExpr === ONCE_CRON_SENTINEL || sched.cronExpr === MANUAL_CRON_SENTINEL) return;
         let now5 = this.clock.now(), next = this._computeNextRunAt(sched.cronExpr, sched.kind, sched.cronExpr, sched.timezone, now5);
         this.store.updateSchedule(sched.accountId, sched.id, { nextRunAt: next?.toISOString() ?? null });
       }
       /**
        * Arms a timer that fires when the soonest due schedule needs to run.
-       * Clears any existing timer first.
+       * Clears any existing timer first. At most an hour ahead: a timer over 24.8 days fires at once,
+       * and the clock may have been changed; a tick with nothing due only arms the next one.
        */
       _armTimer() {
         this._cancelTimer?.(), this._cancelTimer = null;
         let allActive = this.store.listAllSchedules(!0).filter((s) => s.status === "active" && s.nextRunAt);
         if (allActive.length === 0) return;
-        let earliest = allActive.map((s) => new Date(s.nextRunAt).getTime()).reduce((a, b) => Math.min(a, b), 1 / 0), now5 = this.clock.now().getTime(), delay8 = Math.max(0, earliest - now5);
+        let earliest = allActive.map((s) => new Date(s.nextRunAt).getTime()).reduce((a, b) => Math.min(a, b), 1 / 0), now5 = this.clock.now().getTime(), delay8 = Math.min(MAX_TIMER_MS, Math.max(0, earliest - now5));
         this._cancelTimer = this.clock.setTimeout(() => {
           this._tick();
         }, delay8);
+      }
+      _catchUpOn(sched) {
+        if (sched.catchUp !== null) return sched.catchUp;
+        try {
+          return typeof this.globalCatchUp == "function" ? this.globalCatchUp() : this.globalCatchUp;
+        } catch {
+          return !1;
+        }
+      }
+      /**
+       * A schedule whose time has come, at start-up or in a tick. On time: a normal run. Late: one run for the
+       * latest missed time of the past week when catching up is on, otherwise a "missed" row in the history.
+       */
+      async _runDue(sched, activeAccount) {
+        let now5 = this.clock.now(), dueAt = new Date(sched.nextRunAt);
+        if (sched.accountId !== activeAccount) return this._recordInactive(sched, dueAt);
+        let late = now5.getTime() - dueAt.getTime() > LATE_MS, since = new Date(Math.max(dueAt.getTime() - 1, now5.getTime() - CATCH_UP_MS)), missedAt = late ? sched.kind === "once" ? dueAt > since ? dueAt : null : lastFire(parseCron(sched.cronExpr), since, now5, sched.timezone) : null;
+        if (!late) {
+          let triggerKey = `${sched.id}::${sched.nextRunAt}`;
+          this.store.runByTriggerKey(triggerKey) || await this._fireSchedule(sched, now5, triggerKey);
+        } else if (missedAt && this._catchUpOn(sched)) {
+          let triggerKey = `${sched.id}::${missedAt.toISOString()}::catchup`;
+          this.store.runByTriggerKey(triggerKey) || await this._fireSchedule(sched, missedAt, triggerKey);
+        } else {
+          let at2 = missedAt ?? dueAt, triggerKey = `${sched.id}::${at2.toISOString()}::missed`;
+          if (!this.store.runByTriggerKey(triggerKey)) {
+            let run3 = this.store.createRun({
+              id: newUuid(),
+              scheduleId: sched.id,
+              accountId: sched.accountId,
+              triggerKey,
+              sessionId: null,
+              status: "missed",
+              triggeredAt: at2.toISOString(),
+              startedAt: null,
+              endedAt: now5.toISOString(),
+              note: missedAt ? "Catch-up disabled (schedules.catchUp=false)" : `Missed window: ${Math.round((now5.getTime() - dueAt.getTime()) / 36e5)}h ago`
+            });
+            this.event(sched.accountId, "schedule.run.skipped", { runId: run3.id, reason: missedAt ? "catchup_disabled" : "catchup_window_expired" });
+          }
+        }
+        sched.kind === "once" ? this.store.updateSchedule(sched.accountId, sched.id, { firedOnce: !0, nextRunAt: null }) : this._setNextRunAt(sched);
       }
       /** Tick handler: fire all due schedules, then rearm. */
       async _tick() {
@@ -343,16 +364,7 @@ let SchedulerService;
             this.store.updateSchedule(sched.accountId, sched.id, { nextRunAt: null });
             continue;
           }
-          if (sched.accountId !== activeAccount) {
-            this._recordInactive(sched, sched.nextRunAt ? new Date(sched.nextRunAt) : now5);
-            continue;
-          }
-          let triggerKey = `${sched.id}::${sched.nextRunAt ?? now5.toISOString()}`;
-          if (this.store.runByTriggerKey(triggerKey)) {
-            this._setNextRunAt(sched);
-            continue;
-          }
-          await this._fireSchedule(sched, now5, triggerKey), sched.kind === "once" ? this.store.updateSchedule(sched.accountId, sched.id, { firedOnce: !0, nextRunAt: null }) : this._setNextRunAt(sched);
+          await this._runDue(sched, activeAccount);
         }
         this._armTimer();
       }
@@ -430,6 +442,8 @@ let SchedulerService;
           let result2 = await this.createSessionFn({
             accountId: sched.accountId,
             projectId: cfg.projectId,
+            name: sched.name,
+            worktree: sched.worktree,
             task: sched.task,
             model: cfg.model,
             effort: cfg.effort,
@@ -438,7 +452,7 @@ let SchedulerService;
             scheduleId: sched.id,
             runId
           });
-          result2 ? (run3 = this.store.updateRun(runId, { sessionId: result2.sessionId }) ?? run3, this.event(sched.accountId, "schedule.run.started", { runId, sessionId: result2.sessionId })) : (run3 = this.store.updateRun(runId, {
+          result2 ? (run3 = this.store.updateRun(runId, { sessionId: result2.sessionId }) ?? run3, this.event(sched.accountId, "schedule.run.started", { runId, sessionId: result2.sessionId, ...triggerKey.includes("::catchup") ? { catchUp: !0 } : {} })) : (run3 = this.store.updateRun(runId, {
             status: "failed",
             endedAt: this.clock.now().toISOString(),
             note: "Session creation returned null (C5 not yet wired)"

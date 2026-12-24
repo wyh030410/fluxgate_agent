@@ -175,7 +175,8 @@
         "sessions": "Sessions",
         "projects": "Projects",
         "collab": "Collaboration",
-        "schedules": "Scheduled tasks"
+        "schedules": "Scheduled tasks",
+        "messages": "Messages"
       },
       "recent": "Recently used",
       "actions": "Actions",

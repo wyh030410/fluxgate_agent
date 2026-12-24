@@ -129,6 +129,7 @@ let COMMAND_TYPES, USER_CLIENT_ONLY_COMMANDS, TEXT_MAX, WORKTREE_MODES, ARCHIVE_
       "session.restart_engine",
       "session.set_thinking",
       "session.import_cli",
+      "session.resume_cli",
       "shell.run",
       "mcp.add",
       "mcp.update",
@@ -259,6 +260,10 @@ let COMMAND_TYPES, USER_CLIENT_ONLY_COMMANDS, TEXT_MAX, WORKTREE_MODES, ARCHIVE_
       "session.set_thinking": c3.object({ sessionId: sid3, thinking: THINKING_SELECTION_CHECK }),
       "session.import_cli": c3.object({
         sessionId: sid3,
+        cliSessionId: pattern(/^[A-Za-z0-9_-]{8,200}$/, "a CLI session id"),
+        projectHash: (value, path107) => typeof value == "string" && /^[A-Za-z0-9_.-]{1,200}$/.test(value) && !/^\.+$/.test(value) ? null : `${path107}: expected a CLI project folder name`
+      }),
+      "session.resume_cli": c3.object({
         cliSessionId: pattern(/^[A-Za-z0-9_-]{8,200}$/, "a CLI session id"),
         projectHash: (value, path107) => typeof value == "string" && /^[A-Za-z0-9_.-]{1,200}$/.test(value) && !/^\.+$/.test(value) ? null : `${path107}: expected a CLI project folder name`
       }),

@@ -215,6 +215,8 @@
       "branchPrefix": "Branch prefix",
       "branchPrefixDesc": "Prepended to every branch name created by the workbench.",
       "branchPrefixPlaceholder": "fluxgate/",
+      "autoTitles": "Write session titles",
+      "autoTitlesDesc": "A small Claude model names a session after its first reply. One or two short requests per session, billed on your key. A name you give always stays.",
       "labelByStatus": "Label sessions by status",
       "labelByStatusDesc": "Mark each session as Needs reply, Needs review or Completed. Uses a small amount of quota (small model or rule-based at turn end).",
       "transcriptView": "Default transcript view",

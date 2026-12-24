@@ -25,6 +25,7 @@ import AccountMenu from "@/account/menu/AccountMenu.vue";
 import { ariaValuemax, ariaValuemin, const_ia, fn_It, fn_Wa, fn_Ws, fn_Xl2, fn_os, previewWidth } from "@/sidebar/lib/projectCards.js";
 import WorkbenchSidebarPanel from "@/sidebar/WorkbenchSidebarPanel.vue";
 import WorkbenchSearchPalette from "@/sidebar/WorkbenchSearchPalette.vue";
+import WorkbenchResumeDialog from "@/sidebar/WorkbenchResumeDialog.vue";
 import ShellModeSwitch from "@/sidebar/ShellModeSwitch.vue";
 
 const const_Pl2 = 8 * 3600000;
@@ -1655,6 +1656,7 @@ onBeforeUnmount(() => {
       @navigated="closeOverlay"
     />
     <WorkbenchSearchPalette v-if="computedValue" />
+    <WorkbenchResumeDialog v-if="computedValue" />
     <ConfirmDialog
       :open="!!state11"
       :title="t('index.deleteDialog.title')"

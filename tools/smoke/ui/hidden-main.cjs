@@ -35,6 +35,8 @@ const dialogCalls = [];
 const menus = [];
 /** The folder the next folder dialog answers with (ui.pickFolder); without one it is cancelled. */
 let nextFolder = null;
+// What dialogs answer: ui.pick.path, the chosen folder from now on; ui.pick.button, the number of the button.
+const ui_pick = { path: null, button: 0 };
 const openFails = process.env.FLUXGATE_UI_OPEN_EXTERNAL === "fail";
 const recorder = pathToFileURL(path.join(repo, "tools/smoke/outbound-recorder.mjs")).href;
 // The backend loads the harness's own Electron-ABI better-sqlite3 (run.mjs, sqlite-redirect.mjs).
@@ -94,11 +96,11 @@ Module._load = function (request, ...rest) {
   // answered as cancelled, and recorded.
   const stub = (fn) => Object.assign(fn, { __fluxgateDialogStub: true });
   const stubs = {
-    showOpenDialog: stub(async () => { dialogs.push("showOpenDialog"); const dir = nextFolder; nextFolder = null; return { canceled: !dir, filePaths: dir ? [dir] : [] }; }),
+    showOpenDialog: stub(async () => { dialogs.push("showOpenDialog"); const dir = nextFolder ?? ui_pick.path; nextFolder = null; return { canceled: !dir, filePaths: dir ? [dir] : [] }; }),
     showSaveDialog: stub(async () => { dialogs.push("showSaveDialog"); return { canceled: true, filePath: undefined }; }),
     showOpenDialogSync: stub(() => { dialogs.push("showOpenDialogSync"); return undefined; }),
     showSaveDialogSync: stub(() => { dialogs.push("showSaveDialogSync"); return undefined; }),
-    showMessageBox: stub(async () => { dialogs.push("showMessageBox"); return { response: 0, checkboxChecked: false }; }),
+    showMessageBox: stub(async () => { dialogs.push("showMessageBox"); return { response: ui_pick.button, checkboxChecked: false }; }),
     showMessageBoxSync: stub(() => { dialogs.push("showMessageBoxSync"); return 0; }),
     showErrorBox: stub(() => { dialogs.push("showErrorBox"); }),
     showCertificateTrustDialog: stub(async () => { dialogs.push("showCertificateTrustDialog"); })
@@ -180,6 +182,7 @@ function driver() {
     dialogs,
     dialogCalls,
     menus,
+    pick: ui_pick,
     shellUi,
     pickFolder(dir) { nextFolder = dir; },
     sleep,
@@ -242,13 +245,13 @@ function driver() {
       w.webContents.sendInputEvent({ type: "mouseUp", ...at });
       await sleep(250);
     },
-    async clickAt(x, y, { w = ui.win() } = {}) {
+    async clickAt(x, y, { w = ui.win(), modifiers = [] } = {}) {
       const wc = w.webContents;
       x = Math.round(x); y = Math.round(y);
       wc.sendInputEvent({ type: "mouseMove", x, y });
-      wc.sendInputEvent({ type: "mouseDown", x, y, button: "left", clickCount: 1 });
+      wc.sendInputEvent({ type: "mouseDown", x, y, button: "left", clickCount: 1, modifiers });
       await sleep(30);
-      wc.sendInputEvent({ type: "mouseUp", x, y, button: "left", clickCount: 1 });
+      wc.sendInputEvent({ type: "mouseUp", x, y, button: "left", clickCount: 1, modifiers });
       await sleep(120);
     },
     async click(selector, opts = {}) {
@@ -292,6 +295,13 @@ async function runScenario() {
     if (resultFile) await ui.screenshot(`${resultFile}.error.png`).catch(() => {});
   }
   if (resultFile) fs.writeFileSync(resultFile, JSON.stringify(result, null, 1));
+  // ui.quit = true: leave as a user does (the app ends its sessions first); otherwise the process just ends.
+  if (ui.quit) {
+    process.exitCode = result.ok ? 0 : 1;
+    setTimeout(() => app.exit(process.exitCode), 15000);
+    app.quit();
+    return;
+  }
   app.exit(result.ok ? 0 : 1);
 }
 

@@ -30,7 +30,9 @@ let sid, text6, optText2, choice2, defaults, options2, scheduleFields, file2, C5
       effort: c3.optional(c3.nullable(c3.oneOf(EFFORT_LEVELS))),
       projectId: c3.optional(c3.nullable(sid)),
       additionalDirectories: c3.optional(c3.array(c3.string({ min: 1, max: 2e3 }), { max: 16 })),
-      catchUp: c3.optional(c3.nullable(c3.boolean()))
+      catchUp: c3.optional(c3.nullable(c3.boolean())),
+      description: c3.optional(c3.string({ max: 500 })),
+      worktree: c3.optional(c3.boolean())
     }, file2 = { projectId: sid, name: c3.string({ min: 1, max: 200 }) }, C5_COMMAND_CHECKS = {
       "session.delete": c3.object({ sessionId: sid, confirmDeleteFiles: c3.optional(c3.boolean()) }),
       "task.start": c3.object({ proposalId: sid, options: options2 }),
@@ -77,7 +79,7 @@ let sid, text6, optText2, choice2, defaults, options2, scheduleFields, file2, C5
       "schedule.updated": record2({ scheduleId: sid, patch: c3.record(c3.json()) }),
       "schedule.deleted": record2({ scheduleId: sid }),
       "schedule.run.triggered": record2({ runId: sid, scheduleId: sid, triggerKey: text6, triggeredAt: c3.iso(), kind: c3.literal("manual", "auto", "catchup") }),
-      "schedule.run.started": record2({ runId: sid, sessionId: sid }),
+      "schedule.run.started": record2({ runId: sid, sessionId: sid, catchUp: c3.optional(c3.boolean()) }),
       "schedule.run.completed": record2({ runId: sid, status: c3.oneOf(RUN_STATUSES), endedAt: c3.iso(), note: c3.nullable(text6) }),
       "schedule.run.skipped": record2({ runId: sid, reason: text6 }),
       "pr.created": record2({ kind: c3.literal("pr.created"), sessionId: sid, prUrl: text6, prNumber: c3.number({ int: !0, min: 1 }), title: text6, headBranch: text6, baseBranch: text6 }),

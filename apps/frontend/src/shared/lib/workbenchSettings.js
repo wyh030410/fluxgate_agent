@@ -302,6 +302,7 @@ export function useSessionMarks() {
 export const const_sessionStatusEnabled = {
   'sessionStatus.enabled': true,
   'hooks.enabled': true,
+  'sessionTitles.enabled': true,
   'workflows.dynamic': true,
   'summaries.enabled': true,
   'unrelatedTask.mode': 'ask',
@@ -335,7 +336,7 @@ export const const_promptAdditionsEnabled2 = {
   'defaults.effort': null,
   'defaults.permissionMode': 'default',
   'permissions.allowBypass': false,
-  'worktree.enabledByDefault': true,
+  'worktree.enabledByDefault': false,
   'worktree.branchPrefix': 'fluxgate/',
   'suggestions.enabled': false,
   'agents.progressSummaries': false,

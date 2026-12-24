@@ -5,7 +5,7 @@ function isReservedMcpName(name40) {
 }
 let MCP_TRANSPORTS, MCP_SCOPES, MCP_NAME_RE, MCP_HOST_SERVER_NAMES, MCP_RESERVED_NAME_RE, MCP_COMMAND_TYPES;
 
-    MCP_TRANSPORTS = ["stdio", "http", "sse"], MCP_SCOPES = ["user", "project"], MCP_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/, MCP_HOST_SERVER_NAMES = ["fluxgate_sessions", "fluxgate_preview", "fluxgate-computer", "fluxgate-browser"], MCP_RESERVED_NAME_RE = /^fluxgate[_-]/i;
+    MCP_TRANSPORTS = ["stdio", "http", "sse"], MCP_SCOPES = ["user", "project"], MCP_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/, MCP_HOST_SERVER_NAMES = ["fluxgate_sessions", "fluxgate_preview", "fluxgate_schedules", "fluxgate-computer", "fluxgate-browser"], MCP_RESERVED_NAME_RE = /^fluxgate[_-]/i;
     MCP_COMMAND_TYPES = ["mcp.add", "mcp.update", "mcp.remove", "mcp.set_enabled", "mcp.test", "mcp.install", "mcp.import_desktop", "mcp.project_decide"];
 
 export { MCP_COMMAND_TYPES, MCP_HOST_SERVER_NAMES, MCP_NAME_RE, MCP_RESERVED_NAME_RE, MCP_SCOPES, MCP_TRANSPORTS, isReservedMcpName };

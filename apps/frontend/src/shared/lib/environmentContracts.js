@@ -224,7 +224,7 @@ export const const_promptAdditionsEnabled = {
   },
   'worktree.enabledByDefault': {
     scope: 'account',
-    default: true,
+    default: false,
     check: schema.boolean(),
     doc: 'Git 项目新会话默认独立 worktree（WT-01）'
   },
@@ -343,6 +343,12 @@ export const const_promptAdditionsEnabled = {
     default: 'code',
     check: schema.oneOf(['code', 'create']),
     doc: '外壳模式：code = 编程（工作台），create = 创作（DECISIONS 26，按本机记住，首次默认编程）'
+  },
+  'sessionTitles.enabled': {
+    scope: 'account',
+    default: true,
+    check: schema.boolean(),
+    doc: '用小模型为会话起标题（每个会话一两次短请求）'
   },
   'sessionStatus.enabled': {
     scope: 'account',

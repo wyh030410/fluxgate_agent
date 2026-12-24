@@ -186,7 +186,11 @@ function createDomainCommandHandler(deps) {
       }
       throw new WorkbenchError("INVALID_COMMAND", `not a domain command: ${cmd.type}`, { detail: ctx.session?.id ?? null });
     },
-    async cliImport(accountId, cmd, session) {
+    cliDescribe: (projectHash, cliSessionId) => need(deps.cliImport, "cli_import").describe(projectHash, cliSessionId),
+    cliHistory: (accountId, authMode, cmd) => need(deps.cliImport, "cli_import").history(accountId, authMode, cmd.projectHash, cmd.cliSessionId),
+    /** With `reuse`, a copy no session refers to any more (its session was deleted) is taken as it is. */
+    async cliImport(accountId, cmd, session, reuse = !1) {
+      if (reuse && need(deps.cliImport, "cli_import").findImported(accountId, session.authMode, cmd.projectHash, cmd.cliSessionId)) return { engineSessionId: cmd.cliSessionId };
       let r = await need(deps.cliImport, "cli_import").importCli(accountId, { commandId: cmd.commandId, sessionId: cmd.sessionId, cliSessionId: cmd.cliSessionId, projectHash: cmd.projectHash });
       if (deps.configDirFor) {
         let configDir = deps.configDirFor(accountId, session.authMode), from = path90.join(configDir, "projects", cmd.projectHash, `${r.engineSessionId}.jsonl`), dirName = engineProjectDirName(session.cwd), to2 = path90.join(configDir, "projects", dirName, `${r.engineSessionId}.jsonl`);

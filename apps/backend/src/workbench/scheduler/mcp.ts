@@ -1,0 +1,68 @@
+// @ts-nocheck
+// The user's scheduled tasks as tools of a session ("run this every morning", "pause the nightly check").
+// Looking is allowed; every change is asked about like any other tool call.
+import { z } from "zod";
+import { SCHEDULE_KINDS } from "../contracts/scheduler";
+import { EFFORT_LEVELS } from "../contracts/permissions";
+
+export const SCHED_MCP_SERVER = "fluxgate_schedules";
+export const SCHED_AUTO_ALLOWED_TOOLS = [`mcp__${SCHED_MCP_SERVER}__list_scheduled_tasks`];
+
+const id = z.string().uuid().describe("Task id from list_scheduled_tasks.");
+const fields = {
+  name: z.string().min(1).max(200),
+  description: z.string().max(500).optional().describe("One line for the user: what this task is for."),
+  prompt: z.string().min(1).max(32_000).describe("What the new session is asked each time. It starts without this conversation, so it must stand alone."),
+  kind: z.enum(SCHEDULE_KINDS),
+  schedule: z.string().max(200).optional().describe('once: "YYYY-MM-DDTHH:MM"; hourly: "M"; daily: "M H"; weekly: "M H DOW" (0 = Sunday); cron: five fields, weekdays at 9 are "0 9 * * 1-5"; manual: leave out.'),
+  timezone: z.string().max(100).optional().describe("IANA name. Default: the time zone of this computer."),
+  // Runs are unattended: a mode without questions can only be chosen by the user in the form.
+  permission_mode: z.enum(["default", "acceptEdits", "plan"]).optional().describe("Default: default (the run waits when it needs an approval)."),
+  model: z.string().max(128).optional(),
+  effort: z.enum(EFFORT_LEVELS).optional(),
+  worktree: z.boolean().optional().describe("Run in a separate git worktree. Default false.")
+};
+const view = (s) => ({
+  id: s.id, name: s.name, ...(s.description ? { description: s.description } : {}), prompt: s.task, kind: s.kind,
+  ...(["once", "manual"].includes(s.kind) ? {} : { cron: s.cronExpr }), timezone: s.timezone, status: s.status, next_run: s.nextRunAt, last_run: s.lastRunAt,
+  permission_mode: s.permissionMode, model: s.model, effort: s.effort, worktree: s.worktree
+});
+const input = (a) => Object.fromEntries(Object.entries({
+  name: a.name, description: a.description, task: a.prompt, kind: a.kind, scheduleSpec: a.kind === "manual" ? "manual" : a.schedule,
+  timezone: a.timezone, permissionMode: a.permission_mode, model: a.model, effort: a.effort, worktree: a.worktree
+}).filter(([, v]) => v !== undefined));
+
+export const SCHED_TOOLS = [
+  { name: "list_scheduled_tasks", readOnly: true, shape: {}, description: "List the user's scheduled tasks in this app: when they run, what they ask, whether they are paused.",
+    run: (s, c) => s.listSchedules(c.accountId).map(view) },
+  { name: "create_scheduled_task", shape: fields, description: "Create a scheduled task: at the given times this app starts a new session in the folder of this session and sends it the prompt. Runs only happen while the app is open. Use it when the user asks for something recurring or at a later time.",
+    run: async (s, c, a) => {
+      if (a.kind !== "manual" && !a.schedule) throw new Error("schedule is required for this kind");
+      return view(await s.create(c.accountId, { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...input(a), projectId: c.projectId() }));
+    } },
+  { name: "update_scheduled_task", shape: { id, ...Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v.optional()])) }, description: "Change a scheduled task. Only the given fields change; kind and schedule go together.",
+    run: async (s, c, { id: taskId, ...a }) => view(await s.update(c.accountId, taskId, input(a))) },
+  { name: "pause_scheduled_task", shape: { id, paused: z.boolean().describe("true: no more runs until it is resumed; false: resume.") }, description: "Pause or resume a scheduled task.",
+    run: async (s, c, a) => view(await (a.paused ? s.pause(c.accountId, a.id) : s.resume(c.accountId, a.id))) },
+  { name: "run_scheduled_task", shape: { id }, description: "Run a scheduled task now, in its own new session.",
+    run: async (s, c, a) => { const r = await s.runNow(c.accountId, a.id); return { status: r.status, session_id: r.sessionId, note: r.note }; } }
+];
+
+export async function callSchedTool(scheduler, caller, name, args) {
+  const text = (value, isError = false) => ({ content: [{ type: "text", text: value }], ...(isError ? { isError } : {}) });
+  const def = SCHED_TOOLS.find((t) => t.name === name);
+  if (!def) return text(`unknown tool ${name}`, true);
+  const parsed = z.object(def.shape).safeParse(args ?? {});
+  if (!parsed.success) return text(`invalid input: ${parsed.error.issues.map((i) => `${i.path.join(".") || "$"} ${i.message}`).join("; ")}`, true);
+  try {
+    return text(JSON.stringify(await def.run(scheduler, caller, parsed.data)));
+  } catch (err) {
+    return text(String(err?.message ?? err).slice(0, 500), true);
+  }
+}
+export function createSchedulerMcpServer(sdk, scheduler, caller) {
+  return sdk.createSdkMcpServer({
+    name: SCHED_MCP_SERVER, version: "1.0.0", alwaysLoad: false,
+    tools: SCHED_TOOLS.map((def) => sdk.tool(def.name, def.description, def.shape, (args) => callSchedTool(scheduler, caller, def.name, args), { annotations: { readOnlyHint: !!def.readOnly, destructiveHint: false, openWorldHint: false } }))
+  });
+}

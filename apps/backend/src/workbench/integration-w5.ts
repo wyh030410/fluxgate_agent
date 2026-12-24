@@ -10,6 +10,8 @@ import path45 from "node:path";
 function createWave5CommandHandler(deps) {
   return {
     cliImport: deps.fallback.cliImport?.bind(deps.fallback),
+    cliDescribe: deps.fallback.cliDescribe,
+    cliHistory: deps.fallback.cliHistory,
     async run(accountId, cmd, ctx) {
       let policy = deps.policy(accountId);
       if ((policy?.disableSideload || policy?.strictPluginOnlyCustomization) && ["skill.import", "plugin.install", "plugin.adopt_mcp"].includes(cmd.type))
@@ -82,8 +84,9 @@ async function createScheduledSession(service2, input2, onFailure, activeAccount
     ...envelope,
     type: "session.create",
     projectId: input2.projectId,
-    title: input2.task.slice(0, 100),
-    model: input2.model,
+    title: (input2.name ?? input2.task).slice(0, 100),
+    worktree: { mode: input2.worktree ? "auto" : "project_dir" },
+    model: input2.model ?? await service2.startModel(input2.accountId),
     effort: input2.effort,
     permissionMode: input2.permissionMode,
     additionalDirectories: input2.additionalDirectories,

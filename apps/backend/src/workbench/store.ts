@@ -312,6 +312,12 @@ let str8, nstr4, nnum3, SESSION_COLUMNS, JSON_SESSION_COLUMNS, SqliteWorkbenchSt
         return this.db.prepare(`SELECT * FROM workbench_events WHERE account_id = ? AND session_id = ? AND seq > ? ${kindFilter}
       ORDER BY seq ASC LIMIT ${limit}`).all(...values2).map(eventFromRow);
       }
+      /** Newest user and assistant messages that contain every term (a rough match on the stored text; the caller looks closer). */
+      searchMessageEvents(accountId, terms2, limit = 400) {
+        let like = terms2.map(() => "instr(lower(payload_json), ?) > 0").join(" AND ");
+        return this.db.prepare(`SELECT * FROM workbench_events WHERE account_id = ? AND kind IN ('message.user', 'assistant.message') AND ${like}
+      ORDER BY ts DESC LIMIT ${limit}`).all(accountId, ...terms2.map((t2) => JSON.stringify(t2).slice(1, -1).replace(/[A-Z]/g, (c10) => c10.toLowerCase()))).map(eventFromRow);
+      }
       lastEvent(accountId, sessionId2, kinds, opts = {}) {
         if (kinds.length === 0) return null;
         let row = this.db.prepare(`SELECT * FROM workbench_events WHERE account_id = ? AND session_id = ? AND kind IN (${kinds.map(() => "?").join(", ")})${opts.mainThread ? " AND json_extract(payload_json, '$.parentToolUseId') IS NULL" : ""}

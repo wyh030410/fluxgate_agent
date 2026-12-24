@@ -8,6 +8,7 @@ import WbBadge from "@/shared/WbBadge.vue";
 import WbSkeleton from "@/shared/WbSkeleton.vue";
 import WbTable from "@/shared/WbTable.vue";
 import WbEmpty from "@/shared/WbEmpty.vue";
+import { noteKey } from "@/workbench/lib/scheduleSpec.js";
 
 defineProps({
   runs: {},
@@ -62,6 +63,10 @@ function fn2(arg) {
     return arg;
   }
 }
+function note(text) {
+  const key = noteKey(String(text));
+  return key ? t(key) : String(text);
+}
 function fn3(arg) {
   return arg.length > 12 ? '…' + arg.slice(-8) : arg;
 }
@@ -89,7 +94,7 @@ function fn3(arg) {
           <span v-else class="run-no-session">—</span>
         </template>
         <template #cell-note="{ row }">
-          <span v-if="row.note" class="run-note" :title="String(row.note)">{{ String(row.note) }}</span>
+          <span v-if="row.note" class="run-note" :title="note(row.note)">{{ note(row.note) }}</span>
         </template>
       </WbTable>
     </WbFrame>

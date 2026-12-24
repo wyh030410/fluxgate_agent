@@ -4,8 +4,6 @@
     "unpin": "取消置顶",
     "access": "访问权限",
     "name": "名称",
-    "cli": "导入 CLI 会话",
-    "noCli": "未找到 CLI 会话",
     "summary": "摘要和后续步骤",
     "nextSteps": "建议的下一步",
     "taskMode": "将以「{mode}」模式开新会话",

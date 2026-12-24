@@ -91,7 +91,8 @@ function fn_r8(arg, arg2, arg3) {
             id
           };
         case 'newSession':
-          return arg2.editing || arg2.area === 'composer' ? undefined : {
+          // Text fields other than the composer never get here (above); the composer keeps its draft per session.
+          return {
             id
           };
         case 'newEnvironment':
@@ -1080,7 +1081,7 @@ async function fn12(parent, arg = false, arg2 = count) {
   } : null;
   if (!value15) {
     isRepo.value = !!parent.childDir;
-    worktreeChecked.value = !!parent.childDir;
+    worktreeChecked.value = false;
     return;
   }
   try {

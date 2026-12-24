@@ -215,6 +215,8 @@
       "branchPrefix": "分支前缀",
       "branchPrefixDesc": "添加到工作台创建的每个分支名开头。",
       "branchPrefixPlaceholder": "fluxgate/",
+      "autoTitles": "自动写会话标题",
+      "autoTitlesDesc": "第一次回复后，用 Claude 小模型给会话起名。每个会话一两次短请求，按你的密钥计费。你自己起的名字不会被改。",
       "labelByStatus": "按状态标记会话",
       "labelByStatusDesc": "把每个会话标记为「待回复」「待审核」「已完成」。会消耗少量用量（用小模型或在轮次结束时由规则判断）。",
       "transcriptView": "默认对话记录视图",

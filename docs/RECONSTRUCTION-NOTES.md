@@ -315,3 +315,17 @@ Owner decision: the gateway serves Claude Code only, and nothing in the app may 
   `tools/smoke/ui/fake-gh.mjs`), test `pull-requests.test.mjs`.
 - Details list the changes with their branch; the plan has a panel where selected text gets a comment, sent as "keep planning"; the open
   panels of a session come back after a restart (`workbench/lib/paneLayoutStore.js`), without starting a terminal. UI scenario `pn`.
+
+## Sessions and schedules as in the official app (Claude Code)
+
+- Titles: `workbench/auto-title.ts` asks a small model once, after the first finished turn or an accepted plan; a name given by hand
+  stays. Setting `sessionTitles.enabled`. A click on the title in the header renames.
+- A new session works in the project folder; a worktree is a choice (`worktree.enabledByDefault` is false).
+- Closing the app marks running turns (`QUIT_MARK` in `workbench/service.ts`); they go on when the session is opened again. After a crash
+  nothing starts by itself.
+- `/resume`, the button beside "New session" and the search palette list the terminal's sessions (`cli-import/scanner.ts`);
+  `session.resume_cli` copies one with its messages (`cli-import/history.ts`). The terminal's files are only read.
+- The search palette also searches in what was said (`GET /sessions/search`), archived sessions included.
+- Schedules: a form with pickers, manual tasks, a description, one catch-up for the latest missed time of the last seven days, reasons in
+  the history. The model has its own tools (`scheduler/mcp.ts`): only listing is allowed without a question.
+- Tests: `sessions-parity.test.mjs`, `turn-notices.test.mjs`; UI scenarios `se`, `sc`, `rq`.

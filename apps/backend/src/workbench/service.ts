@@ -1,5 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { collectEvidence, matchesAll, terms } from "./orchestrator/transcript";
 import { alwaysRulesFor, previewAlwaysRules } from "./always-rules";
 import { answeredByMode, askRuleFor, sessionGrantOf } from "./approvals/edit-grants";
 import { bypassNeedsHostConfirmation } from "./approvals/host-policy";
@@ -117,6 +118,8 @@ function redactEventSecrets(payload) {
 function thinkingError(reason) {
   return new WorkbenchError(reason === "model_unavailable" ? "MODEL_NOT_AVAILABLE" : "CAPABILITY_UNAVAILABLE", `thinking choice not available: ${reason}`, { hint: `thinking_${reason}` });
 }
+const QUIT_MARK = "interrupted_by_quit", RESUMED_MARK = "resumed_after_restart";
+const RESUME_PROMPT = "[Fluxgate automation] The app was closed while you were working and is open again. Fluxgate wrote this message; the user did not type it. Continue the unfinished work from where it stopped. A tool call without a result did not finish: look at the current state first and do not simply run it again.";
 let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGESTION_KEYS, ENGINE_START_KEYS, DOMAIN_COMMAND_TYPES, SIDE_EVENT_KINDS, EVENT_SECRET_PATTERNS, probeGit, defaultFolderProbe, isPermissionMode, isRememberableMode, isAuthModeValue, isEffort, optString, HOST_EVENT_KINDS, SessionService;
 
 
@@ -290,6 +293,24 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       listSessions(accountId, filter9 = {}) {
         return this.store.listSessions(accountId, { archived: !1, ...filter9 }).map((r) => this.view(r));
       }
+      /**
+       * The user's own search over what was said, in every session of the account, archived ones too: one hit per
+       * session with its newest matching message. The same matching as the model's search_sessions tool.
+       */
+      searchMessages(accountId, query, limit = 20) {
+        let ts2 = terms(query);
+        if (!ts2.length || Array.from(query.trim()).length < 2) return [];
+        let bySession = /* @__PURE__ */ new Map();
+        for (let e10 of this.store.searchMessageEvents(accountId, ts2)) bySession.set(e10.sessionId, [...bySession.get(e10.sessionId) ?? [], e10]);
+        let hit = (s, found, event) => ({ sessionId: s.id, title: s.title, archived: s.archivedAt !== null, projectId: s.projectId, ts: event?.ts ?? s.updatedAt, messageId: event?.payload.messageId ?? null, blockIndex: event?.payload.blockIndex ?? null, snippet: found?.snippet ?? "" }), hits = [];
+        for (let [id, events] of bySession) {
+          let s = this.store.getSession(accountId, id), found = s && collectEvidence("", events, query).evidence[0];
+          found && hits.push(hit(s, found, events.find((e10) => e10.seq === found.seq)));
+        }
+        // Titles of open sessions are found by the client; the archive is not in its list.
+        for (let s of this.store.listSessions(accountId, { archived: !0, limit: 2e3 })) bySession.has(s.id) || !matchesAll(s.title, ts2) || hits.push(hit(s, null, null));
+        return hits.sort((a, b) => b.ts.localeCompare(a.ts)).slice(0, limit);
+      }
       /** First user message excerpt per session for sidebar search matching (OB3-B). */
       firstUserMessages(accountId) {
         return this.store.listFirstUserMessages?.(accountId) ?? /* @__PURE__ */ new Map();
@@ -374,6 +395,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         this.store.markSessionOpened(accountId, sessionId2, at2);
         let live = this.live.get(sessionId2);
         live && (live.record = { ...live.record, lastOpenedAt: at2 });
+        this.resumeAfterQuit(accountId, sessionId2).catch((err) => this.logger.warn("[workbench] the turn cut off by quitting could not go on", err));
       }
       /**
        * PANEL-14 (W2): the end of a background task's output from the running engine. null = engine
@@ -457,6 +479,15 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
        */
       async listModels(accountId, authMode, runnerKind = this.defaultRunnerKind, opts) {
         return (await this.modelsAndPolicy(accountId, authMode, runnerKind, opts)).catalog;
+      }
+      /**
+       * The model for a session the app starts by itself: the wanted one when it is offered, else the first of the
+       * catalog, because the engine's own default may not be offered here. undefined: the account's choice applies.
+       */
+      async startModel(accountId, wanted = null) {
+        let offered = ((await this.listModels(accountId)) ?? []).filter((m) => m.available);
+        if (wanted && offered.some((m) => m.id === wanted)) return wanted;
+        return this.setting(accountId, "defaults.model") ? void 0 : (offered.find((m) => m.isDefault) ?? offered[0])?.id;
       }
       /** Catalog (policy applied) and the policy itself, with one call to each provider. */
       async modelsAndPolicy(accountId, authMode, runnerKind, opts) {
@@ -775,6 +806,8 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             return this.setThinking(accountId, cmd);
           case "session.import_cli":
             return this.importCli(accountId, cmd);
+          case "session.resume_cli":
+            return this.resumeCli(accountId, cmd);
         }
         throw new WorkbenchError("INVALID_COMMAND", `unhandled command ${cmd.type}`);
       }
@@ -871,6 +904,48 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           throw new WorkbenchError("INVALID_COMMAND", "this CLI session is already continued in another workbench session", { hint: "cli_session_already_imported", cause: err });
         }
         return { sessionId: live.id, cliSessionId: cmd.cliSessionId, engineSessionId };
+      }
+      /**
+       * `/resume`: continue a session of the terminal here. The client names only the session; its folder is read
+       * from the file by the server and gets the checks of a picked folder. Chosen again, it opens the session it
+       * became. The earlier messages are written as events, so the conversation is there before the engine starts.
+       */
+      async resumeCli(accountId, cmd) {
+        let known = this.store.listSessions(accountId, { limit: 2e3 }).find((s) => s.engineSessionId === cmd.cliSessionId);
+        if (known) return { sessionId: known.id, existing: !0 };
+        let handler = this.hooks.domainCommands;
+        if (!handler?.cliDescribe) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "CLI import is not available", { hint: "cli_import_unavailable" });
+        let info2 = handler.cliDescribe(cmd.projectHash, cmd.cliSessionId), missing = () => new WorkbenchError("PROJECT_DIR_INVALID", "the folder of this session does not exist any more", { detail: info2?.cwd ?? null, hint: "cli_folder_missing" }), root2;
+        try {
+          root2 = info2?.cwd && !/^[\\/]{2}/.test(info2.cwd) ? fs22.realpathSync.native(info2.cwd) : null;
+        } catch {
+        }
+        if (!root2 || !fs22.statSync(root2).isDirectory()) throw missing();
+        if (this.isProtectedFolder(root2)) throw new WorkbenchError("FORBIDDEN", "this folder cannot be used for a session", { detail: root2, hint: "folder_not_allowed" });
+        let same2 = (a, b) => this.platform === "win32" ? path25.resolve(a).toLowerCase() === path25.resolve(b).toLowerCase() : path25.resolve(a) === path25.resolve(b), project2 = this.store.listProjects(accountId).find((p) => !p.archivedAt && p.workspaceKind === "local" && same2(p.rootPath, root2)) ?? this.store.createProject({ accountId, title: path25.basename(root2) || root2, rootPath: root2 }), { sessionId: sessionId2 } = await this.createSession(accountId, { type: "session.create", commandId: newUuid(), projectId: project2.id, model: await this.startModel(accountId, info2.model), worktree: { mode: "project_dir" }, title: info2.title?.slice(0, TITLE_MAX) ?? "" }), live = this.liveFor(accountId, sessionId2);
+        try {
+          let { engineSessionId } = await handler.cliImport(accountId, { ...cmd, commandId: newUuid(), sessionId: sessionId2 }, live.record, !0);
+          this.updateRecord(live, { engineSessionId, engineVersion: "cli-import", titleSource: "auto" });
+          let { events, partial: partial2 } = handler.cliHistory(accountId, live.record.authMode, cmd);
+          await this.appendImported(live, events);
+          this.emit(live, "notification", { level: "info", key: partial2 ? "cli_imported_partial" : "cli_imported", text: "Continued from the terminal.", source: "host" });
+        } catch (err) {
+          this.live.delete(sessionId2), this.store.deleteSession?.(accountId, sessionId2);
+          throw err;
+        }
+        return { sessionId: sessionId2, existing: !1 };
+      }
+      /** Old messages, with their own times, straight to the store: nothing about them is news to a listener. */
+      async appendImported(live, events) {
+        for (let from = 0; from < events.length; from += 500) {
+          let batch = events.slice(from, from + 500).map((e10) => ({ ...e10, payload: redactEventSecrets(e10.payload) })).filter((e10) => {
+            let err = checkEventPayload(e10.kind, e10.payload);
+            return err && this.logger.warn("[workbench] dropped an imported event", err), !err;
+          }).map(({ kind, payload, ts: ts2, turnId }) => ({ v: 1, id: newUuid(), sessionId: live.id, accountId: live.accountId, seq: live.seq += 1, ts: ts2, turnId, kind, payload }));
+          this.store.insertEvents(batch), live.ring.push(...batch), live.ring.length > RING_SIZE && live.ring.splice(0, live.ring.length - RING_SIZE);
+          await new Promise((resolve10) => setImmediate(resolve10));
+        }
+        this.updateRecord(live, { lastSeq: live.seq });
       }
       async createProject(accountId, cmd) {
         if (cmd.sshEnvironmentId) {
@@ -1469,7 +1544,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           throw new WorkbenchError("INVALID_COMMAND", "an execution mode can only be chosen when approving a plan", { hint: "mode_only_for_plan" });
         let allow = cmd.decision === "allow", message = cmd.message, answers = cmd.answers, response = allow && cmd.response?.trim() ? cmd.response.trim() : null;
         if (response && pending.kind !== "question") throw new WorkbenchError("INVALID_COMMAND", "only a question can be answered in the user's own words", { hint: "response_only_for_question" });
-        if (allow && cmd.scope === "session" && !pending.sessionGrant) throw new WorkbenchError("INVALID_COMMAND", "this request can only be allowed once", { hint: "session_not_offered" });
+        if (allow && cmd.scope === "session" && !pending.sessionGrant && !pending.host?.siteScopes?.includes("session")) throw new WorkbenchError("INVALID_COMMAND", "this request can only be allowed once", { hint: "session_not_offered" });
         if (pending.kind === "question")
           if (allow) {
             if (cmd.scope === "always") throw new WorkbenchError("INVALID_COMMAND", "question cards are answered once", { hint: "scope_once_only" });
@@ -1505,7 +1580,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           if (!always.ok) throw new WorkbenchError("INVALID_COMMAND", "this request cannot be allowed permanently; allow it once", { hint: always.hint });
           alwaysRules = always.rules;
         }
-        if (allow && cmd.scope === "session") {
+        if (allow && cmd.scope === "session" && !pending.host) {
           let current = live.record.permissionMode;
           pending.claimed = !0;
           try {
@@ -1858,6 +1933,13 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         if (!raw2 || SIDEBAR_ORGANIZATION_CHECK(raw2, "sidebar.organization") !== null) return;
         let { next, changed } = pruneSidebarOrganizationSession(raw2, sessionId2);
         changed && this.store.setSetting("account", accountId, "sidebar.organization", next);
+      }
+      /** Text of the first message (automatic titles). */
+      firstUserText(accountId, sessionId2) {
+        return this.store.listEvents(accountId, sessionId2, { kinds: ["message.user"], limit: 1 })[0]?.payload.text ?? "";
+      }
+      setAutoTitle(accountId, sessionId2, title2) {
+        this.rename(this.liveFor(accountId, sessionId2), title2, "auto");
       }
       rename(live, title2, source) {
         if (!title2) throw new WorkbenchError("INVALID_COMMAND", "title must not be empty");
@@ -2321,7 +2403,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       recover() {
         let stale = this.store.listSessionsInState(["starting", "running", "waiting_approval", "stopping"]);
         for (let record4 of stale) {
-          let live = this.ensureLive(record4), last2 = this.store.lastEvent(record4.accountId, record4.id, ["turn.started", "turn.completed"]);
+          let quit = this.cutOffByQuit(record4.accountId, record4.id), live = this.ensureLive(record4), last2 = this.store.lastEvent(record4.accountId, record4.id, ["turn.started", "turn.completed"]);
           if (this.hooks.recoverSession?.(record4) === "keep_open") {
             live.turnId = last2?.kind === "turn.started" ? last2.turnId : null, live.busy = !!live.turnId;
             continue;
@@ -2346,11 +2428,34 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
                 rules: [],
                 message: null
               });
-            this.closeOpenTools(live, "The app closed while this tool was running. It was not run again."), this.emit(live, "turn.completed", { stopReason: "error", durationMs: null, durationApiMs: null, numTurns: null, usage: null, costUsd: null, errorCode: "ENGINE_CRASHED" }), live.turnId = null;
+            this.closeOpenTools(live, "The app closed while this tool was running. It was not run again."), this.emit(live, "turn.completed", { stopReason: quit ? "interrupted" : "error", durationMs: null, durationApiMs: null, numTurns: null, usage: null, costUsd: null, errorCode: quit ? null : "ENGINE_CRASHED" }), live.turnId = null;
           }
-          this.updateRecord(live, { lastErrorCode: "ENGINE_CRASHED" }), this.setState(live, "error", "host_restarted");
+          this.updateRecord(live, { lastErrorCode: quit ? null : "ENGINE_CRASHED" }), this.setState(live, quit ? "idle" : "error", "host_restarted");
         }
         return stale.length;
+      }
+      /** The last turn was cut off by quitting the app, and nothing was sent or resumed since. */
+      cutOffByQuit(accountId, sessionId2) {
+        let since = this.store.lastEvent(accountId, sessionId2, ["message.user"])?.seq ?? 0;
+        return this.store.listEvents(accountId, sessionId2, { afterSeq: since, kinds: ["notification"], limit: 2e4 }).filter((e10) => e10.payload.key === QUIT_MARK || e10.payload.key === RESUMED_MARK).at(-1)?.payload.key === QUIT_MARK;
+      }
+      /**
+       * The session was opened: a turn cut off by quitting goes on, once. The mark is used up before the engine
+       * gets the request, so whatever happens next cannot repeat it. After a crash there is no mark (the window
+       * offers "Continue"). The request is not a message of the user and is not shown as one.
+       */
+      async resumeAfterQuit(accountId, sessionId2) {
+        let live = this.liveFor(accountId, sessionId2);
+        if (this.shuttingDown || live.busy || live.starting || live.closing || BUSY_STATES.has(live.state) || live.state === "archived" || !live.record.engineVersion || !this.cutOffByQuit(accountId, sessionId2)) return !1;
+        live.busy = !0;
+        try {
+          this.emit(live, "notification", { level: "info", key: RESUMED_MARK, text: "Resumed after restart.", source: "host" });
+          let rs = await this.ensureRunner(live, "running");
+          live.state !== "running" && this.setState(live, "running", "resumed_after_quit"), await rs.send({ messageId: newUuid(), blocks: [{ type: "text", text: RESUME_PROMPT }], origin: { kind: "automation" } });
+        } catch (err) {
+          throw live.busy = !1, live.state !== "error" && this.setState(live, "error", err instanceof WorkbenchError ? err.code : "INTERNAL"), err;
+        }
+        return !0;
       }
       /** Resolve a folder from projectId, desktop folderHandle, or (dev-only) raw rootPath. */
       async authorizeFolder(accountId, input2) {
@@ -2459,6 +2564,14 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       /** App exit: end every engine (interrupt -> end input -> tree kill, see runners). */
       async shutdown() {
         this.shuttingDown = !0;
+        // Before the engines end: what they still say about the turn comes after the mark. SSH engines live on.
+        for (let live of this.live.values())
+          if (live.busy && live.turnId && !this.automation.has(live.id) && live.record.runnerKind !== "ssh")
+            try {
+              this.emit(live, "notification", { level: "info", key: QUIT_MARK, text: "The app was closed during this turn.", source: "host" });
+            } catch (err) {
+              this.logger.warn("[workbench] quit mark not written", err);
+            }
         for (let live of this.live.values()) this.cancelHostRequests(live, "session_closed");
         await Promise.allSettled([...this.live.values()].map(async (live) => {
           live.starting && await live.starting.catch(() => null), await this.closeRunner(live);
@@ -2520,4 +2633,4 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       }
     };
 
-export { BUSY_STATES, DOMAIN_COMMAND_TYPES, EVENT_SECRET_PATTERNS, HOST_EVENT_KINDS, RESOLVED_MEMORY, RING_SIZE, SEQ_RESTART_GAP, SIDE_EVENT_KINDS, SessionService, TITLE_MAX, checkSessionFolder, childPlacementKey, defaultFolderProbe, deriveTitle, domainOf, folderKey, isAuthModeValue, isEffort, isPermissionMode, isRememberableMode, normalizeModelEntry, optString, probeGit, redactEventSecrets, renderDiffComments, requiresGitLfs, thinkingError };
+export { QUIT_MARK, RESUMED_MARK, RESUME_PROMPT, BUSY_STATES, DOMAIN_COMMAND_TYPES, EVENT_SECRET_PATTERNS, HOST_EVENT_KINDS, RESOLVED_MEMORY, RING_SIZE, SEQ_RESTART_GAP, SIDE_EVENT_KINDS, SessionService, TITLE_MAX, checkSessionFolder, childPlacementKey, defaultFolderProbe, deriveTitle, domainOf, folderKey, isAuthModeValue, isEffort, isPermissionMode, isRememberableMode, normalizeModelEntry, optString, probeGit, redactEventSecrets, renderDiffComments, requiresGitLfs, thinkingError };

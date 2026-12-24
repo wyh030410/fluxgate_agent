@@ -18,6 +18,7 @@ import { SessionPrs } from "./pull-requests/session-prs";
 import { getSshProvision, proxyCommandEnv } from "./runtime-w6";
 import { getProjectStore, getWorkbenchAuth, getWorkbenchService, getWorktreeService } from "./runtime";
 import { registerScheduler } from "./scheduler/index";
+import { BUSY_STATES } from "./service";
 import { createSshService } from "./ssh/service";
 import { VoiceRecognitionError, createVoiceRecognitionService } from "./voice/index";
 
@@ -41,6 +42,12 @@ function publishWave5(accountId, kind, payload, sessionIds = []) {
     } catch {
     }
 }
+async function archiveKeepingChanges(account2, id, clientId) {
+  // Without a worktree there is nothing to decide about.
+  if (getWorkbenchService().getSession(account2, id).worktreePath) await getWorktreeService().recordArchiveDecision(account2, id, { decision: "keep" });
+  let result2 = await getWorkbenchService().dispatch(account2, { v: 1, type: "session.archive", commandId: newUuid(), clientId, clientKind: "desktop", sessionId: id });
+  if (!result2.ok) throw new WorkbenchError(result2.error.code, result2.error.message);
+}
 function getScheduler() {
   return scheduler ??= registerScheduler({
     db: db.$client,
@@ -51,7 +58,12 @@ function getScheduler() {
     createSession: (input2) => createScheduledSession(getWorkbenchService(), input2, (id) => {
       scheduler?.onSessionFinished(id, "failed", "message_start_failed");
     }, currentAccountId),
-    onEvent: (accountId, kind, payload) => publishWave5(accountId, kind, payload)
+    archiveSession: async (accountId, id) => {
+      let s = getWorkbenchService().getSession(accountId, id);
+      s.archivedAt || BUSY_STATES.has(s.live.state) || await archiveKeepingChanges(accountId, id, "schedule-delete");
+    },
+    // A caught-up run says so in its session, which is also where the desktop notification comes from.
+    onEvent: (accountId, kind, payload) => publishWave5(accountId, kind, payload, payload.catchUp ? [payload.sessionId] : [])
   });
 }
 function getPullRequests() {
@@ -72,12 +84,7 @@ function getPullRequests() {
         throw code !== "SESSION_BUSY" && console.warn("[workbench-pr] repair refused", code), error48;
       });
     },
-    async autoArchive(account2, id) {
-      let { getWorktreeService: getWorktreeService2 } = await import("./runtime");
-      await getWorktreeService2().recordArchiveDecision(account2, id, { decision: "keep" });
-      let result2 = await getWorkbenchService().dispatch(account2, { v: 1, type: "session.archive", commandId: newUuid(), clientId: "pr-archive", clientKind: "desktop", sessionId: id });
-      if (!result2.ok) throw new WorkbenchError(result2.error.code, result2.error.message);
-    },
+    autoArchive: (account2, id) => archiveKeepingChanges(account2, id, "pr-archive"),
     onPrEvent(account2, payload) {
       payload.kind === "pr.created" ? getSessionPrs().record(account2, payload.sessionId, payload.prUrl, payload.title) : payload.kind === "pr.closed" && getSessionPrs().setState(account2, payload.sessionId, payload.prUrl, payload.state);
       publishWave5(account2, payload.kind, payload, [payload.sessionId]);

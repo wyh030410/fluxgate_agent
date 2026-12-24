@@ -86,10 +86,13 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
       // A next-prompt suggestion request carries "[SUGGESTION MODE" in its last user turn.
       const last = [...(Array.isArray(body?.messages) ? body.messages : [])].reverse().find((m) => m.role === "user");
       const text = !last ? "" : typeof last.content === "string" ? last.content : (last.content ?? []).filter((c) => c.type === "text").map((c) => c.text).join(" ");
-      entry.kind = /\[SUGGESTION MODE/i.test(text) ? "suggest" : body?.tools?.length ? "main" : "aux";
+      // The request for a session title (workbench/auto-title.ts) is told by its system prompt.
+      entry.kind = JSON.stringify(body?.system ?? "").includes("Write a title for a coding session.") ? "title" : /\[SUGGESTION MODE/i.test(text) ? "suggest" : body?.tools?.length ? "main" : "aux";
       entry.model = body?.model;
       if (entry.kind === "main") entry.tools = body.tools.map((t) => t.name);
       if (mode.marks) entry.marks = mode.marks.split("|").filter((m) => raw.includes(m));
+      // Bodies are not kept; mode find=<text> records whether the request holds that text.
+      if (mode.find) entry.found = raw.includes(JSON.stringify(mode.find).slice(1, -1));
       entry.toolResult = Array.isArray(last?.content) && last.content.some((c) => c.type === "tool_result");
       // The safety check of auto mode, a request without tools.
       if (entry.kind === "aux" && JSON.stringify(body?.system ?? "").includes("You are a security monitor")) entry.kind = "classifier";
@@ -134,6 +137,8 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     entry.hookText = JSON.stringify(body?.messages ?? "").includes("EV-PLAIN-CONTEXT"); // ev-engine-events.cjs
     if (step?.wait) await new Promise((r) => setTimeout(r, step.wait * 1000));
     if (step?.status) return json(step.status, { type: "error", error: { type: step.status === 529 ? "overloaded_error" : "api_error", message: "mock overload" } });
+    // title=<text>: the answer to title requests ("": an empty one, the app keeps its own title); title=502: an outage.
+    if (entry.kind === "title" && mode.title === "502") return json(502, { type: "error", error: { type: "api_error", message: "mock outage" } });
     // "slow": three seconds, "slow <n>": n seconds.
     const slow = /^slow(?: (\d+))?$/.exec(mode.messages);
     if (slow) await new Promise((r) => setTimeout(r, Number(slow[1] ?? 3) * 1000));
@@ -155,7 +160,7 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     const prompts = () => (body?.messages ?? []).filter((m) => m.role === "user").flatMap((m) => typeof m.content === "string" ? [m.content] : m.content.filter((c) => c.type === "text").map((c) => c.text))
       .map((t) => t.replace(/<(system-reminder|command-[a-z]+|local-command-[a-z]+)>[\s\S]*?<\/\1>/g, "").trim()).filter(Boolean);
     // "say <text>": the model answers with this text (Markdown).
-    const text = grade ?? step?.text ?? reply ?? (mode.messages === "context" && entry.kind === "main" ? `CONTEXT ${prompts().join(" / ")} END` : null) ?? (/^say (.+)$/s.exec(mode.messages)?.[1] || `MOCK-REPLY #${n}`);
+    const text = entry.kind === "title" ? mode.title ?? "" : grade ?? step?.text ?? reply ?? (mode.messages === "context" && entry.kind === "main" ? `CONTEXT ${prompts().join(" / ")} END` : null) ?? (/^say (.+)$/s.exec(mode.messages)?.[1] || `MOCK-REPLY #${n}`);
     const usageOf = { input_tokens: 12, output_tokens: 9 };
     const message = { id: `msg_mock_${n}`, type: "message", role: "assistant", model: body?.model ?? MOCK_MODELS[0].id, stop_sequence: null };
     const failure = inStream?.[2] && { type: "error", error: { type: inStream[2], message: `${STREAM_ERRORS[inStream[2]] ?? `mock ${inStream[2]}`}${inStream[3] ? ` for ${sent}` : ""}` } };

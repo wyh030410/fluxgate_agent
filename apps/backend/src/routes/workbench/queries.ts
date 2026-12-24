@@ -106,6 +106,12 @@ function queryRoutes(deps) {
     } catch (err) {
       return errorResponse(c10, err);
     }
+  }), app36.get("/sessions/search", (c10) => {
+    try {
+      return c10.header("Cache-Control", "no-store"), c10.json({ ok: !0, data: { hits: deps.service().searchMessages(deps.accountId(), String(c10.req.query("q") ?? "").slice(0, 200)) } });
+    } catch (err) {
+      return errorResponse(c10, err);
+    }
   }), app36.get("/sessions", (c10) => {
     try {
       let archivedParam = c10.req.query("archived"), archived = archivedParam === void 0 ? !1 : archivedParam === "1" || archivedParam === "true", filter9 = {

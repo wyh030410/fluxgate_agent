@@ -1,9 +1,16 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 var NOTICE_TITLES = {
-  zh: { taskDone: "\u4F1A\u8BDD\u5DF2\u5B8C\u6210", approvalNeeded: "\u9700\u8981\u4F60\u5BA1\u6279", scheduledResult: "\u5B9A\u65F6\u4EFB\u52A1\u5DF2\u5B8C\u6210" },
-  en: { taskDone: "Session completed", approvalNeeded: "Approval needed", scheduledResult: "Scheduled task finished" }
+  zh: { stopped: "\u4F1A\u8BDD\u51FA\u9519\u505C\u6B62", limited: "\u4F1A\u8BDD\u8FBE\u5230\u8F6E\u6570\u4E0A\u9650", catchUp: "\u6B63\u5728\u8865\u8DD1\u9519\u8FC7\u7684\u5B9A\u65F6\u4EFB\u52A1", taskDone: "\u4F1A\u8BDD\u5DF2\u5B8C\u6210", approvalNeeded: "\u9700\u8981\u4F60\u5BA1\u6279", scheduledResult: "\u5B9A\u65F6\u4EFB\u52A1\u5DF2\u5B8C\u6210" },
+  en: { stopped: "Session stopped with an error", limited: "Session reached its turn limit", catchUp: "Running a missed scheduled task", taskDone: "Session completed", approvalNeeded: "Approval needed", scheduledResult: "Scheduled task finished" }
 };
+// How a finished turn is announced. Nothing for the user's own stop, nor for what start-up closes after a crash
+// (ENGINE_CRASHED): every restart would bring a notice for work that ended long ago.
+function turnNotice(payload) {
+  if (payload?.stopReason === "end_turn") return "done";
+  if (payload?.stopReason === "max_turns") return "limited";
+  return payload?.stopReason === "error" && payload.errorCode !== "ENGINE_CRASHED" ? "stopped" : null;
+}
 function registerNotify(ctx) {
   let disposed = false;
   const active = /* @__PURE__ */ new Map();
@@ -64,7 +71,7 @@ function registerNotify(ctx) {
     }
     const { key, accountId, sessionId } = notice;
     try {
-      const notification = ctx.createNotification({ title: text(meta.kind), body: notice.title.replace(/[\x00-\x1f\x7f]/g, " ").slice(0, 200), silent: false });
+      const notification = ctx.createNotification({ title: text(meta.text ?? meta.kind), body: notice.title.replace(/[\x00-\x1f\x7f]/g, " ").slice(0, 200), silent: false });
       const current2 = () => !disposed && active.get(key)?.notification === notification;
       active.set(key, { notification, notice, meta });
       notification.on("show", () => {
@@ -107,16 +114,18 @@ function registerNotify(ctx) {
       if (requestId) processed(event.accountId, event.sessionId, requestId);
       return;
     }
-    if (event.kind !== "turn.completed" && event.kind !== "permission.requested") return;
+    const catchUp = event.kind === "schedule.run.started" && event.payload?.catchUp === true;
+    if (event.kind !== "turn.completed" && event.kind !== "permission.requested" && !catchUp) return;
     const approval = event.kind === "permission.requested";
     if (approval && !requestId) return;
     const session2 = ctx.getSession(event.accountId, event.sessionId);
     if (!session2) return;
-    const kind = approval ? "approvalNeeded" : session2.scheduled ? "scheduledResult" : "taskDone";
+    const kind = approval ? "approvalNeeded" : session2.scheduled || catchUp ? "scheduledResult" : "taskDone";
+    const ended = event.kind === "turn.completed" ? turnNotice(event.payload) : null;
     const key = approval ? JSON.stringify([event.accountId, event.sessionId, "approval", requestId]) : JSON.stringify([event.accountId, event.sessionId, event.id]);
-    const eligible = delivery === "live" && (approval || event.payload?.stopReason === "end_turn") && !session2.archived && ctx.enabled?.(event.accountId) !== false && kindOn(kind, event.accountId) && !ctx.isSessionVisible(event.accountId, event.sessionId);
+    const eligible = delivery === "live" && (approval || catchUp || ended) && !session2.archived && ctx.enabled?.(event.accountId) !== false && kindOn(kind, event.accountId) && !ctx.isSessionVisible(event.accountId, event.sessionId);
     if (!claim(key) || !eligible) return;
-    deliver({ key, accountId: event.accountId, sessionId: event.sessionId, title: session2.title, status: "sending" }, { kind, requestId: approval ? requestId : null });
+    deliver({ key, accountId: event.accountId, sessionId: event.sessionId, title: session2.title, status: "sending" }, { kind, requestId: approval ? requestId : null, ...catchUp ? { text: "catchUp" } : ended && ended !== "done" ? { text: ended } : {} });
   });
   return {
     /**
@@ -160,4 +169,4 @@ function registerNotify(ctx) {
   };
 }
 
-export { NOTICE_TITLES, registerNotify };
+export { NOTICE_TITLES, registerNotify, turnNotice };
