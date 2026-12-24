@@ -171,11 +171,17 @@ async function restoreConversation(svc, accountId, cmd) {
   } finally { live.closing = false; }
 }
 
+/** A message sent while /clear waited is the first one of the new conversation and names it. */
+function titleFromWaiting(svc, live) {
+  if (live.record.titleSource !== "auto" || live.record.title) return;
+  const text = svc.firstUserText(live.accountId, live.id).trim(), title = text && svc.autoTitle(text);
+  if (title) svc.rename(live, title, "auto");
+}
 /** The engine moved to another session by itself (/clear, /new, /reset). */
 function engineSessionChanged(svc, live, p) {
   if (p.engineSessionId === live.record.engineSessionId) return;
   const engine = { engineSessionId: p.engineSessionId, engineVersion: p.engineVersion ?? "unknown", source: null };
-  if (p.reset) moveTo(svc, live, engine, { resetId: newUuid(), action: "clear", trigger: p.trigger, messageId: p.messageId }, "");
+  if (p.reset) moveTo(svc, live, engine, { resetId: newUuid(), action: "clear", trigger: p.trigger, messageId: p.messageId }, ""), titleFromWaiting(svc, live);
   else svc.updateRecord(live, { engineSessionId: engine.engineSessionId, engineVersion: engine.engineVersion });
 }
 

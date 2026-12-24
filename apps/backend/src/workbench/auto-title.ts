@@ -65,7 +65,7 @@ export async function askForTitle({ runner, auth, cwd, accountId, model, text, t
  * `ask({accountId, record, text})` for a title and stores it while the title is still an automatic one.
  */
 export function createAutoTitler({ service, ask, enabled, log = () => {} }) {
-  const plans = new Map(), tried = new Set(), planned = new Set();
+  const plans = new Map(), tried = new Set(), planned = new Set(), cleared = new Map();
   let chain = Promise.resolve(), stopped = false;
   const auto = (accountId, sessionId) => {
     const record = service.getSession(accountId, sessionId);
@@ -92,7 +92,11 @@ export function createAutoTitler({ service, ask, enabled, log = () => {} }) {
         plans.delete(payload.requestId);
         if (payload.decision !== "allow" || planned.has(sessionId) || !plan.trim()) return;
         planned.add(sessionId);
-        request(accountId, sessionId, plan, () => true);
+        const at = cleared.get(sessionId);
+        request(accountId, sessionId, plan, () => cleared.get(sessionId) === at);
+      } else if (kind === "conversation.reset" && payload.action === "clear") {
+        // Another conversation, another title.
+        tried.delete(sessionId), planned.delete(sessionId), cleared.set(sessionId, payload.resetId);
       } else if (kind === "turn.completed" && !["error", "interrupted"].includes(payload.stopReason) && !tried.has(sessionId) && !planned.has(sessionId)) {
         const record = auto(accountId, sessionId);
         const text = record && service.firstUserText(accountId, sessionId);

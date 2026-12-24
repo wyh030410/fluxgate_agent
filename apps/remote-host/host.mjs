@@ -2784,6 +2784,9 @@ var engineMessages = (() => {
     compacting = false;
     turnErrorCode = null;
     pendingSteers = [];
+    /** This engine names the user messages it is answering, so nothing about them has to be guessed. */
+    namesMessages = false;
+    answering = [];
     /** A steer with priority `now` is pending: the engine cuts the current reply and opens a new turn. */
     nowSteerPending = false;
     toolResultSinceSteer = false;
@@ -2907,6 +2910,7 @@ var engineMessages = (() => {
     mapMessage(message) {
       let m = message, out2 = [];
       if (typeof m.session_id == "string" && m.session_id && (this.engineSessionId = m.session_id), m.isReplay === true) return out2;
+      this.answering = Array.isArray(m.user_message_uuids) ? m.user_message_uuids.map(String) : [], this.answering.length > 0 && (this.namesMessages = true);
       let mainThread = m.parent_tool_use_id === null || m.parent_tool_use_id === void 0;
       switch (m.type) {
         case "system":
@@ -2956,11 +2960,12 @@ var engineMessages = (() => {
     ensureTurn(out2) {
       if (this.inTurn) return;
       this.inTurn = true, this.turnErrorCode = null, this.webSearchTold = false;
-      let trigger = this.pendingTrigger;
-      this.pendingTrigger = null, !trigger && this.pendingSteers.length > 0 && (trigger = { trigger: "steer", userMessageId: this.pendingSteers[0] }), out2.push(ev2("turn.started", { trigger: trigger?.trigger ?? "engine", userMessageId: trigger?.userMessageId ?? null })), this.flushDeliveredSteers(out2);
+      let trigger = this.pendingTrigger, steer = this.namesMessages ? this.pendingSteers.find((id) => this.answering.includes(id)) : this.pendingSteers[0];
+      this.pendingTrigger = null, !trigger && steer && (trigger = { trigger: "steer", userMessageId: steer }), out2.push(ev2("turn.started", { trigger: trigger?.trigger ?? "engine", userMessageId: trigger?.userMessageId ?? null })), this.flushDeliveredSteers(out2);
     }
     flushDeliveredSteers(out2) {
-      for (let id of this.pendingSteers.splice(0)) out2.push(ev2("message.delivered", { messageId: id }));
+      if (this.namesMessages) this.deliverSteersById(this.answering, out2);
+      else for (let id of this.pendingSteers.splice(0)) out2.push(ev2("message.delivered", { messageId: id }));
       this.toolResultSinceSteer = false;
     }
     /** Steers whose uuid the engine reports in a request it is sending (status `requesting`). */
@@ -3098,7 +3103,7 @@ var engineMessages = (() => {
       this.conversationSessionId = id;
       if (known === null) return;
       this.ensureTurn(out2), out2.push(ev2("engine.session_changed", { engineSessionId: id, engineVersion: this.engineVersion, reset: reset !== null, trigger: reset?.trigger ?? null, messageId: reset?.messageId ?? null }));
-      if (reset) this.lastMainUsage = null, this.todoOrder = [], this.todoItems.clear();
+      if (reset) this.lastMainUsage = null, this.todoOrder = [], this.todoItems.clear(), this.setGoal(null, out2);
     }
     mapTaskStarted(m, out2) {
       let taskId = String(m.task_id), isAgent2 = m.task_type === "local_agent" || typeof m.subagent_type == "string", taskType = typeof m.workflow_name == "string" ? "workflow" : m.task_type === "local_bash" ? "shell" : "other", info2 = {

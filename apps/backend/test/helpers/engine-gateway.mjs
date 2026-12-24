@@ -9,13 +9,15 @@ export async function startEngineGateway() {
   let n = 0;
   const server = http.createServer((req, res) => {
     let raw = "";
-    req.on("data", (d) => raw += d).on("end", () => {
+    req.on("data", (d) => raw += d).on("end", async () => {
       const json = (status, body) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
       if (!req.url.includes("/messages")) return json(404, {});
       if (req.url.includes("count_tokens")) return json(200, { input_tokens: 100 });
       const body = JSON.parse(raw), messages = body.messages ?? [], last = messages.findLast((m) => m.role === "user");
       const main = !!body.tools?.length, prompt = textOf(last?.content ?? "").replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, "");
       if (main) requests.push({ text: JSON.stringify(messages) });
+      const slow = main && /SLOW (\d+)/.exec(textOf(messages.findLast((m) => m.role === "user" && !textOf(m.content).includes("<tool_result>"))?.content ?? ""));
+      if (slow) await new Promise((resolve) => setTimeout(resolve, Number(slow[1])));
       const write = main && !prompt.includes("<tool_result>") && /WRITE (\S+) (\S+)/.exec(prompt), id = `msg_${++n}_${Date.now()}`;
       const block = write ? { type: "tool_use", id: `toolu_${n}_${Date.now()}`, name: "Write", input: { file_path: write[1], content: write[2] } } : { type: "text", text: `REPLY${n}` };
       const stop_reason = write ? "tool_use" : "end_turn", usage = { input_tokens: 50, output_tokens: 5 };

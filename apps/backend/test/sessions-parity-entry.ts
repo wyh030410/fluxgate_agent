@@ -8,6 +8,7 @@ export { SchedulerService } from "../src/workbench/scheduler/service";
 export { SCHED_AUTO_ALLOWED_TOOLS, SCHED_TOOLS, callSchedTool } from "../src/workbench/scheduler/mcp";
 export { CliSessionScanner, parseSessionFile } from "../src/workbench/cli-import/scanner";
 export { CliImportService } from "../src/workbench/cli-import/service";
+export { createDomainCommandHandler } from "../src/workbench/integration-w4";
 export { transcriptEvents, userText } from "../src/workbench/cli-import/history";
 export { WORKBENCH_SETTINGS } from "../src/workbench/contracts/settings";
 export { IDLE_ENGINE_MS, IDLE_ENGINE_WITH_SERVERS_MS, IdleEngines } from "../src/workbench/idle-engines";

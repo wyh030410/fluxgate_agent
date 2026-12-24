@@ -58,7 +58,8 @@ function fn_assistantMessage(arg, arg2) {
   }
   // After /clear, a rewind or their undo another part of the log is the conversation: build the view again.
   const isReset = item => item.event?.kind === 'conversation.reset';
-  const visible = entries.some(isReset) ? new Set(visibleHistory(entries.flatMap(item => item.event ? [item.event] : [])).map(event => event.id)) : null;
+  const history = entries.some(isReset) ? visibleHistory(entries.flatMap(item => item.event ? [item.event] : [])) : null,
+    visible = history && new Set(history.map(event => event.id));
   let view = value && arg.view && !list.some(isReset) ? structuredClone(arg.view) : null;
   const set27 = new Set();
   if (view) for (const entry2 of arg.entries) {
@@ -67,7 +68,8 @@ function fn_assistantMessage(arg, arg2) {
       set27.add(`${event.kind === 'assistant.message' ? 'assistant' : 'thinking'}:${event.payload.messageId}:${event.payload.blockIndex}`);
     }
   }
-  const value2 = view ? list : entries;
+  // In the order of the conversation: a message that waited for a /clear comes after it.
+  const value2 = view ? list : history ? history.map(event => ({ id: event.id, event })) : entries;
   for (const item of value2) {
     if (visible && !visible.has(item.id)) continue;
     if (item.event?.kind === 'session.created' && !view) {

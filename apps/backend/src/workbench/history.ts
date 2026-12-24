@@ -8,14 +8,39 @@ let CONVERSATION_KINDS = /* @__PURE__ */ new Set([
   "thinking.delta", "thinking.message", "tool.started", "tool.input", "tool.progress", "tool.result", "tool.denied", "permission.requested",
   "permission.resolved", "tasks.updated", "subagent.started", "subagent.output", "subagent.ended", "context.usage",
   "context.compaction", "prompt.suggestion", "engine.retry", "error", "notification", "shell.command", "review.updated",
-  "task.spawned", "conversation.reset"
+  "task.spawned", "conversation.reset", "message.retracted", "message.held", "message.released", "remote.output_gap", "remote.process"
 ]);
+/** Messages typed after a /clear that was still waiting: the ones the engine did not answer before it cleared. */
+function sentAfterClear(branch, reset) {
+  const from = reset.payload.messageId ? branch.findIndex((x) => x.kind === "message.user" && x.payload.messageId === reset.payload.messageId) : -1;
+  if (from < 0) return [];
+  const rest = branch.slice(from + 1), answered = new Set();
+  for (const x of rest) if (x.turnId !== reset.turnId) {
+    if (x.kind === "message.delivered") answered.add(x.payload.messageId);
+    else if (x.kind === "turn.started") answered.add(x.payload.userMessageId);
+  }
+  const sent = new Set(rest.filter((x) => x.kind === "message.user" && !answered.has(x.payload.messageId)).map((x) => x.payload.messageId));
+  return rest.filter((x) => (x.kind === "message.user" || x.kind === "message.delivered") && sent.has(x.payload.messageId));
+}
+/** Without what the engine took back (a reply that was refused and answered again). */
+function withoutRetracted(events) {
+  const blocks = new Set(), tools = new Set();
+  for (const e of events) if (e.kind === "message.retracted") {
+    for (const b of e.payload.blocks) blocks.add(`${b.messageId}:${b.blockIndex}`);
+    for (const id of e.payload.toolUseIds) tools.add(id);
+  }
+  if (!blocks.size && !tools.size) return events;
+  return events.filter(({ kind, payload: p }) => !(/^(assistant|thinking)\./.test(kind) && blocks.has(`${p.messageId}:${p.blockIndex}`) || (kind.startsWith("tool.") || kind === "permission.requested") && tools.has(p.toolUseId)));
+}
 function visibleHistory(events) {
   let branch = [], other = /* @__PURE__ */ new Map(), hiddenTurn = null;
+  // A message that waited for a /clear stands behind it, although the log has it before.
+  const place = /* @__PURE__ */ new Map(), at = (e) => place.get(e.id) ?? e.seq;
+  const said = (messageId) => branch.some((x) => x.kind === "message.user" && x.payload.messageId === messageId);
   const state = (list) => list.filter((e) => !CONVERSATION_KINDS.has(e.kind));
   for (const e of events) {
     if (e.kind !== "conversation.reset") {
-      if (hiddenTurn && e.turnId === hiddenTurn && CONVERSATION_KINDS.has(e.kind)) continue;
+      if (hiddenTurn && e.turnId === hiddenTurn && CONVERSATION_KINDS.has(e.kind) && e.kind !== "message.user" && !(e.kind === "message.delivered" && said(e.payload.messageId))) continue;
       branch.push(e);
       continue;
     }
@@ -25,19 +50,24 @@ function visibleHistory(events) {
       if (!back) continue;
       other.set(resetId, branch);
       const known = new Set(back.map((x) => x.id)), marked = back.some((x) => x.kind === "conversation.reset" && x.payload.action === "undo" && x.payload.resetId === resetId);
-      branch = [...back, ...state(branch).filter((x) => !known.has(x.id))].sort((a, b) => a.seq - b.seq);
+      branch = [...back, ...state(branch).filter((x) => !known.has(x.id))].sort((a, b) => at(a) - at(b));
       if (action === "undo" && !marked) branch.push(e);
       continue;
     }
     const cut = action === "rewind" ? branch.findIndex((x) => x.kind === "message.user" && x.payload.messageId === messageId) : 0;
     if (cut < 0) continue;
+    const waiting = action === "clear" ? sentAfterClear(branch, e) : [];
+    waiting.forEach((x, i) => place.set(x.id, e.seq + (i + 1) / (waiting.length + 1)));
     // The /clear prompt itself belongs to neither side.
-    other.set(resetId, action === "clear" ? branch.filter((x) => !(CONVERSATION_KINDS.has(x.kind) && (e.turnId && x.turnId === e.turnId || messageId && x.payload.messageId === messageId))) : branch);
-    branch = [...branch.slice(0, cut), ...state(branch.slice(cut)), e];
+    other.set(resetId, action === "clear" ? branch.filter((x) => !waiting.includes(x) && !(CONVERSATION_KINDS.has(x.kind) && (e.turnId && x.turnId === e.turnId || messageId && x.payload.messageId === messageId))) : branch);
+    branch = [...branch.slice(0, cut), ...state(branch.slice(cut)), e, ...waiting];
     // The rest of the turn that ran /clear itself says nothing to the new conversation.
     if (action === "clear" && trigger === "clear") hiddenTurn = e.turnId;
   }
-  return branch;
+  return withoutRetracted(branch);
 }
 
-export { CONVERSATION_KINDS, visibleHistory };
+/** What visibleHistory() needs of the log to say which messages are in the conversation. */
+let SAID_KINDS = ["message.user", "message.delivered", "message.retracted", "turn.started", "assistant.message", "conversation.reset"];
+
+export { CONVERSATION_KINDS, SAID_KINDS, visibleHistory };

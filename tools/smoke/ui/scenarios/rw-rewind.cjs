@@ -160,4 +160,47 @@ module.exports = async (ui) => {
   for (let i = 0; i < 40 && !fs.existsSync(saved); i++) await ui.sleep(100);
   await ui.sleep(300);
   ui.check("the session menu saves it under the name of the session", names[0] === "Night shift.md" && fs.readFileSync(saved, "utf8") === written, names);
+
+  // /clear and another message while Claude works: the second one opens the new conversation, below the line.
+  await ui.press("Escape");
+  await ui.click(T("sidebar-new"));
+  await gw({ messages: "context" });
+  await send(ui, "GOLF one");
+  await ui.waitFor(`location.pathname !== "/workbench" && document.body.innerText.includes("CONTEXT GOLF one END")`, { timeout: 60000 });
+  await idle();
+  await gw({ messages: "slow 20" });
+  await send(ui, "HOTEL two");
+  await ui.waitFor(seen(T("transcript-running")), { timeout: 20000 });
+  await ui.sleep(1500);
+  await send(ui, "/clear"), await ui.sleep(300);
+  await send(ui, "INDIA three");
+  await ui.sleep(500);
+  await shot("clear-waiting");
+  ui.check("both wait for the running turn", (await texts()).join() === "GOLF one,HOTEL two,/clear,INDIA three", await texts());
+  await gw({ messages: "context" });
+  await divider("clear");
+  const answered = await ui.waitFor(`document.body.innerText.includes("CONTEXT INDIA three END")`, { timeout: 60000 }).catch(() => false);
+  await idle(), await ui.sleep(500);
+  await shot("clear-steered");
+  ui.check("the message after /clear is in the new conversation, with its answer", answered && JSON.stringify(await texts()) === '["INDIA three"]', await texts());
+  const below = (a, b) => ui.js(`!!(document.querySelector(${JSON.stringify(a)}).compareDocumentPosition(document.querySelector(${JSON.stringify(b)})) & Node.DOCUMENT_POSITION_FOLLOWING)`);
+  ui.check("it stands below the line", await below(`${T("conversation-reset")}[data-action="clear"]`, T("message-user")));
+  const named = async () => (await ui.api(`/api/v1/workbench/sessions/${await ui.js(`location.pathname.split("/").pop()`)}`)).body.data;
+  ui.check("and names the session", (await named()).title === "INDIA three", (await named()).title);
+
+  // A goal that is still open goes with its conversation.
+  await gw({ messages: `play ${JSON.stringify({ main: [{ text: "One step." }, { wait: 20, text: "Second step." }], goal: [{ text: '{"ok": false, "reason": "two tests still fail"}' }] })}` });
+  await send(ui, "/goal all tests pass");
+  await ui.waitFor(seen(T("goal")), { timeout: 30000 });
+  await ui.waitFor(`/已检查 1 次/.test(document.querySelector('${T("goal")}')?.innerText ?? "")`, { timeout: 30000 });
+  await ui.click(T("composer-stop"));
+  await idle(), await ui.sleep(600);
+  ui.check("the goal stays after a stop", await ui.js(seen(T("goal"))));
+  await shot("goal-stopped");
+  await gw({ messages: "context" });
+  await send(ui, "/clear");
+  await ui.waitFor(`document.querySelectorAll('${T("message-user")}').length === 0`, { timeout: 20000 });
+  await idle(), await ui.sleep(600);
+  await shot("goal-cleared");
+  ui.check("/clear takes the goal away", !(await ui.js(`!!document.querySelector('${T("goal")}')`)));
 };
