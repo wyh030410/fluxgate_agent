@@ -173,7 +173,6 @@ module.exports = async (ui) => {
   await ui.waitFor(seen(T("transcript-running")), { timeout: 20000 });
   await ui.sleep(1500);
   await send(ui, "/clear"), await ui.sleep(300);
-  await ui.press("Escape");
   await send(ui, "INDIA three");
   await ui.sleep(500);
   await shot("clear-waiting");
