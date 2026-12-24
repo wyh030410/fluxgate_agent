@@ -609,7 +609,7 @@ function getWorkbenchService() {
   }, local = new LocalClaudeRunner({
     ...localOptions,
     shellPrefixDir: path98.join(DATA_ROOT, "workbench", "bin"),
-    folderSetup: (spec, { restrictOnly }) => {
+    folderSetup: (spec, { restrictOnly = !1 } = {}) => {
       let policy = managedPolicy(spec.accountId), categories = policy?.strictPluginCategories ?? [];
       return folderSetupFor(spec, restrictOnly || !!(policy?.strictPluginOnlyCustomization || policy?.allowManagedPermissionRulesOnly || categories.includes("skills") || categories.includes("agents")));
     },
