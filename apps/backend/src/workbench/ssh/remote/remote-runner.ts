@@ -146,6 +146,8 @@ let RemoteSshRunner, RemoteSshSession;
       turnRunning = !1;
       replayThrough = 0;
       needsRenewal = !1;
+      /** The running engine does not have the ask / deny rules of `spec` yet: no message goes to it before them. */
+      rulesDue = !1;
       oldEngineEnded = !1;
       renewal = null;
       alive = !1;
@@ -228,12 +230,26 @@ let RemoteSshRunner, RemoteSshSession;
       /** A fresh runner object joined an existing process. Link-only reconnects never come here. */
       rejoined(unused) {
         // The engine may have started before the rules of today; until it is renewed it works under these.
-        this.setRestrictiveRules({ ask: this.spec.askRules ?? [], deny: this.spec.denyRules ?? [] }).catch((err) => this.runner.o.log?.(`rules not given to the running engine: ${err.message}`));
+        this.rulesDue = !0, this.giveRules().then(() => this.flushOutbox()).catch((err) => this.runner.o.log?.(`queue not sent: ${err.message}`));
         if (!unused) {
           this.publish("remote.process", { action: "rejoined", reason: null }), this.notify("info", "ssh.remote.rejoined", `Rejoined the running task on ${this.runner.o.hostLabel}.`);
           return;
         }
         unused.revoke(), this.lease = null, this.needsRenewal = !0, this.notify("info", "ssh.remote.restarting", `Restarting Claude Code on ${this.runner.o.hostLabel}\u2026`), this.renewWhenIdle();
+      }
+      /** The rules that are due. An engine that cannot take them is replaced by one that starts with them. */
+      async giveRules() {
+        if (!this.rulesDue) return;
+        try {
+          await this.setRestrictiveRules({ ask: this.spec.askRules ?? [], deny: this.spec.denyRules ?? [] });
+        } catch (err) {
+          this.runner.o.log?.(`rules not given to the running engine: ${err.message}`);
+          // Still due: they go out with the next connection.
+          if (this.disconnectedError(err) || this.phase !== "live" || !this.link.connected) return;
+          this.rulesDue = !1;
+          // Without rules an engine that still has old ones is only stricter.
+          (this.spec.askRules?.length || this.spec.denyRules?.length) && (this.needsRenewal = !0, this.renewWhenIdle());
+        }
       }
       renewWhenIdle() {
         if (!this.needsRenewal || this.renewal || this.closing || this.runner.isQuitting || this.phase !== "live" || this.turnRunning || this.pending.size || this.cursor < this.replayThrough) return;
@@ -265,7 +281,7 @@ let RemoteSshRunner, RemoteSshSession;
           });
           this.cursor = 0, this.replayThrough = 0, this.beginAttach(), assertHelperAppliesToolPolicy(spec, this.runner.o.link.hello, this.runner.o.hostLabel), assertHelperAppliesRules(spec, this.runner.o.link.hello, this.runner.o.hostLabel);
           let allowedFolders = this.runner.o.allowedFolders?.(this.spec.accountId) ?? null, started = await this.call("start", [spec, { attachIfRunning: !1, ...allowedFolders ? { allowedFolders } : {} }]);
-          this.needsRenewal = !1, this.oldEngineEnded = !1, this.adoptStart(started), await this.flushOutbox();
+          this.needsRenewal = !1, this.oldEngineEnded = !1, this.rulesDue = JSON.stringify([spec.askRules, spec.denyRules]) !== JSON.stringify([this.spec.askRules, this.spec.denyRules]), this.adoptStart(started), await this.giveRules(), await this.flushOutbox();
         } catch (err) {
           throw this.endAttach(!1), issued.lease?.revoke("boot_failed"), err;
         }
@@ -331,7 +347,7 @@ let RemoteSshRunner, RemoteSshSession;
           this.processGone(r.stop);
           return;
         }
-        this.adoptAttach(r, { reemitPending: !1 }), this.renewWhenIdle(), this.notify("info", "ssh.remote.reconnected", `Reconnected to ${this.runner.o.hostLabel}.`), await this.flushOutbox();
+        this.adoptAttach(r, { reemitPending: !1 }), await this.giveRules(), this.renewWhenIdle(), this.notify("info", "ssh.remote.reconnected", `Reconnected to ${this.runner.o.hostLabel}.`), await this.flushOutbox();
       }
       // ── adopt results ─────────────────────────────────────────────────────
       adoptStart(r) {
@@ -430,14 +446,14 @@ let RemoteSshRunner, RemoteSshSession;
           this.enqueue(q10.kind === "steer" ? { kind: "send", msg: q10.msg } : q10), this.isMessage(q10) && !this.link.connected && this.link.reconnect.retryNow();
           return;
         }
-        if (this.phase === "live" && this.link.connected && (this.outbox.length === 0 || this.needsRenewal))
+        if (this.phase === "live" && this.link.connected && !(this.rulesDue && this.isMessage(q10)) && (this.outbox.length === 0 || this.needsRenewal))
           try {
             await this.deliver(q10);
             return;
           } catch (err) {
             if (!this.disconnectedError(err)) throw err;
           }
-        this.enqueue(q10), this.isMessage(q10) && this.link.reconnect.retryNow();
+        this.enqueue(q10), this.isMessage(q10) && !(this.rulesDue && this.link.connected) && this.link.reconnect.retryNow();
       }
       enqueue(q10) {
         if (q10.kind === "mode" || q10.kind === "model" || q10.kind === "effort" || q10.kind === "interrupt" || q10.kind === "context") {
@@ -469,6 +485,7 @@ let RemoteSshRunner, RemoteSshSession;
             let index = this.needsRenewal ? this.outbox.findIndex((q11) => q11.kind === "respond" || q11.kind === "interrupt") : 0;
             if (index < 0) return;
             let q10 = this.outbox[index];
+            if (this.isMessage(q10) && this.rulesDue) return;
             if (this.isMessage(q10) && !this.policyReady()) {
               this.outbox.splice(index, 1), this.hold(q10);
               continue;
@@ -508,11 +525,19 @@ let RemoteSshRunner, RemoteSshSession;
       async setModel(model) {
         await this.submit({ kind: "model", value: model });
       }
-      /** Never queued: when the remote engine cannot take them now, the caller starts it again. */
+      /**
+       * Between two turns of an engine out of reach they wait for the connection, and the messages wait for them. Else, when
+       * the remote engine cannot take them now, the caller starts it again.
+       */
       async setRestrictiveRules({ ask, deny }) {
         this.spec = { ...this.spec, askRules: [...ask], denyRules: [...deny] };
+        if (this.phase === "down" && (this.rulesDue = !0, !this.turnRunning)) return;
         if (this.phase !== "live" || !this.link.connected || !helperSupports(this.link.hello, "restrictive_rules")) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "the remote engine takes the rules when it starts again", { hint: "ssh_helper_rules" });
-        await this.call("setRestrictiveRules", [{ ask, deny }]);
+        try {
+          await this.call("setRestrictiveRules", [{ ask, deny }]), this.rulesDue = !1;
+        } catch (err) {
+          throw this.rulesDue = this.disconnectedError(err), err;
+        }
       }
       async setEffort(effort) {
         await this.submit({ kind: "effort", value: effort });

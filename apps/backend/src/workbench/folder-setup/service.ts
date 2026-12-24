@@ -22,6 +22,8 @@ const DDL = `CREATE TABLE IF NOT EXISTS ${FOLDER_TRUST_TABLE} (
   decided_at TEXT NOT NULL,
   UNIQUE (account_id, root_key)
 )`;
+/** Folders with skills that engines came to; also after a restart of the app the first look counts them. */
+const MET_TABLE = "workbench_folder_skill_dirs", MET_MAX = 1000;
 type Db = { exec(sql: string): unknown; prepare(sql: string): { get(...a: unknown[]): any; all(...a: unknown[]): any[]; run(...a: unknown[]): unknown } };
 type Row = { accepted: string; trusted: number; declined: string | null; decided_at: string };
 export type FolderRef = { cwd: string; additionalDirectories?: string[] };
@@ -33,23 +35,28 @@ export type FolderSetupView = {
   /** Commands that its skills run while they are read stay off, for the same reason. */
   shellOff: boolean;
 };
+/** Sources that are trusted, whether they bring hooks, and the switches those hooks need. */
+export type SetupPart = { sources: ("project" | "local")[]; hooks: boolean; settings: Record<string, unknown> };
 /** What one engine start takes from the folder. */
-export type EngineFolderSetup = {
-  sources: ("project" | "local")[];
+export type EngineFolderSetup = SetupPart & {
   restrict: { deny: string[]; ask: string[] };
   /** Allow rules and folders of trusted settings (the engine does not take them from there by itself). */
   allow: string[];
   directories: string[];
-  hooks: boolean;
-  /** The settings files alone hold nothing that is not trusted. */
-  settingsTrusted: boolean;
+  /** The same for the settings files alone and for the skills, commands and agents alone. */
+  only: { settings: SetupPart; items: SetupPart };
   /** Skills and commands the folder has now, trusted or not. */
   skills: string[];
-  settings: Record<string, unknown>;
+  /** `skills` is not all of them. */
+  unlisted: boolean;
   notice: { key: string; text: string } | null;
 };
-export const NO_FOLDER_SETUP: EngineFolderSetup = { sources: [], restrict: { deny: [], ask: [] }, allow: [], directories: [], hooks: false, settingsTrusted: false, skills: [], settings: {}, notice: null };
+const NOTHING: SetupPart = { sources: [], hooks: false, settings: {} };
+export const NO_FOLDER_SETUP: EngineFolderSetup = { ...NOTHING, restrict: { deny: [], ask: [] }, allow: [], directories: [], only: { settings: NOTHING, items: NOTHING }, skills: [], unlisted: false, notice: null };
+/** The folder could not be read: nothing of it counts as trusted, and any name may be one of its skills. */
+export const UNREAD_FOLDER_SETUP: EngineFolderSetup = { ...NO_FOLDER_SETUP, unlisted: true };
 
+const real = (p: string) => { try { return fs.realpathSync.native(p); } catch { return p; } };
 const inside = (child: string, parent: string) => { const rel = path.relative(pathKey(parent), pathKey(child)); return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel)); };
 /** `/x` in a rule of a settings file means the folder of that file; in the flag settings it would mean another one. */
 export function absoluteRule(rule: string, cwd: string): string {
@@ -71,25 +78,46 @@ export class FolderSetupService {
   private readonly protectedRoots: string[];
   private readonly home: string;
   private readonly log: (m: string) => void;
+  /** Folders with skills that engines came to: from then on every look at a folder they are in counts them. */
+  private readonly met = new Set<string>();
   constructor(opts: { db: Db; protectedRoots?: string[]; home?: string; log?: (m: string) => void }) {
     this.db = opts.db;
     this.protectedRoots = opts.protectedRoots ?? [];
     this.home = opts.home ?? os.homedir();
     this.log = opts.log ?? (() => {});
     this.db.exec(DDL);
+    this.db.exec(`CREATE TABLE IF NOT EXISTS ${MET_TABLE} (dir TEXT PRIMARY KEY)`);
+    for (const r of this.db.prepare(`SELECT dir FROM ${MET_TABLE} ORDER BY rowid`).all()) this.met.add(r.dir);
   }
 
   /** Our own folders (chats without a folder) and network paths have no setup. */
   private usable(cwd: string) { return path.isAbsolute(cwd) && !/^[\\/]{2}/.test(cwd) && !this.protectedRoots.some((r) => inside(cwd, r)); }
   private scan(ref: FolderRef, more: { walk?: Walk; skillDirs?: string[] } = {}) {
     const extra = (ref.additionalDirectories ?? []).filter((d) => this.usable(d));
-    return scanFolderSetup(ref.cwd, { additionalDirectories: extra, home: this.home, ...more });
+    const asked = (more.skillDirs ?? []).map((d) => path.resolve(d));
+    for (const dir of asked) if (!this.met.has(dir)) {
+      this.met.add(dir);
+      this.db.prepare(`INSERT OR IGNORE INTO ${MET_TABLE} (dir) VALUES (?)`).run(dir);
+    }
+    while (this.met.size > MET_MAX) {
+      const oldest = this.met.values().next().value as string;
+      this.met.delete(oldest);
+      this.db.prepare(`DELETE FROM ${MET_TABLE} WHERE dir = ?`).run(oldest);
+    }
+    // Every folder that Claude can change to ("cd"): there the engine looks for skills as in the working folder.
+    const parts = settingsOf(ref.cwd).filter((s) => !s.blockedKeys.length), roots = [ref.cwd, ...(ref.additionalDirectories ?? []), ...this.directoriesOf(parts, ref.cwd)].flatMap((d) => [d, real(d)]);
+    return scanFolderSetup(ref.cwd, { additionalDirectories: extra, home: this.home, walk: more.walk, skillDirs: [...new Set([...asked, ...[...this.met].filter((d) => roots.some((r) => inside(d, r)))])] });
+  }
+  /** Folders these settings files name. */
+  private directoriesOf(parts: { directories: string[] }[], cwd: string) {
+    return parts.flatMap((s) => s.directories).map((d) => path.resolve(cwd, d.replace(/^~(?=[\\/]|$)/, this.home)))
+      .filter((d) => path.dirname(d) !== d && !/^[\\/]{2}/.test(d) && !this.protectedRoots.some((r) => inside(d, r) || inside(r, d)) && fs.existsSync(d));
   }
   private row(accountId: string, root: string): Row | null {
     return this.db.prepare(`SELECT accepted, trusted, declined, decided_at FROM ${FOLDER_TRUST_TABLE} WHERE account_id = ? AND root_key = ?`).get(accountId, pathKey(root)) ?? null;
   }
-  private trusts(row: Row | null, setup: FolderSetup, powers = setup.powers) {
-    if (!setup.needsTrust || (powers !== setup.powers && !powers.length)) return true;
+  private trusts(row: Row | null, { needsTrust, powers }: Pick<FolderSetup, "needsTrust" | "powers">) {
+    if (!needsTrust) return true;
     if (!row?.trusted) return false;
     const accepted = new Set<string>(JSON.parse(row.accepted));
     return powers.every((p) => accepted.has(p));
@@ -140,19 +168,26 @@ export class FolderSetupService {
     if (trusted && !localSettings.blockedKeys.length) sources.push("local");
     const unread = [settings, localSettings].filter((_s, i) => !sources.includes(i === 0 ? "project" : "local")), loaded = [settings, localSettings].filter((s) => !unread.includes(s));
     const rules = (kind: "deny" | "ask") => [...new Set(unread.flatMap((s) => s[kind]).map((r) => absoluteRule(r, setup.cwd)))];
-    const directories = loaded.flatMap((s) => s.directories).map((d) => path.resolve(setup.cwd, d.replace(/^~(?=[\\/]|$)/, this.home)))
-      .filter((d) => path.dirname(d) !== d && !/^[\\/]{2}/.test(d) && !this.protectedRoots.some((r) => inside(d, r) || inside(r, d)) && fs.existsSync(d));
+    const directories = this.directoriesOf(loaded, setup.cwd);
+    const credentialShell = setup.credentialShell ? { disableSkillShellExecution: true } : {}, off = (hooks: boolean) => (hooks ? { disableAllHooks: true } : {});
+    const settingsHooks = loaded.some((s) => s.hooks.length > 0), itemHooks = setup.items.some((i) => i.power);
+    const settingsTrusted = !opts.restrictOnly && this.trusts(row, { needsTrust: setup.settingsPowers.length > 0, powers: setup.settingsPowers });
+    const itemsTrusted = !opts.restrictOnly && this.trusts(row, { needsTrust: setup.items.length > 0 || setup.itemPowers.length > 0, powers: setup.itemPowers });
+    const unblocked = (["project", "local"] as const).filter((_s, i) => ![settings, localSettings][i].blockedKeys.length), allHooks = [settings, localSettings].some((s) => !s.blockedKeys.length && s.hooks.length > 0);
     return {
       sources, restrict: { deny: rules("deny"), ask: rules("ask") }, directories,
       allow: [...new Set(loaded.flatMap((s) => s.allow).map((r) => absoluteRule(r, setup.cwd)))],
-      hooks: sources.length > 0 && (loaded.some((s) => s.hooks.length > 0) || setup.items.some((i) => i.power)),
+      hooks: sources.length > 0 && (settingsHooks || itemHooks),
       // The engine deletes old transcripts by this value: a folder must not shorten the user's history.
       settings: {
         ...(loaded.some((s) => s.cleanup) ? { cleanupPeriodDays: 30 } : {}),
-        ...(sources.length && setup.credentialHooks ? { disableAllHooks: true } : {}),
-        ...(sources.length && setup.credentialShell ? { disableSkillShellExecution: true } : {})
+        ...(sources.length ? { ...off(setup.credentialHooks), ...credentialShell } : {})
       },
-      settingsTrusted: !opts.restrictOnly && !blocked.length && this.trusts(row, setup, setup.settingsPowers),
+      only: {
+        settings: { sources: settingsTrusted ? unblocked : [], hooks: allHooks, settings: off(setup.credentialSettings) },
+        items: { sources: itemsTrusted ? ["project", "local"] : [], hooks: itemHooks, settings: { ...off(setup.credentialItems), ...credentialShell } }
+      },
+      unlisted: setup.unlisted,
       skills: [...new Set(setup.items.filter((i) => i.kind !== "agent").map((i) => i.name))],
       notice: blocked.length && trusted ? { key: "folder_setup_blocked", text: `Not used, because they contain settings the workbench does not allow: ${blocked.map((b) => `${path.basename(b.file)} (${b.blockedKeys.join(", ")})`).join("; ")}` } : null
     };

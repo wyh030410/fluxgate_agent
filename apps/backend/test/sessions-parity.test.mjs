@@ -52,6 +52,23 @@ function workbench({ db = new Database(":memory:"), hooks = {} } = {}) {
   return { db, runner, store, service, folder, command, project, session, say, events, done };
 }
 
+test("an idle engine that cannot take a new deny rule gets no other message", async () => {
+  const w = workbench(), engines = [], start = w.runner.start.bind(w.runner);
+  w.runner.start = async (spec) => {
+    const s = await start(spec), send = s.send.bind(s), engine = { rules: spec.denyRules ?? [], got: 0 };
+    s.setRestrictiveRules = async () => { throw new Error("out of reach"); };
+    s.send = async (m) => { engine.got++; return send(m); };
+    return engines.push(engine), s;
+  };
+  const id = await w.session();
+  await w.say(id, "one");
+  await w.done(id);
+  await w.service.applyUserRule({ accountId: A, projectId: null, rule: "Read(./secret.txt)", behavior: "deny" });
+  await w.say(id, "two");
+  await w.done(id, 2);
+  assert.deepEqual(engines.map((e) => e.got), [1, 1]);
+});
+
 // ── titles ──────────────────────────────────────────────────────────────────
 test("a title is written after the first turn, once, and never over the user's own name", async () => {
   const w = workbench(), asked = [];

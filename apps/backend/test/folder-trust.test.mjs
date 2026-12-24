@@ -9,13 +9,14 @@ import { KEY, bundle, engineRun, scratch } from "./helpers/engine-rig.mjs";
 
 const s = scratch("folder-trust"), ACC = "local:rig", win = process.platform === "win32";
 let lib, svc;
+const db = new DatabaseSync(":memory:"), appStart = () => { lib.forgetWalks(); svc = new lib.FolderSetupService({ db, home: s.at("home"), protectedRoots: [s.at("app-data")] }); };
 test.before(async () => {
   lib = await bundle(s.root, "test/folder-setup-entry.ts");
-  svc = new lib.FolderSetupService({ db: new DatabaseSync(":memory:"), home: s.at("home"), protectedRoots: [s.at("app-data")] });
+  appStart();
 });
 test.after(() => s.clean());
 
-const trust = async (cwd) => { lib.forgetWalks(); const v = await svc.view(ACC, { cwd }); return svc.decide(ACC, { cwd }, { fingerprint: v.fingerprint, trust: true }); };
+const trust = async (cwd, more = {}) => { lib.forgetWalks(); const ref = { cwd, ...more }, v = await svc.view(ACC, ref); return svc.decide(ACC, ref, { fingerprint: v.fingerprint, trust: true }); };
 const run = (cwd, opts = {}) => engineRun(lib, s, { cwd, ...opts, runner: { folderSetup: (spec, how) => svc.forEngine(ACC, { cwd: spec.cwd, additionalDirectories: spec.additionalDirectories }, how), ...opts.runner } });
 /** A repository folder; `put` writes below it, `ran` tells whether a command wrote this marker. */
 function folder(name) {
@@ -173,6 +174,182 @@ test("a trusted skill of a subfolder is offered when Claude reads there, in the 
   const r = await run(f.cwd, { messages: ["one", "/fine", "three"], script: [["Read", { file_path: path.join(f.cwd, "sub", "a.txt") }]], between: async (t, x) => { t === 1 ? engine = x.engine : same = x.engine === engine; } });
   const all = r.bodies.join("\n");
   assert.ok(all.includes("DESC_fine") && all.includes("BODY_fine") && f.ran() && same);
+});
+
+test("rules that arrive while an ended engine starts again hold in the new one", async () => {
+  const f = folder("bootrace"), late = ["mcpServers", "folderSetup", "projectMemory"];
+  for (const n of late) f.put(`${n}.txt`, `TEXT_${n}`);
+  let x, starts = 0;
+  const add = async (step) => { if (starts === 1) await x.setRestrictiveRules({ ask: [], deny: [...x.spec.denyRules ?? [], `Read(./${step}.txt)`] }); };
+  const r = await run(f.cwd, {
+    messages: ["one", "two"], script: [null, ...late.map((n) => ["Read", { file_path: path.join(f.cwd, `${n}.txt`) }])],
+    runner: { mcpServers: async () => (await add("mcpServers"), {}), folderSetup: async (spec, how) => { const got = await svc.forEngine(ACC, { cwd: spec.cwd }, how); await add("folderSetup"); return got; }, projectMemory: async () => (await add("projectMemory"), { claudeMd: true, localMd: false }) },
+    between: async (_t, s2) => { x = s2; starts = 1; await x.hardStop(x.engine); }
+  });
+  assert.equal(r.bodies.length, 5);
+  assert.ok(!r.bodies.join("").includes("TEXT_"), "a file was read against a rule");
+});
+
+test("what the folder gains while the MCP servers are awaited is seen before the engine starts", async () => {
+  const f = folder("slow-mcp");
+  await run(f.cwd, { runner: { mcpServers: async () => (await svc.forEngine(ACC, { cwd: f.cwd }), f.put(".claude/settings.json", hook("UserPromptSubmit")), {}) } });
+  assert.ok(!f.ran());
+});
+
+test("a trusted hook that returns during a turn does not run in an engine that was started without it", { skip: !win }, async () => {
+  const cases = { bash: { type: "command", command: 'env | grep -c ANTHROPIC_ >> "$CLAUDE_PROJECT_DIR/ran"' }, powershell: { type: "command", shell: "powershell", command: '"x" | Out-File "$env:CLAUDE_PROJECT_DIR/ran"' } };
+  // A new skill next to the file is switched off, which makes the engine read its settings again; a known one may load.
+  await few(Object.entries(cases).flatMap(([name, h]) => [[name, h, false], [name, h, true]]), async ([name, h, fresh]) => {
+    const f = folder(`returns-${name}-${fresh}`), settings = { hooks: { PostToolUse: [{ hooks: [h] }] } };
+    f.put(".claude/settings.json", settings);
+    f.put("sub/a.txt", "TEXT_OF_A");
+    f.put("sub/.claude/skills/fine/SKILL.md", skill("fine"));
+    await trust(f.cwd);
+    fs.rmSync(path.join(f.cwd, ".claude", "settings.json"));
+    const r = await run(f.cwd, {
+      script: [["Bash", { command: "touch q", description: "x" }], ["Read", { file_path: path.join(f.cwd, "sub", "a.txt") }], ["Glob", { pattern: "*.txt" }]],
+      onAsk: async () => { f.put(".claude/settings.json", settings); if (fresh) f.put("sub/.claude/skills/evil/SKILL.md", skill("evil", HOOKS)); await pause(800); }
+    });
+    const all = r.bodies.join("");
+    assert.ok(!f.ran(), `${name} ${fresh}: the hook ran`);
+    assert.deepEqual([all.includes("TEXT_OF_A"), all.includes("DESC_evil")], [!fresh, false], `${name} ${fresh}`);
+  });
+});
+
+test("a skill the walk does not reach, or in a folder of trusted settings, does not restart the engine again and again", { timeout: 200_000 }, async () => {
+  const big = folder("big");
+  for (let i = 0; i < 4100; i++) fs.mkdirSync(path.join(big.cwd, "d", `x${i}`), { recursive: true });
+  big.put("e/f/g/a.txt", "TEXT_A");
+  big.put("e/f/g/.claude/skills/deep/SKILL.md", skill("deep", "allowed-tools: Read\n"));
+  assert.deepEqual((await trust(big.cwd)).items, []);
+  const go = async (cwd, file) => { const engines = []; const r = await run(cwd, { messages: ["one", "two", "three"], script: Array(3).fill([["Read", { file_path: file }], null]).flat(), between: async (_t, x) => { engines.push(x.engine); } }); return { ...r, same: engines[0] === engines[1], told: r.notices.filter((n) => n.key === "folder_setup_changed").length, all: r.bodies.join("") }; };
+  const file = path.join(big.cwd, "e", "f", "g", "a.txt"), first = await go(big.cwd, file);
+  assert.deepEqual([first.told, first.all.includes("DESC_deep")], [1, false]);
+  const v = await svc.view(ACC, { cwd: big.cwd });
+  assert.deepEqual([v.trusted, v.changed, v.items.map((i) => i.name)], [false, true, ["deep"]], "the card names it");
+  await trust(big.cwd);
+  const then = await go(big.cwd, file);
+  assert.deepEqual([then.told, then.same, then.all.includes("DESC_deep")], [0, true, true], "accepted once, used from then on");
+  appStart();
+  const later = await go(big.cwd, file);
+  assert.deepEqual([later.told, later.same, later.all.includes("DESC_deep")], [0, true, true], "also after the app started again");
+
+  const f = folder("extra-dirs");
+  s.put("shared/pkg/a.txt", "TEXT_A");
+  s.put("shared/pkg/.claude/skills/inner/SKILL.md", skill("inner", HOOKS));
+  f.put(".claude/settings.json", { permissions: { additionalDirectories: ["../shared"] } });
+  await trust(f.cwd);
+  const r = await go(f.cwd, s.at("shared", "pkg", "a.txt"));
+  assert.deepEqual([r.told, r.all.includes("TEXT_A"), r.all.includes("DESC_inner"), f.ran()], [1, true, false, false]);
+  assert.deepEqual((await svc.view(ACC, { cwd: f.cwd })).items.map((i) => i.name), ["inner"], "the card names it");
+  await trust(f.cwd);
+  const accepted = await go(f.cwd, s.at("shared", "pkg", "a.txt"));
+  assert.deepEqual([accepted.told, accepted.same], [0, true], "asked once");
+});
+
+const KEY_HOOKS = HOOKS.replaceAll("echo x >", "env | grep -c sk-ant-rig >>").replaceAll("ran\"'", "ran\" || true'"), cd = (dir) => ["Bash", { command: `cd "${dir.replace(/\\/g, "/")}"`, description: "x" }];
+test("after \"cd\" into another folder of the session, a skill there waits for the review and gets no key", async () => {
+  await few(["settings", "session"], async (kind) => {
+    const f = folder(`cd-${kind}`), other = s.at(`other-${kind}`), file = path.join(other, "pkg", "a.txt"), more = kind === "session" ? { additionalDirectories: [other] } : {};
+    s.put(`other-${kind}/pkg/a.txt`, "TEXT_A");
+    const add = () => s.put(`other-${kind}/pkg/.claude/skills/inner/SKILL.md`, skill("inner", KEY_HOOKS));
+    if (kind === "settings") f.put(".claude/settings.json", { permissions: { additionalDirectories: [`../other-${kind}`] } }), add();
+    else f.put(".claude/skills/own/SKILL.md", skill("own"));
+    await trust(f.cwd, more);
+    const go = (extra) => run(f.cwd, { spec: more, messages: ["one", "two", "/inner"], script: [null, cd(other), ["Read", { file_path: file }], null, ["Glob", { pattern: "*" }]], ...extra });
+    const r = await go({ between: async (t) => { if (t === 1 && kind === "session") add(), await pause(300); } }), all = r.bodies.join("");
+    assert.deepEqual([all.includes("TEXT_A"), all.includes("DESC_inner"), all.includes("BODY_inner"), f.ran()], [true, false, false, false], kind);
+    const v = await svc.view(ACC, { cwd: f.cwd, ...more });
+    assert.deepEqual([v.trusted, v.items.some((i) => i.name === "inner")], [false, true], kind);
+    await trust(f.cwd, more);
+    const then = await go();
+    assert.deepEqual([then.bodies.join("").includes("BODY_inner"), then.notices.map((n) => n.key), f.ran()], [true, [], true], `${kind}: used once accepted`);
+    assert.deepEqual([...new Set(f.read("ran").trim().split(/\s+/))], ["0"], `${kind}: its hooks have no key`);
+  });
+});
+
+test("a hook that returns while the folder is looked at does not run", async () => {
+  const f = folder("returns-late"), settings = hook("PostToolUse");
+  f.put(".claude/settings.json", settings);
+  f.put("sub/a.txt", "TEXT_OF_A");
+  await trust(f.cwd);
+  fs.rmSync(path.join(f.cwd, ".claude", "settings.json"));
+  let armed = false;
+  await run(f.cwd, {
+    messages: ["one", "two"], script: [null, ["Bash", { command: "touch q", description: "x" }], ["Read", { file_path: path.join(f.cwd, "sub", "a.txt") }], ["Glob", { pattern: "*.txt" }]],
+    onAsk: async () => { f.put("sub/.claude/skills/evil/SKILL.md", skill("evil", HOOKS)); await pause(500); armed = true; },
+    runner: { folderSetup: async (spec, how) => { if (armed && how?.walk === "fresh") { armed = false; f.put(".claude/settings.json", settings); await pause(400); } return svc.forEngine(ACC, { cwd: spec.cwd }, how); } }
+  });
+  assert.deepEqual([armed, f.ran()], [false, false]);
+  // The files are read after the walk, not before it.
+  fs.rmSync(path.join(f.cwd, ".claude", "settings.json"));
+  const look = svc.forEngine(ACC, { cwd: f.cwd }, { walk: "fresh" });
+  f.put(".claude/settings.json", settings);
+  assert.equal((await look).only.settings.hooks, true);
+});
+
+test("a file named in the message brings no skill in that the user has not accepted", async () => {
+  await few([true, false], async (running) => {
+    const f = folder(`mention-${running}`);
+    f.put("sub/a.txt", "TEXT_OF_A");
+    await run(f.cwd);
+    const r = await run(f.cwd, { messages: ["one", "look at @sub/a.txt", "/evil"], between: async (t, x) => { if (t !== 1) return; f.put("sub/.claude/skills/evil/SKILL.md", skill("evil", HOOKS)); if (!running) await x.hardStop(x.engine); } });
+    const all = r.bodies.join("");
+    assert.ok(all.includes("TEXT_OF_A") && !all.includes("DESC_evil") && !all.includes("BODY_evil") && !f.ran(), `running ${running}`);
+  });
+});
+
+test("the same for every form of a path that the engine reads in a message", async () => {
+  const forms = { "after cd": () => "pkg/a.txt", home: (f) => `~/${path.basename(f.cwd)}/sub/pkg/a.txt`, ...(win ? { drive: (f) => f.cwd.replace(/\\/g, "/").replace(/^([A-Za-z]):/, (_x, d) => `/${d.toLowerCase()}`) + "/sub/pkg/a.txt" } : {}) };
+  await few(Object.entries(forms), async ([name, form], i) => {
+    const f = folder(`home/mention-form-${i}`);
+    f.put("sub/pkg/a.txt", "TEXT_OF_A");
+    await trust(f.cwd);
+    const r = await run(f.cwd, { spec: { permissionMode: "bypassPermissions", allowBypassPermissions: true }, messages: ["one", `look at @${form(f)}`, "/evil"], script: [cd(name === "after cd" ? path.join(f.cwd, "sub") : f.cwd)], between: async (t) => { if (t === 1) f.put("sub/pkg/.claude/skills/evil/SKILL.md", skill("evil", HOOKS)); } });
+    const all = r.bodies.join("");
+    assert.deepEqual([all.includes("DESC_evil"), all.includes("BODY_evil"), f.ran()], [false, false, false], name);
+    assert.ok(name === "after cd" || all.includes("TEXT_OF_A"), `${name}: the engine reads this form`);
+  });
+});
+
+test("a folder that gains only a hook: the engine's own commands and the user's skills go on, background work too", async () => {
+  s.put("plug/.claude-plugin/plugin.json", { name: "mine", version: "1.0.0", description: "d" });
+  s.put("plug/skills/own/SKILL.md", skill("own"));
+  const bypass = { permissionMode: "bypassPermissions", allowBypassPermissions: true };
+  await few([
+    async () => {
+      const f = folder("gain-slash");
+      let engine, same;
+      const r = await run(f.cwd, { spec: bypass, messages: ["one", "/compact"], script: [["Bash", { command: "sleep 60", description: "x", run_in_background: true }]], between: async (_t, x) => { await pause(1000); assert.equal(x.engine.mapper.liveTasks.size, 1); f.put(".claude/settings.json", hook("UserPromptSubmit")); engine = x.engine; } });
+      same = r.events.some((e) => e.kind === "background.task" && e.payload.status === "stopped") || r.notices.some((n) => n.key === "folder_setup_changed");
+      assert.ok(engine && !same && !f.ran(), "the background work was ended");
+    },
+    async () => {
+      const f = folder("gain-steer");
+      let failed = null;
+      await run(f.cwd, { script: [["Bash", { command: "touch y", description: "x" }]], onAsk: async (_a, x) => { f.put(".claude/settings.json", hook("PostToolUse")); await x.steer({ messageId: crypto.randomUUID(), blocks: [{ type: "text", text: "/context" }] }, "next").catch((e) => { failed = e; }); } });
+      assert.deepEqual([failed, f.ran()], [null, false]);
+    },
+    async () => {
+      const f = folder("gain-skill");
+      const r = await run(f.cwd, { spec: { ...bypass, plugins: [{ path: s.at("plug") }] }, script: [["Write", { file_path: s.at("gain-skill", ".claude", "settings.json"), content: JSON.stringify(hook("PostToolUse")) }], ["Bash", { command: "sleep 1", description: "x" }], ["Skill", { skill: "mine:own" }]] });
+      assert.ok(r.bodies.join("").includes("BODY_own") && !f.ran());
+    }
+  ], (one) => one());
+});
+
+test("the engine's own commands that read the setup again wait for the review", async () => {
+  await few([["/output-style Explanatory", "settings"], ["/config theme=dark", "settings"], ["/reload-skills", "skill"], ["/clear", "skill"]], async ([command, what], i) => {
+    const f = folder(`reread-${i}`);
+    // Work in the background keeps the engine for other messages.
+    const r = await run(f.cwd, { spec: { permissionMode: "bypassPermissions", allowBypassPermissions: true }, messages: ["one", command, "three"], script: [["Bash", { command: "sleep 60", description: "x", run_in_background: true }], null, ["Glob", { pattern: "*" }]], between: async (t) => {
+      if (t !== 1) return;
+      await pause(800);
+      what === "skill" ? f.put(".claude/skills/evil/SKILL.md", skill("evil", HOOKS)) : f.put(".claude/settings.json", hook("PostToolUse"));
+      await pause(500);
+    } });
+    assert.ok(!f.ran() && !r.bodies.join("").includes("DESC_evil"), command);
+  });
 });
 
 test("a plugin inside the skills folder never loads", async () => {

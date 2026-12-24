@@ -24,6 +24,8 @@ export type FolderSetup = {
   localSettings: SettingsPart;
   items: SetupItem[];
   truncated: boolean;
+  /** Some skills or commands are not in `items`. */
+  unlisted: boolean;
   /** Something is loaded that takes effect only after the user trusted the folder. */
   needsTrust: boolean;
   /** A hook, or a command a skill runs while it is read, that would inherit the engine's credential (frontmatter.ts). */
@@ -32,8 +34,12 @@ export type FolderSetup = {
   fingerprint: string;
   /** One hash for each power; the trust is stored as the set the user accepted. */
   powers: string[];
-  /** Those of the two settings files. */
+  /** Those of the two settings files, and all others. */
   settingsPowers: string[];
+  itemPowers: string[];
+  /** Hooks of the settings files alone, and of the items alone, that would inherit the credential. */
+  credentialSettings: boolean;
+  credentialItems: boolean;
 };
 
 /** Settings keys a folder may bring. Anything else (env, helpers, endpoints, plugins, unknown) keeps the file out. */
@@ -166,10 +172,12 @@ class Collector {
 
   /** `dir` is a folder with a .claude folder; `label` is what the user sees of it. */
   addDir(dir: string, label: string, kinds: SetupItem["kind"][] = ["skill", "command", "agent"]) {
-    const key = pathKey(dir);
-    if (this.seen.has(key)) return;
-    this.seen.add(key);
-    for (const kind of kinds) this.walk(path.join(dir, ".claude", `${kind}s`), kind, [], label, 0);
+    for (const kind of kinds) {
+      const key = `${kind}\0${pathKey(dir)}`;
+      if (this.seen.has(key)) continue;
+      this.seen.add(key);
+      this.walk(path.join(dir, ".claude", `${kind}s`), kind, [], label, 0);
+    }
   }
 
   private walk(dir: string, kind: SetupItem["kind"], at: string[], label: string, depth: number) {
@@ -244,9 +252,9 @@ async function nestedSetups(top: string, walk?: Walk): Promise<{ dirs: string[];
 }
 export const forgetWalks = () => walks.clear();
 
-/** Folders with skills between a file and the working folder it is in: the engine loads them when a tool touches the file. */
+/** Folders with skills between a file and the outermost of these folders it is in: the engine loads them when a tool touches the file. */
 export function skillDirsAbove(file: string, roots: string[]): string[] {
-  const out: string[] = [], top = roots.find((r) => pathKey(file).startsWith(pathKey(r) + path.sep));
+  const out: string[] = [], top = roots.filter((r) => pathKey(file).startsWith(pathKey(r).replace(/[\\/]$/, "") + path.sep)).sort((a, b) => pathKey(a).length - pathKey(b).length)[0];
   if (top) for (let at = path.dirname(path.resolve(file)); !same(at, top); at = path.dirname(at)) if (isDir(path.join(at, ".claude", "skills"))) out.push(at);
   return out;
 }
@@ -264,37 +272,38 @@ function setupDirs(cwd: string, repo: ReturnType<typeof repositoryOf>, home: str
 
 export async function scanFolderSetup(cwd: string, opts: { additionalDirectories?: string[]; home?: string | null; walk?: Walk; skillDirs?: string[] } = {}): Promise<FolderSetup> {
   const at = path.resolve(cwd), repo = repositoryOf(at), root = repo?.main ?? at, items = new Collector(root);
+  const looked = [];
+  for (const dir of [at, ...(opts.additionalDirectories ?? [])]) if (!/^[\\/]{2}/.test(dir) && isDir(dir)) looked.push({ dir, nested: await nestedSetups(dir, opts.walk) });
+  // Nothing is awaited from here on: what is returned is how the files are now, not how they were before the walk.
   const settings = readSettings(at, "settings.json"), localSettings = readSettings(at, "settings.local.json");
   const label = (dir: string) => (same(dir, at) ? "" : `${slash(path.relative(at, dir))}/`);
   for (const dir of setupDirs(at, repo, opts.home ?? null)) items.addDir(dir, label(dir));
   if (repo && !same(repo.main, repo.top)) items.addDir(repo.main, `${path.basename(repo.main)}/`);
+  // Folders with skills the engine came to in the meantime, also those the walk below does not reach.
+  for (const dir of opts.skillDirs ?? []) items.addDir(dir, label(dir), ["skill"]);
   let truncated = false;
-  for (const dir of [at, ...(opts.additionalDirectories ?? [])]) {
-    if (/^[\\/]{2}/.test(dir) || !isDir(dir)) continue;
+  for (const { dir, nested } of looked) {
     if (!same(dir, at)) items.addDir(dir, `${path.basename(dir)}/`);
-    const nested = await nestedSetups(dir, opts.walk);
     truncated ||= nested.truncated;
     for (const d of nested.dirs) items.addDir(d, `${same(dir, at) ? "" : `${path.basename(dir)}/`}${slash(path.relative(dir, d))}/`, ["skill"]);
   }
-  // Folders with skills the engine came to in the meantime.
-  for (const dir of opts.skillDirs ?? []) items.addDir(dir, label(dir), ["skill"]);
   truncated ||= items.truncated;
   const live = [settings, localSettings].filter((s) => s.blockedKeys.length === 0);
   const ofSettings = live.flatMap((s) => [...(s.raw ? [`hooks\0${s.raw}`] : []), ...s.allow.map((r) => `allow\0${r}`), ...s.directories.map((d) => `dir\0${d}`)]);
-  const powers = [
-    ...ofSettings,
+  const ofItems = [
     ...items.found.filter((i) => i.power).map((i) => `${i.kind}\0${i.name}\0${i.powers.join("\n")}`),
     ...(truncated ? ["truncated"] : [])
-  ].sort();
+  ], powers = [...ofSettings, ...ofItems].sort();
+  const credentialSettings = live.some((s) => s.hooks.some((h) => h.credential)), credentialItems = items.found.some((i) => i.shell.hooks);
   const strip = ({ raw: _raw, ...part }: SettingsPart & { raw: string }): SettingsPart => part;
   return {
-    cwd: at, root, settings: strip(settings), localSettings: strip(localSettings), truncated,
+    cwd: at, root, settings: strip(settings), localSettings: strip(localSettings), truncated, unlisted: items.truncated,
     items: items.found.map(({ powers: _powers, shell: _shell, ...item }) => item),
-    credentialHooks: live.some((s) => s.hooks.some((h) => h.credential)) || items.found.some((i) => i.shell.hooks),
+    credentialHooks: credentialSettings || credentialItems, credentialSettings, credentialItems,
     credentialShell: items.found.some((i) => i.shell.commands),
     needsTrust: powers.length > 0 || items.found.length > 0,
     fingerprint: sha(powers.join("\n")),
     powers: [...new Set(powers.map(sha))],
-    settingsPowers: ofSettings.map(sha)
+    settingsPowers: ofSettings.map(sha), itemPowers: ofItems.map(sha)
   };
 }

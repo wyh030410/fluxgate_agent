@@ -1985,7 +1985,9 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             else if (ctx.behavior !== "allow" && await this.pushRestrictions(live)) continue;
             else live.busy || BUSY_STATES.has(live.state) || live.starting ? live.refreshAfterTurn = !0 : await this.closeRunner(live);
           } catch (err) {
-            failed = err, live.refreshAfterTurn = !0;
+            // An idle engine that cannot take a restriction must not get another message.
+            if (ctx.behavior !== "allow" && live.runner && !(live.busy || BUSY_STATES.has(live.state) || live.starting)) await this.closeRunner(live).catch((e10) => this.logger.warn("[workbench] engine not ended after a rule it cannot take", e10));
+            else failed = err, live.refreshAfterTurn = !0;
           }
         }
         // Side questions and reviews.
