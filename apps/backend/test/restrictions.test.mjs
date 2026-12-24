@@ -149,6 +149,41 @@ test("SSH: the engine host applies the rules, and an older one is refused", asyn
   assert.deepEqual(session.spec.denyRules, ["Read(y)"], "the next start of the engine has them");
 });
 
+test("SSH: rules added while the connection is down reach the engine before the next message", async () => {
+  const make = (features, fail = false) => {
+    const calls = [], notes = [], call = async (op) => { calls.push(op); if (op === "attach") return { attached: true, nonce: "n", cursor: 0, turnRunning: false, pending: [] }; if (op === "setRestrictiveRules" && fail) throw new Error("no"); if (op === "start") return { nonce: "n2" }; return {}; };
+    const link = { connected: false, hello: { features }, reconnect: { retryNow() {} }, register() {}, unregister() {}, call };
+    const session = new m.RemoteSshSession({ o: { link, hostLabel: "h", mapSpec: (x) => x, log: (t) => notes.push(t) }, sessions: new Set() }, { accountId: "a", sessionId: "s", auth: { mode: "api_key" } }, { engineSession: { engineSessionId: "e" } }, null);
+    session.phase = "down";
+    return { calls, link, session };
+  };
+  const up = async ({ link, session }) => { link.connected = true; await session.onLinkUp({ sessions: [] }); for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 5)); };
+  const msg = { messageId: randomUUID(), blocks: [] }, rules = { ask: [], deny: ["Read(x)"] };
+  const a = make(["restrictive_rules"]);
+  await a.session.setRestrictiveRules(rules);
+  await a.session.send(msg);
+  await up(a);
+  assert.deepEqual(a.calls, ["attach", "setRestrictiveRules", "send"]);
+  // During a turn the caller is told that they do not hold yet.
+  const b = make(["restrictive_rules"]);
+  b.session.turnRunning = true;
+  await assert.rejects(b.session.setRestrictiveRules(rules), { hint: "ssh_helper_rules" });
+  await b.session.send(msg);
+  await up(b);
+  assert.deepEqual(b.calls, ["attach", "setRestrictiveRules", "send"]);
+  // An engine that refuses them is replaced first.
+  const c = make(["restrictive_rules"], true);
+  await c.session.setRestrictiveRules(rules);
+  await c.session.send(msg);
+  await up(c);
+  assert.deepEqual(c.calls, ["attach", "setRestrictiveRules", "close", "start", "send"]);
+  // Nothing changed: nothing is sent, and an old engine host goes on.
+  const d = make([]);
+  await d.session.send(msg);
+  await up(d);
+  assert.deepEqual(d.calls, ["attach", "send"]);
+});
+
 test("a review does not answer for the user where a rule asks", async () => {
   const request = { kind: "tool", toolName: "Read", input: { file_path: path.join(dir, "a.txt") }, risk: "normal" };
   const ctx = { spec: spec(dir), guard: async () => null, options: {} };

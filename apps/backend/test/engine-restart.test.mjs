@@ -42,7 +42,7 @@ async function workbench() {
     store, runners: { "local-claude": runner }, defaultRunnerKind: "local-claude", strictEvents: true, logger: { info() {}, warn: note, error: note },
     auth: { resolve: async () => ({ mode: "api_key", baseUrl: srv.base, credential: { kind: "api_key", key: KEY }, configDir: path.join(dir, "engine") }), defaultAuthMode: async () => "workbench_key", configDirFor: () => path.join(dir, "engine") }
   });
-  const w = { service: start(), srv, store, folder, checks, script, logs };
+  const w = { service: start(), srv, store, runner, auth: async () => ({ mode: "api_key", baseUrl: srv.base, credential: { kind: "api_key", key: KEY }, configDir: path.join(dir, "engine") }), folder, checks, script, logs };
   open.push(async () => { await w.service.shutdown(); srv.close(); db.close(); });
   w.appRestart = async () => { await w.service.shutdown(); w.service = start(); };
   w.command = async (type, fields) => { const r = await w.service.dispatch(A, { v: 1, type, commandId: randomUUID(), clientId: "t", clientKind: "desktop", ...fields }); assert.ok(r.ok, JSON.stringify(r.error)); return r.data; };
@@ -91,6 +91,25 @@ test("an open goal is known again after the engine, and the app, started anew", 
   w.checks.verdicts = [];
   await w.say("go on");
   assert.equal(w.goals().at(-1), null);
+});
+
+test("a side question knows the conversation but does not work towards its goal", real, async () => {
+  const w = await workbench();
+  await w.say("first");
+  await w.openGoal();
+  const side = lib.createSideQuestionService({ store: w.store, runners: { "local-claude": w.runner }, defaultRunnerKind: "local-claude", auth: { resolve: w.auth } });
+  open.push(() => side.shutdown());
+  const { checks, srv } = w, asked = checks.asked, bodies = srv.bodies.length, seen = [];
+  const { sideId } = await side.open(A, w.id, w.events(["message.user", "assistant.message"]).at(-1).payload.messageId);
+  side.subscribe(A, sideId, (e) => seen.push(e));
+  // Also when both are sent while the engine starts.
+  await Promise.all([side.send(A, sideId, "what was that"), side.send(A, sideId, "and this")]);
+  await until("it was answered", () => srv.bodies.length > bodies && !side.isAsking(A, w.id));
+  await new Promise((r) => setTimeout(r, 1000));
+  assert.equal(checks.asked, asked, "no check of the goal");
+  assert.ok(srv.bodies.slice(bodies).every((b) => b.includes("first")) && srv.bodies.at(-1).includes("and this"));
+  assert.ok(seen.some((e) => e.kind === "side.runner.assistant.message") && !JSON.stringify(seen).includes("Goal cleared"), "the clean-up is not shown");
+  assert.ok(lib.openGoal(w.store, w.store.getSession(A, w.id)), "the session keeps its goal");
 });
 
 test("the goal follows the conversation through rewind, undo and fork, as it does in the engine", real, async () => {

@@ -5,7 +5,7 @@ import { SIDE_OUTPUT_KINDS } from "../contracts/events";
 import { engineDirectories } from "../contracts/runner";
 import { WorkbenchError } from "../errors";
 import { SAID_KINDS, visibleHistory } from "../history";
-import { forkOrigin, storedEvents } from "../rewind";
+import { forkOrigin, openGoal, storedEvents } from "../rewind";
 
 import { EventEmitter as EventEmitter8 } from "node:events";
 function createSideQuestionService(deps) {
@@ -37,6 +37,7 @@ function sideQuestionHandler(side2, store2) {
     closeForSession: (accountId, sessionId2) => side2.closeForSession(accountId, sessionId2)
   };
 }
+const GOAL_CLEAR_MS = 60_000;
 let SIDE_APPROVAL_DENIED, SideQuestionService;
 
 
@@ -75,7 +76,8 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
             engineSessionId: newUuid(),
             // fresh engine session for the side question
             fromEngineSessionId: forkOrigin(this.deps.store, mainRecord),
-            atEngineRef: atEngineRef ?? null
+            atEngineRef: atEngineRef ?? null,
+            goal: openGoal(this.deps.store, mainRecord)
           };
         }
         let sideId = newUuid(), session = {
@@ -91,6 +93,7 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
           runnerMeta,
           runner: null,
           pumpPromise: null,
+          starting: null,
           emitter: new EventEmitter8()
         };
         return this.sessions.set(sideId, session), this.emit(session, "side.created", {
@@ -106,7 +109,9 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
       async send(accountId, sideId, text9) {
         let session = this.getSession(accountId, sideId);
         if (session.state === "closed") throw new Error(`side session ${sideId} is already closed`);
-        session.runner || await this.startRunner(session), this.setState(session, "running");
+        session.runner && !session.starting || await (session.starting ??= this.startRunner(session).finally(() => {
+          session.starting = null;
+        })), this.setState(session, "running");
         let messageId = newUuid(), msg = {
           messageId,
           blocks: [{ type: "text", text: text9 }]
@@ -246,13 +251,37 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
           promptSuggestions: !1,
           // The memory of the chat it was asked in.
           autoMemoryDirectory: this.deps.memoryDirectory?.(session.accountId, session.mainSessionId, runner.kind, auth.configDir)
-        }, rs = await runner.start(spec);
-        session.runner = rs, session.pumpPromise = this.pumpRunner(session, rs);
+        }, rs = await runner.start(spec), events = rs.events[Symbol.asyncIterator]();
+        session.runner = rs;
+        try {
+          engineSession.mode === "fork" && meta3.goal && await this.dropGoal(session, rs, events);
+        } catch (err) {
+          throw session.runner = null, await rs.close().catch(() => {
+          }), err;
+        }
+        session.pumpPromise = this.pumpRunner(session, rs, events);
+      }
+      /** The copy of the conversation has its open /goal too, and the engine would work towards it. The command makes no model call. */
+      async dropGoal(session, rs, events) {
+        let timer, late = new Promise((_resolve, reject) => {
+          timer = setTimeout(() => reject(new WorkbenchError("ENGINE_START_FAILED", "the side question could not start", { hint: "side_engine_failed" })), GOAL_CLEAR_MS);
+        });
+        try {
+          await rs.send({ messageId: newUuid(), blocks: [{ type: "text", text: "/goal clear" }] });
+          for (;;) {
+            let { done, value: event } = await Promise.race([events.next(), late]);
+            if (done || event.kind === "engine.exited") throw new WorkbenchError("ENGINE_START_FAILED", "the side question could not start", { hint: "side_engine_failed" });
+            if (event.kind === "turn.completed") return;
+            /^(engine|mcp)\.|^notification$/.test(event.kind) && this.emit(session, `side.runner.${event.kind}`, event.payload);
+          }
+        } finally {
+          clearTimeout(timer);
+        }
       }
       /** Drain runner events into in-memory SideEvents. */
-      async pumpRunner(session, rs) {
+      async pumpRunner(session, rs, events) {
         try {
-          for await (let event of rs.events) {
+          for await (let event of { [Symbol.asyncIterator]: () => events }) {
             if (session.state === "closed") break;
             this.emit(session, `side.runner.${event.kind}`, event.payload), event.kind === "permission.requested" && rs.respondPermission(event.payload.requestId, { decision: "deny", message: SIDE_APPROVAL_DENIED }).catch(() => !1), event.kind === "turn.started" ? session.state !== "running" && this.setState(session, "running") : (event.kind === "turn.completed" || event.kind === "engine.exited") && session.state === "running" && this.setState(session, "idle");
           }
