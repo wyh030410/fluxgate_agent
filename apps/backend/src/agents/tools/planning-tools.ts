@@ -1,6 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
-import { createTool } from "@mastra/core/tools";
+import { createTool } from "../framework";
 import { getAgentLanguage, getDramaId, getRCValue, notifyToolSaved, setRCValue } from "../context";
 import { episodes } from "../../db/schema";
 import { PHASE_KEYS, applyEpisodePlan, buildPlanningContext, checkStoryBible, listAvailableStyles, loadPlanningState, readDramaPlanSettings, resolvePlanOptions, saveStoryBible, saveStyleRecommendations, storyBibleSchema, validateEpisodePlan, validateStyleRecommendations } from "../../services/episode-plan";

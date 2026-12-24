@@ -38,7 +38,7 @@ async function waitForBackend(port, timeoutMs = 6e4, shouldStop = () => false) {
       lastError = error.message;
     }
     const remaining = deadline - Date.now();
-    if (remaining > 0) await new Promise((resolve4) => setTimeout(resolve4, Math.min(300, remaining)));
+    if (remaining > 0) await new Promise((resolve4) => setTimeout(resolve4, Math.min(50, remaining)));
   }
   throw new Error(`\u540E\u53F0\u670D\u52A1\u5728 ${Math.round(timeoutMs / 1e3)} \u79D2\u5185\u672A\u5C31\u7EEA\uFF1A${lastError}`);
 }

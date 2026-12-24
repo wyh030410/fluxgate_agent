@@ -720,6 +720,10 @@ var currentWorkspaceDir = "";
 var currentFrontendDist = "";
 async function bootstrap() {
   try {
+    // Asking Windows for the folder starts PowerShell (most of a second), so that runs while the window appears.
+    const programData = process.platform === "win32" ? resolveWindowsKnownFolder("programData") : null;
+    programData?.catch(() => {
+    });
     studioSecretKey = loadSecretKey({ dir: import_electron2.app.getPath("userData"), safeStorage: import_electron2.safeStorage, log: (line) => startupLog.write(line) });
     disableSpellcheckDownloads(import_electron2.session?.defaultSession);
     try {
@@ -740,7 +744,6 @@ async function bootstrap() {
     registerWorkbenchPreview();
     setupMenu();
     await createWindow();
-    const splashShownAt = Date.now();
     if (quitting) return;
     const userData = import_electron2.app.getPath("userData");
     const portChoice = await chooseAppPort({
@@ -783,7 +786,7 @@ async function bootstrap() {
     if (import_electron2.app.isPackaged) backendBundle = path24.join(runtimeResourcesDir, "app.asar", "build", "backend.mjs");
     if (process.platform === "win32") {
       try {
-        machinePolicyFile = path24.win32.join(await resolveWindowsKnownFolder("programData"), "Fluxgate", "workbench-policy.json");
+        machinePolicyFile = path24.win32.join(await programData, "Fluxgate", "workbench-policy.json");
       } catch (err) {
         startupLog.write(`machine policy: known folder unavailable: ${err.message}`);
       }
@@ -843,12 +846,12 @@ async function bootstrap() {
     applyToolsEnv(workbenchRuntimeEnv, toolsState);
     await systemProxy.start();
     if (quitting) return;
-    await launchApplication(splashShownAt);
+    await launchApplication();
   } catch (err) {
     failStartup(err);
   }
 }
-async function launchApplication(splashShownAt) {
+async function launchApplication() {
   if (!fs18.existsSync(backendBundle)) {
     launchWatchdog.fail("resources_missing", "build/backend.mjs");
     return;
@@ -880,12 +883,6 @@ async function launchApplication(splashShownAt) {
   startWorkbenchHostEvents();
   startWorkbenchKeepAwake();
   void syncDesktopPrefs();
-  if (splashShownAt !== null) {
-    const splashElapsed = Date.now() - splashShownAt;
-    if (splashElapsed < 1500) {
-      await new Promise((resolve4) => setTimeout(resolve4, 1500 - splashElapsed));
-    }
-  }
   if (quitting || fatalReported || launchWatchdog.state === "failed" || !mainWindow2 || mainWindow2.isDestroyed()) return;
   startupLog.write("backend healthy, loading application");
   // A changed bundled frontend must not be shadowed by chunks cached from the previous version.
@@ -921,7 +918,7 @@ async function retryLaunch(problem) {
     backendReady = false;
   }
   backendRestarting = false;
-  await launchApplication(null);
+  await launchApplication();
 }
 async function assertWritable(dir) {
   const probe = path24.join(dir, `.studio-probe-${Date.now()}`);

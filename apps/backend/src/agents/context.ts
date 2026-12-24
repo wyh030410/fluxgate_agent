@@ -1,7 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { getContentLanguage } from "../services/app-settings";
-import { RequestContext } from "@mastra/core/di";
+import { RequestContext } from "./framework";
 
 var STORYBOARD_MODES = ["rule", "ai_plan", "import"];
 function normalizeAgentLanguage(v10) {

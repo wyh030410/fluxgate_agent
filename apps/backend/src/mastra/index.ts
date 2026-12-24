@@ -1,7 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { agentRegistry } from "../agents/index";
-import { Mastra } from "@mastra/core";
+import { Mastra } from "../agents/framework";
 
 var mastra = new Mastra({
   agents: agentRegistry,
