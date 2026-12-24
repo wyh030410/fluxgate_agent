@@ -28,6 +28,8 @@ const scenarioFile = process.env.FLUXGATE_UI_SCENARIO;
 const opened = [];
 const revealed = [];
 const dialogs = [];
+// What dialogs answer: ui.pick.path, the chosen folder (none: cancelled); ui.pick.button, the number of the button.
+const ui_pick = { path: null, button: 0 };
 const openFails = process.env.FLUXGATE_UI_OPEN_EXTERNAL === "fail";
 const recorder = pathToFileURL(path.join(repo, "tools/smoke/outbound-recorder.mjs")).href;
 // The backend loads the harness's own Electron-ABI better-sqlite3 (run.mjs, sqlite-redirect.mjs).
@@ -87,11 +89,11 @@ Module._load = function (request, ...rest) {
   // answered as cancelled, and recorded.
   const stub = (fn) => Object.assign(fn, { __fluxgateDialogStub: true });
   const stubs = {
-    showOpenDialog: stub(async () => { dialogs.push("showOpenDialog"); return { canceled: true, filePaths: [] }; }),
+    showOpenDialog: stub(async () => { dialogs.push("showOpenDialog"); return ui_pick.path ? { canceled: false, filePaths: [ui_pick.path] } : { canceled: true, filePaths: [] }; }),
     showSaveDialog: stub(async () => { dialogs.push("showSaveDialog"); return { canceled: true, filePath: undefined }; }),
     showOpenDialogSync: stub(() => { dialogs.push("showOpenDialogSync"); return undefined; }),
     showSaveDialogSync: stub(() => { dialogs.push("showSaveDialogSync"); return undefined; }),
-    showMessageBox: stub(async () => { dialogs.push("showMessageBox"); return { response: 0, checkboxChecked: false }; }),
+    showMessageBox: stub(async () => { dialogs.push("showMessageBox"); return { response: ui_pick.button, checkboxChecked: false }; }),
     showMessageBoxSync: stub(() => { dialogs.push("showMessageBoxSync"); return 0; }),
     showErrorBox: stub(() => { dialogs.push("showErrorBox"); }),
     showCertificateTrustDialog: stub(async () => { dialogs.push("showCertificateTrustDialog"); })
@@ -157,6 +159,7 @@ function driver() {
     opened,
     revealed,
     dialogs,
+    pick: ui_pick,
     shellUi,
     sleep,
     windows: () => BW.getAllWindows(),
@@ -259,6 +262,13 @@ async function runScenario() {
     if (resultFile) await ui.screenshot(`${resultFile}.error.png`).catch(() => {});
   }
   if (resultFile) fs.writeFileSync(resultFile, JSON.stringify(result, null, 1));
+  // ui.quit = true: leave as a user does (the app ends its sessions first); otherwise the process just ends.
+  if (ui.quit) {
+    process.exitCode = result.ok ? 0 : 1;
+    setTimeout(() => app.exit(process.exitCode), 15000);
+    app.quit();
+    return;
+  }
   app.exit(result.ok ? 0 : 1);
 }
 

@@ -86,7 +86,7 @@ async function createScheduledSession(service2, input2, onFailure, activeAccount
     projectId: input2.projectId,
     title: (input2.name ?? input2.task).slice(0, 100),
     worktree: { mode: input2.worktree ? "auto" : "project_dir" },
-    model: input2.model,
+    model: input2.model ?? await service2.startModel(input2.accountId),
     effort: input2.effort,
     permissionMode: input2.permissionMode,
     additionalDirectories: input2.additionalDirectories,

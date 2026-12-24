@@ -293,3 +293,17 @@ Owner decision: the gateway serves Claude Code only, and nothing in the app may 
   update both together. Each draw has its own canvas and only the last one is shown; the page follows the width of the pane.
 - `ThinkingSpark.vue`: pixel spark, a changing word and the time, instead of the spinner. Still with reduced motion. UI scenario `ts`.
 - Interface changes are in `apps/frontend/src` and `public` only.
+
+## Sessions and schedules as in the official app (Claude Code)
+
+- Titles: `workbench/auto-title.ts` asks a small model once, after the first finished turn or an accepted plan; a name given by hand
+  stays. Setting `sessionTitles.enabled`. A click on the title in the header renames.
+- A new session works in the project folder; a worktree is a choice (`worktree.enabledByDefault` is false).
+- Closing the app marks running turns (`QUIT_MARK` in `workbench/service.ts`); they go on when the session is opened again. After a crash
+  nothing starts by itself.
+- `/resume`, the button beside "New session" and the search palette list the terminal's sessions (`cli-import/scanner.ts`);
+  `session.resume_cli` copies one with its messages (`cli-import/history.ts`). The terminal's files are only read.
+- The search palette also searches in what was said (`GET /sessions/search`), archived sessions included.
+- Schedules: a form with pickers, manual tasks, a description, one catch-up for the latest missed time of the last seven days, reasons in
+  the history. The model has its own tools (`scheduler/mcp.ts`): only listing is allowed without a question.
+- Tests: `sessions-parity.test.mjs`, `turn-notices.test.mjs`; UI scenarios `se`, `sc`, `rq`.

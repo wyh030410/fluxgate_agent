@@ -23,15 +23,15 @@ const emit = defineEmits(['create', 'edit', 'delete', 'pause', 'resume', 'runNow
 const {
   t
 } = useI18n();
+// The dialog closes before it reports the answer, so the task to delete is kept apart from "open".
 const state2 = ref(null);
+const confirming = ref(false);
 function fn(value) {
   state2.value = value;
+  confirming.value = true;
 }
 function handleConfirm() {
-  if (state2.value) {
-    emit('delete', state2.value);
-    state2.value = null;
-  }
+  emit('delete', state2.value);
 }
 function fn2(arg) {
   try {
@@ -137,7 +137,7 @@ function fn2(arg) {
       </ul>
     </WbFrame>
     <WbAlertDialog
-      :open="!!state2"
+      :open="confirming"
       nested=""
       variant="destructive"
       :title="t('sched.deleteConfirmTitle')"
@@ -145,8 +145,7 @@ function fn2(arg) {
       :cancel-label="t('sched.form.cancel')"
       :confirm-label="t('sched.deleteConfirm')"
       data-testid="sched-delete-confirm-dialog"
-      @update:open="$event || (state2 = null);"
-      @cancel="state2 = null"
+      @update:open="confirming = $event"
       @confirm="handleConfirm"
     />
   </section>
@@ -229,6 +228,7 @@ function fn2(arg) {
   display: flex;
   flex: 1;
   flex-direction: column;
+  font-family: inherit;
   gap: 4px;
   min-width: 0;
   outline: none;

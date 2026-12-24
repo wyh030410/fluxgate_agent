@@ -43,7 +43,8 @@ function publishWave5(accountId, kind, payload, sessionIds = []) {
     }
 }
 async function archiveKeepingChanges(account2, id, clientId) {
-  await getWorktreeService().recordArchiveDecision(account2, id, { decision: "keep" });
+  // Without a worktree there is nothing to decide about.
+  if (getWorkbenchService().getSession(account2, id).worktreePath) await getWorktreeService().recordArchiveDecision(account2, id, { decision: "keep" });
   let result2 = await getWorkbenchService().dispatch(account2, { v: 1, type: "session.archive", commandId: newUuid(), clientId, clientKind: "desktop", sessionId: id });
   if (!result2.ok) throw new WorkbenchError(result2.error.code, result2.error.message);
 }

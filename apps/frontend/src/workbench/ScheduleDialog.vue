@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowLeftIcon } from "lucide-vue-next";
-import { computed, onMounted, ref, unref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, unref } from "vue";
 import { useI18n } from "vue-i18n";
 import { request } from "@/shared/lib/api.js";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
@@ -11,6 +11,7 @@ import WbAlert from "@/shared/WbAlert.vue";
 import WbDialog from "@/shared/WbDialog.vue";
 import { Class_Hi, fn_workbenchSchedules } from "@/ssh/lib/sessionsStore.js";
 import { fn_Dd2 } from "@/ssh/lib/sessionFilters.js";
+import { fn_la as isOwnFolder } from "@/workbench/lib/newSessionDraft.js";
 import ScheduleList from "@/workbench/ScheduleList.vue";
 import ScheduleForm from "@/workbench/ScheduleForm.vue";
 import ScheduleRunHistory from "@/workbench/ScheduleRunHistory.vue";
@@ -37,7 +38,7 @@ const state4 = ref(null);
 const runs = ref([]);
 const loading3 = ref(false);
 const settings = computed(() => workbenchHost.settings.value ?? {});
-const projects = computed(() => workbenchHost.projects.value.filter(project => !project.archivedAt && project.workspaceKind !== 'remote' && !project.noFolder));
+const projects = computed(() => workbenchHost.projects.value.filter(project => !project.archivedAt && project.workspaceKind !== 'remote' && !isOwnFolder(project.rootPath)));
 const canPickFolder = typeof window.studioDesktop?.workbench?.pickFolder == 'function';
 async function pickFolder() {
   const picked = await window.studioDesktop.workbench.pickFolder();
@@ -76,6 +77,7 @@ async function fn3(arg) {
     try {
       await arg();
       await fn2();
+      await refreshRuns();
     } catch (error) {
       description.value = fn(error);
     } finally {
@@ -94,6 +96,21 @@ async function fn4(value) {
     loading3.value = false;
   }
 }
+// A run ends by itself: the open history follows.
+async function refreshRuns() {
+  if (!state4.value) return;
+  const current = schedules.value.find(item => item.id === state4.value.id);
+  if (!current) {
+    state4.value = null;
+    return;
+  }
+  const found = await client2.runs(current.id).catch(() => null);
+  if (found && state4.value?.id === current.id) runs.value = found;
+}
+const poll = setInterval(() => {
+  if (state3.value === 'list' && !loading2.value && runs.value.some(run => run.status === 'running' || run.status === 'pending')) refreshRuns();
+}, 2000);
+onBeforeUnmount(() => clearInterval(poll));
 function handleCreate() {
   schedule.value = null;
   state3.value = 'form';

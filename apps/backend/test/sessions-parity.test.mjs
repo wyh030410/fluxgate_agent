@@ -214,7 +214,7 @@ test("/resume continues a terminal session in its folder with its messages; agai
     const s = w.service.getSession(account, sessionId);
     return { accountId: s.accountId, cwd: s.cwd, authMode: s.authMode, archived: false };
   } });
-  const w = workbench({ hooks: { domainCommands: {
+  const w = workbench({ hooks: { modelCatalog: async () => ["claude-sonnet-4-5", "claude-opus-5"].map((id) => ({ id, label: id, available: true })), domainCommands: {
     run: async () => ({}),
     cliDescribe: (hash, sid) => cli.describe(hash, sid),
     cliHistory: (account, authMode, cmd) => cli.history(account, authMode, cmd.projectHash, cmd.cliSessionId),
@@ -227,6 +227,8 @@ test("/resume continues a terminal session in its folder with its messages; agai
   assert.equal(session.title, "foo bar");
   assert.equal(path.resolve(session.cwd).toLowerCase(), path.resolve(w.folder).toLowerCase());
   assert.equal(session.engineSessionId, id);
+  assert.equal(session.model, "claude-opus-5", "the model it used");
+  assert.equal(await w.service.startModel(A, "claude-gone"), "claude-sonnet-4-5", "else one that is offered");
   assert.equal(w.events(sessionId, "message.user")[0].payload.text, "where is the zebra handler");
   assert.deepEqual(w.events(sessionId, "tool.result").map((e) => e.payload.content), ["contents of a", "contents of b"]);
   assert.equal(w.events(sessionId, "notification").at(-1).payload.key, "cli_imported");

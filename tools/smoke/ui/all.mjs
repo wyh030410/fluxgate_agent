@@ -18,10 +18,10 @@ const sqlite = opt("--electron-sqlite");
 if (!opt("--work") || !sqlite) { console.error("--work <dir> and --electron-sqlite <file> are required"); process.exit(2); }
 try { assertScratchPath(work, "--work"); } catch (e) { console.error(e.message); process.exit(2); }
 const only = opt("--only")?.split(",") ?? null;
-const run = (name, scenario, { phase, extra = [], profile = name, fresh = true } = {}) => {
+const run = (name, scenario, { phase, extra = [], profile = name, fresh = true, env = {} } = {}) => {
   const userData = path.join(work, "profiles", profile);
   if (fresh) fs.rmSync(userData, { recursive: true, force: true });
-  const r = spawnSync(process.execPath, [path.join(repo, "tools/smoke/ui/run.mjs"), ...extra, "--user-data", userData, "--electron-sqlite", sqlite, "--timeout", "500", ...(fresh ? [] : ["--reuse-profile"]), ...(scenario ? ["--scenario", path.join(repo, "tools/smoke/ui/scenarios", scenario)] : [])], { cwd: repo, encoding: "utf8", env: { ...process.env, ...(phase ? { FLUXGATE_UI_PHASE: phase } : {}) } });
+  const r = spawnSync(process.execPath, [path.join(repo, "tools/smoke/ui/run.mjs"), ...extra, "--user-data", userData, "--electron-sqlite", sqlite, "--timeout", "500", ...(fresh ? [] : ["--reuse-profile"]), ...(scenario ? ["--scenario", path.join(repo, "tools/smoke/ui/scenarios", scenario)] : [])], { cwd: repo, encoding: "utf8", env: { ...process.env, ...env, ...(phase ? { FLUXGATE_UI_PHASE: phase } : {}) } });
   const out = `${r.stdout}${r.stderr}`;
   const fails = out.split("\n").filter((l) => /^FAIL|scenario error/.test(l));
   // What the network verdict let through is shown for a passed run too.
@@ -91,7 +91,14 @@ const plan = [
   ["ts", () => run("ts", "ts-thinking-spark.cjs", { extra: E })],
   ["we", () => run("we", "we-start-page-weather.cjs", { extra: E })],
   ["t1", () => run("t1", "t1-no-tour-browser.cjs", { extra: E })],
-  ["mm", () => run("mm", "mm-model-menu.cjs", { extra: [...E, "--gateway-mode", "models=many"] })]
+  ["mm", () => run("mm", "mm-model-menu.cjs", { extra: [...E, "--gateway-mode", "models=many"] })],
+  // The terminal sessions of a scratch home folder, never the real one.
+  ["se", () => run("se", "se-sessions.cjs", { extra: E, env: { CLAUDE_CONFIG_DIR: path.join(work, "profiles", "se-cli") } })],
+  ["sc", () => run("sc", "sc-schedules.cjs", { extra: E })],
+  ["rq", () => {
+    const a = run("rq", "rq-resume-after-quit.cjs", { phase: "1", extra: [...E, "--gateway-mode", "messages=slow 60"] });
+    return a.ok ? run("rq", "rq-resume-after-quit.cjs", { phase: "2", extra: E, fresh: false }) : a;
+  }]
 ];
 fs.mkdirSync(work, { recursive: true });
 let bad = 0;

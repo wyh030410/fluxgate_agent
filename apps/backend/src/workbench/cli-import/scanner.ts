@@ -129,6 +129,14 @@ function readHeadLines(filePath, n) {
     if (fd2 !== void 0) fs66.closeSync(fd2);
   }
 }
+/** The model of the last reply; "<synthetic>" marks lines the terminal wrote itself. */
+function extractModel(lines) {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    let model = tryParseLine(lines[i])?.message?.model;
+    if (typeof model == "string" && model && !model.startsWith("<")) return model;
+  }
+  return null;
+}
 function parseSessionFile(filePath, projectHash) {
   let fileName = path83.basename(filePath);
   if (isBlockedFilename(fileName) || !fileName.endsWith(".jsonl")) return null;
@@ -145,7 +153,7 @@ function parseSessionFile(filePath, projectHash) {
     } catch {
       lastActivity = null;
     }
-  return { sessionId: sessionId2, title: title2, cwd, branch, lastActivity, projectHash, filePath, preview: preview2 };
+  return { sessionId: sessionId2, title: title2, cwd, branch, lastActivity, projectHash, filePath, preview: preview2, model: extractModel(tailLines) };
 }
 function resolveSessionFile(configDir, projectHash, sessionId2) {
   if (!isValidProjectHash(projectHash))

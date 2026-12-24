@@ -475,6 +475,15 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       async listModels(accountId, authMode, runnerKind = this.defaultRunnerKind, opts) {
         return (await this.modelsAndPolicy(accountId, authMode, runnerKind, opts)).catalog;
       }
+      /**
+       * The model for a session the app starts by itself: the wanted one when it is offered, else the first of the
+       * catalog, because the engine's own default may not be offered here. undefined: the account's choice applies.
+       */
+      async startModel(accountId, wanted = null) {
+        let offered = ((await this.listModels(accountId)) ?? []).filter((m) => m.available);
+        if (wanted && offered.some((m) => m.id === wanted)) return wanted;
+        return this.setting(accountId, "defaults.model") ? void 0 : (offered.find((m) => m.isDefault) ?? offered[0])?.id;
+      }
       /** Catalog (policy applied) and the policy itself, with one call to each provider. */
       async modelsAndPolicy(accountId, authMode, runnerKind, opts) {
         let mode = authMode ?? this.setting(accountId, "auth.mode"), list = null;
@@ -894,7 +903,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         }
         if (!root2 || !fs22.statSync(root2).isDirectory()) throw missing();
         if (this.isProtectedFolder(root2)) throw new WorkbenchError("FORBIDDEN", "this folder cannot be used for a session", { detail: root2, hint: "folder_not_allowed" });
-        let same2 = (a, b) => this.platform === "win32" ? path25.resolve(a).toLowerCase() === path25.resolve(b).toLowerCase() : path25.resolve(a) === path25.resolve(b), project2 = this.store.listProjects(accountId).find((p) => !p.archivedAt && p.workspaceKind === "local" && same2(p.rootPath, root2)) ?? this.store.createProject({ accountId, title: path25.basename(root2) || root2, rootPath: root2 }), { sessionId: sessionId2 } = await this.createSession(accountId, { type: "session.create", commandId: newUuid(), projectId: project2.id, worktree: { mode: "project_dir" }, title: info2.title?.slice(0, TITLE_MAX) ?? "" }), live = this.liveFor(accountId, sessionId2);
+        let same2 = (a, b) => this.platform === "win32" ? path25.resolve(a).toLowerCase() === path25.resolve(b).toLowerCase() : path25.resolve(a) === path25.resolve(b), project2 = this.store.listProjects(accountId).find((p) => !p.archivedAt && p.workspaceKind === "local" && same2(p.rootPath, root2)) ?? this.store.createProject({ accountId, title: path25.basename(root2) || root2, rootPath: root2 }), { sessionId: sessionId2 } = await this.createSession(accountId, { type: "session.create", commandId: newUuid(), projectId: project2.id, model: await this.startModel(accountId, info2.model), worktree: { mode: "project_dir" }, title: info2.title?.slice(0, TITLE_MAX) ?? "" }), live = this.liveFor(accountId, sessionId2);
         try {
           let { engineSessionId } = await handler.cliImport(accountId, { ...cmd, commandId: newUuid(), sessionId: sessionId2 }, live.record, !0);
           this.updateRecord(live, { engineSessionId, engineVersion: "cli-import", titleSource: "auto" });

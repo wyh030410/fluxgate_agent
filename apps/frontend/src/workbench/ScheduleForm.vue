@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbButton from "@/shared/WbButton.vue";
 import WbAlert from "@/shared/WbAlert.vue";
@@ -48,6 +48,9 @@ const form = ref({
   ...timeFields(start, zone)
 });
 const problem = ref(null);
+const problemRef = ref(null);
+// The form is longer than the window: a problem is scrolled into view.
+watch(problem, text => text && nextTick(() => problemRef.value?.scrollIntoView({ block: 'nearest' })));
 const clock = computed(() => ['once', 'daily', 'weekdays', 'weekly'].includes(form.value.kind));
 const projectOptions = computed(() => [
   ...props.projects.map(project => ({ value: project.id, label: project.title === project.rootPath ? project.title : `${project.title}  ${project.rootPath}` })),
@@ -283,7 +286,7 @@ function submit() {
       <span class="sched-switch-text"><span>{{ t('sched.fields.catchUp') }}</span><small>{{ t('sched.fields.catchUpHint') }}</small></span>
       <WbSwitch v-model="form.catchUp" :disabled="loading" :aria-label="t('sched.fields.catchUp')" data-testid="sched-catchup" />
     </div>
-    <WbAlert v-if="problem" variant="danger" :description="problem" role="alert" data-testid="sched-problem" />
+    <div v-if="problem" ref="problemRef" class="sched-problem"><WbAlert variant="danger" :description="problem" role="alert" data-testid="sched-problem" /></div>
     <div class="sched-form-actions">
       <WbButton size="sm" variant="secondary" :disabled="loading" @click="$emit('cancel')">{{ t('sched.form.cancel') }}</WbButton>
       <WbButton size="sm" variant="default" type="submit" data-testid="sched-save" :loading="loading" :disabled="loading">{{ loading ? schedule ? t('sched.form.saving') : t('sched.form.creating') : t('sched.form.save') }}</WbButton>
