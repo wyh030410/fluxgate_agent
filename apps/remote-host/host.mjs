@@ -2816,7 +2816,7 @@ var engineMessages = (() => {
     conversationSessionId = null;
     pendingReset = null;
     constructor(opts = {}) {
-      this.authMode = opts.authMode ?? null, this.newId = opts.newId ?? newUuid, this.log = opts.log ?? null, this.conversationSessionId = opts.engineSessionId ?? null;
+      this.authMode = opts.authMode ?? null, this.newId = opts.newId ?? newUuid, this.log = opts.log ?? null, this.conversationSessionId = opts.engineSessionId ?? null, this.goal = opts.goal ?? null;
     }
     get turnActive() {
       return this.inTurn;
@@ -2995,7 +2995,7 @@ var engineMessages = (() => {
             agents: Array.isArray(m.agents) ? m.agents.map(String) : [],
             mcpServers: Array.isArray(m.mcp_servers) ? m.mcp_servers.map((s) => ({ name: String(s?.name ?? ""), status: String(s?.status ?? "") })) : [],
             capabilities: Array.isArray(m.capabilities) ? m.capabilities.map(String) : []
-          }))), typeof m.model == "string" && (this.lastModel = m.model), this.ensureTurn(out2);
+          })), this.setGoal(this.goal, out2)), typeof m.model == "string" && (this.lastModel = m.model), this.ensureTurn(out2);
           break;
         case "commands_changed":
           out2.push(ev2("engine.commands", { commands: engineCommands(m.commands) }));
@@ -43227,6 +43227,8 @@ var init_local_claude = __esm({
       /** OB-C1: server-computed autoMemoryDirectory active in flagSettings (preserved across applyFlagSettings). */
       flagAutoMemoryDirectory = null;
       settingSources = ["user"];
+      /** The mapper of the last engine: a resumed engine goes on with an open goal, but does not say so. */
+      lastMapper = null;
       /** Start-up memory files that exist and that the engine always loads under this start's policy. */
       expectedMemory = [];
       /** Finished report of the last stop (tests, diagnostics). */
@@ -43374,7 +43376,7 @@ var init_local_claude = __esm({
           throw err;
         }
         const input = new AsyncChannel();
-        const mapper = new SdkEventMapper({ authMode: this.spec.auth.mode, log: (m) => this.log(m) });
+        const mapper = new SdkEventMapper({ authMode: this.spec.auth.mode, goal: this.lastMapper ? this.lastMapper.goal : this.spec.goal, log: (m) => this.log(m) });
         const engine = {
           query: null,
           input,
@@ -43495,6 +43497,7 @@ var init_local_claude = __esm({
         this.log(`[timing] boot managedSettings=${managedMs.toFixed(1)}ms sdk=${sdkMs.toFixed(1)}ms exe=${exeMs.toFixed(1)}ms lease=${leaseMs.toFixed(1)}ms mcp=${mcpMs.toFixed(1)}ms query=${queryMs.toFixed(1)}ms total=${(performance2.now() - tTotal).toFixed(1)}ms`);
         engine.query = query;
         this.engine = engine;
+        this.lastMapper = mapper;
         engine.pump = this.pump(engine);
         this.bootMode = { mode: "resume", engineSessionId: this.engineSessionId };
       }

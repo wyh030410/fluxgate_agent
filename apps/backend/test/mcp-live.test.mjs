@@ -71,7 +71,7 @@ async function workbench(script = []) {
   const results = () => events("tool.result").map((e) => JSON.stringify(e.payload));
   const last = () => JSON.parse(srv.bodies.at(-1));
   const pid = () => live().runner.diagnostics().pid;
-  return { dir, db, srv, mcp, service, folder, projectId, id, command, send, events, say, respond, status, settled, results, last, pid, logs, raw, script };
+  return { live, dir, db, srv, mcp, service, folder, projectId, id, command, send, events, say, respond, status, settled, results, last, pid, logs, raw, script };
 }
 const stdio = (log, name = "std") => ({ name, transport: "stdio", command: process.execPath, args: [STDIO], env: log ? [{ key: "MOCK_MCP_LOG", value: log, secret: false }] : [] });
 const toolNames = (body) => body.tools.map((t) => t.name);
@@ -215,12 +215,18 @@ test("a running session: reconnect, switch off and on, new and removed servers, 
   assert.equal(started().length, mine, "the first server was left alone");
   await w.command("mcp.remove", { serverId: second.id });
   await until("two is gone", async () => (await w.status("two")) === undefined);
+  assert.equal(w.live().runner.idleHold(), "servers", "the first server's state is worth keeping the engine for");
   await w.command("mcp.set_enabled", { serverId: server.id, enabled: false });
   await until("std is gone", async () => (await w.status("std")) === undefined);
+  assert.equal(w.live().runner.idleHold(), null, "no server of its own left");
   await w.say("none");
   assert.ok(!text(w.last().tools).includes("mcp__std__"));
   assert.equal(w.pid(), pid);
   assert.equal(w.events("engine.exited").length, 0);
+
+  await w.command("mcp.add", { server: stdio(null, "later") });
+  await w.settled("later", "connected");
+  assert.equal(w.live().runner.idleHold(), "servers", "also one that came while it ran");
 
   const bad = await w.send("session.mcp_reconnect", { sessionId: w.id, name: "fluxgate_sessions" });
   assert.equal(bad.error.hint, "mcp_server_not_found");

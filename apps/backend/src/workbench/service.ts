@@ -16,7 +16,7 @@ import { isAccountId, isIsoTime, newUuid, nowIso } from "./contracts/common";
 import { makeErrorBody } from "./contracts/errors";
 import { conversationText, exportConversation } from "./export";
 import { SAID_KINDS, visibleHistory } from "./history";
-import { engineSessionChanged, engineSessionIds, engineSourceOf, forkOrigin, previewRewind, restoreConversation, rewindSession, storedEvents } from "./rewind";
+import { engineSessionChanged, engineSessionIds, engineSourceOf, forkOrigin, openGoal, previewRewind, restoreConversation, rewindSession, storedEvents } from "./rewind";
 import { EVENT_KINDS, WORKTREE_NOTICES, checkEventPayload } from "./contracts/events";
 import { MODEL_PROVIDERS, modelProviderOf, thinkingValue } from "./contracts/models";
 import { EFFORT_LEVELS, PERMISSION_MODES, PERMISSION_RISKS } from "./contracts/permissions";
@@ -1898,13 +1898,21 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           }
         }
       }
-      /** A file saved in the files panel: sessions that read it as instructions get the new text with the next message. */
+      /**
+       * A file saved in the files panel: sessions that read it as instructions get the new text with the next message, or,
+       * when the engine still has work of its own or a goal, after the turn that ends it.
+       */
       async instructionsSaved(accountId, file) {
         for (let live of [...this.live.values()])
-          if (live.accountId === accountId && live.runner?.needsRestartFor?.(file)) {
-            if (live.busy || BUSY_STATES.has(live.state) || live.starting) live.refreshAfterTurn = !0;
-            else await this.closeRunner(live).catch((err) => this.logger.warn("[workbench] engine not ended after a change of its instructions", err));
-          }
+          live.accountId === accountId && live.runner?.needsRestartFor?.(file) && (live.oldInstructions = live.runner, await this.applyInstructions(live));
+      }
+      /** Ends the engine that has old instructions, unless something would end with it. */
+      async applyInstructions(live) {
+        let rs = live.runner;
+        if (!rs || live.oldInstructions !== rs || live.busy || BUSY_STATES.has(live.state) || live.starting) return;
+        let hold = rs.idleHold?.();
+        if (hold && hold !== "servers") return;
+        live.oldInstructions = null, await this.closeRunner(live).catch((err) => this.logger.warn("[workbench] engine not ended after a change of its instructions", err));
       }
       async refreshApprovalRules(ctx) {
         let targets = [...this.live.values()].filter((l2) => l2.accountId === ctx.accountId && (ctx.projectId === null || l2.record.projectId === ctx.projectId) && (l2.runner || l2.starting)), count4 = 0;
@@ -2356,6 +2364,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           allowRules: this.store.listApprovalRules(live.accountId, record4.projectId).map((r) => r.rule),
           projectId: record4.projectId ?? null,
           engineSession,
+          goal: openGoal(this.store, record4),
           // C3 (CHAT-10): next-prompt suggestions only when the account explicitly turned them on (0.6.4: default off)
           // and the window would show them (QA 0.6.4 D-8: not while "摘要和后续步骤" is on).
           promptSuggestions: this.effectivePromptSuggestions(live.accountId),
@@ -2384,7 +2393,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let tModel = performance2.now();
         await this.checkModel(live.accountId, record4.authMode, record4.runnerKind, record4.model, !0);
         let modelMs = performance2.now() - tModel;
-        policy?.allowManagedPermissionRulesOnly && (spec.allowRules = []), this.automation.get(live.id)?.ready && (spec.automation = { maxPermissionMode: "acceptEdits", allowPush: !1 }, spec.permissionMode = record4.permissionMode === "plan" ? "plan" : record4.permissionMode === "default" ? "default" : "acceptEdits", spec.allowBypassPermissions = !1, spec.allowRules = [], spec.engineSession = { mode: "new", engineSessionId: newUuid() }, spec.promptAppend = null);
+        policy?.allowManagedPermissionRulesOnly && (spec.allowRules = []), this.automation.get(live.id)?.ready && (spec.automation = { maxPermissionMode: "acceptEdits", allowPush: !1 }, spec.permissionMode = record4.permissionMode === "plan" ? "plan" : record4.permissionMode === "default" ? "default" : "acceptEdits", spec.allowBypassPermissions = !1, spec.allowRules = [], spec.engineSession = { mode: "new", engineSessionId: newUuid() }, spec.goal = null, spec.promptAppend = null);
         // null: an automation engine, which refuses the mode itself.
         live.engineBypass = spec.automation ? null : spec.allowBypassPermissions || spec.permissionMode === "bypassPermissions";
         let tRunner = performance2.now(), started = await runner.start(spec), runnerMs = performance2.now() - tRunner;
@@ -2460,7 +2469,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             for (let requestId of [...live.pending.keys()]) this.markResolved(live, requestId);
             live.refreshAfterTurn && (live.refreshAfterTurn = !1, setTimeout(() => {
               live.busy || this.closeRunner(live).catch((err) => this.logger.warn("[workbench] engine refresh failed", err));
-            }, 0)), live.mcpSync && setTimeout(() => this.applyMcpSync(live), 0);
+            }, 0)), live.oldInstructions && setTimeout(() => this.applyInstructions(live), 0), live.mcpSync && setTimeout(() => this.applyMcpSync(live), 0);
             let failed = event.payload.stopReason === "error";
             this.updateRecord(live, { lastErrorCode: failed ? event.payload.errorCode ?? "TURN_FAILED" : null }), live.state !== "archived" && this.setState(live, failed ? "error" : "idle", event.payload.stopReason), !failed && event.payload.stopReason !== "interrupted" && live.queue.length > 0 && setTimeout(() => {
               this.drainQueue(live);

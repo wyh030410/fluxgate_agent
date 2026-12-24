@@ -47,6 +47,28 @@ const positionOf = (store, record) => ({ engineSessionId: record.engineSessionId
 /** The engine session a fork or a side question of this record copies; null = nothing has been said yet. */
 const forkOrigin = (store, record) => record.engineVersion ? record.engineSessionId : record.engineSessionId ? engineSourceOf(store, record)?.engineSessionId ?? null : null;
 
+/**
+ * The /goal that the engine of this record finds in its conversation when it starts (it goes on with it without a word):
+ * the last one reported, and after a rewind, an undo or a fork the one from where the conversation continues.
+ */
+function openGoal(store, record, before = Infinity) {
+  const events = storedEvents(store, record.accountId, record.id, ["goal.updated", "conversation.reset"]);
+  const seqOf = (sessionId, messageId) => storedEvents(store, record.accountId, sessionId, ["message.user", "assistant.message"]).find((e) => e.payload.messageId === messageId)?.seq ?? 0;
+  let cutAt = null;
+  for (;;) {
+    const last = events.findLast((e) => e.seq < before);
+    if (!last) break;
+    if (last.kind === "goal.updated") return last.payload.goal;
+    const { action, resetId, messageId } = last.payload;
+    if (action === "clear") return null;
+    cutAt = action === "rewind" ? messageId : null;
+    before = cutAt ? seqOf(record.id, messageId) : events.findLast((e) => e.seq < last.seq && e.payload.resetId === resetId)?.seq ?? 0;
+  }
+  const parent = record.parentSessionId && record.forkFromMessageId ? store.getSession(record.accountId, record.parentSessionId) : null;
+  // A fork can be rewound into the part it has from its parent.
+  return parent ? openGoal(store, parent, cutAt && seqOf(parent.id, cutAt) || seqOf(parent.id, record.forkFromMessageId)) : null;
+}
+
 /** Every engine session this session may go back to (they move along when its folder or sign-in changes). */
 function engineSessionIds(store, record) {
   const ids = new Set(), add = (p) => { if (p.engineVersion) ids.add(p.engineSessionId); if (p.source) ids.add(p.source.engineSessionId); };
@@ -185,4 +207,4 @@ function engineSessionChanged(svc, live, p) {
   else svc.updateRecord(live, { engineSessionId: engine.engineSessionId, engineVersion: engine.engineVersion });
 }
 
-export { engineSessionChanged, engineSessionIds, engineSourceOf, forkOrigin, previewRewind, promptParent, restoreConversation, rewindSession, storedEvents };
+export { engineSessionChanged, engineSessionIds, engineSourceOf, forkOrigin, openGoal, previewRewind, promptParent, restoreConversation, rewindSession, storedEvents };

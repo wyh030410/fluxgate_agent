@@ -124,7 +124,7 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
       conversationSessionId = null;
       pendingReset = null;
       constructor(opts = {}) {
-        this.authMode = opts.authMode ?? null, this.newId = opts.newId ?? newUuid, this.log = opts.log ?? null, this.conversationSessionId = opts.engineSessionId ?? null;
+        this.authMode = opts.authMode ?? null, this.newId = opts.newId ?? newUuid, this.log = opts.log ?? null, this.conversationSessionId = opts.engineSessionId ?? null, this.goal = opts.goal ?? null;
       }
       get turnActive() {
         return this.inTurn;
@@ -306,7 +306,7 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
               agents: Array.isArray(m.agents) ? m.agents.map(String) : [],
               mcpServers: Array.isArray(m.mcp_servers) ? m.mcp_servers.map((s) => ({ name: String(s?.name ?? ""), status: String(s?.status ?? "") })) : [],
               capabilities: Array.isArray(m.capabilities) ? m.capabilities.map(String) : []
-            }))), typeof m.model == "string" && (this.lastModel = m.model), this.ensureTurn(out2);
+            })), this.setGoal(this.goal, out2)), typeof m.model == "string" && (this.lastModel = m.model), this.ensureTurn(out2);
             break;
           case "commands_changed":
             out2.push(ev2("engine.commands", { commands: engineCommands(m.commands) }));

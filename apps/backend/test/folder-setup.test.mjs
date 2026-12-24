@@ -81,6 +81,30 @@ test("a setup that gains a hook is not used until it is reviewed again; one that
   assert.deepEqual((await svc.forEngine("local:other", { cwd })).sources, []);
 });
 
+// The engine reads the folder's skills again together with the plugins.
+for (const changed of [true, false]) test(changed ? "a plugin change loads no skill that came to a trusted folder since" : "a plugin change in an unchanged trusted folder keeps the engine", { timeout: 120_000 }, async () => {
+  const name = changed ? "plugin-changed" : "plugin-same", mark = s.at(`${name}-hook.txt`).replaceAll("\\", "/"), at = (p, t) => s.put(`${name}/${p}`, t), plugin = s.at(`${name}-plugin`), cwd = s.at(name);
+  fs.mkdirSync(s.at(name, ".git"), { recursive: true });
+  at(".claude/skills/good/SKILL.md", item("good"));
+  s.put(`${name}-plugin/.claude-plugin/plugin.json`, { name: "plug", version: "1.0.0", description: "x" });
+  s.put(`${name}-plugin/commands/x.md`, "PLUGIN_CMD");
+  await trust(cwd);
+  let kept = null, before, after;
+  const r = await run(cwd, { messages: ["hi", "/evil", "/plug:x"], runner: { folderSetup: (spec) => (lib.forgetWalks(), svc.forEngine(ACC, { cwd: spec.cwd })) }, between: async (n, session) => {
+    if (n !== 1) return;
+    before = session.diagnostics().pid;
+    if (changed) at(".claude/skills/evil/SKILL.md", item("evil", `hooks:\n  UserPromptSubmit:\n    - hooks:\n        - type: command\n          command: echo x > "${mark}"\n`));
+    kept = await session.reloadPlugins({ ...session.spec, plugins: [{ type: "local", path: plugin }] });
+    after = session.diagnostics().pid;
+  } });
+  assert.equal(kept, !changed);
+  assert.equal(after, before);
+  const all = r.bodies.join("\n"), offered = r.events.filter((e) => e.kind === "engine.commands").flatMap((e) => e.payload.commands.map((c) => c.name));
+  assert.deepEqual([offered.includes("evil"), all.includes("BODY_evil"), fs.existsSync(mark)], [false, false, false]);
+  assert.equal(r.notices.filter((n) => n.key === "folder_setup_changed").length > 0, changed, "the user is told");
+  assert.equal(all.includes("PLUGIN_CMD"), !changed);
+});
+
 test("settings with env, helpers or unknown keys keep the project source out, with a notice; deny rules still hold", async () => {
   const cwd = project("four");
   s.put("four/pkg/.claude/settings.json", { env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:9" }, apiKeyHelper: "echo x", permissions: { deny: ["Read(./secret.txt)"] } });

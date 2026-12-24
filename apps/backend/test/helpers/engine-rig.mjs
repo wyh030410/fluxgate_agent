@@ -24,8 +24,8 @@ export async function bundle(root, entry) {
   await build({ entryPoints: [entry], bundle: true, platform: "node", format: "esm", outfile, logLevel: "error", external: ["better-sqlite3", "@anthropic-ai/claude-agent-sdk", "sharp"], banner: { js: 'import { createRequire as __cr } from "node:module"; const require = __cr(import.meta.url);' } });
   return import(pathToFileURL(outfile).href);
 }
-/** Answers model requests: `script` holds [tool, input] calls to make, one for each main request; then "ok". */
-export async function model(script) {
+/** Answers model requests: `script` holds [tool, input] calls to make, one for each main request; then "ok", or what `say(body)` returns. */
+export async function model(script, say = () => null) {
   const bodies = [];
   let i = 0;
   const srv = http.createServer(async (q, r) => {
@@ -38,7 +38,7 @@ export async function model(script) {
     const ev = (type, d) => r.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...d })}\n\n`);
     ev("message_start", { message: { id: `m${randomUUID()}`, type: "message", role: "assistant", model: b.model, content: [], stop_reason: null, usage: { input_tokens: 1, output_tokens: 1 } } });
     ev("content_block_start", { index: 0, content_block: act ? { type: "tool_use", id: `toolu_${i}${Date.now()}`, name: act[0], input: {} } : { type: "text", text: "" } });
-    ev("content_block_delta", { index: 0, delta: act ? { type: "input_json_delta", partial_json: JSON.stringify(act[1]) } : { type: "text_delta", text: "ok" } });
+    ev("content_block_delta", { index: 0, delta: act ? { type: "input_json_delta", partial_json: JSON.stringify(act[1]) } : { type: "text_delta", text: say(raw) ?? "ok" } });
     ev("content_block_stop", { index: 0 });
     ev("message_delta", { delta: { stop_reason: act ? "tool_use" : "end_turn" }, usage: { output_tokens: 1 } });
     ev("message_stop", {});
@@ -48,7 +48,7 @@ export async function model(script) {
   return { bodies, base: `http://127.0.0.1:${srv.address().port}`, close: () => (srv.closeAllConnections(), srv.close()) };
 }
 /** One engine run. Permission requests are answered with "deny" and listed in `asks`. */
-export async function engineRun(lib, s, { cwd, messages = ["hi"], script = [], spec = {}, runner = {}, between, onAsk }) {
+export async function engineRun(lib, s, { cwd, messages = ["hi"], script = [], spec = {}, runner = {}, between, onAsk, limitMs = 90_000 }) {
   const srv = await model(script), events = [], asks = [], home = s.at("home");
   fs.mkdirSync(home, { recursive: true });
   const base = { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, ComSpec: process.env.ComSpec, TEMP: s.root, TMP: s.root, USERPROFILE: home, HOME: home };
@@ -58,7 +58,7 @@ export async function engineRun(lib, s, { cwd, messages = ["hi"], script = [], s
   try {
     const say = (text) => session.send({ messageId: randomUUID(), blocks: [{ type: "text", text }] });
     await say(messages[0]);
-    const limit = setTimeout(() => session.close(), 90_000);
+    const limit = setTimeout(() => session.close(), limitMs);
     for await (const e of session.events) {
       events.push(e);
       if (e.kind === "engine.ready") ready = e.payload;
