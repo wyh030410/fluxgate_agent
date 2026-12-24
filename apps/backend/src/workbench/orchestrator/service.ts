@@ -247,7 +247,7 @@ let BUSY3, HUMAN_CLIENT_KINDS2, HOUR_MS, OrchestratorService;
         let hits = [];
         for (let s of rows) {
           if (s.id === caller.sessionId || s.accountId !== caller.accountId) continue;
-          let events2 = this.sessions.listEvents(caller.accountId, s.id, 0, 2e4), r = collectEvidence(s.title, events2, q10);
+          let events2 = visibleHistory(this.sessions.listEvents(caller.accountId, s.id, 0, 2e4)), r = collectEvidence(s.title, events2, q10);
           r.evidence.length !== 0 && hits.push({
             session: { id: s.id, title: s.title || "(untitled)", state: s.live.state, archived: s.archivedAt !== null, href: sessionHref(s.id), lastActiveAt: activityKey(s) },
             score: r.score,

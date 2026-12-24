@@ -4,6 +4,7 @@ import { isUuid, nowIso } from "../contracts/common";
 import { REPORT_EXCERPT_MAX, RESOLVED_SUMMARY_MAX } from "../contracts/orchestrator";
 import { EFFORT_LEVELS } from "../contracts/permissions";
 import { WorkbenchError } from "../errors";
+import { visibleHistory } from "../history";
 import { sanitizeReportExcerpt } from "./envelope";
 import { clampPermissionMode } from "./inbound";
 import { deriveSideStatus, replyOfTurn } from "./lead-status";
@@ -239,7 +240,7 @@ let BUSY2, HUMAN_CLIENT_KINDS, ERROR_STOPS2, PAUSE_REASONS, ProjectLeadService;
       statusOf(accountId, s, opts = {}) {
         let events2 = [];
         try {
-          events2 = this.sessions.listEvents(accountId, s.id, 0, 2e4);
+          events2 = visibleHistory(this.sessions.listEvents(accountId, s.id, 0, 2e4));
         } catch {
           events2 = [];
         }
@@ -408,7 +409,7 @@ let BUSY2, HUMAN_CLIENT_KINDS, ERROR_STOPS2, PAUSE_REASONS, ProjectLeadService;
         if (p.paused || p.archived || !(this.projects.store.sessionOptions(accountId, sideId)?.reportToLead ?? this.defaults.get(accountId, side2.projectId).reportToLead)) return;
         let events2 = [];
         try {
-          events2 = this.sessions.listEvents(accountId, sideId, 0, 2e4);
+          events2 = visibleHistory(this.sessions.listEvents(accountId, sideId, 0, 2e4));
         } catch {
           return;
         }
