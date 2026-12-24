@@ -87,7 +87,8 @@ Module._load = function (request, ...rest) {
   // answered as cancelled, and recorded.
   const stub = (fn) => Object.assign(fn, { __fluxgateDialogStub: true });
   const stubs = {
-    showOpenDialog: stub(async () => { dialogs.push("showOpenDialog"); return { canceled: true, filePaths: [] }; }),
+    // A scenario may name the folder that the next picker returns (globalThis.__fluxgateUiFolder).
+    showOpenDialog: stub(async () => { dialogs.push("showOpenDialog"); const folder = globalThis.__fluxgateUiFolder; globalThis.__fluxgateUiFolder = undefined; return folder ? { canceled: false, filePaths: [folder] } : { canceled: true, filePaths: [] }; }),
     showSaveDialog: stub(async () => { dialogs.push("showSaveDialog"); return { canceled: true, filePath: undefined }; }),
     showOpenDialogSync: stub(() => { dialogs.push("showOpenDialogSync"); return undefined; }),
     showSaveDialogSync: stub(() => { dialogs.push("showSaveDialogSync"); return undefined; }),

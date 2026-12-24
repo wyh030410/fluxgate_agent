@@ -124,6 +124,7 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     const part = !mode.messages.startsWith("play ") || entry.kind === "suggest" ? null : entry.kind === "main" ? (opening.includes("SUBAGENT") ? "agent" : "main") : /stop[ -]?(hook|condition)|condition/i.test(JSON.stringify(body?.system ?? "")) ? "goal" : null;
     const step = part ? play[part]?.shift() : undefined;
     entry.thinking = body?.thinking ?? null;
+    entry.hookText = JSON.stringify(body?.messages ?? "").includes("EV-PLAIN-CONTEXT"); // ev-engine-events.cjs
     if (step?.wait) await new Promise((r) => setTimeout(r, step.wait * 1000));
     if (step?.status) return json(step.status, { type: "error", error: { type: step.status === 529 ? "overloaded_error" : "api_error", message: "mock overload" } });
     // "slow": three seconds, "slow <n>": n seconds.

@@ -43,7 +43,7 @@
       "title": "Subagent",
       "empty": "This subagent has not written anything yet."
     },
-    "effortHint": "This model decides by itself how long to think. To change how much effort it spends, use the effort setting next to the model."
+    "effortHint": "Thinking cannot be set separately for this model. To change how much effort it spends, use the effort setting next to the model."
   },
   "wbSettings": {
     "code": {
