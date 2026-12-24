@@ -462,6 +462,11 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         arg.activity = arg.activity.filter(item => !ids.has(item.id));
         break;
       }
+    case 'loop.updated':
+      arg.loop = arg2.payload.loop && {
+        ...arg2.payload.loop
+      };
+      break;
     case 'goal.updated':
       arg.goal = arg2.payload.goal && {
         ...arg2.payload.goal

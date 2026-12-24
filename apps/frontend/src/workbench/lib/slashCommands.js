@@ -25,6 +25,7 @@ export const APP_COMMANDS = [
   { name: 'fork', aliases: ['branch'], action: 'fork', args: 'ignore' },
   { name: 'help', action: 'help', args: 'ignore', draft: true },
   { name: 'hooks', action: 'plugins', args: 'ignore', draft: true },
+  { name: 'loop', action: 'loop', args: 'app' },
   { name: 'mcp', action: 'plugins', args: 'engine', draft: true },
   { name: 'memory', action: 'memory', args: 'ignore' },
   { name: 'model', action: 'model', args: 'app', draft: true },
@@ -46,8 +47,8 @@ export const APP_COMMANDS = [
 /** Commands of the terminal interface: the engine would only answer that it does not have them here. */
 const TERMINAL_ONLY = new Set(['add-dir', 'bug', 'chrome', 'desktop', 'exit', 'feedback', 'files', 'ide', 'install', 'install-github-app', 'install-slack-app', 'mobile', 'passes', 'plan', 'privacy-settings', 'quit', 'release-notes', 'remote-env', 'sandbox', 'statusline', 'stickers', 'terminal-setup', 'uninstall', 'upgrade', 'vim', 'voice']);
 
-/** Engine commands that only serve its own tests, launches, terminal look or a claude.ai account; /loop needs the engine's own timer tools, which sessions here do not have. */
-const HIDDEN = new Set(['heapdump', 'workflow-launch-exec', 'design-consent', 'design-revoke', 'design', 'design-sync', 'focus', 'color', 'agents', 'loop']);
+/** Engine commands that only serve its own tests, launches, terminal look or a claude.ai account. */
+const HIDDEN = new Set(['heapdump', 'workflow-launch-exec', 'design-consent', 'design-revoke', 'design', 'design-sync', 'focus', 'color', 'agents']);
 
 /** The name (or another name) of a command that the app handles itself. */
 export const isAppCommand = name => !!appCommand(name);

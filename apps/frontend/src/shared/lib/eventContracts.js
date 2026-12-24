@@ -168,6 +168,10 @@ const const_sessionCreated = {
     durable: true,
     fromRunner: true
   },
+  'loop.updated': {
+    durable: true,
+    fromRunner: false
+  },
   'goal.updated': {
     durable: true,
     fromRunner: true
@@ -598,6 +602,22 @@ export const const_sessionCreated2 = {
     }), {
       max: 5000
     })
+  }),
+  'loop.updated': schema.object({
+    loop: schema.nullable(schema.object({
+      prompt: schema.string(),
+      everyMinutes: schema.nullable(schema.number({
+        int: true,
+        min: 1
+      })),
+      rounds: schema.number({
+        int: true,
+        min: 0
+      }),
+      nextAt: parentToolUseId,
+      note: parentToolUseId
+    })),
+    reason: schema.string()
   }),
   'goal.updated': schema.object({
     goal: schema.nullable(schema.object({

@@ -285,7 +285,7 @@ test("what the engine took back is in no reading of the conversation", async (t)
 test("every kind of event is on purpose part of the conversation or state of the session", () => {
   // State outlives /clear and a rewind. A new kind belongs here, or into CONVERSATION_KINDS of both history files
   // when it makes a row of the conversation or says something about one.
-  const state = `session.created session.state session.renamed session.config session.status engine.ready engine.commands engine.exited mcp.status goal.updated queue.updated
+  const state = `session.created session.state session.renamed session.config session.status engine.ready engine.commands engine.exited mcp.status goal.updated loop.updated queue.updated
     background.task workspace.changed diff.stats preview.server side.created side.state side.message side.output side.closed deep_review.updated remote.connection remote.attention environment.preparing
     collab.config.updated collab.call.updated collab.decisions.updated collab.permission.updated collab.usage.updated crossSession.message task.proposal session.link session.role_changed session.resolved
     session.reopened session.deleted project.changed schedule.created schedule.updated schedule.deleted schedule.run.triggered schedule.run.started schedule.run.completed schedule.run.skipped

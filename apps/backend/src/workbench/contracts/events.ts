@@ -55,6 +55,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       "engine.exited": { durable: !0, fromRunner: !0 },
       "message.retracted": { durable: !0, fromRunner: !0 },
       "goal.updated": { durable: !0, fromRunner: !0 },
+      "loop.updated": { durable: !0, fromRunner: !1 },
       "turn.started": { durable: !0, fromRunner: !0 },
       "turn.completed": { durable: !0, fromRunner: !0 },
       "message.user": { durable: !0, fromRunner: !1 },
@@ -208,6 +209,10 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       "message.retracted": c3.object({
         blocks: c3.array(c3.object({ messageId: c3.uuid(), blockIndex: c3.number({ int: !0, min: 0 }) }), { max: 5e3 }),
         toolUseIds: c3.array(c3.string({ min: 1 }), { max: 5e3 })
+      }),
+      "loop.updated": c3.object({
+        loop: c3.nullable(c3.object({ prompt: str6, everyMinutes: nint, rounds: c3.number({ int: !0, min: 0 }), nextAt: c3.nullable(c3.iso()), note: nstr3 })),
+        reason: c3.string({ min: 1, max: 40 })
       }),
       "goal.updated": c3.object({
         goal: c3.nullable(c3.object({ condition: c3.string({ min: 1, max: 2e3 }), iterations: c3.number({ int: !0, min: 0 }), lastReason: c3.nullable(c3.string({ max: 2e3 })) }))

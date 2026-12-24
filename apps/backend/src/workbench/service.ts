@@ -17,6 +17,8 @@ import { makeErrorBody } from "./contracts/errors";
 import { conversationText, exportConversation } from "./export";
 import { SAID_KINDS, visibleHistory } from "./history";
 import { engineSessionChanged, engineSessionIds, engineSourceOf, forkOrigin, openGoal, previewRewind, restoreConversation, rewindSession, storedEvents } from "./rewind";
+import { LOOP_PACE_TOOL, SessionLoops } from "./loop";
+import { SCHED_MCP_SERVER } from "./scheduler/mcp";
 import { summarizeConversation } from "./summarize";
 import { EVENT_KINDS, WORKTREE_NOTICES, checkEventPayload } from "./contracts/events";
 import { MODEL_PROVIDERS, modelProviderOf, thinkingValue } from "./contracts/models";
@@ -284,6 +286,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       shuttingDown = !1;
       constructor(opts) {
         if (this.store = opts.store, this.runners = opts.runners, this.helperRunners = opts.helperRunners ?? opts.runners, this.defaultRunnerKind = opts.defaultRunnerKind, this.auth = opts.auth, this.platform = opts.platform ?? process.platform, this.attachments = opts.attachments ?? null, this.hooks = opts.hooks ?? {}, this.permissionGuardTimeoutMs = opts.permissionGuardTimeoutMs ?? 5e3, this.folderProbe = { ...defaultFolderProbe, ...opts.folderProbe }, this.projectFolders = opts.projectFolders ?? { resolveHandle: null, allowRawPaths: !0 }, this.scratchRoot = opts.scratchRoot ? path25.resolve(opts.scratchRoot) : null, this.strictEvents = opts.strictEvents ?? !1, this.logger = opts.logger ?? console, !this.runners[this.defaultRunnerKind]) throw new Error(`default runner ${this.defaultRunnerKind} not registered`);
+        this.loops = new SessionLoops(this, { toolName: `mcp__${SCHED_MCP_SERVER}__${LOOP_PACE_TOOL}`, ...opts.loopTimes });
       }
       // ── queries ───────────────────────────────────────────────────────────────
       capabilities(kind = this.defaultRunnerKind) {
@@ -706,7 +709,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             return this.createSession(accountId, cmd);
           case "session.delete": {
             let live = this.liveFor(accountId, cmd.sessionId);
-            await live.summarizing?.cancel();
+            this.loops.stop(live.id, "session_closed"), await live.summarizing?.cancel();
             if (live.closing) throw new WorkbenchError("SESSION_BUSY", "session is already closing");
             if (!this.store.deleteSession) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "session deletion unavailable");
             let noFolder = this.isNoFolderSession(accountId, live.record), hasScratch = !1;
@@ -771,6 +774,10 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             return previewRewind(this, accountId, cmd);
           case "session.rewind":
             return rewindSession(this, accountId, cmd);
+          case "loop.start":
+            return this.loops.start(accountId, cmd.sessionId, cmd.prompt.trim(), cmd.everyMinutes);
+          case "loop.stop":
+            return this.liveFor(accountId, cmd.sessionId), { stopped: this.loops.stop(cmd.sessionId) };
           case "session.summarize":
             return summarizeConversation(this, accountId, cmd);
           case "conversation.restore":
@@ -1392,7 +1399,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           }
         return deriveTitle(text9);
       }
-      async sendMessage(accountId, sessionId2, text9, attachmentIds2, mentions2, client, steerPriority, queueItemId = null, extra = {}, onBusy = "steer", automationToken) {
+      async sendMessage(accountId, sessionId2, text9, attachmentIds2, mentions2, client, steerPriority, queueItemId = null, extra = {}, onBusy = "steer", automationToken, note = null) {
         let live = this.liveFor(accountId, sessionId2);
         this.assertNotArchived(live);
         let cleanMentions = mentions2.map((m) => ({ path: normalizeWorkspacePath(m.path) })), refs = [], blocks = [];
@@ -1404,7 +1411,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         this.hooks.mcpResources && text9.includes("@") && !this.automation.has(sessionId2) && !this.hooks.runnerOriginForClient?.(accountId, client) && blocks.push(...await this.hooks.mcpResources(live.record, text9).catch((err) => (this.logger.warn("[workbench] MCP resources of a message not read", err?.code ?? err?.name ?? "failed"), [])));
         let messageId = newUuid();
         if (live.closing || this.automation.has(sessionId2) && this.automation.get(sessionId2) !== automationToken) throw new WorkbenchError("SESSION_BUSY", "session is reserved");
-        let origin = this.automation.get(sessionId2)?.ready ? { kind: "automation" } : this.hooks.runnerOriginForClient?.(accountId, client) ?? void 0, leaderNote = this.collabPrompt?.takeLeaderNote(accountId, sessionId2) ?? null, runnerMessage = { messageId, blocks: [...leaderNote ? [{ type: "text", text: leaderNote }] : [], ...text9 ? [{ type: "text", text: text9 }] : [], ...blocks], ...origin ? { origin } : {} }, steer = live.busy || BUSY_STATES.has(live.state), priority = steerPriority ?? "next";
+        let origin = this.automation.get(sessionId2)?.ready ? { kind: "automation" } : this.hooks.runnerOriginForClient?.(accountId, client) ?? void 0, leaderNote = this.collabPrompt?.takeLeaderNote(accountId, sessionId2) ?? null, runnerMessage = { messageId, blocks: [...leaderNote ? [{ type: "text", text: leaderNote }] : [], ...note ? [{ type: "text", text: note }] : [], ...text9 ? [{ type: "text", text: text9 }] : [], ...blocks], ...origin ? { origin } : {} }, steer = live.busy || BUSY_STATES.has(live.state), priority = steerPriority ?? "next";
         if (steer) {
           if (onBusy === "reject") throw new WorkbenchError("SESSION_BUSY", "target session is busy", { hint: "session_busy" });
           return this.emit(live, "message.user", { messageId, text: text9, attachments: refs, mentions: cleanMentions, delivery: "steer", priority, status: "queued", client, queueItemId, ...extra }), await (await this.ensureRunner(live)).steer(runnerMessage, priority), { messageId, delivery: "steer" };
@@ -2089,7 +2096,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let noFolder = this.isNoFolderSession(accountId, live.record), scratchInspection = null;
         if (noFolder && this.scratchRoot && (scratchInspection = inspectScratchDir(this.scratchRoot, live.record.cwd, live.id, this.platform), scratchInspection.hasFiles && confirmDeleteFiles !== !0 && confirmDeleteFiles !== !1))
           throw new WorkbenchError("CONFIRMATION_REQUIRED", "no-folder session workspace contains user files", { hint: "confirm_delete_files", detail: String(scratchInspection.fileCount) });
-        await live.summarizing?.cancel();
+        this.loops.stop(live.id, "session_closed"), await live.summarizing?.cancel();
         live.runner && (live.busy || BUSY_STATES.has(live.state)) && await live.runner.interrupt(), await this.hooks.beforeArchive?.(live.record, { worktree: worktree ? { decision: worktree.decision, fingerprint: worktree.fingerprint ?? null } : null }), this.cancelHostRequests(live, "session_closed");
         try {
           await this.hooks.sideQuestions?.closeForSession?.(accountId, sessionId2);
@@ -2215,7 +2222,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           pump: null,
           closing: !1
         }, lastQueue = this.store.listEvents(record4.accountId, record4.id, { afterSeq: 0, kinds: ["queue.updated"], limit: 2e4 }).at(-1);
-        return lastQueue && (live.queue = [...lastQueue.payload.items]), this.live.set(record4.id, live), live;
+        return lastQueue && (live.queue = [...lastQueue.payload.items]), this.live.set(record4.id, live), this.loops.recover(live), live;
       }
       assertNotArchived(live) {
         if (live.state === "archived" || live.record.archivedAt) throw new WorkbenchError("SESSION_ARCHIVED", "session is archived");
@@ -2324,6 +2331,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           } catch (e10) {
             this.logger.warn("[workbench] global listener failed", e10);
           }
+        this.loops.observe(event);
         return event;
       }
       // ── runner lifecycle ──────────────────────────────────────────────────────
@@ -2802,6 +2810,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
        * account. Returns the number of engines closed.
        */
       async closeEngines(opts) {
+        this.loops.stopAll((loop) => (!opts.accountId || loop.accountId === opts.accountId) && this.live.get(loop.sessionId)?.record.authMode === opts.authMode, "signed_out");
         await Promise.all([...this.live.values()].filter((l2) => l2.summarizing && (!opts.accountId || l2.accountId === opts.accountId) && l2.record.authMode === opts.authMode).map((l2) => l2.summarizing.cancel()));
         let targets = [...this.live.values()].filter((l2) => (!opts.accountId || l2.accountId === opts.accountId) && l2.record.authMode === opts.authMode && (l2.runner || l2.starting)), closed = 0;
         return await Promise.allSettled(targets.map(async (live) => {
@@ -2818,7 +2827,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       }
       /** App exit: end every engine (interrupt -> end input -> tree kill, see runners). */
       async shutdown() {
-        this.shuttingDown = !0;
+        this.shuttingDown = !0, this.loops.stopAll();
         // Before the engines end: what they still say about the turn comes after the mark. SSH engines live on.
         for (let live of this.live.values())
           if (live.busy && live.turnId && !this.automation.has(live.id) && live.record.runnerKind !== "ssh")

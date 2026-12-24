@@ -17,6 +17,7 @@ import { useFolderSetup } from "@/workbench/lib/folderSetup.js";
 import { fn_oC } from "@/workbench/lib/deepReviewModel.js";
 import { fn_JS2 } from "@/workbench/lib/sessionFolders.js";
 import { toast2 } from "@/vendor/reka-ui.js";
+import { canLoop, parseLoop, wantsStop } from "@/workbench/lib/loop.js";
 import { useRewind } from "@/workbench/lib/rewind.js";
 
 const set4 = new Set(['side.created', 'side.state', 'side.message', 'side.output', 'side.closed']);
@@ -1313,6 +1314,57 @@ export function fn_compact(sessionId, arg) {
       sendError.value = message;
     }
   });
+  /** /loop: a dialog without a prompt, "stop", or a loop right away. */
+  const loop = reactive({
+    open: false,
+    prompt: '',
+    minutes: null,
+    busy: false,
+    error: null
+  });
+  async function startLoop(prompt, minutes) {
+    const text = prompt.trim();
+    if (!text || loop.busy) return null;
+    if (!canLoop(text)) return t('workbenchLoop.errors.command');
+    loop.busy = true;
+    try {
+      const result = await runtime.command({
+        type: 'loop.start',
+        sessionId,
+        prompt: text,
+        everyMinutes: minutes
+      });
+      if (result.ok) {
+        loop.open = false;
+        hooks.showLatest?.();
+        return null;
+      }
+      return result.error.hint === 'loop_needs_interval' ? t('workbenchLoop.errors.needsInterval') : errorText(result.error);
+    } finally {
+      loop.busy = false;
+    }
+  }
+  async function submitLoop(prompt, minutes) {
+    loop.error = null;
+    loop.error = await startLoop(prompt, minutes);
+  }
+  const stopLoop = () => simple('loop.stop');
+  async function loopTyped(arg) {
+    if (wantsStop(arg)) {
+      if (view.value?.loop) stopLoop();else sendError.value = t('workbenchLoop.errors.none');
+      return;
+    }
+    const { minutes, prompt } = parseLoop(arg);
+    if (!prompt) {
+      Object.assign(loop, { open: true, prompt: '', minutes, error: null });
+      return;
+    }
+    const problem = await startLoop(prompt, minutes);
+    if (problem) {
+      if (!draft.text) draft.text = `/loop ${arg}`;
+      sendError.value = problem;
+    }
+  }
   const exporting = ref(false);
   async function exportTo(fileName, typed) {
     if (!fileName) {
@@ -1579,6 +1631,10 @@ export function fn_compact(sessionId, arg) {
     sendRaw,
     setOutputStyle,
     exportTo,
+    loop,
+    loopTyped,
+    submitLoop,
+    stopLoop,
     resend,
     contextCards,
     folderSetup,

@@ -2,7 +2,7 @@
 import { FolderIcon, FolderOpenIcon, LaptopIcon, ServerIcon, TerminalIcon } from "lucide-vue-next";
 import { computed, inject, nextTick, ref, unref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { SelectGroup, SelectItem, SelectItemIndicator, SelectItemText, SelectSeparator } from "@/vendor/reka-ui.js";
+import { SelectGroup, SelectItem, SelectItemIndicator, SelectItemText, SelectSeparator, toast2 } from "@/vendor/reka-ui.js";
 import WbButton from "@/shared/WbButton.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import WbAlert from "@/shared/WbAlert.vue";
@@ -312,6 +312,10 @@ function handleSend(message) {
   if (slash.kind === 'action' && slashActions[slash.action]) {
     emit('update:text', '');
     slashActions[slash.action](slash.arg);
+    return;
+  }
+  if (/^\/loop(?:\s|$)/i.test(message.text.trim())) {
+    toast2.info(t('workbenchLoop.errors.needsSession'));
     return;
   }
   emit('send', message);

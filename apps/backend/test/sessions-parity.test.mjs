@@ -432,8 +432,8 @@ test("deleting a task archives its sessions; an older database gets the new colu
 test("the model can list, create, change, pause and run tasks; only looking is allowed without a question", async () => {
   const { s, started } = scheduler("2026-03-01T08:00:00Z"), projectId = randomUUID(), caller = { accountId: A, projectId: () => projectId };
   const call = async (name, args) => { const r = await mod.callSchedTool(s, caller, name, args); return { error: r.isError, value: r.isError ? r.content[0].text : JSON.parse(r.content[0].text) }; };
-  assert.deepEqual(mod.SCHED_AUTO_ALLOWED_TOOLS, ["mcp__fluxgate_schedules__list_scheduled_tasks"]);
-  assert.deepEqual(mod.SCHED_TOOLS.filter((t) => t.readOnly).map((t) => t.name), ["list_scheduled_tasks"]);
+  assert.deepEqual(mod.SCHED_AUTO_ALLOWED_TOOLS, ["mcp__fluxgate_schedules__list_scheduled_tasks", "mcp__fluxgate_schedules__set_loop_pace"]);
+  assert.deepEqual(mod.SCHED_TOOLS.filter((t) => t.readOnly).map((t) => t.name), ["list_scheduled_tasks", "set_loop_pace"]);
   const made = await call("create_scheduled_task", { name: "Tests", prompt: "run the tests", kind: "cron", schedule: "0 9 * * 1-5", timezone: "UTC" });
   assert.equal(made.value.next_run, "2026-03-02T09:00:00.000Z");
   assert.equal(s.listSchedules(A)[0].projectId, projectId);
