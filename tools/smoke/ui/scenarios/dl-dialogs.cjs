@@ -256,7 +256,41 @@ module.exports = async (ui) => {
     await size(900);
     await shot("project-ask-900-zh");
     await ui.click(LEAVE);
-    await until(`!document.querySelector("[data-project-settings]")`);
+    await until(`!document.querySelector("[data-instructions]")`);
+    // A computer reached with SSH.
+    await size(1400);
+    await ui.click(T("workbench-composer-input"));
+    await ui.type("/memory");
+    await ui.press("Enter");
+    await ui.click('[data-project-tab="environment"]');
+    await ui.click("[data-ssh-environment-new]");
+    await ui.click("[data-ssh-flow] input");
+    await ui.type("build.example.invalid");
+    await ui.press("Escape");
+    ui.check("the address of a computer is not lost either", await until(seen(ASK), 3000));
+    await shot("ssh-ask-1400-zh");
+    await ui.click(KEEP);
+    ui.check("and is still there", (await ui.js(`document.querySelector("[data-ssh-flow] input").value`)) === "build.example.invalid");
+    await ui.press("Escape");
+    await ui.click(LEAVE);
+    ui.check("only the SSH form closes", await until(`!document.querySelector("[data-ssh-flow]")`, 3000) && await ui.js(seen("[data-ssh-environment-new]")));
+    await ui.press("Escape");
+    await until(`!document.querySelector("[data-ssh-environment-new]")`);
+  });
+
+  // ── a server of the project's .mcp.json
+  await part("project-file", async () => {
+    fs.writeFileSync(path.join(out, "shop", ".mcp.json"), JSON.stringify({ mcpServers: { team: { command: "node", args: ["none.js"] } } }));
+    await settings("wb-plugins");
+    await tab("/^MCP/");
+    const entry = `[...document.querySelectorAll(".wb-mcp-section .wb-mcp-row")].find((e) => e.querySelector(".wb-mcp-name")?.innerText === "team")`;
+    await ui.waitFor(`!!(${entry})`, { timeout: 8000 });
+    await fail("mcp\\.project_decide");
+    await clickOn(`[...${entry}.querySelectorAll("button")].find((b) => b.textContent.trim() === "不允许")`);
+    ui.check("a decision that did not get through says so", await until(`/操作没有完成/.test(${entry}?.innerText ?? "")`, 4000), await ui.js(`${entry}?.innerText`));
+    for (const w of [1100, 900]) { await size(w); await shot(`project-server-${w}-zh`); }
+    await fail(null);
+    await closeSettings();
   });
   ui.check("no raw text key on the screen", !/workbench\.ext\.|workbenchPlugins\.|wbLibrary\.|unsaved\./.test(await ui.js("document.body.innerText")));
 };
