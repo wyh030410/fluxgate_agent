@@ -37,6 +37,20 @@
       "minutesAgo": "{n}m ago",
       "hoursAgo": "{n}h ago"
     },
+    "working": {
+      "word0": "Thinking…",
+      "word1": "Pondering…",
+      "word2": "Leafing through books…",
+      "word3": "Placing pixels…",
+      "word4": "Brewing tea…",
+      "word5": "Loading ideas…",
+      "word6": "Mulling it over…",
+      "word7": "Bubbling…",
+      "word8": "Tinkering…",
+      "word9": "Sorting thoughts…",
+      "seconds": "{s}s",
+      "minutes": "{m}m {s}s"
+    },
     "thinking": {
       "label": "Thinking",
       "streaming": "Thinking…",

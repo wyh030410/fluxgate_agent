@@ -116,10 +116,13 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     if (redirect) { res.writeHead(Number(redirect[1]), { location: redirect[2] }); return res.end(); }
     if (mode.messages === "401-relay") return json(401, { type: "error", error: { type: "authentication_error", message: "upstream rejected" } });
     if (mode.messages === "404-model") return json(404, { type: "error", error: { type: "model_not_found", message: `Model "${body?.model}" is not supported by any configured account in this group` } });
-    if (mode.messages === "slow") await new Promise((r) => setTimeout(r, 3000));
+    // "slow": three seconds, "slow <n>": n seconds.
+    const slow = /^slow(?: (\d+))?$/.exec(mode.messages);
+    if (slow) await new Promise((r) => setTimeout(r, Number(slow[1] ?? 3) * 1000));
     // "write <absolute file>": the model asks to write that file, then answers in text once it has the result.
     const write = entry.kind === "main" && !entry.toolResult && body?.stream && /^write (.+)$/.exec(mode.messages);
-    const text = reply ?? `MOCK-REPLY #${n}`;
+    // "say <text>": the model answers with this text (Markdown).
+    const text = reply ?? (/^say (.+)$/s.exec(mode.messages)?.[1] || `MOCK-REPLY #${n}`);
     const usageOf = { input_tokens: 12, output_tokens: 9 };
     const message = { id: `msg_mock_${n}`, type: "message", role: "assistant", model: body?.model ?? MOCK_MODELS[0].id, stop_sequence: null };
     const failure = inStream?.[2] && { type: "error", error: { type: inStream[2], message: `${STREAM_ERRORS[inStream[2]] ?? `mock ${inStream[2]}`}${inStream[3] ? ` for ${sent}` : ""}` } };

@@ -281,3 +281,15 @@ Owner decision: the gateway serves Claude Code only, and nothing in the app may 
 - Dark colours are warm (charcoal, cream, the orange of the pet as `--wb-primary`): the token blocks of `styles/global.css`, and the
   window colour `#171412` in `window-theme.ts`, `starting.html`, `launch-recovery.ts` and `index.html`.
 - Interface changes are in `apps/frontend/src` only, like Pass 12.
+
+## Pass 14 (Claude Code) — finished files open, PDF preview works, thinking animation
+
+- Links to local files in a reply open (`workbench/lib/fileLinks.js`): PDF, image, video and web page in the preview; Office and archive
+  files are shown in their folder. Network shares are refused. Test: `file-links.test.mjs`; UI scenario `fl`.
+- "输出内容" also lists files that a script made: those a finished turn names and that exist on disk.
+- A chat without a folder previews from its own folder (`ownFolder`).
+- PDF preview never worked in the shipped app: the bridge lookup returned nothing, and pdf.js's worker was missing. It is in
+  `public/pdfjs` (pdfjs-dist 6.5.438, Apache-2.0, the legacy build: Electron 37 lacks `Uint8Array.toHex`), same version as `vendor/pdfjs.js`;
+  update both together. Each draw has its own canvas and only the last one is shown; the page follows the width of the pane.
+- `ThinkingSpark.vue`: pixel spark, a changing word and the time, instead of the spinner. Still with reduced motion. UI scenario `ts`.
+- Interface changes are in `apps/frontend/src` and `public` only.

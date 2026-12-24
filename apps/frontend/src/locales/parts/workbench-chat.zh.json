@@ -37,6 +37,20 @@
       "minutesAgo": "{n} 分钟前",
       "hoursAgo": "{n} 小时前"
     },
+    "working": {
+      "word0": "思考中…",
+      "word1": "琢磨中…",
+      "word2": "翻书中…",
+      "word3": "拼像素中…",
+      "word4": "泡茶想想…",
+      "word5": "灵感加载中…",
+      "word6": "推敲中…",
+      "word7": "冒泡中…",
+      "word8": "敲敲打打…",
+      "word9": "整理思路…",
+      "seconds": "{s} 秒",
+      "minutes": "{m} 分 {s} 秒"
+    },
     "thinking": {
       "label": "思考",
       "streaming": "正在思考…",

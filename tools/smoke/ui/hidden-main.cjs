@@ -26,6 +26,7 @@ const repo = path.resolve(__dirname, "../../..");
 const resultFile = process.env.FLUXGATE_UI_RESULT;
 const scenarioFile = process.env.FLUXGATE_UI_SCENARIO;
 const opened = [];
+const revealed = [];
 const dialogs = [];
 const openFails = process.env.FLUXGATE_UI_OPEN_EXTERNAL === "fail";
 const recorder = pathToFileURL(path.join(repo, "tools/smoke/outbound-recorder.mjs")).href;
@@ -62,6 +63,9 @@ Module._load = function (request, ...rest) {
   const shell = new Proxy(mod.shell, {
     get(t, k) {
       if (k === "openExternal") return async (url) => { opened.push(String(url)); if (openFails) throw new Error("ui harness: openExternal set to fail"); };
+      // Would open an Explorer / Finder window on the desktop: only recorded.
+      if (k === "showItemInFolder") return (file) => { revealed.push(String(file)); };
+      if (k === "openPath") return async (file) => { revealed.push(String(file)); return ""; };
       const v = t[k];
       return typeof v === "function" ? v.bind(t) : v;
     }
@@ -151,6 +155,7 @@ function driver() {
   const BW = electron.BrowserWindow;
   const ui = {
     opened,
+    revealed,
     dialogs,
     shellUi,
     sleep,

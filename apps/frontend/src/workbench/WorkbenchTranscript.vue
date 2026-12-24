@@ -1,4 +1,5 @@
 <script lang="ts">
+import ThinkingSpark from "@/workbench/ThinkingSpark.vue";
 import { ArrowDownIcon } from "lucide-vue-next";
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -763,6 +764,8 @@ onBeforeUnmount(() => {
   }
 });
 const computedValue13 = computed(() => !stick.value && computedValue.value.length > 0);
+const askedAt = computed(() => props.items.findLast(item => item.type === 'user')?.ts ?? null);
+const awaitsApproval = computed(() => props.items.some(item => item.type === 'permission' && item.status === 'pending' && !props.expiredPermissionIds?.has(item.id)));
 const isPill = computed(() => (hasNewContent.value || props.running) && te('workbenchChat.transcript.newContent'));
 const computedValue14 = computed(() => computedValue.value.length === 0 && !props.loading && computedValue5.value.fallback.length === 0);
 </script>
@@ -885,7 +888,7 @@ const computedValue14 = computed(() => computedValue.value.length === 0 && !prop
           class="wb-transcript__running"
           aria-hidden="true"
           data-testid="workbench-transcript-running"
-        ><span class="wb-transcript__spinner" />{{ rateLimitLabel || t('workbenchChat.transcript.running') }}</div>
+        ><ThinkingSpark :label="rateLimitLabel || (awaitsApproval ? t('workbenchChat.transcript.permissionPending') : null)" :since="askedAt" /></div>
       </div>
       <div role="status" aria-atomic="true" class="sr-only">{{ running && !loading && rateLimitLabel ? rateLimitLabel : state4 ? t(state4) : '' }}</div>
       <div class="wb-transcript__jump-wrap">
@@ -1067,15 +1070,6 @@ const computedValue14 = computed(() => computedValue.value.length === 0 && !prop
   margin-top: 14px;
 }
 
-.wb-transcript__spinner {
-  animation: wb-transcript-spin .8s linear infinite;
-  border: 1.5px solid var(--wb-border-control);
-  border-radius: 50%;
-  border-top-color: var(--wb-info);
-  height: 12px;
-  width: 12px;
-}
-
 .wb-transcript__archived {
   color: var(--wb-fg-3);
   font-size: var(--wb-text-xs,12px);
@@ -1181,12 +1175,6 @@ const computedValue14 = computed(() => computedValue.value.length === 0 && !prop
   }
 }
 
-@keyframes wb-transcript-spin {
-  to {
-    transform: rotate(1turn);
-  }
-}
-
 @media (max-width:899px) {
   .wb-transcript__column {
     padding-inline: 12px;
@@ -1194,8 +1182,7 @@ const computedValue14 = computed(() => computedValue.value.length === 0 && !prop
 }
 
 html.lite .wb-transcript__jump,
-html.lite .wb-transcript__list>li.is-entering,
-html.lite .wb-transcript__spinner {
+html.lite .wb-transcript__list>li.is-entering {
   animation: none;
 }
 
@@ -1212,8 +1199,7 @@ html.lite .wb-transcript-shell>section.wb-transcript {
 
 @media (prefers-reduced-motion:reduce) {
   .wb-transcript__jump,
-  .wb-transcript__list>li.is-entering,
-  .wb-transcript__spinner {
+  .wb-transcript__list>li.is-entering {
     animation: none;
   }
 }

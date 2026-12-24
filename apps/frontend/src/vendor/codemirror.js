@@ -1,3 +1,4 @@
+import { fileLinkHref } from "@/workbench/lib/fileLinks.js";
 import { ref } from "vue";
 
 function fn_wt() {
@@ -2539,6 +2540,11 @@ function fn_ss(arg) {
         return fn_z2(arg2.text);
       },
       image,
+      // A file on this computer; every other link keeps the default rendering.
+      link(arg2) {
+        const href = fileLinkHref(arg2.href, arg2.raw);
+        return href ? `<a href="${fn_z2(href)}">${this.parser.parseInline(arg2.tokens)}</a>` : !1;
+      },
       code(arg2) {
         const value2 = (arg2.lang ?? "").trim().split(/\s+/)[0] ?? "",
           value3 = fn_z2(arg.copyLabel),
@@ -2554,7 +2560,7 @@ function fn_ss(arg) {
 function image(arg) {
   const value = arg.href.trim(),
     value2 = fn_z2(arg.text || value);
-  return /^(?:data:image\/(?:png|jpe?g|gif|webp|avif|bmp);|blob:|fluxgate-preview:)/i.test(value) ? `<img src="${fn_z2(value)}" alt="${fn_z2(arg.text)}">` : `<a href="${fn_z2(value)}" class="wb-md-image-link">${value2}</a>`;
+  return /^(?:data:image\/(?:png|jpe?g|gif|webp|avif|bmp);|blob:|fluxgate-preview:)/i.test(value) ? `<img src="${fn_z2(value)}" alt="${fn_z2(arg.text)}">` : `<a href="${fn_z2(fileLinkHref(value, arg.raw) ?? value)}" class="wb-md-image-link">${value2}</a>`;
 }
 
 const map2 = new Map();
