@@ -12,6 +12,7 @@ import WbMeter from "@/shared/WbMeter.vue";
 import { fn_Kr } from "@/workbench/lib/newSessionDraft.js";
 import { createWorkbenchFetch } from "@/ssh/lib/sshApi.js";
 import { absolutePath, finishedFiles, pathInside } from "@/workbench/lib/fileLinks.js";
+import McpSessionNotice from "@/workbench/McpSessionNotice.vue";
 import WorkbenchBackgroundTasks from "@/workbench/WorkbenchBackgroundTasks.vue";
 
 const fn_Zs = arg => typeof arg == 'number' && Number.isSafeInteger(arg) && arg >= 0 ? arg : null;
@@ -341,6 +342,14 @@ onBeforeUnmount(() => {
           </template>
         </WbCollapsible>
       </div>
+      <McpSessionNotice
+        class="wb-section"
+        data-detail-section="mcp"
+        :session-id="session.id"
+        :engine-ready="session.engine.ready ? session.engine : null"
+        :project-id="session.projectId"
+        :status="session.mcpStatus"
+      />
       <div class="wb-section" data-detail-section="context">
         <WbTooltip :text="t('workbenchPanels.openContext')">
           <button

@@ -329,3 +329,16 @@ Owner decision: the gateway serves Claude Code only, and nothing in the app may 
 - Schedules: a form with pickers, manual tasks, a description, one catch-up for the latest missed time of the last seven days, reasons in
   the history. The model has its own tools (`scheduler/mcp.ts`): only listing is allowed without a question.
 - Tests: `sessions-parity.test.mjs`, `turn-notices.test.mjs`; UI scenarios `se`, `sc`, `rq`.
+
+## MCP as in the official app (Claude Code)
+
+- Sign-in: `extensions/mcp/oauth.ts` (discovery, registration or a typed client id, PKCE, state, callback on 127.0.0.1) and `auth.ts`
+  (tokens sealed in `workbench_mcp_oauth`, renewal). The engine gets a ready Authorization header through `setMcpServers`.
+- A running local session: `runners/live-mcp.ts` reports status (`mcp.status`), reconnects, switches a server off and on, and takes
+  changed settings without a restart. `setMcpServers` always gets the full set, the app's own servers included. SSH and WSL sessions
+  still offer a restart. The engine remembers a switched-off server per folder.
+- A server's question (elicitation): permission kind `elicitation`, `runners/elicitation.ts`, `WorkbenchElicitationCard.vue`.
+- `@server:uri` is read by the manager (`readMentions`) and sent along with the message; prompts are commands `mcp__server__prompt`.
+- Tool rules in the settings are ordinary permission rules `mcp__server__tool`.
+- `.mcp.json`: `WorkbenchProjectMcpCard.vue` asks per server, in the session and on the new-session page of a known project.
+- Tests: `mcp-live.test.mjs` with the servers in `tools/mock-mcp`; UI scenarios `mc`, `mo`.

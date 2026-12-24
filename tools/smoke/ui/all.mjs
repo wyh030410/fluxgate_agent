@@ -137,6 +137,8 @@ const plan = [
     if (seed.status !== 0) return { name: "fi", ok: false, fails: [seed.stderr], out: seed.stdout };
     return run("fi", "fi-find.cjs", { phase: "2", extra: E, fresh: false });
   }],
+  ["mc", () => run("mc", "mc-mcp-session.cjs", { extra: E })],
+  ["mo", () => run("mo", "mo-mcp-signin.cjs", { extra: E })],
   ["mm", () => run("mm", "mm-model-menu.cjs", { extra: [...E, "--gateway-mode", "models=many"] })],
   // Panels of a project session, with a fake gh; the second start finds them again.
   ["pn", () => {

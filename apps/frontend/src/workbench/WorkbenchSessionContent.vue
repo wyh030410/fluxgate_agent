@@ -63,6 +63,7 @@ import SubagentConversation from "@/workbench/SubagentConversation.vue";
 import { SUBAGENTS } from "@/workbench/lib/engineMessages.js";
 import SideQuestionPanel from "@/workbench/SideQuestionPanel.vue";
 import ForkDialog from "@/workbench/ForkDialog.vue";
+import WorkbenchProjectMcpCard from "@/workbench/WorkbenchProjectMcpCard.vue";
 import WorkbenchFolderTrustCard from "@/workbench/WorkbenchFolderTrustCard.vue";
 import RewindDialog from "@/workbench/RewindDialog.vue";
 import ExportDialog from "@/workbench/ExportDialog.vue";
@@ -598,6 +599,9 @@ watch(() => props.sessionId, (arg, arg2) => {
   immediate: true
 });
 const computedValue = computed(() => state5.value);
+// The servers of .mcp.json and their resources belong to sessions of this computer.
+const isLocalSession = computed(() => !!computedValue.value?.view && !['wsl', 'ssh'].includes(computedValue.value.view.runnerKind));
+const mcpProject = computed(() => isLocalSession.value ? computedValue.value.view.projectId ?? null : null);
 const open = ref(false);
 const error = ref(null);
 const busyItemId = ref(null);
@@ -1985,6 +1989,12 @@ defineExpose({
           :error="computedValue.folderSetup.state.error"
           @decide="computedValue.folderSetup.decide"
         />
+        <WorkbenchProjectMcpCard
+          v-if="mcpProject && !computedValue.archived"
+          class="wb-session__folder-trust"
+          :project-id="mcpProject"
+          :revision="computedValue.running"
+        />
         <SideQuestionPanel
           v-if="computedValue.side.open"
           class="wb-session__side"
@@ -2339,6 +2349,7 @@ defineExpose({
           :disabled="computedValue.state.status !== 'ready'"
           :archived="computedValue.archived"
           :queue="computedValue.view?.queue ?? []"
+          :resource-project="isLocalSession ? mcpProject : undefined"
           :mention-candidates="computedValue.mentionCandidates"
           :mention-results="computedValue.mentionResults"
           :mention-loading="computedValue.mentionLoading"

@@ -8,6 +8,7 @@
       "session_writes_lost": "磁盘已满：这个会话有一部分没能保存，之后继续时可能缺少消息。请清理磁盘空间。",
       "settings_writes_lost": "磁盘已满：Claude Code 的设置改动没能保存。请清理磁盘空间。",
       "hook_failed": "{event} 钩子运行失败（{result}）：{command}",
+      "elicitation_complete": "MCP 服务器 {server} 的网页操作已完成。",
       "compacted": "上下文已压缩：{before} → {after} tokens",
       "compacted_plain": "上下文已压缩",
       "compaction_failed": "上下文压缩失败。"

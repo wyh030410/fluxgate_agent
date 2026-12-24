@@ -214,6 +214,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
           tools: payload.tools,
           mcpServers: payload.mcpServers
         };
+        arg.mcpStatus = null;
         arg.model = payload.model;
         if (payload.cwd) {
           arg.cwd = payload.cwd;
@@ -225,6 +226,9 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
       }
     case 'engine.commands':
       arg.engineCommands = arg2.payload.commands;
+      break;
+    case 'mcp.status':
+      arg.mcpStatus = arg2.payload.servers;
       break;
     case 'engine.retry':
       {

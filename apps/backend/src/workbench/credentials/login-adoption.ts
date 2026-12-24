@@ -102,6 +102,7 @@ const KEEP_LOCAL_TABLES = new Set([
   "workbench_preview_approvals",
   "workbench_mcp_servers",
   "workbench_mcp_project_decisions",
+  "workbench_mcp_oauth",
   "workbench_plugins",
   "workbench_skills_imports",
   "workbench_collab_permission_grants",

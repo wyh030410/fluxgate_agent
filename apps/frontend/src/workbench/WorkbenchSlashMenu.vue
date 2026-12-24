@@ -1,5 +1,5 @@
 <script lang="ts">
-import { BotIcon, FileTextIcon, FolderIcon } from "lucide-vue-next";
+import { BotIcon, DatabaseIcon, FileTextIcon, FolderIcon } from "lucide-vue-next";
 import { computed, nextTick, ref, unref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbSpinner from "@/shared/WbSpinner.vue";
@@ -93,7 +93,11 @@ const computedValue3 = computed(() => props.mode !== 'mention' ? [] : props.ment
 const mentionGroups = computed(() => [{
   id: 'files',
   label: t('workbenchComposer.completionGroupFiles'),
-  items: computedValue3.value.filter(item => item.type !== 'agent')
+  items: computedValue3.value.filter(item => item.type !== 'agent' && item.type !== 'resource')
+}, {
+  id: 'resources',
+  label: t('workbenchMcp.resources'),
+  items: computedValue3.value.filter(item => item.type === 'resource')
 }, {
   id: 'agents',
   label: t('slash.groupAgents'),
@@ -219,13 +223,14 @@ defineExpose({
             @click="fn7(item)"
           >
             <component
-              :is="item.type === 'dir' ? FolderIcon : item.type === 'agent' ? BotIcon : FileTextIcon"
+              :is="item.type === 'dir' ? FolderIcon : item.type === 'agent' ? BotIcon : item.type === 'resource' ? DatabaseIcon : FileTextIcon"
               :size="14"
               :stroke-width="1.75"
               class="wb-completion-icon"
               aria-hidden="true"
             />
             <span class="wb-completion-path"><span class="wb-slash-item-slash">@</span>{{ item.display }}{{ item.type === 'dir' ? '/' : '' }}</span>
+            <span v-if="item.note" class="wb-slash-item-desc">{{ item.note }}</span>
           </button>
         </div>
       </template>
@@ -397,6 +402,11 @@ defineExpose({
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.wb-completion-mention[data-mention-type=resource] .wb-completion-path {
+  flex: 0 1 auto;
+  max-width: 72%;
 }
 
 .wb-slash-item-desc {

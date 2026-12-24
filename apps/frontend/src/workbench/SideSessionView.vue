@@ -630,6 +630,7 @@ defineExpose({
         :disabled="projectPaused || value5.status !== 'ready'"
         :archived="archived"
         :queue="computedValue?.queue ?? []"
+        :resource-project="computedValue && [undefined, null, 'local-claude'].includes(computedValue.runnerKind) ? computedValue.projectId ?? null : undefined"
         :mention-candidates="mentionCandidates"
         :mention-results="mentionResults"
         :mention-loading="mentionLoading"

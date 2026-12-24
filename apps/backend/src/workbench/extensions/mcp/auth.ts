@@ -132,6 +132,7 @@ export class McpAuth {
     const { client, grant } = this.read(s);
     this.write(s, { client: keepClient ? client : null, grant: null });
     if (grant) void revokeGrant(grant).catch(() => {});
+    if (grant && keepClient) this.wanted.add(s.id); // The server goes on wanting a sign-in: offer it.
   }
   /** When the tokens of this server want renewing; null = never, or it cannot be done. */
   renewAt(s: Server): number | null {

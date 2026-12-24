@@ -8,6 +8,7 @@
       "session_writes_lost": "The disk is full: part of this conversation could not be saved, and resuming it may miss messages. Free some space.",
       "settings_writes_lost": "The disk is full: changes to Claude Code's settings could not be saved. Free some space.",
       "hook_failed": "The {event} hook failed ({result}): {command}",
+      "elicitation_complete": "The page of the MCP server {server} is finished.",
       "compacted": "Context compacted: {before} → {after} tokens",
       "compacted_plain": "Context compacted",
       "compaction_failed": "The context could not be compacted."

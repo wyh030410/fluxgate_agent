@@ -5,8 +5,8 @@
 // GET /__mock/state (counts, no token), /__mock/expire (access tokens end now), /__mock/revoke (refresh tokens too),
 // /__mock/set?k=v: deny=1 (the user says no), registration=0, pkce=plain, resource=<url>, ttl=<seconds>, state=wrong, iss=<url>.
 import crypto from "node:crypto";
-import fs from "node:fs";
 import { createServer } from "node:http";
+import path from "node:path";
 import { answer } from "./rpc.mjs";
 
 export async function startOAuthMcp({ port = 0 } = {}) {
@@ -83,7 +83,7 @@ export async function startOAuthMcp({ port = 0 } = {}) {
   return { base, url: `${base}/mcp`, set, count, clients, issued, expire: () => access.clear(), revoke: () => { access.clear(); refresh.clear(); }, close: () => { server.closeAllConnections(); return new Promise((r) => server.close(r)); } };
 }
 
-if (process.argv[1] && import.meta.filename === fs.realpathSync(process.argv[1])) {
+if (process.argv[1] && import.meta.filename === path.resolve(process.argv[1])) {
   const i = process.argv.indexOf("--port");
   console.log(`ready ${(await startOAuthMcp({ port: i > 0 ? Number(process.argv[i + 1]) : 17640 })).url}`);
 }

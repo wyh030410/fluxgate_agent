@@ -172,7 +172,7 @@ export function fn_Xr(arg, arg2) {
 const const_hg = 8;
 
 function fn_Jr2(arg) {
-  return arg.site ? false : !!(arg.kind === 'plan' || arg.kind === 'question' && Array.isArray(arg.input?.questions));
+  return arg.site ? false : !!(arg.kind === 'plan' || arg.kind === 'elicitation' || arg.kind === 'question' && Array.isArray(arg.input?.questions));
 }
 
 export function fn_ao(arg, arg2) {

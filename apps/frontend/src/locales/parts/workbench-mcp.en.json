@@ -1,0 +1,90 @@
+{
+  "workbenchMcp": {
+    "signIn": "Sign in",
+    "signOut": "Sign out",
+    "required": "Sign-in needed",
+    "signedIn": "Signed in",
+    "signingIn": "Finish signing in in your browser…",
+    "reconnect": "Reconnect",
+    "useHere": "Use {name} in this session",
+    "resources": "MCP resources",
+    "error": {
+      "mcp_connect_failed": "The server did not connect",
+      "mcp_server_not_found": "This session no longer has this server",
+      "failed": "The sign-in failed. Try again.",
+      "not_needed": "This server does not ask for a sign-in.",
+      "unsupported": "This server does not offer a sign-in the app can use.",
+      "network": "The sign-in server cannot be reached.",
+      "insecure_endpoint": "The sign-in address is not secure (https), so nothing was sent.",
+      "resource_mismatch": "The sign-in belongs to a different server, so it was stopped.",
+      "pkce_unsupported": "The sign-in server lacks a required protection (PKCE), so the sign-in was stopped.",
+      "client_id_required": "This server registers no apps by itself. Enter the client ID you got from its provider.",
+      "registration_failed": "The server refused to register the app. Enter a client ID you got from its provider.",
+      "callback_port": "The callback port is in use. Close the program that uses it or choose another port.",
+      "denied": "The sign-in was declined on the server's page.",
+      "timeout": "The sign-in took too long. Try again.",
+      "own_authorization": "This server already has an Authorization header of your own. Remove it to sign in.",
+      "secret_store": "Tokens cannot be stored encrypted on this computer, so the sign-in was not started."
+    },
+    "tools": {
+      "title": "Tools and permissions",
+      "note": "Default follows the session's permission mode. A blocked tool is not offered to Claude.",
+      "none": "Default",
+      "allow": "Allow",
+      "ask": "Ask",
+      "deny": "Block",
+      "readOnly": "Read only",
+      "destructive": "Can delete",
+      "rule": "Permission for {name}",
+      "failed": "The rule could not be changed."
+    },
+    "client": {
+      "open": "Client ID…",
+      "title": "Client ID for {name}",
+      "note": "Only needed if the server's provider gave you one.",
+      "id": "Client ID",
+      "secret": "Client secret (optional)",
+      "secretNote": "Stored encrypted on this computer. Leave empty to keep the saved one.",
+      "port": "Callback port (optional)",
+      "portNote": "Only if the provider wants a fixed callback address.",
+      "redirect": "Callback address to register: {url}",
+      "portBad": "Enter a port from 1024 to 65535."
+    },
+    "project": {
+      "title": "This project wants to connect MCP servers",
+      "body": "They are listed in the project's .mcp.json. None starts before you allow it: a local command runs with your rights, a remote server receives what Claude sends it."
+    },
+    "ask": {
+      "title": "{name} asks you for some information",
+      "titleUrl": "{name} wants to open a web page",
+      "urlNote": "The page opens in your browser at {host}. Open it only if you trust this server.",
+      "send": "Send",
+      "open": "Open page",
+      "decline": "Decline",
+      "choose": "Choose",
+      "yes": "Yes",
+      "no": "No",
+      "sent": "Sent",
+      "opened": "Page opened",
+      "declined": "Declined",
+      "cancelled": "No longer needed",
+      "invalid": "The answers do not fit what the server asks for.",
+      "problem": {
+        "required": "Required",
+        "number": "Enter a number",
+        "integer": "Enter a whole number",
+        "email": "Enter an email address",
+        "uri": "Enter a full address",
+        "numberRange": "Enter a number from {min} to {max}",
+        "numberMin": "At least {min}",
+        "numberMax": "At most {max}",
+        "lengthRange": "{min} to {max} characters",
+        "lengthMin": "At least {min} characters",
+        "lengthMax": "At most {max} characters",
+        "countRange": "Choose {min} to {max}",
+        "countMin": "Choose at least {min}",
+        "countMax": "Choose at most {max}"
+      }
+    }
+  }
+}

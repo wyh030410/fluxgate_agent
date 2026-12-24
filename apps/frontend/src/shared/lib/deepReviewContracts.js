@@ -280,7 +280,7 @@ export const EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'];
 
 export const const_Nk = ['next', 'now'];
 
-export const const_DN2 = ['tool', 'question', 'plan'];
+export const const_DN2 = ['tool', 'question', 'plan', 'elicitation'];
 
 export const const_LN = ['normal', 'dangerous', 'outside_workspace'];
 
