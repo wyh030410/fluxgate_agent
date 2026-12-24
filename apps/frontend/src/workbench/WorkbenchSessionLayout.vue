@@ -1,17 +1,19 @@
 <script lang="ts">
-import { PanelRightCloseIcon, XIcon } from "lucide-vue-next";
+import { GlobeIcon, TerminalIcon } from "lucide-vue-next";
 import { computed, inject, nextTick, onBeforeUnmount, onBeforeUpdate, onMounted, reactive, ref, shallowReactive, shallowRef, unref, useSlots, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbButton from "@/shared/WbButton.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import { fn_kK } from "@/shared/lib/dialogStack.js";
 import WbEmpty from "@/shared/WbEmpty.vue";
-import WbTabs from "@/shared/WbTabs.vue";
 import WbSheet from "@/ui/combobox/WbSheet.vue";
 import { const_Ko } from "@/workbench/lib/newSessionDraft.js";
-import { SPLIT_MAX, SPLIT_MIN, canMove, groupOf, isShown, movePanel, panelsIn, settle, splitRatio } from "@/workbench/lib/paneGroups.js";
+import { COLUMN_MIN, MAX_COLUMNS, MAX_ROWS, MINIMIZABLE, ROW_MIN, closePanel, fit, locate, minimizePanel, movePanel, noPanes, openPanel, place, rects, resizeShares, settle, shownIn, stepTarget, takeSizes, visible } from "@/workbench/lib/paneGroups.js";
+import { readPaneStatus } from "@/workbench/lib/paneStatus.js";
 import { usePaneTabDrag } from "@/workbench/lib/usePaneTabDrag.js";
+import PaneCard from "@/workbench/PaneCard.vue";
 import PaneDropZone from "@/workbench/PaneDropZone.vue";
+import PaneTabBar from "@/workbench/PaneTabBar.vue";
 import { loadPanes, savePanes } from "@/workbench/lib/paneLayoutStore.js";
 import WorkbenchPanelToolbar from "@/workbench/WorkbenchPanelToolbar.vue";
 import WorkbenchBackgroundTasks from "@/workbench/WorkbenchBackgroundTasks.vue";
@@ -19,8 +21,7 @@ import WorkbenchDetailsRail from "@/workbench/WorkbenchDetailsRail.vue";
 
 function fn_yo() {
   return {
-    opened: [],
-    active: null,
+    ...noPanes(),
     panelsVisible: false,
     detailsVisible: true,
     asideVisible: true,
@@ -31,29 +32,31 @@ function fn_panelsToggle(arg, arg2, arg3) {
   switch (arg2.type) {
     case 'open':
       return arg3.includes(arg2.panel) ? {
-        ...arg,
-        opened: arg.opened.includes(arg2.panel) ? arg.opened : [...arg.opened, arg2.panel],
-        active: arg2.panel,
+        ...openPanel(arg, arg2.panel),
         panelsVisible: true,
         drawer: 'panels'
       } : arg;
     case 'close':
+    case 'minimize':
       {
-        const opened = arg.opened.filter(item => item !== arg2.panel),
-          active = arg.active === arg2.panel ? opened[Math.max(0, arg.opened.indexOf(arg2.panel) - 1)] ?? null : arg.active;
+        const next = (arg2.type === 'close' ? closePanel : minimizePanel)(arg, arg2.panel, arg3),
+          left = next.opened.some(panel => arg3.includes(panel) && !next.minimized.includes(panel));
         return {
-          ...arg,
-          opened,
-          active,
-          panelsVisible: opened.length > 0 && arg.panelsVisible,
-          drawer: opened.length ? arg.drawer : null
+          ...next,
+          panelsVisible: left && arg.panelsVisible,
+          drawer: left ? arg.drawer : null
         };
       }
-    case 'move':
-      return movePanel(arg, arg2.panel, arg2.group);
+    case 'arrange':
+      return {
+        ...arg2.layout,
+        // Side by side needs the room of the details.
+        detailsVisible: arg2.layout.detailsVisible && !arg2.wide
+      };
     case 'panels.toggle':
       return {
-        ...arg,
+        // There would be nothing to see with minimised panels only: the last one comes back.
+        ...(!arg.panelsVisible && !arg.active && arg.minimized.length ? openPanel(arg, arg.minimized.at(-1)) : arg),
         panelsVisible: !arg.panelsVisible,
         drawer: arg.panelsVisible ? null : 'panels'
       };
@@ -97,7 +100,6 @@ const const_xt = {
 };
 const const_ow = 0.6;
 const fluxgateAgentWorkbenchPanelWidthKey = 'fluxgate-agent:workbench-panel-width';
-const PANEL_SPLIT_KEY = 'fluxgate-agent:workbench-panel-split';
 const fluxgateAgentWorkbenchAsideWidthKey = 'fluxgate-agent:workbench-aside-width';
 const const_Fl = {
   railInline: 1016,
@@ -132,14 +134,13 @@ function fn_lw(arg, arg2, arg3, arg4 = false, arg5 = const_xt.asideDefault) {
     overflow: arg2 < const_Fl.overflow
   };
 }
-function fn__o(arg, arg2, arg3 = 0, arg4 = const_xt.centerMin) {
-  const {
-      panelMin,
-      panelMax
-    } = const_xt,
+/** The width of the panels beside the conversation, with that many columns. */
+function fn__o(arg, arg2, arg3 = 0, arg4 = const_xt.centerMin, columns = 1) {
+  const panelMin = const_xt.panelMin * columns,
+    panelMax = panelMaxOf(columns),
     value = arg2 > 0 ? arg2 - arg3 - arg4 : panelMax,
     value2 = Math.max(panelMin, Math.min(panelMax, value)),
-    value3 = Number.isFinite(arg) ? arg : const_xt.panelDefault;
+    value3 = Number.isFinite(arg) || arg === Infinity ? arg : const_xt.panelDefault;
   return Math.round(Math.min(value2, Math.max(panelMin, value3)));
 }
 function fn_Hr(arg, arg2 = 0) {
@@ -177,12 +178,13 @@ function fn_Qo(arg, arg2, arg3 = 0) {
     value = Number.isFinite(arg) ? arg : asideDefault;
   return Math.round(Math.min(max, Math.max(min, value)));
 }
-function fn_iw(arg) {
-  return Math.max(const_xt.panelDefault, Math.round((arg > 0 ? arg : 0) * 0.36));
+const panelMaxOf = columns => Math.max(const_xt.panelMax, columns * 600);
+function fn_iw(arg, columns = 1) {
+  return Math.max(const_xt.panelDefault, columns > 1 ? columns * 380 : 0, Math.round((arg > 0 ? arg : 0) * 0.36));
 }
 function fn_rw(arg) {
   const value = arg == null || arg === '' ? Number.NaN : Number(arg);
-  return Number.isFinite(value) ? Math.round(Math.min(const_xt.panelMax, Math.max(const_xt.panelMin, value))) : const_xt.panelDefault;
+  return Number.isFinite(value) ? Math.round(Math.min(panelMaxOf(MAX_COLUMNS), Math.max(const_xt.panelMin, value))) : const_xt.panelDefault;
 }
 function fn_dw(arg) {
   const value = arg == null || arg === '' ? Number.NaN : Number(arg);
@@ -293,9 +295,15 @@ const root = shallowRef();
 const workspaceEl = shallowRef(null);
 const sheetBodyEl = shallowRef(null);
 const composer = shallowRef();
-const toolsEl = shallowRef(null);
+// While the page is still loading (a pending Suspense) Vue puts off what a Teleport shows, and loses track of it when it
+// changes meanwhile: a restored session with several panels then broke. So they come once this is on the page.
+const mounted = ref(false);
+// Where the tools of the open panel of each group go, by the place of the group.
+const toolsEls = shallowReactive({});
 const state2 = ref(0);
 const height = ref(80);
+// The height of the space the panels are in.
+const workspaceHeight = ref(0);
 const state3 = reactive({});
 const state4 = reactive({});
 const value = shallowReactive({});
@@ -306,14 +314,11 @@ const value2 = inject(const_Kk2, const_Gk2);
 const restored = reactive({});
 const computedValue = computed(() => {
   const layout = state3[props.session.id] ?? fn_yo(),
-    opened = layout.opened.filter(panel => available.value.includes(panel));
-  // A restored panel may not be there yet (the plan, before the conversation has loaded).
-  return opened.length === layout.opened.length ? layout : settle({
-    ...layout,
-    opened,
-    active: opened.includes(layout.active) ? layout.active : opened[0] ?? null,
-    panelsVisible: layout.panelsVisible && opened.length > 0
-  });
+    seen = visible(layout, available.value);
+  return {
+    ...seen,
+    panelsVisible: layout.panelsVisible && (seen.opened.length > 0 || !layout.opened.length)
+  };
 });
 const detailsEnabled = computed(() => props.session.transcript.some(item => item.type === 'user'));
 const state6 = ref(!!slots.aside);
@@ -323,9 +328,36 @@ onBeforeUpdate(() => {
 const computedValue2 = computed(() => fn_lw(computedValue.value, state2.value, detailsEnabled.value, state6.value, widthRef2.value ?? props.asideWidth));
 const available = computed(() => props.availablePanels.filter(availablePanel => const_Ko.includes(availablePanel) && !!slots[availablePanel]));
 const fn = (arg, arg2) => value2.owner(arg, arg2) === hostId;
-const split = computed(() => !!computedValue.value.lower?.length);
+// The room for groups: what there is now, and what there would be without the details.
+const areaHeight = computed(() => Math.max(0, workspaceHeight.value - (computedValue2.value.narrow ? height.value : 0)));
+const rows = computed(() => workspaceHeight.value ? Math.max(1, Math.min(MAX_ROWS, Math.floor(areaHeight.value / ROW_MIN))) : MAX_ROWS);
+const columnsIn = width2 => computedValue2.value.narrow ? 1 : Math.max(1, Math.min(MAX_COLUMNS, Math.floor(width2 / COLUMN_MIN)));
+const room = computed(() => ({
+  columns: columnsIn(widest(computedValue4.value ? ariaValuenow.value : 0)),
+  rows: rows.value
+}));
+// Sizes chosen while the arrangement is folded hold only as long as it is.
+const foldedSizes = shallowRef(null);
+const folded = computed(() => fit(computedValue.value.grid, columnsIn(ariaValuemaxAll.value), rows.value));
+const signature = grid2 => grid2.map(column => column.groups.map(group => group.panels.join()).join('|')).join('/');
+const grid = computed(() => foldedSizes.value && folded.value !== computedValue.value.grid && signature(foldedSizes.value) === signature(folded.value) ? foldedSizes.value : folded.value);
+const columns = computed(() => Math.max(1, grid.value.length));
+const groups = computed(() => rects(grid.value, computedValue2.value.narrow ? 0 : ariaValuenow2.value, areaHeight.value).map(group => ({
+  ...group,
+  key: `${group.c}:${group.r}`,
+  shown: shownIn(group, computedValue.value.recent)
+})));
+const groupOf = panel => groups.value.find(group => group.panels.includes(panel));
+const isShown = panel => groupOf(panel)?.shown === panel;
+const BAR = 40;
+const percent = share => `${(share * 100).toFixed(4)}%`;
+const boxOf = ({ left, top, width: width2, height: height2 }, part) => ({
+  left: percent(left),
+  width: percent(width2),
+  ...(part === 'bar' ? { top: percent(top) } : { top: `calc(${percent(top)} + ${BAR}px)`, height: `calc(${percent(height2)} - ${BAR}px)` })
+});
 // Panels another window of the app shows.
-const elsewhere = computed(() => computedValue.value.opened.filter(panel => isShown(computedValue.value, panel) && !fn(props.session.id, panel)));
+const elsewhere = computed(() => computedValue.value.opened.filter(panel => isShown(panel) && !fn(props.session.id, panel)));
 const open = computed(() => computedValue2.value.narrow && (computedValue2.value.panels || computedValue2.value.details));
 function fn2(arg, arg2) {
   try {
@@ -345,12 +377,21 @@ function fn4(arg) {
     globalThis.localStorage?.removeItem(arg);
   } catch {}
 }
-const widthRef = ref(fn2(fluxgateAgentWorkbenchPanelWidthKey, fn_rw));
+// The width is remembered for each number of columns.
+const widthKey = count => fluxgateAgentWorkbenchPanelWidthKey + (count > 1 ? `-${count}` : '');
+const widths = reactive(Array.from({ length: MAX_COLUMNS + 1 }, (_, count) => count ? fn2(widthKey(count), fn_rw) : null));
+const widthRef = computed({
+  get: () => widths[columns.value],
+  set: value9 => {
+    widths[columns.value] = value9;
+  }
+});
 const widthRef2 = ref(fn2(fluxgateAgentWorkbenchAsideWidthKey, fn_dw));
 const target = ref(null);
 const resizing = computed(() => target.value !== null);
 const floating = computed(() => computedValue2.value.aside && computedValue2.value.asideFloating);
 const computedValue4 = computed(() => computedValue2.value.aside && !computedValue2.value.asideFloating);
+const widest = taken => Math.min(panelMaxOf(MAX_COLUMNS), state2.value - taken - computedValue7.value);
 const computedValue5 = computed(() => computedValue2.value.panels && !computedValue2.value.narrow ? const_xt.panelMin : 0);
 const computedValue6 = computed(() => fn_Hr(state2.value, computedValue5.value));
 const ariaValuenow = computed(() => fn_Qo(widthRef2.value ?? props.asideWidth, state2.value, computedValue5.value));
@@ -358,11 +399,13 @@ const ariaValuemin = computed(() => computedValue6.value.min);
 const ariaValuemax = computed(() => computedValue6.value.max);
 const computedValue7 = computed(() => computedValue4.value ? const_xt.asideCenterMin : const_xt.centerMin);
 const computedValue8 = computed(() => (computedValue2.value.details && !computedValue2.value.narrow ? const_xt.rail : 0) + (computedValue4.value ? ariaValuenow.value : 0));
-const ariaValuenow2 = computed(() => fn__o(widthRef.value ?? fn_iw(state2.value), state2.value, computedValue8.value, computedValue7.value));
-const ariaValuemax2 = computed(() => fn__o(const_xt.panelMax, state2.value, computedValue8.value, computedValue7.value));
+const ariaValuenow2 = computed(() => fn__o(widthRef.value ?? fn_iw(state2.value, columns.value), state2.value, computedValue8.value, computedValue7.value, columns.value));
+const ariaValuemax2 = computed(() => fn__o(Infinity, state2.value, computedValue8.value, computedValue7.value, columns.value));
+// The widest the panels can get now, for any number of columns.
+const ariaValuemaxAll = computed(() => widest(computedValue8.value));
 const width = computed(() => computedValue2.value.panels ? `min(${ariaValuenow2.value}px, calc(100% - 24px))` : `min(${const_xt.rail}px, calc(100% - 24px))`);
 const description = computed(() => computedValue2.value.panels ? t('workbenchPanels.panels') : t('workbenchPanels.details'));
-const tabsOf = group => panelsIn(computedValue.value, group).map(dataPanelTab => ({
+const tabsOf = group => group.panels.map(dataPanelTab => ({
   id: dataPanelTab,
   label: t(`workbenchPanels.${dataPanelTab}`),
   closable: true,
@@ -372,83 +415,122 @@ const tabsOf = group => panelsIn(computedValue.value, group).map(dataPanelTab =>
   tabAttrs: {
     id: `wb-tab-${hostId}-${props.session.id}-${dataPanelTab}`,
     'data-panel-tab': dataPanelTab,
-    title: canMove(computedValue.value, dataPanelTab, group === 'lower' ? 'upper' : 'lower') ? t('wbArrange.splitHint') : undefined,
+    title: DIRECTIONS.some(direction => canArrange(dataPanelTab, direction)) ? t('wbArrange.splitHint') : undefined,
     'data-pane-heading': computedValue.value.active === dataPanelTab ? '' : undefined,
     'aria-controls': `wb-panel-${hostId}-${props.session.id}-${dataPanelTab}`
   }
 }));
-const tabs = computed(() => tabsOf('upper'));
-const lowerTabs = computed(() => tabsOf('lower'));
-const lowerToolsEl = shallowRef(null);
+const DIRECTIONS = ['left', 'right', 'up', 'down'];
 const paneEl = shallowRef(null);
-const dividerEl = shallowRef(null);
-const ratio = ref(fn2(PANEL_SPLIT_KEY, splitRatio) ?? 0.5);
-let splitDrag = null;
-function saveRatio() {
-  try {
-    globalThis.localStorage?.setItem(PANEL_SPLIT_KEY, ratio.value.toFixed(3));
-  } catch {}
-}
-function startSplit(event) {
-  if (event.button !== 0) return;
-  event.preventDefault();
-  const bars = [...paneEl.value.querySelectorAll('.wb-tabbar')].reduce((total, bar) => total + bar.offsetHeight, 0);
-  splitDrag = { pointerId: event.pointerId, y: event.clientY, ratio: ratio.value, height: Math.max(1, paneEl.value.clientHeight - bars) };
-  target.value = 'split';
-  event.currentTarget.setPointerCapture?.(event.pointerId);
-}
-function moveSplit(event) {
-  if (splitDrag?.pointerId === event.pointerId) ratio.value = splitRatio(splitDrag.ratio + (event.clientY - splitDrag.y) / splitDrag.height);
-}
-function endSplit(event) {
-  if (splitDrag?.pointerId !== event.pointerId) return;
-  splitDrag = null;
-  target.value = null;
-  saveRatio();
-}
-function keySplit(event) {
-  const step = event.shiftKey ? 0.1 : 0.03,
-    next = { ArrowUp: ratio.value - step, ArrowDown: ratio.value + step, Home: SPLIT_MIN, End: SPLIT_MAX }[event.key];
-  if (next === undefined) return;
-  event.preventDefault();
-  ratio.value = splitRatio(next);
-  saveRatio();
-}
-function resetSplit() {
-  ratio.value = 0.5;
-  saveRatio();
-}
-function moveTab(panel, group) {
-  return fn12({
-    type: 'move',
-    panel,
-    group
+const moved = (panel, target2) => movePanel(state3[props.session.id] ?? fn_yo(), computedValue.value, grid.value, panel, target2, room.value);
+const canArrange = (panel, direction) => !!place(grid.value, panel, stepTarget(grid.value, panel, direction) ?? {}, room.value);
+/** What the menu of a panel offers: only what is possible now. */
+const entriesOf = panel => [
+  ...DIRECTIONS.filter(direction => canArrange(panel, direction)).map(direction => ({ id: direction, label: t(`wbArrange.move.${direction}`) })),
+  ...(MINIMIZABLE.includes(panel) ? [{ id: 'minimize', label: t('wbArrange.minimize') }] : []),
+  { id: 'close', label: t('workbenchPanels.closePanel', { panel: t(`workbenchPanels.${panel}`) }) }
+];
+async function moveTab(panel, target2) {
+  const layout = moved(panel, target2);
+  if (!layout) return;
+  await fn12({
+    type: 'arrange',
+    layout,
+    wide: visible(layout, available.value).grid.length > columnsIn(ariaValuemaxAll.value)
   }, false);
-}
-const { drag, start: startTabDrag } = usePaneTabDrag({
-  area: () => paneEl.value,
-  divider: () => split.value ? dividerEl.value : null,
-  target: (panel, group) => canMove(computedValue.value, panel, group),
-  drop: moveTab
-});
-/** Alt+Up and Alt+Down on a tab. */
-async function handleTabKey(event) {
-  const panel = event.altKey && ['ArrowUp', 'ArrowDown'].includes(event.key) && event.target.closest?.('[data-panel-tab]')?.dataset.panelTab,
-    group = event.key === 'ArrowUp' ? 'upper' : 'lower';
-  if (!panel || !canMove(computedValue.value, panel, group)) return;
-  event.preventDefault();
-  event.stopPropagation();
-  await moveTab(panel, group);
   root.value?.querySelector('[data-pane-heading]')?.focus();
 }
-/** With two groups the one in use is the one that closes, or is left, with the shortcuts. */
+function arrange(id, panel) {
+  if (DIRECTIONS.includes(id)) return moveTab(panel, stepTarget(grid.value, panel, id));
+  return fn12({
+    type: id,
+    panel
+  });
+}
+const { drag, start: startTabDrag } = usePaneTabDrag({
+  groups() {
+    const box = paneEl.value.getBoundingClientRect();
+    return groups.value.map(({ c, r, ...group }) => ({ c, r, bar: BAR, rect: onScreen(group, box) }));
+  },
+  target: (panel, target2) => !!place(grid.value, panel, target2, room.value),
+  preview(panel, target2) {
+    const next = place(grid.value, panel, target2, room.value),
+      { c, r } = locate(next, panel);
+    return onScreen(rects(next, 0, 0).find(group => group.c === c && group.r === r), paneEl.value.getBoundingClientRect());
+  },
+  drop: moveTab
+});
+const onScreen = (share, box) => ({ left: box.left + share.left * box.width, top: box.top + share.top * box.height, width: share.width * box.width, height: share.height * box.height });
+/** Alt and an arrow on a tab moves it. */
+function handleTabKey(event) {
+  const direction = event.altKey && { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[event.key],
+    panel = direction && event.target.closest?.('[data-panel-tab]')?.dataset.panelTab;
+  if (!panel) return;
+  event.preventDefault();
+  event.stopPropagation();
+  moveTab(panel, stepTarget(grid.value, panel, direction));
+}
+/** With several groups the one in use is the one that closes, or is left, with the shortcuts. */
 function usePanel(panel) {
-  if (split.value && computedValue.value.active !== panel && isShown(computedValue.value, panel)) {
+  if (groups.value.length > 1 && computedValue.value.active !== panel && isShown(panel)) {
     fn12({
       type: 'open',
       panel
     }, false);
   }
+}
+// The lines between groups: { c } between two columns, { c, r } between two groups of a column.
+const dividers = computed(() => groups.value.flatMap(group => [
+  ...(group.r === 0 && group.c + 1 < grid.value.length ? [{ key: `c${group.c}`, c: group.c, at: group.left + group.width, style: { left: percent(group.left + group.width), top: 0, height: '100%' } }] : []),
+  ...(group.r + 1 < grid.value[group.c].groups.length ? [{ key: `r${group.key}`, c: group.c, r: group.r, at: group.top + group.height, style: { left: percent(group.left), width: percent(group.width), top: percent(group.top + group.height) } }] : [])
+]));
+const sharesAt = ({ c, r }) => groups.value.filter(group => r === undefined ? group.r === 0 : group.c === c).map(group => r === undefined ? group.width : group.height);
+const lengthAt = ({ r }) => Math.max(1, r === undefined ? paneEl.value.clientWidth : paneEl.value.clientHeight);
+/** Of the two parts beside a line, the share of the first in percent. */
+function dividerValue(line) {
+  const shares = sharesAt(line), i = line.r ?? line.c;
+  return Math.round(shares[i] / (shares[i] + shares[i + 1]) * 100);
+}
+let dividerDrag = null;
+function setSizes({ c, r }, shares) {
+  const next = grid.value.map((column, i) => r === undefined ? { ...column, w: shares[i] } : i !== c ? column : { ...column, groups: column.groups.map((group, j) => ({ ...group, h: shares[j] })) }),
+    layout = state3[props.session.id];
+  if (folded.value !== computedValue.value.grid) foldedSizes.value = next;else state3[props.session.id] = { ...layout, grid: takeSizes(layout.grid, next) };
+}
+const resized = (line, shares, pixels) => resizeShares(shares, line.r ?? line.c, pixels / lengthAt(line), (line.r === undefined ? COLUMN_MIN : ROW_MIN) / lengthAt(line));
+const saveSizes = () => savePanes(props.session.id, {
+  grid: state3[props.session.id].grid
+});
+function startDivider(event, line) {
+  if (event.button !== 0) return;
+  event.preventDefault();
+  dividerDrag = { pointerId: event.pointerId, line, from: line.r === undefined ? event.clientX : event.clientY, shares: sharesAt(line) };
+  target.value = line.key;
+  event.currentTarget.setPointerCapture?.(event.pointerId);
+}
+function moveDivider(event) {
+  if (dividerDrag?.pointerId !== event.pointerId) return;
+  const { line, from, shares } = dividerDrag;
+  setSizes(line, resized(line, shares, (line.r === undefined ? event.clientX : event.clientY) - from));
+}
+function endDivider(event) {
+  if (dividerDrag?.pointerId !== event.pointerId) return;
+  dividerDrag = null;
+  target.value = null;
+  saveSizes();
+}
+function keyDivider(event, line) {
+  const step = event.shiftKey ? 64 : 16, all = lengthAt(line),
+    change = { [line.r === undefined ? 'ArrowLeft' : 'ArrowUp']: -step, [line.r === undefined ? 'ArrowRight' : 'ArrowDown']: step, Home: -all, End: all }[event.key];
+  if (change === undefined) return;
+  event.preventDefault();
+  setSizes(line, resized(line, sharesAt(line), change));
+  saveSizes();
+}
+function evenDivider(line) {
+  const shares = sharesAt(line), i = line.r ?? line.c, half = (shares[i] + shares[i + 1]) / 2;
+  setSizes(line, shares.map((share, at) => at === i || at === i + 1 ? half : share));
+  saveSizes();
 }
 function fn5(arg) {
   let value9 = null;
@@ -479,7 +561,7 @@ function fn5(arg) {
         value9 = null;
         target.value = null;
         arg.widthRef.value = arg.shown();
-        fn3(arg.key, arg.widthRef.value);
+        fn3(arg.key(), arg.widthRef.value);
       }
     },
     cancel(arg2) {
@@ -506,28 +588,28 @@ function fn5(arg) {
       if (value11 != null) {
         arg2.preventDefault();
         arg.widthRef.value = arg.clamp(value11);
-        fn3(arg.key, arg.widthRef.value);
+        fn3(arg.key(), arg.widthRef.value);
       }
     },
     reset() {
       arg.widthRef.value = null;
-      fn4(arg.key);
+      fn4(arg.key());
     }
   };
 }
 const value3 = fn5({
   target: 'panel',
-  key: fluxgateAgentWorkbenchPanelWidthKey,
+  key: () => widthKey(columns.value),
   widthRef,
   shown: () => ariaValuenow2.value,
-  min: () => const_xt.panelMin,
+  min: () => const_xt.panelMin * columns.value,
   max: () => ariaValuemax2.value,
-  clamp: arg => fn__o(arg, state2.value, computedValue8.value, computedValue7.value),
+  clamp: arg => fn__o(arg, state2.value, computedValue8.value, computedValue7.value, columns.value),
   disabled: () => computedValue2.value.narrow
 });
 const value4 = fn5({
   target: 'aside',
-  key: fluxgateAgentWorkbenchAsideWidthKey,
+  key: () => fluxgateAgentWorkbenchAsideWidthKey,
   widthRef: widthRef2,
   shown: () => ariaValuenow.value,
   min: () => ariaValuemin.value,
@@ -587,15 +669,14 @@ async function fn8() {
 }
 watch(() => props.session.id, arg => {
   if (!state3[arg]) {
-    const saved = loadPanes(arg);
-    state3[arg] = saved ? settle({
-      ...fn_yo(),
-      lower: saved.lower ?? [],
-      shown: saved.shown ?? null,
-      opened: saved.opened,
-      active: saved.active,
-      panelsVisible: saved.panelsVisible
-    }) : fn_yo();
+    const saved = loadPanes(arg),
+      layout = saved && settle({
+        ...fn_yo(),
+        ...saved,
+        // Panels side by side were arranged without the details.
+        detailsVisible: saved.grid.length < 2
+      });
+    state3[arg] = layout ? { ...layout, panelsVisible: saved.panelsVisible && !!layout.active } : fn_yo();
     restored[arg] = saved?.opened ?? [];
   }
   state4[arg] ??= [];
@@ -637,17 +718,20 @@ function fn10() {
   height.value = composer.value?.getBoundingClientRect().height || 80;
 }
 function fn11() {
+  workspaceHeight.value = workspaceEl.value?.clientHeight ?? 0;
   fn9(root.value?.getBoundingClientRect().width ?? 0);
   fn10();
 }
 onMounted(() => {
-  fn9(root.value?.getBoundingClientRect().width ?? 0);
-  fn10();
+  mounted.value = true;
+  fn11();
   if (typeof ResizeObserver == 'function') {
     resizeObserver = new ResizeObserver(arg => {
       for (const item of arg) {
         if (item.target === root.value) {
           fn9(item.contentRect.width);
+        } else if (item.target === workspaceEl.value) {
+          workspaceHeight.value = item.contentRect.height;
         } else {
           if (item.target === composer.value) {
             fn10();
@@ -657,6 +741,9 @@ onMounted(() => {
     });
     if (root.value) {
       resizeObserver.observe(root.value);
+    }
+    if (workspaceEl.value) {
+      resizeObserver.observe(workspaceEl.value);
     }
     if (composer.value) {
       resizeObserver.observe(composer.value);
@@ -673,7 +760,7 @@ onBeforeUnmount(() => {
 async function fn12(arg, arg2 = true) {
   const sessionId = props.session.id,
     activeElement = document.activeElement;
-  if (!activeElement?.closest('.wb-pane') && (!activeElement?.closest('.wb-rail') || arg.type === 'open') && (value5 = activeElement), arg.type === 'close') {
+  if (!activeElement?.closest('.wb-pane') && (!activeElement?.closest('.wb-rail') || arg.type === 'open') && !activeElement?.closest('[data-pane-card]') && (value5 = activeElement), arg.type === 'close') {
     const value11 = state4[sessionId]?.includes(arg.panel) ?? false;
     if (value11 && props.canRelease && !(await props.canRelease(sessionId, [arg.panel], 'closed'))) return;
     if (value11) {
@@ -687,7 +774,7 @@ async function fn12(arg, arg2 = true) {
     }
   }
   const value9 = state3[sessionId] ?? fn_yo();
-  state3[sessionId] = settle(fn_panelsToggle(value9, arg, available.value), value9);
+  state3[sessionId] = fn_panelsToggle(value9, arg, available.value);
   if (arg.type === 'open') {
     fn6(sessionId, arg.panel);
     restored[sessionId] = restored[sessionId]?.filter(panel => panel !== arg.panel);
@@ -697,18 +784,19 @@ async function fn12(arg, arg2 = true) {
     opened: value10.opened,
     active: value10.active,
     panelsVisible: value10.panelsVisible,
-    lower: value10.lower ?? [],
-    shown: value10.shown ?? null
+    grid: value10.grid,
+    recent: value10.recent,
+    minimized: value10.minimized
   });
   emit('layoutChange', {
     sessionId,
     layout: {
       ...value10,
-      opened: [...value10.opened]
+      opened: value10.opened.filter(panel => !value10.minimized.includes(panel))
     }
   });
   await nextTick();
-  !(!arg2 || sessionId !== props.session.id) && (arg.type === 'open' || arg.type === 'panels.toggle' && computedValue2.value.panels ? root.value?.querySelector('[data-pane-heading]')?.focus() : arg.type === 'details.toggle' && computedValue2.value.details ? root.value?.querySelector('[data-details-heading]')?.focus() : value5?.isConnected && value5.focus());
+  !(!arg2 || sessionId !== props.session.id) && (arg.type === 'open' || arg.type === 'panels.toggle' && computedValue2.value.panels ? root.value?.querySelector('[data-pane-heading]')?.focus() : arg.type === 'details.toggle' && computedValue2.value.details ? root.value?.querySelector('[data-details-heading]')?.focus() : value5?.isConnected ? value5.focus() : arg.type === 'minimize' && root.value?.querySelector(`[data-pane-card="${arg.panel}"] button`)?.focus());
 }
 async function handleClick(active) {
   const id = props.session.id;
@@ -722,9 +810,9 @@ function handleOpen(panel) {
     panel
   });
 }
-/** For something Claude shows: beside the conversation, never over it, and the cursor stays where it is. */
+/** For something Claude shows: beside the conversation, never over it, and the cursor stays where it is. What the user minimised stays small. */
 function revealPanel(panel) {
-  if (!computedValue2.value.narrow) {
+  if (!computedValue2.value.narrow && !minimized.value.includes(panel)) {
     fn12({
       type: 'open',
       panel
@@ -790,7 +878,12 @@ function handleKeydown(arg) {
     }
   }
 }
-const fn14 = (arg, arg2) => arg === props.session.id && computedValue2.value.panels && isShown(computedValue.value, arg2);
+const fn14 = (arg, arg2) => arg === props.session.id && computedValue2.value.panels && isShown(arg2);
+const minimized = computed(() => (state3[props.session.id]?.minimized ?? []).filter(panel => available.value.includes(panel)));
+const cards = computed(() => minimized.value.map(panel => ({ panel, icon: panel === 'browser' ? GlobeIcon : TerminalIcon, read: () => readPaneStatus(props.session.id, panel) })));
+const setTools = (key, el) => {
+  if (el) toolsEls[key] = el;else delete toolsEls[key];
+};
 defineExpose({
   openPanel: handleOpen,
   revealPanel,
@@ -815,7 +908,7 @@ defineExpose({
     :data-layout-width="Math.round(state2)"
     @keydown="handleKeydown"
   >
-    <Teleport v-if="showToolbar" defer="" :to="toolbarTarget || 'body'" :disabled="!toolbarTarget">
+    <Teleport v-if="mounted &amp;&amp; showToolbar" defer="" :to="toolbarTarget || 'body'" :disabled="!toolbarTarget">
       <div class="wb-toolbar-row">
         <WorkbenchPanelToolbar
           :available="available"
@@ -838,7 +931,7 @@ defineExpose({
       ref_key="workspaceEl"
       ref="workspaceEl"
       class="wb-workspace"
-      :class="{ narrow: computedValue2.narrow, resizing: resizing, 'resizing-rows': target === 'split' }"
+      :class="{ narrow: computedValue2.narrow, resizing: resizing, 'resizing-rows': target?.startsWith('r') }"
       :data-panels-inline="computedValue2.panels &amp;&amp; !computedValue2.narrow ? '' : undefined"
       :data-aside-inline="computedValue4 ? '' : undefined"
     >
@@ -847,6 +940,19 @@ defineExpose({
           <slot name="conversation" :session="session" />
         </div>
         <div ref_key="composer" ref="composer" class="wb-composer">
+          <div v-if="cards.length || slots.cards" class="wb-pane-cards">
+            <slot name="cards" :session="session" />
+            <PaneCard
+              v-for="card in cards"
+              :key="`${session.id}:${card.panel}`"
+              :kind="card.panel"
+              :icon="card.icon"
+              :name="t(`workbenchPanels.${card.panel}`)"
+              :read="card.read"
+              @expand="handleOpen(card.panel)"
+              @close="fn12({ type: 'close', panel: card.panel })"
+            />
+          </div>
           <slot name="composer" :session="session" />
         </div>
       </main>
@@ -915,7 +1021,7 @@ defineExpose({
           aria-orientation="vertical"
           tabindex="0"
           :aria-label="t('workbenchPanels.resize')"
-          :aria-valuemin="const_xt.panelMin"
+          :aria-valuemin="const_xt.panelMin * columns"
           :aria-valuemax="ariaValuemax2"
           :aria-valuenow="ariaValuenow2"
           data-panel-resizer=""
@@ -932,6 +1038,7 @@ defineExpose({
         </div>
       </WbTooltip>
       <Teleport
+        v-if="mounted"
         :to="sheetBodyEl || 'body'"
         :disabled="!computedValue2.narrow || !computedValue2.panels || !sheetBodyEl"
       >
@@ -939,42 +1046,32 @@ defineExpose({
           ref_key="paneEl"
           ref="paneEl"
           class="wb-pane"
-          :class="{ drawer: computedValue2.narrow, 'is-split': split }"
-          :style="{ '--wb-split': ratio, '--wb-split-rest': 1 - ratio }"
+          :class="{ drawer: computedValue2.narrow }"
           :aria-label="t('workbenchPanels.panels')"
           data-panel-area=""
           v-show="computedValue2.panels &amp;&amp; (!computedValue2.narrow || !!sheetBodyEl)"
         >
-          <div class="wb-tabbar" @pointerdown="startTabDrag" @keydown.capture="handleTabKey">
-            <WbTabs
-              v-if="computedValue.opened.length"
-              :model-value="(split ? computedValue.shown.upper : computedValue.active) ?? ''"
-              :tabs="tabs"
-              variant="underline"
-              size="sm"
-              closable=""
-              :aria-label="t('workbenchPanels.panels')"
-              class="wb-pane-tabs"
-              @update:modelValue="fn12({ type: 'open', panel: $event }, false)"
-              @close="fn12({ type: 'close', panel: $event })"
-            />
-            <div ref_key="toolsEl" ref="toolsEl" class="wb-pane-tools" data-pane-tools="" />
-            <WbTooltip
-              :text="computedValue2.narrow ? t('workbenchPanels.dismiss') : t('workbenchPanels.hidePanels')"
-              side="bottom"
-            >
-              <button
-                type="button"
-                class="wb-pane-icon"
-                :aria-label="t('workbenchPanels.hidePanels')"
-                data-panels-hide=""
-                @click="computedValue2.narrow ? fn13() : togglePanels()"
-              >
-                <XIcon v-if="computedValue2.narrow" :size="16" :stroke-width="1.75" aria-hidden="true" />
-                <PanelRightCloseIcon v-else :size="16" :stroke-width="1.75" aria-hidden="true" />
-              </button>
-            </WbTooltip>
-          </div>
+          <PaneTabBar
+            v-for="(group, i) in groups.length ? groups : [{ key: '0:0', c: 0, r: 0, panels: [], shown: null, left: 0, top: 0, width: 1, height: 1 }]"
+            :key="group.key"
+            class="wb-group-bar"
+            :style="boxOf(group, 'bar')"
+            :shown="group.shown"
+            :tabs="tabsOf(group)"
+            :label="groups.length > 1 ? t('wbArrange.group', { n: i + 1, total: groups.length }) : t('workbenchPanels.panels')"
+            :entries="entriesOf"
+            :minimizable="MINIMIZABLE.includes(group.shown)"
+            :hides="group.r === 0 &amp;&amp; group.c === columns - 1"
+            :drawer="computedValue2.narrow"
+            :data-panel-group="group.key"
+            @pointerdown="startTabDrag"
+            @keydown.capture="handleTabKey"
+            @tools="setTools(group.key, $event)"
+            @open="fn12({ type: 'open', panel: $event }, false)"
+            @close="fn12({ type: 'close', panel: $event })"
+            @arrange="arrange"
+            @hide="computedValue2.narrow ? fn13() : togglePanels()"
+          />
           <div v-if="!computedValue.opened.length" class="wb-pane-empty" tabindex="-1" data-pane-heading="">
             <WbEmpty
               variant="compact"
@@ -987,7 +1084,7 @@ defineExpose({
                 v-if="fn(sessionId, item2)"
                 :id="`wb-panel-${hostId}-${sessionId}-${item2}`"
                 class="wb-panel-body"
-                :class="{ 'is-lower': sessionId === session.id &amp;&amp; groupOf(computedValue, item2) === 'lower' }"
+                :style="sessionId === session.id &amp;&amp; isShown(item2) ? boxOf(groupOf(item2)) : undefined"
                 @focusin="usePanel(item2)"
                 @pointerdown.capture="usePanel(item2)"
                 role="tabpanel"
@@ -995,7 +1092,7 @@ defineExpose({
                 :aria-hidden="fn14(sessionId, item2) ? undefined : 'true'"
                 :inert="!fn14(sessionId, item2) || undefined"
                 :data-panel-instance="`${sessionId}:${item2}`"
-                v-show="sessionId === session.id &amp;&amp; isShown(computedValue, item2)"
+                v-show="sessionId === session.id &amp;&amp; isShown(item2)"
               >
                 <slot
                   :name="item2"
@@ -1003,7 +1100,7 @@ defineExpose({
                   :sessionId="sessionId"
                   :active="fn14(sessionId, item2)"
                   :restored="restored[sessionId]?.includes(item2) === true"
-                  :toolsTarget="fn14(sessionId, item2) ? groupOf(computedValue, item2) === 'lower' ? lowerToolsEl : toolsEl : null"
+                  :toolsTarget="fn14(sessionId, item2) ? toolsEls[groupOf(item2).key] ?? null : null"
                 />
               </div>
             </template>
@@ -1012,7 +1109,7 @@ defineExpose({
             v-for="panel in elsewhere"
             :key="panel"
             class="wb-panel-elsewhere"
-            :class="{ 'is-lower': groupOf(computedValue, panel) === 'lower' }"
+            :style="boxOf(groupOf(panel))"
             role="tabpanel"
             data-panel-elsewhere=""
           >
@@ -1022,47 +1119,34 @@ defineExpose({
               </template>
             </WbEmpty>
           </div>
-          <template v-if="split">
-            <div
-              ref_key="dividerEl"
-              ref="dividerEl"
-              class="wb-split"
-              :class="{ 'is-resizing': target === 'split' }"
-              role="separator"
-              aria-orientation="horizontal"
-              tabindex="0"
-              :aria-label="t('wbArrange.splitResize')"
-              :aria-valuemin="SPLIT_MIN * 100"
-              :aria-valuemax="SPLIT_MAX * 100"
-              :aria-valuenow="Math.round(ratio * 100)"
-              data-panel-split=""
-              @pointerdown="startSplit"
-              @pointermove="moveSplit"
-              @pointerup="endSplit"
-              @pointercancel="endSplit"
-              @lostpointercapture="endSplit"
-              @dblclick.prevent="resetSplit"
-              @keydown="keySplit"
-            />
-            <div class="wb-tabbar is-lower" data-panel-lower="" @pointerdown="startTabDrag" @keydown.capture="handleTabKey">
-              <WbTabs
-                :model-value="computedValue.shown.lower"
-                :tabs="lowerTabs"
-                variant="underline"
-                size="sm"
-                closable=""
-                :aria-label="t('workbenchPanels.panels')"
-                class="wb-pane-tabs"
-                @update:modelValue="fn12({ type: 'open', panel: $event }, false)"
-                @close="fn12({ type: 'close', panel: $event })"
-              />
-              <div ref_key="lowerToolsEl" ref="lowerToolsEl" class="wb-pane-tools" data-pane-tools="" />
-            </div>
-          </template>
+          <div
+            v-for="line in dividers"
+            :key="line.key"
+            class="wb-split"
+            :class="{ 'is-column': line.r === undefined, 'is-resizing': target === line.key }"
+            :style="line.style"
+            role="separator"
+            :aria-orientation="line.r === undefined ? 'vertical' : 'horizontal'"
+            tabindex="0"
+            :aria-label="t(line.r === undefined ? 'wbArrange.columnResize' : 'wbArrange.splitResize')"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            :aria-valuenow="dividerValue(line)"
+            :data-panel-split="line.r === undefined ? undefined : ''"
+            :data-panel-column-split="line.r === undefined ? '' : undefined"
+            @pointerdown="startDivider($event, line)"
+            @pointermove="moveDivider"
+            @pointerup="endDivider"
+            @pointercancel="endDivider"
+            @lostpointercapture="endDivider"
+            @dblclick.prevent="evenDivider(line)"
+            @keydown="keyDivider($event, line)"
+          />
           <PaneDropZone :drag="drag" :label="drag ? t(`workbenchPanels.${drag.panel}`) : ''" />
         </section>
       </Teleport>
       <Teleport
+        v-if="mounted"
         :to="sheetBodyEl || 'body'"
         :disabled="!computedValue2.narrow || !computedValue2.details || !sheetBodyEl"
       >
@@ -1200,6 +1284,8 @@ defineExpose({
   flex-direction: column;
   min-height: 0;
   min-width: 0;
+  overflow: hidden;
+  position: relative;
   width: var(--wb-panel-w);
 }
 
@@ -1310,97 +1396,40 @@ defineExpose({
   transition: none;
 }
 
-.wb-tabbar {
-  align-items: center;
-  background: var(--wb-bg-surface);
-  border-bottom: 1px solid var(--wb-border);
-  container: wb-tabbar/inline-size;
-  display: flex;
-  flex-shrink: 0;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 6px 0 8px;
-  position: relative;
-  z-index: 2;
+.wb-group-bar {
+  position: absolute;
 }
 
-.wb-pane-tabs {
-  flex: 0 1 auto;
-  gap: 0;
-  max-width: 55%;
-  min-width: 0;
-}
-
-.wb-pane-tabs :deep(.wb-tabs__list--underline) {
-  border-bottom: 0;
-  min-height: 39px;
-  padding-bottom: 0;
-}
-
-.wb-pane-tabs :deep(.wb-tabs__tab) {
-  font-size: var(--wb-text-sm);
-  height: 30px;
-}
-
-@media (hover:hover) {
-  .wb-pane-tabs :deep(.wb-tabs__tab-wrap.is-active:not(:hover):not(:focus-within) .wb-tabs__close) {
-    opacity: 0;
-  }
-}
-
-.wb-pane-tools {
-  align-items: center;
-  display: flex;
-  flex: 1 1 auto;
-  gap: 4px;
-  justify-content: flex-end;
-  min-width: 0;
-  overflow: visible;
-}
-
-/* The layout sets the width; a panel with a minimum of its own would get a scrollbar in the narrowest one. */
+/* The layout sets the width; a panel with a minimum of its own would get a scrollbar in the narrowest one. The bodies
+   are only placed, never moved in the document, so that nothing in them starts again. */
 .wb-panel-body {
   --wb-pane-min: 0px;
   animation: wb-fade-in .12s var(--wb-ease-out);
-  flex: 1;
-  min-height: 0;
-  min-width: 0;
   overflow: auto;
 }
 
-/* Two groups: the bodies stay where they are in the document, so that nothing in them starts again. */
-.is-split > .wb-panel-body,
-.is-split > .wb-panel-elsewhere {
-  flex: var(--wb-split) 1 0;
-  order: 1;
+.wb-panel-body,
+.wb-panel-elsewhere {
+  box-sizing: border-box;
+  position: absolute;
 }
 
-.is-split > .wb-panel-body :deep(.wb-diff-pane) {
+.wb-panel-body :deep(.wb-diff-pane) {
   min-height: 0;
-}
-
-.is-split > .wb-split {
-  order: 2;
-}
-
-.is-split > .wb-tabbar.is-lower {
-  border-top: 1px solid var(--wb-border);
-  order: 3;
-}
-
-.is-split > .wb-panel-body.is-lower,
-.is-split > .wb-panel-elsewhere.is-lower {
-  flex-grow: var(--wb-split-rest);
-  order: 4;
 }
 
 .wb-split {
   cursor: row-resize;
-  flex: 0 0 0;
+  height: 0;
   outline: none;
-  position: relative;
+  position: absolute;
   touch-action: none;
   z-index: 3;
+}
+
+.wb-split.is-column {
+  cursor: col-resize;
+  width: 0;
 }
 
 .wb-split:before {
@@ -1412,25 +1441,61 @@ defineExpose({
   top: -4px;
 }
 
+.wb-split.is-column:before {
+  height: auto;
+  inset: 0 -4px;
+}
+
 .wb-split:after {
-  background: transparent;
+  background: var(--wb-border);
   content: "";
-  height: 2px;
+  height: 1px;
   left: 0;
   pointer-events: none;
   position: absolute;
   right: 0;
-  top: -.5px;
+  top: 0;
   transition: background-color var(--wb-dur-fast) var(--wb-ease-out);
+}
+
+.wb-split.is-column:after {
+  bottom: 0;
+  height: auto;
+  right: auto;
+  width: 1px;
 }
 
 .wb-split:focus-visible:after,
 .wb-split:hover:after {
   background: var(--wb-border-hover);
+  box-shadow: 0 0 0 .5px var(--wb-border-hover);
 }
 
 .wb-split.is-resizing:after {
   background: var(--wb-primary);
+  box-shadow: 0 0 0 .5px var(--wb-primary);
+}
+
+.wb-pane-cards {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 auto;
+  max-width: 880px;
+  min-width: 0;
+  padding: 6px 24px 0;
+  width: 100%;
+}
+
+@media (max-width:899px) {
+  .wb-pane-cards {
+    padding-inline: 12px;
+  }
+}
+
+.wb-pane-cards:empty {
+  display: none;
 }
 
 .wb-pane-empty,
@@ -1498,35 +1563,6 @@ defineExpose({
   width: 100%;
 }
 
-.wb-pane-icon {
-  align-items: center;
-  background: transparent;
-  border: 0;
-  border-radius: var(--wb-radius-sm);
-  color: var(--wb-fg-2);
-  cursor: pointer;
-  display: inline-flex;
-  flex-shrink: 0;
-  height: var(--wb-h-sm);
-  justify-content: center;
-  outline: none;
-  transition: background-color var(--wb-dur-fast) var(--wb-ease-out),color var(--wb-dur-fast) var(--wb-ease-out);
-  width: var(--wb-h-sm);
-}
-
-.wb-pane-icon:hover {
-  background: var(--wb-bg-hover);
-  color: var(--wb-fg-0);
-}
-
-.wb-pane-icon:active {
-  background: var(--wb-bg-active);
-}
-
-.wb-pane-icon:focus-visible {
-  box-shadow: var(--wb-ring);
-}
-
 .wb-sheet-drawer-host {
   display: flex;
   flex: 1 1 0;
@@ -1566,7 +1602,6 @@ html.lite .wb-panel-body {
   animation: none !important;
 }
 
-html.lite .wb-pane-icon,
 html.lite .wb-resizer-grip,
 html.lite .wb-resizer-line {
   transition: none !important;
@@ -1581,7 +1616,6 @@ html.lite .wb-resizer-line {
   .wb-panel-body {
     animation: none !important;
   }
-  .wb-pane-icon,
   .wb-resizer-grip,
   .wb-resizer-line {
     transition: none !important;

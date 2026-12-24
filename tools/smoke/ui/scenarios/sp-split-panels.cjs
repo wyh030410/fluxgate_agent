@@ -42,11 +42,11 @@ module.exports = async (ui) => {
 
   const area = await middle("[data-panel-area]");
   await drag(await middle(tab("terminal")), { x: area.x, y: area.bottom - 60 }, async () => {
-    ui.check("while dragging the lower half is marked", await wait(seen('[data-panel-drop-zone="lower"]'), 3000));
+    ui.check("while dragging the lower half is marked", await wait(seen('[data-panel-drop-zone="bottom"]'), 3000));
     await shot("sp-1-drag.png");
   });
   const both = async () => (await ui.js(seen(body("diff")))) && (await ui.js(seen(body("terminal"))));
-  ui.check("both panels are visible", await both() && await ui.js(seen("[data-panel-lower] [data-panel-tab='terminal']")));
+  ui.check("both panels are visible", await both() && await ui.js(seen("[data-panel-group='0:1'] [data-panel-tab='terminal']")));
   ui.check("the terminal was not started again", (await ui.js(`document.querySelector('${body("terminal")} [data-testid="workbench-terminal-pane"]').__mark`)) === "same");
   await ui.sleep(700);
   await shot("sp-2-split.png");
@@ -76,7 +76,7 @@ module.exports = async (ui) => {
   await ui.js("setTimeout(() => location.reload(), 50) && true");
   await ui.sleep(2500);
   await ui.waitFor(seen(T("workbench-composer-input")), { timeout: 30000 });
-  await wait(seen("[data-panel-lower]"));
+  await wait(seen("[data-panel-group='0:1']"));
   if (!(await ui.js(seen("[data-panel-area]")))) await goTo(ui, `/workbench/${sessionId}`);
   await ui.sleep(1000);
   ui.check("the arrangement is kept", await both() && Math.abs((await middle(body("diff"))).height - moved.height) < 8, await ui.js(`localStorage.getItem("fluxgate-agent:workbench-panes")`));
@@ -84,11 +84,11 @@ module.exports = async (ui) => {
   // Keyboard, and closing gives the space back
   await ui.js(`document.querySelector('${tab("terminal")}').focus()`);
   await ui.press("Up", { modifiers: ["alt"] });
-  ui.check("Alt+Up joins the groups", await wait(`!document.querySelector("[data-panel-lower]") && document.activeElement?.dataset.panelTab === "terminal"`, 4000));
+  ui.check("Alt+Up joins the groups", await wait(`!document.querySelector("[data-panel-group='0:1']") && document.activeElement?.dataset.panelTab === "terminal"`, 4000));
   await ui.press("Down", { modifiers: ["alt"] });
-  ui.check("Alt+Down parts them", await wait(seen("[data-panel-lower]"), 4000));
-  await ui.click("[data-panel-lower] .wb-tabs__close");
-  ui.check("closing the lower group gives its space back", await wait(`!document.querySelector("[data-panel-lower]")`, 5000) && (await middle(body("diff"))).height > d.height * 1.7, await middle(body("diff")));
+  ui.check("Alt+Down parts them", await wait(seen("[data-panel-group='0:1']"), 4000));
+  await ui.click("[data-panel-group='0:1'] .wb-tabs__close");
+  ui.check("closing the lower group gives its space back", await wait(`!document.querySelector("[data-panel-group='0:1']")`, 5000) && (await middle(body("diff"))).height > d.height * 1.7, await middle(body("diff")));
   await shot("sp-4-closed.png");
 
   // Checks of a pull request

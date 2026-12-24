@@ -10,7 +10,10 @@ test("the open panels of a session come back; the last 100 sessions are kept", a
   const { loadPanes, savePanes } = await lib("paneLayoutStore");
   assert.equal(loadPanes("a"), null);
   savePanes("a", { opened: ["files", "diff"], active: "diff", panelsVisible: true });
-  assert.deepEqual(loadPanes("a"), { opened: ["files", "diff"], active: "diff", panelsVisible: true, preview: null });
+  assert.deepEqual(loadPanes("a"), {
+    opened: ["files", "diff"], active: "diff", panelsVisible: true, preview: null, minimized: [],
+    recent: ["diff", "files"], grid: [{ w: 1, groups: [{ h: 1, panels: ["files", "diff"] }] }]
+  });
   // A preview without its file would be empty.
   savePanes("a", { opened: ["preview"], active: "preview", panelsVisible: true });
   assert.deepEqual(loadPanes("a").opened, []);

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUpIcon, LoaderCircleIcon, MessagesSquareIcon, XIcon } from "lucide-vue-next";
+import { ArrowUpIcon, LoaderCircleIcon, MessagesSquareIcon, MinusIcon, XIcon } from "lucide-vue-next";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAnchoredToast } from "@/shared/lib/anchoredToast.js";
@@ -20,9 +20,14 @@ const props = defineProps({
   },
   error: {
     default: null
+  },
+  /** Shown as a card above the message box; the panel keeps what was typed. */
+  minimized: {
+    type: Boolean,
+    default: false
   }
 });
-const emit = defineEmits(['send', 'close', 'openLink']);
+const emit = defineEmits(['send', 'close', 'minimize', 'openLink']);
 const {
   t
 } = useI18n();
@@ -101,12 +106,17 @@ watch([() => computedValue3.value.map(item => item.text.length).join(','), compu
     }
   });
 });
-onMounted(() => {
-  if (panelEl.value) {
-    value = fn_wK2(panelEl.value, () => emit('close'), false);
+// While it is minimised, Escape belongs to what is on the screen.
+function show(shown) {
+  value?.();
+  value = shown && panelEl.value ? fn_wK2(panelEl.value, () => emit('close'), false) : null;
+  if (shown) {
+    input.value?.focus();
+    list.value.scrollTop = list.value.scrollHeight;
   }
-  input.value?.focus();
-});
+}
+onMounted(() => show(!props.minimized));
+watch(() => props.minimized, minimized => nextTick(() => show(!minimized)));
 onBeforeUnmount(() => {
   value?.();
   value = null;
@@ -133,6 +143,18 @@ defineExpose({
         <h2>{{ side?.title || t('workbenchSide.sidePanelTitle') }}</h2>
         <p>{{ t('workbenchSide.sideNotPersisted') }}</p>
       </div>
+      <WbTooltip :text="t('wbArrange.minimize')">
+        <WbButton
+          variant="ghost"
+          size="icon-xs"
+          class="wb-side__icon"
+          :aria-label="t('wbArrange.minimizePane', { pane: t('workbenchSide.sidePanelTitle') })"
+          data-testid="workbench-side-minimize"
+          @click="emit('minimize')"
+        >
+          <MinusIcon :size="16" :stroke-width="1.75" />
+        </WbButton>
+      </WbTooltip>
       <WbTooltip :text="t('workbenchSide.closeSide')">
         <WbButton
           variant="ghost"

@@ -13,7 +13,7 @@ const box = rect => ({ left: `${rect.left}px`, top: `${rect.top}px`, width: `${r
 <template>
   <Teleport to="body">
     <div v-if="drag" class="wb-drop" data-wb-overlay="true" data-panel-drop="" aria-hidden="true">
-      <div v-if="drag.group" class="wb-drop__zone" :data-panel-drop-zone="drag.group" :style="box(drag.rects[drag.group])"><span>{{ t('wbArrange.drop') }}</span></div>
+      <div v-if="drag.rect" class="wb-drop__zone" :data-panel-drop-zone="drag.target.side" :style="box(drag.rect)"><span>{{ t('wbArrange.drop') }}</span></div>
       <span class="wb-drop__tab" :style="{ left: `${drag.x + 10}px`, top: `${drag.y + 8}px` }">{{ label }}</span>
     </div>
   </Teleport>

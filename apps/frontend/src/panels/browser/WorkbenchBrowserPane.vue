@@ -12,6 +12,7 @@ import WbInputGroup from "@/shared/WbInputGroup.vue";
 import { fn_Fxe, fn_Lxe2, fn_Mxe2, fn_Nxe2, fn_Uxe2, fn_errorsLimit, fn_jxe, isFailed } from "@/shared/lib/planErrors.js";
 import { useComputerUse } from "@/shared/lib/computerUseApi.js";
 import WbEmpty from "@/shared/WbEmpty.vue";
+import { offerPaneStatus } from "@/workbench/lib/paneStatus.js";
 import WorkbenchBrowserMenu from "@/panels/browser/WorkbenchBrowserMenu.vue";
 import WorkbenchBrowserPopupBar from "@/panels/browser/WorkbenchBrowserPopupBar.vue";
 import WorkbenchBrowserSurface from "@/panels/browser/WorkbenchBrowserSurface.vue";
@@ -264,6 +265,14 @@ function handleKeydown2(arg) {
     }
   }
 }
+// The open page, for the card while the panel is minimised.
+let withdrawStatus = null;
+watch(() => props.sessionId, sessionId2 => {
+  withdrawStatus?.();
+  withdrawStatus = offerPaneStatus(sessionId2, 'browser', () => computedValue2.value ? fn_Nxe2(computedValue2.value, t('workbench.browser.newTab')) : '');
+}, {
+  immediate: true
+});
 let value3 = null;
 onMounted(() => {
   fn3();
@@ -272,6 +281,7 @@ onMounted(() => {
   });
 });
 onBeforeUnmount(() => {
+  withdrawStatus?.();
   value3?.();
   if (value2) {
     clearTimeout(value2);
@@ -886,6 +896,12 @@ onBeforeUnmount(() => {
 
 @container (max-width: 560px) {
   .wb-browser__profile-label {
+    display: none;
+  }
+}
+
+@container wb-tabbar (max-width: 440px) {
+  .wb-browser__tabs.is-teleported .wb-browser__profile {
     display: none;
   }
 }

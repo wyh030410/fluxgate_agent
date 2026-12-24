@@ -101,30 +101,3 @@ test("an active schedule keeps the computer awake only when that is switched on"
   rows = [{ accountId: "me", status: "paused", nextRunAt: "2027-01-01T00:00:00Z" }, { accountId: "me", status: "active", nextRunAt: null }, { accountId: "other", status: "active", nextRunAt: "2027-01-01T00:00:00Z" }];
   assert.deepEqual([awake.state().hold, awake.state().reason], [false, "idle"], "paused, done and other accounts' schedules do not count");
 });
-
-test("two groups of panels: move, close, and what is kept", async () => {
-  const { canMove, groupOf, isShown, movePanel, settle, splitRatio } = await front("paneGroups");
-  const one = { opened: ["diff"], active: "diff" }, three = { opened: ["diff", "files", "terminal"], active: "terminal" };
-  assert.equal(canMove(one, "diff", "lower"), false, "the only panel stays");
-  let l = movePanel(three, "terminal", "lower");
-  assert.deepEqual([l.lower, l.active, l.shown], [["terminal"], "terminal", { upper: "files", lower: "terminal" }]);
-  assert.ok(isShown(l, "files") && isShown(l, "terminal") && !isShown(l, "diff"));
-  l = settle({ ...l, active: "diff" }, l);
-  assert.deepEqual(l.shown, { upper: "diff", lower: "terminal" }, "choosing a tab leaves the other group");
-  const closed = settle({ ...l, opened: ["files", "terminal"], active: "terminal" }, l);
-  assert.deepEqual([closed.active, closed.shown], ["files", { upper: "files", lower: "terminal" }], "the neighbour in the same group follows");
-  const joined = settle({ ...closed, opened: ["files"], active: "files" }, closed);
-  assert.deepEqual([joined.lower, joined.shown], [[], null], "an empty group gives its space back");
-  assert.equal(movePanel(l, "terminal", "upper").lower.length, 0);
-  assert.equal(groupOf(three, "diff"), "upper");
-  assert.deepEqual([splitRatio("0.05"), splitRatio("0.9"), splitRatio("x"), splitRatio(0.4)], [0.2, 0.8, 0.5, 0.4]);
-
-  const store = new Map();
-  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => void store.set(k, String(v)) };
-  const { loadPanes, savePanes } = await front("paneLayoutStore");
-  savePanes("a", { opened: l.opened, active: l.active, panelsVisible: true, lower: l.lower, shown: l.shown });
-  assert.deepEqual([loadPanes("a").lower, loadPanes("a").shown], [["terminal"], { upper: "diff", lower: "terminal" }]);
-  savePanes("a", { opened: ["diff"], lower: [], shown: null });
-  assert.equal("lower" in loadPanes("a"), false);
-  delete globalThis.localStorage;
-});
