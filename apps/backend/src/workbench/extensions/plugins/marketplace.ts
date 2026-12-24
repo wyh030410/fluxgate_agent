@@ -13,14 +13,14 @@ import { isInside2, refuse, removeManagedDir } from "./snapshot";
 interface Row { id: string; account_id: string; name: string; kind: "github" | "git" | "folder"; label: string; url: string | null; ref: string | null; commit_sha: string | null; root_dir: string; added_at: string; updated_at: string }
 interface Db { prepare(sql: string): { get(...a: unknown[]): any; all(...a: unknown[]): any[]; run(...a: unknown[]): any } }
 interface Plugin { id: string; name: string; source: string; version: string; contentHash: string; commit: string | null; scope: string; projectId: string | null; enabledHookIds: string[]; components: Component[]; installDir: string }
-interface Component { kind: string; name?: string; id?: string; event?: string; matcher?: string; command?: string; url?: string; transport?: string; supported: boolean }
+interface Component { kind: string; name?: string; id?: string; event?: string; matcher?: string; command?: string; url?: string; transport?: string; args?: string[]; digest?: string; supported: boolean }
 export interface PluginOrigin { dir: string; key: string; commit: string | null; entry: PluginEntry }
 type Manager = InstanceType<typeof PluginsManager>;
 export interface MarketplaceOptions { db: Db; dataDir: string; plugins: () => Manager; git: GitSource; allowed?: (accountId: string) => boolean; log?: (message: string, fields?: unknown) => void }
 
 const summary = (r: Row, c: Catalogue | null, problem: string | null) => ({ id: r.id, name: r.name, kind: r.kind, label: r.label, commit: r.commit_sha, owner: c?.owner ?? null, description: c?.description ?? null, pluginCount: c?.plugins.length ?? 0, updatedAt: r.updated_at, problem });
-const labelOf = (c: Component) => c.kind === "hook" ? `${c.event}${c.matcher ? ` · ${c.matcher}` : ""}: ${c.command}` : `${c.name}`;
-const identity = (c: Component) => c.kind === "hook" ? `hook:${c.id}` : c.kind === "mcp" ? `mcp:${c.name}:${c.transport}:${c.command ?? c.url ?? ""}` : `${c.kind}:${c.name}`;
+const labelOf = (c: Component) => c.kind === "hook" ? `${c.event}${c.matcher ? ` · ${c.matcher}` : ""}: ${c.command}` : c.kind === "mcp" ? `${c.name}: ${[c.command ?? c.url ?? "", ...c.args ?? []].join(" ")}` : `${c.name}`;
+const identity = (c: Component) => c.kind === "hook" ? `hook:${c.id}` : c.kind === "mcp" ? `mcp:${c.name}:${c.transport}:${c.digest ?? ""}` : `${c.kind}:${c.name}`;
 
 export class PluginMarketplaces {
   private running = new Map<string, Promise<unknown>>();

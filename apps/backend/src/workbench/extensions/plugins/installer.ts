@@ -149,8 +149,10 @@ function mergeMcpServers2(c10, obj2, origin) {
     (c10.components.mcp ??= []).push({
       name: name40.slice(0, 64),
       transport,
-      ...transport === "stdio" && typeof entry2.command == "string" ? { command: entry2.command.slice(0, 500) } : {},
-      ...transport !== "stdio" && typeof entry2.url == "string" ? { url: entry2.url.slice(0, 500) } : {}
+      ...transport === "stdio" && typeof entry2.command == "string" ? { command: entry2.command.slice(0, 500), args: (Array.isArray(entry2.args) ? entry2.args : []).filter((a) => typeof a == "string").map((a) => a.slice(0, 500)).slice(0, 50) } : {},
+      ...transport !== "stdio" && typeof entry2.url == "string" ? { url: entry2.url.slice(0, 500) } : {},
+      // What an update is compared by: arguments, variables and headers count, too.
+      digest: crypto11.createHash("sha256").update(JSON.stringify(entry2)).digest("hex").slice(0, 16)
     });
   }
 }
@@ -322,7 +324,7 @@ function buildComponents(manifest) {
     out2.push({ kind: "agent", name: a.name, description: a.description, supported: ok3, ...ok3 ? {} : { reason: a.problem ?? "not_loadable" } });
   }
   for (let m of c10.mcp ?? [])
-    out2.push({ kind: "mcp", name: m.name, transport: m.transport ?? "stdio", command: m.command, url: m.url, description: m.description, supported: !0 });
+    out2.push({ kind: "mcp", name: m.name, transport: m.transport ?? "stdio", command: m.command, args: m.args ?? [], url: m.url, digest: m.digest, description: m.description, supported: !0 });
   for (let l2 of c10.lsp ?? [])
     out2.push({ kind: "lsp", name: l2.name, language: l2.language, supported: !1 });
   for (let h of c10.hooks ?? [])

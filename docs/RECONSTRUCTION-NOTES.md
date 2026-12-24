@@ -329,3 +329,16 @@ Owner decision: the gateway serves Claude Code only, and nothing in the app may 
 - Schedules: a form with pickers, manual tasks, a description, one catch-up for the latest missed time of the last seven days, reasons in
   the history. The model has its own tools (`scheduler/mcp.ts`): only listing is allowed without a question.
 - Tests: `sessions-parity.test.mjs`, `turn-notices.test.mjs`; UI scenarios `se`, `sc`, `rq`.
+
+## Plugin marketplaces and updates (Claude Code)
+
+- `extensions/plugins/marketplace.ts`: a marketplace is a Git repository (`owner/repo[@ref]`, https or ssh address) or a folder with
+  `.claude-plugin/marketplace.json`. It is fetched only on a click (add, refresh, view, check for an update): `git-source.ts`, one commit, no
+  hooks, submodules or links. Entries that leave the repository, contain links or need npm/pip are refused. The names of the official
+  marketplaces are accepted only from github.com/anthropics; the official one is suggested, not added.
+- Installing needs the hash of the content that was previewed. Hooks stay off and MCP servers are adopted one by one, as before.
+- An update shows the difference; a hook stays on only when its command is unchanged. Idle conversations load the change with `reloadPlugins()`;
+  busy ones after their turn; other enabled hooks need a new engine, which starts with the next message.
+- `custom-paths.ts`: `commands`, `agents` (replace the default folder) and `skills` (add to it). Language servers, output styles, user options
+  and dependencies of plugins are not supported.
+- Interface: "+" > Plugins > Add plugins, and Settings > Plugins. Tests: `plugin-marketplaces.test.mjs` (Git on 127.0.0.1); UI scenario `pl`.

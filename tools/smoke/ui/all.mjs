@@ -128,6 +128,7 @@ const plan = [
     process.env.CLAUDE_CONFIG_DIR = home;
     try { return run("ci", "ci-config-import.cjs", { extra: E }); } finally { delete process.env.CLAUDE_CONFIG_DIR; }
   }],
+  ["pl", () => run("pl", "pl-plugin-marketplaces.cjs", { extra: E })],
   ["tx", () => run("tx", "tx-transcript.cjs", { extra: E })],
   ["dp", () => run("dp", "dp-diff-pane.cjs", { extra: E })],
   ["fi", () => {

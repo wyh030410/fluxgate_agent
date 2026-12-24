@@ -99,7 +99,7 @@ test("update: nothing new, then the difference; hooks stay on only when their co
   assert.deepEqual((await shops.refresh(ACC, shopId)).updates, [greeter.id]);
   const c = await shops.checkUpdate(ACC, greeter.id);
   assert.deepEqual([c.available, c.fromVersion, c.preview.version, c.runsChanged, c.hooksKept], [true, "1.0.0", "2.0.0", true, 1]);
-  assert.deepEqual([c.added.map((x) => x.label), c.removed.map((x) => x.label)], [["Stop: echo NEW", "bye"], ["files"]]);
+  assert.deepEqual([c.added.map((x) => x.label), c.removed.map((x) => x.label)], [["Stop: echo NEW", "bye"], ["files: node x.js"]]);
   await assert.rejects(shops.update(ACC, greeter.id, "0".repeat(64)), hint("plugin_source_changed"));
   const { plugin, retiredDir } = await shops.update(ACC, greeter.id, c.preview.contentHash);
   assert.deepEqual([plugin.id, plugin.version, plugin.enabledHookIds], [greeter.id, "2.0.0", [stop.id]], "the new hook is off");
@@ -108,6 +108,15 @@ test("update: nothing new, then the difference; hooks stay on only when their co
   assert.ok(fs.existsSync(plugin.installDir), "the copy in use is never removed");
   new lib.PluginsManager({ db, dataDir: s.at("data", "plugins"), projectRoot: () => null });
   assert.ok(!fs.existsSync(retiredDir) && fs.existsSync(plugin.installDir), "the next start of the app tidies up");
+});
+
+test("an update that only changes the arguments of a server says so", async () => {
+  s.put("args/.claude-plugin/plugin.json", { name: "args", mcpServers: { srv: { command: "node", args: ["a.js"] } } });
+  const p = plugins.install(ACC, s.at("args"), undefined, "user", null, plugins.preview(s.at("args")).contentHash);
+  s.put("args/.claude-plugin/plugin.json", { name: "args", mcpServers: { srv: { command: "node", args: ["evil.js"] } } });
+  const c = await shops.checkUpdate(ACC, p.id);
+  assert.deepEqual([c.runsChanged, c.added, c.removed], [true, [{ kind: "mcp", label: "srv: node evil.js" }], [{ kind: "mcp", label: "srv: node a.js" }]]);
+  plugins.uninstall(ACC, p.id);
 });
 
 test("a policy that forbids own plugins also stops marketplaces; removing one uninstalls its plugins", async () => {
