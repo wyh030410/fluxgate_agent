@@ -1,0 +1,11 @@
+{
+  "jobConflict": {
+    "running": "批处理任务进行中，请等它结束或先取消",
+    "interrupted": "有一个中断的批处理任务，先继续或取消它",
+    "view": "查看",
+    "resume": "继续",
+    "cancel": "取消",
+    "resumed": "任务已继续",
+    "cancelled": "任务已取消"
+  }
+}

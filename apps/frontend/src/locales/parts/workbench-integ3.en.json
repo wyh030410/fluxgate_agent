@@ -1,0 +1,61 @@
+{
+  "workbenchW3": {
+    "previewStart": {
+      "title": "Start the dev server “{name}”?",
+      "openTitle": "Open the dev server “{name}”?",
+      "command": "Command it runs",
+      "env": "Environment variables (names only)",
+      "envNone": "No extra environment variables in launch.json",
+      "script": "package.json script “{name}”",
+      "scriptMissing": "No such script",
+      "launchJson": "Creates .claude/launch.json first",
+      "alwaysNote": "Only this exact command is remembered. A changed command, folder or configuration asks again."
+    },
+    "slash": {
+      "btw": "Side question, the task keeps running",
+      "local": "Local commands"
+    },
+    "suggestion": {
+      "accept": "Tab to use"
+    },
+    "side": {
+      "failed": "The side question was not sent: {reason}"
+    },
+    "fork": {
+      "failed": "Fork failed: {reason}"
+    },
+    "element": {
+      "picking": "Click an element in the browser, Esc to cancel",
+      "pickFailed": "No element picked: {reason}",
+      "unavailable": "The browser pane is not available, so no element can be picked"
+    },
+    "context": {
+      "requesting": "Asking the engine for the breakdown…",
+      "noAnswer": "The engine did not answer (it may not be running)."
+    },
+    "trust": {
+      "title": "Trust this repository?",
+      "body": "This repository's own Git settings run programs whenever Git runs. Until you confirm, sessions work directly in the project folder without an isolated worktree, and change views do not use Git.",
+      "findings": "Settings found",
+      "trust": "Trust this repository",
+      "keep": "Not now",
+      "trusted": "Trusted. New sessions use an isolated worktree.",
+      "failed": "That did not work: {reason}",
+      "kind": {
+        "filter": "Filter",
+        "hook": "Hooks folder",
+        "fsmonitor": "File monitor",
+        "textconv": "Text conversion",
+        "include": "Included config",
+        "attributes": ".gitattributes filter",
+        "other": "Other"
+      }
+    },
+    "notify": {
+      "retryFailed": "Sending again failed"
+    },
+    "keys": {
+      "openHelp": "Keyboard shortcuts"
+    }
+  }
+}

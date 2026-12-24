@@ -1,0 +1,61 @@
+{
+  "workbench": {
+    "tasks": {
+      "title": "Background tasks",
+      "empty": "No background tasks",
+      "loading": "Loading tasks…",
+      "untitled": "Untitled task",
+      "runningCount": "{count} running",
+      "stop": "Stop task",
+      "stopNamed": "Stop task: {name}",
+      "confirmStop": "Confirm stop",
+      "stopping": "Stopping…",
+      "stopFailed": "Could not stop: {message}",
+      "retry": "Retry",
+      "cancel": "Cancel",
+      "close": "Close",
+      "copyId": "Copy task ID",
+      "childOf": "Parent {id}",
+      "tokens": "{count} tokens",
+      "hideFinished": "Hide finished {count}",
+      "showFinished": "Show finished {count}",
+      "kind": {
+        "subagent": "Subagent",
+        "shell": "Shell",
+        "workflow": "Workflow",
+        "other": "Other task"
+      },
+      "status": {
+        "running": "Running",
+        "completed": "Completed",
+        "failed": "Failed",
+        "stopped": "Stopped",
+        "unknown": "Status: {status}"
+      },
+      "contextTitle": "Context usage",
+      "contextUsed": "Used / limit",
+      "contextUnknown": "Usage unknown",
+      "contextNearLimit": "Context is close to its limit",
+      "contextOver": "The context is over its limit; new messages may fail. Compact to continue.",
+      "contextLoading": "Reading the engine report…",
+      "contextError": "Could not read context usage",
+      "contextCompacting": "Compacting the context…",
+      "contextCompactFailed": "The last compaction failed. You can try again.",
+      "contextReadonly": "Archived · read only",
+      "contextNoCategories": "No category usage available",
+      "contextTotal": "Category total",
+      "contextCategory": "Category",
+      "contextTokens": "Tokens",
+      "contextShare": "Of limit",
+      "contextPercent": "Context {percent}",
+      "contextEngineReport": "Engine report",
+      "contextTurn": "Latest turn",
+      "contextCompactConfirm": "Compacting has the engine replace the conversation so far with a summary that keeps:",
+      "contextCompactKeepGoal": "Your goal and the decisions made",
+      "contextCompactKeepFiles": "Files changed and key code locations",
+      "contextCompactKeepTodo": "Open items and current progress",
+      "contextCompactDrops": "Verbatim text and older tool output leave the context.",
+      "confirmCompact": "Compact"
+    }
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "workbench": {
+    "tasks": {
+      "title": "后台任务",
+      "empty": "暂无后台任务",
+      "loading": "正在加载任务…",
+      "untitled": "未命名任务",
+      "runningCount": "运行中 {count}",
+      "stop": "停止任务",
+      "stopNamed": "停止任务：{name}",
+      "confirmStop": "确认停止",
+      "stopping": "正在停止…",
+      "stopFailed": "停止失败：{message}",
+      "retry": "重试",
+      "cancel": "取消",
+      "close": "关闭",
+      "copyId": "复制任务 ID",
+      "childOf": "父任务 {id}",
+      "tokens": "{count} 词元",
+      "hideFinished": "收起已完成 {count}",
+      "showFinished": "显示已完成 {count}",
+      "kind": {
+        "subagent": "子代理",
+        "shell": "Shell",
+        "workflow": "工作流",
+        "other": "其他任务"
+      },
+      "status": {
+        "running": "运行中",
+        "completed": "已完成",
+        "failed": "失败",
+        "stopped": "已中止",
+        "unknown": "状态：{status}"
+      },
+      "contextTitle": "上下文用量",
+      "contextUsed": "已用 / 上限",
+      "contextUnknown": "用量未知",
+      "contextNearLimit": "上下文接近上限",
+      "contextOver": "上下文已超出上限，新消息可能失败。压缩后可继续。",
+      "contextLoading": "正在读取引擎报告…",
+      "contextError": "无法读取上下文用量",
+      "contextCompacting": "正在压缩上下文…",
+      "contextCompactFailed": "上次压缩失败，可以重试。",
+      "contextReadonly": "已归档 · 只读",
+      "contextNoCategories": "暂无分类用量",
+      "contextTotal": "分类合计",
+      "contextCategory": "分类",
+      "contextTokens": "词元",
+      "contextShare": "占上限",
+      "contextPercent": "上下文 {percent}",
+      "contextEngineReport": "引擎报告",
+      "contextTurn": "最近一轮",
+      "contextCompactConfirm": "压缩会让引擎把目前的对话换成一段摘要，摘要保留：",
+      "contextCompactKeepGoal": "你的目标和已做的决定",
+      "contextCompactKeepFiles": "改动过的文件和关键代码位置",
+      "contextCompactKeepTodo": "未完成的事项和当前进度",
+      "contextCompactDrops": "逐字原文和较早的工具输出不再留在上下文里。",
+      "confirmCompact": "确认压缩"
+    }
+  }
+}

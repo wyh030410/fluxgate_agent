@@ -1,0 +1,102 @@
+{
+  "workbench": {
+    "previewServers": {
+      "title": "开发服务器",
+      "stopAll": "全部停止",
+      "start": "启动",
+      "stop": "停止",
+      "open": "打开",
+      "logs": "日志",
+      "detectAction": "检测配置",
+      "autoVerify": "自动验证改动",
+      "autoVerifyNextStart": "下次启动引擎时生效",
+      "secretHint": "launch.json 会提交到仓库，不要在 env 里写密钥；密钥请放在系统或用户环境变量里，重启应用后生效。",
+      "attached": "已连接到你自己运行的服务器，停止预览不会结束它",
+      "external": "外部网站，打开前需要站点授权",
+      "unavailable": "浏览器面板不可用",
+      "status": {
+        "idle": "未启动",
+        "starting": "启动中",
+        "running": "运行中",
+        "stopped": "已停止",
+        "failed": "失败"
+      },
+      "port": {
+        "moved": "端口 {from} 被占用，已改用 {to}",
+        "stillInUse": "停止后端口 {port} 仍被其他进程占用"
+      },
+      "empty": {
+        "noFile": "还没有 .claude/launch.json",
+        "invalidFile": ".claude/launch.json 有错误，修好之前不会启动任何服务器",
+        "noConfigurations": ".claude/launch.json 里没有配置"
+      },
+      "detect": {
+        "written": "已根据 package.json 生成 .claude/launch.json",
+        "exists": "已有 .claude/launch.json，没有覆盖",
+        "parentFolder": "当前目录是上级目录，子项目不会被自动发现。请在 launch.json 里用 cwd 手动配置，或在子项目目录里新开会话。",
+        "none": "没有在项目根目录找到开发服务器脚本，请手动编辑 .claude/launch.json"
+      },
+      "error": {
+        "config_missing": "没有 .claude/launch.json",
+        "config_invalid": "配置有错误，未启动",
+        "not_found": "找不到这个配置",
+        "port_in_use": "端口被占用，未启动",
+        "executable_not_found": "找不到要运行的命令",
+        "spawn_failed": "无法启动",
+        "exited": "服务器已退出",
+        "not_ready": "服务器没有在指定端口上监听",
+        "attach_unreachable": "这个地址上没有正在运行的服务器",
+        "site_approval_required": "需要先授权这个站点",
+        "stop_failed": "停止失败",
+        "parent_folder": "上级目录不会自动发现子项目",
+        "actionFailed": "操作失败，请重试"
+      },
+      "issue": {
+        "read_failed": "无法读取文件",
+        "too_large": "文件太大",
+        "syntax": "语法错误",
+        "not_object": "顶层必须是对象",
+        "duplicate_key": "键重复",
+        "configurations_missing": "缺少 configurations 数组",
+        "configurations_type": "configurations 必须是数组",
+        "configuration_type": "配置项必须是对象",
+        "name_missing": "缺少 name",
+        "duplicate_name": "name 重复",
+        "field_type": "类型不对",
+        "unknown_field": "未知字段，已忽略",
+        "version": "未知版本号",
+        "program_conflict": "program 和 runtimeExecutable 只能用一个",
+        "args_without_program": "args 只在设置了 program 时使用",
+        "runtime_args_without_executable": "runtimeArgs 需要 runtimeExecutable",
+        "no_command_or_url": "需要 runtimeExecutable、program 或 url",
+        "port_range": "端口须在 1 到 65535 之间",
+        "env_name": "环境变量名不合法",
+        "env_secret": "看起来是密钥，不要写在会提交的 launch.json 里",
+        "url_invalid": "地址无效",
+        "url_scheme": "只允许 http 和 https",
+        "url_credentials": "地址里不能带用户名或密码",
+        "url_local_path": "本地地址只能是来源（不带路径或查询）",
+        "url_local_port": "本地地址的端口必须和 port 一致",
+        "url_any_address": "请用 localhost，不要用 0.0.0.0",
+        "cwd_variable": "cwd 只支持 ${'{'}workspaceFolder{'}'}",
+        "cwd_missing": "工作目录不存在",
+        "cwd_outside": "工作目录在项目之外",
+        "program_missing": "找不到 program 指定的脚本"
+      },
+      "elementRef": {
+        "label": "已选元素",
+        "remove": "移除",
+        "stale": "元素引用已失效，请重新选择",
+        "staleNavigated": "页面已跳转，请重新选择元素",
+        "staleMissing": "元素已不在页面上，请重新选择",
+        "staleClosed": "标签页已关闭，请重新选择元素",
+        "pick": "选择网页元素",
+        "noPage": "浏览器里没有打开的页面",
+        "limit": "最多选 5 个元素",
+        "cancelPick": "取消选择",
+        "picking": "悬停并点击页面元素以选择，按 Esc 取消。",
+        "reselect": "重新选择"
+      }
+    }
+  }
+}

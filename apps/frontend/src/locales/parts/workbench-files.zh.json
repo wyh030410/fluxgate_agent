@@ -1,0 +1,118 @@
+{
+  "workbenchFiles": {
+    "title": "文件",
+    "files": "项目文件",
+    "refresh": "刷新文件",
+    "more": "更多文件选项",
+    "autoSave": "自动保存",
+    "toggleTree": "折叠或展开文件树",
+    "resizeTree": "调整文件树宽度",
+    "conflictTitle": "文件冲突",
+    "empty": "此文件夹为空",
+    "truncated": "只显示前 1000 项",
+    "loadingFiles": "正在加载文件",
+    "loadingFile": "正在打开文件",
+    "viewOnly": "只读",
+    "chooseFile": "选择要查看或编辑的文件",
+    "save": "保存",
+    "cancel": "取消",
+    "saving": "正在保存…",
+    "saved": "已保存",
+    "saveFailed": "保存失败",
+    "unsaved": "有未保存的更改",
+    "conflict": "编辑期间磁盘上的文件发生了变化。",
+    "conflictShort": "磁盘上已更改",
+    "override": "覆盖",
+    "discard": "放弃",
+    "deleted": "文件已在磁盘上删除，你的内容仍保留在这里。",
+    "deletedShort": "磁盘上已删除",
+    "recreate": "重新创建",
+    "closeFile": "关闭文件",
+    "readOnlyBadge": "只读",
+    "readOnly": {
+      "wsl": "WSL 会话中的文件为只读。",
+      "protected": "引擎配置文件在工作台中为只读。请在外部编辑器中修改。",
+      "outside": "此文件夹不在会话的工作目录内，只能查看。请在外部编辑器中修改。",
+      "archived": "会话已归档，文件只能查看。"
+    },
+    "retry": "重试",
+    "copyDiagnostics": "复制诊断",
+    "copied": "已复制",
+    "dismiss": "关闭提示",
+    "pathNotice": {
+      "outside": {
+        "title": "无法在这里打开此路径。",
+        "reason": "它不在会话的文件夹内，请在外部编辑器中打开。"
+      },
+      "invalid": {
+        "title": "不是文件路径。",
+        "reason": "请在文件列表中选择文件。"
+      }
+    },
+    "guard": {
+      "title": "保存更改吗？",
+      "body": "{file} 有尚未写入磁盘的更改。",
+      "save": "保存",
+      "discard": "不保存",
+      "cancel": "取消"
+    },
+    "problem": {
+      "notFound": {
+        "title": "文件不存在",
+        "reason": "它可能已被移动或删除。"
+      },
+      "binary": {
+        "title": "二进制文件",
+        "reason": "这里只能打开文本文件，请用其他应用打开。"
+      },
+      "notUtf8": {
+        "title": "不是 UTF-8 文本",
+        "reason": "编辑器无法显示此编码，请在外部编辑器中打开。"
+      },
+      "tooLarge": {
+        "title": "文件超过 2 MB",
+        "reason": "请在外部编辑器中打开。"
+      },
+      "notAFile": {
+        "title": "不是普通文件",
+        "reason": "文件夹和链接请在文件列表中打开。"
+      },
+      "outside": {
+        "title": "不在会话的文件夹内",
+        "reason": "编辑器只打开本会话文件夹中的文件。"
+      },
+      "cwdMissing": {
+        "title": "工作目录不存在",
+        "reason": "它可能已被移动、删除，或 worktree 已被移除。"
+      },
+      "rootMissing": {
+        "title": "文件夹不存在",
+        "reason": "这个附加文件夹可能已被移动或删除。"
+      },
+      "sessionMissing": {
+        "title": "会话不可用",
+        "reason": "它可能已被删除，或属于其他账号。"
+      },
+      "readOnly": {
+        "title": "只读文件",
+        "reason": "请在外部编辑器中修改。"
+      },
+      "offline": {
+        "title": "连不上本地服务",
+        "reason": "请确认 Fluxgate 仍在运行，然后重试。"
+      },
+      "readFailed": {
+        "title": "无法打开文件",
+        "reason": "草稿已保留，请重试。"
+      },
+      "saveFailed": {
+        "title": "保存失败",
+        "reason": "你的更改已保留，请重试。"
+      },
+      "listFailed": {
+        "title": "无法加载此文件夹",
+        "reason": "请重试。"
+      }
+    }
+  }
+}

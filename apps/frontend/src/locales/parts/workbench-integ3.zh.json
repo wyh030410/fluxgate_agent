@@ -1,0 +1,61 @@
+{
+  "workbenchW3": {
+    "previewStart": {
+      "title": "启动开发服务器「{name}」？",
+      "openTitle": "打开开发服务器「{name}」？",
+      "command": "将运行的命令",
+      "env": "环境变量（只显示名称）",
+      "envNone": "launch.json 没有额外的环境变量",
+      "script": "package.json 脚本「{name}」",
+      "scriptMissing": "没有这个脚本",
+      "launchJson": "将先创建 .claude/launch.json",
+      "alwaysNote": "只记住这一条命令。命令、目录或配置变了会再问。"
+    },
+    "slash": {
+      "btw": "侧问，不打断当前任务",
+      "local": "本机命令"
+    },
+    "suggestion": {
+      "accept": "Tab 采用"
+    },
+    "side": {
+      "failed": "侧问没有发出：{reason}"
+    },
+    "fork": {
+      "failed": "分叉失败：{reason}"
+    },
+    "element": {
+      "picking": "在浏览器里点选一个元素，Esc 取消",
+      "pickFailed": "没有选到元素：{reason}",
+      "unavailable": "浏览器面板不可用，无法选取元素"
+    },
+    "context": {
+      "requesting": "正在向引擎要上下文明细…",
+      "noAnswer": "引擎没有回应（可能没有在运行）。"
+    },
+    "trust": {
+      "title": "要信任这个仓库吗？",
+      "body": "这个仓库自己的 Git 设置会在运行 Git 时执行程序。确认之前，会话直接在项目文件夹里工作，不建隔离的工作区，改动对比也不用 Git。",
+      "findings": "检测到的设置",
+      "trust": "信任此仓库",
+      "keep": "暂不信任",
+      "trusted": "已信任。新会话会使用隔离的工作区。",
+      "failed": "没有成功：{reason}",
+      "kind": {
+        "filter": "过滤器",
+        "hook": "钩子目录",
+        "fsmonitor": "文件监视程序",
+        "textconv": "文本转换",
+        "include": "引入的配置",
+        "attributes": ".gitattributes 过滤器",
+        "other": "其他"
+      }
+    },
+    "notify": {
+      "retryFailed": "重新发送失败"
+    },
+    "keys": {
+      "openHelp": "快捷键"
+    }
+  }
+}

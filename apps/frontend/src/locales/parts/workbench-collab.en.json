@@ -1,0 +1,229 @@
+{
+  "workbenchCollab": {
+    "entry": {
+      "label": "Collab Mode",
+      "openConfig": "Configure collaboration mode",
+      "off": "Collab Mode",
+      "shortActive": "Collab · {count} members",
+      "shortSummary": "{parts}",
+      "leaderTag": "{name} Lead",
+      "collabTag": "{name} Collab",
+      "workerTag": "{name} Work",
+      "unavailableBadge": "Fix models",
+      "recommendBanner": "{label} is now available and recommended as Collaborator",
+      "recommendApply": "Switch",
+      "recommendDismiss": "Dismiss"
+    },
+    "hostNotice": {
+      "kinds": {
+        "call_result": "Collaboration result",
+        "reminder": "System reminder",
+        "decision_choice": "Decision confirmed",
+        "review_decision": "Review decision",
+        "config_updated": "Team updated"
+      },
+      "resultLine": "{member} ({model}) · “{title}” · {status}",
+      "resultLineNoTitle": "{member} ({model}) · {status}",
+      "fields": {
+        "status": "Status",
+        "member": "Member",
+        "files": "Changed files",
+        "tests": "Tests",
+        "summary": "Summary",
+        "decision": "Needs your decision",
+        "error": "Error"
+      },
+      "decisionNeeded": "Yes"
+    },
+    "roles": {
+      "leader": "Leader",
+      "collaborator": "Collaborator",
+      "worker": "Worker",
+      "collaborators": "Collaborators",
+      "workers": "Workers"
+    },
+    "permissions": {
+      "read_only": "Read only",
+      "edit_worktree": "Edit files",
+      "edit_worktree_full": "Edit files (isolated worktree)",
+      "edit_and_command": "Edit files + Run commands",
+      "follow_leader": "Follow leader",
+      "elevatedFrom": "Elevated from {from}"
+    },
+    "config": {
+      "title": "Collaboration Mode",
+      "description": "Assign leader, collaborators, and workers in a clear team tree",
+      "enableToggle": "Enable collaboration mode for this session",
+      "enableHint": "Allow the leader to consult collaborators independently and dispatch isolated tasks to workers",
+      "treeAria": "Collaboration role structure tree",
+      "addCollaborator": "Add collaborator",
+      "addWorker": "Add worker",
+      "limitReached": "Limit reached ({max})",
+      "branchCount": "{count} / {max}",
+      "unavailableAlert": "One or more configured models or channels are unavailable. Dispatch is paused until replaced.",
+      "unavailableTag": "Unavailable",
+      "unavailableMemberHint": "This model is unavailable. Please choose another.",
+      "unavailableChannelHint": "This channel is no longer available. Please choose another.",
+      "nodeModel": "Model",
+      "nodeEffort": "Reasoning effort",
+      "nodePermission": "Permission",
+      "effortByLeader": "Reasoning effort: decided per task by leader",
+      "effortMaxFixed": "Max (fixed)",
+      "moreSettings": "More settings (name & role notes)",
+      "customName": "Custom name",
+      "customNamePlaceholder": "Optional, e.g. Architecture Reviewer",
+      "identity": "Role instructions",
+      "identityPlaceholder": "Optional focus or responsibilities for this role",
+      "removeMember": "Remove member",
+      "advancedSettings": "Advanced settings",
+      "autoGrantCeiling": "Auto-approved elevation ceiling",
+      "autoGrantCeilingHint": "Temporary elevations up to this ceiling are auto-approved; higher ones ask you",
+      "discussionRounds": "Max discussion rounds",
+      "discussionRoundsUnit": "{n} rounds",
+      "done": "Done",
+      "chooseModel": "Choose model",
+      "noChannels": "Default channel",
+      "priceTag": "Rate {price}",
+      "syncLeaderHint": "Synced with the composer model and reasoning effort",
+      "saveFailed": "Failed to save collaboration configuration"
+    },
+    "defaults": {
+      "title": "Collaboration Mode Defaults",
+      "desc": "New sessions inherit these collaborators and workers. The leader always follows the current session model and effort.",
+      "enableDefault": "Enable collaboration mode by default for new sessions",
+      "reset": "Reset defaults",
+      "resetDone": "Collaboration defaults restored",
+      "saved": "Saved",
+      "saveFailed": "Failed to save collaboration defaults"
+    },
+    "call": {
+      "kind": {
+        "consult": "Consultation",
+        "dispatch": "Dispatched Task",
+        "review": "Code Review"
+      },
+      "status": {
+        "queued": "Queued",
+        "queuedAt": "Queued · #{pos}",
+        "waiting_confirm": "Awaiting confirmation",
+        "running": "Running",
+        "retrying": "Retrying ({count}/{max})",
+        "completed": "Completed",
+        "failed": "Failed",
+        "cancelled": "Cancelled",
+        "timed_out": "Timed out",
+        "awaitingApproval": "Waiting for your approval"
+      },
+      "round": "Round {round}",
+      "effort": "Effort: {effort}",
+      "effortAdjusted": "Adjusted from {from} to {to}",
+      "duration": "Duration {duration}",
+      "tokens": "{tokens} tokens",
+      "cost": "Cost {cost}",
+      "retry": "Retry",
+      "cancel": "Cancel",
+      "confirmAllow": "Allow",
+      "confirmDeny": "Deny",
+      "openChild": "Open sub-session",
+      "goApprove": "Open to approve",
+      "detailsToggle": "Show details",
+      "detailsCollapse": "Hide details",
+      "changedFiles": "Changed files ({count})",
+      "testSummary": "Tests",
+      "reviewMustFix": "Must fix",
+      "reviewSuggestion": "Suggestion",
+      "reviewAccept": "Accept anyway",
+      "reviewContinue": "Continue fixing",
+      "reviewStop": "Stop"
+    },
+    "decisions": {
+      "title": "Decision Checklist",
+      "panelTitle": "Session Decisions",
+      "panelEmptyTitle": "No decision checklists yet",
+      "panelEmptyDesc": "Structured decision tables produced by collaboration discussions appear here.",
+      "missingTitle": "No decision checklist produced",
+      "missingDesc": "This discussion finished without a structured decision checklist. Ask the leader to summarize decisions.",
+      "pendingCount": "{count} awaiting your pick",
+      "totalCount": "{count} total",
+      "filterAll": "All",
+      "filterPending": "Needs your pick",
+      "copyMarkdown": "Copy as Markdown",
+      "copied": "Copied",
+      "openPanel": "Open Decisions panel",
+      "columns": {
+        "topic": "Topic",
+        "leaderView": "Leader View",
+        "collaboratorView": "Collaborator View",
+        "conclusion": "Conclusion",
+        "reason": "Reason / Evidence",
+        "status": "Status"
+      },
+      "status": {
+        "pending_user": "Your call",
+        "agreed": "Agreed",
+        "adopted_collaborator": "Adopted collaborator",
+        "verified": "Verified",
+        "rejected": "Rejected"
+      },
+      "adoptA": "Adopt A",
+      "adoptB": "Adopt B",
+      "chosenA": "Adopted A (Leader)",
+      "chosenB": "Adopted B (Collaborator)",
+      "chosenCustom": "Custom decision",
+      "chooseFailed": "Failed to send choice"
+    },
+    "permissionGrant": {
+      "activeTitle": "Elevated {member} from {from} to {to}",
+      "pendingTitle": "Request to elevate {member} from {from} to {to}",
+      "revokedTitle": "Revoked temporary elevation for {member}",
+      "deniedTitle": "Denied permission elevation for {member}",
+      "revoke": "Revoke",
+      "allow": "Allow",
+      "deny": "Deny"
+    },
+    "usage": {
+      "tabAccount": "Account Usage",
+      "tabByRole": "By Role",
+      "title": "Usage by Collaboration Role",
+      "emptyTitle": "No role usage data yet",
+      "emptyDesc": "Token and spend breakdown for the leader, collaborators, and workers appears after running collaboration mode.",
+      "totalTokens": "Total tokens",
+      "totalCost": "Total cost",
+      "calls": "{count} calls",
+      "inputOutput": "In {input} · Out {output}",
+      "cache": "Cache read {read}",
+      "unknownCost": "—"
+    },
+    "tour": {
+      "replayMenu": "Replay Tour",
+      "stepCounter": "Step {current} of {total}",
+      "prev": "Back",
+      "next": "Next",
+      "finish": "Done",
+      "skip": "Skip",
+      "ariaLabel": "Workbench onboarding tour",
+      "steps": {
+        "composer": {
+          "title": "Model, effort & permissions",
+          "desc": "Switch the active model, reasoning effort, and permission mode below the input box."
+        },
+        "collab": {
+          "title": "Collaboration mode",
+          "desc": "Click Collab Mode above the composer to organize a leader, collaborators, and workers."
+        },
+        "decisions": {
+          "title": "Decision checklists",
+          "desc": "Discussions produce a structured decision table. Pick Adopt A or B on items marked Your call."
+        },
+        "billing": {
+          "title": "Billing",
+          "desc": "Workbench usage is currently billed only to your account balance, not your subscription quota. See Settings → Billing for balance and top-ups."
+        },
+        "help": {
+          "title": "Help & replay tour",
+          "desc": "Open Help in the bottom-left corner for diagnostics, support, or to replay this tour anytime."
+        }
+      }
+    }
+  }
+}

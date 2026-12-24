@@ -1,0 +1,58 @@
+{
+  "workbench": {
+    "review": {
+      "title": "本地代码审查",
+      "localBadge": "本地 /code-review",
+      "localDistinctionHint": "针对当前工作区未提交改动的本地代码审查（非云端 Code Review 服务）",
+      "loading": "正在执行本地代码审查…",
+      "noChangesTitle": "当前工作区无代码改动",
+      "noChangesDesc": "未检测到工作区差异（Diff），无需执行本地代码审查。修改文件后再运行 /code-review。",
+      "cleanTitle": "未发现需修复的问题",
+      "cleanDesc": "已完成当前工作区改动的本地审查，没有发现代码问题。",
+      "walkthroughInChanges": "在改动中逐条浏览",
+      "exitWalkthrough": "退出逐条浏览",
+      "walkthroughStep": "第 {current} / {total} 项",
+      "prevFinding": "上一项",
+      "nextFinding": "下一项",
+      "applyFixes": "修复未关闭问题 ({n})",
+      "applyingFixes": "正在提交修复…",
+      "allResolved": "全部问题已处理",
+      "fixThisOne": "仅修复此项",
+      "fixingThisOne": "提交中…",
+      "dismiss": "忽略",
+      "reopen": "重新打开",
+      "locateInDiff": "在改动中定位",
+      "lineLabel": "第 {line} 行",
+      "oldLineLabel": "原文件第 {line} 行",
+      "fileLevelLabel": "文件级",
+      "suggestionLabel": "建议修复：",
+      "status": {
+        "open": "待处理",
+        "fix_requested": "修复中",
+        "fixed": "已修复",
+        "dismissed": "已忽略"
+      },
+      "severity": {
+        "high": "高危",
+        "medium": "中等",
+        "low": "低危",
+        "info": "提示"
+      },
+      "summaryCounts": "共 {total} 项 · {open} 待处理 · {fixed} 已修复 · {dismissed} 已忽略",
+      "fileCounts": "{open} 待处理 / 共 {total} 项",
+      "unlocatable": {
+        "badge": "不在当前改动中",
+        "file_not_in_diff": "该文件不在当前工作区改动（Diff）中，无法在改动面板定位行号，但仍可修复或忽略。",
+        "line_not_in_diff": "该行不在当前改动（Diff）代码块范围内，无法在改动面板定位，但仍可修复或忽略。",
+        "binary_file": "二进制文件不支持行级代码定位。",
+        "diff_outdated": "文件改动已更新，原审查行不在最新 Diff 范围内。"
+      },
+      "traceability": {
+        "originVersion": "发现于版本 v:{version}",
+        "resolvedVersion": "修复于版本 v:{version}",
+        "historyCount": "状态变更 {n} 次"
+      },
+      "archivedReadonly": "已归档会话仅可查看代码审查记录"
+    }
+  }
+}

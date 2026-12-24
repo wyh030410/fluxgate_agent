@@ -1,0 +1,167 @@
+{
+  "copilot": {
+    "title": "对话助手",
+    "open": "展开对话助手",
+    "close": "收起",
+    "resize": "拖动调整宽度",
+    "empty": "和助手商量怎么改左边的内容；定下来后，它会把修改标在原文上，由你确认。",
+    "loadFailed": "对话助手加载失败",
+    "aborted": "已停止回复",
+    "rebuilt": "下一轮会基于最新内容重新整理对话",
+    "accept": "接受",
+    "reject": "拒绝",
+    "autoApply": "自动应用",
+    "askSelection": "就这段问 AI",
+    "stage": {
+      "plan": "分集规划",
+      "rewrite": "全剧改写统筹",
+      "assets": "资产讨论",
+      "storyboard": "分镜方案",
+      "ep_script": "剧本改写",
+      "ep_assets": "本集资产",
+      "ep_videos": "分镜提示词",
+      "ep_storyboard": "分镜规划",
+      "withEpisode": "{stage} · 第 {n} 集"
+    },
+    "menu": {
+      "more": "更多",
+      "rename": "重命名",
+      "fresh": "新开对话",
+      "history": "历史对话",
+      "rebuild": "整理对话",
+      "clear": "清空对话",
+      "delete": "删除对话"
+    },
+    "history": {
+      "active": "当前对话",
+      "archived": "历史对话",
+      "messages": "{n} 条消息",
+      "readonly": "历史对话（只读）",
+      "backToActive": "返回当前对话"
+    },
+    "confirm": {
+      "clearTitle": "清空对话",
+      "clearMessage": "清空这条对话的全部消息？本阶段的要求备忘会保留，正文与版本记录不受影响。",
+      "deleteTitle": "删除对话",
+      "deleteMessage": "删除这条对话？只删除对话，正文与版本记录不受影响。",
+      "pending": "这条对话还有 {n} 处未确认的修改提议，继续的话这些提议会一并丢弃。"
+    },
+    "memo": {
+      "bar": "项目备忘 ({project}) · 本阶段要求 ({stage})",
+      "project": "项目备忘",
+      "projectItems": "全剧通用的约束",
+      "projectHint": "全剧通用，所有阶段的对话都会带上：人物底线、基调、禁忌、称谓用语。",
+      "projectPlaceholder": "例如：林晚绝不主动求饶",
+      "stage": "本阶段要求",
+      "stageHint": "只对这个阶段生效；与项目备忘冲突时以这里为准。",
+      "stagePlaceholder": "例如：第 3 场保留雨夜意象",
+      "add": "添加",
+      "empty": "暂无",
+      "overLimit": "快到上限了，请先精简或合并几条。"
+    },
+    "composer": {
+      "placeholder": "想怎么改？",
+      "send": "发送",
+      "stop": "停止",
+      "model": "模型",
+      "noModel": "暂无可用模型",
+      "effort": "推理强度",
+      "modelWarning": "切换模型后本次对话的缓存会重建",
+      "clearQuote": "移除引用"
+    },
+    "effort": {
+      "default": "跟随设置",
+      "off": "关闭",
+      "low": "低",
+      "medium": "中",
+      "high": "高"
+    },
+    "live": {
+      "starting": "正在回复…",
+      "thinking": "思考中…",
+      "tool": "正在准备修改…",
+      "memo": "正在记录要求…",
+      "writing": "正在回复…"
+    },
+    "usage": {
+      "input": "输入",
+      "cacheHit": "缓存命中",
+      "cacheWrite": "缓存写入",
+      "output": "输出"
+    },
+    "proposal": {
+      "untitled": "修改提议",
+      "editCount": "{n} 处修改",
+      "more": "还有 {n} 处",
+      "locate": "查看位置",
+      "acceptAll": "全部接受",
+      "acceptRest": "接受其余",
+      "addMemo": "加入项目备忘",
+      "ignore": "忽略",
+      "undo": "撤销",
+      "undone": "已撤销，内容回到修改前",
+      "conflict": "这段内容已被手动修改，该处提议已失效",
+      "openTarget": "请先打开「{label}」",
+      "memoAdd": "提议加入项目备忘",
+      "memoUpdate": "提议修改项目备忘",
+      "memoRemove": "提议移除一条项目备忘",
+      "status": {
+        "pending": "待确认",
+        "accepted": "已接受",
+        "partially_accepted": "已部分接受",
+        "rejected": "已拒绝",
+        "auto_applied": "已自动应用",
+        "undone": "已撤销",
+        "conflicted": "已失效"
+      }
+    },
+    "review": {
+      "title": "待确认的修改",
+      "pending": "待确认修改 {n} 处",
+      "prev": "上一处",
+      "next": "下一处",
+      "acceptAll": "全部接受",
+      "rejectAll": "全部拒绝",
+      "manual": "切回手改",
+      "show": "查看修改",
+      "stale": "原文已变，该处已失效",
+      "dismiss": "忽略"
+    },
+    "versions": {
+      "title": "版本记录",
+      "target": "内容",
+      "noTarget": "这个阶段暂时没有可回退的内容。",
+      "empty": "还没有版本。助手的修改被应用后会在这里留下记录。",
+      "current": "当前",
+      "chars": "{n} 字",
+      "compare": "与版本 {n} 对比",
+      "legend": "删除线：回退后会去掉的内容；绿色：回退后会恢复的内容。",
+      "same": "与当前内容相同",
+      "restore": "回退到版本 {n}",
+      "restored": "已回退，形成版本 {n}",
+      "source": {
+        "before_ai_snapshot": "修改前的内容",
+        "ai_apply": "助手修改",
+        "ai_auto_apply": "助手修改（自动应用）",
+        "rollback": "回退 / 撤销",
+        "manual_checkpoint": "手工修改的存档"
+      }
+    },
+    "target": {
+      "source": "全剧原文",
+      "raw": "本集原文",
+      "script": "剧本",
+      "assetPrompt": "生图提示词",
+      "videoPrompt": "视频提示词",
+      "shotDescription": "画面描述",
+      "shotAtmosphere": "氛围"
+    },
+    "sidebar": {
+      "expand": "展开阶段对话",
+      "collapse": "收起阶段对话",
+      "showAll": "查看全部（共 {n} 条）",
+      "showLess": "收起",
+      "pending": "{n} 处修改待确认"
+    }
+  }
+}

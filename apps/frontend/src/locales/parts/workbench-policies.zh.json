@@ -1,0 +1,78 @@
+{
+  "workbench": {
+    "policies": {
+      "title": "托管策略",
+      "subtitle": "机构或设备管理员设定的策略覆盖用户和项目设置",
+      "noPolicy": "未配置托管策略",
+      "noPolicyDescription": "此设备没有任何来自机构的受管策略。",
+      "source": {
+        "machine-high": "设备（GPO/MDM）",
+        "machine": "设备",
+        "user": "用户",
+        "project": "项目",
+        "default": "默认"
+      },
+      "editable": "可编辑",
+      "notEditable": "由策略锁定",
+      "parseError": "策略文件解析失败",
+      "parseErrorDescription": "策略文件存在错误，当前不生效。请联系管理员。",
+      "awareOnlyKeys": "以下键在桌面端无效（CLI 专用）",
+      "unknownKeys": "以下键未被当前版本识别（可能属于更新版本）",
+      "tightenedBy": "已由{source}收紧",
+      "failClosed": {
+        "title": "设备策略值无效",
+        "description": "以下设备策略值无效，在管理员修正前按最严格的设置处理。",
+        "badge": "值无效，已按最严格设置处理"
+      },
+      "rejected": {
+        "title": "已忽略的用户 / 项目策略值",
+        "description": "用户和项目策略只能把设置变得更严格，以下值已被忽略。",
+        "reason": {
+          "machine_only": "只有设备策略可以设置此项",
+          "not_tightening": "没有比当前设置更严格",
+          "empty_result": "会让名单变成空",
+          "invalid": "值无效"
+        }
+      },
+      "keys": {
+        "permissions.disableBypassPermissionsMode": "禁用「跳过权限」模式",
+        "permissions.disableAutoMode": "禁用「自动」模式",
+        "permissions.defaultMode": "默认权限模式",
+        "availableModels": "可用模型列表",
+        "disableSshSavedPasswords": "禁止记住 SSH 密码",
+        "managedMcpServers": "受管 MCP 服务器",
+        "allowManagedPermissionRulesOnly": "仅允许受管权限规则",
+        "allowManagedHooksOnly": "仅允许受管 Hooks",
+        "sshHostAllowlist": "允许的 SSH 主机",
+        "sshFolderAllowlist": "允许的 SSH 文件夹",
+        "sshConfigs": "托管 SSH 连接",
+        "sshHostCommands": "SSH 配置命令",
+        "strictPluginOnlyCustomization": "仅通过插件自定义",
+        "disableAllHooks": "禁用所有 Hooks",
+        "browserAllowList": "外站允许名单",
+        "browserBlockList": "外站阻止名单",
+        "browserExternalPageTools": "外站工具策略",
+        "disableBrowserExternalNavigation": "禁止外站导航",
+        "disableRemotePreviewScripts": "禁止远端预览脚本",
+        "disableSideload": "禁止旁加载插件",
+        "managedPlugins": "受管插件",
+        "disableDesktopLocalSessions": "禁用本机会话",
+        "requiredMaximumVersion": "最高允许版本",
+        "otelEnabled": "OpenTelemetry 导出",
+        "otelEndpoint": "OTel 收集器地址",
+        "disableDesktopCodeMode": "禁用编程模式入口"
+      },
+      "diagnostic": {
+        "title": "策略诊断",
+        "sourcesFound": "发现 {count} 个策略来源",
+        "keysConfigured": "共 {count} 个有效策略键",
+        "warnings": "警告",
+        "runDiagnostics": "运行诊断",
+        "colPolicy": "策略项",
+        "colValue": "生效值",
+        "colSource": "来源",
+        "colStatus": "状态"
+      }
+    }
+  }
+}

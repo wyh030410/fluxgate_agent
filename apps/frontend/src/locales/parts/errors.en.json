@@ -1,0 +1,26 @@
+{
+  "errors": {
+    "localAuth": "Local service check failed. Please reopen the app",
+    "reason": {
+      "job_running": "A batch job is already running. Wait for it or cancel it first",
+      "content_changed": "The episode source changed during the rewrite, so the result was not saved. Please run again",
+      "episode_locked": "This episode is marked final and locked",
+      "nothing_to_process": "No episodes to process",
+      "job_not_resumable": "Only interrupted jobs can be resumed",
+      "job_finished": "The job has already finished",
+      "plan_infeasible": "The split constraints can't be met. Adjust the split mode",
+      "plan_not_saved": "The plan was not saved. Please try again",
+      "no_source": "Import the source text first",
+      "source_too_long": "The source is too long (over 200,000 characters). Import it in parts",
+      "unauthorized": "Local service check failed. Please reopen the app",
+      "plan_running": "Episode planning is running. Try again when it finishes",
+      "job_superseded": "A newer job replaced this one. Progress refreshed",
+      "forbidden_host": "The local service rejected the request. Please reopen the app",
+      "forbidden_origin": "The local service rejected the request. Please reopen the app",
+      "unsupported_media_type": "The request format was rejected. Refresh the page and try again",
+      "PROVIDER_LOCKED": "This version only supports Fluxgate platform models",
+      "AUTH_REQUIRED": "Please log in to your Fluxgate account to use AI features",
+      "STUDIO_SERVICE_DISABLED": "Platform text service is temporarily unavailable. Try again later"
+    }
+  }
+}

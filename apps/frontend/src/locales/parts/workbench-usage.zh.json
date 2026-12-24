@@ -1,0 +1,72 @@
+{
+  "workbench": {
+    "usage": {
+      "thinkingTitle": "思考设置",
+      "mode": {
+        "default": "引擎默认",
+        "off": "关闭",
+        "budget": "固定预算",
+        "adaptive": "自适应"
+      },
+      "budgetTokens": "思考 token 预算",
+      "budgetRange": "可用范围：{min}–{max} token。",
+      "adaptiveExplanation": "该模型使用自适应思考，正整数固定 token 预算不会控制思考量；请改用模型支持的思考强度选项。",
+      "alwaysThinking": "该模型始终启用思考，不提供关闭选项。",
+      "thinkingUnknown": "当前模型与接入暂无经审核的思考控制能力，使用引擎默认设置。",
+      "newSession": "通过环境变量修改思考设置需要启动新的引擎会话。更高思考强度是否需要新会话，以审核后的能力说明为准。",
+      "apply": "应用",
+      "applying": "应用中…",
+      "optionUnavailable": "当前模型不支持此选项，请重新加载能力清单。",
+      "budgetInvalid": "请输入可用范围内的整数 token 预算。",
+      "changeFailed": "设置未生效，仍使用原有设置。请重试或新建会话。",
+      "capabilitiesTitle": "模型能力",
+      "capabilitiesError": "模型能力加载失败。",
+      "noModel": "选择可用模型后查看能力。",
+      "modelUnavailable": "当前接入无法使用此模型。",
+      "feature": {
+        "vision": "图片",
+        "pdf": "PDF",
+        "thinking": "思考",
+        "auto": "自动权限"
+      },
+      "supported": "支持",
+      "unsupported": "不可用",
+      "unknown": "未知",
+      "reviewSource": "能力来源",
+      "review": {
+        "gateway_directory": "已审核的通道清单",
+        "verification": "已验证的能力记录"
+      },
+      "reviewedAt": "审核时间",
+      "unreviewed": "暂无有效的审核能力数据，不根据模型名称猜测能力。",
+      "accountTitle": "账号用量",
+      "connection": "当前接入",
+      "auth": {
+        "fluxgate": "Fluxgate",
+        "official": "官方登录",
+        "anthropic_key": "Anthropic API Key"
+      },
+      "source": "额度来源",
+      "sourceLabel": {
+        "fluxgate": "Fluxgate 平台余额与用量",
+        "official": "暂无官方订阅额度数据",
+        "anthropic_key": "API Key 计费，无订阅套餐数据"
+      },
+      "keyNoPlan": "API Key 接入不提供订阅套餐额度，请到 API 服务商处查看账单。",
+      "officialNoQuota": "此接入无法获取官方订阅额度，请到官方账号查看限制。",
+      "balance": "平台余额",
+      "platformUsage": "平台用量",
+      "period": "用量周期",
+      "asOf": "来源更新时间",
+      "checkedAt": "最近查询时间",
+      "noPlatformData": "暂无平台余额与用量数据，可刷新重试。",
+      "localNotQuota": "上下文 token 与引擎估算的美元费用仅是本地会话统计，不代表订阅额度或 Fluxgate 实际扣费。",
+      "usageError": "账号用量加载失败，请检查当前接入后重试。",
+      "loading": "加载中…",
+      "retry": "重试",
+      "refresh": "刷新",
+      "openUsage": "上下文 {percent}，打开账号用量",
+      "close": "关闭"
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "workbench": {
+    "runtime": {
+      "retry": "Retrying",
+      "suggestion": "Suggested next message",
+      "reconnecting": "Reconnecting and catching up…",
+      "connectionFailed": "Could not connect. Retry to catch up with this session.",
+      "listFailed": "Could not load projects and sessions. Retry.",
+      "background": "The task continues when you leave this view.",
+      "dataDir": {
+        "retainedTitle": "Kept data found",
+        "retainedBody": "Fluxgate data you kept earlier was found in {dir} ({size}, version {version}). Continue with it?",
+        "adopt": "Use this data",
+        "skip": "Not now",
+        "uninstallNote": "Uninstalling asks whether to keep or delete your data; if you keep it, a reinstall continues with your sessions and files.",
+        "verifying": "Verifying the copied files…",
+        "oldNotRemoved": "Your data moved to the new folder, but the old folder could not be fully removed ({dir}). You can delete it by hand."
+      },
+      "exit": {
+        "remoteNote": "Quitting stops only the sessions on this computer; tasks running on a remote machine keep running and are not ended from here.",
+        "cannotQuitTitle": "Fluxgate won't quit?",
+        "cannotQuitSteps": "Press Ctrl+Shift+Esc to open Task Manager → Details → end Fluxgate Agent.exe and claude.exe; if that does not help, restart the computer."
+      },
+      "update": {
+        "mirrorUsed": "The main line was unavailable; the update came from an approved backup line ({source}) and its hash matches.",
+        "allFailed": "No update line can be reached. Try again later.",
+        "mirrorMismatch": "The update on the backup line differs from the main line, so nothing was installed.",
+        "verifyFailed": "The downloaded update failed its hash check; it was deleted and not installed."
+      }
+    }
+  }
+}

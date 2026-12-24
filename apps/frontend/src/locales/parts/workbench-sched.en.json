@@ -1,0 +1,97 @@
+{
+  "sched": {
+    "title": "Scheduled Tasks",
+    "empty": "No scheduled tasks",
+    "emptyHint": "Create a task and the AI will start a new session automatically on schedule",
+    "new": "New Task",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deleteConfirmTitle": "Delete scheduled task?",
+    "deleteConfirmMsg": "Task \"{name}\" and its run history will be soft-deleted. History remains viewable.",
+    "deleteConfirm": "Delete",
+    "runNow": "Run Now",
+    "pause": "Pause",
+    "resume": "Resume",
+    "runNowDone": "Triggered immediate run",
+    "pauseDone": "Paused",
+    "resumeDone": "Resumed",
+    "deleteDone": "Deleted",
+    "status": {
+      "active": "Active",
+      "paused": "Paused",
+      "deleted": "Deleted"
+    },
+    "kind": {
+      "label": "Repeat",
+      "once": "Once",
+      "hourly": "Hourly",
+      "daily": "Daily",
+      "weekly": "Weekly",
+      "cron": "Custom cron"
+    },
+    "spec": {
+      "onceAt": "Run at",
+      "onceAtPlaceholder": "ISO timestamp, e.g. 2026-12-01T09:00:00Z",
+      "minute": "Minute (0-59)",
+      "minutePlaceholder": "e.g. 30 means :30 past every hour",
+      "dailyTime": "Time (M H)",
+      "dailyTimePlaceholder": "e.g. 30 9 means 09:30",
+      "weeklySpec": "Time (M H DOW)",
+      "weeklySpecPlaceholder": "e.g. 0 9 1 means Mon 09:00",
+      "cronExpr": "Cron expression",
+      "cronExprPlaceholder": "min hr dom month dow — e.g. 0 9 * * 1-5"
+    },
+    "fields": {
+      "name": "Task name",
+      "namePlaceholder": "Give the task a name",
+      "task": "Task prompt",
+      "taskPlaceholder": "Instructions sent to the AI on each trigger…",
+      "beijingTime": "Beijing time",
+      "timezone": "Timezone",
+      "permMode": "Permission mode",
+      "permDefault": "Default (manual approval)",
+      "permAcceptEdits": "Accept edits",
+      "permPlan": "Plan only",
+      "permBypass": "Bypass approvals",
+      "permAuto": "Full auto"
+    },
+    "preview": {
+      "label": "Next {n} run times",
+      "none": "No next run time found (check the cron expression)",
+      "loading": "Calculating…"
+    },
+    "nextRun": "Next run",
+    "lastRun": "Last run",
+    "never": "Never",
+    "runHistory": {
+      "title": "Run history",
+      "empty": "No runs yet",
+      "triggeredAt": "Triggered",
+      "status": "Status",
+      "session": "Session",
+      "openSession": "Open session",
+      "note": "Note"
+    },
+    "runStatus": {
+      "pending": "Pending",
+      "running": "Running",
+      "completed": "Completed",
+      "failed": "Failed",
+      "skipped": "Skipped",
+      "missed": "Missed",
+      "approval_pending": "Approval pending"
+    },
+    "form": {
+      "createTitle": "New scheduled task",
+      "editTitle": "Edit scheduled task",
+      "save": "Save",
+      "cancel": "Cancel",
+      "creating": "Creating…",
+      "saving": "Saving…"
+    },
+    "notify": {
+      "sessionCreateError": "Session creation failed — this run was stopped",
+      "approvalPending": "Task triggered an approval request and needs your attention"
+    }
+  }
+}

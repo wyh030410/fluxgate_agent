@@ -1,0 +1,37 @@
+{
+  "video": {
+    "style": {
+      "label": "Video prompt style",
+      "simple": "Default",
+      "refined": "Detailed",
+      "tip": "Default: a cast line, then one line per 3 seconds.\nDetailed: one line per sub-shot with shot size, angle, camera move, order of actions, frame left/right and who is speaking, plus [Sound] and [Constraints] at the end; about half again as long.\nShared by the whole project. Switching only affects prompts generated afterwards; existing prompts stay as they are, use Regenerate to rewrite one.",
+      "barTag": "Prompts · {mode}",
+      "barTip": "Storyboard breakdown and batch fill write video prompts in the {mode} style. Switch it in the video prompt section.",
+      "formatTagTip": "This prompt uses the detailed style (one line per sub-shot)"
+    },
+    "lint": {
+      "title": "Prompt check",
+      "count": "{n} suggestion | {n} suggestions",
+      "clean": "Prompt check: no issues found ({stats})",
+      "statsChars": "{n} characters",
+      "statsWords": "{n} words",
+      "foot": "Suggestions only; generation is not blocked. The check reruns after you edit the prompt.",
+      "ref_unbound": "{'@'}{name} is not bound to this shot, so its reference image won't be sent",
+      "ref_unknown": "No character, scene or prop matches \"{'@'}{name}\"",
+      "ref_no_image": "{'@'}{name} has no image yet, so no reference image will be sent for it",
+      "cast_mismatch": "Cast line lists {listed}, the shot has {bound} bound",
+      "cast_mismatch_missing": "Cast line lists {listed}, the shot has {bound} bound; missing: {missing}",
+      "timeline_start": "Timing should start at 0 s; segment {shot} starts at {start} s",
+      "timeline_gap": "Segment {shot} starts at {start} s but the previous one ends at {prev} s",
+      "timeline_invalid": "Segment {shot} has an invalid time range {start}-{end} s",
+      "timeline_total": "Timing runs to {total} s, the shot is {duration} s long",
+      "refined_format_missing": "This prompt is still in the default style; Regenerate rewrites it in the detailed style",
+      "sound_missing": "No [Sound] line; the model may add background music on its own",
+      "constraints_missing": "No [Constraints] line (fixed cast and prop counts, no subtitles or watermarks)",
+      "negative_phrasing": "Negative phrasing ×{count} (e.g. \"{sample}\"); describing what should be on screen works more reliably",
+      "dialogue_no_speaker": "Dialogue without a named speaker ×{count} (e.g. \"{sample}\")",
+      "too_long": "{count} characters, above the suggested {limit}",
+      "too_long_words": "{count} words, above the suggested {limit}"
+    }
+  }
+}

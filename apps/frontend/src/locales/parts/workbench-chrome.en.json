@@ -1,0 +1,73 @@
+{
+  "workbench": {
+    "chrome": {
+      "title": "Browser extension",
+      "desc": "Install the Fluxgate extension for Chrome or Edge and pair it to hand tabs you choose to the workbench.",
+      "safety": "The extension only talks to the workbench on this computer, only acts in tabs you hand over (with a notice on the page, revocable at any time) and never reads passwords, cookies or other extensions.",
+      "install": {
+        "title": "Install the extension",
+        "step1": "Open chrome://extensions in Chrome (edge://extensions in Edge) and turn on Developer mode.",
+        "step2": "Click Load unpacked and choose the folder below.",
+        "step3": "Click the Fluxgate icon in the browser toolbar and paste a pairing code into the popup.",
+        "folder": "Extension folder",
+        "reveal": "Show folder",
+        "extensionId": "Extension ID",
+        "noFolder": "The bundled extension folder was not found.",
+        "browserFound": "Installed",
+        "browserMissing": "Not found"
+      },
+      "pair": {
+        "title": "Pairing",
+        "create": "Create pairing code",
+        "again": "New code",
+        "hint": "A pairing code works once and expires after 10 minutes.",
+        "copy": "Copy",
+        "copied": "Copied",
+        "expiresIn": "Expires in {time}",
+        "expired": "The pairing code expired. Create a new one.",
+        "cancel": "Discard"
+      },
+      "browsers": {
+        "title": "Paired browsers",
+        "empty": "No browser is paired yet.",
+        "connected": "Connected",
+        "disconnected": "Not connected",
+        "version": "Version {version}",
+        "remove": "Remove",
+        "removeConfirm": "Click again to remove",
+        "tabsTitle": "Tabs handed to the workbench",
+        "tabsEmpty": "No tab handed over yet. Click the Fluxgate icon in the browser and choose Hand over on the tab you want to use.",
+        "revoke": "Take back"
+      },
+      "state": {
+        "unavailable": "The browser link service is not running.",
+        "notPersistent": "Pairings are not saved in this environment; pair again after restarting the workbench."
+      },
+      "reason": {
+        "not_paired": "No browser is paired",
+        "extension_disconnected": "The browser extension is not connected",
+        "tab_not_found": "Tab not found",
+        "tab_not_granted": "This tab was not handed to the workbench",
+        "tab_revoked": "The tab was taken back",
+        "tab_closed": "The tab was closed",
+        "browser_unpaired": "The browser was unpaired",
+        "page_restricted": "Extensions cannot act on this page",
+        "url_blocked": "This URL is not allowed",
+        "origin_changed": "The tab left the site it was handed over on; hand it over again in the extension",
+        "site_denied": "Site rules do not allow this action",
+        "sensitive_action": "Purchases, payments, sign-ups, sign-ins and captchas are up to you",
+        "sensitive_field": "Passwords, card numbers and one-time codes are up to you",
+        "element_not_found": "Element not found on the page",
+        "stale_ref": "The page changed; read it again",
+        "element_not_interactable": "This element cannot be used right now",
+        "invalid_args": "Invalid arguments",
+        "interrupted": "The extension restarted during the action; it was not redone",
+        "timeout": "The browser did not answer in time; not retried",
+        "internal": "That did not work"
+      },
+      "errors": {
+        "generic": "That did not work. Try again."
+      }
+    }
+  }
+}

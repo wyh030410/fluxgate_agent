@@ -1,0 +1,131 @@
+{
+  "workbench": {
+    "dramaBreadcrumb": "Dramas",
+    "progressRatio": "Progress {done}/{total}",
+    "switchEpisode": "Switch episode",
+    "moreActions": "More actions",
+    "nextToRewrite": "Next: AI rewrite",
+    "nextStep": "Next",
+    "useOriginal": "Use original text",
+    "useOriginalDone": "The original text is now the script",
+    "restoreOriginal": "Restore original",
+    "restoreOriginalTitle": "Replace the script with the original text?",
+    "restoreOriginalMsg": "The current script will be replaced with the episode's original text. The replaced script stays in the version history and can be restored.",
+    "restoreOriginalConfirm": "Replace",
+    "restoreOriginalDone": "Restored to the original text",
+    "stagesAria": "Project stages",
+    "epShort": "EP{n}",
+    "locked": "Locked",
+    "lockedTip": "This episode is marked final and locked. Unlock it to make changes",
+    "lockedToast": "This episode is locked. Unlock it first",
+    "lockedBanner": "Marked final — this episode is locked",
+    "unlock": "Unlock",
+    "unlockTitle": "Unlock this episode?",
+    "unlockMsg": "You can edit the script, storyboards and videos again. A published cut may no longer match the edited episode.",
+    "unlockedToast": "Unlocked",
+    "continue": "Continue",
+    "complete": "Mark final",
+    "completeTip": "Marking the cut final locks the episode: script, storyboards and videos stay as they are",
+    "completedToast": "Marked final",
+    "needExport": "Merge and export the episode first",
+    "openWorkbench": "Open episode workbench",
+    "rewrite": "Rewrite",
+    "rewriteTip": "Rewrite this episode's script with AI, optionally with notes",
+    "rewriteTitle": "Rewrite this episode",
+    "rewriteMsg": "Rewrites the script using the story bible and the neighbouring episodes, replacing the current text.",
+    "upload": "Upload",
+    "uploadScriptTip": "Upload your own script (.txt / .md, UTF-8, up to 1 MB)",
+    "uploadTitle": "Replace the current script?",
+    "uploadMsg": "The episode script will be replaced with “{name}”.",
+    "uploaded": "Script uploaded",
+    "stale": "Source changed",
+    "staleTip": "The episode source changed after the script was generated. Consider rewriting",
+    "generateStoryboard": "Generate",
+    "instructionPlaceholder": "Notes (optional), e.g. faster pacing, more close-ups",
+    "overwriteTitle": "Overwrite your edits?",
+    "overwriteMsg": "This content was edited or imported by hand. Regenerating overwrites it.",
+    "overwriteScriptMsg": "This episode's script was edited or uploaded by hand. Regenerating overwrites it.",
+    "overwriteStoryboardMsg": "This episode's storyboards were edited or imported by hand. Regenerating overwrites them.",
+    "overwriteConfirm": "Overwrite",
+    "dialog": {
+      "pickFile": "Choose file",
+      "fileTooLarge": "The file must not exceed 1 MB"
+    },
+    "phase": {
+      "setup": "Setup",
+      "rising": "Rising",
+      "turn": "Turn",
+      "climax": "Climax",
+      "resolution": "Resolution",
+      "none": "No phase"
+    },
+    "batch": {
+      "start": "Start",
+      "process": "{n} episode(s) will be processed.",
+      "skipped": "{n} skipped: {reasons}.",
+      "calls": "One model run per episode, {n} in total, processed in parallel as configured.",
+      "callsSeq": "One model run per episode, {n} in total, one episode at a time.",
+      "reasoningNotice": "Text reasoning effort is set to \"{level}\", so batch duration and token usage will increase accordingly.",
+      "cacheYes": "The shared story context is cached across episodes — faster and cheaper.",
+      "cacheMaybe": "Whether the shared story context is cached depends on the provider.",
+      "reason": {
+        "locked": "locked",
+        "user_authored": "hand-edited",
+        "no_source": "no source",
+        "no_script": "no script",
+        "not_found": "deleted"
+      }
+    },
+    "job": {
+      "cancel": "Cancel",
+      "resume": "Resume",
+      "unavailable": "Batch processing is unavailable. Update the backend and try again",
+      "status": {
+        "queued": "Queued",
+        "running": "Running",
+        "completed": "Completed",
+        "failed": "Failed",
+        "cancelled": "Cancelled",
+        "interrupted": "Interrupted"
+      },
+      "item": {
+        "queued": "Queued",
+        "running": "Running",
+        "done": "Done",
+        "failed": "Failed",
+        "skipped": "Skipped",
+        "cancelled": "Cancelled",
+        "interrupted": "Interrupted"
+      }
+    }
+  },
+  "continueStage": {
+    "progress": "Progress",
+    "completedEps": "episodes final",
+    "progressAria": "{done} of {total} episodes final",
+    "next": "Next unfinished episode",
+    "allDone": "All done",
+    "allDoneDesc": "Every episode is marked final. Continue the story to plan more episodes.",
+    "nextEpisode": "Next",
+    "story": "Continue story",
+    "storyTip": "Append new source text in Script & Planning and re-plan; only episodes after the last locked one change",
+    "locked": "Locked",
+    "lockedTip": "Episodes marked final never change; new story picks up from them",
+    "noneLocked": "No episode is marked final yet",
+    "emptyTitle": "No episodes yet",
+    "emptyDesc": "Import the source text and plan episodes in Script & Planning first.",
+    "toPlan": "Plan"
+  },
+  "settings": {
+    "agents": {
+      "episodePlanner": "Episode planning",
+      "storyboardAdvisor": "Storyboard advice"
+    },
+    "textJobs": {
+      "title": "Batch text processing",
+      "sub": "How many episodes run at once in batch rewrite, extraction and storyboarding",
+      "concurrency": "Episodes at once",
+      "concurrencyTip": "Some relays limit concurrency; lower this if you hit rate limits"
+    }
+  }
+}

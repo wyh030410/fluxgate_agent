@@ -28,6 +28,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { assertEngineBinary, buildRuntimeManifest, checkPackageLock, tarballUrl, unpackVerifiedTarball, verifyDist } from "../package-win/engine.mjs";
 import { embeddedMacLockProblems, engineSignIgnore, extractEmbeddedMacLock, readMacEngineLock, stagedEngineDependency, stagedInstallArgs } from "./engine.mjs";
+import { packagedFrontendDir } from "../frontend-dist.mjs";
 import { assertPackagedKind } from "../build-kind.mjs";
 import { assertDeclaredUpdateChannel, assertPatchedFrontend, assertStagedMain } from "../update-channel-check.mjs";
 
@@ -127,7 +128,7 @@ for (const arch of arches) {
       asarUnpack: ["node_modules/better-sqlite3/**", "node_modules/sharp/**", "node_modules/@img/**", `node_modules/${engineLock.package}/**`],
       npmRebuild: false,
       extraResources: [
-        { from: path.join(root, "apps/frontend/prebuilt"), to: "frontend" },
+        { from: packagedFrontendDir(root), to: "frontend" },
         { from: path.join(root, "resources/workspace-template"), to: "workspace-template" },
         { from: path.join(root, "resources/workbench-w5"), to: "workbench-w5" },
         { from: path.join(root, "resources/licenses"), to: "licenses" },

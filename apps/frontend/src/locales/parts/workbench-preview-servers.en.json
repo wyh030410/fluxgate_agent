@@ -1,0 +1,102 @@
+{
+  "workbench": {
+    "previewServers": {
+      "title": "Dev servers",
+      "stopAll": "Stop all",
+      "start": "Start",
+      "stop": "Stop",
+      "open": "Open",
+      "logs": "Logs",
+      "detectAction": "Detect configuration",
+      "autoVerify": "Auto-verify changes",
+      "autoVerifyNextStart": "Takes effect the next time the engine starts",
+      "secretHint": "launch.json is committed to your repository. Don't put secrets in env; set them in your user or system environment variables and restart the app.",
+      "attached": "Attached to a server you run yourself; stopping the preview leaves it running",
+      "external": "External site; needs site approval before it opens",
+      "unavailable": "Browser pane unavailable",
+      "status": {
+        "idle": "Not started",
+        "starting": "Starting",
+        "running": "Running",
+        "stopped": "Stopped",
+        "failed": "Failed"
+      },
+      "port": {
+        "moved": "Port {from} was in use; using {to}",
+        "stillInUse": "Port {port} is still used by another process"
+      },
+      "empty": {
+        "noFile": "No .claude/launch.json yet",
+        "invalidFile": ".claude/launch.json has errors; nothing starts until they are fixed",
+        "noConfigurations": ".claude/launch.json has no configurations"
+      },
+      "detect": {
+        "written": "Created .claude/launch.json from package.json",
+        "exists": ".claude/launch.json already exists and was not overwritten",
+        "parentFolder": "This is a parent folder, so sub-projects are not detected automatically. Add configurations with cwd to launch.json, or start a session in the sub-project folder.",
+        "none": "No dev server script at the folder root; edit .claude/launch.json by hand"
+      },
+      "error": {
+        "config_missing": "No .claude/launch.json",
+        "config_invalid": "The configuration has errors; not started",
+        "not_found": "No such configuration",
+        "port_in_use": "Port in use; not started",
+        "executable_not_found": "Command not found",
+        "spawn_failed": "Could not start",
+        "exited": "The server exited",
+        "not_ready": "The server did not listen on its port",
+        "attach_unreachable": "Nothing is running at this address",
+        "site_approval_required": "This site needs approval first",
+        "stop_failed": "Could not stop",
+        "parent_folder": "Sub-projects of a parent folder are not detected automatically",
+        "actionFailed": "Action failed. Please try again."
+      },
+      "issue": {
+        "read_failed": "The file could not be read",
+        "too_large": "The file is too large",
+        "syntax": "Syntax error",
+        "not_object": "The top level must be an object",
+        "duplicate_key": "Duplicate key",
+        "configurations_missing": "Missing the configurations array",
+        "configurations_type": "configurations must be an array",
+        "configuration_type": "A configuration must be an object",
+        "name_missing": "Missing name",
+        "duplicate_name": "Duplicate name",
+        "field_type": "Wrong type",
+        "unknown_field": "Unknown field (ignored)",
+        "version": "Unknown version",
+        "program_conflict": "Use either program or runtimeExecutable",
+        "args_without_program": "args is only used with program",
+        "runtime_args_without_executable": "runtimeArgs needs runtimeExecutable",
+        "no_command_or_url": "Needs runtimeExecutable, program or url",
+        "port_range": "The port must be from 1 to 65535",
+        "env_name": "Invalid environment variable name",
+        "env_secret": "Looks like a secret; don't keep it in the committed launch.json",
+        "url_invalid": "Invalid address",
+        "url_scheme": "Only http and https are allowed",
+        "url_credentials": "The address must not contain a user name or password",
+        "url_local_path": "A local address must be the origin only (no path or query)",
+        "url_local_port": "A local address must use the entry's port",
+        "url_any_address": "Use localhost instead of 0.0.0.0",
+        "cwd_variable": "cwd only supports ${'{'}workspaceFolder{'}'}",
+        "cwd_missing": "The working folder does not exist",
+        "cwd_outside": "The working folder is outside the project",
+        "program_missing": "The program script was not found"
+      },
+      "elementRef": {
+        "label": "Selected element",
+        "remove": "Remove",
+        "stale": "The element reference is no longer valid; select it again",
+        "staleNavigated": "The page changed; select the element again",
+        "staleMissing": "The element is no longer on the page; select it again",
+        "staleClosed": "The tab was closed; select the element again",
+        "pick": "Select an element in the page",
+        "noPage": "No page is open in the browser",
+        "limit": "Up to 5 elements",
+        "cancelPick": "Cancel selection",
+        "picking": "Hover over an element and click to select. Press Esc to cancel.",
+        "reselect": "Select again"
+      }
+    }
+  }
+}

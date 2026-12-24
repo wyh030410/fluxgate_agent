@@ -1,0 +1,131 @@
+{
+  "workbench": {
+    "dramaBreadcrumb": "短剧",
+    "progressRatio": "进度 {done}/{total}",
+    "switchEpisode": "切换集数",
+    "moreActions": "更多操作",
+    "nextToRewrite": "下一步：AI 改写",
+    "nextStep": "下一步",
+    "useOriginal": "直接使用原文",
+    "useOriginalDone": "已把原文用作剧本",
+    "restoreOriginal": "恢复为原文",
+    "restoreOriginalTitle": "用原文替换当前剧本？",
+    "restoreOriginalMsg": "当前剧本会被本集原文替换。被替换的剧本会留在版本记录里，可以找回。",
+    "restoreOriginalConfirm": "替换",
+    "restoreOriginalDone": "已恢复为原文",
+    "stagesAria": "项目阶段",
+    "epShort": "EP{n}",
+    "locked": "已锁定",
+    "lockedTip": "本集已标记成片完成并锁定，解锁后才能修改",
+    "lockedToast": "本集已锁定，请先解锁",
+    "lockedBanner": "已标记成片完成，本集已锁定",
+    "unlock": "解锁",
+    "unlockTitle": "解锁本集？",
+    "unlockMsg": "解锁后可以继续修改剧本、分镜和视频。已发布的成片可能与修改后的内容不一致。",
+    "unlockedToast": "已解锁",
+    "continue": "继续创作",
+    "complete": "标记完成",
+    "completeTip": "标记成片完成后本集锁定，剧本、分镜和视频不再变动",
+    "completedToast": "已标记成片完成",
+    "needExport": "请先完成拼接导出",
+    "openWorkbench": "打开单集工作台",
+    "rewrite": "重写",
+    "rewriteTip": "用 AI 重写本集剧本，可附修改要求",
+    "rewriteTitle": "重写本集剧本",
+    "rewriteMsg": "会结合全剧设定与前后集重写本集剧本，替换当前内容。",
+    "upload": "上传",
+    "uploadScriptTip": "上传自己的剧本（.txt / .md，UTF-8，1 MB 以内）",
+    "uploadTitle": "替换当前剧本？",
+    "uploadMsg": "将用「{name}」替换本集当前剧本。",
+    "uploaded": "剧本已上传",
+    "stale": "原文已变更",
+    "staleTip": "本集原文在生成剧本后有变化，建议重写",
+    "generateStoryboard": "生成分镜",
+    "instructionPlaceholder": "修改要求（可选），如：节奏更快、多给特写",
+    "overwriteTitle": "覆盖手动内容？",
+    "overwriteMsg": "这部分内容是手动修改或导入的，重新生成会覆盖它。",
+    "overwriteScriptMsg": "本集剧本是手动修改或上传的，重新生成会覆盖它。",
+    "overwriteStoryboardMsg": "本集分镜是手动修改或导入的，重新生成会覆盖它。",
+    "overwriteConfirm": "覆盖",
+    "dialog": {
+      "pickFile": "选择文件",
+      "fileTooLarge": "文件不能超过 1 MB"
+    },
+    "phase": {
+      "setup": "开端",
+      "rising": "发展",
+      "turn": "转折",
+      "climax": "高潮",
+      "resolution": "结局",
+      "none": "未分阶段"
+    },
+    "batch": {
+      "start": "开始",
+      "process": "将处理 {n} 集。",
+      "skipped": "跳过 {n} 集：{reasons}。",
+      "calls": "每集调用一次模型，共 {n} 次，按设置并行处理。",
+      "callsSeq": "每集调用一次模型，共 {n} 次，按集顺序执行。",
+      "reasoningNotice": "当前文本处理推理强度为「{level}」，批量耗时与输出消耗会相应增加。",
+      "cacheYes": "同一部剧的全剧上下文会复用缓存，速度更快、花费更低。",
+      "cacheMaybe": "是否复用全剧上下文缓存取决于服务商。",
+      "reason": {
+        "locked": "已锁定",
+        "user_authored": "手动内容",
+        "no_source": "没有原文",
+        "no_script": "没有剧本",
+        "not_found": "已删除"
+      }
+    },
+    "job": {
+      "cancel": "取消",
+      "resume": "继续",
+      "unavailable": "批处理服务暂不可用，请更新后端后重试",
+      "status": {
+        "queued": "排队中",
+        "running": "进行中",
+        "completed": "已完成",
+        "failed": "失败",
+        "cancelled": "已取消",
+        "interrupted": "已中断"
+      },
+      "item": {
+        "queued": "排队中",
+        "running": "进行中",
+        "done": "完成",
+        "failed": "失败",
+        "skipped": "跳过",
+        "cancelled": "已取消",
+        "interrupted": "已中断"
+      }
+    }
+  },
+  "continueStage": {
+    "progress": "制作进度",
+    "completedEps": "集已完成",
+    "progressAria": "已完成 {done} 集，共 {total} 集",
+    "next": "下一个未完成的集",
+    "allDone": "全部完成",
+    "allDoneDesc": "所有集都已标记成片完成。可以续写新剧情，规划后续集。",
+    "nextEpisode": "下一集",
+    "story": "续写剧情",
+    "storyTip": "在「剧本与分集」追加新的原文并重新规划，只影响最后一个锁定集之后的部分",
+    "locked": "已锁定",
+    "lockedTip": "已标记成片完成的集，内容不会再被改动；新剧情会与它们衔接",
+    "noneLocked": "还没有标记成片完成的集",
+    "emptyTitle": "还没有分集",
+    "emptyDesc": "先在「剧本与分集」导入原文并规划分集。",
+    "toPlan": "去规划"
+  },
+  "settings": {
+    "agents": {
+      "episodePlanner": "分集规划",
+      "storyboardAdvisor": "分镜建议"
+    },
+    "textJobs": {
+      "title": "文本批处理",
+      "sub": "批量改写、提取、分镜时同时处理的集数",
+      "concurrency": "同时处理集数",
+      "concurrencyTip": "部分中转站限制并发，遇到频繁限流时调小"
+    }
+  }
+}

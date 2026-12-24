@@ -1,0 +1,149 @@
+{
+  "workbenchShell": {
+    "mode": {
+      "label": "Mode",
+      "code": "Code",
+      "create": "Create",
+      "enterCreate": "Past work",
+      "backToCode": "Back to Code / Tasks"
+    },
+    "title": {
+      "empty": "New session",
+      "menu": "Session menu",
+      "view": "Transcript view",
+      "rename": "Rename",
+      "archive": "Archive",
+      "restore": "Restore"
+    },
+    "view": {
+      "normal": "Normal",
+      "thinking": "Thinking",
+      "verbose": "Verbose"
+    },
+    "details": {
+      "toggle": "Details",
+      "title": "Session details",
+      "tasks": "Tasks"
+    },
+    "sidebar": {
+      "search": "Search",
+      "projects": "Projects",
+      "newProject": "New project",
+      "collapseProjects": "Collapse projects",
+      "expandProjects": "Expand projects",
+      "sessions": "Sessions",
+      "noFolder": "No folder",
+      "relocateFolder": "Move to folder…",
+      "showArchived": "Show archived",
+      "backToActive": "Back to active sessions",
+      "loadFailed": "Could not load sessions."
+    },
+    "modelProviders": {
+      "claude": "Claude",
+      "gpt": "GPT",
+      "gemini": "Gemini",
+      "other": "Other"
+    },
+    "page": {
+      "emptyPrompt": "What would you like to build?",
+      "recentProjects": "Recent projects",
+      "loadFailed": "Failed to load session",
+      "slowLoad": "Still loading the session…",
+      "continueText": "Continue",
+      "modelUnavailable": "Temporarily unavailable"
+    },
+    "wizard": {
+      "changeFolder": "Change folder",
+      "devPath": "Folder path (dev mode)",
+      "devPathPlaceholder": "e.g. F:\\projects\\my-repo",
+      "devPathHint": "Browser dev mode has no system picker; the backend must run with FLUXGATE_WORKBENCH_ALLOW_RAW_PATHS=1.",
+      "usePath": "Use this path",
+      "pickFailed": "This folder cannot be used ({code}).",
+      "blocked": {
+        "projectName": "Enter a project name first",
+        "folder": "Choose a folder first",
+        "permission": "Choose a permission mode",
+        "loading": "Loading models…",
+        "catalogFailed": "Model list failed to load, try again",
+        "noModels": "No models available on this sign-in",
+        "model": "The selected model is not available",
+        "effort": "The selected model does not support this effort"
+      }
+    },
+    "settings": {
+      "nav": "Coding",
+      "title": "Account & models",
+      "loadFailed": "Could not read the coding settings, try again.",
+      "retry": "Retry"
+    },
+    "worktree": {
+      "archiveTitle": "Uncommitted changes before archiving",
+      "archiveSummary": "The worktree of “{title}” has {tracked} changed tracked files and {untracked} new files.",
+      "commitsAhead": "{n} commits on its branch stay with the branch.",
+      "archiveHint": "Keep: changes and branch stay; restore the session to continue. Discard: changes are cleaned up with the worktree ({days} days after archiving or when removed).",
+      "loadingChanges": "Reading changes…",
+      "checkFailed": "Could not read the change list. Try again later.",
+      "keep": "Keep and archive",
+      "discard": "Discard changes",
+      "remoteSummary": "The remote folder of “{title}” has uncommitted changes. After archiving, the folder and its changes stay on the remote machine.",
+      "keepRemote": "Archive and keep the remote folder",
+      "more": "{n} more",
+      "kind": {
+        "modified": "Modified",
+        "added": "Added",
+        "deleted": "Deleted",
+        "renamed": "Renamed",
+        "copied": "Copied",
+        "type_changed": "Type",
+        "conflicted": "Conflict",
+        "untracked": "New"
+      },
+      "removed": "This session’s worktree was deleted. Rebuild it at the same place to continue.",
+      "recreate": "Rebuild worktree",
+      "notice": {
+        "not_git_repository": "The project folder is not a Git repository; this session changes the folder directly.",
+        "container_dir": "This folder contains multiple repositories; choose one.",
+        "repo_has_no_commits": "The repository has no commits yet; this session changes the folder directly."
+      },
+      "initRepo": "Initialize repository",
+      "pickRepo": "Choose repository",
+      "containerTitle": "Choose a Git repository",
+      "containerHint": "Multiple repositories found in “{folder}” (sorted by recent activity, up to 50).",
+      "containerSearch": "Search repositories…",
+      "containerEmpty": "No matching repositories",
+      "containerTruncated": "Showing the first 50 repositories found within the scan limit.",
+      "keepContainerFolder": "Use this folder anyway",
+      "initTitle": "Initialize Git repository",
+      "initSummary": "Runs git init in “{path}” and commits the {files} existing files ({size}) as the first commit. New sessions then run in their own worktree.",
+      "initConfirm": "Initialize",
+      "initDone": "Initialized (commit {commit}). New sessions run in their own worktree.",
+      "alreadyRepo": "This folder is already a Git repository.",
+      "close": "Done",
+      "warning": {
+        "no_gitignore": "No .gitignore: every file goes into the first commit.",
+        "large_folder": "Large folder: the first commit may take a while.",
+        "possible_secret_files": "Possible secret files (such as .env): make sure not to commit them."
+      }
+    },
+    "panels": {
+      "diffLoadFailed": "Could not read the changes. Refresh to try again.",
+      "output": "Task output",
+      "outputOf": "Output · {name}",
+      "outputLoading": "Reading output…",
+      "outputEmpty": "No output yet.",
+      "outputFailed": "Could not read the task output.",
+      "outputTruncated": "Showing the end only ({size} bytes in total).",
+      "refreshOutput": "Refresh output",
+      "closeOutput": "Close output",
+      "stopNotRunning": "The task already ended or the engine is not running."
+    },
+    "context": {
+      "notReported": "The engine has not reported a breakdown yet; check again after the next turn."
+    },
+    "connection": {
+      "offline": "You appear to be offline. Connection will resume automatically once back online.",
+      "backend": "Disconnected from workbench service. Check the service status and retry.",
+      "retry": "Reconnect"
+    }
+  }
+}

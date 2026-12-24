@@ -1,0 +1,48 @@
+{
+  "launcher": {
+    "dramaCard": {
+      "title": "Drama Creation",
+      "desc": "Import source text, AI episode planning, script rewriting, asset and storyboard generation",
+      "step1": "Episode split",
+      "step2": "Rewrite",
+      "step3": "Characters",
+      "step4": "Storyboard",
+      "step5": "Video"
+    },
+    "videoCard": {
+      "title": "Video Creation",
+      "desc": "Shot-node canvas, generate and chain clips, export via timeline",
+      "step1": "Shot nodes",
+      "step2": "Generate clips",
+      "step3": "Timeline export",
+      "shots": "{n} shots",
+      "done": "{done}/{total} generated",
+      "delete": "Delete project",
+      "open": "Open project"
+    },
+    "recent": "Recent Projects",
+    "tab": {
+      "drama": "Drama",
+      "video": "Video"
+    },
+    "dramaCount": "{n} dramas",
+    "videoCount": "{n} videos",
+    "videoEmpty": "No video projects yet",
+    "videoEmptyDesc": "Click 'Video Creation' to create the first one",
+    "videoLoadError": "Failed to load video projects",
+    "createVideo": {
+      "title": "New Video Project",
+      "desc": "Create a director-canvas project to produce videos shot by shot",
+      "name": "Project name",
+      "namePlaceholder": "My video project",
+      "ratio": "Aspect ratio",
+      "ratioPlaceholder": "Select aspect ratio",
+      "submit": "Create",
+      "creating": "Creating…"
+    },
+    "deleteVideo": {
+      "title": "Delete video project",
+      "message": "This will permanently delete \"{title}\" along with all shots and generated clips. This cannot be undone."
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "stageflow": {
+    "stepper": {
+      "aria": "创作阶段进度",
+      "stepAria": "第 {n} 步：{name}"
+    },
+    "nav": {
+      "prev": "上一步",
+      "next": "下一步：{name}",
+      "prevAria": "切换到上一阶段",
+      "nextAria": "切换到下一阶段"
+    },
+    "hint": {
+      "rewrite": "还有 {n} 集未改写",
+      "assets": "还有 {n} 个资产未生图",
+      "storyboard": "还有 {n} 集未分镜",
+      "production": "还有 {n} 集未完成",
+      "continue": "还有 {n} 集未完成"
+    },
+    "progress": {
+      "done": "{done}/{total}",
+      "todo": "未开始"
+    }
+  }
+}

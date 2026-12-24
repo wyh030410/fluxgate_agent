@@ -1,0 +1,25 @@
+{
+  "workbench": {
+    "desktop": {
+      "chooseFolder": "选择项目文件夹",
+      "chooseFolderAgain": "请重新选择项目文件夹以更新目录授权。",
+      "folderUnavailable": "所选文件夹不可用，请检查目录是否仍存在且可访问。",
+      "diagnostics": "本机工具诊断",
+      "diagnosticsUnavailable": "本机诊断暂不可用，请等待后端就绪后重试。",
+      "toolAvailable": "可用",
+      "toolNotFound": "在宿主启动时的 PATH 和已配置的内置工具中未找到。",
+      "toolNotExecutable": "找到候选工具，但宿主无法执行或访问。",
+      "pathSource": "工具检测使用后端进程启动时捕获的 PATH；不展示完整 PATH 和环境变量值。",
+      "restartHost": "修改系统 PATH 或安装工具后，请完全退出并重启 Fluxgate，再新建会话。系统 PATH 的改动不会更新已经运行的宿主。",
+      "noProfile": "Windows 工作台不加载 PowerShell profile；仅通过 profile 配置的工具可能无法找到。",
+      "managedEngine": "内置 Claude Code 引擎不依赖系统安装的 Node.js 或 npm。项目命令仍可能需要本机工具；配置了内置 Git 时优先使用。",
+      "privateEnvironment": "诊断不展开环境变量，不展示密钥、令牌、代理凭据或文件正文。",
+      "pathChanged": "进程 PATH 在启动后发生了变化，请重启 Fluxgate 以更新宿主环境。",
+      "pathUnchanged": "只能检测此进程内的变化；在外部修改 PATH 后，即使这里未显示变化，也请重启。",
+      "actualPath": "工具实际路径",
+      "source": "路径来源",
+      "bundled": "内置工具",
+      "processPath": "宿主启动 PATH"
+    }
+  }
+}

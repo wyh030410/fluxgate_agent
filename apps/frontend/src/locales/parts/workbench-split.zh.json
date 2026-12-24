@@ -1,0 +1,42 @@
+{
+  "workbenchSplit": {
+    "session": "会话",
+    "openIn": "选择「{title}」的打开方式",
+    "split": "分屏打开",
+    "unsplit": "退出分屏",
+    "resize": "调整分屏宽度",
+    "window": "在新窗口中打开",
+    "windowFailed": "无法打开新窗口。",
+    "plan": "计划",
+    "tasks": "任务",
+    "unread": "未读",
+    "notifications": "项目通知",
+    "delivery": {
+      "off": "关闭",
+      "session": "按会话通知",
+      "project": "按项目汇总"
+    },
+    "osDenied": "系统限制了桌面通知。你仍可在应用内查看未读通知。",
+    "osSettings": "系统通知设置",
+    "pending": "{count} 条未读完成通知",
+    "openSession": "打开会话",
+    "status": {
+      "pending": "待处理",
+      "in_progress": "进行中",
+      "completed": "已完成",
+      "running": "运行中",
+      "failed": "失败",
+      "stopped": "已停止",
+      "unknown": "状态未知"
+    },
+    "retry": "重试",
+    "dismiss": "关闭提示",
+    "opening": "正在打开…",
+    "openFailed": "无法打开会话，通知仍保留为未读。",
+    "nativeFailed": "系统通知发送失败，未读完成通知仍保留在这里。",
+    "markAllRead": "全部已读",
+    "empty": "暂无未读通知",
+    "copyDiagnostics": "复制诊断",
+    "diagnosticsCopied": "已复制诊断信息"
+  }
+}

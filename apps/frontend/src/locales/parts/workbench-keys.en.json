@@ -1,0 +1,56 @@
+{
+  "workbench": {
+    "keys": {
+      "title": "Keyboard shortcuts",
+      "close": "Close",
+      "empty": "No shortcuts are available here yet.",
+      "noMatch": "No matching shortcuts.",
+      "searchPlaceholder": "Search shortcuts or actions…",
+      "focus": "Focused area: {area}",
+      "groups": {
+        "general": "General & navigation",
+        "sessions": "Sessions & environments",
+        "panes": "Panes & split view",
+        "composer": "Composer & transcript"
+      },
+      "areas": {
+        "workspace": "Workbench",
+        "composer": "Message input",
+        "editor": "File editor",
+        "browser": "Browser",
+        "terminal": "Terminal",
+        "diff": "Changes",
+        "menu": "Menu",
+        "dialog": "Dialog"
+      },
+      "actions": {
+        "help": "Show keyboard shortcuts",
+        "newSession": "Start a new session",
+        "environment": "Select an environment by number",
+        "newEnvironment": "Open the new environment dialog",
+        "closeSession": "Close the current session view",
+        "nextTab": "Switch to the next session",
+        "previousTab": "Switch to the previous session",
+        "nextSession": "Next visible session",
+        "previousSession": "Previous visible session",
+        "escape": "Close a menu or help, or stop the response",
+        "suggestion": "Accept a suggestion in an empty prompt",
+        "diff": "Show or hide changes",
+        "browser": "Show or hide the browser",
+        "element": "Select a webpage element",
+        "terminal": "Show or hide the terminal",
+        "closePane": "Close the focused panel",
+        "unsplit": "Take the focused session out of split view",
+        "sideChat": "Open a side question",
+        "transcript": "Cycle transcript views",
+        "permissions": "Open the permission menu",
+        "model": "Open the model menu",
+        "effort": "Open the thinking effort menu",
+        "menuItem": "Select a numbered menu item",
+        "comments": "Submit all diff comments",
+        "sidebar": "Show or hide the sidebar",
+        "search": "Focus search"
+      }
+    }
+  }
+}

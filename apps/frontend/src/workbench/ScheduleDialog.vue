@@ -1,0 +1,202 @@
+<script setup lang="ts">
+import { ArrowLeftIcon } from "lucide-vue-next";
+import { computed, onMounted, ref, unref } from "vue";
+import { useI18n } from "vue-i18n";
+import { request } from "@/shared/lib/api.js";
+import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
+import { DialogDescription, DialogTitle } from "@/vendor/reka-ui.js";
+import WbButton from "@/shared/WbButton.vue";
+import WbTooltip from "@/shared/WbTooltip.vue";
+import WbAlert from "@/shared/WbAlert.vue";
+import WbDialog from "@/shared/WbDialog.vue";
+import { Class_Hi, fn_workbenchSchedules } from "@/ssh/lib/sessionsStore.js";
+import { fn_Dd2 } from "@/ssh/lib/sessionFilters.js";
+import ScheduleList from "@/workbench/ScheduleList.vue";
+import ScheduleForm from "@/workbench/ScheduleForm.vue";
+import ScheduleRunHistory from "@/workbench/ScheduleRunHistory.vue";
+
+const props = defineProps({
+  projectId: {},
+  projectTitle: {},
+  client: {}
+});
+const emit = defineEmits(['close', 'openSession']);
+const {
+  t,
+  te
+} = useI18n();
+const workbenchHost = useWorkbenchHost();
+const client2 = props.client ?? fn_workbenchSchedules((arg, arg2, arg3) => request(arg, arg2, arg3), arg => workbenchHost.command(arg));
+const state2 = ref([]);
+const loading = ref(true);
+const loading2 = ref(false);
+const description = ref(null);
+const state3 = ref('list');
+const schedule = ref(null);
+const state4 = ref(null);
+const runs = ref([]);
+const loading3 = ref(false);
+const schedules = computed(() => fn_Dd2(state2.value, props.projectId));
+function fn(arg) {
+  const value = arg instanceof Class_Hi ? arg.code : null,
+    value2 = value ? `workbenchChat.errors.${value}.title` : '';
+  return value2 && te(value2) ? t(value2) : t('workbenchW5.schedules.failed');
+}
+async function fn2() {
+  loading.value = true;
+  try {
+    state2.value = await client2.list();
+    description.value = null;
+  } catch (error) {
+    description.value = fn(error);
+  } finally {
+    loading.value = false;
+  }
+}
+async function fn3(arg) {
+  if (!loading2.value) {
+    loading2.value = true;
+    description.value = null;
+    try {
+      await arg();
+      await fn2();
+    } catch (error) {
+      description.value = fn(error);
+    } finally {
+      loading2.value = false;
+    }
+  }
+}
+async function fn4(value) {
+  state4.value = value;
+  loading3.value = true;
+  try {
+    runs.value = await client2.runs(value.id);
+  } catch {
+    runs.value = [];
+  } finally {
+    loading3.value = false;
+  }
+}
+function handleCreate() {
+  schedule.value = null;
+  state3.value = 'form';
+}
+function fn5(value) {
+  schedule.value = value;
+  state3.value = 'form';
+}
+async function handleSubmit(arg) {
+  const value = schedule.value;
+  await fn3(() => value ? client2.update(value.id, arg) : client2.create({
+    ...arg,
+    projectId: props.projectId
+  }));
+  if (!description.value) {
+    state3.value = 'list';
+  }
+}
+function handleOpenSession(arg) {
+  if (arg.sessionId) {
+    emit('openSession', arg.sessionId);
+    emit('close');
+  }
+}
+function handleEscape(arg) {
+  if (state3.value === 'form') {
+    arg.preventDefault();
+    state3.value = 'list';
+  }
+}
+function handleUpdateOpen(arg) {
+  if (!arg) {
+    emit('close');
+  }
+}
+onMounted(() => {
+  fn2();
+});
+</script>
+
+<template>
+  <WbDialog
+    :open="true"
+    size="lg"
+    :close-label="t('workbenchW5.schedules.close')"
+    footer-variant="bare"
+    data-schedules-dialog=""
+    @escape="handleEscape"
+    @update:open="handleUpdateOpen"
+  >
+    <template #header>
+      <div class="w5-sched__head">
+        <WbTooltip v-if="state3 === 'form'" :text="t('workbenchW5.schedules.back')">
+          <WbButton
+            size="icon-sm"
+            variant="ghost"
+            :aria-label="t('workbenchW5.schedules.back')"
+            @click="state3 = 'list'"
+          >
+            <ArrowLeftIcon :size="16" :stroke-width="1.75" />
+          </WbButton>
+        </WbTooltip>
+        <div class="w5-sched__heading">
+          <DialogTitle class="wb-dialog-title">{{ t('sched.title') }}</DialogTitle>
+          <DialogDescription class="wb-dialog-description">{{ projectId && projectTitle ? projectTitle : t('sched.emptyHint') }}</DialogDescription>
+        </div>
+      </div>
+    </template>
+    <div class="w5-sched__body">
+      <WbAlert v-if="description" variant="danger" :description="description" />
+      <template v-if="state3 === 'list'">
+        <ScheduleList
+          :schedules="schedules"
+          :loading="loading"
+          :selected-id="state4?.id ?? null"
+          @create="handleCreate"
+          @edit="fn5($event)"
+          @delete="fn3(() => client2.remove($event.id))"
+          @pause="fn3(() => client2.pause($event.id))"
+          @resume="fn3(() => client2.resume($event.id))"
+          @run-now="fn3(() => client2.runNow($event.id))"
+          @select="fn4($event)"
+        />
+        <ScheduleRunHistory v-if="state4" :runs="runs" :loading="loading3" @open-session="handleOpenSession" />
+      </template>
+      <ScheduleForm
+        v-else
+        :schedule="schedule"
+        :default-timezone="workbenchHost.models.value?.workbenchConfig?.defaultTimezone"
+        :preview-fn="client2.previewTimes"
+        :loading="loading2"
+        @submit="handleSubmit"
+        @cancel="state3 = 'list'"
+      />
+    </div>
+  </WbDialog>
+</template>
+
+<style scoped>
+.w5-sched__head {
+  align-items: flex-start;
+  display: flex;
+  gap: 8px;
+}
+
+.w5-sched__heading {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.w5-sched__body {
+  display: grid;
+  gap: 16px;
+}
+
+.w5-sched__body :deep(.sched-list-title) {
+  visibility: hidden;
+}
+</style>

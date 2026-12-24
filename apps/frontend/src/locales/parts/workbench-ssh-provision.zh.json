@@ -1,0 +1,194 @@
+{
+  "workbench": {
+    "ssh_provision": {
+      "badge": {
+        "managed": "组织分发",
+        "user": "个人配置",
+        "allowed": "名单允许",
+        "blocked": "名单阻止",
+        "readonly": "只读"
+      },
+      "deeplink": {
+        "confirm_existing": {
+          "title": "使用已有 SSH 连接打开会话？",
+          "body": "此链接请求连接到已保存的「{name}」（{host}）。确认前不会选择或启动连接。"
+        },
+        "confirm_new": {
+          "title": "从链接添加并连接新的 SSH 主机？",
+          "body": "此链接请求添加新主机 {host}。确认前不会保存主机、端口或文件夹。"
+        },
+        "before_confirm_hint": "任何人都可以构造深链接，请在确认前核对主机名和远端目录，在发送前核对提示词和所选环境。",
+        "plain_text_notice": "链接中的提示词仅作为纯文本填入草稿框（前导 /、!、{'@'} 不会触发命令或文件引用），且绝不会自动发送。",
+        "field": {
+          "host": "SSH 主机",
+          "folder": "远端文件夹",
+          "prompt": "预填提示词（纯文本，不自动发送）"
+        },
+        "blocked": {
+          "signed_out": {
+            "title": "请先登录再打开 SSH 链接",
+            "body": "当前尚未登录工作台。请先完成登录，然后重新打开该链接。"
+          },
+          "dialog_open": {
+            "title": "请先关闭当前打开的对话框",
+            "body": "另一个对话框正在打开中。请先将其关闭，然后重新打开该 SSH 链接。"
+          },
+          "ssh_disabled": {
+            "title": "组织已关闭 SSH 会话",
+            "body": "管理员已将允许的 SSH 主机名单设为空数组，已拒绝打开此 SSH 链接。"
+          },
+          "invalid_link": {
+            "title": "SSH 深链接无效",
+            "body": "链接包含无效或不允许的参数，已拒绝预填提示词与连接。"
+          },
+          "unavailable": {
+            "title": "暂时无法打开 SSH 链接",
+            "body": "工作台还不能确认是否允许打开 SSH 链接，已拒绝本次链接。请稍后重新打开。"
+          }
+        },
+        "error": {
+          "not_a_url": "链接不是有效的 URL。",
+          "wrong_scheme": "链接必须使用 fluxgate:// 协议。",
+          "wrong_target": "链接路径必须为 fluxgate://code/new。",
+          "url_has_credentials": "链接不能在 URL 中携带用户名或密码。",
+          "sensitive_parameter": "链接禁止携带密码、密钥或命令参数（{param}）。",
+          "unknown_parameter": "链接包含未获允许的参数（{param}）。",
+          "duplicate_parameter": "链接参数（{param}）不能重复出现。",
+          "sensitive_content": "链接参数包含私钥等敏感内容。",
+          "host_missing": "链接缺少必填的 ssh_host 参数。",
+          "host_leading_dash": "ssh_host 不能以连字符（-）开头。",
+          "host_invalid": "ssh_host 包含非法字符（仅允许字母、数字、.、_、: 和 -）。",
+          "port_invalid": "ssh_port 必须是 1 到 65535 之间的整数。",
+          "folder_invalid": "ssh_folder 必须以 / 或 ~/ 开头，或为 ~。",
+          "prompt_invalid": "提示词参数 q 包含非法控制字符。"
+        },
+        "action": {
+          "use_connection": "确认并使用此连接",
+          "add_and_connect": "确认并添加连接",
+          "cancel": "取消",
+          "close": "关闭"
+        }
+      },
+      "host_command": {
+        "section_title": "通过命令创建 SSH 主机",
+        "create_label": "创建 {name}",
+        "create_another_label": "再创建一台 {name}",
+        "current_host": "当前主机：{host}",
+        "earlier_hosts_count": "早期机器：{count} 台（已有会话可从侧栏继续）",
+        "running_title": "正在运行创建命令：{name}",
+        "running_hint": "命令在本机无终端、无标准输入下运行，最多等待 10 分钟；进度不展示标准输出以防泄露秘密。",
+        "cancel_run": "取消命令",
+        "view_details": "查看详情（最后一行标准错误）",
+        "retry_window_hint": "若新主机尚未响应，新会话页最多持续尝试连接 10 分钟；仍无响应可选择「再创建一台 {name}」。",
+        "hourly_confirm": {
+          "title": "再次确认执行创建命令",
+          "body": "过去 1 小时内已运行「{name}」{count} 次（阈值：{threshold} 次）。每次运行都会创建新机器并可能产生费用，请核对将要执行的命令：",
+          "confirm": "确认并执行命令",
+          "cancel": "取消"
+        },
+        "gray": {
+          "policy_loading": "正在加载组织受管设置，请稍候。",
+          "user_settings_broken": "你的配置文件 {file} JSON 损坏，请先修复该文件。",
+          "hooks_disabled_all": "管理员已设置 disableAllHooks，所有主机创建命令均已停用。",
+          "hooks_managed_only": "组织已启用 allowManagedHooksOnly，仅允许管理员分发的创建命令。",
+          "hooks_strict_plugin_only": "组织已限制自定义项（strictPluginOnlyCustomization 含 hooks），个人创建命令已停用。",
+          "id_conflict": "条目 ID「{id}」与其他创建命令或 sshConfigs 连接重名，请更换唯一 ID。",
+          "schema_error": "条目字段不符合 schema 要求，请检查 id、name、command 与路径格式。",
+          "command_invalid": "命令路径或参数不符合当前平台要求（Windows 须从盘符写完整 .exe/.cmd/.bat 路径）。",
+          "cooldown": "保存新主机后 1 分钟内不可再次创建（剩余 {seconds} 秒）。"
+        },
+        "hidden": {
+          "local_sessions_disabled": "管理员已禁用本机本地会话，选择器不展示创建主机命令。",
+          "ssh_sessions_disabled": "管理员已关闭 SSH 会话（sshHostAllowlist 为空），选择器不展示创建主机命令。",
+          "no_openssh_client": "未检测到可用的 OpenSSH 客户端，安装并重启应用后方可使用创建命令。"
+        },
+        "failure": {
+          "ENTRY_NOT_FOUND": "未找到对应的 sshHostCommands 条目。",
+          "ENTRY_GRAY": "该创建命令当前处于灰态不可用。",
+          "COOLDOWN_ACTIVE": "刚刚保存过主机，请等待 1 分钟冷却结束后再创建。",
+          "CONFIRMATION_REQUIRED": "1 小时内多次创建，需要再次确认命令。",
+          "COMMAND_SPAWN_FAILED": "无法启动创建命令，请检查程序完整路径与可执行权限。",
+          "COMMAND_TIMEOUT": "创建命令运行超过 10 分钟，已终止整棵进程树。",
+          "COMMAND_CANCELLED": "已取消创建命令并终止进程树。",
+          "COMMAND_EXIT_NONZERO": "创建命令返回非零退出码。",
+          "OUTPUT_EMPTY": "创建命令未在标准输出打印任何主机名。",
+          "OUTPUT_TOO_LARGE": "创建命令标准输出超出大小上限，已截断并中止。",
+          "OUTPUT_EXTRA_LINES": "创建命令标准输出包含多余日志行；请用包装脚本仅输出最后一行主机名或单个 JSON。",
+          "OUTPUT_INVALID_JSON": "创建命令输出的 JSON 格式不合法（仅支持 sshHost、可选数字 sshPort 和 startDirectory）。",
+          "OUTPUT_INVALID_HOST": "创建命令输出的主机名格式不合法。",
+          "HOST_ALREADY_EXISTS": "输出的主机名已被另一个 SSH 连接使用。",
+          "HOST_NOT_ALLOWED": "输出的主机名不在组织的 sshHostAllowlist 允许名单内。"
+        },
+        "windows_wrapper": {
+          "title": "Windows 工具输出包装脚本（.cmd）说明",
+          "explain": "如果工具在输出主机名前会打印进度日志，请使用以下 .cmd 批处理脚本包装。脚本不会自动执行，它会保留工具退出码，并通过延迟变量展开安全输出最后一行主机名，防止恶意字符被当作命令执行：",
+          "copy": "复制 .cmd 示例"
+        }
+      },
+      "cost_warning": {
+        "title": "机器费用与遗留实例提醒",
+        "reason": {
+          "timeout": "命令超时被中止前，你的工具可能已经创建了远端机器。",
+          "cancelled": "你在命令运行期间取消了操作，远端机器可能已被创建并仍在运行。",
+          "command_failed": "命令执行失败，但你的工具可能已在云端创建了机器。",
+          "invalid_output": "命令打印的主机无法被工作台保存，但该机器可能已经创建。",
+          "output_too_large": "命令输出过大被拒绝，但远端机器可能已经创建。",
+          "duplicate_host": "命令返回的主机与已有连接冲突而未保存，但机器可能仍在运行。",
+          "policy_disallowed": "命令返回的主机（{host}）被组织 sshHostAllowlist 拒绝，但机器已经存在。",
+          "replaced_machine": "已为「{name}」切换到新主机，之前的旧机器（{host}）不会自动停止。",
+          "entry_removed": "从配置文件移除条目或更改 ID 不会停止或删除已创建的机器（{host}）。"
+        },
+        "cleanup_guidance": "工作台不会停止或删除远端机器。未清理的机器会持续运行并产生费用，请使用你自己的命令行工具（{command}）检查并删除不再需要的机器。",
+        "cloud_reservation_gray": "自动停用/销毁云主机（需接入 Fluxgate 云端主机托管服务，当前本地版仅管理本地连接记录）。"
+      },
+      "deactivate": {
+        "title": "停用机器并清理连接",
+        "subtitle": "防止工作台在无人值守时自动重连到旧机器（{host}），请按顺序完成以下步骤：",
+        "active_sessions_label": "该机器上的活跃会话（{count} 个）",
+        "no_active_sessions": "该机器上没有未归档的活跃会话。",
+        "step": {
+          "find_sessions": "1. 在侧栏找到运行在该机器上的所有会话（详情栏显示所属主机）。",
+          "archive_sessions": "2. 将该机器上的每个会话归档，并保持归档状态。",
+          "replace_or_remove_entry": "3. 若该机器仍是 sshHostCommands 条目的当前主机，请「再创建一台」或从 settings.json 移除该条目。",
+          "delete_other_connections": "4. 删除应用内指向该机器的其他 SSH 连接或移除对应的 sshConfigs 条目。",
+          "restart_app": "5. 退出并重新打开应用，关闭底层连接并停止后台重连。",
+          "delete_with_tool": "6. 使用你自己的命令行工具删除该远端机器。"
+        },
+        "action": {
+          "archive_all": "一键归档该机器上的活跃会话",
+          "remove_local_connection": "移除本地保存的连接记录",
+          "cloud_stop_reserved": "停止云端机器（Fluxgate 云端预留）",
+          "close": "完成"
+        }
+      },
+      "team": {
+        "section_title": "团队预置连接与受管主机名单",
+        "ssh_configs_title": "预置 SSH 连接（sshConfigs）",
+        "ssh_configs_empty": "当前未配置 sshConfigs 团队或个人连接。",
+        "effective_user": "连接用户：{user}（主机：{host}:{port}）",
+        "worktree_label": "个人 Worktree 目录",
+        "worktree_placeholder": "例如 ~/worktrees 或 /srv/worktrees",
+        "worktree_save": "保存目录",
+        "worktree_locked": "受管策略已锁定远端目录，不可自定义 Worktree 文件夹。",
+        "managed_readonly_hint": "受管连接由管理员分发，应用内不可修改主机/端口/密钥或删除，仅可设置个人 Worktree 目录。",
+        "local_disabled_banner": "组织策略已禁用本机（Local）编程会话（disableDesktopLocalSessions = true）。新建会话默认选择首个受允许的 SSH 连接。",
+        "all_blocked_banner": "本机本地会话已被禁用，且当前没有受 sshHostAllowlist 允许的可用 SSH 连接。请联系管理员检查策略配置。",
+        "allowlist_title": "受管 SSH 主机白名单（sshHostAllowlist）",
+        "allowlist_unrestricted": "未设置受管 sshHostAllowlist（允许连接所有 SSH 主机）。",
+        "allowlist_disabled": "sshHostAllowlist 已设为空数组 []，所有 SSH 会话均已禁用。",
+        "allowlist_patterns": "允许的主机模式（来源：{source}）：",
+        "check_route_title": "检查目标主机与跳板机链路",
+        "check_route_placeholder": "输入主机或别名（例如 devbox）",
+        "check_route_btn": "检查名单与跳板机",
+        "hop_target": "目标主机：{host}（解析为 {resolved}）",
+        "hop_jump": "跳板机：{host}（解析为 {resolved}）",
+        "notice": {
+          "non_ssh_proxy_command": "ProxyCommand 调用了非 ssh 程序，仅能检查目标主机是否匹配白名单。",
+          "allowlist_not_bash_restriction": "sshHostAllowlist 仅约束工作台建立的 SSH 会话，不限制模型在 Bash 工具内运行的任意 ssh 命令。",
+          "allowlist_not_egress_firewall": "主机名单不是网络出口防火墙；如需硬边界请配合企业网络或零信任策略。",
+          "jump_host_can_run_sessions": "白名单不区分跳板机与目标机：列入白名单的跳板机也可被用户直接选为会话运行主机。"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "workbench": {
+    "plan": {
+      "card": {
+        "title": "计划待批准",
+        "approvedTitle": "计划已批准",
+        "keptTitle": "继续规划",
+        "cancelledTitle": "计划审批已结束",
+        "noText": "引擎没有提供计划正文。",
+        "file": "计划文件",
+        "lines": "{n} 行",
+        "modeLabel": "批准后",
+        "approve": "批准",
+        "keepPlanning": "继续规划",
+        "confirmBypass": "我了解跳过权限的风险",
+        "bypassWarning": "跳过权限后，改文件和执行命令都不再询问。只在隔离的环境里使用。",
+        "approved": "已批准。",
+        "approvedAs": "已批准，按「{mode}」执行。",
+        "kept": "已退回继续规划。在输入框写下修改意见后发送。",
+        "cancelled": "这条计划审批已失效。",
+        "submitting": "提交中",
+        "copy": "复制",
+        "copied": "已复制",
+        "wrapCode": "自动换行",
+        "foldCode": "折叠代码",
+        "unfoldCode": "展开代码"
+      },
+      "mode": {
+        "acceptEdits": "接受编辑",
+        "default": "手动",
+        "auto": "自动",
+        "bypassPermissions": "跳过权限"
+      },
+      "modeHint": {
+        "acceptEdits": "文件改动自动接受，命令仍要审批",
+        "default": "每次改文件和执行命令都先问你",
+        "auto": "常规操作不再询问，由后台检查把关",
+        "bypassPermissions": "不再询问，需要再次确认"
+      },
+      "pane": {
+        "title": "计划",
+        "empty": "还没有计划",
+        "history": "之前的计划",
+        "statusPending": "待批准",
+        "statusApproved": "已批准",
+        "statusKept": "继续规划",
+        "statusCancelled": "已失效"
+      },
+      "question": {
+        "title": "需要你回答",
+        "multiHint": "可多选",
+        "other": "其他",
+        "otherPlaceholder": "输入你的回答",
+        "submit": "提交",
+        "skip": "跳过",
+        "answered": "已回答",
+        "skipped": "已跳过，可以在对话里回复。",
+        "cancelled": "这个问题已失效。",
+        "step": "第 {current} 题，共 {total} 题",
+        "previous": "上一题",
+        "next": "下一题",
+        "progress": "已答 {done} / {total}"
+      },
+      "rules": {
+        "title": "总是允许的规则",
+        "intro": "选「总是允许」时保存的规则。撤销后，同样的操作会再次询问。",
+        "empty": "还没有保存的规则",
+        "search": "搜索规则",
+        "scopeAll": "所有项目",
+        "scopeThisProject": "此项目",
+        "scopeProject": "项目",
+        "unknownProject": "已删除的项目",
+        "revoke": "撤销",
+        "confirmRevoke": "确认撤销",
+        "cancel": "取消",
+        "revoked": "已撤销。下次同样的操作会再次询问。",
+        "revokedRestart": "已撤销。正在运行的会话在引擎重启后生效。",
+        "loadFailed": "加载规则失败",
+        "retry": "重试",
+        "createdAt": "添加于 {time}",
+        "sitesEmpty": "还没有总是允许的网站",
+        "sites": "总是允许的网站",
+        "siteRevoked": "已撤销 {site}。下次访问会再问。"
+      },
+      "error": {
+        "alreadyResolved": "已在其他窗口处理。",
+        "notFound": "这条请求已不存在。",
+        "modeUnavailable": "这个模式现在不可用。",
+        "invalid": "提交的内容不完整。",
+        "generic": "提交失败，请重试。"
+      }
+    }
+  }
+}

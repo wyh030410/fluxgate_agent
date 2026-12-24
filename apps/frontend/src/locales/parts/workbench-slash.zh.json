@@ -1,0 +1,24 @@
+{
+  "slash": {
+    "menuAriaLabel": "斜杠命令",
+    "groupBuiltin": "内置命令",
+    "groupSkills": "技能",
+    "groupAgents": "代理",
+    "suggestionAriaLabel": "建议的下一句话",
+    "suggestionTitle": "按 Tab 或右箭头采用",
+    "suggestionAcceptHint": "采用",
+    "unavailableInDesktop": "此命令在桌面客户端不可用（终端交互命令）。请前往「设置」进行相应配置。",
+    "desc": {
+      "config": "打开工作台设置",
+      "clear": "清空当前会话上下文",
+      "compact": "压缩会话上下文",
+      "resume": "从本机 CLI 会话续接",
+      "memory": "查看已加载的记忆文件",
+      "context": "查看上下文用量明细",
+      "review": "对当前改动发起代码审查",
+      "help": "显示帮助"
+    },
+    "settingsSuggestionsLabel": "下一句建议",
+    "settingsSuggestionsHint": "回合结束后在空输入框显示建议。建议由引擎生成，会产生额外 API 请求，可能计费。"
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "review": {
+    "run": "体检",
+    "rerun": "重新体检",
+    "tab": "体检",
+    "running": "正在体检…",
+    "rerunning": "正在重新体检…",
+    "about": "独立审片人只读这一集剧本，像第一次看的观众一样找问题：剧内逻辑、旁人反应、开头抓不抓人、能否一句话说清、视频模型难拍的写法。只给建议，不改剧本；可以完全不用，不影响下一步。",
+    "verdict": {
+      "pass": "通过",
+      "revise": "建议修改"
+    },
+    "oneLine": "一句话",
+    "hook": "开头",
+    "hookStrong": "抓人",
+    "hookWeak": "不够抓人",
+    "noIssues": "没有发现问题",
+    "severity": {
+      "major": "硬伤",
+      "minor": "小问题"
+    },
+    "kind": {
+      "logic": "逻辑",
+      "reaction": "反应",
+      "hook": "开头",
+      "clarity": "清晰",
+      "hard_to_shoot": "难拍"
+    },
+    "uncertain": "不确定",
+    "fix": "改法",
+    "selectAll": "全选",
+    "selected": "已选 {n} 条",
+    "apply": "按勾选重写",
+    "applyTip": "把勾选的改法作为修改要求，重新改写这一集",
+    "stale": "剧本已改动，可重新体检",
+    "lockedTip": "已锁定的集只能查看体检结果，不能重写",
+    "noScriptTip": "先改写或上传剧本再体检",
+    "queuedTip": "全部体检正在处理这一集",
+    "applied": "已按勾选的建议重写",
+    "done": "体检完成：{n} 处问题",
+    "donePass": "体检通过",
+    "node": {
+      "pass": "体检通过",
+      "issues": "体检：{n} 处问题",
+      "stale": "体检已过期：剧本改过"
+    },
+    "batch": {
+      "run": "全部体检",
+      "title": "剧本体检",
+      "start": "开始",
+      "nothing": "没有需要体检的集",
+      "process": "将体检 {n} 集，每集一次文本调用，只发送本集剧本",
+      "skipped": "跳过 {n} 集：{reasons}",
+      "concurrency": "并发 {n}，可随时取消",
+      "reason": {
+        "no_script": "还没有剧本",
+        "reviewed": "已体检且剧本未改",
+        "not_found": "已删除"
+      }
+    },
+    "shootability": {
+      "label": "可拍性优化",
+      "tip": "开启后，剧本改写与分镜会避开视频模型难拍的写法（看清屏幕或信件上的字、镜子倒影、人物交叉走位、一个镜头里换光、配角太多等），只改呈现方式，不改情节。可随时关闭，关闭后与原来完全一样。"
+    }
+  },
+  "errors": {
+    "reason": {
+      "no_review": "这一集还没有体检结果",
+      "review_stale": "剧本在体检后改动过，请先重新体检",
+      "invalid_issues": "请勾选至少一条问题",
+      "review_not_saved": "模型没有给出有效的体检结果，请重试或换一个文本模型"
+    }
+  },
+  "settings": {
+    "agents": {
+      "storyReviewer": "剧本体检"
+    }
+  }
+}

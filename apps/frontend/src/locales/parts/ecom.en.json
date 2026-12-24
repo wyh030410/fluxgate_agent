@@ -1,0 +1,84 @@
+{
+  "shell": {
+    "newMenu": {
+      "ecom": "Product set"
+    },
+    "newSession": {
+      "ecom": "Product set"
+    }
+  },
+  "workflow": {
+    "config": "Setup",
+    "closeConfig": "Hide setup",
+    "empty": "Generated images will appear here",
+    "waitingAnchor": "Waiting for main image",
+    "rerunAll": "Regenerate all",
+    "rerunAllTitle": "Regenerate the whole set",
+    "rerunAllConfirm": "Regenerate {n} images with this run's prompts and photos?",
+    "rerunAllAction": "Regenerate",
+    "runCount": "{n} images",
+    "runProgress": "{n} / {m}"
+  },
+  "ecom": {
+    "section": {
+      "product": "Product",
+      "assets": "Photos",
+      "slots": "Image set",
+      "settings": "Generation"
+    },
+    "field": {
+      "name": "Name",
+      "namePlaceholder": "Product name",
+      "category": "Category",
+      "platform": "Platform",
+      "language": "Copy language",
+      "customLanguage": "Custom",
+      "customLanguagePlaceholder": "Language name",
+      "info": "Description and requirements",
+      "infoPlaceholder": "Selling points, materials, details to keep, the look you want",
+      "white": "White-background main image",
+      "whiteRatioLocked": "Main image is fixed at 1:1"
+    },
+    "assets": {
+      "add": "Add photos",
+      "empty": "You can generate without photos; the product then follows the description",
+      "name": "Name",
+      "role": "Use",
+      "remove": "Remove",
+      "uploading": "Uploading",
+      "uploadFailed": "Photo upload failed",
+      "full": "Up to {n} photos",
+      "refLimit": "The selected model carries up to {n} reference images per picture; extra photos are not sent",
+      "noRefs": "The selected model does not take reference images; photos are not sent"
+    },
+    "role": {
+      "product": "Product",
+      "detail": "Detail",
+      "layout": "Layout",
+      "none": "Not used"
+    },
+    "slots": {
+      "count": "×{n}",
+      "countLabel": "Count",
+      "refRole": "Reference photos",
+      "prompt": "Prompt",
+      "polish": "Polish",
+      "stopPolish": "Stop",
+      "restore": "Restore default",
+      "expand": "Show prompts",
+      "over": "Up to {max} images at once; {n} more will not be generated",
+      "polishFailed": "Polish failed, please try again"
+    },
+    "settings": {
+      "model": "Model",
+      "noModel": "Not set"
+    },
+    "footer": {
+      "count": "{n} images",
+      "countWithCost": "{n} images · est. ${amount}",
+      "generate": "Generate set",
+      "progress": "Generating {n} / {m}",
+      "stop": "Stop"
+    }
+  }
+}

@@ -1,0 +1,337 @@
+{
+  "workbench": {
+    "ssh": {
+      "form": {
+        "title": "添加 SSH 连接",
+        "edit_title": "编辑连接",
+        "name": "名称（可选）",
+        "name_placeholder": "留空时使用 SSH 主机",
+        "ssh_host": "SSH 主机",
+        "ssh_host_placeholder": "用户{'@'}主机名，或 SSH 配置里的 Host",
+        "port": "SSH 端口",
+        "port_placeholder": "22，或 SSH 配置里的 Port",
+        "key": "SSH 密钥（可选）",
+        "key_placeholder": "~/.ssh/id_ed25519",
+        "key_explain": "使用 OpenSSH 客户端时，这把密钥会和 SSH 配置、SSH agent 里的密钥一起提供。请选择 OpenSSH 格式的密钥。",
+        "worktree": "Worktree 文件夹",
+        "worktree_placeholder": "~/worktrees（留空：使用远端默认位置）",
+        "submit": "添加 SSH 连接",
+        "save": "保存修改",
+        "cancel": "取消",
+        "error": {
+          "host_required": "请填写 SSH 主机。",
+          "host_invalid": "SSH 主机只能是用户名和主机名，不能有空格、引号或 shell 字符。",
+          "host_leading_dash": "SSH 主机不能以短横线开头。",
+          "port_invalid": "端口请填 1 到 65535，或留空。",
+          "key_invalid": "请填写密钥文件路径。",
+          "key_ppk": "OpenSSH 不读取 PuTTY 的 .ppk 密钥，请先用 PuTTYgen 转成 OpenSSH 格式。",
+          "folder_invalid": "请填写远端机器上的文件夹，以 /、~/ 或 ~ 开头。",
+          "name_too_long": "名称最多 200 个字符。",
+          "name_invalid": "名称只能是一行。"
+        }
+      },
+      "prompt": {
+        "first_connect": "第一次连接 {host}？",
+        "first_connect_jump": "第一次经由 {host} 连接？",
+        "first_connect_other": "信任 {host} 的主机密钥？",
+        "host_key_explain": "主机密钥证明是哪台机器在应答。信任后，这台电脑以后遇到出示这把密钥的机器都会直接连接，不再询问。",
+        "host_key_check_independently": "请把指纹和这台机器自己的指纹对比：从机器控制台或找管理员获取，不要经由这次连接获取。不一致或无法核对时，请取消。",
+        "host_key_command_hint": "在那台机器本机执行：ssh-keygen -lf /etc/ssh/ssh_host_<type>_key.pub",
+        "algorithm": "算法",
+        "fingerprint": "指纹",
+        "trust_and_connect": "信任并连接",
+        "cancel": "取消",
+        "reused_name_warning": "这个连接以前信任过这个名称的另一把密钥。这个名称可能已经指向另一台机器，原本发给旧机器的消息可能会送到新机器。",
+        "password_title": "{login} 的密码",
+        "password_explain": "密码只交给 ssh 客户端，由它发给这台主机。",
+        "password_label": "密码",
+        "remember_password": "在这台电脑上记住此密码（加密保存）",
+        "passphrase_title": "密钥 {key} 的口令",
+        "passphrase_explain": "用于在这台电脑上解锁私钥，不会保存。",
+        "passphrase_label": "密钥口令",
+        "otp_title": "{login} 的验证码",
+        "otp_explain": "一次性验证码从不保存。服务器设了 MaxSessions 1 时，每次登录都会再问一次。",
+        "otp_label": "验证码",
+        "continue": "继续",
+        "generic_title": "{host} 提出了一个问题",
+        "generic_explain": "这是 ssh 客户端在连接过程中提出的问题。",
+        "question": "问题",
+        "answer_label": "回答"
+      },
+      "review": {
+        "title": "核对新密钥",
+        "explain": "这台机器出示的密钥和这台电脑保存的不一样。机器重装后会出示新密钥，有人截获连接时也会这样。",
+        "confirm_checked": "我已把这个指纹和机器自己的指纹核对过，二者一致",
+        "trust_new_key": "信任新密钥",
+        "cannot_show": "无法显示新密钥，请在终端里核对。"
+      },
+      "error": {
+        "HOST_KEY_UNKNOWN": {
+          "title": "{host} 的主机密钥未受信任",
+          "reason": "ssh 没有询问就拒绝了一把它不认识的密钥。",
+          "next": "向这台机器的管理员要它的 known_hosts 行，加进你的 known_hosts 文件后再连接。"
+        },
+        "HOST_KEY_CHANGED": {
+          "title": "{host} 的主机密钥已变化",
+          "reason": "机器出示的密钥和这台电脑保存的不一致。",
+          "next": "点「核对新密钥」，把指纹和机器自己的指纹对比；只有一致时才信任新密钥。"
+        },
+        "HOST_KEY_UNVERIFIABLE": {
+          "title": "SSH 主机密钥验证失败",
+          "reason": "ssh 拒绝了主机密钥，这里也无法显示新密钥。",
+          "next": "用下面的命令在终端里核对密钥后再试。"
+        },
+        "HOST_KEY_REJECTED": {
+          "title": "未连接 {host}",
+          "reason": "你没有信任主机密钥，所以什么都没保存，也没有开始会话。",
+          "next": "核对指纹后再连接。"
+        },
+        "KNOWN_HOSTS_DISABLED": {
+          "title": "{host} 的主机密钥不会被记录",
+          "reason": "你的 SSH 配置把 UserKnownHostsFile 设成了 /dev/null 或 none，主机名被复用时可能在没有任何提示的情况下连到另一台机器。",
+          "next": "在 SSH 配置里把 UserKnownHostsFile 设为 ~/.ssh/known_hosts，然后再连接。"
+        },
+        "OPENSSH_CLIENT_MISSING": {
+          "title": "这台电脑上没有可用的 OpenSSH 客户端",
+          "reason": "核对已保存的主机密钥需要 OpenSSH 客户端：Windows 上要微软 OpenSSH 9.4 或更新，macOS / Linux 要 7.6 或更新。",
+          "next": "在 Windows 可选功能里添加 OpenSSH Client，或安装微软的新版本，重启应用后再连接。"
+        },
+        "SFTP_UNAVAILABLE": {
+          "title": "{host} 的 SSH 服务器关闭了 SFTP",
+          "reason": "服务器没有提供 SFTP 子系统。",
+          "next": "请管理员在 sshd_config 里用 Subsystem sftp 打开 SFTP。应用不会改动服务器。"
+        },
+        "SFTP_NOT_STARTED": {
+          "title": "{host} 上的 SFTP 启动不了",
+          "reason": "服务器接受了 SFTP，但没有 SFTP 服务应答；登录 shell 打印的文字也会破坏它。",
+          "next": "在终端里用同样的主机和端口运行 sftp，看是什么阻止了它。"
+        },
+        "SESSION_LIMIT": {
+          "title": "{host} 每个连接允许的 SSH 会话太少",
+          "reason": "服务器拒绝在同一连接上再开会话（MaxSessions）。",
+          "next": "改用 OpenSSH 客户端（每个会话单独登录），或请管理员调高 MaxSessions，例如 10。"
+        },
+        "ENOSPC": {
+          "title": "磁盘空间不足",
+          "reason": "磁盘已满。",
+          "next": "在下面标明的那台机器上腾出空间后再试。"
+        },
+        "EDQUOT": {
+          "title": "磁盘配额已用完",
+          "reason": "你的磁盘配额已用完。",
+          "next": "在下面标明的那台机器上腾出空间或配额后再试。"
+        },
+        "CLI_UNRESPONSIVE": {
+          "title": "引擎在 {host} 上启动不了",
+          "reason": "引擎没有及时应答。",
+          "next": "等一分钟再试。仍然失败时，在远端运行下面的命令看它是否应答。不会影响这台机器上的其他会话。"
+        },
+        "SERVER_NOT_RUNNABLE": {
+          "title": "请 {host} 的管理员允许引擎运行",
+          "reason": "无法在你主目录下应用自己的文件夹里创建或启动程序。",
+          "next": "请管理员允许从 ~/.fluxgate/remote/ 运行程序。应用从不使用 sudo，也不会改动那个文件夹之外的权限。"
+        },
+        "SETUP_DIR_NOEXEC": {
+          "title": "请 {host} 的管理员允许引擎运行",
+          "reason": "应用的文件夹 ~/.fluxgate/remote/ 所在的文件系统不允许运行程序（noexec）。",
+          "next": "请管理员允许从 ~/.fluxgate/remote/ 运行程序。应用从不使用 sudo，也不会改动那个文件夹之外的权限。"
+        },
+        "DOWNLOAD_BUSY": {
+          "title": "请过几分钟再试",
+          "reason": "下载源或代理表示正忙。",
+          "next": "等几分钟再试。应用只使用审定过的下载源。反复出现时，请网络管理员确认代理是否限制下载。"
+        },
+        "UNSUPPORTED_ARCH": {
+          "title": "{host} 的处理器不受支持",
+          "reason": "引擎需要 x86_64 或 arm64 处理器。",
+          "next": "请换一台处理器受支持的机器。"
+        },
+        "UNSUPPORTED_OS": {
+          "title": "这里暂不支持 {host} 的系统",
+          "reason": "这一步支持 Linux 和 macOS 远端机器。",
+          "next": "目前请使用 Linux 或 macOS 机器。"
+        },
+        "LIBC_UNSUPPORTED": {
+          "title": "{host} 的 C 库版本太旧",
+          "reason": "Linux 上引擎需要 glibc 2.17 或更新，或 musl。可在那台机器上运行 ldd --version 查看。",
+          "next": "换一台更新的机器，或联系管理员。"
+        },
+        "SHELL_BROKEN": {
+          "title": "{host} 的登录 shell 不执行命令",
+          "reason": "你账号的 shell 没有执行应用发去的命令（例如禁止登录的 shell 或启动文件出错）。",
+          "next": "确认账号的 shell 是 bash、zsh 或 sh，并且像下面的命令那样经 ssh 执行命令可以成功。"
+        },
+        "ENGINE_CHECKSUM_MISMATCH": {
+          "title": "引擎下载校验不一致",
+          "reason": "文件的 SHA-256 和锁定值不一致，已删除，从未运行。",
+          "next": "再试一次。仍然失败说明你和下载源之间有东西改动了文件。"
+        },
+        "ENGINE_NOT_PINNED": {
+          "title": "没有适用于 {host} 的审定引擎",
+          "reason": "这个版本的应用没有这台机器平台的锁定校验值，因此拒绝安装。",
+          "next": "更新应用，或联系客服。"
+        },
+        "ENGINE_DOWNLOAD_FAILED": {
+          "title": "无法下载引擎",
+          "reason": "远端机器和这台电脑都连不上审定的下载源。",
+          "next": "检查网络后再试。"
+        },
+        "CONNECT_TIMEOUT": {
+          "title": "{seconds} 秒内未能连上 {host}",
+          "reason": "连接（包括跳板机或 ProxyCommand）没有按时完成。",
+          "next": "在 SSH 配置里给这台主机调高 ConnectTimeout（放在 Host * 之前），重启应用后再试。"
+        },
+        "LOGIN_SILENT_TIMEOUT": {
+          "title": "{host} 在登录过程中停止应答",
+          "reason": "远端机器 45 秒没有发送任何内容，例如在等你手机上的确认。这个时限不能调高。",
+          "next": "请在 45 秒内确认，或改用无需交互的登录方式。"
+        },
+        "AUTH_FAILED": {
+          "title": "{host} 拒绝了登录",
+          "reason": "服务器没有接受密钥或密码。",
+          "next": "检查用户名、密钥和密码，或用下面的命令在终端里测试登录。"
+        },
+        "CONNECTION_REFUSED": {
+          "title": "{host} 拒绝了连接",
+          "reason": "这个端口上没有接受 SSH 连接的服务。",
+          "next": "检查主机和端口后再试。"
+        },
+        "HOST_UNRESOLVED": {
+          "title": "找不到 {host}",
+          "reason": "主机名无法解析。",
+          "next": "检查 SSH 主机和网络。"
+        },
+        "CONNECTION_CLOSED": {
+          "title": "{host} 关闭了连接",
+          "reason": "远端或线路上的某个环节关闭了连接。",
+          "next": "再试一次。使用容器 ProxyCommand 时，先在终端里测试这个配置项。"
+        },
+        "PROXYJUMP_UNSUPPORTED": {
+          "title": "内置客户端不能使用 ProxyJump",
+          "reason": "你的 SSH 配置项设置了 ProxyJump。",
+          "next": "改用 OpenSSH 客户端连接才能使用 ProxyJump。"
+        },
+        "PROXYCOMMAND_NEEDS_SH": {
+          "title": "ProxyCommand 需要 sh",
+          "reason": "内置客户端用 sh 运行 ProxyCommand，但 PATH 里没有 sh。",
+          "next": "改用 OpenSSH 客户端，或把 sh 加进 PATH。"
+        },
+        "PPK_KEY_UNSUPPORTED": {
+          "title": "不支持 PuTTY 密钥",
+          "reason": "OpenSSH 不读取 .ppk 文件。",
+          "next": "用下面的命令把密钥转成 OpenSSH 格式，然后选择转换后的文件。"
+        },
+        "BUILTIN_CLIENT_UNAVAILABLE": {
+          "title": "内置 SSH 客户端不可用",
+          "reason": "这个版本没有包含内置客户端。",
+          "next": "安装微软的 OpenSSH 客户端并重启应用。"
+        },
+        "HOST_NOT_ALLOWED": {
+          "title": "{host} 不在组织允许的名单里",
+          "reason": "你的组织限制了可以连接的 SSH 主机和跳板机。",
+          "next": "请管理员允许这里显示的主机名。"
+        },
+        "ASKPASS_UNAVAILABLE": {
+          "title": "无法显示登录提问",
+          "reason": "这台电脑上没有能安全地把 SSH 登录提问转给应用的程序。",
+          "next": "请更新应用，或查看详情。"
+        },
+        "PROMPT_CANCELLED": {
+          "title": "已取消登录",
+          "reason": "{host} 的登录提问已取消。",
+          "next": "准备好后再连接。"
+        },
+        "CANCELLED": {
+          "title": "已取消连接",
+          "reason": "你取消了这次连接。",
+          "next": "准备好后再连接。"
+        },
+        "SSH_FAILED": {
+          "title": "无法连接 {host}",
+          "reason": "ssh 出错退出。",
+          "next": "检查远端机器的要求，或查看详情。"
+        }
+      },
+      "action": {
+        "review_key": "核对新密钥",
+        "retry": "重试",
+        "retry_later": "稍后重试",
+        "switch_openssh": "改用 OpenSSH 客户端",
+        "install_openssh": "如何安装 OpenSSH",
+        "copy_command": "复制命令",
+        "view_details": "查看详情",
+        "edit_connection": "编辑连接",
+        "cancel": "取消",
+        "free_local_space": "清理这台电脑的空间",
+        "free_remote_space": "清理远端机器的空间",
+        "contact_admin": "复制给管理员的说明",
+        "fix_known_hosts_setting": "如何修改设置"
+      },
+      "command": {
+        "check_host_key": "在终端里核对主机密钥",
+        "show_trusted_keys": "查看 ssh 已信任的密钥",
+        "show_trusted_keys_jump": "查看跳板机的密钥",
+        "remove_saved_key": "删除已保存的密钥（只在核对过新密钥后）",
+        "check_sftp": "用同样的主机和端口测试 SFTP",
+        "remote_check": "在远端机器上运行",
+        "remote_log": "列出应用在远端的日志",
+        "check_shell": "测试经 ssh 执行命令",
+        "check_login": "在终端里测试登录",
+        "convert_ppk": "用 PuTTYgen 转换密钥",
+        "set_known_hosts": "写进 SSH 配置的一行",
+        "generic": "命令",
+        "copy": "复制",
+        "copied": "已复制"
+      },
+      "side": {
+        "local": "在这台电脑上",
+        "remote": "在远端机器上",
+        "network": "在这台电脑和远端机器之间"
+      },
+      "step": {
+        "resolving": "读取 SSH 配置",
+        "connecting": "登录并检查机器",
+        "sftp": "检查 SFTP",
+        "preparing": "准备引擎",
+        "ready": "就绪"
+      },
+      "install": {
+        "check_existing": "检查已安装的引擎",
+        "lock": "等待另一次安装结束",
+        "remote_download": "在远端机器上下载引擎（{attempt}/{max}）",
+        "local_download": "在这台电脑上下载引擎（{attempt}/{max}）",
+        "upload": "上传校验过的引擎",
+        "verify_run": "试启动一次引擎",
+        "done": "引擎已就绪"
+      },
+      "prepare": {
+        "title": "正在准备 {host}",
+        "space_needed": "第一次连接会把引擎安装到远端机器上你的主目录里，请在那里预留约 {gb} GB 磁盘空间。",
+        "no_sudo": "不会安装到系统目录，也从不使用 sudo。",
+        "forwarding_note": "这条连接关闭 agent、X11 和端口转发。终端和 ! 命令可能另起一个按你的配置运行的 ssh，因此这不是整台机器的网络隔离。",
+        "max_sessions_note": "这台服务器每个连接只允许一个会话。应用每次连接至少登录两次，每个终端标签和每个运行 ! 命令的会话还会各多登录一次。如果每次登录都要一次性验证码，请在终端标签里运行命令。"
+      },
+      "notice": {
+        "forwarding_ignored": "你的 SSH 配置为这台主机打开了转发；这条连接不使用转发。",
+        "strict_checking_overridden": "你的 SSH 配置放宽了主机密钥检查；这条连接仍然检查主机密钥。",
+        "password_not_saved": "密码没有保存。",
+        "max_sessions_logins": "这台服务器每个连接只允许一个会话；每个通道单独登录。",
+        "proxy_command_unverified": "你的 SSH 配置经由 ProxyCommand 连接这台主机，应用无法按组织的主机名单核对它经过的主机。"
+      },
+      "folder": {
+        "title": "选择 {host} 上的文件夹",
+        "label": "远端机器上的文件夹",
+        "placeholder": "~/project 或 /srv/app",
+        "trust": "我信任这个文件夹里的文件",
+        "trust_explain": "引擎会在远端机器上读取并运行这个文件夹里的代码。",
+        "create": "创建环境",
+        "missing": "远端机器上没有这个文件夹。"
+      },
+      "details": {
+        "view": "查看详情",
+        "hide": "收起详情",
+        "technical": "技术信息"
+      }
+    }
+  }
+}

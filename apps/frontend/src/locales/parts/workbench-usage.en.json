@@ -1,0 +1,72 @@
+{
+  "workbench": {
+    "usage": {
+      "thinkingTitle": "Thinking settings",
+      "mode": {
+        "default": "Engine default",
+        "off": "Off",
+        "budget": "Fixed budget",
+        "adaptive": "Adaptive"
+      },
+      "budgetTokens": "Thinking token budget",
+      "budgetRange": "Allowed range: {min}–{max} tokens.",
+      "adaptiveExplanation": "This model uses adaptive thinking. A positive fixed token budget does not control its thinking; use the supported effort options instead.",
+      "alwaysThinking": "Thinking is always enabled for this model. Turning it off is unavailable.",
+      "thinkingUnknown": "No reviewed thinking control is available for this model and connection. The engine default applies.",
+      "newSession": "Environment-based thinking changes take effect in a new engine session. Higher effort settings may also require a new session according to the reviewed capability.",
+      "apply": "Apply",
+      "applying": "Applying…",
+      "optionUnavailable": "This option is unavailable for the selected model. Reload its capabilities.",
+      "budgetInvalid": "Enter a whole token budget within the allowed range.",
+      "changeFailed": "The change was not applied. Your previous setting is still active. Retry or start a new session.",
+      "capabilitiesTitle": "Model capabilities",
+      "capabilitiesError": "Model capabilities could not be loaded.",
+      "noModel": "Select an available model to view its capabilities.",
+      "modelUnavailable": "This model is unavailable for the current connection.",
+      "feature": {
+        "vision": "Images",
+        "pdf": "PDF",
+        "thinking": "Thinking",
+        "auto": "Auto permissions"
+      },
+      "supported": "Supported",
+      "unsupported": "Unavailable",
+      "unknown": "Unknown",
+      "reviewSource": "Capability source",
+      "review": {
+        "gateway_directory": "Reviewed channel directory",
+        "verification": "Verified capability record"
+      },
+      "reviewedAt": "Reviewed",
+      "unreviewed": "Current reviewed capability data is unavailable. Capabilities are not inferred from the model name.",
+      "accountTitle": "Account usage",
+      "connection": "Current connection",
+      "auth": {
+        "fluxgate": "Fluxgate",
+        "official": "Official sign-in",
+        "anthropic_key": "Anthropic API key"
+      },
+      "source": "Quota source",
+      "sourceLabel": {
+        "fluxgate": "Fluxgate platform balance and usage",
+        "official": "Official subscription data unavailable",
+        "anthropic_key": "API key billing; no subscription data"
+      },
+      "keyNoPlan": "API key connections do not provide subscription allowance data. Check billing with your API provider.",
+      "officialNoQuota": "Official subscription allowance is not available through this integration. Check your official account for its limits.",
+      "balance": "Platform balance",
+      "platformUsage": "Platform usage",
+      "period": "Usage period",
+      "asOf": "Source updated",
+      "checkedAt": "Last checked",
+      "noPlatformData": "Platform balance and usage are unavailable. Refresh to try again.",
+      "localNotQuota": "Context tokens and the engine's estimated USD cost are local session statistics, not your subscription allowance or Fluxgate charges.",
+      "usageError": "Account usage could not be loaded. Check the current connection and retry.",
+      "loading": "Loading…",
+      "retry": "Retry",
+      "refresh": "Refresh",
+      "openUsage": "Context {percent}; open account usage",
+      "close": "Close"
+    }
+  }
+}

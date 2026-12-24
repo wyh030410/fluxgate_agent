@@ -1,0 +1,146 @@
+{
+  "plan": {
+    "source": {
+      "title": "原文",
+      "charCount": "{n} 字",
+      "paraCount": "{n} 段",
+      "import": "导入",
+      "importHint": "支持 .txt / .md 文件",
+      "appendMode": "已有锁定集，仅支持续写",
+      "append": "续写",
+      "appendPlaceholder": "追加新剧情…",
+      "textPlaceholder": "在此处粘贴原文，或点击「导入」导入文本文件…",
+      "appendTextPlaceholder": "在此处粘贴新内容…",
+      "tooLong": "原文过长（超过 20 万字），请分批导入",
+      "importing": "导入中…",
+      "empty": "暂无原文，请导入或粘贴文本",
+      "jobRunning": "批处理任务进行中，原文暂时只读",
+      "jobInterrupted": "有中断的批处理任务，原文暂时只读"
+    },
+    "splitMode": {
+      "title": "分集方式",
+      "auto": "自动",
+      "duration": "按时长",
+      "count": "按集数",
+      "minMin": "最短（分钟）",
+      "maxMin": "最长（分钟）",
+      "episodeCount": "目标集数",
+      "minPlaceholder": "1",
+      "maxPlaceholder": "3",
+      "countPlaceholder": "8"
+    },
+    "run": "自动分集",
+    "single": "不分集",
+    "running": "规划中…",
+    "replan": "按新占比重新规划",
+    "confirmClear": {
+      "title": "确认重新规划？",
+      "noClear": "不会清空任何剧本或分镜",
+      "clearCount": "以下 {n} 个集的剧本和分镜将被清空",
+      "clearItem": "第 {n} 集「{title}」（含剧本、{storyboards} 个分镜）",
+      "clearItemNoSb": "第 {n} 集「{title}」（含剧本）",
+      "confirm": "继续",
+      "cancel": "取消"
+    },
+    "errors": {
+      "no_source": "请先导入原文",
+      "plan_infeasible": "分集约束无法满足",
+      "plan_not_saved": "规划未保存，请重试",
+      "episode_locked": "运行期间有集锁定状态变化，规划已取消"
+    },
+    "tree": {
+      "title": "剧情结构树",
+      "phaseShare": "篇幅占比",
+      "targetShare": "目标占比",
+      "adjustShare": "调整",
+      "rebalance": "按新占比重新规划",
+      "locked": "已锁定",
+      "ep": "第 {n} 集",
+      "phaseKey": {
+        "setup": "开端",
+        "rising": "发展",
+        "turn": "转折",
+        "climax": "高潮",
+        "resolution": "结局"
+      },
+      "emptyHint": "运行「自动分集」后展示剧情结构",
+      "shareSum": "合计：{n}%",
+      "episodes": "集",
+      "noEps": "暂无集"
+    },
+    "style": {
+      "title": "风格匹配度",
+      "adopt": "采用",
+      "current": "当前",
+      "heat": {
+        "label": "热度",
+        "hot": "爆款",
+        "rising": "上升",
+        "steady": "平稳",
+        "niche": "小众",
+        "editorial": "编辑预估"
+      },
+      "emptyHint": "运行分集规划后展示推荐风格",
+      "notInLibrary": "（已移除）"
+    },
+    "video": {
+      "title": "视频模型建议",
+      "notConfigured": "未配置",
+      "goSettings": "去设置",
+      "useThis": "本剧使用",
+      "current": "当前",
+      "emptyHint": "运行分集规划后展示推荐模型",
+      "setOk": "已设为本剧默认"
+    },
+    "bible": {
+      "title": "全剧设定",
+      "edit": "编辑",
+      "save": "保存",
+      "cancel": "取消",
+      "saving": "保存中…",
+      "empty": "运行分集后自动生成",
+      "logline": "一句话梗概",
+      "world": "世界设定",
+      "tone": "基调",
+      "characters": "角色",
+      "threads": "主线与伏笔",
+      "outline": "大纲",
+      "jsonEditorLabel": "JSON 编辑器",
+      "validationError": "格式校验失败",
+      "saveSuccess": "全剧设定已保存",
+      "notGenerated": "本次分集没有生成全剧设定",
+      "missing": "还没有全剧设定",
+      "retry": "重试",
+      "manual": "手动填写"
+    },
+    "revision": {
+      "title": "改设定",
+      "button": "改设定",
+      "instruction": "修改要求",
+      "instructionPlaceholder": "例：林小雨的身份从记者改为律师…",
+      "preview": "预览影响",
+      "previewing": "分析中…",
+      "apply": "应用",
+      "applying": "应用中…",
+      "cancel": "取消",
+      "noBiblePatch": "全剧设定无变化",
+      "affectedEpisodes": "影响 {n} 集",
+      "noEpisodes": "无需改写剧本",
+      "includeUserAuthored": "含用户修改的集",
+      "applyOk": "设定已更新，改写任务已启动",
+      "applyOkNoop": "设定已更新",
+      "bibleChanged": "全剧设定",
+      "episodesLabel": "需改写的集",
+      "selectAll": "全选",
+      "selectNone": "清除",
+      "userAuthoredBadge": "用户修改",
+      "lockedBadge": "已锁定",
+      "errors": {
+        "no_instruction": "请输入修改要求",
+        "instruction_too_long": "修改要求过长（最多 4000 字）",
+        "nothing_to_revise": "没有可分析的未锁定集",
+        "revision_not_saved": "预览结果保存失败，请重试"
+      }
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "workbench": {
+    "runtime": {
+      "retry": "正在重试",
+      "suggestion": "建议的下一条消息",
+      "reconnecting": "正在重新连接并补齐记录…",
+      "connectionFailed": "无法连接。请重试以补齐会话记录。",
+      "listFailed": "无法加载项目和会话，请重试。",
+      "background": "离开此视图后任务会继续运行。",
+      "dataDir": {
+        "retainedTitle": "找到保留的数据",
+        "retainedBody": "在 {dir} 找到之前保留的 Fluxgate 数据（{size}，版本 {version}）。要接着使用它吗？",
+        "adopt": "使用这份数据",
+        "skip": "暂不",
+        "uninstallNote": "卸载时会询问保留还是删除数据；选择保留后，重新安装可以继续使用原来的会话和文件。",
+        "verifying": "正在校验复制的文件…",
+        "oldNotRemoved": "数据已迁到新目录，旧目录没能全部删除（{dir}），可以手动删除。"
+      },
+      "exit": {
+        "remoteNote": "退出只停止本机的会话；在远端运行的任务会继续运行，本机不会结束它们。",
+        "cannotQuitTitle": "Fluxgate 退不出去？",
+        "cannotQuitSteps": "按 Ctrl+Shift+Esc 打开任务管理器 →「详细信息」→ 结束 Fluxgate Agent.exe 和 claude.exe 进程；仍然不行就重启电脑。"
+      },
+      "update": {
+        "mirrorUsed": "主线路不可用，已从审定的备用线路（{source}）下载，文件校验一致。",
+        "allFailed": "所有更新线路都连不上，请稍后再试。",
+        "mirrorMismatch": "备用线路上的更新文件和主线路不一致，为安全起见没有更新。",
+        "verifyFailed": "下载的更新文件校验不通过，已删除，没有安装。"
+      }
+    }
+  }
+}

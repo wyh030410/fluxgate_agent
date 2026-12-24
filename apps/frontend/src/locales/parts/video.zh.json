@@ -1,0 +1,37 @@
+{
+  "video": {
+    "style": {
+      "label": "视频提示词写法",
+      "simple": "默认",
+      "refined": "精细",
+      "tip": "默认：开头列出人物和场景，之后每 3 秒一行。\n精细：每个子镜头一行，写清景别、角度、运镜、动作先后、画面左右和谁在说话，末尾加【声音】和【约束】；字数约多一半。\n整个项目共用。切换只影响之后生成的提示词，已有的不变，可点「重新生成」按新写法改写。",
+      "barTag": "提示词 · {mode}",
+      "barTip": "拆分分镜和批量补齐都按「{mode}」写法生成视频提示词。在视频提示词区切换。",
+      "formatTagTip": "这条提示词是精细写法（按子镜头分段）"
+    },
+    "lint": {
+      "title": "提示词体检",
+      "count": "{n} 条建议",
+      "clean": "提示词体检：没有发现问题（{stats}）",
+      "statsChars": "共 {n} 字",
+      "statsWords": "共 {n} 词",
+      "foot": "只是建议，不影响生成。改完提示词会自动重新检查。",
+      "ref_unbound": "{'@'}{name} 没有绑定到这个分镜，生成时不会带它的参考图",
+      "ref_unknown": "找不到「{'@'}{name}」对应的角色、场景或道具",
+      "ref_no_image": "{'@'}{name} 还没有图片，生成时不会带它的参考图",
+      "cast_mismatch": "出场写了 {listed} 个人物，分镜绑定了 {bound} 个",
+      "cast_mismatch_missing": "出场写了 {listed} 个人物，分镜绑定了 {bound} 个，没写到：{missing}",
+      "timeline_start": "时间应从 0 秒开始，第 {shot} 段从 {start} 秒开始",
+      "timeline_gap": "第 {shot} 段从 {start} 秒开始，上一段到 {prev} 秒结束，时间没接上",
+      "timeline_invalid": "第 {shot} 段的时间 {start}-{end} 秒不对",
+      "timeline_total": "时间写到 {total} 秒，分镜时长是 {duration} 秒",
+      "refined_format_missing": "这条还是默认写法，点「重新生成」可按精细写法改写",
+      "sound_missing": "没写【声音】，模型可能自己加背景音乐",
+      "constraints_missing": "没写【约束】（人物道具数量不变、无字幕水印）",
+      "negative_phrasing": "有 {count} 处否定说法（如「{sample}」），改成写画面里应该有什么会更稳",
+      "dialogue_no_speaker": "有 {count} 句台词没写清是谁说的（如「{sample}」）",
+      "too_long": "共 {count} 字，超过建议的 {limit} 字",
+      "too_long_words": "共 {count} 词，超过建议的 {limit} 词"
+    }
+  }
+}

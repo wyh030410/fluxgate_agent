@@ -1,0 +1,10 @@
+import "@/styles/fonts.css";
+import "@/styles/global.css";
+import "@/vendor/nuxt.js";
+import "@/vendor/reka-ui.js";
+import "@/shared/lib/theme.js";
+import "@/shared/lib/uiMode.js";
+import "@/shared/lib/settingsDialogState.js";
+import "@/shared/lib/desktopStatus.js";
+import "@/shared/lib/mcpApi.js";
+import "@/shared/lib/boot.js";

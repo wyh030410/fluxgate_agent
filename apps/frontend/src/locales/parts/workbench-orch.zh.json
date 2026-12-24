@@ -1,0 +1,147 @@
+{
+  "workbench": {
+    "orch": {
+      "task": {
+        "cardTitle": "新建会话",
+        "status": {
+          "proposed": "待开始",
+          "queued": "排队中",
+          "starting": "正在开始",
+          "started": "已开始",
+          "done_here": "已在这里处理",
+          "dismissed": "已忽略",
+          "failed": "未能开始"
+        },
+        "queuePosition": "排队中，第 {n} 位",
+        "actions": {
+          "start": "开始",
+          "doHere": "在此处操作",
+          "options": "选项",
+          "startAll": "全部开始",
+          "dismiss": "忽略",
+          "open": "打开",
+          "showDetails": "详情",
+          "hideDetails": "收起"
+        },
+        "options": {
+          "title": "开始前的设置",
+          "model": "模型",
+          "effort": "思考强度",
+          "permission": "权限模式",
+          "worktree": "工作位置",
+          "worktreeAuto": "独立 worktree",
+          "worktreeProject": "项目文件夹",
+          "inherit": "沿用当前会话",
+          "note": "新会话在当前会话的项目里运行。"
+        },
+        "startedIn": "已在 {title} 中运行"
+      },
+      "sessionState": {
+        "idle": "已完成",
+        "starting": "正在启动",
+        "running": "运行中",
+        "waiting_approval": "等待审批",
+        "stopping": "正在停止",
+        "error": "出错",
+        "archived": "已归档"
+      },
+      "msg": {
+        "dispatched": "由会话『{title}』派发",
+        "unavailable": "该会话已删除或归档",
+        "loadFailed": "无法读取会话，请重试",
+        "from": "协作会话『{title}』发来消息",
+        "to": "发给 {title}",
+        "fromReply": "协作会话『{title}』发来回复",
+        "toReply": "回复 {title}",
+        "reportTurnDone": "协作会话『{title}』完成一轮",
+        "reportNeedsYou": "协作会话『{title}』等待处理",
+        "reportError": "协作会话『{title}』出错",
+        "status": {
+          "held": "等你确认",
+          "queued": "排队中",
+          "delivered": "已送达",
+          "refused": "已拒收",
+          "failed": "未送达",
+          "discarded": "已丢弃"
+        },
+        "actions": {
+          "release": "送达",
+          "discard": "丢弃"
+        },
+        "refusedBody": "按本会话的接收设置，这条消息被拒收，内容没有交给模型。"
+      },
+      "report": {
+        "label": {
+          "status": "状态",
+          "duration": "用时",
+          "tasks": "任务",
+          "changes": "改动",
+          "activity": "活动",
+          "excerpt": "回复摘录"
+        },
+        "status": {
+          "idle": "已完成",
+          "running": "运行中",
+          "needs_you": "等待处理",
+          "stopped": "已停止",
+          "error": "出错",
+          "resolved": "已解决"
+        },
+        "waitingFor": {
+          "approval": "等待审批",
+          "question": "等待回答",
+          "plan": "等待批准计划"
+        },
+        "activity": {
+          "command": "运行命令",
+          "edit": "编辑文件",
+          "read": "读取文件",
+          "search": "搜索文件",
+          "web": "访问网络",
+          "subagent": "子代理",
+          "tool": "使用工具",
+          "working": "处理中"
+        },
+        "durationSeconds": "{s} 秒",
+        "durationMinutes": "{m} 分 {s} 秒",
+        "durationHours": "{h} 小时 {m} 分",
+        "tasksValue": "已完成 {done}/{total}",
+        "changesValue": "{n} 个文件",
+        "activityCount": "{n} 项操作",
+        "excerptOmitted": "未附带回复摘录（该会话权限低于当前会话）。",
+        "noExcerpt": "暂无回复摘录。"
+      },
+      "reason": {
+        "inbound_refuse": "接收方设置为拒收其他会话的消息",
+        "inbound_hold": "接收方设置为先由你确认",
+        "inbound_rank": "本会话的权限高于发送方，先由你确认",
+        "cross_project": "发送方属于另一个项目，先由你确认",
+        "hop_limit": "连续自动消息过多，先由你确认",
+        "peer_turn_limit": "自你上次发言后其他会话已在这里开了多轮，先由你确认",
+        "rate_limit": "本小时自动消息已达上限，先由你确认",
+        "target_busy": "对方正在工作，完成后再读取",
+        "waiting_after_stop": "对方上一轮被停止或出错，等下一轮正常结束或由你送达",
+        "target_archived": "对方会话已归档",
+        "target_missing": "对方会话已不存在",
+        "discarded_by_user": "接收方丢弃了这条消息",
+        "delivery_error": "对方会话没有接受这条消息"
+      },
+      "inbound": {
+        "title": "接收其他会话的消息",
+        "policy": {
+          "parity": "接收本项目中权限不低于本会话的会话",
+          "hold": "先由我确认",
+          "refuse": "拒收"
+        },
+        "source": {
+          "session": "本会话的设置",
+          "account": "账号默认",
+          "default": "默认"
+        },
+        "note": "收到的消息只作为参考信息，本会话仍按自己的权限模式执行。"
+      },
+      "scope": "只包含本应用里运行的会话，不包含终端命令行或 IDE 里的会话。",
+      "children": "从这里开始的会话"
+    }
+  }
+}

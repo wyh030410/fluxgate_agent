@@ -1,0 +1,31 @@
+{
+  "workbench": {
+    "package": {
+      "integrity": {
+        "manifest": "内置运行时的校验清单缺失或与本版本不符。",
+        "engine": "内置 Claude Code 的文件校验不通过（文件缺失或被改动）。",
+        "git": "内置 Git 的文件校验不通过（文件缺失或被改动）。",
+        "repair": "为安全起见已停止启动 AI 引擎，创作功能不受影响。请重新运行安装包修复。"
+      },
+      "shell": {
+        "powershellFallback": "未找到 Git，命令将用 PowerShell 执行。安装 Git for Windows 后重启 Fluxgate 即可改用 Bash。",
+        "systemGit": "正在使用本机已安装的 Git 执行命令。",
+        "bundledGitUnusable": "内置 Git 不可用，已改用本机 Git 或 PowerShell。重新运行安装包可修复。"
+      },
+      "path": {
+        "restart": "系统 PATH 在 Fluxgate 启动后有变化（例如刚安装了 Git 或 Node）。重启 Fluxgate 后，AI 引擎和新开的终端才能用到；不需要结束任何 node 进程。"
+      },
+      "installer": {
+        "concurrent": "另一个 Fluxgate 安装程序正在运行。请等它完成或关闭它，再重新运行本安装程序。"
+      },
+      "update": {
+        "delta": "增量更新已下载并通过校验。",
+        "fullFallback": "增量更新不可用，已改为下载完整安装包（同样校验 SHA-256）。",
+        "unsignedBeta": "这是未签名的内测版。Windows 可能提示「已保护你的电脑」：核对 SHA-256 后点「更多信息」→「仍要运行」。"
+      },
+      "offline": {
+        "externalAssets": "这个页面依赖外网资源（字体、样式或脚本），离线时可能显示不完整：{count} 项。"
+      }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "productionStage": {
+    "done": "集已完成",
+    "next": "下一集",
+    "hint": "点任意一集进入单集工作台",
+    "add": "新增",
+    "addTip": "手动新增一集（通常由「剧本与分集」自动规划）",
+    "addTitle": "新增一集",
+    "addMsg": "将新增第 {n} 集，图片与视频配置自动沿用当前设置。",
+    "addPlaceholder": "标题（可选），如：第{n}集",
+    "addConfirm": "新增",
+    "emptyTitle": "还没有分集",
+    "emptyDesc": "先在「剧本与分集」导入原文并规划分集。",
+    "gotoPlan": "去规划",
+    "status": {
+      "not_started": "未开始",
+      "in_progress": "制作中",
+      "completed": "已完成"
+    },
+    "more": "更多操作",
+    "delete": "删除",
+    "deleteTitle": "删除第 {n} 集？",
+    "deleteMsg": "「{title}」的剧本、分镜与生成记录将不再显示。已锁定的集不能删除。",
+    "deleted": "已删除",
+    "directorBtn": "导演台",
+    "directorTip": "新建导演台项目，分镜头生成并剪辑视频"
+  }
+}

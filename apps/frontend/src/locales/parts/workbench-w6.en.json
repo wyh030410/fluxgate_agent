@@ -1,0 +1,28 @@
+{
+  "wbWave6": {
+    "wslTerminal": "WSL terminals are unavailable in this version.",
+    "remoteStatus": "Remote status · {host}",
+    "remoteMachine": "the remote machine",
+    "versions": "Helper {helper} · Engine {engine}",
+    "helperOnline": "Helper connected",
+    "helperOffline": "Helper disconnected",
+    "engineSessions": "Engine sessions: {count}",
+    "repair": "Reconnect helper",
+    "diagnostics": "Connection details",
+    "longCheck": "Check long-running tasks",
+    "download": "Download log",
+    "confirmCleanup": "Remove helper",
+    "cleanupResult": "Stopped {count} sessions. Remaining processes: {remaining}.",
+    "stopMachine": "Stop using this machine",
+    "back": "Back",
+    "wslPreparing": "Preparing WSL…",
+    "wslEndpoint": "WSL connects to the model through this computer.",
+    "check": {
+      "pass": "Passed",
+      "fail": "Failed",
+      "warn": "Warning",
+      "skipped": "Skipped"
+    },
+    "listSeparator": ", "
+  }
+}

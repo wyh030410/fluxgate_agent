@@ -1,0 +1,38 @@
+{
+  "streaming": {
+    "cancel": "取消",
+    "cancelled": "已取消润色",
+    "cancelledTask": "已取消当前生成",
+    "jumpToBottom": "↓ 跳到底部",
+    "hintCount": "已识别 {n} 项",
+    "polishingProgress": "润色中 {done}/{total}",
+    "cancelPolishAll": "取消润色",
+    "waitingFirstChunk": "正在生成润色内容…",
+    "waitingScript": "正在读取上下文并撰写剧本…",
+    "waitingPrompt": "正在生成提示词…",
+    "charsGenerated": "已生成 {n} 字",
+    "epLivePrefix": "EP{ep}",
+    "planSavedProgress": "已完成 {done}/4 步",
+    "storyboardsSaved": "已保存 {n} 个分镜",
+    "step": {
+      "starting": "正在连接模型…",
+      "thinking": "正在思考…",
+      "writing": "正在实时输出…",
+      "reading_context": "正在读取上下文资料…",
+      "planning_episodes": "正在生成分集规划…",
+      "writing_story_bible": "正在整理全剧设定…",
+      "recommending_styles": "正在评估推荐画风…",
+      "recommending_models": "正在匹配视频模型…",
+      "writing_script": "正在撰写剧本正文…",
+      "extracting_characters": "正在提取角色档案…",
+      "extracting_scenes": "正在提取场景设定…",
+      "extracting_props": "正在提取关键道具…",
+      "breaking_storyboards": "正在拆解分镜列表…",
+      "advising_storyboards": "正在拟定分镜建议…",
+      "reviewing_script": "正在检查剧本问题…",
+      "evaluating_revision": "正在分析全剧改动…",
+      "writing_prompt": "正在编写提示词…",
+      "processing": "正在处理…"
+    }
+  }
+}

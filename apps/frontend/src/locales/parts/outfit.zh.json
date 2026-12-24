@@ -1,0 +1,203 @@
+{
+  "shell": {
+    "newMenu": {
+      "outfit": "试穿"
+    },
+    "newSession": {
+      "outfit": "试穿"
+    }
+  },
+  "settings": {
+    "storage": {
+      "assetCache": {
+        "title": "素材缓存",
+        "usage": "{size} / {limit} · {n} 个文件",
+        "clear": "清空"
+      }
+    }
+  },
+  "assets": {
+    "pickerTitle": "选择素材",
+    "kind": {
+      "people": "人物",
+      "clothing": "服装",
+      "pose": "姿势"
+    },
+    "sources": "素材来源",
+    "library": "素材库",
+    "mine": "我的素材",
+    "search": "搜索",
+    "sourceFilter": "来源",
+    "allSources": "全部来源",
+    "allCategories": "全部",
+    "upload": "上传",
+    "uploading": "上传中",
+    "uploadFailed": "上传失败",
+    "untitled": "未命名",
+    "rename": "改名",
+    "loadMore": "加载更多",
+    "noMatch": "没有符合的素材",
+    "libraryUnavailable": "素材库暂不可用",
+    "libraryEmpty": "这个素材库还是空的",
+    "refresh": "刷新",
+    "choose": "选择",
+    "chooseN": "选择（{n}）",
+    "deleteTitle": "删除素材",
+    "deleteConfirm": "删除「{title}」？删除后用到它的草稿需要重新选择。",
+    "saveAsMine": "存为我的素材",
+    "saveKind": "素材种类",
+    "titlePlaceholder": "名称",
+    "save": "保存",
+    "saved": "已存入我的素材 · {kind}",
+    "block": {
+      "withdrawn": "已下架",
+      "unavailable": "暂不可用",
+      "deleted": "已删除"
+    },
+    "sync": {
+      "syncing": "正在同步",
+      "none": "素材库暂不可用",
+      "never": "尚未同步",
+      "at": "上次同步 {time}",
+      "offline": "离线，无法同步",
+      "offlineAt": "离线，显示的是 {time} 同步的内容"
+    },
+    "portraitAck": {
+      "title": "上传人物照片",
+      "text": "我有权使用这张照片，且会遵守肖像与内容规范。照片只保存在本机，只有在你确认生成时才会作为参考图发送。",
+      "confirm": "确认并上传"
+    },
+    "packs": {
+      "manage": "素材包",
+      "import": "导入素材包",
+      "kind": "种类",
+      "folder": "文件夹",
+      "noFolder": "未选择",
+      "chooseFolder": "选择文件夹",
+      "folderPath": "文件夹路径",
+      "start": "导入",
+      "importing": "导入中",
+      "progress": "{n} / {total}",
+      "summary": "新增 {created} 张，重复 {duplicates} 张，未通过 {rejected} 张",
+      "failed": "导入失败：{reason}",
+      "list": "已导入的素材包",
+      "empty": "还没有导入过素材包",
+      "count": "{n} 张",
+      "delete": "删除整包",
+      "deleteConfirm": "删除素材包「{name}」及其中的 {n} 张素材？",
+      "name": "名称",
+      "defaultName": "导入包"
+    },
+    "maxReached": "最多选 {n} 个",
+    "facet": {
+      "clear": "清除筛选",
+      "shot": {
+        "label": "景别",
+        "full": "全身",
+        "upper": "上半身",
+        "other": "其他"
+      },
+      "style": {
+        "label": "风格",
+        "standard": "标准",
+        "sexy": "性感",
+        "cute": "可爱",
+        "cleavage": "事业线",
+        "other": "其他"
+      },
+      "action": {
+        "label": "动作",
+        "stand": "站",
+        "sit": "坐",
+        "kneel": "跪",
+        "lie": "趴卧",
+        "squat": "蹲",
+        "other": "其他"
+      },
+      "angle": {
+        "label": "角度",
+        "front": "正面",
+        "diagonal": "斜侧",
+        "side": "侧面",
+        "high": "俯视",
+        "low": "仰视",
+        "other": "其他"
+      },
+      "type": {
+        "label": "类型",
+        "face": "正脸",
+        "styling": "造型氛围",
+        "other": "其他"
+      },
+      "length": {
+        "label": "发长",
+        "short": "短发",
+        "medium": "中发",
+        "mediumLong": "中长发",
+        "long": "长发",
+        "other": "其他"
+      },
+      "hairstyle": {
+        "label": "发型",
+        "curly": "卷发",
+        "straight": "直发",
+        "bob": "波波头",
+        "bangs": "刘海",
+        "other": "其他"
+      }
+    }
+  },
+  "outfit": {
+    "pickPortrait": "选择人物",
+    "pickCostume": "添加服装",
+    "pickPose": "选择姿势（可选）",
+    "clear": "移除",
+    "useDepth": "使用深度图",
+    "scene": "场景",
+    "sceneCustom": "自定义",
+    "scenePlaceholder": "描述场景",
+    "extra": "补充要求",
+    "extraPlaceholder": "光线、镜头、想强调的细节",
+    "noRefs": "所选模型不支持参考图，无法试穿，请换一个模型",
+    "sheetNote": "所选模型一次只能带 {n} 张参考图，素材会拼成一张编号图发送，细节可能有损失",
+    "costumeHint": "可叠加 {n} 件，一起穿上",
+    "imageCount": "{n} 张",
+    "overCap": "一次最多 {max} 张，当前 {n} 张",
+    "generate": "生成",
+    "resultLabel": "试穿",
+    "modelLabel": "模特",
+    "stagePoseTitle": "3D 摆位姿势",
+    "blockedHint": "有素材不能使用，请先更换",
+    "model": {
+      "open": "生成模特",
+      "placeholder": "描述模特：性别、年龄、身材、发型、气质",
+      "generate": "生成",
+      "generating": "生成中"
+    },
+    "need": {
+      "portrait": "商品试穿需要先选人物",
+      "costume": "商品试穿需要至少一张服装"
+    },
+    "block": {
+      "withdrawn": "该素材已下架",
+      "unavailable": "该素材暂不可用（离线且未缓存）",
+      "deleted": "该素材已删除"
+    },
+    "confirm": {
+      "title": "确认生成",
+      "refN": "图{n}",
+      "rolePortrait": "人物",
+      "roleCostume": "服装 {n}",
+      "rolePose": "姿势",
+      "sheetNote": "所选模型能带的参考图不够，{n} 张素材拼成了下面这一张编号图发送，细节可能有损失。",
+      "sheetAlt": "编号参考拼图",
+      "prompt": "提示词",
+      "back": "返回",
+      "submit": "确认生成",
+      "combos": "共 {n} 张",
+      "comboN": "第 {n} 张",
+      "comboDetail": "第 {n} 张的参考图与提示词",
+      "noPose": "不指定姿势"
+    }
+  }
+}

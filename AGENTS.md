@@ -20,7 +20,7 @@ renamed to **fluxgate_agent** everywhere.
 ## Target layout (monorepo, npm workspaces)
 - `apps/desktop/` — Electron main + preload (TypeScript, built with esbuild/tsup to `dist/`), electron-builder config.
 - `apps/backend/` — backend (TypeScript, Hono + drizzle + better-sqlite3, etc.), built to `build/backend.mjs`.
-- `apps/frontend/` — Nuxt source if reconstructed; until then the prebuilt SPA lives in `apps/frontend/prebuilt/`
+- `apps/frontend/` — recovered Vue source in `src/` (see its README.md); the pinned prebuilt SPA lives in `apps/frontend/prebuilt/`
   (rebranded) and is what the desktop app serves.
 - `apps/extension/` — browser extension source.
 - `apps/remote-host/` — host.mjs source.

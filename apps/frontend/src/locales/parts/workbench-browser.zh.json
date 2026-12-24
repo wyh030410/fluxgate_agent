@@ -1,0 +1,133 @@
+{
+  "workbench": {
+    "browser": {
+      "title": "浏览器",
+      "tabs": "标签页",
+      "newTab": "新标签页",
+      "closeTab": "关闭标签页",
+      "closePane": "关闭浏览器",
+      "back": "后退",
+      "forward": "前进",
+      "reload": "刷新",
+      "stop": "停止加载",
+      "address": "地址",
+      "addressPlaceholder": "输入网址，例如 localhost:5173",
+      "loading": "加载中",
+      "cleanProfile": "干净资料",
+      "cleanProfileHint": "独立的浏览数据，不读取你的个人浏览器，退出应用后清除。页面拿不到本机文件、Fluxgate 本地服务和登录凭据。",
+      "empty": "输入网址打开网页",
+      "servers": "本会话的开发服务器",
+      "unavailable": "浏览器面板只在桌面版可用",
+      "retry": "重试",
+      "dismiss": "关闭提示",
+      "pageError": "页面无法打开：{reason}。检查地址或服务器后重试。",
+      "pageCrashed": "页面已崩溃。重试会重新加载。",
+      "blocked": "已阻止：{reason}",
+      "errors": {
+        "invalid": "不是有效的网址",
+        "too_long": "网址太长",
+        "scheme": "只能打开 http / https 网址",
+        "credentials": "网址里不能带用户名或密码",
+        "host_owned": "为安全起见，Fluxgate 的本地服务不能在浏览器面板打开",
+        "limit": "标签页已达上限",
+        "notFound": "标签页已关闭",
+        "forbidden": "没有权限",
+        "invalidRequest": "请求无效",
+        "unavailable": "浏览器暂不可用",
+        "disabled": "浏览器已在设置中关闭"
+      },
+      "notice": {
+        "download": "下载",
+        "popup_limit": "过多弹窗",
+        "tab_limit": "标签页已达上限，弹窗未打开"
+      },
+      "server": {
+        "title": "开发服务器",
+        "open": "打开",
+        "openHint": "在本会话的浏览器面板打开",
+        "starting": "启动中",
+        "running": "运行中",
+        "stopped": "已停止",
+        "failed": "启动失败",
+        "detected": "已检测到"
+      },
+      "cleanProfileKeptHint": "独立的浏览数据，不读取你的个人浏览器。已开启「保留 Cookie」：退出应用后网站登录仍保留。页面拿不到本机文件、Fluxgate 本地服务和登录凭据。",
+      "disabled": {
+        "title": "浏览器已关闭",
+        "body": "在设置里打开「浏览器工具」后，内置浏览器和 AI 的浏览器工具才可用。",
+        "openSettings": "打开设置"
+      },
+      "menu": {
+        "label": "更多",
+        "keepCookies": "保留 Cookie",
+        "keepCookiesHint": "退出应用后保留网站登录，下次不用重新登录",
+        "keepCookiesRemote": "SSH 会话退出时总会清除 Cookie",
+        "keepCookiesOn": "已开启保留 Cookie：退出应用后网站登录仍保留",
+        "keepCookiesOff": "已关闭保留 Cookie：退出应用时清除",
+        "builtinLinks": "在内置浏览器打开链接",
+        "openExternal": "在系统浏览器打开",
+        "openedExternal": "已在系统浏览器打开",
+        "clearData": "清除浏览数据"
+      },
+      "clear": {
+        "confirm": "清除 Cookie、站点数据和缓存？网站需要重新登录，会话记录不受影响。",
+        "action": "清除",
+        "cancel": "取消",
+        "done": "已清除浏览数据，刷新页面后需要重新登录"
+      },
+      "popup": {
+        "open": "登录窗口：{host}",
+        "failed": "登录窗口打不开（{host}）：{reason}",
+        "retry": "重试",
+        "show": "显示窗口",
+        "cancel": "取消",
+        "blank": "空白页"
+      },
+      "takeover": {
+        "title": "需要你来操作。",
+        "purchase": "这一步是购买或付款（{site}），请自己在页面里完成，然后告诉 AI 继续。",
+        "payment_details": "这一步要填写支付信息（{site}），请自己在页面里完成，然后告诉 AI 继续。",
+        "account_creation": "这一步会创建账号（{site}），请自己在页面里完成，然后告诉 AI 继续。",
+        "captcha": "这一步是验证码（{site}），请自己在页面里完成，然后告诉 AI 继续。"
+      },
+      "links": {
+        "title": "在哪里打开链接？",
+        "builtin": "内置浏览器",
+        "system": "默认浏览器",
+        "note": "以后可在浏览器面板右上角的「更多」菜单里更改。按住 Ctrl 点击链接总是用默认浏览器打开。",
+        "cancel": "取消"
+      },
+      "approval": {
+        "title": "允许 AI 使用 {site}？",
+        "fallbackTitle": "安全检查多次拦截了在 {site} 上的操作，这一次由你决定",
+        "once": "允许一次",
+        "always": "总是允许",
+        "deny": "拒绝",
+        "note": "本地开发服务器和项目文件不需要审批。",
+        "resolved": {
+          "once": "已允许一次",
+          "always": "已总是允许 {site}，可在设置里撤销",
+          "deny": "已拒绝，没有打开"
+        }
+      },
+      "settings": {
+        "title": "浏览器",
+        "enabled": "浏览器工具",
+        "enabledHint": "关闭后内置浏览器不可用，AI 也不会得到浏览器工具；只能在这里重新打开。",
+        "keepCookiesHint": "退出应用后保留网站登录。SSH 会话总是清除。",
+        "links": "聊天里的链接",
+        "linksOption": {
+          "ask": "每次询问",
+          "builtin": "内置浏览器",
+          "system": "默认浏览器"
+        },
+        "siteCount": "已允许的网站 {count} 个",
+        "manageSites": "管理网站",
+        "limits": "AI 在网页上的限制",
+        "limitLocal": "本地开发服务器和项目文件不需要审批。",
+        "limitWrites": "外部网站上的输入、点击和脚本已关闭：这个应用接不通引擎的外站安全检查，所以不放行这些操作。AI 仍可读取页面。",
+        "limitSensitive": "购买、填写支付信息、注册账号和验证码总是交给你完成，任何权限模式都一样。"
+      }
+    }
+  }
+}

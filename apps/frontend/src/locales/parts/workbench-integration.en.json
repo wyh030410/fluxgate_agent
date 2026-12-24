@@ -1,0 +1,49 @@
+{
+  "wbInteg": {
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "access": "Access",
+    "name": "Name",
+    "cli": "Import CLI session",
+    "noCli": "No CLI sessions found",
+    "summary": "Summary and next steps",
+    "nextSteps": "Suggested next steps",
+    "taskMode": "Opens a new session in {mode} mode",
+    "taskStarted": "Started in a new session ({mode})",
+    "openTask": "Open session",
+    "suggestion": {
+      "review_changes": "Review the changes",
+      "commit_changes": "Commit the changes",
+      "check_failed_command": "Check the failed command",
+      "answer_question": "Answer the question",
+      "retry_turn": "Retry this turn",
+      "continue_turn": "Continue the task"
+    },
+    "newSessionHeader": "New session",
+    "options": "Options",
+    "start": "Start",
+    "here": "Do it here",
+    "dismiss": "Dismiss",
+    "mode": "Permission mode",
+    "shell": "Command output",
+    "facts": "Changed {count} files",
+    "blocked": "Needs attention",
+    "blockedReason": {
+      "needs_input": "Needs reply",
+      "error": "Error",
+      "limit": "Limit reached",
+      "refusal": "Refused"
+    },
+    "review": "Needs review",
+    "done": "Done",
+    "gateway": "Fluxgate gateway",
+    "offline": "Windows offline",
+    "catchUp": "Catch up missed tasks on startup",
+    "unavailable": "Unavailable in this version",
+    "retry": "Retry",
+    "folders": "Frequent folders",
+    "break": "Time for a break",
+    "late_night": "Late-night reminder",
+    "noSources": "No recorded variable sources"
+  }
+}

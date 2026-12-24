@@ -59,11 +59,16 @@ var workbenchFolderIssuer = createFolderHandleIssuer();
 var studioSecretKey = null;
 var DESKTOP_ROOT = path24.resolve(__dirname, "..");
 // Monorepo layout (dev): <repo>/apps/desktop/dist/main.js, <repo>/apps/backend/build/backend.mjs,
-// <repo>/apps/frontend/prebuilt, <repo>/apps/remote-host, <repo>/resources/*.
+// <repo>/apps/frontend/dist (built from source) or prebuilt, <repo>/apps/remote-host, <repo>/resources/*.
 // Packaged builds resolve everything from process.resourcesPath instead.
 var REPO_ROOT = path24.resolve(DESKTOP_ROOT, "..", "..");
 var BACKEND_BUNDLE = path24.join(REPO_ROOT, "apps", "backend", "build", "backend.mjs");
 var backendBundle = BACKEND_BUNDLE;
+/** The interface built from apps/frontend/src when there is one, else the prebuilt copy. */
+function developmentFrontendDist(repoRoot) {
+  const built = path24.join(repoRoot, "apps", "frontend", "dist");
+  return fs18.existsSync(path24.join(built, "index.html")) ? built : path24.join(repoRoot, "apps", "frontend", "prebuilt");
+}
 var runtimeResourcesDir = "";
 var machinePolicyFile = "";
 var STORAGE_CONFIG_FILE = "storage-config.json";
@@ -727,7 +732,7 @@ async function bootstrap() {
     currentWorkspaceDir = import_electron2.app.isPackaged ? path24.join(userData, "workspace") : templateDir;
     startupLog.write("preparing workspace");
     if (import_electron2.app.isPackaged) syncWorkspaceTemplate2(templateDir, currentWorkspaceDir);
-  currentFrontendDist = import_electron2.app.isPackaged ? path24.join(runtimeResourcesDir, "frontend") : path24.join(REPO_ROOT, "apps", "frontend", "prebuilt");
+  currentFrontendDist = import_electron2.app.isPackaged ? path24.join(runtimeResourcesDir, "frontend") : developmentFrontendDist(REPO_ROOT);
     if (!import_electron2.app.isPackaged) allowToolSourceOverrideForTests(true);
     const r2Opts = {
       resourcesPath: runtimeResourcesDir,

@@ -1,0 +1,113 @@
+{
+  "workbench": {
+    "sshNetwork": {
+      "title": "SSH 网络诊断",
+      "loading": "加载中…",
+      "settings": {
+        "title": "远端工具网络设置",
+        "httpsProxy": "HTTPS 代理",
+        "httpProxy": "HTTP 代理",
+        "noProxy": "不使用代理的地址",
+        "caFile": "远端 CA 证书包路径",
+        "invalidProxy": "请输入 HTTP 或 HTTPS 代理地址，仅包含协议、主机和可选端口。",
+        "invalidBypass": "可使用英文字母、数字、空格及以下符号：. * : , / _ - [ ]",
+        "invalidCa": "请输入以单个斜杠开头的远端绝对路径。"
+      },
+      "tabs": {
+        "label": "诊断分类",
+        "proxy": "代理 / CA",
+        "remoteDiag": "远端变量",
+        "container": "容器",
+        "matchHost": "Match 块",
+        "portForward": "端口转发",
+        "windows": "Windows",
+        "probe": "探测日志"
+      },
+      "proxy": {
+        "heading": "代理与 CA 证书（SSH-07）",
+        "urlLabel": "HTTPS 代理地址",
+        "urlPlaceholder": "https://proxy.corp.example.com:8080",
+        "caLabel": "CA 证书文件路径（NODE_EXTRA_CA_CERTS）",
+        "caPlaceholder": "/etc/ssl/corp-ca-bundle.pem",
+        "validate": "验证",
+        "ok": "代理地址与 CA 证书均有效。",
+        "err": "验证失败：{reason}"
+      },
+      "remoteDiag": {
+        "heading": "远端代理变量诊断（SSH-08）",
+        "hint": "复制诊断脚本，通过 SSH 在远端执行，再将输出粘贴到下方。",
+        "copyScript": "复制诊断脚本",
+        "outputLabel": "粘贴脚本输出",
+        "outputPlaceholder": "HTTPS_PROXY=shell:0\nNODE_EXTRA_CA_CERTS=service:0\nFLUXGATE_SSH_DIAG_DONE",
+        "parse": "解析输出",
+        "source": {
+          "shell": "Shell",
+          "profile": "Profile 文件",
+          "service": "系统服务",
+          "unknown": "未知"
+        },
+        "hasSecret": "含密钥",
+        "overridden": "被覆盖",
+        "requiresRestart": "部分变量在系统服务级别设置。需重启远端服务才能使更改生效。"
+      },
+      "container": {
+        "heading": "容器 ProxyCommand（SSH-13/14）",
+        "proxyCommandLabel": "ProxyCommand 字符串",
+        "proxyCommandPlaceholder": "docker exec -i %h sh",
+        "parse": "识别类型",
+        "kind": "类型",
+        "noMatch": "未检测到已知容器 ProxyCommand 模式。",
+        "templates": "ProxyCommand 模板",
+        "use": "使用"
+      },
+      "matchHost": {
+        "heading": "Match 块解析差异（SSH-18）",
+        "hostLabel": "SSH 主机 / 别名",
+        "hostPlaceholder": "myserver",
+        "userLabel": "用户名（可选）",
+        "userPlaceholder": "ubuntu",
+        "resolvedLabel": "解析后主机名（可选）",
+        "resolvedPlaceholder": "10.0.0.5 或 ec2-…",
+        "run": "对比",
+        "noDiff": "两次调用结果无差异。"
+      },
+      "portForward": {
+        "heading": "端口转发命令（SSH-20）",
+        "kind": {
+          "local": "本地转发（-L）",
+          "remote": "远端转发（-R）",
+          "dynamic": "SOCKS5 动态代理（-D）"
+        },
+        "sshHost": "SSH 跳板机",
+        "localPort": "本地端口",
+        "remoteHost": "远端主机",
+        "remotePort": "远端端口",
+        "build": "生成命令"
+      },
+      "windows": {
+        "heading": "Windows 远端兼容性矩阵（SSH-21）",
+        "hint": "标注【未经测试】的条目仅来源于微软文档，请在自己的环境中验证后再部署。",
+        "status": {
+          "supported": "支持",
+          "limited": "部分支持",
+          "unsupported": "不支持"
+        },
+        "untested": "Fluxgate 未测试"
+      },
+      "probe": {
+        "heading": "登录前探测日志（SSH-43）",
+        "linesLabel": "粘贴 sshd 日志行",
+        "linesPlaceholder": "Nov 20 03:12:01 server sshd[1234]: Connection closed by 1.2.3.4 port 44182 [preauth]",
+        "detect": "分析日志"
+      },
+      "fail2ban": {
+        "heading": "fail2ban / PerSourcePenalty（SSH-44）",
+        "versionLabel": "服务端 sshd 版本（在服务器上执行 ssh -V）",
+        "guide": "获取指引",
+        "perSourceSnippet": "PerSourcePenalty 配置片段",
+        "jailSnippet": "fail2ban jail 配置片段"
+      },
+      "requestFailed": "请求失败，请重试。"
+    }
+  }
+}

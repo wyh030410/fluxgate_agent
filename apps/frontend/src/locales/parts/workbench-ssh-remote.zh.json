@@ -1,0 +1,199 @@
+{
+  "workbench": {
+    "sshRemote": {
+      "stop": {
+        "closed": "{host} 上的任务已关闭。发一条消息即可从保存的对话继续。",
+        "archived": "会话已归档，它在 {host} 上的进程已结束。",
+        "engine_exited": "{host} 上的引擎自行结束了。那里的文件都保留着，发一条消息即可继续。",
+        "auth_expired": "{host} 上的任务因为登录或凭据过期而停止。发一条消息即可继续。",
+        "remote_restarted": "{host} 重启了，正在运行的任务随之结束；你不在时不会自动再起。文件都保留着，发一条消息即可继续。",
+        "helper_stopped": "{host} 结束了辅助程序和任务（例如 systemd-logind 的 KillUserProcesses）。文件都保留着，发一条消息即可继续。想让任务在那里持续运行，请管理员把你的用户加入豁免（KillExcludeUsers）。",
+        "helper_replaced": "{host} 上的辅助程序已更新，正在运行的任务因此结束。文件都保留着，发一条消息即可继续。",
+        "long_absence": "已经 30 天没有连接 {host}，辅助程序连同其下所有任务一起停止了。文件都保留着，发一条消息即可继续。",
+        "helper_shutdown": "{host} 上的辅助程序已被移除。文件都保留着，发一条消息即可继续。",
+        "unknown": "{host} 上的任务已不在运行。文件都保留着，发一条消息即可继续。"
+      },
+      "notice": {
+        "disconnected": "与 {host} 的连接断开了。任务仍在那里继续运行，正在重新连接。你离开期间，登录和凭据可能会过期。",
+        "reconnected": "已重新连接到 {host}。",
+        "rejoined": "已接回 {host} 上正在运行的任务。",
+        "restarting": "正在 {host} 上重新启动引擎…",
+        "output_missing": "断开期间产生的部分输出可能没有显示在这里。任务并没有停止。",
+        "message_held": "组织设置还没有加载完成，你发给 {host} 的消息未发送。点「重试」发送。",
+        "message_released": "设置已加载，暂存的消息已发送。",
+        "messages_not_delivered": "任务已停止，断开期间写的消息没有送达。请重新发送。",
+        "cleanup_pending": "离线时归档：{host} 上的进程会在下次连接时结束。",
+        "detached_elsewhere": "另一个窗口或连接接管了这个会话。"
+      },
+      "banner": {
+        "loading_output": "正在从 {host} 加载最近的输出…",
+        "connected": "已连接到 {host}。",
+        "needs_input": "重新连接 {host} 需要登录验证。",
+        "manual_prompts": "{host} 的登录请求连续 {unanswered} 次无人响应，已停止自动重连。回来后点「重试」或发一条消息。",
+        "manual_cancelled": "已关闭对 {host} 的自动重连。",
+        "manual_failed": "无法自动重新连接 {host}。请查看详情后重试。",
+        "connecting": "正在重新连接 {host}…",
+        "waiting": "已与 {host} 断开。{seconds} 秒后再试。",
+        "risk_undetectable": "在这台电脑上无法判断跳板机的登录请求是否有人响应，每次重试都可能再发一次请求（例如手机推送）。关闭自动重连即可停止。",
+        "attempts": "已尝试 {attempts} 次"
+      },
+      "action": {
+        "answer": "登录",
+        "stop_auto": "停止重连",
+        "resume_auto": "恢复自动重连",
+        "retry": "重试",
+        "retry_held": "重试",
+        "export": "导出",
+        "cancel": "取消"
+      },
+      "prompt": {
+        "otp": "{host} 的验证码",
+        "password": "{host} 上 {user} 的密码",
+        "passphrase": "密钥口令",
+        "confirm": "确认 {host} 的登录",
+        "other": "{host} 要求登录验证"
+      },
+      "files": {
+        "view_only": "SSH 会话的文件在这里只能查看。需要修改请让 AI 来改。"
+      },
+      "preview": {
+        "allow_scripts": "允许脚本",
+        "no_network": "此预览不从网络加载任何内容。",
+        "no_scripts_no_network": "此预览不运行脚本，也不从网络加载任何内容。",
+        "export_warning": "导出的文件会在你的浏览器中打开，届时其中的脚本会运行，也会从网络加载内容。"
+      },
+      "terminal": {
+        "windows_path": "会话目录是 Windows 路径时无法打开终端。",
+        "no_ssh_client": "这台电脑上没有找到 OpenSSH 客户端，远端终端不可用；也不会改开本机命令行。",
+        "not_connected": "请先连接远端机器。"
+      },
+      "limits": {
+        "connect_to_load_history": "服务器外壳是 cmd 或 PowerShell 时，之前的消息可能要连接后才能看到。",
+        "fork_first_message": "服务器外壳是 cmd 或 PowerShell 时，这个会话只能从第一条消息分叉。",
+        "mcp_host_proxy": "经这台电脑转发的 MCP 服务器在断开期间不可用。",
+        "test_first": "只有 SSH 服务器允许程序在连接断开后继续运行时，任务才会在断开期间继续。请先测试。",
+        "leftover_processes": "会话结束后请检查那台机器上引擎启动的程序；在那里辅助程序不会自动结束它们。",
+        "worktree_default": "这台机器上的 worktree 总是放在项目的 .claude/worktrees 目录。",
+        "offline_edits_fail_after_30s": "断开期间，这个 worktree 里的编辑会等待约 30 秒后失败（原因：{reasons}）。命令仍可运行。",
+        "offline_edits_fail_after_10min": "断开期间，读取、搜索和编辑文件都会等待这台电脑最多 10 分钟后失败，因为组织限制了可用目录。"
+      },
+      "offline_reason": {
+        "folders_restricted": "组织限制了目录",
+        "builtin_client": "内置 SSH 客户端",
+        "repo_is_home_or_above": "仓库是主目录或其上级",
+        "repo_is_claude_dir": "仓库在 ~/.claude 里",
+        "macos_volumes": "仓库在 /Volumes 下",
+        "macos_special_name": "目录名含 ~ 或非 ASCII 字符",
+        "windows_remote": "Windows 远端机器"
+      },
+      "mcp": {
+        "remote_stdio": "在远端机器上运行",
+        "remote_network": "从远端机器访问",
+        "desktop_proxied": "经这台电脑转发",
+        "keeps_working": "断开期间仍可使用",
+        "fails_after_30s": "断开约 30 秒后调用失败"
+      },
+      "check": {
+        "login_without_prompt": "无需交互即可登录",
+        "process_survives_disconnect": "SSH 连接断开后进程仍在运行",
+        "helper_rejoin": "能接回同一个辅助程序",
+        "kill_user_processes": "KillUserProcesses",
+        "idle_logout": "空闲终端自动登出",
+        "credentials_expire": "登录与凭据",
+        "helper_version": "辅助程序版本"
+      },
+      "check_advice": {
+        "login_without_prompt": "改用 SSH agent 里的密钥（跳板机也一样），这样断线后能自动重连。",
+        "process_survives_disconnect": "远端机器会在连接关闭时结束程序。离开长任务前请先问管理员。",
+        "helper_rejoin": "测试期间辅助程序重启了，这里的任务可能撑不过断线。",
+        "kill_user_processes": "systemd-logind 会在你登出时结束你的进程。请管理员把你的用户加入豁免（KillExcludeUsers）。",
+        "idle_logout": "空闲终端会被登出。自己的命令请用应用外的 SSH 登录来运行。",
+        "credentials_expire": "你离开期间登录和凭据可能过期，任务会因认证错误停止。",
+        "helper_version": "没有任务运行时，较新的辅助程序会在之后的连接中替换它。"
+      },
+      "layout": {
+        "bin": "辅助程序的启动脚本",
+        "helper": "辅助程序，每个版本一个目录",
+        "engine": "引擎（Claude Code），每个锁定版本一个目录",
+        "runtime": "辅助程序的运行时（安装后才有）",
+        "run": "这台电脑的辅助程序运行文件",
+        "config": "按账号和登录方式隔离的引擎设置",
+        "plugins": "从这台电脑复制过去的插件",
+        "uploads": "消息附件，每个会话一个目录",
+        "socket": "辅助程序的套接字（权限 600，目录 700；其他用户无法连接）",
+        "log": "辅助程序日志"
+      },
+      "cleanup": {
+        "title": "从这台机器移除辅助程序",
+        "stop_engines": "先结束这台电脑各会话的引擎进程",
+        "stop_helper": "再结束辅助程序",
+        "list_leftovers": "列出留在后台的程序（不会替你结束它们）",
+        "remove_folder": "确认后删除 ~/.fluxgate/remote",
+        "other_computers": "另一台电脑的辅助程序仍在这里运行，所以保留该目录。"
+      },
+      "attribution": {
+        "ssh_login": "SSH 登录：{host} 上的 {user}，端口 {port}",
+        "runs_as": "辅助程序和引擎以 {user} 身份运行",
+        "no_sudo": "安装和启动都不使用 sudo",
+        "logins": "每次连接、每个终端标签和每条 ! 命令在服务器日志里都是一次独立登录",
+        "logins_max_sessions": "在 MaxSessions 1 的服务器上，每次连接至少两次登录，每个终端标签和每条 ! 命令再各加一次"
+      },
+      "logs": {
+        "current": "辅助程序最近一次运行的日志",
+        "old": "再上一次运行的日志（辅助程序下次启动时会被覆盖）",
+        "not_in_zip": "这些日志在远端机器上，不包含在这台电脑导出的日志 ZIP 里。",
+        "confirm_download": "下载远端日志并脱敏？发给别人之前请先自己看一遍。"
+      }
+    }
+  },
+  "workbenchChat": {
+    "errorHints": {
+      "ssh_node_musl_unsupported": "请在这台使用 musl 的机器上用系统包管理器安装 Node.js 18 或更新版本。",
+      "ssh_node_glibc_too_old": "随附的 Node.js 需要 glibc 2.28 或更新版本。请安装发行版提供的 Node.js 18+，或升级 glibc。",
+      "ssh_node_checksum_mismatch": "Node.js 下载文件未通过校验，已删除。请重新下载。",
+      "ssh_node_download_failed": "本机和远端均无法下载 Node.js。请检查能否访问 nodejs.org 或 npmmirror。",
+      "ssh_node_download_busy": "Node.js 下载源繁忙，请稍后再试。",
+      "ssh_node_run_failed": "安装的 Node.js 无法运行。请检查远端系统版本。",
+      "ssh_node_runtime_path_taken": "其他文件占用了 ~/.fluxgate/remote/runtime/node。请检查后重试。",
+      "ssh_node_install_busy": "另一个 Node.js 安装任务正在进行，请在完成后重试。",
+      "ssh_node_upload_failed": "无法上传 Node.js。请检查 SSH 连接并重试。",
+      "ssh_node_folder_not_writable": "请确保 SSH 用户可以写入运行时目录。",
+      "ssh_node_local_no_space": "请为 Node.js 下载释放本机磁盘空间。",
+      "ssh_node_unsupported_platform": "请为此远端平台安装 Node.js 18 或更新版本。",
+      "wsl_path_unsupported": "请选择 Windows 驱动器目录或此 WSL 发行版中的目录。",
+      "wsl_official_login_unsupported": "请为此 WSL 会话选择 Fluxgate 或 API 密钥登录。",
+      "wsl_host_unreachable": "WSL 无法连接这台电脑。请检查发行版网络，或启用镜像网络。",
+      "wsl_executable_script": "请选择 wsl.exe 可执行文件。",
+      "wsl_distro_name": "请选择有效的 WSL 发行版名称。",
+      "wsl_config_dir_failed": "请检查 WSL 中引擎配置目录的权限。",
+      "wsl_prepare_failed": "WSL 准备失败。请检查发行版并重试。",
+      "wsl_shell_broken": "无法读取 WSL 主目录。请检查默认 shell。",
+      "wsl_unsupported_os": "请选择 Linux WSL 发行版。",
+      "wsl_no_distro": "请安装或选择 WSL 发行版。",
+      "ssh_helper_runtime_missing": "请在远端安装 Node.js 18 或更新版本后重新连接。",
+      "ssh_helper_checksum": "远端助手校验失败。请重新连接以重新安装。",
+      "ssh_helper_upload_failed": "无法上传助手。请检查 SSH 连接和远端磁盘空间。",
+      "ssh_helper_replacing": "助手正在更新。请在更新后重试。",
+      "ssh_helper_protocol": "助手协议不兼容。请重新连接以更新助手。",
+      "wsl_libc_unsupported": "Linux 上引擎需要 glibc 2.17 或更新，或 musl。可在那台机器上运行 ldd --version 查看。 换一台更新的机器，或联系管理员。",
+      "wsl_unsupported_arch": "引擎需要 x86_64 或 arm64 处理器。 请换一台处理器受支持的机器。",
+      "wsl_enospc": "磁盘已满。 在下面标明的那台机器上腾出空间后再试。",
+      "wsl_engine_checksum_mismatch": "文件的 SHA-256 和锁定值不一致，已删除，从未运行。 再试一次。仍然失败说明你和下载源之间有东西改动了文件。",
+      "wsl_engine_download_failed": "远端机器和这台电脑都连不上审定的下载源。 检查网络后再试。",
+      "wsl_download_busy": "下载源或代理表示正忙。 等几分钟再试。应用只使用审定过的下载源。反复出现时，请网络管理员确认代理是否限制下载。",
+      "wsl_cli_unresponsive": "引擎没有及时应答。 等一分钟再试。仍然失败时，在远端运行下面的命令看它是否应答。不会影响这台机器上的其他会话。",
+      "wsl_setup_dir_noexec": "应用的文件夹 ~/.fluxgate/remote/ 所在的文件系统不允许运行程序（noexec）。 请管理员允许从 ~/.fluxgate/remote/ 运行程序。应用从不使用 sudo，也不会改动那个文件夹之外的权限。",
+      "wsl_server_not_runnable": "无法在你主目录下应用自己的文件夹里创建或启动程序。 请管理员允许从 ~/.fluxgate/remote/ 运行程序。应用从不使用 sudo，也不会改动那个文件夹之外的权限。",
+      "ssh_helper_bundle_missing": "远端助手的安装包缺失。请重新安装 Fluxgate 后再连接。",
+      "ssh_remote_folder_kept": "远端项目文件夹在归档时会保留，不会删除。",
+      "ssh_workspace_unavailable": "无法读取这个 SSH 会话的远端文件夹。请重新连接后再试。",
+      "ssh_folder_restricted": "你的组织不允许使用这个远端文件夹。",
+      "ssh_terminal": "远端终端暂时无法打开。",
+      "ssh_terminal_windows_path": "远端文件夹在 Windows 路径上，不提供终端。",
+      "ssh_terminal_no_ssh_client": "这台电脑上没有找到 SSH 客户端，无法打开远端终端。",
+      "ssh_terminal_not_connected": "还没有连上远端机器。连接后再打开终端。",
+      "wsl_auth_switch_unsupported": "WSL 会话不能切换登录方式。请新开一个 WSL 会话。",
+      "browser_bridge_unavailable": "浏览器扩展的连接服务没有运行。请重启 Fluxgate 后再试。"
+    }
+  }
+}

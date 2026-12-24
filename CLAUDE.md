@@ -24,7 +24,7 @@ id made on this computer (`docs/LOGIN-RECOVERY.md`). The key must never reach lo
   - `apps/backend/` — 561 reconstructed modules under `src/` (Hono + drizzle + better-sqlite3 + @mastra/core + ai-sdk …),
     `scripts/build.mjs` (esbuild → `build/backend.mjs`), `test/login-flow.test.mjs`.
   - `apps/desktop/` — 58 reconstructed Electron main/preload modules, `scripts/build.mjs`, `starting.html`, assets.
-  - `apps/frontend/prebuilt/` — rebranded prebuilt Nuxt SPA (no Vue source yet). `apps/extension/`, `apps/remote-host/`.
+  - `apps/frontend/prebuilt/` — rebranded prebuilt Nuxt SPA (pinned; tests read it). `apps/frontend/src/` — its recovered Vue source, see `apps/frontend/README.md`. `apps/extension/`, `apps/remote-host/`.
   - `resources/` — workspace-template (prompts/skills), workbench-w5 scripts, licenses (keep Apache/MIT attribution).
   - `tools/reconstruct/reconstruct.mjs` — the converter that generated src from bundles (it DROPPED many cross-module and
     third-party imports — root cause of current crashes). `tools/mock-gateway/server.mjs` — mock Fluxgate gateway.

@@ -1,0 +1,44 @@
+{
+  "settings": {
+    "cfg": {
+      "keyKeep": "已保存 {last4}，留空不修改",
+      "clearKey": "清除",
+      "keyWillClear": "保存后清除已保存的 Key",
+      "undoClear": "撤销"
+    },
+    "ai": {
+      "keyMissing": "未填写"
+    },
+    "skills": {
+      "builtinDesc": "规则已内置在提示词中，无需 Skill"
+    },
+    "modules": {
+      "title": "功能模块",
+      "sub": "选择在新建菜单中显示的创作模式入口",
+      "chat": "对话",
+      "image": "生图",
+      "video": "生视频",
+      "drama": "短剧",
+      "director": "导演台",
+      "ecom": "商品套图",
+      "outfit": "试穿",
+      "directorNote": "从短剧项目页进入",
+      "saved": "模块设置已保存"
+    },
+    "git": {
+      "title": "Git 工具",
+      "sub": "AI 工作台（编程项目）需要 Git ≥ 2.30 才能使用提交与合并功能",
+      "sourceSystem": "系统 Git",
+      "sourceDownloaded": "已下载",
+      "sourceNone": "未安装",
+      "version": "版本 {v}",
+      "path": "路径：{p}",
+      "okHint": "版本符合要求",
+      "oldHint": "版本过旧（需 ≥ 2.30）",
+      "detecting": "正在检测…",
+      "redetect": "重新检测",
+      "ready": "已检测到 Git，重启应用后生效",
+      "notFound": "未检测到 Git，请从 git-scm.com 安装 Git 2.30 或更高版本，然后点重新检测"
+    }
+  }
+}

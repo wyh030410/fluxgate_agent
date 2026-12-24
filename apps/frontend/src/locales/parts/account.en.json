@@ -1,0 +1,142 @@
+{
+  "account": {
+    "login": "Sign in to Fluxgate Agent",
+    "loginDesc": "Sign in to access Fluxgate Agent models and manage your balance",
+    "loggingIn": "Signing in…",
+    "loginFailed": "Login failed, please try again",
+    "logout": "Sign out",
+    "openConsole": "Account console",
+    "balance": "Balance",
+    "todaySpend": "Today's spend",
+    "localToday": "Local today",
+    "localImages": "{n} image(s)",
+    "localVideos": "{n} video(s)",
+    "todayText": "Text ${cost} · {input} in / {output} out tokens",
+    "todayImage": "Image ${cost} · {count} generated",
+    "todayVideo": "Video ${cost} · {count} generated",
+    "statUnit": {
+      "image": " img",
+      "video": " vid"
+    },
+    "recharge": "Top up",
+    "viewPlans": "View plans",
+    "website": "Website",
+    "help": "Help",
+    "support": "Support",
+    "community": "Community",
+    "loginPending": {
+      "title": "Signing in",
+      "desc": "Complete sign-in in the sign-in window",
+      "copyLink": "Copy login link",
+      "copyFailedHint": "Copy unavailable — select and copy the link below:",
+      "timeout": "Authorization timed out — please sign in again",
+      "cancel": "Cancel"
+    },
+    "loginWindow": {
+      "loadFailed": "The sign-in page could not be loaded. Check your network and try again.",
+      "unavailable": "The sign-in window did not open. Please try again."
+    },
+    "loginRequired": {
+      "title": "Sign in required",
+      "desc": "Sign in to Fluxgate Agent to use the platform models."
+    },
+    "insufficientBalance": {
+      "title": "Insufficient balance",
+      "desc": "Your balance is too low to complete this generation. Please top up and try again.",
+      "recharge": "Top up",
+      "later": "Later"
+    },
+    "sessionExpired": {
+      "title": "API key no longer works",
+      "desc": "This key was deleted, disabled or has expired. Paste a working key to reconnect. The sessions on this computer are still here.",
+      "relogin": "Reconnect",
+      "later": "Later"
+    },
+    "supportDialog": {
+      "title": "Contact Support",
+      "empty": "No contact info available, please visit fluxgate.tech",
+      "copy": "Copy",
+      "copied": "Copied"
+    },
+    "communityDialog": {
+      "title": "Join Community",
+      "qqGroup": "QQ Group",
+      "copy": "Copy",
+      "copied": "Copied",
+      "scanQr": "Scan QR to join",
+      "empty": "No community info available, please visit fluxgate.tech"
+    },
+    "stat": {
+      "text": "Models",
+      "image": "Images",
+      "video": "Videos",
+      "tokens": "in {input} · out {output}",
+      "tokensExact": "{input} input tokens · {output} output tokens",
+      "imageCount": "{n} images",
+      "videoCount": "{n} videos",
+      "localImage": "Images today",
+      "localVideo": "Videos today",
+      "unitImage": "images",
+      "unitVideo": "videos"
+    },
+    "defaultName": "Fluxgate user",
+    "contactKind": {
+      "wechat": "WeChat",
+      "qq": "QQ",
+      "email": "Email",
+      "phone": "Phone",
+      "telegram": "Telegram",
+      "other": "Other"
+    },
+    "meter": {
+      "percentUsed": "{pct}% used",
+      "unlimited": "Unlimited"
+    },
+    "page": {
+      "title": "Usage",
+      "yourUsageTitle": "Your usage",
+      "accountDesc": "Manage your signed-in Fluxgate Agent account.",
+      "loginGuideTitle": "Sign in to view usage",
+      "loginGuideDesc": "Sign in to view your available balance, subscription limits, and spend breakdown.",
+      "availableBalance": "Available balance",
+      "billingNote": "Billed in US dollars from your balance. The spend below counts only the API key connected here.",
+      "subTitle": "Subscription",
+      "manageSub": "Manage",
+      "subEmpty": "No active Studio subscription",
+      "subStudioEmpty": "No active Studio subscription",
+      "subExpires": "Expires {date}",
+      "subWin5h": "Current session",
+      "subWinDay": "Daily limit",
+      "subWinWeek": "Weekly limit",
+      "subWinMonth": "Monthly limit",
+      "subWinQuota": "Key quota",
+      "subWin1d": "1-day limit",
+      "subWin7d": "7-day limit",
+      "spendTitle": "Spend",
+      "usageTitle": "Spend",
+      "rangeToday": "Today",
+      "range7d": "Last 7 days",
+      "range30d": "Last 30 days",
+      "byTypeTitle": "By category",
+      "actualCost": "Actual spend",
+      "requests": "Requests",
+      "inputTokens": "Input tokens",
+      "outputTokens": "Output tokens",
+      "trendTitle": "Spend trend",
+      "trendSub7d": "Daily spend over the last 7 days",
+      "trendSub30d": "Daily spend over the last 30 days",
+      "trendEmpty": "No spend data in this period",
+      "modelsTitle": "By model",
+      "modelsEmpty": "No model usage in this period",
+      "colModel": "Model",
+      "colRequests": "Requests",
+      "colTokens": "In / Out tokens",
+      "colCost": "Actual spend",
+      "logsTitle": "Single requests",
+      "logsDesc": "The list of single requests is on the usage page of the website.",
+      "logsOpen": "Open the usage page",
+      "unavailable": "Usage is not available right now",
+      "accountTitle": "Account"
+    }
+  }
+}
