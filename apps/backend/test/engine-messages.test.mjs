@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
+import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -62,6 +63,12 @@ const assistant = (id, uuid, content, extra = {}) => ({ type: "assistant", uuid,
 const text = (t) => [{ type: "text", text: t }];
 const notices = (state) => state.transcript.filter((i) => i.type === "notice");
 
+/** Git Bash beside the git on PATH; the hooks run in nothing else on Windows. */
+function gitBash() {
+  const gits = process.platform === "win32" ? (spawnSync("where", ["git"], { encoding: "utf8" }).stdout ?? "").split(/\r?\n/).filter(Boolean) : [];
+  return ["/bin/bash", "/usr/bin/bash", ...gits.flatMap((g) => ["..", "../.."].map((up) => path.join(path.dirname(g), up, "bin", "bash.exe")))].find((p) => fs.existsSync(p));
+}
+
 test("unknown and malformed messages never throw and are told once in the log", async () => {
   const { log, events } = await run([
     { type: "from_the_future", secret: "sk-ant-x" }, { type: "from_the_future" }, { type: "system", subtype: "brand_new" },
@@ -110,7 +117,7 @@ test("engine notes and failed hooks are shown", async () => {
 
 test("hooks: plain output is context, a failure is reported once, a start hook runs with the first message", async () => {
   const { hostHookCallbacks } = await back;
-  const bash = ["C:/Program Files/Git/bin/bash.exe", "/bin/bash", "/usr/bin/bash"].find((p) => fs.existsSync(p));
+  const bash = gitBash();
   const failures = [], opts = { cwd: process.cwd(), gitBashPath: bash, baseEnv: process.env, startSource: "resume", onFailure: (f) => failures.push(f) };
   const hooks = hostHookCallbacks([
     { id: "a", event: "UserPromptSubmit", command: "echo PLAIN; echo sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789" },

@@ -89,7 +89,11 @@ module.exports = async (ui) => {
   await run("/copy");
   ui.check("/copy copies the last reply", /MOCK-REPLY/.test(await ui.js("window.__copied ?? ''")), await ui.js("window.__copied ?? null"));
   await run("/export");
+  ui.check("/export offers to copy or save", await shown(id("workbench-export-dialog")));
+  await ui.click(id("workbench-export-save"));
   await ui.sleep(1000);
+  await ui.press("Escape");
+  await gone(id("workbench-export-dialog"));
   ui.check("/export saves the conversation", fs.existsSync(saved) && /# Renamed here[\s\S]*first[\s\S]*MOCK-REPLY/.test(fs.readFileSync(saved, "utf8")), fs.existsSync(saved) && fs.readFileSync(saved, "utf8"));
   await run("/tasks");
   await shot("cm-tasks.png");

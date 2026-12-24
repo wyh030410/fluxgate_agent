@@ -2524,6 +2524,27 @@ var engineMessages = (() => {
     SdkEventMapper: () => SdkEventMapper,
     hostHookCallbacks: () => hostHookCallbacks
   });
+  var ENGINE_COMMANDS_MAX = 500;
+  var DESCRIPTION_MAX = 400;
+  var NAME_MAX = 200;
+  var line = (value, max) => typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "";
+  function engineCommands(list) {
+    if (!Array.isArray(list)) return [];
+    const out = /* @__PURE__ */ new Map();
+    for (const item of list) {
+      const name = line(item?.name, NAME_MAX).replace(/^\//, "");
+      if (!name || /\s/.test(name) || out.has(name)) continue;
+      out.set(name, {
+        name,
+        description: line(item.description, DESCRIPTION_MAX),
+        argumentHint: line(item.argumentHint, NAME_MAX),
+        aliases: Array.isArray(item.aliases) ? item.aliases.map((a) => line(a, NAME_MAX)).filter(Boolean).slice(0, 20) : [],
+        builtin: item.builtin === true
+      });
+      if (out.size >= ENGINE_COMMANDS_MAX) break;
+    }
+    return [...out.values()];
+  }
   var redactSecrets = (...args) => redactSecrets(...args);
   var NOTICE_TEXT_MAX = 4e3;
   var QUIET = /* @__PURE__ */ new Set([
@@ -2636,7 +2657,36 @@ var engineMessages = (() => {
     return { blocks: entries.filter((e) => e.messageId).map(({ messageId, blockIndex }) => ({ messageId, blockIndex })), toolUseIds: entries.filter((e) => e.toolUseId).map((e) => e.toolUseId) };
   }
   var newUuid = (...args) => newUuid(...args);
+  var isUuid = (value) => typeof value == "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
   var mapEngineError = (...args) => mapEngineError(...args);
+  var DIFF_MAX_LINES = 2e3;
+  var DIFF_MAX_CHARS = 64 * 1024;
+  var IMAGES_MAX = 8;
+  function toolResultDiff(result) {
+    const patch = result?.structuredPatch;
+    if (!Array.isArray(patch)) return null;
+    const hunks = [];
+    let left = DIFF_MAX_LINES, room = DIFF_MAX_CHARS;
+    for (const raw of patch) {
+      if (left <= 0 || room <= 0 || !Array.isArray(raw?.lines)) break;
+      const lines = [];
+      for (const line2 of raw.lines) {
+        if (typeof line2 !== "string") return null;
+        if (left <= 0 || room < line2.length) {
+          left = 0;
+          break;
+        }
+        left -= 1, room -= line2.length;
+        lines.push(line2);
+      }
+      if (lines.length > 0) hunks.push({ oldStart: Math.max(0, Number(raw.oldStart) || 0), newStart: Math.max(0, Number(raw.newStart) || 0), lines });
+    }
+    return hunks.length > 0 ? hunks : null;
+  }
+  function toolResultImages(content) {
+    if (!Array.isArray(content)) return [];
+    return content.filter((b) => b?.type === "image" && b.source?.type === "base64" && typeof b.source.data === "string" && b.source.data).slice(0, IMAGES_MAX).map((b) => b.source.data);
+  }
   function backgroundOutputFile(resultText, taskId) {
     let m = /Output is being written to: (.+?\.output)(?=\.?\s|\.?$)/.exec(resultText);
     if (!m) return null;
@@ -2739,8 +2789,11 @@ var engineMessages = (() => {
     /** Engine session id reported by the engine (init / any message). */
     engineSessionId = null;
     engineVersion = null;
+    /** The engine session of the running conversation (init); /clear, /new and /reset move the engine to another one. */
+    conversationSessionId = null;
+    pendingReset = null;
     constructor(opts = {}) {
-      this.authMode = opts.authMode ?? null, this.newId = opts.newId ?? newUuid, this.log = opts.log ?? null;
+      this.authMode = opts.authMode ?? null, this.newId = opts.newId ?? newUuid, this.log = opts.log ?? null, this.conversationSessionId = opts.engineSessionId ?? null;
     }
     get turnActive() {
       return this.inTurn;
@@ -2857,6 +2910,9 @@ var engineMessages = (() => {
         case "prompt_suggestion":
           typeof m.suggestion == "string" && m.suggestion.trim() && out2.push(ev2("prompt.suggestion", { text: m.suggestion }));
           break;
+        case "conversation_reset":
+          this.pendingReset = { trigger: typeof m.trigger == "string" ? m.trigger : null, messageId: isUuid(m.user_message_uuid) ? m.user_message_uuid : null };
+          break;
         case "auth_status": {
           let text9 = [...Array.isArray(m.output) ? m.output : [], m.error].filter(Boolean).join(`
 `);
@@ -2902,7 +2958,7 @@ var engineMessages = (() => {
     mapSystem(m, out2) {
       switch (m.subtype) {
         case "init":
-          typeof m.claude_code_version == "string" && (this.engineVersion = m.claude_code_version), this.engineReadySent || (this.engineReadySent = true, out2.push(ev2("engine.ready", {
+          typeof m.claude_code_version == "string" && (this.engineVersion = m.claude_code_version), this.mapSessionId(m, out2), this.engineReadySent || (this.engineReadySent = true, out2.push(ev2("engine.ready", {
             engineSessionId: String(m.session_id ?? ""),
             engineVersion: this.engineVersion,
             model: typeof m.model == "string" ? m.model : null,
@@ -2915,6 +2971,9 @@ var engineMessages = (() => {
             mcpServers: Array.isArray(m.mcp_servers) ? m.mcp_servers.map((s) => ({ name: String(s?.name ?? ""), status: String(s?.status ?? "") })) : [],
             capabilities: Array.isArray(m.capabilities) ? m.capabilities.map(String) : []
           }))), typeof m.model == "string" && (this.lastModel = m.model), this.ensureTurn(out2);
+          break;
+        case "commands_changed":
+          out2.push(ev2("engine.commands", { commands: engineCommands(m.commands) }));
           break;
         case "status":
           typeof m.permissionMode == "string" && m.permissionMode && out2.push(ev2("engine.mode", { mode: m.permissionMode })), m.status === "requesting" && Array.isArray(m.user_message_uuids) && this.inTurn && this.deliverSteersById(m.user_message_uuids.map(String), out2), m.status === "compacting" && !this.compacting ? (!this.inTurn && this.pendingTrigger && this.ensureTurn(out2), this.compacting = true, out2.push(ev2("context.compaction", { phase: "started", trigger: this.manualCompact ? "manual" : "auto", preTokens: null, postTokens: null, error: null }))) : m.compact_result === "failed" && this.compacting ? (this.compacting = false, out2.push(ev2("context.compaction", { phase: "failed", trigger: this.manualCompact ? "manual" : "auto", preTokens: null, postTokens: null, error: typeof m.compact_error == "string" ? m.compact_error : null })), this.manualCompact = false) : m.compact_result === "success" && this.compacting && (this.compacting = false, this.compactAwaitingBoundary = true);
@@ -2988,7 +3047,18 @@ var engineMessages = (() => {
           }));
           break;
         case "permission_denied":
-          out2.push(ev2("notification", { level: "warning", key: "permission_denied", text: `${String(m.tool_name ?? "")}: ${String(m.message ?? "")}`, source: "engine" }));
+          out2.push(typeof m.tool_use_id == "string" && m.tool_use_id ? ev2("tool.denied", {
+            toolUseId: m.tool_use_id,
+            toolName: String(m.tool_name ?? ""),
+            reasonType: typeof m.decision_reason_type == "string" ? m.decision_reason_type : null,
+            reasonCode: typeof m.decision_reason_code == "string" ? m.decision_reason_code : null,
+            reason: typeof m.decision_reason == "string" ? m.decision_reason.slice(0, 2e3) : null,
+            message: String(m.message ?? "").slice(0, 4e3),
+            agentId: typeof m.agent_id == "string" ? m.agent_id : null
+          }) : ev2("notification", { level: "warning", key: "permission_denied", text: `${String(m.tool_name ?? "")}: ${String(m.message ?? "")}`, source: "engine" }));
+          break;
+        case "session_title_changed":
+          typeof m.title == "string" && m.title.trim() && out2.push(ev2("engine.title_changed", { title: m.title.trim() }));
           break;
         case "local_command_output":
           typeof m.content == "string" && out2.push(ev2("assistant.message", { messageId: this.newId(), blockIndex: 0, text: m.content, model: null, parentToolUseId: null, engineRef: typeof m.uuid == "string" ? m.uuid : null })), typeof m.content == "string" && this.setGoal(goalFromEngineText(m.content), out2);
@@ -2997,6 +3067,17 @@ var engineMessages = (() => {
           this.noteUnknown(m);
           break;
       }
+    }
+    /** Runner-internal event, not shown to clients: the service moves the session to the new engine session. */
+    mapSessionId(m, out2) {
+      let id = typeof m.session_id == "string" && m.session_id ? m.session_id : null, reset = this.pendingReset;
+      this.pendingReset = null;
+      if (!id || id === this.conversationSessionId) return;
+      let known = this.conversationSessionId;
+      this.conversationSessionId = id;
+      if (known === null) return;
+      this.ensureTurn(out2), out2.push(ev2("engine.session_changed", { engineSessionId: id, engineVersion: this.engineVersion, reset: reset !== null, trigger: reset?.trigger ?? null, messageId: reset?.messageId ?? null }));
+      if (reset) this.lastMainUsage = null, this.todoOrder = [], this.todoItems.clear();
     }
     mapTaskStarted(m, out2) {
       let taskId = String(m.task_id), isAgent2 = m.task_type === "local_agent" || typeof m.subagent_type == "string", taskType = typeof m.workflow_name == "string" ? "workflow" : m.task_type === "local_bash" ? "shell" : "other", info2 = {
@@ -3110,7 +3191,10 @@ var engineMessages = (() => {
           }
           if (block?.type !== "tool_result" || typeof block.tool_use_id != "string") continue;
           let text9 = toolResultText(block.content), truncated = false;
-          text9.length > TOOL_RESULT_EVENT_LIMIT && (text9 = text9.slice(0, TOOL_RESULT_EVENT_LIMIT), truncated = true), out2.push(ev2("tool.result", { toolUseId: block.tool_use_id, isError: block.is_error === true, content: text9, truncated, parentToolUseId: mainThread ? null : String(m.parent_tool_use_id) })), mainThread && this.reconcileTaskCreateResult(block.tool_use_id, block.is_error === true, text9, out2), mainThread && this.pendingSteers.length > 0 && (this.toolResultSinceSteer = true), this.noteBackgroundOutput(block.tool_use_id, text9, out2);
+          text9.length > TOOL_RESULT_EVENT_LIMIT && (text9 = text9.slice(0, TOOL_RESULT_EVENT_LIMIT), truncated = true);
+          let images = toolResultImages(block.content), diff = block.is_error === true || content.filter((b) => b?.type === "tool_result").length !== 1 ? null : toolResultDiff(m.tool_use_result);
+          let result = ev2("tool.result", { toolUseId: block.tool_use_id, isError: block.is_error === true, content: text9, truncated, parentToolUseId: mainThread ? null : String(m.parent_tool_use_id), ...diff ? { diff } : {} });
+          images.length > 0 && Object.defineProperty(result.payload, "imageData", { value: images }), out2.push(result), mainThread && this.reconcileTaskCreateResult(block.tool_use_id, block.is_error === true, text9, out2), mainThread && this.pendingSteers.length > 0 && (this.toolResultSinceSteer = true), this.noteBackgroundOutput(block.tool_use_id, text9, out2);
         }
     }
     /** PANEL-14: the launch result of a background shell command names its output file; tell clients. */
@@ -3248,13 +3332,19 @@ var engineMessages = (() => {
   };
   var stripEngineEnv = (...args) => stripEngineEnv(...args);
   var spawn = (...args) => spawn4(...args);
+  function hookShell(opts) {
+    if (opts.gitBashPath) return opts.gitBashPath;
+    return (opts.platform ?? process.platform) === "win32" ? null : "bash";
+  }
   function runHookCommand(hook, input2, opts) {
+    let shell = hookShell(opts);
+    if (!shell) return Promise.resolve({ code: null, stdout: "", stderr: "Git Bash is not available", timedOut: false, notRun: true });
     return new Promise((resolve10) => {
       let env2 = stripEngineEnv(opts.baseEnv ?? process.env).env;
       hook.pluginRoot && (env2.CLAUDE_PLUGIN_ROOT = hook.pluginRoot), env2.CLAUDE_PROJECT_DIR = opts.cwd;
       let stdout = "", stderr = "", timedOut = false, child;
       try {
-        child = spawn(opts.gitBashPath || "bash", ["-c", hook.command], { cwd: opts.cwd, env: env2, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
+        child = spawn(shell, ["-c", hook.command], { cwd: opts.cwd, env: env2, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
       } catch (err) {
         resolve10({ code: null, stdout: "", stderr: String(err?.message ?? err), timedOut: false });
         return;
@@ -3290,6 +3380,8 @@ var engineMessages = (() => {
       }
       let lastFailure = null, callback = async (input2) => {
         let r = await runHookCommand(hook, input2, opts);
+        if (r.notRun)
+          return opts.log?.(`host hook ${hook.id} (${hook.event}) not run: Git Bash is not available`), opts.onNotRun?.(hook), {};
         r.code === 0 && (lastFailure = null);
         if (r.code === 2) {
           let reason = redactSecrets(r.stderr.trim() || "Blocked by a hook").slice(0, 2e3);
@@ -3334,23 +3426,12 @@ ${stderr}`;
     }
   }
   var START_TIMEOUT_S = 600;
-  var CONTEXT_EVENTS = /* @__PURE__ */ new Set(["UserPromptSubmit", "SessionStart"]);
+  var CONTEXT_EVENTS = /* @__PURE__ */ new Set(["UserPromptSubmit", "UserPromptExpansion", "SessionStart"]);
   var CONTEXT_MAX = 1e4;
   var OUTPUT_MAX;
   var KNOWN_EVENTS;
-  OUTPUT_MAX = 64 * 1024, KNOWN_EVENTS = /* @__PURE__ */ new Set([
-    "PreToolUse",
-    "PostToolUse",
-    "PostToolUseFailure",
-    "Notification",
-    "UserPromptSubmit",
-    "SessionStart",
-    "SessionEnd",
-    "Stop",
-    "SubagentStart",
-    "SubagentStop",
-    "PreCompact"
-  ]);
+  OUTPUT_MAX = 64 * 1024, // All hook events of the SDK (HOOK_EVENTS) but WorktreeCreate / WorktreeRemove: a hook there replaces the way
+  KNOWN_EVENTS = /* @__PURE__ */ new Set(["PreToolUse", "PostToolUse", "PostToolUseFailure", "PostToolBatch", "Notification", "UserPromptSubmit", "UserPromptExpansion", "SessionStart", "SessionEnd", "Stop", "StopFailure", "Interrupt", "SubagentStart", "SubagentStop", "PreCompact", "PostCompact", "PreModelSwitch", "PostModelSwitch", "PermissionRequest", "PermissionDenied", "Setup", "TeammateIdle", "TaskCreated", "TaskCompleted", "Elicitation", "ElicitationResult", "ConfigChange", "InstructionsLoaded", "CwdChanged", "FileChanged", "DirectoryAdded", "MessageDisplay", "PreSkillShellCommand"]);
   return __toCommonJS(stdin_exports);
 })();
 // </engine-messages>

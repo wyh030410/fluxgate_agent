@@ -1,4 +1,4 @@
-// The message box: slash command table, ranking, typed commands, prompt history, /copy and /export texts.
+// The message box: slash command table, ranking, typed commands, prompt history, /copy.
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -8,7 +8,7 @@ const { APP_COMMANDS, buildSlashCommands, commandRank, filterCommands, resolveSl
 const { availableActions, runSlashAction, SLASH_ACTIONS } = await lib("slashActions");
 const { commandText } = await lib("commandText");
 const { caretOnEdge, createPromptHistory, promptEntries } = await lib("promptHistory");
-const { assistantReplies, exportFileName, transcriptMarkdown } = await lib("sessionText");
+const { assistantReplies } = await lib("sessionText");
 const locale = (name) => JSON.parse(fs.readFileSync(new URL(`../../frontend/src/locales/parts/${name}.json`, import.meta.url), "utf8"));
 
 // What Claude Code 2.1.337 reports for a session started like ours (supportedCommands), with one skill, one plugin.
@@ -109,11 +109,7 @@ test("prompt history: newest first, the draft comes back", () => {
   assert.equal(caretOnEdge("ab", 0, 1, -1), false);
 });
 
-test("/copy and /export texts", () => {
+test("/copy takes the replies, newest first", () => {
   const transcript = [{ type: "user", text: "Q", attachments: [{ name: "a.png" }] }, { type: "assistant", messageId: "1", text: "first" }, { type: "assistant", messageId: "2", text: "A" }, { type: "assistant", messageId: "2", text: "B" }, { type: "assistant", messageId: "3", text: "sub", parentToolUseId: "t" }];
   assert.deepEqual(assistantReplies(transcript), ["A\n\nB", "first"]);
-  const text = transcriptMarkdown("T", transcript, { user: "You", assistant: "Claude" });
-  assert.match(text, /^# T\n\n## You\n\nQ\n\n- a\.png\n\n## Claude\n\nfirst/);
-  assert.ok(!text.includes("sub"));
-  assert.equal(exportFileName('a/b:c?"'), "a b c.md");
 });
