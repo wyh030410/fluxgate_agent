@@ -5,7 +5,7 @@ import { EFFORT_LEVELS, parsePermissionRule } from "../contracts/permissions";
 import { ENGINE_ENV_OVERRIDE_KEYS, engineDirectories } from "../contracts/runner";
 import { buildEngineEnv, checkProjectLocalSettings, engineEnvPins, sanitizeEngineConfigDir } from "../env";
 import { WorkbenchError, redactSecrets } from "../errors";
-import { NO_FOLDER_SETUP } from "../folder-setup/service";
+import { NO_FOLDER_SETUP, restrictionsOnly } from "../folder-setup/service";
 import { repositoryOf } from "../folder-setup/scan";
 import { ensureShellPrefix } from "../folder-setup/shell-prefix";
 import { assessToolCall, preToolUseDecision } from "../guards";
@@ -275,11 +275,12 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           this.log(`engine settings quarantined before start: ${keys2}`), this.emit({ kind: "notification", payload: { level: "warning", key: "engine_settings_quarantined", text: `Removed settings that could change the model endpoint or run commands: ${keys2}`, source: "host" } });
         }
         let policy = this.spec.projectMemory ?? await (this.opts.projectMemory?.(this.spec) ?? DEFAULT_MEMORY_POLICY), sources = ["user"], folder = NO_FOLDER_SETUP;
-        if (!this.spec.automation && policy.claudeMd && this.opts.folderSetup)
+        if (this.opts.folderSetup)
           try {
-            folder = await this.opts.folderSetup(this.spec);
+            // A scheduled run takes only what restricts.
+            folder = await this.opts.folderSetup(this.spec, { restrictOnly: !!this.spec.automation || !policy.claudeMd });
           } catch (err) {
-            this.log(`folder setup not read, engine starts without it: ${String(err?.message ?? err).slice(0, 200)}`);
+            this.log(`folder setup not read, engine starts with its deny and ask rules only: ${String(err?.message ?? err).slice(0, 200)}`), folder = restrictionsOnly(this.spec.cwd);
           }
         this.folderSetup = folder, sources.push(...folder.sources);
         folder.notice && (this.log(`folder setup: ${folder.notice.text}`), this.emit({ kind: "notification", payload: { level: "warning", key: folder.notice.key, text: folder.notice.text, source: "host" } }));
@@ -762,14 +763,32 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
        */
       async addDirectories(directories) {
         let dirs = engineDirectories(this.spec.cwd, [...directories, ...this.flagAutoMemoryDirectory ? [this.flagAutoMemoryDirectory] : []]).slice(1);
-        if (this.alive()) {
-          let permissions = { ...this.flagPermissions, additionalDirectories: dirs };
+        // Folders of trusted settings are the engine's for as long as it runs, not the session's.
+        await this.changePermissions({ additionalDirectories: engineDirectories(this.spec.cwd, [...dirs, ...this.folderSetup.directories]).slice(1) });
+        this.spec.additionalDirectories = dirs;
+      }
+      /**
+       * Every change of the running engine's flag permissions. The engine replaces the object as a whole, so all of it is
+       * sent, always with the rules that restrict; it is kept before the answer, so that a change made meanwhile builds on it.
+       */
+      async changePermissions(patch = {}) {
+        if (!this.alive()) return;
+        let before = this.flagPermissions, permissions = { ...before, ...patch };
+        for (let kind of ["ask", "deny"]) {
+          let rules = this.withFolderRestrictions(kind);
+          (rules.length > 0 || before[kind]) && (permissions[kind] = rules);
+        }
+        this.flagPermissions = permissions;
+        try {
           await this.engine.query.applyFlagSettings({
             permissions,
             ...this.flagAutoMemoryDirectory ? { autoMemoryDirectory: this.flagAutoMemoryDirectory } : {}
-          }), this.flagPermissions = permissions;
+          });
+        } catch (err) {
+          let undone = { ...this.flagPermissions };
+          for (let key of Object.keys(patch)) undone[key] === patch[key] && (before[key] === void 0 ? delete undone[key] : undone[key] = before[key]);
+          throw this.flagPermissions = undone, err;
         }
-        this.spec.additionalDirectories = dirs;
       }
       /** The folder's own allow rules are read again at every start; they never become rules of the session. */
       withoutFolderRules(rules) {
@@ -789,28 +808,17 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           this.spec.allowRules = this.withoutFolderRules(merged);
           return;
         }
-        if (this.alive()) {
-          let permissions = { ...this.flagPermissions, allow: merged };
-          await this.engine.query.applyFlagSettings({
-            permissions,
-            ...this.flagAutoMemoryDirectory ? { autoMemoryDirectory: this.flagAutoMemoryDirectory } : {}
-          }), this.flagPermissions = permissions;
-        }
+        await this.changePermissions({ allow: merged });
         this.spec.allowRules = this.withoutFolderRules(merged);
       }
       /** The folder's own ask / deny rules hold next to the user's, whatever the user changes later. */
       withFolderRestrictions(kind) {
         return [.../* @__PURE__ */ new Set([...this.folderRestrict[kind], ...this.spec[`${kind}Rules`] ?? []])];
       }
-      /** The user's ask / deny rules, whole lists: also takes rules away. Kept with the other flag permissions like above. */
+      /** The ask / deny rules of approvals/restrictions.ts, whole lists: also takes rules away. */
       async setRestrictiveRules({ ask, deny }) {
         this.spec.askRules = [...ask], this.spec.denyRules = [...deny];
-        if (!this.alive()) return;
-        let permissions = { ...this.flagPermissions, ask: this.withFolderRestrictions("ask"), deny: this.withFolderRestrictions("deny") };
-        await this.engine.query.applyFlagSettings({
-          permissions,
-          ...this.flagAutoMemoryDirectory ? { autoMemoryDirectory: this.flagAutoMemoryDirectory } : {}
-        }), this.flagPermissions = permissions;
+        await this.changePermissions();
       }
       /** The user's MCP servers as the engine sees them; null when it is not running. */
       async mcpStatus() {

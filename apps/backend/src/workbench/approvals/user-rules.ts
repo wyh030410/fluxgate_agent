@@ -44,6 +44,11 @@ class RestrictiveRules {
   list(accountId, projectId) {
     return this.db.prepare("SELECT * FROM workbench_permission_rules WHERE account_id = ? AND revoked_at IS NULL AND (project_id IS NULL OR project_id = ?) ORDER BY created_at").all(accountId, projectId).map(fromRow);
   }
+  /** As an engine takes them. */
+  rulesFor(accountId, projectId) {
+    let rows = this.list(accountId, projectId), of = (behavior) => rows.filter((r) => r.behavior === behavior).map((r) => r.rule);
+    return { askRules: of("ask"), denyRules: of("deny") };
+  }
   revoke(accountId, id) {
     return this.db.prepare("UPDATE workbench_permission_rules SET revoked_at = ? WHERE id = ? AND account_id = ? AND revoked_at IS NULL").run(nowIso(), id, accountId).changes > 0;
   }

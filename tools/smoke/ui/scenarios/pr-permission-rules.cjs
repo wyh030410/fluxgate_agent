@@ -1,6 +1,7 @@
-// /permissions opens the rules in the settings; a deny rule refuses the command, an ask rule asks for a command.
+// /permissions opens the rules in the settings; a deny rule refuses the command, an ask rule asks for a command. Both hold in
+// the session that was open, in a new one and in a side question.
 const { randomUUID } = require("node:crypto");
-const { firstTurn, gw, loginFromWelcome, seen, send } = require("./lib.cjs");
+const { chooseNoFolder, firstTurn, gw, gwRequests, loginFromWelcome, seen, send } = require("./lib.cjs");
 
 module.exports = async (ui) => {
   const { T, CARD, CARD_EL, cardText, session, ask, idle, shot, text, told, until } = require("./permissions-lib.cjs")(ui);
@@ -78,6 +79,23 @@ module.exports = async (ui) => {
   ui.check("without it Ctrl+Enter allows it", await until(`!(${CARD})`, 5000));
   await gw({ messages: "ok" });
   await idle();
+
+  // An engine that starts after the rules were added: a new session, and a side question beside it.
+  const main = async () => (await gwRequests()).filter((r) => r.kind === "main").length;
+  await ui.click(T("workbench-sidebar-new"));
+  await ui.sleep(800);
+  await chooseNoFolder(ui);
+  await ask("push it from here", [["PowerShell", { command: "git push origin fresh", description: "Push" }]]);
+  ui.check("a new session refuses the denied command", await told("git push origin fresh has been denied", 40000));
+  ui.check("and shows no card for it", !(await ui.js(CARD)));
+  await idle();
+  await shot("pr-new-session.png");
+  const before = await main();
+  await ask("/btw push it on the side", [["PowerShell", { command: "git push origin aside", description: "Push" }]]);
+  ui.check("a side question refuses it by the same rule", await told("git push origin aside has been denied", 40000) && await main() > before);
+  await ui.sleep(1500);
+  await shot("pr-side.png");
+  await gw({ messages: "ok" });
 
   await open();
   await ui.click(`${T("workbench-approval-rules")} [data-action="revoke"]`);

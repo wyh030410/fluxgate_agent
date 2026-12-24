@@ -8,7 +8,7 @@ import { normalizeReviewFilePath, parseReviewOutput } from "../review/parser";
 
 async function decideSubagentPermission(request, ctx) {
   let toolName = request.toolName;
-  if (request.kind !== "tool" || !DEEP_REVIEW_READ_TOOLS.has(toolName) || request.risk === "outside_workspace" || request.risk === "dangerous")
+  if (request.kind !== "tool" || !DEEP_REVIEW_READ_TOOLS.has(toolName) || request.risk === "outside_workspace" || request.risk === "dangerous" || request.askRule)
     return { decision: "deny", message: SUBAGENT_DENY_MESSAGE, reason: `${toolName} is not an allowed read` };
   let verdict = checkSubagentReadAccess(toolName, request.input, {
     cwd: ctx.spec.cwd,
@@ -54,6 +54,7 @@ function buildSubagentRunnerSpec(input2) {
   return {
     sessionId: newUuid(),
     accountId: input2.accountId,
+    projectId: input2.projectId,
     cwd: input2.cwd,
     additionalDirectories: [...input2.additionalDirectories],
     model: input2.model,

@@ -65,7 +65,7 @@ test("account-wide: everything reaches the engine under its plain name; only con
   const copied = fs.readdirSync(s.at("engine-config"), { recursive: true }).map(String).join("\n");
   assert.ok(copied.includes("run.py") && !/credentials|settings\.json|hooked/.test(copied));
   s.put("w/no.txt", "s");
-  const r = await engineRun(lib, s, { cwd: s.at("w"), messages: ["go", "/git:ship now"], script: [["Bash", { command: "touch x", description: "x" }], ["Read", { file_path: s.at("w", "no.txt") }]], spec: { allowRules: got.allow, denyRules: got.deny, askRules: got.ask, outputStyle: "Pirate Talk" } });
+  const r = await engineRun(lib, s, { cwd: s.at("w"), messages: ["go", "/git:ship now"], script: [["Bash", { command: "touch x", description: "x" }], ["Read", { file_path: s.at("w", "no.txt") }]], spec: { allowRules: got.allow, denyRules: manager.restrictions(ACC, null).denyRules, askRules: got.ask, outputStyle: "Pirate Talk" } });
   const all = r.bodies.join("\n");
   for (const name of ["folder", "loose", "git:ship", "own"]) assert.ok(r.ready.slashCommands.includes(name), `/${name}`);
   for (const mark of ["MARK_HOME", "MARK_MORE", "MARK_SECOND", "MARK_RULE", "MARK_STYLE", "SHIP_CMD now", "DESC_helper"]) assert.ok(all.includes(mark), mark);

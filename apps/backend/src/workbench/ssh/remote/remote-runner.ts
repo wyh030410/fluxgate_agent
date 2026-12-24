@@ -14,6 +14,11 @@ function assertHelperAppliesToolPolicy(spec, hello, hostLabel) {
   let limit = spec.toolPolicy === "read_only" ? "\u534F\u4F5C\u8005\u7684\u53EA\u8BFB\u9650\u5236" : "\u6267\u884C\u8005\u300C\u53EA\u6539\u5DE5\u4F5C\u6811\u3001\u4E0D\u80FD\u8DD1\u547D\u4EE4\u300D\u7684\u9650\u5236";
   throw new WorkbenchError("CAPABILITY_UNAVAILABLE", `${hostLabel} \u4E0A\u7684\u8FDC\u7A0B\u52A9\u624B\u7248\u672C\u8F83\u65E7\uFF08${hello?.helper ?? "\u672A\u77E5\u7248\u672C"}\uFF09\uFF0C\u65E0\u6CD5\u6267\u884C${limit}\uFF0C\u5DF2\u62D2\u7EDD\u542F\u52A8\u3002\u8BF7\u7B49\u8FDC\u7A0B\u52A9\u624B\u66F4\u65B0\u540E\u518D\u8BD5\uFF08\u8FDC\u7A0B\u673A\u5668\u7A7A\u95F2\u65F6\u4F1A\u81EA\u52A8\u66F4\u65B0\uFF0C\u4E5F\u53EF\u4EE5\u91CD\u65B0\u8FDE\u63A5\uFF09\u3002`, { hint: "ssh_helper_tool_policy", detail: hello?.helper ?? null });
 }
+/** A helper from before the ask / deny rules would run the engine without them. */
+function assertHelperAppliesRules(spec, hello, hostLabel) {
+  if (!spec.askRules?.length && !spec.denyRules?.length || helperSupports(hello, "restrictive_rules")) return;
+  throw new WorkbenchError("CAPABILITY_UNAVAILABLE", `${hostLabel} 上的远程助手版本较旧（${hello?.helper ?? "未知版本"}），无法执行「拒绝」和「询问」规则，已拒绝启动。请等远程助手更新后再试（远程机器空闲时会自动更新，也可以重新连接）。`, { hint: "ssh_helper_rules", detail: hello?.helper ?? null });
+}
 function toolPolicyDiffers(reported, wanted) {
   return reported === void 0 ? !1 : (reported || null) !== (wanted || null);
 }
@@ -94,7 +99,7 @@ let RemoteSshRunner, RemoteSshSession;
             s.discardAttach(), r2.attached ? (await s.closeMismatchedEngine(), this.audit(spec, "session_close", "tool_policy_changed")) : s.notify("warning", `ssh.remote.stop#${r2.stop.reason}`, stopText(r2.stop, this.o.hostLabel)), s.cursor = 0;
           }
           let restarting = !!(saved && saved.helperSession === id && saved.state !== "closed"), engineSpec = restarting && remoteSpec.engineSession.mode === "new" ? { ...remoteSpec, engineSession: { mode: "resume", engineSessionId: id } } : remoteSpec;
-          s.beginAttach();
+          assertHelperAppliesRules(remoteSpec, this.o.link.hello, this.o.hostLabel), s.beginAttach();
           let allowedFolders = this.o.allowedFolders?.(spec.accountId) ?? null, r;
           try {
             r = await s.call("start", [engineSpec, { attachIfRunning: !0, after: null, ...allowedFolders ? { allowedFolders } : {} }], void 0);
@@ -222,6 +227,8 @@ let RemoteSshRunner, RemoteSshSession;
       }
       /** A fresh runner object joined an existing process. Link-only reconnects never come here. */
       rejoined(unused) {
+        // The engine may have started before the rules of today; until it is renewed it works under these.
+        this.setRestrictiveRules({ ask: this.spec.askRules ?? [], deny: this.spec.denyRules ?? [] }).catch((err) => this.runner.o.log?.(`rules not given to the running engine: ${err.message}`));
         if (!unused) {
           this.publish("remote.process", { action: "rejoined", reason: null }), this.notify("info", "ssh.remote.rejoined", `Rejoined the running task on ${this.runner.o.hostLabel}.`);
           return;
@@ -256,7 +263,7 @@ let RemoteSshRunner, RemoteSshSession;
             auth: issued.auth,
             engineSession: { mode: "resume", engineSessionId: this.engineSessionId }
           });
-          this.cursor = 0, this.replayThrough = 0, this.beginAttach(), assertHelperAppliesToolPolicy(spec, this.runner.o.link.hello, this.runner.o.hostLabel);
+          this.cursor = 0, this.replayThrough = 0, this.beginAttach(), assertHelperAppliesToolPolicy(spec, this.runner.o.link.hello, this.runner.o.hostLabel), assertHelperAppliesRules(spec, this.runner.o.link.hello, this.runner.o.hostLabel);
           let allowedFolders = this.runner.o.allowedFolders?.(this.spec.accountId) ?? null, started = await this.call("start", [spec, { attachIfRunning: !1, ...allowedFolders ? { allowedFolders } : {} }]);
           this.needsRenewal = !1, this.oldEngineEnded = !1, this.adoptStart(started), await this.flushOutbox();
         } catch (err) {
@@ -501,6 +508,12 @@ let RemoteSshRunner, RemoteSshSession;
       async setModel(model) {
         await this.submit({ kind: "model", value: model });
       }
+      /** Never queued: when the remote engine cannot take them now, the caller starts it again. */
+      async setRestrictiveRules({ ask, deny }) {
+        this.spec = { ...this.spec, askRules: [...ask], denyRules: [...deny] };
+        if (this.phase !== "live" || !this.link.connected || !helperSupports(this.link.hello, "restrictive_rules")) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "the remote engine takes the rules when it starts again", { hint: "ssh_helper_rules" });
+        await this.call("setRestrictiveRules", [{ ask, deny }]);
+      }
       async setEffort(effort) {
         await this.submit({ kind: "effort", value: effort });
       }
@@ -587,4 +600,4 @@ let RemoteSshRunner, RemoteSshSession;
       }
     };
 
-export { RemoteSshRunner, RemoteSshSession, assertHelperAppliesToolPolicy, stopText, toolPolicyDiffers };
+export { RemoteSshRunner, RemoteSshSession, assertHelperAppliesRules, assertHelperAppliesToolPolicy, stopText, toolPolicyDiffers };

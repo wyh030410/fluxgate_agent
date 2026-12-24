@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { newUuid, nowIso } from "../contracts/common";
 import * as errors from "../errors";
-import { folderHooks, pathKey, scanFolderSetup } from "./scan";
+import { folderHooks, pathKey, scanFolderSetup, settingsOf } from "./scan";
 import type { BlockedSettings, FolderSetup, SetupHook, SetupItem } from "./scan";
 
 const WorkbenchError = (errors as Record<string, any>).WorkbenchError as new (code: string, message: string, more?: object) => Error;
@@ -47,8 +47,15 @@ const inside = (child: string, parent: string) => { const rel = path.relative(pa
 export function absoluteRule(rule: string, cwd: string): string {
   const m = /^(\w+)\(\/(?!\/)(.*)\)$/s.exec(rule);
   if (!m || !["Read", "Edit", "Write", "NotebookEdit", "Glob", "Grep", "MultiEdit"].includes(m[1])) return rule;
-  const base = path.resolve(cwd).replace(/\\/g, "/").replace(/^([A-Za-z]):/, (_x, d: string) => `/${d.toLowerCase()}`).replace(/\/$/, "");
+  // The folder may be one of Linux (WSL) while this runs on Windows.
+  const base = (cwd.startsWith("/") ? cwd : path.resolve(cwd)).replace(/\\/g, "/").replace(/^([A-Za-z]):/, (_x, d: string) => `/${d.toLowerCase()}`).replace(/\/$/, "");
   return `${m[1]}(/${base}/${m[2]})`;
+}
+
+/** Only the deny / ask rules of a folder's two settings files. `ruleCwd` is the folder as the engine sees it. */
+export function restrictionsOnly(cwd: string, ruleCwd = cwd): EngineFolderSetup {
+  const parts = settingsOf(cwd), rules = (kind: "deny" | "ask") => [...new Set(parts.flatMap((s) => s[kind]).map((r) => absoluteRule(r, ruleCwd)))];
+  return { ...NO_FOLDER_SETUP, restrict: { deny: rules("deny"), ask: rules("ask") } };
 }
 
 export class FolderSetupService {
@@ -118,7 +125,7 @@ export class FolderSetupService {
 
   /** Read again at every engine start. */
   async forEngine(accountId: string, ref: FolderRef, opts: { restrictOnly?: boolean } = {}): Promise<EngineFolderSetup> {
-    if (!this.usable(ref.cwd)) return NO_FOLDER_SETUP;
+    if (!this.usable(ref.cwd)) return path.isAbsolute(ref.cwd) ? restrictionsOnly(ref.cwd) : NO_FOLDER_SETUP;
     const setup = await this.scan(ref), { settings, localSettings } = setup, trusted = !opts.restrictOnly && this.trusts(this.row(accountId, setup.root), setup);
     const blocked = [settings, localSettings].filter((s) => s.blockedKeys.length), sources: EngineFolderSetup["sources"] = [];
     if (trusted && !settings.blockedKeys.length) sources.push("project");
