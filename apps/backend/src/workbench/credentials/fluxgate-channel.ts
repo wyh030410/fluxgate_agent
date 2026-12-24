@@ -57,7 +57,7 @@ class FluxgateChannel {
 
   async connect(): Promise<ChannelStatus> {
     this.pausedOwner = null;
-    await refreshModels();
+    await refreshModels(true);
     return this.status();
   }
   async signOut(): Promise<void> {

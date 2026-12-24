@@ -900,8 +900,8 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       async backgroundTool(toolUseId) {
         let engine = this.engine;
         if (typeof toolUseId != "string" || !toolUseId) return !1;
-        // A command can be moved only some seconds after its start: ask again until then.
-        for (let end = Date.now() + (this.opts.backgroundWaitMs ?? 8e3); engine && !engine.exited; ) {
+        // A command can be moved only some seconds after its start (longer on a busy computer): ask again until then.
+        for (let end = Date.now() + (this.opts.backgroundWaitMs ?? 2e4); engine && !engine.exited; ) {
           try {
             if (await engine.query.backgroundTasks(toolUseId) === !0) return !0;
           } catch (err) {
