@@ -4,13 +4,23 @@ import { stripEngineEnv } from "../env";
 import { redactSecrets } from "../errors";
 
 import { spawn as spawn4 } from "node:child_process";
+/**
+ * The shell for hook commands: Git Bash on Windows, never a bare `bash` there (that is the WSL starter, or
+ * nothing at all), and no other shell in its place: hook commands are written for a POSIX shell.
+ */
+function hookShell(opts) {
+  if (opts.gitBashPath) return opts.gitBashPath;
+  return (opts.platform ?? process.platform) === "win32" ? null : "bash";
+}
 function runHookCommand(hook, input2, opts) {
+  let shell = hookShell(opts);
+  if (!shell) return Promise.resolve({ code: null, stdout: "", stderr: "Git Bash is not available", timedOut: !1, notRun: !0 });
   return new Promise((resolve10) => {
     let env2 = stripEngineEnv(opts.baseEnv ?? process.env).env;
     hook.pluginRoot && (env2.CLAUDE_PLUGIN_ROOT = hook.pluginRoot), env2.CLAUDE_PROJECT_DIR = opts.cwd;
     let stdout = "", stderr = "", timedOut = !1, child;
     try {
-      child = spawn4(opts.gitBashPath || "bash", ["-c", hook.command], { cwd: opts.cwd, env: env2, windowsHide: !0, stdio: ["pipe", "pipe", "pipe"] });
+      child = spawn4(shell, ["-c", hook.command], { cwd: opts.cwd, env: env2, windowsHide: !0, stdio: ["pipe", "pipe", "pipe"] });
     } catch (err) {
       resolve10({ code: null, stdout: "", stderr: String(err?.message ?? err), timedOut: !1 });
       return;
@@ -46,6 +56,8 @@ function hostHookCallbacks(hooks2, opts) {
     }
     let callback = async (input2) => {
       let r = await runHookCommand(hook, input2, opts);
+      if (r.notRun)
+        return opts.log?.(`host hook ${hook.id} (${hook.event}) not run: Git Bash is not available`), opts.onNotRun?.(hook), {};
       if (r.code === 2) {
         let reason = redactSecrets(r.stderr.trim() || "Blocked by a hook").slice(0, 2e3);
         return hook.event === "PreToolUse" ? { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } } : { decision: "block", reason };
@@ -82,4 +94,4 @@ let OUTPUT_MAX, KNOWN_EVENTS;
       "PreCompact"
     ]);
 
-export { KNOWN_EVENTS, OUTPUT_MAX, hostHookCallbacks, runHookCommand };
+export { KNOWN_EVENTS, OUTPUT_MAX, hookShell, hostHookCallbacks, runHookCommand };

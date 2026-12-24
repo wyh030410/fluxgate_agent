@@ -49,6 +49,8 @@ import { resumeQuickMessages } from "./services/quick";
 import { recoverInterruptedTextJobs } from "./services/text-jobs";
 import { ASSET_MEDIA_PREFIX } from "./utils/asset-media-url";
 import { DATA_ROOT } from "./utils/paths";
+import { setSystemProxy } from "./utils/outbound-proxy";
+import { trustSystemCertificates } from "./utils/system-certificates";
 import { installProcessGuards, runStartupStep } from "./utils/startup";
 import { currentAccountId } from "./workbench/account";
 import { countActivity, installBackendLifecycle } from "./workbench/lifecycle";
@@ -78,6 +80,11 @@ import { serve } from "@hono/node-server";
 
 /* ---- */
 installProcessGuards();
+trustSystemCertificates();
+try {
+  setSystemProxy(JSON.parse(process.env.FLUXGATE_SYSTEM_PROXY || "null"));
+} catch {
+}
 var __dirname5 = path106.dirname(fileURLToPath9(import.meta.url)), projectRoot = path106.resolve(__dirname5, "../.."), app35 = new Hono(), port2 = Number(process.env.PORT || 5679), LISTEN_HOST = "127.0.0.1";
 installSecurity(app35, securityOptionsFromEnv(process.env, port2));
 app35.use("*", requestLogger);
@@ -164,6 +171,7 @@ await runStartupStep("initImportService", initImportService);
 await runStartupStep("initWorkbench", initWorkbench);
 installBackendLifecycle({
   onUserActive: remoteUserActive,
+  onSystemProxy: setSystemProxy,
   shutdownWorkbench,
   activity: () => {
     let svc = getWorkbenchService();

@@ -128,6 +128,8 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       effort;
       pending = /* @__PURE__ */ new Map();
       stderrTail = "";
+      /** The "hooks were not run" notice is shown once per session, not once per hook call. */
+      hookNoticeShown = !1;
       closed = !1;
       sdk = null;
       stopGuard;
@@ -242,7 +244,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             mainModel: this.model,
             projectMemory: policy.claudeMd,
             ownsEndpoint: this.opts.ownsEndpoint
-          }), Object.assign(env2, this.opts.toolEnv?.(this.spec));
+          }), Object.assign(env2, this.opts.proxyEnv?.(this.spec.envBase), this.opts.powershellTool ? { CLAUDE_CODE_USE_POWERSHELL_TOOL: "1" } : null, this.opts.toolEnv?.(this.spec));
           for (let key of ENGINE_ENV_OVERRIDE_KEYS) {
             let value = this.spec.engineEnv?.[key];
             typeof value == "string" && /^\d{1,7}$/.test(value) && (env2[key] = value);
@@ -274,7 +276,9 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         this.flagAutoMemoryDirectory = autoMemoryDirectory;
         // The memory folder counts as a working folder: chats without a folder do not have it in their record.
         autoMemoryDirectory && (this.spec.additionalDirectories = engineDirectories(this.spec.cwd, [...this.spec.additionalDirectories ?? [], autoMemoryDirectory]).slice(1));
-        let hostHooks = hostHookCallbacks(this.spec.automation ? [] : this.spec.hooks, { cwd: this.spec.cwd, gitBashPath: this.opts.gitBashPath, baseEnv: this.spec.envBase ?? this.opts.baseEnv, log: (m) => this.log(m) }), tMcp = performance3.now(), merged = mergeMcpServers(this.spec.mcpServers, await this.opts.mcpServers?.(this.spec)), mcpMs = performance3.now() - tMcp;
+        let hostHooks = hostHookCallbacks(this.spec.automation ? [] : this.spec.hooks, { cwd: this.spec.cwd, gitBashPath: this.opts.gitBashPath, baseEnv: this.spec.envBase ?? this.opts.baseEnv, log: (m) => this.log(m), onNotRun: () => {
+          this.hookNoticeShown || (this.hookNoticeShown = !0, this.emit({ kind: "notification", payload: { level: "warning", key: "hooks_need_git_bash", text: "Hooks were not run because Git Bash was not found on this computer.", source: "host" } }));
+        } }), tMcp = performance3.now(), merged = mergeMcpServers(this.spec.mcpServers, await this.opts.mcpServers?.(this.spec)), mcpMs = performance3.now() - tMcp;
         merged.overridden.length > 0 && this.log(`MCP server name(s) given by both the session and the host, host entry used: ${merged.overridden.join(", ")}`);
         let mcpServers = this.spec.automation ? {} : merged.servers, allowedTools = this.spec.automation ? [...AUTOMATION_TOOLS] : [.../* @__PURE__ */ new Set([...this.spec.allowedTools ?? [], ...this.opts.allowedTools?.(this.spec, mcpServers) ?? []])], options4 = {
           cwd: this.spec.cwd,
@@ -292,6 +296,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             permissions,
             ...this.spec.outputStyle ? { outputStyle: this.spec.outputStyle } : {},
             ...autoMemoryDirectory ? { autoMemoryDirectory } : {},
+            ...(this.flagSkipPreflight = this.opts.skipWebFetchPreflight?.() === !0) ? { skipWebFetchPreflight: !0 } : {},
             crossSessionInbound: "refuse"
           },
           // S-27: the engine's own scheduler / wake-up / cloud trigger tools never reach the model; always
@@ -509,7 +514,14 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         let first2 = msg.blocks.find((b) => b.type === "text");
         return first2?.type === "text" && /^\/compact(\s|$)/.test(first2.text.trim());
       }
+      /** The WebFetch setting may change while the engine runs (the user turns it on from the failed call). */
+      async refreshWebFetchFlag() {
+        let skip = this.opts.skipWebFetchPreflight?.() === !0;
+        if (!this.alive() || skip === this.flagSkipPreflight) return;
+        await this.engine.query.applyFlagSettings({ skipWebFetchPreflight: skip }), this.flagSkipPreflight = skip;
+      }
       async send(message) {
+        await this.refreshWebFetchFlag().catch((err) => this.log(`WebFetch setting not applied: ${String(err?.message ?? err)}`));
         await this.boot();
         let engine = this.engine;
         _LocalClaudeSession.isCompactCommand(message) && engine.mapper.markManualCompact(), engine.mapper.markTurnRequested("user", message.messageId), engine.input.push(this.toSdkUserMessage(message));

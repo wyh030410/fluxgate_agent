@@ -29,10 +29,14 @@ function selectPromptAdditions(input2) {
     }
   });
 }
+/** Without Git Bash the engine offers the PowerShell tool alone; the main process tells which shell there is. */
+function entryText(entry2, input2) {
+  return entry2.powershellText && (input2.powershellOnly ?? process.env.FLUXGATE_WORKBENCH_SHELL === "powershell") ? entry2.powershellText : entry2.text;
+}
 function buildPromptAppend(input2) {
   let parts = [], entries = input2.enabled ? selectPromptAdditions(input2) : [], roster = (input2.behaviors?.collabRoster ?? "").trim();
   for (let entry2 of entries) parts.push(entry2.id === "collab-mode" && roster ? `${entry2.text}
-${roster}` : entry2.text);
+${roster}` : entryText(entry2, input2));
   let role2 = (input2.memberRole ?? "").trim();
   role2 && parts.push(collabMemberRoleSection(role2));
   let custom4 = (input2.customInstructions ?? "").trim();
@@ -47,7 +51,7 @@ ${custom4}`), {
 }
 let PROMPT_ADDITIONS_VERSION, RELATED_RULE, PROMPT_ADDITIONS;
 
-    PROMPT_ADDITIONS_VERSION = 7, RELATED_RULE = "Only a request that comes after earlier work in this session can be unrelated: it is unrelated when it is a separate task that builds on nothing done, found or decided here. The first request of a session, follow-ups, fixes and questions about the current work are related; when unsure, treat the request as related.", PROMPT_ADDITIONS = [
+    PROMPT_ADDITIONS_VERSION = 8, RELATED_RULE = "Only a request that comes after earlier work in this session can be unrelated: it is unrelated when it is a separate task that builds on nothing done, found or decided here. The first request of a session, follow-ups, fixes and questions about the current work are related; when unsure, treat the request as related.", PROMPT_ADDITIONS = [
       {
         id: "reply-language",
         purpose: "\u9ED8\u8BA4\u7528\u7B80\u4F53\u4E2D\u6587\u56DE\u7B54\uFF1B\u7528\u6237\u7528\u522B\u7684\u8BED\u8A00\u63D0\u95EE\u65F6\u8DDF\u968F\u7528\u6237\u7684\u8BED\u8A00\u3002",
@@ -63,6 +67,12 @@ let PROMPT_ADDITIONS_VERSION, RELATED_RULE, PROMPT_ADDITIONS;
           "When you show file paths to the user, use Windows form (drive letter and backslashes).",
           "The Bash tool runs Git Bash: inside Bash commands use POSIX shell syntax and forward slashes, and quote paths that contain spaces or non-ASCII characters.",
           "Use PowerShell syntax only with the PowerShell tool. Text files are UTF-8 unless the project uses another encoding."
+        ].join(" "),
+        powershellText: [
+          "The user is on Windows.",
+          "When you show file paths to the user, use Windows form (drive letter and backslashes).",
+          "Git Bash is not installed on this computer, so there is no Bash tool: run commands with the PowerShell tool, in PowerShell syntax, and quote paths that contain spaces or non-ASCII characters.",
+          "Text files are UTF-8 unless the project uses another encoding."
         ].join(" ")
       },
       {

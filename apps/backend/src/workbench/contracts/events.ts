@@ -25,7 +25,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
 
 
 
-    SESSION_STATES = ["idle", "starting", "running", "waiting_approval", "stopping", "error", "archived"], CLIENT_KINDS = ["desktop", "web", "remote", "automation", "system"], DIFF_COMMENTS_MAX = 100, WORKSPACE_CHANGES_MAX = 500, WORKSPACE_CHANGE_KINDS = ["added", "modified", "deleted", "renamed"], DIFF_FILE_STATUSES = ["added", "modified", "deleted", "renamed", "binary"], PREVIEW_SERVER_STATUSES = ["starting", "running", "stopped", "failed"], WORKTREE_NOTICES = ["not_git_repository", "repo_has_no_commits", "repo_untrusted"], SITE_REASONS = ["unapproved_site", "classifier_fallback"], SIDE_STATES = ["idle", "running", "closed"], SIDE_CLOSE_REASONS = ["user", "app_exit", "main_archived", "engine_failed"], SIDE_OUTPUT_KINDS = [
+    SESSION_STATES = ["idle", "starting", "running", "waiting_approval", "stopping", "error", "archived"], CLIENT_KINDS = ["desktop", "web", "remote", "automation", "system"], DIFF_COMMENTS_MAX = 100, WORKSPACE_CHANGES_MAX = 500, WORKSPACE_CHANGE_KINDS = ["added", "modified", "deleted", "renamed"], DIFF_FILE_STATUSES = ["added", "modified", "deleted", "renamed", "binary"], PREVIEW_SERVER_STATUSES = ["starting", "running", "stopped", "failed"], WORKTREE_NOTICES = ["not_git_repository", "repo_has_no_commits", "repo_untrusted", "git_unavailable"], SITE_REASONS = ["unapproved_site", "classifier_fallback"], SIDE_STATES = ["idle", "running", "closed"], SIDE_CLOSE_REASONS = ["user", "app_exit", "main_archived", "engine_failed"], SIDE_OUTPUT_KINDS = [
       "turn.started",
       "turn.completed",
       "assistant.delta",

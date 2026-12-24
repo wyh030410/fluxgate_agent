@@ -2,6 +2,7 @@
 // @ts-nocheck
 import { isPackagedRelease } from "../../utils/provider-lock";
 import { isKeyDead, keyEntryError } from "../../integration/gateway-client";
+import { RoutedHttpAgent, RoutedHttpsAgent, isProxyError } from "../../utils/outbound-proxy";
 import { WorkbenchError } from "../errors";
 import { anthropicErrorBody, checkUpstream, downstreamResponseHeaders, hashToken, isLoopbackAddress, isLoopbackHostHeader, isProxiedAuthMode, matchRoute, newLeaseId, newLeaseToken, presentedTokens, splitLeaseScope, tokenMatches2, upstreamPath, upstreamRequestHeaders } from "./policy";
 import { EventKeyMask, KeyMask, withoutKey } from "./mask";
@@ -137,7 +138,7 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
       ownAgents;
       constructor(opts) {
         this.resolveCredential = opts.resolveCredential, this.onKeyRefused = opts.onKeyRefused ?? (async () => !1), this.logLine = opts.log ?? (() => {
-        }), this.packaged = opts.packaged ?? isPackagedRelease(), this.wantPort = opts.port ?? 0, this.interfaces = opts.networkInterfaces ?? networkInterfaces, this.modes = new Set(opts.modes ?? ["fluxgate", "anthropic_key"]), this.httpsAgent = opts.agents?.https ?? new https.Agent({ keepAlive: !0 }), this.httpAgent = opts.agents?.http ?? new http.Agent({ keepAlive: !0 }), this.ownAgents = [
+        }), this.packaged = opts.packaged ?? isPackagedRelease(), this.wantPort = opts.port ?? 0, this.interfaces = opts.networkInterfaces ?? networkInterfaces, this.modes = new Set(opts.modes ?? ["fluxgate", "anthropic_key"]), this.httpsAgent = opts.agents?.https ?? new RoutedHttpsAgent({ keepAlive: !0 }), this.httpAgent = opts.agents?.http ?? new RoutedHttpAgent({ keepAlive: !0 }), this.ownAgents = [
           ...opts.agents?.https ? [] : [this.httpsAgent],
           ...opts.agents?.http ? [] : [this.httpAgent]
         ];
@@ -412,7 +413,12 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
           last.pipe(res), ures.resume(), ures.on("close", () => {
             ures.complete || res.destroy();
           });
-        }), out2.on("error", () => {
+        }), out2.on("error", (err) => {
+          // Said at once and in words: retrying does not start a proxy or give it a password.
+          if (isProxyError(err) && !res.headersSent && !res.destroyed) {
+            this.log(`lease=${SHORT(rec.info.id)} session=${rec.info.sessionId} ${err.code}`), this.reject(res, 502, "api_error", `${err.message} (${err.code}).`, !1);
+            return;
+          }
           res.destroyed || (res.headersSent ? (logOnce(res.statusCode, " upstream_broke"), res.destroy()) : (logOnce("upstream_unreachable"), res.destroy(), req2.socket.destroy()));
         }), req2.pipe(out2);
       }

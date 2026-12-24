@@ -8,6 +8,16 @@ import { THINKING_SELECTION_CHECK } from "./models";
 import { EFFORT_LEVELS, PERMISSION_MODES } from "./permissions";
 import { validRemoteNetwork } from "./ssh-network";
 
+/** network.proxyUrl. No user name or password: settings are stored and exported in clear. */
+function isProxyAddress(value) {
+  if (value === "direct") return !0;
+  if (typeof value != "string" || value.length > 500 || !/^https?:\/\/[^\s/?#@]+\/?$/i.test(value)) return !1;
+  try {
+    return !!new URL(value).hostname;
+  } catch {
+    return !1;
+  }
+}
 function isValidGitBranchName(name40) {
   if (!name40 || name40 === "@" || name40.startsWith("-") || name40.startsWith("/") || name40.endsWith("/") || name40.endsWith(".") || name40.includes("//") || name40.includes("..") || name40.includes("@{") || name40.includes("\\") || /[\x00-\x20\x7f~^:?*[]/.test(name40)) return !1;
   for (let part of name40.split("/"))
@@ -154,7 +164,8 @@ let SETTING_SCOPES, BRANCH_PREFIX_EXAMPLE_SUFFIX, numberIn, OUTPUT_STYLE_CHOICES
       "browser.enabled": { scope: "machine", default: !0, check: c3.boolean(), doc: "Browser tools \u603B\u5F00\u5173\uFF08BROWSER-07\uFF0CC3\uFF09\uFF1A\u5173\u95ED\u540E\u5185\u7F6E\u6D4F\u89C8\u5668\u4E0D\u53EF\u7528\u3001\u6D4F\u89C8\u5668\u5DE5\u5177\uFF08\u9884\u89C8\u5DE5\u5177\u3001\u6269\u5C55\u5DE5\u5177\uFF09\u4E0D\u5411\u5F15\u64CE\u6CE8\u518C\uFF0C\u53EA\u80FD\u5728\u8BBE\u7F6E\u91CC\u663E\u5F0F\u91CD\u5F00" },
       "browser.openLinksIn": { scope: "machine", default: "ask", check: c3.oneOf(["ask", "builtin", "system"]), doc: "\u804A\u5929\u5916\u94FE\u6253\u5F00\u4F4D\u7F6E\uFF08BROWSER-03\uFF0CC3\uFF09\uFF1Aask = \u7B2C\u4E00\u6B21\u95EE\uFF0Cbuiltin = \u5185\u7F6E\u6D4F\u89C8\u5668\uFF0Csystem = \u7CFB\u7EDF\u6D4F\u89C8\u5668" },
       "ssh.remoteNetwork": { scope: "project", default: {}, check: (v10, path107) => validRemoteNetwork(v10) ? null : path107 + ": invalid remote tool network settings", doc: "Proxy origin and remote CA bundle path for SSH tools" },
-      "network.proxyUrl": { scope: "machine", default: null, check: c3.nullable(c3.string({ max: 500 })), doc: "\u6211\u4EEC\u81EA\u5DF1\u7684\u4EE3\u7406\u8BBE\u7F6E\uFF08\u5B98\u65B9\u767B\u5F55\u9700\u6D77\u5916\u7F51\u7EDC\u65F6\u7528\uFF09\uFF1B\u7CFB\u7EDF\u4EE3\u7406\u53D8\u91CF\u4E00\u5F8B\u4E0D\u7EE7\u627F" },
+      "network.proxyUrl": { scope: "machine", default: null, check: (v10, path107) => v10 === null || isProxyAddress(v10) ? null : path107 + ": expected null, \"direct\" or an http(s) address without a user name", doc: "\u6211\u4EEC\u81EA\u5DF1\u7684\u4EE3\u7406\u8BBE\u7F6E\uFF08\u5B98\u65B9\u767B\u5F55\u9700\u6D77\u5916\u7F51\u7EDC\u65F6\u7528\uFF09\uFF1B\u7CFB\u7EDF\u4EE3\u7406\u53D8\u91CF\u4E00\u5F8B\u4E0D\u7EE7\u627F" },
+      "webFetch.skipDomainCheck": { scope: "machine", default: !1, check: c3.boolean(), doc: "WebFetch without asking api.anthropic.com about the host name first; this also removes Anthropic's list of blocked sites" },
       "ui.mode": { scope: "machine", default: "code", check: c3.oneOf(["code", "create"]), doc: "\u5916\u58F3\u6A21\u5F0F\uFF1Acode = \u7F16\u7A0B\uFF08\u5DE5\u4F5C\u53F0\uFF09\uFF0Ccreate = \u521B\u4F5C\uFF08DECISIONS 26\uFF0C\u6309\u672C\u673A\u8BB0\u4F4F\uFF0C\u9996\u6B21\u9ED8\u8BA4\u7F16\u7A0B\uFF09" },
       // ── C4 (W4-INTEG-BE): the settings key table of W4-SETTINGS-BEHAVIOR (single owner of key names) ──
       // account: session behaviour (W4-SETTINGS-BEHAVIOR)

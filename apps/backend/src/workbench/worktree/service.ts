@@ -428,7 +428,7 @@ let PROJECT_WORKTREE_DIR, DEFAULT_RETENTION_DAYS, DAY_MS2, LIST_LIMIT, LOW_SPACE
         let projectRoot2 = path94.resolve(req2.projectRoot), direct = { cwd: projectRoot2, worktreePath: null, branch: null, baseRef: null, notice: null, include: null }, settings = await this.settings(req2.accountId), explicit = req2.mode !== void 0;
         if ((req2.mode ?? (settings.enabledByDefault ? "auto" : "project_dir")) === "project_dir") return direct;
         if (!await this.git.resolve()) {
-          if (!explicit && !findDotGit(projectRoot2)) return { ...direct, notice: "not_git_repository" };
+          if (!explicit) return { ...direct, notice: findDotGit(projectRoot2) ? "git_unavailable" : "not_git_repository" };
           throw worktreeError("git_unavailable", "Git is not available (no bundled git and none on PATH); install Git or use the project folder directly");
         }
         let repo = await this.repoInfo(projectRoot2);
