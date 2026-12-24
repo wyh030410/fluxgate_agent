@@ -93,6 +93,11 @@ const plan = [
   ["pm", () => run("pm", "pm-auto-mode.cjs", { extra: [...E, "--gateway-mode", "models=many"] })],
   ["fl", () => run("fl", "fl-file-links.cjs", { extra: E })],
   ["ts", () => run("ts", "ts-thinking-spark.cjs", { extra: E })],
+  ["em", () => run("em", "em-engine-messages.cjs", { extra: [...E, "--gateway-mode", "models=many"] })],
+  ["ev", () => {
+    const a = run("ev", "ev-engine-events.cjs", { phase: "1", extra: E });
+    return a.ok ? run("ev", "ev-engine-events.cjs", { phase: "2", extra: E, fresh: false }) : a;
+  }],
   ["we", () => run("we", "we-start-page-weather.cjs", { extra: E })],
   ["t1", () => run("t1", "t1-no-tour-browser.cjs", { extra: E })],
   ["sn", () => run("sn", "sn-shell-native.cjs", { extra: E })],

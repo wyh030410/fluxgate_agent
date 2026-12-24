@@ -154,6 +154,9 @@ let SETTING_SCOPES, BRANCH_PREFIX_EXAMPLE_SUFFIX, numberIn, OUTPUT_STYLE_CHOICES
       // key, billed like the turn itself. An account that never chose has no row and reads this default;
       // an explicit true / false row written by an earlier version is the user's choice and is kept.
       "suggestions.enabled": { scope: "account", default: !1, check: c3.boolean(), doc: "\u7A7A\u8F93\u5165\u6846\u4E0B\u4E00\u53E5\u5EFA\u8BAE\uFF08CHAT-10\uFF0C\u4F1A\u989D\u5916\u8C03\u7528\u6A21\u578B\uFF0C\u9ED8\u8BA4\u5173\u95ED\uFF09" },
+      // Off by default like the suggestions: every running agent asks the model for a line now and then.
+      "agents.progressSummaries": { scope: "account", default: !1, check: c3.boolean(), doc: "\u5B50\u4EE3\u7406\u8FDB\u5EA6\u6458\u8981\uFF08\u4F1A\u989D\u5916\u8C03\u7528\u6A21\u578B\uFF0C\u9ED8\u8BA4\u5173\u95ED\uFF09" },
+      "defaults.fallbackModels": { scope: "account", default: [], check: c3.array(c3.string({ min: 1, max: 200 }), { max: 3 }), doc: "\u4E3B\u6A21\u578B\u4E0D\u53EF\u7528\u65F6\u4F9D\u6B21\u6539\u7528\u7684\u6A21\u578B\uFF08\u6700\u591A 3 \u4E2A\uFF0C\u53EA\u80FD\u662F\u8D26\u53F7\u91CC\u6709\u7684\uFF0C\u9ED8\u8BA4\u7A7A\uFF09" },
       "transcript.viewMode": { scope: "account", default: "normal", check: c3.oneOf(["normal", "thinking", "verbose"]), doc: "\u8F6C\u5F55\u89C6\u56FE\uFF08CHAT-16\uFF09" },
       locale: { scope: "account", default: "zh", check: c3.oneOf(["zh", "en"]), doc: "\u754C\u9762\u8BED\u8A00" },
       "sidebar.organization": { scope: "account", default: EMPTY_SIDEBAR_ORGANIZATION, check: SIDEBAR_ORGANIZATION_CHECK, doc: "\u4FA7\u680F\u6574\u7406\u6570\u636E\uFF08\u7F6E\u9876\u3001\u624B\u52A8\u672A\u8BFB\u3001\u5206\u533A\u3001\u624B\u52A8\u987A\u5E8F\u3001\u624B\u52A8\u6302\u9760\u3001\u6298\u53E0\u72B6\u6001\uFF09" },

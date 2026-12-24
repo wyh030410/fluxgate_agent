@@ -18,7 +18,7 @@ function sideQuestionHandler(side2, store2) {
       } else {
         let at2 = cmd.atMessageId;
         if (!at2) {
-          let last2 = store2.listEvents(accountId, main.id, { afterSeq: 0, limit: 2e4, kinds: ["message.user", "assistant.message"] }).at(-1);
+          let last2 = store2.listEvents(accountId, main.id, { afterSeq: 0, limit: 2e4, kinds: ["message.user", "assistant.message"] }).filter((e10) => !e10.payload.parentToolUseId).at(-1);
           at2 = last2 ? last2.payload.messageId : void 0;
         }
         if (!at2) throw new WorkbenchError("INVALID_COMMAND", "nothing to ask about yet", { hint: "empty_session" });

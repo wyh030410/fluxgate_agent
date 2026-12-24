@@ -49,6 +49,8 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       "engine.ready": { durable: !0, fromRunner: !0 },
       "engine.retry": { durable: !1, fromRunner: !0 },
       "engine.exited": { durable: !0, fromRunner: !0 },
+      "message.retracted": { durable: !0, fromRunner: !0 },
+      "goal.updated": { durable: !0, fromRunner: !0 },
       "turn.started": { durable: !0, fromRunner: !0 },
       "turn.completed": { durable: !0, fromRunner: !0 },
       "message.user": { durable: !0, fromRunner: !1 },
@@ -166,7 +168,15 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
         maxRetries: c3.number({ int: !0, min: 0 }),
         delayMs: c3.number({ min: 0 }),
         httpStatus: nint,
-        code: c3.oneOf(WORKBENCH_ERROR_CODES)
+        code: c3.oneOf(WORKBENCH_ERROR_CODES),
+        noResponse: c3.optional(c3.boolean())
+      }),
+      "message.retracted": c3.object({
+        blocks: c3.array(c3.object({ messageId: c3.uuid(), blockIndex: c3.number({ int: !0, min: 0 }) }), { max: 5e3 }),
+        toolUseIds: c3.array(c3.string({ min: 1 }), { max: 5e3 })
+      }),
+      "goal.updated": c3.object({
+        goal: c3.nullable(c3.object({ condition: c3.string({ min: 1, max: 2e3 }), iterations: c3.number({ int: !0, min: 0 }), lastReason: c3.nullable(c3.string({ max: 2e3 })) }))
       }),
       "engine.exited": c3.object({ reason: c3.literal("closed", "crashed", "killed"), exitCode: c3.nullable(c3.number({ int: !0 })), signal: nstr3 }),
       "turn.started": c3.object({ trigger: c3.literal("user", "steer", "engine"), userMessageId: c3.nullable(c3.uuid()) }),
@@ -355,7 +365,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       },
       "side.closed": c3.object({ sideId: c3.uuid(), reason: c3.oneOf(SIDE_CLOSE_REASONS) }),
       error: c3.object({ ...errorBody, scope: c3.literal("turn", "session", "engine") }),
-      notification: c3.object({ level: c3.literal("info", "warning", "error"), key: str6, text: str6, source: c3.literal("engine", "host") }),
+      notification: c3.object({ level: c3.literal("info", "warning", "error"), key: str6, text: str6, source: c3.literal("engine", "host"), params: c3.optional(c3.record(c3.string({ max: 200 }))) }),
       "shell.command": c3.object({
         sessionId: c3.uuid(),
         commandId: c3.uuid(),

@@ -1,5 +1,5 @@
 <script lang="ts">
-import { BotIcon, CheckIcon, ChevronRightIcon, ClipboardListIcon, CopyIcon, FilePenIcon, FilePlusIcon, FileSymlinkIcon, FileTextIcon, FolderSearchIcon, GlobeIcon, ListTodoIcon, MessageCircleQuestionIcon, PlugIcon, SearchIcon, SquareTerminalIcon, WrenchIcon } from "lucide-vue-next";
+import { BotIcon, CheckIcon, ChevronRightIcon, ClipboardListIcon, CopyIcon, FilePenIcon, FilePlusIcon, FileSymlinkIcon, FileTextIcon, FolderSearchIcon, GlobeIcon, ListTodoIcon, MessagesSquareIcon, MessageCircleQuestionIcon, PlugIcon, SearchIcon, SquareTerminalIcon, WrenchIcon } from "lucide-vue-next";
 import { computed, inject, onBeforeUnmount, ref, unref, useId, useSlots } from "vue";
 import { useI18n } from "vue-i18n";
 import { fn_D2e, fn_L2e } from "@/shared/lib/crossSession.js";
@@ -13,6 +13,7 @@ import WbTooltip from "@/shared/WbTooltip.vue";
 import WbBadge from "@/shared/WbBadge.vue";
 import WbCollapsible from "@/shared/WbCollapsible.vue";
 import { const_sd } from "@/ssh/lib/workbenchUiState.js";
+import { SUBAGENTS, agentActivity } from "@/workbench/lib/engineMessages.js";
 import { const_td, fn_Wa, fn_ea, fn_ed } from "@/workbench/lib/fileMenu.js";
 
 function fn_Xy(arg) {
@@ -99,6 +100,9 @@ function handleKeydown(arg) {
     fn(arg);
   }
 }
+const subagents = inject(SUBAGENTS, null);
+const activity = computed(() => computedValue.value.kind === 'task' ? agentActivity(subagents?.byToolUseId.value.get(props.item.id), t) : '');
+const canOpenAgent = computed(() => computedValue.value.kind === 'task' && !!subagents?.canOpen(props.item.id));
 const state2 = ref(null);
 const ariaExpanded = computed(() => state2.value ?? props.defaultExpanded);
 const open = ref(true);
@@ -255,6 +259,7 @@ onBeforeUnmount(() => {
       >{{ computedValue.primary }}</span>
       <span v-if="computedValue6" class="wb-tool__secondary">{{ computedValue6 }}</span>
       <span v-if="childCount > 0" class="wb-tool__steps">{{ t('workbenchChat.tool.steps', { n: childCount }, childCount) }}</span>
+      <span v-if="activity" class="wb-tool__activity" data-testid="workbench-tool-activity">{{ activity }}</span>
       <span v-if="computedValue7" class="wb-tool__dot" :class="`is-${computedValue7}`" aria-hidden="true" />
       <span v-if="computedValue8" class="wb-tool__state">{{ computedValue8 }}</span>
       <span v-if="duration" class="wb-tool__elapsed">{{ duration }}</span>
@@ -262,6 +267,14 @@ onBeforeUnmount(() => {
     </button>
     <span v-if="computedValue4" class="sr-only" role="status">{{ computedValue5 }} {{ computedValue.primary }}</span>
     <div v-if="ariaExpanded" :id="id" class="wb-tool__details" data-testid="workbench-tool-details">
+      <WbButton
+        v-if="canOpenAgent"
+        variant="outline"
+        size="xs"
+        class="wb-tool__agent"
+        data-testid="workbench-tool-open-agent"
+        @click="subagents.open(item.id)"
+      ><MessagesSquareIcon :size="13" :stroke-width="1.75" aria-hidden="true" />{{ t('workbenchMsg.agent.open') }}</WbButton>
       <WbTooltip v-if="value2 &amp;&amp; path" :text="path">
         <button
           type="button"
@@ -525,6 +538,19 @@ onBeforeUnmount(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.wb-tool__activity {
+  color: var(--wb-fg-3);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-tool__agent {
+  gap: 6px;
+  justify-self: start;
 }
 
 .wb-tool__arg.is-description {

@@ -54,6 +54,9 @@ import SshRemoteFiles from "@/workbench/SshRemoteFiles.vue";
 import { fn_Sd, fn_compact } from "@/workbench/lib/sideSession.js";
 import { fn_Sd2 } from "@/workbench/lib/panelComponents.js";
 import BackgroundTasksHost from "@/workbench/BackgroundTasksHost.vue";
+import GoalChip from "@/workbench/GoalChip.vue";
+import SubagentConversation from "@/workbench/SubagentConversation.vue";
+import { SUBAGENTS } from "@/workbench/lib/engineMessages.js";
 import SideQuestionPanel from "@/workbench/SideQuestionPanel.vue";
 import ForkDialog from "@/workbench/ForkDialog.vue";
 import WorkbenchFolderTrustCard from "@/workbench/WorkbenchFolderTrustCard.vue";
@@ -503,9 +506,10 @@ const value2 = fn_contextUsage({
       sessionId: sessionId2
     });
     if (!value24.ok) throw new Error(value24.error.code);
-    if (typeof value24.seq != 'number') throw new Error(t('workbenchShell.context.notReported'));
     return {
-      seq: value24.seq
+      seq: value24.seq ?? null,
+      // No engine answered: the last report it gave is all there is.
+      stored: fn(sessionId2)
     };
   }
 });
@@ -909,6 +913,17 @@ function fn8(arg) {
 function locate(arg) {
   transcriptRef.value?.locate(arg);
 }
+const openAgentId = ref(null);
+provide(SUBAGENTS, {
+  byToolUseId: computed(() => new Map((computedValue.value.view?.subagents ?? []).filter(item => item.toolUseId).map(item => [item.toolUseId, item]))),
+  canOpen: toolUseId => !!toolUseId && !!computedValue.value.view?.transcript.some(item => item.type === 'tool' && item.id === toolUseId),
+  open: toolUseId => {
+    openAgentId.value = toolUseId;
+  }
+});
+watch(() => props.sessionId, () => {
+  openAgentId.value = null;
+});
 watch(() => computedValue.value.contextCards.length, (arg, arg2) => {
   if (arg > (arg2 ?? 0)) {
     nextTick(() => transcriptRef.value?.jumpToLatest());
@@ -1937,7 +1952,9 @@ defineExpose({
             :items="(computedValue.view?.transcript ?? []).filter(item => !computedValue10.hiddenRows.has(item.id))"
             :mode="transcriptViewMode.transcriptMode.value"
             :running="computedValue.running"
-            :rate-limit-label="computedValue.view?.rateLimitQueued ? workbenchConfig?.strings?.rateLimitQueued?.trim() || t('workbenchChat.transcript.rateLimitQueued') : null"
+            :rate-limit-label="computedValue.view?.rateLimitQueued ? workbenchConfig?.strings?.rateLimitQueued?.trim() || null : null"
+            :retry="computedValue.view?.retry ?? null"
+            :running-label="computedValue.view?.context?.compaction === 'running' ? t('workbenchMsg.compacting') : null"
             :loading="computedValue.state.status === 'loading'"
             :archived="computedValue.archived"
             :override-ids="new Set([...inline, ...computedValue12.keys()])"
@@ -2144,6 +2161,13 @@ defineExpose({
           @choose="handleChoose"
           @dismiss="handleDismiss"
         />
+        <GoalChip
+          v-if="computedValue.view?.goal"
+          :goal="computedValue.view.goal"
+          :running="computedValue.running"
+          :readonly="computedValue.archived"
+          @clear="computedValue.deliver('message.send', { text: '/goal clear', attachmentIds: [], mentions: [] })"
+        />
         <WorkbenchComposer
           :ref="fn9"
           v-model="computedValue.draft.text"
@@ -2224,7 +2248,7 @@ defineExpose({
                   :context="computedValue.view?.context ?? null"
                   :readonly="computedValue.archived"
                   :request-status="state2[sessionId]?.status ?? 'idle'"
-                  :request-error="state2[sessionId]?.error ?? null"
+                  :request-error="state2[sessionId]?.error === 'engine_not_running' ? t('workbenchW3.context.noAnswer') : state2[sessionId]?.error ?? null"
                   data-testid="workbench-context-ring"
                   @request-context="handleRequestContext"
                   @compact="computedValue.deliver('message.send', { text: '/compact', attachmentIds: [], mentions: [] })"
@@ -2254,6 +2278,13 @@ defineExpose({
             />
           </template>
         </WorkbenchComposer>
+        <SubagentConversation
+          :tool-use-id="openAgentId"
+          :view="computedValue.view"
+          :mode="transcriptViewMode.transcriptMode.value"
+          @open-link="handleOpenLink"
+          @close="openAgentId = null"
+        />
         <ForkDialog
           :open="!!computedValue.fork.messageId"
           :session-id="sessionId"

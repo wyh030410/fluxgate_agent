@@ -3,6 +3,7 @@ import { PlayIcon, RotateCcwIcon } from "lucide-vue-next";
 import { computed, unref } from "vue";
 import { useI18n } from "vue-i18n";
 import WbButton from "@/shared/WbButton.vue";
+import { fn_Tr } from "@/shared/lib/collabTree.js";
 
 const props = defineProps({
   item: {},
@@ -15,13 +16,37 @@ const emit = defineEmits(['action']);
 const {
   t
 } = useI18n();
-const computedValue = computed(() => t(`workbenchChat.stopReason.${props.item.stopReason}`));
+// A turn that ended by itself says how long it took; its tokens are in the tooltip.
+const isDone = computed(() => props.item.stopReason === 'end_turn');
+const computedValue = computed(() => {
+  if (!isDone.value) return t(`workbenchChat.stopReason.${props.item.stopReason}`);
+  const seconds = Math.round((props.item.durationMs ?? 0) / 1000);
+  return t('workbenchMsg.turn.worked', {
+    duration: seconds < 60 ? t('workbenchChat.duration.seconds', {
+      n: seconds
+    }) : t('workbenchChat.duration.minutes', {
+      m: Math.floor(seconds / 60),
+      s: seconds % 60
+    })
+  });
+});
+const tokens = computed(() => {
+  const usage = props.item.usage;
+  if (!isDone.value || !usage) return undefined;
+  const input = usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens;
+  return [t('workbenchMsg.turn.tokens', {
+    input: fn_Tr(input),
+    output: fn_Tr(usage.outputTokens)
+  }), ...(usage.cacheReadTokens > 0 ? [t('workbenchMsg.turn.cache', {
+    read: fn_Tr(usage.cacheReadTokens)
+  })] : [])].join(' · ');
+});
 </script>
 
 <template>
   <div class="wb-turn" :class="`is-${item.stopReason}`" data-testid="workbench-turn-line">
-    <span class="wb-turn__dot" aria-hidden="true" />
-    <span class="wb-turn__label">{{ computedValue }}</span>
+    <span v-if="!isDone" class="wb-turn__dot" aria-hidden="true" />
+    <span class="wb-turn__label" :title="tokens">{{ computedValue }}</span>
     <template v-if="actionable">
       <WbButton
         variant="ghost"
@@ -62,6 +87,11 @@ const computedValue = computed(() => t(`workbenchChat.stopReason.${props.item.st
 
 .wb-turn.is-error .wb-turn__dot {
   background: var(--wb-danger);
+}
+
+.wb-turn.is-end_turn {
+  font-size: 12.5px;
+  min-height: 20px;
 }
 
 .wb-turn__action {

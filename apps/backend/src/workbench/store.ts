@@ -312,9 +312,9 @@ let str8, nstr4, nnum3, SESSION_COLUMNS, JSON_SESSION_COLUMNS, SqliteWorkbenchSt
         return this.db.prepare(`SELECT * FROM workbench_events WHERE account_id = ? AND session_id = ? AND seq > ? ${kindFilter}
       ORDER BY seq ASC LIMIT ${limit}`).all(...values2).map(eventFromRow);
       }
-      lastEvent(accountId, sessionId2, kinds) {
+      lastEvent(accountId, sessionId2, kinds, opts = {}) {
         if (kinds.length === 0) return null;
-        let row = this.db.prepare(`SELECT * FROM workbench_events WHERE account_id = ? AND session_id = ? AND kind IN (${kinds.map(() => "?").join(", ")})
+        let row = this.db.prepare(`SELECT * FROM workbench_events WHERE account_id = ? AND session_id = ? AND kind IN (${kinds.map(() => "?").join(", ")})${opts.mainThread ? " AND json_extract(payload_json, '$.parentToolUseId') IS NULL" : ""}
       ORDER BY seq DESC LIMIT 1`).get(accountId, sessionId2, ...kinds);
         return row ? eventFromRow(row) : null;
       }

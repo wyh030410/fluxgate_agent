@@ -6,6 +6,7 @@ import { useI18n } from "vue-i18n";
 import { fn_C2e } from "@/shared/lib/collabConfig.js";
 import WbSkeleton from "@/shared/WbSkeleton.vue";
 import { const_td as const_td2, effectiveViewMode } from "@/ssh/lib/workbenchUiState.js";
+import { retryCause } from "@/workbench/lib/engineMessages.js";
 import { fn_ao, fn_gg } from "@/workbench/lib/newSessionDraft.js";
 import WorkbenchTranscriptRow from "@/workbench/WorkbenchTranscriptRow.vue";
 import WorkbenchApprovalDock from "@/workbench/WorkbenchApprovalDock.vue";
@@ -321,6 +322,14 @@ const props = defineProps({
     default: false
   },
   rateLimitLabel: {},
+  // The failed request being tried again: { attempt, maxRetries, until, code, httpStatus, noResponse }.
+  retry: {
+    default: null
+  },
+  // What the engine is doing when it is not simply answering.
+  runningLabel: {
+    default: null
+  },
   loading: {
     type: Boolean,
     default: false
@@ -635,7 +644,7 @@ const computedValue11 = computed(() => {
   const map4 = new Map(computedValue.value.map(item => [item.id, item]));
   for (const item of computedValue.value) {
     if (map3.has(item.id)) continue;
-    let value7 = item.type === 'tool' || item.type === 'assistant' ? item.parentToolUseId : null;
+    let value7 = item.type === 'tool' || item.type === 'assistant' || item.type === 'thinking' ? item.parentToolUseId : null;
     for (let count = 0; value7 && !map3.has(value7) && count < 8; count++) {
       const value8 = map4.get(value7);
       value7 = value8 && (value8.type === 'tool' || value8.type === 'assistant') ? value8.parentToolUseId : null;
@@ -766,6 +775,16 @@ onBeforeUnmount(() => {
 const computedValue13 = computed(() => !stick.value && computedValue.value.length > 0);
 const askedAt = computed(() => props.items.findLast(item => item.type === 'user')?.ts ?? null);
 const awaitsApproval = computed(() => props.items.some(item => item.type === 'permission' && item.status === 'pending' && !props.expiredPermissionIds?.has(item.id)));
+const runningNote = computed(() => {
+  const retry = props.retry;
+  if (!retry) return props.rateLimitLabel || props.runningLabel;
+  const cause = props.rateLimitLabel || t(`workbenchMsg.retry.${retryCause(retry)}`);
+  return t('workbenchMsg.retry.line', {
+    cause: cause.replace(/[.。…]+$/, ''),
+    n: retry.attempt,
+    max: retry.maxRetries
+  });
+});
 const isPill = computed(() => (hasNewContent.value || props.running) && te('workbenchChat.transcript.newContent'));
 const computedValue14 = computed(() => computedValue.value.length === 0 && !props.loading && computedValue5.value.fallback.length === 0);
 </script>
@@ -888,9 +907,9 @@ const computedValue14 = computed(() => computedValue.value.length === 0 && !prop
           class="wb-transcript__running"
           aria-hidden="true"
           data-testid="workbench-transcript-running"
-        ><ThinkingSpark :label="rateLimitLabel || (awaitsApproval ? t('workbenchChat.transcript.permissionPending') : null)" :since="askedAt" /></div>
+        ><ThinkingSpark :label="runningNote || (awaitsApproval ? t('workbenchChat.transcript.permissionPending') : null)" :since="askedAt" :until="retry ? retry.until : null" /></div>
       </div>
-      <div role="status" aria-atomic="true" class="sr-only">{{ running && !loading && rateLimitLabel ? rateLimitLabel : state4 ? t(state4) : '' }}</div>
+      <div role="status" aria-atomic="true" class="sr-only">{{ running && !loading && runningNote ? runningNote : state4 ? t(state4) : '' }}</div>
       <div class="wb-transcript__jump-wrap">
         <button
           v-if="computedValue13"

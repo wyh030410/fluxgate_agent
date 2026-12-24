@@ -152,6 +152,14 @@ const const_sessionCreated = {
     durable: true,
     fromRunner: true
   },
+  'message.retracted': {
+    durable: true,
+    fromRunner: true
+  },
+  'goal.updated': {
+    durable: true,
+    fromRunner: true
+  },
   'turn.started': {
     durable: true,
     fromRunner: true
@@ -506,7 +514,39 @@ export const const_sessionCreated2 = {
       min: 0
     }),
     httpStatus,
-    code: schema.oneOf(const_rl)
+    code: schema.oneOf(const_rl),
+    noResponse: schema.optional(schema.boolean())
+  }),
+  'message.retracted': schema.object({
+    blocks: schema.array(schema.object({
+      messageId: schema.uuid(),
+      blockIndex: schema.number({
+        int: true,
+        min: 0
+      })
+    }), {
+      max: 5000
+    }),
+    toolUseIds: schema.array(schema.string({
+      min: 1
+    }), {
+      max: 5000
+    })
+  }),
+  'goal.updated': schema.object({
+    goal: schema.nullable(schema.object({
+      condition: schema.string({
+        min: 1,
+        max: 2000
+      }),
+      iterations: schema.number({
+        int: true,
+        min: 0
+      }),
+      lastReason: schema.nullable(schema.string({
+        max: 2000
+      }))
+    }))
   }),
   'engine.exited': schema.object({
     reason: schema.literal('closed', 'crashed', 'killed'),
@@ -918,7 +958,10 @@ export const const_sessionCreated2 = {
     level: schema.literal('info', 'warning', 'error'),
     key: cwd,
     text: cwd,
-    source: schema.literal('engine', 'host')
+    source: schema.literal('engine', 'host'),
+    params: schema.optional(schema.record(schema.string({
+      max: 200
+    })))
   }),
   'shell.command': schema.object({
     sessionId: schema.uuid(),

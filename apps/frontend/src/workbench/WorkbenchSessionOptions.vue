@@ -6,6 +6,8 @@ import WbButton from "@/shared/WbButton.vue";
 import WbCollapsible from "@/shared/WbCollapsible.vue";
 import ThinkingSettings from "@/workbench/ThinkingSettings.vue";
 import ModelCapabilities from "@/workbench/ModelCapabilities.vue";
+import { fn__pe } from "@/shared/lib/usageApi.js";
+import { fn_Tr } from "@/workbench/lib/sessionCreate.js";
 import { fn_nd } from "@/workbench/lib/fileMenu.js";
 import AddSessionFolder from "@/workbench/AddSessionFolder.vue";
 import McpSessionNotice from "@/workbench/McpSessionNotice.vue";
@@ -28,6 +30,9 @@ const model = computed(() => {
     review: value2.review ?? null
   } : null;
 });
+// Without a reviewed list of thinking modes the engine takes only the default: nothing to choose here.
+const reviewClock = fn_Tr(() => model.value?.review?.expiresAt);
+const canChooseThinking = computed(() => fn__pe(model.value, reviewClock.value).length > 1 || !!props.session.thinking && props.session.thinking.mode !== 'default');
 const state2 = ref(null);
 const sessions = ref(null);
 const open = ref(false);
@@ -80,7 +85,9 @@ async function fn2(arg, arg2) {
   <WbCollapsible v-model:open="open" :title="t('workbench.usage.thinkingTitle')" class="wb-opt-sec">
     <div class="wb-opt-body">
       <ModelCapabilities :model="model" />
+      <p v-if="!canChooseThinking" class="wb-opt-hint" data-testid="thinking-effort-hint">{{ t('workbenchMsg.effortHint') }}</p>
       <ThinkingSettings
+        v-else
         :model="model"
         :selection="session.thinking ?? { mode: 'default' }"
         :readonly="session.state === 'archived'"
@@ -138,6 +145,13 @@ async function fn2(arg, arg2) {
 .wb-opt-sec,
 .wb-opt-summary {
   font-family: var(--font-body,system-ui,sans-serif);
+}
+
+.wb-opt-hint {
+  color: var(--wb-fg-2);
+  font-size: var(--wb-text-sm);
+  line-height: 1.5;
+  margin: 10px 0 0;
 }
 
 .wb-opt-summary {

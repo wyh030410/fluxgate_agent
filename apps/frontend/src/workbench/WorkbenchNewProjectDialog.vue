@@ -11,7 +11,8 @@ import PermissionModeMenu from "@/shared/PermissionModeMenu.vue";
 import WbTextarea from "@/shared/WbTextarea.vue";
 import ProjectDefaultsForm from "@/ssh/ProjectDefaultsForm.vue";
 import EnvironmentPicker from "@/workbench/EnvironmentPicker.vue";
-import { fn_Al, maxlength } from "@/workbench/lib/sessionCreate.js";
+import { fn__pe } from "@/shared/lib/usageApi.js";
+import { fn_Al, fn_Tr, maxlength } from "@/workbench/lib/sessionCreate.js";
 import ThinkingSettings from "@/workbench/ThinkingSettings.vue";
 import ModelCapabilities from "@/workbench/ModelCapabilities.vue";
 import RunnerPicker from "@/workbench/RunnerPicker.vue";
@@ -129,6 +130,8 @@ const model = computed(() => {
     review: value.review ?? null
   } : null;
 });
+const reviewClock = fn_Tr(() => model.value?.review?.expiresAt);
+const canChooseThinking = computed(() => fn__pe(model.value, reviewClock.value).length > 1);
 function handleSelect(arg) {
   fn({
     environmentId: arg?.id ?? null,
@@ -387,6 +390,7 @@ function handleClick2() {
             </div>
             <ModelCapabilities :model="model" />
             <ThinkingSettings
+              v-if="canChooseThinking"
               :model="model"
               :selection="draft.thinking ?? { mode: 'default' }"
               @request-change="fn({ thinking: $event })"
