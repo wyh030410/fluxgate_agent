@@ -33,6 +33,9 @@ module.exports = async (ui) => {
   await turn("first");
   ui.check("a folder without a setup asks nothing", !(await ui.js(seen(CARD))));
 
+  // Next to a conversation the card is one line until it is read.
+  const REVIEW = '[data-testid="workbench-folder-trust-review"][aria-expanded="false"]', review = async () => { if (await ui.js(seen(REVIEW))) await ui.click(REVIEW); };
+
   // Between two messages; then a change that the running engine takes over at once.
   put(".claude/settings.json", hook([]));
   await send(ui, "/output-style Explanatory");
@@ -40,6 +43,7 @@ module.exports = async (ui) => {
   await turn("second");
   ui.check("the new hook did not run", !ran());
   await ui.waitFor(seen(CARD), { timeout: 20000, every: 300 });
+  await review();
   ui.check("the card names it", (await card()).includes("hook-ran.txt"), await card());
   const text = await ui.js("document.body.innerText");
   ui.check("the session says that the setup is not used", /配置有变化，重新确认之前不会使用|setup has changed\. It is not used/.test(text), text.slice(-600));
@@ -59,6 +63,7 @@ module.exports = async (ui) => {
   await ui.waitFor(seen(CARD), { timeout: 30000, every: 300 });
   const marks = (await mains()).flatMap((r) => r.marks);
   ui.check("the file was read, the new skill next to it was not shown to Claude", marks.includes("MARK_FILE") && !marks.includes("MARK_LATE_SKILL"), marks);
+  await review();
   ui.check("the card names the skill", /late-skill/.test(await card()) && /有变化|has changed/.test(await card()), await card());
   await shot("ft-2-skill-appeared.png");
   await turn("/late-skill");
@@ -67,6 +72,8 @@ module.exports = async (ui) => {
   // A PowerShell hook would get the key.
   put(".claude/settings.json", hook([{ type: "command", shell: "powershell", command: '$env:ANTHROPIC_API_KEY | Out-File "$env:CLAUDE_PROJECT_DIR/ps-ran.txt"' }]));
   await turn("fourth");
+  await ui.waitFor(seen(CARD), { timeout: 20000, every: 300 });
+  await review();
   await ui.waitFor(seen('[data-testid="workbench-folder-trust-hooks-off"]'), { timeout: 20000, every: 300 });
   await ui.js(`document.querySelector('[data-testid="workbench-folder-trust-hooks-off"]').scrollIntoView({ block: "center" })`);
   await shot("ft-3-powershell.png");
