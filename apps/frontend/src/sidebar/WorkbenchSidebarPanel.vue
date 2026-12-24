@@ -24,6 +24,9 @@ import { buildSessionTree, fn_Cd2, fn_Je, fn_Sd, fn_Sd2, fn_Wt, fn__d, fn_bd, fn
 import { fn_Ed2, fn_Id, fn_Mi, fn_Nd as fn_Nd2, fn_Pd2, fn_assistantMessage, fn_xd } from "@/ssh/lib/sessionsStore.js";
 import WbKbd from "@/ui/kbd/WbKbd.vue";
 import WbContextMenu from "@/ui/context-menu/WbContextMenu.vue";
+import { appMode, modeOfSession, sessionsOfMode } from "@/sidebar/lib/appMode.js";
+import SessionPrBadge from "@/sidebar/SessionPrBadge.vue";
+import { watchSessionPullRequests } from "@/sidebar/lib/sessionPullRequests.js";
 import SessionDelete from "@/sidebar/SessionDelete.vue";
 import WorkbenchSessionMenu from "@/sidebar/WorkbenchSessionMenu.vue";
 import WorkbenchSidebarChildren from "@/sidebar/WorkbenchSidebarChildren.vue";
@@ -220,7 +223,7 @@ const state8 = ref([]);
 const computedValue3 = computed(() => state8.value.filter(item => !item.archived && isLeadEnabled(item)).sort((value10, value11) => (Date.parse(value11.lastActiveAt ?? '') || 0) - (Date.parse(value10.lastActiveAt ?? '') || 0) || projectTitle(value10).localeCompare(projectTitle(value11), 'zh-Hans', {
   numeric: true
 })));
-const computedValue4 = computed(() => state8.value.filter(item => item.archived && isLeadEnabled(item)).sort((value10, value11) => (Date.parse(value11.lastActiveAt ?? '') || 0) - (Date.parse(value10.lastActiveAt ?? '') || 0)));
+const computedValue4 = computed(() => appMode.value === 'chat' ? [] : state8.value.filter(item => item.archived && isLeadEnabled(item)).sort((value10, value11) => (Date.parse(value11.lastActiveAt ?? '') || 0) - (Date.parse(value10.lastActiveAt ?? '') || 0)));
 const value5 = {
   folder: FolderIcon,
   book: BookOpenIcon,
@@ -348,7 +351,7 @@ const computedValue8 = computed(() => {
   return set2;
 });
 const computedValue9 = computed(() => org2.value.sections.map(section => {
-  const value10 = section.sessionIds.map(sessionId => computedValue6.value.activeById.get(sessionId)).filter(item => !!item && !computedValue6.value.parentOf.has(item.id)),
+  const value10 = section.sessionIds.map(sessionId => computedValue6.value.activeById.get(sessionId)).filter(item => !!item && !computedValue6.value.parentOf.has(item.id) && modeOfSession(item) === appMode.value),
     sortBy = section.sortBy ?? org2.value.sortOverrides?.[section.id] ?? 'updated',
     items = fn_Mi(value10, {
       sortBy,
@@ -359,7 +362,8 @@ const computedValue9 = computed(() => org2.value.sections.map(section => {
     section,
     items
   };
-}));
+  // A section whose sessions all belong to the other mode would look empty here.
+}).filter(({ section, items }) => items.length > 0 || !section.sessionIds.some(sessionId => computedValue8.value.has(sessionId))));
 const computedValue10 = computed(() => {
   const set2 = new Set();
   for (const item of computedValue3.value) {
@@ -376,8 +380,11 @@ const computedValue11 = computed(() => {
   }
   return set2;
 });
-const computedValue12 = computed(() => fn_xd(workbenchHost.sessions.value, workbenchHost.projects.value, {
+// Chats have no folder to group by.
+const groupBy2 = computed(() => appMode.value === 'chat' ? 'date' : prefs.value.groupBy);
+const computedValue12 = computed(() => fn_xd(sessionsOfMode(workbenchHost.sessions.value, appMode.value), workbenchHost.projects.value, {
   ...prefs.value,
+  groupBy: groupBy2.value,
   sortBy: modelValue.value,
   order: order.value,
   archived: archived.value,
@@ -418,7 +425,7 @@ function fn16() {
   }
 }
 function fn17(arg) {
-  return arg.id === noFolderText ? t('workbenchShell.sidebar.noFolder') : prefs.value.groupBy === 'date' ? t(`workbenchSession.groups.${arg.id}`) : arg.label || t('workbenchSession.folderGroup');
+  return arg.id === noFolderText ? t('workbenchShell.sidebar.noFolder') : groupBy2.value === 'date' ? t(`workbenchSession.groups.${arg.id}`) : arg.label || t('workbenchSession.folderGroup');
 }
 function fn18(arg) {
   value2 ??= {
@@ -1010,7 +1017,7 @@ async function fn53(arg) {
     }
   }
 }
-const computedValue15 = computed(() => prefs.value.groupBy === 'project' && !archived.value);
+const computedValue15 = computed(() => groupBy2.value === 'project' && !archived.value);
 function fn54(arg) {
   emit('navigated');
   sessionMarks.openSchedules(arg);
@@ -1128,7 +1135,7 @@ watch(activeId, arg => {
     fn(fn_pd(org2.value, arg));
   }
 });
-watch([archived, () => prefs.value.groupBy, modelValue], () => {
+watch([archived, groupBy2, modelValue], () => {
   state3.value = 200;
   state10.value = null;
 });
@@ -1174,7 +1181,13 @@ const value9 = workbenchHost.onEvents((arg, arg2) => {
     });
   }
 });
+let pullRequestWatch = null;
+watch(() => workbenchHost.accountId.value, (accountId, previous) => {
+  if (previous && accountId !== previous) pullRequestWatch?.reset();
+});
+onBeforeUnmount(() => pullRequestWatch?.stop());
 onMounted(() => {
+  pullRequestWatch = watchSessionPullRequests(workbenchHost);
   handleClick5();
   workbenchHost.refreshSettings();
 });
@@ -1238,7 +1251,7 @@ onBeforeUnmount(() => {
       </button>
     </div>
     <WbScrollArea scroll-fade="" class="wb-side__list" data-testid="workbench-sidebar-list">
-      <section v-if="!archived" class="wb-side__section" data-testid="workbench-sidebar-projects-section">
+      <section v-if="!archived &amp;&amp; appMode === 'code'" class="wb-side__section" data-testid="workbench-sidebar-projects-section">
         <WbCollapsible :open="!isCollapsed">
           <div class="sh-list">
             <button
@@ -1306,6 +1319,7 @@ onBeforeUnmount(() => {
                     <span class="sh-row-title">{{ projectTitle(item) }}</span>
                     <span v-if="item.paused" class="wb-side__badge">{{ t('workbenchLead.project.paused') }}</span>
                   </button>
+                  <SessionPrBadge v-if="item.leadSessionId" :session-id="item.leadSessionId" />
                   <span class="wb-side__tail">
                     <span class="wb-side__status-slot" aria-hidden="true">
                       <span v-if="fn15(item) === 'running'" class="wb-side__spinner sh-no-lite-anim" />
@@ -1528,6 +1542,7 @@ onBeforeUnmount(() => {
                       <span class="wb-sr">{{ t(`workbenchSession.state.${item2.state}`) }}</span>
                       <span v-if="isSessionUnread(item2)" class="wb-sr">{{ t('workbenchSession.unread') }}</span>
                     </button>
+                    <SessionPrBadge :session-id="item2.id" :no-folder="!!item2.noFolder" />
                     <span class="wb-side__tail">
                       <span class="wb-side__status-slot" aria-hidden="true">
                         <span v-if="fn14(item2) === 'running'" class="wb-side__spinner sh-no-lite-anim" />
@@ -1627,8 +1642,8 @@ onBeforeUnmount(() => {
                 </button>
               </WbTooltip>
             </template>
-            <WbMenuLabel>{{ t('workbenchSession.groupBy') }}</WbMenuLabel>
-            <WbMenuRadioGroup :model-value="prefs.groupBy">
+            <WbMenuLabel v-if="appMode === 'code'">{{ t('workbenchSession.groupBy') }}</WbMenuLabel>
+            <WbMenuRadioGroup v-if="appMode === 'code'" :model-value="prefs.groupBy">
               <WbMenuRadioItem
                 v-for="groupBy in ['project', 'date']"
                 :key="groupBy"
@@ -1636,7 +1651,7 @@ onBeforeUnmount(() => {
                 @select="fn18({ groupBy })"
               >{{ groupBy === 'project' ? t('workbenchSession.folderGroup') : t('workbenchSession.date') }}</WbMenuRadioItem>
             </WbMenuRadioGroup>
-            <WbMenuSeparator />
+            <WbMenuSeparator v-if="appMode === 'code'" />
             <WbMenuLabel>{{ t('workbenchSession.sortBy') }}</WbMenuLabel>
             <WbMenuRadioGroup :model-value="modelValue">
               <WbMenuRadioItem
@@ -1765,6 +1780,7 @@ onBeforeUnmount(() => {
                     <span class="wb-sr">{{ t(`workbenchSession.state.${item2.state}`) }}</span>
                     <span v-if="isSessionUnread(item2)" class="wb-sr">{{ t('workbenchSession.unread') }}</span>
                   </button>
+                  <SessionPrBadge :session-id="item2.id" :no-folder="!!item2.noFolder" />
                   <span class="wb-side__tail">
                     <span class="wb-side__status-slot" aria-hidden="true">
                       <span v-if="fn14(item2) === 'running'" class="wb-side__spinner sh-no-lite-anim" />
@@ -2457,7 +2473,7 @@ onBeforeUnmount(() => {
 }
 
 .wb-side__dot {
-  background: var(--wb-primary);
+  background: var(--wb-unread);
   border-radius: 50%;
   height: 6px;
   width: 6px;

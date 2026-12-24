@@ -7,7 +7,7 @@ import { createSessionFileResolver } from "./files";
 import { currentAccountId, localAccountId } from "../../workbench/account";
 import { AUTH_MODES } from "../../workbench/contracts/auth";
 import { createLocalDataService } from "../../workbench/local-data";
-import { getComputerUse, getDomainEvents, getPullRequests, getScheduler, getSshService, policyDiagnostics, voiceForAccount } from "../../workbench/runtime-w5";
+import { getComputerUse, getDomainEvents, getPullRequests, getScheduler, getSessionPrs, getSshService, policyDiagnostics, voiceForAccount } from "../../workbench/runtime-w5";
 import { getSshProvision, getSshRemote, sshNetwork } from "../../workbench/runtime-w6";
 import { getApprovalsDomain, getBehaviors, getBrowserSites, getChrome, getCliImport, getCollab, getDeepReview, getDiffService, getEnvironments, getMcpService, getOrchestrator, getPluginsService, getPreviewServers, getProjectLead, getReviewService, getSkillsService, getSupportService, getTerminalService, getWorkbenchAttachments, getWorkbenchAuth, getWorkbenchDiagnostics, getWorkbenchMigrator, getWorkbenchService, getWorktreeService, hostOwnedPorts, mcpSessionInfo, processTreeOf, projectWorkspace, readAccountUsage, resolveFolderHandle, reviewedModels, revokeBrowserSite } from "../../workbench/runtime";
 
@@ -99,6 +99,7 @@ var workbench = createWorkbenchRoutes({
   support: getSupportService,
   scheduler: getScheduler,
   prService: getPullRequests,
+  sessionPrs: getSessionPrs,
   ssh: getSshService,
   computerUse: getComputerUse,
   voiceForAccount,

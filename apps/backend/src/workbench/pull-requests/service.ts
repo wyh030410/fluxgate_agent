@@ -138,10 +138,15 @@ let execFileAsync3, PrError, ACTIVE_SESSION_STATES, POLL_INTERVAL_MS, REVIEW_POL
             return new PrError(err.message, "gh_not_authenticated");
           case "push_failed":
             return new PrError(err.message, "gh_push_failed", err.stderr.slice(0, 300));
+          case "no_commits":
+            return new PrError(err.message, "gh_no_commits");
+          case "no_work_branch":
+            return new PrError(err.message, "gh_no_work_branch");
           case "automerge_unsupported":
             return new PrError(err.message, "gh_automerge_unsupported");
           case "pr_already_exists":
             return new PrError(err.message, "gh_pr_exists");
+          case "timeout":
           case "network_error":
             return new PrError(err.message, "gh_network_error");
           default:

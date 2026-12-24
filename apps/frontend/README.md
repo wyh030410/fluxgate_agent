@@ -43,8 +43,9 @@ npm run build --workspace @fluxgate/frontend
 | 图标、字体、网页图标 | `public/` |
 | 主界面（对话、输入框、消息、工具卡片） | `src/workbench/` |
 | 输入框旁的像素宠物 | `src/workbench/composer-pet.png`（造型：每行一种形态，每行 4 帧）、`src/workbench/ComposerPet.vue`（动作快慢）、`src/workbench/lib/composerPet.js`（开关、状态） |
-| 新会话页的标题和下雪 | `src/workbench/NewSessionComposer.vue`（`pickGreeting`）、`src/workbench/SnowFall.vue`（雪花大小、快慢、多少） |
-| 左侧边栏 | `src/sidebar/` |
+| 新会话页的标题和下雪 | `src/workbench/NewSessionComposer.vue`（`pickGreeting`）、`src/workbench/SnowFall.vue`（雪花大小、快慢、多少）、`src/workbench/lib/snowPile.js`（聊天框上的积雪和雪球：积多厚、雪球多大） |
+| 「普通 / Code」模式 | `src/sidebar/ShellModeSwitch.vue`（按钮）、`src/sidebar/lib/appMode.js`（哪些会话属于哪个模式） |
+| 左侧边栏 | `src/sidebar/`（会话后面的合并请求标识：`SessionPrBadge.vue`，颜色是 `global.css` 里的 `--wb-pr-…`，未读蓝点是 `--wb-unread`） |
 | 右侧面板（终端、文件、预览、改动、浏览器） | `src/panels/` |
 | 设置 | `src/shared/Settings*.vue`、`src/shared/WbSettings*.vue`、`src/settings/` |
 | 按钮、对话框、菜单等通用零件 | `src/shared/Wb*.vue`、`src/ui/` |

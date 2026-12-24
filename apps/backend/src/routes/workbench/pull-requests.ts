@@ -24,7 +24,7 @@ async function jsonBody4(ctx, shape) {
 }
 function prErrorResponse(ctx, err) {
   if (err instanceof PrError) {
-    let code = err.reason === "pr_not_found" ? "SESSION_NOT_FOUND" : err.reason === "gh_unavailable" || err.reason === "gh_remote_unavailable" ? "CAPABILITY_UNAVAILABLE" : err.reason === "gh_not_authenticated" ? "AUTH_REQUIRED" : err.reason === "gh_network_error" ? "NETWORK_ERROR" : err.reason === "gh_automerge_unsupported" || err.reason === "gh_ssh_unsupported" || err.reason === "git_unavailable" ? "CAPABILITY_UNAVAILABLE" : err.reason === "invalid_input" ? "INVALID_COMMAND" : "INTERNAL", e10 = new WorkbenchError(code, err.message, { hint: err.reason, detail: err.detail });
+    let code = err.reason === "pr_not_found" ? "SESSION_NOT_FOUND" : err.reason === "gh_unavailable" || err.reason === "gh_remote_unavailable" ? "CAPABILITY_UNAVAILABLE" : err.reason === "gh_not_authenticated" ? "AUTH_REQUIRED" : err.reason === "gh_network_error" ? "NETWORK_ERROR" : err.reason === "gh_automerge_unsupported" || err.reason === "gh_ssh_unsupported" || err.reason === "git_unavailable" ? "CAPABILITY_UNAVAILABLE" : ["invalid_input", "gh_no_commits", "gh_no_work_branch"].includes(err.reason) ? "INVALID_COMMAND" : "INTERNAL", e10 = new WorkbenchError(code, err.message, { hint: err.reason, detail: err.detail });
     return ctx.json({ ok: !1, error: e10.toBody() }, e10.http);
   }
   return errorResponse(ctx, err);
@@ -61,7 +61,13 @@ function githubIssuesRoutes(deps) {
 }
 function pullRequestRoutes(deps) {
   let app36 = new Hono();
-  return app36.get("/pull-requests/:sessionId", async (ctx) => {
+  return app36.get("/pull-requests", (ctx) => {
+    try {
+      return ctx.json({ ok: !0, data: { sessions: deps.sessionPrs().list(deps.accountId()) } });
+    } catch (err) {
+      return prErrorResponse(ctx, err);
+    }
+  }), app36.get("/pull-requests/:sessionId", async (ctx) => {
     try {
       let accountId = deps.accountId(), sessionId2 = uuidParam(ctx.req.param("sessionId"), "sessionId"), record4 = deps.prService().getPr(accountId, sessionId2);
       return ctx.json({ ok: !0, data: record4 });

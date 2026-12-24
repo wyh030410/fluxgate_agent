@@ -44,6 +44,8 @@ const const_ST2 = {
   gh_push_failed: 'errorGhPushFailed',
   gh_network_error: 'errorGhNetwork',
   gh_pr_exists: 'errorPrAlreadyExists',
+  gh_no_commits: 'errorPrNoCommits',
+  gh_no_work_branch: 'errorPrNoWorkBranch',
   gh_automerge_unsupported: 'errorGhAutomergeUnsupported',
   gh_ssh_unsupported: 'errorGhSshUnsupported',
   pr_not_found: 'errorPrNotFound'
@@ -207,6 +209,7 @@ defineExpose({
         :disabled="disabled"
       />
       <WbCheckbox v-model="modelValue2" size="sm" :disabled="disabled" :label="t('workbench.pr.createPrDraft')" />
+      <p class="w5-hint">{{ t('workbench.pr.createPrHint') }}</p>
       <div class="w5-actions">
         <WbButton variant="ghost" size="sm" :disabled="disabled" @click="state4 = false">{{ t('workbenchSession.cancel') }}</WbButton>
         <WbButton
@@ -246,6 +249,12 @@ defineExpose({
 .w5-form {
   display: grid;
   gap: 8px;
+}
+
+.w5-hint {
+  color: var(--wb-fg-3);
+  font-size: var(--wb-text-xs);
+  margin: 0;
 }
 
 .w5-actions {

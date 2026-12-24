@@ -2,7 +2,8 @@
   "workbenchShell": {
     "mode": {
       "label": "模式",
-      "code": "编程",
+      "chat": "普通聊天",
+      "code": "Code：项目和合并请求",
       "create": "创作",
       "enterCreate": "历史作品",
       "backToCode": "返回Code/任务"

@@ -4,6 +4,7 @@ import { computed, unref } from "vue";
 import { useI18n } from "vue-i18n";
 import WbProviderIcon from "@/shared/WbProviderIcon.vue";
 import WbCollapsible from "@/shared/WbCollapsible.vue";
+import SessionPrBadge from "@/sidebar/SessionPrBadge.vue";
 
 const const_Ba = 3;
 
@@ -105,6 +106,7 @@ function fn(arg) {
           <span class="wb-sr">{{ t(`workbenchSession.state.${child.state}`) }}</span>
           <span v-if="isSessionUnread(child)" class="wb-sr">{{ t('workbenchSession.unread') }}</span>
         </button>
+        <SessionPrBadge :session-id="child.id" :no-folder="!!child.noFolder" />
         <span class="wb-side__tail">
           <span class="wb-side__status-slot" aria-hidden="true">
             <span v-if="isSpinning(child)" class="wb-side__spinner sh-no-lite-anim" />
@@ -205,6 +207,7 @@ function fn(arg) {
                   <span class="wb-sr">{{ t(`workbenchSession.state.${collabMember.tasks[0].session.state}`) }}</span>
                   <span v-if="isSessionUnread(collabMember.tasks[0].session)" class="wb-sr">{{ t('workbenchSession.unread') }}</span>
                 </button>
+                <SessionPrBadge :session-id="collabMember.tasks[0].session.id" :no-folder="!!collabMember.tasks[0].session.noFolder" />
                 <span class="wb-side__tail">
                   <span class="wb-side__status-slot" aria-hidden="true">
                     <span
@@ -326,6 +329,7 @@ function fn(arg) {
                         <span class="wb-sr">{{ t(`workbenchSession.state.${task.session.state}`) }}</span>
                         <span v-if="isSessionUnread(task.session)" class="wb-sr">{{ t('workbenchSession.unread') }}</span>
                       </button>
+                      <SessionPrBadge :session-id="task.session.id" :no-folder="!!task.session.noFolder" />
                       <span class="wb-side__tail">
                         <span class="wb-side__status-slot" aria-hidden="true">
                           <span v-if="isSpinning(task.session)" class="wb-side__spinner sh-no-lite-anim" />
@@ -695,7 +699,7 @@ html.lite .wb-side__stack-run {
 }
 
 .wb-side__dot {
-  background: var(--wb-primary);
+  background: var(--wb-unread);
   border-radius: 50%;
   height: 6px;
   width: 6px;
