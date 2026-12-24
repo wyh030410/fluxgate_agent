@@ -238,6 +238,7 @@ const request2 = computed(() => ({
   step: props.item.input?.step ?? null,
   reason: props.item.siteReason ?? 'unapproved_site',
   pageScopes: !!props.item.siteScopes,
+  extension: !!props.item.toolName?.startsWith('mcp__fluxgate-browser__'),
   scopes: props.item.siteScopes ?? (props.item.siteReason && props.item.siteReason !== 'unapproved_site' ? ['once'] : ['once', 'always'])
 }));
 const resolved = computed(() => {

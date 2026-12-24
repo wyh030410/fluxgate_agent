@@ -1402,7 +1402,7 @@ async function flushWorkbenchBrowser() {
   }
 }
 var workbenchPreviewPane = previewPaneFromBrowser(() => workbenchBrowser?.manager ?? null);
-var previewHost = createPreviewAutomationHost({ pane: workbenchPreviewPane, log: (line) => startupLog.write(line) });
+var previewHost = createPreviewAutomationHost({ pane: workbenchPreviewPane, resizePng: (png, width, height) => import_electron2.nativeImage.createFromBuffer(Buffer.from(png, "base64")).resize({ width, height, quality: "best" }).toPNG().toString("base64"), log: (line) => startupLog.write(line) });
 var disposePreviewPicker = null;
 try {
   disposePreviewPicker = registerPreviewElementPicker({ ...workbenchSender, ipcMain: import_electron2.ipcMain, pane: workbenchPreviewPane });

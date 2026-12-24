@@ -70,9 +70,10 @@ function toDriverError(raw2) {
   let e10 = raw2 ?? {}, code = typeof e10.code == "string" && CU_DRIVER_ERRORS.includes(e10.code) ? e10.code : "internal";
   return new CuDriverError(code, typeof e10.message == "string" ? e10.message.slice(0, 300) : code);
 }
+const appOf = (a) => ({ id: String(a.id), name: String(a.name), exePath: String(a.exe), signer: typeof a.signer == "string" && a.signer ? a.signer.slice(0, 200) : null, originalName: typeof a.orig == "string" && a.orig ? a.orig.slice(0, 200) : null });
 let HELPER_SHA256, HELPER_FILE_NAME, HELPER_PATH_ENV, HARD_STOP_MS, START_TIMEOUT_MS, REQUEST_TIMEOUT_MS, HELPER_FILE_ENV, BOOTSTRAP_FAIL_PREFIX, HELPER_ENV_ALLOWLIST, WindowsDesktopDriver;
 
-    HELPER_SHA256 = "bfb14dc283085256fc6b080eed80ef2224761dcbae864cb987e64c48c5e85e56", HELPER_FILE_NAME = "fluxgate-cu-helper.ps1", HELPER_PATH_ENV = "FLUXGATE_WORKBENCH_CU_HELPER", HARD_STOP_MS = 800, START_TIMEOUT_MS = 2e4, REQUEST_TIMEOUT_MS = 15e3, HELPER_FILE_ENV = "FLUXGATE_CU_HELPER_FILE", BOOTSTRAP_FAIL_PREFIX = "FLUXGATE_CU_FAIL ";
+    HELPER_SHA256 = "76695623d3b7913310a89034d647d02dde5ee65be6b880f60a8d8da8e3468172", HELPER_FILE_NAME = "fluxgate-cu-helper.ps1", HELPER_PATH_ENV = "FLUXGATE_WORKBENCH_CU_HELPER", HARD_STOP_MS = 800, START_TIMEOUT_MS = 2e4, REQUEST_TIMEOUT_MS = 15e3, HELPER_FILE_ENV = "FLUXGATE_CU_HELPER_FILE", BOOTSTRAP_FAIL_PREFIX = "FLUXGATE_CU_FAIL ";
     HELPER_ENV_ALLOWLIST = [
       "SystemRoot",
       "windir",
@@ -250,7 +251,7 @@ let HELPER_SHA256, HELPER_FILE_NAME, HELPER_PATH_ENV, HARD_STOP_MS, START_TIMEOU
         }));
       }
       async screenshot(t2, opts, signal) {
-        let r = await this.request("screenshot", { hwnd: t2.windowId, pid: t2.pid, maxWidth: opts.maxWidth, maxHeight: opts.maxHeight }, signal);
+        let r = await this.request("screenshot", { hwnd: t2.windowId, pid: t2.pid, maxWidth: opts.maxWidth, maxHeight: opts.maxHeight, ...(opts.crop ? { crop: opts.crop } : {}) }, signal);
         return {
           windowId: t2.windowId,
           png: String(r.png ?? ""),
@@ -275,6 +276,16 @@ let HELPER_SHA256, HELPER_FILE_NAME, HELPER_PATH_ENV, HARD_STOP_MS, START_TIMEOU
         if (list.length === 0) return 0;
         let r = await this.request("restore", { hwnds: list.map((h) => h.windowId), maximized: list.filter((h) => h.maximized).map((h) => h.windowId) });
         return Number(r?.restored) || 0;
+      }
+      /** Apps of the Start menu, without their signers (checking a signature takes a moment each). */
+      async listApps(signal) {
+        return (await this.request("apps", {}, signal)).map(appOf);
+      }
+      async appInfo(id, signal) {
+        return appOf(await this.request("app", { app: id }, signal));
+      }
+      async launchApp(app, signal) {
+        await this.request("launch", { app: app.id, exe: app.exePath, signer: app.signer }, signal);
       }
       cancelAll() {
         let child = this.child;

@@ -10,9 +10,13 @@
 #   {"id":"q1","op":"probe"}                      -> system checks (no window is touched)
 #   {"id":"q2","op":"list"}                       -> visible top-level windows (read only)
 #   {"id":"q3","op":"screenshot","hwnd":"123",...} -> PNG of that window only (never the full screen)
+#                                                    with "crop":[x,y,w,h] only that part, in full resolution
 #   {"id":"q4","op":"mouse","hwnd":"123",...}     -> click / move / scroll / drag inside that window
 #   {"id":"q5","op":"keyboard","hwnd":"123",...}  -> type text / press keys into that window
 #   {"id":"q6","op":"hide"|"restore","hwnds":[...]}
+#   {"id":"q7","op":"apps"}                       -> apps of the Start menu (read only)
+#   {"id":"q8","op":"app","app":"<id>"}           -> program and signer of one of them (read only)
+#   {"id":"q9","op":"launch","app":"<id>","exe":"...","signer":"..."} -> starts it if it still is that program
 #   {"op":"cancel"}                               -> abort every request received before it
 #   {"op":"exit"}
 # Input modes: "foreground" = real input (SendInput) after the target is the foreground window and
@@ -42,12 +46,14 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Web.Script.Serialization;
+using System.Xml;
 
 namespace FluxgateWbCu {
   public sealed class CuError : Exception {
@@ -192,6 +198,9 @@ namespace FluxgateWbCu {
           case "keyboard": result = Keyboard(req, gen); break;
           case "hide": result = Hide(req); break;
           case "restore": result = Restore(req); break;
+          case "apps": result = Apps(); break;
+          case "app": result = AppInfo(req); break;
+          case "launch": result = Launch(req, gen); break;
           default: throw new CuError("bad_request", "unknown op");
         }
         Write("{\"id\":" + Q(id) + ",\"ok\":true,\"result\":" + result + "}");
@@ -439,13 +448,17 @@ namespace FluxgateWbCu {
         int ox = Math.Max(0, w.R.Left - full.Left), oy = Math.Max(0, w.R.Top - full.Top);
         int cw = Math.Min(fw - ox, w.R.Right - w.R.Left), ch = Math.Min(fh - oy, w.R.Bottom - w.R.Top);
         if (cw <= 0 || ch <= 0) { ox = 0; oy = 0; cw = fw; ch = fh; }
-        double scale = Math.Min(1.0, Math.Min((double)maxW / cw, (double)maxH / ch));
-        int iw = Math.Max(1, (int)Math.Round(cw * scale)), ih = Math.Max(1, (int)Math.Round(ch * scale));
+        int pw = cw, ph = ch;
+        double largest = 1.0;
+        int[] crop = Crop(req, cw, ch);
+        if (crop != null) { ox += crop[0]; oy += crop[1]; pw = crop[2]; ph = crop[3]; largest = 2.0; }
+        double scale = Math.Min(largest, Math.Min((double)maxW / pw, (double)maxH / ph));
+        int iw = Math.Max(1, (int)Math.Round(pw * scale)), ih = Math.Max(1, (int)Math.Round(ph * scale));
         using (var outBmp = new Bitmap(iw, ih, PixelFormat.Format24bppRgb)) {
           using (var g2 = Graphics.FromImage(outBmp)) {
             g2.InterpolationMode = InterpolationMode.HighQualityBicubic;
             g2.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            g2.DrawImage(raw, new Rectangle(0, 0, iw, ih), new Rectangle(ox, oy, cw, ch), GraphicsUnit.Pixel);
+            g2.DrawImage(raw, new Rectangle(0, 0, iw, ih), new Rectangle(ox, oy, pw, ph), GraphicsUnit.Pixel);
           }
           bool blank = IsBlank(outBmp);
           using (var ms = new MemoryStream()) {
@@ -455,6 +468,25 @@ namespace FluxgateWbCu {
           }
         }
       }
+    }
+
+    // Part of the window asked for ("zoom"), inside the captured frame; null = all of it.
+    static int[] Crop(Dictionary<string, object> req, int cw, int ch) {
+      var v = Items(req, "crop");
+      if (v == null) return null;
+      if (v.Length != 4) throw new CuError("bad_request", "crop needs x, y, width and height");
+      var n = new int[4];
+      for (int i = 0; i < 4; i++) { try { n[i] = Convert.ToInt32(v[i], System.Globalization.CultureInfo.InvariantCulture); } catch { throw new CuError("bad_request", "crop needs numbers"); } }
+      if (n[0] < 0 || n[1] < 0 || n[2] <= 0 || n[3] <= 0 || n[0] >= cw || n[1] >= ch) throw new CuError("point_outside", "the area is outside the window");
+      n[2] = Math.Min(n[2], cw - n[0]); n[3] = Math.Min(n[3], ch - n[1]);
+      return n;
+    }
+
+    static object[] Items(Dictionary<string, object> d, string k) {
+      object raw; d.TryGetValue(k, out raw);
+      var arr = raw as object[];
+      if (arr == null && raw is System.Collections.ArrayList) arr = ((System.Collections.ArrayList)raw).ToArray();
+      return arr;
     }
 
     static bool IsBlank(Bitmap b) {
@@ -730,6 +762,115 @@ namespace FluxgateWbCu {
       return w.H;
     }
 
+    // ---------- open an app of the Start menu ----------
+    // Only entries of the Start menu's own list are started, and only the program the backend authorised (path and
+    // signer). Entries with arguments are left out: they do something else than open the app. The one exception is
+    // Squirrel's "Update.exe --processStart App.exe", which is how such apps are opened at all.
+    sealed class App { public string Id, Name, Exe, File, Args; }
+
+    static object Com(object o, string name, BindingFlags how, object[] args) { return o == null ? null : o.GetType().InvokeMember(name, how, null, o, args, System.Globalization.CultureInfo.InvariantCulture); }
+    static object Get(object o, string name) { return Com(o, name, BindingFlags.GetProperty, null); }
+    static object Do(object o, string name, params object[] args) { return Com(o, name, BindingFlags.InvokeMethod, args); }
+
+    static object AppsFolder() { return Do(Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")), "NameSpace", "shell:AppsFolder"); }
+
+    static App Resolve(object item) {
+      if (item == null) return null;
+      var a = new App { Id = Get(item, "Path") as string, Name = Get(item, "Name") as string };
+      if (string.IsNullOrEmpty(a.Id) || string.IsNullOrEmpty(a.Name)) return null;
+      string package = Do(item, "ExtendedProperty", "System.AppUserModel.PackageInstallPath") as string;
+      if (!string.IsNullOrEmpty(package)) {
+        a.Exe = PackagedExe(package, a.Id);
+        a.File = "shell:AppsFolder\\" + a.Id; a.Args = "";
+      } else {
+        string target = Do(item, "ExtendedProperty", "System.Link.TargetParsingPath") as string;
+        string args = (Do(item, "ExtendedProperty", "System.Link.Arguments") as string ?? "").Trim();
+        if (!IsLocalExe(target)) return null;
+        a.Exe = a.File = target; a.Args = args;
+        if (args != "") a.Exe = SquirrelExe(target, args);
+      }
+      return IsLocalExe(a.Exe) ? a : null;
+    }
+
+    static bool IsLocalExe(string p) {
+      return p != null && Regex.IsMatch(p, @"^[A-Za-z]:\\") && p.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && System.IO.File.Exists(p);
+    }
+
+    static string PackagedExe(string dir, string aumid) {
+      try {
+        int bang = aumid.LastIndexOf('!');
+        if (bang < 0) return null;
+        var doc = new XmlDocument { XmlResolver = null };
+        doc.Load(Path.Combine(dir, "AppxManifest.xml"));
+        foreach (XmlElement e in doc.GetElementsByTagName("Application")) {
+          string exe = e.GetAttribute("Executable");
+          if (e.GetAttribute("Id") == aumid.Substring(bang + 1) && exe != "") return Path.GetFullPath(Path.Combine(dir, exe));
+        }
+      } catch { }
+      return null;
+    }
+
+    static string SquirrelExe(string target, string args) {
+      var m = Regex.Match(args, "^--processStart[ =]\"?([^\"\\\\/:*?<>|]+\\.exe)\"?$", RegexOptions.IgnoreCase);
+      if (!m.Success || !string.Equals(Path.GetFileName(target), "Update.exe", StringComparison.OrdinalIgnoreCase)) return null;
+      string best = null; Version newest = null;
+      foreach (var d in Directory.GetDirectories(Path.GetDirectoryName(target), "app-*")) {
+        Version v; string exe = Path.Combine(d, m.Groups[1].Value);
+        if (Version.TryParse(Regex.Match(Path.GetFileName(d).Substring(4), @"^\d+(\.\d+){1,3}").Value, out v) && System.IO.File.Exists(exe) && (newest == null || v > newest)) { newest = v; best = exe; }
+      }
+      return best != null && FileIdentity(best)[0] == FileIdentity(target)[0] ? best : null;
+    }
+
+    static string Apps() {
+      var sb = new StringBuilder("[");
+      object items = Do(AppsFolder(), "Items");
+      int n = Convert.ToInt32(Get(items, "Count"));
+      bool first = true;
+      for (int i = 0; i < n; i++) {
+        App a;
+        try { a = Resolve(Do(items, "Item", i)); } catch { continue; }
+        if (a == null) continue;
+        if (!first) sb.Append(','); first = false;
+        sb.Append("{\"id\":" + Q(a.Id) + ",\"name\":" + Q(a.Name) + ",\"exe\":" + Q(a.Exe) + "}");
+      }
+      return sb.Append(']').ToString();
+    }
+
+    static App FindApp(Dictionary<string, object> req) {
+      App a = null;
+      try { a = Resolve(Do(AppsFolder(), "ParseName", Str(req, "app") ?? "")); } catch { }
+      if (a == null || a.Id != Str(req, "app")) throw new CuError("app_changed", "the app is not in the Start menu any more");
+      return a;
+    }
+
+    static string AppInfo(Dictionary<string, object> req) {
+      var a = FindApp(req);
+      string[] id = FileIdentity(a.Exe);
+      return "{\"id\":" + Q(a.Id) + ",\"name\":" + Q(a.Name) + ",\"exe\":" + Q(a.Exe) + ",\"signer\":" + Q(id[0]) + ",\"orig\":" + Q(id[1]) + "}";
+    }
+
+    static string Launch(Dictionary<string, object> req, int gen) {
+      var a = FindApp(req);
+      if (a.Exe != Str(req, "exe") || FileIdentity(a.Exe)[0] != Str(req, "signer")) throw new CuError("app_changed", "the app is another program now");
+      string desk = InputDesktopName();
+      if (desk == null || !string.Equals(desk, "Default", StringComparison.OrdinalIgnoreCase)) throw new CuError("desktop_locked", "the input desktop is not available (locked or secure desktop)");
+      CheckCancel(gen);
+      ShellOpen(a.File, a.Args, a.File.StartsWith("shell:", StringComparison.Ordinal) ? "" : Path.GetDirectoryName(a.File));
+      return "{\"started\":true}";
+    }
+
+    // The desktop's own shell starts the program, as a double click on its icon does: with the user's normal rights
+    // and not as a child of this helper, which is ended with all of its children.
+    public static void ShellOpen(string file, string args, string dir) {
+      try {
+        object windows = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("9BA05972-F6A8-11CF-A442-00A0C90A8F39")));
+        object desktop = Do(windows, "FindWindowSW", 0, 0, 8 /* SWC_DESKTOP */, 0, 1 /* SWFO_NEEDDISPATCH */);
+        object shell = Get(Get(desktop, "Document"), "Application");
+        if (shell == null) throw new InvalidOperationException();
+        Do(shell, "ShellExecute", file, args, dir, "open", 1);
+      } catch { throw new CuError("launch_failed", "the desktop did not start the app"); }
+    }
+
     // ---------- hide / restore other windows ----------
     static List<IntPtr> Handles(Dictionary<string, object> req) {
       object raw; req.TryGetValue("hwnds", out raw);
@@ -773,7 +914,7 @@ namespace FluxgateWbCu {
 '@
 
 try {
-  Add-Type -TypeDefinition $source -ReferencedAssemblies System.Drawing, System.Web.Extensions -ErrorAction Stop
+  Add-Type -TypeDefinition $source -ReferencedAssemblies System.Drawing, System.Web.Extensions, System.Xml -ErrorAction Stop
 } catch {
   [Console]::Out.WriteLine('{"ready":false,"code":"compile_failed"}')
   [Console]::Out.Flush()

@@ -42,7 +42,7 @@ export function fn_appsWarnBrowser(arg, arg2 = null) {
 export function fn_computerUseIndicatorViewing(arg) {
   const active2 = arg?.active;
   return active2 ? {
-    key: active2.action === 'screenshot' ? 'workbench.computerUse.indicator.viewing' : 'workbench.computerUse.indicator.controlling',
+    key: active2.action === 'screenshot' ? 'workbench.computerUse.indicator.viewing' : active2.action === 'open' ? 'workbench.computerUse.indicator.opening' : 'workbench.computerUse.indicator.controlling',
     params: {
       app: active2.appName
     }

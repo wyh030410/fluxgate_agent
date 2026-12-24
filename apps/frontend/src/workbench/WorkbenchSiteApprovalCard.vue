@@ -33,7 +33,7 @@ const {
 } = useI18n();
 const ariaLabelledby = `wb-site-card-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
 const value = inject(APPROVAL_DOCK, null);
-const STEPS = ['open', 'reload', 'back', 'forward', 'read', 'screenshot', 'console', 'click', 'type', 'type_enter'];
+const STEPS = ['open', 'reload', 'back', 'forward', 'read', 'screenshot', 'console', 'click', 'double_click', 'right_click', 'middle_click', 'type', 'type_enter', 'key', 'key_page', 'scroll', 'hover', 'drag', 'resize', 'wait', 'network', 'close_tab', 'script'];
 const action = computed(() => {
   const step = props.request.step;
   return STEPS.includes(step?.kind) ? t(`workbench.browser.approval.step.${step.kind}`, {
@@ -125,9 +125,10 @@ fn_ca2({
     <template #body>
       <div class="wb-site-card__body">
         <p v-if="action" class="wb-site-card__action">{{ action }}</p>
+        <pre v-if="request.step?.kind === 'script'" class="wb-site-card__script" tabindex="0">{{ request.step.text }}</pre>
         <p v-if="request.url" class="wb-site-card__url" :title="request.url">{{ request.url }}</p>
         <p v-if="resolved" class="wb-site-card__resolved" role="status">{{ t(`workbench.browser.approval.resolved.${resolved === 'once' && request.reason !== 'unapproved_site' ? 'action' : resolved}`, { site: request.site }) }}</p>
-        <p class="wb-site-card__note">{{ t(request.reason === 'unapproved_site' ? props.request.pageScopes ? `workbench.browser.approval.scopeNote.${scopes[0]}` : 'workbench.browser.approval.note' : 'workbench.browser.approval.writeNote') }}</p>
+        <p class="wb-site-card__note">{{ t(request.reason === 'unapproved_site' ? props.request.pageScopes ? `workbench.browser.approval.${request.extension ? 'extensionNote' : 'scopeNote'}.${scopes[0]}` : 'workbench.browser.approval.note' : 'workbench.browser.approval.writeNote') }}</p>
       </div>
     </template>
     <template #tertiary>
@@ -173,6 +174,19 @@ fn_ca2({
   max-height: 160px;
   overflow: auto;
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.wb-site-card__script {
+  background: var(--wb-bg-hover);
+  border-radius: var(--wb-radius-sm,6px);
+  color: var(--wb-fg-1);
+  font: var(--wb-text-xs,12px)/1.5 var(--font-mono);
+  margin: 0;
+  max-height: 200px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 8px;
   white-space: pre-wrap;
 }
 

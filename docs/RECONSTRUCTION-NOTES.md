@@ -405,3 +405,19 @@ Measured in the hidden harness on one Windows 11 PC, medians, milliseconds after
   InstructionsLoaded hook and never reports them; the files that it is known to load are listed then. It reads them once: after a save in the
   files panel an idle engine ends (`needsRestartFor`), unless background work runs in it.
 - Tests: `library.test.mjs`; UI scenario `sk`.
+
+## Browser tools, web search, computer use and the extension (Claude Code)
+
+- Built-in browser: Claude also has scroll, keys, page sizes (mobile / dark), wait, requests, hover, drag, tabs and scripts
+  (`preview-servers/page-*.ts`, desktop `browser-emulation.ts`, `preview-network.ts`). On a website each of the acting ones is asked
+  for; a script is shown in full and is never run on a page with purchase, sign-up or captcha controls. Requests come without
+  headers, cookies and bodies sent. A picture of a page is taken at its full size, also of one that stands still in a window nobody sees
+  (`capture` in `preview-automation.ts`). Test `browser-page-tools.test.mjs`, UI scenario `bt`.
+- WebSearch runs on the gateway. When it refuses, is down (third 5xx in a row) or answers without having searched, `keyproxy/web-search.ts`
+  ends the search with one clear message and the user sees a notice; without it the engine retried for minutes or passed an empty
+  answer off as a search. The mock's mode `search` = ok | ignored | error-frame | <status>. Test `web-search-gateway.test.mjs`, UI `ws`.
+- Computer use has `zoom` and `open_application` (`computer-use/app-tools.ts`). An app is opened only from the Start menu's own list,
+  without arguments, after the usual access prompt for the program behind the name, by the desktop's shell. The hidden UI runs always
+  use the fake desktop. Tests `computer-use-tools.test.mjs`, UI `ca`. After a change of the helper script update `HELPER_SHA256`.
+- Chrome extension: a site that comes up again offers "for this session" (24 h, opening pages only; `chrome/session-sites.ts`). Clicks
+  and entries keep asking. Test `extension-sites.test.mjs`, UI `cx` (`scenarios/fake-extension.cjs` stands in for the extension).

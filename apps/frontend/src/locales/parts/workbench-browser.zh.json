@@ -12,6 +12,7 @@
       "stop": "停止加载",
       "address": "地址",
       "addressPlaceholder": "输入网址，例如 localhost:5173",
+      "viewport": "Claude 设定的页面大小：{size}。点击恢复为面板大小",
       "loading": "加载中",
       "cleanProfile": "干净资料",
       "cleanProfileHint": "独立的浏览数据，不读取你的个人浏览器，退出应用后清除。页面拿不到本机文件、Fluxgate 本地服务和登录凭据。",
@@ -110,7 +111,20 @@
           "console": "读取页面的控制台",
           "click": "点击 {target}",
           "type": "在 {target} 中输入“{text}”",
-          "type_enter": "在 {target} 中输入“{text}”并按回车"
+          "type_enter": "在 {target} 中输入“{text}”并按回车",
+          "double_click": "双击 {target}",
+          "right_click": "右键点击 {target}",
+          "middle_click": "中键点击 {target}",
+          "key": "在 {target} 上按 {text}",
+          "key_page": "在页面上按 {text}",
+          "scroll": "滚动页面",
+          "hover": "把鼠标移到页面的元素上",
+          "drag": "把 {target} 拖到 {text}",
+          "resize": "调整页面的显示大小",
+          "wait": "等待页面变化",
+          "network": "读取页面的网络请求",
+          "close_tab": "关闭这个标签页",
+          "script": "在页面中运行这段脚本"
         },
         "writeTitle": "允许在 {site} 上执行这个操作？",
         "once": "允许一次",
@@ -122,6 +136,10 @@
         "scopeNote": {
           "once": "“允许一次”到页面刷新或换页为止。本地开发服务器和项目文件不需要审批。",
           "session": "“本会话允许”最长 24 小时。本地开发服务器和项目文件不需要审批。"
+        },
+        "extensionNote": {
+          "once": "“允许一次”只包括这一次打开网页。",
+          "session": "“本会话允许”最长 24 小时，只包括打开这个网站的网页；点击和输入仍会先问你。"
         },
         "resolved": {
           "once": "已允许一次",

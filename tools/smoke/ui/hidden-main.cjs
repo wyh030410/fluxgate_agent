@@ -87,6 +87,9 @@ Module._load = function (request, ...rest) {
       if (k === "fork") return (file, args, opts = {}) => {
         const env = { ...(opts.env || process.env) };
         if (packagedAsar) return t.fork(path.join(__dirname, "packaged", "backend.mjs"), args, { ...opts, env: { ...env, FLUXGATE_UI_PACKAGED_BACKEND: file } });
+        // Computer use never sees the real desktop here: the fake one with made-up windows and apps.
+        env.FLUXGATE_WORKBENCH_CU_DRIVER = "fake";
+        env.FLUXGATE_STUDIO_PACKAGED = "0";
         env.NODE_OPTIONS = `${env.NODE_OPTIONS ? `${env.NODE_OPTIONS} ` : ""}--import=${backendPreload}`;
         return t.fork(file, args, { ...opts, env });
       };
@@ -138,6 +141,11 @@ Module._load = function (request, ...rest) {
     trays.push(icon);
     return new Proxy(rest, { get: (t, p) => p === "on" ? (name, fn) => { (icon.handlers[name] ??= []).push(fn); } : p === "setContextMenu" ? (menu) => { icon.menu = menu; } : t[p] });
   };
+  // The app takes Esc system-wide while it operates an app: the owner's keyboard is not touched.
+  if (mod.globalShortcut) {
+    const register = mod.globalShortcut.register;
+    mod.globalShortcut.register = function (key, ...rest) { return key === "Escape" ? true : register.call(this, key, ...rest); };
+  }
   wrapped = new Proxy(mod, {
     get(t, k) {
       if (k === "Notification") return Notification;

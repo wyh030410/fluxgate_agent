@@ -72,6 +72,14 @@ export function systemNotice(m) {
   }
 }
 
+/** A WebSearch call that did not search: the gateway refused it (keyproxy/web-search.ts) or nothing was searched. A call the user denied is not one. */
+export function webSearchNotice(isError, text, result) {
+  let failed = isError
+    ? /The gateway did not run the web search|^\W*API Error|issue with the selected model/i.test(text)
+    : result?.searchCount === 0 || /Web search error: unavailable/i.test(text);
+  return failed ? notice("warning", "web_search_unavailable", "") : null;
+}
+
 /**
  * The /goal state. The engine reports it as `active_goal` only to its cloud host; in this app the same
  * facts arrive as its own texts, so both are read. `undefined` = the text says nothing about a goal.

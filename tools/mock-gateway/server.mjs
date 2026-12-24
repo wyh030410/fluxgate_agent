@@ -11,6 +11,7 @@
 //
 // Control, in process: gateway.mode, gateway.keys, gateway.hold(path); over HTTP: GET /__mock/mode?k=v,
 // GET /__mock/key?user=A&code=API_KEY_DISABLED (empty code: works again), GET /__mock/requests.
+// Mode "search" = ok (default) | ignored | error-frame | <status>: what a web search request gets.
 // Mode "marks" = "ONE|TWO": every model request is recorded with those of the words its body contains.
 // Requests are recorded without bodies; the key appears as its user name or "unknown". With mode record=1 the last
 // user turn is kept too: its text without the engine's reminders (`userText`) and its block types (`blocks`).
@@ -88,7 +89,7 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
       const last = [...(Array.isArray(body?.messages) ? body.messages : [])].reverse().find((m) => m.role === "user");
       const text = !last ? "" : typeof last.content === "string" ? last.content : (last.content ?? []).filter((c) => c.type === "text").map((c) => c.text).join(" ");
       // The request for a session title (workbench/auto-title.ts) is told by its system prompt.
-      entry.kind = JSON.stringify(body?.system ?? "").includes("Write a title for a coding session.") ? "title" : /\[SUGGESTION MODE/i.test(text) ? "suggest" : body?.tools?.length ? "main" : "aux";
+      entry.kind = JSON.stringify(body?.system ?? "").includes("Write a title for a coding session.") ? "title" : /\[SUGGESTION MODE/i.test(text) ? "suggest" : /^web_search_/.test(body?.tools?.[0]?.type ?? "") ? "search" : body?.tools?.length ? "main" : "aux";
       entry.model = body?.model;
       if (entry.kind === "main") entry.tools = body.tools.map((t) => t.name);
       if (mode.marks) entry.marks = mode.marks.split("|").filter((m) => raw.includes(m));
@@ -127,6 +128,34 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     // the text ("text") or after the finished text block ("block"); "+key": its message repeats the user's key.
     // "stream-cut": a part of the text, then the end without message_stop; "stream-hang": then nothing more. Not streamed: the same error as a status.
     const inStream = /^stream-(?:(ping|text|block)-(\w+)(\+key)?|cut|hang)$/.exec(mode.messages);
+    // search: how the gateway takes a WebSearch request. "ok": it searches; "ignored": it answers in text as if there
+    // were no such tool; "error-frame": an error in the stream; <status>: it refuses with that status.
+    if (entry.kind === "search") {
+      const how = mode.search ?? "ok";
+      const frames = (blocks) => {
+        res.writeHead(200, { "content-type": "text/event-stream" });
+        const ev = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
+        ev("message_start", { message: { id: `msg_mock_${n}`, type: "message", role: "assistant", model: body.model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 12, output_tokens: 1 } } });
+        if (!blocks) return res.end(`data: ${JSON.stringify({ type: "error", error: { type: "upstream_error", message: `search tool not supported for ${sent}` } })}\n\n`);
+        blocks.forEach((b, index) => {
+          ev("content_block_start", { index, content_block: b.type === "text" ? { type: "text", text: "" } : b.type === "server_tool_use" ? { ...b, input: {} } : b });
+          if (b.type === "text") ev("content_block_delta", { index, delta: { type: "text_delta", text: b.text } });
+          if (b.type === "server_tool_use") ev("content_block_delta", { index, delta: { type: "input_json_delta", partial_json: JSON.stringify(b.input) } });
+          ev("content_block_stop", { index });
+        });
+        ev("message_delta", { delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 9 } });
+        ev("message_stop", {});
+        res.end();
+      };
+      if (/^\d+$/.test(how)) return json(Number(how), { type: "error", error: { type: Number(how) >= 500 ? "api_error" : "invalid_request_error", message: `tools.0.type: web_search is not supported (${sent})` } });
+      if (how === "error-frame") return frames(null);
+      if (how === "ignored") return frames([{ type: "text", text: "I cannot search the web." }]);
+      return frames([
+        { type: "server_tool_use", id: `srvtoolu_mock_${n}`, name: "web_search", input: { query: "mock" } },
+        { type: "web_search_tool_result", tool_use_id: `srvtoolu_mock_${n}`, content: [{ type: "web_search_result", title: "Mock result", url: "https://result.example/", encrypted_content: "bW9jaw==", page_age: null }] },
+        { type: "text", text: "Found one page." }
+      ]);
+    }
     // "307 <url>": redirect. "400-thinking-then-<mode>": first refuse the thinking parameter, then <mode>.
     const then = /^400-thinking-then-(.*)$/.exec(mode.messages);
     if (then) { mode.messages = then[1]; return json(400, { type: "error", error: { type: "invalid_request_error", message: "thinking is not supported" } }); }

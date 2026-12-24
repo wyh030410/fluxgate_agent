@@ -1,7 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { engineCommands } from "./engine-commands";
-import { EngineMessageIndex, goalFromEngineText, goalFromFeedback, goalFromMessage, isQuiet, messageName, retractedPayload, systemNotice } from "./engine-notices";
+import { EngineMessageIndex, goalFromEngineText, goalFromFeedback, goalFromMessage, isQuiet, messageName, retractedPayload, systemNotice, webSearchNotice } from "./engine-notices";
 import { isUuid, newUuid } from "../contracts/common";
 import { mapEngineError } from "./error-map";
 import { toolResultDiff, toolResultImages } from "./tool-result-extras";
@@ -100,6 +100,8 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
       apiMessageIds = /* @__PURE__ */ new Map();
       blockCounts = /* @__PURE__ */ new Map();
       startedTools = /* @__PURE__ */ new Set();
+      webSearches = /* @__PURE__ */ new Set();
+      webSearchTold = !1;
       inputTools = /* @__PURE__ */ new Set();
       tasks = /* @__PURE__ */ new Map();
       todoOrder = [];
@@ -263,7 +265,7 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
       // ── turn bookkeeping ──────────────────────────────────────────────────────
       ensureTurn(out2) {
         if (this.inTurn) return;
-        this.inTurn = !0, this.turnErrorCode = null;
+        this.inTurn = !0, this.turnErrorCode = null, this.webSearchTold = !1;
         let trigger = this.pendingTrigger;
         this.pendingTrigger = null, !trigger && this.pendingSteers.length > 0 && (trigger = { trigger: "steer", userMessageId: this.pendingSteers[0] }), out2.push(ev2("turn.started", { trigger: trigger?.trigger ?? "engine", userMessageId: trigger?.userMessageId ?? null })), this.flushDeliveredSteers(out2);
       }
@@ -465,7 +467,7 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
           }
           case "content_block_start": {
             let block = e10.content_block ?? {};
-            block.type === "tool_use" && typeof block.id == "string" && !this.startedTools.has(block.id) && (this.startedTools.add(block.id), out2.push(ev2("tool.started", { toolUseId: block.id, name: String(block.name ?? ""), messageId: this.messageIdFor(this.currentApiId ?? void 0), parentToolUseId: null })));
+            block.type === "tool_use" && typeof block.id == "string" && !this.startedTools.has(block.id) && (this.startedTools.add(block.id), block.name === "WebSearch" && this.webSearches.add(block.id), out2.push(ev2("tool.started", { toolUseId: block.id, name: String(block.name ?? ""), messageId: this.messageIdFor(this.currentApiId ?? void 0), parentToolUseId: null })));
             break;
           }
           case "content_block_delta": {
@@ -510,7 +512,7 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
           else if (block.type === "thinking") {
             let text9 = String(block.thinking ?? "");
             text9 && out2.push(ev2("thinking.message", { messageId, blockIndex, text: text9, parentToolUseId }));
-          } else block.type === "tool_use" && typeof block.id == "string" && (this.startedTools.has(block.id) || (this.startedTools.add(block.id), out2.push(ev2("tool.started", { toolUseId: block.id, name: String(block.name ?? ""), messageId, parentToolUseId }))), this.inputTools.has(block.id) || (this.inputTools.add(block.id), out2.push(ev2("tool.input", { toolUseId: block.id, name: String(block.name ?? ""), input: block.input ?? {}, parentToolUseId })), mainThread && this.handleTaskToolInput(block.id, String(block.name ?? ""), block.input, out2)));
+          } else block.type === "tool_use" && typeof block.id == "string" && (this.startedTools.has(block.id) || (this.startedTools.add(block.id), block.name === "WebSearch" && this.webSearches.add(block.id), out2.push(ev2("tool.started", { toolUseId: block.id, name: String(block.name ?? ""), messageId, parentToolUseId }))), this.inputTools.has(block.id) || (this.inputTools.add(block.id), out2.push(ev2("tool.input", { toolUseId: block.id, name: String(block.name ?? ""), input: block.input ?? {}, parentToolUseId })), mainThread && this.handleTaskToolInput(block.id, String(block.name ?? ""), block.input, out2)));
         }
       }
       mapUser(m, mainThread, out2) {
@@ -529,6 +531,9 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
             let result = ev2("tool.result", { toolUseId: block.tool_use_id, isError: block.is_error === !0, content: text9, truncated, parentToolUseId: mainThread ? null : String(m.parent_tool_use_id), ...diff ? { diff } : {} });
             // For service.ts (toolResultPayload), which stores the images and sends their ids. Not enumerable: no copy, log or JSON of the event has them.
             images.length > 0 && Object.defineProperty(result.payload, "imageData", { value: images }), out2.push(result), mainThread && this.reconcileTaskCreateResult(block.tool_use_id, block.is_error === !0, text9, out2), mainThread && this.pendingSteers.length > 0 && (this.toolResultSinceSteer = !0), this.noteBackgroundOutput(block.tool_use_id, text9, out2);
+            // Told once a turn, for the first search that the gateway did not do.
+            let searchNotice = this.webSearches.delete(block.tool_use_id) && !this.webSearchTold ? webSearchNotice(block.is_error === !0, text9, m.tool_use_result) : null;
+            searchNotice && (this.webSearchTold = !0, out2.push(ev2("notification", searchNotice)));
           }
       }
       /** PANEL-14: the launch result of a background shell command names its output file; tell clients. */

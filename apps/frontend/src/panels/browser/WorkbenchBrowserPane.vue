@@ -58,6 +58,11 @@ const computedValue3 = computed(() => fn_jxe(computedValue2.value));
 const settings = computed(() => computerUse.store.settings);
 const text = computed(() => settings.value.keepCookies && !props.remote ? t('workbench.browser.cleanProfileKeptHint') : t('workbench.browser.cleanProfileHint'));
 const computedValue4 = computed(() => /^https:\/\//i.test(computedValue2.value?.url ?? ''));
+// A page size that Claude chose (preview_resize).
+const viewport = computed(() => {
+  const size = computedValue2.value?.viewport;
+  return size ? `${size.width}×${size.height}` : null;
+});
 const state = ref(null);
 const open = ref(false);
 const tablistEl = ref(null);
@@ -475,6 +480,18 @@ onBeforeUnmount(() => {
               </WbTooltip>
             </template>
           </WbInputGroup>
+          <WbTooltip v-if="viewport" :text="t('workbench.browser.viewport', { size: viewport })">
+            <button
+              type="button"
+              class="wb-browser__viewport"
+              data-testid="browser-viewport"
+              :aria-label="t('workbench.browser.viewport', { size: viewport })"
+              @click="fn9('resetSize')"
+            >
+              {{ viewport }}
+              <XIcon :size="12" :stroke-width="1.75" aria-hidden="true" />
+            </button>
+          </WbTooltip>
         </form>
         <div class="wb-browser__progress-slot">
           <WbProgress
@@ -740,6 +757,32 @@ onBeforeUnmount(() => {
   flex: 1 1 auto;
   height: 30px;
   min-width: 0;
+}
+
+.wb-browser__viewport {
+  align-items: center;
+  background: transparent;
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius-sm,6px);
+  color: var(--wb-fg-2);
+  cursor: pointer;
+  display: inline-flex;
+  flex: none;
+  font: var(--wb-text-xs,12px) var(--font-mono,ui-monospace,monospace);
+  gap: 4px;
+  height: 28px;
+  outline: none;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+.wb-browser__viewport:hover {
+  background: var(--wb-bg-hover);
+  color: var(--wb-fg-0);
+}
+
+.wb-browser__viewport:focus-visible {
+  box-shadow: var(--wb-ring);
 }
 
 .wb-browser__scheme-icon {

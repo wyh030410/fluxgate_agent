@@ -6,6 +6,7 @@ import { RoutedHttpAgent, RoutedHttpsAgent, isProxyError } from "../../utils/out
 import { WorkbenchError } from "../errors";
 import { anthropicErrorBody, checkUpstream, downstreamResponseHeaders, hashToken, isLoopbackAddress, isLoopbackHostHeader, isProxiedAuthMode, matchRoute, newLeaseId, newLeaseToken, presentedTokens, splitLeaseScope, tokenMatches2, upstreamPath, upstreamRequestHeaders } from "./policy";
 import { EventKeyMask, KeyMask, withoutKey } from "./mask";
+import { isWebSearch, missingSearch, searchFailure, smallBody } from "./web-search";
 import { port } from "../ssh/network/port-forward";
 
 import http from "node:http";
@@ -351,6 +352,8 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
           this.reject(res, 403, "permission_error", "The model endpoint is not allowed for this sign-in.", !1);
           return;
         }
+        let sent = rec.info.mode === "fluxgate" && rest2.split("?")[0] === "/v1/messages" ? await smallBody(req2) : null, search = !!sent && isWebSearch(sent);
+        if (res.destroyed) return;
         let secure = base7.protocol === "https:", headers = upstreamRequestHeaders(req2.rawHeaders, base7.host, cred.credential);
         rec.info.mode === "fluxgate" && (headers = withIdentityEncoding(headers));
         let out2 = (secure ? https : http).request({
@@ -384,6 +387,22 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
               ures.destroy();
               return;
             }
+            let failed = search && !code && peek.complete ? searchFailure(rec, status2, peek.buf.toString("utf8"), cred.credential.token ?? "") : null;
+            if (failed) {
+              this.log(`lease=${SHORT(rec.info.id)} session=${rec.info.sessionId} web search refused by the gateway: ${status2}`), this.reject(res, 400, "invalid_request_error", failed, !1);
+              return;
+            }
+          } else if (search && status2 === 200 && !ures.headers["content-encoding"]) {
+            let failed = await missingSearch(ures, cred.credential.token ?? "");
+            if (res.destroyed) {
+              ures.destroy();
+              return;
+            }
+            if (failed) {
+              this.log(`lease=${SHORT(rec.info.id)} session=${rec.info.sessionId} web search ignored by the gateway`), this.reject(res, 400, "invalid_request_error", failed, !1);
+              return;
+            }
+            rec.searchOutages = null;
           } else status2 === 401 && (headers2 = withShouldRetry(headers2, !1));
           // The gateway must not get the user's key into the engine's transcript (mask.ts).
           let key = cred.credential.token ?? "", encoding = ures.headers["content-encoding"], stages = [];
@@ -420,7 +439,7 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
             return;
           }
           res.destroyed || (res.headersSent ? (logOnce(res.statusCode, " upstream_broke"), res.destroy()) : (logOnce("upstream_unreachable"), res.destroy(), req2.socket.destroy()));
-        }), req2.pipe(out2);
+        }), sent ? out2.end(sent) : req2.pipe(out2);
       }
     };
 

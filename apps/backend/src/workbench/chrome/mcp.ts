@@ -94,9 +94,12 @@ async function approveWrite(opts, action, handle, targetUrl, forward) {
     if (gate.isAlwaysAllowed(accountId, site)) return null;
   } catch {
   }
+  // "For this session" covers opening pages; every click and entry keeps its own question.
+  let sites = action === "navigate" ? gate.sessionSites : null;
+  if (sites?.allows(accountId, sessionId2, site)) return null;
   let decision;
   try {
-    decision = await gate.ask({ accountId, sessionId: sessionId2, action, site, url: url2, tab: handle, summary: writeSummary(action, forward) });
+    decision = await gate.ask({ accountId, sessionId: sessionId2, action, site, url: url2, tab: handle, summary: writeSummary(action, forward), ...sites ? { scopes: sites.scopes(accountId, sessionId2, site) } : {} });
   } catch (err) {
     return opts.log?.(`browser tools: approval card failed (${String(err?.message ?? err).slice(0, 120)})`), errorResult("site_denied", "the approval card could not be shown; the action was not done");
   }
@@ -107,6 +110,7 @@ async function approveWrite(opts, action, handle, targetUrl, forward) {
     }
     return null;
   }
+  if (sites && (decision === "once" || decision === "session")) return sites.answered(accountId, sessionId2, site, decision), null;
   return decision === "once" ? null : errorResult("site_denied", `the user did not allow ${action} on ${site}`);
 }
 function writeSummary(action, forward) {

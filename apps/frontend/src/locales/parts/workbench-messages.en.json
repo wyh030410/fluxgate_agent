@@ -11,6 +11,7 @@
       "elicitation_complete": "The page of the MCP server {server} is finished.",
       "compacted": "Context compacted: {before} → {after} tokens",
       "compacted_plain": "Context compacted",
+      "web_search_unavailable": "The gateway did not run the web search, so there are no results. You can send Claude an address, and it opens that page directly.",
       "compaction_failed": "The context could not be compacted."
     }
   },
