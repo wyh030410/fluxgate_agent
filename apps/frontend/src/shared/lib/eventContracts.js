@@ -204,6 +204,10 @@ const const_sessionCreated = {
     durable: true,
     fromRunner: true
   },
+  'tool.denied': {
+    durable: true,
+    fromRunner: true
+  },
   'permission.requested': {
     durable: true,
     fromRunner: true
@@ -635,6 +639,21 @@ export const const_sessionCreated2 = {
     truncated: schema.boolean(),
     parentToolUseId
   }),
+  'tool.denied': schema.object({
+    toolUseId: schema.string({
+      min: 1
+    }),
+    toolName: cwd,
+    reasonType: parentToolUseId,
+    reasonCode: parentToolUseId,
+    reason: schema.nullable(schema.string({
+      max: 2000
+    })),
+    message: schema.string({
+      max: 4000
+    }),
+    agentId: parentToolUseId
+  }),
   'permission.requested': schema.object({
     requestId: schema.uuid(),
     kind: schema.oneOf(const_DN2),
@@ -657,20 +676,34 @@ export const const_sessionCreated2 = {
       max: 255
     })),
     siteReason: schema.optional(schema.oneOf(const_v8)),
-    alwaysRules: schema.optional(schema.nullable(slashCommands))
+    alwaysRules: schema.optional(schema.nullable(slashCommands)),
+    sessionGrant: schema.optional(schema.nullable(schema.oneOf(['acceptEdits']))),
+    sessionMode: schema.optional(schema.nullable(schema.oneOf(['acceptEdits']))),
+    suppressAlways: schema.optional(schema.boolean()),
+    defaultToNo: schema.optional(schema.boolean()),
+    askRule: schema.optional(parentToolUseId),
+    decisionReasonType: schema.optional(parentToolUseId),
+    agentId: schema.optional(parentToolUseId),
+    mcpServer: schema.optional(schema.nullable(schema.object({
+      name: cwd,
+      source: cwd
+    })))
   }),
   'permission.resolved': schema.object({
     requestId: schema.uuid(),
     decision: schema.literal('allow', 'deny', 'cancelled'),
-    scope: schema.literal('once', 'always', null),
+    scope: schema.literal('once', 'always', 'session', null),
     resolvedBy: client,
     resolvedAt: schema.iso(),
-    reason: schema.literal('answered', 'rule', 'interrupted', 'session_closed', 'engine_cancelled'),
+    reason: schema.literal('answered', 'rule', 'mode', 'interrupted', 'session_closed', 'engine_cancelled'),
     rules: slashCommands,
     message: parentToolUseId,
     answers: schema.optional(schema.record(schema.string({
       max: 10000
-    })))
+    }))),
+    response: schema.optional(schema.string({
+      max: 10000
+    }))
   }),
   'tasks.updated': schema.object({
     items: schema.array(schema.object({

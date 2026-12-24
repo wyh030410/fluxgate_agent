@@ -1,0 +1,56 @@
+{
+  "workbenchApproval": {
+    "sessionEdits": "本次会话允许所有编辑",
+    "sessionEditsHint": "本次会话切换为「接受编辑」。受保护的文件和命令仍会询问。",
+    "denyWithReason": "拒绝并说明",
+    "denyReasonLabel": "告诉 Claude 应该怎么做",
+    "denyReasonPlaceholder": "告诉 Claude 应该怎么做",
+    "sendDenial": "拒绝并发送",
+    "back": "返回",
+    "askRule": "按你的规则 {rule}，这项操作每次都会询问。",
+    "fromSubagent": "由子代理发起",
+    "newFile": "新文件",
+    "unchangedLines": "{n} 行未改动",
+    "noChanges": "文件内容与此相同，没有改动。",
+    "showAllLines": "显示全部（{n} 行）",
+    "plan": {
+      "feedbackTitle": "计划需要改什么？",
+      "send": "发送意见",
+      "skip": "跳过意见",
+      "useDraft": "使用输入框里的文字"
+    },
+    "denied": {
+      "title": "自动模式拦下了 {tool}",
+      "titleMore": "自动模式拦下了 {n} 项操作",
+      "switchManual": "切换为手动",
+      "reason": "原因：{reason}",
+      "unavailable": "安全检查没有响应，因此没有执行这项操作。",
+      "noCheck": "本次会话无法运行安全检查，因此没有执行这项操作。",
+      "unclear": "安全检查没有给出可用的结果，因此没有执行这项操作。",
+      "blocked": "安全检查认为这项操作有风险。",
+      "rule": "你的一条权限规则禁止了这项操作。"
+    },
+    "modeReason": {
+      "modelUnsupported": "所选模型不支持"
+    },
+    "autoReset": "这个模型不支持自动模式，权限已恢复为手动。",
+    "rules": {
+      "title": "权限规则",
+      "intro": "设定 Claude 哪些操作可以直接做、哪些每次都要询问、哪些禁止。禁止优先于询问，询问优先于允许。询问和禁止规则对远程电脑（SSH）上的会话不生效。",
+      "add": "添加规则",
+      "behavior": "规则的作用",
+      "allow": "允许",
+      "ask": "询问",
+      "deny": "禁止",
+      "scope": "适用范围",
+      "pattern": "规则",
+      "placeholder": "Bash(git push:*)",
+      "help": "写工具名，或工具名加匹配内容：Bash(npm test:*)、PowerShell(git push:*)、Edit(docs/**)、WebFetch(domain:example.com)。",
+      "added": "规则已添加，从下一项操作开始生效。",
+      "addedRestart": "规则已添加。正在运行的会话在引擎重启后生效。",
+      "invalid": "请按「工具」或「工具(匹配内容)」的格式填写。",
+      "tooBroad": "允许终端命令时必须写明具体命令，例如 Bash(npm test:*)。",
+      "failed": "添加失败，请重试。"
+    }
+  }
+}

@@ -21,7 +21,7 @@ export function fn_workbenchPermModeReasonsPolicyDisabled(arg = {}) {
       reason: reason2,
       reasonKey: 'workbenchPerm.modeReasons.bypassNotEnabled',
       action: 'open_bypass_settings'
-    } : set25.has(mode) ? {
+    } : set25.has(mode) && !reason2 ? {
       mode,
       disabled: false,
       reason: null,
@@ -147,5 +147,5 @@ export function fn_Dxe2(arg, decision, scope = 'once', arg2 = false, arg3 = {}) 
     decision,
     scope
   };
-  return arg3.alwaysScope && scope === 'always' && (value.alwaysScope = arg3.alwaysScope), arg3.answers && (value.answers = arg3.answers), arg3.nextMode && (value.nextMode = arg3.nextMode), value;
+  return arg3.alwaysScope && scope === 'always' && (value.alwaysScope = arg3.alwaysScope), arg3.answers && (value.answers = arg3.answers), arg3.response && (value.response = arg3.response), arg3.nextMode && (value.nextMode = arg3.nextMode), value;
 }

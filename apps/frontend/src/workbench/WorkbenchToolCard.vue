@@ -7,6 +7,7 @@ import { fn_M2e, fn_N2e } from "@/shared/lib/toolSummaries.js";
 import { useAnchoredToast } from "@/shared/lib/anchoredToast.js";
 import WbButton from "@/shared/WbButton.vue";
 import { fn_SW } from "@/shared/lib/desktopStatus.js";
+import { deniedReason } from "@/workbench/lib/denials.js";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import WbBadge from "@/shared/WbBadge.vue";
 import WbCollapsible from "@/shared/WbCollapsible.vue";
@@ -419,6 +420,9 @@ onBeforeUnmount(() => {
         >{{ t('workbenchChat.tool.showAll') }}</WbButton>
         <p v-if="computedValue16.truncated" class="wb-tool__note" data-testid="workbench-tool-truncated">{{ t('workbenchChat.tool.truncated') }}</p>
       </WbCollapsible>
+      <section v-if="item.denial" class="wb-tool__section" data-testid="workbench-tool-denial">
+        <p class="wb-tool__note">{{ deniedReason(item.denial, t) }}</p>
+      </section>
       <section
         v-if="computedValue12"
         class="wb-tool__section wb-tool__approval"

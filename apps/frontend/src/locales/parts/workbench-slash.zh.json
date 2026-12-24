@@ -10,6 +10,7 @@
     "unavailableInDesktop": "此命令在桌面客户端不可用（终端交互命令）。请前往「设置」进行相应配置。",
     "desc": {
       "config": "打开工作台设置",
+      "permissions": "查看和编辑权限规则",
       "clear": "清空当前会话上下文",
       "compact": "压缩会话上下文",
       "resume": "从本机 CLI 会话续接",

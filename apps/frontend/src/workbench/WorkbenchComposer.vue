@@ -24,6 +24,7 @@ import WorkbenchSuggestion from "@/workbench/WorkbenchSuggestion.vue";
 import WorkbenchElementRefChips from "@/workbench/WorkbenchElementRefChips.vue";
 import WbContextRing from "@/workbench/WbContextRing.vue";
 import ComposerPet from "@/workbench/ComposerPet.vue";
+import { useModeLimits } from "@/workbench/lib/modeLimits.js";
 import { petEnabled } from "@/workbench/lib/composerPet.js";
 import { errorCode, fn_Js, fn_jr, isImageFile } from "@/workbench/lib/attachments.js";
 
@@ -212,6 +213,10 @@ const {
   t,
   te
 } = useI18n();
+const {
+  policyDisabledModes,
+  unavailableReasons
+} = useModeLimits(() => props.models, () => props.model);
 const ariaControls = `wb-issue-list-${useId()}`;
 const root = ref(null);
 const textarea = ref(null);
@@ -1453,6 +1458,8 @@ onBeforeUnmount(() => {
           :model-value="permissionMode"
           :available-modes="availableModes"
           :allow-bypass="allowBypass"
+          :policy-disabled-modes="policyDisabledModes"
+          :unavailable-reasons="unavailableReasons"
           :pending="pendingPermission"
           :disabled="disabled3"
           :attention-required="attentionRequired"

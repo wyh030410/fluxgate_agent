@@ -229,6 +229,12 @@ function fn_SP(arg, arg2 = {}) {
   return value ? set6.has(value) ? 'allow' : set7.has(value) ? 'deny' : null : null;
 }
 
+/** The waiting question a message without files answers, or null. */
+export function pendingQuestion(items, message) {
+  const text = message.text.trim();
+  return text && text.length <= 10000 && !message.attachmentIds.length ? items.find(item => item.kind === 'question') ?? null : null;
+}
+
 export function fn_xd(arg) {
   if (arg.pendingApprovalIds.length === 0) return {
     kind: 'passthrough'
@@ -657,7 +663,7 @@ export function fn_compact(sessionId, arg) {
   }
   function fn7(text) {
     const value16 = fn_context(text);
-    return value16.kind === 'message' ? false : (draft.text === text && (draft.text = ''), value16.kind === 'context' ? showContext() : value16.kind === 'config' ? hooks.openSettings('workbench') : value16.kind === 'btw' ? value16.question ? startSide(value16.question) : openSide() : (draft.text = text, sendError.value = t(value16.messageKey)), true);
+    return value16.kind === 'message' ? false : (draft.text === text && (draft.text = ''), value16.kind === 'context' ? showContext() : value16.kind === 'config' ? hooks.openSettings('workbench') : value16.kind === 'permissions' ? hooks.openSettings('workbench', 'workbench-approval-rules') : value16.kind === 'btw' ? value16.question ? startSide(value16.question) : openSide() : (draft.text = text, sendError.value = t(value16.messageKey)), true);
   }
   async function deliver(arg2, arg3) {
     if (sending.value || archived.value) return;
@@ -717,6 +723,23 @@ export function fn_compact(sessionId, arg) {
     approvalHint.value = null;
     const value17 = fn_ao(view.value?.transcript, stalePending.value).filter(item => !expired(item));
     if (arg2 !== 'queue.add' && value17.length > 0) {
+      const question = elementRefs.value.length ? null : pendingQuestion(value17, arg3);
+      if (question) {
+        // Typed instead of picked: the user's own words answer the card.
+        if (draft.text === arg3.text) {
+          draft.text = '';
+        }
+        await respond({
+          requestId: question.id,
+          decision: 'allow',
+          scope: 'once',
+          response: arg3.text.trim()
+        });
+        if (approvalErrors.value[question.id] && !draft.text) {
+          draft.text = arg3.text;
+        }
+        return;
+      }
       const value18 = fn_xd({
         text: arg3.text,
         pendingApprovalIds: value17.map(item => item.id),
@@ -999,6 +1022,9 @@ export function fn_compact(sessionId, arg) {
         } : {}),
         ...(arg2.answers ? {
           answers: arg2.answers
+        } : {}),
+        ...(arg2.response ? {
+          response: arg2.response
         } : {}),
         ...(arg2.nextMode ? {
           mode: arg2.nextMode,

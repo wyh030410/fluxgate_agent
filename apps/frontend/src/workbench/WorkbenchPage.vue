@@ -7,7 +7,8 @@ import { fn_Rn } from "@/shared/lib/routes.js";
 import { const_Mk } from "@/shared/lib/deepReviewContracts.js";
 import { setInterval2 } from "@/shared/lib/assistantStream.js";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
-import { openSettings } from "@/shared/lib/settingsDialogState.js";
+import { openSettings, revealSetting } from "@/shared/lib/settingsDialogState.js";
+import { useModeLimits } from "@/workbench/lib/modeLimits.js";
 import { const_Qo, fn_am, fn_exe, fn_nxe, fn_txe } from "@/shared/lib/workbenchHost.js";
 import { useDesktopStatus } from "@/shared/lib/desktopStatus.js";
 import WbTooltip from "@/shared/WbTooltip.vue";
@@ -1332,6 +1333,16 @@ function handleSetModel(arg) {
     }
   }
 }
+// Auto mode is not kept for a draft whose model does not have it.
+const draftLimits = useModeLimits(() => workbenchHost.models.value?.models, () => draft.value.model);
+watch(() => draftLimits.autoUnsupported.value && draft.value.permissionMode === 'auto', reset => {
+  if (reset) draft.value = {
+    ...draft.value,
+    permissionMode: 'default'
+  };
+}, {
+  immediate: true
+});
 function handleSetEffort(arg) {
   draft.value = {
     ...draft.value,
@@ -1646,8 +1657,9 @@ function handleOpenLink(arg) {
     window.open(arg, '_blank', 'noopener,noreferrer');
   }
 }
-function handleOpenSettings(arg) {
+function handleOpenSettings(arg, target) {
   openSettings(arg);
+  if (target) revealSetting(target);
 }
 const error3 = ref(null);
 const busy = ref(false);

@@ -1,0 +1,56 @@
+{
+  "workbenchApproval": {
+    "sessionEdits": "Allow all edits this session",
+    "sessionEditsHint": "Switches this session to Accept edits. Protected files and commands still ask.",
+    "denyWithReason": "Deny with a note",
+    "denyReasonLabel": "Tell Claude what to do instead",
+    "denyReasonPlaceholder": "Tell Claude what to do instead",
+    "sendDenial": "Deny and send",
+    "back": "Back",
+    "askRule": "Your rule {rule} always asks for this.",
+    "fromSubagent": "Requested by a subagent",
+    "newFile": "New file",
+    "unchangedLines": "{n} unchanged line | {n} unchanged lines",
+    "noChanges": "The file already has this content.",
+    "showAllLines": "Show all lines ({n})",
+    "plan": {
+      "feedbackTitle": "What should change in the plan?",
+      "send": "Send feedback",
+      "skip": "Skip feedback",
+      "useDraft": "Use the text in the message box"
+    },
+    "denied": {
+      "title": "Auto mode blocked {tool}",
+      "titleMore": "Auto mode blocked {n} actions",
+      "switchManual": "Switch to Manual",
+      "reason": "Reason: {reason}",
+      "unavailable": "The safety check did not answer, so the action was not run.",
+      "noCheck": "The safety check does not run for this session, so the action was not run.",
+      "unclear": "The safety check gave no usable answer, so the action was not run.",
+      "blocked": "The safety check considers this action risky.",
+      "rule": "One of your permission rules denies this action."
+    },
+    "modeReason": {
+      "modelUnsupported": "Not available for the selected model"
+    },
+    "autoReset": "Auto mode is not available for this model. Permissions are back to Manual.",
+    "rules": {
+      "title": "Permission rules",
+      "intro": "What Claude may do without asking, must always ask about, or must never do. Deny wins over ask, and ask over allow. Ask and deny rules do not reach sessions on a remote computer (SSH).",
+      "add": "Add rule",
+      "behavior": "What the rule does",
+      "allow": "Allow",
+      "ask": "Ask",
+      "deny": "Deny",
+      "scope": "Where it applies",
+      "pattern": "Rule",
+      "placeholder": "Bash(git push:*)",
+      "help": "A tool name, or a tool with a pattern: Bash(npm test:*), PowerShell(git push:*), Edit(docs/**), WebFetch(domain:example.com).",
+      "added": "Rule added. It applies from the next action.",
+      "addedRestart": "Rule added. Running sessions pick it up when their engine restarts.",
+      "invalid": "Write the rule as Tool or Tool(pattern).",
+      "tooBroad": "An allow rule for a shell must name a command, for example Bash(npm test:*).",
+      "failed": "Could not add the rule. Try again."
+    }
+  }
+}

@@ -10,6 +10,7 @@
     "unavailableInDesktop": "This command is not available in the desktop client (it requires a terminal TUI). Use Settings to configure the equivalent option.",
     "desc": {
       "config": "Open workbench settings",
+      "permissions": "View and edit permission rules",
       "clear": "Clear session context",
       "compact": "Compact session context",
       "resume": "Resume a local CLI session",

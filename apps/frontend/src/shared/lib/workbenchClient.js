@@ -360,6 +360,7 @@ export function fn_workbench(arg = {}) {
       value2 = isPlainObject(data.promptAdditions) ? data.promptAdditions : {};
     return {
       permissionModes: Array.isArray(runner.permissionModes) ? runner.permissionModes.filter(permissionMode => PERMISSION_MODES.includes(permissionMode)) : [],
+      disabledModes: Array.isArray(runner.disabledModes) ? runner.disabledModes.filter(mode => PERMISSION_MODES.includes(mode)) : [],
       efforts: Array.isArray(runner.efforts) ? runner.efforts.filter(effort => EFFORT_LEVELS.includes(effort)) : [],
       setModel: runner.setModel === true,
       setEffort: runner.setEffort === true,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronDownIcon } from "lucide-vue-next";
+import { ChevronDownIcon, MessageSquareIcon } from "lucide-vue-next";
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, unref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbButton from "@/shared/WbButton.vue";
@@ -15,6 +15,8 @@ import { isMac, isTextField } from "@/ui/groups/lib/composerFocus.js";
 import { fn_cs } from "@/vendor/codemirror.js";
 import { APPROVAL_DOCK, const_ad, fn_ca2 } from "@/workbench/lib/approvalDock.js";
 import WbActionCard from "@/workbench/WbActionCard.vue";
+import WbInput from "@/shared/WbInput.vue";
+import WorkbenchApprovalDiff from "@/workbench/WorkbenchApprovalDiff.vue";
 import WorkbenchPlanCard from "@/workbench/WorkbenchPlanCard.vue";
 import WorkbenchQuestionCard from "@/workbench/WorkbenchQuestionCard.vue";
 import WorkbenchSiteApprovalCard from "@/workbench/WorkbenchSiteApprovalCard.vue";
@@ -63,12 +65,15 @@ const props = defineProps({
     type: Boolean,
     default: false
   },
+  composerDraft: {
+    default: ''
+  },
   enableGlobalShortcut: {
     type: Boolean,
     default: false
   }
 });
-const emit = defineEmits(['respond', 'openLink', 'feedback']);
+const emit = defineEmits(['respond', 'openLink']);
 const {
   t,
   te
@@ -87,6 +92,12 @@ const needsInput = computed(() => !props.expired && props.item.status === 'pendi
 const state4 = ref(needsInput.value);
 const disabled = computed(() => props.pending || state2.value);
 const computedValue3 = computed(() => fn_Rxe2(props.item));
+// The engine asks for a deliberate click here: no shortcut allows it, as for the risky ones.
+const clickOnly = computed(() => computedValue3.value || props.item.defaultToNo === true);
+const sessionGrant = computed(() => !!props.item.sessionGrant && !computedValue3.value);
+const denying = ref(false);
+const denyText = ref('');
+const denyInput = ref(null);
 const computedValue4 = computed(() => fn_Pxe(props.item, props.cwd));
 const computedValue5 = computed(() => fn_Sxe2(props.item));
 const dataKind = computed(() => props.item.site ? 'site' : props.item.kind === 'plan' ? 'plan' : props.item.kind === 'question' && Array.isArray(props.item.input?.questions) ? 'question' : 'tool');
@@ -114,7 +125,7 @@ const item2 = computed(() => props.expired && props.item.status === 'pending' ? 
 const runnerModes = computed(() => [...(props.availableModes ?? ['default', 'acceptEdits', 'plan'])]);
 const computedValue6 = computed(() => fn_Oxe2(props.item));
 const computedValue7 = computed(() => !computedValue3.value && computedValue6.value.length > 0);
-const computedValue8 = computed(() => !disabled.value && !computedValue3.value && !props.composerHasDraft);
+const computedValue8 = computed(() => !disabled.value && !clickOnly.value && !props.composerHasDraft);
 const assistant = computed(() => props.assistantName?.trim() || (te('workbenchPerm.defaultAssistantName') ? t('workbenchPerm.defaultAssistantName') : 'AI'));
 const computedValue9 = computed(() => {
   if (computedValue6.value.length) return computedValue5.value ? t('workbenchW3.previewStart.alwaysNote') : t('workbenchPerm.alwaysAllowTooltip', {
@@ -189,7 +200,7 @@ function fn(arg) {
 const computedValue13 = computed(() => {
   const value4 = isDocked.value ? const_Io : 14,
     value5 = isDocked.value ? 360 : 1200;
-  return [computedValue4.value.command, computedValue4.value.content, computedValue5.value?.command ?? null, computedValue5.value?.launchJson ?? null, ...computedValue4.value.edits.flatMap(edit => [edit.before, edit.after])].some(item3 => item3 !== null && (item3.length > value5 || item3.split(`
+  return [computedValue4.value.command, computedValue4.value.contentKind === 'notebook' ? computedValue4.value.content : null, computedValue5.value?.command ?? null, computedValue5.value?.launchJson ?? null].some(item3 => item3 !== null && (item3.length > value5 || item3.split(`
 `).length > value4));
 });
 const computedValue14 = computed(() => !!(props.item.input || !computedValue5.value && (computedValue4.value.cwd || computedValue4.value.command !== null && computedValue4.value.target)));
@@ -282,6 +293,30 @@ function fn4(decision, arg = 'once') {
     fn2(decision, arg);
   }
 }
+function openDeny() {
+  if (disabled.value || !needsInput.value) return;
+  denying.value = true;
+  nextTick(() => denyInput.value?.focus());
+}
+function closeDeny() {
+  denying.value = false;
+  nextTick(() => rootEl.value?.querySelector('[data-testid="workbench-approval-deny-reason"]')?.focus());
+}
+function sendDeny() {
+  fn2('deny', 'once', { message: denyText.value });
+}
+function handleDenyKeydown(arg) {
+  if (arg.isComposing || arg.keyCode === 229) return;
+  if (arg.key === 'Enter' && !arg.shiftKey && !arg.altKey) {
+    arg.preventDefault();
+    arg.stopPropagation();
+    sendDeny();
+  } else if (arg.key === 'Escape') {
+    arg.preventDefault();
+    arg.stopPropagation();
+    closeDeny();
+  }
+}
 function handleRespond(arg) {
   disabled.value || !needsInput.value || fn2(arg.decision, arg.scope === 'always' ? 'always' : 'once');
 }
@@ -319,6 +354,11 @@ function handleKeydown2(arg) {
     return;
   }
   const value4 = isTextField(arg.target);
+  if (arg.key === 'Tab' && !arg.shiftKey && !arg.altKey && !arg.ctrlKey && !arg.metaKey && arg.target === arg.currentTarget && needsInput.value && !denying.value) {
+    arg.preventDefault();
+    openDeny();
+    return;
+  }
   if (!value4 && needsInput.value && value2 && value2.pager.value && value2.pager.value.total > 1 && !arg.altKey && !arg.ctrlKey && !arg.metaKey) {
     if (arg.key === 'ArrowLeft') {
       arg.preventDefault();
@@ -333,18 +373,18 @@ function handleKeydown2(arg) {
       return;
     }
   }
-  value4 || !needsInput.value || disabled.value || computedValue3.value || state3.value || (computedValue.value ? arg.metaKey && !arg.ctrlKey && !arg.altKey : arg.ctrlKey && !arg.metaKey && !arg.altKey) && arg.key === 'Enter' && (arg.shiftKey && computedValue7.value ? (arg.preventDefault(), arg.stopPropagation(), fn4('allow', 'always')) : arg.shiftKey || (arg.preventDefault(), arg.stopPropagation(), fn4('allow', 'once')));
+  value4 || !needsInput.value || disabled.value || clickOnly.value || state3.value || (computedValue.value ? arg.metaKey && !arg.ctrlKey && !arg.altKey : arg.ctrlKey && !arg.metaKey && !arg.altKey) && arg.key === 'Enter' && (arg.shiftKey && computedValue7.value ? (arg.preventDefault(), arg.stopPropagation(), fn4('allow', 'always')) : arg.shiftKey && sessionGrant.value ? (arg.preventDefault(), arg.stopPropagation(), fn2('allow', 'session')) : arg.shiftKey || (arg.preventDefault(), arg.stopPropagation(), fn4('allow', 'once')));
 }
 fn_ca2({
   enabled: () => props.enableGlobalShortcut && needsInput.value && dataKind.value === 'tool' && !state3.value,
   sessionId: () => props.sessionId || undefined,
-  risk: () => computedValue3.value ? 'high' : 'low',
+  risk: () => clickOnly.value ? 'high' : 'low',
   disabled: () => disabled.value,
   busy: () => disabled.value,
   composerHasDraft: () => props.composerHasDraft,
   onPrimary: () => fn4('allow', 'once'),
-  modShiftEnabled: () => computedValue7.value && !computedValue3.value,
-  onModShiftEnter: () => fn4('allow', 'always')
+  modShiftEnabled: () => (computedValue7.value || sessionGrant.value) && !clickOnly.value,
+  onModShiftEnter: () => computedValue7.value ? fn4('allow', 'always') : fn2('allow', 'session')
 });
 function fn5() {
   if (!needsInput.value || dataKind.value !== 'tool') return;
@@ -360,6 +400,8 @@ watch(() => props.item.id, () => {
   state2.value = false;
   state4.value = needsInput.value;
   state3.value = null;
+  denying.value = false;
+  denyText.value = '';
   isOpen.value = false;
   nextTick(fn5);
 });
@@ -409,8 +451,8 @@ watch(needsInput, arg => {
       :disabled-modes="disabledModes"
       :submit="submit"
       :composer-has-draft="composerHasDraft"
+      :composer-draft="composerDraft"
       :enable-global-shortcut="enableGlobalShortcut"
-      @feedback="emit('feedback', $event)"
       @open-link="emit('openLink', $event)"
     />
   </div>
@@ -470,6 +512,8 @@ watch(needsInput, arg => {
             data-testid="workbench-approval-summary"
           >{{ computedValue15 }}</p>
           <p v-if="computedValue16" class="wb-approval-reason" data-testid="workbench-approval-reason">{{ computedValue16 }}</p>
+          <p v-if="item.askRule" class="wb-approval-reason" data-testid="workbench-approval-ask-rule">{{ t('workbenchApproval.askRule', { rule: item.askRule }) }}</p>
+          <p v-if="item.agentId" class="wb-approval-reason" data-testid="workbench-approval-subagent">{{ t('workbenchApproval.fromSubagent') }}</p>
           <template v-if="computedValue5">
             <section v-if="computedValue5.command" class="wb-block">
               <pre class="wb-code wb-code--cmd" :class="{ 'is-open': isOpen }"><span class="wb-code__prompt" aria-hidden="true">$ </span><code :class="{ 'is-open': isOpen }" data-testid="workbench-preview-command">{{ fn(computedValue5.command) }}</code></pre>
@@ -532,32 +576,21 @@ watch(needsInput, arg => {
               </dd>
             </div>
           </dl>
-          <section v-if="computedValue4.edits.length" class="wb-block" data-testid="workbench-approval-diff">
-            <h4>{{ t('workbenchPerm.proposedChanges') }}</h4>
-            <div
-              v-for="(edit, index) in computedValue4.edits"
-              :key="index"
-              class="wb-diff"
-              data-testid="workbench-approval-edit"
-            >
-              <p v-if="computedValue4.edits.length > 1 || edit.replaceAll" class="wb-diff-meta">
-                <span v-if="computedValue4.edits.length > 1">{{ t('workbenchPerm.editPair', { n: index + 1 }) }}</span>
-                <span v-if="edit.replaceAll" data-testid="workbench-approval-replace-all">{{ t('workbenchPerm.replaceAll') }}</span>
-              </p>
-              <div class="wb-diff-grid">
-                <div class="wb-diff-side is-before">
-                  <span>{{ t('workbenchPerm.before') }}</span>
-                  <pre :class="{ 'is-open': isOpen }" data-testid="workbench-approval-before"><code>{{ fn(edit.before ?? '') }}</code></pre>
-                </div>
-                <div class="wb-diff-side is-after">
-                  <span>{{ t('workbenchPerm.after') }}</span>
-                  <pre :class="{ 'is-open': isOpen }" data-testid="workbench-approval-after"><code>{{ fn(edit.after ?? '') }}</code></pre>
-                </div>
-              </div>
-            </div>
-          </section>
-          <section v-if="computedValue4.content !== null" class="wb-block">
-            <h4>{{ computedValue4.contentKind === 'notebook' ? t('workbenchPerm.notebookContent') : t('workbenchPerm.writeContent') }}</h4>
+          <WorkbenchApprovalDiff
+            v-if="computedValue4.edits.length || computedValue4.contentKind === 'write'"
+            :session-id="sessionId"
+            :path="computedValue4.target"
+            :edits="computedValue4.edits"
+            :content="computedValue4.content"
+            :live="needsInput"
+          >
+            <section v-if="computedValue4.content !== null" class="wb-block">
+              <h4>{{ t('workbenchPerm.writeContent') }}</h4>
+              <pre class="wb-code" data-testid="workbench-approval-content"><code>{{ computedValue4.content }}</code></pre>
+            </section>
+          </WorkbenchApprovalDiff>
+          <section v-else-if="computedValue4.content !== null" class="wb-block">
+            <h4>{{ t('workbenchPerm.notebookContent') }}</h4>
             <pre class="wb-code" :class="{ 'is-open': isOpen }" data-testid="workbench-approval-content"><code>{{ fn(computedValue4.content) }}</code></pre>
           </section>
           <WbButton
@@ -606,10 +639,25 @@ watch(needsInput, arg => {
             :description="item.risk === 'outside_workspace' ? t('workbenchPerm.outsideWorkspaceRisk') : t('workbenchPerm.dangerousRisk')"
             data-testid="workbench-approval-risk"
           />
+          <WbInput
+            v-if="needsInput &amp;&amp; denying"
+            ref="denyInput"
+            v-model="denyText"
+            maxlength="2000"
+            :placeholder="t('workbenchApproval.denyReasonPlaceholder')"
+            :aria-label="t('workbenchApproval.denyReasonLabel')"
+            :disabled="disabled"
+            data-testid="workbench-approval-deny-input"
+            @keydown="handleDenyKeydown"
+          />
           <p v-if="error" class="wb-error" role="alert" data-testid="workbench-approval-error">{{ error }}</p>
         </div>
       </template>
-      <template v-if="needsInput" #footer-right>
+      <template v-if="needsInput &amp;&amp; denying" #footer-right>
+        <WbButton variant="ghost" size="md" :disabled="disabled" data-testid="workbench-approval-deny-back" @click="closeDeny">{{ t('workbenchApproval.back') }}</WbButton>
+        <WbButton variant="default" size="md" :loading="disabled" :disabled="disabled" data-testid="workbench-approval-deny-send" @click="sendDeny">{{ denyText.trim() ? t('workbenchApproval.sendDenial') : t('workbenchPerm.deny') }}</WbButton>
+      </template>
+      <template v-else-if="needsInput" #footer-right>
         <WbButton
           variant="secondary"
           size="md"
@@ -618,6 +666,28 @@ watch(needsInput, arg => {
           data-testid="workbench-approval-deny"
           @click="fn4('deny')"
         >{{ t('workbenchPerm.deny') }}</WbButton>
+        <WbTooltip :text="t('workbenchApproval.denyWithReason')">
+          <WbButton
+            variant="secondary"
+            size="icon"
+            class="wb-approval-deny"
+            :disabled="disabled"
+            :aria-label="t('workbenchApproval.denyWithReason')"
+            data-testid="workbench-approval-deny-reason"
+            @click="openDeny"
+          >
+            <MessageSquareIcon :size="14" :stroke-width="1.75" aria-hidden="true" />
+          </WbButton>
+        </WbTooltip>
+        <WbTooltip v-if="sessionGrant" :text="t('workbenchApproval.sessionEditsHint')">
+          <WbButton
+            variant="secondary"
+            size="md"
+            :disabled="disabled"
+            data-testid="workbench-approval-allow-session"
+            @click="fn2('allow', 'session')"
+          >{{ t('workbenchApproval.sessionEdits') }}</WbButton>
+        </WbTooltip>
         <WbGroup v-if="computedValue7" class="wb-approval-split">
           <WbTooltip :text="computedValue9 || ''" :disabled="!computedValue9">
             <WbButton
@@ -631,7 +701,7 @@ watch(needsInput, arg => {
             >
               <span>{{ t(computedValue5 ? 'workbenchPerm.alwaysAllowPreview' : 'workbenchPerm.alwaysAllow') }}</span>
               <span
-                v-if="!computedValue3"
+                v-if="!clickOnly"
                 class="wb-approval-keys"
                 :class="{ 'is-muted': !computedValue8 }"
                 aria-hidden="true"
@@ -671,7 +741,7 @@ watch(needsInput, arg => {
         >
           <span>{{ t('workbenchPerm.allowOnce') }}</span>
           <span
-            v-if="!computedValue3"
+            v-if="!clickOnly"
             class="wb-approval-keys"
             :class="{ 'is-muted': !computedValue8 }"
             aria-hidden="true"
@@ -811,8 +881,7 @@ watch(needsInput, arg => {
   margin: 0;
 }
 
-.wb-code,
-.wb-diff-side pre {
+.wb-code {
   background: var(--wb-bg-subtle);
   border: 1px solid var(--wb-border);
   border-radius: var(--wb-radius-md,8px);
@@ -841,13 +910,11 @@ watch(needsInput, arg => {
   user-select: none;
 }
 
-.wb-approval.is-docked .wb-code:not(.is-open),
-.wb-approval.is-docked .wb-diff-side pre:not(.is-open) {
+.wb-approval.is-docked .wb-code:not(.is-open) {
   max-height: calc(9.3em + 22px);
 }
 
-.wb-code.is-open,
-.wb-diff-side pre.is-open {
+.wb-code.is-open {
   max-height: none;
 }
 
@@ -882,49 +949,6 @@ watch(needsInput, arg => {
 .wb-fact-muted {
   color: var(--wb-fg-3);
   font-size: var(--wb-text-xs,12px);
-}
-
-.wb-diff {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.wb-diff+.wb-diff {
-  margin-top: 6px;
-}
-
-.wb-diff-meta {
-  color: var(--wb-fg-3);
-  display: flex;
-  font-size: var(--wb-text-xs,12px);
-  gap: 10px;
-  margin: 0;
-}
-
-.wb-diff-grid {
-  display: grid;
-  gap: 8px;
-  grid-template-columns: repeat(2,minmax(0,1fr));
-}
-
-.wb-diff-side {
-  min-width: 0;
-}
-
-.wb-diff-side>span {
-  color: var(--wb-fg-3);
-  display: block;
-  font-size: var(--wb-text-xs,12px);
-  margin-bottom: 4px;
-}
-
-.wb-diff-side.is-before pre {
-  border-left: 2px solid var(--wb-danger);
-}
-
-.wb-diff-side.is-after pre {
-  border-left: 2px solid var(--wb-success);
 }
 
 .wb-approval-expand {
@@ -1005,18 +1029,6 @@ watch(needsInput, arg => {
   font: 400 var(--wb-text-xs,12px)/1.4 var(--font-mono);
   overflow-wrap: anywhere;
   padding: 4px 8px;
-}
-
-@media (max-width:639px) {
-  .wb-diff-grid {
-    grid-template-columns: minmax(0,1fr);
-  }
-}
-
-@container (max-width: 560px) {
-  .wb-diff-grid {
-    grid-template-columns: minmax(0,1fr);
-  }
 }
 
 @container (max-width: 420px) {

@@ -82,7 +82,15 @@ const searchQuery = ref('');
 
 let const_qr = null;
 
+/** data-testid of the block the settings should scroll to once it is on the page. */
+export const settingsTarget = ref(null);
+
+export function revealSetting(target) {
+  settingsTarget.value = target;
+}
+
 export function openSettings(arg, arg2) {
+  settingsTarget.value = null;
   if (typeof document < 'u' && !const_cl.value && (arg2 instanceof HTMLElement ? const_qr = arg2 : document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? const_qr = document.activeElement : const_qr = null), arg != null && String(arg).trim() !== '') {
     const value = fn_r7(arg) ? fn_nm(arg) : 'general';
     const_sd.value = value;

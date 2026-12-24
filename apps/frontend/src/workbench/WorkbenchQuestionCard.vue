@@ -539,7 +539,12 @@ fn_ca2({
         </template>
         <p v-if="needsInput &amp;&amp; computedValue9" class="wb-q-card__error" role="alert">{{ t(computedValue9) }}</p>
         <p
-          v-if="!needsInput &amp;&amp; !(computedValue5 === 'answered' &amp;&amp; computedValue2)"
+          v-if="!needsInput &amp;&amp; item.response"
+          class="wb-q__answer"
+          data-testid="workbench-question-response"
+        >{{ item.response }}</p>
+        <p
+          v-else-if="!needsInput &amp;&amp; !(computedValue5 === 'answered' &amp;&amp; computedValue2)"
           class="wb-q-card__result"
           role="status"
         >{{ computedValue12 }}</p>
