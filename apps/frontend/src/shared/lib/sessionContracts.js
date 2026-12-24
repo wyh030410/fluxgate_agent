@@ -230,6 +230,10 @@ export const const_sessionDelete = {
   }),
   'schedule.run_now': schema.object({
     scheduleId: projectId
+  }),
+  'schedule.revoke_rule': schema.object({
+    scheduleId: projectId,
+    ruleId: projectId
   })
 };
 

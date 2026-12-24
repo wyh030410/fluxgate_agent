@@ -2,6 +2,7 @@
 // @ts-nocheck
 import { initWorkbenchSchema } from "../db/sqlite-schema";
 import { RestrictiveRules } from "./approvals/user-rules";
+import { ScheduleRules } from "./scheduler/rules";
 import { SESSION_COLLAB_CONFIG_CHECK } from "./contracts/collab";
 import { isAccountId, newUuid, nowIso } from "./contracts/common";
 import { THINKING_SELECTION_CHECK } from "./contracts/models";
@@ -351,6 +352,10 @@ let str8, nstr4, nnum3, SESSION_COLUMNS, JSON_SESSION_COLUMNS, SqliteWorkbenchSt
       /** Ask / deny rules (approvals/user-rules.ts); the allow rules stay in the methods above. */
       get restrictiveRules() {
         return new RestrictiveRules(this.db);
+      }
+      /** What a scheduled task's sessions may do without asking (scheduler/rules.ts). */
+      get scheduleRules() {
+        return new ScheduleRules(this.db);
       }
       // ── settings ──────────────────────────────────────────────────────────────
       getSetting(scope, owner, key) {

@@ -2,9 +2,10 @@
 // @ts-nocheck
 import { newUuid } from "../contracts/common";
 import { SCHEDULE_KINDS } from "../contracts/scheduler";
-import { redactSecrets } from "../errors";
+import { WorkbenchError, redactSecrets } from "../errors";
 import { RealClock } from "./clock";
 import { MANUAL_CRON_SENTINEL, ONCE_CRON_SENTINEL, kindToCron, lastFire, nextFire, nextFireForKind, nextFireTimes, parseCron } from "./cron";
+import { ScheduleRules } from "./rules";
 import { SchedulerStore } from "./store";
 import { MAX_NAME_CHARS, MAX_TASK_CHARS, ScheduleConfigError, checkConfigShape, configProblem } from "./validate";
 
@@ -57,7 +58,7 @@ let SchedulerService;
       _cancelTimer = null;
       _started = !1;
       constructor(opts) {
-        this.onEvent = opts.onEvent, this.store = new SchedulerStore(opts.db), this.clock = opts.clock ?? new RealClock(), this.createSessionFn = opts.createSession, this.notifyFn = opts.notify, this.globalCatchUp = opts.catchUp ?? !0, this.activeAccountFn = typeof opts.activeAccountId == "function" ? opts.activeAccountId : () => null, this.validateConfigFn = opts.validateConfig, this.archiveSessionFn = opts.archiveSession, this.maxConcurrentRuns = Math.max(1, Math.floor(opts.maxConcurrentRuns ?? 2)), this.staleRunMs = Math.max(6e4, opts.staleRunMs ?? 216e5);
+        this.onEvent = opts.onEvent, this.store = new SchedulerStore(opts.db), this.rules = new ScheduleRules(opts.db), this.rulesTakenBack = opts.rulesTakenBack, this.clock = opts.clock ?? new RealClock(), this.createSessionFn = opts.createSession, this.notifyFn = opts.notify, this.globalCatchUp = opts.catchUp ?? !0, this.activeAccountFn = typeof opts.activeAccountId == "function" ? opts.activeAccountId : () => null, this.validateConfigFn = opts.validateConfig, this.archiveSessionFn = opts.archiveSession, this.maxConcurrentRuns = Math.max(1, Math.floor(opts.maxConcurrentRuns ?? 2)), this.staleRunMs = Math.max(6e4, opts.staleRunMs ?? 216e5);
       }
       /** The signed-in account, or null (never throws). */
       _activeAccount() {
@@ -191,6 +192,8 @@ let SchedulerService;
           nextRunAt: nextRunAt?.toISOString() ?? null
         });
         if (!updated) throw new Error("update failed");
+        // Allowed for the work in the folder of before.
+        existing.projectId !== updated.projectId && await this.clearRules(accountId, id);
         return this.store.logAction({ scheduleId: id, accountId, kind: "update", detail: JSON.stringify(Object.keys(patch)) }), this._started && this._armTimer(), this.event(accountId, "schedule.updated", { scheduleId: id, patch }), updated;
       }
       async pause(accountId, id) {
@@ -215,10 +218,23 @@ let SchedulerService;
       async delete(accountId, id) {
         if (!this.store.getSchedule(accountId, id)) throw new Error(`schedule not found: ${id}`);
         this.store.updateSchedule(accountId, id, { status: "deleted", nextRunAt: null }), this.store.logAction({ scheduleId: id, accountId, kind: "delete", detail: null }), this.event(accountId, "schedule.deleted", { scheduleId: id }), this._started && this._armTimer();
+        await this.clearRules(accountId, id);
         // Its finished sessions go to the archive; one that is still running stays (archiveSession leaves it).
         for (let sessionId2 of new Set(this.store.listRuns(accountId, id, 1e3).map((r) => r.sessionId).filter(Boolean)))
           await this.archiveSessionFn?.(accountId, sessionId2)?.catch(() => {
           });
+      }
+      /** What the task's sessions may do without asking, from the user's "Always allow" answers in them. */
+      listRules(accountId, id) {
+        return this.store.getSchedule(accountId, id) ? this.rules.list(accountId, id).map(({ id: ruleId, rule, toolName, createdAt }) => ({ id: ruleId, rule, toolName, createdAt })) : [];
+      }
+      /** Asks again from now on; an engine at work ends its turn first. */
+      async revokeRule(accountId, id, ruleId) {
+        if (!this.rules.revoke(accountId, id, ruleId)) throw new WorkbenchError("INVALID_COMMAND", "this permission of the task is not there any more", { hint: "rule_not_found" });
+        await this.rulesTakenBack?.(accountId, id);
+      }
+      async clearRules(accountId, id) {
+        this.rules.clear(accountId, id) && await this.rulesTakenBack?.(accountId, id);
       }
       /** Run a schedule immediately regardless of its next scheduled time. */
       async runNow(accountId, id) {

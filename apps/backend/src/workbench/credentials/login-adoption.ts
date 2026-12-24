@@ -112,6 +112,7 @@ const KEEP_LOCAL_TABLES = new Set([
   "workbench_scheduler_schedules",
   "workbench_scheduler_runs",
   "workbench_scheduler_actions",
+  "workbench_scheduler_rules",
   "workbench_settings",
   "workbench_settings_behaviors_folders"
 ]);

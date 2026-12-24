@@ -189,7 +189,9 @@ let STRIP_ENV_PATTERNS, ENGINE_API_TIMEOUT_MS, NONESSENTIAL_TRAFFIC_SWITCHES, SE
       CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL: "1",
       CLAUDE_CODE_DISABLE_TERMINAL_TITLE: "1",
       CLAUDE_CODE_MODEL_CATALOG: "0",
-      CLAUDE_CODE_AUTO_MODE_SERVER: "0"
+      CLAUDE_CODE_AUTO_MODE_SERVER: "0",
+      // Calls the check could not judge are put to the user (runners/local-claude.ts permissionDenied); the turn itself did not fail.
+      CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR: "1"
     });
     SECRET_ENV_KEYS = ["ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY"];
     ENGINE_SETTINGS_ALLOWED_KEYS = ["$schema", "cleanupPeriodDays", "outputStyle", "spinnerTipsEnabled", "feedbackSurveyState"], GLOBAL_CONFIG_DENIED_KEYS = ["primaryApiKey", "apiKeyHelper", "customApiKeyResponses", "env"];

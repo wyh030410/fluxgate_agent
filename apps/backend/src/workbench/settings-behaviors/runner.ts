@@ -33,7 +33,7 @@ let ObservedSession;
         this.hooks = hooks2;
         this.log = log2;
         this.kind = inner.kind, this.engineSessionId = inner.engineSessionId, this.events = this.pass(), inner.supportedModels && (this.supportedModels = () => inner.supportedModels()), inner.stopTask && (this.stopTask = (taskId) => inner.stopTask(taskId)), inner.backgroundTool && (this.backgroundTool = (toolUseId) => inner.backgroundTool(toolUseId)), inner.setUltracode && (this.setUltracode = (on) => inner.setUltracode(on)), inner.readTaskOutput && (this.readTaskOutput = (taskId, maxBytes) => inner.readTaskOutput(taskId, maxBytes)), inner.addDirectories && (this.addDirectories = (directories) => inner.addDirectories(directories)), inner.rewindFiles && (this.rewindFiles = (messageId, opts) => inner.rewindFiles(messageId, opts)), inner.idleHold && (this.idleHold = () => inner.idleHold()), inner.addApprovalRules && (this.addApprovalRules = (rules) => inner.addApprovalRules(rules)), inner.reloadPlugins && (this.reloadPlugins = (next) => inner.reloadPlugins(next)), inner.setOutputStyle && (this.setOutputStyle = (style) => inner.setOutputStyle(style)), inner.refreshSkills && (this.refreshSkills = (overrides) => inner.refreshSkills(overrides)), inner.needsRestartFor && (this.needsRestartFor = (file) => inner.needsRestartFor(file)), inner.setRestrictiveRules && (this.setRestrictiveRules = (rules) => inner.setRestrictiveRules(rules));
-        for (let name40 of ["mcpStatus", "reconnectMcp", "toggleMcp", "syncMcpServers"]) inner[name40] && (this[name40] = (...args) => inner[name40](...args));
+        for (let name40 of ["mcpStatus", "reconnectMcp", "toggleMcp", "syncMcpServers", "allowOnce"]) inner[name40] && (this[name40] = (...args) => inner[name40](...args));
       }
       inner;
       hooks;
@@ -60,6 +60,7 @@ let ObservedSession;
       reconnectMcp;
       toggleMcp;
       syncMcpServers;
+      allowOnce;
       safe(fn) {
         try {
           fn();

@@ -1,0 +1,175 @@
+// The whole backend with the real engine against the mock gateway: allowing one refused call, words with an allowance,
+// what a scheduled task's sessions may always do, and a computer whose policy sets "Don't ask".
+import test from "node:test";
+import assert from "node:assert/strict";
+import { generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { MOCK_KEYS, startMockGateway } from "../../../tools/mock-gateway/server.mjs";
+import { execFileSync } from "node:child_process";
+import { buildBackend, cleanups, startBackend } from "./helpers/backend-process.mjs";
+
+fs.mkdirSync("test/.generated", { recursive: true });
+const dir = fs.mkdtempSync(path.resolve("test/.generated/once-app-"));
+test.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const note = (file) => ["PowerShell", { command: `git config --file ${file}.txt a.b c`, description: "Note it" }];
+
+async function rig(t, name, policy) {
+  const defer = cleanups(t), at = (...p) => path.join(dir, name, ...p), home = at("home"), cwd = at("project"), dataDir = at("data");
+  for (const d of [home, cwd, dataDir]) fs.mkdirSync(d, { recursive: true });
+  const gw = await startMockGateway({ mode: { models: "many", marks: "added this message|WITH-THE-ALLOWANCE" } });
+  defer(() => gw.close());
+  const kp = generateKeyPairSync("ed25519"), secretKey = randomBytes(32).toString("hex"), clientId = randomUUID(), roaming = path.join(home, "r");
+  const setPolicy = (value) => { fs.mkdirSync(path.join(roaming, "Fluxgate"), { recursive: true }); fs.writeFileSync(path.join(roaming, "Fluxgate", "workbench-policy.json"), JSON.stringify(value)); };
+  if (policy) setPolicy(policy);
+  const env = { FLUXGATE_WORKBENCH_FOLDER_PUBLIC_KEY: kp.publicKey.export({ type: "spki", format: "pem" }), FLUXGATE_WORKBENCH_ALLOW_RAW_PATHS: "1", FLUXGATE_STUDIO_PACKAGED: "0", FLUXGATE_WORKBENCH_RUNTIME_STATE: "verified", USERPROFILE: home, HOME: home, APPDATA: roaming, LOCALAPPDATA: path.join(home, "l"), CLAUDE_CONFIG_DIR: path.join(home, ".claude") };
+  const file = path.join(dir, "backend.mjs"), r = { gw, cwd, setPolicy, plays: 0 };
+  r.start = async () => { r.run = await startBackend({ file, dataDir, site: gw.base, secretKey, env }); };
+  await r.start();
+  defer(() => r.run.stop());
+  r.send = async (body, clientKind = "desktop") => (await r.run.fetch("/workbench/commands", { method: "POST", body: JSON.stringify({ ...body, v: 1, commandId: randomUUID(), clientId, clientKind }) })).json();
+  r.command = async (body) => { const a = await r.send(body); assert.ok(a.ok, JSON.stringify(a).slice(0, 600)); return a.data; };
+  r.refused = async (body, hint) => { const a = await r.send(body); assert.equal(a.ok, false); assert.equal(a.error.hint, hint, JSON.stringify(a.error)); };
+  r.events = async (id, kind) => (await r.run.api("GET", `/workbench/sessions/${id}/events`)).events.filter((e) => !kind || e.kind === kind);
+  r.until = async (what, fn) => { for (let i = 0; i < 240; i++) { const v = await fn(); if (v) return v; await sleep(250); } assert.fail(`never: ${what} ${JSON.stringify(r.lastId && (await r.events(r.lastId)).slice(-6).map((e) => [e.kind, e.kind === "engine.commands" ? 0 : e.payload])).slice(0, 3000)} ${JSON.stringify(r.gw.requests.slice(-3)).slice(0, 1500)}`); };
+  r.turns = (id, n) => (r.lastId = id, 0) || r.until(`${n} turns`, async () => (await r.events(id, "turn.completed")).length >= n);
+  r.card = (id, n = 1) => (r.lastId = id, 0) || r.until(`card ${n}`, async () => (await r.events(id, "permission.requested"))[n - 1]?.payload);
+  // The mock gateway plays the same list only once.
+  r.play = (tools) => { gw.mode.messages = `tools ${JSON.stringify(tools)}${" ".repeat(++r.plays)}`; };
+  r.say = (sessionId, tools, text = "go") => { r.play(tools); return r.command({ type: "message.send", sessionId, text }); };
+  r.has = (f) => fs.existsSync(path.join(cwd, `${f}.txt`));
+  await r.run.api("POST", "/integration/connect", { key: MOCK_KEYS.A });
+  await r.command({ type: "approval.add", rule: "Read(**/x.never)", behavior: "deny", projectId: null });
+  r.db = (fn, options = { readOnly: true }) => { const db = new DatabaseSync(path.join(dataDir, "studio.sqlite3"), options); try { return fn(db); } finally { db.close(); } };
+  const accountId = r.db((db) => db.prepare("SELECT account_id a FROM workbench_permission_rules").get().a);
+  r.project = async (rootPath) => {
+    fs.mkdirSync(rootPath, { recursive: true });
+    const st = fs.statSync(rootPath, { bigint: true }), now = Date.now();
+    const p = Buffer.from(JSON.stringify({ v: 1, purpose: "workbench.project.create", accountId, rootPath, dev: String(st.dev), ino: String(st.ino), nonce: randomBytes(32).toString("base64url"), issuedAt: now - 1000, expiresAt: now + 300000 })).toString("base64url");
+    return (await r.command({ type: "project.create", folderHandle: `${p}.${sign(null, Buffer.from(p), kp.privateKey).toString("base64url")}` })).projectId;
+  };
+  execFileSync("git", ["init", "-q", cwd], { windowsHide: true });
+  r.projectId = await r.project(cwd);
+  return r;
+}
+test.before(() => buildBackend(path.join(dir, "backend.mjs")));
+
+test("single calls and tasks", { concurrency: 3, timeout: 280_000 }, async (t) => {
+  await Promise.all([
+    t.test("allow one refused call; words with an allowance", async (t) => {
+      const r = await rig(t, "once"), create = (permissionMode) => r.command({ type: "session.create", projectId: r.projectId, permissionMode, model: "claude-opus-5-6" }).then((s) => s.sessionId);
+      const id = await create("auto"), other = await create("auto");
+      r.gw.mode.classifier = "block";
+      await r.say(id, [note("a")]);
+      await r.turns(id, 1);
+      const denied = (await r.events(id, "tool.denied"))[0].payload, allow = { type: "tool.allow_once", sessionId: id, toolUseId: denied.toolUseId, text: "I allow it, try again" };
+      assert.equal(r.has("a"), false);
+      await r.refused({ ...allow, sessionId: other }, "denied_call_not_found");
+      await r.refused({ ...allow, toolUseId: "toolu_other" }, "denied_call_not_found");
+      assert.equal((await r.send(allow, "mobile")).ok, false, "only the user's own window allows");
+      await r.command({ type: "session.restart_engine", sessionId: id });
+      r.play([note("a")]);
+      await r.command(allow);
+      await r.turns(id, 2);
+      assert.equal(r.has("a"), true, "tried again, also after the engine was replaced");
+      assert.equal((await r.events(id, "message.user")).at(-1).payload.blocks?.[0]?.text ?? (await r.events(id, "message.user")).at(-1).payload.text, "I allow it, try again");
+      await r.refused(allow, "denied_call_allowed");
+      fs.rmSync(path.join(r.cwd, "a.txt"));
+      await r.say(id, [note("a")]);
+      await r.turns(id, 3);
+      assert.equal(r.has("a"), false, "the next one is checked again");
+      const again = (await r.events(id, "tool.denied")).at(-1).payload.toolUseId;
+      await r.command({ type: "session.set_permission_mode", sessionId: id, mode: "plan" });
+      await r.refused({ ...allow, toolUseId: again }, "not_in_auto_mode");
+
+      const manual = await create("default");
+      await r.say(manual, [note("b")]);
+      const card = await r.card(manual);
+      await r.command({ type: "permission.respond", sessionId: manual, requestId: card.requestId, decision: "allow", scope: "once", message: "WITH-THE-ALLOWANCE" });
+      await r.turns(manual, 1);
+      assert.equal(r.has("b"), true);
+      assert.ok(r.gw.requests.some((q) => q.marks?.includes("WITH-THE-ALLOWANCE")));
+      assert.equal((await r.events(manual, "permission.resolved"))[0].payload.message, "WITH-THE-ALLOWANCE");
+    }),
+    t.test("what a scheduled task may always do", async (t) => {
+      const r = await rig(t, "task"), base = { task: "note", kind: "manual", scheduleSpec: "manual", timezone: "UTC", permissionMode: "default", projectId: r.projectId };
+      const make = async (name) => (await r.command({ type: "schedule.create", input: { ...base, name } })).scheduleId;
+      const rules = (id) => r.run.api("GET", `/workbench/schedules/${id}/rules`);
+      const LINE = ["PowerShell", { command: "git config --add --file log.txt a.b c", description: "Add a line" }];
+      const lines = () => (fs.existsSync(path.join(r.cwd, "log.txt")) ? fs.readFileSync(path.join(r.cwd, "log.txt"), "utf8") : "").split("b = c").length - 1;
+      const play = async (scheduleId) => {
+        r.play([LINE]);
+        const { runId } = await r.command({ type: "schedule.run_now", scheduleId });
+        return r.until("session", async () => (await r.run.api("GET", `/workbench/schedules/${scheduleId}/runs`)).find((x) => x.id === runId)?.sessionId);
+      };
+      const a = await make("A"), b = await make("B"), first = await play(a);
+      const card = await r.card(first);
+      await r.command({ type: "permission.respond", sessionId: first, requestId: card.requestId, decision: "allow", scope: "always" });
+      await r.turns(first, 1);
+      const [rule] = await rules(a);
+      assert.deepEqual([rule.toolName, (await rules(a)).length, lines()], ["PowerShell", 1, 1]);
+      assert.equal((await r.run.api("GET", "/workbench/approvals")).rules?.filter((x) => x.behavior === "allow").length ?? 0, 0, "the folder's other sessions got nothing");
+
+      await r.turns(await play(a), 1);
+      assert.equal(lines(), 2, "the next run does not ask");
+      const asks = async (id, n = 1, turns = 1) => { const c = await r.card(id, n); await r.command({ type: "permission.respond", sessionId: id, requestId: c.requestId, decision: "deny" }); await r.turns(id, turns); };
+      await asks(await play(b));
+      const plain = (await r.command({ type: "session.create", projectId: r.projectId, permissionMode: "default" })).sessionId;
+      await r.say(plain, [LINE]);
+      await asks(plain);
+      const lastSaid = (await r.events(first, "assistant.message")).at(-1).payload.messageId, fork = (await r.command({ type: "session.fork", sessionId: first, fromMessageId: lastSaid })).sessionId;
+      await r.say(fork, [LINE]);
+      await r.card(fork);
+      await r.command({ type: "turn.interrupt", sessionId: fork });
+
+      // After the app was started again, and with the first session still there.
+      await r.run.stop();
+      await r.start();
+      await r.say(first, [LINE]);
+      await r.turns(first, 2);
+      assert.equal(lines(), 3);
+      await r.refused({ type: "schedule.revoke_rule", scheduleId: b, ruleId: rule.id }, "rule_not_found");
+      await r.command({ type: "schedule.revoke_rule", scheduleId: a, ruleId: rule.id });
+      assert.deepEqual(await rules(a), []);
+      await r.say(first, [LINE]);
+      await asks(first, 2, 3);
+      assert.equal(lines(), 3);
+
+      // Another folder: what was allowed for the old one ends.
+      const c = await r.card(await play(b));
+      await r.command({ type: "permission.respond", sessionId: (await r.run.api("GET", `/workbench/schedules/${b}/runs`))[0].sessionId, requestId: c.requestId, decision: "allow", scope: "always" });
+      assert.equal((await rules(b)).length, 1);
+      await r.command({ type: "schedule.update", scheduleId: b, patch: { projectId: await r.project(path.join(dir, "task", "elsewhere")) } });
+      assert.deepEqual(await rules(b), []);
+    }),
+    t.test("a policy that sets \"Don't ask\"", async (t) => {
+      const r = await rig(t, "dontask", { "permissions.defaultMode": "dontAsk" });
+      const runner = async () => (await r.run.api("GET", "/workbench/info")).runner;
+      assert.ok((await runner()).permissionModes.includes("dontAsk"));
+      await r.command({ type: "approval.add", rule: "PowerShell(git config --file allowed.txt a.b c)", behavior: "allow", projectId: r.projectId });
+      const { sessionId } = await r.command({ type: "session.create", projectId: r.projectId });
+      assert.equal((await r.run.api("GET", `/workbench/sessions/${sessionId}`)).permissionMode, "dontAsk");
+      fs.writeFileSync(path.join(r.cwd, "inside.txt"), "INSIDE");
+      await r.say(sessionId, [note("refused"), note("allowed"), ["Read", { file_path: path.join(r.cwd, "inside.txt") }], ["Read", { file_path: path.join(dir, "backend.mjs"), limit: 1 }], ["Write", { file_path: path.join(r.cwd, "w.txt"), content: "x" }], ["mcp__fluxgate_sessions__start_session", { prompt: "x", title: "x" }]]);
+      await r.turns(sessionId, 1);
+      assert.deepEqual(["refused", "allowed", "w"].map(r.has), [false, true, false]);
+      const results = (await r.events(sessionId, "tool.result")).map((e) => JSON.stringify(e.payload));
+      assert.deepEqual([(await r.events(sessionId, "permission.requested")).length, results.some((x) => x.includes("INSIDE"))], [0, true], results.join("\n"));
+      // The policy goes: nobody can pick the mode any more, the session keeps it until the user takes another.
+      await r.run.stop();
+      r.setPolicy({});
+      await r.start();
+      assert.equal((await runner()).permissionModes.includes("dontAsk"), false);
+      await r.refused({ type: "session.create", projectId: r.projectId, permissionMode: "dontAsk" }, "mode_dontAsk_unavailable");
+      await r.say(sessionId, [note("later")]);
+      await r.turns(sessionId, 2);
+      assert.equal(r.has("later"), false);
+      await r.command({ type: "session.set_permission_mode", sessionId, mode: "default" });
+      await r.refused({ type: "session.set_permission_mode", sessionId, mode: "dontAsk" }, "mode_dontAsk_unavailable");
+      await r.say(sessionId, [note("asked")]);
+      await r.card(sessionId);
+    })
+  ]);
+});

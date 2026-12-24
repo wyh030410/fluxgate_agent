@@ -225,6 +225,6 @@ let PROJECT_DEFAULT_SETTING_KEYS, PROJECT_DEFAULT_SETTINGS_DOC, PROJECT_DEFAULT_
         })(), next;
       }
     };
-    RANK = { plan: 0, default: 1, acceptEdits: 2, auto: 3, bypassPermissions: 4 };
+    RANK = { plan: 0, dontAsk: 0.5, default: 1, acceptEdits: 2, auto: 3, bypassPermissions: 4 };
 
 export { PROJECT_DEFAULTS_TABLES, PROJECT_DEFAULT_MODES, PROJECT_DEFAULT_SETTINGS_DOC, PROJECT_DEFAULT_SETTING_KEYS, ProjectDefaultsStore, RANK, checkPatch, checkPatchAgainstCatalog, choiceProblem, effortValue, effortsOf, emptyDefaults, formatAvailableModelsSummary, isEffort2, isMode, modelValue, parseValues, resolveStartChoice, sideSessionMode };

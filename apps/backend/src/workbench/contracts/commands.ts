@@ -107,6 +107,7 @@ let COMMAND_TYPES, USER_CLIENT_ONLY_COMMANDS, TEXT_MAX, WORKTREE_MODES, ARCHIVE_
       "session.set_effort",
       "session.set_ultracode",
       "permission.respond",
+      "tool.allow_once",
       "session.resume",
       "session.fork",
       "session.rewind_preview",
@@ -169,7 +170,7 @@ let COMMAND_TYPES, USER_CLIENT_ONLY_COMMANDS, TEXT_MAX, WORKTREE_MODES, ARCHIVE_
       "auto_archive.run",
       "task.start_offered",
       "task.dismiss_offered"
-    ], USER_CLIENT_ONLY_COMMANDS = [...COLLAB_COMMAND_TYPES, ...C6_COMMAND_TYPES, "approval.add", "task.start_offered", "task.dismiss_offered", ...MARKETPLACE_COMMAND_TYPES, ...Object.keys(C5_COMMAND_CHECKS)];
+    ], USER_CLIENT_ONLY_COMMANDS = [...COLLAB_COMMAND_TYPES, ...C6_COMMAND_TYPES, "approval.add", "tool.allow_once", "task.start_offered", "task.dismiss_offered", ...MARKETPLACE_COMMAND_TYPES, ...Object.keys(C5_COMMAND_CHECKS)];
     TEXT_MAX = 2e5, WORKTREE_MODES = ["auto", "project_dir"], ARCHIVE_DECISIONS = ["keep", "discard"], fingerprint = c3.optional(c3.nullable(c3.string({ max: 128 }))), ADDITIONAL_DIRECTORIES_MAX = 16;
     title = c3.string({ min: 1, max: 200 }), sid3 = c3.uuid(), mentions = c3.optional(c3.array(c3.object({ path: c3.string({ min: 1, max: 1e3 }) }), { max: 200 })), attachmentIds = c3.optional(c3.array(c3.uuid(), { max: ATTACHMENTS_PER_MESSAGE_MAX })), absoluteDir = (value, path107) => isAbsoluteLocalPath(value) ? null : `${path107}: expected an absolute local folder path`, FOLDER_HANDLE_MAX = 49152, folderHandleItem = (value, path107) => typeof value == "string" && value.length <= FOLDER_HANDLE_MAX && /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(value) ? null : `${path107}: expected a folder authorization handle`, folderHandle = c3.optional(folderHandleItem), requiredFolderHandle = (value, path107) => value === void 0 ? `${path107}: required` : folderHandle(value, path107), extId = (value, path107) => typeof value == "string" && /^[A-Za-z0-9_-]{1,100}$/.test(value) ? null : `${path107}: expected an id`, pattern = (re6, what) => (value, path107) => typeof value == "string" && re6.test(value) ? null : `${path107}: expected ${what}`, childDirName = (value, path107) => typeof value != "string" || !value.length || value.length > 255 ? `${path107}: expected folder name` : value === "." || value === ".." || /[\\/\0:\x00-\x1f]/.test(value) ? `${path107}: invalid folder name` : null, COMMAND_PAYLOAD_CHECKS = {
       ...C5_COMMAND_CHECKS,
@@ -227,6 +228,8 @@ let COMMAND_TYPES, USER_CLIENT_ONLY_COMMANDS, TEXT_MAX, WORKTREE_MODES, ARCHIVE_
         bypassConfirmed: c3.optional(c3.boolean()),
         alwaysScope: c3.optional(c3.oneOf(["mcp_tool", "mcp_server"]))
       }),
+      // One call that auto mode's check refused, exactly as it was; `text` is what the conversation says about it.
+      "tool.allow_once": c3.object({ sessionId: sid3, toolUseId: c3.string({ min: 1, max: 200 }), text: c3.string({ min: 1, max: 4e3 }) }),
       "session.resume": c3.object({ sessionId: sid3 }),
       "session.fork": c3.object({ sessionId: sid3, fromMessageId: c3.uuid(), title: c3.optional(title) }),
       "session.rewind_preview": c3.object({ sessionId: sid3, messageId: c3.uuid() }),

@@ -1,5 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { SCHEDULE_RULES_SCHEMA } from "../workbench/scheduler/rules";
 function initWorkbenchSchema(sqlite2) {
   for (let statement of WORKBENCH_TABLES) sqlite2.exec(statement);
   ensureColumns(sqlite2, "workbench_sessions", WORKBENCH_SESSION_COLUMNS);
@@ -1060,6 +1061,8 @@ END`
   )`,
       `CREATE UNIQUE INDEX IF NOT EXISTS idx_workbench_permission_rules_rule
     ON workbench_permission_rules (account_id, COALESCE(project_id, ''), rule, behavior) WHERE revoked_at IS NULL`,
+      // "Always allow" answers of a scheduled task's sessions (scheduler/rules.ts).
+      ...SCHEDULE_RULES_SCHEMA,
       // scope = 'machine' | 'account'; owner = 'machine' for machine settings, else the account id (ARCH-CLOUD-07).
       `CREATE TABLE IF NOT EXISTS workbench_settings (
     scope TEXT NOT NULL,

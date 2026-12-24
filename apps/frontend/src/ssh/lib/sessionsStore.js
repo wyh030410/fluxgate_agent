@@ -281,6 +281,12 @@ export function fn_workbenchSchedules(arg, arg2) {
   return {
     list: () => arg('GET', '/workbench/schedules'),
     runs: arg3 => arg('GET', `/workbench/schedules/${encodeURIComponent(arg3)}/runs`),
+    rules: scheduleId => arg('GET', `/workbench/schedules/${encodeURIComponent(scheduleId)}/rules`),
+    revokeRule: (scheduleId, ruleId) => fn({
+      type: 'schedule.revoke_rule',
+      scheduleId,
+      ruleId
+    }),
     previewTimes: (cronExpr, timezone, arg3) => arg('POST', '/workbench/schedules/preview-times', {
       cronExpr,
       timezone,

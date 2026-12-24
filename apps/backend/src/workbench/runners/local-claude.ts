@@ -26,11 +26,14 @@ import { releaseWriteLeases, writeLeaseDecision } from "../write-lease";
 import { elicitationInput, elicitationResult } from "./elicitation";
 import { engineCommands } from "./engine-commands";
 import { LiveMcp } from "./live-mcp";
+import { DONT_ASK_MESSAGE, OneTimePasses, UNCHECKED_REASON, USER_ALLOWED, USER_DENIED, allowedNote, uncheckedAllowedNote, uncheckedDeniedNote, withoutVerdict } from "./one-time-passes";
 import { spawn as spawn5 } from "node:child_process";
 import fs32 from "node:fs";
 import os37 from "node:os";
 import path37 from "node:path";
 import { performance as performance3 } from "node:perf_hooks";
+/** How long a card may wait for the user when the engine asks through a hook: a week. */
+const ASK_USER_TIMEOUT_S = 7 * 24 * 3600;
 function ruleText(rule) {
   return rule.ruleContent ? `${rule.toolName}(${rule.ruleContent})` : rule.toolName;
 }
@@ -121,7 +124,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         let autoReasons = localAutoModeAvailability({ model: null, authMode: "fluxgate" }).reasons;
         return {
           kind: this.kind,
-          permissionModes: ["default", "acceptEdits", "plan", "auto", "bypassPermissions"],
+          permissionModes: ["default", "acceptEdits", "plan", "auto", "bypassPermissions", "dontAsk"],
           efforts: [...EFFORT_LEVELS],
           steerPriorities: ["next", "now"],
           resume: !0,
@@ -167,6 +170,8 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       stopGuard;
       /** PreToolUse verdicts that forced an approval card, by tool use id (adds risk to the card). */
       forcedAsks = /* @__PURE__ */ new Map();
+      /** Single calls the user allowed after auto mode did not, and the user's words about calls. */
+      once = new OneTimePasses();
       memory = [];
       /** Flag-layer permissions of the running engine (SDK applyFlagSettings replaces `permissions` as a whole). */
       flagPermissions = {};
@@ -424,6 +429,9 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             PreToolUse: [...!this.guardActive() && !this.spec.writeLeaseGroup && !this.opts.mcpRuleHolds ? [] : [{ hooks: [this.preToolUse] }], ...hostHooks.PreToolUse ?? []],
             // A command may leave the engine in another folder also when it fails or is stopped; the end of the turn is the last net.
             ...Object.fromEntries(["PostToolUse", "PostToolUseFailure", "CwdChanged", "Stop", "StopFailure", "Interrupt"].map((event) => [event, [{ ...event.startsWith("PostToolUse") ? { matcher: "Bash|PowerShell|EnterWorktree|ExitWorktree" } : {}, hooks: [this.cwdMoved] }, ...hostHooks[event] ?? []]])),
+            // The engine waits for this answer before it tells Claude that a call was refused; the user may take long.
+            PermissionDenied: [{ hooks: [this.permissionDenied], timeout: ASK_USER_TIMEOUT_S }, ...hostHooks.PermissionDenied ?? []],
+            PostToolBatch: [{ hooks: [this.toolNotes] }, ...hostHooks.PostToolBatch ?? []],
             ConfigChange: [{ hooks: [this.configChange] }, ...hostHooks.ConfigChange ?? []],
             InstructionsLoaded: [{ hooks: [this.instructionsLoaded] }, ...hostHooks.InstructionsLoaded ?? []]
           },
@@ -505,7 +513,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           return this.log(`write lease: deny ${input2.tool_name}`), { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: lease.reason } };
         let folderBlock = await this.folderToolCheck(input2);
         if (folderBlock) return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: folderBlock } };
-        if (!this.guardActive()) return this.unboundMcpRule(input2);
+        if (!this.guardActive()) return this.afterGuard(input2);
         if (this.spec.confirmOrchestratorStart && input2.tool_name === "mcp__fluxgate_sessions__start_session")
           return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "Confirm collaborating session start" } };
         if (this.spec.automation && !automationToolAllowed(input2.tool_name))
@@ -526,11 +534,47 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           if (readRoots.length > 0 && assessment.risk === "outside_workspace" && assessment.access === "read" && assessToolCall({ ...call, readRoots }).risk === "normal")
             return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow", permissionDecisionReason: "Read inside the git repository of this session (read-only)." } };
           let permissionMode = typeof input2.permission_mode == "string" && input2.permission_mode ? input2.permission_mode : this.permissionMode, decision = preToolUseDecision(assessment, { engineBlocksOutsideWrites: this.blockWrites, permissionMode, readBoundary: this.spec.readBoundary ?? "ask" });
-          return decision ? (decision.decision === "ask" && this.forcedAsks.set(input2.tool_use_id, assessment), this.log(`tool guard: ${decision.decision} ${input2.tool_name} (${assessment.reason ?? assessment.risk})`), { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: decision.decision, permissionDecisionReason: decision.reason } }) : this.unboundMcpRule(input2);
+          return decision ? (decision.decision === "ask" && this.forcedAsks.set(input2.tool_use_id, assessment), this.log(`tool guard: ${decision.decision} ${input2.tool_name} (${assessment.reason ?? assessment.risk})`), { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: decision.decision, permissionDecisionReason: decision.reason } }) : this.afterGuard(input2);
         } catch (err) {
           return this.log(`tool guard failed: ${String(err?.message ?? err)}`), this.unboundMcpRule(input2);
         }
       };
+      /** Nothing of the workbench stops the call: only now a call the user allowed once passes auto mode's check. */
+      afterGuard(input2) {
+        let unbound = this.unboundMcpRule(input2);
+        if (unbound.hookSpecificOutput || !this.once.use(input2.tool_name, input2.tool_input, input2.permission_mode || this.permissionMode)) return unbound;
+        return this.log(`allowed once by the user: ${input2.tool_name}`), { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow", permissionDecisionReason: "The user allowed this call once." } };
+      }
+      /** Auto mode refused a call. When its check gave no verdict, the user is asked instead: a card as for any other call. */
+      permissionDenied = async (input2, _id, { signal }) => {
+        let { tool_name: tool, tool_input: call, tool_use_id: toolUseId } = input2;
+        if (this.spec.automation || signal.aborted || !withoutVerdict(input2.reason)) return {};
+        let asked = null, answer = await new Promise((resolve10) => {
+          let requestId = newUuid();
+          this.pending.set(requestId, asked = { resolve: resolve10, input: call }), this.emit({
+            kind: "permission.requested",
+            payload: { requestId, kind: "tool", toolName: tool, toolUseId, input: call, title: null, description: null, blockedPath: null, decisionReason: UNCHECKED_REASON, decisionReasonType: "classifier", suggestions: [], suppressAlways: !0, defaultToNo: !0, ...input2.agent_id ? { agentId: String(input2.agent_id) } : {} }
+          }), signal.addEventListener("abort", () => {
+            this.pending.delete(requestId) && (this.emitCancelled(requestId, "engine_cancelled"), resolve10({ behavior: "deny", interrupt: !0 }));
+          }, { once: !0 });
+        });
+        if (answer.interrupt) return {};
+        let allowed = answer.behavior === "allow";
+        this.emit({ kind: "tool.denied", payload: { toolUseId, toolName: tool, reasonType: "classifier", reasonCode: allowed ? USER_ALLOWED : USER_DENIED, reason: input2.reason, message: "", agentId: input2.agent_id ? String(input2.agent_id) : null } });
+        this.once.note(toolUseId, allowed ? uncheckedAllowedNote(tool, asked.comment) : uncheckedDeniedNote(tool, answer.message));
+        if (!allowed) return {};
+        this.once.grant(tool, call);
+        return { hookSpecificOutput: { hookEventName: "PermissionDenied", retry: !0 } };
+      };
+      /** The user's words about the calls of this batch, next to their results. */
+      toolNotes = async (input2) => {
+        let text9 = this.once.takeNotes((input2.tool_calls ?? []).map((c) => c.tool_use_id));
+        return text9 ? { hookSpecificOutput: { hookEventName: "PostToolBatch", additionalContext: text9 } } : {};
+      };
+      /** The user allows one call that auto mode's check refused; returns the function that takes it back. */
+      allowOnce({ toolName, input }) {
+        return this.once.grant(toolName, input);
+      }
       cwdMoved = async ({ cwd, new_cwd: moved }) => {
         for (let dir of [cwd, moved]) typeof dir == "string" && dir && this.cwds.add(dir);
         return {};
@@ -692,6 +736,10 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
                 // The engine changed the mode itself (EnterPlanMode, an approved plan). It never raises the ceiling.
                 if (!this.followEngineMode(event.payload.mode)) continue;
               } else event.kind === "engine.model" && (this.model = event.payload.model);
+              // The user is asked about this call (permissionDenied); what comes of it is told then.
+              if (event.kind === "tool.denied" && !this.spec.automation && event.payload.reasonType === "classifier" && withoutVerdict(event.payload.reason)) continue;
+              // A message that waits belongs to the next turn, and so does what it allows.
+              event.kind === "turn.completed" && !engine.mapper.pendingSteers.length && this.once.clear();
               this.emit(event);
             }
             message?.type === "system" && (message.subtype === "commands_changed" ? (engine.commandsKnown = !0, engine.commandsAsked = null) : message.subtype === "init" && !engine.commandsKnown && this.reportCommands(engine));
@@ -744,8 +792,12 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         this.stderrTail = (this.stderrTail + text9).slice(-STDERR_TAIL);
       }
       canUseTool = (toolName, input2, opts) => new Promise((resolve10) => {
+        if (this.permissionMode === "dontAsk") {
+          resolve10({ behavior: "deny", message: DONT_ASK_MESSAGE });
+          return;
+        }
         let requestId = newUuid();
-        this.pending.set(requestId, { resolve: resolve10, input: input2 });
+        this.pending.set(requestId, { resolve: resolve10, input: input2, called: opts.toolUseID ? { id: opts.toolUseID, tool: toolName } : null });
         let suggestions = [], sessionMode = null;
         for (let s of opts.suggestions ?? [])
           if (s.type === "setMode" && s.mode === "acceptEdits" && s.destination === "session") sessionMode = "acceptEdits";
@@ -781,7 +833,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       });
       /** An MCP server asks the user something; only the user answers, in every permission mode. */
       onElicitation = (request, { signal }) => new Promise((resolve10) => {
-        let input2 = this.spec.automation || signal.aborted ? null : elicitationInput(request);
+        let input2 = this.spec.automation || this.permissionMode === "dontAsk" || signal.aborted ? null : elicitationInput(request);
         if (!input2) {
           resolve10({ action: signal.aborted ? "cancel" : "decline" });
           return;
@@ -887,7 +939,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       async interrupt() {
         let engine = this.engine;
         if (!engine || engine.exited || !engine.mapper.busy) return;
-        if (engine.mapper.markInterruptRequested(), this.cancelPending("interrupted"), this.stopGuard) {
+        if (engine.mapper.markInterruptRequested(), this.once.clear(), this.cancelPending("interrupted"), this.stopGuard) {
           let guard = this.stopGuard.beginStop(engine.pid, engine.spawnedAt);
           this.lastStop = guard.done, await guard.ready;
         }
@@ -1025,6 +1077,8 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         let pending = this.pending.get(requestId);
         if (!pending) return !1;
         if (this.pending.delete(requestId), response.decision === "allow") {
+          let comment = response.comment?.trim();
+          comment && (pending.comment = comment, pending.called && this.once.note(pending.called.id, allowedNote(pending.called.tool, comment)));
           let updates = [];
           if (response.scope === "always") {
             let rules = response.rules.map(parsePermissionRule).filter((r) => r !== null).map((r) => r.ruleContent ? { toolName: r.toolName, ruleContent: r.ruleContent } : { toolName: r.toolName });
