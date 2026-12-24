@@ -62,6 +62,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       "tool.input": { durable: !0, fromRunner: !0 },
       "tool.progress": { durable: !1, fromRunner: !0 },
       "tool.result": { durable: !0, fromRunner: !0 },
+      "tool.denied": { durable: !0, fromRunner: !0 },
       "permission.requested": { durable: !0, fromRunner: !0 },
       "permission.resolved": { durable: !0, fromRunner: !0 },
       "tasks.updated": { durable: !0, fromRunner: !0 },
@@ -217,6 +218,16 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       "tool.input": c3.object({ toolUseId: c3.string({ min: 1 }), name: c3.string({ min: 1 }), input: c3.json(), parentToolUseId: nstr3 }),
       "tool.progress": c3.object({ toolUseId: c3.string({ min: 1 }), elapsedSeconds: c3.number({ min: 0 }) }),
       "tool.result": c3.object({ toolUseId: c3.string({ min: 1 }), isError: c3.boolean(), content: str6, truncated: c3.boolean(), parentToolUseId: nstr3 }),
+      // An action refused without a card (auto mode's check, a deny rule): the reason belongs to that tool call.
+      "tool.denied": c3.object({
+        toolUseId: c3.string({ min: 1 }),
+        toolName: str6,
+        reasonType: nstr3,
+        reasonCode: nstr3,
+        reason: c3.nullable(c3.string({ max: 2e3 })),
+        message: c3.string({ max: 4e3 }),
+        agentId: nstr3
+      }),
       "permission.requested": c3.object({
         requestId: c3.uuid(),
         kind: c3.oneOf(PERMISSION_REQUEST_KINDS),
@@ -232,18 +243,28 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
         riskReason: c3.optional(c3.string({ max: 2e3 })),
         site: c3.optional(c3.string({ min: 1, max: 255 })),
         siteReason: c3.optional(c3.oneOf(SITE_REASONS)),
-        alwaysRules: c3.optional(c3.nullable(strArr))
+        alwaysRules: c3.optional(c3.nullable(strArr)),
+        // Mode the "allow all edits this session" answer switches to; absent or null = not offered.
+        sessionGrant: c3.optional(c3.nullable(c3.oneOf(["acceptEdits"]))),
+        sessionMode: c3.optional(c3.nullable(c3.oneOf(["acceptEdits"]))),
+        suppressAlways: c3.optional(c3.boolean()),
+        defaultToNo: c3.optional(c3.boolean()),
+        askRule: c3.optional(nstr3),
+        decisionReasonType: c3.optional(nstr3),
+        agentId: c3.optional(nstr3),
+        mcpServer: c3.optional(c3.nullable(c3.object({ name: str6, source: str6 })))
       }),
       "permission.resolved": c3.object({
         requestId: c3.uuid(),
         decision: c3.literal("allow", "deny", "cancelled"),
-        scope: c3.literal("once", "always", null),
+        scope: c3.literal("once", "always", "session", null),
         resolvedBy: clientRef,
         resolvedAt: c3.iso(),
-        reason: c3.literal("answered", "rule", "interrupted", "session_closed", "engine_cancelled"),
+        reason: c3.literal("answered", "rule", "mode", "interrupted", "session_closed", "engine_cancelled"),
         rules: strArr,
         message: nstr3,
-        answers: c3.optional(c3.record(c3.string({ max: 1e4 })))
+        answers: c3.optional(c3.record(c3.string({ max: 1e4 }))),
+        response: c3.optional(c3.string({ max: 1e4 }))
       }),
       "tasks.updated": c3.object({
         items: c3.array(c3.object({ id: str6, content: str6, activeForm: nstr3, status: c3.literal("pending", "in_progress", "completed") }), { max: 500 }),

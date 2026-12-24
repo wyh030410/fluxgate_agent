@@ -4,11 +4,12 @@ import { errorResponse } from "./deps";
 import { AUTH_MODES } from "../../workbench/contracts/auth";
 import { WorkbenchError } from "../../workbench/errors";
 import { PROMPT_ADDITIONS, PROMPT_ADDITIONS_VERSION, buildPromptAppend } from "../../workbench/prompt-additions";
+import { modelSupportsAutoMode } from "../../workbench/runners/capabilities";
 import { Hono } from "hono";
 
 function queryRoutes(deps) {
   let app36 = new Hono();
-  return app36.get("/info", (c10) => {
+  return app36.get("/info", async (c10) => {
     try {
       let service2 = deps.service(), accountId = deps.accountId(), settings = service2.getSettings(accountId), preview2 = buildPromptAppend({
         enabled: settings.account["promptAdditions.enabled"] === !0,
@@ -26,7 +27,7 @@ function queryRoutes(deps) {
         data: {
           protocol: 1,
           accountId,
-          runner: service2.capabilities(),
+          runner: { ...service2.capabilities(), disabledModes: (await service2.policy(accountId))?.disabledModes ?? [] },
           promptAdditions: {
             version: PROMPT_ADDITIONS_VERSION,
             enabled: settings.account["promptAdditions.enabled"] === !0,
@@ -83,6 +84,8 @@ function queryRoutes(deps) {
             r && (m.capabilities = r.capabilities, m.review = r.review);
           }
       }
+      // Auto mode depends on the model (runners/capabilities.ts); the menus show the reason from here.
+      for (let m of models ?? []) m.capabilities = { ...m.capabilities ?? { vision: null, pdf: null, thinking: { kind: "unknown" } }, auto: modelSupportsAutoMode(m.id) };
       let meta3 = service2.catalogMetadata?.(accountId, authMode) ?? null;
       return c10.json({
         ok: !0,

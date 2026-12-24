@@ -1,6 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { alwaysRulesFor, previewAlwaysRules } from "./always-rules";
+import { answeredByMode, askRuleFor, sessionGrantOf } from "./approvals/edit-grants";
 import { bypassNeedsHostConfirmation } from "./approvals/host-policy";
 import { keepPlanningMessage } from "./approvals/plan";
 import { QUESTION_DECLINED_MESSAGE, checkAnswers, parseQuestions } from "./approvals/questions";
@@ -20,6 +21,7 @@ import { C6_COMMAND_TYPES, C6_EVENT_META } from "./contracts/wave6";
 import { normalizeWorkspacePath } from "./contracts/workspace";
 import { TOKEN_PATTERNS, WorkbenchError, toErrorBody } from "./errors";
 import { buildPromptAppend } from "./prompt-additions";
+import { modelSupportsAutoMode } from "./runners/capabilities";
 import { inspectScratchDir, removeScratchDir, resolveScratchDir, resolveScratchProjectRoot } from "./scratch";
 import { GitClient, gitLfsAvailable } from "./worktree/git";
 
@@ -510,7 +512,8 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         return entry2 ? entry2.efforts.filter((e10) => caps.efforts.includes(e10)) : [...caps.efforts];
       }
       /** Whether a permission mode can be chosen now (runner, bypass setting, managed policy); null = yes. */
-      permissionModeProblem(accountId, caps, mode, policy) {
+      permissionModeProblem(accountId, caps, mode, policy, model = null) {
+        if (mode === "auto" && caps.permissionModes.includes(mode) && !modelSupportsAutoMode(model)) return new WorkbenchError("CAPABILITY_UNAVAILABLE", "permission mode auto is not available for this model", { hint: "auto_mode_unavailable", detail: model });
         return caps.permissionModes.includes(mode) ? Array.isArray(policy?.disabledModes) && policy.disabledModes.includes(mode) ? new WorkbenchError("CAPABILITY_UNAVAILABLE", `permission mode ${mode} is disabled by policy`, { hint: "policy_disabled" }) : mode === "bypassPermissions" && this.setting(accountId, "permissions.allowBypass") !== !0 ? new WorkbenchError("CAPABILITY_UNAVAILABLE", "bypassPermissions must be enabled in settings first", { hint: "allow_bypass_setting" }) : null : new WorkbenchError("CAPABILITY_UNAVAILABLE", `permission mode ${mode} is not available`, { hint: `mode_${mode}_unavailable` });
       }
       /** PERM-10: the mode remembered for this project's folder (any project of the account with the same folder). */
@@ -537,21 +540,21 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
        * folder's remembered mode, then the account default, then manual (`default`). A candidate
        * that cannot be used right now (capabilities, bypass setting, policy) is skipped.
        */
-      defaultPermissionMode(accountId, project2, caps, policy) {
+      defaultPermissionMode(accountId, project2, caps, policy, model = null) {
         let candidates = [
           [policy?.defaultMode, "policy"],
           [this.rememberedPermissionMode(accountId, project2), "folder"],
           [this.setting(accountId, "defaults.permissionMode"), "account"]
         ];
         for (let [mode, source] of candidates)
-          if (isPermissionMode(mode) && !this.permissionModeProblem(accountId, caps, mode, policy)) return { permissionMode: mode, permissionModeSource: source };
+          if (isPermissionMode(mode) && !this.permissionModeProblem(accountId, caps, mode, policy, model)) return { permissionMode: mode, permissionModeSource: source };
         return { permissionMode: "default", permissionModeSource: "builtin" };
       }
       /** What `session.create` would pick for this project when the command leaves the fields out. */
       async sessionDefaults(accountId, projectId) {
         let project2 = this.getProject(accountId, projectId), caps = this.capabilities(), policy = await this.policy(accountId), authMode = this.setting(accountId, "auth.mode"), { model, entry: entry2 } = await this.checkModel(accountId, authMode, this.defaultRunnerKind, this.setting(accountId, "defaults.model"), !1), effort = this.setting(accountId, "defaults.effort");
         return {
-          ...this.defaultPermissionMode(accountId, project2, caps, policy),
+          ...this.defaultPermissionMode(accountId, project2, caps, policy, model ?? entry2?.id),
           model,
           effort: effort && this.allowedEfforts(caps, entry2).includes(effort) ? effort : null
         };
@@ -561,7 +564,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       async validateSessionConfiguration(accountId, cfg) {
         let policy = await this.policy(accountId);
         if (policy?.disableDesktopLocalSessions || policy?.disableDesktopCodeMode) throw new WorkbenchError("FORBIDDEN", "sessions disabled by policy");
-        let caps = this.capabilities(), problem = this.permissionModeProblem(accountId, caps, cfg.permissionMode, policy);
+        let caps = this.capabilities(), problem = this.permissionModeProblem(accountId, caps, cfg.permissionMode, policy, cfg.model);
         if (problem) throw problem;
         let authMode = this.setting(accountId, "auth.mode"), { entry: entry2 } = await this.checkModel(accountId, authMode, this.defaultRunnerKind, cfg.model, !0);
         if (cfg.effort && !this.allowedEfforts(caps, entry2).includes(cfg.effort)) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "effort unsupported");
@@ -725,6 +728,11 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             let handler = this.hooks.approvals;
             if (!handler) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "approval management is not available", { hint: "approvals_unavailable" });
             return handler.revoke(accountId, cmd);
+          }
+          case "approval.add": {
+            let handler = this.hooks.approvals;
+            if (!handler?.add) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "approval management is not available", { hint: "approvals_unavailable" });
+            return handler.add(accountId, cmd);
           }
           case "side.ask": {
             let live = this.liveFor(accountId, cmd.sessionId);
@@ -929,20 +937,19 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let caps = this.capabilities(runnerKind), policy = await this.policy(accountId);
         if (!caps.remote && policy?.disableDesktopLocalSessions || policy?.disableDesktopCodeMode)
           throw new WorkbenchError("FORBIDDEN", "sessions disabled by managed policy", { hint: "policy_disabled" });
-        let permissionMode;
-        if (cmd.permissionMode !== void 0) {
-          let problem = this.permissionModeProblem(accountId, caps, cmd.permissionMode, policy);
-          if (problem) throw problem;
-          permissionMode = cmd.permissionMode;
-        } else
-          permissionMode = this.defaultPermissionMode(accountId, project2, caps, policy).permissionMode;
         let authMode = cmd.authMode ?? this.setting(accountId, "auth.mode"), { model, entry: entry2 } = await this.checkModel(
           accountId,
           authMode,
           runnerKind,
           cmd.model !== void 0 ? cmd.model : this.setting(accountId, "defaults.model"),
           cmd.model !== void 0
-        ), efforts2 = this.allowedEfforts(caps, entry2), effort;
+        ), efforts2 = this.allowedEfforts(caps, entry2), effort, permissionMode;
+        if (cmd.permissionMode !== void 0) {
+          let problem = this.permissionModeProblem(accountId, caps, cmd.permissionMode, policy, model ?? entry2?.id);
+          if (problem) throw problem;
+          permissionMode = cmd.permissionMode;
+        } else
+          permissionMode = this.defaultPermissionMode(accountId, project2, caps, policy, model ?? entry2?.id).permissionMode;
         if (cmd.effort !== void 0) {
           if (cmd.effort !== null && !efforts2.includes(cmd.effort))
             throw new WorkbenchError("CAPABILITY_UNAVAILABLE", `effort ${cmd.effort} is not available for this model`, { detail: model, hint: "effort_unsupported" });
@@ -1364,13 +1371,15 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       async setPermissionMode(accountId, cmd) {
         let live = this.liveFor(accountId, cmd.sessionId);
         this.assertNotArchived(live);
-        let problem = this.permissionModeProblem(accountId, this.capabilities(live.record.runnerKind), cmd.mode, await this.policy(accountId));
+        let problem = this.permissionModeProblem(accountId, this.capabilities(live.record.runnerKind), cmd.mode, await this.policy(accountId), live.record.model);
         if (problem) throw problem;
-        return await this.serialConfig(live, () => this.applyConfig(live, "permissionMode", cmd.mode, cmd.commandId, (rs) => cmd.mode === "bypassPermissions" && live.engineBypass === !1 ? this.restartForBypass(live, rs) : rs.setPermissionMode(cmd.mode), () => {
+        await this.serialConfig(live, () => this.applyConfig(live, "permissionMode", cmd.mode, cmd.commandId, (rs) => cmd.mode === "bypassPermissions" && live.engineBypass === !1 ? this.restartForBypass(live, rs) : rs.setPermissionMode(cmd.mode), () => {
           this.updateRecord(live, { permissionMode: cmd.mode });
           let project2 = this.store.getProject(accountId, live.record.projectId);
           project2 && this.rememberPermissionMode(accountId, project2.rootPath, cmd.mode);
-        })), {};
+        }));
+        await this.answerEditsByMode(live);
+        return {};
       }
       /**
        * MODEL-01 / MODEL-02: the new model must be offered; an effort sent along must fit it. When it
@@ -1400,6 +1409,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           }
         }
         return await this.serialConfig(live, async () => {
+          await this.leaveAutoMode(live, model ?? entry2?.id, cmd.commandId);
           await this.applyConfig(live, "model", model, cmd.commandId, (rs) => rs.setModel(model), () => this.updateRecord(live, { model })), switchedChannelName && this.emit(live, "notification", {
             level: "info",
             key: "channel_switched",
@@ -1417,6 +1427,12 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             text: `Thinking effort "${current}" is not supported by ${model ?? "the default model"}; it was reset to the model default.`
           }));
         }), {};
+      }
+      /** Auto mode ends when the model has none: back to Manual, and the session says so. */
+      async leaveAutoMode(live, model, commandId) {
+        if (live.record.permissionMode !== "auto" || modelSupportsAutoMode(model)) return;
+        await this.applyConfig(live, "permissionMode", "default", commandId, (rs) => rs.setPermissionMode("default"), () => this.updateRecord(live, { permissionMode: "default" }));
+        this.emit(live, "notification", { level: "info", key: "auto_mode_reset", source: "host", text: `Auto mode is not available for ${model ?? "the default model"}; permissions are back to Manual.` });
       }
       async setEffort(accountId, cmd) {
         let live = this.liveFor(accountId, cmd.sessionId);
@@ -1436,12 +1452,14 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         if (pending.claimed) throw new WorkbenchError("PERMISSION_ALREADY_RESOLVED", "this request is being answered by another client");
         if (cmd.mode !== void 0 && pending.kind !== "plan")
           throw new WorkbenchError("INVALID_COMMAND", "an execution mode can only be chosen when approving a plan", { hint: "mode_only_for_plan" });
-        let allow = cmd.decision === "allow", message = cmd.message, answers = cmd.answers;
+        let allow = cmd.decision === "allow", message = cmd.message, answers = cmd.answers, response = allow && cmd.response?.trim() ? cmd.response.trim() : null;
+        if (response && pending.kind !== "question") throw new WorkbenchError("INVALID_COMMAND", "only a question can be answered in the user's own words", { hint: "response_only_for_question" });
+        if (allow && cmd.scope === "session" && !pending.sessionGrant) throw new WorkbenchError("INVALID_COMMAND", "this request can only be allowed once", { hint: "session_not_offered" });
         if (pending.kind === "question")
           if (allow) {
             if (cmd.scope === "always") throw new WorkbenchError("INVALID_COMMAND", "question cards are answered once", { hint: "scope_once_only" });
-            let check3 = checkAnswers(parseQuestions(pending.input), cmd.answers);
-            if (!check3.ok) throw new WorkbenchError("INVALID_COMMAND", "answers do not match the questions", { hint: check3.hint, detail: check3.detail });
+            let check3 = response ? { ok: !0 } : checkAnswers(parseQuestions(pending.input), cmd.answers);
+            if (response && (answers = {}), !check3.ok) throw new WorkbenchError("INVALID_COMMAND", "answers do not match the questions", { hint: check3.hint, detail: check3.detail });
           } else
             message = cmd.message?.trim() ? cmd.message : QUESTION_DECLINED_MESSAGE, answers = void 0;
         let switchedFrom = null;
@@ -1454,7 +1472,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             pending.claimed = !0;
             try {
               if (mode !== current) {
-                let problem = this.permissionModeProblem(accountId, this.capabilities(live.record.runnerKind), mode, await this.policy(accountId));
+                let problem = this.permissionModeProblem(accountId, this.capabilities(live.record.runnerKind), mode, await this.policy(accountId), live.record.model);
                 if (problem) throw problem;
                 if (mode === "bypassPermissions" && bypassNeedsHostConfirmation() && cmd.bypassConfirmed !== !0)
                   throw new WorkbenchError("INVALID_COMMAND", "switching to bypass permissions needs the confirmation on the plan card", { hint: "bypass_confirmation_required" });
@@ -1468,9 +1486,23 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           }
         let alwaysRules = null;
         if (allow && cmd.scope === "always" && pending.kind !== "plan" && pending.kind !== "question" && !pending.host && !pending.site) {
-          let always = alwaysRulesFor({ toolName: pending.toolName, input: pending.input, suggestions: pending.suggestions, risk: pending.risk, alwaysScope: cmd.alwaysScope });
-          if (!always.ok) throw new WorkbenchError("INVALID_COMMAND", "this request cannot be allowed permanently; allow it once, or add a rule in Settings", { hint: always.hint });
+          let always = alwaysRulesFor({ toolName: pending.toolName, input: pending.input, suggestions: pending.suggestions, risk: pending.risk, suppressAlways: pending.suppressAlways, alwaysScope: cmd.alwaysScope });
+          if (!always.ok) throw new WorkbenchError("INVALID_COMMAND", "this request cannot be allowed permanently; allow it once", { hint: always.hint });
           alwaysRules = always.rules;
+        }
+        if (allow && cmd.scope === "session") {
+          let current = live.record.permissionMode;
+          pending.claimed = !0;
+          try {
+            let problem = this.permissionModeProblem(accountId, this.capabilities(live.record.runnerKind), pending.sessionGrant, await this.policy(accountId));
+            if (problem) throw problem;
+            // This session only: unlike the mode menu it is not remembered for the folder.
+            await this.changeMode(live, pending.sessionGrant, cmd.commandId);
+            if (!live.pending.has(cmd.requestId))
+              throw await this.restoreMode(live, current, cmd.commandId), new WorkbenchError("PERMISSION_ALREADY_RESOLVED", "the request ended before it was answered");
+          } finally {
+            pending.claimed = !1;
+          }
         }
         this.markResolved(live, cmd.requestId);
         let scope = allow ? cmd.scope ?? "once" : null;
@@ -1491,20 +1523,26 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           rules,
           message: message ?? null,
           // C4 (W3-INTEG-FE): a reloaded page shows the question card's answers.
-          ...answers && allow ? { answers } : {}
+          ...answers && allow ? { answers } : {},
+          ...response ? { response } : {}
         }), live.state === "waiting_approval" && live.pending.size === 0 && this.setState(live, "running", "approval_answered"), pending.host)
           return pending.host.resolve(allow ? { decision: "allow", scope: scope === "always" ? "always" : "once" } : { decision: "deny", message: message ?? null }), {};
-        let updatedInput = answers && pending.input && typeof pending.input == "object" ? { ...pending.input, answers } : void 0;
+        let updatedInput = answers && pending.input && typeof pending.input == "object" ? { ...pending.input, answers, ...response ? { response } : {} } : void 0;
         if (allow && scope === "always" && !pending.host && !pending.site && rules.length > 0 && live.record.projectId) {
           let syncPromise2 = this.syncAddedApprovalRules({ accountId, projectId: live.record.projectId, sourceSessionId: live.id, rules });
           syncPromise2 && await syncPromise2;
         }
-        return live.runner && await live.runner.respondPermission(cmd.requestId, allow ? { decision: "allow", scope: scope ?? "once", rules, ...updatedInput ? { updatedInput } : {} } : { decision: "deny", message: message ?? "The user denied this action." }) || (switchedFrom !== null && await this.restoreMode(live, switchedFrom, cmd.commandId), this.emit(live, "notification", { level: "warning", key: "approval_not_delivered", text: "The engine no longer waits for this request.", source: "host" })), {};
+        allow && cmd.scope === "session" && await this.answerEditsByMode(live);
+        return live.runner && await live.runner.respondPermission(cmd.requestId, allow ? { decision: "allow", scope: scope === "always" ? "always" : "once", rules, ...updatedInput ? { updatedInput } : {} } : { decision: "deny", message: message ?? "The user denied this action." }) || (switchedFrom !== null && await this.restoreMode(live, switchedFrom, cmd.commandId), this.emit(live, "notification", { level: "warning", key: "approval_not_delivered", text: "The engine no longer waits for this request.", source: "host" })), {};
+      }
+      /** Change this session's mode without remembering it for the folder. */
+      changeMode(live, mode, commandId) {
+        return this.serialConfig(live, () => this.applyConfig(live, "permissionMode", mode, commandId, (rs) => rs.setPermissionMode(mode), () => this.updateRecord(live, { permissionMode: mode })));
       }
       /** Put the permission mode back after a plan approval that did not reach the engine (best effort). */
       async restoreMode(live, mode, commandId) {
         try {
-          await this.serialConfig(live, () => this.applyConfig(live, "permissionMode", mode, commandId, (rs) => rs.setPermissionMode(mode), () => this.updateRecord(live, { permissionMode: mode })));
+          await this.changeMode(live, mode, commandId);
         } catch (err) {
           this.logger.warn("[workbench] could not restore the permission mode after a plan approval failed", err);
         }
@@ -1604,6 +1642,31 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             }
         })();
       }
+      /** The user's ask / deny rules for a project, as the engine takes them. */
+      restrictiveRulesFor(accountId, projectId) {
+        let rows = this.store.restrictiveRules.list(accountId, projectId);
+        return { askRules: rows.filter((r) => r.behavior === "ask").map((r) => r.rule), denyRules: rows.filter((r) => r.behavior === "deny").map((r) => r.rule) };
+      }
+      /** A rule added in Settings reaches the running engines at once; a runner without live rules restarts after its turn. */
+      async applyUserRule(ctx) {
+        let failed = null;
+        for (let live of [...this.live.values()]) {
+          if (live.accountId !== ctx.accountId || ctx.projectId !== null && live.record.projectId !== ctx.projectId || live.state === "archived" || !(live.runner || live.starting)) continue;
+          // An automation engine never takes a new allowance; a restriction applies to it too.
+          if (ctx.behavior === "allow" && this.automation.has(live.id)) continue;
+          try {
+            let rs = live.runner;
+            if (ctx.behavior === "allow" && rs?.addApprovalRules) await rs.addApprovalRules([ctx.rule]);
+            else if (ctx.behavior !== "allow" && rs?.setRestrictiveRules) {
+              let { askRules, denyRules } = this.restrictiveRulesFor(live.accountId, live.record.projectId);
+              await rs.setRestrictiveRules({ ask: askRules, deny: denyRules });
+            } else live.busy || BUSY_STATES.has(live.state) || live.starting ? live.refreshAfterTurn = !0 : await this.closeRunner(live);
+          } catch (err) {
+            failed = err, live.refreshAfterTurn = !0;
+          }
+        }
+        if (failed) throw failed;
+      }
       /** Sessions of the account whose engine is running (for approval refresh reports). */
       liveEngineSessions(accountId, projectId) {
         return [...this.live.values()].filter((l2) => l2.accountId === accountId && (projectId === null || l2.record.projectId === projectId) && (l2.runner || l2.starting)).map((l2) => l2.id);
@@ -1673,7 +1736,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           baseRef: record4.baseRef,
           ...noFolder ? { noFolder: !0 } : {}
         });
-        let COPY = /* @__PURE__ */ new Set(["turn.started", "turn.completed", "message.user", "assistant.message", "thinking.message", "tool.started", "tool.input", "tool.result", "tasks.updated", "subagent.started", "subagent.ended", "background.task", "context.usage", "context.compaction", "error", "notification"]), copied = [];
+        let COPY = /* @__PURE__ */ new Set(["turn.started", "turn.completed", "message.user", "assistant.message", "thinking.message", "tool.denied", "tool.started", "tool.input", "tool.result", "tasks.updated", "subagent.started", "subagent.ended", "background.task", "context.usage", "context.compaction", "error", "notification"]), copied = [];
         for (let e10 of history.slice(0, cutIndex + 1))
           COPY.has(e10.kind) && (live.seq += 1, copied.push({ ...e10, id: newUuid(), sessionId: id, seq: live.seq }));
         return copied.length > 0 && (this.store.insertEvents(copied), this.updateRecord(live, { lastSeq: live.seq }), live.ring.push(...copied)), this.emit(live, "session.state", { state: "idle", previous: null, reason: "forked" }), this.forkSources.set(id, { fromEngineSessionId: parent.record.engineSessionId, atEngineRef: engineRef ?? null }), { sessionId: id };
@@ -1922,6 +1985,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           auth,
           promptAppend: record4.promptAppend,
           allowRules: this.store.listApprovalRules(live.accountId, record4.projectId).map((r) => r.rule),
+          ...this.restrictiveRulesFor(live.accountId, record4.projectId),
           engineSession,
           // C3 (CHAT-10): next-prompt suggestions only when the account explicitly turned them on (0.6.4: default off)
           // and the window would show them (QA 0.6.4 D-8: not while "摘要和后续步骤" is on).
@@ -1941,7 +2005,9 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let policy = await this.policy(live.accountId);
         if (!runner.capabilities().remote && policy?.disableDesktopLocalSessions || policy?.disableDesktopCodeMode)
           throw new WorkbenchError("FORBIDDEN", "sessions disabled by managed policy", { hint: "policy_disabled" });
-        let modeProblem = this.permissionModeProblem(live.accountId, runner.capabilities(), record4.permissionMode, policy);
+        // A session saved in auto mode on a model without it goes on in Manual instead of failing to start.
+        record4.permissionMode === "auto" && !modelSupportsAutoMode(record4.model) && (spec.permissionMode = "default", this.updateRecord(live, { permissionMode: "default" }), this.emit(live, "session.config", { field: "permissionMode", value: "default", previous: "auto", phase: "applied", commandId: null, error: null }), this.emit(live, "notification", { level: "info", key: "auto_mode_reset", source: "host", text: `Auto mode is not available for ${record4.model}; permissions are back to Manual.` }));
+        let modeProblem = this.permissionModeProblem(live.accountId, runner.capabilities(), spec.permissionMode, policy, record4.model);
         if (modeProblem) throw modeProblem;
         let tModel = performance2.now();
         await this.checkModel(live.accountId, record4.authMode, record4.runnerKind, record4.model, !0);
@@ -2038,10 +2104,37 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         }
       }
       /** Show a permission request to clients and wait for the first answer (permission.respond). */
-      surfacePermission(live, payload) {
-        live.pending.set(payload.requestId, { toolName: payload.toolName, input: payload.input, suggestions: payload.suggestions, kind: payload.kind, site: payload.site, risk: payload.risk });
-        let preview2 = payload.kind === "tool" && !payload.site && payload.alwaysRules === void 0 ? { ...payload, alwaysRules: previewAlwaysRules({ toolName: payload.toolName, input: payload.input, suggestions: payload.suggestions, risk: payload.risk }) } : payload;
+      surfacePermission(live, payload, disabledModes = null) {
+        if (payload.kind === "tool" && !payload.site && !payload.askRule) {
+          let askRule = askRuleFor(this.restrictiveRulesFor(live.accountId, live.record.projectId).askRules, payload.toolName, payload.input);
+          askRule && (payload = { ...payload, askRule, suppressAlways: !0 });
+        }
+        let sessionGrant = sessionGrantOf(payload, { permissionMode: live.record.permissionMode, disabledModes, automation: this.automation.has(live.id) });
+        sessionGrant && (payload = { ...payload, sessionGrant });
+        let { toolName, input, suggestions, kind, site, risk, sessionMode, decisionReasonType, askRule, suppressAlways, defaultToNo } = payload;
+        live.pending.set(payload.requestId, { toolName, input, suggestions, kind, site, risk, sessionMode, decisionReasonType, askRule, suppressAlways, defaultToNo, sessionGrant });
+        let preview2 = kind === "tool" && !site && payload.alwaysRules === void 0 ? { ...payload, alwaysRules: previewAlwaysRules({ toolName, input, suggestions, risk, suppressAlways }) } : payload;
         this.emit(live, "permission.requested", preview2), live.state === "running" && this.setState(live, "waiting_approval", "permission_requested");
+        // The mode was loosened while this request was on its way here.
+        this.answerEditsByMode(live).catch((err) => this.logger.warn("[workbench] could not answer an edit the mode allows", err));
+      }
+      /** Edits still waiting that the session's mode now accepts are answered for the user; every other card stays. */
+      async answerEditsByMode(live) {
+        if (this.automation.has(live.id)) return;
+        for (let [requestId, pending] of [...live.pending]) {
+          if (pending.claimed || !live.runner || !answeredByMode(pending, live.record.permissionMode)) continue;
+          this.markResolved(live, requestId), this.emit(live, "permission.resolved", {
+            requestId,
+            decision: "allow",
+            scope: "once",
+            resolvedBy: { clientId: null, kind: "system" },
+            resolvedAt: nowIso(),
+            reason: "mode",
+            rules: [],
+            message: null
+          }), live.state === "waiting_approval" && live.pending.size === 0 && this.setState(live, "running", "approval_answered");
+          await live.runner.respondPermission(requestId, { decision: "allow", scope: "once", rules: [] });
+        }
       }
       /**
        * PERM-09: ask the injected guard first. A verdict adds `risk` / `riskReason` to the card;
@@ -2049,7 +2142,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
        * waiting for a client and tells the engine why. No verdict / a failing guard = normal card.
        */
       async guardPermission(live, rs, payload) {
-        let verdict = null, timer;
+        let verdict = null, timer, disabledModes = payload.sessionMode ? (await this.policy(live.accountId))?.disabledModes : null;
         try {
           let timeout = new Promise((resolve10) => {
             timer = setTimeout(() => resolve10("timeout"), this.permissionGuardTimeoutMs);
@@ -2072,12 +2165,12 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           clearTimeout(timer);
         }
         if (verdict && !PERMISSION_RISKS.includes(verdict.risk) && (this.logger.warn("[workbench] permission guard returned an unknown risk; ignored", verdict.risk), verdict = null), !verdict) {
-          this.surfacePermission(live, payload);
+          this.surfacePermission(live, payload, disabledModes);
           return;
         }
         let reason = typeof verdict.reason == "string" && verdict.reason.trim() ? verdict.reason.trim().slice(0, 2e3) : null, guarded = { ...payload, risk: verdict.risk, ...reason ? { riskReason: reason } : {} };
         if (!verdict.autoDeny) {
-          this.surfacePermission(live, guarded);
+          this.surfacePermission(live, guarded, disabledModes);
           return;
         }
         let message = reason ?? "Blocked by the workbench safety check.";

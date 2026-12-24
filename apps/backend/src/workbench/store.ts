@@ -1,6 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { initWorkbenchSchema } from "../db/sqlite-schema";
+import { RestrictiveRules } from "./approvals/user-rules";
 import { SESSION_COLLAB_CONFIG_CHECK } from "./contracts/collab";
 import { isAccountId, newUuid, nowIso } from "./contracts/common";
 import { THINKING_SELECTION_CHECK } from "./contracts/models";
@@ -334,6 +335,10 @@ let str8, nstr4, nnum3, SESSION_COLUMNS, JSON_SESSION_COLUMNS, SqliteWorkbenchSt
       revokeApprovalRule(accountId, id) {
         return this.db.prepare("UPDATE workbench_approvals SET revoked_at = ? WHERE id = ? AND account_id = ? AND revoked_at IS NULL").run(nowIso(), id, accountId).changes > 0;
       }
+      /** Ask / deny rules (approvals/user-rules.ts); the allow rules stay in the methods above. */
+      get restrictiveRules() {
+        return new RestrictiveRules(this.db);
+      }
       // ── settings ──────────────────────────────────────────────────────────────
       getSetting(scope, owner, key) {
         let row = this.db.prepare("SELECT value_json FROM workbench_settings WHERE scope = ? AND owner = ? AND key = ?").get(scope, owner, key);
@@ -374,6 +379,7 @@ let str8, nstr4, nnum3, SESSION_COLUMNS, JSON_SESSION_COLUMNS, SqliteWorkbenchSt
         return this.db.transaction(() => {
           let projects = run3("UPDATE workbench_projects SET account_id = ? WHERE account_id = ?", to2, from), sessions = run3("UPDATE workbench_sessions SET account_id = ? WHERE account_id = ?", to2, from), events2 = run3("UPDATE workbench_events SET account_id = ? WHERE account_id = ?", to2, from), approvals2 = run3("UPDATE OR IGNORE workbench_approvals SET account_id = ? WHERE account_id = ?", to2, from);
           run3("DELETE FROM workbench_approvals WHERE account_id = ?", from);
+          run3("UPDATE OR IGNORE workbench_permission_rules SET account_id = ? WHERE account_id = ?", to2, from), run3("DELETE FROM workbench_permission_rules WHERE account_id = ?", from);
           let settings = run3("UPDATE OR IGNORE workbench_settings SET owner = ? WHERE scope = 'account' AND owner = ?", to2, from);
           run3("DELETE FROM workbench_settings WHERE scope = 'account' AND owner = ?", from), run3("UPDATE OR IGNORE workbench_settings SET owner = ? WHERE scope = 'project' AND owner = ?", to2, from), run3("DELETE FROM workbench_settings WHERE scope = 'project' AND owner = ?", from);
           let commands = run3("UPDATE workbench_commands SET account_id = ? WHERE account_id = ?", to2, from);

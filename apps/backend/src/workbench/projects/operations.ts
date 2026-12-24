@@ -110,7 +110,7 @@ let DAY, ProjectOperations;
             workbench_orchestrator_lead_log: ["session_id"],
             workbench_orchestrator_reports: ["side_session_id", "lead_session_id"]
           })) db3.prepare("DELETE FROM " + table + " WHERE account_id=@account AND (" + fields.map((f) => f + " IN (" + sessionIds + ")").join(" OR ") + ")").run(where2);
-          for (let table of ["workbench_project_session_options", "workbench_orchestrator_roles", "workbench_projects_defaults", "workbench_approvals", "workbench_sessions"])
+          for (let table of ["workbench_project_session_options", "workbench_orchestrator_roles", "workbench_projects_defaults", "workbench_approvals", "workbench_permission_rules", "workbench_sessions"])
             db3.prepare("DELETE FROM " + table + " WHERE account_id=@account AND project_id=@id").run(where2);
           db3.prepare("DELETE FROM workbench_projects WHERE account_id=@account AND id=@id").run(where2);
         })();

@@ -10,7 +10,7 @@ import { leaseEngineAuth } from "../keyproxy/engine-auth";
 import { describeOverrides, managedSettingsInspector } from "../managed-settings";
 import { engineOwnedReadable } from "../read-boundary";
 import { AUTOMATION_TOOLS, automationToolAllowed } from "./automation";
-import { localAutoModeAvailability } from "./capabilities";
+import { localAutoModeAvailability, noteEngineModels } from "./capabilities";
 import { AsyncChannel } from "./channel";
 import { hostHookCallbacks } from "./host-hooks";
 import { killProcessTree2, resolveClaudeExecutable, waitForExit } from "./process-tree";
@@ -23,6 +23,9 @@ import { spawn as spawn5 } from "node:child_process";
 import fs32 from "node:fs";
 import path37 from "node:path";
 import { performance as performance3 } from "node:perf_hooks";
+function ruleText(rule) {
+  return rule.ruleContent ? `${rule.toolName}(${rule.ruleContent})` : rule.toolName;
+}
 function mergeMcpServers(session, host) {
   let servers = { ...session ?? {} }, overridden = [];
   for (let [name40, config2] of Object.entries(host ?? {}))
@@ -269,7 +272,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             engine.exited = !0, engine.lease?.revoke("engine_exited");
           }), child;
         }, mode = this.bootMode, sessionOptions = mode.mode === "new" ? { sessionId: mode.engineSessionId } : mode.mode === "resume" ? { resume: mode.engineSessionId } : { resume: mode.fromEngineSessionId, forkSession: !0, sessionId: mode.engineSessionId, ...mode.atEngineRef ? { resumeSessionAt: mode.atEngineRef } : {} }, permissions = {};
-        this.spec.allowRules.length > 0 && (permissions.allow = [...this.spec.allowRules]), this.blockWrites && (permissions.blockWritesOutsideWorkingDirectories = !0), this.flagPermissions = permissions;
+        this.spec.allowRules.length > 0 && (permissions.allow = [...this.spec.allowRules]), this.spec.askRules?.length > 0 && (permissions.ask = [...this.spec.askRules]), this.spec.denyRules?.length > 0 && (permissions.deny = [...this.spec.denyRules]), this.blockWrites && (permissions.blockWritesOutsideWorkingDirectories = !0), this.flagPermissions = permissions;
         let autoMemoryDirectory = this.spec.automation ? null : validAutoMemoryDir(this.spec.autoMemoryDirectory, this.opts.configSanitizedInWsl);
         this.flagAutoMemoryDirectory = autoMemoryDirectory;
         // The memory folder counts as a working folder: chats without a folder do not have it in their record.
@@ -451,9 +454,10 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       canUseTool = (toolName, input2, opts) => new Promise((resolve10) => {
         let requestId = newUuid();
         this.pending.set(requestId, { resolve: resolve10, input: input2 });
-        let suggestions = [];
+        let suggestions = [], sessionMode = null;
         for (let s of opts.suggestions ?? [])
-          if (s.type === "addRules" && s.behavior === "allow")
+          if (s.type === "setMode" && s.mode === "acceptEdits" && s.destination === "session") sessionMode = "acceptEdits";
+          else if (s.type === "addRules" && s.behavior === "allow")
             for (let r of s.rules) suggestions.push(r.ruleContent ? `${r.toolName}(${r.ruleContent})` : r.toolName);
         let forced = opts.toolUseID ? this.forcedAsks.get(opts.toolUseID) : void 0;
         opts.toolUseID && this.forcedAsks.delete(opts.toolUseID), this.emit({
@@ -469,6 +473,13 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             blockedPath: opts.blockedPath ?? null,
             decisionReason: opts.decisionReason ?? null,
             suggestions,
+            ...sessionMode ? { sessionMode } : {},
+            ...opts.suppressAlwaysAllowRule || opts.managedRulesOnly ? { suppressAlways: !0 } : {},
+            ...opts.defaultToNo ? { defaultToNo: !0 } : {},
+            ...opts.matchedAskRule ? { askRule: ruleText(opts.matchedAskRule), suppressAlways: !0 } : {},
+            ...opts.protectedFile ? { decisionReasonType: "safetyCheck" } : opts.decisionReasonType ? { decisionReasonType: String(opts.decisionReasonType) } : {},
+            ...opts.agentID ? { agentId: String(opts.agentID) } : {},
+            ...opts.mcpServer ? { mcpServer: { name: String(opts.mcpServer.name), source: String(opts.mcpServer.source) } } : {},
             // The runner's own guard forced this card: carry its verdict (the service guard may refine it).
             ...forced && forced.risk !== "normal" ? { risk: forced.risk, ...forced.reason ? { riskReason: forced.reason } : {} } : {}
           }
@@ -602,6 +613,16 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         }
         this.spec.allowRules = merged;
       }
+      /** The user's ask / deny rules, whole lists: also takes rules away. Kept with the other flag permissions like above. */
+      async setRestrictiveRules({ ask, deny }) {
+        this.spec.askRules = [...ask], this.spec.denyRules = [...deny];
+        if (!this.alive()) return;
+        let permissions = { ...this.flagPermissions, ask: [...ask], deny: [...deny] };
+        await this.engine.query.applyFlagSettings({
+          permissions,
+          ...this.flagAutoMemoryDirectory ? { autoMemoryDirectory: this.flagAutoMemoryDirectory } : {}
+        }), this.flagPermissions = permissions;
+      }
       async setEffort(effort) {
         this.alive() && await this.engine.query.applyFlagSettings({ effortLevel: effort }), this.effort = effort;
       }
@@ -624,12 +645,14 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       }
       /** Models of this engine's channel (control request, no model call). null when the engine is not up. */
       async supportedModels() {
-        return this.alive() ? (await this.engine.query.supportedModels()).map((m) => ({
+        if (!this.alive()) return null;
+        let models = await this.engine.query.supportedModels();
+        return noteEngineModels(models), models.map((m) => ({
           id: m.value,
           label: m.displayName || m.value,
           efforts: m.supportsEffort === !1 ? [] : [...m.supportedEffortLevels ?? []],
           isDefault: m.value === "default"
-        })) : null;
+        }));
       }
       /**
        * PANEL-14 / C2: stop ONE background task (background command, workflow or background subagent)

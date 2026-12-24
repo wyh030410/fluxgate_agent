@@ -97,6 +97,7 @@ const KEEP_LOCAL_TABLES = new Set([
   "workbench_ssh_connections",
   "workbench_ssh_environments",
   "workbench_approvals",
+  "workbench_permission_rules",
   "workbench_browser_sites",
   "workbench_preview_approvals",
   "workbench_mcp_servers",

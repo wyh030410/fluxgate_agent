@@ -32,7 +32,7 @@ let ObservedSession;
         this.inner = inner;
         this.hooks = hooks2;
         this.log = log2;
-        this.kind = inner.kind, this.engineSessionId = inner.engineSessionId, this.events = this.pass(), inner.supportedModels && (this.supportedModels = () => inner.supportedModels()), inner.stopTask && (this.stopTask = (taskId) => inner.stopTask(taskId)), inner.readTaskOutput && (this.readTaskOutput = (taskId, maxBytes) => inner.readTaskOutput(taskId, maxBytes)), inner.addDirectories && (this.addDirectories = (directories) => inner.addDirectories(directories)), inner.addApprovalRules && (this.addApprovalRules = (rules) => inner.addApprovalRules(rules));
+        this.kind = inner.kind, this.engineSessionId = inner.engineSessionId, this.events = this.pass(), inner.supportedModels && (this.supportedModels = () => inner.supportedModels()), inner.stopTask && (this.stopTask = (taskId) => inner.stopTask(taskId)), inner.readTaskOutput && (this.readTaskOutput = (taskId, maxBytes) => inner.readTaskOutput(taskId, maxBytes)), inner.addDirectories && (this.addDirectories = (directories) => inner.addDirectories(directories)), inner.addApprovalRules && (this.addApprovalRules = (rules) => inner.addApprovalRules(rules)), inner.setRestrictiveRules && (this.setRestrictiveRules = (rules) => inner.setRestrictiveRules(rules));
       }
       inner;
       hooks;
@@ -46,6 +46,7 @@ let ObservedSession;
       readTaskOutput;
       addDirectories;
       addApprovalRules;
+      setRestrictiveRules;
       safe(fn) {
         try {
           fn();
