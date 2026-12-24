@@ -26,7 +26,7 @@ module.exports = async (ui) => {
   await ui.click('[data-testid="settings-git-redetect"]');
   await ui.sleep(600);
   ui.check("重新检测 detected once", resets === 1, resets);
-  git = { source: "system", version: "2.47.0", path: "C:\\Program Files\\Git\\cmd\\git.exe", ok: true };
+  git = { source: "system", version: "2.47.0", path: "C:\\Program Files\\Git\\cmd\\git.exe", ok: true, restartNeeded: true };
   await ui.click('[data-testid="settings-git-redetect"]');
   await ui.waitFor(`document.querySelector('[data-testid="settings-git"]')?.innerText.includes("2.47.0")`, { timeout: 5000 }).catch(() => {});
   const toast = await ui.waitFor(`document.body.innerText.includes("已检测到 Git，重启应用后生效")`, { timeout: 5000 }).catch(() => false);
