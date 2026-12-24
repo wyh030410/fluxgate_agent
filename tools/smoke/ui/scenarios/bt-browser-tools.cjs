@@ -103,9 +103,14 @@ module.exports = async (ui) => {
     const box = pane();
     ui.check("a page larger than the panel is shown smaller, and clicks still land", (await inPage("innerWidth")) === 1600 && box.width < 1600 && Math.abs(box.width / box.height - 1.6) < 0.02 && JSON.stringify(await inPage("events()")) === '["click 1"]', [box, await inPage("events()")]);
     await shot("bt-2-large.png");
-    await use("preview_screenshot", {});
-    // The same picture that preview_screenshot takes: the whole page at its full size.
-    const taken = nativeImage.createFromBuffer(Buffer.from((await page().debugger.sendCommand("Page.captureScreenshot", { format: "png", captureBeyondViewport: false, clip: { x: 0, y: 0, width: 1600, height: 1000, scale: 0.5 } })).data, "base64"));
+    // Twice, as a page that stands still in a window nobody sees gives no picture by itself. The second one is looked
+    // at as the user has it: opened from the tool's row.
+    ui.check("a picture of the page", /"type":"image"/.test(await use("preview_screenshot", {})));
+    const again = await use("preview_screenshot", {});
+    ui.check("and another one of the unchanged page", /"type":"image"/.test(again), again.slice(0, 300));
+    const png = await ui.js(`(async () => { for (const s of document.querySelectorAll('[data-testid="workbench-tool-group-summary"][aria-expanded="false"]')) s.click(); await new Promise((r) => setTimeout(r, 300)); const s = [...document.querySelectorAll('[data-testid="workbench-tool-summary"]')].at(-1); if (s.getAttribute("aria-expanded") === "false") s.click(); for (let i = 0; i < 50; i++) { await new Promise((r) => setTimeout(r, 100)); const img = [...document.querySelectorAll(".wb-tool-images img, [data-testid^='workbench-tool-image'] img, img[data-testid^='workbench-tool-image']")].at(-1); if (img?.complete && img.naturalWidth) { const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext("2d").drawImage(img, 0, 0); return c.toDataURL("image/png"); } } return null; })()`);
+    ui.check("the user sees it in the conversation", !!png);
+    const taken = nativeImage.createFromDataURL(png);
     fs.writeFileSync(path.join(RUN, "bt-2-large-page.png"), taken.toPNG());
     const at = await inPage("(() => { const r = box.getBoundingClientRect(); return [r.right - 4, r.bottom - 4]; })()"), size = taken.getSize(), bits = taken.toBitmap(), k = size.width / 1600, dot = (Math.round(at[1] * k) * size.width + Math.round(at[0] * k)) * 4;
     ui.check("a screenshot of it shows it at full size", Math.abs(size.width / size.height - 1.6) < 0.02 && Math.abs(bits[dot] - 0xcc) < 12 && Math.abs(bits[dot + 2] - 0x44) < 12, [size, at, [...bits.subarray(dot, dot + 4)]]);

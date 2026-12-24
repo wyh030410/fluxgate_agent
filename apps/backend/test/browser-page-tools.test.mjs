@@ -33,6 +33,7 @@ class FakePage extends EventEmitter {
   answer(method, p) {
     if (method === "Page.getFrameTree") return { frameTree: { frame: { id: "main", url: this.url }, childFrames: (this.state.frames ?? []).map((url) => ({ frame: { id: url, url } })) } };
     if (method === "Page.createIsolatedWorld") return { executionContextId: 7 };
+    if (method === "Page.captureScreenshot" && this.state.shot) return this.sent.push([method, p]), { data: this.state.shot };
     if (method === "Network.getResponseBody") return { body: this.state.body ?? "" };
     if (method !== "Runtime.evaluate") return this.sent.push([method, p]), {};
     const s = p.expression;
@@ -47,14 +48,14 @@ class FakePage extends EventEmitter {
   }
 }
 const allow = (scope) => ({ decision: "allow", scope });
-function setup(t, { url = SHOP, answers = [], mode = "default", ...state } = {}) {
+function setup(t, { url = SHOP, answers = [], mode = "default", pane = {}, resizePng, ...state } = {}) {
   const page = new FakePage(url, state), tabs = [{ tabId: "t1", url, title: "Cart" }], calls = [], cards = [], sizes = [], saved = new Set();
   let active = "t1";
-  const app = mod.createPreviewAutomationHost({ pane: {
+  const app = mod.createPreviewAutomationHost({ resizePng, pane: {
     open: (_, u) => (calls.push(["open", u]), active = `t${tabs.length + 1}`, tabs.push({ tabId: active, url: u, title: "" }), { ok: true, tab: tabs.at(-1) }),
     list: () => ({ ok: true, tabs, activeTabId: active }), navigate: (_, id, u) => (calls.push(["navigate", id, u]), page.url = u, { ok: true, tab: tabs[0] }),
     command: (_, id, op) => (calls.push([op, id]), { ok: true }), webContentsOf: () => page, isShown: () => true,
-    emulate: async (_s, _t, size) => (sizes.push(size), { ok: true })
+    emulate: async (_s, _t, size) => (sizes.push(size), { ok: true }), ...pane
   } });
   // The two ends of the parent port.
   const child = new EventEmitter(), port = new EventEmitter();
@@ -158,6 +159,19 @@ test("page sizes: presets, own sizes and the colour scheme", async (t) => {
   await assert.rejects(cdp.emulate({ size: { width: 1, height: 1, mobile: false } }), /not a valid page size/);
   await assert.rejects(cdp.send("Emulation.setDeviceMetricsOverride", {}), /not allowed/);
   await assert.rejects(cdp.send("Network.getCookies", {}), /not allowed/);
+});
+
+test("a page drawn smaller than its size is pictured at its size, without a clip", async (t) => {
+  const steps = [], clip = { x: 0, y: 0, width: 1600, height: 1000, scale: 0.5 };
+  let drawn = 0.25;
+  const b = setup(t, { shot: "RAW", resizePng: (...a) => (steps.push(a), "SMALL"), pane: { drawnScale: () => drawn, atFullSize: async (_, run) => { steps.push("full"); const r = await run(); steps.push("fit"); return r; } } });
+  const cdp = await b.toolkit.opts.browser.attach(SESSION, "t1"), take = (params) => cdp.send("Page.captureScreenshot", { format: "png", ...params });
+  assert.deepEqual([await take({ clip }), steps.splice(0)], [{ data: "SMALL" }, ["full", "fit", ["RAW", 800, 500]]]);
+  assert.deepEqual([await take({}), steps.splice(0)], [{ data: "RAW" }, ["full", "fit"]]);
+  assert.ok(b.page.sent.every(([, p]) => !p?.clip));
+  drawn = 1;
+  assert.deepEqual([await take({ clip }), steps], [{ data: "RAW" }, []]);
+  assert.deepEqual(b.page.sent.at(-1)[1].clip, clip);
 });
 
 test("waiting ends with the text, reports when it does not come, and stops with the turn", async (t) => {

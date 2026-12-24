@@ -59,6 +59,7 @@ function previewPaneFromBrowser(getManager) {
     webContentsOf: (sessionId, tabId) => getManager()?.webContentsOf(sessionId, tabId) ?? null,
     emulate: (sessionId, tabId, emulation) => getManager()?.emulate(sessionId, tabId, emulation) ?? unavailable,
     drawnScale: (wc) => getManager()?.drawnScale(wc) ?? 1,
+    atFullSize: (wc, run) => getManager()?.atFullSize(wc, run) ?? run(),
     isShown: (wc) => getManager()?.isShown(wc) ?? false
   };
 }
@@ -84,6 +85,32 @@ async function giveSize(wc, isShown, draw) {
   if (width === 0 && !isShown(wc)) await wc.debugger.sendCommand("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 0, mobile: false });
   // Chromium drops clicks on a page that was never drawn; a picture draws it.
   if (draw) await Promise.race([wc.debugger.sendCommand("Page.captureScreenshot", { format: "jpeg", quality: 1 }), new Promise((resolve) => setTimeout(resolve, 1500))]);
+}
+/**
+ * Chromium answers with the next frame it draws, and a window nobody sees draws none while the page stands still: then
+ * the colour behind the page (not its own) goes back and forth by one step of 255 until the picture is there.
+ */
+async function takePicture(wc, params) {
+  let step = 0;
+  const behind = (color) => wc.debugger.sendCommand("Emulation.setDefaultBackgroundColorOverride", color ? { color } : {}).catch(() => {
+  });
+  const timer = setInterval(() => void behind({ r: 255, g: 255, b: 254 + ++step % 2, a: 1 }), 150);
+  try {
+    return await Promise.race([wc.debugger.sendCommand("Page.captureScreenshot", params), new Promise((_, reject) => setTimeout(() => reject(new Error("the page was not drawn in time")), 12e3).unref?.())]);
+  } finally {
+    clearInterval(timer);
+    if (step > 0 && !wc.isDestroyed()) await behind(null);
+  }
+}
+/**
+ * A picture of a page that the panel draws smaller than its size. Asked for with a clip, Chromium now and then keeps
+ * the small drawing in a corner of the picture; so the page is drawn at its size for the moment, without a clip.
+ */
+async function capture(wc, params, opts) {
+  if (!opts.resizePng || (opts.pane.drawnScale?.(wc) ?? 1) === 1) return takePicture(wc, params);
+  const { clip, ...rest } = params;
+  const shot = await opts.pane.atFullSize(wc, () => takePicture(wc, rest));
+  return !clip || !shot?.data ? shot : { data: opts.resizePng(shot.data, Math.round(clip.width * clip.scale), Math.round(clip.height * clip.scale)) };
 }
 function createPreviewAutomationHost(opts) {
   const attachments = /* @__PURE__ */ new Map();
@@ -242,6 +269,7 @@ function createPreviewAutomationHost(opts) {
         try {
           if (/^(Runtime\.evaluate|Runtime\.callFunctionOn|Input\.dispatchMouseEvent|Page\.captureScreenshot)$/.test(m.method)) await giveSize(a.wc, (wc) => opts.pane.isShown?.(wc) ?? true, m.params?.type === "mouseMoved").catch(() => {
           });
+          if (m.method === "Page.captureScreenshot") return { ok: true, result: await capture(a.wc, m.params ?? {}, opts) };
           const scale = /^Input\.dispatch(Mouse|Drag)Event$/.test(m.method) ? opts.pane.drawnScale?.(a.wc) ?? 1 : 1;
           const params = scale === 1 ? m.params ?? {} : { ...m.params, x: m.params.x * scale, y: m.params.y * scale };
           return { ok: true, result: await a.wc.debugger.sendCommand(m.method, params) };

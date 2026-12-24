@@ -18,6 +18,9 @@ function fitEmulation(emulation, area) {
   const width = Math.max(1, Math.min(area.width, Math.round(emulation.width * scale))), height = Math.max(1, Math.min(area.height, Math.round(emulation.height * scale)));
   return { scale, bounds: { x: area.x + Math.floor((area.width - width) / 2), y: area.y, width, height } };
 }
+async function sendMetrics(wc, emulation, scale) {
+  await wc.debugger.sendCommand("Emulation.setDeviceMetricsOverride", { width: emulation.width, height: emulation.height, deviceScaleFactor: 0, mobile: emulation.mobile, scale });
+}
 async function sendEmulation(wc, emulation, scale = 1) {
   const send = (method, params = {}) => wc.debugger.sendCommand(method, params);
   if (!emulation) {
@@ -26,7 +29,7 @@ async function sendEmulation(wc, emulation, scale = 1) {
     await send("Emulation.setUserAgentOverride", { userAgent: "" });
     return;
   }
-  await send("Emulation.setDeviceMetricsOverride", { width: emulation.width, height: emulation.height, deviceScaleFactor: 0, mobile: emulation.mobile, scale });
+  await sendMetrics(wc, emulation, scale);
   await send("Emulation.setTouchEmulationEnabled", { enabled: emulation.mobile, maxTouchPoints: emulation.mobile ? 5 : 1 });
   await send("Emulation.setUserAgentOverride", { userAgent: emulation.mobile ? PHONE_AGENT.replace("CHROME_VERSION", process.versions.chrome ?? "138.0.0.0") : "" });
 }
@@ -34,4 +37,4 @@ async function sendColorScheme(wc, scheme) {
   await wc.debugger.sendCommand("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] });
 }
 
-export { EMULATION_LIMITS, fitEmulation, parseEmulation, sendColorScheme, sendEmulation };
+export { EMULATION_LIMITS, fitEmulation, parseEmulation, sendColorScheme, sendEmulation, sendMetrics };

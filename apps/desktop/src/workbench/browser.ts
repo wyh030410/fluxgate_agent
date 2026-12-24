@@ -1,6 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
-import { fitEmulation, sendEmulation } from "./browser-emulation";
+import { fitEmulation, sendEmulation, sendMetrics } from "./browser-emulation";
 import { isWorkbenchSender } from "./folders";
 
 import * as import_node_crypto7 from "node:crypto";
@@ -1283,6 +1283,18 @@ function createBrowserManager(ctx) {
     drawnScale(wc) {
       for (const tab of tabs.values()) if (tab.emulation && safeCall(() => tab.view.webContents === wc, false)) return tab.emulationScale;
       return 1;
+    },
+    /** Runs `run` while the page is drawn at its own size instead of made to fit the panel. */
+    async atFullSize(wc, run) {
+      const tab = [...tabs.values()].find((t) => t.emulation && safeCall(() => t.view.webContents === wc, false));
+      if (!tab || tab.emulationScale === 1) return run();
+      await sendMetrics(wc, tab.emulation, 1);
+      try {
+        return await run();
+      } finally {
+        if (tab.emulation && !wc.isDestroyed()) await sendMetrics(wc, tab.emulation, tab.emulationScale).catch(() => {
+        });
+      }
     },
     /** Whether the panel shows this page right now. */
     isShown(wc) {

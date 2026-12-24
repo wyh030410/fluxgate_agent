@@ -335,7 +335,8 @@ Owner decision: the gateway serves Claude Code only, and nothing in the app may 
 - Built-in browser: Claude also has scroll, keys, page sizes (mobile / dark), wait, requests, hover, drag, tabs and scripts
   (`preview-servers/page-*.ts`, desktop `browser-emulation.ts`, `preview-network.ts`). On a website each of the acting ones is asked
   for; a script is shown in full and is never run on a page with purchase, sign-up or captcha controls. Requests come without
-  headers, cookies and bodies sent. Test `browser-page-tools.test.mjs`, UI scenario `bt`.
+  headers, cookies and bodies sent. A picture of a page is taken at its full size, also of one that stands still in a window nobody sees
+  (`capture` in `preview-automation.ts`). Test `browser-page-tools.test.mjs`, UI scenario `bt`.
 - WebSearch runs on the gateway. When it refuses, is down (third 5xx in a row) or answers without having searched, `keyproxy/web-search.ts`
   ends the search with one clear message and the user sees a notice; without it the engine retried for minutes or passed an empty
   answer off as a search. The mock's mode `search` = ok | ignored | error-frame | <status>. Test `web-search-gateway.test.mjs`, UI `ws`.
