@@ -13,11 +13,18 @@ import { allowedVariables, startVariables, variableRows } from "@/shared/lib/mcp
 // The servers a project's .mcp.json wants to start: none does before the user has allowed it.
 const props = defineProps({
   projectId: {},
+  // Next to a conversation: one line until the user wants to read it.
+  compact: {
+    type: Boolean,
+    default: false
+  },
   // Read the file again when this changes: Claude may have written it.
   revision: {}
 });
 const { t } = useI18n();
 const titleId = `wb-project-mcp-${useId()}`;
+const reading = ref(false);
+const folded = computed(() => props.compact && !reading.value);
 const items = ref([]);
 const ticks = ref({});
 const busy = ref(false);
@@ -62,7 +69,8 @@ async function decide(item, decision) {
   <WbFrame
     v-if="waiting.length"
     class="wb-project-mcp"
-    panel-padding="md"
+    :class="{ 'is-folded': folded, 'is-compact': compact }"
+    :panel-padding="folded ? 'sm' : 'md'"
     role="region"
     :aria-labelledby="titleId"
     data-testid="workbench-project-mcp"
@@ -71,9 +79,17 @@ async function decide(item, decision) {
       <header class="wb-project-mcp__head">
         <PlugIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
         <h3 :id="titleId">{{ t('workbenchMcp.project.title') }}</h3>
+        <WbButton
+          v-if="compact"
+          :variant="folded ? 'secondary' : 'ghost'"
+          size="sm"
+          :aria-expanded="folded ? 'false' : 'true'"
+          data-testid="workbench-project-mcp-review"
+          @click="reading = !reading"
+        >{{ t(folded ? 'workbenchFolderSetup.review' : 'workbenchFolderSetup.fold') }}</WbButton>
       </header>
-      <p class="wb-project-mcp__body">{{ t('workbenchMcp.project.body') }}</p>
-      <ul>
+      <p v-if="!folded" class="wb-project-mcp__body">{{ t('workbenchMcp.project.body') }}</p>
+      <ul v-if="!folded">
         <li v-for="item in waiting" :key="item.name" :data-mcp-server="item.name">
           <div class="wb-project-mcp__text">
             <span class="wb-project-mcp__name">
@@ -125,11 +141,26 @@ async function decide(item, decision) {
 }
 
 .wb-project-mcp__head h3 {
+  flex: 1;
+  min-width: 0;
   color: var(--wb-fg-0);
   font-size: var(--wb-text-base);
   font-weight: 600;
   line-height: 1.45;
   margin: 0;
+}
+
+.wb-project-mcp.is-folded {
+  flex-shrink: 0;
+}
+
+.wb-project-mcp.is-folded h3 {
+  font-size: var(--wb-text-sm);
+  font-weight: 500;
+}
+
+.wb-project-mcp.is-compact ul {
+  max-height: min(300px, 24vh);
 }
 
 .wb-project-mcp__body {

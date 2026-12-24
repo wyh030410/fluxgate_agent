@@ -81,6 +81,7 @@ function fn_h1(arg, arg2) {
     key: arg2.key,
     sessionId: arg2.sessionId,
     title: arg2.title,
+    kind: arg2.kind,
     status
   };
   return arg.some(item => item.key === arg2.key) ? arg.map(item => item.key === arg2.key ? value : item) : [...arg, value];

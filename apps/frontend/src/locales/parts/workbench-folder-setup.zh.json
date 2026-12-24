@@ -17,6 +17,8 @@
     "blocked": "未使用 {file}：其中包含工作台不允许的设置（{keys}）。",
     "hooksOff": "即使信任，这个文件夹的钩子也不会运行：其中至少有一个使用 PowerShell 或单独的参数，会拿到你的访问密钥。此文件夹中也不能使用 /goal。",
     "shellOff": "即使信任，技能里的命令也不会运行：其中至少有一个使用 PowerShell，会拿到你的访问密钥。",
+    "review": "查看",
+    "fold": "收起",
     "decline": "暂不",
     "accept": "信任文件夹",
     "error": {

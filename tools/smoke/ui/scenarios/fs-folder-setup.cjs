@@ -63,6 +63,8 @@ module.exports = async (ui) => {
   await ui.waitFor(`document.body.innerText.includes("MOCK-REPLY")`, { timeout: 60000, every: 300 });
   ui.check("no hook ran", !fs.existsSync(hookFile));
 
+  // Next to a conversation the card is one line until it is read.
+  await ui.click('[data-testid="workbench-folder-trust-review"]');
   await ui.click('[data-testid="workbench-folder-trust-accept"]');
   await ui.waitFor(`!document.querySelector('${CARD}')`, { timeout: 15000 });
   await ui.sleep(1500);
@@ -94,6 +96,8 @@ module.exports = async (ui) => {
   put("app/.claude/settings.json", settings);
   await send(ui, "third");
   await ui.waitFor(seen(CARD), { timeout: 40000, every: 300 });
+  ui.check("in one line first", /有变化|has changed/.test(await ui.js(`document.querySelector('${CARD}').innerText`)));
+  await ui.click('[data-testid="workbench-folder-trust-review"]');
   const changed = await ui.js(`document.querySelector('${CARD}').innerText`);
   ui.check("a changed setup asks again and says so", /有变化|has changed/.test(changed) && changed.includes("added-later"), changed);
   await shot("fs-4-changed.png");

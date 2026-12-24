@@ -239,6 +239,8 @@ module.exports = async (ui) => {
   await closeSettings();
   ui.check("not in the / menu before that", !(await slash("/water")).includes("water-plants"));
   await shot("sk-18-trust.png");
+  // One line in a session, until it is read.
+  if (await ui.js(seen(id("workbench-folder-trust-review")))) await ui.click(id("workbench-folder-trust-review"));
   await ui.click(id("workbench-folder-trust-accept"));
   await ui.sleep(1500);
   ui.check("in the / menu after the folder is trusted", (await slash("/water")).includes("water-plants"));

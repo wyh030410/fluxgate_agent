@@ -164,7 +164,7 @@
         "manageSites": "Manage sites",
         "limits": "What the AI can do on web pages",
         "limitLocal": "Local dev servers and project files never need approval.",
-        "limitWrites": "Typing, clicking and scripts on external sites are turned off: this app cannot reach the engine's safety check for external pages, so these actions are not allowed. The AI can still read pages.",
+        "limitWrites": "Each click, entry and script on an external site needs your approval, one by one, in every permission mode.",
         "limitSensitive": "Purchases, payment details, creating accounts and CAPTCHAs are always left to you, in every permission mode."
       }
     }

@@ -751,7 +751,7 @@ export function fn_compact(sessionId, arg) {
       if (!result.ok) {
         if (!draft.text) draft.text = text;
         sendError.value = errorText(result.error);
-      }
+      } else hooks.showLatest?.();
     } finally {
       sending.value = false;
     }
@@ -786,7 +786,7 @@ export function fn_compact(sessionId, arg) {
   }
   /** Text for the engine as it is, without the routing of commands. */
   function sendRaw(text) {
-    return simple(running.value ? 'message.steer' : 'message.send', {
+    return shown(running.value ? 'message.steer' : 'message.send', {
       text,
       ...(running.value ? {
         priority: 'next'
@@ -825,6 +825,7 @@ export function fn_compact(sessionId, arg) {
           args: value16.args
         });
         if (value18.ok) {
+          hooks.showLatest?.();
           if (draft.text === arg3.text) {
             draft.text = '';
           }
@@ -846,6 +847,7 @@ export function fn_compact(sessionId, arg) {
           command: arg3.text.slice(1).trim()
         });
         if (value18.ok) {
+          hooks.showLatest?.();
           if (draft.text === arg3.text) {
             draft.text = '';
           }
@@ -949,6 +951,7 @@ export function fn_compact(sessionId, arg) {
       });
       if (value19.ok) {
         delivered = true;
+        if (type !== 'queue.add') hooks.showLatest?.();
         draft.attachments = draft.attachments.filter(attachment => !set21.has(attachment.localId));
         for (const item of set21) {
           files.delete(item);
@@ -980,9 +983,15 @@ export function fn_compact(sessionId, arg) {
     });
     return value16.ok || (sendError.value = errorText(value16.error)), value16.ok;
   }
+  /** What the user sends himself comes into view. */
+  async function shown(type, arg2) {
+    const ok = await simple(type, arg2);
+    if (ok) hooks.showLatest?.();
+    return ok;
+  }
   async function sendQueued(arg2) {
     sendError.value = null;
-    return simple('queue.send_now', {
+    return shown('queue.send_now', {
       itemId: arg2.itemId
     });
   }

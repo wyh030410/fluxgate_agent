@@ -26,7 +26,7 @@ function renderConversation(record, events) {
     if (e.kind === "message.user") {
       if (steered.has(p.messageId)) continue;
       steered.set(p.messageId, true), speaker = null;
-      say("User", [p.text, ...p.attachments.map((a) => `[${a.name}]`)].filter(Boolean).join("\n\n"));
+      say(p.text.startsWith("[Fluxgate automation] ") ? "Fluxgate" : "User", [p.text, ...p.attachments.map((a) => `[${a.name}]`)].filter(Boolean).join("\n\n"));
     } else if (e.kind === "assistant.message") say("Claude", p.text);
     else if (e.kind === "tool.input") {
       const target = toolTarget(p.name, p.input), result = results.get(p.toolUseId);

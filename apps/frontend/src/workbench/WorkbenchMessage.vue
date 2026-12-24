@@ -22,6 +22,7 @@ import WbCodeBlockActions from "@/workbench/WbCodeBlockActions.vue";
 import ForkSessionButton from "@/workbench/ForkSessionButton.vue";
 import RewindButton from "@/workbench/RewindButton.vue";
 import ConversationReset from "@/workbench/ConversationReset.vue";
+import AutoFixMessage from "@/workbench/AutoFixMessage.vue";
 import CollabHostNotice from "@/workbench/CollabHostNotice.vue";
 
 installFormulaCopy();
@@ -356,6 +357,7 @@ function handleAuxclick(arg) {
 
 <template>
   <CollabHostNotice v-if="notice" :notice="notice" />
+  <AutoFixMessage v-else-if="item.type === 'user' && item.autoFix" :item="item" />
   <article
     v-else-if="item.type === 'user'"
     class="wb-msg is-user"

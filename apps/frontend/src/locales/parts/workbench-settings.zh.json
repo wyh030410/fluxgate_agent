@@ -265,7 +265,7 @@
       "createAsDraft": "以草稿形式打开",
       "createAsDraftDesc": "创建 PR 时使用草稿状态（依赖「自动创建拉取请求」）。",
       "autoFix": "自动修复拉取请求",
-      "autoFixDesc": "修复未通过的检查并回复审查评论。可能会以你的身份发布内容。",
+      "autoFixDesc": "检查未通过，或你允许的评审者留下意见时，让 AI 在会话里提交修复；不会自动推送，也不会发布内容。",
       "autoArchivePr": "PR 合并或关闭后自动归档",
       "autoArchivePrDesc": "Git 未跟踪的文件可能会被删除。",
       "toolsSection": "工具",

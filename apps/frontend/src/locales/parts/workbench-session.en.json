@@ -1,5 +1,6 @@
 {
   "workbenchSession": {
+    "messageGone": "This message is no longer part of this conversation: it was cleared or rewound.",
     "codingProject": "Coding project",
     "sessions": "Coding sessions",
     "session": "Session",

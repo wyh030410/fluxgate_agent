@@ -783,7 +783,8 @@ defineExpose({
   max-width: 280px;
   min-width: 44px;
   text-overflow: ellipsis;
-  width: auto;
+  /* The width of the text alone is rounded down on some screens, which slices the last letter. */
+  width: calc-size(auto, size + 3px);
 }
 
 .wb-draft__footer-btn {
