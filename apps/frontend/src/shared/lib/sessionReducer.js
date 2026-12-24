@@ -264,7 +264,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
     case 'engine.exited':
       fn_clearRetry(arg);
       arg.engine.ready = false;
-      arg.goal = null;
+      // An open goal stays: the next engine goes on with it.
       if (arg.context?.compaction === 'running') {
         arg.context.compaction = 'idle';
       }

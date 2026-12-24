@@ -28,6 +28,10 @@ export class LiveMcp {
 
   constructor(private query: Query, private servers: Servers, private opts: { exited(): boolean; emit(servers: McpServerStatus[]): void; log(line: string): void }) {}
 
+  /** Servers that run as processes of the engine and end with it. */
+  hasProcesses(): boolean {
+    return Object.values(this.servers).some((c) => c && (c.type === "stdio" || (c.type === undefined && !!c.command)));
+  }
   private names(): string[] {
     return Object.keys(this.servers).filter((name) => !inProcess(this.servers[name]));
   }

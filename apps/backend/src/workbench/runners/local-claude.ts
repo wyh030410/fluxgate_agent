@@ -169,8 +169,8 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       /** OB-C1: server-computed autoMemoryDirectory active in flagSettings (preserved across applyFlagSettings). */
       flagAutoMemoryDirectory = null;
       settingSources = ["user"];
-      /** MCP servers that run as processes of this engine. */
-      localServers = !1;
+      /** The mapper of the last engine: a resumed engine goes on with an open goal, but does not say so. */
+      lastMapper = null;
       /** What this engine start takes from the folder's own Claude setup (folder-setup/service.ts). */
       folderSetup = NO_FOLDER_SETUP;
       /** The folder's setup is no longer what this engine started with: it takes no more changes, the next message starts a new one. */
@@ -256,12 +256,9 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         let agents = this.settingSources.includes("project") ? agentsMemory(this.spec.cwd).map((path) => ({ path, memoryType: "Project", loadReason: "session_start" })) : [];
         return [...this.memory.map((m) => ({ ...m })), ...agents];
       }
-      /**
-       * The user saved a file. The engine reads instruction files once, at its start: true when it should start again
-       * for this one. Not while background work runs in it, which would end; the next start brings the new text then.
-       */
+      /** The user saved a file. The engine reads instruction files once, at its start: true when this is one of them. */
       needsRestartFor(file) {
-        if (!this.alive() || this.engine.mapper.liveTasks.size) return !1;
+        if (!this.alive()) return !1;
         const key = normalizeMemoryPath(file), loaded = this.memoryFiles().map((m) => m.path);
         const own = memoryFolders(this.spec.cwd).flatMap((dir) => ["CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", path37.join(".claude", "CLAUDE.md")].map((name) => path37.join(dir, name)));
         return [...loaded, ...own].some((f) => normalizeMemoryPath(f) === key);
@@ -322,7 +319,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         } catch (err) {
           throw lease?.revoke("boot_failed"), err;
         }
-        let input2 = new AsyncChannel(), mapper = new SdkEventMapper({ authMode: this.spec.auth.mode, engineSessionId: this.engineSessionId, log: (m) => this.log(m) }), engine = {
+        let input2 = new AsyncChannel(), mapper = new SdkEventMapper({ authMode: this.spec.auth.mode, engineSessionId: this.engineSessionId, goal: this.lastMapper ? this.lastMapper.goal : this.spec.goal, log: (m) => this.log(m) }), engine = {
           query: null,
           input: input2,
           mapper,
@@ -369,7 +366,6 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         } }), tMcp = performance3.now(), merged = mergeMcpServers(this.spec.mcpServers, await this.opts.mcpServers?.(this.spec)), mcpMs = performance3.now() - tMcp;
         merged.overridden.length > 0 && this.log(`MCP server name(s) given by both the session and the host, host entry used: ${merged.overridden.join(", ")}`);
         let mcpServers = this.spec.automation ? {} : merged.servers;
-        this.localServers = Object.values(mcpServers).some((s) => s && (s.type === "stdio" || s.type === void 0 && s.command));
         let allowedTools = this.spec.automation ? [...AUTOMATION_TOOLS] : [.../* @__PURE__ */ new Set([...this.spec.allowedTools ?? [], ...this.opts.allowedTools?.(this.spec, mcpServers) ?? []])], options4 = {
           cwd: this.spec.cwd,
           additionalDirectories: engineDirectories(this.spec.cwd, this.spec.additionalDirectories),
@@ -448,7 +444,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           throw lease?.revoke("boot_failed"), new WorkbenchError("ENGINE_START_FAILED", "engine failed to start", { detail: redactSecrets(String(err?.message ?? err)).slice(0, 300), cause: err });
         }
         let queryMs = performance3.now() - tQuery;
-        this.log(`[timing] boot managedSettings=${managedMs.toFixed(1)}ms sdk=${sdkMs.toFixed(1)}ms exe=${exeMs.toFixed(1)}ms lease=${leaseMs.toFixed(1)}ms mcp=${mcpMs.toFixed(1)}ms query=${queryMs.toFixed(1)}ms total=${(performance3.now() - tTotal).toFixed(1)}ms`), engine.query = query, engine.mcp = new LiveMcp(query, mcpServers, { exited: () => engine.exited, emit: (servers) => this.emit({ kind: "mcp.status", payload: { servers } }), log: (m) => this.log(m) }), this.engine = engine, engine.pump = this.pump(engine);
+        this.log(`[timing] boot managedSettings=${managedMs.toFixed(1)}ms sdk=${sdkMs.toFixed(1)}ms exe=${exeMs.toFixed(1)}ms lease=${leaseMs.toFixed(1)}ms mcp=${mcpMs.toFixed(1)}ms query=${queryMs.toFixed(1)}ms total=${(performance3.now() - tTotal).toFixed(1)}ms`), engine.query = query, engine.mcp = new LiveMcp(query, mcpServers, { exited: () => engine.exited, emit: (servers) => this.emit({ kind: "mcp.status", payload: { servers } }), log: (m) => this.log(m) }), this.engine = engine, this.lastMapper = mapper, engine.pump = this.pump(engine);
       }
       /**
        * S-38 (lead decision): Claude Code reads its managed settings (C:\Program Files\ClaudeCode,
@@ -593,6 +589,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       /**
        * Plugins changed while the engine is idle: load new folders and drop those that are gone, in the same conversation.
        * False when that is not enough (other hooks, or a plugin that is off but still on the disk): the engine must start again.
+       * The engine reads the folder's skills again with them, so also when the folder is not as the user trusted it.
        */
       async reloadPlugins(next) {
         if (!this.alive() || this.spec.automation) return !1;
@@ -601,6 +598,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         let gone = had.filter((p) => !want.includes(p)), added = want.filter((p) => !had.includes(p));
         if (gone.some((p) => fs32.existsSync(p))) return !1;
         if (!gone.length && !added.length) return !0;
+        if (this.behind || await this.folderMoved({ walk: "fresh" })) return this.behind = !0, this.log("plugins not reloaded: the folder's setup is not trusted as it is now"), this.tellFolderChanged(), !1;
         let engine = this.engine, r = await engine.query.reloadPlugins({ addPlugins: added.map((p) => ({ type: "local", path: p })) }), real = (p) => fs32.realpathSync.native(p).toLowerCase(), loaded = new Set(r.plugins.filter((p) => fs32.existsSync(p.path)).map((p) => real(p.path)));
         if (!added.every((p) => loaded.has(real(p)))) return !1;
         this.spec.plugins = next.plugins;
@@ -797,6 +795,9 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         if (engine.mapper.liveTasks.size && !command2) return;
         this.log("the folder's setup changed: the engine starts again for the next message");
         engine.replaced = !0, await this.hardStop(engine), this.engine === engine && (this.engine = null);
+        this.tellFolderChanged();
+      }
+      tellFolderChanged() {
         this.emit({ kind: "notification", payload: { level: "warning", key: "folder_setup_changed", text: "The folder's Claude setup changed. It is not used until you review it.", source: "host" } });
       }
       async steer(message, priority) {
@@ -1069,7 +1070,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         if (!mapper) return null;
         if (mapper.busy || this.pending.size > 0) return "busy";
         if (mapper.liveTasks.size > 0 || [...mapper.tasks.values()].some((t2) => t2.emitted && !t2.final)) return "tasks";
-        return mapper.goal ? "goal" : this.localServers ? "servers" : null;
+        return mapper.goal ? "goal" : this.engine.mcp?.hasProcesses() ? "servers" : null;
       }
       diagnostics() {
         return { pid: this.engine?.pid ?? null, alive: this.alive(), stderrTail: redactSecrets(this.stderrTail) };

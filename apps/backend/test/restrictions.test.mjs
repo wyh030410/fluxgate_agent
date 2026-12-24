@@ -123,7 +123,8 @@ test("SSH: the engine host applies the rules, and an older one is refused", asyn
   const host = await import(pathToFileURL(file).href), cwd = path.join(dir, "ssh"), stub = stubSdk();
   put(path.join(cwd, ".claude", "settings.json"), { permissions: { deny: ["Read(./s.txt)", "Read(/t.txt)"], ask: ["Bash(f:*)"], allow: ["Bash(x:*)"] } });
   const own = m.restrictionsOnly(cwd).restrict;
-  const s = await runnerOf(host.LocalClaudeRunner, stub).start(spec(cwd, { denyRules: ["Read(user)"], askRules: ["Bash(a:*)"] }));
+  const s = await runnerOf(host.LocalClaudeRunner, stub).start(spec(cwd, { denyRules: ["Read(user)"], askRules: ["Bash(a:*)"], goal: { condition: "tests pass", iterations: 1, lastReason: null } }));
+  assert.equal(s.engine.mapper.goal?.condition, "tests pass", "and knows the open goal of the conversation");
   const at = stub.starts[0].settings.permissions;
   assert.deepEqual([at.deny, at.ask, at.allow], [[...own.deny, "Read(user)"], ["Bash(f:*)", "Bash(a:*)"], undefined]);
   await s.addDirectories([dir]);

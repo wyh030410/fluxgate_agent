@@ -115,6 +115,31 @@ module.exports = async (ui) => {
   await idle();
   ui.check("a goal that is met goes away", await ui.waitFor(`!document.querySelector('${T("workbench-goal")}')`, { timeout: 8000 }).catch(() => false));
 
+  // The engine goes on with an open goal after it started anew: the chip stays, and can still end it.
+  await play({ main: [], goal: Array(60).fill({ wait: 1, text: '{"ok": false, "reason": "two tests still fail"}' }) });
+  await send(ui, "/goal the build is green");
+  const goalText = `document.querySelector('${T("workbench-goal")}')?.innerText ?? ""`;
+  await ui.waitFor(`/已检查 \\d+ 次/.test(${goalText})`, { timeout: 30000 }).catch(() => {});
+  await ui.click(T("workbench-composer-stop"));
+  await ui.waitFor(`!document.querySelector('${T("workbench-composer-stop")}')`, { timeout: 20000 });
+  await idle();
+  const sessions = (await ui.api("/api/v1/workbench/sessions")).body, mine = (sessions.data?.sessions ?? sessions.data ?? sessions.sessions ?? [])[0];
+  const restarted = await ui.api("/api/v1/workbench/commands", { method: "POST", body: JSON.stringify({ v: 1, commandId: crypto.randomUUID(), clientId: "em", clientKind: "desktop", type: "session.restart_engine", sessionId: mine?.id }) });
+  await ui.sleep(1500);
+  ui.check("an open goal is still shown when its engine ended", restarted.body?.data?.restarted === true && /the build is green/.test(await ui.js(goalText)), { restarted: restarted.body, goal: await ui.js(goalText) });
+  await shot("em-goal-engine-ended.png");
+  const count = async () => Number(/已检查 (\d+) 次/.exec(await ui.js(goalText))?.[1] ?? 0), had = await count();
+  await send(ui, "what is 1+1");
+  for (let i = 0; i < 60 && await count() <= had; i++) await ui.sleep(300);
+  ui.check("the new engine goes on with it, and its checks are counted on", await count() > had, { had, now: await count() });
+  await shot("em-goal-again.png");
+  await ui.click(T("workbench-composer-stop"));
+  await ui.waitFor(`!document.querySelector('${T("workbench-composer-stop")}')`, { timeout: 20000 });
+  await idle();
+  await ui.click(T("workbench-goal-clear"));
+  ui.check("and the user can end it", await ui.waitFor(`!document.querySelector('${T("workbench-goal")}')`, { timeout: 15000 }).catch(() => false));
+  await idle();
+
   // Compaction leaves a row.
   await play({ main: [], goal: [] });
   await send(ui, "/compact");

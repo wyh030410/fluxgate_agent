@@ -255,6 +255,13 @@ test("goal: set, checked, cleared, met", async () => {
   const feedback = { type: "user", isSynthetic: true, parent_tool_use_id: null, message: { content: text("Stop hook feedback:\n[tests pass]: two still fail") } };
   const a = await run([say("Goal set: tests pass"), feedback]);
   assert.deepEqual(a.state.goal, { condition: "tests pass", iterations: 1, lastReason: "two still fail" });
+  // The next engine of the conversation goes on with it: the window keeps it, and hears of it again.
+  const { reduce } = await front, { SdkEventMapper } = await back;
+  reduce(a.state, { id: randomUUID(), kind: "engine.exited", payload: { reason: "closed", exitCode: 0, signal: null }, ts: "2026-01-01T00:00:00.000Z", turnId: null, seq: 1 }, new Set());
+  assert.equal(a.state.goal?.condition, "tests pass");
+  const init = { type: "system", subtype: "init", session_id: ID(8), claude_code_version: "2", model: "m" }, kinds = (goal) => new SdkEventMapper({ goal }).map(init).map((e) => e.kind);
+  assert.deepEqual(kinds(a.mapper.goal).slice(0, 2), ["engine.ready", "goal.updated"]);
+  assert.ok(!kinds(null).includes("goal.updated"));
   await run([say("Goal cleared: tests pass")], a.state, a.mapper);
   assert.equal(a.state.goal, null);
   const b = await run([say("Goal set: tests pass"), { type: "result", subtype: "success", stop_reason: "end_turn" }]);

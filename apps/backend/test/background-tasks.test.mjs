@@ -5,6 +5,8 @@ import { randomUUID } from "node:crypto";
 import { bundle, engineRun, gitBash, scratch } from "./helpers/engine-rig.mjs";
 
 const s = scratch("background"), lib = bundle(s.root, "test/background-tasks-entry.ts");
+// Building the bundle is not part of any test's time.
+test.before(() => lib);
 test.after(() => s.clean());
 const front = (name) => import(`../../frontend/src/workbench/lib/${name}.js`);
 const windows = { skip: process.platform !== "win32" && "the rig starts the Windows engine" };
@@ -21,22 +23,24 @@ const watching = (LocalClaudeRunner, act) => ({
   }
 });
 
-test("a running command goes to the background by its tool id and the turn goes on", { ...windows, skip: windows.skip || (!gitBash && "needs Git Bash"), timeout: 120_000 }, async () => {
+test("a running command goes to the background by its tool id and the turn goes on", { ...windows, skip: windows.skip || (!gitBash && "needs Git Bash"), timeout: 280_000 }, async () => {
   const { LocalClaudeRunner } = await lib, dir = scratch("background-cmd");
   dir.put("w/a.txt", "x");
-  let moved = null, wrong = null, started = 0;
+  // On a busy computer the engine, the shell and the answers take many times longer than usual. So no clock decides here:
+  // the command runs longer than the test may, and a turn that waited for it would never end.
+  let moved = null, wrong = null;
   const r = await engineRun(watching(LocalClaudeRunner, (session, e) => {
     if (e.kind !== "tool.input" || moved) return;
-    started = Date.now();
     moved = session.backgroundTool(e.payload.toolUseId);
     wrong = session.backgroundTool("toolu_unknown");
   }), dir, {
-    cwd: dir.at("w"), script: [["Bash", { command: "for i in $(seq 1 40); do echo line $i; sleep 1; done", description: "count" }]],
+    cwd: dir.at("w"), limitMs: 240_000, runner: { backgroundWaitMs: 240_000 }, script: [["Bash", { command: "for i in $(seq 1 600); do echo line $i; sleep 1; done", description: "count" }]],
     spec: { permissionMode: "bypassPermissions", allowBypassPermissions: true }
   });
   assert.equal(await moved, true);
   assert.equal(await wrong, false, "another id moves nothing");
-  assert.ok(Date.now() - started < 35_000, "the turn did not wait for the command");
+  assert.ok(r.events.some((e) => e.kind === "turn.completed"), "the turn did not wait for the command");
+  assert.ok(!r.bodies.at(-1).includes("line 600"), "which still ran");
   assert.ok(r.events.some((e) => e.kind === "background.task"), "it is a task of the session");
   assert.match(r.bodies.at(-1), /running in the background|backgrounded/i, "Claude is told");
   dir.clean();
