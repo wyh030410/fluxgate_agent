@@ -7,6 +7,7 @@ var LOGIN_PARTITION = "fluxgate-login";
 var LOGIN_UA_MARK = "FluxgateAgentLogin";
 var LOGIN_CLOSE_DELAY_MS = 1e3;
 var LOGIN_SHOW_FALLBACK_MS = 800;
+var LOGIN_STATUS_POLL_MS = 1e3;
 var LOGIN_WINDOW_SIZE = { width: 460, height: 700 };
 var LOGIN_IN_WINDOW_PATHS = ["/login", "/oauth/desktop/authorize"];
 var LOGIN_CALLBACK_PATH = "/callback";
@@ -100,6 +101,7 @@ function createLoginWindowController(deps) {
       }
     }
     const ctx = { siteOrigin: new URL(deps.siteOrigin()).origin, callbackOrigin: target.callbackOrigin };
+    const loginState = new URL(target.url).searchParams.get("state");
     let ses;
     let win;
     try {
@@ -145,6 +147,7 @@ function createLoginWindowController(deps) {
       let reachedCallback = false;
       let closeTimer = null;
       let showTimer = null;
+      let loginStatusTimer = null;
       let lastAllowed = target.url;
       const wc = win.webContents;
       const entry = {
@@ -181,11 +184,40 @@ function createLoginWindowController(deps) {
       };
       const scheduleClose = () => {
         if (closeTimer !== null || finished) return;
+        stopLoginStatusPolling();
         closeTimer = later(() => {
           closeTimer = null;
           entry.finish({ ok: true, outcome: "callback" });
           closeWindow();
         }, LOGIN_CLOSE_DELAY_MS);
+      };
+      const stopLoginStatusPolling = () => {
+        if (loginStatusTimer !== null) {
+          cancelLater(loginStatusTimer);
+          loginStatusTimer = null;
+        }
+      };
+      const scheduleLoginStatusPoll = () => {
+        if (!deps.pollLogin || !loginState || finished || loginStatusTimer !== null) return;
+        loginStatusTimer = later(async () => {
+          loginStatusTimer = null;
+          try {
+            const result = await deps.pollLogin(loginState);
+            if (result?.status === "done") {
+              reachedCallback = true;
+              entry.finish({ ok: true, outcome: "callback" });
+              closeWindow();
+              return;
+            }
+            // Failed and expired logins cannot become successful.  In particular, do
+            // not treat an expired entry (including one already consumed and pruned by
+            // the backend) as a successful callback.
+            if (result?.status === "failed" || result?.status === "expired") return;
+          } catch (err) {
+            log(`login completion poll failed: ${err?.message ?? err}`);
+          }
+          scheduleLoginStatusPoll();
+        }, LOGIN_STATUS_POLL_MS);
       };
       const showNow = () => {
         if (showTimer !== null) {
@@ -274,6 +306,7 @@ function createLoginWindowController(deps) {
         entry.finish({ ok: false, error: "load_failed", detail: String(description || code).slice(0, 120) });
         closeWindow();
       });
+      scheduleLoginStatusPoll();
       wc.on("render-process-gone", () => {
         entry.finish({ ok: false, error: "load_failed", detail: "render-process-gone" });
         closeWindow();
@@ -287,6 +320,7 @@ function createLoginWindowController(deps) {
           cancelLater(showTimer);
           showTimer = null;
         }
+        stopLoginStatusPolling();
         entry.finish({ ok: true, outcome: reachedCallback ? "callback" : "closed" });
         if (!current2) void wipe(ses);
       });
@@ -310,4 +344,4 @@ function createLoginWindowController(deps) {
   };
 }
 
-export { LOGIN_CALLBACK_PATH, LOGIN_CLOSE_DELAY_MS, LOGIN_IN_WINDOW_PATHS, LOGIN_PARTITION, LOGIN_SHOW_FALLBACK_MS, LOGIN_UA_MARK, LOGIN_WINDOW_SIZE, LOGIN_WINDOW_TITLE, classifyLoginNavigation, createLoginWindowController, loginUserAgent, normalizedPath, parseLoginAuthorizeUrl };
+export { LOGIN_CALLBACK_PATH, LOGIN_CLOSE_DELAY_MS, LOGIN_IN_WINDOW_PATHS, LOGIN_SHOW_FALLBACK_MS, LOGIN_STATUS_POLL_MS, LOGIN_UA_MARK, LOGIN_WINDOW_SIZE, LOGIN_WINDOW_TITLE, classifyLoginNavigation, createLoginWindowController, loginUserAgent, normalizedPath, parseLoginAuthorizeUrl };

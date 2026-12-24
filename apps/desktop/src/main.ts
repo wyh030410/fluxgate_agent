@@ -1048,6 +1048,40 @@ function loginSiteOrigin() {
   }
   return FLUXGATE_SITE_ORIGIN;
 }
+function pollDesktopLogin(state2) {
+  return new Promise((resolve4, reject) => {
+    if (!backendPort || !backendReady) {
+      reject(new Error("backend not ready"));
+      return;
+    }
+    const req = http5.request({
+      host: "127.0.0.1",
+      port: backendPort,
+      path: `/api/v1/integration/login/poll?state=${encodeURIComponent(state2)}`,
+      method: "GET",
+      headers: { "X-Studio-Token": studioApiToken, Accept: "application/json" },
+      timeout: 3e3
+    }, (res) => {
+      const chunks = [];
+      res.on("data", (chunk) => chunks.push(chunk));
+      res.on("end", () => {
+        try {
+          const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+          if (res.statusCode !== 200 || !body || !(body.ok === true || body.code === 200)) {
+            reject(new Error(`login completion poll failed: ${res.statusCode}`));
+            return;
+          }
+          resolve4(body.data);
+        } catch (err) {
+          reject(err);
+        }
+      });
+    });
+    req.on("timeout", () => req.destroy(new Error("login completion poll timed out")));
+    req.on("error", reject);
+    req.end();
+  });
+}
 var loginWindows = createLoginWindowController({
   createWindow: (options) => new import_electron2.BrowserWindow(options),
   getSession: (partition) => import_electron2.session.fromPartition(partition),
@@ -1068,6 +1102,7 @@ var loginWindows = createLoginWindowController({
       return null;
     }
   },
+  pollLogin: pollDesktopLogin,
   devTools: !import_electron2.app.isPackaged,
   log: (m) => startupLog.write(m)
 });
