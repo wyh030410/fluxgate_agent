@@ -54,6 +54,7 @@ function fn_yt(arg = {}) {
     zoomOutPdf: value.zoomOutPdf,
     resetPdfZoom: value.resetPdfZoom,
     togglePdfFitWidth: value.togglePdfFitWidth,
+    fitPdfWidth: value.fitPdfWidth,
     zoomInImage: value.zoomInImage,
     zoomOutImage: value.zoomOutImage,
     resetImageZoom: value.resetImageZoom,
@@ -89,6 +90,7 @@ const value = fn_yt({
 });
 const pdfCanvasRef = ref(null);
 const pdfContainerRef = ref(null);
+const pdfStageRef = ref(null);
 const copyBtnRef = ref(null);
 const state = value.state;
 const computedValue = computed(() => state.value.descriptor);
@@ -184,8 +186,23 @@ const computedValue8 = computed(() => {
 async function fn3() {
   await nextTick();
   const value2 = pdfCanvasRef.value;
-  !value2 || state.value.status !== 'ready' || computedValue.value?.kind !== 'pdf' || (await value.renderCurrentPdfPage(value2));
+  if (!value2 || state.value.status !== 'ready' || computedValue.value?.kind !== 'pdf') return;
+  value.fitPdfWidth(pdfStageRef.value?.clientWidth);
+  await value.renderCurrentPdfPage(value2);
 }
+let fitTimer;
+const stageSize = new ResizeObserver(() => {
+  clearTimeout(fitTimer);
+  fitTimer = setTimeout(() => value.fitPdfWidth(pdfStageRef.value?.clientWidth), 80);
+});
+watch(pdfStageRef, arg => {
+  stageSize.disconnect();
+  if (arg) stageSize.observe(arg);
+});
+onBeforeUnmount(() => {
+  clearTimeout(fitTimer);
+  stageSize.disconnect();
+});
 async function open(arg) {
   const value2 = await value.open(arg);
   if (value2.status === 'ready' && value2.descriptor) {
@@ -205,7 +222,8 @@ async function open(arg) {
     }
   }
 }
-watch(() => [props.target?.path, props.target?.workspaceRoot, props.workspaceRoot, props.target?.disableScripts, props.target?.remoteRestricted], async ([arg]) => {
+// Lists of sources: one getter that returns a new array counts as changed every time, and drawing changes the state.
+watch([() => props.target?.path, () => props.target?.request, () => props.target?.workspaceRoot, () => props.workspaceRoot, () => props.target?.disableScripts, () => props.target?.remoteRestricted], async ([arg]) => {
   if (arg && props.target) {
     await open({
       ...props.target,
@@ -215,7 +233,7 @@ watch(() => [props.target?.path, props.target?.workspaceRoot, props.workspaceRoo
 }, {
   immediate: true
 });
-watch(() => [computedValue2.value.currentPage, computedValue2.value.scale], async () => {
+watch([() => computedValue2.value.currentPage, () => computedValue2.value.scale], async () => {
   if (state.value.status === 'ready' && computedValue.value?.kind === 'pdf') {
     await fn3();
   }
@@ -267,7 +285,7 @@ function handleError2() {
   value.setVideoError();
 }
 function handleClick2() {
-  const clientWidth = pdfContainerRef.value?.clientWidth;
+  const clientWidth = pdfStageRef.value?.clientWidth;
   value.togglePdfFitWidth(clientWidth);
 }
 function handleKeydown(arg) {
@@ -430,6 +448,7 @@ defineExpose({
       </div>
       <div
         v-else-if="state.status === 'ready' &amp;&amp; computedValue?.kind === 'pdf'"
+        ref="pdfStageRef"
         class="wb-preview-stage is-pdf"
         data-testid="preview-stage-pdf"
       >
@@ -896,14 +915,17 @@ defineExpose({
 
 .wb-preview-stage.is-pdf {
   align-items: flex-start;
+  justify-content: safe center;
   overflow: auto;
   padding: 16px 16px 64px;
+  scrollbar-gutter: stable;
 }
 
 .wb-preview-pdf-sheet {
   background: #fff;
   border: 1px solid var(--wb-border);
   box-shadow: var(--wb-shadow-sm);
+  flex-shrink: 0;
   margin: 0 auto;
   position: relative;
 }

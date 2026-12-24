@@ -6,7 +6,8 @@ const const_ye = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
 
 const const__e = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
 
-const const_it = 32;
+// Padding of the stage and the sheet's border.
+const const_it = 34;
 
 function fn_ce(arg = 0, firstPageWidth = null) {
   const totalPages = Math.max(0, Math.floor(arg));
@@ -189,6 +190,9 @@ let const_de = null;
 async function fn_bt() {
   if (const_de) return const_de;
   const value = await import('@/vendor/pdfjs.entry.js');
+  // public/pdfjs: the other half of pdf.js, same version as vendor/pdfjs.js (its legacy build: Electron 37 lacks
+  // Uint8Array.toHex); the shipped app came without it.
+  value.GlobalWorkerOptions.workerSrc = new URL('/pdfjs/pdf.worker.min.js', location.href).href;
   return const_de = value, value;
 }
 
@@ -198,6 +202,10 @@ async function fn_kt(arg) {
       isEvalSupported: false,
       useSystemFonts: false,
       disableFontFace: true,
+      // For files that name a font without containing it.
+      cMapUrl: new URL('/pdfjs/cmaps/', location.href).href,
+      cMapPacked: true,
+      standardFontDataUrl: new URL('/pdfjs/standard_fonts/', location.href).href,
       verbosity: 0
     };
   if (arg.data) {
@@ -225,21 +233,35 @@ async function fn_kt(arg) {
       async getTextItems() {
         return ((await page.getTextContent())?.items ?? []).map(item => typeof item?.str == 'string' ? item.str : '').filter(Boolean);
       },
-      async renderToCanvas(arg2, scale = 1) {
-        const viewport3 = page.getViewport({
+      // Every draw has a canvas of its own and is copied to the shown one when it is done: two draws on one canvas
+      // mix their pages. A draw that is no longer wanted (`isCurrent`) is dropped. Returns null then.
+      async renderToCanvas(arg2, scale = 1, isCurrent = () => true) {
+        const size = page.getViewport({
             scale
           }),
-          width = Math.max(1, Math.round(viewport3.width)),
-          height = Math.max(1, Math.round(viewport3.height));
-        arg2.width = width;
-        arg2.height = height;
-        const context = arg2.getContext('2d');
+          width = Math.max(1, Math.round(size.width)),
+          height = Math.max(1, Math.round(size.height)),
+          // As sharp as the screen, within 16 million pixels.
+          density = Math.min(globalThis.devicePixelRatio || 1, Math.sqrt(16e6 / (width * height))),
+          sheet = document.createElement('canvas');
+        sheet.width = Math.max(1, Math.round(width * density));
+        sheet.height = Math.max(1, Math.round(height * density));
+        const context = sheet.getContext('2d');
         if (!context) throw new Error('2D canvas context unavailable');
-        return await page.render({
+        await page.render({
           canvas: null,
           canvasContext: context,
-          viewport: viewport3
-        }).promise, {
+          viewport: page.getViewport({
+            scale: scale * density
+          })
+        }).promise;
+        if (!isCurrent()) return null;
+        arg2.width = sheet.width;
+        arg2.height = sheet.height;
+        arg2.style.width = `${width}px`;
+        arg2.style.height = `${height}px`;
+        arg2.getContext('2d').drawImage(sheet, 0, 0);
+        return {
           width,
           height
         };
@@ -313,7 +335,7 @@ export function fn_Pt2(arg = {}) {
       } catch {}
     }
     if (handleId) {
-      const value3 = (arg.getBridge ?? previewBridge)();
+      const value3 = (arg.getBridge?.() ?? previewBridge());
       if (value3?.revokePreview) try {
         await value3.revokePreview(handleId);
       } catch {}
@@ -367,7 +389,7 @@ export function fn_Pt2(arg = {}) {
       status: 'error',
       error: fn_D('UNSUPPORTED_TYPE')
     }), value;
-    const value5 = (arg.getBridge ?? previewBridge)();
+    const value5 = (arg.getBridge?.() ?? previewBridge());
     if (!value5) return fn2({
       status: 'error',
       error: fn_D('BRIDGE_UNAVAILABLE')
@@ -483,8 +505,12 @@ export function fn_Pt2(arg = {}) {
       pdf
     }), await fn4(pdf.currentPage)), value;
   }
+  let drawCount = 0;
   async function renderCurrentPdfPage(arg2) {
     if (!value2 || value.status !== 'ready' || value.descriptor?.kind !== 'pdf' || value.pdf.currentPage < 1) return null;
+    const draw = ++drawCount,
+      file = value2,
+      isCurrent = () => draw === drawCount && file === value2;
     fn2({
       pdf: {
         ...value.pdf,
@@ -492,7 +518,8 @@ export function fn_Pt2(arg = {}) {
       }
     });
     try {
-      const value3 = await (await value2.getPage(value.pdf.currentPage)).renderToCanvas(arg2, value.pdf.scale);
+      const value3 = await (await file.getPage(value.pdf.currentPage)).renderToCanvas(arg2, value.pdf.scale, isCurrent);
+      if (!value3) return null;
       return fn2({
         pdf: {
           ...value.pdf,
@@ -502,6 +529,7 @@ export function fn_Pt2(arg = {}) {
         }
       }), value3;
     } catch (error) {
+      if (!isCurrent()) return null;
       return fn2({
         status: 'error',
         pdf: {
@@ -535,6 +563,17 @@ export function fn_Pt2(arg = {}) {
         pdf: fn_lt(value.pdf)
       });
     }
+  }
+  // Keeps the page as wide as its pane, until the user picks a size.
+  function fitPdfWidth(arg2) {
+    if (value.descriptor?.kind !== 'pdf' || !value.pdf.fitToWidth || !value.pdf.firstPageWidth || !(arg2 > 0)) return;
+    const scale = fn_nt(arg2, value.pdf.firstPageWidth);
+    if (scale !== value.pdf.scale) fn2({
+      pdf: {
+        ...value.pdf,
+        scale
+      }
+    });
   }
   function togglePdfFitWidth(arg2) {
     if (value.descriptor?.kind === 'pdf') {
@@ -635,6 +674,7 @@ export function fn_Pt2(arg = {}) {
     zoomOutPdf,
     resetPdfZoom,
     togglePdfFitWidth,
+    fitPdfWidth,
     zoomInImage,
     zoomOutImage,
     resetImageZoom,

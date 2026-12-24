@@ -58,6 +58,7 @@ import SideQuestionPanel from "@/workbench/SideQuestionPanel.vue";
 import ForkDialog from "@/workbench/ForkDialog.vue";
 import WorkbenchRepoTrustCard from "@/workbench/WorkbenchRepoTrustCard.vue";
 import { const_Ad2 } from "@/workbench/lib/shortcuts.js";
+import { fileOfLink, opensInFolder } from "@/workbench/lib/fileLinks.js";
 import ProjectPauseBanner from "@/workbench/ProjectPauseBanner.vue";
 import ProjectLeadRail from "@/workbench/ProjectLeadRail.vue";
 import CrossSessionMessageCard from "@/workbench/CrossSessionMessageCard.vue";
@@ -798,6 +799,8 @@ const session = computed(() => {
     ...view,
     noFolder: true,
     cwd: null,
+    // Not shown as a folder; the preview and the output list find the chat's files in it.
+    ownFolder: view.cwd,
     additionalDirectories: fn_oi(view.additionalDirectories),
     diff: null,
     worktreeNotice: null
@@ -853,6 +856,14 @@ function handleRelease({
 }
 function openPath(path) {
   const sessionId2 = props.sessionId;
+  const openIn = globalThis.window?.studioDesktop?.workbench?.openIn;
+  if (typeof openIn == 'function' && !computedValue.value?.view?.sshEnvironmentId && opensInFolder(path)) {
+    // The desktop side refuses files outside the session's folders; the files panel then says why.
+    openIn({ action: 'reveal', sessionId: sessionId2, path }).catch(() => null).then(result => {
+      if (!result?.ok) openInFiles(sessionId2, path);
+    });
+    return;
+  }
   if (computedValue.value?.view?.sshEnvironmentId && (path = fn_ed2(path, computedValue.value.view.cwd)), fn_H2(path)) {
     state4[sessionId2] = {
       path,
@@ -861,6 +872,10 @@ function openPath(path) {
     layoutRef.value?.openPanel('preview');
     return;
   }
+  openInFiles(sessionId2, path);
+}
+function openInFiles(sessionId2, path) {
+  if (sessionId2 !== props.sessionId) return;
   const value24 = map2.get(sessionId2);
   layoutRef.value?.openPanel('files');
   if (value24) {
@@ -991,12 +1006,27 @@ async function handleSelect(childDir) {
 function fn9(composer) {
   computedValue.value.composer = composer;
 }
+// A link to a file of this session opens like any of its files.
+function openFileLink(arg, relative = true) {
+  const file = fileOfLink(arg);
+  if (!file) return false;
+  if (relative || !file.relative) openPath(file.path);
+  return true;
+}
+function handleCardLink(arg) {
+  if (!openFileLink(arg)) emit('openLink', arg);
+}
+// The side sessions have folders of their own: only a full path is sure to mean the same file here.
+function handleRailLink(arg) {
+  if (!openFileLink(arg, false)) handleOpenLink(arg);
+}
 function handleOpenLink(arg, arg2) {
   const value24 = fn_x2e(arg);
   if (value24) {
     handleOpenSession(value24);
     return;
   }
+  if (openFileLink(arg)) return;
   computerUse.openLink(props.sessionId, arg, arg2);
 }
 const computedValue8 = computed(() => fn_Qxe2(computedValue2.value));
@@ -1779,7 +1809,7 @@ defineExpose({
           :error="computedValue.side.error"
           @send="computedValue.askSide"
           @close="computedValue.closeSide"
-          @open-link="emit('openLink', $event)"
+          @open-link="handleCardLink"
         />
         <SshRemoteHost
           v-if="computedValue.view?.sshEnvironmentId"
@@ -2007,7 +2037,7 @@ defineExpose({
                 :allow-bypass="allowBypass"
                 :available-modes="availableModes"
                 @respond="computedValue.respond"
-                @open-link="emit('openLink', $event)"
+                @open-link="handleCardLink"
                 @feedback="handleFeedback"
               />
             </template>
@@ -2076,7 +2106,7 @@ defineExpose({
             :composer-has-draft="composerHasDraft"
             :enable-global-shortcut="enableGlobalShortcut"
             @respond="computedValue.respond"
-            @open-link="emit('openLink', $event)"
+            @open-link="handleCardLink"
             @feedback="handleFeedback"
           />
         </WorkbenchApprovalDock>
@@ -2430,7 +2460,7 @@ defineExpose({
         @archive="handleArchive"
         @new-side="handleNewSide"
         @collapse="toggle()"
-        @open-link="handleOpenLink"
+        @open-link="handleRailLink"
         @open-settings="emit('openSettings', $event)"
         @schedule="sessionMarks.openSchedules($event)"
         @project-changed="handleProjectChanged"

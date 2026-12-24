@@ -1,6 +1,6 @@
 <script lang="ts">
 import { ArrowUpRightIcon, CheckIcon, ChevronRightIcon, CodeXmlIcon, CopyIcon, ExternalLinkIcon, FileIcon, FileImageIcon, FileJsonIcon, FileTextIcon, FileVideoIcon, FolderOpenIcon, XIcon } from "lucide-vue-next";
-import { computed, onBeforeUnmount, ref, unref } from "vue";
+import { computed, onBeforeUnmount, ref, shallowRef, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAnchoredToast } from "@/shared/lib/anchoredToast.js";
 import WbTooltip from "@/shared/WbTooltip.vue";
@@ -10,6 +10,8 @@ import WbCollapsible from "@/shared/WbCollapsible.vue";
 import WbEmpty from "@/shared/WbEmpty.vue";
 import WbMeter from "@/shared/WbMeter.vue";
 import { fn_Kr } from "@/workbench/lib/newSessionDraft.js";
+import { createWorkbenchFetch } from "@/ssh/lib/sshApi.js";
+import { absolutePath, finishedFiles, pathInside } from "@/workbench/lib/fileLinks.js";
 import WorkbenchBackgroundTasks from "@/workbench/WorkbenchBackgroundTasks.vue";
 
 const fn_Zs = arg => typeof arg == 'number' && Number.isSafeInteger(arg) && arg >= 0 ? arg : null;
@@ -153,7 +155,37 @@ const {
 } = useI18n();
 const anchoredToast = useAnchoredToast();
 const computedValue = computed(() => fn_Cw(props.session, props.changes));
-const computedValue2 = computed(() => fn_Rw2(props.session));
+// Files a script or command wrote are not in the tool calls: they are looked up when a turn has ended.
+const finished = shallowRef([]);
+let lookup = 0;
+const request = createWorkbenchFetch();
+const folder = computed(() => props.session.cwd ?? props.session.ownFolder ?? null);
+watch([() => props.session.id, folder, () => props.session.turnId, () => props.session.state, () => props.session.turnId ? 0 : props.session.transcript.length], async ([sessionId, cwd, turnId], [previous]) => {
+  if (previous !== sessionId) finished.value = [];
+  if (!cwd || turnId || props.session.sshEnvironmentId) return;
+  const count = ++lookup;
+  const get = async path => {
+    const result = await request('GET', `/files/${path}&sessionId=${encodeURIComponent(sessionId)}`);
+    return result.ok ? result.data : null;
+  };
+  const files = await finishedFiles({ transcript: props.session.transcript, cwd, noFolder: props.session.noFolder === true, get }).catch(() => null);
+  if (files && count === lookup) finished.value = files;
+}, {
+  immediate: true
+});
+const computedValue2 = computed(() => {
+  const cwd = folder.value;
+  const key = path => {
+    const inside = pathInside(cwd, path);
+    return (inside === null ? path : absolutePath(cwd, inside)).replace(/\\/g, '/').toLowerCase();
+  };
+  const listed = new Set(finished.value.map(key));
+  return [...finished.value.map(path => ({
+    path,
+    name: fn_zl(path),
+    kind: fn_Ew(path)
+  })), ...fn_Rw2(props.session).filter(item => !listed.has(key(item.path)))];
+});
 const state2 = ref(false);
 const computedValue3 = computed(() => state2.value ? computedValue2.value : computedValue2.value.slice(0, props.outputLimit));
 const computedValue4 = computed(() => props.session.subagents.length > 0 || props.session.backgroundTasks.length > 0);
@@ -201,11 +233,12 @@ function fn(path) {
   const workbench = globalThis.window?.studioDesktop?.workbench;
   if (typeof workbench?.openIn == 'function') {
     workbench.openIn({
-      kind: 'file',
+      action: 'reveal',
       sessionId: props.session.id,
-      path,
-      targetId: 'explorer'
-    }).catch(() => emit('openPath', path));
+      path
+    }).catch(() => null).then(result => {
+      if (!result?.ok) emit('openPath', path);
+    });
     return;
   }
   emit('openPath', path);

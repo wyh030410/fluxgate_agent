@@ -42,9 +42,11 @@ watch(() => [computedValue.value, props.sessionId, props.target?.path], async ([
 }, {
   immediate: true
 });
-const workspaceRoot = computed(() => computedValue.value ? workbenchHost.projects.value.find(project => project.id === props.session?.projectId)?.rootPath ?? null : props.session?.cwd ?? null);
+const workspaceRoot = computed(() => computedValue.value ? workbenchHost.projects.value.find(project => project.id === props.session?.projectId)?.rootPath ?? null : props.session?.cwd ?? props.session?.ownFolder ?? null);
 const target2 = computed(() => props.target ? {
   ...props.target,
+  // Another click on the same file opens it anew: it may have been written again.
+  request: props.target,
   sessionId: props.sessionId,
   projectId: props.session?.projectId ?? null,
   workspaceRoot: workspaceRoot.value,
