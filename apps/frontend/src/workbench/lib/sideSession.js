@@ -696,7 +696,7 @@ export function fn_compact(sessionId, arg) {
   }
   function fn7(text) {
     const value16 = fn_context(text);
-    return value16.kind === 'message' ? false : (draft.text === text && (draft.text = ''), value16.kind === 'context' ? showContext() : value16.kind === 'config' || value16.kind === 'outputStyle' && !value16.name ? hooks.openSettings('workbench') : value16.kind === 'outputStyle' ? setOutputStyle(value16.name) : value16.kind === 'config' ? hooks.openSettings('workbench') : value16.kind === 'permissions' ? hooks.openSettings('workbench', 'workbench-approval-rules') : value16.kind === 'btw' ? value16.question ? startSide(value16.question) : openSide() : (draft.text = text, sendError.value = t(value16.messageKey)), true);
+    return value16.kind === 'message' ? false : (draft.text === text && (draft.text = ''), value16.kind === 'context' ? showContext() : value16.kind === 'config' || value16.kind === 'outputStyle' && !value16.name ? hooks.openSettings('workbench') : value16.kind === 'outputStyle' ? setOutputStyle(value16.name) : value16.kind === 'permissions' ? hooks.openSettings('workbench', 'workbench-approval-rules') : value16.kind === 'btw' ? value16.question ? startSide(value16.question) : openSide() : (draft.text = text, sendError.value = t(value16.messageKey)), true);
   }
   async function deliver(arg2, arg3) {
     if (sending.value || archived.value) return;

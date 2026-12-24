@@ -40,11 +40,11 @@ module.exports = async (ui) => {
     Stop: hook("echo cannot reach the build server >&2; exit 1")
   } }));
   await loginFromWelcome(ui, "A");
-  globalThis.__fluxgateUiFolder = hooks;
+  ui.pickFolder(hooks);
   const picked = await ui.js("window.studioDesktop.workbench.pickFolder()");
   const folderHandle = picked?.folderHandle ?? picked?.handle ?? picked?.data?.folderHandle;
   const scan = (await ui.api("/api/v1/workbench/skills/scan", { method: "POST", body: JSON.stringify({ folderHandle }) })).body?.data?.scan;
-  globalThis.__fluxgateUiFolder = hooks;
+  ui.pickFolder(hooks);
   const second = await ui.js("window.studioDesktop.workbench.pickFolder()");
   const imported = await ui.api("/api/v1/workbench/skills/commands", { method: "POST", body: JSON.stringify({ v: 1, type: "skill.import", commandId: crypto.randomUUID(), request: { folderHandle: second?.folderHandle ?? second?.handle ?? second?.data?.folderHandle, scope: "user", confirmedHookIds: (scan?.hooks ?? []).map((h) => h.id) } }) });
   ui.check("the hooks are enabled", imported.body?.ok === true && scan?.hooks?.length === 2, { picked, scan, imported });
