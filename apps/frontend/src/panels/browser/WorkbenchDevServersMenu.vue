@@ -248,7 +248,7 @@ watch(() => props.serverEvents?.length ?? 0, (arg, arg2) => {
               </li>
             </TransitionGroup>
             <p v-if="computedValue5" class="wb-dev-hint">{{ t(`${value}.secretHint`) }}</p>
-            <WbTooltip v-if="config" :text="t(`${value}.autoVerifyNextStart`)">
+            <WbTooltip v-if="config" :text="t(`${value}.autoVerifyHint`)">
               <div class="wb-dev-toggle">
                 <WbSwitch
                   :model-value="config.autoVerify"

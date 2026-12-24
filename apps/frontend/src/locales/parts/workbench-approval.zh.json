@@ -29,7 +29,10 @@
       "noCheck": "本次会话无法运行安全检查，因此没有执行这项操作。",
       "unclear": "安全检查没有给出可用的结果，因此没有执行这项操作。",
       "blocked": "安全检查认为这项操作有风险。",
-      "rule": "你的一条权限规则禁止了这项操作。"
+      "rule": "你的一条权限规则禁止了这项操作。",
+      "outsideTitle": "Claude 不能写入工作区外的文件",
+      "outsideBody": "要写入 {path}，请先把所在文件夹加入本会话，再让 Claude 重试。",
+      "outside": "不能写入工作区外的文件。"
     },
     "modeReason": {
       "modelUnsupported": "所选模型不支持"
@@ -52,6 +55,59 @@
       "tooBroad": "允许终端命令时必须写明具体命令，例如 Bash(npm test:*)。",
       "removed": "已撤销，这条规则不再生效。",
       "failed": "添加失败，请重试。"
+    },
+    "guard": {
+      "join": "；",
+      "outsideFolders": "路径不在允许的文件夹内",
+      "readOutside": "读取工作区外的内容：{path}",
+      "writeOutside": "写入工作区外：{path}",
+      "commandOutside": "命令会写入工作区外：{path}",
+      "resolvesOutside": "路径指向工作区外：{path}",
+      "deleteSystem": "递归删除磁盘根目录、用户主目录或系统文件夹",
+      "deleteRecursive": "递归删除文件夹",
+      "deleteWildcard": "用通配符强制删除",
+      "deleteFind": "用 find 删除文件",
+      "gitForcePush": "强制推送或删除远程分支",
+      "gitReset": "git reset --hard 会丢弃改动",
+      "gitClean": "git clean 会删除未跟踪的文件",
+      "gitDiscard": "丢弃未提交的改动",
+      "gitBranch": "强制删除分支",
+      "gitStash": "删除暂存（stash）的改动",
+      "gitHistory": "改写 Git 历史或引用",
+      "format": "格式化磁盘",
+      "partition": "使用磁盘分区或格式化工具",
+      "rawDisk": "直接向磁盘设备写入数据",
+      "rawWrite": "用 dd 直接写入",
+      "boot": "修改启动配置",
+      "backupDelete": "删除卷影副本或备份",
+      "backupAdmin": "管理备份或卷影副本",
+      "wipeFree": "擦除磁盘剩余空间",
+      "erase": "彻底擦除文件",
+      "registry": "修改 Windows 注册表",
+      "shutdown": "关闭或重启电脑",
+      "killName": "按名称结束进程",
+      "killAll": "结束所有进程",
+      "permissions": "递归修改权限或所有者",
+      "system": "修改系统配置",
+      "publish": "发布软件包",
+      "docker": "删除 Docker 数据",
+      "dynamicCode": "运行动态拼接的代码",
+      "dotnet": "通过 .NET 修改文件",
+      "admin": "以管理员身份启动程序",
+      "forkBomb": "会耗尽系统资源的命令（fork 炸弹）",
+      "networkScript": "运行从网络下载的脚本",
+      "catastrophic": "可能造成严重破坏的命令"
+    },
+    "folderSession": "本会话允许此文件夹",
+    "folderSessionTitle": "将此文件夹加入本会话？",
+    "folderSessionBody": "在本会话中，Claude 可以直接读取其中的文件；修改文件时与项目文件夹使用同样的权限模式。",
+    "folderSessionConfirm": "加入本会话",
+    "memory": {
+      "recalled": "用到了 {n} 条记忆",
+      "recalledOne": "用到了 1 条记忆",
+      "summary": "记忆摘要",
+      "gone": "打不开这条记忆，它可能已被删除。",
+      "empty": "这条记忆是空的。"
     }
   }
 }

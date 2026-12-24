@@ -51,7 +51,7 @@ import { ASSET_MEDIA_PREFIX } from "./utils/asset-media-url";
 import { DATA_ROOT } from "./utils/paths";
 import { setSystemProxy } from "./utils/outbound-proxy";
 import { trustSystemCertificates } from "./utils/system-certificates";
-import { installProcessGuards, runStartupStep } from "./utils/startup";
+import { installProcessGuards, runStartupStep, startupTimings } from "./utils/startup";
 import { currentAccountId } from "./workbench/account";
 import { countActivity, installBackendLifecycle } from "./workbench/lifecycle";
 import { remoteUserActive } from "./workbench/runtime-w6";
@@ -80,6 +80,8 @@ import { serve } from "@hono/node-server";
 
 /* ---- */
 installProcessGuards();
+// Since the process started: Node itself, reading the bundle and running the modules.
+var importedAt = Math.round(performance.now());
 trustSystemCertificates();
 try {
   setSystemProxy(JSON.parse(process.env.FLUXGATE_SYSTEM_PROXY || "null"));
@@ -192,7 +194,7 @@ installBackendLifecycle({
   },
   log: (m) => console.log(`[lifecycle] ${m}`)
 });
-var server = serve({ fetch: app35.fetch, port: port2, hostname: LISTEN_HOST });
+var server = serve({ fetch: app35.fetch, port: port2, hostname: LISTEN_HOST }, () => console.log(`[startup] listening after ${Math.round(performance.now())} ms: imports=${importedAt} ${startupTimings()}`));
 attachTerminalUpgrade(server, {
   manager: () => getTerminalService().manager,
   tickets: () => getTerminalService().tickets,

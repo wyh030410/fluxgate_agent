@@ -12,6 +12,7 @@ import { RESEND_KEY, const_ad as const_ad2, const_nd, const_td as const_td2 } fr
 import { const_Jr, fn_cs, fn_os } from "@/vendor/codemirror.js";
 import { fn_Js, fn_jr, isImageFile } from "@/workbench/lib/attachments.js";
 import { fn_Tr } from "@/shared/lib/collabTree.js";
+import MemoryRecall from "@/workbench/MemoryRecall.vue";
 import { noticeParams } from "@/workbench/lib/engineMessages.js";
 import { installFormulaCopy } from "@/workbench/lib/math.js";
 import { fn_Ol } from "@/workbench/lib/newSessionDraft.js";
@@ -510,6 +511,7 @@ function handleAuxclick(arg) {
     </div>
   </article>
   <ConversationReset v-else-if="item.reset" :reset="item.reset" />
+  <MemoryRecall v-else-if="item.memories" :item="item" @open-link="emit('openLink', $event)" />
   <p v-else class="wb-msg is-notice" :class="`is-${item.level}`" :data-find-id="item.id" data-testid="workbench-message-notice"><span data-find="">{{ computedValue5 }}</span></p>
 </template>
 

@@ -259,6 +259,25 @@ test("/resume continues a terminal session in its folder with its messages; agai
   assert.deepEqual(w.service.searchMessages("fluxgate:b", "quokka"), [], "another account sees nothing");
 });
 
+test("what was rewound or cleared is not found any more, and is again after the undo", async () => {
+  const w = workbench(), sessionId = await w.session();
+  await w.say(sessionId, "about the walrus"), await w.done(sessionId);
+  await w.say(sessionId, "about the penguin"), await w.done(sessionId, 2);
+  const found = (q) => w.service.searchMessages(A, q).length, first = () => w.service.firstUserMessages(A).get(sessionId);
+  assert.deepEqual([found("walrus"), found("penguin"), first()], [1, 1, "about the walrus"]);
+  const live = w.service.live.get(sessionId), prompts = w.events(sessionId, "message.user"), position = { engineSessionId: randomUUID(), engineVersion: null, source: null };
+  const reset = (action, resetId, messageId = null) => w.service.emit(live, "conversation.reset", { resetId, action, messageId, trigger: null, files: null, engine: position, previous: position, previousTitle: null });
+  const one = randomUUID(), two = randomUUID();
+  reset("rewind", one, prompts[1].payload.messageId);
+  assert.deepEqual([found("walrus"), found("penguin"), first()], [1, 0, "about the walrus"], "after a rewind to the second message");
+  reset("undo", one);
+  assert.deepEqual([found("walrus"), found("penguin")], [1, 1], "after its undo");
+  reset("clear", two);
+  assert.deepEqual([found("walrus"), found("penguin"), first()], [0, 0, undefined], "after /clear");
+  await w.say(sessionId, "about the heron"), await w.done(sessionId, 3);
+  assert.deepEqual([found("walrus"), found("heron"), first()], [0, 1, "about the heron"]);
+});
+
 // ── schedules ───────────────────────────────────────────────────────────────
 class Clock {
   constructor(iso) { this.t = Date.parse(iso); this.timers = new Set(); }

@@ -207,3 +207,8 @@ test("the interface and the backend show the same part of the log", () => {
   }
   assert.deepEqual([seen[5], seen[8], seen[11], seen[12], seen[14], seen[15], seen[16], seen[18]], ["ab", "", "cd", "c", "cd", "ab", "abf", "cdg"]);
 });
+
+test("a refused tool leaves with its conversation", () => {
+  const log = [["message.user", { messageId: "a" }], ["tool.started", {}], ["tool.denied", {}], ["conversation.reset", { action: "clear", resetId: "r", messageId: null, trigger: null }]].map(([kind, payload], i) => ({ id: `e${i}`, seq: i + 1, kind, turnId: null, payload }));
+  for (const visible of [mod.visibleHistory, visibleInUi]) assert.deepEqual(visible(log).map((e) => e.kind), ["conversation.reset"]);
+});

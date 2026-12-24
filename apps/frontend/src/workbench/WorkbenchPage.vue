@@ -7,6 +7,7 @@ import { fn_Rn } from "@/shared/lib/routes.js";
 import { const_Mk } from "@/shared/lib/deepReviewContracts.js";
 import { setInterval2 } from "@/shared/lib/assistantStream.js";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
+import { modesOfRunner } from "@/workbench/lib/runnerModes.js";
 import { openSettings, revealSetting } from "@/shared/lib/settingsDialogState.js";
 import { useModeLimits } from "@/workbench/lib/modeLimits.js";
 import { useDropGuard } from "@/workbench/lib/fileDrop.js";
@@ -1234,6 +1235,12 @@ function handleRetryAttachment(arg) {
     value14 = transcriptViewMode.draftOf('__new__').attachments.find(attachment => attachment.localId === arg);
   !value13 || !value14 || (value14.status = 'uploading', value14.errorCode = null, fn15(arg, value13));
 }
+// WSL and SSH sessions take fewer permission modes: the choice for the new session follows.
+const draftModes = computed(() => modesOfRunner(workbenchHost.runnerInfo.value, draft.value.runner, availableModes.value));
+watch(draftModes, modes => {
+  if ((draft.value.runner ?? 'local') === 'local' || modes.includes(draft.value.permissionMode)) return;
+  draft.value = { ...draft.value, permissionMode: 'default', touched: { ...draft.value.touched, permissionMode: true } };
+});
 function handleSelectRunner(runner) {
   if (error2.value = null, runner === 'ssh') {
     const folder = draft.value.folder?.sshEnvironmentId ? draft.value.folder : null;
@@ -2270,7 +2277,7 @@ onBeforeUnmount(() => {
         :load-github-issues="loadGithubIssues"
         :plugin-menu-items="pluginMenuItems"
         :fallback-efforts="fallbackEfforts"
-        :available-modes="availableModes"
+        :available-modes="draftModes"
         :allow-bypass="allowBypass"
         :recent-projects="workbenchHost.projects.value"
         :ssh-environments="sshEnvironments"

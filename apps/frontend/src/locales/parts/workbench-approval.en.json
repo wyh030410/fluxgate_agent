@@ -29,7 +29,10 @@
       "noCheck": "The safety check does not run for this session, so the action was not run.",
       "unclear": "The safety check gave no usable answer, so the action was not run.",
       "blocked": "The safety check considers this action risky.",
-      "rule": "One of your permission rules denies this action."
+      "rule": "One of your permission rules denies this action.",
+      "outsideTitle": "Claude can't write outside the workspace",
+      "outsideBody": "To write {path}, add its folder to this session, then ask Claude to try again.",
+      "outside": "Files outside the workspace can't be written."
     },
     "modeReason": {
       "modelUnsupported": "Not available for the selected model"
@@ -52,6 +55,59 @@
       "tooBroad": "An allow rule for a shell must name a command, for example Bash(npm test:*).",
       "removed": "Removed. The rule no longer applies.",
       "failed": "Could not add the rule. Try again."
+    },
+    "guard": {
+      "join": "; ",
+      "outsideFolders": "Path is outside the allowed folders",
+      "readOutside": "Reads outside the workspace: {path}",
+      "writeOutside": "Writes outside the workspace: {path}",
+      "commandOutside": "Command writes outside the workspace: {path}",
+      "resolvesOutside": "Path leads outside the workspace: {path}",
+      "deleteSystem": "Recursive delete of a drive root, the home folder or a system folder",
+      "deleteRecursive": "Recursive delete",
+      "deleteWildcard": "Forced delete with a wildcard",
+      "deleteFind": "find that deletes files",
+      "gitForcePush": "Force push or remote branch delete",
+      "gitReset": "git reset --hard discards changes",
+      "gitClean": "git clean deletes untracked files",
+      "gitDiscard": "Discards uncommitted changes",
+      "gitBranch": "Force-deletes a branch",
+      "gitStash": "Deletes stashed changes",
+      "gitHistory": "Rewrites git history or refs",
+      "format": "Formats a drive",
+      "partition": "Disk partitioning or formatting tool",
+      "rawDisk": "Writes raw data to a disk device",
+      "rawWrite": "Raw write with dd",
+      "boot": "Changes the boot configuration",
+      "backupDelete": "Deletes shadow copies or backups",
+      "backupAdmin": "Backup / shadow copy administration",
+      "wipeFree": "Wipes free disk space",
+      "erase": "Securely erases files",
+      "registry": "Changes the Windows registry",
+      "shutdown": "Shuts down or restarts the computer",
+      "killName": "Kills processes by name",
+      "killAll": "Kills every process",
+      "permissions": "Recursive permission / ownership change",
+      "system": "Changes system configuration",
+      "publish": "Publishes a package",
+      "docker": "Deletes Docker data",
+      "dynamicCode": "Runs dynamically built code",
+      "dotnet": "Changes files through .NET",
+      "admin": "Starts a program as administrator",
+      "forkBomb": "Fork bomb",
+      "networkScript": "Runs a script downloaded from the network",
+      "catastrophic": "Catastrophic command"
+    },
+    "folderSession": "Allow this folder for the session",
+    "folderSessionTitle": "Add this folder to the session?",
+    "folderSessionBody": "In this session Claude can read its files without asking. Changing them follows the same permission mode as the project folder.",
+    "folderSessionConfirm": "Add to session",
+    "memory": {
+      "recalled": "Recalled {n} memories",
+      "recalledOne": "Recalled 1 memory",
+      "summary": "Memory summary",
+      "gone": "This memory can't be opened. It may have been deleted.",
+      "empty": "This memory is empty."
     }
   }
 }

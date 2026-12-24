@@ -58,7 +58,7 @@ Every package is built as a declared kind, `FLUXGATE_BUILD_KIND`, set for `npm r
 | Installer | `Fluxgate-Setup-<version>-x64.exe` | `Fluxgate-Setup-<version>-qa-<commit>-x64.exe` |
 
 The kind and the site address are compile-time constants, the only two lines in which the bundles differ. Renaming a
-file changes nothing. In both kinds the telemetry built into `@mastra/core` (PostHog) is switched off the same way.
+file changes nothing. `@mastra/core` with its telemetry (PostHog) is no longer part of the bundle; the constant that switched it off stays.
 
 **For a release**, from the merge commit: run the `package-win` workflow with kind `release` (its default), or by hand
 `FLUXGATE_BUILD_KIND=release FLUXGATE_UPDATE_CHANNEL=disabled npm run build`, then `npm run dist:win`. Then check the

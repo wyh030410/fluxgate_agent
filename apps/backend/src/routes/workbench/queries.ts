@@ -28,6 +28,7 @@ function queryRoutes(deps) {
           protocol: 1,
           accountId,
           runner: { ...service2.capabilities(), disabledModes: (await service2.policy(accountId))?.disabledModes ?? [] },
+          runnerModes: service2.runnerModes(),
           promptAdditions: {
             version: PROMPT_ADDITIONS_VERSION,
             enabled: settings.account["promptAdditions.enabled"] === !0,

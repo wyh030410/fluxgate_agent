@@ -534,6 +534,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
           site: payload.site ?? null,
           siteReason: payload.site ? payload.siteReason ?? 'unapproved_site' : null,
           sessionGrant: payload.sessionGrant ?? null,
+          folderGrant: payload.folderGrant ?? null,
           defaultToNo: payload.defaultToNo === true,
           askRule: payload.askRule ?? null,
           agentId: payload.agentId ?? null,
@@ -767,6 +768,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         ...(arg2.payload.params ? {
           params: arg2.payload.params
         } : {}),
+        ...(arg2.payload.memories ? { memories: arg2.payload.memories } : {}),
         ts: arg2.ts
       });
       break;

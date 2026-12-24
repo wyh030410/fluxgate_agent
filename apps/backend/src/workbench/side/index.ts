@@ -128,6 +128,10 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
         let ids2 = [...this.sessions.values()].filter((s) => s.accountId === accountId && s.mainSessionId === mainSessionId).map((s) => s.sideId);
         await Promise.all(ids2.map((id) => this.close(accountId, id, "main_archived")));
       }
+      /** A side question of this session is being answered. */
+      isAsking(accountId, mainSessionId) {
+        return [...this.sessions.values()].some((s) => s.accountId === accountId && s.mainSessionId === mainSessionId && s.state === "running");
+      }
       /** Main session a side question belongs to (null = unknown / closed / other account). */
       mainOf(accountId, sideId) {
         let s = this.sessions.get(sideId);

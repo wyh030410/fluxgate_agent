@@ -352,6 +352,7 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
           case "informational":
           case "model_fallback":
           case "session_writes_lost":
+          case "memory_recall":
           case "model_refusal_no_fallback":
           case "model_refusal_fallback": {
             if (m.subtype === "model_refusal_fallback") {

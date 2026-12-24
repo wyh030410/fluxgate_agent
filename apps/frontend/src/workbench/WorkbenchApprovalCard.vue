@@ -16,6 +16,7 @@ import { fn_cs } from "@/vendor/codemirror.js";
 import { APPROVAL_DOCK, const_ad, fn_ca2 } from "@/workbench/lib/approvalDock.js";
 import WbActionCard from "@/workbench/WbActionCard.vue";
 import WbInput from "@/shared/WbInput.vue";
+import { guardReason } from "@/workbench/lib/guardReasons.js";
 import WorkbenchApprovalDiff from "@/workbench/WorkbenchApprovalDiff.vue";
 import WorkbenchPlanCard from "@/workbench/WorkbenchPlanCard.vue";
 import WorkbenchQuestionCard from "@/workbench/WorkbenchQuestionCard.vue";
@@ -95,6 +96,8 @@ const computedValue3 = computed(() => fn_Rxe2(props.item));
 // The engine asks for a deliberate click here: no shortcut allows it, as for the risky ones.
 const clickOnly = computed(() => computedValue3.value || props.item.defaultToNo === true);
 const sessionGrant = computed(() => !!props.item.sessionGrant && !computedValue3.value);
+// The folder this read is in can join the session, so it need not ask again (backend: approvals/folder-grant.ts).
+const folderGrant = computed(() => props.item.folderGrant ?? null);
 const denying = ref(false);
 const denyText = ref('');
 const denyInput = ref(null);
@@ -219,7 +222,7 @@ const computedValue15 = computed(() => {
 });
 const computedValue16 = computed(() => {
   const value4 = props.item.decisionReason?.trim() ?? '';
-  if (value4) return /^this command requires approval\.?$/i.test(value4) && te('workbenchPerm.commandRequiresApproval') ? t('workbenchPerm.commandRequiresApproval') : value4;
+  if (value4) return guardReason(value4, t) ?? (/^this command requires approval\.?$/i.test(value4) && te('workbenchPerm.commandRequiresApproval') ? t('workbenchPerm.commandRequiresApproval') : value4);
   if (needsInput.value && !computedValue5.value) {
     const value5 = computedValue4.value.command !== null ? 'workbenchPerm.commandRequiresApproval' : 'workbenchPerm.toolRequiresApproval';
     return te(value5) ? t(value5) : null;
@@ -258,8 +261,8 @@ const computedValue17 = computed(() => {
 });
 const dataStatus = computed(() => props.expired && props.item.status === 'pending' ? 'expired' : props.item.status);
 const computedValue18 = computed(() => dataStatus.value === 'expired' ? t('workbenchPerm.expired') : t(`workbenchPerm.approvalStatuses.${dataStatus.value}`));
-const title2 = computed(() => state3.value?.kind === 'always' ? t(computedValue5.value ? 'workbenchPerm.alwaysAllowPreview' : 'workbenchPerm.alwaysAllow') : t('workbenchPerm.riskConfirmTitle'));
-const description = computed(() => state3.value?.kind === 'always' ? computedValue5.value ? t('workbenchW3.previewStart.alwaysNote') : t('workbenchPerm.alwaysAllowScope') : t('workbenchPerm.riskConfirmBody'));
+const title2 = computed(() => state3.value?.kind === 'folder' ? t('workbenchApproval.folderSessionTitle') : state3.value?.kind === 'always' ? t(computedValue5.value ? 'workbenchPerm.alwaysAllowPreview' : 'workbenchPerm.alwaysAllow') : t('workbenchPerm.riskConfirmTitle'));
+const description = computed(() => state3.value?.kind === 'folder' ? t('workbenchApproval.folderSessionBody') : state3.value?.kind === 'always' ? computedValue5.value ? t('workbenchW3.previewStart.alwaysNote') : t('workbenchPerm.alwaysAllowScope') : t('workbenchPerm.riskConfirmBody'));
 function fn2(arg, arg2, arg3 = {}) {
   if (disabled.value) return;
   const value4 = fn_Dxe2(props.item, arg, arg2, props.expired, arg3);
@@ -295,6 +298,9 @@ function fn4(decision, arg = 'once') {
     }
     fn2(decision, arg);
   }
+}
+function askFolder() {
+  if (!disabled.value && needsInput.value) state3.value = { kind: 'folder', decision: 'allow', scope: 'session', extra: {} };
 }
 function openDeny() {
   if (disabled.value || !needsInput.value) return;
@@ -691,6 +697,15 @@ watch(needsInput, arg => {
             @click="fn2('allow', 'session')"
           >{{ t('workbenchApproval.sessionEdits') }}</WbButton>
         </WbTooltip>
+        <WbTooltip v-if="folderGrant" :text="folderGrant">
+          <WbButton
+            variant="secondary"
+            size="md"
+            :disabled="disabled"
+            data-testid="workbench-approval-allow-folder"
+            @click="askFolder"
+          >{{ t('workbenchApproval.folderSession') }}</WbButton>
+        </WbTooltip>
         <WbGroup v-if="computedValue7" class="wb-approval-split">
           <WbTooltip :text="computedValue9 || ''" :disabled="!computedValue9">
             <WbButton
@@ -760,9 +775,9 @@ watch(needsInput, arg => {
       :open="!!(state3 &amp;&amp; needsInput)"
       :title="title2"
       :description="description"
-      :variant="state3?.kind === 'always' ? 'default' : 'destructive'"
+      :variant="state3?.kind === 'risk' ? 'destructive' : 'default'"
       :cancel-label="t('workbenchPerm.cancel')"
-      :confirm-label="state3?.kind === 'always' ? t(computedValue5 ? 'workbenchPerm.alwaysAllowPreview' : 'workbenchPerm.alwaysAllow') : t('workbenchPerm.confirmRisk')"
+      :confirm-label="state3?.kind === 'folder' ? t('workbenchApproval.folderSessionConfirm') : state3?.kind === 'always' ? t(computedValue5 ? 'workbenchPerm.alwaysAllowPreview' : 'workbenchPerm.alwaysAllow') : t('workbenchPerm.confirmRisk')"
       :loading="disabled"
       cancel-test-id="workbench-approval-confirm-cancel"
       confirm-test-id="workbench-approval-confirm-accept"
@@ -772,7 +787,14 @@ watch(needsInput, arg => {
       @cancel="handleCancel"
       @keydown="handleKeydown"
     >
-      <template v-if="state3?.kind === 'always'" #default>
+      <template v-if="state3?.kind === 'folder'" #default>
+        <div class="wb-confirm-body">
+          <ul class="wb-rule-list" data-testid="workbench-approval-folder">
+            <li><code>{{ folderGrant }}</code></li>
+          </ul>
+        </div>
+      </template>
+      <template v-else-if="state3?.kind === 'always'" #default>
         <div class="wb-confirm-body">
           <p class="wb-confirm-label">{{ t('workbenchPerm.suggestedRules') }}</p>
           <ul class="wb-rule-list" data-testid="workbench-approval-rules">

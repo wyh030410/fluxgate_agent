@@ -3,7 +3,7 @@
 import fs5 from "fs";
 import path5 from "path";
 import { fileURLToPath as fileURLToPath3 } from "url";
-import { LocalFilesystem, Workspace } from "@mastra/core/workspace";
+import { LocalFilesystem, Workspace } from "./framework";
 var __filename = fileURLToPath3(import.meta.url), __dirname3 = path5.dirname(__filename), WORKSPACE_DIR = process.env.WORKSPACE_PATH ? path5.resolve(process.env.WORKSPACE_PATH) : path5.resolve(__dirname3, "../../workspace"), SKILLS_DIR = path5.join(WORKSPACE_DIR, "skills"), FILESYSTEM_INSTRUCTIONS = "\u672C\u5730\u6587\u4EF6\u76EE\u5F55\uFF1A\u7528\u4E8E\u8BFB\u5199\u6280\u80FD\u5B9A\u4E49\u3001\u63D0\u793A\u8BCD\u7B49\u9879\u76EE\u6587\u4EF6\u3002\u76F8\u5BF9\u8DEF\u5F84\u5747\u4EE5\u6B64\u76EE\u5F55\u4E3A\u6839\u89E3\u6790\uFF1B\u6587\u4EF6\u8BBF\u95EE\u4EC5\u9650\u6B64\u76EE\u5F55\u4E4B\u5185\u3002", localFilesystem = () => new LocalFilesystem({ basePath: WORKSPACE_DIR, instructions: FILESYSTEM_INSTRUCTIONS });
 try {
   fs5.mkdirSync(SKILLS_DIR, { recursive: !0 });

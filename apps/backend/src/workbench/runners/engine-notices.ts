@@ -11,7 +11,7 @@ const QUIET = new Set([
   "command_lifecycle", "tool_use_summary", "keep_alive", "conversation_reset", "control_request_progress",
   "system/command_lifecycle", "system/hook_started", "system/hook_progress", "system/hook_response", "system/thinking_tokens",
   "system/session_state_changed", "system/commands_changed", "system/files_persisted", "system/plugin_install",
-  "system/control_request_progress", "system/elicitation_complete", "system/memory_recall", "system/mirror_error",
+  "system/control_request_progress", "system/elicitation_complete", "system/mirror_error",
   "system/worker_shutting_down", "system/conversation_reset", "system/post_turn_summary", "system/turn_duration"
 ]);
 
@@ -22,6 +22,19 @@ export const noticeText = (value) => redactSecrets(typeof value == "string" ? va
 function notice(level, key, text, params) {
   let clean = params ? Object.fromEntries(Object.entries(params).filter(([, v]) => typeof v == "string" && v).map(([k, v]) => [k, v.slice(0, 200)])) : null;
   return { level, key, text, source: "engine", ...clean && Object.keys(clean).length ? { params: clean } : {} };
+}
+
+const MEMORY_SCOPES = new Set(["personal", "team", "organization"]);
+/** Memories the engine put before the model with this message. A file is named, a distilled text comes with its words. */
+function recalled(list) {
+  let out = [];
+  for (let m of Array.isArray(list) ? list : []) {
+    if (out.length >= 20 || typeof m?.path != "string" || !m.path) continue;
+    let text = noticeText(m.content).slice(0, 2e3), synthesis = m.path.startsWith("<synthesis:");
+    if (synthesis && !text) continue;
+    out.push({ path: synthesis ? null : redactSecrets(m.path).slice(0, 1e3), scope: MEMORY_SCOPES.has(m.scope) ? m.scope : "personal", ...text ? { text } : {} });
+  }
+  return out;
 }
 
 /** The notification payload for one engine system message, or null when there is nothing to show. */
@@ -48,6 +61,10 @@ export function systemNotice(m) {
       return typeof m.original_model == "string" && typeof m.fallback_model == "string"
         ? notice("warning", "model_fallback", "", { from: m.original_model, to: m.fallback_model })
         : notice("warning", "engine_info", noticeText(m.content) || "Another model answered this request.");
+    case "memory_recall": {
+      let memories = recalled(m.memories);
+      return memories.length ? { ...notice("info", "memory_recall", ""), memories } : null;
+    }
     case "session_writes_lost":
       return notice("error", Array.isArray(m.lost) && !m.lost.includes("transcript") ? "settings_writes_lost" : "session_writes_lost", "");
     default:

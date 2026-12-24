@@ -9,6 +9,7 @@ import { useAnchoredToast } from "@/shared/lib/anchoredToast.js";
 import WbButton from "@/shared/WbButton.vue";
 import { fn_SW } from "@/shared/lib/desktopStatus.js";
 import { deniedReason } from "@/workbench/lib/denials.js";
+import { guardReason } from "@/workbench/lib/guardReasons.js";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import WbBadge from "@/shared/WbBadge.vue";
 import WbCollapsible from "@/shared/WbCollapsible.vue";
@@ -155,7 +156,7 @@ const computedValue9 = computed(() => {
   const risk = props.approval?.risk;
   return risk === 'outside_workspace' ? t('workbenchPerm.outsideWorkspaceRisk') : risk === 'dangerous' ? t('workbenchPerm.dangerousRisk') : '';
 });
-const computedValue10 = computed(() => props.approval?.decisionReason?.trim() || '');
+const computedValue10 = computed(() => guardReason(props.approval?.decisionReason, t) ?? (props.approval?.decisionReason?.trim() || ''));
 const computedValue11 = computed(() => dataStatus.value === 'expired' ? t('workbenchChat.tool.status.expired') : dataStatus.value === 'denied' ? t('workbenchChat.tool.status.denied') : dataStatus.value === 'cancelled' ? t('workbenchPerm.approvalStatuses.cancelled') : '');
 const computedValue12 = computed(() => !!(computedValue10.value || computedValue9.value || computedValue11.value));
 function fn2(arg) {

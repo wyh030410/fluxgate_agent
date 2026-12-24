@@ -781,6 +781,7 @@ export const const_sessionCreated2 = {
     })),
     alwaysRules: schema.optional(schema.nullable(slashCommands)),
     sessionGrant: schema.optional(schema.nullable(schema.oneOf(['acceptEdits']))),
+    folderGrant: schema.optional(parentToolUseId),
     sessionMode: schema.optional(schema.nullable(schema.oneOf(['acceptEdits']))),
     suppressAlways: schema.optional(schema.boolean()),
     defaultToNo: schema.optional(schema.boolean()),
@@ -1025,7 +1026,12 @@ export const const_sessionCreated2 = {
     source: schema.literal('engine', 'host'),
     params: schema.optional(schema.record(schema.string({
       max: 200
-    })))
+    }))),
+    memories: schema.optional(schema.array(schema.object({
+      path: schema.nullable(schema.string({ max: 1000 })),
+      scope: schema.literal('personal', 'team', 'organization'),
+      text: schema.optional(schema.string({ max: 2000 }))
+    }), { max: 20 }))
   }),
   'shell.command': schema.object({
     sessionId: schema.uuid(),

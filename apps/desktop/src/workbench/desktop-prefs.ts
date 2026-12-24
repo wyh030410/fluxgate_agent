@@ -1,5 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import fs from "node:fs";
 import { BUILD_KIND } from "../fluxgate-site";
 
 function parseDesktopPrefs(settings) {
@@ -9,7 +10,8 @@ function parseDesktopPrefs(settings) {
   const m = machine;
   return {
     launchOnStartup: m["desktop.launchOnStartup"] === true,
-    minimizeToTray: m["desktop.minimizeToTray"] === true
+    minimizeToTray: m["desktop.minimizeToTray"] === true,
+    notifications: m["notifications.enabled"] !== false
   };
 }
 function applyLaunchOnStartup(app3, enabled, o) {
@@ -36,6 +38,34 @@ var TRAY_TEXT = {
   zh: { open: "\u6253\u5F00", quit: "\u9000\u51FA", tooltip: "Fluxgate Agent" },
   en: { open: "Open", quit: "Quit", tooltip: "Fluxgate Agent" }
 };
+var TRAY_HINT = {
+  zh: { title: "Fluxgate Agent 仍在运行", body: "窗口已收到系统托盘。点击托盘图标可重新打开，右键选择“退出”可完全退出。" },
+  en: { title: "Fluxgate Agent is still running", body: "It stays in the system tray. Click the icon to open it again, or right-click it and choose Quit." }
+};
+var MENU_BAR_HINT = {
+  zh: { title: "Fluxgate Agent 仍在运行", body: "窗口已收到菜单栏。点击菜单栏图标可重新打开或退出。" },
+  en: { title: "Fluxgate Agent is still running", body: "It stays in the menu bar. Click the icon to open it again or to quit." }
+};
+/** Tells once, ever, that closing the window left the app running; `file` remembers it. */
+function createTrayHint(ctx) {
+  let told = false;
+  return () => {
+    if (told || !ctx.enabled() || !ctx.isSupported()) return false;
+    told = true;
+    try {
+      if (fs.existsSync(ctx.file())) return false;
+      // Written first: a hint that cannot be remembered would come back with every close.
+      fs.writeFileSync(ctx.file(), "1\n");
+      const note = ctx.create({ ...(ctx.platform === "darwin" ? MENU_BAR_HINT : TRAY_HINT)[ctx.locale()], silent: true });
+      note.on("click", () => ctx.show());
+      note.show();
+      return true;
+    } catch (err) {
+      ctx.log?.(`tray hint: not shown: ${err?.message ?? err}`);
+      return false;
+    }
+  };
+}
 function createTrayController(ctx) {
   let tray = null;
   const alive = () => !!tray && !(tray.isDestroyed?.() ?? false);
@@ -74,4 +104,4 @@ function createTrayController(ctx) {
   };
 }
 
-export { TRAY_TEXT, applyLaunchOnStartup, closeAction, createTrayController, parseDesktopPrefs };
+export { TRAY_TEXT, applyLaunchOnStartup, closeAction, createTrayController, createTrayHint, parseDesktopPrefs };

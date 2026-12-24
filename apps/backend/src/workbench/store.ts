@@ -280,6 +280,10 @@ let str8, nstr4, nnum3, SESSION_COLUMNS, JSON_SESSION_COLUMNS, SqliteWorkbenchSt
         }
         return out2;
       }
+      /** Sessions whose conversation was rewound or cleared, each with the place of the last time. */
+      listResetSessions(accountId) {
+        return this.db.prepare("SELECT session_id, MAX(seq) AS seq FROM workbench_events WHERE account_id = ? AND kind = 'conversation.reset' GROUP BY session_id").all(accountId).map((r) => ({ id: str8(r.session_id), seq: Number(r.seq) }));
+      }
       // ── events ────────────────────────────────────────────────────────────────
       /**
        * The session must belong to the event's account: the last_seq bump doubles as the ownership

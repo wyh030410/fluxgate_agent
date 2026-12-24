@@ -2,7 +2,7 @@
 // network beyond 127.0.0.1; the helper is only asked for its read-only probe.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import fs, { readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
@@ -95,7 +95,7 @@ test("allow once is for one page, allow for this session for one session and a d
 });
 
 /** The tools with a browser that only remembers where it is. */
-function tools(t, { root = dir, answers = [], mode = "default" } = {}) {
+function tools(t, { root = dir, answers = [], mode = "default", started } = {}) {
   const cards = [], done = [];
   const toolkit = new mod.PreviewToolkit({
     manager: {}, browserGate: gate(),
@@ -111,9 +111,9 @@ function tools(t, { root = dir, answers = [], mode = "default" } = {}) {
     click: async () => (done.push("click"), { clicked: page.desc, url: page.url, newConsole: [] })
   };
   t.after(() => toolkit.projectFiles.dispose());
-  const handlers = toolkit.handlers({ accountId: ACCOUNT, sessionId: SESSION, root, authorizedDirs: [] });
+  const handlers = toolkit.handlers({ accountId: ACCOUNT, sessionId: SESSION, root, authorizedDirs: [] }, started);
   const text = (r) => r.content.map((c) => c.text).join("\n");
-  return { page, cards, done, run: async (name, args = {}) => { const r = await handlers[name](args); return { error: !!r.isError, text: text(r) }; } };
+  return { toolkit, page, cards, done, run: async (name, args = {}) => { const r = await handlers[name](args); return { error: !!r.isError, text: text(r) }; } };
 }
 const allow = (scope) => ({ decision: "allow", scope });
 
@@ -183,4 +183,19 @@ test("a project page opens from a loopback server that serves nothing else", asy
   assert.equal((await get(b.page.url)).body, "umlaut");
   assert.equal((await b.run("preview_navigate", { url: pathToFileURL(path.join(root, "index.html")).href })).error, false, "a file address inside the project");
   for (const url of ["../outside.html", "link/secret.html", ".git/config.html", "style.css", "missing.html", pathToFileURL(path.join(outside, "secret.html")).href, "file://server/share/x.html", "javascript:alert(1)", "data:text/html,x"]) assert.equal((await b.run("preview_navigate", { url })).error, true, url);
+});
+
+test("the auto-verify switch counts in the running session", async (t) => {
+  const root = path.join(dir, "auto-verify");
+  fs.mkdirSync(path.join(root, ".claude"), { recursive: true });
+  const set = (autoVerify) => fs.writeFileSync(path.join(root, ".claude", "launch.json"), JSON.stringify({ version: "0.0.1", autoVerify, configurations: [] }));
+  set(true);
+  const b = tools(t, { root, started: true });
+  b.toolkit.opts.manager.list = () => [];
+  assert.match((await b.run("preview_list")).text, /Auto-verify is on for this project: after editing/);
+  assert.doesNotMatch((await b.run("preview_snapshot")).text, /Auto-verify/, "unchanged: said once");
+  set(false);
+  assert.match((await b.run("preview_snapshot")).text, /Auto-verify is off for this project; verify when the user asks/, "the next preview tool tells the change");
+  assert.doesNotMatch((await b.run("preview_snapshot")).text, /Auto-verify/);
+  assert.match((await b.run("preview_list")).text, /Auto-verify is off/);
 });

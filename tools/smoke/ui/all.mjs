@@ -137,6 +137,14 @@ const plan = [
     if (seed.status !== 0) return { name: "fi", ok: false, fails: [seed.stderr], out: seed.stdout };
     return run("fi", "fi-find.cjs", { phase: "2", extra: E, fresh: false });
   }],
+  ["lm", () => {
+    const a = run("lm", "lm-limits.cjs", { phase: "1", extra: E });
+    if (!a.ok) return a;
+    const seed = spawnSync(process.execPath, [path.join(repo, "tools/smoke/ui/seed-limits.mjs"), "--user-data", path.join(work, "profiles", "lm")], { encoding: "utf8" });
+    if (seed.status !== 0) return { name: "lm", ok: false, fails: [seed.stderr], out: seed.stdout };
+    return run("lm", "lm-limits.cjs", { phase: "2", extra: E, fresh: false });
+  }],
+  ["ie", () => run("ie", "ie-idle-engines.cjs", { extra: E, env: { FLUXGATE_WORKBENCH_IDLE_ENGINE_MS: "30000" } })],
   ["mm", () => run("mm", "mm-model-menu.cjs", { extra: [...E, "--gateway-mode", "models=many"] })],
   // Panels of a project session, with a fake gh; the second start finds them again.
   ["pn", () => {

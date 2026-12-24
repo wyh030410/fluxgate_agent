@@ -9,7 +9,7 @@
       "logs": "日志",
       "detectAction": "检测配置",
       "autoVerify": "自动验证改动",
-      "autoVerifyNextStart": "下次启动引擎时生效",
+      "autoVerifyHint": "对正在进行的会话也生效：Claude 下次使用预览工具时会得知",
       "secretHint": "launch.json 会提交到仓库，不要在 env 里写密钥；密钥请放在系统或用户环境变量里，重启应用后生效。",
       "attached": "已连接到你自己运行的服务器，停止预览不会结束它",
       "external": "外部网站，打开前需要站点授权",

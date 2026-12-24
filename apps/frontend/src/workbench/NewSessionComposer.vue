@@ -746,7 +746,7 @@ defineExpose({
 }
 
 .wb-draft__folder-wrap :deep(.wb-combobox-anchor) {
-  max-width: 220px;
+  max-width: 340px;
   min-width: 0;
   width: auto;
 }
@@ -761,10 +761,12 @@ defineExpose({
 }
 
 .wb-draft__folder-wrap :deep(.wb-combobox-input) {
-  width: 76px;
   field-sizing: content;
-  max-width: 170px;
+  flex: 0 1 auto;
+  max-width: 280px;
   min-width: 44px;
+  text-overflow: ellipsis;
+  width: auto;
 }
 
 .wb-draft__footer-btn {

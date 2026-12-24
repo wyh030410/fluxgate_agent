@@ -5,7 +5,7 @@
 // test/conversation-rewind.test.mjs runs one table against both.
 let CONVERSATION_KINDS = /* @__PURE__ */ new Set([
   "turn.started", "turn.completed", "turn.summary", "message.user", "message.delivered", "assistant.delta", "assistant.message",
-  "thinking.delta", "thinking.message", "tool.started", "tool.input", "tool.progress", "tool.result", "permission.requested",
+  "thinking.delta", "thinking.message", "tool.started", "tool.input", "tool.progress", "tool.result", "tool.denied", "permission.requested",
   "permission.resolved", "tasks.updated", "subagent.started", "subagent.output", "subagent.ended", "context.usage",
   "context.compaction", "prompt.suggestion", "engine.retry", "error", "notification", "shell.command", "review.updated",
   "task.spawned", "conversation.reset"

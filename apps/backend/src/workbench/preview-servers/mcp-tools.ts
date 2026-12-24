@@ -17,8 +17,11 @@ import { z } from "zod";
 function engineToolName(tool4) {
   return `mcp__${PREVIEW_MCP_SERVER_NAME}__${tool4}`;
 }
+function autoVerifyText(on) {
+  return on ? "Auto-verify is on for this project: after editing files that affect a running web app or API, verify the change with the preview tools (screenshot, snapshot, click, fill, console, fetch) before finishing." : "Auto-verify is off for this project; verify when the user asks.";
+}
 function describeTool(name40, autoVerify) {
-  let verify2 = autoVerify ? " Auto-verify is on for this project: after editing files that affect a running web app or API, verify the change with the preview tools (screenshot, snapshot, click, fill, console, fetch) before finishing." : " Auto-verify is off for this project; verify when the user asks.";
+  let verify2 = ` ${autoVerifyText(autoVerify)} The user can change this at any time: the preview tools report the current setting, and the latest report counts.`;
   switch (name40) {
     case "preview_start":
       return `Start a dev server from .claude/launch.json in the session folder and open it in the session's browser pane. The user sees the exact command and approves it. Creates launch.json from package.json scripts when it does not exist yet (shown to the user first). Port conflicts follow the configuration's autoPort setting.${verify2}`;
@@ -257,7 +260,7 @@ let PREVIEW_MCP_SERVER_NAME, PREVIEW_TOOL_NAMES, PREVIEW_AUTO_ALLOWED, PREVIEW_A
       }
       /** The in-process MCP server for one session (exported for tests). */
       createServer(sdk, ctx, opts) {
-        let handlers = this.handlers(ctx), tools = PREVIEW_TOOL_NAMES.map((name40) => sdk.tool(
+        let handlers = this.handlers(ctx, opts.autoVerify), tools = PREVIEW_TOOL_NAMES.map((name40) => sdk.tool(
           name40,
           describeTool(name40, opts.autoVerify),
           SHAPES[name40],
@@ -379,13 +382,19 @@ let PREVIEW_MCP_SERVER_NAME, PREVIEW_TOOL_NAMES, PREVIEW_AUTO_ALLOWED, PREVIEW_A
       // Handlers
       // -------------------------------------------------------------------------
       /** Handlers for one session (SDK-independent; tests call them directly). Never throw. */
-      handlers(ctx) {
-        let raw2 = this.rawHandlers(ctx), out2 = {};
+      handlers(ctx, told = null) {
+        // The switch takes effect in the running session: start and list always say how it stands, any other
+        // preview tool once after it was changed.
+        let raw2 = this.rawHandlers(ctx), out2 = {}, withSetting = (name40, result2) => {
+          let now5 = readLaunchFile(ctx.root).autoVerify, always = name40 === "preview_start" || name40 === "preview_list";
+          if (!Array.isArray(result2?.content) || !always && (told === null || told === now5)) return result2;
+          return told = now5, { ...result2, content: [...result2.content, { type: "text", text: autoVerifyText(now5) }] };
+        };
         for (let name40 of PREVIEW_TOOL_NAMES)
           out2[name40] = async (args, call) => {
             if (!this.browserEnabled()) return fail7(denyMessage("disabled", null));
             try {
-              return await raw2[name40](args ?? {}, call ?? {});
+              return withSetting(name40, await raw2[name40](args ?? {}, call ?? {}));
             } catch (err) {
               return this.errorResult(err);
             }

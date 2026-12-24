@@ -9,7 +9,7 @@
       "logs": "Logs",
       "detectAction": "Detect configuration",
       "autoVerify": "Auto-verify changes",
-      "autoVerifyNextStart": "Takes effect the next time the engine starts",
+      "autoVerifyHint": "Also applies to the running session: Claude is told with its next preview step",
       "secretHint": "launch.json is committed to your repository. Don't put secrets in env; set them in your user or system environment variables and restart the app.",
       "attached": "Attached to a server you run yourself; stopping the preview leaves it running",
       "external": "External site; needs site approval before it opens",
