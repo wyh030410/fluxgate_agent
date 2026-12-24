@@ -3,6 +3,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
+const { execFileSync } = require("node:child_process");
 const { firstTurn, gw, gwRequests, loginFromWelcome, seen, send } = require("./lib.cjs");
 
 const T = (id) => `[data-testid="${id}"]`;
@@ -31,6 +32,11 @@ module.exports = async (ui) => {
   fs.rmSync(process.env.CLAUDE_CONFIG_DIR, { recursive: true, force: true });
   const shop = path.join(path.dirname(process.env.FLUXGATE_STUDIO_USER_DATA), "se-shop");
   fs.mkdirSync(shop, { recursive: true });
+  const git = (...args) => execFileSync("git", ["-C", shop, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { windowsHide: true });
+  if (!fs.existsSync(path.join(shop, ".git"))) {
+    fs.writeFileSync(path.join(shop, "checkout.ts"), "export {};\n");
+    git("init", "-q"), git("add", "."), git("commit", "-qm", "first");
+  }
   const cli = cliSession(shop);
 
   // ── a title is written after the first turn
@@ -117,6 +123,21 @@ module.exports = async (ui) => {
   await ui.click(T(`resume-item-${cli}`));
   await ui.waitFor(`location.pathname.endsWith("${imported}")`, { timeout: 10000 }).catch(() => {});
   ui.check("chosen again, the same session opens", (await at()) === imported, await at());
+
+  // ── a new session in a git folder works in the folder itself
+  await ui.click(T("workbench-sidebar-new"));
+  await ui.click(T("workbench-draft-folder"));
+  const inMenu = `[...document.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="option"]')].find((e) => e.innerText.includes("se-shop"))`;
+  await ui.waitFor(`!!${inMenu}`, { timeout: 5000 });
+  await ui.js(`${inMenu}.setAttribute("data-t", "shop")`);
+  await ui.click('[data-t="shop"]');
+  await ui.waitFor(`[...document.querySelectorAll("input")].some((i) => i.value.includes("se-shop"))`, { timeout: 8000 });
+  await ui.sleep(1500);
+  await shot("se-new-in-folder.png");
+  await send(ui, "in the shop");
+  await ui.waitFor(`location.pathname !== "/workbench" && [...document.querySelectorAll('${T("workbench-transcript")}')].some((t) => t.innerText.includes("MOCK-REPLY"))`, { timeout: 60000, every: 300 }).catch(() => {});
+  const inShop = await session(await at());
+  ui.check("a new session works in the project folder, not in a worktree", inShop.title === "in the shop" && same(inShop.cwd, shop) && !inShop.worktreePath && git("worktree", "list").toString().trim().split("\n").length === 1, [inShop.title, inShop.cwd, inShop.worktreePath]);
 
   // ── search in what was said
   await ui.click(T("workbench-sidebar-new"));
