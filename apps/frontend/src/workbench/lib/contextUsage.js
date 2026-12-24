@@ -100,6 +100,19 @@ export function fn_contextUsage(arg) {
       }
       return value4.then(result => {
         if (result) {
+          if (result.seq === null) {
+            // No engine runs, so no report will come. The last one counts; without one, say so now.
+            fn2(arg2.sessionId, value3, result.stored ? {
+              report: {
+                sessionId: arg2.sessionId,
+                context: result.stored,
+                seq: null
+              }
+            } : {
+              error: 'engine_not_running'
+            });
+            return;
+          }
           if (typeof result.seq == 'number') {
             value3.afterSeq = Math.max(value3.afterSeq, result.seq - 1);
           }

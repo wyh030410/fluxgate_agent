@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, isRef, ref, shallowRef, watch } from "vue";
+import { computed, inject, isRef, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { Class_Ps } from "@/shared/lib/workbenchClient.js";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
+import { SUBAGENTS } from "@/workbench/lib/engineMessages.js";
 import WorkbenchBackgroundTasks from "@/workbench/WorkbenchBackgroundTasks.vue";
 
 const props = defineProps({
@@ -62,7 +63,13 @@ async function handleRefreshOutput(taskId) {
     }
   }
 }
+const agents = inject(SUBAGENTS, null);
 function handleLocate(arg) {
+  // A subagent is read as a conversation; its output file is a raw log.
+  if (arg.kind === 'subagent' && agents?.canOpen(arg.toolUseId)) {
+    agents.open(arg.toolUseId);
+    return;
+  }
   if (arg.toolUseId) {
     emit('locate', arg.toolUseId);
   }

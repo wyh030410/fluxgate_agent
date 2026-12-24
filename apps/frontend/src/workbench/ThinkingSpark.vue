@@ -29,6 +29,10 @@ const props = defineProps({
   },
   since: {
     default: null
+  },
+  // A moment to count down to instead of the time since the question (the next attempt after a failed request).
+  until: {
+    default: null
   }
 });
 const {
@@ -51,6 +55,12 @@ onBeforeUnmount(() => {
 });
 const word = computed(() => props.label || t(`workbenchChat.working.word${(first + Math.floor((now.value - began) / WORD_MS)) % WORDS}`));
 const clock = computed(() => {
+  if (props.until !== null) {
+    const left = Math.ceil((props.until - now.value) / 1000);
+    return left > 0 ? t('workbenchMsg.retry.soon', {
+      s: left
+    }) : t('workbenchMsg.retry.now');
+  }
   const start = Date.parse(props.since ?? '');
   const seconds = Math.floor((now.value - (Number.isFinite(start) ? start : began)) / 1000);
   if (seconds < CLOCK_AFTER) return '';

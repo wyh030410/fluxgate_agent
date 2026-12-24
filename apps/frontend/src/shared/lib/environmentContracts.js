@@ -237,6 +237,23 @@ export const const_promptAdditionsEnabled = {
     check: schema.boolean(),
     doc: '空输入框下一句建议（CHAT-10）'
   },
+  'agents.progressSummaries': {
+    scope: 'account',
+    default: false,
+    check: schema.boolean(),
+    doc: '子代理进度摘要（会额外调用模型，默认关闭）'
+  },
+  'defaults.fallbackModels': {
+    scope: 'account',
+    default: [],
+    check: schema.array(schema.string({
+      min: 1,
+      max: 200
+    }), {
+      max: 3
+    }),
+    doc: '主模型不可用时依次改用的模型（最多 3 个，默认空）'
+  },
   'transcript.viewMode': {
     scope: 'account',
     default: 'normal',

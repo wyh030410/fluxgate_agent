@@ -53,6 +53,7 @@ const STREAM_ERRORS = { billing_error: "insufficient balance", upstream_error: "
 
 export async function startMockGateway({ port = 0, logFile = null, reply = null, mode: initialMode = {}, usage = mockUsage } = {}) {
   // api / models / usage: "ok" | "502". messages: "ok" | "401-relay" | "404-model" | "slow" | "stream-…" | see below.
+  let play = {};
   const mode = { api: "ok", models: "ok", usage: "ok", messages: "ok", ...initialMode };
   const keys = new Map(Object.entries(MOCK_KEYS).map(([user, key]) => [key, { user, code: "" }]));
   const requests = [];
@@ -116,13 +117,22 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     if (redirect) { res.writeHead(Number(redirect[1]), { location: redirect[2] }); return res.end(); }
     if (mode.messages === "401-relay") return json(401, { type: "error", error: { type: "authentication_error", message: "upstream rejected" } });
     if (mode.messages === "404-model") return json(404, { type: "error", error: { type: "model_not_found", message: `Model "${body?.model}" is not supported by any configured account in this group` } });
+    // "play <json>": { main: [step, ...], agent: [...], goal: [...] }, one step per request: { wait (seconds), status, thinking, text, tool: { name, input } }.
+    // "agent" answers conversations that begin with a text containing SUBAGENT, "goal" the check of a /goal. Used up: the usual reply.
+    if (mode.messages.startsWith("play ") && play.source !== mode.messages) play = { source: mode.messages, ...JSON.parse(mode.messages.slice(5)) };
+    const opening = JSON.stringify(body?.messages?.[0]?.content ?? "");
+    const part = !mode.messages.startsWith("play ") || entry.kind === "suggest" ? null : entry.kind === "main" ? (opening.includes("SUBAGENT") ? "agent" : "main") : /stop[ -]?(hook|condition)|condition/i.test(JSON.stringify(body?.system ?? "")) ? "goal" : null;
+    const step = part ? play[part]?.shift() : undefined;
+    entry.thinking = body?.thinking ?? null;
+    if (step?.wait) await new Promise((r) => setTimeout(r, step.wait * 1000));
+    if (step?.status) return json(step.status, { type: "error", error: { type: step.status === 529 ? "overloaded_error" : "api_error", message: "mock overload" } });
     // "slow": three seconds, "slow <n>": n seconds.
     const slow = /^slow(?: (\d+))?$/.exec(mode.messages);
     if (slow) await new Promise((r) => setTimeout(r, Number(slow[1] ?? 3) * 1000));
     // "write <absolute file>": the model asks to write that file, then answers in text once it has the result.
     const write = entry.kind === "main" && !entry.toolResult && body?.stream && /^write (.+)$/.exec(mode.messages);
     // "say <text>": the model answers with this text (Markdown).
-    const text = reply ?? (/^say (.+)$/s.exec(mode.messages)?.[1] || `MOCK-REPLY #${n}`);
+    const text = step?.text ?? reply ?? (/^say (.+)$/s.exec(mode.messages)?.[1] || `MOCK-REPLY #${n}`);
     const usageOf = { input_tokens: 12, output_tokens: 9 };
     const message = { id: `msg_mock_${n}`, type: "message", role: "assistant", model: body?.model ?? MOCK_MODELS[0].id, stop_sequence: null };
     const failure = inStream?.[2] && { type: "error", error: { type: inStream[2], message: `${STREAM_ERRORS[inStream[2]] ?? `mock ${inStream[2]}`}${inStream[3] ? ` for ${sent}` : ""}` } };
@@ -130,6 +140,21 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     if (!body?.stream) return json(200, { ...message, content: [{ type: "text", text }], stop_reason: "end_turn", usage: usageOf });
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
     const ev = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
+    if (step) {
+      const blocks = [step.thinking && { type: "thinking", thinking: step.thinking }, step.text && { type: "text", text: step.text }, step.tool && { type: "tool_use", ...step.tool }].filter(Boolean);
+      ev("message_start", { message: { ...message, content: [], stop_reason: null, usage: { ...usageOf, output_tokens: 1 } } });
+      blocks.forEach((b, index) => {
+        const [start, deltas] = b.type === "thinking" ? [{ type: "thinking", thinking: "", signature: "" }, [{ type: "thinking_delta", thinking: b.thinking }, { type: "signature_delta", signature: "bW9jaw==" }]]
+          : b.type === "text" ? [{ type: "text", text: "" }, [{ type: "text_delta", text: b.text }]]
+            : [{ type: "tool_use", id: `toolu_mock_${n}`, name: b.name, input: {} }, [{ type: "input_json_delta", partial_json: JSON.stringify(b.input ?? {}) }]];
+        ev("content_block_start", { index, content_block: start });
+        for (const delta of deltas) ev("content_block_delta", { index, delta });
+        ev("content_block_stop", { index });
+      });
+      ev("message_delta", { delta: { stop_reason: step.tool ? "tool_use" : "end_turn", stop_sequence: null }, usage: { output_tokens: 9 } });
+      ev("message_stop", {});
+      return res.end();
+    }
     if (inStream) res.write('data: {"type": "ping"}\n\ndata: {"type": "ping"}\n\n');
     const fail = () => res.end(`data: ${JSON.stringify(failure)}\n\n`);
     if (inStream?.[1] === "ping") return fail();

@@ -26,6 +26,47 @@ const fn_vv = arg => arg.map(item => ({
   size: item.size
 }));
 
+// The engine is answering again (or stopped): nothing is being retried any more.
+function fn_clearRetry(arg) {
+  delete arg.rateLimitQueued;
+  delete arg.retry;
+}
+
+// The engine process is gone, and what it ran with it. The backend reports each of them too; a session whose
+// computer went off has no such report.
+function fn_endOpenTasks(arg, ts) {
+  for (const item of [...arg.subagents, ...arg.backgroundTasks]) {
+    if (item.status === 'running') {
+      item.status = 'stopped';
+      item.endedAt ??= ts;
+    }
+  }
+}
+
+// How a compaction went. One that keeps failing for the same reason is one row, not a list.
+function fn_compactionNotice(arg, arg2) {
+  const payload = arg2.payload,
+    failed = payload.phase === 'failed',
+    both = payload.preTokens !== null && payload.postTokens !== null,
+    notice = {
+      type: 'notice',
+      id: arg2.id,
+      level: failed ? 'warning' : 'info',
+      key: failed ? 'workbench.notify.compaction_failed' : both ? 'workbench.notify.compacted' : 'workbench.notify.compacted_plain',
+      text: failed ? payload.error?.trim() ?? '' : '',
+      ...(both && !failed ? {
+        compaction: {
+          before: payload.preTokens,
+          after: payload.postTokens
+        }
+      } : {}),
+      ts: arg2.ts
+    },
+    last = arg.transcript.at(-1);
+  if (failed && last?.type === 'notice' && last.key === notice.key && last.text === notice.text) return;
+  arg.transcript.push(notice);
+}
+
 export function fn_deepReviewUpdated(arg, arg2, arg3) {
   const value = fn_remoteOutputGap(arg2.kind, arg2.payload);
   if (value) {
@@ -59,7 +100,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
     case 'session.state':
       arg.state = arg2.payload.state;
       if (arg.state !== 'running' && arg.state !== 'starting') {
-        delete arg.rateLimitQueued;
+        fn_clearRetry(arg);
       }
       break;
     case 'session.renamed':
@@ -167,28 +208,36 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         break;
       }
     case 'engine.retry':
-      if (arg2.payload.httpStatus === 429 || arg2.payload.code === 'RATE_LIMITED') {
-        arg.rateLimitQueued = true;
+      {
+        const payload = arg2.payload,
+          sent = Date.parse(arg2.ts);
+        fn_clearRetry(arg);
+        if (payload.httpStatus === 429 || payload.code === 'RATE_LIMITED') {
+          arg.rateLimitQueued = true;
+        }
+        arg.retry = {
+          attempt: payload.attempt,
+          maxRetries: payload.maxRetries,
+          until: (Number.isFinite(sent) ? sent : Date.now()) + payload.delayMs,
+          code: payload.code,
+          httpStatus: payload.httpStatus,
+          noResponse: payload.noResponse === true
+        };
         break;
       }
-      delete arg.rateLimitQueued;
-      arg.transcript.push({
-        type: 'notice',
-        id: arg2.id,
-        level: 'warning',
-        key: 'workbench.runtime.retry',
-        text: `${arg2.payload.attempt}/${arg2.payload.maxRetries}`,
-        ts: arg2.ts
-      });
-      break;
     case 'engine.exited':
-      delete arg.rateLimitQueued;
+      fn_clearRetry(arg);
       arg.engine.ready = false;
+      arg.goal = null;
+      if (arg.context?.compaction === 'running') {
+        arg.context.compaction = 'idle';
+      }
+      fn_endOpenTasks(arg, arg2.ts);
       fn_bv(arg);
       break;
     case 'turn.started':
       {
-        delete arg.rateLimitQueued;
+        fn_clearRetry(arg);
         arg.turnId = arg2.turnId;
         arg.lastError = null;
         arg.engine.pendingSuggestion = null;
@@ -200,8 +249,11 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
       }
     case 'turn.completed':
       {
-        delete arg.rateLimitQueued;
+        fn_clearRetry(arg);
         const payload = arg2.payload;
+        if (arg.context?.compaction === 'running') {
+          arg.context.compaction = 'idle';
+        }
         if (fn_bv(arg), arg.turnId = null, arg.transcript.push({
           type: 'turn',
           id: arg2.turnId ?? arg2.id,
@@ -281,7 +333,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
     case 'assistant.delta':
     case 'thinking.delta':
       {
-        delete arg.rateLimitQueued;
+        fn_clearRetry(arg);
         const payload = arg2.payload,
           type = arg2.kind === 'assistant.delta' ? 'assistant' : 'thinking',
           id = `${payload.messageId}:${payload.blockIndex}`,
@@ -309,6 +361,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
               messageId: payload.messageId,
               text: payload.text,
               streaming: true,
+              parentToolUseId: null,
               ts: arg2.ts
             });
           }
@@ -318,7 +371,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
     case 'assistant.message':
     case 'thinking.message':
       {
-        delete arg.rateLimitQueued;
+        fn_clearRetry(arg);
         const payload = arg2.payload,
           type = arg2.kind === 'assistant.message' ? 'assistant' : 'thinking',
           id = `${payload.messageId}:${payload.blockIndex}`;
@@ -327,9 +380,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         if (value2) {
           value2.text = payload.text;
           value2.streaming = false;
-          if (value2.type === 'assistant') {
-            value2.parentToolUseId = payload.parentToolUseId;
-          }
+          value2.parentToolUseId = payload.parentToolUseId;
         } else {
           if (type === 'assistant') {
             arg.transcript.push({
@@ -348,15 +399,36 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
               messageId: payload.messageId,
               text: payload.text,
               streaming: false,
+              parentToolUseId: payload.parentToolUseId,
               ts: arg2.ts
             });
           }
         }
         break;
       }
+    case 'message.retracted':
+      {
+        // A reply that was refused and is being answered again: what was shown of it goes.
+        const payload = arg2.payload,
+          blocks = new Set(payload.blocks.map(block => `${block.messageId}:${block.blockIndex}`)),
+          tools = new Set(payload.toolUseIds),
+          gone = item => (item.type === 'assistant' || item.type === 'thinking') && blocks.has(item.id) || item.type === 'tool' && tools.has(item.id) || item.type === 'permission' && !!item.toolUseId && tools.has(item.toolUseId);
+        const removed = arg.transcript.filter(gone);
+        if (!removed.length) break;
+        arg.transcript = arg.transcript.filter(item => !gone(item));
+        const ids = new Set(removed.map(item => item.id));
+        arg.pendingApprovals = arg.pendingApprovals.filter(id => !ids.has(id));
+        arg.activity = arg.activity.filter(item => !ids.has(item.id));
+        break;
+      }
+    case 'goal.updated':
+      arg.goal = arg2.payload.goal && {
+        ...arg2.payload.goal
+      };
+      break;
     case 'tool.started':
       {
-        delete arg.rateLimitQueued;
+        fn_clearRetry(arg);
         const value2 = fn_ui(arg, arg2.payload.toolUseId, arg2.ts, arg2.payload.name);
         value2.parentToolUseId = arg2.payload.parentToolUseId;
         fn_Fs(arg, value2);
@@ -512,7 +584,17 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
     case 'subagent.started':
       {
         const payload = arg2.payload;
-        if (arg.subagents.some(subagent => subagent.taskId === payload.taskId)) break;
+        const known = arg.subagents.find(subagent => subagent.taskId === payload.taskId);
+        if (known) {
+          // A resumed agent keeps its task id.
+          if (known.status !== 'running') {
+            known.status = 'running';
+            known.endedAt = null;
+            known.lastToolName = null;
+            known.background = payload.background;
+          }
+          break;
+        }
         arg.subagents.push({
           taskId: payload.taskId,
           toolUseId: payload.toolUseId,
@@ -523,6 +605,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
           background: payload.background,
           status: 'running',
           summary: null,
+          lastToolName: null,
           usage: null,
           parentTaskId: payload.parentTaskId,
           outputFile: null
@@ -540,6 +623,9 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
           }
           if (payload.usage !== null) {
             value2.usage = fn_KF(payload.usage);
+          }
+          if (arg2.kind === 'subagent.output') {
+            value2.lastToolName = payload.lastToolName ?? value2.lastToolName ?? null;
           }
           if (arg2.kind === 'subagent.ended') {
             value2.status = arg2.payload.status;
@@ -562,7 +648,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
             status: payload.status,
             description: payload.description || value2?.description || '',
             startedAt: value2?.startedAt ?? (payload.status === 'running' ? arg2.ts : null),
-            endedAt: value2?.endedAt ?? (payload.status === 'completed' || payload.status === 'failed' || payload.status === 'stopped' ? arg2.ts : null),
+            endedAt: (payload.status === 'running' ? null : value2?.endedAt) ?? (payload.status === 'completed' || payload.status === 'failed' || payload.status === 'stopped' ? arg2.ts : null),
             outputFile: payload.outputFile ?? value2?.outputFile ?? null,
             toolUseId: payload.toolUseId ?? value2?.toolUseId ?? null,
             parentTaskId: payload.parentTaskId ?? value2?.parentTaskId ?? null
@@ -601,6 +687,9 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
           compaction: 'idle'
         };
         arg.context.compaction = arg2.payload.phase === 'started' ? 'running' : arg2.payload.phase === 'failed' ? 'failed' : 'idle';
+        if (arg2.payload.phase !== 'started') {
+          fn_compactionNotice(arg, arg2);
+        }
         break;
       }
     case 'prompt.suggestion':
@@ -608,7 +697,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
       break;
     case 'error':
       {
-        delete arg.rateLimitQueued;
+        fn_clearRetry(arg);
         arg.preparingWsl = false;
         const payload = arg2.payload,
           lastError = {
@@ -632,6 +721,9 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         level: arg2.payload.level,
         key: arg2.payload.key || null,
         text: arg2.payload.text,
+        ...(arg2.payload.params ? {
+          params: arg2.payload.params
+        } : {}),
         ts: arg2.ts
       });
       break;

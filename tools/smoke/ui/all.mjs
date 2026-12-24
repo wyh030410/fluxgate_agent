@@ -89,6 +89,7 @@ const plan = [
   ["bp-busy", () => run("bp-busy", "bp-skip-permissions.cjs", { phase: "busy", extra: E })],
   ["fl", () => run("fl", "fl-file-links.cjs", { extra: E })],
   ["ts", () => run("ts", "ts-thinking-spark.cjs", { extra: E })],
+  ["em", () => run("em", "em-engine-messages.cjs", { extra: [...E, "--gateway-mode", "models=many"] })],
   ["we", () => run("we", "we-start-page-weather.cjs", { extra: E })],
   ["t1", () => run("t1", "t1-no-tour-browser.cjs", { extra: E })],
   ["mm", () => run("mm", "mm-model-menu.cjs", { extra: [...E, "--gateway-mode", "models=many"] })]

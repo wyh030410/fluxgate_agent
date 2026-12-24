@@ -8,6 +8,7 @@ import WbSpinner from "@/shared/WbSpinner.vue";
 import WbButton from "@/shared/WbButton.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import WbCollapsible from "@/shared/WbCollapsible.vue";
+import { agentActivity } from "@/workbench/lib/engineMessages.js";
 
 const const_kw = ['running', 'completed', 'failed', 'stopped'];
 function fn_ci(arg) {
@@ -22,7 +23,7 @@ function fn_gw(arg) {
   const value = Reflect.get(arg, 'totalTokens');
   return typeof value == 'number' && Number.isFinite(value) && value >= 0 ? value : null;
 }
-function fn_yw(arg = [], arg2 = []) {
+function fn_yw(arg = [], arg2 = [], t) {
   const value = arg.map(item => {
       const status = fn_ci(item.status);
       return {
@@ -38,6 +39,7 @@ function fn_yw(arg = [], arg2 = []) {
         outputFile: fn_xa(item, 'outputFile'),
         agentType: item.agentType,
         summary: item.summary,
+        activity: agentActivity(item, t),
         background: item.background,
         usageTokens: fn_gw(item.usage),
         stoppable: status === 'running' && item.background === true,
@@ -59,6 +61,7 @@ function fn_yw(arg = [], arg2 = []) {
         outputFile: item.outputFile,
         agentType: null,
         summary: null,
+        activity: '',
         background: true,
         usageTokens: null,
         stoppable: status === 'running',
@@ -129,7 +132,7 @@ const {
 const anchoredToast = useAnchoredToast();
 const state2 = ref(null);
 const ariaExpanded = ref(false);
-const computedValue = computed(() => fn_yw(props.subagents, props.backgroundTasks));
+const computedValue = computed(() => fn_yw(props.subagents, props.backgroundTasks, t));
 const fn = arg => arg.status === 'completed' || arg.status === 'stopped' || arg.status === 'failed';
 const computedValue2 = computed(() => computedValue.value.filter(item => !fn(item)));
 const computedValue3 = computed(() => computedValue.value.filter(fn));
@@ -333,6 +336,7 @@ watch(() => props.readonly, arg => {
               </WbTooltip>
             </template>
           </div>
+          <p v-if="item.item.activity" class="wb-bg-activity" data-task-activity="">{{ item.item.activity }}</p>
           <WbCollapsible
             v-if="!item.finished &amp;&amp; fn5(item.item) &amp;&amp; !fn6(item.item)"
             :open="fn7(item.item)"
@@ -493,6 +497,15 @@ watch(() => props.readonly, arg => {
   flex-shrink: 0;
   font-size: var(--wb-text-xs,12.5px);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.wb-bg-activity {
+  color: var(--wb-fg-3);
+  font-size: var(--wb-text-xs,12.5px);
+  margin: -4px 0 4px 26px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

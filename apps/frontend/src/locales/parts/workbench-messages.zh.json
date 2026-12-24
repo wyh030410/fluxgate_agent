@@ -1,0 +1,58 @@
+{
+  "workbench": {
+    "notify": {
+      "refusal_fallback": "{from} 拒绝继续回答，对话改由 {to} 继续。",
+      "refusal_fallback_local": "{from} 拒绝了一个子代理的请求，已改由 {to} 回答。",
+      "refusal_no_fallback": "{from} 拒绝了这个请求。请换个说法，或换一个模型。",
+      "model_fallback": "{from} 暂时不可用，这次由 {to} 回答。",
+      "session_writes_lost": "磁盘已满：这个会话有一部分没能保存，之后继续时可能缺少消息。请清理磁盘空间。",
+      "settings_writes_lost": "磁盘已满：Claude Code 的设置改动没能保存。请清理磁盘空间。",
+      "hook_failed": "{event} 钩子运行失败（{result}）：{command}",
+      "compacted": "上下文已压缩：{before} → {after} tokens",
+      "compacted_plain": "上下文已压缩",
+      "compaction_failed": "上下文压缩失败。"
+    }
+  },
+  "workbenchMsg": {
+    "compacting": "正在压缩对话…",
+    "retry": {
+      "limited": "请求过于频繁",
+      "overloaded": "模型繁忙",
+      "noResponse": "服务器没有响应",
+      "connection": "连接出现问题",
+      "server": "服务器出错",
+      "other": "请求失败",
+      "line": "{cause}，正在重试（{n}/{max}）",
+      "soon": "{s} 秒后",
+      "now": "马上"
+    },
+    "turn": {
+      "worked": "用时 {duration}",
+      "tokens": "输入 {input} tokens，输出 {output}",
+      "cache": "其中缓存读取 {read}"
+    },
+    "goal": {
+      "label": "目标",
+      "checked": "已检查 {n} 次",
+      "clear": "清除目标",
+      "clearBusy": "这一轮结束后才能清除目标"
+    },
+    "agent": {
+      "open": "查看对话",
+      "using": "正在使用 {tool}",
+      "title": "子代理",
+      "empty": "这个子代理还没有输出内容。"
+    },
+    "effortHint": "这个模型会自己决定思考多久。想调整投入程度，请用模型旁边的思考强度。"
+  },
+  "wbSettings": {
+    "code": {
+      "agentSummaries": "子代理进度摘要",
+      "agentSummariesDesc": "为每个运行中的子代理显示一句它正在做什么。每一句都会额外调用一次模型，照常计费（默认关闭）。",
+      "fallback": "备用模型",
+      "fallbackDesc": "会话所用的模型过载或不可用时，Claude Code 会依次改用这些模型，换了模型时对话里会说明。留空则不启用。",
+      "fallbackNone": "无",
+      "fallbackN": "备用模型 {n}"
+    }
+  }
+}

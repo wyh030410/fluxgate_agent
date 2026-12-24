@@ -11,6 +11,8 @@ import WbTooltip from "@/shared/WbTooltip.vue";
 import { const_ad as const_ad2, const_nd, const_td as const_td2 } from "@/ssh/lib/workbenchUiState.js";
 import { const_Jr, fn_cs, fn_os } from "@/vendor/codemirror.js";
 import { fn_Js, fn_jr, isImageFile } from "@/workbench/lib/attachments.js";
+import { fn_Tr } from "@/shared/lib/collabTree.js";
+import { noticeParams } from "@/workbench/lib/engineMessages.js";
 import { fn_Ol } from "@/workbench/lib/newSessionDraft.js";
 import WorkbenchMessageDisclosure from "@/workbench/WorkbenchMessageDisclosure.vue";
 import WorkbenchImageLightbox from "@/workbench/WorkbenchImageLightbox.vue";
@@ -172,12 +174,17 @@ const notice = computed(() => props.item.type === 'user' && props.item.fromColla
 const mdContainerRef = ref(null);
 const state2 = ref(false);
 let value5 = null;
-const set21 = new Set(['workbench.runtime.retry', 'workbench.runtime.suggestion']);
+const set21 = new Set(['workbench.runtime.retry', 'workbench.runtime.suggestion', 'workbench.notify.compaction_failed', 'workbench.notify.refusal_no_fallback']);
 const computedValue5 = computed(() => {
   if (props.item.type !== 'notice') return '';
   const value7 = props.item.key;
   if (!value7) return props.item.text;
   const value8 = value7.startsWith('workbench.') ? value7 : `workbench.notify.${value7}`;
+  if (props.item.compaction && te(value8)) return t(value8, {
+    before: fn_Tr(props.item.compaction.before),
+    after: fn_Tr(props.item.compaction.after)
+  });
+  if (props.item.params && te(value8)) return [t(value8, noticeParams(props.item.params)), props.item.text].filter(Boolean).join('\n');
   return te(value8) ? value8 === 'workbench.notify.channel_switched' ? t(value8, {
     channel: props.item.text
   }) : set21.has(value8) && props.item.text ? `${t(value8)} ${props.item.text}` : t(value8) : props.item.text;
@@ -699,6 +706,8 @@ function handleAuxclick(arg) {
   color: var(--wb-fg-3);
   font-size: 13.5px;
   margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .wb-msg.is-notice.is-warning {

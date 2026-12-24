@@ -337,6 +337,8 @@ export const const_promptAdditionsEnabled2 = {
   'worktree.enabledByDefault': true,
   'worktree.branchPrefix': 'fluxgate/',
   'suggestions.enabled': false,
+  'agents.progressSummaries': false,
+  'defaults.fallbackModels': [],
   'transcript.viewMode': 'normal',
   locale: 'zh',
   'auth.mode': 'fluxgate',
