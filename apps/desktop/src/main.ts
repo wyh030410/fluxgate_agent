@@ -24,7 +24,7 @@ import { createBackendClient, registerComputerUse } from "./workbench/computer-u
 import { ensureDataMarker, registerDataDir, repairMovedWorktrees, writeUninstallPointer } from "./workbench/data-dir";
 import { createDeepLinkGate, createDeepLinkInbox, deepLinkRegistrarFor } from "./workbench/deeplink-host";
 import { registerDeepLinks } from "./workbench/deeplink";
-import { applyLaunchOnStartup, closeAction, createTrayController, parseDesktopPrefs } from "./workbench/desktop-prefs";
+import { applyLaunchOnStartup, closeAction, createTrayController, createTrayHint, parseDesktopPrefs } from "./workbench/desktop-prefs";
 import { registerDiagnostics, registerRevealLogs } from "./workbench/diagnostics";
 import { QUIT_CANCEL_CHANNEL, QUIT_PENDING_CHANNEL, QUIT_PENDING_GET_CHANNEL, createExitCoordinator, decideQuit, exitGuidance, openTaskManager } from "./workbench/exit";
 import { registerExtensionBridge, resolveExtensionDir } from "./workbench/extension-bridge";
@@ -278,11 +278,22 @@ var trayController = createTrayController({
   quit: () => requestQuit("tray"),
   log: (m) => startupLog.write(m)
 });
+var tellAboutTray = createTrayHint({
+  file: () => path24.join(import_electron2.app.getPath("userData"), "tray-hint-shown"),
+  enabled: () => desktopPrefs?.notifications !== false,
+  isSupported: () => import_electron2.Notification.isSupported(),
+  create: (options) => new import_electron2.Notification(options),
+  platform: process.platform,
+  locale: uiLocale,
+  show: showMainWindow,
+  log: (m) => startupLog.write(m)
+});
 function closeMainWindow() {
   const win = mainWindow2;
   if (win && !win.isDestroyed() && closeAction({ prefs: desktopPrefs, sessionEnding }) === "tray" && trayController.ensure()) {
     startupLog.write("window close: hidden to the tray");
     win.hide();
+    tellAboutTray();
     return;
   }
   requestQuit("window close");
