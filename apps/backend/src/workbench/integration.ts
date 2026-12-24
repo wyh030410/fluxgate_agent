@@ -231,7 +231,7 @@ function createDiffStatsRefresher(opts) {
   return {
     start() {
       unsubscribe || (unsubscribe = opts.service().subscribeAll((event) => {
-        if (event.kind === "tool.result" || event.kind === "turn.completed") schedule(event.accountId, event.sessionId);
+        if (event.kind === "tool.result" || event.kind === "turn.completed" || event.kind === "conversation.reset" || event.kind === "notification" && event.payload.key === "files_rewound") schedule(event.accountId, event.sessionId);
         else if (event.kind === "session.state" && event.payload.state === "archived") {
           last2.delete(event.sessionId);
           let timer = timers.get(event.sessionId);

@@ -1,6 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
-import { newUuid } from "../contracts/common";
+import { isUuid, newUuid } from "../contracts/common";
 import { mapEngineError } from "./error-map";
 
 function backgroundOutputFile(resultText, taskId) {
@@ -103,8 +103,11 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
       /** Engine session id reported by the engine (init / any message). */
       engineSessionId = null;
       engineVersion = null;
+      /** The engine session of the running conversation (init); /clear, /new and /reset move the engine to another one. */
+      conversationSessionId = null;
+      pendingReset = null;
       constructor(opts = {}) {
-        this.authMode = opts.authMode ?? null, this.newId = opts.newId ?? newUuid;
+        this.authMode = opts.authMode ?? null, this.newId = opts.newId ?? newUuid, this.conversationSessionId = opts.engineSessionId ?? null;
       }
       get turnActive() {
         return this.inTurn;
@@ -182,6 +185,10 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
           case "prompt_suggestion":
             typeof m.suggestion == "string" && m.suggestion.trim() && out2.push(ev2("prompt.suggestion", { text: m.suggestion }));
             break;
+          case "conversation_reset":
+            // new_conversation_id is not a session id; the id to resume comes with the next init.
+            this.pendingReset = { trigger: typeof m.trigger == "string" ? m.trigger : null, messageId: isUuid(m.user_message_uuid) ? m.user_message_uuid : null };
+            break;
           case "auth_status": {
             let text9 = [...Array.isArray(m.output) ? m.output : [], m.error].filter(Boolean).join(`
 `);
@@ -225,7 +232,7 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
       mapSystem(m, out2) {
         switch (m.subtype) {
           case "init":
-            typeof m.claude_code_version == "string" && (this.engineVersion = m.claude_code_version), this.engineReadySent || (this.engineReadySent = !0, out2.push(ev2("engine.ready", {
+            typeof m.claude_code_version == "string" && (this.engineVersion = m.claude_code_version), this.mapSessionId(m, out2), this.engineReadySent || (this.engineReadySent = !0, out2.push(ev2("engine.ready", {
               engineSessionId: String(m.session_id ?? ""),
               engineVersion: this.engineVersion,
               model: typeof m.model == "string" ? m.model : null,
@@ -291,12 +298,27 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
           case "permission_denied":
             out2.push(ev2("notification", { level: "warning", key: "permission_denied", text: `${String(m.tool_name ?? "")}: ${String(m.message ?? "")}`, source: "engine" }));
             break;
+          case "session_title_changed":
+            typeof m.title == "string" && m.title.trim() && out2.push(ev2("engine.title_changed", { title: m.title.trim() }));
+            break;
           case "local_command_output":
             typeof m.content == "string" && out2.push(ev2("assistant.message", { messageId: this.newId(), blockIndex: 0, text: m.content, model: null, parentToolUseId: null, engineRef: typeof m.uuid == "string" ? m.uuid : null }));
             break;
           default:
             break;
         }
+      }
+      /** Runner-internal event, not shown to clients: the service moves the session to the new engine session. */
+      mapSessionId(m, out2) {
+        let id = typeof m.session_id == "string" && m.session_id ? m.session_id : null, reset = this.pendingReset;
+        this.pendingReset = null;
+        if (!id || id === this.conversationSessionId) return;
+        let known = this.conversationSessionId;
+        this.conversationSessionId = id;
+        if (known === null) return;
+        // Before engine.ready: that one confirms the new session.
+        this.ensureTurn(out2), out2.push(ev2("engine.session_changed", { engineSessionId: id, engineVersion: this.engineVersion, reset: reset !== null, trigger: reset?.trigger ?? null, messageId: reset?.messageId ?? null }));
+        if (reset) this.lastMainUsage = null, this.todoOrder = [], this.todoItems.clear();
       }
       mapTaskStarted(m, out2) {
         let taskId = String(m.task_id), isAgent2 = m.task_type === "local_agent" || typeof m.subagent_type == "string", taskType = typeof m.workflow_name == "string" ? "workflow" : m.task_type === "local_bash" ? "shell" : "other", info2 = {

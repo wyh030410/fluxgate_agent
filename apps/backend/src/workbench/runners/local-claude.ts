@@ -95,6 +95,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           steerPriorities: ["next", "now"],
           resume: !0,
           fork: !0,
+          rewind: !0,
           setModel: !0,
           setEffort: !0,
           contextReport: !0,
@@ -250,7 +251,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         } catch (err) {
           throw lease?.revoke("boot_failed"), err;
         }
-        let input2 = new AsyncChannel(), mapper = new SdkEventMapper({ authMode: this.spec.auth.mode }), engine = {
+        let input2 = new AsyncChannel(), mapper = new SdkEventMapper({ authMode: this.spec.auth.mode, engineSessionId: this.engineSessionId }), engine = {
           query: null,
           input: input2,
           mapper,
@@ -319,6 +320,8 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           permissionMode: this.permissionMode,
           allowDangerouslySkipPermissions: this.spec.allowBypassPermissions || this.permissionMode === "bypassPermissions",
           canUseTool: this.canUseTool,
+          // Snapshots of the files Claude edits, for rewindFiles.
+          enableFileCheckpointing: !this.spec.automation,
           includePartialMessages: !0,
           // PANEL-14: we stop background tasks one at a time (stopTask), so a turn stop spares running
           // background agents / workflows instead of killing them (SDK Options.perTaskStopAffordance).
@@ -336,7 +339,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           throw lease?.revoke("boot_failed"), new WorkbenchError("ENGINE_START_FAILED", "engine failed to start", { detail: redactSecrets(String(err?.message ?? err)).slice(0, 300), cause: err });
         }
         let queryMs = performance3.now() - tQuery;
-        this.log(`[timing] boot managedSettings=${managedMs.toFixed(1)}ms sdk=${sdkMs.toFixed(1)}ms exe=${exeMs.toFixed(1)}ms lease=${leaseMs.toFixed(1)}ms mcp=${mcpMs.toFixed(1)}ms query=${queryMs.toFixed(1)}ms total=${(performance3.now() - tTotal).toFixed(1)}ms`), engine.query = query, this.engine = engine, engine.pump = this.pump(engine), this.bootMode = { mode: "resume", engineSessionId: this.engineSessionId };
+        this.log(`[timing] boot managedSettings=${managedMs.toFixed(1)}ms sdk=${sdkMs.toFixed(1)}ms exe=${exeMs.toFixed(1)}ms lease=${leaseMs.toFixed(1)}ms mcp=${mcpMs.toFixed(1)}ms query=${queryMs.toFixed(1)}ms total=${(performance3.now() - tTotal).toFixed(1)}ms`), engine.query = query, this.engine = engine, engine.pump = this.pump(engine);
       }
       /**
        * S-38 (lead decision): Claude Code reads its managed settings (C:\Program Files\ClaudeCode,
@@ -413,7 +416,12 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         try {
           for await (let message of engine.query) {
             this.held && !_LocalClaudeSession.keepsReadyHold(message) && this.releaseHeld();
-            for (let event of engine.mapper.map(message)) this.emit(event);
+            for (let event of engine.mapper.map(message)) {
+              // From its first init on the engine session exists; until then a restart starts it the same way again.
+              if (event.kind === "engine.session_changed") this.engineSessionId = event.payload.engineSessionId, this.engineReadable = null;
+              if (event.kind === "engine.session_changed" || event.kind === "engine.ready") this.bootMode = { mode: "resume", engineSessionId: this.engineSessionId };
+              this.emit(event);
+            }
           }
         } catch (err) {
           failure2 = err;
@@ -675,6 +683,10 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           await fh2?.close().catch(() => {
           });
         }
+      }
+      /** Restore the files Claude changed since a prompt (dryRun: only say what would change). */
+      async rewindFiles(messageId, opts = {}) {
+        return await this.boot(), await this.engine.query.rewindFiles(messageId, { dryRun: opts.dryRun === !0 });
       }
       async requestContextUsage() {
         if (!this.alive()) return;

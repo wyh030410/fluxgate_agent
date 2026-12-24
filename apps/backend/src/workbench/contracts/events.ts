@@ -14,7 +14,7 @@ import { C6_EVENT_CHECKS, C6_EVENT_META } from "./wave6";
 function checkEventPayload(kind, payload) {
   return EVENT_PAYLOAD_CHECKS[kind](payload, `${kind}.payload`);
 }
-let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORKSPACE_CHANGE_KINDS, DIFF_FILE_STATUSES, PREVIEW_SERVER_STATUSES, WORKTREE_NOTICES, SITE_REASONS, SIDE_STATES, SIDE_CLOSE_REASONS, SIDE_OUTPUT_KINDS, TURN_STOP_REASONS, SESSION_CONFIG_FIELDS, EVENT_KINDS, EVENT_KIND_LIST, str6, nstr3, nnum2, nint, strArr, clientRef, usageCheck, DIFF_COMMENT_CHECK, diffCommentCheck, taskUsage, errorBody, attachmentRef, fileMention, sessionStates, EVENT_PAYLOAD_CHECKS, envelopeCheck;
+let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORKSPACE_CHANGE_KINDS, DIFF_FILE_STATUSES, PREVIEW_SERVER_STATUSES, WORKTREE_NOTICES, SITE_REASONS, SIDE_STATES, SIDE_CLOSE_REASONS, SIDE_OUTPUT_KINDS, TURN_STOP_REASONS, SESSION_CONFIG_FIELDS, EVENT_KINDS, EVENT_KIND_LIST, str6, nstr3, nnum2, nint, strArr, clientRef, usageCheck, DIFF_COMMENT_CHECK, diffCommentCheck, taskUsage, engineSourceCheck, enginePositionCheck, errorBody, attachmentRef, fileMention, sessionStates, EVENT_PAYLOAD_CHECKS, envelopeCheck;
 
 
 
@@ -46,6 +46,8 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       "session.state": { durable: !0, fromRunner: !1 },
       "session.renamed": { durable: !0, fromRunner: !1 },
       "session.config": { durable: !0, fromRunner: !1 },
+      // /clear, a rewind and their undo: which stored events are the conversation now (see ../history.ts).
+      "conversation.reset": { durable: !0, fromRunner: !1 },
       "engine.ready": { durable: !0, fromRunner: !0 },
       "engine.retry": { durable: !1, fromRunner: !0 },
       "engine.exited": { durable: !0, fromRunner: !0 },
@@ -99,7 +101,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       side: c3.literal("old", "new"),
       text: c3.string({ min: 1, max: 1e4 }),
       version: c3.nullable(c3.string({ max: 200 }))
-    }), diffCommentCheck = DIFF_COMMENT_CHECK, taskUsage = c3.nullable(c3.object({ totalTokens: c3.number({ min: 0 }), toolUses: c3.number({ min: 0 }), durationMs: c3.number({ min: 0 }) })), errorBody = {
+    }), diffCommentCheck = DIFF_COMMENT_CHECK, taskUsage = c3.nullable(c3.object({ totalTokens: c3.number({ min: 0 }), toolUses: c3.number({ min: 0 }), durationMs: c3.number({ min: 0 }) })), engineSourceCheck = c3.object({ engineSessionId: c3.uuid(), atEngineRef: nstr3 }), enginePositionCheck = c3.object({ engineSessionId: c3.uuid(), engineVersion: nstr3, source: c3.nullable(engineSourceCheck) }), errorBody = {
       code: c3.oneOf(WORKBENCH_ERROR_CODES),
       message: str6,
       detail: nstr3,
@@ -128,6 +130,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
         runnerKind: c3.string({ min: 1 }),
         promptAdditions: c3.object({ enabled: c3.boolean(), version: nint }),
         forkedFrom: c3.nullable(c3.object({ sessionId: c3.uuid(), messageId: c3.uuid() })),
+        engineSource: c3.optional(c3.nullable(engineSourceCheck)),
         additionalDirectories: c3.optional(c3.array(c3.string({ min: 1 }), { max: 64 })),
         worktreePath: c3.optional(nstr3),
         branch: c3.optional(nstr3),
@@ -138,6 +141,16 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       }),
       "session.state": c3.object({ state: sessionStates, previous: c3.nullable(sessionStates), reason: nstr3 }),
       "session.renamed": c3.object({ title: str6, source: c3.literal("user", "auto") }),
+      "conversation.reset": c3.object({
+        resetId: c3.uuid(),
+        action: c3.literal("clear", "rewind", "undo", "redo"),
+        messageId: c3.nullable(c3.uuid()),
+        trigger: nstr3,
+        files: c3.nullable(c3.object({ changed: c3.number({ int: !0, min: 0 }), insertions: c3.number({ int: !0, min: 0 }), deletions: c3.number({ int: !0, min: 0 }), skipped: c3.number({ int: !0, min: 0 }) })),
+        engine: enginePositionCheck,
+        previous: enginePositionCheck,
+        previousTitle: nstr3
+      }),
       "session.config": c3.object({
         field: c3.oneOf(SESSION_CONFIG_FIELDS),
         value: nstr3,

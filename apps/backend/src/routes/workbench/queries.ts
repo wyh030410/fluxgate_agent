@@ -132,6 +132,12 @@ function queryRoutes(deps) {
     } catch (err) {
       return errorResponse(c10, err);
     }
+  }), app36.get("/sessions/:id/export", (c10) => {
+    try {
+      return c10.header("Cache-Control", "no-store"), c10.json({ ok: !0, data: deps.service().conversationText(deps.accountId(), c10.req.param("id")) });
+    } catch (err) {
+      return errorResponse(c10, err);
+    }
   }), app36.get("/sessions/:id/tasks/:taskId/output", async (c10) => {
     try {
       let taskId = c10.req.param("taskId");
