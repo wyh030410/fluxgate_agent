@@ -1,4 +1,5 @@
 import { fn_OF, fn_PF, fn_Xt, fn_hv, fn_sr } from "@/shared/lib/crossSession.js";
+import { numberedHunks } from "@/workbench/lib/toolDiff.js";
 
 function fn_DF2(value) {
   if (typeof value == 'string') return {
@@ -31,6 +32,12 @@ export function fn_M2e(arg) {
     type: 'command',
     command: input.command,
     description: fn_Xt(input, 'description')
+  };
+  // What the engine changed in the file, with line numbers and context.
+  if (['Edit', 'MultiEdit', 'Write'].includes(arg.name) && arg.result?.diff?.length) return {
+    type: 'diff',
+    path: fn_Xt(input, 'file_path'),
+    hunks: numberedHunks(arg.result.diff)
   };
   if (arg.name === 'Edit' && (typeof input.old_string == 'string' || typeof input.new_string == 'string')) {
     const value = typeof input.old_string == 'string' ? input.old_string : '',

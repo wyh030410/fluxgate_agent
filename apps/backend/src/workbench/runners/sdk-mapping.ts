@@ -2,6 +2,7 @@
 // @ts-nocheck
 import { newUuid } from "../contracts/common";
 import { mapEngineError } from "./error-map";
+import { toolResultDiff, toolResultImages } from "./tool-result-extras";
 
 function backgroundOutputFile(resultText, taskId) {
   let m = /Output is being written to: (.+?\.output)(?=\.?\s|\.?$)/.exec(resultText);
@@ -402,7 +403,11 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
           for (let block of content) {
             if (block?.type !== "tool_result" || typeof block.tool_use_id != "string") continue;
             let text9 = toolResultText(block.content), truncated = !1;
-            text9.length > TOOL_RESULT_EVENT_LIMIT && (text9 = text9.slice(0, TOOL_RESULT_EVENT_LIMIT), truncated = !0), out2.push(ev2("tool.result", { toolUseId: block.tool_use_id, isError: block.is_error === !0, content: text9, truncated, parentToolUseId: mainThread ? null : String(m.parent_tool_use_id) })), mainThread && this.reconcileTaskCreateResult(block.tool_use_id, block.is_error === !0, text9, out2), mainThread && this.pendingSteers.length > 0 && (this.toolResultSinceSteer = !0), this.noteBackgroundOutput(block.tool_use_id, text9, out2);
+            text9.length > TOOL_RESULT_EVENT_LIMIT && (text9 = text9.slice(0, TOOL_RESULT_EVENT_LIMIT), truncated = !0);
+            let images = toolResultImages(block.content), diff = block.is_error === !0 || content.filter((b) => b?.type === "tool_result").length !== 1 ? null : toolResultDiff(m.tool_use_result);
+            let result = ev2("tool.result", { toolUseId: block.tool_use_id, isError: block.is_error === !0, content: text9, truncated, parentToolUseId: mainThread ? null : String(m.parent_tool_use_id), ...diff ? { diff } : {} });
+            // For service.ts (toolResultPayload), which stores the images and sends their ids. Not enumerable: no copy, log or JSON of the event has them.
+            images.length > 0 && Object.defineProperty(result.payload, "imageData", { value: images }), out2.push(result), mainThread && this.reconcileTaskCreateResult(block.tool_use_id, block.is_error === !0, text9, out2), mainThread && this.pendingSteers.length > 0 && (this.toolResultSinceSteer = !0), this.noteBackgroundOutput(block.tool_use_id, text9, out2);
           }
       }
       /** PANEL-14: the launch result of a background shell command names its output file; tell clients. */

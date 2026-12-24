@@ -216,7 +216,11 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       "tool.started": c3.object({ toolUseId: c3.string({ min: 1 }), name: c3.string({ min: 1 }), messageId: c3.nullable(c3.uuid()), parentToolUseId: nstr3 }),
       "tool.input": c3.object({ toolUseId: c3.string({ min: 1 }), name: c3.string({ min: 1 }), input: c3.json(), parentToolUseId: nstr3 }),
       "tool.progress": c3.object({ toolUseId: c3.string({ min: 1 }), elapsedSeconds: c3.number({ min: 0 }) }),
-      "tool.result": c3.object({ toolUseId: c3.string({ min: 1 }), isError: c3.boolean(), content: str6, truncated: c3.boolean(), parentToolUseId: nstr3 }),
+      "tool.result": c3.object({ toolUseId: c3.string({ min: 1 }), isError: c3.boolean(), content: str6, truncated: c3.boolean(), parentToolUseId: nstr3,
+        // What an edit changed in the file, with its line numbers; images are in the attachment store.
+        diff: c3.optional(c3.array(c3.object({ oldStart: c3.number({ min: 0 }), newStart: c3.number({ min: 0 }), lines: strArr }))),
+        images: c3.optional(c3.array(c3.object({ attachmentId: c3.uuid(), name: str6, mimeType: str6, size: c3.number({ min: 0 }) })))
+      }),
       "permission.requested": c3.object({
         requestId: c3.uuid(),
         kind: c3.oneOf(PERMISSION_REQUEST_KINDS),

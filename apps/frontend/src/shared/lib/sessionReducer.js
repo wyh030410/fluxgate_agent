@@ -396,7 +396,9 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         value2.result = {
           content: payload.content,
           isError: payload.isError,
-          truncated: payload.truncated
+          truncated: payload.truncated,
+          diff: payload.diff ?? null,
+          images: payload.images ?? []
         };
         if (value2.status !== 'denied' && value2.status !== 'interrupted') {
           value2.status = payload.isError ? 'error' : 'ok';

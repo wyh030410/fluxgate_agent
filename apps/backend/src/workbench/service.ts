@@ -1978,6 +1978,19 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           throw this.emit(live, "session.config", { field: "authMode", value: target, previous, phase: "rejected", commandId: null, error: body6 }), err instanceof WorkbenchError ? err : new WorkbenchError("WORKSPACE_IO_ERROR", body6.message, { hint: "transcript_copy_failed" });
         }
       }
+      /** The images of a tool result go to the attachment store; the event names them and never holds their bytes. */
+      toolResultPayload(live, payload) {
+        let { imageData } = payload;
+        if (!imageData?.length || !this.attachments?.storeToolImage) return payload;
+        let images = [];
+        for (let dataBase64 of imageData)
+          try {
+            images.push(this.attachments.storeToolImage(live.accountId, live.id, Buffer.from(dataBase64, "base64")));
+          } catch (err) {
+            this.logger.warn("[workbench] an image of a tool result was not kept", err?.code ?? "unknown");
+          }
+        return images.length > 0 ? { ...payload, images } : payload;
+      }
       async pumpRunner(live, rs) {
         try {
           for await (let event of rs.events) {
@@ -1999,7 +2012,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             live.openTools.set(event.payload.toolUseId, event.payload.parentToolUseId), this.emit(live, "tool.started", event.payload);
             return;
           case "tool.result":
-            live.openTools.delete(event.payload.toolUseId), this.emit(live, "tool.result", event.payload);
+            live.openTools.delete(event.payload.toolUseId), this.emit(live, "tool.result", this.toolResultPayload(live, event.payload));
             return;
           case "turn.completed": {
             if (event.payload.errorCode === "ENGINE_CRASHED" && this.closeOpenTools(live, "The engine stopped while this tool was running. It was not run again."), this.emit(live, "turn.completed", event.payload), live.turnId = null, this.automation.get(live.id)?.ready)
