@@ -37,7 +37,7 @@ export class GitSource {
     return new Promise((resolve) => execFile(bin.path, ["config", "--global", "--get", "core.sshCommand"], { cwd, env: env as NodeJS.ProcessEnv, windowsHide: true, timeout: 10_000 }, (err, out) => resolve(!err && !!String(out).trim())));
   }
   /** Puts the files of one commit into `dest` (a new folder) and returns the commit. */
-  async fetch(src: GitRef, dest: string): Promise<string> {
+  async download(src: GitRef, dest: string): Promise<string> {
     fs.mkdirSync(dest, { recursive: true });
     await this.git(dest, ["init", "--quiet"]);
     await this.git(dest, ["fetch", "--quiet", "--depth", "1", "--no-tags", "--no-recurse-submodules", "--", src.url, src.sha ?? src.ref ?? "HEAD"], true);

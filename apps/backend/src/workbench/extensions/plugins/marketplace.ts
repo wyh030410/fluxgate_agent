@@ -82,7 +82,7 @@ export class PluginMarketplaces {
     }
     const src = parseMarketplaceSource(input.source), stage = this.staging();
     try {
-      const commit = await this.opts.git.fetch(src, stage), c = readCatalogue(stage);
+      const commit = await this.opts.git.download(src, stage), c = readCatalogue(stage);
       return this.save(accountId, c, { ...src, commit, dir: stage });
     } finally {
       removeManagedDir(stage, this.root);
@@ -129,7 +129,7 @@ export class PluginMarketplaces {
     } else {
       const stage = this.staging(), repo = path.join(this.home(r), "repo"), old = path.join(this.home(r), `old-${newUuid().slice(0, 8)}`);
       try {
-        commit = await this.opts.git.fetch({ url: r.url!, ref: r.ref, sha: null }, stage);
+        commit = await this.opts.git.download({ url: r.url!, ref: r.ref, sha: null }, stage);
         if (readCatalogue(stage).name !== r.name) throw refuse("marketplace_renamed", "the marketplace has another name now");
         this.row(accountId, id); // removed meanwhile?
         if (fs.existsSync(repo)) fs.renameSync(repo, old);
@@ -183,7 +183,7 @@ export class PluginMarketplaces {
       const cache = path.join(this.home(r), "plugins", crypto.createHash("sha256").update(JSON.stringify([item.name, s.url, s.ref, s.sha])).digest("hex").slice(0, 24)), head = path.join(cache, "commit");
       if (fetch !== "cached" || !fs.existsSync(head)) {
         removeManagedDir(cache, this.root);
-        fs.writeFileSync(head, await this.opts.git.fetch(s, path.join(cache, "repo")));
+        fs.writeFileSync(head, await this.opts.git.download(s, path.join(cache, "repo")));
       }
       repo = path.join(cache, "repo");
       commit = fs.readFileSync(head, "utf8");
