@@ -10,7 +10,7 @@
       },
       "mcp": {
         "title": "MCP servers",
-        "desc": "The workbench connects only to servers you add and confirm here. Changes apply the next time the engine starts.",
+        "desc": "The workbench connects only to servers you add and confirm here. Running sessions on this computer take changes over by themselves.",
         "add": "Add",
         "importFromDesktop": "Import from Claude Desktop",
         "empty": "No MCP servers yet",
@@ -110,7 +110,7 @@
           "npxNote": "This command downloads an npm package every time it starts. After saving, install it in the workbench first (domestic mirror by default); the engine then starts it without downloading.",
           "save": "Save",
           "cancel": "Cancel",
-          "restartNote": "Applies the next time the engine starts.",
+          "restartNote": "Running sessions on this computer take the change over by themselves.",
           "removeRow": "Remove"
         },
         "import": {

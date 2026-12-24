@@ -6,6 +6,7 @@ import { answeredByMode, askRuleFor, sessionGrantOf } from "./approvals/edit-gra
 import { coveredBy, folderGrantOf } from "./approvals/folder-grant";
 import { bypassNeedsHostConfirmation } from "./approvals/host-policy";
 import { keepPlanningMessage } from "./approvals/plan";
+import { elicitationContent } from "./runners/elicitation";
 import { QUESTION_DECLINED_MESSAGE, checkAnswers, parseQuestions } from "./approvals/questions";
 import { copyEngineTranscript, relocateEngineTranscript } from "./auth";
 import { AUTH_MODES } from "./contracts/auth";
@@ -158,6 +159,9 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       "mcp.install",
       "mcp.import_desktop",
       "mcp.project_decide",
+      "mcp.oauth_start",
+      "mcp.oauth_cancel",
+      "mcp.oauth_sign_out",
       "skill.import",
       "skill.remove",
       "skill.hook_toggle",
@@ -835,6 +839,10 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             return this.addDirectory(accountId, cmd);
           case "session.restart_engine":
             return this.restartEngine(accountId, cmd.sessionId);
+          case "session.mcp_reconnect":
+            return this.controlMcp(accountId, cmd.sessionId, (rs) => rs.reconnectMcp(cmd.name));
+          case "session.mcp_toggle":
+            return this.controlMcp(accountId, cmd.sessionId, (rs) => rs.toggleMcp(cmd.name, cmd.enabled));
           case "session.set_thinking":
             return this.setThinking(accountId, cmd);
           case "session.import_cli":
@@ -898,6 +906,28 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         if (this.assertNotArchived(live), live.busy || live.state === "running" || live.state === "waiting_approval" || live.state === "stopping" || live.state === "starting")
           throw new WorkbenchError("SESSION_BUSY", "a turn is running; stop it first", { hint: "turn_running" });
         return live.runner ? (await this.closeRunner(live), { restarted: !0 }) : { restarted: !1 };
+      }
+      /** Reconnects one MCP server of the running engine, or switches it off or on, whatever the turn is doing. */
+      async controlMcp(accountId, sessionId2, run3) {
+        let live = this.liveFor(accountId, sessionId2);
+        if (this.assertNotArchived(live), !live.runner) throw new WorkbenchError("INVALID_COMMAND", "the engine is not running", { hint: "engine_not_running" });
+        if (!live.runner.reconnectMcp) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "MCP servers of this session cannot be changed while it runs", { hint: "mcp_not_live" });
+        return await run3(live.runner), {};
+      }
+      /**
+       * Changed MCP settings reach the running engines: an idle one takes them now, a busy one after its turn. New
+       * tokens for a server it already has do not wait that long, only until no tool runs. Other runners keep the
+       * offer to restart.
+       */
+      syncMcpServers(accountId, reason = "config") {
+        for (let live of [...this.live.values()])
+          live.accountId === accountId && (live.runner?.syncMcpServers || live.starting) && !this.automation.has(live.id) && (live.mcpSync = live.mcpSync === "config" ? "config" : reason, this.applyMcpSync(live));
+      }
+      applyMcpSync(live) {
+        if (!live.mcpSync || !live.runner?.syncMcpServers || (live.busy || BUSY_STATES.has(live.state)) && (live.mcpSync === "config" || live.openTools.size > 0)) return;
+        live.mcpSync = null, live.runner.syncMcpServers().catch((err) => {
+          this.logger.warn("[workbench] MCP servers not updated in a running session", err?.code ?? err?.name ?? "failed");
+        });
       }
       /** C4 (ENV-13 / ENV-14, MU-01): thinking choice, checked against the reviewed model; no hot change of env-based choices. */
       async setThinking(accountId, cmd) {
@@ -1352,6 +1382,8 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           if (!this.attachments) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "attachments are not available yet", { hint: "attachments_service_missing" });
           ({ refs, blocks } = await this.attachments.resolve(accountId, sessionId2, attachmentIds2));
         }
+        // `@server:uri` in what the user writes: the engine leaves it as text here, so the resource comes along.
+        this.hooks.mcpResources && text9.includes("@") && !this.automation.has(sessionId2) && !this.hooks.runnerOriginForClient?.(accountId, client) && blocks.push(...await this.hooks.mcpResources(live.record, text9).catch((err) => (this.logger.warn("[workbench] MCP resources of a message not read", err?.code ?? err?.name ?? "failed"), [])));
         let messageId = newUuid();
         if (live.closing || this.automation.has(sessionId2) && this.automation.get(sessionId2) !== automationToken) throw new WorkbenchError("SESSION_BUSY", "session is reserved");
         let origin = this.automation.get(sessionId2)?.ready ? { kind: "automation" } : this.hooks.runnerOriginForClient?.(accountId, client) ?? void 0, leaderNote = this.collabPrompt?.takeLeaderNote(accountId, sessionId2) ?? null, runnerMessage = { messageId, blocks: [...leaderNote ? [{ type: "text", text: leaderNote }] : [], ...text9 ? [{ type: "text", text: text9 }] : [], ...blocks], ...origin ? { origin } : {} }, steer = live.busy || BUSY_STATES.has(live.state), priority = steerPriority ?? "next";
@@ -1619,6 +1651,15 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         if (cmd.mode !== void 0 && pending.kind !== "plan")
           throw new WorkbenchError("INVALID_COMMAND", "an execution mode can only be chosen when approving a plan", { hint: "mode_only_for_plan" });
         let allow = cmd.decision === "allow", message = cmd.message, answers = cmd.answers, response = allow && cmd.response?.trim() ? cmd.response.trim() : null;
+        let content = null;
+        if (pending.kind === "elicitation") {
+          if (cmd.scope && cmd.scope !== "once") throw new WorkbenchError("INVALID_COMMAND", "a form is answered once", { hint: "scope_once_only" });
+          if (allow) {
+            let check3 = elicitationContent(pending.input, cmd.answers);
+            if (!check3.ok) throw new WorkbenchError("INVALID_COMMAND", "the answers do not fit the form", { hint: "elicitation_invalid", detail: check3.field });
+            content = check3.content;
+          } else answers = void 0;
+        }
         if (response && pending.kind !== "question") throw new WorkbenchError("INVALID_COMMAND", "only a question can be answered in the user's own words", { hint: "response_only_for_question" });
         if (allow && cmd.scope === "session" && !pending.sessionGrant && !pending.folderGrant && !pending.host?.siteScopes?.includes("session")) throw new WorkbenchError("INVALID_COMMAND", "this request can only be allowed once", { hint: "session_not_offered" });
         if (pending.kind === "question")
@@ -1651,7 +1692,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             }
           }
         let alwaysRules = null;
-        if (allow && cmd.scope === "always" && pending.kind !== "plan" && pending.kind !== "question" && !pending.host && !pending.site) {
+        if (allow && cmd.scope === "always" && pending.kind === "tool" && !pending.host && !pending.site) {
           let always = alwaysRulesFor({ toolName: pending.toolName, input: pending.input, suggestions: pending.suggestions, risk: pending.risk, suppressAlways: pending.suppressAlways, alwaysScope: cmd.alwaysScope });
           if (!always.ok) throw new WorkbenchError("INVALID_COMMAND", "this request cannot be allowed permanently; allow it once", { hint: always.hint });
           alwaysRules = always.rules;
@@ -1680,7 +1721,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         }
         this.markResolved(live, cmd.requestId);
         let scope = allow ? cmd.scope ?? "once" : null;
-        (pending.kind === "plan" || pending.kind === "question" || pending.host && !pending.host.allowAlways) && (scope = allow ? "once" : null);
+        (pending.kind !== "tool" || pending.host && !pending.host.allowAlways) && (scope = allow ? "once" : null);
         // "For this session" exists only on a site card or an edit card that offers it.
         scope === "session" && !(pending.host ? pending.host.siteScopes?.includes("session") : pending.sessionGrant || pending.folderGrant) && (scope = "once");
         let rules = [];
@@ -1703,7 +1744,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           ...response ? { response } : {}
         }), live.state === "waiting_approval" && live.pending.size === 0 && this.setState(live, "running", "approval_answered"), pending.host)
           return pending.host.resolve(allow ? { decision: "allow", scope: scope === "always" || scope === "session" ? scope : "once" } : { decision: "deny", message: message ?? null }), {};
-        let updatedInput = answers && pending.input && typeof pending.input == "object" ? { ...pending.input, answers, ...response ? { response } : {} } : void 0;
+        let updatedInput = content ? { content } : answers && pending.input && typeof pending.input == "object" ? { ...pending.input, answers, ...response ? { response } : {} } : void 0;
         if (allow && scope === "always" && !pending.host && !pending.site && rules.length > 0 && live.record.projectId) {
           let syncPromise2 = this.syncAddedApprovalRules({ accountId, projectId: live.record.projectId, sourceSessionId: live.id, rules });
           syncPromise2 && await syncPromise2;
@@ -2313,7 +2354,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             live.openTools.set(event.payload.toolUseId, event.payload.parentToolUseId), this.emit(live, "tool.started", event.payload);
             return;
           case "tool.result":
-            live.openTools.delete(event.payload.toolUseId), this.emit(live, "tool.result", this.toolResultPayload(live, event.payload));
+            live.openTools.delete(event.payload.toolUseId), this.emit(live, "tool.result", this.toolResultPayload(live, event.payload)), this.applyMcpSync(live);
             return;
           case "turn.completed": {
             if (event.payload.errorCode === "ENGINE_CRASHED" && this.closeOpenTools(live, "The engine stopped while this tool was running. It was not run again."), this.emit(live, "turn.completed", event.payload), live.turnId = null, this.automation.get(live.id)?.ready)
@@ -2326,7 +2367,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             for (let requestId of [...live.pending.keys()]) this.markResolved(live, requestId);
             live.refreshAfterTurn && (live.refreshAfterTurn = !1, setTimeout(() => {
               live.busy || this.closeRunner(live).catch((err) => this.logger.warn("[workbench] engine refresh failed", err));
-            }, 0));
+            }, 0)), live.mcpSync && setTimeout(() => this.applyMcpSync(live), 0);
             let failed = event.payload.stopReason === "error";
             this.updateRecord(live, { lastErrorCode: failed ? event.payload.errorCode ?? "TURN_FAILED" : null }), live.state !== "archived" && this.setState(live, failed ? "error" : "idle", event.payload.stopReason), !failed && event.payload.stopReason !== "interrupted" && live.queue.length > 0 && setTimeout(() => {
               this.drainQueue(live);
@@ -2351,8 +2392,11 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             last2 && JSON.stringify(last2.payload.commands) === JSON.stringify(event.payload.commands) || this.emit(live, "engine.commands", event.payload);
             return;
           }
+          case "mcp.status":
+            this.emit(live, "mcp.status", event.payload), this.hooks.mcpStatus?.(live.record, event.payload.servers);
+            return;
           case "permission.requested":
-            if (this.hooks.permissionGuard) return this.guardPermission(live, rs, event.payload);
+            if (event.payload.kind !== "elicitation" && this.hooks.permissionGuard) return this.guardPermission(live, rs, event.payload);
             this.surfacePermission(live, event.payload);
             return;
           case "permission.resolved":

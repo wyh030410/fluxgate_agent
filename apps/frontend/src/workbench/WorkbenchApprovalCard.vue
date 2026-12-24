@@ -19,6 +19,7 @@ import WbInput from "@/shared/WbInput.vue";
 import { guardReason } from "@/workbench/lib/guardReasons.js";
 import WorkbenchApprovalDiff from "@/workbench/WorkbenchApprovalDiff.vue";
 import WorkbenchPlanCard from "@/workbench/WorkbenchPlanCard.vue";
+import WorkbenchElicitationCard from "@/workbench/WorkbenchElicitationCard.vue";
 import WorkbenchQuestionCard from "@/workbench/WorkbenchQuestionCard.vue";
 import WorkbenchSiteApprovalCard from "@/workbench/WorkbenchSiteApprovalCard.vue";
 
@@ -103,7 +104,7 @@ const denyText = ref('');
 const denyInput = ref(null);
 const computedValue4 = computed(() => fn_Pxe(props.item, props.cwd));
 const computedValue5 = computed(() => fn_Sxe2(props.item));
-const dataKind = computed(() => props.item.site ? 'site' : props.item.kind === 'plan' ? 'plan' : props.item.kind === 'question' && Array.isArray(props.item.input?.questions) ? 'question' : 'tool');
+const dataKind = computed(() => props.item.site ? 'site' : props.item.kind === 'plan' ? 'plan' : props.item.kind === 'elicitation' ? 'elicitation' : props.item.kind === 'question' && Array.isArray(props.item.input?.questions) ? 'question' : 'tool');
 let value3 = null;
 watch(() => !!(value2 && needsInput.value && dataKind.value === 'tool'), arg => {
   if (arg && !value3 && value2) {
@@ -464,6 +465,14 @@ watch(needsInput, arg => {
       :enable-global-shortcut="enableGlobalShortcut"
       @open-link="emit('openLink', $event)"
     />
+  </div>
+  <div
+    v-else-if="dataKind === 'elicitation'"
+    class="wb-approval-host"
+    :data-testid="`workbench-approval-${item.id}`"
+    data-kind="elicitation"
+  >
+    <WorkbenchElicitationCard :key="item.id" :item="item2" :session-id="sessionId" :submit="submit" />
   </div>
   <div
     v-else-if="dataKind === 'question'"

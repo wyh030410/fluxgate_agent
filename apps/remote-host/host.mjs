@@ -2532,7 +2532,7 @@ var engineMessages = (() => {
     if (!Array.isArray(list)) return [];
     const out = /* @__PURE__ */ new Map();
     for (const item of list) {
-      const name = line(item?.name, NAME_MAX).replace(/^\//, "");
+      const name = line(item?.name, NAME_MAX).replace(/^\//, "").replace(/^([^\s:]+):(\S+) \(MCP\)$/, (_m, server, prompt) => `mcp__${server.replace(/[^A-Za-z0-9_-]/g, "_")}__${prompt}`);
       if (!name || /\s/.test(name) || out.has(name)) continue;
       out.set(name, {
         name,

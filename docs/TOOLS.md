@@ -30,6 +30,8 @@ The host additionally suppresses engine tools in `ENGINE_DISALLOWED_TOOLS`: `Cro
 
 MCP configuration, validation, launch, and persistence live in `workbench/extensions/mcp/`; the service is created in `workbench/runtime.ts`. User servers are opt-in: add/import and enable a server before it is passed to a normal local-Claude session. A Claude Desktop configuration can be previewed/imported through the manager (`workbench/extensions/mcp/manager.ts`). The manager can install npm-backed launchers only from its allowlisted registries (`npmjs` and `npmmirror`; `workbench/extensions/mcp/installer.ts`); for example, `@playwright/mcp` can be installed via the MCP manager using the `npmjs` registry.
 
+A server that wants OAuth is signed in to from its row in the settings or from the session details; tokens are stored encrypted and never logged. Changes reach running local sessions without an engine restart. Each tool can be allowed, asked for or blocked in the settings.
+
 The authenticated MCP HTTP API is implemented by `apps/backend/src/routes/workbench/mcp.ts`:
 
 - `GET /mcp/servers`, `GET /mcp/servers/:id`, and `GET /mcp/servers/:id/logs`

@@ -420,6 +420,11 @@ async function outputStyleFiles(accountId, sessionId2) {
 function hooksEnabled(accountId) {
   return getWorkbenchService().getSettings(accountId).account["hooks.enabled"] !== !1;
 }
+/** The organization's policy leaves no room for servers of the user's own. */
+function userMcpBlocked(accountId) {
+  let policy = managedPolicy(accountId);
+  return !!(policy?.strictPluginOnlyCustomization || policy?.strictPluginCategories?.includes("mcp") || policy?.managedMcpServers);
+}
 /** The user's switch and whether the organization's policy decides instead. */
 function hooksState(accountId) {
   let policy = managedPolicy(accountId), locked = !!policy?.disableAllHooks || !!policy?.allowManagedHooksOnly || !!policy?.strictPluginCategories?.includes("hooks");
@@ -563,7 +568,7 @@ function getWorkbenchService() {
     },
     mcpServers: async (spec) => {
       if (spec.automation) return;
-      let policy = managedPolicy(spec.accountId), merged = { ...policy?.strictPluginOnlyCustomization || policy?.strictPluginCategories?.includes("mcp") || policy?.managedMcpServers ? {} : userMcp(spec) ?? {}, ...getChrome().mcpServers(spec), ...previewServers.toolkit.mcpServersFor(spec) ?? {}, ...await getComputerUse().mcpServersForAsync(spec) }, binding = getOrchestration().engineBinding({
+      let merged = { ...userMcpBlocked(spec.accountId) ? {} : await userMcp(spec) ?? {}, ...getChrome().mcpServers(spec), ...previewServers.toolkit.mcpServersFor(spec) ?? {}, ...await getComputerUse().mcpServersForAsync(spec) }, binding = getOrchestration().engineBinding({
         base: () => merged,
         loadSdk: () => previewServers.toolkit.loadSdk(),
         enabled: (accountId) => getWorkbenchService().getSettings(accountId).account["orchestrator.enabled"] !== !1
@@ -723,6 +728,9 @@ function getWorkbenchService() {
       },
       // Managed settings are read from the trusted host policy sources.
       managedPolicy,
+      mcpStatus: (record4, servers) => getMcpService().noteStatus(record4.accountId, record4.projectId, servers).catch(() => {
+      }),
+      mcpResources: async (record4, text9) => record4.runnerKind !== "local-claude" || userMcpBlocked(record4.accountId) ? [] : getMcpService().readMentions(record4.accountId, record4.projectId, text9),
       permissionGuard: wslAwarePermissionGuard(localGuard2, (sessionId2) => wslPaths.get(sessionId2)),
       prepareSession: (req2) => worktreeHooks().prepareSession(req2),
       // 0.6.1 (D7): sessions in a subfolder of a git repository read up to its top level (never DATA_ROOT, never above home).
@@ -771,7 +779,7 @@ function getWorkbenchService() {
         })
       }))
     }
-  }), titler = createAutoTitler({
+  }), getMcpService().onChange = (accountId, reason) => service.syncMcpServers(accountId, reason), titler = createAutoTitler({
     service,
     log: log("workbench-title"),
     enabled: (accountId) => accountId === currentAccountId() && service.getSettings(accountId).account["sessionTitles.enabled"] !== !1,
@@ -875,8 +883,8 @@ async function shutdownWorkbench(timeoutMs = 4e3) {
   }
 }
 function mcpSessionInfo(accountId, sessionId2) {
-  let svc = getWorkbenchService(), s = svc.getSession(accountId, sessionId2), pid = svc.runnerFor(sessionId2)?.diagnostics()?.pid ?? null;
-  return { projectId: s.projectId, engineAlive: s.live.engineAlive, enginePid: pid };
+  let svc = getWorkbenchService(), s = svc.getSession(accountId, sessionId2), rs = svc.runnerFor(sessionId2), pid = rs?.diagnostics()?.pid ?? null;
+  return { projectId: s.projectId, engineAlive: s.live.engineAlive, enginePid: pid, live: !!rs?.syncMcpServers, status: () => rs?.mcpStatus?.() ?? null };
 }
 function processTreeOf(pid) {
   return sharedProcessSnapshotter().tree(pid);

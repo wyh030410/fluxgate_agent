@@ -22,6 +22,7 @@ import { buildSlashCommands, commandRank, isAppCommand } from "@/workbench/lib/s
 import { hasFiles } from "@/workbench/lib/fileDrop.js";
 import { PASTE_AS_FILE_OVER, forgetPastedText, pastedFile, pastedText } from "@/workbench/lib/pastedText.js";
 import { caretOnEdge, createPromptHistory } from "@/workbench/lib/promptHistory.js";
+import { loadResources, matchingResources } from "@/workbench/lib/mcpResources.js";
 import WorkbenchSlashMenu from "@/workbench/WorkbenchSlashMenu.vue";
 import WorkbenchSuggestion from "@/workbench/WorkbenchSuggestion.vue";
 import WorkbenchElementRefChips from "@/workbench/WorkbenchElementRefChips.vue";
@@ -203,6 +204,10 @@ const props = defineProps({
     default: null
   },
   // Matches of the file search for the current `@` text; null: filter mentionCandidates here.
+  // Whose MCP resources the `@` menu offers: a project, null (the user's own servers only), or undefined for none.
+  resourceProject: {
+    default: undefined
+  },
   mentionResults: {
     default: null
   },
@@ -275,6 +280,10 @@ const computedValue = computed(() => fn_Bh2(props.attachments));
 const computedValue2 = computed(() => fn_jh(props.attachments));
 const computedValue3 = computed(() => props.modelValue.trim().length > 0 || computedValue.value.length > 0 || props.elementRefs.length > 0);
 const isReady = computed(() => !disabled3.value && !props.sending && !computedValue2.value && computedValue3.value);
+const resources = ref([]);
+watch(() => state6.value !== null, async open => {
+  if (open) resources.value = await loadResources(props.resourceProject);
+});
 const mentions = computed(() => {
   if (state7.value || state6.value === null) return [];
   const localeLowerCase = state6.value.toLocaleLowerCase();
@@ -284,7 +293,7 @@ const mentions = computed(() => {
         path: `agent-${name}`,
         type: 'agent'
       }));
-    return [...props.mentionResults, ...agents];
+    return [...props.mentionResults, ...matchingResources(resources.value, state6.value), ...agents];
   }
   return props.mentionCandidates.filter(mentionCandidate => mentionCandidate.toLocaleLowerCase().includes(localeLowerCase)).slice(0, 12);
 });

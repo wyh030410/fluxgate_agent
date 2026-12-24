@@ -22,7 +22,9 @@ import { ToolTreeGuard } from "./tool-tree-guard";
 import { toolPolicyDecision } from "../tool-policy";
 import { releaseWriteLeases, writeLeaseDecision } from "../write-lease";
 
+import { elicitationInput, elicitationResult } from "./elicitation";
 import { engineCommands } from "./engine-commands";
+import { LiveMcp } from "./live-mcp";
 import { spawn as spawn5 } from "node:child_process";
 import fs32 from "node:fs";
 import path37 from "node:path";
@@ -384,6 +386,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           permissionMode: this.permissionMode,
           allowDangerouslySkipPermissions: this.spec.allowBypassPermissions || this.permissionMode === "bypassPermissions",
           canUseTool: this.canUseTool,
+          onElicitation: this.onElicitation,
           // Snapshots of the files Claude edits, for rewindFiles.
           enableFileCheckpointing: !this.spec.automation,
           includePartialMessages: !0,
@@ -411,7 +414,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           throw lease?.revoke("boot_failed"), new WorkbenchError("ENGINE_START_FAILED", "engine failed to start", { detail: redactSecrets(String(err?.message ?? err)).slice(0, 300), cause: err });
         }
         let queryMs = performance3.now() - tQuery;
-        this.log(`[timing] boot managedSettings=${managedMs.toFixed(1)}ms sdk=${sdkMs.toFixed(1)}ms exe=${exeMs.toFixed(1)}ms lease=${leaseMs.toFixed(1)}ms mcp=${mcpMs.toFixed(1)}ms query=${queryMs.toFixed(1)}ms total=${(performance3.now() - tTotal).toFixed(1)}ms`), engine.query = query, this.engine = engine, engine.pump = this.pump(engine);
+        this.log(`[timing] boot managedSettings=${managedMs.toFixed(1)}ms sdk=${sdkMs.toFixed(1)}ms exe=${exeMs.toFixed(1)}ms lease=${leaseMs.toFixed(1)}ms mcp=${mcpMs.toFixed(1)}ms query=${queryMs.toFixed(1)}ms total=${(performance3.now() - tTotal).toFixed(1)}ms`), engine.query = query, engine.mcp = new LiveMcp(query, mcpServers, { exited: () => engine.exited, emit: (servers) => this.emit({ kind: "mcp.status", payload: { servers } }), log: (m) => this.log(m) }), this.engine = engine, engine.pump = this.pump(engine);
       }
       /**
        * S-38 (lead decision): Claude Code reads its managed settings (C:\Program Files\ClaudeCode,
@@ -509,6 +512,9 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
               this.emit(event);
             }
             message?.type === "system" && (message.subtype === "commands_changed" ? (engine.commandsKnown = !0, engine.commandsAsked = null) : message.subtype === "init" && !engine.commandsKnown && this.reportCommands(engine));
+            // At the start of a turn and after it: a server may have come up, gone or refused a call meanwhile.
+            (message?.type === "result" || message?.type === "system" && message.subtype === "init") && engine.mcp.report();
+            message?.type === "system" && message.subtype === "elicitation_complete" && this.emit({ kind: "notification", payload: { level: "info", key: "elicitation_complete", text: "The page of the MCP server was completed.", source: "engine", params: { server: String(message.mcp_server_name ?? "") } } });
           }
         } catch (err) {
           failure2 = err;
@@ -588,6 +594,20 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           }
         }), opts.signal.addEventListener("abort", () => {
           this.pending.delete(requestId) && (this.emitCancelled(requestId, "engine_cancelled"), resolve10({ behavior: "deny", message: "The request was cancelled." }));
+        }, { once: !0 });
+      });
+      /** An MCP server asks the user something; only the user answers, in every permission mode. */
+      onElicitation = (request, { signal }) => new Promise((resolve10) => {
+        let input2 = this.spec.automation || signal.aborted ? null : elicitationInput(request);
+        if (!input2) {
+          resolve10({ action: signal.aborted ? "cancel" : "decline" });
+          return;
+        }
+        let requestId = newUuid();
+        this.pending.set(requestId, { resolve: (answer) => resolve10(elicitationResult(answer)), input: input2 });
+        this.emit({ kind: "permission.requested", payload: { requestId, kind: "elicitation", toolName: `mcp__${input2.serverName || "server"}`, toolUseId: null, input: input2, title: null, description: null, blockedPath: null, decisionReason: null, suggestions: [], suppressAlways: !0 } });
+        signal.addEventListener("abort", () => {
+          this.pending.delete(requestId) && (this.emitCancelled(requestId, "engine_cancelled"), resolve10({ action: "cancel" }));
         }, { once: !0 });
       });
       emitCancelled(requestId, reason) {
@@ -744,6 +764,26 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           permissions,
           ...this.flagAutoMemoryDirectory ? { autoMemoryDirectory: this.flagAutoMemoryDirectory } : {}
         }), this.flagPermissions = permissions;
+      }
+      /** The user's MCP servers as the engine sees them; null when it is not running. */
+      async mcpStatus() {
+        return this.alive() ? await this.engine.mcp.status() : null;
+      }
+      mcpEngine() {
+        if (!this.alive()) throw new WorkbenchError("INVALID_COMMAND", "the engine is not running", { hint: "engine_not_running" });
+        return this.engine.mcp;
+      }
+      async reconnectMcp(name40) {
+        await this.mcpEngine().reconnect(name40);
+      }
+      async toggleMcp(name40, enabled) {
+        await this.mcpEngine().toggle(name40, enabled);
+      }
+      /** Takes the current MCP settings into the running engine; false = nothing changed. */
+      async syncMcpServers() {
+        if (!this.alive() || this.spec.automation) return !1;
+        let engine = this.engine;
+        return await engine.mcp.sync(mergeMcpServers(this.spec.mcpServers, await this.opts.mcpServers?.(this.spec)).servers);
       }
       async setEffort(effort) {
         this.alive() && await this.engine.query.applyFlagSettings({ effortLevel: effort }), this.effort = effort;

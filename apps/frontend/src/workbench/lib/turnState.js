@@ -134,7 +134,7 @@ function fn_Z8(arg, arg2, arg3 = Date.now()) {
   if (status === 'needs_you') {
     const value8 = arg.pendingApprovals[arg.pendingApprovals.length - 1],
       value9 = transcript.find(item => item.type === 'permission' && item.id === value8);
-    waitingFor = value9 && value9.type === 'permission' ? value9.kind === 'question' ? 'question' : value9.kind === 'plan' ? 'plan' : 'approval' : 'approval';
+    waitingFor = value9 && value9.type === 'permission' ? value9.kind === 'question' || value9.kind === 'elicitation' ? 'question' : value9.kind === 'plan' ? 'plan' : 'approval' : 'approval';
   }
   const value7 = [...transcript].reverse().find(item => item.type === 'assistant' && item.parentToolUseId === null && !item.streaming && item.text.trim()),
     tasks = arg.tasks.length ? {

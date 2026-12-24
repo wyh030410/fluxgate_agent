@@ -15,6 +15,7 @@ import SnowFall from "@/workbench/SnowFall.vue";
 import SunShine from "@/workbench/SunShine.vue";
 import GitMissingNotice from "@/workbench/GitMissingNotice.vue";
 import { useFolderSetup } from "@/workbench/lib/folderSetup.js";
+import WorkbenchProjectMcpCard from "@/workbench/WorkbenchProjectMcpCard.vue";
 import WorkbenchFolderTrustCard from "@/workbench/WorkbenchFolderTrustCard.vue";
 import WorkbenchComposer from "@/workbench/WorkbenchComposer.vue";
 import { fn_la } from "@/workbench/lib/newSessionDraft.js";
@@ -147,6 +148,13 @@ const folderSetup = useFolderSetup(() => {
   if (folder.folderHandle && !folder.childDir) return { folderHandle: folder.folderHandle };
   return folder.rootPath ? { rootPath: folder.rootPath } : null;
 });
+// A folder picked by hand can be one of the projects already.
+const knownProject = computed(() => {
+  const folder = props.draft.folder;
+  return folder?.displayPath && !folder.noFolder && !folder.childDir ? computedValue3.value.find(item => item.rootPath === folder.displayPath)?.id ?? null : null;
+});
+const isLocal = computed(() => (props.draft.runner ?? 'local') === 'local' && !props.draft.folder?.sshEnvironmentId);
+const mcpProject = computed(() => isLocal.value ? props.draft.folder?.projectId ?? knownProject.value : null);
 const computedValue = computed(() => {
   if (props.draft.runner === 'wsl') return t('workbenchSession.draftRunnerWsl');
   if (props.draft.runner === 'ssh') {
@@ -387,6 +395,7 @@ defineExpose({
         :error="folderSetup.state.error"
         @decide="folderSetup.decide"
       />
+      <WorkbenchProjectMcpCard v-if="mcpProject" class="wb-draft__notice" :project-id="mcpProject" />
       <WorkbenchComposer
         ref_key="composerRef"
         ref="composerRef"
@@ -415,6 +424,7 @@ defineExpose({
         :plugin-menu-items="pluginMenuItems"
         @update:modelValue="emit('update:text', $event)"
         :slash-items="slashItems"
+        :resource-project="isLocal ? mcpProject : undefined"
         :mention-candidates="mentionCandidates"
         :mention-results="mentionResults"
         :mention-loading="mentionLoading"

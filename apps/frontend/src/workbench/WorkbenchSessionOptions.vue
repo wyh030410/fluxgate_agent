@@ -9,7 +9,6 @@ import { fn__pe } from "@/shared/lib/usageApi.js";
 import { fn_Tr } from "@/workbench/lib/sessionCreate.js";
 import { fn_nd } from "@/workbench/lib/fileMenu.js";
 import AddSessionFolder from "@/workbench/AddSessionFolder.vue";
-import McpSessionNotice from "@/workbench/McpSessionNotice.vue";
 import WorkbenchContextMenu from "@/workbench/WorkbenchContextMenu.vue";
 
 const props = defineProps({
@@ -69,12 +68,6 @@ async function fn2(arg, arg2) {
 </script>
 
 <template>
-  <McpSessionNotice
-    :session-id="session.id"
-    :engine-ready="session.engine.ready ? session.engine : null"
-    :restarting="restarting"
-    @restart="fn({ type: 'session.restart_engine' })"
-  />
   <WbCollapsible v-model:open="open" :title="t('workbench.usage.thinkingTitle')" class="wb-opt-sec">
     <div class="wb-opt-body">
       <ModelCapabilities :model="model" />

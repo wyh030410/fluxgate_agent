@@ -60,12 +60,18 @@ function mcpRoutes(deps) {
     } catch (err) {
       return fail12(c10, err);
     }
+  }), app36.get("/mcp/resources", (c10) => {
+    try {
+      return c10.json({ ok: !0, data: { resources: deps.manager().resources(account2(), c10.req.query("projectId") || null) } });
+    } catch (err) {
+      return fail12(c10, err);
+    }
   }), app36.get("/mcp/sessions/:sessionId", async (c10) => {
     try {
       let acc = account2(), sessionId2 = c10.req.param("sessionId");
       if (!deps.session) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "session lookup not wired");
-      let s = deps.session(acc, sessionId2), status2 = deps.manager().sessionStatus(acc, sessionId2, s.projectId), processes = s.engineAlive && s.enginePid && deps.processTree ? await deps.manager().sessionProcesses(acc, sessionId2, s.enginePid, deps.processTree).catch(() => null) : null;
-      return c10.json({ ok: !0, data: { ...status2, engineAlive: s.engineAlive, restartRequired: status2.restartRequired && s.engineAlive, processes } });
+      let s = deps.session(acc, sessionId2), status2 = deps.manager().sessionStatus(acc, sessionId2, s.projectId), servers = s.engineAlive ? await Promise.resolve(s.status?.()).catch(() => null) : null, processes = s.engineAlive && s.enginePid && deps.processTree ? await deps.manager().sessionProcesses(acc, sessionId2, s.enginePid, deps.processTree).catch(() => null) : null;
+      return c10.json({ ok: !0, data: { ...status2, engineAlive: s.engineAlive, live: s.live === !0, restartRequired: status2.restartRequired && s.engineAlive && !s.live, servers, processes } });
     } catch (err) {
       return fail12(c10, err);
     }

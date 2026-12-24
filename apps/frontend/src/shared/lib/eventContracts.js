@@ -152,6 +152,10 @@ const const_sessionCreated = {
     durable: true,
     fromRunner: true
   },
+  'mcp.status': {
+    durable: false,
+    fromRunner: true
+  },
   'engine.retry': {
     durable: false,
     fromRunner: true
@@ -521,6 +525,23 @@ export const const_sessionCreated2 = {
       memoryType: cwd,
       loadReason: cwd
     })))
+  }),
+  'mcp.status': schema.object({
+    servers: schema.array(schema.object({
+      name: cwd,
+      status: cwd,
+      error: parentToolUseId,
+      tools: schema.array(schema.object({
+        name: cwd,
+        description: parentToolUseId,
+        readOnly: schema.optional(schema.boolean()),
+        destructive: schema.optional(schema.boolean())
+      }), {
+        max: 500
+      })
+    }), {
+      max: 200
+    })
   }),
   'engine.commands': schema.object({
     commands: schema.array(schema.object({

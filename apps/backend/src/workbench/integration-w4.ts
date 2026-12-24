@@ -66,6 +66,9 @@ function createDomainCommandHandler(deps) {
         case "mcp.test":
         case "mcp.install":
         case "mcp.import_desktop":
+        case "mcp.oauth_start":
+        case "mcp.oauth_cancel":
+        case "mcp.oauth_sign_out":
         case "mcp.project_decide": {
           let mcp3 = need(deps.mcp, "mcp");
           return withMcpFields(() => mcp3.dispatch(accountId, { type: cmd.type, ...p }));

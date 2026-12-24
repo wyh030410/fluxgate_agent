@@ -25,7 +25,7 @@ export async function bundle(root, entry) {
   return import(pathToFileURL(outfile).href);
 }
 /** Answers model requests: `script` holds [tool, input] calls to make, one for each main request; then "ok". */
-async function model(script) {
+export async function model(script) {
   const bodies = [];
   let i = 0;
   const srv = http.createServer(async (q, r) => {
