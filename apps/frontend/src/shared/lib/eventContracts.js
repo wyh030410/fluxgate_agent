@@ -144,6 +144,10 @@ const const_sessionCreated = {
     durable: true,
     fromRunner: true
   },
+  'engine.commands': {
+    durable: true,
+    fromRunner: true
+  },
   'engine.retry': {
     durable: false,
     fromRunner: true
@@ -488,6 +492,28 @@ export const const_sessionCreated2 = {
       memoryType: cwd,
       loadReason: cwd
     })))
+  }),
+  'engine.commands': schema.object({
+    commands: schema.array(schema.object({
+      name: schema.string({
+        min: 1,
+        max: 200
+      }),
+      description: schema.string({
+        max: 400
+      }),
+      argumentHint: schema.string({
+        max: 200
+      }),
+      aliases: schema.array(schema.string({
+        max: 200
+      }), {
+        max: 20
+      }),
+      builtin: schema.boolean()
+    }), {
+      max: 500
+    })
   }),
   'engine.retry': schema.object({
     attempt: schema.number({

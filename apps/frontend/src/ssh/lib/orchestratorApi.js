@@ -91,6 +91,7 @@ export function fn_qr() {
       recursive: true,
       limit: 2000
     }),
+    searchFiles: (arg, arg2, arg3) => workbenchHost.api.searchFiles(arg, arg2, arg3),
     now: () => Date.now()
   };
 }

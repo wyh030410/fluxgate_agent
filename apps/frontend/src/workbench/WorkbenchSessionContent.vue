@@ -21,7 +21,7 @@ import { fn_commands as fn_commands2 } from "@/shared/lib/guideAndTour.js";
 import { const_a } from "@/ui/topbar-slot/lib/topbarPanels.js";
 import { const_ce, fn_ed as fn_ed2 } from "@/ssh/lib/sshRemoteApi.js";
 import SshRemoteHost from "@/ssh/SshRemoteHost.vue";
-import { const_ad as const_ad2, const_nd, const_sd, fn_od, useTranscriptViewMode } from "@/ssh/lib/workbenchUiState.js";
+import { RESEND_KEY, const_ad as const_ad2, const_nd, const_sd, fn_od, useTranscriptViewMode } from "@/ssh/lib/workbenchUiState.js";
 import { fn_taskStart } from "@/ssh/lib/orchestratorApi.js";
 import CollabEntryBar from "@/collab/CollabEntryBar.vue";
 import CollabConfigDialog from "@/collab/CollabConfigDialog.vue";
@@ -56,6 +56,11 @@ import { fn_Sd2 } from "@/workbench/lib/panelComponents.js";
 import BackgroundTasksHost from "@/workbench/BackgroundTasksHost.vue";
 import SideQuestionPanel from "@/workbench/SideQuestionPanel.vue";
 import ForkDialog from "@/workbench/ForkDialog.vue";
+import SlashInfoDialog from "@/workbench/SlashInfoDialog.vue";
+import ProjectSettingsDialog from "@/ssh/ProjectSettingsDialog.vue";
+import { const_workbenchSplitCopyDiagnostics as toast } from "@/shared/lib/diagnostics.js";
+import { useFileDrop } from "@/workbench/lib/fileDrop.js";
+import { exportFileName, saveText, transcriptMarkdown } from "@/workbench/lib/sessionText.js";
 import WorkbenchRepoTrustCard from "@/workbench/WorkbenchRepoTrustCard.vue";
 import { const_Ad2 } from "@/workbench/lib/shortcuts.js";
 import { fileOfLink, opensInFolder } from "@/workbench/lib/fileLinks.js";
@@ -539,6 +544,24 @@ const hooks = {
     throw result;
   }),
   openSession: arg => emit('openSession', arg),
+  notify: arg => toast.success(arg),
+  // What the page does for a typed command (table: lib/slashCommands.js).
+  slash: {
+    startRename: () => transcriptViewMode.startRename(),
+    resume: () => transcriptViewMode.openSearch(),
+    help: () => slashInfo.value = 'help',
+    status: () => slashInfo.value = 'status',
+    memory: () => openMemory(),
+    tasks: () => openTasks(),
+    diff: () => layoutRef.value?.openPanel('diff'),
+    export: () => exportSession(),
+    model: arg => pickModel(arg),
+    effort: arg => pickEffort(arg),
+    permissions: () => emit('openSettings', 'workbench'),
+    plugins: () => emit('openSettings', 'wb-plugins'),
+    account: () => emit('openSettings', 'wb-account'),
+    appearance: () => emit('openSettings', 'wb-appearance')
+  },
   suggestionsEnabled: () => workbenchHost.settings.value?.account?.['suggestions.enabled'] === true && workbenchHost.settings.value?.account?.['summaries.enabled'] === false
 };
 const state5 = shallowRef(null);
@@ -748,6 +771,73 @@ provide(const_nd, arg => {
 });
 const layoutRef = shallowRef(null);
 const transcriptRef = shallowRef(null);
+provide(RESEND_KEY, computed(() => computedValue.value.archived || computedValue.value.running || computedValue.value.sending ? null : computedValue.value.resend));
+const slashInfo = ref(null);
+const memoryOpen = ref(false);
+const statusRows = computed(() => {
+  const view = computedValue.value?.view,
+    engine = view?.engine,
+    row = (key, text) => ({
+      label: t(`wbCompose.status.${key}`),
+      value: text || t('wbCompose.status.unknown')
+    });
+  return [row('version', engine?.version), row('model', view?.model ?? computedValue4.value.model), row('effort', view?.effort ?? computedValue4.value.effort), row('mode', view?.permissionMode ? t(`workbenchPerm.permissionModes.${view.permissionMode}`) : null), row('folder', computedValue5.value ? t('workbenchChat.noFolder.environment') : view?.cwd), row('session', engine?.sessionId ?? props.sessionId), row('mcp', (engine?.mcpServers ?? []).map(server => `${server.name} (${server.status})`).join(', ') || t('wbCompose.status.none'))];
+});
+function openShortcuts() {
+  slashInfo.value = null;
+  nextTick(() => focus?.commands.dispatch({
+    id: 'help'
+  }));
+}
+function openMemory() {
+  if (computedValue5.value || !computedValue.value.view?.projectId) computedValue.value.sendError = t('wbCompose.memory.noProject');else memoryOpen.value = true;
+}
+function openTasks() {
+  const view = computedValue.value.view;
+  if (!view?.subagents.length && !view?.backgroundTasks.length) {
+    toast.info(t('wbCompose.tasks.none'));
+    return;
+  }
+  if (!layoutRef.value?.focusPane('details')) layoutRef.value?.toggleDetails();
+  nextTick(() => document.querySelector('[data-detail-section="tasks"]')?.scrollIntoView({
+    block: 'nearest'
+  }));
+}
+function exportSession() {
+  const title = computedValue.value.row?.title || computedValue.value.view?.title || t('wbCompose.export.untitled');
+  saveText(exportFileName(title), transcriptMarkdown(title, computedValue.value.view?.transcript, {
+    user: t('wbCompose.export.user'),
+    assistant: 'Claude'
+  }));
+}
+/** `/model name`: that model when the name fits exactly one; otherwise the list opens. */
+function pickModel(arg) {
+  const wanted = arg.toLowerCase(),
+    models = props.models ?? [],
+    exact = models.filter(item => item.id?.toLowerCase() === wanted),
+    close = exact.length ? exact : models.filter(item => `${item.id} ${item.label ?? ''}`.toLowerCase().includes(wanted));
+  if (wanted && close.length === 1) handleSetModel({
+    model: close[0].id,
+    effort: null
+  });else computedValue.value.composer?.openMenu?.('model');
+}
+function pickEffort(arg) {
+  const wanted = arg.toLowerCase(),
+    model = (props.models ?? []).find(item => item.id === computedValue4.value.model),
+    levels = model?.efforts?.length ? model.efforts : props.fallbackEfforts ?? [];
+  if (wanted && levels.some(level => (level?.id ?? level) === wanted)) handleSetEffort({
+    effort: wanted
+  });else computedValue.value.composer?.openMenu?.('effort');
+}
+const dockEl = ref(null);
+const paneEl = computed(() => dockEl.value?.closest?.('.wb-main') ?? null);
+const dropping = useFileDrop(() => paneEl.value, {
+  enabled: () => !computedValue.value?.archived && computedValue.value?.state.status === 'ready',
+  onFiles: files => {
+    computedValue.value.addFiles(files);
+    computedValue.value.composer?.focus?.();
+  }
+});
 function fn4(id) {
   const value24 = workbenchHost.sessions.value.find(session2 => session2.id === id);
   return {
@@ -2078,6 +2168,7 @@ defineExpose({
       <div
         v-if="computedValue.state.status !== 'error'"
         :key="sessionId"
+        ref="dockEl"
         class="wb-session__dock"
         data-wb-area="composer"
         :data-wb-session="sessionId"
@@ -2134,6 +2225,10 @@ defineExpose({
           :archived="computedValue.archived"
           :queue="computedValue.view?.queue ?? []"
           :mention-candidates="computedValue.mentionCandidates"
+          :mention-results="computedValue.mentionResults"
+          :mention-loading="computedValue.mentionLoading"
+          :agents="computedValue.agents"
+          :history="computedValue.history"
           :slash-commands="computedValue.slashCommands"
           :slash-items="computedValue.slashItems"
           :suggestion="computedValue.suggestion"
@@ -2170,6 +2265,8 @@ defineExpose({
           @queue-update="computedValue.simple('queue.update', $event)"
           @queue-remove="computedValue.simple('queue.remove', $event)"
           @queue-send="computedValue.sendQueued"
+          @queue-reorder="computedValue.simple('queue.reorder', { itemIds: $event })"
+          @queue-take-back="computedValue.takeBackQueued"
           @interrupt="computedValue.simple('turn.interrupt')"
           @set-model="handleSetModel"
           @set-effort="handleSetEffort"
@@ -2244,6 +2341,28 @@ defineExpose({
           @confirm="computedValue.confirmFork"
           @cancel="computedValue.cancelFork"
         />
+        <SlashInfoDialog
+          :open="!!slashInfo"
+          :mode="slashInfo ?? 'help'"
+          :commands="computedValue.slashItems"
+          :status="statusRows"
+          @close="slashInfo = null"
+          @shortcuts="openShortcuts"
+        />
+        <ProjectSettingsDialog
+          v-if="memoryOpen"
+          :open="memoryOpen"
+          :project-id="computedValue.view?.projectId"
+          :models="models"
+          :runner-efforts="fallbackEfforts"
+          initial-pane="memory"
+          @close="memoryOpen = false"
+        />
+        <Teleport v-if="dropping &amp;&amp; paneEl" :to="paneEl">
+          <div class="wb-session__drop" data-testid="workbench-drop-overlay">
+            <p>{{ t('wbCompose.drop') }}</p>
+          </div>
+        </Teleport>
         <CollabConfigDialog
           v-if="config"
           :open="open"
@@ -2469,6 +2588,33 @@ defineExpose({
     </template>
   </WorkbenchSessionLayout>
 </template>
+
+<style>
+.wb-main:has(> .wb-session__drop) {
+  position: relative;
+}
+
+.wb-session__drop {
+  background: color-mix(in srgb,var(--wb-bg-canvas) 82%,transparent);
+  display: grid;
+  inset: 0;
+  padding: 12px;
+  pointer-events: none;
+  position: absolute;
+  z-index: var(--wb-z-menu);
+}
+
+.wb-session__drop p {
+  align-items: center;
+  border: 1px dashed var(--wb-ring-border);
+  border-radius: var(--wb-radius-xl);
+  color: var(--wb-fg-0);
+  display: flex;
+  font-size: var(--wb-text-sm);
+  justify-content: center;
+  margin: 0;
+}
+</style>
 
 <style scoped>
 .wb-session {

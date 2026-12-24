@@ -1,5 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { engineCommands } from "./engine-commands";
 import { newUuid } from "../contracts/common";
 import { mapEngineError } from "./error-map";
 
@@ -238,6 +239,9 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
               mcpServers: Array.isArray(m.mcp_servers) ? m.mcp_servers.map((s) => ({ name: String(s?.name ?? ""), status: String(s?.status ?? "") })) : [],
               capabilities: Array.isArray(m.capabilities) ? m.capabilities.map(String) : []
             }))), typeof m.model == "string" && (this.lastModel = m.model), this.ensureTurn(out2);
+            break;
+          case "commands_changed":
+            out2.push(ev2("engine.commands", { commands: engineCommands(m.commands) }));
             break;
           case "status":
             m.status === "requesting" && Array.isArray(m.user_message_uuids) && this.inTurn && this.deliverSteersById(m.user_message_uuids.map(String), out2), m.status === "compacting" && !this.compacting ? (!this.inTurn && this.pendingTrigger && this.ensureTurn(out2), this.compacting = !0, out2.push(ev2("context.compaction", { phase: "started", trigger: this.manualCompact ? "manual" : "auto", preTokens: null, postTokens: null, error: null }))) : m.compact_result === "failed" && this.compacting ? (this.compacting = !1, out2.push(ev2("context.compaction", { phase: "failed", trigger: this.manualCompact ? "manual" : "auto", preTokens: null, postTokens: null, error: typeof m.compact_error == "string" ? m.compact_error : null })), this.manualCompact = !1) : m.compact_result === "success" && this.compacting && (this.compacting = !1, this.compactAwaitingBoundary = !0);

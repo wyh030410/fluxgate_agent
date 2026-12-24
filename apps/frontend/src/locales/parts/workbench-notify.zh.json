@@ -6,7 +6,8 @@
       "engine_settings_quarantined": "工作台的独立配置目录里出现了可能改动连接地址或密钥的设置，已在启动前移走（原文件已备份）。",
       "project_local_memory_blocked": "项目的 .claude/settings.local.json 含有不安全的设置，本次没有读取 CLAUDE.local.md。",
       "auth_switched": "已切换接入：此会话之后的回复走新的登录方式。",
-      "channel_switched": "已切换到 {channel}，本轮需要重新建立缓存"
+      "channel_switched": "已切换到 {channel}，本轮需要重新建立缓存",
+      "queue_send_failed": "排队消息未能发送，仍保留在队列中，可以稍后重新发送。"
     },
     "modelReason": {
       "not_in_group": "当前接入的分组没有这个模型",

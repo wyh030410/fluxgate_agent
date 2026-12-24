@@ -32,6 +32,10 @@ const props = defineProps({
   models: {},
   runnerEfforts: {
     default: () => []
+  },
+  // The page to start on, e.g. 'memory' for the /memory command.
+  initialPane: {
+    default: 'general'
   }
 });
 const emit = defineEmits(['close', 'saved', 'changed']);
@@ -126,6 +130,10 @@ watch(() => props.projectId, async (arg, arg2, arg3) => {
     settingsResult.value = value4;
     modelValue.value = fn_Wxe(value5);
     handleClick();
+    if (props.initialPane !== 'general') {
+      disabled.value = false;
+      handleUpdateModelValue(props.initialPane);
+    }
   } catch (error) {
     if (value3) {
       description.value = String(error);

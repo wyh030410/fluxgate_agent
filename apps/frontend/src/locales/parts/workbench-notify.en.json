@@ -6,7 +6,8 @@
       "engine_settings_quarantined": "Settings that could change the endpoint or keys were found in the workbench's own config folder and moved aside before start (the original is backed up).",
       "project_local_memory_blocked": "The project's .claude/settings.local.json contains unsafe settings, so CLAUDE.local.md was not read this time.",
       "auth_switched": "Switched sign-in: replies in this session now use the new channel.",
-      "channel_switched": "Switched to {channel}; prompt cache will be rebuilt on this turn."
+      "channel_switched": "Switched to {channel}; prompt cache will be rebuilt on this turn.",
+      "queue_send_failed": "The queued message could not be sent. It is still in the queue; send it again when you are ready."
     },
     "modelReason": {
       "not_in_group": "Not available in the current sign-in's group",

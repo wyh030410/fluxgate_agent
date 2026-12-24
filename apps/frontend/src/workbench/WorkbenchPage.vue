@@ -8,6 +8,7 @@ import { const_Mk } from "@/shared/lib/deepReviewContracts.js";
 import { setInterval2 } from "@/shared/lib/assistantStream.js";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
 import { openSettings } from "@/shared/lib/settingsDialogState.js";
+import { useDropGuard } from "@/workbench/lib/fileDrop.js";
 import { const_Qo, fn_am, fn_exe, fn_nxe, fn_txe } from "@/shared/lib/workbenchHost.js";
 import { useDesktopStatus } from "@/shared/lib/desktopStatus.js";
 import WbTooltip from "@/shared/WbTooltip.vue";
@@ -613,6 +614,7 @@ const {
   closeSessionExpired
 } = useDesktopStatus();
 const route = useRoute();
+useDropGuard();
 const router = useRouter();
 const workbenchHost = useWorkbenchHost();
 const transcriptViewMode = useTranscriptViewMode(workbenchHost);

@@ -411,6 +411,20 @@ export function fn_workbench(arg = {}) {
     if (!Array.isArray(data)) throw fn_Ht();
     return data.filter(item => isPlainObject(item) && typeof item.path == 'string' && item.type === 'file').map(item => item.path);
   }
+  /** Ranked search over all files and folders of a project (the `@` menu). */
+  async function searchFiles(projectId, query, { sessionId = null, limit = 30 } = {}) {
+    const params = new URLSearchParams({
+        projectId,
+        query,
+        limit: String(limit)
+      });
+    if (sessionId) params.set('sessionId', sessionId);
+    const {
+      data
+    } = await fn2(`/files?${params}`);
+    if (!Array.isArray(data)) throw fn_Ht();
+    return data.filter(item => isPlainObject(item) && typeof item.path == 'string' && (item.type === 'file' || item.type === 'dir'));
+  }
   async function diff(arg2, signal) {
     const {
       data
@@ -676,6 +690,7 @@ export function fn_workbench(arg = {}) {
     models: models2,
     sessionDefaults,
     listFiles,
+    searchFiles,
     authOverview,
     authAction,
     uploadAttachment,

@@ -21,7 +21,7 @@ const const_X8 = ['user', 'project', 'machine'];
 
 const const_J8 = ['user', 'project'];
 
-const const_projectCreate = [...const_Gk, ...const_Lk, ...Object.keys(const_sessionDelete), 'project.create', 'project.rename', 'session.create', 'message.send', 'message.steer', 'queue.add', 'queue.update', 'queue.remove', 'turn.interrupt', 'session.set_permission_mode', 'session.set_model', 'session.set_effort', 'permission.respond', 'session.resume', 'session.fork', 'session.rename', 'session.archive', 'session.restore', 'session.relocate', 'settings.set', 'background.stop', 'diff.comments.submit', 'worktree.init_repo', 'worktree.remove', 'worktree.recreate', 'worktree.trust_repo', 'approval.revoke', 'side.ask', 'side.close', 'context.request', 'session.add_directory', 'session.restart_engine', 'session.set_thinking', 'session.import_cli', 'shell.run', 'mcp.add', 'mcp.update', 'mcp.remove', 'mcp.set_enabled', 'mcp.test', 'mcp.install', 'mcp.import_desktop', 'mcp.project_decide', 'skill.import', 'skill.remove', 'skill.hook_toggle', 'plugin.install', 'plugin.set_enabled', 'plugin.uninstall', 'plugin.set_hook_enabled', 'plugin.adopt_mcp', 'review.run', 'review.finding.dismiss', 'review.finding.reopen', 'review.finding.fix', 'review.apply_fixes', 'folders.pin', 'folders.remove', 'auto_archive.run', 'task.start_offered', 'task.dismiss_offered'];
+const const_projectCreate = [...const_Gk, ...const_Lk, ...Object.keys(const_sessionDelete), 'project.create', 'project.rename', 'session.create', 'message.send', 'message.steer', 'queue.add', 'queue.update', 'queue.remove', 'queue.send_now', 'queue.reorder', 'turn.interrupt', 'session.set_permission_mode', 'session.set_model', 'session.set_effort', 'permission.respond', 'session.resume', 'session.fork', 'session.rename', 'session.archive', 'session.restore', 'session.relocate', 'settings.set', 'background.stop', 'diff.comments.submit', 'worktree.init_repo', 'worktree.remove', 'worktree.recreate', 'worktree.trust_repo', 'approval.revoke', 'side.ask', 'side.close', 'context.request', 'session.add_directory', 'session.restart_engine', 'session.set_thinking', 'session.import_cli', 'shell.run', 'mcp.add', 'mcp.update', 'mcp.remove', 'mcp.set_enabled', 'mcp.test', 'mcp.install', 'mcp.import_desktop', 'mcp.project_decide', 'skill.import', 'skill.remove', 'skill.hook_toggle', 'plugin.install', 'plugin.set_enabled', 'plugin.uninstall', 'plugin.set_hook_enabled', 'plugin.adopt_mcp', 'review.run', 'review.finding.dismiss', 'review.finding.reopen', 'review.finding.fix', 'review.apply_fixes', 'folders.pin', 'folders.remove', 'auto_archive.run', 'task.start_offered', 'task.dismiss_offered'];
 
 export const const_taskStartOffered = [...const_Gk, ...const_Lk, 'task.start_offered', 'task.dismiss_offered', ...Object.keys(const_sessionDelete)];
 
@@ -166,6 +166,16 @@ export const const_projectCreate2 = {
   'queue.remove': schema.object({
     sessionId: sessionId2,
     itemId: schema.uuid()
+  }),
+  'queue.send_now': schema.object({
+    sessionId: sessionId2,
+    itemId: schema.uuid()
+  }),
+  'queue.reorder': schema.object({
+    sessionId: sessionId2,
+    itemIds: schema.array(schema.uuid(), {
+      max: 100
+    })
   }),
   'turn.interrupt': schema.object({
     sessionId: sessionId2

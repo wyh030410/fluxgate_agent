@@ -166,6 +166,9 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         }
         break;
       }
+    case 'engine.commands':
+      arg.engineCommands = arg2.payload.commands;
+      break;
     case 'engine.retry':
       if (arg2.payload.httpStatus === 429 || arg2.payload.code === 'RATE_LIMITED') {
         arg.rateLimitQueued = true;

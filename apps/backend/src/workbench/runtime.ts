@@ -414,11 +414,9 @@ function getCliImport() {
     engineConfigDir: (accountId, authMode) => authWiring().auth.configDirFor(accountId, authMode),
     sessions: sessionResolverFromService2({ getSession: (accountId, id) => getWorkbenchService().getSession(accountId, id) }),
     onShellCommand: (accountId, event) => {
-      service?.emitHostEvent(accountId, event.sessionId, "shell.command", {
-        ...event,
-        command: redactSecrets(event.command).slice(0, 8e3),
-        output: redactSecrets(event.output).slice(0, 2e5)
-      });
+      let safe = { ...event, command: redactSecrets(event.command).slice(0, 8e3), output: redactSecrets(event.output).slice(0, 2e5) };
+      service?.emitHostEvent(accountId, event.sessionId, "shell.command", safe);
+      service?.deliverShellResult(accountId, safe).catch((err) => console.warn("[workbench] command output not delivered to the engine", err?.code ?? "INTERNAL"));
     }
   });
 }

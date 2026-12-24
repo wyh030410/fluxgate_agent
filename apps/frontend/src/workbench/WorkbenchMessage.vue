@@ -8,7 +8,7 @@ import { useAnchoredToast } from "@/shared/lib/anchoredToast.js";
 import WbButton from "@/shared/WbButton.vue";
 import { fn_SW } from "@/shared/lib/desktopStatus.js";
 import WbTooltip from "@/shared/WbTooltip.vue";
-import { const_ad as const_ad2, const_nd, const_td as const_td2 } from "@/ssh/lib/workbenchUiState.js";
+import { RESEND_KEY, const_ad as const_ad2, const_nd, const_td as const_td2 } from "@/ssh/lib/workbenchUiState.js";
 import { const_Jr, fn_cs, fn_os } from "@/vendor/codemirror.js";
 import { fn_Js, fn_jr, isImageFile } from "@/workbench/lib/attachments.js";
 import { fn_Ol } from "@/workbench/lib/newSessionDraft.js";
@@ -162,6 +162,7 @@ const title = computed(() => props.item.type === 'user' || props.item.type === '
 const value2 = inject(const_td2, null);
 const computedValue2 = computed(() => props.item.type === 'user' && !props.item.delivered && !!value2?.value.has(props.item.id));
 const value3 = inject(const_ad2, null);
+const resend = inject(RESEND_KEY, null);
 const computedValue3 = computed(() => props.item.type === 'user' && props.item.delivered && !props.nested && typeof value3?.value == 'function');
 function fn(arg) {
   value3?.value?.(arg);
@@ -373,6 +374,13 @@ function handleAuxclick(arg) {
           <p v-if="item.delivery === 'steer' || !item.delivered" class="wb-msg__tags">
             <span v-if="item.delivery === 'steer'">{{ t('workbenchChat.message.interjection') }}</span>
             <span v-if="!item.delivered">{{ t(computedValue2 ? 'workbenchChat.message.notDelivered' : 'workbenchChat.message.sending') }}</span>
+            <button
+              v-if="computedValue2 && !nested && typeof resend?.value === 'function'"
+              type="button"
+              class="wb-msg__resend"
+              data-testid="workbench-message-resend"
+              @click="resend.value(item)"
+            >{{ t('wbCompose.resend') }}</button>
           </p>
           <Translation
             v-if="item.brief"
@@ -611,6 +619,23 @@ function handleAuxclick(arg) {
   font-size: var(--wb-text-xs,12px);
   gap: 8px;
   margin: 0 0 4px;
+}
+
+.wb-msg__resend {
+  background: none;
+  border: 0;
+  border-radius: var(--wb-radius-sm);
+  color: var(--wb-fg-0);
+  cursor: pointer;
+  font: inherit;
+  outline: none;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.wb-msg__resend:focus-visible {
+  box-shadow: var(--wb-ring);
 }
 
 .wb-msg.is-pending .wb-msg__tags {

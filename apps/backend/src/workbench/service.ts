@@ -21,6 +21,7 @@ import { normalizeWorkspacePath } from "./contracts/workspace";
 import { TOKEN_PATTERNS, WorkbenchError, toErrorBody } from "./errors";
 import { buildPromptAppend } from "./prompt-additions";
 import { inspectScratchDir, removeScratchDir, resolveScratchDir, resolveScratchProjectRoot } from "./scratch";
+import { shellDeliveryText } from "./shell-delivery";
 import { GitClient, gitLfsAvailable } from "./worktree/git";
 
 import { performance as performance2 } from "node:perf_hooks";
@@ -672,6 +673,12 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             let live = this.liveFor(accountId, cmd.sessionId), before2 = live.queue.length;
             return live.queue = live.queue.filter((q10) => q10.itemId !== cmd.itemId), live.queue.length !== before2 && this.emit(live, "queue.updated", { items: [...live.queue], reason: "removed" }), {};
           }
+          case "queue.send_now":
+            return this.queueSendNow(accountId, cmd);
+          case "queue.reorder": {
+            let live = this.liveFor(accountId, cmd.sessionId), order = new Map(cmd.itemIds.map((id, i) => [id, i]));
+            return live.queue = [...live.queue].sort((a, b) => (order.get(a.itemId) ?? order.size) - (order.get(b.itemId) ?? order.size)), this.emit(live, "queue.updated", { items: [...live.queue], reason: "updated" }), {};
+          }
           case "turn.interrupt":
             return this.interrupt(accountId, cmd.sessionId);
           case "session.set_permission_mode":
@@ -1265,13 +1272,51 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       /** After a normal turn end, send the first queued message as a new turn (one per turn). */
       async drainQueue(live) {
         if (live.busy || BUSY_STATES.has(live.state) || live.state === "archived" || live.queue.length === 0) return;
-        let item = live.queue.shift();
-        this.emit(live, "queue.updated", { items: [...live.queue], reason: "sent" });
+        let item = live.queue[0];
         try {
-          await this.sendMessage(live.accountId, live.id, item.text, item.attachments.map((a) => a.attachmentId), item.mentions, item.client, null, item.itemId);
+          await this.deliverQueued(live, item);
         } catch (err) {
           this.logger.warn("[workbench] queued message failed to send", err);
+          let code = err instanceof WorkbenchError ? err.code : "INTERNAL";
+          live.queue.includes(item) && this.emit(live, "notification", { level: "warning", key: "queue_send_failed", text: `The queued message was not sent (${code}). It stays in the queue until you send it.`, source: "host" });
         }
+      }
+      /**
+       * Send one queued message with its files and mentions. When it fails before it became a message of
+       * the conversation it goes back to its place, so nothing typed is ever lost; the queue is then held
+       * until the user acts (no automatic retry).
+       */
+      async deliverQueued(live, item, priority = null) {
+        let index = live.queue.indexOf(item);
+        live.queue.splice(index, 1), this.emit(live, "queue.updated", { items: [...live.queue], reason: "sent" });
+        try {
+          return await this.sendMessage(live.accountId, live.id, item.text, item.attachments.map((a) => a.attachmentId), item.mentions, item.client, priority, item.itemId);
+        } catch (err) {
+          throw live.ring.some((e10) => e10.kind === "message.user" && e10.payload.queueItemId === item.itemId) || (live.queue.splice(Math.min(index, live.queue.length), 0, item), this.emit(live, "queue.updated", { items: [...live.queue], reason: "added" })), err;
+        }
+      }
+      /** "Send now" of one queued message: a new turn when idle, otherwise into the running turn. */
+      async queueSendNow(accountId, cmd) {
+        let live = this.liveFor(accountId, cmd.sessionId);
+        this.assertNotArchived(live);
+        let item = live.queue.find((q10) => q10.itemId === cmd.itemId);
+        if (!item) throw new WorkbenchError("INVALID_COMMAND", "the message is no longer in the queue", { hint: "queue_item_not_found" });
+        return this.deliverQueued(live, item, "next");
+      }
+      /** The result of a `!` command, for the engine only: the window already shows it as a card. */
+      async deliverShellResult(accountId, event) {
+        let live = this.liveFor(accountId, event.sessionId);
+        if (live.state === "archived" || live.closing || this.automation.has(live.id)) return !1;
+        let message = { messageId: newUuid(), blocks: [{ type: "text", text: shellDeliveryText(event) }] };
+        if (live.busy || BUSY_STATES.has(live.state)) return await (await this.ensureRunner(live)).steer(message, "next"), !0;
+        live.busy = !0;
+        try {
+          let rs = await this.ensureRunner(live, "running");
+          live.state !== "running" && this.setState(live, "running", "message"), await rs.send(message);
+        } catch (err) {
+          throw live.busy = !1, live.state !== "error" && this.setState(live, "error", err instanceof WorkbenchError ? err.code : "INTERNAL"), err;
+        }
+        return !0;
       }
       /** C2 / PANEL-14: stop one background task; the main turn and other tasks continue. */
       async stopBackgroundTask(accountId, sessionId2, taskId) {
@@ -2022,6 +2067,12 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           case "engine.ready":
             this.emit(live, "engine.ready", event.payload), this.automation.has(live.id) || this.updateRecord(live, { engineVersion: event.payload.engineVersion ?? "unknown" });
             return;
+          case "engine.commands": {
+            // One stored copy per change, not one per engine start.
+            let last2 = this.store.lastEvent(live.accountId, live.id, ["engine.commands"]);
+            last2 && JSON.stringify(last2.payload.commands) === JSON.stringify(event.payload.commands) || this.emit(live, "engine.commands", event.payload);
+            return;
+          }
           case "permission.requested":
             if (this.hooks.permissionGuard) return this.guardPermission(live, rs, event.payload);
             this.surfacePermission(live, event.payload);

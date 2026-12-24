@@ -1,0 +1,50 @@
+{
+  "wbCompose": {
+    "close": "Close",
+    "drop": "Drop files to add them to the message",
+    "steer": "Send into the running turn",
+    "resend": "Retry",
+    "queue": {
+      "held": "Not sent yet. These messages wait until you send them.",
+      "move": "Move: drag, or use the arrow keys"
+    },
+    "paste": {
+      "insert": "Put the text in the message"
+    },
+    "copy": {
+      "done": "Reply copied",
+      "none": "There is no such reply to copy.",
+      "failed": "The reply could not be copied."
+    },
+    "fork": {
+      "none": "There is nothing to continue from yet."
+    },
+    "memory": {
+      "noProject": "This chat has no project folder, so it has no project memory."
+    },
+    "tasks": {
+      "none": "No background tasks in this session"
+    },
+    "export": {
+      "untitled": "Session",
+      "user": "You"
+    },
+    "help": {
+      "title": "Commands",
+      "lead": "Type / in the message box to use a command.",
+      "shortcuts": "Keyboard shortcuts"
+    },
+    "status": {
+      "title": "Session status",
+      "version": "Claude Code",
+      "model": "Model",
+      "effort": "Thinking effort",
+      "mode": "Permission mode",
+      "folder": "Folder",
+      "session": "Session ID",
+      "mcp": "MCP servers",
+      "unknown": "Known after the first message",
+      "none": "None"
+    }
+  }
+}

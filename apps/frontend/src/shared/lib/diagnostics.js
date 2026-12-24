@@ -68,7 +68,7 @@ function fn_workbenchSplitDiagnosticsCopied(arg) {
   }
 }
 
-const const_workbenchSplitCopyDiagnostics = {
+export const const_workbenchSplitCopyDiagnostics = {
   loading(arg, arg2) {
     return toast2.loading(arg, {
       id: arg2?.id,
