@@ -7,7 +7,7 @@ function resolveShortcut(input, isPackaged, platform = process.platform) {
   void platform;
   return null;
 }
-function buildMenuTemplate(platform, appName) {
+function buildMenuTemplate(platform, appName, locale = "zh") {
   if (platform !== "darwin") return null;
   return [
     {
@@ -23,7 +23,7 @@ function buildMenuTemplate(platform, appName) {
       ]
     },
     {
-      label: "\u7F16\u8F91",
+      label: locale === "zh" ? "\u7F16\u8F91" : "Edit",
       submenu: [
         { role: "undo" },
         { role: "redo" },
@@ -35,7 +35,7 @@ function buildMenuTemplate(platform, appName) {
       ]
     },
     {
-      label: "\u7A97\u53E3",
+      label: locale === "zh" ? "\u7A97\u53E3" : "Window",
       submenu: [
         { role: "minimize" },
         { role: "zoom" },
