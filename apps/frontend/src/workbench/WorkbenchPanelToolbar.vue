@@ -1,5 +1,5 @@
 <script lang="ts">
-import { EllipsisIcon, EyeIcon, FileDiffIcon, FolderIcon, GlobeIcon, ListIcon, ScaleIcon, TerminalIcon, UsersIcon } from "lucide-vue-next";
+import { EllipsisIcon, EyeIcon, FileDiffIcon, FolderIcon, GlobeIcon, ListIcon, NotebookTextIcon, ScaleIcon, TerminalIcon, UsersIcon } from "lucide-vue-next";
 import { computed, unref } from "vue";
 import { useI18n } from "vue-i18n";
 import WbTooltip from "@/shared/WbTooltip.vue";
@@ -40,6 +40,7 @@ const value = {
   browser: GlobeIcon,
   files: FolderIcon,
   preview: EyeIcon,
+  plan: NotebookTextIcon,
   decisions: ScaleIcon
 };
 const fn = arg => t(`workbenchPanels.${arg}`);
@@ -55,7 +56,7 @@ const computedValue3 = computed(() => props.available.map(id => ({
 const children = computed(() => {
   const value2 = props.available.includes('preview'),
     value3 = props.available.includes('decisions');
-  return props.available.filter(item => !(value2 && item === 'preview') && !(value3 && item === 'decisions')).map(id => ({
+  return props.available.filter(item => !(value2 && item === 'preview') && !(value3 && item === 'decisions') && item !== 'plan').map(id => ({
     id,
     label: fn(id),
     checked: props.panelsVisible && props.active === id
@@ -67,6 +68,10 @@ const entries = computed(() => {
     id: 'preview',
     label: fn('preview'),
     checked: props.panelsVisible && props.active === 'preview'
+  }), props.available.includes('plan') && list.push({
+    id: 'plan',
+    label: fn('plan'),
+    checked: props.panelsVisible && props.active === 'plan'
   }), props.available.includes('decisions') && list.push({
     id: 'decisions',
     label: fn('decisions'),

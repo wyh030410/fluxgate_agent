@@ -16,6 +16,7 @@
         "bypassWarning": "跳过权限后，改文件和执行命令都不再询问。只在隔离的环境里使用。",
         "approved": "已批准。",
         "approvedAs": "已批准，按「{mode}」执行。",
+        "keptWithFeedback": "已带着你的评论退回继续规划。",
         "kept": "已退回继续规划。在输入框写下修改意见后发送。",
         "cancelled": "这条计划审批已失效。",
         "submitting": "提交中",
@@ -44,7 +45,18 @@
         "statusPending": "待批准",
         "statusApproved": "已批准",
         "statusKept": "继续规划",
-        "statusCancelled": "已失效"
+        "statusCancelled": "已失效",
+        "commentHint": "选中文字即可评论。",
+        "comment": "评论",
+        "comments": "你的评论",
+        "commentPlaceholder": "这里要怎么改？",
+        "addComment": "添加评论",
+        "removeComment": "删除评论",
+        "cancel": "取消",
+        "sendKeep": "发送评论并继续规划",
+        "send": "发送评论",
+        "feedbackHeading": "对计划的评论：",
+        "tooLong": "评论太长，无法一起发送。请缩短或删除一些。"
       },
       "question": {
         "title": "需要你回答",

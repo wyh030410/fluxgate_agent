@@ -9,6 +9,7 @@ import WbEmpty from "@/shared/WbEmpty.vue";
 import WbTabs from "@/shared/WbTabs.vue";
 import WbSheet from "@/ui/combobox/WbSheet.vue";
 import { const_Ko } from "@/workbench/lib/newSessionDraft.js";
+import { loadPanes, savePanes } from "@/workbench/lib/paneLayoutStore.js";
 import WorkbenchPanelToolbar from "@/workbench/WorkbenchPanelToolbar.vue";
 import WorkbenchBackgroundTasks from "@/workbench/WorkbenchBackgroundTasks.vue";
 import WorkbenchDetailsRail from "@/workbench/WorkbenchDetailsRail.vue";
@@ -295,7 +296,19 @@ const value = shallowReactive({});
 const state5 = ref([]);
 const hostId = `wb-layout-${Math.random().toString(36).slice(2, 10)}`;
 const value2 = inject(const_Kk2, const_Gk2);
-const computedValue = computed(() => state3[props.session.id] ?? fn_yo());
+// Panels of an earlier run, until the user opens them himself.
+const restored = reactive({});
+const computedValue = computed(() => {
+  const layout = state3[props.session.id] ?? fn_yo(),
+    opened = layout.opened.filter(panel => available.value.includes(panel));
+  // A restored panel may not be there yet (the plan, before the conversation has loaded).
+  return opened.length === layout.opened.length ? layout : {
+    ...layout,
+    opened,
+    active: opened.includes(layout.active) ? layout.active : opened[0] ?? null,
+    panelsVisible: layout.panelsVisible && opened.length > 0
+  };
+});
 const detailsEnabled = computed(() => props.session.transcript.some(item => item.type === 'user'));
 const state6 = ref(!!slots.aside);
 onBeforeUpdate(() => {
@@ -494,7 +507,16 @@ async function fn8() {
   }
 }
 watch(() => props.session.id, arg => {
-  state3[arg] ??= fn_yo();
+  if (!state3[arg]) {
+    const saved = loadPanes(arg);
+    state3[arg] = saved ? {
+      ...fn_yo(),
+      opened: saved.opened,
+      active: saved.active,
+      panelsVisible: saved.panelsVisible
+    } : fn_yo();
+    restored[arg] = saved?.opened ?? [];
+  }
   state4[arg] ??= [];
   for (const item of state3[arg].opened) {
     fn6(arg, item);
@@ -503,6 +525,11 @@ watch(() => props.session.id, arg => {
   fn8();
 }, {
   immediate: true
+});
+watch(available, () => {
+  for (const panel of state3[props.session.id]?.opened ?? []) {
+    fn6(props.session.id, panel);
+  }
 });
 watch(() => props.session, arg => {
   value[arg.id] = arg;
@@ -582,8 +609,14 @@ async function fn12(arg, arg2 = true) {
   state3[sessionId] = fn_panelsToggle(value9, arg, available.value);
   if (arg.type === 'open') {
     fn6(sessionId, arg.panel);
+    restored[sessionId] = restored[sessionId]?.filter(panel => panel !== arg.panel);
   }
   const value10 = state3[sessionId];
+  savePanes(sessionId, {
+    opened: value10.opened,
+    active: value10.active,
+    panelsVisible: value10.panelsVisible
+  });
   emit('layoutChange', {
     sessionId,
     layout: {
@@ -872,6 +905,7 @@ defineExpose({
                   :session="value[sessionId]"
                   :sessionId="sessionId"
                   :active="fn14(sessionId, item2)"
+                  :restored="restored[sessionId]?.includes(item2) === true"
                   :toolsTarget="fn14(sessionId, item2) ? toolsEl : null"
                 />
               </div>

@@ -63,7 +63,7 @@ defineExpose({
 <style scoped>
 .w5-section {
   border-top: 1px solid var(--border-subtle,var(--border));
-  margin: 0 20px;
+  margin: 0 16px;
   padding: 12px 0;
 }
 

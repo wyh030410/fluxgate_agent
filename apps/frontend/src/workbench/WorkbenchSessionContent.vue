@@ -47,6 +47,8 @@ import { createWorkbenchToolsApi } from "@/workbench/lib/sessionFolders.js";
 import WorkbenchSessionOptions from "@/workbench/WorkbenchSessionOptions.vue";
 import WorkbenchFileMenu from "@/workbench/WorkbenchFileMenu.vue";
 import WorkbenchContentHost from "@/workbench/WorkbenchContentHost.vue";
+import { loadPanes, savePanes } from "@/workbench/lib/paneLayoutStore.js";
+import { latestPlan } from "@/workbench/lib/planComments.js";
 import ContextUsagePopover from "@/workbench/ContextUsagePopover.vue";
 import ContextReportCard from "@/workbench/ContextReportCard.vue";
 import { fn_W2, fn_contextUsage } from "@/workbench/lib/contextUsage.js";
@@ -814,6 +816,7 @@ const changes = computed(() => {
     files: diff.files,
     additions: diff.additions,
     deletions: diff.deletions,
+    branch: diff.branch,
     status: 'ready'
   } : null;
 });
@@ -825,7 +828,18 @@ const diffBadge = computed(() => {
     deletions: diff.deletions
   } : null;
 });
-const availablePanels = [...const_Ko];
+// The plan panel is offered once there is a plan.
+const hasPlan = computed(() => !!latestPlan(session.value));
+const availablePanels = computed(() => const_Ko.filter(panel => panel !== 'plan' || hasPlan.value));
+watch(() => props.sessionId, id => {
+  const preview = state4[id] ? null : loadPanes(id)?.preview;
+  if (preview) state4[id] = { path: preview, source: 'tool' };
+}, {
+  immediate: true
+});
+function sendPlanComments(text) {
+  return fn_commands2(workbenchHost, session.value.turnId ? 'queue.add' : 'message.send', { sessionId: props.sessionId, text });
+}
 const environmentName = computed(() => computedValue5.value ? t('workbenchChat.noFolder.environment') : workbenchHost.projects.value.find(project => project.id === session.value.projectId)?.title || null);
 const retainSessionIds = computed(() => workbenchHost.sessions.value.filter(session2 => !session2.archivedAt && session2.state !== 'archived').map(item => item.id));
 const fn5 = arg => arg?.state === 'archived' || !!workbenchHost.sessions.value.find(session2 => session2.id === arg?.id)?.archivedAt;
@@ -869,6 +883,7 @@ function openPath(path) {
       path,
       source: 'tool'
     };
+    savePanes(sessionId2, { preview: path });
     layoutRef.value?.openPanel('preview');
     return;
   }
@@ -1785,7 +1800,7 @@ defineExpose({
         :aria-label="computedValue.row?.title || t('workbenchSession.session')"
         :data-wb-session="sessionId"
       >
-        <WorkbenchContentHost v-if="computedValue.view" :session="computedValue.view" />
+        <WorkbenchContentHost v-if="computedValue.view" :session="computedValue.view" @open-plan="layoutRef?.openPanel('plan')" />
         <WorkbenchFileMenu
           ref_key="fileMenuRef"
           ref="fileMenuRef"
@@ -2262,7 +2277,7 @@ defineExpose({
         />
       </div>
     </template>
-    <template #terminal="{ sessionId: sessionId2, session: session2, active, toolsTarget }">
+    <template #terminal="{ sessionId: sessionId2, session: session2, active, toolsTarget, restored }">
       <p v-if="session2?.runnerKind === 'wsl'" class="wb-session__notice">{{ t('wbWave6.wslTerminal') }}</p>
       <div v-else-if="fn21(sessionId2, 'terminal')" class="wb-session__docked" data-panel-detached="terminal">
         <AppWindowIcon :size="18" :stroke-width="1.5" aria-hidden="true" />
@@ -2280,6 +2295,7 @@ defineExpose({
         :session-id="sessionId2"
         :archived="fn5(session2)"
         :visible="active"
+        :auto-create="!restored"
         embedded=""
         :tools-target="toolsTarget"
       />
@@ -2404,6 +2420,17 @@ defineExpose({
         embedded=""
         :tools-target="toolsTarget"
         @close="handleClose"
+      />
+    </template>
+    <template #plan="{ sessionId: sessionId2, session: session2 }">
+      <component
+        :is="value.plan"
+        :session-id="sessionId2"
+        :session="session2 ?? null"
+        :archived="fn5(session2)"
+        :submit="computedValue.submitApproval"
+        :send="sendPlanComments"
+        @open-link="handleCardLink"
       />
     </template>
     <template #decisions="{ sessionId: sessionId2, session: session2, active, toolsTarget }">
