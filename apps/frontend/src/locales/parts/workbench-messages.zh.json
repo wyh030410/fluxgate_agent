@@ -10,6 +10,7 @@
       "hook_failed": "{event} 钩子运行失败（{result}）：{command}",
       "compacted": "上下文已压缩：{before} → {after} tokens",
       "compacted_plain": "上下文已压缩",
+      "web_search_unavailable": "网关没有执行网页搜索，所以这次没有搜索结果。可以把网址发给 Claude，让它直接打开网页。",
       "compaction_failed": "上下文压缩失败。"
     }
   },

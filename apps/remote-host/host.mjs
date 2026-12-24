@@ -2599,6 +2599,10 @@ var engineMessages = (() => {
         return null;
     }
   }
+  function webSearchNotice(isError, text, result) {
+    let failed = isError ? /The gateway did not run the web search|^\W*API Error|issue with the selected model/i.test(text) : result?.searchCount === 0 || /Web search error: unavailable/i.test(text);
+    return failed ? notice("warning", "web_search_unavailable", "") : null;
+  }
   function goalFromMessage(m) {
     let v = m.value;
     return v && typeof v == "object" && typeof v.condition == "string" && v.condition ? goal(v.condition, v.iterations, v.last_reason) : null;
@@ -2774,6 +2778,8 @@ var engineMessages = (() => {
     apiMessageIds = /* @__PURE__ */ new Map();
     blockCounts = /* @__PURE__ */ new Map();
     startedTools = /* @__PURE__ */ new Set();
+    webSearches = /* @__PURE__ */ new Set();
+    webSearchTold = false;
     inputTools = /* @__PURE__ */ new Set();
     tasks = /* @__PURE__ */ new Map();
     todoOrder = [];
@@ -2935,7 +2941,7 @@ var engineMessages = (() => {
     }
     ensureTurn(out2) {
       if (this.inTurn) return;
-      this.inTurn = true, this.turnErrorCode = null;
+      this.inTurn = true, this.turnErrorCode = null, this.webSearchTold = false;
       let trigger = this.pendingTrigger;
       this.pendingTrigger = null, !trigger && this.pendingSteers.length > 0 && (trigger = { trigger: "steer", userMessageId: this.pendingSteers[0] }), out2.push(ev2("turn.started", { trigger: trigger?.trigger ?? "engine", userMessageId: trigger?.userMessageId ?? null })), this.flushDeliveredSteers(out2);
     }
@@ -3132,7 +3138,7 @@ var engineMessages = (() => {
         }
         case "content_block_start": {
           let block = e10.content_block ?? {};
-          block.type === "tool_use" && typeof block.id == "string" && !this.startedTools.has(block.id) && (this.startedTools.add(block.id), out2.push(ev2("tool.started", { toolUseId: block.id, name: String(block.name ?? ""), messageId: this.messageIdFor(this.currentApiId ?? void 0), parentToolUseId: null })));
+          block.type === "tool_use" && typeof block.id == "string" && !this.startedTools.has(block.id) && (this.startedTools.add(block.id), block.name === "WebSearch" && this.webSearches.add(block.id), out2.push(ev2("tool.started", { toolUseId: block.id, name: String(block.name ?? ""), messageId: this.messageIdFor(this.currentApiId ?? void 0), parentToolUseId: null })));
           break;
         }
         case "content_block_delta": {
@@ -3177,7 +3183,7 @@ var engineMessages = (() => {
         else if (block.type === "thinking") {
           let text9 = String(block.thinking ?? "");
           text9 && out2.push(ev2("thinking.message", { messageId, blockIndex, text: text9, parentToolUseId }));
-        } else block.type === "tool_use" && typeof block.id == "string" && (this.startedTools.has(block.id) || (this.startedTools.add(block.id), out2.push(ev2("tool.started", { toolUseId: block.id, name: String(block.name ?? ""), messageId, parentToolUseId }))), this.inputTools.has(block.id) || (this.inputTools.add(block.id), out2.push(ev2("tool.input", { toolUseId: block.id, name: String(block.name ?? ""), input: block.input ?? {}, parentToolUseId })), mainThread && this.handleTaskToolInput(block.id, String(block.name ?? ""), block.input, out2)));
+        } else block.type === "tool_use" && typeof block.id == "string" && (this.startedTools.has(block.id) || (this.startedTools.add(block.id), block.name === "WebSearch" && this.webSearches.add(block.id), out2.push(ev2("tool.started", { toolUseId: block.id, name: String(block.name ?? ""), messageId, parentToolUseId }))), this.inputTools.has(block.id) || (this.inputTools.add(block.id), out2.push(ev2("tool.input", { toolUseId: block.id, name: String(block.name ?? ""), input: block.input ?? {}, parentToolUseId })), mainThread && this.handleTaskToolInput(block.id, String(block.name ?? ""), block.input, out2)));
       }
     }
     mapUser(m, mainThread, out2) {
@@ -3195,6 +3201,8 @@ var engineMessages = (() => {
           let images = toolResultImages(block.content), diff = block.is_error === true || content.filter((b) => b?.type === "tool_result").length !== 1 ? null : toolResultDiff(m.tool_use_result);
           let result = ev2("tool.result", { toolUseId: block.tool_use_id, isError: block.is_error === true, content: text9, truncated, parentToolUseId: mainThread ? null : String(m.parent_tool_use_id), ...diff ? { diff } : {} });
           images.length > 0 && Object.defineProperty(result.payload, "imageData", { value: images }), out2.push(result), mainThread && this.reconcileTaskCreateResult(block.tool_use_id, block.is_error === true, text9, out2), mainThread && this.pendingSteers.length > 0 && (this.toolResultSinceSteer = true), this.noteBackgroundOutput(block.tool_use_id, text9, out2);
+          let searchNotice = this.webSearches.delete(block.tool_use_id) && !this.webSearchTold ? webSearchNotice(block.is_error === true, text9, m.tool_use_result) : null;
+          searchNotice && (this.webSearchTold = true, out2.push(ev2("notification", searchNotice)));
         }
     }
     /** PANEL-14: the launch result of a background shell command names its output file; tell clients. */
