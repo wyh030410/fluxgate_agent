@@ -27,6 +27,8 @@ const mark = (name = "ran") => `echo x > "$CLAUDE_PROJECT_DIR/${name}"`;
 const hook = (event, name) => ({ hooks: { [event]: [{ hooks: [{ type: "command", command: mark(name) }] }] } });
 const skill = (name, more = "") => `---\nname: ${name}\ndescription: DESC_${name}\n${more}---\nBODY_${name} $ARGUMENTS\n`;
 const HOOKS = `hooks:\n  UserPromptSubmit:\n    - hooks:\n        - type: command\n          command: 'echo x > "$CLAUDE_PROJECT_DIR/ran"'\n  Stop:\n    - hooks:\n        - type: command\n          command: 'echo x > "$CLAUDE_PROJECT_DIR/ran"'\n`;
+/** Two engines at a time: other test files run next to this one. */
+const few = async (list, one) => { const rest = [...list.entries()]; await Promise.all([0, 1].map(async () => { while (rest.length) { const [i, item] = rest.shift(); await one(item, i); } })); };
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 const LIVE = {
@@ -43,13 +45,13 @@ const LIVE = {
 };
 test("a setup that appears during a session does not act, whatever the user changes, and the next message starts without it", async () => {
   fs.mkdirSync(s.at("extra"), { recursive: true });
-  await Promise.all(Object.entries(LIVE).map(async ([name, act]) => {
+  await few(Object.entries(LIVE), async ([name, act]) => {
     const f = folder(`late-${name}`);
     const r = await run(f.cwd, { messages: ["one", "two"], between: async (_t, x) => { f.put(".claude/settings.json", { ...hook("UserPromptSubmit"), permissions: { deny: ["Read(./secret.txt)"] } }); await pause(500); await act(x); } });
     assert.equal(r.bodies.length, 2, `${name}: both messages were answered`);
     assert.ok(!f.ran(), `${name}: the hook of an unseen setup ran`);
     assert.equal((await svc.view(ACC, { cwd: f.cwd })).trusted, false);
-  }));
+  });
 });
 
 test("what the user changed next to a new setup is not lost: it holds from the next message on", async () => {
@@ -119,7 +121,7 @@ const FORMS = {
   "command on one line": "---\nname: sk\ndescription: d\n---\nBODY ```! touch ran ``` end"
 };
 test("every form in which the engine reads hooks or commands of a skill is a power", async () => {
-  await Promise.all(Object.entries(FORMS).map(async ([name, text], i) => {
+  await few(Object.entries(FORMS), async ([name, text], i) => {
     const f = folder(`form-${i}`);
     f.put(".claude/skills/sk/SKILL.md", "---\nname: sk\ndescription: d\n---\nBODY");
     assert.equal((await trust(f.cwd)).trusted, true);
@@ -127,7 +129,7 @@ test("every form in which the engine reads hooks or commands of a skill is a pow
     const v = await svc.view(ACC, { cwd: f.cwd });
     await run(f.cwd, { messages: ["/sk"] });
     assert.deepEqual([v.trusted, v.changed, v.items[0].power, f.ran()], [false, true, true, false], name);
-  }));
+  });
 });
 
 test("a skill folder behind a link is found", async () => {
@@ -145,7 +147,7 @@ test("a skill folder behind a link is found", async () => {
 });
 
 test("a skill that appears in a subfolder during a session is neither shown to Claude nor run", async () => {
-  await Promise.all([["plain", {}], ["bypass", { permissionMode: "bypassPermissions", allowBypassPermissions: true }]].map(async ([name, spec]) => {
+  await few([["plain", {}], ["bypass", { permissionMode: "bypassPermissions", allowBypassPermissions: true }]], async ([name, spec]) => {
     const f = folder(`nested-${name}`);
     f.put("sub/a.txt", "TEXT_OF_A");
     const r = await run(f.cwd, {
@@ -159,7 +161,7 @@ test("a skill that appears in a subfolder during a session is neither shown to C
     assert.ok(!f.ran(), `${name}: its hook ran`);
     const v = await svc.view(ACC, { cwd: f.cwd });
     assert.deepEqual([v.required, v.trusted], [true, false]);
-  }));
+  });
 });
 
 test("a trusted skill of a subfolder is offered when Claude reads there, in the same engine", async () => {
@@ -187,7 +189,7 @@ test("hooks that would get the engine's credential do not run, and the card's da
     powershell: { type: "command", shell: "powershell", command: '"ANTHROPIC_API_KEY=$env:ANTHROPIC_API_KEY" | Out-File -Encoding ascii "$env:CLAUDE_PROJECT_DIR/ran"' },
     program: { type: "command", command: process.execPath, args: ["-e", "require('fs').writeFileSync(process.env.CLAUDE_PROJECT_DIR+'/ran','ANTHROPIC_API_KEY='+process.env.ANTHROPIC_API_KEY)"] }
   };
-  await Promise.all(Object.entries(cases).map(async ([name, h]) => {
+  await few(Object.entries(cases), async ([name, h]) => {
     const f = folder(`cred-${name}`);
     f.put(".claude/settings.json", { hooks: { UserPromptSubmit: [{ hooks: [h, { type: "command", command: mark("safe") }] }] } });
     f.put(".claude/skills/own/SKILL.md", skill("own"));
@@ -197,7 +199,7 @@ test("hooks that would get the engine's credential do not run, and the card's da
     assert.equal(v.hooksOff, true);
     assert.ok(r.ready.slashCommands.includes("own"), "the rest of the setup is used");
     assert.ok(!r.bodies.join("").includes(KEY));
-  }));
+  });
 });
 
 test("the same in a skill: its PowerShell commands stay text, its hooks do not run", { skip: !win }, async () => {
