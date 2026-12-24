@@ -11,6 +11,9 @@ export interface UpdateCheckOptions {
   /** Tests: the first look after this time, and every look is due. */
   everyMs?: number;
 }
+/** For the UI scenarios: a shorter time, never below a second. */
+export const updateCheckEvery = (env = process.env) => Number(env.FLUXGATE_PLUGIN_CHECK_MS) >= 1000 ? Number(env.FLUXGATE_PLUGIN_CHECK_MS) : undefined;
+
 export function startUpdateChecks(opts: UpdateCheckOptions): () => void {
   let stopped = false, timer: NodeJS.Timeout;
   const run = async () => {

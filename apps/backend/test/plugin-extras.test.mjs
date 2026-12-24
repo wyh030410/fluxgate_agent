@@ -34,6 +34,16 @@ test.before(async () => {
 });
 test.after(() => { server?.close(); db.close(); s.clean(); });
 
+test("the request log shows no option value, no pasted setting and no secret value of an MCP server", () => {
+  const log = (body, at = "/api/v1/workbench/commands") => lib.redactBodyForLog(typeof body === "string" ? body : JSON.stringify(body), at);
+  const options = { type: "plugin.set_options", pluginId: "p1", values: { place: SECRET } };
+  assert.ok(!log(options).includes(SECRET) && log(options).includes("p1"));
+  assert.ok(!log(JSON.stringify(options).slice(0, -1)).includes(SECRET), "a body cut short");
+  assert.ok(!log({ text: `{"env":{"A":"${SECRET}"}}` }, "/api/v1/workbench/settings-behaviors/advanced").includes(SECRET));
+  assert.ok(!log({ type: "mcp.create", env: [{ key: "A", secret: true, value: SECRET }] }).includes(SECRET));
+  assert.ok(log({ type: "mcp.create", env: [{ key: "A", secret: false, value: "open" }] }).includes("open"));
+});
+
 test("version ranges", () => {
   for (const [v, range, want] of [["1.2.3", "^1.0.0", true], ["2.0.0", "^1.0.0", false], ["0.2.9", "^0.2.3", true], ["0.3.0", "^0.2.3", false], ["1.2.9", "~1.2.3", true], ["1.3.0", "~1.2.3", false], ["1.9.0", "1.x", true], ["2.0.0", ">=1 <2", false], ["1.5.0", ">= 1.2 < 2", true], ["3.1.0", "1.0 - 2.0 || 3", true], ["2.0.5", "1.0 - 2.0", true], ["1.0.0", "*", true], ["1.0.0-beta.1", "^1.0.0", false], ["1.0.0-beta.2", ">=1.0.0-beta.1", true], ["2.0.0-rc.1", "^1.0.0", false], ["1.0.0", "=1.0.0", true], ["bad", "*", false]])
     assert.equal(lib.satisfies(v, range), want, `${v} ${range}`);

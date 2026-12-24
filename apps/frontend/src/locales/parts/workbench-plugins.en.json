@@ -118,6 +118,7 @@
       "plugin_mcp_not_importable": "This server cannot be added.",
       "secret_store_unavailable": "Secret values cannot be stored encrypted on this computer right now, so nothing was saved."
     },
+    "mcpAdded": "Added. You find them under MCP servers.",
     "options": {
       "open": "Plugin settings",
       "title": "Settings of {name}",

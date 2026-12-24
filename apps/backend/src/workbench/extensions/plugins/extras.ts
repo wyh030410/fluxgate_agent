@@ -2,6 +2,7 @@
 // servers, and hooks of the types http, prompt and agent. Only reading and checking; nothing starts here.
 import crypto from "node:crypto";
 import { addUnknown, isObject5, str12 } from "./installer";
+import { httpHookProblem } from "../../runners/http-hook";
 import { isRange } from "./version-range";
 
 const digest = (value: unknown) => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -100,12 +101,6 @@ export function parseLspServers(ctx: any, raw: unknown, origin: string): void {
 /** Events at which the engine asks a model (prompt, agent). */
 export const MODEL_HOOK_EVENTS = new Set(["PreToolUse", "PostToolUse", "PostToolUseFailure", "PostToolBatch", "PermissionRequest", "UserPromptSubmit", "UserPromptExpansion", "Stop", "SubagentStop", "TaskCreated", "TaskCompleted"]);
 export interface HookSpec { type: "http" | "prompt" | "agent"; [key: string]: unknown }
-export function httpHookProblem(raw: unknown): string | null {
-  let u: URL;
-  try { u = new URL(String(raw)); } catch { return "url"; }
-  const local = ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
-  return u.username || u.password || !(u.protocol === "https:" || u.protocol === "http:" && local) ? "url" : null;
-}
 /** The definition of an http, prompt or agent hook as it is kept, or why it cannot run. Unknown types: null. */
 export function parseHookSpec(event: string, h: Record<string, any>): { spec?: HookSpec; text: string; problem?: string } | null {
   if (h.type === "http") {

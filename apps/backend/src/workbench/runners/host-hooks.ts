@@ -2,8 +2,6 @@
 // @ts-nocheck
 import { stripEngineEnv } from "../env";
 import { redactSecrets } from "../errors";
-import { isModelHook } from "../extensions/plugins/model-hooks";
-import { postHook } from "./http-hook";
 
 import { spawn as spawn4 } from "node:child_process";
 /**
@@ -25,7 +23,7 @@ function withoutOptions(hook, text9) {
   return redactSecrets(values2.reduce((t2, v10) => t2.replaceAll(v10, "••••"), text9));
 }
 function runHook(hook, input2, opts) {
-  return hook.spec?.type === "http" ? postHook(hook.spec, input2, hookEnv(hook, opts), hookTimeout(hook) * 1e3) : runHookCommand(hook, input2, opts);
+  return hook.spec ? opts.postHook(hook.spec, input2, hookEnv(hook, opts), hookTimeout(hook) * 1e3) : runHookCommand(hook, input2, opts);
 }
 function runHookCommand(hook, input2, opts) {
   let shell = hookShell(opts);
@@ -63,8 +61,9 @@ function runHookCommand(hook, input2, opts) {
 function hostHookCallbacks(hooks2, opts) {
   let out2 = {};
   for (let hook of hooks2 ?? []) {
-    // The engine asks the model itself (extensions/plugins/model-hooks.ts).
-    if (isModelHook(hook)) continue;
+    // Those of the types prompt and agent the engine runs itself (extensions/plugins/model-hooks.ts); http needs
+    // `opts.postHook` (http-hook.ts), which only this computer's runner has.
+    if (hook.spec && !(hook.spec.type === "http" && opts.postHook)) continue;
     if (!KNOWN_EVENTS.has(hook.event)) {
       opts.log?.(`host hook ${hook.id} skipped: unknown event ${hook.event}`);
       continue;

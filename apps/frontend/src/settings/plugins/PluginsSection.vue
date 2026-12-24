@@ -364,6 +364,7 @@ async function handleConfirm() {
             <template v-for="item in state[value.id]" :key="item.serverName">
               <p v-if="!item.importable" class="wb-mcp-err">{{ item.serverName }}: {{ skipText(item) }}</p>
             </template>
+            <p v-if="state[value.id]?.length === 0" class="wb-mcp-note">{{ t('workbenchPlugins.mcpAdded') }}</p>
             <p v-if="state2[value.id]" class="wb-mcp-err" role="alert">{{ state2[value.id] }}</p>
           </details>
           <div v-if="fn3(value).length" class="wb-plugins-hooks">

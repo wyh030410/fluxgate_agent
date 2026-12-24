@@ -3379,13 +3379,22 @@ var engineMessages = (() => {
     if (opts.gitBashPath) return opts.gitBashPath;
     return (opts.platform ?? process.platform) === "win32" ? null : "bash";
   }
+  function hookEnv(hook, opts) {
+    let env2 = stripEngineEnv(opts.baseEnv ?? process.env).env;
+    return hook.pluginRoot && (env2.CLAUDE_PLUGIN_ROOT = hook.pluginRoot), Object.assign(env2, hook.optionEnv?.()), env2.CLAUDE_PROJECT_DIR = opts.cwd, env2;
+  }
+  function withoutOptions(hook, text9) {
+    let values2 = Object.values(hook.optionEnv?.() ?? {}).filter((v10) => v10.length >= 6).sort((a, b) => b.length - a.length);
+    return redactSecrets(values2.reduce((t2, v10) => t2.replaceAll(v10, "••••"), text9));
+  }
+  function runHook(hook, input2, opts) {
+    return hook.spec ? opts.postHook(hook.spec, input2, hookEnv(hook, opts), hookTimeout(hook) * 1e3) : runHookCommand(hook, input2, opts);
+  }
   function runHookCommand(hook, input2, opts) {
     let shell = hookShell(opts);
     if (!shell) return Promise.resolve({ code: null, stdout: "", stderr: "Git Bash is not available", timedOut: false, notRun: true });
     return new Promise((resolve10) => {
-      let env2 = stripEngineEnv(opts.baseEnv ?? process.env).env;
-      hook.pluginRoot && (env2.CLAUDE_PLUGIN_ROOT = hook.pluginRoot), env2.CLAUDE_PROJECT_DIR = opts.cwd;
-      let stdout = "", stderr = "", timedOut = false, child;
+      let env2 = hookEnv(hook, opts), stdout = "", stderr = "", timedOut = false, child;
       try {
         child = spawn(shell, ["-c", hook.command], { cwd: opts.cwd, env: env2, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
       } catch (err) {
@@ -3417,21 +3426,22 @@ var engineMessages = (() => {
   function hostHookCallbacks(hooks2, opts) {
     let out2 = {};
     for (let hook of hooks2 ?? []) {
+      if (hook.spec && !(hook.spec.type === "http" && opts.postHook)) continue;
       if (!KNOWN_EVENTS.has(hook.event)) {
         opts.log?.(`host hook ${hook.id} skipped: unknown event ${hook.event}`);
         continue;
       }
       let lastFailure = null, callback = async (input2) => {
-        let r = await runHookCommand(hook, input2, opts);
+        let r = await runHook(hook, input2, opts);
         if (r.notRun)
           return opts.log?.(`host hook ${hook.id} (${hook.event}) not run: Git Bash is not available`), opts.onNotRun?.(hook), {};
         r.code === 0 && (lastFailure = null);
         if (r.code === 2) {
-          let reason = redactSecrets(r.stderr.trim() || "Blocked by a hook").slice(0, 2e3);
+          let reason = withoutOptions(hook, r.stderr.trim() || "Blocked by a hook").slice(0, 2e3);
           return hook.event === "PreToolUse" ? { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } } : { decision: "block", reason };
         }
         if (r.code !== 0) {
-          let result = r.timedOut ? "timeout" : r.code === null ? "not started" : `exit ${r.code}`, stderr = redactSecrets(r.stderr).trim(), failure = `${result}
+          let result = r.timedOut ? "timeout" : r.code === null ? hook.spec ? "not reached" : "not started" : hook.spec ? "refused" : `exit ${r.code}`, stderr = withoutOptions(hook, r.stderr).trim(), failure = `${result}
 ${stderr}`;
           opts.log?.(`host hook ${hook.id} (${hook.event}) failed: ${result} ${stderr.slice(0, 300)}`);
           failure !== lastFailure && opts.onFailure?.({ event: hook.event, command: redactSecrets(String(hook.command)).replace(/\s+/g, " ").trim().slice(0, 80), result, stderr: stderr.slice(0, 1e3) });

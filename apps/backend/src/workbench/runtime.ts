@@ -39,9 +39,8 @@ import { createPluginsService } from "./extensions/plugins/index";
 import { GitSource } from "./extensions/plugins/git-source";
 import { PluginMarketplaces } from "./extensions/plugins/marketplace";
 import { projectInstructions, projectPluginDir, syncEngineConfig } from "./extensions/skills/deliver";
-import { devSwitch } from "./dev-switches";
 import { modelHooksDir } from "./extensions/plugins/model-hooks";
-import { startUpdateChecks } from "./extensions/plugins/update-checks";
+import { startUpdateChecks, updateCheckEvery } from "./extensions/plugins/update-checks";
 import { listStyleFiles } from "./settings-behaviors/style-files";
 import { createSkillsService } from "./extensions/skills/index";
 import { FolderSetupService } from "./folder-setup/service";
@@ -892,7 +891,7 @@ function initWorkbench() {
       changed: (accountId, change) => getWorkbenchService().refreshPlugins(accountId, change),
       removeDir: (dir) => getPluginsService().removeVersion(dir),
       log: log("workbench-plugins"),
-      everyMs: Number(devSwitch("FLUXGATE_PLUGIN_CHECK_MS")) || void 0
+      everyMs: updateCheckEvery()
     }), getPullRequests(), getScheduler().startup().catch((err) => console.warn("[workbench-scheduler] startup failed", err)), getComputerUse().prepare().catch((err) => console.warn("[workbench-cu] preparation failed", err)), getPreviewServers().toolkit.loadSdk().catch(() => {
     }), managedSettingsInspector()().catch(() => {
     }), gitLfsAvailable(getGitClient()).catch(() => {

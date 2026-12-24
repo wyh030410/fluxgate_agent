@@ -1,4 +1,5 @@
 // @ts-nocheck
+export { redactBodyForLog } from "../src/middleware/logger";
 export * from "./plugin-marketplaces-entry";
 export { satisfies, isRange } from "../src/workbench/extensions/plugins/version-range";
 export { optionProblem, parseDependencies, parseOptions } from "../src/workbench/extensions/plugins/extras";

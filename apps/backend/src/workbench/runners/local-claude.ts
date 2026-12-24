@@ -17,6 +17,7 @@ import { AUTOMATION_TOOLS, automationToolAllowed } from "./automation";
 import { localAutoModeAvailability, noteEngineModels } from "./capabilities";
 import { AsyncChannel } from "./channel";
 import { hostHookCallbacks } from "./host-hooks";
+import { postHook } from "./http-hook";
 import { killProcessTree2, resolveClaudeExecutable, waitForExit } from "./process-tree";
 import { SdkEventMapper, contextReportEvent } from "./sdk-mapping";
 import { ToolTreeGuard } from "./tool-tree-guard";
@@ -372,7 +373,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         autoMemoryDirectory && (this.spec.additionalDirectories = engineDirectories(this.spec.cwd, [...this.spec.additionalDirectories ?? [], autoMemoryDirectory]).slice(1));
         // The engine refuses to start with its own main model as a fallback.
         let fallbackModels = this.spec.automation ? [] : (this.spec.fallbackModels ?? []).filter((id) => id !== this.model);
-        let hostHooks = hostHookCallbacks(this.spec.automation ? [] : this.spec.hooks, { cwd: this.spec.cwd, gitBashPath: this.opts.gitBashPath, baseEnv: this.spec.envBase ?? this.opts.baseEnv, log: (m) => this.log(m), startSource: this.spec.engineSession?.mode === "new" ? "startup" : "resume", onFailure: (f) => this.emit({
+        let hostHooks = hostHookCallbacks(this.spec.automation ? [] : this.spec.hooks, { postHook, cwd: this.spec.cwd, gitBashPath: this.opts.gitBashPath, baseEnv: this.spec.envBase ?? this.opts.baseEnv, log: (m) => this.log(m), startSource: this.spec.engineSession?.mode === "new" ? "startup" : "resume", onFailure: (f) => this.emit({
           kind: "notification",
           payload: { level: "warning", key: "hook_failed", text: f.stderr, source: "host", params: { event: f.event, command: f.command, result: f.result } }
         }), onNotRun: () => {

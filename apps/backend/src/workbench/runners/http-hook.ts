@@ -5,10 +5,17 @@ import dns from "node:dns";
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
-import { httpHookProblem } from "../extensions/plugins/extras";
 
 export interface HttpHookResult { code: number | null; stdout: string; stderr: string; timedOut: boolean }
 const MAX_BODY = 64 * 1024;
+
+/** Why an address cannot be used, or null. */
+export function httpHookProblem(raw: unknown): string | null {
+  let u: URL;
+  try { u = new URL(String(raw)); } catch { return "url"; }
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
+  return u.username || u.password || !(u.protocol === "https:" || u.protocol === "http:" && local) ? "url" : null;
+}
 
 const blocked = new net.BlockList();
 for (const [a, n] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["224.0.0.0", 4], ["240.0.0.0", 4]] as const) blocked.addSubnet(a, n, "ipv4");

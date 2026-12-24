@@ -118,6 +118,7 @@
       "plugin_mcp_not_importable": "无法添加这个服务器。",
       "secret_store_unavailable": "这台电脑目前无法加密保存，因此没有保存任何内容。"
     },
+    "mcpAdded": "已添加，可在“MCP 服务器”中查看。",
     "options": {
       "open": "插件设置",
       "title": "{name} 的设置",

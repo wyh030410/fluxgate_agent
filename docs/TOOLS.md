@@ -46,6 +46,20 @@ The authenticated MCP HTTP API is implemented by `apps/backend/src/routes/workbe
 - `GET /mcp/projects/:projectId/file`, `GET /mcp/sessions/:sessionId`
 - `POST /mcp/commands` for list/add/update/delete/import/install/test/enable-style manager commands
 
+The page offers a list of known servers (`apps/frontend/src/shared/lib/mcpCatalog.js`; each address with the vendor page it was taken from). Picking one only fills in the add form.
+
+## Plugins, hooks and advanced settings
+
+Plugins live in `workbench/extensions/plugins/`. Skills, agents, commands and output styles (`<plugin>:<style>`) work once a plugin is on; whatever runs by itself is off until the user turns it on, one by one, and off again when its definition changes.
+
+- Options (`userConfig`): `options.ts`. Values marked sensitive are encrypted, never sent back to the page and left out of the request log (`middleware/logger.ts`). An MCP server added from a plugin keeps the values it was added with.
+- Needs (`dependencies`): installed together with the plugin or not at all; a plugin whose need is missing, off or of another version is not given to the engine.
+- Language servers: started by the engine from a file that lists only those the user turned on (`lsp.ts`); the credentials are blanked in their environment.
+- Hooks: `command` and `http` run in the host (`runners/host-hooks.ts`, `runners/http-hook.ts`: https or this computer only, no private network, no redirects, headers get only the variables the hook names); `prompt` and `agent` run in the engine from a generated folder (`model-hooks.ts`). `mcp_tool` is not run, because the engine would call the tool without any approval. `WorktreeCreate` and `WorktreeRemove` are not run, because the workbench makes and removes worktrees itself. Hooks that do not run are listed with the reason.
+- Updates: marketplaces are looked at once a day (`update-checks.ts`). An update is installed by itself only where the user allowed it for that marketplace and only when nothing that runs changed (`update-safety.ts`).
+
+Advanced settings (`settings-behaviors/advanced-settings.ts`) take a fixed list of harmless `settings.json` keys. Everything that changes the address, the credentials, what runs or what is allowed is refused with the reason. A trusted folder's own value wins.
+
 ## Recent resilience limits
 
 Copilot upstream calls and pipeline text fetches now use `integration/upstream-retry.ts`: before an upstream response body is consumed, it retries network failures and 429/500/502/503/504/529 up to three times, honoring a `Retry-After` of at most 60 seconds. The existing key recovery and model/service error paths remain after that wrapper.
