@@ -481,20 +481,21 @@ defineExpose({
                 <span class="wb-diff-gutter-old">{{ item.oldLineNumber ?? '' }}</span>
                 <span class="wb-diff-gutter-new">{{ item.newLineNumber ?? '' }}</span>
                 <span class="wb-diff-gutter-action">
-                  <WbTooltip v-if="!archived" :text="t('workbench.diff.addComment')" side="right">
-                    <button
-                      type="button"
-                      class="wb-diff-add-comment-btn"
-                      :class="{ 'is-visible': fn7(computedValue.path, item.commentSide, item.commentLineNumber) }"
-                      :aria-label="`${t('workbench.diff.addComment')} (${computedValue.path}:${item.commentLineNumber})`"
-                      data-testid="diff-line-add-comment"
-                      @focus="fn6(computedValue.path, item.commentSide, item.commentLineNumber)"
-                      @blur="fn6(computedValue.path, item.commentSide, null)"
-                      @click="fn8(computedValue.path, item.commentSide, item.commentLineNumber)"
-                    >
-                      <PlusIcon :size="12" :stroke-width="2" aria-hidden="true" />
-                    </button>
-                  </WbTooltip>
+                  <!-- title, not WbTooltip: a long diff has thousands of these. -->
+                  <button
+                    v-if="!archived"
+                    :title="t('workbench.diff.addComment')"
+                    type="button"
+                    class="wb-diff-add-comment-btn"
+                    :class="{ 'is-visible': fn7(computedValue.path, item.commentSide, item.commentLineNumber) }"
+                    :aria-label="`${t('workbench.diff.addComment')} (${computedValue.path}:${item.commentLineNumber})`"
+                    data-testid="diff-line-add-comment"
+                    @focus="fn6(computedValue.path, item.commentSide, item.commentLineNumber)"
+                    @blur="fn6(computedValue.path, item.commentSide, null)"
+                    @click="fn8(computedValue.path, item.commentSide, item.commentLineNumber)"
+                  >
+                    <PlusIcon :size="12" :stroke-width="2" aria-hidden="true" />
+                  </button>
                 </span>
                 <span class="wb-diff-line-sign">{{ item.type === 'add' ? '+' : item.type === 'del' ? '−' : ' ' }}</span>
                 <code v-if="highlighted.has(item)" class="wb-diff-line-code" v-html="highlighted.get(item)" />
@@ -931,6 +932,7 @@ defineExpose({
 
 .wb-diff-line-code {
   color: inherit;
+  font-family: inherit;
   white-space: pre;
 }
 

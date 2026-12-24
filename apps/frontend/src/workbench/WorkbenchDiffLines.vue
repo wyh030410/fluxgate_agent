@@ -76,11 +76,9 @@ const numbered = computed(() => props.lines.some((line) => (line.newLine ?? line
 
 .wb-diff-line.is-add :deep(.is-changed) {
   background: color-mix(in srgb, var(--wb-success) 32%, transparent);
-  border-radius: 2px;
 }
 
 .wb-diff-line.is-remove :deep(.is-changed) {
   background: color-mix(in srgb, var(--wb-danger) 32%, transparent);
-  border-radius: 2px;
 }
 </style>

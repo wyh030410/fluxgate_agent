@@ -34,10 +34,12 @@ async function copy(src: string, event: Event) {
   const button = event.currentTarget as HTMLElement;
   try {
     // The clipboard takes PNG only.
-    const bitmap = await createImageBitmap(await (await fetch(src)).blob()), canvas = document.createElement("canvas");
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
-    canvas.getContext("2d")!.drawImage(bitmap, 0, 0);
+    const image = new Image(), canvas = document.createElement("canvas");
+    image.src = src;
+    await image.decode();
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    canvas.getContext("2d")!.drawImage(image, 0, 0);
     const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("no image"))), "image/png"));
     await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
     toast.show(button, t("workbenchChat.message.imageCopied"), { duration: 1500 });
@@ -62,12 +64,12 @@ function save(src: string, name: string) {
         </button>
         <figcaption class="wb-tool-image__actions">
           <WbTooltip :text="t('workbenchChat.message.copyImage')">
-            <WbButton variant="secondary" size="icon-xs" :aria-label="t('workbenchChat.message.copyImage')" data-testid="workbench-tool-image-copy" @click="copy(sources[image.attachmentId], $event)">
+            <WbButton variant="ghost" size="icon-xs" :aria-label="t('workbenchChat.message.copyImage')" data-testid="workbench-tool-image-copy" @click="copy(sources[image.attachmentId], $event)">
               <CopyIcon :size="14" :stroke-width="1.75" aria-hidden="true" />
             </WbButton>
           </WbTooltip>
           <WbTooltip :text="t('workbenchChat.message.saveImage')">
-            <WbButton variant="secondary" size="icon-xs" :aria-label="t('workbenchChat.message.saveImage')" data-testid="workbench-tool-image-save" @click="save(sources[image.attachmentId], image.name)">
+            <WbButton variant="ghost" size="icon-xs" :aria-label="t('workbenchChat.message.saveImage')" data-testid="workbench-tool-image-save" @click="save(sources[image.attachmentId], image.name)">
               <DownloadIcon :size="14" :stroke-width="1.75" aria-hidden="true" />
             </WbButton>
           </WbTooltip>
@@ -124,8 +126,11 @@ function save(src: string, name: string) {
 }
 
 .wb-tool-image__actions {
+  background: var(--wb-bg-popover);
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius-md, 8px);
   display: flex;
-  gap: 4px;
+  gap: 2px;
   opacity: 0;
   position: absolute;
   right: 6px;

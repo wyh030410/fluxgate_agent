@@ -293,3 +293,13 @@ Owner decision: the gateway serves Claude Code only, and nothing in the app may 
   update both together. Each draw has its own canvas and only the last one is shown; the page follows the width of the pane.
 - `ThinkingSpark.vue`: pixel spark, a changing word and the time, instead of the spinner. Still with reduced motion. UI scenario `ts`.
 - Interface changes are in `apps/frontend/src` and `public` only.
+
+## Transcript: find, colours, formulas, images, edits
+- Find in the open conversation: Ctrl+F (`WorkbenchFindBar.vue`, `lib/findInTranscript.js`) searches the model, not the page, and marks with the
+  CSS Custom Highlight API. UI scenario `fi` (200 messages made by `tools/smoke/ui/seed-conversation.mjs`).
+- `lib/highlight.js` colours the languages for which no lezer parser is bundled. `classHighlighter` was not exported by `vendor/lezer-common.js`,
+  so TypeScript, JSON, Python … had no colours in the source interface; fixed.
+- `lib/math.js` turns TeX into MathML; what it does not know is shown as it was written. No library, no fonts.
+- `tool.result` may carry `diff` (the engine's `structuredPatch`) and `images` (ids in the attachment store; the bytes never enter the event log).
+- Mermaid diagrams are not drawn: the package is not installed.
+- Tests: `transcript-text.test.mjs`, `tool-result.test.mjs`; UI scenarios `tx`, `dp` (diff pane), `fi`.

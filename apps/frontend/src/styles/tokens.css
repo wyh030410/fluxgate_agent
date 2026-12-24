@@ -22,6 +22,7 @@
 
 .wb-math math { font-family: "Cambria Math", "STIX Two Math", math; font-size: 1.08em; }
 .wb-math.is-block { display: block; overflow: auto hidden; padding: 4px 0; }
+.wb-math mtd { padding: .35ex .45em; }
 .wb-math .is-aligned mtd { padding-inline: 0; text-align: right; }
 .wb-math .is-aligned mtd:nth-child(even) { text-align: left; }
 .wb-math .is-aligned mtd:nth-child(odd):not(:first-child) { padding-left: 2em; }

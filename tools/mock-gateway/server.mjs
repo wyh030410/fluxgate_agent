@@ -120,7 +120,14 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     const slow = /^slow(?: (\d+))?$/.exec(mode.messages);
     if (slow) await new Promise((r) => setTimeout(r, Number(slow[1] ?? 3) * 1000));
     // "write <absolute file>": the model asks to write that file, then answers in text once it has the result.
-    const write = entry.kind === "main" && !entry.toolResult && body?.stream && /^write (.+)$/.exec(mode.messages);
+    const file = entry.kind === "main" && !entry.toolResult && body?.stream && /^write (.+)$/.exec(mode.messages)?.[1];
+    let write = file ? ["Write", { file_path: file, content: "mock" }] : null;
+    // "tools [[name, input], …]": one of these tool calls per request, in order, then the text (mode `then`, e.g. "say …").
+    if (entry.kind === "main" && body?.stream && /^tools \[/.test(mode.messages)) {
+      const [call, ...rest] = JSON.parse(mode.messages.slice(6));
+      mode.messages = rest.length ? `tools ${JSON.stringify(rest)}` : mode.then ?? "ok";
+      write = call;
+    }
     // "say <text>": the model answers with this text (Markdown).
     const text = reply ?? (/^say (.+)$/s.exec(mode.messages)?.[1] || `MOCK-REPLY #${n}`);
     const usageOf = { input_tokens: 12, output_tokens: 9 };
@@ -135,8 +142,8 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     if (inStream?.[1] === "ping") return fail();
     ev("message_start", { message: { ...message, content: [], stop_reason: null, usage: { input_tokens: 12, output_tokens: 1 } } });
     if (write) {
-      ev("content_block_start", { index: 0, content_block: { type: "tool_use", id: `toolu_mock_${n}`, name: "Write", input: {} } });
-      ev("content_block_delta", { index: 0, delta: { type: "input_json_delta", partial_json: JSON.stringify({ file_path: write[1], content: "mock" }) } });
+      ev("content_block_start", { index: 0, content_block: { type: "tool_use", id: `toolu_mock_${n}`, name: write[0], input: {} } });
+      ev("content_block_delta", { index: 0, delta: { type: "input_json_delta", partial_json: JSON.stringify(write[1]) } });
       ev("content_block_stop", { index: 0 });
       ev("message_delta", { delta: { stop_reason: "tool_use", stop_sequence: null }, usage: { output_tokens: 9 } });
       ev("message_stop", {});
