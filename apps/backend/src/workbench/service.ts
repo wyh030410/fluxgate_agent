@@ -11,6 +11,9 @@ import { COLLAB_COMMAND_TYPES, COLLAB_EVENT_META, DEFAULT_AUTO_GRANT_CEILING, va
 import { ADDITIONAL_DIRECTORIES_MAX, commandHttpStatus, parseCommand } from "./contracts/commands";
 import { isAccountId, isIsoTime, newUuid, nowIso } from "./contracts/common";
 import { makeErrorBody } from "./contracts/errors";
+import { conversationText, exportConversation } from "./export";
+import { visibleHistory } from "./history";
+import { engineSessionChanged, engineSessionIds, engineSourceOf, forkOrigin, previewRewind, restoreConversation, rewindSession, storedEvents } from "./rewind";
 import { EVENT_KINDS, WORKTREE_NOTICES, checkEventPayload } from "./contracts/events";
 import { MODEL_PROVIDERS, modelProviderOf, thinkingValue } from "./contracts/models";
 import { EFFORT_LEVELS, PERMISSION_MODES, PERMISSION_RISKS } from "./contracts/permissions";
@@ -691,6 +694,14 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           }
           case "session.fork":
             return this.fork(accountId, cmd);
+          case "session.rewind_preview":
+            return previewRewind(this, accountId, cmd);
+          case "session.rewind":
+            return rewindSession(this, accountId, cmd);
+          case "conversation.restore":
+            return restoreConversation(this, accountId, cmd);
+          case "session.export":
+            return exportConversation(this, accountId, cmd);
           case "session.rename": {
             let live = this.liveFor(accountId, cmd.sessionId);
             return this.rename(live, cmd.title.trim(), "user"), {};
@@ -1717,11 +1728,12 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       async fork(accountId, cmd) {
         let parent = this.liveFor(accountId, cmd.sessionId);
         if (!this.capabilities(parent.record.runnerKind).fork) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "fork is not supported by this runner");
-        if (!parent.record.engineSessionId || !parent.record.engineVersion)
+        let from = forkOrigin(this.store, parent.record);
+        if (!from)
           throw new WorkbenchError("INVALID_COMMAND", "nothing to fork yet", { hint: "empty_session" });
-        let history = this.store.listEvents(accountId, parent.id, { afterSeq: 0, limit: 2e4 }), cutIndex = history.findIndex((e10) => (e10.kind === "message.user" || e10.kind === "assistant.message") && e10.payload.messageId === cmd.fromMessageId);
+        let history = visibleHistory(storedEvents(this.store, accountId, parent.id)), cutIndex = history.findIndex((e10) => (e10.kind === "message.user" || e10.kind === "assistant.message") && e10.payload.messageId === cmd.fromMessageId);
         if (cutIndex < 0) throw new WorkbenchError("INVALID_COMMAND", "message not found in this session", { hint: "message_not_found" });
-        let cut3 = history[cutIndex], engineRef = cut3.kind === "assistant.message" ? cut3.payload.engineRef : cut3.payload.messageId, id = newUuid(), title2 = cmd.title?.trim() || (parent.record.title ? `${parent.record.title}\uFF08\u5206\u53C9\uFF09` : ""), noFolder = this.isNoFolderSession(accountId, parent.record), cwd = noFolder && this.scratchRoot ? resolveScratchDir(this.scratchRoot, id, this.platform) : parent.record.cwd, record4 = this.store.createSession({
+        let cut3 = history[cutIndex], engineRef = cut3.kind === "assistant.message" ? cut3.payload.engineRef : cut3.payload.messageId, id = newUuid(), title2 = cmd.title?.trim() || (parent.record.title ? `${parent.record.title} (fork)` : ""), noFolder = this.isNoFolderSession(accountId, parent.record), cwd = noFolder && this.scratchRoot ? resolveScratchDir(this.scratchRoot, id, this.platform) : parent.record.cwd, record4 = this.store.createSession({
           ...parent.record,
           id,
           cwd,
@@ -1745,6 +1757,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           runnerKind: record4.runnerKind,
           promptAdditions: { enabled: record4.promptAdditionsEnabled, version: record4.promptAdditionsVersion },
           forkedFrom: { sessionId: parent.id, messageId: cmd.fromMessageId },
+          engineSource: { engineSessionId: from, atEngineRef: engineRef ?? null },
           additionalDirectories: [...record4.additionalDirectories],
           worktreePath: record4.worktreePath,
           branch: record4.branch,
@@ -1754,10 +1767,14 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let COPY = /* @__PURE__ */ new Set(["turn.started", "turn.completed", "message.user", "assistant.message", "thinking.message", "tool.denied", "tool.started", "tool.input", "tool.result", "tasks.updated", "subagent.started", "subagent.ended", "background.task", "context.usage", "context.compaction", "error", "notification", "message.retracted"]), copied = [];
         for (let e10 of history.slice(0, cutIndex + 1))
           COPY.has(e10.kind) && (live.seq += 1, copied.push({ ...e10, id: newUuid(), sessionId: id, seq: live.seq }));
-        return copied.length > 0 && (this.store.insertEvents(copied), this.updateRecord(live, { lastSeq: live.seq }), live.ring.push(...copied)), this.emit(live, "session.state", { state: "idle", previous: null, reason: "forked" }), this.forkSources.set(id, { fromEngineSessionId: parent.record.engineSessionId, atEngineRef: engineRef ?? null }), { sessionId: id };
+        return copied.length > 0 && (this.store.insertEvents(copied), this.updateRecord(live, { lastSeq: live.seq }), live.ring.push(...copied)), this.emit(live, "session.state", { state: "idle", previous: null, reason: "forked" }), { sessionId: id };
       }
-      /** Engine fork source for sessions that have not started their engine yet. */
-      forkSources = /* @__PURE__ */ new Map();
+      conversationText(accountId, sessionId2) {
+        return conversationText(this, accountId, sessionId2);
+      }
+      isBusyState(state2) {
+        return BUSY_STATES.has(state2);
+      }
       async archive(accountId, sessionId2, worktree, confirmDeleteFiles) {
         let live = this.liveFor(accountId, sessionId2);
         if (live.state === "archived") return {};
@@ -1796,9 +1813,9 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         }
         if (this.isProtectedFolder(targetDir))
           throw new WorkbenchError("FORBIDDEN", "this folder cannot be used for a session", { detail: targetDir, hint: "folder_not_allowed" });
-        if (live.runner && await this.closeRunner(live), live.record.engineSessionId && live.record.engineVersion)
+        if (live.runner && await this.closeRunner(live), live.record.engineSessionId)
           try {
-            relocateEngineTranscript(this.auth.configDirFor(accountId, live.record.authMode), targetDir, live.record.engineSessionId);
+            for (let id of engineSessionIds(this.store, live.record)) relocateEngineTranscript(this.auth.configDirFor(accountId, live.record.authMode), targetDir, id);
           } catch (err) {
             throw new WorkbenchError("WORKSPACE_IO_ERROR", "engine transcript could not be copied", { hint: "transcript_copy_failed", cause: err });
           }
@@ -2025,7 +2042,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         await this.followAuthModeSwitch(live);
         let tAuth = performance2.now(), auth = await this.auth.resolve(live.record.authMode, { accountId: live.accountId, model: record4.model }), authMs = performance2.now() - tAuth, engineSessionId = record4.engineSessionId ?? newUuid();
         record4.engineSessionId || this.updateRecord(live, { engineSessionId });
-        let fork = this.forkSources.get(live.id), engineSession = record4.engineVersion ? { mode: "resume", engineSessionId } : fork ? { mode: "fork", engineSessionId, fromEngineSessionId: fork.fromEngineSessionId, atEngineRef: fork.atEngineRef } : { mode: "new", engineSessionId }, spec = {
+        let fork = engineSourceOf(this.store, record4), engineSession = record4.engineVersion ? { mode: "resume", engineSessionId } : fork ? { mode: "fork", engineSessionId, fromEngineSessionId: fork.engineSessionId, atEngineRef: fork.atEngineRef } : { mode: "new", engineSessionId }, spec = {
           sessionId: live.id,
           accountId: live.accountId,
           cwd: record4.cwd,
@@ -2088,11 +2105,8 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let previous = live.record.authMode;
         this.emit(live, "session.config", { field: "authMode", value: target, previous, phase: "requested", commandId: null, error: null });
         try {
-          let from = this.auth.configDirFor(live.accountId, previous), to2 = this.auth.configDirFor(live.accountId, target), ids2 = /* @__PURE__ */ new Set();
-          live.record.engineSessionId && live.record.engineVersion && ids2.add(live.record.engineSessionId);
-          let fork = this.forkSources.get(live.id);
-          fork && ids2.add(fork.fromEngineSessionId);
-          for (let id of ids2) copyEngineTranscript(from, to2, id);
+          let from = this.auth.configDirFor(live.accountId, previous), to2 = this.auth.configDirFor(live.accountId, target);
+          for (let id of engineSessionIds(this.store, live.record)) copyEngineTranscript(from, to2, id);
           this.updateRecord(live, { authMode: target }), this.emit(live, "session.config", { field: "authMode", value: target, previous, phase: "applied", commandId: null, error: null });
         } catch (err) {
           let body6 = err instanceof WorkbenchError ? err.toBody() : makeErrorBody("WORKSPACE_IO_ERROR", "engine transcript could not be copied", { hint: "transcript_copy_failed" });
@@ -2156,6 +2170,15 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           case "engine.ready":
             this.emit(live, "engine.ready", event.payload), this.automation.has(live.id) || this.updateRecord(live, { engineVersion: event.payload.engineVersion ?? "unknown" });
             return;
+          case "engine.session_changed":
+            this.automation.has(live.id) || engineSessionChanged(this, live, event.payload);
+            return;
+          case "engine.title_changed": {
+            // Only the name the user typed (/rename): the engine names conversations by itself too.
+            let title2 = Array.from(event.payload.title).slice(0, TITLE_MAX).join(""), typed = this.store.lastEvent(live.accountId, live.id, ["message.user"])?.payload.text;
+            this.automation.has(live.id) || !/^\s*\/rename\s/.test(typed ?? "") || title2 === live.record.title || this.rename(live, title2, "user");
+            return;
+          }
           case "permission.requested":
             if (this.hooks.permissionGuard) return this.guardPermission(live, rs, event.payload);
             this.surfacePermission(live, event.payload);

@@ -1,5 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { visibleHistory } from "../history";
 import { isUuid, newUuid, nowIso } from "../contracts/common";
 import { DEFAULT_ORCH_LIMITS, STARTED_SESSION_MODE_CEILING } from "../contracts/orchestrator";
 import { WorkbenchError, toErrorBody } from "../errors";
@@ -231,7 +232,7 @@ let BUSY3, HUMAN_CLIENT_KINDS2, HOUR_MS, OrchestratorService;
         let s = this.other(caller, ref, "read_session");
         if (!this.readScope(caller)(s))
           throw new WorkbenchError("FORBIDDEN", "that session belongs to another project; its conversation is not readable from here \u2014 ask the user to open it", { hint: "cross_project" });
-        let events2 = this.sessions.listEvents(caller.accountId, s.id, 0, 2e4), limit = Math.max(1, Math.min(opts.limit ?? 40, 200)), t2 = renderTranscript(events2, { limit, beforeSeq: opts.beforeSeq ?? null });
+        let events2 = visibleHistory(this.sessions.listEvents(caller.accountId, s.id, 0, 2e4)), limit = Math.max(1, Math.min(opts.limit ?? 40, 200)), t2 = renderTranscript(events2, { limit, beforeSeq: opts.beforeSeq ?? null });
         return { session: { id: s.id, title: s.title || "(untitled)", state: s.live.state, href: sessionHref(s.id) }, ...t2 };
       }
       /**

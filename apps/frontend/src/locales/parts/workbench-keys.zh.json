@@ -33,7 +33,7 @@
         "previousTab": "切换到上一会话",
         "nextSession": "下一个可见会话",
         "previousSession": "上一个可见会话",
-        "escape": "关闭菜单或帮助，否则停止响应",
+        "escape": "关闭菜单或帮助，否则停止响应；输入框为空时按两次可回退",
         "suggestion": "在空输入框采用建议",
         "diff": "显示或隐藏改动",
         "browser": "显示或隐藏浏览器",

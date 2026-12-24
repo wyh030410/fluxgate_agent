@@ -151,8 +151,11 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     if (call && !steps.length && mode.messages.startsWith("tools ") && mode.then) mode.messages = mode.then;
     // classifier: "allow" (default) or "block": how the safety check of auto mode grades every action.
     const grade = entry.kind === "classifier" ? `<severity>${mode.classifier === "block" ? 90 : 0}</severity>` : null;
+    // "context": the model answers with the prompts it was sent, so a test can see what the conversation still holds.
+    const prompts = () => (body?.messages ?? []).filter((m) => m.role === "user").flatMap((m) => typeof m.content === "string" ? [m.content] : m.content.filter((c) => c.type === "text").map((c) => c.text))
+      .map((t) => t.replace(/<(system-reminder|command-[a-z]+|local-command-[a-z]+)>[\s\S]*?<\/\1>/g, "").trim()).filter(Boolean);
     // "say <text>": the model answers with this text (Markdown).
-    const text = grade ?? step?.text ?? reply ?? (/^say (.+)$/s.exec(mode.messages)?.[1] || `MOCK-REPLY #${n}`);
+    const text = grade ?? step?.text ?? reply ?? (mode.messages === "context" && entry.kind === "main" ? `CONTEXT ${prompts().join(" / ")} END` : null) ?? (/^say (.+)$/s.exec(mode.messages)?.[1] || `MOCK-REPLY #${n}`);
     const usageOf = { input_tokens: 12, output_tokens: 9 };
     const message = { id: `msg_mock_${n}`, type: "message", role: "assistant", model: body?.model ?? MOCK_MODELS[0].id, stop_sequence: null };
     const failure = inStream?.[2] && { type: "error", error: { type: inStream[2], message: `${STREAM_ERRORS[inStream[2]] ?? `mock ${inStream[2]}`}${inStream[3] ? ` for ${sent}` : ""}` } };

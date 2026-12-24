@@ -33,7 +33,7 @@
         "previousTab": "Switch to the previous session",
         "nextSession": "Next visible session",
         "previousSession": "Previous visible session",
-        "escape": "Close a menu or help, or stop the response",
+        "escape": "Close a menu or help, or stop the response; twice in an empty message box to rewind",
         "suggestion": "Accept a suggestion in an empty prompt",
         "diff": "Show or hide changes",
         "browser": "Show or hide the browser",

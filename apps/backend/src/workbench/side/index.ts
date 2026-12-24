@@ -4,6 +4,8 @@ import { newUuid, nowIso } from "../contracts/common";
 import { SIDE_OUTPUT_KINDS } from "../contracts/events";
 import { engineDirectories } from "../contracts/runner";
 import { WorkbenchError } from "../errors";
+import { visibleHistory } from "../history";
+import { forkOrigin, storedEvents } from "../rewind";
 
 import { EventEmitter as EventEmitter8 } from "node:events";
 function createSideQuestionService(deps) {
@@ -18,7 +20,7 @@ function sideQuestionHandler(side2, store2) {
       } else {
         let at2 = cmd.atMessageId;
         if (!at2) {
-          let last2 = store2.listEvents(accountId, main.id, { afterSeq: 0, limit: 2e4, kinds: ["message.user", "assistant.message"] }).filter((e10) => !e10.payload.parentToolUseId).at(-1);
+          let last2 = visibleHistory(storedEvents(store2, accountId, main.id, ["message.user", "assistant.message", "conversation.reset"])).filter((e10) => e10.kind !== "conversation.reset" && !e10.payload.parentToolUseId).at(-1);
           at2 = last2 ? last2.payload.messageId : void 0;
         }
         if (!at2) throw new WorkbenchError("INVALID_COMMAND", "nothing to ask about yet", { hint: "empty_session" });
@@ -52,7 +54,7 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
        * Returns sideId immediately; no runner is started yet (lazy start on first send).
        */
       async open(accountId, mainSessionId, atMessageId, title2) {
-        let allEvents = this.deps.store.listEvents(accountId, mainSessionId, { afterSeq: 0, limit: 2e4 }), cutIndex = allEvents.findIndex(
+        let allEvents = visibleHistory(storedEvents(this.deps.store, accountId, mainSessionId)), cutIndex = allEvents.findIndex(
           (e10) => (e10.kind === "message.user" || e10.kind === "assistant.message") && e10.payload.messageId === atMessageId
         );
         if (cutIndex < 0)
@@ -71,7 +73,7 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
             promptAppend: mainRecord.promptAppend,
             engineSessionId: newUuid(),
             // fresh engine session for the side question
-            fromEngineSessionId: mainRecord.engineSessionId && mainRecord.engineVersion ? mainRecord.engineSessionId : null,
+            fromEngineSessionId: forkOrigin(this.deps.store, mainRecord),
             atEngineRef: atEngineRef ?? null
           };
         }

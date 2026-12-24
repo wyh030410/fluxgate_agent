@@ -135,6 +135,8 @@
     "markUnread": "Mark as unread",
     "markRead": "Mark as read",
     "fork": "Fork",
+    "forkName": "{title} (fork)",
+    "export": "Export…",
     "forkFailed": "Could not fork this session",
     "openIn": "Open in",
     "moveUp": "Move up",

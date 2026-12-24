@@ -1,0 +1,60 @@
+{
+  "workbenchRewind": {
+    "button": "回退到这里",
+    "title": "回退",
+    "choosePrompt": "回到你某条消息发出之前。",
+    "chooseScope": "回到这条消息发出之前。要恢复什么？",
+    "checking": "正在检查改动…",
+    "scope": {
+      "both": "恢复代码和对话",
+      "conversation": "只恢复对话",
+      "code": "只恢复代码"
+    },
+    "scopeHint": {
+      "both": "文件和对话都回到之前，这条消息放回输入框。",
+      "conversation": "文件保持现状，这条消息放回输入框。",
+      "code": "文件回到之前，对话保留。"
+    },
+    "noConversation": "对话无法从这条消息处截断。",
+    "noCode": "这条消息没有文件快照。",
+    "noChanges": "这条消息之后 Claude 没有改过文件。",
+    "files": "将改动 {count} 个文件：",
+    "moreFiles": "另有 {count} 个",
+    "note": "只恢复 Claude 用文件工具改过的文件。命令或你自己做的改动不会撤销。",
+    "back": "返回",
+    "cancel": "取消",
+    "divider": {
+      "clear": "上下文已清空",
+      "rewind": "对话已回退",
+      "undo": "对话已恢复",
+      "files": "已恢复 {count} 个文件",
+      "filesStay": "只恢复对话，文件保持现在的样子。",
+      "undoAction": "撤销",
+      "redoAction": "重做"
+    },
+    "errors": {
+      "unsupported": "此会话不支持回退。",
+      "busy": "Claude 还在工作，请先停止响应。",
+      "empty": "还没有可以回退的消息。",
+      "message": "对话已无法回到这条消息。",
+      "files": "文件没能恢复，其他内容未改动。"
+    },
+    "export": {
+      "title": "导出对话",
+      "description": "以 Markdown 文本导出消息和 Claude 用过的工具。",
+      "copy": "复制",
+      "save": "另存为…",
+      "copied": "对话已复制",
+      "copyFailed": "对话没能复制。",
+      "saveFailed": "对话没能保存。",
+      "saved": "对话已保存为 {name}",
+      "errors": {
+        "export_exists": "已有同名文件，请换个名字。",
+        "export_outside": "文件必须在此会话的文件夹内。要存到别处，请用不带文件名的 /export。",
+        "export_no_folder": "这个文件夹不存在。",
+        "export_remote": "此会话的文件夹不在这台电脑上。请用不带文件名的 /export 保存到本机。",
+        "export_failed": "文件没能写入。"
+      }
+    }
+  }
+}

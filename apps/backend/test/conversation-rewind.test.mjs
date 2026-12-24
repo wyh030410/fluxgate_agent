@@ -1,0 +1,209 @@
+// /clear, rewind, their undo, forks and the export: the service with the real built-in Claude Code against a model
+// server on 127.0.0.1. What counts is what the engine sends to the model afterwards, also after a restart.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import fs from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import Database from "better-sqlite3";
+import { buildBackend } from "./helpers/backend-process.mjs";
+import { startEngineGateway } from "./helpers/engine-gateway.mjs";
+import { visibleHistory as visibleInUi } from "../../frontend/src/shared/lib/conversationHistory.js";
+
+const A = "fluxgate:a", KEY = `sk-ant-${"canary0123456789".repeat(2)}`;
+const require = createRequire(import.meta.url);
+const enginePath = require.resolve(`@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}/claude${process.platform === "win32" ? ".exe" : ""}`);
+let mod, dir, gateway;
+test.before(async () => {
+  fs.mkdirSync("test/.generated", { recursive: true });
+  dir = fs.mkdtempSync(path.resolve("test/.generated/rewind-"));
+  const file = path.join(dir, "entry.mjs");
+  await buildBackend(file, { entry: "test/conversation-rewind-entry.ts" });
+  mod = await import(pathToFileURL(file).href);
+  gateway = await startEngineGateway();
+});
+test.after(async () => { await gateway.close(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+
+/** One app: a database, a config folder and a project folder; restart() starts the service again on the same data. */
+async function app(t) {
+  const root = fs.mkdtempSync(path.join(dir, "app-")), cwd = path.join(root, "project"), configDir = path.join(root, "config"), db = new Database(path.join(root, "db.sqlite3"));
+  fs.mkdirSync(cwd), fs.mkdirSync(configDir);
+  mod.initWorkbenchSchema(db);
+  const log = [], logger = { info() {}, warn: (...a) => log.push(a), error: (...a) => log.push(a), log() {} };
+  const self = { root, cwd, configDir, db, log, svc: null };
+  self.start = () => {
+    const runner = new mod.LocalClaudeRunner({ loadSdk: () => import("@anthropic-ai/claude-agent-sdk"), managedSettings: null, resolveExecutable: () => ({ path: enginePath, source: "node_modules" }), log() {}, projectMemory: () => ({ claudeMd: false, localMd: false }), packaged: false });
+    self.svc = new mod.SessionService({
+      store: new mod.SqliteWorkbenchStore(db), runners: { "local-claude": runner }, defaultRunnerKind: "local-claude", logger, strictEvents: true,
+      auth: { configDirFor: () => configDir, resolve: async () => ({ mode: "anthropic_key", baseUrl: gateway.url, credential: { kind: "api_key", key: KEY }, configDir, smallModel: null }) }
+    });
+  };
+  self.stop = async () => { for (const [id, live] of self.svc.live) if (live.runner) await self.svc.closeProjectEngine(A, id); };
+  self.restart = async () => { await self.stop(); self.start(); };
+  self.raw = (type, fields) => self.svc.dispatch(A, { v: 1, commandId: randomUUID(), clientId: randomUUID(), clientKind: "desktop", type, ...fields });
+  self.run = async (type, fields) => { const r = await self.raw(type, fields); assert.ok(r.ok, JSON.stringify(r.error)); return r.data; };
+  self.events = (id) => self.svc.listEvents(A, id, 0, 5000);
+  self.visible = (id) => mod.visibleHistory(self.events(id));
+  self.prompts = (id) => self.visible(id).filter((e) => e.kind === "message.user").map((e) => e.payload.text);
+  /** Sends a prompt, waits for the end of the turn; returns the message id and what the model was sent. */
+  self.say = async (id, text) => {
+    const sent = gateway.requests.length, seq = self.events(id).at(-1).seq;
+    await self.run("message.send", { sessionId: id, text });
+    for (let i = 0; i < 600 && !self.events(id).some((e) => e.seq > seq && e.kind === "turn.completed"); i++) await new Promise((r) => setTimeout(r, 50));
+    const now = self.events(id).filter((e) => e.seq > seq), end = now.find((e) => e.kind === "turn.completed");
+    assert.ok(end && end.payload.stopReason !== "error", JSON.stringify(now.map((e) => [e.kind, e.payload.message])));
+    return { messageId: now.find((e) => e.kind === "message.user").payload.messageId, context: gateway.requests.slice(sent).map((r) => r.text).join("\n") };
+  };
+  self.start();
+  t.after(async () => { await self.stop(); db.close(); });
+  self.session = (await self.run("session.create", { projectId: (await self.run("project.create", { rootPath: cwd })).projectId, permissionMode: "acceptEdits", model: "claude-opus-5-6" })).sessionId;
+  return self;
+}
+const has = (context, ...words) => words.map((w) => context.includes(w));
+
+test("/clear starts an empty conversation that survives a restart; undo and redo switch between the two", async (t) => {
+  const a = await app(t), s = a.session;
+  assert.deepEqual(has((await a.say(s, "ALPHA first")).context, "ALPHA"), [true]);
+  assert.equal(a.svc.getSession(A, s).title, "ALPHA first");
+  const before = a.svc.getSession(A, s).engineSessionId;
+  await a.say(s, "/clear");
+  const record = a.svc.getSession(A, s), reset = a.events(s).findLast((e) => e.kind === "conversation.reset");
+  assert.notEqual(record.engineSessionId, before);
+  assert.equal(record.title, "", "the automatic title of the old conversation is gone");
+  assert.deepEqual([reset.payload.action, reset.payload.previous.engineSessionId, reset.payload.engine.engineSessionId], ["clear", before, record.engineSessionId]);
+  assert.deepEqual(a.prompts(s), []);
+
+  assert.deepEqual(has((await a.say(s, "BRAVO second")).context, "ALPHA", "BRAVO"), [false, true]);
+  await a.restart();
+  assert.deepEqual(has((await a.say(s, "CHARLIE third")).context, "ALPHA", "BRAVO", "CHARLIE"), [false, true, true]);
+
+  await a.run("conversation.restore", { sessionId: s, resetId: reset.payload.resetId });
+  assert.equal(a.svc.getSession(A, s).title, "ALPHA first");
+  assert.deepEqual(a.prompts(s), ["ALPHA first"]);
+  await a.restart();
+  assert.deepEqual(has((await a.say(s, "DELTA fourth")).context, "ALPHA", "BRAVO", "DELTA"), [true, false, true]);
+
+  await a.run("conversation.restore", { sessionId: s, resetId: reset.payload.resetId });
+  assert.deepEqual(a.prompts(s), ["BRAVO second", "CHARLIE third"]);
+  assert.deepEqual(has((await a.say(s, "ECHO fifth")).context, "ALPHA", "BRAVO", "CHARLIE", "DELTA"), [false, true, true, false]);
+  assert.ok(a.events(s).some((e) => e.payload.text === "DELTA fourth"), "nothing is deleted from the log");
+});
+
+test("rewind restores files, the conversation or both; the prompt comes back and undo brings the conversation back", async (t) => {
+  const a = await app(t), s = a.session, file = path.join(a.cwd, "made.txt");
+  const kept = path.join(a.cwd, "kept.txt");
+  const one = await a.say(s, "ALPHA first");
+  const two = await a.say(s, `BRAVO WRITE ${file} mock`);
+  assert.equal(fs.readFileSync(file, "utf8"), "mock");
+  await a.say(s, "CHARLIE third");
+  await a.restart();
+
+  const plan = await a.run("session.rewind_preview", { sessionId: s, messageId: two.messageId });
+  assert.deepEqual([plan.conversation, plan.code, plan.files, plan.insertions, plan.deletions], [true, true, ["made.txt"], 0, 1]);
+  assert.ok(fs.existsSync(file), "a preview changes nothing");
+
+  await a.run("session.rewind", { sessionId: s, messageId: two.messageId, scope: "code" });
+  assert.equal(fs.existsSync(file), false);
+  assert.equal(a.prompts(s).length, 3, "code only: the conversation stays");
+  assert.equal(a.events(s).at(-1).payload.key, "files_rewound");
+
+  const back = await a.run("session.rewind", { sessionId: s, messageId: two.messageId, scope: "conversation" });
+  assert.equal(back.prompt.text, `BRAVO WRITE ${file} mock`);
+  assert.deepEqual(a.prompts(s), ["ALPHA first"]);
+  const reset = a.events(s).findLast((e) => e.kind === "conversation.reset").payload.resetId;
+  // The new conversation has not run yet: a restart must not make it an empty one.
+  await a.restart();
+  const next = await a.say(s, `DELTA WRITE ${kept} other`);
+  assert.deepEqual(has(next.context, "ALPHA", "BRAVO", "CHARLIE", "DELTA"), [true, false, false, true]);
+  assert.ok(fs.existsSync(kept));
+
+  await a.run("session.rewind", { sessionId: s, messageId: next.messageId, scope: "both" });
+  assert.equal(fs.existsSync(kept), false);
+  assert.deepEqual(has((await a.say(s, "ECHO fifth")).context, "ALPHA", "DELTA", "ECHO"), [true, false, true]);
+
+  await a.run("conversation.restore", { sessionId: s, resetId: reset });
+  assert.deepEqual(a.prompts(s).map((x) => x.split(" ")[0]), ["ALPHA", "BRAVO", "CHARLIE"]);
+  assert.deepEqual(has((await a.say(s, "FOXTROT sixth")).context, "ALPHA", "BRAVO", "CHARLIE", "DELTA", "ECHO"), [true, true, true, false, false]);
+
+  // Before the first prompt: an empty conversation.
+  await a.run("session.rewind", { sessionId: s, messageId: one.messageId, scope: "both" });
+  assert.deepEqual(a.prompts(s), []);
+  assert.deepEqual(has((await a.say(s, "GOLF seventh")).context, "ALPHA", "BRAVO", "FOXTROT", "GOLF"), [false, false, false, true]);
+});
+
+test("messages before /clear cannot be rewound to, and nothing is rewound while a turn runs", async (t) => {
+  const a = await app(t), s = a.session, one = await a.say(s, "ALPHA first");
+  await a.say(s, "/clear");
+  assert.equal((await a.raw("session.rewind", { sessionId: s, messageId: one.messageId, scope: "both" })).error.hint, "message_not_found");
+  const two = await a.say(s, "BRAVO second"), live = a.svc.liveFor(A, s), resetId = a.events(s).findLast((e) => e.kind === "conversation.reset").payload.resetId;
+  live.busy = true;
+  for (const [type, fields] of [["session.rewind", { messageId: two.messageId, scope: "both" }], ["session.rewind_preview", { messageId: two.messageId }], ["conversation.restore", { resetId }]])
+    assert.equal((await a.raw(type, { sessionId: s, ...fields })).error.code, "SESSION_BUSY", type);
+  live.busy = false;
+  assert.equal((await a.raw("conversation.restore", { sessionId: s, resetId: randomUUID() })).error.hint, "reset_not_found");
+});
+
+test("a fork keeps its context when the app restarts before its first message", async (t) => {
+  const a = await app(t), one = await a.say(a.session, "ALPHA first");
+  await a.say(a.session, "BRAVO second");
+  const reply = a.events(a.session).find((e) => e.kind === "assistant.message").payload.messageId;
+  const fork = (await a.run("session.fork", { sessionId: a.session, fromMessageId: reply })).sessionId;
+  // The fork of a fork that has not run, and a fork from before the source was stored.
+  const child = (await a.run("session.fork", { sessionId: fork, fromMessageId: one.messageId })).sessionId;
+  const old = (await a.run("session.fork", { sessionId: a.session, fromMessageId: reply })).sessionId;
+  const orphan = (await a.run("session.fork", { sessionId: a.session, fromMessageId: reply })).sessionId;
+  for (const id of [old, orphan]) a.db.prepare("UPDATE workbench_events SET payload_json = json_remove(payload_json, '$.engineSource') WHERE session_id = ? AND kind = 'session.created'").run(id);
+  await a.restart();
+  for (const id of [fork, child, old]) assert.deepEqual(has((await a.say(id, "CHARLIE third")).context, "ALPHA", "BRAVO", "CHARLIE"), [true, false, true]);
+  assert.deepEqual(has((await a.say(a.session, "DELTA fourth")).context, "ALPHA", "BRAVO", "CHARLIE"), [true, true, false]);
+
+  a.db.prepare("DELETE FROM workbench_events WHERE session_id = ?").run(a.session);
+  a.db.prepare("DELETE FROM workbench_sessions WHERE id = ?").run(a.session);
+  await a.restart();
+  const sent = gateway.requests.length, r = await a.raw("message.send", { sessionId: orphan, text: "ECHO" });
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  assert.ok(!r.ok || a.svc.getSession(A, orphan).lastErrorCode === "SESSION_LOAD_FAILED", "says so instead of starting empty");
+  assert.equal(gateway.requests.length, sent);
+});
+
+test("/rename names the session", async (t) => {
+  const a = await app(t);
+  await a.say(a.session, "ALPHA first");
+  await a.say(a.session, "/rename Night shift");
+  const record = a.svc.getSession(A, a.session);
+  assert.deepEqual([record.title, record.titleSource], ["Night shift", "user"]);
+  await a.say(a.session, "/clear");
+  assert.equal(a.svc.getSession(A, a.session).title, "Night shift", "a name the user gave stays");
+});
+
+test("the export has the messages in order with the tools, without secrets, and never replaces a file", async (t) => {
+  const a = await app(t), s = a.session, file = path.join(a.cwd, "made.txt");
+  await a.say(s, "OLD hidden"), await a.say(s, "/clear");
+  await a.say(s, `ALPHA ${KEY}`), await a.say(s, `BRAVO WRITE ${file} mock`);
+  const { text, fileName } = a.svc.conversationText(A, s);
+  assert.match(text, /## User\s+ALPHA[\s\S]+## Claude\s+REPLY\d+[\s\S]+## User\s+BRAVO[\s\S]+\*\*Write\*\*[\s\S]+made\.txt[\s\S]+REPLY\d+/);
+  assert.ok(!text.includes(KEY) && !text.includes("OLD hidden") && !fileName.includes(KEY));
+  assert.deepEqual(await a.run("session.export", { sessionId: s, fileName: "talk" }), { path: "talk.md" });
+  assert.equal(fs.readFileSync(path.join(a.cwd, "talk.md"), "utf8"), text);
+  fs.writeFileSync(path.join(a.cwd, "mine.md"), "mine"), fs.mkdirSync(path.join(a.cwd, ".git"));
+  for (const [fileName, hint] of [["mine.md", "export_exists"], ["../out.md", "export_outside"], [path.join(a.root, "out.md"), "export_outside"], [".git/config.md", "export_outside"], ["no/such/dir.md", "export_no_folder"]])
+    assert.equal((await a.raw("session.export", { sessionId: s, fileName })).error.hint, hint, fileName);
+  assert.equal(fs.readFileSync(path.join(a.cwd, "mine.md"), "utf8"), "mine");
+});
+
+test("the interface and the backend show the same part of the log", () => {
+  const log = [];
+  const add = (kind, payload = {}, turnId = null) => log.push({ id: `e${log.length}`, seq: log.length + 1, kind, turnId, payload });
+  const user = (n) => add("message.user", { messageId: n }), reset = (action, resetId, more = {}) => add("conversation.reset", { action, resetId, messageId: null, trigger: null, ...more }, more.turn ?? null);
+  add("session.created"), user("a"), add("assistant.message"), user("b"), add("turn.started", {}, "t"), reset("clear", "r1", { trigger: "clear", turn: "t" }), add("turn.completed", {}, "t"), add("session.state");
+  user("c"), user("d"), add("session.config"), reset("rewind", "r2", { messageId: "d" }), user("e"), reset("undo", "r2"), reset("undo", "r1"), user("f"), reset("redo", "r1"), user("g");
+  const seen = [];
+  for (let n = 0; n <= log.length; n++) {
+    const ours = mod.visibleHistory(log.slice(0, n)).map((e) => e.id);
+    assert.deepEqual(visibleInUi(log.slice(0, n)).map((e) => e.id), ours);
+    seen.push(log.filter((e) => e.kind === "message.user" && ours.includes(e.id)).map((e) => e.payload.messageId).join(""));
+  }
+  assert.deepEqual([seen[5], seen[8], seen[11], seen[12], seen[14], seen[15], seen[16], seen[18]], ["ab", "", "cd", "c", "cd", "ab", "abf", "cdg"]);
+});

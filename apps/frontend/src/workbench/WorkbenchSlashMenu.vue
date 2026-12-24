@@ -123,7 +123,7 @@ function fn5(arg) {
   if (arg.description) return arg.description;
   if (arg.source === 'local' && te(`workbenchW3.slash.${arg.name}`)) return t(`workbenchW3.slash.${arg.name}`);
   const value = `slash.desc.${arg.name}`;
-  return arg.source === 'builtin' && te(value) ? t(value) : '';
+  return (arg.source === 'builtin' || arg.source === 'local') && te(value) ? t(value) : '';
 }
 function move(arg) {
   const value = computedValue4.value;

@@ -102,7 +102,7 @@ function fn(arg) {
           @dblclick="$event => child.id === activeId &amp;&amp; emit('beginRename', child)"
           @keydown.f2.prevent="emit('beginRename', child)"
         >
-          <span class="sh-row-title">{{ child.title }}</span>
+          <span class="sh-row-title">{{ child.title || t('workbenchShell.title.empty') }}</span>
           <span class="wb-sr">{{ t(`workbenchSession.state.${child.state}`) }}</span>
           <span v-if="isSessionUnread(child)" class="wb-sr">{{ t('workbenchSession.unread') }}</span>
         </button>

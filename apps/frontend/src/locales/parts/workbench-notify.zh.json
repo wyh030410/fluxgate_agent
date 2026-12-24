@@ -2,6 +2,7 @@
   "workbench": {
     "notify": {
       "auto_mode_reset": "这个模型不支持自动模式，权限已恢复为手动。",
+      "files_rewound": "文件已恢复到这条消息之前的样子。",
       "effort_reset": "新模型不支持当前的思考强度，已恢复为该模型的默认强度。",
       "approval_not_delivered": "引擎已不再等待这条审批。",
       "engine_settings_quarantined": "工作台的独立配置目录里出现了可能改动连接地址或密钥的设置，已在启动前移走（原文件已备份）。",

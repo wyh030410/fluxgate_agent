@@ -101,6 +101,10 @@ const plan = [
   }],
   ["we", () => run("we", "we-start-page-weather.cjs", { extra: E })],
   ["t1", () => run("t1", "t1-no-tour-browser.cjs", { extra: E })],
+  ["rw", () => {
+    const a = run("rw", "rw-rewind.cjs", { phase: "1", extra: E });
+    return a.ok ? run("rw", "rw-rewind.cjs", { phase: "2", extra: E, fresh: false }) : a;
+  }],
   ["sn", () => run("sn", "sn-shell-native.cjs", { extra: E })],
   ["np", () => run("np", "np-network-powershell.cjs", { extra: E })],
   ["fs", () => {

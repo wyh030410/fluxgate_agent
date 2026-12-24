@@ -246,6 +246,9 @@ watch(() => [props.open, props.session?.id, props.x, props.y], async ([arg]) => 
         <span class="wb-ctx-label">{{ t('workbenchSession.fork') }}</span>
         <WbKbd class="wb-ctx-kbd" aria-hidden="true">F</WbKbd>
       </WbMenuItem>
+      <WbMenuItem data-testid="workbench-session-export" @select="fn('export')">
+        <span class="wb-ctx-label">{{ t('workbenchSession.export') }}</span>
+      </WbMenuItem>
       <WbMenuItem v-if="session.noFolder" data-testid="workbench-session-relocate" @select="fn('relocate')">
         <span class="wb-ctx-label">{{ t('workbenchShell.sidebar.relocateFolder') }}</span>
       </WbMenuItem>
