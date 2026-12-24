@@ -196,7 +196,7 @@ async function runReadOnlySubagentOnRunner(opts) {
   function handleEvent(event) {
     switch (event.kind) {
       case "assistant.message":
-        assistantTexts.push(event.payload.text);
+        event.payload.parentToolUseId || assistantTexts.push(event.payload.text);
         break;
       case "permission.requested": {
         let request = event.payload;

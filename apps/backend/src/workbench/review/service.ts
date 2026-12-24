@@ -55,10 +55,10 @@ let WorkbenchReviewService;
         for (; Date.now() < deadline; ) {
           let events3 = this.getService().listEvents(accountId, sessionId2, seqBefore);
           if (events3.some((e10) => e10.kind === "turn.completed" || e10.kind === "error"))
-            return { assistantTexts: events3.filter((e10) => e10.kind === "assistant.message").map((e10) => e10.payload.text) };
+            return { assistantTexts: events3.filter((e10) => e10.kind === "assistant.message" && !e10.payload.parentToolUseId).map((e10) => e10.payload.text) };
           await new Promise((r) => setTimeout(r, 15));
         }
-        return { assistantTexts: this.getService().listEvents(accountId, sessionId2, seqBefore).filter((e10) => e10.kind === "assistant.message").map((e10) => e10.payload.text) };
+        return { assistantTexts: this.getService().listEvents(accountId, sessionId2, seqBefore).filter((e10) => e10.kind === "assistant.message" && !e10.payload.parentToolUseId).map((e10) => e10.payload.text) };
       }
       /**
        * Build a full `ReviewRunSnapshot` reconciled against the current `SessionDiffSnapshot`.

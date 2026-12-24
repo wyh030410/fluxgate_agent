@@ -250,7 +250,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         } catch (err) {
           throw lease?.revoke("boot_failed"), err;
         }
-        let input2 = new AsyncChannel(), mapper = new SdkEventMapper({ authMode: this.spec.auth.mode }), engine = {
+        let input2 = new AsyncChannel(), mapper = new SdkEventMapper({ authMode: this.spec.auth.mode, log: (m) => this.log(m) }), engine = {
           query: null,
           input: input2,
           mapper,
@@ -274,7 +274,12 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         this.flagAutoMemoryDirectory = autoMemoryDirectory;
         // The memory folder counts as a working folder: chats without a folder do not have it in their record.
         autoMemoryDirectory && (this.spec.additionalDirectories = engineDirectories(this.spec.cwd, [...this.spec.additionalDirectories ?? [], autoMemoryDirectory]).slice(1));
-        let hostHooks = hostHookCallbacks(this.spec.automation ? [] : this.spec.hooks, { cwd: this.spec.cwd, gitBashPath: this.opts.gitBashPath, baseEnv: this.spec.envBase ?? this.opts.baseEnv, log: (m) => this.log(m) }), tMcp = performance3.now(), merged = mergeMcpServers(this.spec.mcpServers, await this.opts.mcpServers?.(this.spec)), mcpMs = performance3.now() - tMcp;
+        // The engine refuses to start with its own main model as a fallback.
+        let fallbackModels = this.spec.automation ? [] : (this.spec.fallbackModels ?? []).filter((id) => id !== this.model);
+        let hostHooks = hostHookCallbacks(this.spec.automation ? [] : this.spec.hooks, { cwd: this.spec.cwd, gitBashPath: this.opts.gitBashPath, baseEnv: this.spec.envBase ?? this.opts.baseEnv, log: (m) => this.log(m), startSource: this.spec.engineSession?.mode === "new" ? "startup" : "resume", onFailure: (f) => this.emit({
+          kind: "notification",
+          payload: { level: "warning", key: "hook_failed", text: f.stderr, source: "host", params: { event: f.event, command: f.command, result: f.result } }
+        }) }), tMcp = performance3.now(), merged = mergeMcpServers(this.spec.mcpServers, await this.opts.mcpServers?.(this.spec)), mcpMs = performance3.now() - tMcp;
         merged.overridden.length > 0 && this.log(`MCP server name(s) given by both the session and the host, host entry used: ${merged.overridden.join(", ")}`);
         let mcpServers = this.spec.automation ? {} : merged.servers, allowedTools = this.spec.automation ? [...AUTOMATION_TOOLS] : [.../* @__PURE__ */ new Set([...this.spec.allowedTools ?? [], ...this.opts.allowedTools?.(this.spec, mcpServers) ?? []])], options4 = {
           cwd: this.spec.cwd,
@@ -325,6 +330,14 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           perTaskStopAffordance: !0,
           // C3 (CHAT-08 / CHAT-10): next-prompt suggestions only when the account setting allows the extra request.
           promptSuggestions: this.spec.promptSuggestions === !0,
+          // The reasoning summary the official client shows. The request asks for the readable text; without it
+          // current models send empty thinking blocks.
+          extraArgs: { "thinking-display": "summarized" },
+          // What a subagent writes, for its conversation view (sessions only; a review or automation reads the result).
+          ...this.spec.subagentText === !0 ? { forwardSubagentText: !0 } : {},
+          // One short model request per running agent every so often: only when the account asked for it.
+          ...this.spec.agentProgressSummaries === !0 ? { agentProgressSummaries: !0 } : {},
+          ...fallbackModels.length ? { fallbackModel: fallbackModels.join(",") } : {},
           stderr: (data) => this.appendStderr(data),
           ...this.model ? { model: this.model } : {},
           ...this.effort ? { effort: this.effort } : {},
@@ -413,14 +426,20 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         try {
           for await (let message of engine.query) {
             this.held && !_LocalClaudeSession.keepsReadyHold(message) && this.releaseHeld();
-            for (let event of engine.mapper.map(message)) this.emit(event);
+            for (let event of engine.mapper.map(message)) {
+              if (event.kind === "engine.mode") {
+                // The engine changed the mode itself (EnterPlanMode, an approved plan). It never raises the ceiling.
+                if (!this.followEngineMode(event.payload.mode)) continue;
+              } else event.kind === "engine.model" && (this.model = event.payload.model);
+              this.emit(event);
+            }
           }
         } catch (err) {
           failure2 = err;
         }
         this.releaseHeld(), engine.exited = !0, engine.lease?.revoke("engine_exited");
         let expected = engine.stopping || this.closed;
-        for (let event of engine.mapper.abortOpenTurn(expected ? "ENGINE_PROTOCOL_ERROR" : "ENGINE_CRASHED")) this.emit(event);
+        for (let event of [...engine.mapper.abortOpenTurn(expected ? "ENGINE_PROTOCOL_ERROR" : "ENGINE_CRASHED"), ...engine.mapper.closeOpenTasks()]) this.emit(event);
         if (this.cancelPending("session_closed"), failure2 && !expected) {
           let detail = redactSecrets(String(failure2?.message ?? failure2)).slice(0, 300), enoent = /ENOENT/.test(detail);
           this.emit({
@@ -551,6 +570,10 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           return;
         }
         if (!engine.mapper.turnActive) for (let event of engine.mapper.cancelRequestedTurn()) this.emit(event);
+      }
+      followEngineMode(mode) {
+        if (mode === "bypassPermissions" && !this.spec.allowBypassPermissions || this.spec.automation && (mode === "auto" || mode === "bypassPermissions")) return !1;
+        return this.permissionMode = mode, !0;
       }
       async setPermissionMode(mode) {
         if (this.spec.automation && (mode === "auto" || mode === "bypassPermissions")) throw new WorkbenchError("FORBIDDEN", "automation permission ceiling");

@@ -206,7 +206,7 @@ function createCollab(opts) {
         }), fail12(new WorkbenchError("UPSTREAM_ERROR", `\u534F\u4F5C\u5B50\u4F1A\u8BDD\u54CD\u5E94\u8D85\u65F6\uFF08${Math.round(req2.timeoutMs / 1e3)}s\uFF09`, { hint: "collab_timeout" }));
       }, req2.timeoutMs), unsub = sessionSvc.subscribe(req2.accountId, childSessionId, childRecord.lastSeq, (ev3) => {
         if (ev3.kind === "assistant.message")
-          assistantTexts.push(ev3.payload.text);
+          ev3.payload.parentToolUseId || assistantTexts.push(ev3.payload.text);
         else if (ev3.kind === "error")
           lastError = new WorkbenchError(ev3.payload.code, ev3.payload.message, {
             detail: ev3.payload.detail,

@@ -112,7 +112,7 @@ function redactEventSecrets(payload) {
 function thinkingError(reason) {
   return new WorkbenchError(reason === "model_unavailable" ? "MODEL_NOT_AVAILABLE" : "CAPABILITY_UNAVAILABLE", `thinking choice not available: ${reason}`, { hint: `thinking_${reason}` });
 }
-let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGESTION_KEYS, DOMAIN_COMMAND_TYPES, SIDE_EVENT_KINDS, EVENT_SECRET_PATTERNS, probeGit, defaultFolderProbe, isPermissionMode, isRememberableMode, isAuthModeValue, isEffort, optString, HOST_EVENT_KINDS, SessionService;
+let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGESTION_KEYS, ENGINE_START_KEYS, DOMAIN_COMMAND_TYPES, SIDE_EVENT_KINDS, EVENT_SECRET_PATTERNS, probeGit, defaultFolderProbe, isPermissionMode, isRememberableMode, isAuthModeValue, isEffort, optString, HOST_EVENT_KINDS, SessionService;
 
 
 
@@ -136,7 +136,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
 
 
 
-    SEQ_RESTART_GAP = 1e6, TITLE_MAX = 200, RING_SIZE = 2e3, RESOLVED_MEMORY = 500, BUSY_STATES = /* @__PURE__ */ new Set(["starting", "running", "waiting_approval", "stopping"]), SUGGESTION_KEYS = ["suggestions.enabled", "summaries.enabled"], DOMAIN_COMMAND_TYPES = [
+    SEQ_RESTART_GAP = 1e6, TITLE_MAX = 200, RING_SIZE = 2e3, RESOLVED_MEMORY = 500, BUSY_STATES = /* @__PURE__ */ new Set(["starting", "running", "waiting_approval", "stopping"]), SUGGESTION_KEYS = ["suggestions.enabled", "summaries.enabled"], ENGINE_START_KEYS = ["agents.progressSummaries", "defaults.fallbackModels"], DOMAIN_COMMAND_TYPES = [
       ...C6_COMMAND_TYPES,
       ...Object.keys(C5_COMMAND_CHECKS).filter((k2) => k2 !== "session.delete"),
       "shell.run",
@@ -434,7 +434,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           }
           this.store.setSetting("account", accountId, key, value, stamp), applied.push(key);
         }
-        return applied.some((k) => SUGGESTION_KEYS.includes(k)) && this.applySuggestionSetting(accountId), { applied, skipped };
+        return applied.some((k) => SUGGESTION_KEYS.includes(k)) && this.applySuggestionSetting(accountId), applied.some((k) => ENGINE_START_KEYS.includes(k)) && this.refreshEngines(accountId), { applied, skipped };
       }
       async policy(accountId) {
         let provider2 = this.hooks.managedPolicy;
@@ -746,7 +746,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
               return this.store.setSetting("project", accountId, `${project2.id}:${cmd.key}`, cmd.value), {};
             }
             if (cmd.projectId !== void 0) throw new WorkbenchError("INVALID_COMMAND", "projectId is only for project settings", { hint: "project_not_allowed" });
-            return cmd.key === "sidebar.organization" && this.assertSidebarOrganizationOwnership(accountId, cmd.value), this.store.setSetting(cmd.scope, cmd.scope === "machine" ? "machine" : accountId, cmd.key, cmd.value), SUGGESTION_KEYS.includes(cmd.key) && this.applySuggestionSetting(accountId), await this.hooks.settingChanged?.(cmd.key), {};
+            return cmd.key === "sidebar.organization" && this.assertSidebarOrganizationOwnership(accountId, cmd.value), this.store.setSetting(cmd.scope, cmd.scope === "machine" ? "machine" : accountId, cmd.key, cmd.value), SUGGESTION_KEYS.includes(cmd.key) && this.applySuggestionSetting(accountId), ENGINE_START_KEYS.includes(cmd.key) && this.refreshEngines(accountId), await this.hooks.settingChanged?.(cmd.key), {};
           }
           case "session.add_directory":
             return this.addDirectory(accountId, cmd);
@@ -1338,11 +1338,14 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       async applyConfig(live, field, value, commandId, apply, persist) {
         let previous = (field === "model" ? live.record.model : field === "effort" ? live.record.effort : live.record.permissionMode) ?? null;
         this.emit(live, "session.config", { field, value, previous, phase: "requested", commandId, error: null });
+        field === "permissionMode" && (live.modeChanges = (live.modeChanges ?? 0) + 1);
         try {
           let rs = live.runner ?? (live.starting ? await live.starting.catch(() => null) : null);
           rs && await apply(rs), persist(), this.emit(live, "session.config", { field, value, previous, phase: "applied", commandId, error: null });
         } catch (err) {
           throw this.emit(live, "session.config", { field, value, previous, phase: "rejected", commandId, error: toErrorBody(err) }), err;
+        } finally {
+          field === "permissionMode" && live.modeChanges--;
         }
       }
       /** A runner that cannot change this at run time refuses while its engine is up (the next start would use the new value anyway). */
@@ -1673,7 +1676,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           baseRef: record4.baseRef,
           ...noFolder ? { noFolder: !0 } : {}
         });
-        let COPY = /* @__PURE__ */ new Set(["turn.started", "turn.completed", "message.user", "assistant.message", "thinking.message", "tool.started", "tool.input", "tool.result", "tasks.updated", "subagent.started", "subagent.ended", "background.task", "context.usage", "context.compaction", "error", "notification"]), copied = [];
+        let COPY = /* @__PURE__ */ new Set(["turn.started", "turn.completed", "message.user", "assistant.message", "thinking.message", "tool.started", "tool.input", "tool.result", "tasks.updated", "subagent.started", "subagent.ended", "background.task", "context.usage", "context.compaction", "error", "notification", "message.retracted"]), copied = [];
         for (let e10 of history.slice(0, cutIndex + 1))
           COPY.has(e10.kind) && (live.seq += 1, copied.push({ ...e10, id: newUuid(), sessionId: id, seq: live.seq }));
         return copied.length > 0 && (this.store.insertEvents(copied), this.updateRecord(live, { lastSeq: live.seq }), live.ring.push(...copied)), this.emit(live, "session.state", { state: "idle", previous: null, reason: "forked" }), this.forkSources.set(id, { fromEngineSessionId: parent.record.engineSessionId, atEngineRef: engineRef ?? null }), { sessionId: id };
@@ -1837,6 +1840,43 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         for (let live of this.live.values())
           live.accountId !== accountId || !live.runner || typeof live.engineSuggestions != "boolean" || live.engineSuggestions === want ? live.accountId === accountId && live.engineSuggestions === want && (live.suggestionRestart = !1) : live.busy || BUSY_STATES.has(live.state) || live.starting ? live.suggestionRestart = !0 : this.endEngineForSuggestions(live);
       }
+      /** A setting the engine reads only at its start changed: idle engines end now, busy ones after their turn. */
+      refreshEngines(accountId) {
+        for (let live of this.live.values())
+          live.accountId !== accountId || !live.runner && !live.starting || (live.busy || BUSY_STATES.has(live.state) || live.starting ? live.refreshAfterTurn = !0 : this.closeRunner(live).catch((err) => this.logger.warn("[workbench] ending the engine after a setting change failed", err)));
+      }
+      /** Models to try when the session's own is unavailable: the account's choice, limited to what it may use now. */
+      async fallbackModels(live) {
+        let chosen = this.setting(live.accountId, "defaults.fallbackModels"), out2 = [];
+        for (let id of Array.isArray(chosen) ? chosen : [])
+          if (id !== live.record.model && !out2.includes(id))
+            try {
+              await this.checkModel(live.accountId, live.record.authMode, live.record.runnerKind, id, !0), out2.push(id);
+            } catch {
+            }
+        return out2.slice(0, 3);
+      }
+      /**
+       * The engine changed the permission mode itself (EnterPlanMode, the end of a plan): the session shows and
+       * keeps the mode that is really in force. Not remembered for new sessions, that is the user's choice. While
+       * a change of the user is on its way, the engine's report is its echo.
+       */
+      followEngineMode(live, mode) {
+        let previous = live.record.permissionMode;
+        if (!isPermissionMode(mode) || mode === previous || live.modeChanges > 0 || live.refreshAfterTurn && previous === "bypassPermissions" || this.automation.has(live.id)) return;
+        this.updateRecord(live, { permissionMode: mode }), this.emit(live, "session.config", { field: "permissionMode", value: mode, previous, phase: "applied", commandId: null, error: null });
+      }
+      /** The engine moved the whole session to another model after a refusal; the next start uses it too. */
+      async followEngineModel(live, model) {
+        let previous = live.record.model;
+        if (model === previous || this.automation.has(live.id)) return;
+        try {
+          await this.checkModel(live.accountId, live.record.authMode, live.record.runnerKind, model, !0);
+        } catch {
+          return;
+        }
+        live.record.model === previous && (this.updateRecord(live, { model }), this.emit(live, "session.config", { field: "model", value: model, previous, phase: "applied", commandId: null, error: null }));
+      }
       endEngineForSuggestions(live) {
         live.suggestionRestart = !1, live.runner && this.closeRunner(live).catch((err) => this.logger.warn("[workbench] ending the engine after a suggestion setting change failed", err));
       }
@@ -1925,7 +1965,10 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           engineSession,
           // C3 (CHAT-10): next-prompt suggestions only when the account explicitly turned them on (0.6.4: default off)
           // and the window would show them (QA 0.6.4 D-8: not while "摘要和后续步骤" is on).
-          promptSuggestions: this.effectivePromptSuggestions(live.accountId)
+          promptSuggestions: this.effectivePromptSuggestions(live.accountId),
+          subagentText: !0,
+          agentProgressSummaries: this.setting(live.accountId, "agents.progressSummaries") === !0,
+          fallbackModels: await this.fallbackModels(live)
         };
         if (live.engineSuggestions = spec.promptSuggestions, live.suggestionRestart = !1, spec.sshEnvironmentId = record4.sshEnvironmentId, this.hooks.sessionReadRoots && !runner.capabilities().remote && record4.runnerKind !== "wsl")
           try {
@@ -2033,7 +2076,15 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           case "engine.exited":
             this.emit(live, "engine.exited", event.payload), event.payload.reason === "crashed" && live.state !== "archived" && live.state !== "error" && this.setState(live, "error", "engine_crashed");
             return;
+          case "engine.mode":
+            this.followEngineMode(live, event.payload.mode);
+            return;
+          case "engine.model":
+            this.followEngineModel(live, event.payload.model).catch((err) => this.logger.warn("[workbench] following the engine's model failed", err));
+            return;
           default:
+            // An event this version does not know (a newer remote host) is not worth the session.
+            if (!Object.hasOwn(EVENT_KINDS, event.kind)) return;
             this.emit(live, event.kind, event.payload);
         }
       }
