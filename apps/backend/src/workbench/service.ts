@@ -1579,6 +1579,15 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
        * closes now (the next message resumes it with the current rules), a busy one after its turn.
        * Returns how many engines were closed or scheduled.
        */
+      /** Output style of a running engine; one that is not running, or cannot change it, reads it at its next start. */
+      async applyOutputStyle(accountId, sessionId2, styleFor) {
+        let live = this.live.get(sessionId2);
+        if (!live || live.accountId !== accountId || !(live.runner || live.starting)) return;
+        let configDir = live.runner?.spec?.auth?.configDir ?? this.auth?.configDirFor?.(accountId, live.record.authMode);
+        if (live.runner?.setOutputStyle && configDir) await live.runner.setOutputStyle(styleFor(configDir));
+        else if (live.busy || BUSY_STATES.has(live.state) || live.starting) live.refreshAfterTurn = !0;
+        else await this.closeRunner(live);
+      }
       async refreshApprovalRules(ctx) {
         let targets = [...this.live.values()].filter((l2) => l2.accountId === ctx.accountId && (ctx.projectId === null || l2.record.projectId === ctx.projectId) && (l2.runner || l2.starting)), count4 = 0;
         for (let live of targets)

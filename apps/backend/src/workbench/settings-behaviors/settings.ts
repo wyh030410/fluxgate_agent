@@ -2,7 +2,8 @@
 // @ts-nocheck
 import { UNRELATED_TASK_MODES } from "../contracts/behaviors";
 import { c3 } from "../contracts/common";
-import { CUSTOM_STYLE_MAX, OUTPUT_STYLE_CHOICES2 } from "./engine-options";
+import { outputStyleCheck } from "../contracts/settings";
+import { CUSTOM_STYLE_MAX } from "./engine-options";
 
 function isBehaviorSettingKey(value) {
   return typeof value == "string" && Object.hasOwn(BEHAVIOR_SETTINGS, value);
@@ -20,7 +21,7 @@ let AUTO_ARCHIVE_DAYS2, BREAK_REMINDER_MINUTES2, LATE_NIGHT_WINDOW, numberOneOf,
       "workflows.dynamic": { scope: "account", default: !0, check: c3.boolean(), doc: "\u52A8\u6001\u5DE5\u4F5C\u6D41\u7A0B\uFF1A\u5141\u8BB8\u5B50\u4EE3\u7406 / Workflow \u5DE5\u5177\uFF1B\u5173\u6389\u540E\u4E0B\u6B21\u5F15\u64CE\u542F\u52A8\u65F6\u79FB\u9664\u8FD9\u4E9B\u5DE5\u5177" },
       "summaries.enabled": { scope: "account", default: !0, check: c3.boolean(), doc: "\u6458\u8981\u548C\u540E\u7EED\u6B65\u9AA4\uFF1A\u6BCF\u8F6E\u7ED3\u675F\u663E\u793A\u7B80\u77ED\u603B\u7ED3\u548C\u4E0B\u4E00\u6B65\uFF08\u65B0\u4F1A\u8BDD\u751F\u6548\uFF09" },
       "unrelatedTask.mode": { scope: "account", default: "ask", check: c3.oneOf(UNRELATED_TASK_MODES), doc: "\u63D0\u51FA\u4E0E\u5F53\u524D\u4F1A\u8BDD\u65E0\u5173\u7684\u4EFB\u52A1\u65F6\uFF1A\u95EE\u6211 / \u65B0\u5F00\u4F1A\u8BDD / \u5728\u5F53\u524D\u4F1A\u8BDD\u505A\uFF08\u65B0\u4F1A\u8BDD\u751F\u6548\uFF09" },
-      outputStyle: { scope: "account", default: "default", check: c3.oneOf(OUTPUT_STYLE_CHOICES2), doc: "\u8F93\u51FA\u98CE\u683C\uFF1A\u9ED8\u8BA4 / \u89E3\u91CA\u578B / \u5B66\u4E60\u578B / \u81EA\u5B9A\u4E49\uFF08\u65B0\u4F1A\u8BDD\u751F\u6548\uFF09" },
+      outputStyle: { scope: "account", default: "default", check: outputStyleCheck, doc: "\u8F93\u51FA\u98CE\u683C\uFF1A\u9ED8\u8BA4 / \u89E3\u91CA\u578B / \u5B66\u4E60\u578B / \u81EA\u5B9A\u4E49\uFF08\u65B0\u4F1A\u8BDD\u751F\u6548\uFF09" },
       "outputStyle.custom": { scope: "account", default: "", check: c3.string({ max: CUSTOM_STYLE_MAX }), doc: "\u81EA\u5B9A\u4E49\u8F93\u51FA\u98CE\u683C\u7684\u6587\u5B57\uFF08\u7528\u6237\u81EA\u5DF1\u5199\u7684\u5185\u5BB9\uFF09" },
       "autoArchive.afterDays": { scope: "account", default: 0, check: numberOneOf(AUTO_ARCHIVE_DAYS2), doc: "\u65E0\u6D3B\u52A8\u540E\u81EA\u52A8\u5F52\u6863\uFF1A0 = \u4ECE\u4E0D\uFF1B\u8FD0\u884C\u4E2D\u7684\u4F1A\u8BDD\u6C38\u4E0D\u5F52\u6863" },
       "keepAwake.enabled": { scope: "machine", default: !0, check: c3.boolean(), doc: "\u6709\u4F1A\u8BDD\u8FD0\u884C\u65F6\u4FDD\u6301\u8FD9\u53F0\u7535\u8111\u5524\u9192\uFF08powerSaveBlocker\uFF0C\u53EF\u5173\uFF09" },

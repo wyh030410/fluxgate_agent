@@ -84,6 +84,13 @@ function buildEngineDir(filesDir, engineDir, input2, limits = DEFAULT_SNAPSHOT_L
     let from = path79.join(filesDir, ...a.path.split("/"));
     isInside2(from, filesDir) && (fs62.mkdirSync(path79.join(engineDir, "agents"), { recursive: !0 }), fs62.writeFileSync(path79.join(engineDir, "agents", `${a.name}.md`), readRegularFileNoFollow(from, limits.maxFileBytes), { flag: "wx" }));
   }
+  for (let c10 of input2.commands ?? []) {
+    let from = path79.join(filesDir, ...c10.path.split("/")), to2 = path79.join(engineDir, ...c10.path.split("/"));
+    if (!isInside2(from, path79.join(filesDir, "commands"))) continue;
+    // The files a command names stay in the untouched copy next to the engine's own folder.
+    let text9 = readRegularFileNoFollow(from, limits.maxFileBytes).toString("utf8").replaceAll("${CLAUDE_PLUGIN_ROOT}", "${CLAUDE_PLUGIN_ROOT}/../files");
+    fs62.mkdirSync(path79.dirname(to2), { recursive: !0 }), fs62.writeFileSync(to2, text9, { flag: "wx" });
+  }
 }
 function removeManagedDir(dir, root2) {
   if (isInside2(dir, root2))

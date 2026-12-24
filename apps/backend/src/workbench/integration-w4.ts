@@ -31,6 +31,21 @@ async function withMcpFields(run3) {
 function engineProjectDirName(cwd) {
   return path90.resolve(cwd).replace(/[^a-zA-Z0-9]/g, "-");
 }
+/** The folder an import reads: one the user picked, the one of an earlier import, or the user's own Claude Code folder. */
+async function importSource(accountId, ref, deps) {
+  if (ref.home === !0) {
+    if (!deps.home) throw unavailable("skill");
+    return deps.home();
+  }
+  if (ref.recordId) {
+    let record4 = deps.skills.get(accountId, ref.recordId);
+    if (!record4) throw new WorkbenchError("EXTENSION_NOT_FOUND", "skills import record not found");
+    return record4.sourceDir;
+  }
+  if (typeof ref.folderHandle != "string" || !ref.folderHandle) throw new WorkbenchError("INVALID_COMMAND", "folderHandle is required", { hint: "client_paths_not_accepted" });
+  if (!deps.resolveFolder) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "folder authorization is not available", { hint: "folder_authorization_unavailable" });
+  return deps.resolveFolder(accountId, ref.folderHandle);
+}
 function createDomainCommandHandler(deps) {
   let need = (get3, what) => {
     if (!get3) throw unavailable(what);
@@ -57,8 +72,7 @@ function createDomainCommandHandler(deps) {
         }
         case "skill.import": {
           let skills2 = need(deps.skills, "skill");
-          if (!deps.resolveFolder) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "folder authorization is not available", { hint: "folder_authorization_unavailable" });
-          let { folderHandle: folderHandle2, ...request } = cmd.request, sourceDir = await deps.resolveFolder(accountId, folderHandle2), r = skills2.dispatch(accountId, { type: "skill.import", commandId: cmd.commandId, request: { ...request, sourceDir } });
+          let { folderHandle: folderHandle2, recordId, home, ...request } = cmd.request, sourceDir = await importSource(accountId, { folderHandle: folderHandle2, recordId, home }, { skills: skills2, resolveFolder: deps.resolveFolder, home: deps.claudeHome }), r = skills2.dispatch(accountId, { type: "skill.import", commandId: cmd.commandId, request: { ...request, sourceDir } });
           if (!r.ok) throw domainError(r.error);
           return { record: r.record ?? null };
         }
@@ -237,34 +251,10 @@ async function thinkingEnvFor(check3, record4, log2) {
   });
   return verdict.ok ? Object.keys(verdict.env).length > 0 ? verdict.env : null : (log2?.(`thinking choice of session ${record4.id} not applied at engine start: ${verdict.reason}`), null);
 }
-function skillsPluginDir(root2, accountId, projectId, entries, log2) {
-  if (entries.length === 0) return null;
-  let dir = path90.join(root2, createHash29("sha256").update(`${accountId}\0${projectId ?? ""}`).digest("hex").slice(0, 24)), staging = `${dir}.tmp-${process.pid}-${Date.now()}`;
-  fs73.rmSync(staging, { recursive: !0, force: !0 }), fs73.mkdirSync(path90.join(staging, ".claude-plugin"), { recursive: !0 }), fs73.writeFileSync(path90.join(staging, ".claude-plugin", "plugin.json"), JSON.stringify({ name: "fluxgate-skills", version: "1.0.0", description: "Skills and agents imported into the Fluxgate workbench" }, null, 2));
-  let count4 = 0;
-  for (let e10 of entries) {
-    let name40 = path90.basename(e10.filePath).replace(/\.md$/i, "");
-    if (!SKILL_NAME_RE.test(name40)) continue;
-    let text9;
-    try {
-      if (!fs73.lstatSync(e10.filePath).isFile()) continue;
-      text9 = fs73.readFileSync(e10.filePath, "utf8");
-    } catch {
-      continue;
-    }
-    if (FRONTMATTER_EXTRAS_RE.test(text9)) {
-      log2?.(`imported ${e10.kind} ${name40} not loaded: its frontmatter declares hooks or MCP servers`);
-      continue;
-    }
-    let target = e10.kind === "skill" ? path90.join(staging, "skills", name40, "SKILL.md") : path90.join(staging, "agents", `${name40}.md`);
-    fs73.mkdirSync(path90.dirname(target), { recursive: !0 }), fs73.writeFileSync(target, text9), count4++;
-  }
-  return count4 === 0 ? (fs73.rmSync(staging, { recursive: !0, force: !0 }), null) : (fs73.rmSync(dir, { recursive: !0, force: !0 }), fs73.renameSync(staging, dir), dir);
-}
 function engineHookCommands(pluginHooks, importedHooks) {
   let out2 = pluginHooks.map((h) => ({ id: h.id, event: h.event, matcher: h.matcher ?? null, command: h.command, timeoutSec: h.timeoutSec ?? null, pluginRoot: h.pluginRoot }));
   for (let h of importedHooks)
-    out2.push({ id: createHash29("sha256").update(`${h.event}\0\0${h.command}`).digest("hex"), event: h.event, matcher: null, command: h.command, timeoutSec: null, pluginRoot: null });
+    out2.push({ id: createHash29("sha256").update(`${h.event}\0${h.matcher ?? ""}\0${h.command}`).digest("hex"), event: h.event, matcher: h.matcher ?? null, command: h.command, timeoutSec: h.timeoutSec ?? null, pluginRoot: null });
   return out2;
 }
 function sessionOf(service2, accountId, sessionId2) {
@@ -274,11 +264,9 @@ function sessionOf(service2, accountId, sessionId2) {
     return null;
   }
 }
-let SKILL_NAME_RE, FRONTMATTER_EXTRAS_RE;
 
 
 
 
-    SKILL_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/, FRONTMATTER_EXTRAS_RE = /^---\r?\n[\s\S]*?^(?:hooks|mcpServers)\s*:/m;
 
-export { FRONTMATTER_EXTRAS_RE, SKILL_NAME_RE, createDomainCommandHandler, domainError, engineHookCommands, engineProjectDirName, environmentHook, payloadOf, sessionOf, skillsPluginDir, thinkingCheck, thinkingEnvFor, unavailable, withMcpFields, withSessionExtras };
+export { createDomainCommandHandler, domainError, engineHookCommands, engineProjectDirName, environmentHook, importSource, payloadOf, sessionOf, thinkingCheck, thinkingEnvFor, unavailable, withMcpFields, withSessionExtras };
