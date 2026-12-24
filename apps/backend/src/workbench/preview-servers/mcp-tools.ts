@@ -11,6 +11,7 @@ import { createLaunchFile, effectivePortOf, isLocalPreviewHost, launchFilePath, 
 import { previewStartCard } from "./launch-plan";
 import { stripAnsi2 } from "./manager";
 import { ProjectFileError, ProjectFiles, projectPathOf } from "./project-files";
+import { PAGE_DESCRIPTIONS, PAGE_READ_ONLY, PAGE_SHAPES, PAGE_TOOL_NAMES, pageToolHandlers } from "./page-tools";
 import { createMemoryPreviewApprovalStore } from "./schema";
 import { z } from "zod";
 
@@ -18,7 +19,7 @@ function engineToolName(tool4) {
   return `mcp__${PREVIEW_MCP_SERVER_NAME}__${tool4}`;
 }
 function describeTool(name40, autoVerify) {
-  let verify2 = autoVerify ? " Auto-verify is on for this project: after editing files that affect a running web app or API, verify the change with the preview tools (screenshot, snapshot, click, fill, console, fetch) before finishing." : " Auto-verify is off for this project; verify when the user asks.";
+  let verify2 = autoVerify ? " Auto-verify is on for this project: after editing files that affect a running web app or API, verify the change with the preview tools (screenshot, snapshot, click, fill, press_key, scroll, resize, wait, console, network, fetch) before finishing." : " Auto-verify is off for this project; verify when the user asks.";
   switch (name40) {
     case "preview_start":
       return `Start a dev server from .claude/launch.json in the session folder and open it in the session's browser pane. The user sees the exact command and approves it. Creates launch.json from package.json scripts when it does not exist yet (shown to the user first). Port conflicts follow the configuration's autoPort setting.${verify2}`;
@@ -33,7 +34,7 @@ function describeTool(name40, autoVerify) {
     case "preview_snapshot":
       return "Read the page in the session's browser pane as an outline of text and interactive elements with refs (e.g. [ref=e12]) for preview_click / preview_fill.";
     case "preview_click":
-      return "Click an element (ref from preview_snapshot or a CSS selector) with a real mouse event; reports console errors that followed.";
+      return "Click an element (ref from preview_snapshot or a CSS selector) with a real mouse event, also with the right or middle button or twice; reports console errors that followed.";
     case "preview_fill":
       return "Type into an input / textarea, choose a select option, or set a checkbox (ref or CSS selector); reports console errors that followed.";
     case "preview_navigate":
@@ -42,6 +43,8 @@ function describeTool(name40, autoVerify) {
       return "Read console messages, uncaught exceptions and dialogs of the page in the session's browser pane.";
     case "preview_fetch":
       return "Send an HTTP request to a dev server this session started with preview_start (for example an API health check) and return the status, headers and body.";
+    default:
+      return PAGE_DESCRIPTIONS[name40];
   }
 }
 function formatServer(s) {
@@ -130,7 +133,8 @@ let PREVIEW_MCP_SERVER_NAME, PREVIEW_TOOL_NAMES, PREVIEW_AUTO_ALLOWED, PREVIEW_A
       "preview_fill",
       "preview_navigate",
       "preview_console",
-      "preview_fetch"
+      "preview_fetch",
+      ...PAGE_TOOL_NAMES
     ], PREVIEW_AUTO_ALLOWED = PREVIEW_TOOL_NAMES.filter((t2) => t2 !== "preview_fetch"), PREVIEW_ALLOW_RULES = PREVIEW_AUTO_ALLOWED.map((t2) => engineToolName(t2));
     ok2 = (text9) => ({ content: [{ type: "text", text: text9 }] }), fail7 = (text9) => ({ content: [{ type: "text", text: text9 }], isError: !0 }), HOST_OWNED_MESSAGE = "That address belongs to the workbench itself and cannot be opened by the preview tools.", SHAPES = {
       preview_start: { name: z.string().min(1).max(200).optional().describe("Configuration name from .claude/launch.json; omit when there is only one") },
@@ -146,7 +150,9 @@ let PREVIEW_MCP_SERVER_NAME, PREVIEW_TOOL_NAMES, PREVIEW_AUTO_ALLOWED, PREVIEW_A
       preview_snapshot: {},
       preview_click: {
         ref: z.string().max(20).optional().describe("Element ref from preview_snapshot, e.g. e12"),
-        selector: z.string().max(500).optional().describe("CSS selector, when there is no ref")
+        selector: z.string().max(500).optional().describe("CSS selector, when there is no ref"),
+        button: z.enum(["left", "right", "middle"]).optional().describe("Default left"),
+        double: z.boolean().optional().describe("Double-click")
       },
       preview_fill: {
         ref: z.string().max(20).optional().describe("Element ref from preview_snapshot"),
@@ -164,9 +170,10 @@ let PREVIEW_MCP_SERVER_NAME, PREVIEW_TOOL_NAMES, PREVIEW_AUTO_ALLOWED, PREVIEW_A
         method: z.enum(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]).optional(),
         headers: z.record(z.string(), z.string()).optional(),
         body: z.string().max(1e6).optional()
-      }
+      },
+      ...PAGE_SHAPES
     };
-    READ_ONLY = /* @__PURE__ */ new Set(["preview_list", "preview_logs", "preview_screenshot", "preview_snapshot", "preview_console"]), HEADER_ALLOW = ["content-type", "content-length", "location", "cache-control", "set-cookie", "access-control-allow-origin", "www-authenticate", "server", "x-powered-by"], FETCH_BODY_MAX = 2e4;
+    READ_ONLY = /* @__PURE__ */ new Set(["preview_list", "preview_logs", "preview_screenshot", "preview_snapshot", "preview_console", ...PAGE_READ_ONLY]), HEADER_ALLOW = ["content-type", "content-length", "location", "cache-control", "set-cookie", "access-control-allow-origin", "www-authenticate", "server", "x-powered-by"], FETCH_BODY_MAX = 2e4;
     NO_SITES = { isApproved: () => !1, approve: () => !1, touch: () => {
     } }, PreviewToolkit = class {
       automation;
@@ -397,7 +404,7 @@ let PREVIEW_MCP_SERVER_NAME, PREVIEW_TOOL_NAMES, PREVIEW_AUTO_ALLOWED, PREVIEW_A
           let pc2 = await a.pageContext(sid4);
           return await this.siteCheck(ctx, call, { tool: tool4, input: input2, url: pc2.url, page: signalsOf(pc2), action, step: { kind: tool4 === "preview_screenshot" ? "screenshot" : tool4 === "preview_console" ? "console" : "read" } }) ?? run3(expectOf(pc2));
         }, isResult = (v10) => !!v10 && typeof v10 == "object" && "content" in v10 && Array.isArray(v10.content);
-        return {
+        let own = {
           preview_start: async ({ name: name40 }, call) => this.startServer(ctx, name40, call),
           preview_stop: async ({ name: name40 }) => {
             let info2 = await m.stop(sid4, name40);
@@ -435,14 +442,16 @@ ${r.text || "(empty page)"}${r.truncated ? `
             let r = await readTool("preview_console", { errorsOnly, limit }, "read the console of the page", call, (e10) => a.consoleMessages(sid4, { errorsOnly, limit, expect: e10 }));
             return Array.isArray(r) ? ok2(formatConsole(r)) : r;
           },
-          preview_click: async ({ ref, selector }, call) => {
+          preview_click: async ({ ref, selector, button, double }, call) => {
             let probe = await this.probe(ctx, { ref, selector }, "click");
             if (isResult(probe)) return probe;
-            let req2 = { tool: "preview_click", input: { ref, selector }, target: probe.target, page: signalsOf(probe.page), action: `click ${probe.desc}`, step: { kind: "click", target: probe.desc } }, blocked = probe.frame ? await this.frameSiteCheck(ctx, call, req2, probe.page, probe.frame) : await this.siteCheck(ctx, call, { ...req2, url: probe.page.url });
+            let how = double && (button ?? "left") !== "left" ? null : double ? "double-click" : button === "right" ? "right-click" : button === "middle" ? "middle-click" : "click";
+            if (!how) return fail7("A double click uses the left button.");
+            let req2 = { tool: "preview_click", input: { ref, selector }, target: probe.target, page: signalsOf(probe.page), action: `${how} ${probe.desc}`, step: { kind: how.replace("-", "_"), target: probe.desc } }, blocked = probe.frame ? await this.frameSiteCheck(ctx, call, req2, probe.page, probe.frame) : await this.siteCheck(ctx, call, { ...req2, url: probe.page.url });
             blocked ??= await this.stillThere(ctx, { ref, selector }, "click", probe);
             if (blocked) return blocked;
-            let r = await a.click(sid4, { ref, selector }, { expect: expectOf(probe.page, probe.frame) }), errors = r.newConsole.filter((e10) => e10.level === "error" || e10.level === "exception" || e10.level === "dialog");
-            return ok2(`Clicked ${r.clicked}. Page: ${r.url}
+            let r = await a.click(sid4, { ref, selector }, { button, double, expect: expectOf(probe.page, probe.frame) }), errors = r.newConsole.filter((e10) => e10.level === "error" || e10.level === "exception" || e10.level === "dialog");
+            return ok2(`${{ click: "Clicked", "double-click": "Double-clicked", "right-click": "Right-clicked", "middle-click": "Middle-clicked" }[how]} ${r.clicked}. Page: ${r.url}
 Console after the click: ${formatConsole(errors.length ? errors : r.newConsole.slice(-10))}`);
           },
           preview_fill: async ({ ref, selector, value, submit }, call) => {
@@ -536,6 +545,7 @@ ${stripAnsi2(shown2)}`;
             return res.status >= 400 ? fail7(result2) : ok2(result2);
           }
         };
+        return { ...own, ...pageToolHandlers(this, ctx, { ok: ok2, fail: fail7, signalsOf, expectOf, formatConsole, navigate: own.preview_navigate }) };
       }
       /**
        * preview_start (S-12): resolve what would run, show it on the host card (unless this exact

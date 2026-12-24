@@ -1,6 +1,8 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { parseEmulation, sendColorScheme } from "./browser-emulation";
 import { isWorkbenchSender } from "./folders";
+import { NETWORK_EVENTS, slimNetworkEvent } from "./preview-network";
 
 import * as import_node_crypto14 from "node:crypto";
 var PREVIEW_BRIDGE_CHANNEL = "fluxgate.workbench.preview.v1";
@@ -20,7 +22,12 @@ var PREVIEW_CDP_METHODS = [
   "Log.enable",
   "Input.dispatchMouseEvent",
   "Input.dispatchKeyEvent",
-  "Input.insertText"
+  "Input.insertText",
+  // Drags stay inside the page: with interception on, Chromium never starts a drag of the operating system.
+  "Input.setInterceptDrags",
+  "Input.dispatchDragEvent",
+  "Network.enable",
+  "Network.getResponseBody"
 ];
 var PREVIEW_CDP_EVENTS = [
   "Runtime.consoleAPICalled",
@@ -33,7 +40,9 @@ var PREVIEW_CDP_EVENTS = [
   "Page.loadEventFired",
   "Page.domContentEventFired",
   "Page.navigatedWithinDocument",
-  "Page.javascriptDialogOpening"
+  "Page.javascriptDialogOpening",
+  "Input.dragIntercepted",
+  ...NETWORK_EVENTS
 ];
 var PREVIEW_PICK_ELEMENT = "studio:workbench:preview:pick-element";
 var PREVIEW_CANCEL_PICK = "studio:workbench:preview:cancel-pick";
@@ -48,6 +57,8 @@ function previewPaneFromBrowser(getManager) {
     navigate: (sessionId, tabId, url) => getManager()?.navigate(sessionId, tabId, url) ?? unavailable,
     command: (sessionId, tabId, op) => getManager()?.command(sessionId, tabId, op) ?? unavailable,
     webContentsOf: (sessionId, tabId) => getManager()?.webContentsOf(sessionId, tabId) ?? null,
+    emulate: (sessionId, tabId, emulation) => getManager()?.emulate(sessionId, tabId, emulation) ?? unavailable,
+    drawnScale: (wc) => getManager()?.drawnScale(wc) ?? 1,
     isShown: (wc) => getManager()?.isShown(wc) ?? false
   };
 }
@@ -98,6 +109,9 @@ function createPreviewAutomationHost(opts) {
     if (!share) return;
     share.attachIds.delete(attachId);
     if (share.attachIds.size === 0) {
+      // Without the tools the page has the size of the panel again.
+      if (!a.wc.isDestroyed()) void Promise.resolve(opts.pane.emulate?.(a.sessionId, a.tabId, null)).catch(() => {
+      });
       shares.delete(a.wc);
       try {
         if (!a.wc.isDestroyed()) a.wc.setBackgroundThrottling?.(true);
@@ -133,7 +147,7 @@ function createPreviewAutomationHost(opts) {
         if (!PREVIEW_CDP_EVENTS.includes(method)) return;
         for (const id of share.attachIds) {
           const a = attachments.get(id);
-          if (a) send(a.child, { kind: "event", attachId: id, method, params });
+          if (a) send(a.child, { kind: "event", attachId: id, method, params: slimNetworkEvent(method, params) });
         }
       },
       onDetach: (_e, reason) => {
@@ -156,7 +170,7 @@ function createPreviewAutomationHost(opts) {
     const needTab = () => typeof tabId === "string" && TAB_RE.test(tabId);
     switch (m.op) {
       case "open": {
-        const url = httpUrl(m.url);
+        const url = m.url === "about:blank" ? m.url : httpUrl(m.url);
         if (!needSession() || !url) return fail("INVALID_ARGUMENT", "open needs a session id and an http(s) URL");
         const r = opts.pane.open(sessionId, url, { reuse: m.reuse === true, activate: m.activate !== false });
         return r.ok ? { ok: true, result: { tabId: r.tab.tabId, url: r.tab.url } } : fail(r.error, r.reason ? `${r.error}: ${r.reason}` : r.error);
@@ -178,6 +192,28 @@ function createPreviewAutomationHost(opts) {
         if (!needSession() || !needTab() || !["back", "forward", "reload"].includes(m.action)) return fail("INVALID_ARGUMENT", "history needs a session, a tab and back / forward / reload");
         const r = opts.pane.command(sessionId, tabId, m.action);
         return r.ok ? { ok: true, result: null } : fail(r.error, r.error);
+      }
+      case "tabs": {
+        if (!needSession()) return fail("INVALID_ARGUMENT", "tabs needs a session id");
+        const r = opts.pane.list(sessionId);
+        return r.ok ? { ok: true, result: { activeTabId: r.activeTabId, tabs: r.tabs.map((t) => ({ tabId: t.tabId, url: t.url, title: t.title })) } } : fail(r.error, r.error);
+      }
+      case "tab": {
+        if (!needSession() || !needTab() || !["activate", "close"].includes(m.action)) return fail("INVALID_ARGUMENT", "tab needs a session, a tab and activate / close");
+        const r = opts.pane.command(sessionId, tabId, m.action);
+        return r.ok ? { ok: true, result: null } : fail(r.error, r.error);
+      }
+      case "emulate": {
+        const a = typeof m.attachId === "string" ? attachments.get(m.attachId) : void 0;
+        if (!a || a.child !== child || a.wc.isDestroyed()) return fail("NOT_FOUND", "unknown page channel");
+        const emulation = m.size === void 0 ? void 0 : parseEmulation(m.size);
+        if (m.size !== void 0 && emulation === void 0 || m.colorScheme !== void 0 && !["light", "dark"].includes(m.colorScheme)) return fail("INVALID_ARGUMENT", "not a valid page size or colour scheme");
+        if (emulation !== void 0) {
+          const r = await opts.pane.emulate(a.sessionId, a.tabId, emulation);
+          if (!r.ok) return fail(r.error, r.error);
+        }
+        if (m.colorScheme) await sendColorScheme(a.wc, m.colorScheme);
+        return { ok: true, result: null };
       }
       case "cdp.attach": {
         if (!needSession() || !needTab()) return fail("INVALID_ARGUMENT", "attach needs a session and a tab");
@@ -206,7 +242,9 @@ function createPreviewAutomationHost(opts) {
         try {
           if (/^(Runtime\.evaluate|Runtime\.callFunctionOn|Input\.dispatchMouseEvent|Page\.captureScreenshot)$/.test(m.method)) await giveSize(a.wc, (wc) => opts.pane.isShown?.(wc) ?? true, m.params?.type === "mouseMoved").catch(() => {
           });
-          return { ok: true, result: await a.wc.debugger.sendCommand(m.method, m.params ?? {}) };
+          const scale = /^Input\.dispatch(Mouse|Drag)Event$/.test(m.method) ? opts.pane.drawnScale?.(a.wc) ?? 1 : 1;
+          const params = scale === 1 ? m.params ?? {} : { ...m.params, x: m.params.x * scale, y: m.params.y * scale };
+          return { ok: true, result: await a.wc.debugger.sendCommand(m.method, params) };
         } catch (err) {
           return fail("CDP_ERROR", String(err?.message ?? err).slice(0, 500));
         }

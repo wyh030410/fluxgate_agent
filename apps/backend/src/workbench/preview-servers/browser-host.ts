@@ -45,6 +45,8 @@ function createParentPortBrowserHost(port3, opts = {}) {
     activeTab: (sessionId2) => request({ op: "active", sessionId: sessionId2 }),
     navigate: (sessionId2, tabId, url2) => request({ op: "navigate", sessionId: sessionId2, tabId, url: url2 }),
     history: (sessionId2, tabId, action) => request({ op: "history", sessionId: sessionId2, tabId, action }),
+    tabs: (sessionId2) => request({ op: "tabs", sessionId: sessionId2 }),
+    tab: (sessionId2, tabId, action) => request({ op: "tab", sessionId: sessionId2, tabId, action }),
     async attach(sessionId2, tabId) {
       let { attachId } = await request({ op: "cdp.attach", sessionId: sessionId2, tabId }), state2 = { handlers: /* @__PURE__ */ new Map(), closeHandlers: [], closed: !1 };
       return sessions.set(attachId, state2), {
@@ -52,6 +54,8 @@ function createParentPortBrowserHost(port3, opts = {}) {
           return state2.closed;
         },
         send: (method, params) => state2.closed ? Promise.reject(new BridgeError("DETACHED", "page channel closed")) : request({ op: "cdp.send", attachId, method, params }),
+        /** `size`: { width, height, mobile }, null for the size of the panel; `colorScheme`: light / dark. */
+        emulate: (o) => state2.closed ? Promise.reject(new BridgeError("DETACHED", "page channel closed")) : request({ op: "emulate", attachId, ...o }),
         on(event, handler) {
           let set3 = state2.handlers.get(event) ?? /* @__PURE__ */ new Set();
           return set3.add(handler), state2.handlers.set(event, set3), () => {
@@ -110,6 +114,12 @@ let BrowserUnavailableError, NO_BROWSER_HOST, PREVIEW_BRIDGE_CHANNEL, BridgeErro
         throw new BrowserUnavailableError();
       },
       history: async () => {
+        throw new BrowserUnavailableError();
+      },
+      tabs: async () => {
+        throw new BrowserUnavailableError();
+      },
+      tab: async () => {
         throw new BrowserUnavailableError();
       },
       attach: async () => {

@@ -1,5 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { trackNetwork } from "./page-network";
+
 function originKey(url2) {
   try {
     let u2 = new URL(url2);
@@ -249,7 +251,7 @@ ${HELPERS}
       async attach(sessionId2, tab) {
         let key = `${sessionId2}\0${tab.tabId}`, existing = this.pages.get(key);
         if (existing && !existing.cdp.closed) return existing;
-        let cdp = await this.host.attach(sessionId2, tab.tabId), page = { attachment: ++attachments, sessionId: sessionId2, tabId: tab.tabId, cdp, contextId: null, console: [], mainFrameId: null, navEpoch: 0, frameEpoch: 0, mainOrigin: tab.url ? originKey(tab.url) : null, snapshotEpoch: -1, loads: 0, unsubscribe: [] }, push2 = (e10) => {
+        let cdp = await this.host.attach(sessionId2, tab.tabId), page = { attachment: ++attachments, sessionId: sessionId2, tabId: tab.tabId, cdp, contextId: null, console: [], network: null, mainFrameId: null, navEpoch: 0, frameEpoch: 0, mainOrigin: tab.url ? originKey(tab.url) : null, snapshotEpoch: -1, loads: 0, unsubscribe: [] }, push2 = (e10) => {
           page.console.push({ ...e10, origin: page.mainOrigin }), page.console.length > CONSOLE_MAX && page.console.shift();
         };
         page.unsubscribe.push(
@@ -283,10 +285,11 @@ ${HELPERS}
             cdp.send("Page.handleJavaScriptDialog", { accept }).catch(() => {
             });
           })
-        ), cdp.onClose(() => {
+        ), page.network = trackNetwork(page), cdp.onClose(() => {
           for (let u2 of page.unsubscribe) u2();
           this.pages.get(key) === page && this.pages.delete(key);
         }), await cdp.send("Page.enable"), await cdp.send("Runtime.enable"), await cdp.send("Log.enable").catch(() => {
+        }), await cdp.send("Network.enable", { maxPostDataSize: 0 }).catch(() => {
         });
         let tree = await cdp.send("Page.getFrameTree");
         return page.mainFrameId = tree.frameTree.frame.id, page.mainOrigin = originKey(frameUrlOf(tree.frameTree.frame)), this.pages.set(key, page), page;
@@ -435,8 +438,8 @@ ${HELPERS}
             throw new AutomationError("frame_changed", "what is under the click point changed after it was checked (an embedded frame appeared, moved or navigated), so nothing was clicked; take a new snapshot and try again");
           await this.assertUnchanged(page, opts.expect);
         }
-        let mark = page.console.length, epoch = page.navEpoch, x2 = t2.x, y2 = t2.y;
-        await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: x2, y: y2, button: "none" }), await page.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: x2, y: y2, button: "left", buttons: 1, clickCount: 1 }), await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: x2, y: y2, button: "left", buttons: 0, clickCount: 1 }), await this.settle(page, epoch);
+        let mark = page.console.length, epoch = page.navEpoch, x2 = t2.x, y2 = t2.y, button = opts.button ?? "left", buttons = button === "right" ? 2 : button === "middle" ? 4 : 1;
+        await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: x2, y: y2, button: "none" }), await page.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: x2, y: y2, button, buttons, clickCount: 1 }), await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: x2, y: y2, button, buttons: 0, clickCount: 1 }), opts.double && (await page.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: x2, y: y2, button, buttons, clickCount: 2 }), await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: x2, y: y2, button, buttons: 0, clickCount: 2 })), await this.settle(page, epoch);
         let info2 = await this.evalMain(page, PAGE_INFO_SCRIPT).catch(() => ({ url: "", title: "" }));
         return { clicked: t2.covered ? `${t2.desc} (covered by ${t2.coveredBy}; the click went to the top element)` : t2.desc, url: info2.url, title: info2.title, newConsole: this.consoleSince(page, mark, opts.expect?.origin) };
       }

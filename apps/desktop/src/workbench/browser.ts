@@ -1,5 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { fitEmulation, sendEmulation } from "./browser-emulation";
 import { isWorkbenchSender } from "./folders";
 
 import * as import_node_crypto7 from "node:crypto";
@@ -17,6 +18,7 @@ var BROWSER_CHANNELS = Object.freeze({
   stop: "studio:workbench:browser:stop",
   close: "studio:workbench:browser:close",
   activate: "studio:workbench:browser:activate",
+  resetSize: "studio:workbench:browser:reset-size",
   list: "studio:workbench:browser:list",
   setBounds: "studio:workbench:browser:set-bounds",
   closeSession: "studio:workbench:browser:close-session",
@@ -567,6 +569,7 @@ function createBrowserManager(ctx) {
   }
   /** It works on a page that is drawn, and the page takes the new size only when its bounds change after that. */
   async function dropGivenSize(tab) {
+    if (tab.emulation) return;
     try {
       await tab.view.webContents.debugger.sendCommand("Emulation.clearDeviceMetricsOverride");
       if (attached?.tab !== tab) return;
@@ -605,7 +608,29 @@ function createBrowserManager(ctx) {
       // The panel gives the size now, not the one that Claude's tools gave the hidden page.
       if (safeCall(() => desired.view.webContents.debugger.isAttached(), false)) setTimeout(() => dropGivenSize(desired), 100);
     }
-    desired.view.setBounds(clamped);
+    if (!desired.emulation) return desired.view.setBounds(clamped);
+    const { scale, bounds } = fitEmulation(desired.emulation, clamped);
+    desired.view.setBounds(bounds);
+    if (desired.emulationScale !== scale) {
+      desired.emulationScale = scale;
+      void sendEmulation(desired.view.webContents, desired.emulation, scale).catch(() => {
+      });
+    }
+  }
+  /** A page size chosen by Claude's tools; `null` gives the page the size of the panel again. */
+  async function setEmulation(tab, emulation) {
+    if (!emulation && !tab.emulation) return;
+    tab.emulation = emulation;
+    tab.emulationScale = 1;
+    tab.state.viewport = emulation ? { width: emulation.width, height: emulation.height } : null;
+    const wc = tab.view.webContents;
+    if (!wc.isDestroyed() && wc.debugger.isAttached()) await sendEmulation(wc, emulation).catch((err) => {
+      if (emulation) throw err;
+    });
+    emitTab(tab);
+    if (attached?.tab !== tab) return;
+    layout();
+    if (!emulation) await dropGivenSize(tab);
   }
   function sessionRecord(sessionId, remote = false) {
     let s = sessions.get(sessionId);
@@ -939,7 +964,9 @@ function createBrowserManager(ctx) {
       popupTimes: [],
       lastInputAt: 0,
       closed: false,
-      state: { tabId: "", sessionId, url, title: "", loading: true, canGoBack: false, canGoForward: false, error: null, crashed: false }
+      state: { tabId: "", sessionId, url, title: "", loading: true, canGoBack: false, canGoForward: false, error: null, crashed: false, viewport: null },
+      emulation: null,
+      emulationScale: 1
     };
     tab.state.tabId = tab.id;
     tabs.set(tab.id, tab);
@@ -1123,6 +1150,10 @@ function createBrowserManager(ctx) {
         case "activate":
           activate(sessionId, tab.id);
           break;
+        case "resetSize":
+          void setEmulation(tab, null).catch(() => {
+          });
+          break;
       }
       return { ok: true };
     },
@@ -1241,6 +1272,18 @@ function createBrowserManager(ctx) {
       const wc = safeCall(() => tab.view.webContents, null);
       return wc && !safeCall(() => wc.isDestroyed(), true) ? wc : null;
     },
+    /** preview_resize: a page size for this tab, or `null` for the size of the panel. Never exposed over IPC. */
+    async emulate(sessionId, tabId, emulation) {
+      const tab = tabOf(sessionId, tabId);
+      if (!tab) return { ok: false, error: "NOT_FOUND" };
+      await setEmulation(tab, emulation);
+      return { ok: true };
+    },
+    /** How much smaller than its size the page is drawn: input goes to the drawn place. */
+    drawnScale(wc) {
+      for (const tab of tabs.values()) if (tab.emulation && safeCall(() => tab.view.webContents === wc, false)) return tab.emulationScale;
+      return 1;
+    },
     /** Whether the panel shows this page right now. */
     isShown(wc) {
       return !!attached && safeCall(() => attached.tab.view.webContents === wc, false);
@@ -1305,7 +1348,7 @@ function registerBrowser(ctx) {
     if (!hasOnlyKeys(a, ["sessionId", "tabId", "url"]) || !isSessionId(a.sessionId) || !isTabId(a.tabId) || typeof a.url !== "string") return INVALID;
     return manager.navigate(a.sessionId, a.tabId, a.url);
   });
-  for (const op of ["back", "forward", "reload", "stop", "close", "activate"]) {
+  for (const op of ["back", "forward", "reload", "stop", "close", "activate", "resetSize"]) {
     handle(BROWSER_CHANNELS[op], (a) => {
       if (!hasOnlyKeys(a, ["sessionId", "tabId"]) || !isSessionId(a.sessionId) || !isTabId(a.tabId)) return INVALID;
       return manager.command(a.sessionId, a.tabId, op);

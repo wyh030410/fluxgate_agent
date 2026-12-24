@@ -1641,8 +1641,8 @@ const detailsRef = shallowRef(null);
 const openingPages = new Set();
 function showOpenedPage(events) {
   for (const event of events) {
-    const { toolUseId, name, isError } = event.payload ?? {};
-    if (event.kind === 'tool.input' && /^mcp__fluxgate_preview__preview_(navigate|start)$/.test(name)) {
+    const { toolUseId, name, input, isError } = event.payload ?? {};
+    if (event.kind === 'tool.input' && (/^mcp__fluxgate_preview__preview_(navigate|start)$/.test(name) || name === 'mcp__fluxgate_preview__preview_tabs' && input?.op === 'new')) {
       openingPages.add(toolUseId);
     } else if (event.kind === 'tool.result' && openingPages.delete(toolUseId) && !isError && Date.now() - Date.parse(event.ts) < 15000) {
       layoutRef.value?.revealPanel('browser');
