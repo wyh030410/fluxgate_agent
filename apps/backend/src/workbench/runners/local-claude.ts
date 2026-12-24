@@ -528,7 +528,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       /** What the folder brings now is more than this engine started with, or not trusted as it is now. */
       async folderMoved(how = {}) {
         // Without a source of the folder there is nothing the engine could read again.
-        if (!this.settingSources.some((s) => s !== "user")) return !1;
+        if (!this.settingSources?.some((s) => s !== "user")) return !1;
         return this.folderNowMoved(await this.folderNow(how));
       }
       async folderNow(how = {}) {
