@@ -183,7 +183,7 @@ fn_ss(const_drama), fn_ss(const_director), fn_ss(quickModule);
 
 const fluxgateAgentShellSidebarWidthKey = 'fluxgate-agent:shell-sidebar-width';
 
-export const previewWidth = 264;
+export const previewWidth = 300;
 
 export const ariaValuemin = 220;
 

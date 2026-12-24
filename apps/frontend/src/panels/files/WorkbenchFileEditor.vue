@@ -1520,17 +1520,6 @@ defineExpose({
   --wb-code-attr: #79c0ff;
 }
 
-:root[data-wb-code-theme=github-light] {
-  --wb-code-keyword: #cf222e;
-  --wb-code-string: #0a3069;
-  --wb-code-number: #0550ae;
-  --wb-code-comment: #57606a;
-  --wb-code-fn: #8250df;
-  --wb-code-type: #953800;
-  --wb-code-tag: #116329;
-  --wb-code-attr: #0550ae;
-}
-
 :root[data-wb-code-theme=dracula] {
   --wb-code-keyword: #ff79c6;
   --wb-code-string: #f1fa8c;
@@ -1562,16 +1551,5 @@ defineExpose({
   --wb-code-type: #b58900;
   --wb-code-tag: #268bd2;
   --wb-code-attr: #93a1a1;
-}
-
-:root[data-wb-code-theme=solarized-light] {
-  --wb-code-keyword: #859900;
-  --wb-code-string: #2aa198;
-  --wb-code-number: #d33682;
-  --wb-code-comment: #586e75;
-  --wb-code-fn: #268bd2;
-  --wb-code-type: #b58900;
-  --wb-code-tag: #268bd2;
-  --wb-code-attr: #657b83;
 }
 </style>

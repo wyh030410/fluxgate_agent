@@ -46,6 +46,8 @@
     },
     "page": {
       "emptyPrompt": "What would you like to build?",
+      "greetingSnow": "Let it snow!",
+      "greetingNoodle": "Let's noodle!",
       "recentProjects": "Recent projects",
       "loadFailed": "Failed to load session",
       "slowLoad": "Still loading the session…",

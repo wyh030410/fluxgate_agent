@@ -1197,7 +1197,7 @@ onBeforeUnmount(() => {
         @click="handleClick6"
       >
         <span class="sh-new-circle sh-no-lite-anim" aria-hidden="true">
-          <PlusIcon :size="13" :stroke-width="2.2" />
+          <PlusIcon :size="16" :stroke-width="1.75" />
         </span>
         <span class="sh-row-title">{{ t('workbenchSession.new') }}</span>
       </button>
@@ -2004,6 +2004,12 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .wb-side {
+  /* The size of the whole sidebar: titles, row height, group labels, small print. */
+  --sh-font-body: 15px;
+  --wb-h-md: 36px;
+  --wb-h-sm: 30px;
+  --wb-text-sm: 14px;
+  --wb-text-xs: 13px;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -2017,6 +2023,8 @@ onBeforeUnmount(() => {
 }
 
 .wb-side__nav .sh-nav-row {
+  font-size: var(--sh-font-body);
+  gap: 8px;
   height: var(--wb-h-md);
   min-height: var(--wb-h-md);
 }
@@ -2029,8 +2037,19 @@ onBeforeUnmount(() => {
   width: 20px;
 }
 
+.wb-side__nav svg {
+  height: 18px;
+  width: 18px;
+}
+
+.wb-side__empty-project-btn svg,
+.wb-side__proj-icon svg {
+  height: 17px;
+  width: 17px;
+}
+
 .wb-side__section {
-  margin-top: 8px;
+  margin-top: 18px;
 }
 
 .wb-side__sec-head {
@@ -2056,7 +2075,7 @@ onBeforeUnmount(() => {
   cursor: pointer;
   display: flex;
   flex: 1;
-  font: 500 var(--wb-text-xs)/1.3 var(--font-body,system-ui,sans-serif);
+  font: 400 var(--wb-text-xs)/1.3 var(--font-body,system-ui,sans-serif);
   gap: 4px;
   min-height: var(--wb-h-sm);
   min-width: 0;
@@ -2109,9 +2128,9 @@ onBeforeUnmount(() => {
   color: var(--wb-fg-3);
   display: flex;
   font-size: var(--wb-text-xs);
-  font-weight: 500;
+  font-weight: 400;
   gap: 4px;
-  margin-top: 14px;
+  margin-top: 18px;
   min-height: 30px;
   padding: 0 0 0 8px;
 }
@@ -2191,15 +2210,19 @@ onBeforeUnmount(() => {
   margin-top: 2px;
 }
 
+.wb-side__group + .wb-side__group {
+  margin-top: 20px;
+}
+
 .wb-side__group-head {
   align-items: center;
   background: transparent;
   border: 0;
   border-radius: var(--wb-radius-sm);
-  color: var(--wb-fg-2);
+  color: var(--wb-fg-3);
   cursor: pointer;
   display: flex;
-  font: 500 var(--wb-text-xs)/1.3 var(--font-body,system-ui,sans-serif);
+  font: 400 var(--wb-text-xs)/1.3 var(--font-body,system-ui,sans-serif);
   gap: 4px;
   min-height: var(--wb-h-sm);
   padding: 0 8px;
@@ -2357,8 +2380,8 @@ onBeforeUnmount(() => {
 
 .wb-side__child-row .wb-side__select {
   font-size: var(--wb-text-sm);
-  height: 29px;
-  min-height: 29px;
+  height: 32px;
+  min-height: 32px;
 }
 
 .wb-side__status-slot {
@@ -2471,7 +2494,7 @@ onBeforeUnmount(() => {
 }
 
 .wb-side__child-row .wb-side__rename {
-  height: 29px;
+  height: 32px;
 }
 
 .wb-side__sec-head.is-renaming .wb-side__rename {

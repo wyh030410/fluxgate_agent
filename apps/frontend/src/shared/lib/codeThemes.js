@@ -1,19 +1,22 @@
 
 
 const const_fhe = {
-  'github-light': ['#ffffff', '#24292f'],
   'github-dark': ['#0d1117', '#c9d1d9'],
   dracula: ['#282a36', '#f8f8f2'],
   'one-dark': ['#282c34', '#abb2bf'],
-  'solarized-light': ['#fdf6e3', '#657b83'],
   'solarized-dark': ['#002b36', '#839496']
 };
+
+// The light code themes are gone; whoever had picked one gets the default.
+export function darkCodeTheme(id) {
+  return String(id).endsWith('-light') ? 'default' : id;
+}
 
 export function fn_appearanceCodeFontFamily(arg, arg2) {
   const value = 'machine' in arg2 && arg2.machine && typeof arg2.machine == 'object' ? arg2.machine : arg2,
     value2 = typeof value['appearance.codeFontFamily'] == 'string' ? value['appearance.codeFontFamily'].trim() : '',
     value3 = typeof value['appearance.codeFontSize'] == 'number' ? value['appearance.codeFontSize'] : 14,
-    value4 = typeof value['appearance.codeTheme'] == 'string' ? value['appearance.codeTheme'] : 'default',
+    value4 = typeof value['appearance.codeTheme'] == 'string' ? darkCodeTheme(value['appearance.codeTheme']) : 'default',
     family = value2.replace(/["\\\r\n]/g, ' '),
     size = Math.max(10, Math.min(24, Math.round(value3)));
   arg.style.setProperty('--wb-code-font-family', family ? `"${family}", var(--font-mono)` : 'var(--font-mono)');

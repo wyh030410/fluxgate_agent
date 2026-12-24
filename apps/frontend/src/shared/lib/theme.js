@@ -55,61 +55,26 @@ export const const_yP = fn_zn({
   }
 });
 
-const fluxgateAgentThemeKey = 'fluxgate-agent:theme';
+// The app has one look: dark. Only the developer pages under src/pages/dev-* still switch, to compare the two.
+export const resolvedTheme = ref('dark');
 
-const const_mc = ['light', 'dark', 'system'];
-
-function fn__P() {
-  try {
-    const item = localStorage.getItem(fluxgateAgentThemeKey);
-    if (item && const_mc.includes(item)) return item;
-  } catch {}
-  return 'system';
-}
-
-function fn_wP2(arg) {
-  try {
-    localStorage.setItem(fluxgateAgentThemeKey, arg);
-  } catch {}
-}
-
-const const_qi3 = ref(fn__P());
-
-const matches = ref(false);
-
-export const resolvedTheme = computed(() => const_qi3.value === 'system' ? matches.value ? 'dark' : 'light' : const_qi3.value);
-
-function fn_Uu() {
+function applyTheme() {
   document.documentElement.dataset.theme = resolvedTheme.value;
 }
 
 if (typeof window < 'u') {
-  const value = window.matchMedia('(prefers-color-scheme: dark)');
-  matches.value = value.matches;
-  fn_Uu();
-  value.addEventListener('change', event => {
-    matches.value = event.matches;
-    fn_Uu();
-  });
-  watch(const_qi3, fn_Uu);
+  applyTheme();
+  watch(resolvedTheme, applyTheme);
 }
 
 export function setThemeMode(value) {
-  const_qi3.value = value;
-  fn_wP2(value);
-}
-
-function cycleThemeMode() {
-  const value = const_mc.indexOf(const_qi3.value);
-  setThemeMode(const_mc[(value + 1) % const_mc.length]);
+  resolvedTheme.value = value === 'light' ? 'light' : 'dark';
 }
 
 export function useTheme() {
   return {
-    themeMode: readonly(const_qi3),
     resolvedTheme,
-    setThemeMode,
-    cycleThemeMode
+    setThemeMode
   };
 }
 

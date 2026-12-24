@@ -405,11 +405,11 @@ html.lite .mat-tile {
   --radius-lg: 14px;
   --radius-xl: 20px;
   --radius-pill: 980px;
-  --font-serif: "Noto Serif SC","Source Han Serif SC","Songti SC","STSong","SimSun",serif;
-  --font-content: "Noto Serif SC","Source Han Serif SC","Songti SC","STSong","SimSun",serif;
+  --font-serif: var(--font-mono);
+  --font-content: var(--font-mono);
   --font-display: -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif;
   --font-body: -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif;
-  --font-mono: ui-monospace,"SF Mono","SFMono-Regular",Menlo,"Fira Code",Consolas,monospace;
+  --font-mono: ui-monospace,"SF Mono","SFMono-Regular",Menlo,"Fira Code","Cascadia Code",Consolas,"PingFang SC","Microsoft YaHei",monospace;
   --sp-1: 4px;
   --sp-2: 8px;
   --sp-3: 12px;
@@ -1568,14 +1568,14 @@ html.lite .skeleton-bar {
   --sh-bg-page: var(--bg-base);
   --sh-bg-panel: var(--bg-0);
   --sh-bg-float: var(--bg-1);
-  --sh-bg-sidebar: #f6f5f2;
-  --sh-bg-sidebar-float: #f9f8f6;
+  --sh-bg-sidebar: #f5f5f5;
+  --sh-bg-sidebar-float: #f8f8f8;
   --sh-sidebar-hover: rgba(23,22,19,.048);
   --sh-sidebar-active: rgba(23,22,19,.086);
   --sh-sidebar-seg-track: rgba(23,22,19,.045);
   --sh-sidebar-seg-pill: #fff;
   --sh-shadow-float: 0 0 0 1px var(--border),var(--shadow-elevated);
-  --sh-sidebar-w: 264px;
+  --sh-sidebar-w: 300px;
   --sh-sidebar-collapsed-w: 52px;
   --sh-subnav-w: 220px;
   --sh-drawer-w: 380px;
@@ -1650,8 +1650,8 @@ html.lite .skeleton-bar {
   --sh-bg-page: var(--bg-base);
   --sh-bg-panel: var(--bg-1);
   --sh-bg-float: var(--bg-2);
-  --sh-bg-sidebar: #111112;
-  --sh-bg-sidebar-float: #161618;
+  --sh-bg-sidebar: #19191b;
+  --sh-bg-sidebar-float: #1c1c1e;
   --sh-sidebar-hover: hsla(0,0%,100%,.055);
   --sh-sidebar-active: hsla(0,0%,100%,.098);
   --sh-sidebar-seg-track: hsla(0,0%,100%,.055);
@@ -2410,7 +2410,7 @@ html.is-resizing-sidebar * {
 
 :root {
   --wb-bg-canvas: #fff;
-  --wb-bg-sidebar: #f6f5f2;
+  --wb-bg-sidebar: #f5f5f5;
   --wb-bg-subtle: #f5f5f4;
   --wb-bg-surface: #fff;
   --wb-bg-popover: #fff;
@@ -2515,7 +2515,7 @@ html.is-resizing-sidebar * {
 :root[data-theme=dark],
 [data-theme=dark] {
   --wb-bg-canvas: #111113;
-  --wb-bg-sidebar: #0c0c0e;
+  --wb-bg-sidebar: #19191b;
   --wb-bg-subtle: hsla(0,0%,100%,.04);
   --wb-bg-surface: #161618;
   --wb-bg-popover: #1c1c1f;

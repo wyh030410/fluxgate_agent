@@ -311,6 +311,8 @@ if (debugLaunchRefused) {
     receiveDeepLinkArgv(argv);
   });
   import_electron2.app.on("activate", showMainWindow);
+  // The app is dark only: start screen, title bar, menus and pages that follow the system.
+  if (import_electron2.nativeTheme) import_electron2.nativeTheme.themeSource = "dark";
   import_electron2.app.whenReady().then(() => {
     watchUserReturn();
     return bootstrap();

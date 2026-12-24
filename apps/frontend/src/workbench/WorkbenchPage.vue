@@ -1158,6 +1158,7 @@ function handleCancel() {
 }
 function fn14(arg = null) {
   dialogOpen.value = false;
+  newComposer.value?.greet();
   error2.value = null;
   const value13 = fn17();
   draft.value = {

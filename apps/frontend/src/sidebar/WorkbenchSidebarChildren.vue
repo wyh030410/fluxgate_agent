@@ -614,8 +614,8 @@ html.lite .wb-side__stack-run {
   cursor: pointer;
   flex: 1;
   font-size: var(--wb-text-sm);
-  height: 29px;
-  min-height: 29px;
+  height: 32px;
+  min-height: 32px;
   min-width: 0;
   padding: 0 8px;
   text-align: left;
@@ -725,7 +725,7 @@ html.lite .wb-side__stack-run {
   box-shadow: inset 0 0 0 1px var(--wb-border-control);
   display: flex;
   flex: 1;
-  height: 29px;
+  height: 32px;
   min-width: 0;
   padding: 0 8px;
   transition: background-color var(--wb-dur-fast) var(--wb-ease-out),box-shadow var(--wb-dur-fast) var(--wb-ease-out);

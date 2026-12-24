@@ -156,7 +156,7 @@ export const const_c1 = [{
   group: 'preferences',
   labelZh: '外观',
   labelEn: 'Appearance',
-  keywords: ['外观', '主题', '跟随系统', '亮色', '暗色', '代码主题', '字体', '字号', '缩放', '高亮', '等宽字体', '编辑器字体', 'diff 字体', '终端字体', 'appearance', 'theme', 'light', 'dark', 'code theme', 'font', 'font size', 'zoom', 'scale']
+  keywords: ['外观', '代码主题', '字体', '字号', '缩放', '高亮', '等宽字体', '编辑器字体', 'diff 字体', '终端字体', 'appearance', 'code theme', 'font', 'font size', 'zoom', 'scale']
 }, {
   id: 'wb-assistant',
   group: 'preferences',

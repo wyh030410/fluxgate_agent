@@ -261,8 +261,8 @@ const state2 = ref(effectiveSidebarWidth.value);
 const isWillCollapse = ref(false);
 let pointerId = null;
 let clientX = 0;
-let value9 = 264;
-let count = 264;
+let value9 = previewWidth;
+let count = previewWidth;
 let value10 = false;
 const ariaValuenow = computed(() => isResizing.value ? state2.value : effectiveSidebarWidth.value);
 const computedValue2 = computed(() => {
@@ -2232,8 +2232,8 @@ onBeforeUnmount(() => {
 
 .sh-brand-name {
   color: var(--text-0);
-  font-family: var(--font-content);
-  font-size: 16.5px;
+  font-family: var(--font-body);
+  font-size: 17px;
   font-weight: 600;
   letter-spacing: 0;
 }
@@ -2842,8 +2842,8 @@ onBeforeUnmount(() => {
 .sh-account-name {
   color: var(--text-0);
   flex: 0 1 auto;
-  font-family: var(--font-content);
-  font-size: 14px;
+  font-family: var(--font-body);
+  font-size: 15px;
   font-weight: 500;
   line-height: 1.3;
   min-width: 0;
@@ -2907,6 +2907,7 @@ onBeforeUnmount(() => {
 }
 
 .sh-login-btn {
+  font-size: 15px;
   font-weight: 500;
 }
 

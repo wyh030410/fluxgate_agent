@@ -1,8 +1,8 @@
 <script lang="ts">
-import { GitBranchIcon, GlobeIcon, LanguagesIcon, SunMoonIcon, ZapIcon } from "lucide-vue-next";
+import { GitBranchIcon, GlobeIcon, LanguagesIcon, ZapIcon } from "lucide-vue-next";
 import { computed, onMounted, ref, unref } from "vue";
 import { useI18n } from "vue-i18n";
-import { fn_MP, studioDesktop, useTheme } from "@/shared/lib/theme.js";
+import { fn_MP, studioDesktop } from "@/shared/lib/theme.js";
 import { fn_sN } from "@/shared/lib/i18n.js";
 import { settingsAPI } from "@/shared/lib/api.js";
 import { toast2 } from "@/vendor/reka-ui.js";
@@ -62,10 +62,6 @@ const {
   t,
   locale
 } = useI18n();
-const {
-  themeMode,
-  setThemeMode: setThemeMode2
-} = useTheme();
 const value = fn_MP();
 const {
   visible: visible2,
@@ -95,16 +91,6 @@ async function handleClick() {
     }
   }
 }
-const computedValue2 = computed(() => [{
-  value: 'system',
-  label: t('settings.general.appearanceSystem')
-}, {
-  value: 'light',
-  label: t('settings.general.appearanceLight')
-}, {
-  value: 'dark',
-  label: t('settings.general.appearanceDark')
-}]);
 const state4 = ref('zh');
 const list = [{
   value: 'zh',
@@ -170,36 +156,6 @@ onMounted(async () => {
       <h2 class="settings-title">{{ t('settings.general.title') }}</h2>
       <p class="settings-desc">{{ t('settings.general.desc') }}</p>
     </div>
-    <section class="card svc-group">
-      <div class="svc-group-head">
-        <div class="svc-group-heading">
-          <span class="svc-group-title">{{ t('settings.general.appearance') }}</span>
-          <div class="svc-group-sub">{{ t('settings.general.appearanceSub') }}</div>
-        </div>
-      </div>
-      <div class="config-row">
-        <div class="provider-badge style-badge">
-          <SunMoonIcon :size="15" />
-        </div>
-        <div class="config-main">
-          <div class="config-line">
-            <span class="config-name">{{ t('settings.general.appearanceLabel') }}</span>
-          </div>
-          <div class="config-sub">{{ t('settings.general.appearanceNote') }}</div>
-        </div>
-        <div class="lang-picker" data-testid="settings-theme-picker">
-          <button
-            v-for="item in computedValue2"
-            :key="item.value"
-            type="button"
-            :data-testid="`settings-theme-${item.value}`"
-            class="lang-option"
-            :class="{ on: themeMode === item.value }"
-            @click="setThemeMode2(item.value)"
-          >{{ item.label }}</button>
-        </div>
-      </div>
-    </section>
     <section class="card svc-group">
       <div class="svc-group-head">
         <div class="svc-group-heading">

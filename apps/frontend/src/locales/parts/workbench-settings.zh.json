@@ -67,13 +67,7 @@
     },
     "appearance": {
       "title": "外观",
-      "desc": "主题、代码主题、字体和字号由此设置，对文件编辑器、diff 视图和终端同时生效。",
-      "themeSection": "主题",
-      "themeSectionDesc": "跟随系统、亮色或暗色。",
-      "themeLabel": "界面主题",
-      "themeSystem": "跟随系统",
-      "themeLight": "亮色",
-      "themeDark": "暗色",
+      "desc": "代码主题、字体和字号由此设置，对文件编辑器、diff 视图和终端同时生效。",
       "codeSection": "代码主题和字体",
       "codeSectionDesc": "文件编辑器、diff 和终端共用同一套代码主题与字体。",
       "codeThemeLabel": "代码主题",
@@ -88,7 +82,9 @@
       "zoom100": "100%",
       "zoom110": "110%",
       "zoom125": "125%",
-      "zoom150": "150%"
+      "zoom150": "150%",
+      "petSection": "像素宠物",
+      "petLabel": "在聊天输入框旁显示"
     },
     "assistant": {
       "title": "你的助手",

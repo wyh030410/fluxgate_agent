@@ -21,7 +21,7 @@ npm run dev --workspace @fluxgate/frontend
 
 - 预览有自己的后端和数据（`apps/frontend/.dev-data/`），不会动到已安装程序的数据。
 - 默认是未登录状态，不连接任何网站。需要登录时，先把 `FLUXGATE_SITE_ORIGIN` 设为站点地址。
-- 浏览器里没有桌面专属功能（窗口按钮、文件夹选择、内置浏览器等），这些要在桌面程序里看。
+- 浏览器里没有桌面专属功能（窗口按钮、文件夹选择、内置浏览器等），也不能真正对话（引擎要由桌面程序启动时校验，否则报 `ENGINE_INTEGRITY_FAILED`），这些要在桌面程序里看。
 
 ## 让桌面程序用上修改
 
@@ -42,6 +42,8 @@ npm run build --workspace @fluxgate/frontend
 | 某个组件自己的样式 | 该 `.vue` 文件底部的 `<style>` |
 | 图标、字体、网页图标 | `public/` |
 | 主界面（对话、输入框、消息、工具卡片） | `src/workbench/` |
+| 输入框旁的像素宠物 | `src/workbench/composer-pet.png`（造型：每行一种形态，每行 4 帧）、`src/workbench/ComposerPet.vue`（动作快慢）、`src/workbench/lib/composerPet.js`（开关、状态） |
+| 新会话页的标题和下雪 | `src/workbench/NewSessionComposer.vue`（`pickGreeting`）、`src/workbench/SnowFall.vue`（雪花大小、快慢、多少） |
 | 左侧边栏 | `src/sidebar/` |
 | 右侧面板（终端、文件、预览、改动、浏览器） | `src/panels/` |
 | 设置 | `src/shared/Settings*.vue`、`src/shared/WbSettings*.vue`、`src/settings/` |

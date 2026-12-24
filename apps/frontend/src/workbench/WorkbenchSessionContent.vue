@@ -30,6 +30,7 @@ import CollabDecisionTableCard from "@/collab/CollabDecisionTableCard.vue";
 import WorkbenchTourOverlay from "@/collab/WorkbenchTourOverlay.vue";
 import { ELEMENT_PICKING } from "@/workbench/lib/previewServers.js";
 import WorkbenchComposer from "@/workbench/WorkbenchComposer.vue";
+import { lastTurnOutcome } from "@/workbench/lib/composerPet.js";
 import { const_Ko, fn_Xr, fn_ao, fn_la } from "@/workbench/lib/newSessionDraft.js";
 import WorkbenchContainerRepoDialog from "@/workbench/WorkbenchContainerRepoDialog.vue";
 import WorkbenchSessionLayout from "@/workbench/WorkbenchSessionLayout.vue";
@@ -1422,6 +1423,18 @@ const expiredPermissionIds = computed(() => {
 });
 const items = computed(() => computedValue.value.archived ? [] : fn_ao(computedValue.value.view?.transcript, expiredPermissionIds.value));
 const attentionRequired = computed(() => computedValue.value.archived ? false : items.value.length > 0 ? true : (computedValue.value.view?.transcript ?? []).some(item => item.type === 'permission' && item.status === 'pending' && !expiredPermissionIds.value.has(item.id)));
+// What the pixel pet beside the chat box reacts to.
+const pet = computed(() => {
+  const { view, running, sending, archived, sendError } = computedValue.value;
+  if (!view) return { sessionKey: props.sessionId, status: null };
+  const { turnId, endedAt, status } = lastTurnOutcome(view);
+  return {
+    sessionKey: props.sessionId,
+    turnId,
+    endedAt,
+    status: archived ? 'idle' : attentionRequired.value || view.state === 'waiting_approval' ? 'needs_you' : running || sending ? 'running' : sendError ? 'error' : status
+  };
+});
 const computedValue14 = computed(() => {
   const taskLists = computedValue.value.view?.taskLists ?? [],
     value24 = taskLists[taskLists.length - 1];
@@ -2123,6 +2136,7 @@ defineExpose({
           :approval-hint="computedValue.approvalHint"
           :context="computedValue.view?.context ?? null"
           :error="computedValue.sendError"
+          :pet="pet"
           :additional-folders="additionalFolders"
           :can-add-folder="!computedValue.view?.sshEnvironmentId &amp;&amp; nativeFolderPicker"
           :native-folder-picker="nativeFolderPicker"

@@ -67,13 +67,7 @@
     },
     "appearance": {
       "title": "Appearance",
-      "desc": "Theme, code theme, font and font size settings apply to the file editor, diff view and terminal.",
-      "themeSection": "Theme",
-      "themeSectionDesc": "Follow system, light or dark.",
-      "themeLabel": "Interface theme",
-      "themeSystem": "System",
-      "themeLight": "Light",
-      "themeDark": "Dark",
+      "desc": "Code theme, font and font size settings apply to the file editor, diff view and terminal.",
       "codeSection": "Code theme and font",
       "codeSectionDesc": "The file editor, diff view and terminal share the same code theme and font.",
       "codeThemeLabel": "Code theme",
@@ -88,7 +82,9 @@
       "zoom100": "100%",
       "zoom110": "110%",
       "zoom125": "125%",
-      "zoom150": "150%"
+      "zoom150": "150%",
+      "petSection": "Pixel pet",
+      "petLabel": "Show beside the chat box"
     },
     "assistant": {
       "title": "Your Assistant",

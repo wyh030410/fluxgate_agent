@@ -1,4 +1,4 @@
-<!DOCTYPE html><html><head><meta charset="utf-8">
+<!DOCTYPE html><html data-theme="dark"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fluxgate Agent</title>
 <link rel="stylesheet" href="/media-retired.css">
@@ -13,8 +13,8 @@
     position: fixed;
     inset: 0;
     z-index: 9999;
-    background: #ffffff;
-    color: #0a0a0a;
+    background: #111113;
+    color: #fafafa;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -22,20 +22,6 @@
     padding: 0 24px;
     box-sizing: border-box;
     pointer-events: auto;
-  }
-  @media (prefers-color-scheme: dark) {
-    #__nuxt-loading {
-      background: #111113;
-      color: #fafafa;
-    }
-  }
-  :root[data-theme="dark"] #__nuxt-loading {
-    background: #111113;
-    color: #fafafa;
-  }
-  :root[data-theme="light"] #__nuxt-loading {
-    background: #ffffff;
-    color: #0a0a0a;
   }
   #__nuxt-loading .ts-group {
     display: flex;

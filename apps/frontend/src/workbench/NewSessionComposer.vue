@@ -10,6 +10,7 @@ import WbInput from "@/shared/WbInput.vue";
 import WbSelect from "@/shared/WbSelect.vue";
 import WbCheckbox from "@/shared/WbCheckbox.vue";
 import WbCombobox from "@/ui/combobox/WbCombobox.vue";
+import SnowFall from "@/workbench/SnowFall.vue";
 import WorkbenchComposer from "@/workbench/WorkbenchComposer.vue";
 import { fn_la } from "@/workbench/lib/newSessionDraft.js";
 
@@ -100,6 +101,14 @@ const emit = defineEmits(['update:text', 'send', 'selectRunner', 'selectSsh', 'o
 const {
   t
 } = useI18n();
+// The title is picked at random every time the new chat page opens or "New" is chosen again.
+const pickGreeting = () => Math.random() < 0.5 ? 'greetingSnow' : 'greetingNoodle';
+const greeting = ref(pickGreeting());
+// It stops snowing as soon as a message is sent, until the next new chat.
+const messageSent = ref(false);
+watch(() => props.sending, sending => {
+  if (sending) messageSent.value = true;
+});
 const composerRef = ref(null);
 const open = ref(false);
 const open2 = ref(false);
@@ -233,14 +242,21 @@ function fn2() {
   !computedValue4.value || props.sending || emit('toggleWorktree', !props.worktreeChecked);
 }
 defineExpose({
-  focus: () => composerRef.value?.focus()
+  focus: () => composerRef.value?.focus(),
+  greet: () => {
+    greeting.value = pickGreeting();
+    messageSent.value = false;
+  }
 });
 </script>
 
 <template>
   <section class="wb-draft" data-testid="workbench-new-session-draft">
+    <Transition name="wb-snow">
+      <SnowFall v-if="greeting === 'greetingSnow' &amp;&amp; !messageSent" />
+    </Transition>
     <header class="wb-draft__header">
-      <h1 class="wb-draft__greeting">{{ t('workbenchShell.page.emptyPrompt') }}</h1>
+      <h1 class="wb-draft__greeting">{{ t(`workbenchShell.page.${greeting}`) }}</h1>
       <p class="wb-draft__sub">{{ t('workbenchSession.draftWelcomeHint') }}</p>
     </header>
     <div class="wb-draft__composer">
@@ -280,6 +296,7 @@ defineExpose({
         :sending="sending"
         :error="error"
         :show-context-ring="false"
+        :pet="{ sessionKey: 'new', status: sending ? 'running' : error ? 'error' : 'idle' }"
         :additional-folders="additionalFolders"
         :can-add-folder="(draft.runner ?? 'local') !== 'ssh'"
         :native-folder-picker="nativePicker"
@@ -532,6 +549,8 @@ defineExpose({
   gap: 8px;
   justify-items: center;
   padding: 0 24px;
+  /* above the snow */
+  position: relative;
   text-align: center;
 }
 
@@ -552,6 +571,7 @@ defineExpose({
   box-sizing: border-box;
   min-width: 0;
   padding: 0 24px;
+  position: relative;
   width: min(880px,100%);
 }
 

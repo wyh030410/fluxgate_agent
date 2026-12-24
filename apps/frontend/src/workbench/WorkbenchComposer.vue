@@ -23,6 +23,8 @@ import WorkbenchSlashMenu from "@/workbench/WorkbenchSlashMenu.vue";
 import WorkbenchSuggestion from "@/workbench/WorkbenchSuggestion.vue";
 import WorkbenchElementRefChips from "@/workbench/WorkbenchElementRefChips.vue";
 import WbContextRing from "@/workbench/WbContextRing.vue";
+import ComposerPet from "@/workbench/ComposerPet.vue";
+import { petEnabled } from "@/workbench/lib/composerPet.js";
 import { errorCode, fn_Js, fn_jr, isImageFile } from "@/workbench/lib/attachments.js";
 
 function fn_zh(arg) {
@@ -199,6 +201,10 @@ const props = defineProps({
   compactControls: {
     type: Boolean,
     default: false
+  },
+  // { sessionKey, status, turnId, endedAt } shows the pixel pet beside the box; null: no pet here.
+  pet: {
+    default: null
   }
 });
 const emit = defineEmits(['update:modelValue', 'send', 'steer', 'queueAdd', 'queueUpdate', 'queueRemove', 'queueSend', 'interrupt', 'setModel', 'setEffort', 'setPermissionMode', 'openBypassSettings', 'contextDetails', 'filesSelected', 'removeAttachment', 'retryAttachment', 'addFolder', 'removeAdditionalFolder', 'openPluginsSettings', 'issueImported', 'mentionQuery', 'extensionSelected', 'slashSelected', 'removeElementRef']);
@@ -814,6 +820,8 @@ defineExpose({
 onMounted(() => {
   fn5();
 });
+// The pet takes width from the text, which may then wrap differently.
+watch(petEnabled, () => nextTick(fn5));
 onBeforeUnmount(() => {
   if (value2) {
     clearTimeout(value2);
@@ -832,7 +840,7 @@ onBeforeUnmount(() => {
     ref_key="root"
     ref="root"
     class="wb-composer"
-    :class="{ 'is-locked': disabled3, 'is-running': running, 'is-dragging': isDragging }"
+    :class="{ 'is-locked': disabled3, 'is-running': running, 'is-dragging': isDragging, 'has-pet': pet && petEnabled }"
     data-wb-area="composer"
     data-testid="workbench-composer"
     @keydown="handleKeydown2"
@@ -841,6 +849,7 @@ onBeforeUnmount(() => {
     @dragleave="handleDragleave"
     @drop="handleDrop"
   >
+    <ComposerPet v-if="pet &amp;&amp; petEnabled" v-bind="pet" :text="modelValue" />
     <p
       v-if="approvalHint"
       class="wb-composer__hint"
@@ -935,7 +944,7 @@ onBeforeUnmount(() => {
     <div v-if="$slots['collab-bar']" class="wb-composer__collab-bar">
       <slot name="collab-bar" />
     </div>
-    <div class="wb-composer__box">
+    <div class="wb-composer__box" @mousedown.self.prevent="textarea?.focus()">
       <input
         ref_key="fileInput"
         ref="fileInput"
@@ -1592,6 +1601,35 @@ onBeforeUnmount(() => {
   opacity: var(--wb-disabled-opacity);
 }
 
+/* The pet stands in a column of its own, beside the box and the row below it. */
+.wb-composer.has-pet {
+  column-gap: 0;
+  grid-template-columns: minmax(0,1fr) auto;
+}
+
+.wb-composer.has-pet > * {
+  grid-column: 1;
+}
+
+.wb-composer.has-pet > .wb-pet {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+/* On the start page nothing is above the box: the pet stands on its upper edge. */
+.wb-draft__composer > .wb-composer.has-pet:first-child {
+  grid-template-columns: minmax(0,1fr);
+}
+
+.wb-draft__composer > .wb-composer.has-pet:first-child > .wb-pet {
+  grid-column: 1;
+  justify-self: end;
+  margin-right: 14px;
+  position: relative;
+  /* the gap between the rows */
+  top: 6px;
+}
+
 .wb-composer__box {
   align-items: end;
   background: var(--wb-bg-surface);
@@ -1600,10 +1638,11 @@ onBeforeUnmount(() => {
   border-radius: var(--wb-radius-xl);
   box-shadow: var(--wb-shadow-sm);
   display: grid;
-  gap: 4px;
-  grid-template-columns: 36px minmax(0,1fr) auto;
-  min-height: 56px;
-  padding: 9px 10px 9px 8px;
+  cursor: text;
+  gap: 6px 4px;
+  grid-template-areas: "edit edit edit" "left . right";
+  grid-template-columns: auto minmax(0,1fr) auto;
+  padding: 10px 10px 8px;
   position: relative;
   transition: border-color var(--wb-dur-fast) var(--wb-ease-out),box-shadow var(--wb-dur-fast) var(--wb-ease-out);
 }
@@ -1645,9 +1684,18 @@ onBeforeUnmount(() => {
   box-shadow: none;
 }
 
+.wb-composer__right {
+  grid-area: right;
+}
+
+.wb-composer__left {
+  grid-area: left;
+}
+
 .wb-composer__left,
 .wb-composer__right {
   align-items: center;
+  cursor: default;
   display: flex;
   gap: 4px;
   justify-content: center;
@@ -1696,10 +1744,11 @@ onBeforeUnmount(() => {
 }
 
 .wb-composer__edit {
-  align-self: center;
   display: grid;
   gap: 6px;
+  grid-area: edit;
   min-width: 0;
+  padding: 0 6px;
   position: relative;
 }
 
@@ -1713,7 +1762,7 @@ onBeforeUnmount(() => {
   font-weight: var(--wb-font-message-weight,400);
   line-height: 1.55;
   max-height: min(var(--wb-composer-max-h,320px),50vh);
-  min-height: 24px;
+  min-height: 62px;
   outline: 0;
   overflow-y: hidden;
   padding: 6px 2px;
@@ -1754,10 +1803,10 @@ onBeforeUnmount(() => {
 }
 
 .wb-composer__ghost {
-  bottom: 6px;
-  left: 2px;
+  left: 8px;
   position: absolute;
-  right: 0;
+  right: 6px;
+  top: 6px;
 }
 
 .wb-composer__thumb {

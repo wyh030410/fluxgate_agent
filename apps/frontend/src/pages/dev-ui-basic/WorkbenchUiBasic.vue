@@ -515,7 +515,7 @@ html {
 
 .wb-showcase__title {
   color: var(--wb-fg-0);
-  font-family: "Noto Serif SC","Source Han Serif SC",Songti SC,serif;
+  font-family: var(--font-serif);
   font-size: 22px;
   font-weight: 600;
   margin: 0 0 4px;

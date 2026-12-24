@@ -9,7 +9,7 @@ export const const_i7 = [{
   group: 'preferences',
   labelZh: '通用',
   labelEn: 'General',
-  keywords: ['通用', '外观', '主题', '跟随系统', '亮色', '暗色', '深色', '夜间', '语言', '界面语言', '简体中文', '英文', 'ai 内容语言', '内容语言', '流畅模式', '动画', 'general', 'appearance', 'theme', 'light', 'dark', 'system', 'language', 'locale', 'lite']
+  keywords: ['通用', '语言', '界面语言', '简体中文', '英文', 'ai 内容语言', '内容语言', '流畅模式', '动画', 'general', 'language', 'locale', 'lite']
 }, {
   id: 'models',
   group: 'preferences',

@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { BookOpenIcon, CalendarClockIcon, CodeIcon, CornerDownLeftIcon, FileDiffIcon, FolderIcon, FolderOpenIcon, FolderPlusIcon, Layers3Icon, MessageSquarePlusIcon, SearchXIcon, SettingsIcon, StarIcon, SunMoonIcon, TerminalIcon, XIcon } from "lucide-vue-next";
+import { BookOpenIcon, CalendarClockIcon, CodeIcon, CornerDownLeftIcon, FileDiffIcon, FolderIcon, FolderOpenIcon, FolderPlusIcon, Layers3Icon, MessageSquarePlusIcon, SearchXIcon, SettingsIcon, StarIcon, TerminalIcon, XIcon } from "lucide-vue-next";
 import { computed, nextTick, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
-import { useTheme } from "@/shared/lib/theme.js";
 import { request } from "@/shared/lib/api.js";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
 import { openSettings } from "@/shared/lib/settingsDialogState.js";
@@ -30,10 +29,6 @@ const workbenchHost = useWorkbenchHost();
 const transcriptViewMode = useTranscriptViewMode(workbenchHost);
 const sessionMarks = useSessionMarks();
 const value = fn_collabSessions();
-const {
-  resolvedTheme,
-  setThemeMode
-} = useTheme();
 const open = computed(() => transcriptViewMode.searchOpen.value);
 const commandRef = ref(null);
 const query = ref('');
@@ -63,11 +58,6 @@ const list = [{
   labelKey: 'workbenchSession.searchPalette.openSettings',
   icon: SettingsIcon,
   keywords: ['settings', 'preferences', '设置']
-}, {
-  id: 'toggle-theme',
-  labelKey: 'workbenchSession.searchPalette.toggleTheme',
-  icon: SunMoonIcon,
-  keywords: ['theme', 'dark', 'light', '主题', '浅色', '深色']
 }, {
   id: 'toggle-terminal',
   labelKey: 'workbenchSession.searchPalette.toggleTerminal',
@@ -330,18 +320,14 @@ function fn11(arg) {
       if (arg === 'open-settings') {
         openSettings('wb-code');
       } else {
-        if (arg === 'toggle-theme') {
-          setThemeMode(resolvedTheme.value === 'dark' ? 'light' : 'dark');
+        if (arg === 'toggle-terminal') {
+          fn10('terminal');
         } else {
-          if (arg === 'toggle-terminal') {
-            fn10('terminal');
+          if (arg === 'toggle-files') {
+            fn10('files');
           } else {
-            if (arg === 'toggle-files') {
-              fn10('files');
-            } else {
-              if (arg === 'toggle-diff') {
-                fn10('diff');
-              }
+            if (arg === 'toggle-diff') {
+              fn10('diff');
             }
           }
         }
