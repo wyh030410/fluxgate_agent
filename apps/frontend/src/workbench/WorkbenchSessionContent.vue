@@ -60,7 +60,7 @@ import { fn_Sd2 } from "@/workbench/lib/panelComponents.js";
 import BackgroundTasksHost from "@/workbench/BackgroundTasksHost.vue";
 import GoalChip from "@/workbench/GoalChip.vue";
 import SubagentConversation from "@/workbench/SubagentConversation.vue";
-import { SUBAGENTS } from "@/workbench/lib/engineMessages.js";
+import { RUN_IN_BACKGROUND, SUBAGENTS } from "@/workbench/lib/engineMessages.js";
 import SideQuestionPanel from "@/workbench/SideQuestionPanel.vue";
 import ForkDialog from "@/workbench/ForkDialog.vue";
 import WorkbenchProjectMcpCard from "@/workbench/WorkbenchProjectMcpCard.vue";
@@ -850,10 +850,7 @@ function openTasks() {
     toast.info(t('wbCompose.tasks.none'));
     return;
   }
-  if (!layoutRef.value?.focusPane('details')) layoutRef.value?.toggleDetails();
-  nextTick(() => document.querySelector('[data-detail-section="tasks"]')?.scrollIntoView({
-    block: 'nearest'
-  }));
+  layoutRef.value?.openPanel('tasks');
 }
 /** `/model name`: that model when the name fits exactly one; otherwise the list opens. */
 function pickModel(arg) {
@@ -866,11 +863,16 @@ function pickModel(arg) {
     effort: null
   });else computedValue.value.composer?.openMenu?.('model');
 }
+/** Offered on this computer while dynamic workflows are on; the menu adds: for models with the level xhigh. */
+const ultracode = computed(() => computedValue.value.view?.runnerKind === 'local-claude' && workbenchHost.settings.value?.account?.['workflows.dynamic'] !== false ? computedValue.value.view.ultracode === true : null);
+function setUltracode(on) {
+  return computedValue.value.simple('session.set_ultracode', { on });
+}
 function pickEffort(arg) {
   const wanted = arg.toLowerCase(),
     model = (props.models ?? []).find(item => item.id === computedValue4.value.model),
     levels = model?.efforts?.length ? model.efforts : props.fallbackEfforts ?? [];
-  if (wanted && levels.some(level => (level?.id ?? level) === wanted)) handleSetEffort({
+  if (wanted === 'ultracode' && ultracode.value !== null && levels.some(level => (level?.id ?? level) === 'xhigh')) setUltracode(true);else if (wanted && levels.some(level => (level?.id ?? level) === wanted)) handleSetEffort({
     effort: wanted
   });else computedValue.value.composer?.openMenu?.('effort');
 }
@@ -1064,6 +1066,21 @@ provide(SUBAGENTS, {
 });
 watch(() => props.sessionId, () => {
   openAgentId.value = null;
+});
+provide(RUN_IN_BACKGROUND, {
+  canMove: item => {
+    const view = computedValue.value.view;
+    if (view?.runnerKind !== 'local-claude' || item.status !== 'running' || item.parentToolUseId || item.input?.run_in_background === true) return false;
+    return item.name === 'Agent' || item.name === 'Task' ? view.subagents.some(agent => agent.toolUseId === item.id && agent.status === 'running' && !agent.background) : ['Bash', 'PowerShell'].includes(item.name);
+  },
+  move: async item => {
+    const result = await workbenchHost.command({
+      type: 'task.background',
+      sessionId: props.sessionId,
+      toolUseId: item.id
+    });
+    if (!result.ok) computedValue.value.sendError = computedValue.value.errorText(result.error);else if (!result.moved && computedValue.value.view?.transcript.some(entry => entry.id === item.id && entry.status === 'running')) toast.info(t('workbenchMsg.background.failed'));
+  }
 });
 // A message found by the search: shown once this session's transcript has it.
 watch(() => {
@@ -2438,7 +2455,9 @@ defineExpose({
           @queue-take-back="computedValue.takeBackQueued"
           @interrupt="computedValue.simple('turn.interrupt')"
           @set-model="handleSetModel"
+          :ultracode="ultracode"
           @set-effort="handleSetEffort"
+          @set-ultracode="setUltracode"
           @set-permission-mode="computedValue.setPermissionMode"
           @open-bypass-settings="emit('openSettings', 'workbench')"
           @add-folder="handleAddFolder"
@@ -2735,6 +2754,18 @@ defineExpose({
         @close="handleClose"
       />
     </template>
+    <template #tasks="{ sessionId: sessionId2, session: session2, active }">
+      <component
+        :is="value.tasks"
+        :session-id="sessionId2"
+        :session="session2 ?? null"
+        :active="active"
+        :archived="fn5(session2)"
+        :mode="transcriptViewMode.transcriptMode.value"
+        @locate="locate"
+        @open-link="handleOpenLink"
+      />
+    </template>
     <template #details-environment="{ session: session2 }">
       <WorkbenchSessionOptions :key="session2.id" :session="session2" />
       <SshRemoteHost
@@ -2747,7 +2778,7 @@ defineExpose({
       />
     </template>
     <template #details-tasks="{ session: session2 }">
-      <BackgroundTasksHost :session-id="session2.id" :session="session2" @locate="locate" />
+      <BackgroundTasksHost :session-id="session2.id" :session="session2" @locate="locate" @open-panel="layoutRef?.openPanel($event)" />
     </template>
     <template #details-extra="{ session: session2 }">
       <SessionW5Details

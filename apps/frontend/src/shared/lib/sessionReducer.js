@@ -166,6 +166,9 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
           if (payload.field === 'effort' && (payload.value === null || EFFORT_LEVELS.includes(payload.value))) {
             arg.effort = payload.value;
           }
+          if (payload.field === 'ultracode') {
+            arg.ultracode = payload.value === 'on';
+          }
           if (payload.field === 'permissionMode' && PERMISSION_MODES.includes(payload.value)) {
             arg.permissionMode = payload.value;
           }
@@ -640,6 +643,9 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
             known.endedAt = null;
             known.lastToolName = null;
             known.background = payload.background;
+          } else if (payload.background) {
+            // The user moved it to the background.
+            known.background = true;
           }
           break;
         }

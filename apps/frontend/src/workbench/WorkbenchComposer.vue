@@ -100,6 +100,10 @@ const props = defineProps({
   model: {
     default: null
   },
+  ultracode: {
+    type: [Boolean, null],
+    default: null
+  },
   effort: {
     default: null
   },
@@ -229,7 +233,7 @@ const props = defineProps({
     default: null
   }
 });
-const emit = defineEmits(['update:modelValue', 'send', 'steer', 'queueAdd', 'queueUpdate', 'queueRemove', 'queueSend', 'queueReorder', 'queueTakeBack', 'interrupt', 'setModel', 'setEffort', 'setPermissionMode', 'openBypassSettings', 'contextDetails', 'filesSelected', 'removeAttachment', 'retryAttachment', 'addFolder', 'removeAdditionalFolder', 'openPluginsSettings', 'issueImported', 'mentionQuery', 'extensionSelected', 'slashSelected', 'removeElementRef']);
+const emit = defineEmits(['update:modelValue', 'send', 'steer', 'queueAdd', 'queueUpdate', 'queueRemove', 'queueSend', 'queueReorder', 'queueTakeBack', 'interrupt', 'setModel', 'setEffort', 'setUltracode', 'setPermissionMode', 'openBypassSettings', 'contextDetails', 'filesSelected', 'removeAttachment', 'retryAttachment', 'addFolder', 'removeAdditionalFolder', 'openPluginsSettings', 'issueImported', 'mentionQuery', 'extensionSelected', 'slashSelected', 'removeElementRef']);
 const {
   t,
   te
@@ -1702,7 +1706,9 @@ onBeforeUnmount(() => {
           :error="modelError"
           :compact="compactControls"
           @set-model="emit('setModel', $event)"
+          :ultracode="ultracode"
           @set-effort="emit('setEffort', $event)"
+          @set-ultracode="emit('setUltracode', $event)"
         />
         <PermissionModeMenu
           ref_key="permissionMenu"

@@ -421,3 +421,19 @@ Measured in the hidden harness on one Windows 11 PC, medians, milliseconds after
   use the fake desktop. Tests `computer-use-tools.test.mjs`, UI `ca`. After a change of the helper script update `HELPER_SHA256`.
 - Chrome extension: a site that comes up again offers "for this session" (24 h, opening pages only; `chrome/session-sites.ts`). Clicks
   and entries keep asking. Test `extension-sites.test.mjs`, UI `cx` (`scenarios/fake-extension.cjs` stands in for the extension).
+
+## Tasks, background, panel groups (Claude Code)
+
+- Tasks panel (`panels/tasks/TasksPane.vue`, state in `workbench/lib/backgroundTasks.js`): the output of the open task is read again every
+  two seconds while it runs and the panel is seen; a subagent shows its formatted conversation. Opened from the details and the panel menu.
+- `task.background` moves one running command or subagent to the background by its tool id (`LocalClaudeSession.backgroundTool`). The engine
+  accepts a command only some seconds after its start, so the call is repeated for up to 8 s. The button appears after 4 s
+  (`RunInBackgroundButton.vue`), only for sessions on this computer; Ctrl+B stays with the sidebar.
+- `session.set_ultracode`: kept on the session, sent as a start setting and with every change of effort (an effort sent alone turns it
+  off). Offered for models with the level xhigh, on this computer, while dynamic workflows are on; also before the first message.
+- Panels stand in one or two groups (`workbench/lib/paneGroups.js`): a tab is dragged to the lower half with pointer events or moved with
+  Alt+Up/Down. The panel bodies keep their place in the document and are arranged with flex `order`, so that nothing in them starts again.
+- Pull request card: folded list of the checks (`PrChecks.vue`), the failed ones first.
+- `keepAwake.schedules` (off by default, machine): an active schedule of the account in use keeps the computer awake, independent of
+  `keepAwake.enabled`. The switch is in the settings and in the schedule dialog.
+- Tests: `background-tasks.test.mjs`; UI scenarios `tp` (needs Git Bash), `sp` (fake gh).

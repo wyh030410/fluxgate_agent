@@ -63,6 +63,7 @@ function sessionFromRow(r) {
     cwd: str8(r.cwd),
     additionalDirectories: stringList(r.additional_directories_json),
     thinking: thinkingOf(r.thinking_json),
+    ultracode: Number(r.ultracode ?? 0) === 1,
     environmentId: nstr4(r.environment_id),
     model: nstr4(r.model),
     effort: nstr4(r.effort),
@@ -138,6 +139,7 @@ let str8, nstr4, nnum3, SESSION_COLUMNS, JSON_SESSION_COLUMNS, SqliteWorkbenchSt
       archivedAt: "archived_at",
       additionalDirectories: "additional_directories_json",
       thinking: "thinking_json",
+      ultracode: "ultracode",
       collabConfig: "collab_config_json",
       promptAdditionsVersion: "prompt_additions_version",
       promptAppend: "prompt_append"

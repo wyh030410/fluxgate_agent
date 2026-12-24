@@ -9,6 +9,7 @@ import WbButton from "@/shared/WbButton.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import WbCollapsible from "@/shared/WbCollapsible.vue";
 import { agentActivity } from "@/workbench/lib/engineMessages.js";
+import TaskOutputText from "@/workbench/TaskOutputText.vue";
 
 const const_kw = ['running', 'completed', 'failed', 'stopped'];
 function fn_ci(arg) {
@@ -119,6 +120,10 @@ const props = defineProps({
     default: () => ({})
   },
   output: {
+    default: null
+  },
+  /** The task whose output is shown elsewhere, beside this list. */
+  selectedId: {
     default: null
   },
   now: {
@@ -253,6 +258,12 @@ watch(() => props.sessionId, () => {
   state2.value = null;
   ariaExpanded.value = false;
 });
+// The chosen task stays in sight when it ends.
+watch(() => computedValue3.value.some(item => item.id === props.selectedId), arg => {
+  if (arg) ariaExpanded.value = true;
+}, {
+  immediate: true
+});
 watch(computedValue, arg => {
   if (!state2.value) return;
   const value3 = arg.find(item => fn4(item) === state2.value);
@@ -296,7 +307,7 @@ watch(() => props.readonly, arg => {
               <button
                 type="button"
                 class="wb-bg-main"
-                :aria-expanded="output?.taskId === item.item.id"
+                :aria-expanded="output?.taskId === item.item.id || selectedId === item.item.id"
                 data-task-locate=""
                 @click="fn11(item.item)"
                 @contextmenu.prevent="fn12(item.item, $event.currentTarget)"
@@ -407,13 +418,7 @@ watch(() => props.readonly, arg => {
                 </button>
               </WbTooltip>
             </div>
-            <p v-if="output.error" class="wb-bg-note is-error" role="alert">{{ output.error }}</p>
-            <p v-else-if="output.loading &amp;&amp; output.text == null" class="wb-bg-note" role="status">{{ t('workbenchShell.panels.outputLoading') }}</p>
-            <p v-else-if="!output.text" class="wb-bg-note">{{ t('workbenchShell.panels.outputEmpty') }}</p>
-            <template v-else>
-              <p v-if="output.truncated" class="wb-bg-note">{{ t('workbenchShell.panels.outputTruncated', { size: output.totalBytes ?? 0 }) }}</p>
-              <pre class="wb-bg-pre">{{ output.text }}</pre>
-            </template>
+            <TaskOutputText :output="output" />
           </div>
         </li>
       </template>
@@ -667,30 +672,6 @@ watch(() => props.readonly, arg => {
 
 .wb-bg-icon-btn .is-spinning {
   animation: wb-bg-spin .9s linear infinite;
-}
-
-.wb-bg-note {
-  color: var(--wb-fg-3);
-  font-size: var(--wb-text-xs,12px);
-  margin: 0;
-}
-
-.wb-bg-note.is-error {
-  color: var(--wb-danger);
-  overflow-wrap: anywhere;
-}
-
-.wb-bg-pre {
-  background: var(--wb-code-bg);
-  border-radius: var(--wb-radius-md,8px);
-  color: var(--wb-code-fg);
-  font: var(--wb-text-xs,12px)/1.5 var(--font-mono,ui-monospace,monospace);
-  margin: 0;
-  max-height: 200px;
-  overflow: auto;
-  overflow-wrap: anywhere;
-  padding: 8px 10px;
-  white-space: pre-wrap;
 }
 
 @keyframes wb-bg-in {

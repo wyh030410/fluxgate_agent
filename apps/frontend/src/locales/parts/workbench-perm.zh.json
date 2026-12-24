@@ -107,6 +107,8 @@
     "effortHint": "思考强度越高，回复越详尽，但耗时更长，也会更快消耗余额。",
     "effortRecommended": "推荐",
     "effortCostly": "耗用最多",
+    "ultracode": "Ultracode",
+    "ultracodeHint": "较大的任务会自动编排动态工作流，由多个子代理分工完成。会明显增加用量。",
     "moreModels": "更多模型",
     "effortLevels": {
       "low": "低",

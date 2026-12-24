@@ -14,6 +14,7 @@ import WbTooltip from "@/shared/WbTooltip.vue";
 import WbBadge from "@/shared/WbBadge.vue";
 import WbCollapsible from "@/shared/WbCollapsible.vue";
 import { const_sd } from "@/ssh/lib/workbenchUiState.js";
+import RunInBackgroundButton from "@/workbench/RunInBackgroundButton.vue";
 import { SUBAGENTS, agentActivity } from "@/workbench/lib/engineMessages.js";
 import { FIND_TARGET, TOOL_RESULT_SHOWN, shownResult } from "@/workbench/lib/findInTranscript.js";
 import WorkbenchDiffLines from "@/workbench/WorkbenchDiffLines.vue";
@@ -287,6 +288,7 @@ onBeforeUnmount(() => {
       <span v-if="duration" class="wb-tool__elapsed">{{ duration }}</span>
       <ChevronRightIcon class="wb-tool__chevron" :size="14" :stroke-width="1.75" aria-hidden="true" />
     </button>
+    <RunInBackgroundButton v-if="computedValue4" :item="item" />
     <span v-if="computedValue4" class="sr-only" role="status">{{ computedValue5 }} {{ computedValue.primary }}</span>
     <div v-if="ariaExpanded" :id="id" class="wb-tool__details" data-testid="workbench-tool-details">
       <WbButton

@@ -25,6 +25,7 @@ let AUTO_ARCHIVE_DAYS2, BREAK_REMINDER_MINUTES2, LATE_NIGHT_WINDOW, numberOneOf,
       "outputStyle.custom": { scope: "account", default: "", check: c3.string({ max: CUSTOM_STYLE_MAX }), doc: "\u81EA\u5B9A\u4E49\u8F93\u51FA\u98CE\u683C\u7684\u6587\u5B57\uFF08\u7528\u6237\u81EA\u5DF1\u5199\u7684\u5185\u5BB9\uFF09" },
       "autoArchive.afterDays": { scope: "account", default: 0, check: numberOneOf(AUTO_ARCHIVE_DAYS2), doc: "\u65E0\u6D3B\u52A8\u540E\u81EA\u52A8\u5F52\u6863\uFF1A0 = \u4ECE\u4E0D\uFF1B\u8FD0\u884C\u4E2D\u7684\u4F1A\u8BDD\u6C38\u4E0D\u5F52\u6863" },
       "keepAwake.enabled": { scope: "machine", default: !0, check: c3.boolean(), doc: "\u6709\u4F1A\u8BDD\u8FD0\u884C\u65F6\u4FDD\u6301\u8FD9\u53F0\u7535\u8111\u5524\u9192\uFF08powerSaveBlocker\uFF0C\u53EF\u5173\uFF09" },
+      "keepAwake.schedules": { scope: "machine", default: !1, check: c3.boolean(), doc: "While a schedule is active, keep this computer awake for it (off by default)." },
       "wellbeing.breakReminderMinutes": { scope: "account", default: 0, check: numberOneOf(BREAK_REMINDER_MINUTES2), doc: "\u8FDE\u7EED\u4F7F\u7528\u591A\u5C11\u5206\u949F\u540E\u63D0\u9192\u4F11\u606F\uFF080 = \u5173\uFF1B\u53EA\u5728\u672C\u673A\u8BA1\u7B97\uFF09" },
       "wellbeing.lateNightReminder": { scope: "account", default: !1, check: c3.boolean(), doc: "\u6DF1\u591C\uFF08\u672C\u673A\u65F6\u95F4 22:00\u201305:00\uFF09\u4F7F\u7528\u63D0\u9192\uFF08\u53EA\u5728\u672C\u673A\u8BA1\u7B97\uFF09" }
     }, BEHAVIOR_SETTING_KEYS = Object.keys(BEHAVIOR_SETTINGS);

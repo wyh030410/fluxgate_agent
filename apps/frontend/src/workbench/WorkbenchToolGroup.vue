@@ -6,6 +6,7 @@ import { fn_L2e, fn_OF } from "@/shared/lib/crossSession.js";
 import { fn_B2e, fn_F2e, fn_j2e } from "@/shared/lib/toolSummaries.js";
 import WbCollapsible from "@/shared/WbCollapsible.vue";
 import { FIND_TARGET } from "@/workbench/lib/findInTranscript.js";
+import RunInBackgroundButton from "@/workbench/RunInBackgroundButton.vue";
 import WorkbenchToolCard from "@/workbench/WorkbenchToolCard.vue";
 
 const props = defineProps({
@@ -134,6 +135,7 @@ const computedValue9 = computed(() => computedValue2.value.waiting > 0 ? 'warn' 
         >· {{ computedValue8 }}</span>
         <ChevronRightIcon class="wb-tool-group__chevron" :size="14" :stroke-width="1.75" aria-hidden="true" />
       </button>
+      <RunInBackgroundButton v-if="!open && computedValue2.activeRunning" :item="computedValue2.activeRunning" />
       <span v-if="computedValue2.running > 0" class="sr-only" role="status">{{ computedValue8 }}</span>
     </template>
   </WbCollapsible>

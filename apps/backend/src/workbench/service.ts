@@ -781,6 +781,10 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             let live = this.liveFor(accountId, cmd.sessionId);
             return live.state !== "archived" ? {} : (this.isNoFolderSession(accountId, live.record) && this.scratchRoot && resolveScratchDir(this.scratchRoot, live.id, this.platform), this.updateRecord(live, { archivedAt: null }), this.setState(live, "idle", "restored"), {});
           }
+          case "task.background":
+            return this.backgroundTool(accountId, cmd.sessionId, cmd.toolUseId);
+          case "session.set_ultracode":
+            return this.setUltracode(accountId, cmd);
           case "background.stop":
             return this.stopBackgroundTask(accountId, cmd.sessionId, cmd.taskId);
           case "diff.comments.submit":
@@ -1483,6 +1487,31 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         if (!rs.stopTask) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "this engine cannot stop single background tasks", { hint: "stop_task_unsupported" });
         return { stopped: await rs.stopTask(taskId) };
       }
+      /** Move a running foreground command or subagent to the background; the turn goes on. */
+      async backgroundTool(accountId, sessionId2, toolUseId) {
+        let rs = this.liveFor(accountId, sessionId2).runner;
+        if (!rs) return { moved: !1 };
+        if (!rs.backgroundTool) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "this engine cannot move a running task to the background", { hint: "background_tool_unsupported" });
+        return { moved: await rs.backgroundTool(toolUseId) };
+      }
+      /** Ultracode of one session: kept with it, and part of every later engine start. Needs a model with the level xhigh. */
+      async setUltracode(accountId, cmd) {
+        let live = this.liveFor(accountId, cmd.sessionId);
+        this.assertNotArchived(live);
+        if (cmd.on) {
+          if (live.record.runnerKind !== "local-claude") throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "ultracode is available for sessions on this computer only", { hint: "ultracode_unsupported" });
+          let caps = this.capabilities(live.record.runnerKind), catalog = await this.listModels(accountId, live.record.authMode, live.record.runnerKind), model = live.record.model, entry2 = catalog?.find((m) => model === null ? m.isDefault : m.id === model) ?? null;
+          if (!this.allowedEfforts(caps, entry2).includes("xhigh")) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "ultracode is not available for this model", { detail: model, hint: "ultracode_unsupported" });
+        }
+        return await this.serialConfig(live, () => this.applyUltracode(live, cmd.on, cmd.commandId)), {};
+      }
+      async applyUltracode(live, on, commandId) {
+        if (live.record.ultracode === on) return;
+        await this.applyConfig(live, "ultracode", on ? "on" : "off", commandId, (rs) => {
+          if (rs.setUltracode) return rs.setUltracode(on);
+          if (on) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "this engine has no ultracode", { hint: "ultracode_unsupported" });
+        }, () => this.updateRecord(live, { ultracode: on ? 1 : 0 }));
+      }
       worktreeCommands() {
         let handlers = this.hooks.worktreeCommands;
         if (!handlers) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "worktree management is not available", { hint: "worktree_unavailable" });
@@ -1539,7 +1568,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
        * booting is waited for, so it never keeps the old value while the record says the new one.
        */
       async applyConfig(live, field, value, commandId, apply, persist) {
-        let previous = (field === "model" ? live.record.model : field === "effort" ? live.record.effort : live.record.permissionMode) ?? null;
+        let previous = (field === "model" ? live.record.model : field === "effort" ? live.record.effort : field === "ultracode" ? live.record.ultracode ? "on" : "off" : live.record.permissionMode) ?? null;
         this.emit(live, "session.config", { field, value, previous, phase: "requested", commandId, error: null });
         field === "permissionMode" && (live.modeChanges = (live.modeChanges ?? 0) + 1);
         try {
@@ -1625,6 +1654,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             source: "host",
             text: `Thinking effort "${current}" is not supported by ${model ?? "the default model"}; it was reset to the model default.`
           }));
+          efforts2.includes("xhigh") || await this.applyUltracode(live, !1, cmd.commandId);
         }), {};
       }
       /** Auto mode ends when the model has none: back to Manual, and the session says so. */
@@ -2304,6 +2334,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           additionalDirectories: engineDirectories(record4.cwd, record4.additionalDirectories, this.platform).slice(1),
           model: record4.model,
           effort: record4.effort,
+          ultracode: record4.ultracode === !0,
           permissionMode: record4.permissionMode,
           allowBypassPermissions: this.setting(live.accountId, "permissions.allowBypass") === !0,
           auth,

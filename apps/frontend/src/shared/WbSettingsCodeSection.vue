@@ -185,6 +185,7 @@ const {
   value: modelValue19,
   setValue: setValue19
 } = useSettingValue('keepAwake.enabled');
+const { value: awakeForSchedules, setValue: setAwakeForSchedules } = useSettingValue('keepAwake.schedules');
 const message = ref(null);
 const busy = ref(false);
 const defaults3 = computed(() => workbenchHost.settings.value?.account?.['defaults.collab'] ?? const_Qh);
@@ -884,6 +885,22 @@ onMounted(() => {
             :aria-label="t('wbSettings.code.keepAwake')"
             data-testid="wb-code-keep-awake-toggle"
             @update:modelValue="setValue19"
+          />
+        </div>
+      </div>
+      <div class="wb-settings-row" data-testid="wb-code-keep-awake-schedules-row">
+        <div class="wb-settings-row-main">
+          <div class="wb-settings-row-line">
+            <span class="wb-settings-row-name">{{ t('wbSettings.code.keepAwakeSchedules') }}</span>
+          </div>
+          <p class="wb-settings-row-sub">{{ t('wbSettings.code.keepAwakeSchedulesDesc') }}</p>
+        </div>
+        <div class="wb-settings-row-control">
+          <WbSwitch
+            :model-value="awakeForSchedules === true"
+            :aria-label="t('wbSettings.code.keepAwakeSchedules')"
+            data-testid="wb-code-keep-awake-schedules-toggle"
+            @update:modelValue="setAwakeForSchedules"
           />
         </div>
       </div>

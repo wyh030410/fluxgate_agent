@@ -3109,7 +3109,8 @@ var engineMessages = (() => {
         background: m.is_backgrounded === true || taskType === "workflow",
         emitted: false,
         final: false,
-        outputFile: null
+        outputFile: null,
+        ...isAgent2 ? { subagentType: typeof m.subagent_type == "string" ? m.subagent_type : null, parentTaskId: typeof m.parent_task_id == "string" ? m.parent_task_id : null } : {}
       };
       this.tasks.set(taskId, info2), isAgent2 ? (info2.emitted = true, out2.push(ev2("subagent.started", {
         taskId,
@@ -3122,6 +3123,10 @@ var engineMessages = (() => {
     }
     mapTaskUpdated(m, out2) {
       let taskId = String(m.task_id), info2 = this.tasks.get(taskId), patch = m.patch ?? {};
+      if (info2?.kind === "agent" && patch.is_backgrounded === true && !info2.background && !info2.final) {
+        info2.background = true, out2.push(ev2("subagent.started", { taskId, toolUseId: info2.toolUseId, description: info2.description, subagentType: info2.subagentType, background: true, parentTaskId: info2.parentTaskId }));
+        return;
+      }
       if (!info2 || info2.kind !== "background") return;
       patch.is_backgrounded === true && !info2.emitted && (info2.emitted = true, info2.background = true, out2.push(ev2("background.task", { taskId, taskType: info2.taskType, status: "running", description: info2.description, toolUseId: info2.toolUseId, outputFile: null })));
       let status2 = patch.status;

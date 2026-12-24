@@ -32,6 +32,7 @@ let BEHAVIOR_COSTS;
       outputStyle: { requests: "none", note: "Claude Code style text in the cached prompt: Explanatory about +1,200 characters, Learning about +5,000, custom = the text plus about 200 characters of framing; may lengthen replies." },
       "autoArchive.afterDays": { requests: "none", note: "Hourly local check." },
       "keepAwake.enabled": { requests: "none", note: "Electron powerSaveBlocker only while a session runs." },
+      "keepAwake.schedules": { requests: "none", note: "Electron powerSaveBlocker while a schedule is active." },
       "wellbeing.breakReminderMinutes": { requests: "none", note: "Computed on this machine, nothing is sent." },
       "wellbeing.lateNightReminder": { requests: "none", note: "Computed on this machine, nothing is sent." }
     };

@@ -118,7 +118,7 @@ export const const_turnStarted = ['turn.started', 'turn.completed', 'assistant.d
 
 const const_w8 = ['end_turn', 'interrupted', 'error', 'max_turns', 'max_budget', 'max_tokens', 'refusal', 'other'];
 
-const const_k8 = ['model', 'effort', 'permissionMode', 'authMode', 'thinking', 'additionalDirectories', 'collabConfig'];
+const const_k8 = ['model', 'effort', 'permissionMode', 'authMode', 'thinking', 'ultracode', 'additionalDirectories', 'collabConfig'];
 
 const const_sessionCreated = {
   ...const_computerUseActivity,

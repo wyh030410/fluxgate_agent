@@ -5,6 +5,9 @@ import { fn_nh } from "@/shared/lib/settingsText.js";
 /** Injected by the session: { byToolUseId, open(toolUseId) } of its subagents. */
 export const SUBAGENTS = Symbol('workbench-subagents');
 
+/** Injected by the session: { canMove(tool item), move(tool item) } for a running command or subagent. */
+export const RUN_IN_BACKGROUND = Symbol('workbench-run-in-background');
+
 /** claude-opus-5-6 -> Opus 5.6; anything else as the model menu writes it. */
 export function modelName(id) {
   const match = /^claude-([a-z]+)-(\d+)-(\d{1,2})(?:-\d{8})?(?:\[\w+\])?$/.exec(id);

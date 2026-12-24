@@ -3,6 +3,8 @@
     "title": "Scheduled Tasks",
     "empty": "No scheduled tasks",
     "emptyHint": "Create a task and the AI will start a new session automatically on schedule",
+    "keepAwake": "Keep this computer awake for these tasks",
+    "keepAwakeHint": "While the computer sleeps, a task waits until it wakes up.",
     "new": "New Task",
     "edit": "Edit",
     "delete": "Delete",

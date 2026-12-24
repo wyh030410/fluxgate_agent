@@ -1087,6 +1087,8 @@ END`
       additional_directories_json: "TEXT NOT NULL DEFAULT '[]'",
       // C4 (W4-MODELS-USAGE): the session's thinking choice (ThinkingSelection JSON; NULL = engine default).
       thinking_json: "TEXT",
+      // Ultracode on for this session (1), see SessionService.setUltracode.
+      ultracode: "INTEGER NOT NULL DEFAULT 0",
       // C4 (W4-ENVIRONMENTS): saved environment the session was created from (NULL = local only).
       environment_id: "TEXT",
       // 0.6.0 (B3): per-session collaboration mode configuration snapshot (SessionCollabConfig JSON; NULL = none).
