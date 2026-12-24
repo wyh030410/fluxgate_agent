@@ -160,20 +160,25 @@ let SECRET_PURPOSE2, McpStore;
       }
       // --------------------------------------------------------------------------------- project decisions
       decision(accountId, projectId, name40) {
-        let row = this.db.prepare("SELECT fingerprint, decision, decided_at, allowed_variables FROM workbench_mcp_project_decisions WHERE account_id = ? AND project_id = ? AND name = ?").get(accountId, projectId, name40);
+        let row = this.db.prepare("SELECT fingerprint, decision, decided_at, allowed_variables, parts_json FROM workbench_mcp_project_decisions WHERE account_id = ? AND project_id = ? AND name = ?").get(accountId, projectId, name40);
         if (!row) return null;
         let allowed = parseJson7(row.allowed_variables, []);
         return {
           fingerprint: String(row.fingerprint),
           decision: row.decision === "approve" ? "approve" : "reject",
           decidedAt: String(row.decided_at),
+          parts: parseJson7(row.parts_json, null),
           allowedVariables: Array.isArray(allowed) ? allowed.filter((v10) => typeof v10 == "string") : []
         };
       }
       /** `allowedVariables`: the `${VAR}` names the user allowed for this entry (S-59), [] on reject. */
-      setDecision(accountId, projectId, name40, fingerprint3, decision, allowedVariables = []) {
-        this.db.prepare(`INSERT INTO workbench_mcp_project_decisions (id, account_id, project_id, name, fingerprint, decision, decided_at, allowed_variables) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT (account_id, project_id, name) DO UPDATE SET fingerprint = excluded.fingerprint, decision = excluded.decision, decided_at = excluded.decided_at, allowed_variables = excluded.allowed_variables`).run(newUuid(), accountId, projectId, name40, fingerprint3, decision, nowIso(), JSON.stringify(decision === "approve" ? [...allowedVariables] : []));
+      setDecision(accountId, projectId, name40, fingerprint3, decision, allowedVariables = [], parts = null) {
+        this.db.prepare(`INSERT INTO workbench_mcp_project_decisions (id, account_id, project_id, name, fingerprint, decision, decided_at, allowed_variables, parts_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (account_id, project_id, name) DO UPDATE SET fingerprint = excluded.fingerprint, decision = excluded.decision, decided_at = excluded.decided_at, allowed_variables = excluded.allowed_variables, parts_json = excluded.parts_json`).run(newUuid(), accountId, projectId, name40, fingerprint3, decision, nowIso(), JSON.stringify(decision === "approve" ? [...allowedVariables] : []), parts && JSON.stringify(parts));
+      }
+      /** When the user allowed this very .mcp.json entry; null = never. */
+      approvedAt(accountId, projectId, fingerprint3) {
+        return this.db.prepare("SELECT MAX(decided_at) AS at FROM workbench_mcp_project_decisions WHERE account_id = ? AND project_id = ? AND fingerprint = ? AND decision = 'approve'").get(accountId, projectId, fingerprint3)?.at ?? null;
       }
     };
 

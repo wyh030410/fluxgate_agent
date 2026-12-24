@@ -76,6 +76,13 @@ let PluginsStore;
         let hookIds = buildComponents(fields.manifest).filter((c10) => c10.kind === "hook").map((c10) => c10.id), kept = this.get(accountId, pluginId).enabledHookIds.filter((id) => hookIds.includes(id));
         return this.db.prepare("UPDATE workbench_plugins SET name = ?, version = ?, install_dir = ?, content_hash = ?, manifest_json = ?, commit_sha = ?, enabled_hook_ids_json = ?, updated_at = ? WHERE id = ? AND account_id = ?").run(fields.manifest.name, fields.version, fields.installDir, fields.contentHash, JSON.stringify(fields.manifest), fields.commit ?? null, JSON.stringify(kept), nowIso(), pluginId, accountId), this.get(accountId, pluginId);
       }
+      /** The stored manifests of all accounts, and one written back. */
+      manifests() {
+        return this.db.prepare("SELECT id, install_dir, manifest_json FROM workbench_plugins").all().map((r) => ({ id: r.id, installDir: r.install_dir, manifest: JSON.parse(r.manifest_json) }));
+      }
+      setManifest(pluginId, manifest) {
+        this.db.prepare("UPDATE workbench_plugins SET manifest_json = ? WHERE id = ?").run(JSON.stringify(manifest), pluginId);
+      }
       /** Every folder a plugin of any account is loaded from. */
       installDirs() {
         return this.db.prepare("SELECT install_dir FROM workbench_plugins").all().map((r) => r.install_dir);

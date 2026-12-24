@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
+import McpShownPairs from "@/shared/McpShownPairs.vue";
 import WbAlert from "@/shared/WbAlert.vue";
 import WbBadge from "@/shared/WbBadge.vue";
 import { versionOf } from "@/settings/plugins/lib/pluginBrowser.js";
@@ -39,7 +40,8 @@ const titleOf = component => component.kind === 'hook' ? `${component.event}${co
           <div class="wb-mcp-row-main">
             <span class="wb-mcp-name">{{ titleOf(component) }}</span>
             <span v-if="component.kind === 'hook' || component.kind === 'mcp'" class="wb-mcp-mono wb-mcp-note">{{ [component.command || component.url, ...component.args ?? []].join(' ') }}</span>
-            <span v-else-if="component.description" class="wb-mcp-note">{{ component.description }}</span>
+            <McpShownPairs v-if="component.kind === 'mcp'" :pairs="component.env" :remote="component.transport !== 'stdio'" />
+            <span v-if="component.kind !== 'hook' && component.kind !== 'mcp' && component.description" class="wb-mcp-note">{{ component.description }}</span>
             <span v-if="!component.supported" class="wb-mcp-err">{{ t('workbench.ext.plugins.install.unsupported') }}</span>
           </div>
         </li>

@@ -335,7 +335,8 @@ let str8, nstr4, nnum3, SESSION_COLUMNS, JSON_SESSION_COLUMNS, SqliteWorkbenchSt
         assertAccountId(input2.accountId);
         let existing = this.db.prepare(`SELECT * FROM workbench_approvals WHERE account_id = ? AND COALESCE(project_id, '') = COALESCE(?, '')
       AND rule = ? AND revoked_at IS NULL`).get(input2.accountId, input2.projectId, input2.rule);
-        if (existing) return approvalFromRow(existing);
+        // Given again: for a server of a .mcp.json only rules count that are newer than its approval (mcp/manager.ts ruleHolds).
+        if (existing) return input2.rule.startsWith("mcp__") && (existing.created_at = nowIso(), this.db.prepare("UPDATE workbench_approvals SET created_at = ? WHERE id = ?").run(existing.created_at, existing.id)), approvalFromRow(existing);
         let id = newUuid();
         return this.db.prepare(`INSERT INTO workbench_approvals (id, account_id, project_id, rule, tool_name, created_by_session_id, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?)`).run(id, input2.accountId, input2.projectId, input2.rule, input2.toolName, input2.createdBySessionId, nowIso()), approvalFromRow(this.db.prepare("SELECT * FROM workbench_approvals WHERE id = ?").get(id));

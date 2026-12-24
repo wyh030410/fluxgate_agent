@@ -8,7 +8,7 @@ import { isLoopbackHost3 } from "./validate";
 
 export type OAuthErrorCode =
   | "not_needed" | "unsupported" | "network" | "insecure_endpoint" | "resource_mismatch" | "pkce_unsupported"
-  | "client_id_required" | "registration_failed" | "callback_port" | "denied" | "failed" | "timeout" | "own_authorization" | "secret_store";
+  | "client_id_required" | "registration_failed" | "callback_port" | "denied" | "failed" | "timeout" | "own_authorization" | "secret_store" | "cancelled";
 
 /** What is kept (sealed) for one server. `url` binds it to the address it was given for. */
 export interface OAuthGrant {
@@ -236,10 +236,10 @@ export async function startSignIn(serverUrl: string, opts: { client?: { id: stri
     const state = randomBytes(24).toString("base64url"), verifier = randomBytes(48).toString("base64url"), url = new URL(d.authorizationEndpoint);
     for (const [k, v] of Object.entries({ response_type: "code", client_id: client.id, redirect_uri: redirect, code_challenge: createHash("sha256").update(verifier).digest("base64url"), code_challenge_method: "S256", state, resource: d.resource, ...(d.scope ? { scope: d.scope } : {}) })) url.searchParams.set(k, v);
     if (d.scope?.split(" ").includes("offline_access")) url.searchParams.set("prompt", "consent");
-    let settle!: { ok(g: OAuthGrant): void; no(e: OAuthFailure): void }, used = false;
+    let settle!: { ok(g: OAuthGrant): void; no(e: OAuthFailure): void }, used = false, ended = false;
     const done = new Promise<OAuthGrant>((ok, no) => { settle = { ok, no }; });
     done.catch(() => {});
-    const timer = setTimeout(() => { settle.no(new OAuthFailure("timeout")); stop(); }, opts.timeoutMs ?? FLOW_MS);
+    const timer = setTimeout(() => { ended = true; settle.no(new OAuthFailure("timeout")); stop(); }, opts.timeoutMs ?? FLOW_MS);
     timer.unref();
     server.on("request", (req, res) => void (async () => {
       const reply = (status: number, ok: boolean) => {
@@ -258,7 +258,13 @@ export async function startSignIn(serverUrl: string, opts: { client?: { id: stri
         if (!code) throw new OAuthFailure("failed");
         const { ok, body } = await form(d.tokenEndpoint, client, { grant_type: "authorization_code", code, redirect_uri: redirect, code_verifier: verifier, resource: d.resource });
         if (!ok) throw new OAuthFailure("failed");
-        settle.ok({ url: serverUrl, issuer: d.issuer, tokenEndpoint: d.tokenEndpoint, revocationEndpoint: d.revocationEndpoint, resource: d.resource, client, ...granted(body) });
+        const grant = { url: serverUrl, issuer: d.issuer, tokenEndpoint: d.tokenEndpoint, revocationEndpoint: d.revocationEndpoint, resource: d.resource, client, ...granted(body) };
+        // Cancelled while the server was answering: nobody takes these tokens.
+        if (ended) {
+          void revokeGrant(grant).catch(() => {});
+          throw new OAuthFailure("cancelled");
+        }
+        settle.ok(grant);
         reply(200, true);
       } catch (err) {
         settle.no(err instanceof OAuthFailure ? err : new OAuthFailure("failed"));
@@ -268,7 +274,7 @@ export async function startSignIn(serverUrl: string, opts: { client?: { id: stri
         stop();
       }
     })().catch(() => {}));
-    return { authorizeUrl: url.href, done, cancel: () => { clearTimeout(timer); settle.no(new OAuthFailure("denied")); stop(); } };
+    return { authorizeUrl: url.href, done, cancel: () => { ended = true; clearTimeout(timer); settle.no(new OAuthFailure("denied")); stop(); } };
   } catch (err) {
     stop();
     throw err;

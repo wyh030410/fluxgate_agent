@@ -166,6 +166,8 @@ const plan = [
   ["ie", () => run("ie", "ie-idle-engines.cjs", { extra: E, env: { FLUXGATE_WORKBENCH_IDLE_ENGINE_MS: "30000" } })],
   ["mc", () => run("mc", "mc-mcp-session.cjs", { extra: E })],
   ["mo", () => run("mo", "mo-mcp-signin.cjs", { extra: E })],
+  // What an approval of an extension shows: variables, a taken name, what changed; a sign-in cancelled while it starts.
+  ["ea", () => run("ea", "ea-extension-approvals.cjs", { extra: E })],
   ["mm", () => run("mm", "mm-model-menu.cjs", { extra: [...E, "--gateway-mode", "models=many"] })],
   // Panels of a project session, with a fake gh; the second start finds them again.
   ["pn", () => {

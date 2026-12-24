@@ -21,6 +21,7 @@
       "client_id_required": "This server registers no apps by itself. Enter the client ID you got from its provider.",
       "registration_failed": "The server refused to register the app. Enter a client ID you got from its provider.",
       "callback_port": "The callback port is in use. Close the program that uses it or choose another port.",
+      "cancelled": "The sign-in was cancelled.",
       "denied": "The sign-in was declined on the server's page.",
       "timeout": "The sign-in took too long. Try again.",
       "own_authorization": "This server already has an Authorization header of your own. Remove it to sign in.",
@@ -52,7 +53,16 @@
     },
     "project": {
       "title": "This project wants to connect MCP servers",
-      "body": "They are listed in the project's .mcp.json. None starts before you allow it: a local command runs with your rights, a remote server receives what Claude sends it."
+      "body": "They are listed in the project's .mcp.json. None starts before you allow it: a local command runs with your rights, a remote server receives what Claude sends it.",
+      "env": "Environment variables",
+      "headers": "Request headers",
+      "runs": "Can change which code runs",
+      "added": "New",
+      "changed": "Changed",
+      "removed": "Removed",
+      "commandChanged": "The command changed since you allowed it.",
+      "urlChanged": "The address changed since you allowed it.",
+      "overrides": "In this project it takes the place of your own server “{name}”. Permissions you gave yours do not apply to it."
     },
     "ask": {
       "title": "{name} asks you for some information",

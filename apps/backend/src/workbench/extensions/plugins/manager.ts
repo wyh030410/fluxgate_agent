@@ -2,9 +2,9 @@
 // @ts-nocheck
 import { newUuid } from "../../contracts/common";
 import { WorkbenchError } from "../../errors";
-import { buildComponents, duplicateHookIds, isValidComponentName, previewFromSnapshot, readPluginManifest } from "./installer";
+import { buildComponents, duplicateHookIds, isValidComponentName, markdownProblem, previewFromSnapshot, readPluginManifest } from "./installer";
 import { pluginMcpCandidateInput, pluginMcpCandidates } from "./mcp-handoff";
-import { DEFAULT_SNAPSHOT_LIMITS, buildEngineDir, isInside2, isUncOrDevicePath2, removeManagedDir, snapshotTree } from "./snapshot";
+import { DEFAULT_SNAPSHOT_LIMITS, buildEngineDir, engineSafeName, isInside2, isUncOrDevicePath2, removeManagedDir, snapshotTree } from "./snapshot";
 import { PluginsStore } from "./store";
 
 import crypto13 from "node:crypto";
@@ -32,6 +32,10 @@ function hashWithEntry(contentHash, entry2) {
   let { description: _d2, author: _a2, license: _l2, ...parts } = entry2;
   return crypto13.createHash("sha256").update(`${contentHash}\n${JSON.stringify(parts)}`).digest("hex");
 }
+/** The name its commands are called by: /<name>:command. Compared without case, like the folders of Windows. */
+const callName = (name40) => engineSafeName(String(name40)).toLowerCase();
+/** The plugin folder of a project's imported configuration (skills/deliver.ts). */
+const OWN_NAMES = ["fluxgate-skills"];
 let PluginsManager: any;
 
 
@@ -47,7 +51,32 @@ let PluginsManager: any;
       limits;
       constructor(opts) {
         this.store = new PluginsStore(opts.db), this.dataDir = path81.resolve(opts.dataDir), this.projectRoot = opts.projectRoot, this.log = opts.log ?? (() => {
-        }), this.limits = { ...DEFAULT_SNAPSHOT_LIMITS, ...opts.limits ?? {} }, fs64.mkdirSync(this.dataDir, { recursive: !0 }), this.removeRetired();
+        }), this.limits = { ...DEFAULT_SNAPSHOT_LIMITS, ...opts.limits ?? {} }, fs64.mkdirSync(this.dataDir, { recursive: !0 }), this.removeRetired(), this.recheck();
+      }
+      /** Skills, agents and commands that were copied when their head was read less strictly: what is refused now is taken out. */
+      recheck() {
+        for (let { id, installDir, manifest } of this.store.manifests())
+          try {
+            let engineDir = path81.join(installDir, "engine"), found = !1;
+            if (!isInside2(installDir, this.dataDir)) continue;
+            for (let [kind, at] of [["skills", (n) => ["skills", n, "SKILL.md"]], ["agents", (n) => ["agents", `${n}.md`]], ["commands", (n) => ["commands", ...`${n}.md`.split(":")]]])
+              for (let item of manifest.components?.[kind] ?? []) {
+                let file = item.problem || typeof item.path != "string" ? null : path81.join(engineDir, ...at(item.name));
+                if (!file || !isInside2(file, engineDir) || !fs64.existsSync(file) || markdownProblem(file).problem !== "frontmatter_hooks") continue;
+                fs64.rmSync(kind === "skills" ? path81.dirname(file) : file, { recursive: !0, force: !0 }), item.path = null, item.problem = "frontmatter_hooks", found = !0;
+              }
+            found && (this.store.setManifest(id, manifest), this.log("plugins:hooks-in-frontmatter-removed", { pluginId: id }));
+          } catch (err) {
+            this.log("plugins:recheck-failed", { pluginId: id, error: String(err?.message ?? err) });
+          }
+      }
+      /**
+       * Two plugins of one name would answer to the same commands. The same plugin may be there for the user and for a
+       * project; plugins of different projects never meet.
+       */
+      checkName(accountId, name40, { scope, projectId, source }) {
+        let taken = OWN_NAMES.includes(callName(name40)) || this.store.list(accountId).some((p) => p.source !== source && callName(p.name) === callName(name40) && !(scope === "project" && p.scope === "project" && p.projectId !== projectId));
+        if (taken) throw new WorkbenchError("INVALID_COMMAND", `another plugin is already called ${name40}`, { hint: "plugin_name_taken" });
       }
       /** Versions that an update left for engines that were still running, from an earlier start of the app. */
       removeRetired() {
@@ -122,7 +151,10 @@ let PluginsManager: any;
         if (this.store.findBySource(accountId, scope, projectId, abs))
           throw new WorkbenchError("INVALID_COMMAND", `plugin ${source} is already installed at this scope`, { hint: "plugin_already_installed" });
         let id = newUuid();
-        return this.copyIn(accountId, id, from?.dir ?? abs, source, expectedContentHash, from?.entry, (installDir, contentHash, manifest) => this.store.save(accountId, { id, scope, projectId, source: abs, version: manifest.version, installDir, contentHash, manifest, commit: from?.commit }));
+        return this.copyIn(accountId, id, from?.dir ?? abs, source, expectedContentHash, from?.entry, (installDir, contentHash, manifest) => {
+          this.checkName(accountId, manifest.name, { scope, projectId: projectId ?? null, source: abs });
+          return this.store.save(accountId, { id, scope, projectId, source: abs, version: manifest.version, installDir, contentHash, manifest, commit: from?.commit });
+        });
       }
       /**
        * Replace an installed plugin by what its source holds now, after the user saw that preview. The old copy stays for
@@ -133,7 +165,10 @@ let PluginsManager: any;
         let plugin = this.store.get(accountId, pluginId);
         if (!plugin) throw new WorkbenchError("EXTENSION_NOT_FOUND", `plugin ${pluginId} not found`);
         if (plugin.contentHash === expectedContentHash) throw new WorkbenchError("INVALID_COMMAND", "this version is already installed", { hint: "plugin_up_to_date" });
-        let next = this.copyIn(accountId, plugin.id, from?.dir ?? this.resolveSource(plugin.source), plugin.source, expectedContentHash, from?.entry, (installDir, contentHash, manifest) => this.store.replace(accountId, plugin.id, { version: manifest.version, installDir, contentHash, manifest, commit: from?.commit }));
+        let next = this.copyIn(accountId, plugin.id, from?.dir ?? this.resolveSource(plugin.source), plugin.source, expectedContentHash, from?.entry, (installDir, contentHash, manifest) => {
+          callName(manifest.name) !== callName(plugin.name) && this.checkName(accountId, manifest.name, plugin);
+          return this.store.replace(accountId, plugin.id, { version: manifest.version, installDir, contentHash, manifest, commit: from?.commit });
+        });
         return { plugin: next, retiredDir: plugin.installDir };
       }
       removeVersion(dir) {
