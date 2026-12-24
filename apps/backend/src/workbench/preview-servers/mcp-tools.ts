@@ -2,7 +2,7 @@
 // @ts-nocheck
 import { body } from "../../routes/assistant";
 import { createBrowserToolGate, sitePermissionPrompt, takeoverNotification } from "../browser/gate";
-import { denyMessage, isLoopbackHostname, siteKeyOf2 } from "../browser/site-policy";
+import { classifyBrowserTarget, denyMessage, isLoopbackHostname, siteKeyOf2 } from "../browser/site-policy";
 import { redactSecrets } from "../errors";
 import { AutomationError, PreviewAutomation, originKey } from "./automation";
 import { BrowserUnavailableError, NO_BROWSER_HOST } from "./browser-host";
@@ -10,6 +10,7 @@ import { detectPreviewServers } from "./detect";
 import { createLaunchFile, effectivePortOf, isLocalPreviewHost, launchFilePath, launchFileText, parseLaunchText, readLaunchFile } from "./launch-config";
 import { previewStartCard } from "./launch-plan";
 import { stripAnsi2 } from "./manager";
+import { ProjectFileError, ProjectFiles, projectPathOf } from "./project-files";
 import { createMemoryPreviewApprovalStore } from "./schema";
 import { z } from "zod";
 
@@ -36,7 +37,7 @@ function describeTool(name40, autoVerify) {
     case "preview_fill":
       return "Type into an input / textarea, choose a select option, or set a checkbox (ref or CSS selector); reports console errors that followed.";
     case "preview_navigate":
-      return "Navigate the session's browser pane: absolute URL, a path on the current origin, back, forward or reload. External sites need the user's site approval.";
+      return "Navigate the session's browser pane: absolute URL, a file of the project (index.html, docs/page.html), a path on the current origin (/settings), back, forward or reload. Local servers and project files need no approval. External sites need the user's approval, and so does each click or entry there.";
     case "preview_console":
       return "Read console messages, uncaught exceptions and dialogs of the page in the session's browser pane.";
     case "preview_fetch":
@@ -81,7 +82,7 @@ function clip5(text9, max3) {
   return text9.length > max3 ? `${text9.slice(0, max3 - 1)}\u2026` : text9;
 }
 function signalsOf(pc2) {
-  return { url: pc2.url, frameUrls: pc2.frameUrls };
+  return { url: pc2.url, frameUrls: pc2.frameUrls, doc: pc2.doc };
 }
 function expectOf(pc2, frame) {
   return { navEpoch: pc2.navEpoch, origin: originKey(pc2.url), frame: frame ?? null, frameEpoch: pc2.frameEpoch };
@@ -153,7 +154,7 @@ let PREVIEW_MCP_SERVER_NAME, PREVIEW_TOOL_NAMES, PREVIEW_AUTO_ALLOWED, PREVIEW_A
         value: z.string().max(1e4).describe("Text to type, option value / label for a select, true / false for a checkbox"),
         submit: z.boolean().optional().describe("Press Enter after typing")
       },
-      preview_navigate: { url: z.string().min(1).max(4e3).describe("Absolute URL, a path on the current page's origin (/settings), or back / forward / reload") },
+      preview_navigate: { url: z.string().min(1).max(4e3).describe("Absolute URL, a project file relative to the session folder (index.html), a path on the current page's origin (/settings), or back / forward / reload") },
       preview_console: {
         errorsOnly: z.boolean().optional().describe("Only errors and uncaught exceptions"),
         limit: z.number().int().min(1).max(200).optional()
@@ -172,6 +173,7 @@ let PREVIEW_MCP_SERVER_NAME, PREVIEW_TOOL_NAMES, PREVIEW_AUTO_ALLOWED, PREVIEW_A
       opts;
       gate;
       approvalStore;
+      projectFiles = new ProjectFiles();
       sdk = null;
       constructor(opts) {
         this.opts = opts, this.automation = new PreviewAutomation(opts.browser ?? NO_BROWSER_HOST), this.gate = opts.browserGate ?? createBrowserToolGate({
@@ -265,7 +267,7 @@ let PREVIEW_MCP_SERVER_NAME, PREVIEW_TOOL_NAMES, PREVIEW_AUTO_ALLOWED, PREVIEW_A
         return sdk.createSdkMcpServer({ name: PREVIEW_MCP_SERVER_NAME, version: "1.0.0", tools, alwaysLoad: !0, timeout: this.opts.toolTimeoutMs ?? 6e5 });
       }
       errorResult(err) {
-        return err instanceof BrowserUnavailableError ? fail7(`The browser pane is not available here (${err.message}), so this tool cannot run. Nothing was verified.`) : err instanceof AutomationError ? fail7(err.message) : fail7(`preview tool failed: ${redactSecrets(String(err?.message ?? err)).slice(0, 500)}`);
+        return err instanceof BrowserUnavailableError ? fail7(`The browser pane is not available here (${err.message}), so this tool cannot run. Nothing was verified.`) : err instanceof AutomationError || err instanceof ProjectFileError ? fail7(err.message) : fail7(`preview tool failed: ${redactSecrets(String(err?.message ?? err)).slice(0, 500)}`);
       }
       // -------------------------------------------------------------------------
       // Site gate (S-13)
@@ -305,7 +307,7 @@ let PREVIEW_MCP_SERVER_NAME, PREVIEW_TOOL_NAMES, PREVIEW_AUTO_ALLOWED, PREVIEW_A
         let approvals2 = this.opts.approvals;
         if (!approvals2)
           return fail7(`${verdict.site} is an external site. The preview tools only act on it after the user approves the site, and approval is not available here. Nothing was done.`);
-        let prompt = sitePermissionPrompt(verdict, req2.action), d;
+        let always = verdict.reason === "unapproved_site", scopes = always ? this.gate.siteScopes?.(ctx.accountId, ctx.sessionId, verdict.site) ?? ["once", "always"] : ["once"], prompt = sitePermissionPrompt(verdict, req2.action, scopes), d;
         try {
           d = await approvals2.request(hostContext(ctx), {
             toolName: engineToolName(req2.tool),
@@ -315,13 +317,25 @@ let PREVIEW_MCP_SERVER_NAME, PREVIEW_TOOL_NAMES, PREVIEW_AUTO_ALLOWED, PREVIEW_A
             toolUseId: call.toolUseId ?? null,
             site: verdict.site,
             siteReason: verdict.reason,
-            allowAlways: verdict.reason === "unapproved_site",
+            siteScopes: scopes,
+            allowAlways: always,
             alwaysLabel: `site:${verdict.site}`
           }, call.signal);
         } catch (err) {
           return fail7(`The approval for ${verdict.site} could not be shown (${String(err?.message ?? err).slice(0, 200)}). Nothing was done.`);
         }
-        return d.decision === "allow" ? (d.scope === "always" && verdict.reason === "unapproved_site" && this.gate.approveSite(ctx.accountId, verdict.site), null) : d.decision === "deny" ? fail7(`The user did not allow Claude to ${req2.action} on ${verdict.site}${d.message ? `: ${d.message}` : ""}. Nothing was done.`) : fail7(`The approval for ${verdict.site} was cancelled. Nothing was done.`);
+        return d.decision === "allow" ? (always && (d.scope === "always" ? this.gate.approveSite(ctx.accountId, verdict.site) : d.scope === "session" ? this.gate.allowSession?.(ctx.accountId, ctx.sessionId, verdict.site) : req2.opens ? req2.opens.site = verdict.site : this.gate.allowPage?.(ctx.accountId, ctx.sessionId, verdict.site, req2.page?.doc)), null) : d.decision === "deny" ? fail7(`The user did not allow Claude to ${req2.action} on ${verdict.site}${d.message ? `: ${d.message}` : ""}. Nothing was done.`) : fail7(`The approval for ${verdict.site} was cancelled. Nothing was done.`);
+      }
+      /** "Allow once" for opening a site covers the page that was opened, when it is on that site. */
+      async opened(ctx, opens) {
+        let pc2 = opens.site ? await this.automation.pageContext(ctx.sessionId).catch(() => null) : null;
+        pc2 && siteKeyOf2(pc2.url) === opens.site && this.gate.allowPage?.(ctx.accountId, ctx.sessionId, opens.site, pc2.doc);
+      }
+      /** The user took time to answer: the element on an external page must still be the one the card described. */
+      async stillThere(ctx, target, kind, before) {
+        if (classifyBrowserTarget(before.page.url).kind !== "external") return null;
+        let now5 = await this.automation.probeTarget(ctx.sessionId, target, kind), what = (p) => JSON.stringify([p.target, p.desc, p.frame, p.page.navEpoch]);
+        return what(now5) === what(before) ? null : fail7("The element changed after the user was asked, so nothing was done; take a new snapshot and try again.");
       }
       /** A click into an embedded frame: judged by the frame's site (several possible sites: all must pass). */
       async frameSiteCheck(ctx, call, req2, pc2, frame) {
@@ -358,7 +372,7 @@ let PREVIEW_MCP_SERVER_NAME, PREVIEW_TOOL_NAMES, PREVIEW_AUTO_ALLOWED, PREVIEW_A
       }
       /** Where a navigation landed; another site's title is only shown when the tools may read it. */
       async landed(ctx, r) {
-        let v10 = this.hostOwnedUrl(r.url) ? { verdict: "deny", site: null } : await this.evaluate(ctx, { tool: "preview_snapshot", input: {}, url: r.url, action: "read the page" });
+        let v10 = this.hostOwnedUrl(r.url) ? { verdict: "deny", site: null } : await this.evaluate(ctx, { tool: "preview_snapshot", input: {}, url: r.url, page: signalsOf(await this.automation.pageContext(ctx.sessionId)), action: "read the page" });
         return v10.verdict === "allow" ? ok2(`Now at ${r.url} ("${r.title}").`) : ok2(`Now at ${r.url}. The preview tools ${v10.verdict === "ask" ? `will ask the user before reading ${v10.site}` : "cannot read this page"}.`);
       }
       // -------------------------------------------------------------------------
@@ -425,6 +439,7 @@ ${r.text || "(empty page)"}${r.truncated ? `
             let probe = await this.probe(ctx, { ref, selector }, "click");
             if (isResult(probe)) return probe;
             let req2 = { tool: "preview_click", input: { ref, selector }, target: probe.target, page: signalsOf(probe.page), action: `click ${probe.desc}` }, blocked = probe.frame ? await this.frameSiteCheck(ctx, call, req2, probe.page, probe.frame) : await this.siteCheck(ctx, call, { ...req2, url: probe.page.url });
+            blocked ??= await this.stillThere(ctx, { ref, selector }, "click", probe);
             if (blocked) return blocked;
             let r = await a.click(sid4, { ref, selector }, { expect: expectOf(probe.page, probe.frame) }), errors = r.newConsole.filter((e10) => e10.level === "error" || e10.level === "exception" || e10.level === "dialog");
             return ok2(`Clicked ${r.clicked}. Page: ${r.url}
@@ -439,28 +454,34 @@ Console after the click: ${formatConsole(errors.length ? errors : r.newConsole.s
               url: probe.page.url,
               target: probe.target,
               page: signalsOf(probe.page),
-              action: `type ${JSON.stringify(clip5(String(value ?? ""), 60))} into ${probe.desc}${submit ? " and press Enter" : ""}`
+              action: `type ${JSON.stringify(String(value ?? ""))} into ${probe.desc}${submit ? " and press Enter" : ""}`
             });
+            blocked ??= await this.stillThere(ctx, { ref, selector }, "fill", probe);
             if (blocked) return blocked;
             let r = await a.fill(sid4, { ref, selector }, value, { submit, expect: expectOf(probe.page) }), errors = r.newConsole.filter((e10) => e10.level === "error" || e10.level === "exception" || e10.level === "dialog");
             return ok2(`Filled ${r.filled} with ${JSON.stringify(r.value)}${submit ? " and pressed Enter" : ""}.${r.url ? ` Page: ${r.url}` : ""}
 Console after: ${formatConsole(errors.length ? errors : r.newConsole.slice(-10))}`);
           },
           preview_navigate: async ({ url: url2 }, call) => {
-            let target = url2.trim();
+            let target = url2.trim(), opens = {};
             if (target === "back" || target === "forward" || target === "reload") {
               let pc2 = await a.pageContext(sid4), blocked2 = await this.siteCheck(ctx, call, {
                 tool: "preview_navigate",
                 input: { url: target, action: target },
                 url: pc2.url,
-                page: signalsOf(pc2),
+                page: { ...signalsOf(pc2), doc: null },
+                opens,
                 action: target === "reload" ? "reload the page" : `go ${target} in the history`
               });
-              return blocked2 || this.landed(ctx, await a.navigate(sid4, target, { expect: expectOf(pc2) }));
+              if (blocked2) return blocked2;
+              let moved = await a.navigate(sid4, target, { expect: expectOf(pc2) });
+              return await this.opened(ctx, opens), this.landed(ctx, moved);
             }
-            let absolute = target;
-            if (target.startsWith("/")) {
-              let current = await a.currentUrl(sid4);
+            let absolute = target, current = target.startsWith("/") ? await a.currentUrl(sid4) : null, file = target.startsWith("/") ? null : projectPathOf(target);
+            // "/page.html" on a project page means the project folder.
+            current && await this.projectFiles.owns(sid4, current) && (file = projectPathOf(target.replace(/^\/+/, "")));
+            if (file) absolute = await this.projectFiles.open(sid4, ctx.root, file);
+            else if (target.startsWith("/")) {
               if (!current || !/^https?:/.test(current)) return fail7("A path needs an open page; give an absolute URL.");
               absolute = new URL(target, current).href;
             }
@@ -473,8 +494,10 @@ Console after: ${formatConsole(errors.length ? errors : r.newConsole.slice(-10))
             if (u2.protocol !== "http:" && u2.protocol !== "https:") return fail7(`Only http and https URLs can be opened (${u2.protocol} refused).`);
             if (u2.username || u2.password) return fail7("URLs with a user name or password are refused.");
             if (this.hostOwnedUrl(u2.href)) return fail7(HOST_OWNED_MESSAGE);
-            let blocked = await this.siteCheck(ctx, call, { tool: "preview_navigate", input: { url: u2.href }, url: u2.href, action: `open ${u2.href}` });
-            return blocked || this.landed(ctx, await a.navigate(sid4, u2.href));
+            let blocked = await this.siteCheck(ctx, call, { tool: "preview_navigate", input: { url: u2.href }, url: u2.href, opens, action: `open ${u2.href}` });
+            if (blocked) return blocked;
+            let moved = await a.navigate(sid4, u2.href);
+            return await this.opened(ctx, opens), this.landed(ctx, moved);
           },
           preview_fetch: async ({ url: url2, method, headers, body: body6 }) => {
             let u2;
@@ -536,13 +559,13 @@ ${log2.lines.map((l2) => l2.text).join(`
 `)}` : ""].filter(Boolean).join(`
 `));
         }
-        let info2;
+        let info2, opens = {};
         if (planned.running)
           info2 = planned.running;
         else {
           let plan = planned.plan, approvedExternalUrl;
           if (plan.mode === "attach" && !plan.urlLocal) {
-            let blocked = await this.siteCheck(ctx, call, { tool: "preview_start", input: { name: plan.name, url: plan.url, action: "navigate" }, url: plan.url, action: `open ${plan.url}` });
+            let blocked = await this.siteCheck(ctx, call, { tool: "preview_start", input: { name: plan.name, url: plan.url, action: "navigate" }, url: plan.url, opens, action: `open ${plan.url}` });
             if (blocked) return blocked;
             approvedExternalUrl = plan.url;
           }
@@ -586,7 +609,7 @@ ${log2.lines.map((l2) => l2.text).join(`
         }
         let browserNote;
         try {
-          await this.automation.open(ctx.sessionId, info2.url), browserNote = `Opened ${info2.url} in the session's browser pane.`;
+          await this.automation.open(ctx.sessionId, info2.url), await this.opened(ctx, opens), browserNote = `Opened ${info2.url} in the session's browser pane.`;
         } catch (err) {
           browserNote = err instanceof BrowserUnavailableError || err?.name === "BrowserUnavailableError" ? "The browser pane is not available here: the server runs, but screenshots and page tools cannot be used, so nothing is verified visually." : `The server runs, but opening it in the browser pane failed: ${String(err?.message ?? err).slice(0, 300)}`;
         }

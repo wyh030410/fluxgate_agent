@@ -6,7 +6,7 @@ import { BEHAVIOR_EVENT_CHECKS } from "./behaviors";
 import { COLLAB_EVENT_CHECKS, COLLAB_EVENT_META, SESSION_COLLAB_CONFIG_CHECK } from "./collab";
 import { c3 } from "./common";
 import { WORKBENCH_ERROR_CODES } from "./errors";
-import { EFFORT_LEVELS, PERMISSION_MODES, PERMISSION_REQUEST_KINDS, PERMISSION_RISKS, STEER_PRIORITIES } from "./permissions";
+import { EFFORT_LEVELS, PERMISSION_MODES, PERMISSION_REQUEST_KINDS, PERMISSION_RISKS, PERMISSION_SCOPES, STEER_PRIORITIES } from "./permissions";
 import { REVIEW_UPDATED_PAYLOAD_CHECK } from "./review";
 import { C5_EVENT_CHECKS, C5_EVENT_META } from "./wave5";
 import { C6_EVENT_CHECKS, C6_EVENT_META } from "./wave6";
@@ -25,7 +25,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
 
 
 
-    SESSION_STATES = ["idle", "starting", "running", "waiting_approval", "stopping", "error", "archived"], CLIENT_KINDS = ["desktop", "web", "remote", "automation", "system"], DIFF_COMMENTS_MAX = 100, WORKSPACE_CHANGES_MAX = 500, WORKSPACE_CHANGE_KINDS = ["added", "modified", "deleted", "renamed"], DIFF_FILE_STATUSES = ["added", "modified", "deleted", "renamed", "binary"], PREVIEW_SERVER_STATUSES = ["starting", "running", "stopped", "failed"], WORKTREE_NOTICES = ["not_git_repository", "repo_has_no_commits", "repo_untrusted"], SITE_REASONS = ["unapproved_site", "classifier_fallback"], SIDE_STATES = ["idle", "running", "closed"], SIDE_CLOSE_REASONS = ["user", "app_exit", "main_archived", "engine_failed"], SIDE_OUTPUT_KINDS = [
+    SESSION_STATES = ["idle", "starting", "running", "waiting_approval", "stopping", "error", "archived"], CLIENT_KINDS = ["desktop", "web", "remote", "automation", "system"], DIFF_COMMENTS_MAX = 100, WORKSPACE_CHANGES_MAX = 500, WORKSPACE_CHANGE_KINDS = ["added", "modified", "deleted", "renamed"], DIFF_FILE_STATUSES = ["added", "modified", "deleted", "renamed", "binary"], PREVIEW_SERVER_STATUSES = ["starting", "running", "stopped", "failed"], WORKTREE_NOTICES = ["not_git_repository", "repo_has_no_commits", "repo_untrusted"], SITE_REASONS = ["unapproved_site", "classifier_fallback", "external_write"], SIDE_STATES = ["idle", "running", "closed"], SIDE_CLOSE_REASONS = ["user", "app_exit", "main_archived", "engine_failed"], SIDE_OUTPUT_KINDS = [
       "turn.started",
       "turn.completed",
       "assistant.delta",
@@ -232,12 +232,14 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
         riskReason: c3.optional(c3.string({ max: 2e3 })),
         site: c3.optional(c3.string({ min: 1, max: 255 })),
         siteReason: c3.optional(c3.oneOf(SITE_REASONS)),
+        // The allow options of the site card, at most two.
+        siteScopes: c3.optional(c3.array(c3.oneOf(PERMISSION_SCOPES), { max: 2 })),
         alwaysRules: c3.optional(c3.nullable(strArr))
       }),
       "permission.resolved": c3.object({
         requestId: c3.uuid(),
         decision: c3.literal("allow", "deny", "cancelled"),
-        scope: c3.literal("once", "always", null),
+        scope: c3.literal("once", "session", "always", null),
         resolvedBy: clientRef,
         resolvedAt: c3.iso(),
         reason: c3.literal("answered", "rule", "interrupted", "session_closed", "engine_cancelled"),
@@ -297,6 +299,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       }),
       "diff.stats": c3.object({
         baseRef: nstr3,
+        branch: c3.optional(nstr3),
         files: c3.array(c3.object({
           path: c3.string({ min: 1 }),
           oldPath: nstr3,

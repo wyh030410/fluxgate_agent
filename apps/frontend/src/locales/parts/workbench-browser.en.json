@@ -100,14 +100,23 @@
       "approval": {
         "title": "Allow the AI to use {site}?",
         "fallbackTitle": "The safety check blocked several actions on {site}; you decide this one",
+        "writeTitle": "Allow this action on {site}?",
         "once": "Allow once",
+        "session": "Allow for this session",
         "always": "Always allow",
         "deny": "Deny",
         "note": "Local dev servers and project files never need approval.",
+        "writeNote": "Only this one action is allowed. Claude asks before each click or entry on an external site.",
+        "scopeNote": {
+          "once": "\"Allow once\" lasts until the page reloads or changes. Local dev servers and project files never need approval.",
+          "session": "\"Allow for this session\" lasts up to 24 hours. Local dev servers and project files never need approval."
+        },
         "resolved": {
           "once": "Allowed once",
+          "action": "Allowed this action",
+          "session": "Allowed {site} for this session",
           "always": "Always allowed {site}; you can revoke it in Settings",
-          "deny": "Denied; nothing was opened"
+          "deny": "Denied; nothing was done"
         }
       },
       "settings": {

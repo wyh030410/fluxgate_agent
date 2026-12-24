@@ -427,6 +427,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
           risk: risk === 'normal' || risk === 'dangerous' || risk === 'outside_workspace' ? risk : null,
           site: payload.site ?? null,
           siteReason: payload.site ? payload.siteReason ?? 'unapproved_site' : null,
+          siteScopes: payload.siteScopes ?? null,
           status: 'pending',
           decision: null,
           scope: null,
@@ -448,7 +449,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         if (!value2) break;
         if (value2.status = payload.decision === 'allow' ? 'allowed' : payload.decision === 'deny' ? 'denied' : 'cancelled', payload.answers && (value2.answers = {
           ...payload.answers
-        }), value2.decision = payload.decision === 'cancelled' ? null : payload.decision, value2.scope = payload.scope, value2.resolvedAt = payload.resolvedAt, value2.resolvedBy = payload.resolvedBy.clientId === null ? null : {
+        }), value2.decision = payload.decision === 'cancelled' ? null : payload.decision, value2.scope = payload.scope, value2.message = payload.message ?? null, value2.resolvedAt = payload.resolvedAt, value2.resolvedBy = payload.resolvedBy.clientId === null ? null : {
           clientId: payload.resolvedBy.clientId,
           clientKind: payload.resolvedBy.kind
         }, arg.pendingApprovals = arg.pendingApprovals.filter(pendingApproval => pendingApproval !== payload.requestId), value2.toolUseId) {
@@ -640,6 +641,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         const payload = arg2.payload;
         arg.diff = {
           baseRef: payload.baseRef,
+          branch: payload.branch ?? null,
           files: payload.totals.files,
           additions: payload.totals.additions,
           deletions: payload.totals.deletions,
