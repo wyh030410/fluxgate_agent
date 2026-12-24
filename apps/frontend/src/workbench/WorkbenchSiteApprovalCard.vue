@@ -128,7 +128,7 @@ fn_ca2({
         <pre v-if="request.step?.kind === 'script'" class="wb-site-card__script" tabindex="0">{{ request.step.text }}</pre>
         <p v-if="request.url" class="wb-site-card__url" :title="request.url">{{ request.url }}</p>
         <p v-if="resolved" class="wb-site-card__resolved" role="status">{{ t(`workbench.browser.approval.resolved.${resolved === 'once' && request.reason !== 'unapproved_site' ? 'action' : resolved}`, { site: request.site }) }}</p>
-        <p class="wb-site-card__note">{{ t(request.reason === 'unapproved_site' ? props.request.pageScopes ? `workbench.browser.approval.scopeNote.${scopes[0]}` : 'workbench.browser.approval.note' : 'workbench.browser.approval.writeNote') }}</p>
+        <p class="wb-site-card__note">{{ t(request.reason === 'unapproved_site' ? props.request.pageScopes ? `workbench.browser.approval.${request.extension ? 'extensionNote' : 'scopeNote'}.${scopes[0]}` : 'workbench.browser.approval.note' : 'workbench.browser.approval.writeNote') }}</p>
       </div>
     </template>
     <template #tertiary>

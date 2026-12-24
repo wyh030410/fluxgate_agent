@@ -16,6 +16,7 @@ import { isSiteKey } from "./browser/site-policy";
 import { BrowserSiteStore } from "./browser/site-store";
 import { registerBrowserExtension } from "./chrome/index";
 import { BrowserMcpServer } from "./chrome/mcp";
+import { createSessionSites } from "./chrome/session-sites";
 import { CliImportService, sessionResolverFromService2 } from "./cli-import/service";
 import { createCollab } from "./collab/index";
 import { COLLAB_AUTO_ALLOWED_TOOLS, createCollabEngineBinding } from "./collab/mcp";
@@ -132,6 +133,7 @@ import crypto14 from "node:crypto";
 function getDeepReview() {
   return getWorkbenchService(), deepReview;
 }
+const extensionSites = createSessionSites();
 function getChrome() {
   return chrome2 || (chrome2 = registerBrowserExtension({
     dataDir: path98.join(DATA_ROOT, "workbench"),
@@ -145,6 +147,7 @@ function getChrome() {
       allows: (account2, url2, action) => currentAccountId() === account2 && browserEnabled() && browserPolicyAllows(managedPolicy(account2), url2, action),
       isAlwaysAllowed: (account2, site) => getBrowserSites().isApproved(account2, site),
       approveSite: (account2, site) => getBrowserGate().approveSite(account2, site),
+      sessionSites: extensionSites,
       async ask(req2) {
         let result2 = await getWorkbenchService().requestHostApproval(req2, {
           toolName: "mcp__fluxgate-browser__" + req2.action,
@@ -152,6 +155,7 @@ function getChrome() {
           title: req2.summary,
           description: req2.url,
           site: req2.site,
+          ...req2.scopes ? { siteScopes: req2.scopes } : {},
           allowAlways: !0
         });
         return result2.decision === "allow" ? result2.scope : "deny";
@@ -718,7 +722,7 @@ function getWorkbenchService() {
         return { rootPath: environment.remoteFolder };
       },
       async beforeDelete(record4) {
-        wslPaths.delete(record4.id), await getTerminalService().closeForSession(record4.id), await previewServers.beforeArchive({ id: record4.id }), getComputerUse().service.forgetSession(record4.id), getPullRequests().onSessionClosed(record4.id), await side?.closeForSession(record4.accountId, record4.id);
+        wslPaths.delete(record4.id), extensionSites.reset(record4.id), await getTerminalService().closeForSession(record4.id), await previewServers.beforeArchive({ id: record4.id }), getComputerUse().service.forgetSession(record4.id), getPullRequests().onSessionClosed(record4.id), await side?.closeForSession(record4.accountId, record4.id);
       },
       // Managed settings are read from the trusted host policy sources.
       managedPolicy,
@@ -730,7 +734,7 @@ function getWorkbenchService() {
       beforeArchive: composeBeforeArchive(
         (record4, ctx) => record4.runnerKind === "ssh" ? remoteArchiveCheck(record4, ctx, getSshRemote) : worktreeHooks().beforeArchive(record4, ctx),
         async (id) => {
-          wslPaths.delete(id), await getTerminalService().closeForSession(id), await previewServers.beforeArchive({ id }).catch((err) => console.warn("[workbench] stopping dev servers failed", err));
+          wslPaths.delete(id), extensionSites.reset(id), await getTerminalService().closeForSession(id), await previewServers.beforeArchive({ id }).catch((err) => console.warn("[workbench] stopping dev servers failed", err));
         }
       ),
       worktreeCommands: {

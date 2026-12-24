@@ -137,6 +137,10 @@
           "once": "\"Allow once\" lasts until the page reloads or changes. Local dev servers and project files never need approval.",
           "session": "\"Allow for this session\" lasts up to 24 hours. Local dev servers and project files never need approval."
         },
+        "extensionNote": {
+          "once": "\"Allow once\" covers only this page load.",
+          "session": "\"Allow for this session\" lasts up to 24 hours and only covers opening pages on this site. Claude still asks before each click or entry."
+        },
         "resolved": {
           "once": "Allowed once",
           "action": "Allowed this action",
