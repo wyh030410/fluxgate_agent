@@ -2,6 +2,7 @@ import { const_M0, fn_Rn, isPlainObject, schema } from "@/shared/lib/routes.js";
 import { EFFORT_LEVELS, PERMISSION_MODES } from "@/shared/lib/deepReviewContracts.js";
 import { thinking } from "@/shared/lib/engineContracts.js";
 import { const_Qh } from "@/shared/lib/modelRuntime.js";
+import { isProxyAddress } from "@/shared/lib/proxyAddress.js";
 import { check } from "@/shared/lib/collabCalls.js";
 import { const_Xh, const_Yk } from "@/shared/lib/collabConfig.js";
 import { const_sessionCreated2, fn_C8 } from "@/shared/lib/eventContracts.js";
@@ -309,10 +310,14 @@ export const const_promptAdditionsEnabled = {
   'network.proxyUrl': {
     scope: 'machine',
     default: null,
-    check: schema.nullable(schema.string({
-      max: 500
-    })),
+    check: (value, path) => value === null || isProxyAddress(value) ? null : `${path}: expected null, "direct" or an http(s) address without a user name`,
     doc: '我们自己的代理设置（官方登录需海外网络时用）；系统代理变量一律不继承'
+  },
+  'webFetch.skipDomainCheck': {
+    scope: 'machine',
+    default: false,
+    check: schema.boolean(),
+    doc: 'WebFetch 不先向 api.anthropic.com 查询域名（同时不再使用 Anthropic 的屏蔽名单）'
   },
   'ui.mode': {
     scope: 'machine',

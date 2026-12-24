@@ -1,4 +1,5 @@
 import { computed, readonly, ref, watch } from "vue";
+import { installZoomKeys } from "@/shared/lib/zoomKeys.js";
 import { fn_R0, fn_bn, fn_or, fn_zn } from "@/vendor/nuxt.js";
 import { const_af, const_ea3 } from "@/shared/lib/router.js";
 
@@ -317,6 +318,11 @@ export const const_FP2 = fn_zn(() => {
   const documentElement = document.documentElement;
   documentElement.classList.add('is-desktop');
   const platform = studioDesktop2.platform || '';
+  installZoomKeys(window, {
+    isMac: platform === 'darwin',
+    levels: const_PP,
+    zoom: zoomLevel
+  });
   if (platform) {
     documentElement.classList.add(`os-${platform}`);
   }

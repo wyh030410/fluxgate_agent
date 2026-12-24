@@ -49,7 +49,10 @@
         "menuItem": "Select a numbered menu item",
         "comments": "Submit all diff comments",
         "sidebar": "Show or hide the sidebar",
-        "search": "Focus search"
+        "search": "Focus search",
+        "zoomIn": "Make the interface larger",
+        "zoomOut": "Make the interface smaller",
+        "zoomReset": "Interface at normal size"
       }
     }
   }

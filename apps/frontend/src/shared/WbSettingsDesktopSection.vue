@@ -5,6 +5,7 @@ import WbButton from "@/shared/WbButton.vue";
 import WbFrame from "@/shared/WbFrame.vue";
 import WbBadge from "@/shared/WbBadge.vue";
 import WbSwitch from "@/shared/WbSwitch.vue";
+import WbSettingsNetworkFrame from "@/shared/WbSettingsNetworkFrame.vue";
 import { const_Nm, useSettingValue } from "@/shared/lib/usageApi.js";
 
 defineEmits(['action']);
@@ -70,6 +71,7 @@ const {
         </div>
       </div>
     </WbFrame>
+    <WbSettingsNetworkFrame />
     <WbFrame :title="t('wbSettings.desktop.updateSection')" panel-padding="none">
       <div class="wb-settings-row" data-testid="wb-desktop-auto-update-row">
         <div class="wb-settings-row-main">

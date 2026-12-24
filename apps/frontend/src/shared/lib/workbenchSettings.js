@@ -344,5 +344,6 @@ export const const_promptAdditionsEnabled2 = {
   'notifications.enabled': true,
   'browser.keepCookies': false,
   'network.proxyUrl': null,
+  'webFetch.skipDomainCheck': false,
   'ui.mode': 'code'
 };

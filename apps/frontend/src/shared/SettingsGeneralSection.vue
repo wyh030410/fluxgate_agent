@@ -75,12 +75,15 @@ const {
   resetGit
 } = fn_qK();
 const disabled = ref(false);
+const restartNeeded = ref(false);
 async function handleClick() {
   if (!disabled.value) {
     disabled.value = true;
     try {
-      if ((await resetGit()).ok) {
-        toast2.success(t('settings.git.ready'));
+      const found = await resetGit();
+      restartNeeded.value = found.restartNeeded === true && found.source !== 'none';
+      if (found.ok) {
+        toast2.success(t(restartNeeded.value ? 'settings.git.ready' : 'settings.git.okHint'));
       } else {
         toast2.error(t('settings.git.notFound'));
       }
@@ -217,6 +220,13 @@ onMounted(async () => {
           </div>
         </div>
         <div class="git-actions">
+          <button
+            v-if="restartNeeded"
+            type="button"
+            class="sh-btn sh-btn-sm sh-btn-primary"
+            data-testid="settings-git-restart"
+            @click="studioDesktop().restartApp()"
+          >{{ t('settings.git.restart') }}</button>
           <button
             v-if="!(gitStatus2?.source === 'downloaded' &amp;&amp; gitStatus2?.ok)"
             type="button"

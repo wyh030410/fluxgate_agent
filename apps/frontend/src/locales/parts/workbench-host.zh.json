@@ -1,0 +1,67 @@
+{
+  "wbSettings": {
+    "network": {
+      "title": "网络",
+      "proxy": "代理",
+      "proxyModes": {
+        "system": "跟随系统",
+        "direct": "直接连接",
+        "custom": "自定义"
+      },
+      "proxyDesc": {
+        "system": "使用 Windows 里设置的代理，改动后会自动生效。",
+        "direct": "不经过代理。",
+        "custom": "请求经过这个地址的 HTTP 代理。"
+      },
+      "address": "代理地址",
+      "addressInvalid": "请填写类似 http://127.0.0.1:7890 的地址，不要带用户名和密码。",
+      "webFetch": "抓取网页时跳过安全检查",
+      "webFetchDesc": "Claude 抓取网页前，Claude Code 会先向 api.anthropic.com 查询这个网站是否在 Anthropic 的屏蔽名单里。如果你的网络连不上这个地址，可以打开此项。打开后不再把网站域名发给 Anthropic，屏蔽名单里的网站也不再被拦截。"
+    }
+  },
+  "workbenchShellParts": {
+    "gitNotice": {
+      "text": "没有安装 Git for Windows，命令会在 PowerShell 里运行。安装后可以使用 Bash 和 Git。",
+      "get": "获取 Git",
+      "redetect": "重新检测",
+      "detecting": "检测中…",
+      "restart": "已找到 Git，重启应用后生效。",
+      "restartNow": "重启"
+    },
+    "webFetch": {
+      "hint": "你的网络连不上 Anthropic 的网站检查服务，可以在设置里关闭这项检查。",
+      "open": "打开设置"
+    },
+    "link": {
+      "title": "用这个链接新建会话？",
+      "body": "有一个链接想在这台电脑上新建会话。任何人都可以写这样的链接，请先核对内容。在你自己发送之前，什么都不会发出去。",
+      "folder": "文件夹",
+      "prompt": "消息",
+      "confirm": "使用",
+      "cancel": "取消",
+      "close": "关闭",
+      "failed": "无法打开这个文件夹，它可能不在这台电脑上。",
+      "blocked": {
+        "invalid_link": "无法打开这个链接",
+        "signed_out": "请先连接账号",
+        "dialog_open": "请先关闭当前对话框",
+        "unavailable": "暂时无法打开链接"
+      },
+      "blockedBody": {
+        "invalid_link": "没有使用这个链接。",
+        "signed_out": "然后重新打开链接。",
+        "dialog_open": "然后重新打开链接。",
+        "unavailable": "请稍后重新打开链接。"
+      },
+      "error": {
+        "url_has_credentials": "链接里带有用户名或密码。",
+        "unknown_parameter": "链接里有应用不认识的内容（{param}）。",
+        "duplicate_parameter": "链接里有重复的内容（{param}）。",
+        "sensitive_content": "链接里带有私钥。",
+        "folder_invalid": "文件夹必须是这台电脑上的完整路径。",
+        "prompt_invalid": "消息里有不允许的字符。",
+        "prompt_too_long": "消息太长。"
+      }
+    }
+  }
+}

@@ -6,6 +6,7 @@ import WbDialog from "@/shared/WbDialog.vue";
 import { fn_Qi } from "@/ssh/lib/provisionState.js";
 import SshEnvironmentFlow from "@/ssh/SshEnvironmentFlow.vue";
 import { fn_qi2, fn_sshProvision } from "@/ssh/lib/provisionApi.js";
+import LocalLinkDialog from "@/workbench/LocalLinkDialog.vue";
 import SshDeepLinkDialog from "@/workbench/SshDeepLinkDialog.vue";
 
 const props = defineProps({
@@ -14,13 +15,19 @@ const props = defineProps({
     type: Boolean
   }
 });
-const emit = defineEmits(['draft', 'selected']);
+const emit = defineEmits(['draft', 'selected', 'local']);
 const {
   t
 } = useI18n();
 const value = fn_sshProvision();
 const proposal = ref(null);
 const initialConnection = ref(null);
+// A link for a session on this computer; it has its own dialog.
+const localLink = ref(null);
+function handleLocal(arg) {
+  localLink.value = null;
+  emit('local', arg);
+}
 const busy = ref(false);
 const state2 = ref(false);
 let value2 = true;
@@ -29,8 +36,18 @@ let value4 = false;
 let value5 = false;
 let value6 = false;
 async function receive(arg) {
+  if (value2 && arg?.local) {
+    const open = arg.status === 'confirm_local' && (props.dialogOpen || proposal.value || localLink.value || document.querySelector('[aria-modal="true"]'));
+    if (!open) localLink.value = arg;
+    else if (!localLink.value) localLink.value = {
+      ...arg,
+      status: 'blocked',
+      blockedReason: 'dialog_open'
+    };
+    return;
+  }
   if (value2) {
-    if (proposal.value || busy.value) {
+    if (proposal.value || busy.value || localLink.value) {
       value4 = true;
       return;
     }
@@ -137,6 +154,13 @@ defineExpose({
 </script>
 
 <template>
+  <LocalLinkDialog
+    v-if="localLink"
+    :key="localLink.linkId"
+    :proposal="localLink"
+    @close="localLink = null"
+    @confirmed="handleLocal"
+  />
   <SshEnvironmentFlow
     v-if="initialConnection"
     :initial-connection="initialConnection"

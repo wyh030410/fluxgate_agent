@@ -106,7 +106,7 @@ const const_m8 = ['added', 'modified', 'deleted', 'renamed', 'binary'];
 
 const const_g8 = ['starting', 'running', 'stopped', 'failed'];
 
-const const_b8 = ['not_git_repository', 'repo_has_no_commits', 'repo_untrusted'];
+const const_b8 = ['not_git_repository', 'repo_has_no_commits', 'repo_untrusted', 'git_unavailable'];
 
 const const_v8 = ['unapproved_site', 'classifier_fallback'];
 

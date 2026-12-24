@@ -106,6 +106,7 @@
       "recreate": "重建工作区",
       "notice": {
         "not_git_repository": "项目文件夹不是 Git 仓库，这个会话直接在项目文件夹里改动。",
+        "git_unavailable": "这台电脑上没有找到 Git，这个会话直接在项目文件夹里改动。",
         "container_dir": "这里有多个仓库，选一个作为项目目录，以免改动跨到别的仓库。",
         "repo_has_no_commits": "仓库还没有提交，这个会话直接在项目文件夹里改动。"
       },

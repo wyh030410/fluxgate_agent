@@ -70,9 +70,7 @@
         "configured": "已配置",
         "notConfigured": "支持，尚未配置",
         "direct": "直接连接",
-        "strictTls": "始终校验证书，仅使用应用审定的代理和 CA，不继承系统代理环境变量。",
-        "parityWarning": "此诊断配置尚未与引擎接线，结果不能代表引擎实际使用的网络配置。",
-        "overseas": "所在地区使用官方登录及官方 API 时，可能需要海外网络。",
+        "strictTls": "始终校验证书，仅使用应用审定的代理和 CA，不继承系统代理环境变量。",        "overseas": "所在地区使用官方登录及官方 API 时，可能需要海外网络。",
         "noAccountValidation": "HTTP 401、404 或 405 可说明网络通路可达，不代表账号鉴权成功。重定向只显示，不跟随。此域名清单为基础诊断，不表示应开放厂商的所有 CDN。",
         "modes": {
           "fluxgate": "Fluxgate 登录",
