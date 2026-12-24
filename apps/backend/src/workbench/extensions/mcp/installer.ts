@@ -53,6 +53,7 @@ async function installNpmPackage(req2, opts) {
   if (!registryUrl) throw new InstallFailure("not_installable", "registry is not on the allowlist");
   let spec = req2.launcher.version ? `${req2.launcher.package}@${req2.launcher.version}` : req2.launcher.package, env2 = { ...stripEngineEnv(opts.baseEnv ?? process.env).env };
   for (let k2 of Object.keys(env2)) /^npm_config_/i.test(k2) && delete env2[k2];
+  opts.caFile && (env2.NODE_EXTRA_CA_CERTS = opts.caFile);
   let tools = findNodeTools(env2, opts.platform);
   if ("missing" in tools) throw new InstallFailure(tools.missing, tools.missing === "node_missing" ? "Node.js is not installed (node not on PATH)" : "npm is not installed");
   fs58.mkdirSync(opts.rootDir, { recursive: !0 });

@@ -437,3 +437,20 @@ Measured in the hidden harness on one Windows 11 PC, medians, milliseconds after
 - `keepAwake.schedules` (off by default, machine): an active schedule of the account in use keeps the computer awake, independent of
   `keepAwake.enabled`. The switch is in the settings and in the schedule dialog.
 - Tests: `background-tasks.test.mjs`; UI scenarios `tp` (needs Git Bash), `sp` (fake gh).
+
+## Shell: shortcut, company network, /context after a restart (Claude Code)
+
+- `desktop.globalShortcut` (machine, null = off): registered by the main process (`workbench/global-shortcut.ts`), at least two modifier keys, given
+  back on change, off and quit. The rule for a combination stands in three places that a test compares (`global-shortcut.test.mjs`).
+  Pressed, main shows the window and the page (`shared/lib/globalShortcut.js`) opens a new session; an open question is left alone.
+  The hidden harness replaces Electron's `globalShortcut` completely (`ui.shortcuts`).
+- Company certificates (`workbench/company-network.ts`, routes `/workbench/company-network`): rows `network.companyCa` and
+  `network.clientCertificate` of the machine settings, outside the settings contract, so no import or `settings.set` writes them. They are
+  read at every start before the first request. The authority is copied as PEM to `<data>/workbench/network/company-ca.pem` for the engine
+  (`NODE_EXTRA_CA_CERTS`), npm installs of MCP servers and the downloads of the main process (`own-authorities.ts`). The client certificate
+  is shown by our own requests and by the engine (`CLAUDE_CODE_CLIENT_CERT`/`_KEY`). The password of a key is kept encrypted and never given to
+  the engine: Claude Code passes `CLAUDE_CODE_CLIENT_KEY_PASSPHRASE` on to every command it runs. The embedded browser uses the Windows store.
+- `context.request` has `start`: a typed /context starts an engine that has ended, without a model request and quietly when it cannot; the
+  popover of the ring still shows the last report. A report that is not fresh says so.
+- Spell check stays off: Electron on Windows downloads dictionaries from Google when Windows has no speller for the language.
+- Tests: `company-network.test.mjs`, `engine-restart.test.mjs`, `global-shortcut.test.mjs`, `updater-state.test.mjs`; UI scenario `ds`.

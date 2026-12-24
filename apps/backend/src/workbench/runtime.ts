@@ -6,6 +6,7 @@ import { clearSupersededOwner, supersededOwners } from "../integration/personal-
 import { DATA_ROOT } from "../utils/paths";
 import { isPackagedRelease } from "../utils/provider-lock";
 import { configureOutboundProxy, engineProxyEnv, proxyUrlFor } from "../utils/outbound-proxy";
+import { CompanyNetwork } from "./company-network";
 import { claimablePendingIds, currentAccountId, localAccountId, pendingAccountIdFor } from "./account";
 import { wireLoginAdoption } from "./credentials/login-adoption";
 import { askForTitle, createAutoTitler, smallModelOf, titleSdk } from "./auto-title";
@@ -390,6 +391,10 @@ function getEnvironments() {
 }
 // Read for each new connection, so a change in Settings counts at once (utils/outbound-proxy.ts).
 configureOutboundProxy({ setting: () => service?.getSettings(currentAccountId()).machine["network.proxyUrl"] ?? null });
+/** Certificates of the user's own network. Loaded at start, before the first request (index.ts). */
+function getCompanyNetwork() {
+  return companyNetwork ??= new CompanyNetwork({ store: workbenchStore, dir: path98.join(DATA_ROOT, "workbench", "network"), changed: () => service?.refreshEngines(currentAccountId()), log: log("workbench-network") });
+}
 function machineProxyUrl() {
   return proxyUrlFor("general");
 }
@@ -406,6 +411,7 @@ function getMcpService() {
     dataDir: path98.join(DATA_ROOT, "workbench", "mcp"),
     projectRoot: projectRootOf,
     proxyUrl: machineProxyUrl,
+    caFile: () => getCompanyNetwork().engineEnv().NODE_EXTRA_CA_CERTS ?? null,
     log: log("workbench-mcp")
   });
 }
@@ -600,7 +606,7 @@ function getWorkbenchService() {
     log: log("workbench-engine"),
     keyProxy: getWorkbenchKeyProxy(),
     gitBashPath: pkg2.gitBashPath,
-    proxyEnv: engineProxyEnv,
+    proxyEnv: (saved) => ({ ...engineProxyEnv(saved), ...getCompanyNetwork().engineEnv() }),
     // Like Claude Code itself on Windows: PowerShell next to Bash. Only for engines on this computer.
     powershellTool: process.platform === "win32",
     skipWebFetchPreflight: () => getWorkbenchService().getSettings(currentAccountId()).machine["webFetch.skipDomainCheck"] === !0,
@@ -941,7 +947,7 @@ function mcpSessionInfo(accountId, sessionId2) {
 function processTreeOf(pid) {
   return sharedProcessSnapshotter().tree(pid);
 }
-let loginAdoption = null, folderSetup = null, titler = null, idleEngines = null;
+let loginAdoption = null, folderSetup = null, titler = null, idleEngines = null, companyNetwork = null;
 let pluginMarketplaces, service, store, wiring, attachments, diagnostics, unwireChannels, worktrees, terminals, diff, diffRefresher, keyProxy, packagedRuntime, git, browserSites, browserGate, preview, approvals, side, environments, mcp2, skills, plugins, cliImport, deepReview, chrome2, review, behaviors, support, reviewedCatalog, thinking, unwireReview, orchestration, collabWiring, collabEngineBinding, log;
 
 
@@ -1007,4 +1013,4 @@ let pluginMarketplaces, service, store, wiring, attachments, diagnostics, unwire
     review = null, behaviors = null, support = null, reviewedCatalog = null, thinking = null, unwireReview = null, orchestration = null, collabWiring = null, collabEngineBinding = null;
     log = (scope) => (message) => console.log(`[${scope}] ${message}`);
 
-export { getPluginMarketplaces, library, approvals, attachments, authWiring, behaviors, browserEnabled, browserGate, browserSites, chrome2, cliConfigDir, cliImport, collabEngineBinding, collabWiring, createHashHex, deepReview, diagnostics, diff, diffRefresher, environments, getApprovalsDomain, getBehaviors, getBrowserGate, getBrowserSites, getChrome, getCliImport, getCollab, getCollabWiring, getDeepReview, getDiffService, getEnvironments, getFolderSetup, getGitClient, getMcpService, getOrchestration, getOrchestrator, getPackagedRuntime, getPluginsService, getPreviewServers, getProjectLead, getProjectStore, getReviewService, getSkillsService, getSupportService, getTerminalService, getWorkbenchAttachments, getWorkbenchAuth, getWorkbenchDiagnostics, getWorkbenchKeyProxy, getWorkbenchMigrator, getWorkbenchService, getWorktreeService, git, hostOwnedPorts, initWorkbench, isProtectedChildOrSideSession, keyProxy, loadModelReviews, log, machineProxyUrl, mcp2, hooksState, mcpSessionInfo, outputStyleFiles, orchestration, packagedRuntime, plugins, preview, previewEventPayload, processTreeOf, projectRootOf, projectWorkspace, readAccountUsage, resolveFolderHandle, review, reviewFallbackDirectory, reviewedCatalog, reviewedModels, revokeBrowserSite, runtime_exports, service, shutdownWorkbench, side, skills, store, support, terminals, thinking, unwireChannels, unwireReview,  wiring, workbenchStore, worktrees };
+export { getPluginMarketplaces, library, approvals, attachments, authWiring, behaviors, browserEnabled, browserGate, browserSites, chrome2, cliConfigDir, cliImport, collabEngineBinding, collabWiring, createHashHex, deepReview, diagnostics, diff, diffRefresher, environments, getApprovalsDomain, getBehaviors, getBrowserGate, getBrowserSites, getChrome, getCliImport, getCollab, getCollabWiring, getCompanyNetwork, getDeepReview, getDiffService, getEnvironments, getFolderSetup, getGitClient, getMcpService, getOrchestration, getOrchestrator, getPackagedRuntime, getPluginsService, getPreviewServers, getProjectLead, getProjectStore, getReviewService, getSkillsService, getSupportService, getTerminalService, getWorkbenchAttachments, getWorkbenchAuth, getWorkbenchDiagnostics, getWorkbenchKeyProxy, getWorkbenchMigrator, getWorkbenchService, getWorktreeService, git, hostOwnedPorts, initWorkbench, isProtectedChildOrSideSession, keyProxy, loadModelReviews, log, machineProxyUrl, mcp2, hooksState, mcpSessionInfo, outputStyleFiles, orchestration, packagedRuntime, plugins, preview, previewEventPayload, processTreeOf, projectRootOf, projectWorkspace, readAccountUsage, resolveFolderHandle, review, reviewFallbackDirectory, reviewedCatalog, reviewedModels, revokeBrowserSite, runtime_exports, service, shutdownWorkbench, side, skills, store, support, terminals, thinking, unwireChannels, unwireReview,  wiring, workbenchStore, worktrees };

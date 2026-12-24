@@ -94,18 +94,18 @@ export function fn_contextUsage(arg) {
       });
       let value4;
       try {
-        value4 = Promise.resolve(arg.send(arg2.sessionId));
+        value4 = Promise.resolve(arg.send(arg2.sessionId, arg2.destination));
       } catch (error) {
         value4 = Promise.reject(error);
       }
       return value4.then(result => {
         if (result) {
           if (result.seq === null) {
-            // No engine runs, so no report will come. The last one counts; without one, say so now.
+            // No engine runs, so no report will come. The last one counts, marked as such; without one, say so now.
             fn2(arg2.sessionId, value3, result.stored ? {
               report: {
                 sessionId: arg2.sessionId,
-                context: result.stored,
+                context: { ...result.stored, stale: true },
                 seq: null
               }
             } : {

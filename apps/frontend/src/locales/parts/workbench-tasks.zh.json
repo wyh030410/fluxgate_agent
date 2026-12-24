@@ -50,6 +50,7 @@
       "contextShare": "占上限",
       "contextPercent": "上下文 {percent}",
       "contextEngineReport": "引擎报告",
+      "contextStale": "上次的数据，Claude Code 这次没有回应",
       "contextTurn": "最近一轮",
       "contextCompactConfirm": "压缩会让引擎把目前的对话换成一段摘要，摘要保留：",
       "contextCompactKeepGoal": "你的目标和已做的决定",

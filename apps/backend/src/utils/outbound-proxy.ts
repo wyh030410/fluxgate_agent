@@ -8,6 +8,7 @@ import http from "node:http";
 import https from "node:https";
 import net from "node:net";
 import tls from "node:tls";
+import { certificatesVersion, clientCertificate } from "./own-certificates";
 
 export type Hop =
   | { kind: "direct" }
@@ -197,10 +198,12 @@ function routed<T extends new (...args: any[]) => http.Agent>(Base: T, secure: b
       return base.addRequest.call(this, req, { ...options, outboundRoute: route }, ...rest);
     }
     getName(options: any = {}) {
-      return `${base.getName.call(this, options)}|${JSON.stringify(options.outboundRoute ?? null)}`;
+      return `${base.getName.call(this, options)}|${JSON.stringify(options.outboundRoute ?? null)}|${certificatesVersion()}`;
     }
     createConnection(options: any, callback: (err: Error | null, socket?: net.Socket) => void) {
-      const { outboundRoute: route = [DIRECT], ...plain } = options;
+      const { outboundRoute: route = [DIRECT], ...given } = options;
+      // Shown only to a server that asks for one.
+      const plain = secure ? { ...given, ...clientCertificate() } : given;
       if (isDirect(route)) return base.createConnection.call(this, plain, callback);
       const host = String(plain.hostname ?? plain.host), port = Number(plain.port) || (secure ? 443 : 80);
       (async () => {

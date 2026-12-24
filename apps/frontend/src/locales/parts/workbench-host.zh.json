@@ -16,7 +16,40 @@
       "address": "代理地址",
       "addressInvalid": "请填写类似 http://127.0.0.1:7890 的地址，不要带用户名和密码。",
       "webFetch": "抓取网页时跳过安全检查",
-      "webFetchDesc": "Claude 抓取网页前，Claude Code 会先向 api.anthropic.com 查询这个网站是否在 Anthropic 的屏蔽名单里。如果你的网络连不上这个地址，可以打开此项。打开后不再把网站域名发给 Anthropic，屏蔽名单里的网站也不再被拦截。"
+      "webFetchDesc": "Claude 抓取网页前，Claude Code 会先向 api.anthropic.com 查询这个网站是否在 Anthropic 的屏蔽名单里。如果你的网络连不上这个地址，可以打开此项。打开后不再把网站域名发给 Anthropic，屏蔽名单里的网站也不再被拦截。",
+      "certificates": {
+        "authority": "公司网络证书",
+        "authorityDesc": "公司网络会检查加密连接、因此报证书错误时，选择 IT 部门提供的证书文件（.pem、.crt 或 .cer）。应用和 Claude Code 都会使用它。",
+        "client": "客户端证书",
+        "clientDesc": "公司网络要求每台电脑出示自己的证书时，依次选择证书文件和私钥文件（PEM 格式）。",
+        "choose": "选择文件",
+        "replace": "更换",
+        "remove": "移除",
+        "save": "保存",
+        "cancel": "取消",
+        "password": "私钥密码",
+        "passwordDesc": "这个私钥有密码。密码会加密保存在这台电脑上。",
+        "named": "{name}，有效期至 {date}",
+        "namedMore": "{first}，另有 {count} 个证书",
+        "appOnly": "{cert}。私钥有密码，所以只用于应用自己的请求；Claude 抓取网页时不会出示它。",
+        "problem": {
+          "file_missing": "找不到这个文件，目前没有使用它。请重新选择或移除。",
+          "file_unreadable": "无法读取这个文件，目前没有使用它。",
+          "file_too_large": "这个文件太大，不像是证书。",
+          "not_a_certificate": "这个文件里没有证书。",
+          "not_an_authority": "这不是颁发机构的证书。请向 IT 部门索取根证书。",
+          "certificate_expired": "这个证书已经过期。请向 IT 部门索取新的。",
+          "is_pfx": "不支持 .pfx 和 .p12 文件。请向 IT 部门索取 PEM 格式的文件。",
+          "not_pem": "客户端证书需要是 PEM 格式（文本文件）。",
+          "not_a_key": "私钥文件里没有私钥，或格式不受支持。请选择 PEM 格式的私钥。",
+          "key_password_needed": "这个私钥有密码。",
+          "key_password_wrong": "密码不对。",
+          "key_does_not_match": "私钥和证书不是一对。",
+          "password_unreadable": "无法读取保存的私钥密码，目前没有使用这个证书。请重新选择。",
+          "password_storage": "这台电脑无法安全地保存密码。请使用没有密码的私钥。",
+          "other": "没有保存。请再试一次。"
+        }
+      }
     }
   },
   "workbenchShellParts": {

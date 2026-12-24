@@ -352,6 +352,7 @@ let LOG_LINES, McpManager;
             baseEnv: this.opts.baseEnv,
             timeoutMs: this.opts.installTimeoutMs,
             proxyUrl: this.opts.proxyUrl?.() ?? null,
+            caFile: this.opts.caFile?.() ?? null,
             platform: this.opts.platform,
             onLog: (line) => {
               job.logTail = (job.logTail + line + `

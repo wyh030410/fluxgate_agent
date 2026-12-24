@@ -39,7 +39,7 @@ function fn2(arg) {
   <section class="wb-context-report" :aria-busy="status === 'loading' ? 'true' : 'false'" data-context-report="">
     <header>
       <strong>/context</strong>
-      <span>{{ t('workbench.tasks.contextEngineReport') }}</span>
+      <span>{{ t(context?.stale ? 'workbench.tasks.contextStale' : 'workbench.tasks.contextEngineReport') }}</span>
     </header>
     <p v-if="status === 'loading'" class="wb-context-report-note" role="status">{{ t('workbench.tasks.contextLoading') }}</p>
     <p v-else-if="status === 'error'" class="wb-context-report-note is-error" role="alert">{{ t('workbench.tasks.contextError') }}<template v-if="error"> ({{ error }})</template><button type="button" @click="emit('retry', { sessionId: sessionId })">{{ t('workbench.tasks.retry') }}</button></p>

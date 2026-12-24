@@ -117,6 +117,10 @@ const plan = [
     return a.ok ? run("rw", "rw-rewind.cjs", { phase: "2", extra: E, fresh: false }) : a;
   }],
   ["sn", () => run("sn", "sn-shell-native.cjs", { extra: E })],
+  ["ds", () => {
+    const a = run("ds", "ds-desktop-settings.cjs", { phase: "1", extra: E });
+    return a.ok ? run("ds", "ds-desktop-settings.cjs", { phase: "2", extra: E, fresh: false }) : a;
+  }],
   ["np", () => run("np", "np-network-powershell.cjs", { extra: E })],
   ["sp", () => run("sp", "sp-split-panels.cjs", { extra: E, env: fakeGh(path.join(work, "gh-sp")) })],
   ["tp", () => {

@@ -517,10 +517,12 @@ const value = {
   ...inject(const_MP3, {})
 };
 const value2 = fn_contextUsage({
-  send: async sessionId2 => {
+  send: async (sessionId2, destination2) => {
     const value24 = await workbenchHost.command({
       type: 'context.request',
-      sessionId: sessionId2
+      sessionId: sessionId2,
+      // /context starts an engine that has ended (after a restart, say); a look at the ring does not.
+      start: destination2 === 'transcript'
     });
     if (!value24.ok) throw new Error(value24.error.code);
     return {
@@ -559,7 +561,7 @@ const hooks = {
     afterSeq
   }).then(result => result.context, result => {
     const value24 = fn(sessionId2);
-    if (value24) return value24;
+    if (value24) return { ...value24, stale: true };
     throw result;
   }),
   openSession: arg => emit('openSession', arg),

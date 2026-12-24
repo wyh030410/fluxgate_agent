@@ -3,9 +3,10 @@ import { inject, unref } from "vue";
 import { useI18n } from "vue-i18n";
 import WbButton from "@/shared/WbButton.vue";
 import WbFrame from "@/shared/WbFrame.vue";
-import WbBadge from "@/shared/WbBadge.vue";
 import WbSwitch from "@/shared/WbSwitch.vue";
 import WbSettingsNetworkFrame from "@/shared/WbSettingsNetworkFrame.vue";
+import WbSettingsShortcutRow from "@/shared/WbSettingsShortcutRow.vue";
+import WbSettingsUpdateFrame from "@/shared/WbSettingsUpdateFrame.vue";
 import { const_Nm, useSettingValue } from "@/shared/lib/usageApi.js";
 
 defineEmits(['action']);
@@ -21,14 +22,13 @@ const {
 const value = inject(const_Nm, null);
 async function fn(arg, arg2) {
   await value?.(arg, arg2);
+  applyPrefs();
+}
+function applyPrefs() {
   try {
     globalThis.window?.studioDesktop?.workbench?.desktopPrefsChanged?.();
   } catch {}
 }
-const {
-  value: modelValue4,
-  setValue
-} = useSettingValue('desktop.autoUpdate');
 </script>
 
 <template>
@@ -70,43 +70,10 @@ const {
           />
         </div>
       </div>
+      <WbSettingsShortcutRow />
     </WbFrame>
     <WbSettingsNetworkFrame />
-    <WbFrame :title="t('wbSettings.desktop.updateSection')" panel-padding="none">
-      <div class="wb-settings-row" data-testid="wb-desktop-auto-update-row">
-        <div class="wb-settings-row-main">
-          <div class="wb-settings-row-line">
-            <span class="wb-settings-row-name is-disabled">{{ t('wbSettings.desktop.autoUpdate') }}</span>
-          </div>
-          <p class="wb-settings-row-sub">{{ t('wbSettings.desktop.autoUpdateDesc') }}</p>
-        </div>
-        <div class="wb-settings-row-control">
-          <WbSwitch
-            :model-value="modelValue4"
-            disabled=""
-            :aria-label="t('wbSettings.desktop.autoUpdate')"
-            data-testid="wb-desktop-auto-update-toggle"
-            @update:modelValue="setValue"
-          />
-        </div>
-      </div>
-      <div class="wb-settings-row" data-testid="wb-desktop-check-update-row">
-        <div class="wb-settings-row-main">
-          <span class="wb-settings-row-name">{{ t('wbSettings.desktop.checkNow') }}</span>
-        </div>
-        <div class="wb-settings-row-control">
-          <WbButton
-            variant="outline"
-            size="sm"
-            data-testid="wb-desktop-check-update-btn"
-            @click="$emit('action', 'check-update')"
-          >{{ t('wbSettings.desktop.checkNow') }}</WbButton>
-        </div>
-      </div>
-      <template #header-action>
-        <WbBadge variant="secondary" size="sm" data-testid="wb-desktop-auto-update-note">{{ t('wbSettings.desktop.preferencesUnavailable') }}</WbBadge>
-      </template>
-    </WbFrame>
+    <WbSettingsUpdateFrame @check="$emit('action', 'check-update')" @changed="applyPrefs" />
     <WbFrame :title="t('wbSettings.desktop.dataDirSection')" panel-padding="none">
       <div class="wb-settings-row" data-testid="wb-desktop-data-dir-row">
         <div class="wb-settings-row-main">
@@ -221,10 +188,6 @@ const {
   font-size: var(--wb-text-sm);
   font-weight: 500;
   line-height: 1.35;
-}
-
-.wb-settings-row-name.is-disabled {
-  opacity: var(--wb-disabled-opacity);
 }
 
 .wb-settings-row-sub {

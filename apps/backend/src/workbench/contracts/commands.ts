@@ -270,7 +270,7 @@ let COMMAND_TYPES, USER_CLIENT_ONLY_COMMANDS, TEXT_MAX, WORKTREE_MODES, ARCHIVE_
         title: c3.optional(title)
       }),
       "side.close": c3.object({ sessionId: sid3, sideId: c3.uuid() }),
-      "context.request": c3.object({ sessionId: sid3 }),
+      "context.request": c3.object({ sessionId: sid3, start: c3.optional(c3.boolean()) }),
       "session.add_directory": c3.object({ sessionId: sid3, folderHandle: requiredFolderHandle }),
       "session.restart_engine": c3.object({ sessionId: sid3 }),
       "session.set_thinking": c3.object({ sessionId: sid3, thinking: THINKING_SELECTION_CHECK }),

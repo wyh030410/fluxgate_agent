@@ -3,6 +3,7 @@
 import { isPackagedRelease } from "../../utils/provider-lock";
 import { isKeyDead, keyEntryError } from "../../integration/gateway-client";
 import { RoutedHttpAgent, RoutedHttpsAgent, isProxyError } from "../../utils/outbound-proxy";
+import { certificateFailure } from "../../utils/own-certificates";
 import { WorkbenchError } from "../errors";
 import { anthropicErrorBody, checkUpstream, downstreamResponseHeaders, hashToken, isLoopbackAddress, isLoopbackHostHeader, isProxiedAuthMode, matchRoute, newLeaseId, newLeaseToken, presentedTokens, splitLeaseScope, tokenMatches2, upstreamPath, upstreamRequestHeaders } from "./policy";
 import { EventKeyMask, KeyMask, withoutKey } from "./mask";
@@ -436,6 +437,12 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
           // Said at once and in words: retrying does not start a proxy or give it a password.
           if (isProxyError(err) && !res.headersSent && !res.destroyed) {
             this.log(`lease=${SHORT(rec.info.id)} session=${rec.info.sessionId} ${err.code}`), this.reject(res, 502, "api_error", `${err.message} (${err.code}).`, !1);
+            return;
+          }
+          // Nor does it make a certificate valid.
+          let tlsProblem = secure && !res.headersSent && !res.destroyed ? certificateFailure(err) : null;
+          if (tlsProblem) {
+            this.log(`lease=${SHORT(rec.info.id)} session=${rec.info.sessionId} ${tlsProblem}`), this.reject(res, 502, "api_error", `${tlsProblem === "SERVER_CERTIFICATE_UNKNOWN" ? "The connection is signed by a certificate authority this computer does not know" : "The network did not accept the client certificate, or none was given"} (${tlsProblem}).`, !1);
             return;
           }
           res.destroyed || (res.headersSent ? (logOnce(res.statusCode, " upstream_broke"), res.destroy()) : (logOnce("upstream_unreachable"), res.destroy(), req2.socket.destroy()));

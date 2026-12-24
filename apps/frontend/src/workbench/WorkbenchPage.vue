@@ -2028,6 +2028,8 @@ const value11 = fn_h8({
   }
 });
 const fn27 = () => openHelp();
+/** From the key combination that works in every program. */
+const handleNewSession = () => fn14();
 /** A prepared request from another page: a new session of that project with the text in the message box. */
 function handleCompose(event) {
   const { text, projectId } = event.detail ?? {},
@@ -2117,6 +2119,7 @@ onMounted(() => {
   document.addEventListener('visibilitychange', fn28);
   window.addEventListener('workbench:open-shortcuts', fn27);
   window.addEventListener('workbench:compose', handleCompose);
+  window.addEventListener('workbench:new-session', handleNewSession);
   const value13 = typeof document < 'u' ? document.documentElement : null;
   if (value13 && typeof value13.addEventListener == 'function') {
     value12 = fn_yM(value13, {
@@ -2173,6 +2176,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', fn28);
   window.removeEventListener('workbench:open-shortcuts', fn27);
   window.removeEventListener('workbench:compose', handleCompose);
+  window.removeEventListener('workbench:new-session', handleNewSession);
   value12?.();
   value9();
   value11();

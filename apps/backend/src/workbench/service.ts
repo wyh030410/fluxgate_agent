@@ -827,7 +827,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             return { closed: await this.sideQuestions().close(accountId, live.record, cmd.sideId) };
           }
           case "context.request":
-            return this.requestContext(accountId, cmd.sessionId);
+            return this.requestContext(accountId, cmd.sessionId, cmd.start === !0);
           case "settings.set": {
             if (settingScope(cmd.key) !== cmd.scope) throw new WorkbenchError("INVALID_COMMAND", `setting ${cmd.key} is ${settingScope(cmd.key)}-scoped`);
             let err = checkSettingValue(cmd.key, cmd.value);
@@ -2012,9 +2012,18 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let live = this.liveFor(accountId, sessionId2);
         return this.emit(live, kind, payload);
       }
-      /** C3 `context.request`: one categorized context report from the running engine; resolves with its event seq. */
-      requestContext(accountId, sessionId2) {
+      /**
+       * C3 `context.request`: one categorized context report from the engine; resolves with its event seq. `start`: a
+       * conversation whose engine has ended (after a restart of the app, say) gets it back first, as with the next message.
+       */
+      async requestContext(accountId, sessionId2, start = !1) {
         let live = this.liveFor(accountId, sessionId2), rs = live.runner;
+        if (!rs && start && this.canReportAfterStart(live))
+          try {
+            rs = await this.ensureRunner(live, live.busy ? void 0 : "idle", { quiet: !0 });
+          } catch (err) {
+            this.logger.warn("[workbench] engine not started for a context report", err);
+          }
         return rs ? new Promise((resolve10) => {
           let done = (seq) => {
             clearTimeout(timer), live.listeners.delete(listener), resolve10({ seq });
@@ -2024,7 +2033,12 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           live.listeners.add(listener), rs.requestContextUsage().catch((err) => {
             this.logger.warn("[workbench] context request failed", err), done(null);
           });
-        }) : Promise.resolve({ seq: null });
+        }) : { seq: null };
+      }
+      /** Only an engine on this computer, and only one that knows the conversation already. */
+      canReportAfterStart(live) {
+        let caps = this.capabilities(live.record.runnerKind);
+        return live.state !== "archived" && !!live.record.engineVersion && caps.contextReport === !0 && !caps.remote && !this.automation.has(live.id);
       }
       async fork(accountId, cmd) {
         let parent = this.liveFor(accountId, cmd.sessionId);
@@ -2319,8 +2333,11 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         return event;
       }
       // ── runner lifecycle ──────────────────────────────────────────────────────
-      /** Start the engine if needed. `after`: state to enter once started (default: the state before starting). */
-      async ensureRunner(live, after2) {
+      /**
+       * Start the engine if needed. `after`: state to enter once started (default: the state before starting).
+       * `quiet`: nobody asked Claude anything, so a start that fails leaves no error in the conversation.
+       */
+      async ensureRunner(live, after2, { quiet = !1 } = {}) {
         if (live.runner) return live.runner;
         if (live.starting) return live.starting;
         if (this.shuttingDown) throw new WorkbenchError("SESSION_BUSY", "workbench is shutting down");
@@ -2333,6 +2350,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           let next = after2 ?? (previousState === "error" || previousState === "starting" ? "idle" : previousState);
           return live.state === "starting" && this.setState(live, next, "engine_started"), rs;
         } catch (err) {
+          if (quiet) throw live.state === "starting" && this.setState(live, previousState === "starting" ? "idle" : previousState, "engine_not_started"), err;
           let body6 = toErrorBody(err);
           throw this.emit(live, "error", { ...body6, scope: body6.code === "SESSION_LOAD_FAILED" ? "session" : "engine" }), this.updateRecord(live, { lastErrorCode: body6.code }), this.setState(live, "error", body6.code), err;
         } finally {
