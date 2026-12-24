@@ -97,7 +97,7 @@ export function trustAuthorities(pem: string | null, api: Pick<typeof tls, never
 }
 
 export function useClientCertificate(value: ClientTls | null): void {
-  client = value, version++;
+  if (value !== client) client = value, version++;
 }
 export const clientCertificate = () => client;
 /** Changes with every change here, so that a connection made before is not used again. */

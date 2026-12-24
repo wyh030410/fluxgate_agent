@@ -30,7 +30,8 @@ export async function model(script, say = () => null) {
   let i = 0;
   const srv = http.createServer(async (q, r) => {
     let raw = "";
-    for await (const c of q) raw += c;
+    // A turn that is stopped cuts its request off.
+    try { for await (const c of q) raw += c; } catch { return; }
     if (!q.url.startsWith("/v1/messages") || q.url.includes("count")) { r.writeHead(404); return r.end("{}"); }
     const b = JSON.parse(raw), main = b.tools?.length > 0, act = main ? script[i++] : null;
     if (main) bodies.push(raw);

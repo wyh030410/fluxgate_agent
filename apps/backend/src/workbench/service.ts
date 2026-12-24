@@ -1388,6 +1388,8 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       }
       async sendMessage(accountId, sessionId2, text9, attachmentIds2, mentions2, client, steerPriority, queueItemId = null, extra = {}, onBusy = "steer", automationToken) {
         let live = this.liveFor(accountId, sessionId2);
+        // An engine that starts for a context report is not a turn to add something to: the message starts its own.
+        await live.quietStart?.catch(() => {});
         this.assertNotArchived(live);
         let cleanMentions = mentions2.map((m) => ({ path: normalizeWorkspacePath(m.path) })), refs = [], blocks = [];
         if (attachmentIds2.length > 0) {
@@ -1417,6 +1419,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       }
       async queueAdd(accountId, cmd, client) {
         let live = this.liveFor(accountId, cmd.sessionId);
+        await live.quietStart?.catch(() => {});
         this.assertNotArchived(live);
         let itemId = newUuid(), idle = !live.busy && !BUSY_STATES.has(live.state);
         if (idle && live.queue.length === 0) {
@@ -1475,6 +1478,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       /** The result of a `!` command, for the engine only: the window already shows it as a card. */
       async deliverShellResult(accountId, event) {
         let live = this.liveFor(accountId, event.sessionId);
+        await live.quietStart?.catch(() => {});
         if (live.state === "archived" || live.closing || this.automation.has(live.id)) return !1;
         let message = { messageId: newUuid(), blocks: [{ type: "text", text: shellDeliveryText(event) }] };
         if (live.busy || BUSY_STATES.has(live.state)) return await (await this.ensureRunner(live)).steer(message, "next"), !0;
@@ -2020,9 +2024,11 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let live = this.liveFor(accountId, sessionId2), rs = live.runner;
         if (!rs && start && this.canReportAfterStart(live))
           try {
-            rs = await this.ensureRunner(live, live.busy ? void 0 : "idle", { quiet: !0 });
+            rs = await (live.quietStart ??= this.ensureRunner(live, live.busy ? void 0 : "idle", { quiet: !0 }).finally(() => { live.quietStart = null; }));
+            // A setting changed meanwhile: this engine still has the old one, so it is not kept for the next message.
+            if (live.refreshAfterTurn && !live.busy && live.runner === rs) live.refreshAfterTurn = !1, await this.closeRunner(live), rs = null;
           } catch (err) {
-            this.logger.warn("[workbench] engine not started for a context report", err);
+            rs = null, this.logger.warn("[workbench] engine not started for a context report", err);
           }
         return rs ? new Promise((resolve10) => {
           let done = (seq) => {

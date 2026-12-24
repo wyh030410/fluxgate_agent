@@ -233,6 +233,31 @@ test("/context after a restart: the engine comes back for the report, without as
   await w.say("which word?");
   assert.match(w.srv.bodies.at(-1), /apple/, "the same engine goes on with the conversation");
 
+  // A message sent while the engine starts for the report.
+  await w.appRestart();
+  const [report] = await Promise.all([ask({ start: true }), w.say("and now both")]);
+  assert.ok(report.seq > 0 && w.srv.bodies.at(-1).includes("and now both"));
+  // The same through the queue, and with a setting that changes meanwhile.
+  await w.appRestart();
+  const third = ask({ start: true }), ended = w.events(["turn.completed"]).length;
+  await w.command("queue.add", { sessionId: w.id, text: "from the queue" });
+  await third;
+  await until("the queued message ran", () => w.events(["turn.completed"]).length > ended && w.srv.bodies.at(-1).includes("from the queue"));
+  await w.still();
+  await w.appRestart();
+  const fourth = ask({ start: true });
+  w.service.refreshEngines(A);
+  await fourth;
+  assert.equal(w.pid(), null, "an engine with the old setting is not kept");
+  await w.appRestart();
+  fs.renameSync(w.folder, `${w.folder}-away`);
+  const shown = w.events(["error"]).length, starting = ask({ start: true });
+  await w.command("message.send", { sessionId: w.id, text: "nowhere" }).catch(() => {});
+  await starting;
+  assert.ok(w.events(["error"]).length > shown, "the message says why it failed");
+  fs.renameSync(`${w.folder}-away`, w.folder);
+  await w.say("back again");
+
   // The folder is gone: no report, no error in the conversation, the state as before.
   await w.appRestart();
   const errors = w.events(["error"]).length;
