@@ -2,6 +2,7 @@
 // @ts-nocheck
 import { PLUGIN_COMPONENT_NAME_RE } from "../../contracts/plugins";
 import { WorkbenchError } from "../../errors";
+import { frontmatterHas } from "../../folder-setup/frontmatter";
 import { collectCustomPaths } from "./custom-paths";
 import { isInside2, readRegularFileNoFollow } from "./snapshot";
 
@@ -67,10 +68,11 @@ function markdownProblem(full) {
   } catch {
     return { problem: "unreadable" };
   }
+  text9 = text9.replace(/^\uFEFF/, "");
   if (!text9.startsWith("---")) return {};
   let end = text9.indexOf(`
 ---`, 3), fm2 = end === -1 ? text9 : text9.slice(0, end);
-  if (/^\s*(hooks|mcpServers|mcp_servers)\s*:/m.test(fm2)) return { problem: "frontmatter_hooks" };
+  if (/^\s*(hooks|mcpServers|mcp_servers)\s*:/m.test(fm2) || frontmatterHas(text9, ["hooks", "mcpServers", "mcp_servers"])) return { problem: "frontmatter_hooks" };
   let d = /^description\s*:\s*(.+)$/m.exec(fm2);
   return d ? { description: d[1].trim().replace(/^["']|["']$/g, "").slice(0, 300) } : {};
 }

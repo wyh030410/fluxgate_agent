@@ -129,6 +129,10 @@ const plan = [
     process.env.FLUXGATE_WORKBENCH_GIT_BASH_PATH = gitBash();
     try { return run("fs", "fs-folder-setup.cjs", { extra: E }); } finally { delete process.env.FLUXGATE_WORKBENCH_GIT_BASH_PATH; }
   }],
+  ["ft", () => {
+    process.env.FLUXGATE_WORKBENCH_GIT_BASH_PATH = gitBash();
+    try { return run("ft", "ft-folder-trust-later.cjs", { extra: E }); } finally { delete process.env.FLUXGATE_WORKBENCH_GIT_BASH_PATH; }
+  }],
   ["ci", () => {
     // The user's own Claude Code folder of this run: a scratch one, never the real ~/.claude.
     const home = path.join(work, "claude-home");

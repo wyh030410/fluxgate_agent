@@ -69,6 +69,8 @@ const groups = computed(() => {
         </section>
       </div>
       <WbAlert v-if="setup.truncated" variant="warning" compact="">{{ t('workbenchFolderSetup.truncated') }}</WbAlert>
+      <WbAlert v-if="setup.hooksOff" variant="warning" compact="" data-testid="workbench-folder-trust-hooks-off">{{ t('workbenchFolderSetup.hooksOff') }}</WbAlert>
+      <WbAlert v-if="setup.shellOff" variant="warning" compact="" data-testid="workbench-folder-trust-shell-off">{{ t('workbenchFolderSetup.shellOff') }}</WbAlert>
       <WbAlert v-for="part in setup.blocked" :key="part.file" variant="warning" compact="">{{ t('workbenchFolderSetup.blocked', { file: part.file.split(/[\\/]/).pop(), keys: part.keys.join(', ') }) }}</WbAlert>
       <WbAlert v-if="error" variant="danger" compact="">{{ t(`workbenchFolderSetup.error.${error}`) }}</WbAlert>
       <footer class="wb-folder-trust__actions">

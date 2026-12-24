@@ -601,9 +601,9 @@ function getWorkbenchService() {
   }, local = new LocalClaudeRunner({
     ...localOptions,
     shellPrefixDir: path98.join(DATA_ROOT, "workbench", "bin"),
-    folderSetup: (spec) => {
+    folderSetup: (spec, how) => {
       let policy = managedPolicy(spec.accountId), categories = policy?.strictPluginCategories ?? [], restrictOnly = !!(policy?.strictPluginOnlyCustomization || policy?.allowManagedPermissionRulesOnly || categories.includes("skills") || categories.includes("agents"));
-      return getFolderSetup().forEngine(spec.accountId, { cwd: spec.cwd, additionalDirectories: spec.additionalDirectories }, { restrictOnly });
+      return getFolderSetup().forEngine(spec.accountId, { cwd: spec.cwd, additionalDirectories: spec.additionalDirectories }, { ...how, restrictOnly });
     },
     mcpServers: async (spec) => {
       if (spec.automation) return;

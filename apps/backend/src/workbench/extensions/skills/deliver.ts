@@ -4,10 +4,11 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { frontmatterHas } from "../../folder-setup/frontmatter";
 import { treeHash } from "./items";
 
 export const IMPORT_FOLDERS = ["skills", "commands", "agents", "output-styles", "rules"] as const;
-const MANIFEST = ".fluxgate-imports.json", EXTRAS_RE = /^---\r?\n(?:(?!---)[\s\S])*?^(?:hooks|mcpServers)\s*:/m;
+const MANIFEST = ".fluxgate-imports.json";
 export type ImportRecord = {
   id: string; scope: "user" | "project"; projectId: string | null; importedAt: string; sourceDir: string;
   /** Folder with the copy, laid out like a Claude config folder. Older records list single files instead. */
@@ -36,7 +37,7 @@ export function recordFiles(rec: ImportRecord): Entry[] {
         ...(rec.skillFilePaths ?? []).map((from) => ({ rel: `skills/${path.basename(from).replace(/\.md$/i, "")}/SKILL.md`, from })),
         ...(rec.agentFilePaths ?? []).map((from) => ({ rel: `agents/${path.basename(from)}`, from }))
       ].filter((e) => isFile(e.from));
-  const refused = new Set(list.filter((e) => /\.md$/i.test(e.rel) && (!e.rel.startsWith("skills/") || /^skills\/[^/]+\/SKILL\.md$/.test(e.rel)) && EXTRAS_RE.test(text(e.from))).map((e) => unit(e.rel)));
+  const refused = new Set(list.filter((e) => /\.md$/i.test(e.rel) && (!e.rel.startsWith("skills/") || /^skills\/[^/]+\/SKILL\.md$/.test(e.rel)) && frontmatterHas(text(e.from), ["hooks", "mcpServers"])).map((e) => unit(e.rel)));
   return list.filter((e) => !refused.has(unit(e.rel)));
 }
 

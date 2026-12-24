@@ -48,7 +48,7 @@ async function forget(id) {
     busy.value = false;
   }
 }
-const KNOWN_REASONS = ['event', 'args', 'powershell', 'if'];
+const KNOWN_REASONS = ['event', 'args', 'powershell', 'if', 'credential', 'neighbour'];
 const reason = hook => t(`workbench.ext.hooks.reason.${KNOWN_REASONS.includes(hook.kind) ? hook.kind : 'type'}`, { type: hook.kind });
 const day = value => new Date(value).toLocaleDateString(locale.value);
 onMounted(load);

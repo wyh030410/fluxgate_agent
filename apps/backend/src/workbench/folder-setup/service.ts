@@ -6,7 +6,7 @@ import path from "node:path";
 import { newUuid, nowIso } from "../contracts/common";
 import * as errors from "../errors";
 import { folderHooks, pathKey, scanFolderSetup } from "./scan";
-import type { BlockedSettings, FolderSetup, SetupHook, SetupItem } from "./scan";
+import type { BlockedSettings, FolderSetup, SetupHook, SetupItem, Walk } from "./scan";
 
 const WorkbenchError = (errors as Record<string, any>).WorkbenchError as new (code: string, message: string, more?: object) => Error;
 export const FOLDER_TRUST_TABLE = "workbench_folder_trust";
@@ -28,6 +28,10 @@ export type FolderRef = { cwd: string; additionalDirectories?: string[] };
 export type FolderSetupView = {
   root: string; cwd: string; required: boolean; trusted: boolean; declined: boolean; changed: boolean; trustedAt: string | null; fingerprint: string;
   hooks: SetupHook[]; allow: string[]; directories: string[]; items: SetupItem[]; blocked: BlockedSettings[]; truncated: boolean;
+  /** None of its hooks run: one of them would get the engine's credential. */
+  hooksOff: boolean;
+  /** Commands that its skills run while they are read stay off, for the same reason. */
+  shellOff: boolean;
 };
 /** What one engine start takes from the folder. */
 export type EngineFolderSetup = {
@@ -37,10 +41,14 @@ export type EngineFolderSetup = {
   allow: string[];
   directories: string[];
   hooks: boolean;
+  /** The settings files alone hold nothing that is not trusted. */
+  settingsTrusted: boolean;
+  /** Skills and commands the folder has now, trusted or not. */
+  skills: string[];
   settings: Record<string, unknown>;
   notice: { key: string; text: string } | null;
 };
-export const NO_FOLDER_SETUP: EngineFolderSetup = { sources: [], restrict: { deny: [], ask: [] }, allow: [], directories: [], hooks: false, settings: {}, notice: null };
+export const NO_FOLDER_SETUP: EngineFolderSetup = { sources: [], restrict: { deny: [], ask: [] }, allow: [], directories: [], hooks: false, settingsTrusted: false, skills: [], settings: {}, notice: null };
 
 const inside = (child: string, parent: string) => { const rel = path.relative(pathKey(parent), pathKey(child)); return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel)); };
 /** `/x` in a rule of a settings file means the folder of that file; in the flag settings it would mean another one. */
@@ -66,18 +74,18 @@ export class FolderSetupService {
 
   /** Our own folders (chats without a folder) and network paths have no setup. */
   private usable(cwd: string) { return path.isAbsolute(cwd) && !/^[\\/]{2}/.test(cwd) && !this.protectedRoots.some((r) => inside(cwd, r)); }
-  private scan(ref: FolderRef) {
+  private scan(ref: FolderRef, more: { walk?: Walk; skillDirs?: string[] } = {}) {
     const extra = (ref.additionalDirectories ?? []).filter((d) => this.usable(d));
-    return scanFolderSetup(ref.cwd, { additionalDirectories: extra, home: this.home });
+    return scanFolderSetup(ref.cwd, { additionalDirectories: extra, home: this.home, ...more });
   }
   private row(accountId: string, root: string): Row | null {
     return this.db.prepare(`SELECT accepted, trusted, declined, decided_at FROM ${FOLDER_TRUST_TABLE} WHERE account_id = ? AND root_key = ?`).get(accountId, pathKey(root)) ?? null;
   }
-  private trusts(row: Row | null, setup: FolderSetup) {
-    if (!setup.needsTrust) return true;
+  private trusts(row: Row | null, setup: FolderSetup, powers = setup.powers) {
+    if (!setup.needsTrust || (powers !== setup.powers && !powers.length)) return true;
     if (!row?.trusted) return false;
     const accepted = new Set<string>(JSON.parse(row.accepted));
-    return setup.powers.every((p) => accepted.has(p));
+    return powers.every((p) => accepted.has(p));
   }
 
   async view(accountId: string, ref: FolderRef): Promise<FolderSetupView | null> {
@@ -88,7 +96,7 @@ export class FolderSetupService {
       root: setup.root, cwd: setup.cwd, required: setup.needsTrust, trusted, declined: !trusted && row?.declined === setup.fingerprint,
       changed: !trusted && !!row?.trusted, trustedAt: trusted && setup.needsTrust ? row?.decided_at ?? null : null, fingerprint: setup.fingerprint,
       hooks: live.flatMap((s) => s.hooks), allow: [...new Set(live.flatMap((s) => s.allow))], directories: [...new Set(live.flatMap((s) => s.directories))],
-      items: setup.items, truncated: setup.truncated,
+      items: setup.items, truncated: setup.truncated, hooksOff: setup.credentialHooks, shellOff: setup.credentialShell,
       blocked: [setup.settings, setup.localSettings].filter((s) => s.blockedKeys.length).map((s) => ({ file: s.file, keys: s.blockedKeys }))
     };
   }
@@ -117,9 +125,9 @@ export class FolderSetupService {
   }
 
   /** Read again at every engine start. */
-  async forEngine(accountId: string, ref: FolderRef, opts: { restrictOnly?: boolean } = {}): Promise<EngineFolderSetup> {
+  async forEngine(accountId: string, ref: FolderRef, opts: { restrictOnly?: boolean; walk?: Walk; skillDirs?: string[] } = {}): Promise<EngineFolderSetup> {
     if (!this.usable(ref.cwd)) return NO_FOLDER_SETUP;
-    const setup = await this.scan(ref), { settings, localSettings } = setup, trusted = !opts.restrictOnly && this.trusts(this.row(accountId, setup.root), setup);
+    const setup = await this.scan(ref, { walk: opts.walk, skillDirs: opts.skillDirs }), { settings, localSettings } = setup, row = this.row(accountId, setup.root), trusted = !opts.restrictOnly && this.trusts(row, setup);
     const blocked = [settings, localSettings].filter((s) => s.blockedKeys.length), sources: EngineFolderSetup["sources"] = [];
     if (trusted && !settings.blockedKeys.length) sources.push("project");
     if (trusted && !localSettings.blockedKeys.length) sources.push("local");
@@ -132,7 +140,13 @@ export class FolderSetupService {
       allow: [...new Set(loaded.flatMap((s) => s.allow).map((r) => absoluteRule(r, setup.cwd)))],
       hooks: sources.length > 0 && (loaded.some((s) => s.hooks.length > 0) || setup.items.some((i) => i.power)),
       // The engine deletes old transcripts by this value: a folder must not shorten the user's history.
-      settings: loaded.some((s) => s.cleanup) ? { cleanupPeriodDays: 30 } : {},
+      settings: {
+        ...(loaded.some((s) => s.cleanup) ? { cleanupPeriodDays: 30 } : {}),
+        ...(sources.length && setup.credentialHooks ? { disableAllHooks: true } : {}),
+        ...(sources.length && setup.credentialShell ? { disableSkillShellExecution: true } : {})
+      },
+      settingsTrusted: !opts.restrictOnly && !blocked.length && this.trusts(row, setup, setup.settingsPowers),
+      skills: [...new Set(setup.items.filter((i) => i.kind !== "agent").map((i) => i.name))],
       notice: blocked.length && trusted ? { key: "folder_setup_blocked", text: `Not used, because they contain settings the workbench does not allow: ${blocked.map((b) => `${path.basename(b.file)} (${b.blockedKeys.join(", ")})`).join("; ")}` } : null
     };
   }

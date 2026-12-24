@@ -35,9 +35,12 @@ let PUSH_TIMEOUT_MS = 12e4, OFFLINE_RE = /could not (?:resolve|connect)|failed t
 
 
     execFileAsync2 = promisify2(execFile5), GH_KEEP_ENV_RE = /^(HTTPS?_PROXY|ALL_PROXY|NO_PROXY)$/i, GH_FIXED_ENV = Object.freeze({
-      GIT_CONFIG_COUNT: "1",
+      GIT_CONFIG_COUNT: "2",
       GIT_CONFIG_KEY_0: "core.fsmonitor",
       GIT_CONFIG_VALUE_0: "false",
+      // No hooks of the repository, neither with our git calls nor with those gh makes (like worktree/git.ts).
+      GIT_CONFIG_KEY_1: "core.hooksPath",
+      GIT_CONFIG_VALUE_1: "/dev/null",
       GIT_TERMINAL_PROMPT: "0",
       GH_PROMPT_DISABLED: "1"
     });
