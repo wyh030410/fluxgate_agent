@@ -213,6 +213,13 @@ let NORMAL_END, SessionObserver, SettingsBehaviors;
           return this.log?.(`output style not applied: ${String(err?.message ?? err)}`), { disallowedTools: view.dynamicWorkflows ? [] : [...DYNAMIC_WORKFLOW_TOOLS], outputStyle: null };
         }
       }
+      /** Another output style for this session, from its next message on; also the one new sessions start with. */
+      async setOutputStyle(accountId, sessionId2, choice3, applyLive) {
+        let problem = this.settings.set(accountId, "outputStyle", choice3);
+        if (problem) throw new WorkbenchError("INVALID_COMMAND", "unknown output style", { detail: problem });
+        let view = this.settings.view(accountId), style = { choice: choice3, customText: choice3 === "custom" ? view.outputStyle.customText : null };
+        this.store.setOutputStyle(accountId, sessionId2, style), await applyLive((configDir) => engineOptionsFor({ dynamicWorkflows: !0, outputStyle: style, configDir }).outputStyle);
+      }
       /** Items 8 + 9: what the session's prompt snapshot should include (for prompt-additions.ts / service). */
       promptChoices(accountId) {
         let v10 = this.settings.view(accountId);

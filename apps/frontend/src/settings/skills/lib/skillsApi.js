@@ -4,9 +4,10 @@ import { fn_lbe } from "@/shared/lib/mcpApi.js";
 const workbenchSkillsPath = '/workbench/skills';
 
 export const const_skillImport = {
-  scan: folderHandle => request('POST', `${workbenchSkillsPath}/scan`, {
-    folderHandle
-  }),
+  // `source`: { folderHandle } | { recordId } | { home: true }
+  scan: source => request('POST', `${workbenchSkillsPath}/scan`, source),
+  home: () => request('GET', `${workbenchSkillsPath}/home`),
+  sourceState: id => request('GET', `${workbenchSkillsPath}/imported/${encodeURIComponent(id)}/source`),
   listImported: arg => request('GET', `${workbenchSkillsPath}/imported${arg ? `?projectId=${encodeURIComponent(arg)}` : ''}`),
   getImported: arg => request('GET', `${workbenchSkillsPath}/imported/${encodeURIComponent(arg)}`),
   import: request2 => fn_lbe('skill.import', {

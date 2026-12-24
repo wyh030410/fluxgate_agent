@@ -1,0 +1,30 @@
+{
+  "workbenchFolderSetup": {
+    "title": "This folder brings its own Claude setup",
+    "titleChanged": "This folder's Claude setup has changed",
+    "body": "Everything listed here takes effect only if you trust the folder. Until then sessions run without it; only its rules that forbid something apply.",
+    "bodyChanged": "Something was added since you trusted this folder. Until you review it, sessions run without the setup.",
+    "group": {
+      "hooks": "Hooks – commands that run by themselves",
+      "allow": "Allowed without asking",
+      "directories": "Additional folders",
+      "skills": "Skills",
+      "commands": "Commands",
+      "agents": "Agents"
+    },
+    "power": "runs commands or allows tools",
+    "truncated": "The folder is too large to check completely. Skills in deeper subfolders may not be listed.",
+    "blocked": "{file} is not used: it contains settings the workbench does not allow ({keys}).",
+    "decline": "Not now",
+    "accept": "Trust folder",
+    "error": {
+      "changed": "The setup changed while you were reading. Check it again.",
+      "failed": "The answer could not be saved. Try again."
+    },
+    "style": {
+      "set": "Output style: {name}. It applies from the next message on.",
+      "unknown": "There is no such output style. Available: {names}",
+      "failed": "The output style could not be changed."
+    }
+  }
+}

@@ -5,6 +5,9 @@ import { EFFORT_LEVELS, parsePermissionRule } from "../contracts/permissions";
 import { ENGINE_ENV_OVERRIDE_KEYS, engineDirectories } from "../contracts/runner";
 import { buildEngineEnv, checkProjectLocalSettings, engineEnvPins, sanitizeEngineConfigDir } from "../env";
 import { WorkbenchError, redactSecrets } from "../errors";
+import { NO_FOLDER_SETUP } from "../folder-setup/service";
+import { repositoryOf } from "../folder-setup/scan";
+import { ensureShellPrefix } from "../folder-setup/shell-prefix";
 import { assessToolCall, preToolUseDecision } from "../guards";
 import { leaseEngineAuth } from "../keyproxy/engine-auth";
 import { describeOverrides, managedSettingsInspector } from "../managed-settings";
@@ -42,6 +45,23 @@ function expectedStartupMemory(cwd, configDir, claudeMd, localMd) {
       return !1;
     }
   });
+}
+/** The folder and its parents, nearest first; not the main checkout around a worktree (the engine skips it). */
+function memoryFolders(cwd) {
+  let repo = repositoryOf(cwd), inside = (dir, parent) => { let rel = path37.relative(parent, dir); return rel === "" || !rel.startsWith("..") && !path37.isAbsolute(rel); }, out2 = [];
+  for (let dir = path37.resolve(cwd); ; dir = path37.dirname(dir)) {
+    if (!repo || repo.main === repo.top || !inside(dir, repo.main) || inside(dir, repo.top)) out2.push(dir);
+    if (path37.dirname(dir) === dir) return out2;
+  }
+}
+/** With the `project` source the instruction files of the parent folders are loaded too. */
+function parentMemory(cwd, localMd) {
+  return memoryFolders(cwd).slice(1).flatMap((dir) => [path37.join(dir, "CLAUDE.md"), path37.join(dir, ".claude", "CLAUDE.md"), ...localMd ? [path37.join(dir, "CLAUDE.local.md")] : []]).filter((f) => fs32.existsSync(f));
+}
+/** AGENTS.md files the engine reads when there is no CLAUDE.md anywhere; its InstructionsLoaded hook does not name them. */
+function agentsMemory(cwd) {
+  let folders = memoryFolders(cwd);
+  return folders.some((dir) => ["CLAUDE.md", "CLAUDE.local.md", path37.join(".claude", "CLAUDE.md")].some((f) => fs32.existsSync(path37.join(dir, f)))) ? [] : folders.map((dir) => path37.join(dir, "AGENTS.md")).filter((f) => fs32.existsSync(f));
 }
 function engineDisallowedTools(spec) {
   let extra = Array.isArray(spec.disallowedTools) ? spec.disallowedTools.filter((t2) => typeof t2 == "string" && t2.trim().length > 0).map((t2) => t2.trim()) : [];
@@ -141,6 +161,8 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       /** OB-C1: server-computed autoMemoryDirectory active in flagSettings (preserved across applyFlagSettings). */
       flagAutoMemoryDirectory = null;
       settingSources = ["user"];
+      /** What this engine start takes from the folder's own Claude setup (folder-setup/service.ts). */
+      folderSetup = NO_FOLDER_SETUP;
       /** Start-up memory files that exist and that the engine always loads under this start's policy. */
       expectedMemory = [];
       /** Finished report of the last stop (tests, diagnostics). */
@@ -204,7 +226,8 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       }
       /** EXT-16: memory files the engine actually loaded (InstructionsLoaded), newest engine start. */
       memoryFiles() {
-        return this.memory.map((m) => ({ ...m }));
+        let agents = this.settingSources.includes("project") ? agentsMemory(this.spec.cwd).map((path) => ({ path, memoryType: "Project", loadReason: "session_start" })) : [];
+        return [...this.memory.map((m) => ({ ...m })), ...agents];
       }
       /** Setting sources of the current engine start (EXT-16 diagnostics). */
       activeSettingSources() {
@@ -222,8 +245,16 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           let keys2 = [...new Set(sanitized.files.flatMap((f) => f.removedKeys))].join(", ");
           this.log(`engine settings quarantined before start: ${keys2}`), this.emit({ kind: "notification", payload: { level: "warning", key: "engine_settings_quarantined", text: `Removed settings that could change the model endpoint or run commands: ${keys2}`, source: "host" } });
         }
-        let policy = this.spec.projectMemory ?? await (this.opts.projectMemory?.(this.spec) ?? DEFAULT_MEMORY_POLICY), sources = ["user"];
-        if (policy.localMd) {
+        let policy = this.spec.projectMemory ?? await (this.opts.projectMemory?.(this.spec) ?? DEFAULT_MEMORY_POLICY), sources = ["user"], folder = NO_FOLDER_SETUP;
+        if (!this.spec.automation && policy.claudeMd && this.opts.folderSetup)
+          try {
+            folder = await this.opts.folderSetup(this.spec);
+          } catch (err) {
+            this.log(`folder setup not read, engine starts without it: ${String(err?.message ?? err).slice(0, 200)}`);
+          }
+        this.folderSetup = folder, sources.push(...folder.sources);
+        folder.notice && (this.log(`folder setup: ${folder.notice.text}`), this.emit({ kind: "notification", payload: { level: "warning", key: folder.notice.key, text: folder.notice.text, source: "host" } }));
+        if (policy.localMd && !sources.includes("local")) {
           let check3 = checkProjectLocalSettings(this.spec.cwd);
           if (check3.safe)
             sources.push("local");
@@ -232,7 +263,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             this.log(`CLAUDE.local.md not loaded: project settings.local.json has keys that could change the endpoint or run commands (${files})`), this.emit({ kind: "notification", payload: { level: "warning", key: "project_local_memory_blocked", text: `CLAUDE.local.md was not loaded because .claude/settings.local.json contains settings the workbench does not allow: ${files}`, source: "host" } });
           }
         }
-        this.settingSources = sources, this.memory = [], this.expectedMemory = expectedStartupMemory(this.spec.cwd, this.spec.auth.configDir, policy.claudeMd, sources.includes("local"));
+        this.settingSources = sources, this.memory = [], this.expectedMemory = expectedStartupMemory(this.spec.cwd, this.spec.auth.configDir, policy.claudeMd, sources.includes("local")), sources.includes("project") && this.expectedMemory.push(...parentMemory(this.spec.cwd, sources.includes("local")));
         let tLease = performance3.now(), { auth, lease } = await leaseEngineAuth(this.opts.keyProxy, this.spec), leaseMs = performance3.now() - tLease, env2;
         try {
           env2 = buildEngineEnv({
@@ -245,6 +276,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             projectMemory: policy.claudeMd,
             ownsEndpoint: this.opts.ownsEndpoint
           }), Object.assign(env2, this.opts.proxyEnv?.(this.spec.envBase), this.opts.powershellTool ? { CLAUDE_CODE_USE_POWERSHELL_TOOL: "1" } : null, this.opts.toolEnv?.(this.spec));
+          folder.hooks && !this.spec.disableAllHooks && this.opts.shellPrefixDir && (env2.CLAUDE_CODE_SHELL_PREFIX = ensureShellPrefix(this.opts.shellPrefixDir));
           for (let key of ENGINE_ENV_OVERRIDE_KEYS) {
             let value = this.spec.engineEnv?.[key];
             typeof value == "string" && /^\d{1,7}$/.test(value) && (env2[key] = value);
@@ -271,7 +303,16 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             engine.exited = !0, engine.lease?.revoke("engine_exited");
           }), child;
         }, mode = this.bootMode, sessionOptions = mode.mode === "new" ? { sessionId: mode.engineSessionId } : mode.mode === "resume" ? { resume: mode.engineSessionId } : { resume: mode.fromEngineSessionId, forkSession: !0, sessionId: mode.engineSessionId, ...mode.atEngineRef ? { resumeSessionAt: mode.atEngineRef } : {} }, permissions = {};
-        this.spec.allowRules.length > 0 && (permissions.allow = [...this.spec.allowRules]), this.blockWrites && (permissions.blockWritesOutsideWorkingDirectories = !0), this.flagPermissions = permissions;
+        // The engine does not count allow rules and folders of a project's own settings here (it has a trust of its own,
+        // which only its terminal can give); ours comes from the user's answer in the workbench.
+        let allow = [.../* @__PURE__ */ new Set([...this.spec.allowRules, ...folder.allow])];
+        allow.length > 0 && (permissions.allow = allow), folder.directories.length > 0 && (permissions.additionalDirectories = folder.directories);
+        // Rules that restrict need no trust: they hold for a folder whose own settings are not loaded, too.
+        for (let kind of ["deny", "ask"]) {
+          let rules = [.../* @__PURE__ */ new Set([...folder.restrict[kind], ...this.spec[`${kind}Rules`] ?? []])];
+          rules.length > 0 && (permissions[kind] = rules);
+        }
+        this.blockWrites && (permissions.blockWritesOutsideWorkingDirectories = !0), this.flagPermissions = permissions;
         let autoMemoryDirectory = this.spec.automation ? null : validAutoMemoryDir(this.spec.autoMemoryDirectory, this.opts.configSanitizedInWsl);
         this.flagAutoMemoryDirectory = autoMemoryDirectory;
         // The memory folder counts as a working folder: chats without a folder do not have it in their record.
@@ -292,6 +333,9 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           // C4: output style (W4-SETTINGS-BEHAVIOR item 10) sits next to env / permissions in the flag settings.
           // OB-C1: autoMemoryDirectory (server-computed per account+project) outranks repo/local/user settings.
           settings: {
+            ...folder.settings,
+            // Hooks from settings files only; the callbacks below (our own guard) stay.
+            ...this.spec.disableAllHooks ? { disableAllHooks: !0 } : {},
             env: engineEnvPins(auth),
             permissions,
             ...this.spec.outputStyle ? { outputStyle: this.spec.outputStyle } : {},
@@ -396,7 +440,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             toolName: input2.tool_name,
             input: input2.tool_input,
             cwd: this.spec.cwd,
-            additionalDirectories: this.spec.additionalDirectories,
+            additionalDirectories: [...this.spec.additionalDirectories ?? [], ...this.folderSetup.directories],
             ...this.opts.guardPaths ?? {},
             strictReads,
             ...strictReads ? {} : { readAllowed: this.engineReadable }
@@ -410,7 +454,17 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         }
       };
       /** AUTH-05: settings files cannot be hot-reloaded into a running engine (endpoint, env, helpers). */
-      configChange = async (input2) => input2.hook_event_name !== "ConfigChange" || !FROZEN_CONFIG_SOURCES.has(input2.source) ? {} : (this.log(`blocked settings change at runtime: ${input2.source}`), { decision: "block", reason: "The workbench fixes engine settings for the whole session." });
+      configChange = async (input2) => input2.hook_event_name === "ConfigChange" && input2.source === "skills" ? this.skillsChange() : input2.hook_event_name !== "ConfigChange" || !FROZEN_CONFIG_SOURCES.has(input2.source) ? {} : (this.log(`blocked settings change at runtime: ${input2.source}`), { decision: "block", reason: "The workbench fixes engine settings for the whole session." });
+      /** Skills may change while the engine runs, but not gain powers the user has not accepted. */
+      async skillsChange() {
+        if (!this.settingSources.includes("project")) return {};
+        let now5 = await this.opts.folderSetup(this.spec).catch(() => NO_FOLDER_SETUP);
+        return now5.sources.includes("project") ? {} : (this.log("blocked a change of the folder's skills: its setup is not trusted as it is now"), { decision: "block", reason: "The folder's setup changed and must be reviewed first." });
+      }
+      /** Output style from the next message on; the start value lives in the same flag layer. */
+      async setOutputStyle(style) {
+        this.alive() && await this.engine.query.applyFlagSettings({ outputStyle: style ?? "default" }), this.spec.outputStyle = style;
+      }
       /** EXT-16: record which memory files the engine really loaded. */
       instructionsLoaded = async (input2) => (input2.hook_event_name === "InstructionsLoaded" && this.memory.push({ path: input2.file_path, memoryType: input2.memory_type, loadReason: input2.load_reason }), {});
       async pump(engine) {
@@ -591,6 +645,10 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         }
         this.spec.additionalDirectories = dirs;
       }
+      /** The folder's own allow rules are read again at every start; they never become rules of the session. */
+      withoutFolderRules(rules) {
+        return rules.filter((r) => !this.folderSetup.allow.includes(r) || this.spec.allowRules.includes(r));
+      }
       /**
        * OB-D2 (C report §3.2 ⑤): append newly confirmed "Always allow" rules to this running session's
        * flag-layer permissions via `applyFlagSettings`, preserving existing allow rules, write block,
@@ -602,7 +660,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         if (added.length === 0) return;
         let current = Array.isArray(this.flagPermissions.allow) ? this.flagPermissions.allow : [...this.spec.allowRules], merged = [.../* @__PURE__ */ new Set([...current, ...added])];
         if (merged.length === current.length && current.every((r, i) => r === merged[i])) {
-          this.spec.allowRules = merged;
+          this.spec.allowRules = this.withoutFolderRules(merged);
           return;
         }
         if (this.alive()) {
@@ -612,7 +670,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             ...this.flagAutoMemoryDirectory ? { autoMemoryDirectory: this.flagAutoMemoryDirectory } : {}
           }), this.flagPermissions = permissions;
         }
-        this.spec.allowRules = merged;
+        this.spec.allowRules = this.withoutFolderRules(merged);
       }
       async setEffort(effort) {
         this.alive() && await this.engine.query.applyFlagSettings({ effortLevel: effort }), this.effort = effort;
@@ -626,7 +684,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             let rules = response.rules.map(parsePermissionRule).filter((r) => r !== null).map((r) => r.ruleContent ? { toolName: r.toolName, ruleContent: r.ruleContent } : { toolName: r.toolName });
             if (rules.length > 0 && updates.push({ type: "addRules", rules, behavior: "allow", destination: "session" }), response.rules.length > 0) {
               let current = Array.isArray(this.flagPermissions.allow) ? this.flagPermissions.allow : [...this.spec.allowRules], merged = [.../* @__PURE__ */ new Set([...current, ...response.rules])];
-              this.flagPermissions = { ...this.flagPermissions, allow: merged }, this.spec.allowRules = merged;
+              this.flagPermissions = { ...this.flagPermissions, allow: merged }, this.spec.allowRules = this.withoutFolderRules(merged);
             }
           }
           pending.resolve({ behavior: "allow", updatedInput: response.updatedInput ?? pending.input, ...updates.length ? { updatedPermissions: updates } : {} });

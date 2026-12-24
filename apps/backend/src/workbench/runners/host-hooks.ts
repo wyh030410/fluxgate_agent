@@ -71,27 +71,18 @@ function hostHookCallbacks(hooks2, opts) {
           if (parsed && typeof parsed == "object" && !Array.isArray(parsed)) return parsed;
         } catch {
         }
-      return {};
+      // For these events plain text is context for Claude, as in Claude Code.
+      return text9 && CONTEXT_EVENTS.has(hook.event) ? { hookSpecificOutput: { hookEventName: hook.event, additionalContext: text9.slice(0, 1e4) } } : {};
     }, list = out2[hook.event] ?? [];
     list.push({ ...hook.matcher ? { matcher: hook.matcher } : {}, hooks: [callback] }), out2[hook.event] = list;
   }
   return out2;
 }
-let OUTPUT_MAX, KNOWN_EVENTS;
+let OUTPUT_MAX, KNOWN_EVENTS, CONTEXT_EVENTS;
 
 
-    OUTPUT_MAX = 64 * 1024, KNOWN_EVENTS = /* @__PURE__ */ new Set([
-      "PreToolUse",
-      "PostToolUse",
-      "PostToolUseFailure",
-      "Notification",
-      "UserPromptSubmit",
-      "SessionStart",
-      "SessionEnd",
-      "Stop",
-      "SubagentStart",
-      "SubagentStop",
-      "PreCompact"
-    ]);
+    OUTPUT_MAX = 64 * 1024, // All hook events of the SDK (HOOK_EVENTS) but WorktreeCreate / WorktreeRemove: a hook there replaces the way
+    // worktrees are made, and the workbench makes them itself.
+    KNOWN_EVENTS = /* @__PURE__ */ new Set(["PreToolUse", "PostToolUse", "PostToolUseFailure", "PostToolBatch", "Notification", "UserPromptSubmit", "UserPromptExpansion", "SessionStart", "SessionEnd", "Stop", "StopFailure", "Interrupt", "SubagentStart", "SubagentStop", "PreCompact", "PostCompact", "PreModelSwitch", "PostModelSwitch", "PermissionRequest", "PermissionDenied", "Setup", "TeammateIdle", "TaskCreated", "TaskCompleted", "Elicitation", "ElicitationResult", "ConfigChange", "InstructionsLoaded", "CwdChanged", "FileChanged", "DirectoryAdded", "MessageDisplay", "PreSkillShellCommand"]), CONTEXT_EVENTS = /* @__PURE__ */ new Set(["UserPromptSubmit", "UserPromptExpansion", "SessionStart"]);
 
 export { KNOWN_EVENTS, OUTPUT_MAX, hookShell, hostHookCallbacks, runHookCommand };

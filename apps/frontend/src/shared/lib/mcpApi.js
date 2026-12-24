@@ -38,6 +38,11 @@ fn_fC({
   order: 20,
   component: defineAsyncComponent(() => import('@/settings/skills/SkillsSection.vue'))
 }), fn_fC({
+  id: 'hooks',
+  labelKey: 'workbench.ext.sections.hooks',
+  order: 25,
+  component: defineAsyncComponent(() => import('@/settings/hooks/HooksSection.vue'))
+}), fn_fC({
   id: 'plugins',
   labelKey: 'workbench.ext.sections.plugins',
   order: 30,

@@ -7,7 +7,8 @@
       "project_local_memory_blocked": "The project's .claude/settings.local.json contains unsafe settings, so CLAUDE.local.md was not read this time.",
       "hooks_need_git_bash": "Hooks were not run: this computer has no Git Bash. Install Git for Windows, then detect Git again in Settings.",
       "auth_switched": "Switched sign-in: replies in this session now use the new channel.",
-      "channel_switched": "Switched to {channel}; prompt cache will be rebuilt on this turn."
+      "channel_switched": "Switched to {channel}; prompt cache will be rebuilt on this turn.",
+      "folder_setup_blocked": "Part of the folder's Claude setup was not used because it contains settings the workbench does not allow."
     },
     "modelReason": {
       "not_in_group": "Not available in the current sign-in's group",

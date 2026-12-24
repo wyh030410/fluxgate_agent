@@ -11,6 +11,7 @@
 //
 // Control, in process: gateway.mode, gateway.keys, gateway.hold(path); over HTTP: GET /__mock/mode?k=v,
 // GET /__mock/key?user=A&code=API_KEY_DISABLED (empty code: works again), GET /__mock/requests.
+// Mode "marks" = "ONE|TWO": every model request is recorded with those of the words its body contains.
 // Requests are recorded without bodies; the key appears as its user name or "unknown".
 import fs from "node:fs";
 import { createServer } from "node:http";
@@ -87,6 +88,7 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
       entry.kind = /\[SUGGESTION MODE/i.test(text) ? "suggest" : body?.tools?.length ? "main" : "aux";
       entry.model = body?.model;
       if (entry.kind === "main") entry.tools = body.tools.map((t) => t.name);
+      if (mode.marks) entry.marks = mode.marks.split("|").filter((m) => raw.includes(m));
       entry.toolResult = Array.isArray(last?.content) && last.content.some((c) => c.type === "tool_result");
     }
     requests.push(entry);

@@ -4,6 +4,7 @@ import { computed, onMounted, ref, unref } from "vue";
 import { useI18n } from "vue-i18n";
 import { const_Qh } from "@/shared/lib/modelRuntime.js";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
+import { request } from "@/shared/lib/api.js";
 import WbButton from "@/shared/WbButton.vue";
 import WbFrame from "@/shared/WbFrame.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
@@ -46,16 +47,35 @@ const options4 = computed(() => [{
   value: 30,
   label: t('wbSettings.code.autoArchive30d')
 }]);
+// Style files of the imported configuration.
+const styleFiles = ref([]);
+onMounted(async () => {
+  try {
+    styleFiles.value = (await request('GET', '/workbench/settings-behaviors/output-styles')).files;
+  } catch {}
+  // A chosen file that is gone (its import was removed) still shows its name.
+  const chosen = String(modelValue9.value ?? '');
+  if (chosen.startsWith('style:') && !styleFiles.value.some(file => file.id === chosen)) styleFiles.value = [...styleFiles.value, { id: chosen, name: chosen.slice(6) }];
+});
 const options5 = computed(() => [{
   value: 'default',
   label: t('wbSettings.code.outputStyleDefault')
+}, {
+  value: 'proactive',
+  label: t('wbSettings.code.outputStyleProactive')
+}, {
+  value: 'concise',
+  label: t('wbSettings.code.outputStyleConcise')
 }, {
   value: 'explanatory',
   label: t('wbSettings.code.outputStyleExplanatory')
 }, {
   value: 'learning',
   label: t('wbSettings.code.outputStyleLearning')
-}, {
+}, ...styleFiles.value.map(file => ({
+  value: file.id,
+  label: file.name
+})), {
   value: 'custom',
   label: t('wbSettings.code.outputStyleCustom')
 }]);

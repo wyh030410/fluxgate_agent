@@ -13,7 +13,8 @@
     },
     "slash": {
       "btw": "Side question, the task keeps running",
-      "local": "Local commands"
+      "local": "Local commands",
+      "output-style": "Change the output style: /output-style name"
     },
     "suggestion": {
       "accept": "Tab to use"

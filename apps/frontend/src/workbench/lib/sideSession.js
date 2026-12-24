@@ -9,6 +9,7 @@ import { buildSlashCommands, fn_context } from "@/workbench/lib/slashCommands.js
 import { elementRefKey, fn__h, fn_gh, fn_previewServersElementRefStaleNavigated, fn_ti } from "@/workbench/lib/previewServers.js";
 import { errorCode, fn_Dl, fn_Ml } from "@/workbench/lib/attachments.js";
 import { fn_ao } from "@/workbench/lib/newSessionDraft.js";
+import { useFolderSetup } from "@/workbench/lib/folderSetup.js";
 import { fn_oC } from "@/workbench/lib/deepReviewModel.js";
 import { fn_JS2 } from "@/workbench/lib/sessionFolders.js";
 
@@ -499,6 +500,7 @@ export function fn_compact(sessionId, arg) {
         error: null
       } : value16;
     }),
+    folderSetup = useFolderSetup(() => row.value || view.value ? { sessionId } : null, runtime.api),
     running = computed(() => fn_Br(view.value?.state) || optimistic.value?.status === 'sending'),
     archived = computed(() => view.value?.state === 'archived' || !!row.value?.archivedAt),
     draft = shell.draftOf(sessionId),
@@ -554,6 +556,7 @@ export function fn_compact(sessionId, arg) {
     slowLoad = ref(false),
     mentionCandidates = ref([]),
     contextCards = ref([]),
+    styleNotice = ref(null),
     worktreeBusy = ref(false),
     composer = shallowRef(null);
   let value7 = null,
@@ -570,7 +573,15 @@ export function fn_compact(sessionId, arg) {
     loadFailed = computed(() => view.value?.lastError?.code === 'SESSION_LOAD_FAILED' ? view.value.lastError : null),
     worktreeRemoved = computed(() => loadFailed.value?.hint === 'worktree_removed'),
     slashCommands = computed(() => view.value?.engine.slashCommands ?? []),
-    slashItems = computed(() => buildSlashCommands(view.value?.engine.slashCommands ?? [], view.value?.engine.skills ?? [], view.value?.engine.agents ?? [])),
+    slashItems = computed(() => {
+      const engine = view.value?.engine,
+        names = folderSetup.state.names;
+      // Until the engine of this session has started, what it is going to offer.
+      if (!engine?.slashCommands?.length) return buildSlashCommands(names?.commands ?? [], names?.skills ?? [], names?.agents ?? []);
+      // The engine lists its own commands and the user's as one: what a folder or an import brought is no built-in.
+      const own = new Set([...(names?.commands ?? []), ...(names?.skills ?? [])]);
+      return buildSlashCommands(engine.slashCommands.filter(name => !own.has(name)), [...engine.slashCommands.filter(name => own.has(name)), ...(engine.skills ?? [])], engine.agents ?? []);
+    }),
     suggestion = computed(() => hooks.suggestionsEnabled?.() === false ? null : view.value?.engine.pendingSuggestion ?? null);
   function errorText(arg2) {
     const value16 = `workbenchChat.errors.${arg2.code}`;
@@ -655,9 +666,30 @@ export function fn_compact(sessionId, arg) {
       map2.value = map3;
     }
   }
+  // A turn may have changed the folder's skills or settings.
+  const stopSetupReload = watch(running, now => {
+    if (!now) folderSetup.reload();
+  });
+  async function setOutputStyle(name) {
+    styleNotice.value = null;
+    sendError.value = null;
+    try {
+      const { files } = await runtime.api.get(`/settings-behaviors/output-styles?sessionId=${encodeURIComponent(sessionId)}`),
+        wanted = name.toLowerCase(),
+        choice = ['default', 'proactive', 'concise', 'explanatory', 'learning', 'custom'].find(item => item === wanted) ?? files.find(file => file.name.toLowerCase() === wanted)?.id;
+      if (!choice) {
+        sendError.value = t('workbenchFolderSetup.style.unknown', { names: ['Default', 'Proactive', 'Concise', 'Explanatory', 'Learning', ...files.map(file => file.name)].join(', ') });
+        return;
+      }
+      await runtime.api.post(`/settings-behaviors/sessions/${encodeURIComponent(sessionId)}/output-style`, { choice });
+      styleNotice.value = t('workbenchFolderSetup.style.set', { name: files.find(file => file.id === choice)?.name ?? choice[0].toUpperCase() + choice.slice(1) });
+    } catch {
+      sendError.value = t('workbenchFolderSetup.style.failed');
+    }
+  }
   function fn7(text) {
     const value16 = fn_context(text);
-    return value16.kind === 'message' ? false : (draft.text === text && (draft.text = ''), value16.kind === 'context' ? showContext() : value16.kind === 'config' ? hooks.openSettings('workbench') : value16.kind === 'btw' ? value16.question ? startSide(value16.question) : openSide() : (draft.text = text, sendError.value = t(value16.messageKey)), true);
+    return value16.kind === 'message' ? false : (draft.text === text && (draft.text = ''), value16.kind === 'context' ? showContext() : value16.kind === 'config' || value16.kind === 'outputStyle' && !value16.name ? hooks.openSettings('workbench') : value16.kind === 'outputStyle' ? setOutputStyle(value16.name) : value16.kind === 'btw' ? value16.question ? startSide(value16.question) : openSide() : (draft.text = text, sendError.value = t(value16.messageKey)), true);
   }
   async function deliver(arg2, arg3) {
     if (sending.value || archived.value) return;
@@ -665,6 +697,7 @@ export function fn_compact(sessionId, arg) {
       sendError.value = t('workbench.previewServers.elementRef.picking');
       return;
     }
+    styleNotice.value = null;
     const value16 = fn_oC(arg3.text);
     if (value16.isDeepReview && !arg3.attachmentIds.length && !arg3.mentions.length) {
       if (arg2 !== 'message.send' || archived.value) return;
@@ -1376,6 +1409,8 @@ export function fn_compact(sessionId, arg) {
     slowLoad,
     mentionCandidates,
     contextCards,
+    folderSetup,
+    styleNotice,
     worktreeBusy,
     composer,
     pending,
@@ -1435,6 +1470,8 @@ export function fn_compact(sessionId, arg) {
       value5();
       value4();
       value14();
+      folderSetup.dispose();
+      stopSetupReload();
       if (value8) {
         clearTimeout(value8);
       }

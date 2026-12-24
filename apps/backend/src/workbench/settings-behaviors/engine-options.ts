@@ -1,10 +1,12 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { OUTPUT_STYLE_CHOICES as OUTPUT_STYLE_CHOICES2, outputStyleCheck } from "../contracts/settings";
+
 import { createHash as createHash28 } from "node:crypto";
 import fs71 from "node:fs";
 import path86 from "node:path";
 function isOutputStyleChoice(value) {
-  return typeof value == "string" && OUTPUT_STYLE_CHOICES2.includes(value);
+  return outputStyleCheck(value, "$") === null;
 }
 function customStyleName(text9) {
   return `fluxgate-custom-${createHash28("sha256").update(text9, "utf8").digest("hex").slice(0, 12)}`;
@@ -34,12 +36,14 @@ function ensureCustomOutputStyle(configDir, text9) {
 }
 function engineOptionsFor(input2) {
   let disallowedTools = input2.dynamicWorkflows ? [] : [...DYNAMIC_WORKFLOW_TOOLS], outputStyle = null, { choice: choice3, customText } = input2.outputStyle;
-  return choice3 === "explanatory" || choice3 === "learning" ? outputStyle = ENGINE_OUTPUT_STYLE_NAMES[choice3] : choice3 === "custom" && customText && customText.trim() && (outputStyle = ensureCustomOutputStyle(input2.configDir, customText)), { disallowedTools, outputStyle };
+  return choice3.startsWith("style:") ? outputStyle = choice3.slice(6) : choice3 !== "default" && ENGINE_OUTPUT_STYLE_NAMES[choice3] ? outputStyle = ENGINE_OUTPUT_STYLE_NAMES[choice3] : choice3 === "custom" && customText && customText.trim() && (outputStyle = ensureCustomOutputStyle(input2.configDir, customText)), { disallowedTools, outputStyle };
 }
-let OUTPUT_STYLE_CHOICES2, ENGINE_OUTPUT_STYLE_NAMES, DYNAMIC_WORKFLOW_TOOLS, OUTPUT_STYLES_DIR, CUSTOM_STYLE_MAX;
+let ENGINE_OUTPUT_STYLE_NAMES, DYNAMIC_WORKFLOW_TOOLS, OUTPUT_STYLES_DIR, CUSTOM_STYLE_MAX;
 
-    OUTPUT_STYLE_CHOICES2 = ["default", "explanatory", "learning", "custom"], ENGINE_OUTPUT_STYLE_NAMES = {
+    ENGINE_OUTPUT_STYLE_NAMES = {
       default: "default",
+      proactive: "Proactive",
+      concise: "Concise",
       explanatory: "Explanatory",
       learning: "Learning"
     }, DYNAMIC_WORKFLOW_TOOLS = ["Task", "Agent", "Workflow", "ListAgents", "SendMessage"], OUTPUT_STYLES_DIR = "output-styles", CUSTOM_STYLE_MAX = 2e4;

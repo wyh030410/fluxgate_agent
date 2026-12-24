@@ -1,5 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { listItems } from "./items";
+
 import fs60 from "node:fs";
 import path77 from "node:path";
 import crypto9 from "node:crypto";
@@ -10,8 +12,9 @@ function hookRisk(command) {
   let low = /^(echo|printf|logger|notify-send|osascript|powershell.*Write-Host)/i;
   return /curl|wget|fetch|http|https|rm|del|rmdir|rd\s|format|mkfs|dd\s|shutdown|reboot|sudo|runas|chmod|chown|reg\s|registry/i.test(command) ? "high" : low.test(command) ? "low" : "medium";
 }
-function hookId(event, command) {
-  return crypto9.createHash("sha256").update(`${event}\0${command}`).digest("hex");
+/** What the user approves: the command with its matcher and time limit. Without both, the id is the old one. */
+function hookId(event, command, matcher2 = null, timeoutSec = null) {
+  return crypto9.createHash("sha256").update(matcher2 || timeoutSec ? `${event}\0${matcher2 ?? ""}\0${command}\0${timeoutSec ?? ""}` : `${event}\0${command}`).digest("hex");
 }
 function isValidItemName(name40) {
   return ITEM_NAME_RE.test(name40) && !WIN_RESERVED_RE.test(name40) && !/[. ]$/.test(name40);
@@ -107,7 +110,11 @@ function parseSettings(settingsPath) {
   if (Array.isArray(obj2.blockedTools))
     for (let t2 of obj2.blockedTools)
       typeof t2 == "string" && !isSensitiveValue(t2) && t2.length <= 200 && blocked.push(t2);
-  (allowed.length > 0 || blocked.length > 0) && (result2.permissions = { allowedTools: allowed, blockedTools: blocked });
+  let rules = obj2.permissions && typeof obj2.permissions == "object" ? obj2.permissions : {}, ruleList = (value, more = []) => {
+    let list = [...Array.isArray(value) ? value : [], ...more].filter((r) => typeof r == "string" && r.trim()).map((r) => r.trim()), kept = list.filter((r) => r.length <= 500 && !SECRET_PATTERNS.some((re6) => re6.test(r)));
+    return kept.length < list.length && result2.warnings.push("rules_skipped"), [...new Set(kept)].slice(0, 500);
+  }, allow = ruleList(rules.allow, allowed), deny = ruleList(rules.deny, blocked), ask = ruleList(rules.ask);
+  allow.length + deny.length + ask.length > 0 && (result2.permissions = { allow, deny, ask });
   let hooksField = obj2.hooks;
   if (hooksField && typeof hooksField == "object") {
     let entries = [];
@@ -115,7 +122,7 @@ function parseSettings(settingsPath) {
       for (let h of hooksField) {
         if (typeof h != "object" || h === null) continue;
         let ho2 = h, event = typeof ho2.event == "string" ? ho2.event : "", command = typeof ho2.command == "string" ? ho2.command : "";
-        event && command && entries.push({ event, command });
+        event && command && entries.push({ event, command, matcher: null, timeoutSec: null });
       }
     else {
       let map3 = hooksField;
@@ -123,20 +130,28 @@ function parseSettings(settingsPath) {
         if (Array.isArray(arr))
           for (let item of arr) {
             if (typeof item != "object" || item === null) continue;
-            let ho2 = item, command = typeof ho2.command == "string" ? ho2.command : Array.isArray(ho2.hooks) && typeof ho2.hooks[0] == "object" ? ho2.hooks[0].command ?? "" : "";
-            command && entries.push({ event, command });
+            let matcher2 = typeof item.matcher == "string" && item.matcher ? item.matcher : null;
+            for (let h of Array.isArray(item.hooks) ? item.hooks : [item]) {
+              if (!h || typeof h != "object") continue;
+              if (typeof h.command != "string" || !h.command || h.type && h.type !== "command" || Array.isArray(h.args) || h.shell === "powershell" || typeof h.if == "string") {
+                result2.warnings.push("hook_type_skipped");
+                continue;
+              }
+              entries.push({ event, command: h.command, matcher: matcher2, timeoutSec: typeof h.timeout == "number" && h.timeout > 0 ? Math.min(600, Math.max(1, Math.round(h.timeout))) : null });
+            }
           }
     }
-    for (let { event, command } of entries)
-      if (!(event.length > 100 || command.length > 500)) {
+    for (let { event, command, matcher: matcher2, timeoutSec } of entries)
+      if (!(event.length > 100 || command.length > 4e3 || (matcher2?.length ?? 0) > 500)) {
         if (isSensitiveValue(command)) {
           result2.warnings.push("hook_command_sensitive");
           continue;
         }
-        result2.hooks.push({ id: hookId(event, command), event, command, riskLevel: hookRisk(command) });
+        let id = hookId(event, command, matcher2, timeoutSec);
+        result2.hooks.some((h) => h.id === id) || result2.hooks.push({ id, event, command, matcher: matcher2, timeoutSec, riskLevel: hookRisk(command) });
       }
   }
-  return result2;
+  return result2.warnings = [...new Set(result2.warnings)], result2;
 }
 function scanClaudeConfigDir(sourceDir) {
   let warnings = [], linkWarnings = /* @__PURE__ */ new Set(), counter = { n: 0 }, total2 = { bytes: 0 }, skills2 = collectMarkdownFiles(path77.join(sourceDir, "skills"), "skill", "skills", counter, total2, linkWarnings), agents = collectMarkdownFiles(path77.join(sourceDir, "agents"), "agent", "agents", counter, total2, linkWarnings), memory = null, memPath = path77.join(sourceDir, "CLAUDE.md"), memStat = lstatOrNull(memPath);
@@ -156,7 +171,12 @@ function scanClaudeConfigDir(sourceDir) {
   let settingsPath = path77.join(sourceDir, "settings.json");
   lstatOrNull(settingsPath)?.isSymbolicLink() && linkWarnings.add("links_skipped");
   let { permissions, hooks: hooks2, warnings: sw2 } = parseSettings(settingsPath);
-  return warnings.push(...sw2, ...linkWarnings), { skills: skills2, agents, memory, permissions, hooks: hooks2, warnings };
+  let preview = (item) => {
+    let content = readFileSafe(item.main.full) ?? "";
+    return { kind: item.kind, name: item.name, relPath: item.relPath, contentPreview: makePreview(content), size: item.files.reduce((n, f) => n + f.size, 0), files: item.files.length, ...FRONTMATTER_EXTRAS_RE.test(content) ? { problem: "frontmatter_hooks" } : {} };
+  }, items = listItems(sourceDir, (key) => linkWarnings.add(key)).slice(0, 2 * MAX_ITEMS).map(preview), of = (kind) => items.filter((i) => i.kind === kind), folders = of("skill");
+  // A skill folder wins over a loose file of the same name.
+  return skills2 = [...folders, ...skills2.filter((s) => !folders.some((f) => f.name === s.name))], warnings.push(...sw2, ...linkWarnings), { skills: skills2, commands: of("command"), agents, outputStyles: of("style"), rules: of("rule"), memory, permissions, hooks: hooks2, warnings };
 }
 function readSkillFile(sourceDir, relPath) {
   let full = path77.resolve(sourceDir, relPath);
@@ -174,8 +194,9 @@ function readSkillFile(sourceDir, relPath) {
   if (content === null) throw new Error(`cannot read ${relPath}`);
   return content;
 }
-let MAX_SCAN_BYTES, MAX_FILE_BYTES2, MAX_PREVIEW_CHARS, MAX_ITEMS, SENSITIVE_PATTERNS2, BLOCKED_SETTINGS_FIELDS, ITEM_NAME_RE, WIN_RESERVED_RE;
+let SECRET_PATTERNS, FRONTMATTER_EXTRAS_RE, MAX_SCAN_BYTES, MAX_FILE_BYTES2, MAX_PREVIEW_CHARS, MAX_ITEMS, SENSITIVE_PATTERNS2, BLOCKED_SETTINGS_FIELDS, ITEM_NAME_RE, WIN_RESERVED_RE;
 
+    FRONTMATTER_EXTRAS_RE = /^---\r?\n(?:(?!---)[\s\S])*?^(?:hooks|mcpServers)\s*:/m, SECRET_PATTERNS = [/sk-ant-/i, /sk-[A-Za-z0-9]{16,}/, /bearer\s/i, /ANTHROPIC_(API_KEY|AUTH_TOKEN)/i];
     MAX_SCAN_BYTES = 2 * 1024 * 1024, MAX_FILE_BYTES2 = 128 * 1024, MAX_PREVIEW_CHARS = 300, MAX_ITEMS = 200, SENSITIVE_PATTERNS2 = [
       /https?:\/\//i,
       /anthropic/i,

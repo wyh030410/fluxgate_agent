@@ -68,6 +68,7 @@ function parseCommand(raw2) {
 function commandHttpStatus(result2) {
   return result2.ok ? 200 : WORKBENCH_ERRORS[result2.error.code].http;
 }
+const ruleList = (value, path107) => c3.optional(c3.array(c3.string({ min: 1, max: 500 }), { max: 500 }))(value, path107);
 let COMMAND_TYPES, USER_CLIENT_ONLY_COMMANDS, TEXT_MAX, WORKTREE_MODES, ARCHIVE_DECISIONS, fingerprint, ADDITIONAL_DIRECTORIES_MAX, title, sid3, mentions, attachmentIds, absoluteDir, FOLDER_HANDLE_MAX, folderHandleItem, folderHandle, requiredFolderHandle, extId, pattern, childDirName, COMMAND_PAYLOAD_CHECKS, baseCheck;
 
 
@@ -267,13 +268,20 @@ let COMMAND_TYPES, USER_CLIENT_ONLY_COMMANDS, TEXT_MAX, WORKTREE_MODES, ARCHIVE_
       }),
       "skill.import": c3.object({
         request: c3.object({
-          folderHandle: requiredFolderHandle,
+          // Exactly one source; checked where the folder is resolved (integration-w4.ts importSource).
+          folderHandle,
+          recordId: c3.optional(extId),
+          home: c3.optional(c3.boolean()),
+          replaceRecordId: c3.optional(extId),
           scope: c3.oneOf(SKILL_SCOPES),
           projectId: c3.optional(c3.nullable(c3.uuid())),
           skills: c3.optional(c3.array(c3.string({ min: 1, max: 200 }), { max: 500 })),
           agents: c3.optional(c3.array(c3.string({ min: 1, max: 200 }), { max: 500 })),
           includeMemory: c3.optional(c3.boolean()),
-          includePermissions: c3.optional(c3.boolean()),
+          commands: c3.optional(c3.array(c3.string({ min: 1, max: 400 }), { max: 500 })),
+          outputStyles: c3.optional(c3.array(c3.string({ min: 1, max: 200 }), { max: 500 })),
+          rules: c3.optional(c3.array(c3.string({ min: 1, max: 400 }), { max: 500 })),
+          permissions: c3.optional(c3.object({ allow: ruleList, deny: ruleList, ask: ruleList })),
           confirmedHookIds: c3.optional(c3.array(c3.string({ min: 1, max: 200 }), { max: 500 }))
         })
       }),

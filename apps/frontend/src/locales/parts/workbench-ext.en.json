@@ -5,7 +5,8 @@
       "sections": {
         "mcp": "MCP servers",
         "skills": "Skills",
-        "plugins": "Plugins"
+        "plugins": "Plugins",
+        "hooks": "Hooks"
       },
       "mcp": {
         "title": "MCP servers",
@@ -230,9 +231,9 @@
         "requestFailed": "Could not complete ({code})"
       },
       "skills": {
-        "title": "Skills",
-        "desc": "Import skills, agents, memory, and permissions from your Claude config directory. Import is read-only on the source directory.",
-        "empty": "No skills imported yet",
+        "title": "Claude configuration",
+        "desc": "Copy skills, commands, agents, instructions, output styles, rules and hooks from a Claude config folder. The folder itself is never changed.",
+        "empty": "Nothing imported yet",
         "recordTitle": "From {dir}",
         "recordSummary": "{skills} skills · {agents} agents · {hooks} hooks",
         "scope": {
@@ -240,7 +241,7 @@
           "project": "This project"
         },
         "hooks": "Enabled hooks",
-        "removeTitle": "Remove skill import",
+        "removeTitle": "Remove import",
         "removeMessage": "Remove import from \"{dir}\"?",
         "hook": {
           "risk": {
@@ -250,8 +251,8 @@
           }
         },
         "import": {
-          "title": "Import skills",
-          "note": "Only reads the directory you name; never modifies it. Credentials and env vars are not imported.",
+          "title": "Import configuration",
+          "note": "Only reads the folder you choose and makes a copy. Credentials, environment variables and helper scripts are not copied.",
           "sourceDirLabel": "Source directory",
           "sourceDirPlaceholder": "e.g. C:\\Users\\you\\.claude",
           "scan": "Scan",
@@ -263,10 +264,49 @@
           "skillsLabel": "Skills",
           "agentsLabel": "Agents",
           "memoryLabel": "Memory (CLAUDE.md)",
-          "permissionsLabel": "Permissions (allowedTools / blockedTools)",
-          "allowedBlocked": "{a} allowed · {b} blocked",
+          "permissionsLabel": "Permission rules",
           "hooksLabel": "Hooks (require separate confirmation)",
-          "hooksNote": "Hooks run commands on session events. Off by default — only tick ones you trust."
+          "hooksNote": "Hooks run commands on session events. Off by default — only tick ones you trust.",
+          "commandsLabel": "Commands",
+          "outputStylesLabel": "Output styles",
+          "rulesLabel": "Rule files",
+          "permissionsNote": "Rules that allow something are off until you tick them.",
+          "rule": {
+            "allow": "Allow",
+            "deny": "Forbid",
+            "ask": "Ask"
+          },
+          "files": "{n} file | {n} files",
+          "hasHooks": "Not copied: it starts hooks or MCP servers by itself",
+          "folderFrom": "From {dir}",
+          "warning": {
+            "env_vars_stripped": "Environment variables, keys and MCP servers in settings.json are not copied.",
+            "addresses_stripped": "Server addresses in settings.json are not copied.",
+            "links_skipped": "Links to other places were left out.",
+            "invalid_names_skipped": "Files with unusual names were left out.",
+            "too_large_skipped": "Skill folders that are too large were left out.",
+            "hook_command_sensitive": "Hooks whose command contains an address or a key were left out.",
+            "hook_type_skipped": "Hooks of kinds that cannot be imported were left out.",
+            "rules_skipped": "Permission rules that look like they contain a key were left out."
+          }
+        },
+        "importedAt": "Copied on {date}",
+        "changed": "The folder has changed since",
+        "update": "Update…",
+        "home": {
+          "title": "Your Claude Code setup",
+          "found": "{dir} was found on this computer.",
+          "use": "Use my Claude Code setup…"
+        },
+        "count": {
+          "skills": "{n} skill | {n} skills",
+          "commands": "{n} command | {n} commands",
+          "agents": "{n} agent | {n} agents",
+          "outputStyles": "{n} output style | {n} output styles",
+          "rules": "{n} rule file | {n} rule files",
+          "memory": "CLAUDE.md",
+          "permissions": "{n} permission rule | {n} permission rules",
+          "hooks": "{n} hook | {n} hooks"
         }
       },
       "plugins": {
@@ -289,7 +329,8 @@
           "skill": "{n} skill | {n} skills",
           "agent": "{n} agent | {n} agents",
           "mcp": "{n} MCP",
-          "hook": "{n} hook | {n} hooks"
+          "hook": "{n} hook | {n} hooks",
+          "command": "{n} command | {n} commands"
         },
         "removeTitle": "Uninstall plugin",
         "removeMessage": "Uninstall \"{name}\"?",
@@ -309,11 +350,25 @@
             "lsp_not_supported": "Contains LSP components — not supported in this version; they will be skipped",
             "hooks_require_enablement": "Contains hook components — off by default; enable them manually after install",
             "mcp_requires_approval": "Contains MCP servers — they are not started with the plugin; review and add them in MCP servers",
-            "commands_not_supported": "Contains slash commands — not supported in this version; they will be skipped",
             "unsupported_components": "Some components are not recognised or not allowed — they are listed and will not be loaded",
             "duplicate_hook_ids": "The same hook is declared more than once — this plugin cannot be installed"
           }
         }
+      },
+      "hooks": {
+        "title": "Hooks",
+        "desc": "Commands that run by themselves on session events. They come from trusted folders, imported configuration and plugins.",
+        "switch": "Run hooks",
+        "locked": "Your organization's policy turns these hooks off.",
+        "empty": "No hooks are active.",
+        "source": {
+          "project": "Folder {name}",
+          "import": "Imported from {name}",
+          "plugin": "Plugin {name}"
+        },
+        "folders": "Trusted folders",
+        "trustedAt": "Trusted on {date}",
+        "forget": "Stop trusting"
       }
     }
   }

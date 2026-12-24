@@ -238,7 +238,7 @@
       "offTopicNewSession": "新开会话",
       "offTopicCurrent": "在当前会话做",
       "outputStyle": "输出风格",
-      "outputStyleDesc": "新会话里组织回复的方式。",
+      "outputStyleDesc": "新会话里组织回复的方式。在进行中的会话里，可输入 /output-style 加名称切换。",
       "outputStyleDefault": "默认",
       "outputStyleExplanatory": "解释型",
       "outputStyleLearning": "学习型",
@@ -296,7 +296,9 @@
       "cloudName": "名称",
       "cloudAccess": "访问权限",
       "cloudNew": "+ 新建",
-      "cloudNewDisabled": "需要 Fluxgate 云端服务"
+      "cloudNewDisabled": "需要 Fluxgate 云端服务",
+      "outputStyleProactive": "主动型",
+      "outputStyleConcise": "简洁型"
     },
     "desktop": {
       "title": "桌面应用",

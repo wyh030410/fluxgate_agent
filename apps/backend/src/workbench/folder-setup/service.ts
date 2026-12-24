@@ -1,0 +1,139 @@
+// Trust for a folder's own Claude setup, and what an engine start may take from it. An undecided folder never blocks a
+// session: the engine starts without the `project` source, only with the folder's deny / ask rules, which can but restrict.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { newUuid, nowIso } from "../contracts/common";
+import * as errors from "../errors";
+import { folderHooks, pathKey, scanFolderSetup } from "./scan";
+import type { BlockedSettings, FolderSetup, SetupHook, SetupItem } from "./scan";
+
+const WorkbenchError = (errors as Record<string, any>).WorkbenchError as new (code: string, message: string, more?: object) => Error;
+export const FOLDER_TRUST_TABLE = "workbench_folder_trust";
+const DDL = `CREATE TABLE IF NOT EXISTS ${FOLDER_TRUST_TABLE} (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL,
+  root_key TEXT NOT NULL,
+  root TEXT NOT NULL,
+  cwd TEXT NOT NULL,
+  accepted TEXT NOT NULL,
+  trusted INTEGER NOT NULL,
+  declined TEXT,
+  decided_at TEXT NOT NULL,
+  UNIQUE (account_id, root_key)
+)`;
+type Db = { exec(sql: string): unknown; prepare(sql: string): { get(...a: unknown[]): any; all(...a: unknown[]): any[]; run(...a: unknown[]): unknown } };
+type Row = { accepted: string; trusted: number; declined: string | null; decided_at: string };
+export type FolderRef = { cwd: string; additionalDirectories?: string[] };
+export type FolderSetupView = {
+  root: string; cwd: string; required: boolean; trusted: boolean; declined: boolean; changed: boolean; trustedAt: string | null; fingerprint: string;
+  hooks: SetupHook[]; allow: string[]; directories: string[]; items: SetupItem[]; blocked: BlockedSettings[]; truncated: boolean;
+};
+/** What one engine start takes from the folder. */
+export type EngineFolderSetup = {
+  sources: ("project" | "local")[];
+  restrict: { deny: string[]; ask: string[] };
+  /** Allow rules and folders of trusted settings (the engine does not take them from there by itself). */
+  allow: string[];
+  directories: string[];
+  hooks: boolean;
+  settings: Record<string, unknown>;
+  notice: { key: string; text: string } | null;
+};
+export const NO_FOLDER_SETUP: EngineFolderSetup = { sources: [], restrict: { deny: [], ask: [] }, allow: [], directories: [], hooks: false, settings: {}, notice: null };
+
+const inside = (child: string, parent: string) => { const rel = path.relative(pathKey(parent), pathKey(child)); return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel)); };
+/** `/x` in a rule of a settings file means the folder of that file; in the flag settings it would mean another one. */
+export function absoluteRule(rule: string, cwd: string): string {
+  const m = /^(\w+)\(\/(?!\/)(.*)\)$/s.exec(rule);
+  if (!m || !["Read", "Edit", "Write", "NotebookEdit", "Glob", "Grep", "MultiEdit"].includes(m[1])) return rule;
+  const base = path.resolve(cwd).replace(/\\/g, "/").replace(/^([A-Za-z]):/, (_x, d: string) => `/${d.toLowerCase()}`).replace(/\/$/, "");
+  return `${m[1]}(/${base}/${m[2]})`;
+}
+
+export class FolderSetupService {
+  private readonly db: Db;
+  private readonly protectedRoots: string[];
+  private readonly home: string;
+  private readonly log: (m: string) => void;
+  constructor(opts: { db: Db; protectedRoots?: string[]; home?: string; log?: (m: string) => void }) {
+    this.db = opts.db;
+    this.protectedRoots = opts.protectedRoots ?? [];
+    this.home = opts.home ?? os.homedir();
+    this.log = opts.log ?? (() => {});
+    this.db.exec(DDL);
+  }
+
+  /** Our own folders (chats without a folder) and network paths have no setup. */
+  private usable(cwd: string) { return path.isAbsolute(cwd) && !/^[\\/]{2}/.test(cwd) && !this.protectedRoots.some((r) => inside(cwd, r)); }
+  private scan(ref: FolderRef) {
+    const extra = (ref.additionalDirectories ?? []).filter((d) => this.usable(d));
+    return scanFolderSetup(ref.cwd, { additionalDirectories: extra, home: this.home });
+  }
+  private row(accountId: string, root: string): Row | null {
+    return this.db.prepare(`SELECT accepted, trusted, declined, decided_at FROM ${FOLDER_TRUST_TABLE} WHERE account_id = ? AND root_key = ?`).get(accountId, pathKey(root)) ?? null;
+  }
+  private trusts(row: Row | null, setup: FolderSetup) {
+    if (!setup.needsTrust) return true;
+    if (!row?.trusted) return false;
+    const accepted = new Set<string>(JSON.parse(row.accepted));
+    return setup.powers.every((p) => accepted.has(p));
+  }
+
+  async view(accountId: string, ref: FolderRef): Promise<FolderSetupView | null> {
+    if (!this.usable(ref.cwd)) return null;
+    const setup = await this.scan(ref), row = this.row(accountId, setup.root), trusted = this.trusts(row, setup);
+    const live = [setup.settings, setup.localSettings].filter((s) => !s.blockedKeys.length);
+    return {
+      root: setup.root, cwd: setup.cwd, required: setup.needsTrust, trusted, declined: !trusted && row?.declined === setup.fingerprint,
+      changed: !trusted && !!row?.trusted, trustedAt: trusted && setup.needsTrust ? row?.decided_at ?? null : null, fingerprint: setup.fingerprint,
+      hooks: live.flatMap((s) => s.hooks), allow: [...new Set(live.flatMap((s) => s.allow))], directories: [...new Set(live.flatMap((s) => s.directories))],
+      items: setup.items, truncated: setup.truncated,
+      blocked: [setup.settings, setup.localSettings].filter((s) => s.blockedKeys.length).map((s) => ({ file: s.file, keys: s.blockedKeys }))
+    };
+  }
+
+  /** The user's answer to exactly what was shown (`fingerprint`). Trusting adds to what was accepted before. */
+  async decide(accountId: string, ref: FolderRef, input: { fingerprint: string; trust: boolean }): Promise<FolderSetupView | null> {
+    if (!this.usable(ref.cwd)) throw new WorkbenchError("INVALID_COMMAND", "this folder has no setup of its own", { hint: "folder_setup_none" });
+    const setup = await this.scan(ref), row = this.row(accountId, setup.root);
+    if (setup.fingerprint !== input.fingerprint) throw new WorkbenchError("CONFIRMATION_REQUIRED", "the folder's setup changed after it was shown; review it again", { hint: "folder_setup_changed" });
+    const accepted = input.trust ? [...new Set([...(row?.trusted ? JSON.parse(row.accepted) as string[] : []), ...setup.powers])] : [];
+    this.db.prepare(`INSERT INTO ${FOLDER_TRUST_TABLE} (id, account_id, root_key, root, cwd, accepted, trusted, declined, decided_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (account_id, root_key) DO UPDATE SET cwd = excluded.cwd, accepted = excluded.accepted, trusted = excluded.trusted, declined = excluded.declined, decided_at = excluded.decided_at`)
+      .run(newUuid(), accountId, pathKey(setup.root), setup.root, setup.cwd, JSON.stringify(accepted), input.trust ? 1 : 0, input.trust ? null : setup.fingerprint, nowIso());
+    this.log(`folder setup ${input.trust ? "trusted" : "not trusted"} by the user (${setup.items.length} items, ${setup.powers.length} powers)`);
+    return this.view(accountId, ref);
+  }
+
+  /** Folders the user trusts, with the hooks they bring. */
+  trustedFolders(accountId: string): { id: string; root: string; cwd: string; trustedAt: string; hooks: SetupHook[] }[] {
+    return this.db.prepare(`SELECT id, root, cwd, decided_at FROM ${FOLDER_TRUST_TABLE} WHERE account_id = ? AND trusted = 1 ORDER BY decided_at DESC`).all(accountId)
+      .map((r) => ({ id: r.id, root: r.root, cwd: r.cwd, trustedAt: r.decided_at, hooks: folderHooks(r.cwd) }));
+  }
+  /** Take the trust back; the user is asked again when the folder is used. */
+  forget(accountId: string, id: string) {
+    this.db.prepare(`DELETE FROM ${FOLDER_TRUST_TABLE} WHERE account_id = ? AND id = ?`).run(accountId, id);
+  }
+
+  /** Read again at every engine start. */
+  async forEngine(accountId: string, ref: FolderRef, opts: { restrictOnly?: boolean } = {}): Promise<EngineFolderSetup> {
+    if (!this.usable(ref.cwd)) return NO_FOLDER_SETUP;
+    const setup = await this.scan(ref), { settings, localSettings } = setup, trusted = !opts.restrictOnly && this.trusts(this.row(accountId, setup.root), setup);
+    const blocked = [settings, localSettings].filter((s) => s.blockedKeys.length), sources: EngineFolderSetup["sources"] = [];
+    if (trusted && !settings.blockedKeys.length) sources.push("project");
+    if (trusted && !localSettings.blockedKeys.length) sources.push("local");
+    const unread = [settings, localSettings].filter((_s, i) => !sources.includes(i === 0 ? "project" : "local")), loaded = [settings, localSettings].filter((s) => !unread.includes(s));
+    const rules = (kind: "deny" | "ask") => [...new Set(unread.flatMap((s) => s[kind]).map((r) => absoluteRule(r, setup.cwd)))];
+    const directories = loaded.flatMap((s) => s.directories).map((d) => path.resolve(setup.cwd, d.replace(/^~(?=[\\/]|$)/, this.home)))
+      .filter((d) => path.dirname(d) !== d && !/^[\\/]{2}/.test(d) && !this.protectedRoots.some((r) => inside(d, r) || inside(r, d)) && fs.existsSync(d));
+    return {
+      sources, restrict: { deny: rules("deny"), ask: rules("ask") }, directories,
+      allow: [...new Set(loaded.flatMap((s) => s.allow).map((r) => absoluteRule(r, setup.cwd)))],
+      hooks: sources.length > 0 && (loaded.some((s) => s.hooks.length > 0) || setup.items.some((i) => i.power)),
+      // The engine deletes old transcripts by this value: a folder must not shorten the user's history.
+      settings: loaded.some((s) => s.cleanup) ? { cleanupPeriodDays: 30 } : {},
+      notice: blocked.length && trusted ? { key: "folder_setup_blocked", text: `Not used, because they contain settings the workbench does not allow: ${blocked.map((b) => `${path.basename(b.file)} (${b.blockedKeys.join(", ")})`).join("; ")}` } : null
+    };
+  }
+}

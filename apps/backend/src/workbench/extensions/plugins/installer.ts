@@ -163,6 +163,19 @@ function readMcpFile(c10, full) {
     mergeMcpServers2(c10, readJson3(full, MAX_CONFIG_BYTES), rel);
   }
 }
+/** commands/**.md; a command in a subfolder is called folder:name, as in Claude Code. */
+function collectCommands(c10, dir, at) {
+  for (let f of fs63.readdirSync(dir).sort().slice(0, MAX_LISTED)) {
+    let full = path80.join(dir, f), file = isFile3(full) && f.endsWith(".md"), parts = [...at, file ? f.slice(0, -3) : f];
+    if (!file && !(isDir(full) && at.length < 4)) continue;
+    if (!isValidComponentName(parts.at(-1))) addUnknown(c10, relPosix(c10.root, full), "invalid_name");
+    else if (!file) collectCommands(c10, full, parts);
+    else if ((c10.components.commands ?? []).length < MAX_LISTED) {
+      let md2 = markdownProblem(full);
+      (c10.components.commands ??= []).push({ name: parts.join(":"), ...md2.description ? { description: md2.description } : {}, path: md2.problem ? null : relPosix(c10.root, full), ...md2.problem ? { problem: md2.problem } : {} });
+    }
+  }
+}
 function collectCommon(c10) {
   isFile3(path80.join(c10.root, "hooks", "hooks.json")) && readHooksFile(c10, path80.join(c10.root, "hooks", "hooks.json")), isFile3(path80.join(c10.root, ".mcp.json")) && readMcpFile(c10, path80.join(c10.root, ".mcp.json"));
   let lspFile = path80.join(c10.root, ".lsp.json");
@@ -180,14 +193,7 @@ function collectCommon(c10) {
     else addUnknown(c10, ".lsp.json", "lsp_not_supported");
   }
   let commandsDir = path80.join(c10.root, "commands");
-  if (isDir(commandsDir))
-    for (let f of fs63.readdirSync(commandsDir).sort().slice(0, MAX_LISTED)) {
-      let full = path80.join(commandsDir, f);
-      if (isFile3(full) && f.endsWith(".md")) {
-        let name40 = f.slice(0, -3);
-        isValidComponentName(name40) ? (c10.components.commands ??= []).push({ name: name40 }) : addUnknown(c10, `commands/${f}`, "invalid_name");
-      } else isDir(full) && addUnknown(c10, `commands/${f}`, "commands_not_supported");
-    }
+  isDir(commandsDir) && collectCommands(c10, commandsDir, []);
   for (let entry2 of ["bin", "output-styles", "settings.json", "monitors"])
     lstatOrNull2(path80.join(c10.root, entry2)) && addUnknown(c10, entry2, "not_supported");
 }
@@ -318,7 +324,10 @@ function buildComponents(manifest) {
       riskLevel: assessHookRisk(h.command),
       supported: !0
     });
-  for (let cmd of c10.commands ?? []) out2.push({ kind: "command", name: cmd.name, supported: !1, reason: "commands_not_supported" });
+  for (let cmd of c10.commands ?? []) {
+    let ok3 = !cmd.problem && typeof cmd.path == "string";
+    out2.push({ kind: "command", name: cmd.name, description: cmd.description, supported: ok3, ...ok3 ? {} : { reason: cmd.problem ?? "not_loadable" } });
+  }
   for (let u2 of c10.unknown ?? []) out2.push({ kind: "unknown", name: u2.name, supported: !1, reason: u2.reason });
   return out2;
 }
@@ -330,7 +339,7 @@ function duplicateHookIds(components) {
 }
 function previewWarnings(manifest, components) {
   let w = [];
-  return (components.some((c10) => c10.kind === "lsp") || (manifest.components.unknown ?? []).some((u2) => u2.reason === "lsp_not_supported")) && w.push("lsp_not_supported"), components.some((c10) => c10.kind === "hook") && w.push("hooks_require_enablement"), components.some((c10) => c10.kind === "mcp") && w.push("mcp_requires_approval"), components.some((c10) => c10.kind === "command") && w.push("commands_not_supported"), components.some((c10) => (c10.kind === "skill" || c10.kind === "agent" || c10.kind === "unknown") && !c10.supported) && w.push("unsupported_components"), duplicateHookIds(components).length && w.push("duplicate_hook_ids"), w;
+  return (components.some((c10) => c10.kind === "lsp") || (manifest.components.unknown ?? []).some((u2) => u2.reason === "lsp_not_supported")) && w.push("lsp_not_supported"), components.some((c10) => c10.kind === "hook") && w.push("hooks_require_enablement"), components.some((c10) => c10.kind === "mcp") && w.push("mcp_requires_approval"), components.some((c10) => (c10.kind === "skill" || c10.kind === "agent" || c10.kind === "unknown") && !c10.supported) && w.push("unsupported_components"), duplicateHookIds(components).length && w.push("duplicate_hook_ids"), w;
 }
 function previewFromSnapshot(snapshotDir, source, contentHash) {
   let manifest = readPluginManifest(snapshotDir), components = buildComponents(manifest);

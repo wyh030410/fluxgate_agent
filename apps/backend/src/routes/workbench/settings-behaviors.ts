@@ -48,6 +48,20 @@ function settingsBehaviorRoutes(deps) {
     } catch (err) {
       return errorResponse(ctx, err);
     }
+  }), app36.get("/settings-behaviors/output-styles", async (ctx) => {
+    try {
+      let accountId = deps.accountId(), id = ctx.req.query("sessionId"), sessionId2 = id ? ownSession(accountId, id) : null, current = b().settings.view(accountId).outputStyle.choice;
+      return ctx.json({ ok: !0, data: { current: (sessionId2 && b().store.getOutputStyle(accountId, sessionId2)?.choice) ?? current, files: await deps.outputStyleFiles?.(accountId, sessionId2) ?? [] } });
+    } catch (err) {
+      return errorResponse(ctx, err);
+    }
+  }), app36.post("/settings-behaviors/sessions/:id/output-style", async (ctx) => {
+    try {
+      let accountId = deps.accountId(), sessionId2 = ownSession(accountId, ctx.req.param("id")), { choice: choice3 } = await jsonBody7(ctx, { choice: c3.string({ min: 1, max: 120 }) });
+      return await b().setOutputStyle(accountId, sessionId2, choice3, (styleFor) => deps.service().applyOutputStyle(accountId, sessionId2, styleFor)), ctx.json({ ok: !0, data: { current: choice3 } });
+    } catch (err) {
+      return errorResponse(ctx, err);
+    }
   }), app36.get("/settings-behaviors/costs", (ctx) => ctx.json({ ok: !0, data: BEHAVIOR_COSTS })), app36.get("/settings-behaviors/prompt-entries", (ctx) => {
     try {
       let choices = b().promptChoices(deps.accountId());

@@ -113,7 +113,8 @@ let PluginsManager;
             version: manifest.version,
             description: manifest.description,
             skills: loadable(manifest.components.skills),
-            agents: loadable(manifest.components.agents)
+            agents: loadable(manifest.components.agents),
+            commands: (manifest.components.commands ?? []).filter((c10) => !c10.problem && typeof c10.path == "string")
           }, this.limits);
           let pluginDir = path81.join(accountDir, id), installDir = path81.join(pluginDir, snap.contentHash.slice(0, 16));
           fs64.mkdirSync(pluginDir, { recursive: !0 }), fs64.renameSync(stageDir, installDir);

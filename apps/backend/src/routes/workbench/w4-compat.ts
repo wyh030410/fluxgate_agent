@@ -4,6 +4,7 @@ import { errorResponse } from "./deps";
 import { commandHttpStatus } from "../../workbench/contracts/commands";
 import { newUuid } from "../../workbench/contracts/common";
 import { WorkbenchError } from "../../workbench/errors";
+import { importSource } from "../../workbench/integration-w4";
 import { Hono } from "hono";
 
 var NPM_NAME_RE2 = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/;
@@ -49,9 +50,7 @@ function w4CompatRoutes(deps) {
   }, 400)), app36.post("/skills/scan", async (c10) => {
     try {
       let raw2 = await body4(c10);
-      if (typeof raw2.folderHandle != "string" || !raw2.folderHandle) throw new WorkbenchError("INVALID_COMMAND", "folderHandle is required", { hint: "client_paths_not_accepted" });
-      if (!deps.resolveFolder) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "folder authorization is not available", { hint: "folder_authorization_unavailable" });
-      let sourceDir = await deps.resolveFolder(account2(), raw2.folderHandle);
+      let sourceDir = await importSource(account2(), raw2, { skills: deps.skills(), resolveFolder: deps.resolveFolder, home: deps.claudeHome });
       return c10.json({ ok: !0, data: { scan: deps.skills().scan(sourceDir) } });
     } catch (err) {
       return errorResponse(c10, err);
