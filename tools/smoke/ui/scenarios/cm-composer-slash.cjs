@@ -74,9 +74,9 @@ module.exports = async (ui) => {
   await ui.press("Escape");
   await gone(id("workbench-slash-status"));
   await run("/resume");
-  ui.check("/resume opens the search", await shown(id("workbench-search-palette")));
+  ui.check("/resume opens the terminal's sessions", await shown(id("workbench-resume-dialog")));
   await ui.press("Escape");
-  await gone(id("workbench-search-palette"));
+  await gone(id("workbench-resume-dialog"));
   await run("/model");
   ui.check("/model opens the model list", await shown(id("workbench-model-menu")));
   await ui.press("Escape");
