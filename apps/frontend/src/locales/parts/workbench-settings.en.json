@@ -261,7 +261,7 @@
       "browseFolder": "Browse folder",
       "prSection": "Pull requests",
       "autoCreatePr": "Auto-create pull request",
-      "autoCreatePrDesc": "Create a PR immediately after pushing. Supported for both local and cloud sessions.",
+      "autoCreatePrDesc": "Create a pull request right after pushing.",
       "createAsDraft": "Open as draft",
       "createAsDraftDesc": "Create PRs in draft state (depends on Auto-create pull request).",
       "autoFix": "Auto-fix pull request",

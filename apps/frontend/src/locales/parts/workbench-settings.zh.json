@@ -261,7 +261,7 @@
       "browseFolder": "浏览文件夹",
       "prSection": "拉取请求",
       "autoCreatePr": "自动创建拉取请求",
-      "autoCreatePrDesc": "推送后立即建 PR。本地会话和云端会话均支持。",
+      "autoCreatePrDesc": "推送后立即创建拉取请求。",
       "createAsDraft": "以草稿形式打开",
       "createAsDraftDesc": "创建 PR 时使用草稿状态（依赖「自动创建拉取请求」）。",
       "autoFix": "自动修复拉取请求",
