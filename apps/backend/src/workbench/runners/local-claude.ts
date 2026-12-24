@@ -167,6 +167,8 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       /** OB-C1: server-computed autoMemoryDirectory active in flagSettings (preserved across applyFlagSettings). */
       flagAutoMemoryDirectory = null;
       settingSources = ["user"];
+      /** MCP servers that run as processes of this engine. */
+      localServers = !1;
       /** What this engine start takes from the folder's own Claude setup (folder-setup/service.ts). */
       folderSetup = NO_FOLDER_SETUP;
       /** Start-up memory files that exist and that the engine always loads under this start's policy. */
@@ -333,7 +335,9 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           this.hookNoticeShown || (this.hookNoticeShown = !0, this.emit({ kind: "notification", payload: { level: "warning", key: "hooks_need_git_bash", text: "Hooks were not run because Git Bash was not found on this computer.", source: "host" } }));
         } }), tMcp = performance3.now(), merged = mergeMcpServers(this.spec.mcpServers, await this.opts.mcpServers?.(this.spec)), mcpMs = performance3.now() - tMcp;
         merged.overridden.length > 0 && this.log(`MCP server name(s) given by both the session and the host, host entry used: ${merged.overridden.join(", ")}`);
-        let mcpServers = this.spec.automation ? {} : merged.servers, allowedTools = this.spec.automation ? [...AUTOMATION_TOOLS] : [.../* @__PURE__ */ new Set([...this.spec.allowedTools ?? [], ...this.opts.allowedTools?.(this.spec, mcpServers) ?? []])], options4 = {
+        let mcpServers = this.spec.automation ? {} : merged.servers;
+        this.localServers = Object.values(mcpServers).some((s) => s && (s.type === "stdio" || s.type === void 0 && s.command));
+        let allowedTools = this.spec.automation ? [...AUTOMATION_TOOLS] : [.../* @__PURE__ */ new Set([...this.spec.allowedTools ?? [], ...this.opts.allowedTools?.(this.spec, mcpServers) ?? []])], options4 = {
           cwd: this.spec.cwd,
           additionalDirectories: engineDirectories(this.spec.cwd, this.spec.additionalDirectories),
           env: env2,
@@ -835,6 +839,17 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         let engine = this.engine;
         engine && !engine.exited && (engine.stopping = !0, engine.mapper.busy && (engine.mapper.markInterruptRequested(), await Promise.race([engine.query.interrupt().catch(() => {
         }), new Promise((resolve10) => setTimeout(resolve10, 500))])), engine.input.close(), !await waitForExit(engine.child, this.opts.closeGraceMs ?? 1e3) && engine.pid && await killProcessTree2(engine.pid, { child: engine.child, log: (m) => this.log(m) }), await waitForExit(engine.child, 2e3), await Promise.race([engine.pump, new Promise((resolve10) => setTimeout(resolve10, 2e3))])), engine?.lease?.revoke("session_closed"), releaseWriteLeases(this.spec.sessionId), this.cancelPending("session_closed"), this.releaseHeld(), this.stopGuard?.dispose(), this.events.close();
+      }
+      /**
+       * Why this engine should not be ended although no turn runs: work of its own, an answer it waits for, or a goal
+       * only it knows. "servers": it could be ended, but local MCP servers would lose their state (idle-engines.ts).
+       */
+      idleHold() {
+        let mapper = this.engine?.mapper;
+        if (!mapper) return null;
+        if (mapper.busy || this.pending.size > 0) return "busy";
+        if (mapper.liveTasks.size > 0 || [...mapper.tasks.values()].some((t2) => t2.emitted && !t2.final)) return "tasks";
+        return mapper.goal ? "goal" : this.localServers ? "servers" : null;
       }
       diagnostics() {
         return { pid: this.engine?.pid ?? null, alive: this.alive(), stderrTail: redactSecrets(this.stderrTail) };

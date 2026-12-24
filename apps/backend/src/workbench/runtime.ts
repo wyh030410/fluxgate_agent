@@ -43,6 +43,8 @@ import { createPermissionGuard } from "./guards";
 import { createDomainCommandHandler, engineHookCommands, environmentHook, sessionOf, thinkingCheck, thinkingEnvFor, withSessionExtras } from "./integration-w4";
 import { createWave5CommandHandler } from "./integration-w5";
 import { createWave6CommandHandler, remoteArchiveCheck, remoteRecoveryDecision, wslAwarePermissionGuard } from "./integration-w6";
+import { devSwitch } from "./dev-switches";
+import { IdleEngines } from "./idle-engines";
 import { composeBeforeArchive, createDiffStatsRefresher, createModelCatalog, projectFolderOptions } from "./integration";
 import { credentialResolverFromAuth } from "./keyproxy/engine-auth";
 import { createKeyProxy } from "./keyproxy/proxy";
@@ -814,7 +816,12 @@ function initWorkbench() {
       beforeMigrate: async (from) => {
         await getWorkbenchService().releaseAccount(from), getWorkbenchAttachments().forgetAccount(from);
       }
-    }), recovered > 0 && console.log(`[workbench] recovered ${recovered} interrupted session(s)`), cleanedEmpty > 0 && console.log(`[workbench] cleaned ${cleanedEmpty} empty session(s) on startup`), getWorktreeService().startCleanup(), diffRefresher ??= createDiffStatsRefresher({ service: getWorkbenchService, diff: getDiffService, log: log("workbench-diff") }), diffRefresher.start(), getBehaviors().autoArchive?.start(), getReviewService(), getChrome().start(), getPullRequests(), getScheduler().startup().catch((err) => console.warn("[workbench-scheduler] startup failed", err)), getComputerUse().prepare().catch((err) => console.warn("[workbench-cu] preparation failed", err)), getPreviewServers().toolkit.loadSdk().catch(() => {
+    }), recovered > 0 && console.log(`[workbench] recovered ${recovered} interrupted session(s)`), cleanedEmpty > 0 && console.log(`[workbench] cleaned ${cleanedEmpty} empty session(s) on startup`), getWorktreeService().startCleanup(), diffRefresher ??= createDiffStatsRefresher({ service: getWorkbenchService, diff: getDiffService, log: log("workbench-diff") }), diffRefresher.start(), (idleEngines ??= new IdleEngines({
+      service: getWorkbenchService,
+      inUse: (acc, id) => !!side?.isAsking(acc, id),
+      idleMs: Number(devSwitch("FLUXGATE_WORKBENCH_IDLE_ENGINE_MS")) || undefined,
+      log: log("workbench-idle")
+    })).start(), getBehaviors().autoArchive?.start(), getReviewService(), getChrome().start(), getPullRequests(), getScheduler().startup().catch((err) => console.warn("[workbench-scheduler] startup failed", err)), getComputerUse().prepare().catch((err) => console.warn("[workbench-cu] preparation failed", err)), getPreviewServers().toolkit.loadSdk().catch(() => {
     }), managedSettingsInspector()().catch(() => {
     }), gitLfsAvailable(getGitClient()).catch(() => {
     });
@@ -823,7 +830,7 @@ function initWorkbench() {
   }
 }
 async function shutdownWorkbench(timeoutMs = 4e3) {
-  titler?.stop(), diffRefresher?.stop(), worktrees?.stopCleanup();
+  idleEngines?.stop(), titler?.stop(), diffRefresher?.stop(), worktrees?.stopCleanup();
   try {
     behaviors?.dispose();
   } catch {
@@ -875,7 +882,7 @@ function mcpSessionInfo(accountId, sessionId2) {
 function processTreeOf(pid) {
   return sharedProcessSnapshotter().tree(pid);
 }
-let loginAdoption = null, folderSetup = null, titler = null;
+let loginAdoption = null, folderSetup = null, titler = null, idleEngines = null;
 let service, store, wiring, attachments, diagnostics, unwireChannels, worktrees, terminals, diff, diffRefresher, keyProxy, packagedRuntime, git, browserSites, browserGate, preview, approvals, side, environments, mcp2, skills, plugins, cliImport, deepReview, chrome2, review, behaviors, support, reviewedCatalog, thinking, unwireReview, orchestration, collabWiring, collabEngineBinding, log;
 
 

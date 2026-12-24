@@ -10,3 +10,4 @@ export { CliSessionScanner, parseSessionFile } from "../src/workbench/cli-import
 export { CliImportService } from "../src/workbench/cli-import/service";
 export { transcriptEvents, userText } from "../src/workbench/cli-import/history";
 export { WORKBENCH_SETTINGS } from "../src/workbench/contracts/settings";
+export { IDLE_ENGINE_MS, IDLE_ENGINE_WITH_SERVERS_MS, IdleEngines } from "../src/workbench/idle-engines";
