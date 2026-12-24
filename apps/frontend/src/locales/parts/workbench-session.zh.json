@@ -135,6 +135,8 @@
     "markUnread": "标记为未读",
     "markRead": "标记为已读",
     "fork": "分叉",
+    "forkName": "{title}（分叉）",
+    "export": "导出…",
     "forkFailed": "无法分叉此会话",
     "openIn": "打开方式",
     "moveUp": "上移",

@@ -136,6 +136,10 @@ const const_sessionCreated = {
     durable: true,
     fromRunner: false
   },
+  'conversation.reset': {
+    durable: true,
+    fromRunner: false
+  },
   'session.config': {
     durable: true,
     fromRunner: false
@@ -457,6 +461,19 @@ export const const_sessionCreated2 = {
   'session.renamed': schema.object({
     title: cwd,
     source: schema.literal('user', 'auto')
+  }),
+  'conversation.reset': schema.object({
+    resetId: schema.uuid(),
+    action: schema.literal('clear', 'rewind', 'undo', 'redo'),
+    messageId: schema.nullable(schema.uuid()),
+    trigger: parentToolUseId,
+    files: schema.nullable(schema.object({
+      changed: schema.number({
+        int: true,
+        min: 0
+      })
+    })),
+    previousTitle: parentToolUseId
   }),
   'session.config': schema.object({
     field: schema.oneOf(const_k8),

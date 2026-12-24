@@ -1,0 +1,60 @@
+{
+  "workbenchRewind": {
+    "button": "Rewind to here",
+    "title": "Rewind",
+    "choosePrompt": "Go back to the moment before one of your messages.",
+    "chooseScope": "Go back to the moment before this message. What should be restored?",
+    "checking": "Checking what changed…",
+    "scope": {
+      "both": "Restore code and conversation",
+      "conversation": "Restore conversation",
+      "code": "Restore code"
+    },
+    "scopeHint": {
+      "both": "Files and messages go back; your message returns to the message box.",
+      "conversation": "Files stay as they are; your message returns to the message box.",
+      "code": "Files go back; the conversation stays."
+    },
+    "noConversation": "The conversation cannot be cut at this message.",
+    "noCode": "There is no snapshot of the files for this message.",
+    "noChanges": "Claude has changed no files since this message.",
+    "files": "{count} file(s) will change:",
+    "moreFiles": "and {count} more",
+    "note": "Only files Claude edited with its file tools are restored. Changes made by commands or by you stay.",
+    "back": "Back",
+    "cancel": "Cancel",
+    "divider": {
+      "clear": "Context cleared",
+      "rewind": "Conversation rewound",
+      "undo": "Conversation restored",
+      "files": "{count} file(s) restored",
+      "filesStay": "Brings the conversation back; the files stay as they are now.",
+      "undoAction": "Undo",
+      "redoAction": "Redo"
+    },
+    "errors": {
+      "unsupported": "Rewind is not available in this session.",
+      "busy": "Claude is still working. Stop the response first.",
+      "empty": "There is no message to go back to yet.",
+      "message": "The conversation can no longer go back to this message.",
+      "files": "The files could not be restored. Nothing else was changed."
+    },
+    "export": {
+      "title": "Export conversation",
+      "description": "The messages and the tools Claude used, as Markdown text.",
+      "copy": "Copy",
+      "save": "Save as…",
+      "copied": "Conversation copied",
+      "copyFailed": "The conversation could not be copied.",
+      "saveFailed": "The conversation could not be saved.",
+      "saved": "Conversation saved as {name}",
+      "errors": {
+        "export_exists": "A file with this name exists already. Choose another name.",
+        "export_outside": "The file must be in the folder of this session. Use /export without a name to save it elsewhere.",
+        "export_no_folder": "This folder does not exist.",
+        "export_remote": "The folder of this session is not on this computer. Use /export without a name to save it here.",
+        "export_failed": "The file could not be written."
+      }
+    }
+  }
+}

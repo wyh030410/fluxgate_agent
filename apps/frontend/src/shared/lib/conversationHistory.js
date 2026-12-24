@@ -38,4 +38,4 @@ function visibleHistory(events) {
   return branch;
 }
 
-export { CONVERSATION_KINDS, visibleHistory };
+export { visibleHistory };

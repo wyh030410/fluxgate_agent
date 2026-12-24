@@ -115,7 +115,7 @@ function fn2(arg) {
 function fn3(entry) {
   return {
     id: entry.key,
-    label: entry.title,
+    label: entry.title || (entry.kind === 'session' ? t('workbenchShell.title.empty') : ''),
     description: entry.snippet || entry.subtitle,
     icon: fn(entry),
     testId: `workbench-search-item-${entry.kind}-${entry.id}`,

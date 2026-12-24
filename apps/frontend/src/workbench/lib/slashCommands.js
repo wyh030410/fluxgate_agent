@@ -98,7 +98,18 @@ const const_Jl = [{
   name: 'btw',
   description: null,
   source: 'local'
+}, {
+  name: 'rewind',
+  description: null,
+  source: 'local'
+}, {
+  name: 'export',
+  description: null,
+  source: 'local'
 }];
+
+// Other names of /rewind (the engine knows the ones of /clear by itself).
+const rewindNames = /^\/(?:rewind|undo|checkpoint)$/i;
 
 const fn_go = arg => arg.trim().replace(/^\/+/, '');
 
@@ -123,6 +134,14 @@ export function fn_context(arg) {
   if (value2) return {
     kind: 'btw',
     question: (value2[1] ?? '').trim()
+  };
+  if (rewindNames.test(value)) return {
+    kind: 'rewind'
+  };
+  const value3 = /^\/export(?:\s+([\s\S]*))?$/i.exec(value);
+  if (value3) return {
+    kind: 'export',
+    fileName: (value3[1] ?? '').trim().replace(/^(["'])(.*)\1$/, '$2')
   };
   const messageKey = fn_Qp(value);
   return messageKey ? {

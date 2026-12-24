@@ -16,6 +16,8 @@ import WorkbenchMessageDisclosure from "@/workbench/WorkbenchMessageDisclosure.v
 import WorkbenchImageLightbox from "@/workbench/WorkbenchImageLightbox.vue";
 import WbCodeBlockActions from "@/workbench/WbCodeBlockActions.vue";
 import ForkSessionButton from "@/workbench/ForkSessionButton.vue";
+import RewindButton from "@/workbench/RewindButton.vue";
+import ConversationReset from "@/workbench/ConversationReset.vue";
 import CollabHostNotice from "@/workbench/CollabHostNotice.vue";
 
 const const_Eg2 = 65;
@@ -421,6 +423,7 @@ function handleAuxclick(arg) {
               <CopyIcon v-else :size="14" :stroke-width="1.75" aria-hidden="true" />
             </WbButton>
           </WbTooltip>
+          <RewindButton v-if="item.delivered &amp;&amp; !nested" class="wb-msg__fork" :message-id="item.id" />
           <ForkSessionButton
             v-if="computedValue3"
             class="wb-msg__fork"
@@ -486,6 +489,7 @@ function handleAuxclick(arg) {
       >{{ computedValue }}</time>
     </div>
   </article>
+  <ConversationReset v-else-if="item.reset" :reset="item.reset" />
   <p v-else class="wb-msg is-notice" :class="`is-${item.level}`" data-testid="workbench-message-notice">{{ computedValue5 }}</p>
 </template>
 

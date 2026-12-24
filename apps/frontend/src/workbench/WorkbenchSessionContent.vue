@@ -56,6 +56,9 @@ import { fn_Sd2 } from "@/workbench/lib/panelComponents.js";
 import BackgroundTasksHost from "@/workbench/BackgroundTasksHost.vue";
 import SideQuestionPanel from "@/workbench/SideQuestionPanel.vue";
 import ForkDialog from "@/workbench/ForkDialog.vue";
+import RewindDialog from "@/workbench/RewindDialog.vue";
+import ExportDialog from "@/workbench/ExportDialog.vue";
+import { rewindKey } from "@/workbench/lib/rewind.js";
 import WorkbenchRepoTrustCard from "@/workbench/WorkbenchRepoTrustCard.vue";
 import { const_Ad2 } from "@/workbench/lib/shortcuts.js";
 import { fileOfLink, opensInFolder } from "@/workbench/lib/fileLinks.js";
@@ -742,6 +745,7 @@ onBeforeUnmount(() => {
 const value8 = fn_Sd();
 const value9 = fn_S8(workbenchHost, () => computedValue.value.view?.projectId ?? null);
 provide(const_ad2, computed(() => computedValue.value.canFork ? computedValue.value.openFork : null));
+provide(rewindKey, computed(() => computedValue.value.rewind));
 provide(const_nd, arg => {
   const value24 = workbenchHost.sessions.value.find(session2 => session2.id === arg);
   return value24?.title ? value24.title : arg === props.sessionId && computedValue.value?.view?.title ? computedValue.value.view.title : null;
@@ -1646,6 +1650,10 @@ function fn23(arg) {
   if (value24 && value24 !== props.sessionId) return;
   const value25 = computedValue.value,
     value26 = typeof document < 'u' && !!document.querySelector?.('[aria-modal="true"]');
+  if (arg.key === 'Escape' && !arg.repeat && !value25.running && !value26 && value25.rewind.escape()) {
+    arg.preventDefault();
+    return;
+  }
   if (arg.key === 'Escape' && value25.running && !value25.archived && !value26) {
     arg.preventDefault();
     value25.simple('turn.interrupt');
@@ -2234,6 +2242,13 @@ defineExpose({
             />
           </template>
         </WorkbenchComposer>
+        <RewindDialog :rewind="computedValue.rewind" />
+        <ExportDialog
+          :open="computedValue.exporting"
+          :session-id="sessionId"
+          :api="workbenchHost.api"
+          @close="computedValue.exporting = false"
+        />
         <ForkDialog
           :open="!!computedValue.fork.messageId"
           :session-id="sessionId"

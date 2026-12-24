@@ -121,8 +121,11 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     if (slow) await new Promise((r) => setTimeout(r, Number(slow[1] ?? 3) * 1000));
     // "write <absolute file>": the model asks to write that file, then answers in text once it has the result.
     const write = entry.kind === "main" && !entry.toolResult && body?.stream && /^write (.+)$/.exec(mode.messages);
+    // "context": the model answers with the prompts it was sent, so a test can see what the conversation still holds.
+    const prompts = () => (body?.messages ?? []).filter((m) => m.role === "user").flatMap((m) => typeof m.content === "string" ? [m.content] : m.content.filter((c) => c.type === "text").map((c) => c.text))
+      .map((t) => t.replace(/<(system-reminder|command-[a-z]+|local-command-[a-z]+)>[\s\S]*?<\/\1>/g, "").trim()).filter(Boolean);
     // "say <text>": the model answers with this text (Markdown).
-    const text = reply ?? (/^say (.+)$/s.exec(mode.messages)?.[1] || `MOCK-REPLY #${n}`);
+    const text = reply ?? (mode.messages === "context" && entry.kind === "main" ? `CONTEXT ${prompts().join(" / ")} END` : null) ?? (/^say (.+)$/s.exec(mode.messages)?.[1] || `MOCK-REPLY #${n}`);
     const usageOf = { input_tokens: 12, output_tokens: 9 };
     const message = { id: `msg_mock_${n}`, type: "message", role: "assistant", model: body?.model ?? MOCK_MODELS[0].id, stop_sequence: null };
     const failure = inStream?.[2] && { type: "error", error: { type: inStream[2], message: `${STREAM_ERRORS[inStream[2]] ?? `mock ${inStream[2]}`}${inStream[3] ? ` for ${sent}` : ""}` } };

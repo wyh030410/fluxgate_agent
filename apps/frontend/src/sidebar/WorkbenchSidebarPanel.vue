@@ -29,6 +29,8 @@ import SessionPrBadge from "@/sidebar/SessionPrBadge.vue";
 import { watchSessionPullRequests } from "@/sidebar/lib/sessionPullRequests.js";
 import SessionDelete from "@/sidebar/SessionDelete.vue";
 import WorkbenchSessionMenu from "@/sidebar/WorkbenchSessionMenu.vue";
+import ExportDialog from "@/workbench/ExportDialog.vue";
+import { visibleHistory } from "@/shared/lib/conversationHistory.js";
 import WorkbenchSidebarChildren from "@/sidebar/WorkbenchSidebarChildren.vue";
 import { fn_Kd, fn_collabSessions } from "@/sidebar/lib/collabSessions.js";
 
@@ -649,6 +651,7 @@ function handleClose(arg = false) {
 const computedValue14 = computed(() => state10.value ? state10.value.siblingIds.indexOf(state10.value.session.id) : -1);
 const canMoveUp = computed(() => !!state10.value?.containerKey && computedValue14.value > 0);
 const canMoveDown = computed(() => !!state10.value?.containerKey && computedValue14.value >= 0 && computedValue14.value < (state10.value?.siblingIds.length ?? 0) - 1);
+const exportSessionId = ref(null);
 const currentSectionId = computed(() => {
   const id4 = state10.value?.session.id;
   return id4 ? org2.value.sections.find(section => section.sessionIds.includes(id4))?.id ?? null : null;
@@ -658,7 +661,7 @@ async function fn32(arg) {
   state2.value = null;
   try {
     const value10 = await workbenchHost.api.events(arg.id, 0),
-      fromMessageId = fn_assistantMessage(value10);
+      fromMessageId = fn_assistantMessage(visibleHistory(value10));
     if (!fromMessageId) {
       state2.value = t('workbenchSession.forkFailed');
       return;
@@ -666,7 +669,12 @@ async function fn32(arg) {
     const value11 = await workbenchHost.command({
         type: 'session.fork',
         sessionId: arg.id,
-        fromMessageId
+        fromMessageId,
+        ...(arg.title ? {
+          title: t('workbenchSession.forkName', {
+            title: arg.title
+          })
+        } : {})
       }),
       value12 = value11.ok && value11.data && typeof value11.data.sessionId == 'string' ? value11.data.sessionId : null;
     if (value12) {
@@ -719,7 +727,9 @@ function handleAction(arg) {
         if (arg === 'rename') {
           handleBeginRename(session);
         } else {
-          if (arg === 'fork') {
+          if (arg === 'export') {
+            exportSessionId.value = session.id;
+          } else if (arg === 'fork') {
             fn32(session);
           } else {
             if (arg === 'relocate') {
@@ -1533,7 +1543,7 @@ onBeforeUnmount(() => {
                         class="wb-side__pin"
                         aria-hidden="true"
                       />
-                      <span class="sh-row-title">{{ item2.title }}</span>
+                      <span class="sh-row-title">{{ item2.title || t('workbenchShell.title.empty') }}</span>
                       <span
                         v-if="item2.statusLabel?.status &amp;&amp; workbenchHost.settings.value?.account?.['sessionStatus.enabled'] !== false"
                         class="wb-side__status-label"
@@ -1771,7 +1781,7 @@ onBeforeUnmount(() => {
                       class="wb-side__pin"
                       aria-hidden="true"
                     />
-                    <span class="sh-row-title">{{ item2.title }}</span>
+                    <span class="sh-row-title">{{ item2.title || t('workbenchShell.title.empty') }}</span>
                     <span
                       v-if="item2.statusLabel?.status &amp;&amp; workbenchHost.settings.value?.account?.['sessionStatus.enabled'] !== false"
                       class="wb-side__status-label"
@@ -1947,6 +1957,12 @@ onBeforeUnmount(() => {
       @move-to-section="handleMoveToSection"
       @create-section="handleCreateSection"
       @move-under="handleMoveUnder"
+    />
+    <ExportDialog
+      :open="!!exportSessionId"
+      :session-id="exportSessionId ?? ''"
+      :api="workbenchHost.api"
+      @close="exportSessionId = null"
     />
     <WbContextMenu
       :open="!!state11"

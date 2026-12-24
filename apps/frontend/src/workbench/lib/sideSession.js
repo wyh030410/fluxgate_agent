@@ -11,6 +11,8 @@ import { errorCode, fn_Dl, fn_Ml } from "@/workbench/lib/attachments.js";
 import { fn_ao } from "@/workbench/lib/newSessionDraft.js";
 import { fn_oC } from "@/workbench/lib/deepReviewModel.js";
 import { fn_JS2 } from "@/workbench/lib/sessionFolders.js";
+import { toast2 } from "@/vendor/reka-ui.js";
+import { useRewind } from "@/workbench/lib/rewind.js";
 
 const set4 = new Set(['side.created', 'side.state', 'side.message', 'side.output', 'side.closed']);
 
@@ -657,7 +659,7 @@ export function fn_compact(sessionId, arg) {
   }
   function fn7(text) {
     const value16 = fn_context(text);
-    return value16.kind === 'message' ? false : (draft.text === text && (draft.text = ''), value16.kind === 'context' ? showContext() : value16.kind === 'config' ? hooks.openSettings('workbench') : value16.kind === 'btw' ? value16.question ? startSide(value16.question) : openSide() : (draft.text = text, sendError.value = t(value16.messageKey)), true);
+    return value16.kind === 'message' ? false : (sendError.value = null, draft.text === text && (draft.text = ''), value16.kind === 'context' ? showContext() : value16.kind === 'config' ? hooks.openSettings('workbench') : value16.kind === 'btw' ? value16.question ? startSide(value16.question) : openSide() : value16.kind === 'rewind' ? rewind.openList() : value16.kind === 'export' ? exportTo(value16.fileName, text) : (draft.text = text, sendError.value = t(value16.messageKey)), true);
   }
   async function deliver(arg2, arg3) {
     if (sending.value || archived.value) return;
@@ -1128,6 +1130,43 @@ export function fn_compact(sessionId, arg) {
   watch(() => sideView.value?.closedReason ?? null, arg2 => {
     !arg2 || !side.sideId || (value12.drop(side.sideId), side.sideId = null, side.open = false);
   });
+  const rewind = useRewind({
+    runtime,
+    sessionId,
+    view,
+    running,
+    archived,
+    draft,
+    composer,
+    t,
+    errorText,
+    setError: message => {
+      sendError.value = message;
+    }
+  });
+  const exporting = ref(false);
+  async function exportTo(fileName, typed) {
+    if (!fileName) {
+      exporting.value = true;
+      return;
+    }
+    const result = await runtime.command({
+      type: 'session.export',
+      sessionId,
+      fileName
+    });
+    if (result.ok) {
+      toast2.success(t('workbenchRewind.export.saved', {
+        name: result.path
+      }));
+    } else {
+      if (!draft.text) {
+        draft.text = typed;
+      }
+      const key = `workbenchRewind.export.errors.${result.error.hint}`;
+      sendError.value = te(key) ? t(key) : errorText(result.error);
+    }
+  }
   const fork = reactive({
       messageId: null,
       busy: false,
@@ -1156,8 +1195,10 @@ export function fn_compact(sessionId, arg) {
           type: 'session.fork',
           sessionId,
           fromMessageId: messageId,
-          ...(title ? {
-            title
+          ...(title || view.value?.title ? {
+            title: title || t('workbenchSession.forkName', {
+              title: view.value.title
+            })
           } : {})
         });
         if (value16.ok && typeof value16.sessionId == 'string') {
@@ -1390,6 +1431,8 @@ export function fn_compact(sessionId, arg) {
     pickingElement,
     side,
     sideView,
+    rewind,
+    exporting,
     fork,
     canFork,
     stalePending,

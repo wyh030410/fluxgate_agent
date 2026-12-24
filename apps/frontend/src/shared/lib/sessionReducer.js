@@ -65,6 +65,22 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
     case 'session.renamed':
       arg.title = arg2.payload.title;
       break;
+    case 'conversation.reset':
+      arg.engine.pendingSuggestion = null;
+      arg.transcript.push({
+        type: 'notice',
+        id: arg2.id,
+        level: 'info',
+        key: null,
+        text: '',
+        ts: arg2.ts,
+        reset: {
+          resetId: arg2.payload.resetId,
+          action: arg2.payload.action,
+          files: arg2.payload.files?.changed ?? 0
+        }
+      });
+      break;
     case 'session.config':
       {
         const payload = arg2.payload;
