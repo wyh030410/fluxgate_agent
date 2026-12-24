@@ -2,7 +2,8 @@
   "workbenchShell": {
     "mode": {
       "label": "Mode",
-      "code": "Code",
+      "chat": "Chat",
+      "code": "Code: projects and pull requests",
       "create": "Create",
       "enterCreate": "Past work",
       "backToCode": "Back to Code / Tasks"

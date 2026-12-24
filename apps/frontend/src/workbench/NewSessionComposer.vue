@@ -10,6 +10,7 @@ import WbInput from "@/shared/WbInput.vue";
 import WbSelect from "@/shared/WbSelect.vue";
 import WbCheckbox from "@/shared/WbCheckbox.vue";
 import WbCombobox from "@/ui/combobox/WbCombobox.vue";
+import { appMode } from "@/sidebar/lib/appMode.js";
 import SnowFall from "@/workbench/SnowFall.vue";
 import WorkbenchComposer from "@/workbench/WorkbenchComposer.vue";
 import { fn_la } from "@/workbench/lib/newSessionDraft.js";
@@ -148,7 +149,8 @@ const computedValue3 = computed(() => {
 });
 const options = computed(() => {
   const list = [];
-  if ((props.draft.runner ?? 'local') !== 'ssh') {
+  // Chats without a folder have a mode of their own.
+  if (appMode.value === 'chat') {
     list.push({
       value: noFolderText,
       label: t('workbenchSession.draftNoFolder'),
@@ -257,7 +259,7 @@ defineExpose({
     </Transition>
     <header class="wb-draft__header">
       <h1 class="wb-draft__greeting">{{ t(`workbenchShell.page.${greeting}`) }}</h1>
-      <p class="wb-draft__sub">{{ t('workbenchSession.draftWelcomeHint') }}</p>
+      <p class="wb-draft__sub">{{ t(appMode === 'chat' ? 'workbenchSession.draftChatHint' : 'workbenchSession.draftWelcomeHint') }}</p>
     </header>
     <div class="wb-draft__composer">
       <WbAlert
@@ -317,7 +319,7 @@ defineExpose({
         @retry-attachment="emit('retryAttachment', $event)"
       >
         <template #bottom-left>
-          <div class="wb-draft__left">
+          <div v-if="appMode === 'code'" class="wb-draft__left">
             <WbSelect
               v-model:open="open"
               :model-value="modelValue2"

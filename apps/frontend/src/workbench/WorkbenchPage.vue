@@ -26,6 +26,7 @@ import { fn_Xs } from "@/workbench/lib/sessionCreate.js";
 import WorkbenchNewProjectDialog from "@/workbench/WorkbenchNewProjectDialog.vue";
 import { fn_Ml } from "@/workbench/lib/attachments.js";
 import { fn_la } from "@/workbench/lib/newSessionDraft.js";
+import { appMode, modeOfSession, setAppMode } from "@/sidebar/lib/appMode.js";
 import NewSessionComposer from "@/workbench/NewSessionComposer.vue";
 import WorkbenchArchiveDialog from "@/workbench/WorkbenchArchiveDialog.vue";
 import WorkbenchInitRepoDialog from "@/workbench/WorkbenchInitRepoDialog.vue";
@@ -1002,6 +1003,8 @@ watch(() => [loggedIn.value, account.value?.id ?? null], (arg, arg2) => {
     workbenchHost.accountChanged?.()?.catch?.(() => {});
   }
 });
+// The folder chosen in Code mode, kept while the new chat page is in chat mode.
+let codeFolder = null;
 watch(() => workbenchHost.accountId.value, (() => {
   let accountId = workbenchHost.accountId.value;
   const fn29 = arg => /^(?:fluxgate:|pending:fluxgate\.)([0-9a-f]+)$/.exec(String(arg ?? ''))?.[1] ?? null;
@@ -1010,6 +1013,7 @@ watch(() => workbenchHost.accountId.value, (() => {
     const value13 = accountId;
     accountId = arg;
     if (value13 !== arg) {
+      codeFolder = null;
       if (typeof arg == 'string' && arg.startsWith('local:') && !draft.value.folder) {
         draft.value = {
           ...draft.value,
@@ -1175,6 +1179,7 @@ function fn14(arg = null) {
   };
   const value14 = arg ?? transcriptViewMode.consumeDraftFolder();
   if (value14) {
+    setAppMode(modeOfSession(value14));
     fn13(value14);
   }
   if (computedValue3.value || route.path !== '/workbench') {
@@ -1253,6 +1258,38 @@ function handleSelectNoFolder() {
     noFolder: true
   });
 }
+// The new chat page follows the mode: chats have no folder, coding has one. What was typed stays.
+function applyAppMode() {
+  // The project dialog fills in the same draft and picks a folder of its own.
+  if (dialogOpen.value || sending.value) return;
+  const folder = draft.value.folder;
+  if (appMode.value === 'chat') {
+    if (folder?.noFolder && (draft.value.runner ?? 'local') === 'local') return;
+    if (folder && !folder.noFolder) codeFolder = { runner: draft.value.runner, folder };
+    draft.value = {
+      ...draft.value,
+      runner: 'local'
+    };
+    handleSelectNoFolder();
+  } else if (folder?.noFolder) {
+    draft.value = {
+      ...draft.value,
+      runner: codeFolder?.runner ?? draft.value.runner,
+      folder: codeFolder?.folder ?? null
+    };
+    if (codeFolder) fn13(codeFolder.folder);
+  }
+}
+watch([appMode, () => draft.value.folder, () => draft.value.runner, dialogOpen, sending], applyAppMode);
+// An opened session shows the mode it belongs to.
+watch(() => {
+  const row = workbenchHost.sessions.value.find(session => session.id === computedValue3.value);
+  return row ? `${row.id} ${modeOfSession(row)}` : null;
+}, arg => {
+  if (arg) setAppMode(arg.split(' ')[1]);
+}, {
+  immediate: true
+});
 function handleSelectSsh(arg) {
   const folder = {
     displayPath: `${arg.name}:${arg.remoteFolder}`,
@@ -2043,9 +2080,13 @@ onMounted(() => {
     subscribe: arg => value3?.projectUnread?.onChanged?.(arg)
   });
   workbenchHost.refreshLists().then(() => {
-    const folder = draft.value.folder;
-    if (folder && !folder.noFolder && (fn_la(folder.displayPath) || folder.projectId && !workbenchHost.projects.value.some(project => project.id === folder.projectId))) {
+    const gone = folder => folder && !folder.noFolder && (fn_la(folder.displayPath) || folder.projectId && !workbenchHost.projects.value.some(project => project.id === folder.projectId));
+    if (gone(draft.value.folder)) {
       draft.value.folder = null;
+      fn_Gs(null);
+    }
+    if (gone(codeFolder?.folder)) {
+      codeFolder = null;
       fn_Gs(null);
     }
   }).catch(() => {});
@@ -2057,6 +2098,7 @@ onMounted(() => {
   });
   fn9();
   fn6();
+  applyAppMode();
   if (!computedValue3.value) {
     if (draft.value.folder) {
       fn13(draft.value.folder);

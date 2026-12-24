@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { ClapperboardIcon, CodeIcon } from "lucide-vue-next";
+import { CodeIcon, MessagesSquareIcon } from "lucide-vue-next";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRouter } from "vue-router";
-import { fn_AP2, fn_y2e } from "@/shared/lib/theme.js";
+import { useRoute, useRouter } from "vue-router";
+import WbTooltip from "@/shared/WbTooltip.vue";
+import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
+import { appMode, modeOfSession, sessionsOfMode, setAppMode } from "@/sidebar/lib/appMode.js";
 
-defineProps({
+// 普通聊天 / Code 切换。
+const props = defineProps({
   vertical: {
     type: Boolean
   }
@@ -13,41 +16,110 @@ defineProps({
 const {
   t
 } = useI18n();
+const route = useRoute();
 const router = useRouter();
-const {
-  mode
-} = fn_AP2();
-const computedValue = computed(() => [{
+const host = useWorkbenchHost();
+const items = computed(() => [{
+  value: 'chat',
+  icon: MessagesSquareIcon,
+  label: t('workbenchShell.mode.chat')
+}, {
   value: 'code',
   icon: CodeIcon,
-  ariaLabel: t('workbenchShell.mode.code'),
-  tooltip: t('workbenchShell.mode.code'),
-  testId: 'shell-mode-code'
-}, {
-  value: 'create',
-  icon: ClapperboardIcon,
-  ariaLabel: t('workbenchShell.mode.create'),
-  tooltip: t('workbenchShell.mode.create'),
-  testId: 'shell-mode-create'
+  label: t('workbenchShell.mode.code')
 }]);
-function fn(arg) {
-  fn_y2e(router, arg);
+// 另一个模式的会话看不见，所以有等批准或没读的内容时在按钮上点一个点。
+const waiting = computed(() => {
+  const rows = sessionsOfMode(host.sessions.value, appMode.value === 'chat' ? 'code' : 'chat').filter(session => session.state !== 'archived');
+  return rows.some(session => session.state === 'waiting_approval') ? 'warn' : rows.some(session => session.unread) ? 'unread' : null;
+});
+function choose(mode) {
+  // On the old works pages neither mode is open, so both buttons lead back.
+  if (mode === appMode.value && route.path.startsWith('/workbench')) return;
+  setAppMode(mode);
+  const open = host.sessions.value.find(session => session.id === route.params.sessionId);
+  // 正打开的会话不属于这个模式：回到新会话页。
+  if (route.path !== '/workbench' && (!open || modeOfSession(open) !== mode)) router.push('/workbench');
 }
 </script>
 
 <template>
-  <span v-if="false" />
+  <div
+    class="sh-mode-switch app-no-drag"
+    :class="{ 'is-vertical': vertical }"
+    role="group"
+    :aria-label="t('workbenchShell.mode.label')"
+  >
+    <WbTooltip v-for="item in items" :key="item.value" :text="item.label" :side="vertical ? 'right' : 'bottom'">
+      <button
+        type="button"
+        class="sh-mode-switch__item"
+        :aria-label="item.label"
+        :aria-pressed="appMode === item.value"
+        :data-testid="`shell-mode-${item.value}`"
+        @click="choose(item.value)"
+      >
+        <component :is="item.icon" :size="15" :stroke-width="1.75" aria-hidden="true" />
+        <span v-if="appMode !== item.value &amp;&amp; waiting" class="sh-mode-switch__dot" :class="`is-${waiting}`" />
+      </button>
+    </WbTooltip>
+  </div>
 </template>
 
 <style scoped>
 .sh-mode-switch {
-  background: var(--sh-sidebar-seg-track,var(--wb-bg-subtle));
-  border: 1px solid var(--wb-border,var(--border));
+  background: var(--wb-bg-subtle);
+  border-radius: 8px;
+  display: inline-flex;
   flex-shrink: 0;
+  padding: 2px;
 }
 
-.sh-mode-switch.is-vertical :deep(.wb-seg__item) {
+.sh-mode-switch.is-vertical {
+  flex-direction: column;
+}
+
+.sh-mode-switch__item {
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--wb-fg-3);
+  cursor: pointer;
+  display: grid;
+  height: 24px;
+  place-items: center;
+  position: relative;
+  width: 30px;
+}
+
+.sh-mode-switch.is-vertical .sh-mode-switch__item {
   height: 26px;
   width: 26px;
+}
+
+.sh-mode-switch__item:hover {
+  color: var(--wb-fg-1);
+}
+
+.sh-mode-switch__item[aria-pressed=true] {
+  background: var(--wb-bg-active);
+  color: var(--wb-fg-0);
+}
+
+.sh-mode-switch__dot {
+  border-radius: 50%;
+  height: 6px;
+  position: absolute;
+  right: 3px;
+  top: 2px;
+  width: 6px;
+}
+
+.sh-mode-switch__dot.is-unread {
+  background: var(--wb-unread);
+}
+
+.sh-mode-switch__dot.is-warn {
+  background: var(--wb-warning);
 }
 </style>

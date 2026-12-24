@@ -2,6 +2,7 @@
 // @ts-nocheck
 import { STRIP_ENV_PATTERNS } from "../env";
 import { sanitizeGitRepositoryEnv } from "../worktree/git";
+import { createdPullRequests } from "./session-prs";
 
 import { execFile as execFile5 } from "node:child_process";
 import { promisify as promisify2 } from "node:util";
@@ -17,13 +18,20 @@ function ghChildEnv(base7 = process.env, extra = {}) {
 }
 function classifyGhFailure(stderr, exitCode) {
   let s = stderr.toLowerCase();
+  if (s.includes("must first push the current branch")) return "not_pushed";
+  if (s.includes("no commits between")) return "no_commits";
+  if (s.includes("same as base branch") || s.includes("must be on a branch named differently") || s.includes("not on any branch")) return "no_work_branch";
   return s.includes("not logged") || s.includes("not authenticated") || s.includes("gh auth login") ? "not_authenticated" : s.includes("failed to push") || s.includes("rejected") || s.includes("remote: error") ? "push_failed" : s.includes("auto-merge is not enabled") || s.includes("auto merge") || s.includes("branch protection") ? "automerge_unsupported" : s.includes("already has an open pull request") || s.includes("already exists") ? "pr_already_exists" : s.includes("connect") || s.includes("timeout") || s.includes("no such host") || s.includes("tls") || s.includes("network") ? "network_error" : exitCode === null || exitCode === 127 ? "not_found" : "unknown";
 }
-function mapCheckStatus(state2) {
-  let s = state2.toLowerCase();
-  return s === "pass" || s === "success" ? "success" : s === "fail" || s === "failure" || s === "error" ? "failed" : s === "cancel" || s === "cancelled" ? "cancelled" : s === "skip" || s === "skipped" ? "skipped" : "pending";
+/** `bucket` is gh's own summary of the many check states: pass, fail, pending, skipping or cancel. */
+function mapCheckStatus(bucket) {
+  return { pass: "success", fail: "failed", skipping: "skipped", cancel: "cancelled" }[String(bucket).toLowerCase()] ?? "pending";
 }
-let execFileAsync2, GH_KEEP_ENV_RE, GH_FIXED_ENV, GhError, ProcessGhClient;
+/** Host of a remote address, https or ssh (`git@host:owner/repo`); null for a local folder. */
+function remoteHost(address) {
+  return (/^(?:https?|ssh):\/\/(?:[^@/]*@)?([^:/]+)/i.exec(address) ?? /^[\w.-]+@([^:/]+):/.exec(address))?.[1].toLowerCase() ?? null;
+}
+let PUSH_TIMEOUT_MS = 12e4, OFFLINE_RE = /could not (?:resolve|connect)|failed to connect|connection (?:was )?(?:timed out|refused|reset|aborted)|operation timed out|SSL_ERROR_SYSCALL|unexpected eof|empty reply from server|network is unreachable/i, execFileAsync2, GH_KEEP_ENV_RE, GH_FIXED_ENV, GhError, ProcessGhClient;
 
 
     execFileAsync2 = promisify2(execFile5), GH_KEEP_ENV_RE = /^(HTTPS?_PROXY|ALL_PROXY|NO_PROXY)$/i, GH_FIXED_ENV = Object.freeze({
@@ -49,16 +57,19 @@ let execFileAsync2, GH_KEEP_ENV_RE, GH_FIXED_ENV, GhError, ProcessGhClient;
       constructor(opts = {}) {
         this.ghPath = opts.ghPath ?? "gh", this.remoteExec = opts.remoteExec, this.extraEnv = opts.env ?? {}, this.defaultCwd = opts.defaultCwd, this.timeoutMs = opts.timeoutMs ?? 3e4;
       }
-      async run(args, cwd) {
+      run(args, cwd) {
+        return this.exec(this.ghPath, args, cwd, this.timeoutMs);
+      }
+      async exec(file, args, cwd, timeout) {
         let workDir = cwd ?? this.defaultCwd;
         if (this.remoteExec)
-          return this.remoteExec([this.ghPath, ...args], { cwd: workDir, env: ghChildEnv({}, this.extraEnv) });
+          return this.remoteExec([file, ...args], { cwd: workDir, env: ghChildEnv({}, this.extraEnv) });
         try {
-          let result2 = await execFileAsync2(this.ghPath, args, {
+          let result2 = await execFileAsync2(file, args, {
             cwd: workDir,
             // S-06: explicit sanitized environment, never the inherited backend environment.
             env: ghChildEnv(process.env, this.extraEnv),
-            timeout: this.timeoutMs,
+            timeout,
             windowsHide: !0,
             encoding: "utf8"
           });
@@ -66,9 +77,10 @@ let execFileAsync2, GH_KEEP_ENV_RE, GH_FIXED_ENV, GhError, ProcessGhClient;
         } catch (err) {
           let e10 = err, stderr = e10.stderr ?? "", exitCode = typeof e10.code == "number" ? e10.code : null;
           if (e10.code === "ENOENT" || typeof e10.code == "string" && e10.code === "ENOENT")
-            throw new GhError("gh binary not found", "not_found", "");
+            throw new GhError(`${file} not found`, "not_found", "");
+          if (e10.killed) throw new GhError(`${file} did not finish within ${timeout / 1e3} s`, "timeout", stderr);
           let reason = classifyGhFailure(stderr, exitCode);
-          throw new GhError(`gh exited with error (exit ${exitCode}): ${stderr.slice(0, 300)}`, reason, stderr);
+          throw new GhError(`${file} exited with error (exit ${exitCode}): ${stderr.slice(0, 300)}`, reason, stderr);
         }
       }
       async isAvailable() {
@@ -94,33 +106,76 @@ let execFileAsync2, GH_KEEP_ENV_RE, GH_FIXED_ENV, GhError, ProcessGhClient;
           return null;
         }
       }
-      async createPr(opts) {
-        let args = [
-          "pr",
-          "create",
-          "--title",
-          opts.title,
-          "--body",
-          opts.body ?? "",
-          "--json",
-          "url,number,title,headRefName,baseRefName"
-        ];
-        opts.draft && args.push("--draft"), opts.base && args.push("--base", opts.base);
-        let { stdout, stderr } = await this.run(args, opts.cwd);
-        if (!stdout.trim())
-          throw new GhError("gh pr create returned empty output", classifyGhFailure(stderr, null), stderr);
-        let data;
+      /** Trimmed output of a git command, or "" when it fails. */
+      async git(args, cwd) {
         try {
-          data = JSON.parse(stdout);
+          return (await this.exec("git", args, cwd, 1e4)).stdout.trim();
         } catch {
-          throw new GhError(`gh pr create: unexpected output: ${stdout.slice(0, 200)}`, "unknown", stderr);
+          return "";
         }
+      }
+      /**
+       * Without a terminal gh refuses to create a pull request for a branch that is not fully pushed. Creating one
+       * includes publishing that branch, so it is pushed here: only this branch, under its own name, never forced
+       * and never the branch the pull request goes into.
+       */
+      async pushBranch(cwd, base) {
+        let branch = await this.git(["symbolic-ref", "--quiet", "--short", "HEAD"], cwd);
+        if (!branch) throw new GhError("no branch is checked out", "no_work_branch");
+        let repo = JSON.parse((await this.run(["repo", "view", "--json", "url,defaultBranchRef"], cwd)).stdout || "{}"), target = repo.defaultBranchRef?.name, host = /^https:\/\/([\w.-]+)\//.exec(repo.url ?? "")?.[1];
+        if (!target || !host) throw new GhError("the default branch of the repository is unknown", "unknown");
+        if ([target, base, "main", "master"].includes(branch)) throw new GhError(`refusing to push ${branch}`, "no_work_branch");
+        let remote = await this.pushRemote(cwd, branch, host);
+        // "" (the remote branch was never fetched) says nothing, "0" means there is nothing to propose yet.
+        if (await this.git(["rev-list", "--count", `refs/remotes/${remote}/${base || target}..HEAD`], cwd) === "0")
+          throw new GhError("the branch has no new commits", "no_commits");
+        // Over https as the account gh is logged in with, whatever git itself has stored. ssh ignores this.
+        let helper = `credential.https://${host}.helper`, login = ["-c", `${helper}=`, "-c", `${helper}=!"${this.ghPath}" auth git-credential`];
+        try {
+          await this.exec("git", [...login, "push", "--set-upstream", remote, `HEAD:refs/heads/${branch}`], cwd, PUSH_TIMEOUT_MS);
+        } catch (err) {
+          if (!(err instanceof GhError) || ["not_found", "timeout"].includes(err.reason)) throw err;
+          throw new GhError(err.message, OFFLINE_RE.test(err.stderr) ? "network_error" : "push_failed", err.stderr);
+        }
+        // gh looks here to see that the branch is pushed; a single-branch or shallow clone does not keep it.
+        await this.git(["update-ref", `refs/remotes/${remote}/${branch}`, "HEAD"], cwd);
+      }
+      /** The remote the branch belongs to: what git is configured to use, else the user's own `origin`. */
+      async pushRemote(cwd, branch, host) {
+        let config = (key) => this.git(["config", "--get", key], cwd), remotes = (await this.git(["remote"], cwd)).split(/\r?\n/).filter(Boolean), usable = remotes;
+        // Several remotes: only those on the host of the pull request. An ssh alias has no dot in its name.
+        if (remotes.length > 1) {
+          let hosts = await Promise.all(remotes.map(async (name40) => remoteHost(await config(`remote.${name40}.pushurl`) || await config(`remote.${name40}.url`))));
+          usable = remotes.filter((_, i) => hosts[i] && (hosts[i] === host || hosts[i] === `ssh.${host}` || !hosts[i].includes(".")));
+        }
+        // A branch made from upstream/main names that remote too, but only as its starting point.
+        let from = await config(`branch.${branch}.remote`), tracksItself = await config(`branch.${branch}.merge`) === `refs/heads/${branch}`;
+        let wanted = await config(`branch.${branch}.pushRemote`) || await config("remote.pushDefault") || (tracksItself ? from : "");
+        let remote = wanted ? usable.find((name40) => name40 === wanted) : ["origin", from].find((name40) => usable.includes(name40)) ?? (usable.length === 1 ? usable[0] : null);
+        if (!remote) throw new GhError("no git remote to push this branch to", "push_failed");
+        return remote;
+      }
+      async createPr(opts) {
+        let args = ["pr", "create", "--title", opts.title, "--body", opts.body ?? ""], result2;
+        opts.draft && args.push("--draft"), opts.base && args.push("--base", opts.base);
+        try {
+          result2 = await this.run(args, opts.cwd);
+        } catch (err) {
+          if (!(err instanceof GhError) || err.reason !== "not_pushed") throw err;
+          await this.pushBranch(opts.cwd, opts.base), result2 = await this.run(args, opts.cwd);
+        }
+        // gh prints only the address; the rest is read back.
+        let created3 = createdPullRequests(result2.stdout).at(-1);
+        if (!created3)
+          throw new GhError(`gh pr create: unexpected output: ${result2.stdout.slice(0, 200)}`, "unknown", result2.stderr);
+        // The pull request exists from here on: a failed lookup must not look like a failed creation.
+        let pr3 = await this.getPr(created3.url).catch(() => null);
         return {
-          url: String(data.url),
-          number: Number(data.number),
-          title: String(data.title),
-          headBranch: String(data.headRefName),
-          baseBranch: String(data.baseRefName)
+          url: created3.url,
+          number: created3.number,
+          title: pr3?.title ?? opts.title,
+          headBranch: pr3?.headBranch ?? await this.git(["symbolic-ref", "--quiet", "--short", "HEAD"], opts.cwd),
+          baseBranch: pr3?.baseBranch ?? opts.base ?? ""
         };
       }
       async getPr(prUrl) {
@@ -148,13 +203,20 @@ let execFileAsync2, GH_KEEP_ENV_RE, GH_FIXED_ENV, GhError, ProcessGhClient;
         }
       }
       async getChecks(prUrl) {
-        let { stdout } = await this.run(["pr", "checks", prUrl, "--json", "name,state,completedAt,detailsUrl,link"]);
+        let stdout;
+        try {
+          ({ stdout } = await this.run(["pr", "checks", prUrl, "--json", "name,state,bucket,link"]));
+        } catch (err) {
+          // A repository without checks is an error for gh, not for us.
+          if (err instanceof GhError && /no checks reported/i.test(err.stderr)) return [];
+          throw err;
+        }
         return stdout.trim() ? JSON.parse(stdout).map((r, i) => ({
           name: String(r.name ?? `check-${i}`),
-          runId: String(r.link ?? r.detailsUrl ?? `${r.name}-${i}`),
-          status: mapCheckStatus(String(r.state ?? "pending")),
-          conclusion: r.state != null ? String(r.state) : null,
-          detailsUrl: r.detailsUrl ? String(r.detailsUrl) : null
+          runId: String(r.link || `${r.name}-${i}`),
+          status: mapCheckStatus(r.bucket),
+          conclusion: r.state ? String(r.state) : null,
+          detailsUrl: r.link ? String(r.link) : null
         })) : [];
       }
       async getNewReviewComments(prUrl, since) {

@@ -111,6 +111,7 @@ function createWave5SessionObserver(deps) {
       deps.scheduler()?.onSessionFinished(event.sessionId, failed ? "failed" : "completed");
     }
     (event.kind === "session.deleted" || event.kind === "session.state" && event.payload.state === "archived") && (event.kind === "session.deleted" && deps.deleted?.(event.accountId, event.sessionId), deps.computer()?.forgetSession(event.sessionId), deps.pullRequests()?.onSessionClosed(event.sessionId));
+    deps.sessionPrs?.().observe(event);
   };
 }
 

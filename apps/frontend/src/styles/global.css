@@ -2440,6 +2440,10 @@ html.is-resizing-sidebar * {
   --wb-success: #16a34a;
   --wb-success-fg: #15803d;
   --wb-success-bg: rgba(22,163,74,.09);
+  --wb-unread: #2563eb;
+  --wb-pr-open: #1a7f37;
+  --wb-pr-merged: #8250df;
+  --wb-pr-closed: #6e7781;
   --wb-warning: #d97706;
   --wb-warning-fg: #b45309;
   --wb-warning-bg: rgba(217,119,6,.09);
@@ -2545,6 +2549,10 @@ html.is-resizing-sidebar * {
   --wb-success: #22c55e;
   --wb-success-fg: #4ade80;
   --wb-success-bg: rgba(34,197,94,.14);
+  --wb-unread: #4c9aff;
+  --wb-pr-open: #3fb950;
+  --wb-pr-merged: #a371f7;
+  --wb-pr-closed: #8b949e;
   --wb-warning: #f59e0b;
   --wb-warning-fg: #fbbf24;
   --wb-warning-bg: rgba(245,158,11,.14);

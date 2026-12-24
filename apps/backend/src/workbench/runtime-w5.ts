@@ -14,6 +14,7 @@ import { createManagedPolicyProvider, createPolicyDiagnosticsFn } from "./polici
 import { createRegExeRegistryReader, defaultMachinePolicyPath } from "./policies/reader";
 import { ProcessGhClient } from "./pull-requests/gh";
 import { createPrService } from "./pull-requests/index";
+import { SessionPrs } from "./pull-requests/session-prs";
 import { getSshProvision, proxyCommandEnv } from "./runtime-w6";
 import { getProjectStore, getWorkbenchAuth, getWorkbenchService, getWorktreeService } from "./runtime";
 import { registerScheduler } from "./scheduler/index";
@@ -71,9 +72,15 @@ function getPullRequests() {
       if (!result2.ok) throw new WorkbenchError(result2.error.code, result2.error.message);
     },
     onPrEvent(account2, payload) {
+      payload.kind === "pr.created" ? getSessionPrs().record(account2, payload.sessionId, payload.prUrl, payload.title) : payload.kind === "pr.closed" && getSessionPrs().setState(account2, payload.sessionId, payload.prUrl, payload.state);
       publishWave5(account2, payload.kind, payload, [payload.sessionId]);
     }
   });
+}
+function getSessionPrs() {
+  if (sessionPrs) return sessionPrs;
+  let gh = new ProcessGhClient();
+  return sessionPrs = new SessionPrs({ db: db.$client, getPr: (url2) => gh.getPr(url2), accountId: currentAccountId });
 }
 function sshOptions() {
   return {
@@ -143,9 +150,9 @@ function voiceForAccount(accountId) {
   });
 }
 async function shutdownWave5() {
-  scheduler?.shutdown(), pr2?.dispose(), await Promise.allSettled([computer?.shutdown(), ssh?.dispose()]);
+  scheduler?.shutdown(), pr2?.dispose(), sessionPrs?.dispose(), await Promise.allSettled([computer?.shutdown(), ssh?.dispose()]);
 }
-let scheduler, pr2, ssh, computer, journal, policyCache, passwordPolicy, policyOptions, provider, policyDiagnostics, observeWave5Session, machinePolicyPathOverride;
+let scheduler, pr2, sessionPrs, ssh, computer, journal, policyCache, passwordPolicy, policyOptions, provider, policyDiagnostics, observeWave5Session, machinePolicyPathOverride;
 
 
 
@@ -163,7 +170,7 @@ let scheduler, pr2, ssh, computer, journal, policyCache, passwordPolicy, policyO
 
 
 
-    scheduler = null, pr2 = null, ssh = null, computer = null, journal = null, policyCache = null, passwordPolicy = /* @__PURE__ */ new Map(), policyOptions = {
+    scheduler = null, pr2 = null, sessionPrs = null, ssh = null, computer = null, journal = null, policyCache = null, passwordPolicy = /* @__PURE__ */ new Map(), policyOptions = {
       // Set by the desktop from the Windows Known Folder API. Without it the path is resolved
       // lazily on first policy read (never at module init), so importing this module cannot
       // block on or fail from the PowerShell Known Folder query.
@@ -180,7 +187,8 @@ let scheduler, pr2, ssh, computer, journal, policyCache, passwordPolicy, policyO
       scheduler: () => scheduler,
       computer: () => computer?.service ?? null,
       pullRequests: () => pr2,
+      sessionPrs: getSessionPrs,
       deleted: (accountId, sessionId2) => publishWave5(accountId, "session.deleted", { sessionId: sessionId2 })
     });
 
-export { computer, getComputerUse, getDomainEvents, getPullRequests, getScheduler, getSshService, journal, managedPolicy, observeWave5Session, passwordPolicy, policyCache, policyDiagnostics, policyOptions, pr2, provider, publishWave5, scheduler, shutdownWave5, ssh, sshOptions, voiceForAccount };
+export { computer, getComputerUse, getDomainEvents, getPullRequests, getScheduler, getSessionPrs, getSshService, journal, managedPolicy, observeWave5Session, passwordPolicy, policyCache, policyDiagnostics, policyOptions, pr2, provider, publishWave5, scheduler, shutdownWave5, ssh, sshOptions, voiceForAccount };
