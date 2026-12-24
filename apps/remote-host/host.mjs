@@ -2617,6 +2617,10 @@ var engineMessages = (() => {
     let failed = isError ? /The gateway did not run the web search|^\W*API Error|issue with the selected model/i.test(text) : result?.searchCount === 0 || /Web search error: unavailable/i.test(text);
     return failed ? notice("warning", "web_search_unavailable", "") : null;
   }
+  function skillOffNotice(text) {
+    let skill = /^Skill "([^"\n]{1,200})" is disabled via skillOverrides\./.exec(text.trim())?.[1];
+    return skill ? notice("warning", "skill_off", "", { skill }) : null;
+  }
   function goalFromMessage(m) {
     let v = m.value;
     return v && typeof v == "object" && typeof v.condition == "string" && v.condition ? goal(v.condition, v.iterations, v.last_reason) : null;
@@ -3087,6 +3091,10 @@ var engineMessages = (() => {
           typeof m.title == "string" && m.title.trim() && out2.push(ev2("engine.title_changed", { title: m.title.trim() }));
           break;
         case "local_command_output":
+          if (typeof m.content == "string" && skillOffNotice(m.content)) {
+            out2.push(ev2("notification", skillOffNotice(m.content)));
+            break;
+          }
           typeof m.content == "string" && out2.push(ev2("assistant.message", { messageId: this.newId(), blockIndex: 0, text: m.content, model: null, parentToolUseId: null, engineRef: typeof m.uuid == "string" ? m.uuid : null })), typeof m.content == "string" && this.setGoal(goalFromEngineText(m.content), out2);
           break;
         default:
@@ -3203,7 +3211,9 @@ var engineMessages = (() => {
         let key = apiId ?? messageId, blockIndex = this.blockCounts.get(key) ?? 0;
         this.produced.add(m.uuid, block.type === "tool_use" && typeof block.id == "string" ? { toolUseId: block.id } : { messageId, blockIndex }), this.openBlocks.delete(`${messageId}:${blockIndex}`);
         synthetic && mainThread && block.type === "text" && this.setGoal(goalFromEngineText(String(block.text ?? "")), out2);
-        if (this.blockCounts.set(key, blockIndex + 1), block.type === "text")
+        let skillOff = synthetic && mainThread && block.type === "text" ? skillOffNotice(String(block.text ?? "")) : null;
+        if (this.blockCounts.set(key, blockIndex + 1), skillOff) out2.push(ev2("notification", skillOff));
+        else if (block.type === "text")
           out2.push(ev2("assistant.message", { messageId, blockIndex, text: String(block.text ?? ""), model, parentToolUseId, engineRef: typeof m.uuid == "string" ? m.uuid : null }));
         else if (block.type === "thinking") {
           let text9 = String(block.thinking ?? "");

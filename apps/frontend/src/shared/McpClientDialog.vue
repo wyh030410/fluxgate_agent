@@ -5,6 +5,8 @@ import WbButton from "@/shared/WbButton.vue";
 import WbDialog from "@/shared/WbDialog.vue";
 import WbField from "@/shared/WbField.vue";
 import WbInput from "@/shared/WbInput.vue";
+import UnsavedQuestion from "@/shared/UnsavedQuestion.vue";
+import { useUnsaved } from "@/shared/lib/unsaved.js";
 
 // The app's registration at a server that does not register apps by itself.
 const props = defineProps({
@@ -15,12 +17,14 @@ const { t } = useI18n();
 const id = ref('');
 const secret = ref('');
 const port = ref('');
+const { asking, remember, close, keep, discard } = useUnsaved(() => [id.value, secret.value, port.value], () => emit('close'));
 const badPort = computed(() => port.value !== '' && !(Number.isInteger(Number(port.value)) && Number(port.value) >= 1024 && Number(port.value) <= 65535));
 const redirect = computed(() => port.value === '' || badPort.value ? null : `http://127.0.0.1:${Number(port.value)}/callback`);
 watch(() => props.server, server => {
   id.value = server?.auth?.clientId ?? '';
   secret.value = '';
   port.value = server?.auth?.callbackPort ? String(server.auth.callbackPort) : '';
+  remember();
 }, { immediate: true });
 function submit() {
   if (badPort.value) return;
@@ -38,7 +42,7 @@ function submit() {
     size="md"
     :title="t('workbenchMcp.client.title', { name: server?.name ?? '' })"
     :close-label="t('workbench.ext.mcp.close')"
-    @update:open="$event || emit('close')"
+    @update:open="$event || close()"
   >
     <form class="wb-mcp-client" data-testid="wb-mcp-client" @submit.prevent="submit">
       <p class="wb-mcp-note">{{ t('workbenchMcp.client.note') }}</p>
@@ -58,6 +62,7 @@ function submit() {
       </WbField>
       <button type="submit" hidden="" />
     </form>
+    <UnsavedQuestion :open="asking" @keep="keep" @discard="discard" />
     <template #footer>
       <WbButton variant="outline" @click="emit('close')">{{ t('workbench.ext.mcp.editor.cancel') }}</WbButton>
       <WbButton variant="default" data-testid="wb-mcp-client-submit" :disabled="badPort" @click="submit">{{ t('workbenchMcp.signIn') }}</WbButton>

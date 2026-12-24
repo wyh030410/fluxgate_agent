@@ -184,6 +184,8 @@ const plan = [
   ["sc", () => run("sc", "sc-schedules.cjs", { extra: E })],
   // What the user sees at 1400, 1100 and 900 px in both languages.
   ["lk", () => run("lk", "lk-look.cjs", { extra: E })],
+  // Text typed into dialogs, requests that fail, names and dates.
+  ["dl", () => run("dl", "dl-dialogs.cjs", { extra: E })],
   ["rq", () => {
     const a = run("rq", "rq-resume-after-quit.cjs", { phase: "1", extra: [...E, "--gateway-mode", "messages=slow 60"] });
     return a.ok ? run("rq", "rq-resume-after-quit.cjs", { phase: "2", extra: E, fresh: false }) : a;

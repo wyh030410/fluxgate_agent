@@ -13,6 +13,8 @@ import WbInput from "@/shared/WbInput.vue";
 import WbSkeleton from "@/shared/WbSkeleton.vue";
 import WbScrollArea from "@/shared/WbScrollArea.vue";
 import WbTextarea from "@/shared/WbTextarea.vue";
+import UnsavedQuestion from "@/shared/UnsavedQuestion.vue";
+import { useUnsaved } from "@/shared/lib/unsaved.js";
 import { fn_Gxe, fn_Wxe } from "@/shared/lib/workbenchSettings.js";
 import WbTabs from "@/shared/WbTabs.vue";
 import SshEnvironmentFlow from "@/ssh/SshEnvironmentFlow.vue";
@@ -40,7 +42,8 @@ const props = defineProps({
 });
 const emit = defineEmits(['close', 'saved', 'changed']);
 const {
-  t
+  t,
+  locale
 } = useI18n();
 const fn = arg => t(`workbenchLead.project.${arg}`);
 const value = inject(const_Qr, null) ?? fn_qr();
@@ -79,6 +82,7 @@ const tabs = computed(() => list.map(dataProjectTab => ({
 })));
 const computedValue = computed(() => Object.fromEntries(Object.entries(state.value).filter(([arg, arg2]) => arg2 !== settingsResult.value?.[arg])));
 const computedValue2 = computed(() => Object.keys(computedValue.value).length > 0);
+const { asking, close, keep, discard } = useUnsaved(() => !!settingsResult.value && computedValue2.value || !!label.value && text.value !== text2.value, () => emit('close'));
 const computedValue3 = computed(() => {
   const currency = usageResult.value?.currency;
   return currency && currency.trim() ? currency.trim() : fn('cost');
@@ -253,9 +257,10 @@ function handleClick2() {
     :description="settingsResult?.title || projectTitle"
     :close-label="t('workbenchLead.defaults.close')"
     data-project-settings=""
-    @update:open="$event || emit('close');"
+    @update:open="$event || close()"
   >
     <div class="wb-psd-body">
+      <UnsavedQuestion :open="asking" @keep="keep" @discard="discard" />
       <WbTabs
         :model-value="dataProjectPane"
         :tabs="tabs"
@@ -510,7 +515,7 @@ function handleClick2() {
                     <tbody>
                       <tr v-for="session in item2.sessions" :key="session.id">
                         <td>{{ session.lead ? fn('lead') + ' · ' : '' }}{{ session.title || session.id }}</td>
-                        <td class="is-num">{{ session.tokens?.toLocaleString() ?? '—' }}</td>
+                        <td class="is-num">{{ session.tokens?.toLocaleString(locale) ?? '—' }}</td>
                         <td class="is-num">{{ session.costUsd ?? '—' }}</td>
                       </tr>
                     </tbody>
@@ -531,7 +536,7 @@ function handleClick2() {
                     <tbody>
                       <tr v-for="model in item2.models" :key="model.model || ''">
                         <td>{{ model.model || fn('unknown') }}</td>
-                        <td class="is-num">{{ model.tokens?.toLocaleString() ?? '—' }}</td>
+                        <td class="is-num">{{ model.tokens?.toLocaleString(locale) ?? '—' }}</td>
                         <td class="is-num">{{ model.costUsd ?? '—' }}</td>
                       </tr>
                     </tbody>

@@ -1,7 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { engineCommands } from "./engine-commands";
-import { EngineMessageIndex, goalFromEngineText, goalFromFeedback, goalFromMessage, isQuiet, messageName, retractedPayload, systemNotice, webSearchNotice } from "./engine-notices";
+import { EngineMessageIndex, goalFromEngineText, goalFromFeedback, goalFromMessage, isQuiet, messageName, retractedPayload, skillOffNotice, systemNotice, webSearchNotice } from "./engine-notices";
 import { isUuid, newUuid } from "../contracts/common";
 import { mapEngineError } from "./error-map";
 import { toolResultDiff, toolResultImages } from "./tool-result-extras";
@@ -399,6 +399,10 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
             typeof m.title == "string" && m.title.trim() && out2.push(ev2("engine.title_changed", { title: m.title.trim() }));
             break;
           case "local_command_output":
+            if (typeof m.content == "string" && skillOffNotice(m.content)) {
+              out2.push(ev2("notification", skillOffNotice(m.content)));
+              break;
+            }
             typeof m.content == "string" && out2.push(ev2("assistant.message", { messageId: this.newId(), blockIndex: 0, text: m.content, model: null, parentToolUseId: null, engineRef: typeof m.uuid == "string" ? m.uuid : null })), typeof m.content == "string" && this.setGoal(goalFromEngineText(m.content), out2);
             break;
           default:
@@ -518,7 +522,10 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
           let key = apiId ?? messageId, blockIndex = this.blockCounts.get(key) ?? 0;
           this.produced.add(m.uuid, block.type === "tool_use" && typeof block.id == "string" ? { toolUseId: block.id } : { messageId, blockIndex }), this.openBlocks.delete(`${messageId}:${blockIndex}`);
           synthetic && mainThread && block.type === "text" && this.setGoal(goalFromEngineText(String(block.text ?? "")), out2);
-          if (this.blockCounts.set(key, blockIndex + 1), block.type === "text")
+          // In the words of this app, with the way to the setting, instead of the engine's text.
+          let skillOff = synthetic && mainThread && block.type === "text" ? skillOffNotice(String(block.text ?? "")) : null;
+          if (this.blockCounts.set(key, blockIndex + 1), skillOff) out2.push(ev2("notification", skillOff));
+          else if (block.type === "text")
             out2.push(ev2("assistant.message", { messageId, blockIndex, text: String(block.text ?? ""), model, parentToolUseId, engineRef: typeof m.uuid == "string" ? m.uuid : null }));
           else if (block.type === "thinking") {
             let text9 = String(block.thinking ?? "");

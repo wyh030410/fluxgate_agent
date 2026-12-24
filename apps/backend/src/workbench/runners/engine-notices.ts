@@ -80,6 +80,12 @@ export function webSearchNotice(isError, text, result) {
   return failed ? notice("warning", "web_search_unavailable", "") : null;
 }
 
+/** The answer to the command of a skill that is switched off in the settings. The engine names its own file, which the user does not have. */
+export function skillOffNotice(text) {
+  let skill = /^Skill "([^"\n]{1,200})" is disabled via skillOverrides\./.exec(text.trim())?.[1];
+  return skill ? notice("warning", "skill_off", "", { skill }) : null;
+}
+
 /**
  * The /goal state. The engine reports it as `active_goal` only to its cloud host; in this app the same
  * facts arrive as its own texts, so both are read. `undefined` = the text says nothing about a goal.

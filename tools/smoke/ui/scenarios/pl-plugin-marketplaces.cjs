@@ -3,6 +3,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { firstTurn, gw, gwRequests, loginFromWelcome, seen, send, skipTour } = require("./lib.cjs");
+const { command } = require("./project.cjs");
 const T = (id) => `[data-testid="${id}"]`, INPUT = T("workbench-composer-input");
 
 module.exports = async (ui) => {
@@ -154,8 +155,27 @@ module.exports = async (ui) => {
   ui.check("and works in the same conversation", (await main("/greeter:bye")).marks.includes("MARK_BYE"));
   ui.check("a plugin without a manifest works too", (await main("/local-notes:notes")).marks.includes("MARK_NOTES"));
 
+  // Version 3, with a hook that the user turned on.
+  const greeter = (await ui.api("/api/v1/workbench/plugins")).body.data.plugins.find((p) => p.name === "greeter");
+  await command(ui, "plugin.set_hook_enabled", { pluginId: greeter.id, hookId: greeter.components.find((c) => c.kind === "hook").id, enabled: true });
+  put("shop/plugins/greeter/.claude-plugin/plugin.json", { name: "greeter", version: "3.0.0", commands: ["./actions/hello.md", "./actions/bye.md"], mcpServers: { "team-files": { command: "node", args: ["server.js"] } } });
+  commitAll(path.join(root, "shop"));
   await openPlugins("workbench-manage-plugins");
   await ui.waitFor(seen(T("wb-market-row")), { timeout: 10000 });
+  await ui.js(`[...document.querySelectorAll('${T("wb-market-row")}')].find((e) => /team-shop/.test(e.innerText)).querySelector('${T("wb-market-refresh")}').setAttribute("data-pl", "refresh")`);
+  await ui.js(`document.querySelector('[data-pl="refresh"]').scrollIntoView({ block: "center" })`);
+  await ui.click('[data-pl="refresh"]');
+  await ui.waitFor(seen(T("wb-plugin-has-update")), { timeout: 30000 });
+  await ui.js(`[...document.querySelectorAll('${T("wb-plugin-row")}')].find((e) => /greeter/.test(e.innerText)).querySelector('${T("wb-plugin-check")}').setAttribute("data-pl", "check")`);
+  await ui.js(`document.querySelector('[data-pl="check"]').scrollIntoView({ block: "center" })`);
+  await ui.click('[data-pl="check"]');
+  await ui.waitFor(seen(T("wb-plugin-update-diff")), { timeout: 30000 });
+  await ui.sleep(500);
+  await shot("12-update-hook-on");
+  const kept = await text(T("wb-plugin-update"));
+  ui.check("a hook that is on stays on, and nothing on the page says otherwise", /1 个钩子会保持开启/.test(kept) && !/包含钩子组件/.test(kept), kept);
+  await ui.press("Escape");
+  await ui.waitFor(`!document.querySelector('${T("wb-plugin-update")}')`);
   await ui.js(`[...document.querySelectorAll('${T("wb-market-row")}')].find((e) => /team-shop/.test(e.innerText)).querySelector('${T("wb-market-remove")}').setAttribute("data-pl", "remove")`);
   await ui.js(`document.querySelector('[data-pl="remove"]').scrollIntoView({ block: "center" })`);
   await ui.click('[data-pl="remove"]');

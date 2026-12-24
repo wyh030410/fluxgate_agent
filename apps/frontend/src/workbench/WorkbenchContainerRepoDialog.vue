@@ -25,7 +25,8 @@ const props = defineProps({
 });
 const emit = defineEmits(['select', 'keep', 'cancel']);
 const {
-  t
+  t,
+  locale
 } = useI18n();
 const modelValue = ref('');
 const folder = computed(() => props.folderPath.replace(/[\\/]+$/, '').split(/[\\/]/).filter(Boolean).pop() || props.folderPath);
@@ -36,7 +37,7 @@ const computedValue = computed(() => {
 function fn(arg) {
   if (!Number.isFinite(arg) || arg <= 0) return '';
   try {
-    return new Date(arg).toLocaleDateString();
+    return new Date(arg).toLocaleDateString(locale.value);
   } catch {
     return '';
   }

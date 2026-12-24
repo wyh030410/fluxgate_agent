@@ -12,6 +12,7 @@ import WbSwitch from "@/shared/WbSwitch.vue";
 import { const_mcpAdd, fn_Li2 } from "@/shared/lib/mcpApi.js";
 import { allowedVariables, startVariables, variableRows } from "@/shared/lib/mcpProject.js";
 import { mcpErrorCode, signInMcp } from "@/shared/lib/mcpSignIn.js";
+import { useWithoutFolder } from "@/shared/lib/projectScope.js";
 import McpClientDialog from "@/shared/McpClientDialog.vue";
 import McpToolRules from "@/shared/McpToolRules.vue";
 import WbCheckbox from "@/shared/WbCheckbox.vue";
@@ -120,6 +121,17 @@ const {
   locale
 } = useI18n();
 const projectId2 = computed(() => props.projectId ?? null);
+const withoutFolder = useWithoutFolder(() => props.projectId);
+// What could not be done, by the id of the server or the name of the entry in .mcp.json.
+const problems = ref({});
+function tell(key, error2) {
+  problems.value = {
+    ...problems.value,
+    [key]: error2 ? t('workbench.ext.mcp.requestFailed', {
+      code: fn_Li2(error2).code
+    }) : null
+  };
+}
 const {
   servers,
   loading,
@@ -159,7 +171,7 @@ function fn5(arg) {
 }
 const computedValue = computed(() => [{
   id: 'project',
-  labelKey: 'workbench.ext.mcp.groupProject',
+  labelKey: withoutFolder.value ? 'workbench.ext.withoutFolder' : 'workbench.ext.mcp.groupProject',
   items: servers.value.filter(server4 => server4.scope === 'project')
 }, {
   id: 'user',
@@ -205,6 +217,7 @@ function handleImported(arg) {
   emit('changed');
 }
 async function fn8(arg) {
+  tell(arg.id);
   put({
     ...arg,
     state: 'testing'
@@ -214,7 +227,7 @@ async function fn8(arg) {
     put(value.server);
   } catch (error2) {
     refresh2();
-    console.warn('[mcp] test failed', fn_Li2(error2).code);
+    tell(arg.id, error2);
   }
 }
 const needsSignIn = value => value.enabled && value.state !== 'testing' && (value.auth?.state === 'required' || value.auth?.state === 'signing_in' && value.state === 'failed');
@@ -266,11 +279,13 @@ async function fn9(arg) {
   const set26 = new Set(state7.value);
   set26.add(arg.id);
   state7.value = set26;
+  tell(arg.id);
   try {
     const value = await const_mcpAdd.setEnabled(arg.id, !arg.enabled);
     put(value.server);
     emit('changed');
-  } catch {
+  } catch (error2) {
+    tell(arg.id, error2);
     refresh2();
   } finally {
     const set27 = new Set(state7.value);
@@ -282,11 +297,14 @@ async function handleConfirm() {
   const value = state6.value;
   if (value) {
     loading2.value = true;
+    tell(value.id);
     try {
       await const_mcpAdd.remove(value.id);
       drop(value.id);
       emit('changed');
       fn6();
+    } catch (error2) {
+      tell(value.id, error2);
     } finally {
       loading2.value = false;
       state6.value = null;
@@ -296,10 +314,13 @@ async function handleConfirm() {
 async function fn10(arg, arg2) {
   if (projectId2.value) {
     disabled.value = true;
+    tell(arg.name);
     try {
       await const_mcpAdd.decideProject(projectId2.value, arg.name, arg.fingerprint, arg2, arg2 === 'approve' ? allowedVariables(arg, fn2(arg)) : []);
       emit('changed');
-    } catch {} finally {
+    } catch (error2) {
+      tell(arg.name, error2);
+    } finally {
       disabled.value = false;
       await Promise.all([refresh2(), fn6()]);
     }
@@ -359,6 +380,7 @@ async function fn10(arg, arg2) {
               <div class="wb-mcp-target wb-mcp-mono" :title="fn_Yy(value)">{{ fn_Yy(value) }}</div>
               <div v-if="value.state === 'failed' &amp;&amp; value.lastTest &amp;&amp; !needsSignIn(value)" class="wb-mcp-err">{{ t(fn_Sbe(value.lastTest.errorKind)) }}<template v-if="value.lastTest.detail"> · {{ value.lastTest.detail }}</template><span v-if="fn4(value.lastTest.errorKind)" class="wb-mcp-note wb-mcp-block">{{ t(fn4(value.lastTest.errorKind)) }}</span></div>
               <div v-if="authError(value)" class="wb-mcp-err" role="alert" data-testid="wb-mcp-auth-error">{{ authError(value) }}</div>
+              <div v-if="problems[value.id]" class="wb-mcp-err" role="alert">{{ problems[value.id] }}</div>
               <div v-if="value.auth?.state === 'signing_in'" class="wb-mcp-note" role="status">{{ t('workbenchMcp.signingIn') }}</div>
               <div v-else-if="value.auth?.state === 'signed_in'" class="wb-mcp-signed wb-mcp-note">
                 <span>{{ t('workbenchMcp.signedIn') }}</span>
@@ -493,6 +515,7 @@ async function fn10(arg, arg2) {
               >{{ t(`workbench.ext.mcp.project.state.${item.state}`) }}</WbBadge>
             </div>
             <div class="wb-mcp-target wb-mcp-mono">{{ item.transport === 'stdio' ? [item.command, ...item.args].join(' ') : item.url }}</div>
+            <div v-if="problems[item.name]" class="wb-mcp-err" role="alert">{{ problems[item.name] }}</div>
             <div v-if="!item.importable" class="wb-mcp-err">{{ t(`workbench.ext.mcp.import.skip.${item.skipReason || 'invalid_entry'}`) }}</div>
             <div v-else-if="item.variables?.length" class="wb-mcp-vars">
               <div class="wb-mcp-note">{{ t('workbench.ext.mcp.project.variables.title') }}</div>
@@ -529,7 +552,8 @@ async function fn10(arg, arg2) {
       :open="open2"
       :server="server"
       :project-id="projectId2"
-      :default-scope="projectId2 ? 'project' : 'user'"
+      :without-folder="withoutFolder"
+      :default-scope="projectId2 &amp;&amp; !withoutFolder ? 'project' : 'user'"
       @close="open2 = false"
       @saved="handleSaved"
     />

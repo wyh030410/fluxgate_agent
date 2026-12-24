@@ -380,7 +380,8 @@
         "folders": "受信任的文件夹",
         "trustedAt": "信任于 {date}",
         "forget": "取消信任"
-      }
+      },
+      "withoutFolder": "无文件夹的对话"
     }
   }
 }

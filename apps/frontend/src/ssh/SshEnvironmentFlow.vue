@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, unref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbAlert from "@/shared/WbAlert.vue";
 import WbDialog from "@/shared/WbDialog.vue";
+import UnsavedQuestion from "@/shared/UnsavedQuestion.vue";
+import { useUnsaved } from "@/shared/lib/unsaved.js";
 import SshConnectionForm from "@/ssh/SshConnectionForm.vue";
 import SshPromptDialog from "@/ssh/SshPromptDialog.vue";
 import SshPreparePanel from "@/ssh/SshPreparePanel.vue";
@@ -147,9 +149,12 @@ async function handleCancel() {
   }
   emit('cancel');
 }
+const formRef = ref(null);
+const { asking, remember, close, keep, discard } = useUnsaved(() => formRef.value?.content() ?? null, () => handleCancel());
+watch(formRef, remember);
 function handleUpdateOpen(arg) {
   if (!arg) {
-    handleCancel();
+    close();
   }
 }
 onMounted(() => {
@@ -177,6 +182,8 @@ onBeforeUnmount(() => {
     <div class="w5-ssh-body">
       <SshConnectionForm
         v-if="state === 'form'"
+        ref_key="formRef"
+        ref="formRef"
         :busy="busy"
         :server-errors="serverErrors"
         @submit="handleSubmit"
@@ -198,6 +205,7 @@ onBeforeUnmount(() => {
         @cancel="handleCancel"
       />
       <WbAlert v-if="description" variant="danger" :description="description" />
+      <UnsavedQuestion :open="asking" @keep="keep" @discard="discard" />
     </div>
   </WbDialog>
 </template>

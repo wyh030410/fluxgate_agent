@@ -14,6 +14,8 @@ import { fn_Js, fn_jr, isImageFile } from "@/workbench/lib/attachments.js";
 import { fn_Tr } from "@/shared/lib/collabTree.js";
 import MemoryRecall from "@/workbench/MemoryRecall.vue";
 import { noticeParams } from "@/workbench/lib/engineMessages.js";
+import { requestedSection } from "@/settings/library/libraryApi.js";
+import { openSettings } from "@/shared/lib/settingsDialogState.js";
 import { installFormulaCopy } from "@/workbench/lib/math.js";
 import { fn_Ol } from "@/workbench/lib/newSessionDraft.js";
 import WorkbenchMessageDisclosure from "@/workbench/WorkbenchMessageDisclosure.vue";
@@ -196,6 +198,10 @@ const computedValue5 = computed(() => {
     channel: props.item.text
   }) : set21.has(value8) && props.item.text ? `${t(value8)} ${props.item.text}` : t(value8) : props.item.text;
 });
+function openSkills() {
+  requestedSection.value = 'skills';
+  openSettings('wb-plugins');
+}
 const foldable = computed(() => {
   const item2 = props.item;
   return item2.type !== 'user' ? false : item2.text.length > 2400 || item2.text.split(`
@@ -514,7 +520,14 @@ function handleAuxclick(arg) {
   </article>
   <ConversationReset v-else-if="item.reset" :reset="item.reset" />
   <MemoryRecall v-else-if="item.memories" :item="item" @open-link="emit('openLink', $event)" />
-  <p v-else class="wb-msg is-notice" :class="`is-${item.level}`" :data-find-id="item.id" data-testid="workbench-message-notice"><span data-find="">{{ computedValue5 }}</span></p>
+  <p v-else class="wb-msg is-notice" :class="`is-${item.level}`" :data-find-id="item.id" data-testid="workbench-message-notice"><span data-find="">{{ computedValue5 }}</span><WbButton
+    v-if="item.key === 'skill_off'"
+    class="wb-msg__notice-action"
+    variant="outline"
+    size="xs"
+    data-testid="workbench-open-skills"
+    @click="openSkills"
+  >{{ t('workbench.openSkills') }}</WbButton></p>
 </template>
 
 <style scoped>
@@ -746,6 +759,10 @@ function handleAuxclick(arg) {
   margin: 0;
   overflow-wrap: anywhere;
   white-space: pre-line;
+}
+
+.wb-msg__notice-action {
+  margin-inline-start: 8px;
 }
 
 .wb-msg.is-notice.is-warning {

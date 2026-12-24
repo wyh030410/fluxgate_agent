@@ -9,6 +9,8 @@ import WbInput from "@/shared/WbInput.vue";
 import WbSelect from "@/shared/WbSelect.vue";
 import WbSkeleton from "@/shared/WbSkeleton.vue";
 import WbTextarea from "@/shared/WbTextarea.vue";
+import UnsavedQuestion from "@/shared/UnsavedQuestion.vue";
+import { useUnsaved } from "@/shared/lib/unsaved.js";
 import { errorHint, libraryApi } from "@/settings/library/libraryApi.js";
 
 const props = defineProps({
@@ -50,6 +52,7 @@ const blank = () => ({
   model: ''
 });
 const form = ref(blank());
+const { asking, remember, close, keep, discard } = useUnsaved(() => form.value, () => emit('close'));
 const loading = ref(false);
 const saving = ref(false);
 const problem = ref('');
@@ -72,6 +75,7 @@ watch(() => props.open, async open => {
   if (!open) return;
   problem.value = '';
   form.value = blank();
+  remember();
   const item = props.item;
   if (!item) return;
   loading.value = true;
@@ -89,6 +93,7 @@ watch(() => props.open, async open => {
       tools: value.item.tools ?? '',
       model: value.item.model === 'inherit' ? '' : value.item.model ?? ''
     };
+    remember();
   } catch (error) {
     failed(error);
   } finally {
@@ -122,7 +127,8 @@ async function save() {
     size="lg"
     :title="text(item ? 'edit' : 'create')"
     :close-label="t('workbench.ext.mcp.close')"
-    @update:open="$event || emit('close');"
+    :close-disabled="saving"
+    @update:open="$event || saving || close()"
   >
     <div class="wb-library-form" data-testid="wb-library-form">
       <WbSkeleton v-if="loading" height="200px" />
@@ -177,6 +183,7 @@ async function save() {
         </template>
       </template>
       <WbAlert v-if="problem" variant="danger" :description="problem" data-testid="wb-library-problem" />
+      <UnsavedQuestion :open="asking" @keep="keep" @discard="discard" />
     </div>
     <template #footer>
       <WbButton variant="outline" :disabled="saving" @click="emit('close')">{{ t('workbench.ext.mcp.editor.cancel') }}</WbButton>

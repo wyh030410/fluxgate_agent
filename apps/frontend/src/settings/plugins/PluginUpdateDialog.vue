@@ -45,7 +45,7 @@ async function run() {
     @update:open="$event || busy || emit('close')"
   >
     <div v-if="update" class="wb-plugin-update" data-testid="wb-plugin-update">
-      <PluginPreview :preview="update.check.preview" :source="update.plugin.source">
+      <PluginPreview :preview="update.check.preview" :source="update.plugin.source" :keeps-hooks="update.check.hooksKept > 0">
         <WbAlert v-if="update.check.runsChanged" variant="warning" :description="t('workbenchPlugins.update.runs')" />
         <div class="wb-plugin-update-diff" data-testid="wb-plugin-update-diff">
           <div v-if="update.check.fromVersion !== update.check.preview.version" class="wb-mcp-note">{{ versionOf(update.check.fromVersion, update.plugin.commit) }} → {{ versionOf(update.check.preview.version, update.check.preview.commit) }}</div>

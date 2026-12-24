@@ -10,7 +10,8 @@ import { fn_migratePhasesMovingProgress } from "@/shared/lib/migrateState.js";
 import { const_assetsLibraries } from "@/shared/lib/presetOptions.js";
 
 const {
-  t
+  t,
+  locale
 } = useI18n();
 const value = studioDesktop();
 const {
@@ -130,7 +131,7 @@ onBeforeUnmount(fn2);
       <div class="svc-group-head">
         <div class="svc-group-heading">
           <span class="svc-group-title">{{ t('settings.storage.currentDir') }}</span>
-          <div v-if="infoResult?.computedAt" class="svc-group-sub">{{ t('settings.storage.computedAt', { time: new Date(infoResult.computedAt).toLocaleString() }) }}</div>
+          <div v-if="infoResult?.computedAt" class="svc-group-sub">{{ t('settings.storage.computedAt', { time: new Date(infoResult.computedAt).toLocaleString(locale) }) }}</div>
         </div>
         <button
           v-if="computedValue"

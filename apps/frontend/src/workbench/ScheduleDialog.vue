@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowLeftIcon } from "lucide-vue-next";
-import { computed, onBeforeUnmount, onMounted, ref, unref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { request } from "@/shared/lib/api.js";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
@@ -10,6 +10,8 @@ import WbTooltip from "@/shared/WbTooltip.vue";
 import WbAlert from "@/shared/WbAlert.vue";
 import WbDialog from "@/shared/WbDialog.vue";
 import WbSwitch from "@/shared/WbSwitch.vue";
+import UnsavedQuestion from "@/shared/UnsavedQuestion.vue";
+import { useUnsaved } from "@/shared/lib/unsaved.js";
 import { Class_Hi, fn_workbenchSchedules } from "@/ssh/lib/sessionsStore.js";
 import { fn_Dd2 } from "@/ssh/lib/sessionFilters.js";
 import { fn_la as isOwnFolder } from "@/workbench/lib/newSessionDraft.js";
@@ -35,6 +37,16 @@ const loading2 = ref(false);
 const description = ref(null);
 const state3 = ref('list');
 const schedule = ref(null);
+const formRef = ref(null);
+const { asking, remember, close, keep, discard } = useUnsaved(() => formRef.value?.content() ?? null, () => emit('close'));
+watch(formRef, remember);
+// What went wrong in one view says nothing in the other.
+watch(state3, () => {
+  description.value = null;
+});
+const toList = () => {
+  state3.value = 'list';
+};
 const state4 = ref(null);
 const runs = ref([]);
 const loading3 = ref(false);
@@ -91,8 +103,10 @@ async function fn4(value) {
   loading3.value = true;
   try {
     runs.value = await client2.runs(value.id);
-  } catch {
-    runs.value = [];
+    description.value = null;
+  } catch (error) {
+    description.value = fn(error);
+    state4.value = null;
   } finally {
     loading3.value = false;
   }
@@ -136,12 +150,12 @@ function handleOpenSession(arg) {
 function handleEscape(arg) {
   if (state3.value === 'form') {
     arg.preventDefault();
-    state3.value = 'list';
+    if (!loading2.value) close(toList);
   }
 }
 function handleUpdateOpen(arg) {
-  if (!arg) {
-    emit('close');
+  if (!arg && !(state3.value === 'form' && loading2.value)) {
+    close();
   }
 }
 onMounted(() => {
@@ -166,7 +180,8 @@ onMounted(() => {
             size="icon-sm"
             variant="ghost"
             :aria-label="t('workbenchW5.schedules.back')"
-            @click="state3 = 'list'"
+            :disabled="loading2"
+            @click="close(toList)"
           >
             <ArrowLeftIcon :size="16" :stroke-width="1.75" />
           </WbButton>
@@ -209,6 +224,8 @@ onMounted(() => {
       </template>
       <ScheduleForm
         v-else
+        ref_key="formRef"
+        ref="formRef"
         :schedule="schedule"
         :project-id="projectId"
         :projects="projects"
@@ -220,8 +237,9 @@ onMounted(() => {
         :preview-fn="client2.previewTimes"
         :loading="loading2"
         @submit="handleSubmit"
-        @cancel="state3 = 'list'"
+        @cancel="toList"
       />
+      <UnsavedQuestion :open="asking" @keep="keep" @discard="discard" />
     </div>
   </WbDialog>
 </template>

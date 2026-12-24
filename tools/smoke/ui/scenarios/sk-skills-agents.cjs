@@ -73,6 +73,7 @@ module.exports = async (ui) => {
   await ui.waitFor(seen(id("wb-library-problem")), { timeout: 5000 });
   ui.check("a second one of that name is refused with a reason", /同名|already/.test(await ui.js(`document.querySelector('${id("wb-library-problem")}').innerText`)));
   await ui.press("Escape");
+  await ui.click(id("confirm-dialog-confirm")); // what was typed is not saved: discard it
   await ui.sleep(500);
 
   // A sub-agent.
@@ -129,7 +130,13 @@ module.exports = async (ui) => {
   const choose = async (name, value) => {
     await ui.click(`${row(name)} ${id("wb-library-visibility")}`);
     await ui.sleep(500);
-    if (value === 4) await shot("sk-7-visibility.png");
+    if (value === 4) {
+      const options = await ui.js(`[...document.querySelectorAll('${id("wb-library-visibility-menu")} [role="option"]')].map((e) => e.innerText.split("\\n").filter(Boolean).length)`);
+      ui.check("every choice says what it does", options.length === 4 && options.every((n) => n === 2), options);
+      const cut = await ui.js(`[...document.querySelectorAll(".wb-select-item-description")].filter((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().right > e.getBoundingClientRect().right + 1 || e.getBoundingClientRect().right > e.closest(".wb-select-popup").getBoundingClientRect().right; }).map((e) => e.innerText)`);
+      ui.check("and none of that is cut off", !cut.length, cut);
+      await shot("sk-7-visibility.png");
+    }
     await ui.js(`document.querySelectorAll('${id("wb-library-visibility-menu")} [role="option"]')[${value - 1}].setAttribute("data-sk-opt", "")`);
     await ui.click("[data-sk-opt]");
     await ui.sleep(1800);
@@ -142,6 +149,12 @@ module.exports = async (ui) => {
   await send(ui, "/tidy-notes two");
   await ui.sleep(3500);
   ui.check("and its text is not sent any more", !(await mains()).some((x) => x.marks.includes("MARK_BODY two")));
+  const page = await ui.js("document.body.innerText");
+  ui.check("the reply says in the interface's language that the skill is off", /技能“tidy-notes”已关闭/.test(page) && !/skillOverrides/.test(page), page.slice(-600));
+  await shot("sk-9-off-reply.png");
+  await ui.click(id("workbench-open-skills"));
+  ui.check("its button opens the skills of the settings", await ui.waitFor(seen(row("tidy-notes")), { timeout: 8000 }).then(() => true, () => false));
+  await closeSettings();
   await settings(SKILLS);
   await choose("tidy-notes", 1);
   await closeSettings();

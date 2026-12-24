@@ -11,6 +11,7 @@ import WbSelect from "@/shared/WbSelect.vue";
 import WbSkeleton from "@/shared/WbSkeleton.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import { closeSettings } from "@/shared/lib/settingsDialogState.js";
+import { useWithoutFolder } from "@/shared/lib/projectScope.js";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
 import { isHiddenCommand } from "@/workbench/lib/slashCommands.js";
 import LibraryEditor from "@/settings/library/LibraryEditor.vue";
@@ -42,6 +43,8 @@ const editor = ref({
   item: null
 });
 const removing = ref(null);
+const withoutFolder = useWithoutFolder(() => props.projectId);
+const project = computed(() => withoutFolder.value ? null : state.value?.project ?? null);
 const where = computed(() => workbenchHost.activeSessionId.value ? {
   sessionId: workbenchHost.activeSessionId.value
 } : props.projectId ? {
@@ -109,7 +112,7 @@ async function createWithClaude() {
   window.dispatchEvent(new CustomEvent('workbench:compose', {
     detail: {
       text: text('prompt'),
-      projectId: props.projectId ?? null
+      projectId: withoutFolder.value ? null : props.projectId ?? null
     }
   }));
 }
@@ -131,7 +134,7 @@ async function createWithClaude() {
           variant="default"
           size="sm"
           data-testid="wb-library-new"
-          :disabled="!state || (state.restricted && !state.project)"
+          :disabled="!state || (state.restricted && !project)"
           @click="editor = { open: true, item: null }"
         >
           <PlusIcon :size="14" :stroke-width="1.75" />
@@ -232,7 +235,7 @@ async function createWithClaude() {
       :kind="kind"
       :item="editor.item"
       :where="where"
-      :project="state?.project ?? null"
+      :project="project"
       :personal="!state?.restricted"
       @close="editor.open = false"
       @saved="saved"

@@ -848,6 +848,7 @@ onBeforeUnmount(() => {
 
 .wb-sd-nav-label {
   flex: 1;
+  line-height: 1.4;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

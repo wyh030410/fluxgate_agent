@@ -21,7 +21,8 @@ defineProps({
 });
 const emit = defineEmits(['create', 'edit', 'delete', 'pause', 'resume', 'runNow', 'select']);
 const {
-  t
+  t,
+  locale
 } = useI18n();
 // The dialog closes before it reports the answer, so the task to delete is kept apart from "open".
 const state2 = ref(null);
@@ -35,7 +36,7 @@ function handleConfirm() {
 }
 function fn2(arg) {
   try {
-    return new Date(arg).toLocaleString(undefined, {
+    return new Date(arg).toLocaleString(locale.value, {
       month: 'short',
       day: 'numeric',
       hour: '2-digit',
