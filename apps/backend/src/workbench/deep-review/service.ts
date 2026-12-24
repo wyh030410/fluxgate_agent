@@ -394,6 +394,7 @@ let DIRECT_SUBAGENT_RUNNER_KINDS, WorkbenchDeepReviewService;
                 let spec2 = buildSubagentRunnerSpec({
                   parentSessionId: input2.sessionId,
                   accountId,
+                  projectId: session.projectId ?? null,
                   cwd: session.cwd,
                   additionalDirectories: session.additionalDirectories,
                   model: session.model,
@@ -462,6 +463,7 @@ let DIRECT_SUBAGENT_RUNNER_KINDS, WorkbenchDeepReviewService;
               let spec = buildSubagentRunnerSpec({
                 parentSessionId: input2.sessionId,
                 accountId,
+                projectId: session.projectId ?? null,
                 cwd: session.cwd,
                 additionalDirectories: session.additionalDirectories,
                 model: session.model,

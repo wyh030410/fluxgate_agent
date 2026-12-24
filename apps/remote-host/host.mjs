@@ -43089,6 +43089,28 @@ function expectedStartupMemory(cwd, configDir, claudeMd, localMd) {
     }
   });
 }
+/** The deny / ask rules of a folder's two settings files (backend: folder-setup/service.ts restrictionsOnly). */
+function folderRestrictions(cwd) {
+  const out2 = { ask: [], deny: [] };
+  const base = path13.resolve(cwd).replace(/\\/g, "/").replace(/^([A-Za-z]):/, (_x, d) => `/${d.toLowerCase()}`).replace(/\/$/, "");
+  for (const name of ["settings.json", "settings.local.json"]) {
+    let permissions;
+    try {
+      permissions = JSON.parse(fs14.readFileSync(path13.join(cwd, ".claude", name), "utf8").replace(/^\uFEFF/, ""))?.permissions;
+    } catch {
+      continue;
+    }
+    for (const kind of ["ask", "deny"]) {
+      for (const rule of Array.isArray(permissions?.[kind]) ? permissions[kind] : []) {
+        if (typeof rule !== "string" || !rule.trim()) continue;
+        // `/x` means the folder of the settings file.
+        const m = /^(Read|Edit|Write|NotebookEdit|Glob|Grep|MultiEdit)\(\/(?!\/)(.*)\)$/s.exec(rule);
+        out2[kind].push(m ? `${m[1]}(/${base}/${m[2]})` : rule);
+      }
+    }
+  }
+  return out2;
+}
 function engineDisallowedTools(spec) {
   const extra = Array.isArray(spec.disallowedTools) ? spec.disallowedTools.filter((t) => typeof t === "string" && t.trim().length > 0).map((t) => t.trim()) : [];
   return [.../* @__PURE__ */ new Set([...ENGINE_DISALLOWED_TOOLS, ...extra])];
@@ -43196,6 +43218,7 @@ var init_local_claude = __esm({
       memory = [];
       /** Flag-layer permissions of the running engine (SDK applyFlagSettings replaces `permissions` as a whole). */
       flagPermissions = {};
+      folderRestrict = { ask: [], deny: [] };
       /** OB-C1: server-computed autoMemoryDirectory active in flagSettings (preserved across applyFlagSettings). */
       flagAutoMemoryDirectory = null;
       settingSources = ["user"];
@@ -43379,6 +43402,12 @@ var init_local_claude = __esm({
         const sessionOptions = mode.mode === "new" ? { sessionId: mode.engineSessionId } : mode.mode === "resume" ? { resume: mode.engineSessionId } : { resume: mode.fromEngineSessionId, forkSession: true, sessionId: mode.engineSessionId, ...mode.atEngineRef ? { resumeSessionAt: mode.atEngineRef } : {} };
         const permissions = {};
         if (this.spec.allowRules.length > 0) permissions.allow = [...this.spec.allowRules];
+        // The folder's own ask / deny rules need no trust: they only restrict.
+        this.folderRestrict = folderRestrictions(this.spec.cwd);
+        for (const kind of ["ask", "deny"]) {
+          const rules = this.withFolderRestrictions(kind);
+          if (rules.length > 0) permissions[kind] = rules;
+        }
         if (this.blockWrites) permissions.blockWritesOutsideWorkingDirectories = true;
         this.flagPermissions = permissions;
         const autoMemoryDirectory = this.spec.automation ? null : validAutoMemoryDir(this.spec.autoMemoryDirectory, this.opts.configSanitizedInWsl);
@@ -43750,12 +43779,11 @@ var init_local_claude = __esm({
       async addDirectories(directories) {
         const dirs = engineDirectories(this.spec.cwd, directories).slice(1);
         if (this.alive()) {
-          const permissions = { ...this.flagPermissions, additionalDirectories: dirs };
+          const permissions = this.flagPermissions = { ...this.flagPermissions, additionalDirectories: dirs };
           await this.engine.query.applyFlagSettings({
             permissions,
             ...this.flagAutoMemoryDirectory ? { autoMemoryDirectory: this.flagAutoMemoryDirectory } : {}
           });
-          this.flagPermissions = permissions;
         }
         this.spec.additionalDirectories = dirs;
       }
@@ -43775,14 +43803,27 @@ var init_local_claude = __esm({
           return;
         }
         if (this.alive()) {
-          const permissions = { ...this.flagPermissions, allow: merged };
+          const permissions = this.flagPermissions = { ...this.flagPermissions, allow: merged };
           await this.engine.query.applyFlagSettings({
             permissions,
             ...this.flagAutoMemoryDirectory ? { autoMemoryDirectory: this.flagAutoMemoryDirectory } : {}
           });
-          this.flagPermissions = permissions;
         }
         this.spec.allowRules = merged;
+      }
+      withFolderRestrictions(kind) {
+        return [...new Set([...this.folderRestrict[kind], ...this.spec[`${kind}Rules`] ?? []])];
+      }
+      /** The ask / deny rules, whole lists: also takes rules away. The folder's own stay. */
+      async setRestrictiveRules({ ask, deny }) {
+        this.spec.askRules = [...ask];
+        this.spec.denyRules = [...deny];
+        if (!this.alive()) return;
+        const permissions = this.flagPermissions = { ...this.flagPermissions, ask: this.withFolderRestrictions("ask"), deny: this.withFolderRestrictions("deny") };
+        await this.engine.query.applyFlagSettings({
+          permissions,
+          ...this.flagAutoMemoryDirectory ? { autoMemoryDirectory: this.flagAutoMemoryDirectory } : {}
+        });
       }
       async setEffort(effort) {
         if (this.alive()) await this.engine.query.applyFlagSettings({ effortLevel: effort });
@@ -43991,8 +44032,8 @@ function socketModeProblems(input) {
 
 // ../backend/src/workbench/ssh/remote/protocol.ts
 var REMOTE_PROTOCOL = 2;
-var HELPER_VERSION = "1.2.4";
-var HELPER_FEATURES = ["tool_policy", "tool_policy_2"];
+var HELPER_VERSION = "1.2.5";
+var HELPER_FEATURES = ["tool_policy", "tool_policy_2", "restrictive_rules"];
 var OUTPUT_BUFFER_BYTES = 16 * 1024 * 1024;
 var LONG_ABSENCE_MS = 30 * 24 * 60 * 60 * 1e3;
 var RECONCILE_KINDS = ["engine.ready", "engine.exited", "turn.started", "turn.completed", "tasks.updated", "context.usage"];
@@ -45826,6 +45867,8 @@ var HelperDaemon = class {
         return r(await this.hosted(req.session).rs.setPermissionMode(a[0]));
       case "setModel":
         return r(await this.hosted(req.session).rs.setModel(a[0]));
+      case "setRestrictiveRules":
+        return r(await this.hosted(req.session).rs.setRestrictiveRules(a[0]));
       case "setEffort":
         return r(await this.hosted(req.session).rs.setEffort(a[0]));
       case "respondPermission": {

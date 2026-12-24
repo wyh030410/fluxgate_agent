@@ -1902,8 +1902,8 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       async refreshApprovalRules(ctx) {
         let targets = [...this.live.values()].filter((l2) => l2.accountId === ctx.accountId && (ctx.projectId === null || l2.record.projectId === ctx.projectId) && (l2.runner || l2.starting)), count4 = 0;
         for (let live of targets)
-          count4++, live.busy || BUSY_STATES.has(live.state) || live.starting ? live.refreshAfterTurn = !0 : await this.closeRunner(live).catch((err) => this.logger.warn("[workbench] engine refresh after a revoked rule failed", err));
-        return count4;
+          count4++, live.busy || BUSY_STATES.has(live.state) || live.starting ? (live.refreshAfterTurn = !0, await this.pushRestrictions(live).catch((err) => this.logger.warn("[workbench] rules not changed in a running engine, it starts again after its turn", err))) : await this.closeRunner(live).catch((err) => this.logger.warn("[workbench] engine refresh after a revoked rule failed", err));
+        return await this.hooks.restrictions?.apply(ctx.accountId, (id) => this.live.has(id)), count4;
       }
       /**
        * Plugins were installed, updated, switched or removed: idle engines load the change at once where they can, so that the
@@ -1946,10 +1946,16 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             }
         })();
       }
-      /** The user's ask / deny rules for a project, as the engine takes them. */
+      /** The ask / deny rules a project's engines work under, whatever their source (approvals/restrictions.ts). */
       restrictiveRulesFor(accountId, projectId) {
-        let rows = this.store.restrictiveRules.list(accountId, projectId);
-        return { askRules: rows.filter((r) => r.behavior === "ask").map((r) => r.rule), denyRules: rows.filter((r) => r.behavior === "deny").map((r) => r.rule) };
+        return this.hooks.restrictions?.rulesFor(accountId, projectId) ?? this.store.restrictiveRules.rulesFor(accountId, projectId);
+      }
+      /** The current rules for a running engine; false when it cannot take them without a restart. */
+      async pushRestrictions(live) {
+        let rs = live.runner;
+        if (!rs?.setRestrictiveRules) return !1;
+        let { askRules, denyRules } = this.restrictiveRulesFor(live.accountId, live.record.projectId);
+        return await rs.setRestrictiveRules({ ask: askRules, deny: denyRules }), !0;
       }
       /** A rule added in Settings reaches the running engines at once; a runner without live rules restarts after its turn. */
       async applyUserRule(ctx) {
@@ -1961,14 +1967,14 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           try {
             let rs = live.runner;
             if (ctx.behavior === "allow" && rs?.addApprovalRules) await rs.addApprovalRules([ctx.rule]);
-            else if (ctx.behavior !== "allow" && rs?.setRestrictiveRules) {
-              let { askRules, denyRules } = this.restrictiveRulesFor(live.accountId, live.record.projectId);
-              await rs.setRestrictiveRules({ ask: askRules, deny: denyRules });
-            } else live.busy || BUSY_STATES.has(live.state) || live.starting ? live.refreshAfterTurn = !0 : await this.closeRunner(live);
+            else if (ctx.behavior !== "allow" && await this.pushRestrictions(live)) continue;
+            else live.busy || BUSY_STATES.has(live.state) || live.starting ? live.refreshAfterTurn = !0 : await this.closeRunner(live);
           } catch (err) {
             failed = err, live.refreshAfterTurn = !0;
           }
         }
+        // Side questions and reviews.
+        ctx.behavior !== "allow" && await this.hooks.restrictions?.apply(ctx.accountId, (id) => this.live.has(id));
         if (failed) throw failed;
       }
       /** Sessions of the account whose engine is running (for approval refresh reports). */
@@ -2340,7 +2346,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           auth,
           promptAppend: record4.promptAppend,
           allowRules: this.store.listApprovalRules(live.accountId, record4.projectId).map((r) => r.rule),
-          ...this.restrictiveRulesFor(live.accountId, record4.projectId),
+          projectId: record4.projectId ?? null,
           engineSession,
           // C3 (CHAT-10): next-prompt suggestions only when the account explicitly turned them on (0.6.4: default off)
           // and the window would show them (QA 0.6.4 D-8: not while "摘要和后续步骤" is on).

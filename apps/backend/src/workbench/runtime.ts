@@ -73,6 +73,7 @@ import { getComputerUse, getPullRequests, getScheduler, getSshService, managedPo
 import { disposeRemote, getSshRemote, prepareRemoteQuit, proxyCommandEnv } from "./runtime-w6";
 import { gitChangesProbe, trustGatedChangesProbe } from "./settings-behaviors/directory";
 import { createSettingsBehaviors } from "./settings-behaviors/index";
+import { EngineRestrictions } from "./approvals/restrictions";
 import { createSideQuestionService, sideQuestionHandler } from "./side/index";
 import { createSupportNetworkDiagnostics } from "./support/network";
 import { createSupportService } from "./support/service";
@@ -586,6 +587,13 @@ function getProjectStore() {
 function workbenchStore() {
   return getProjectStore();
 }
+/** What the user added in Settings, and what the user's imports brought (these hold under every policy). */
+const engineRestrictions = new EngineRestrictions([
+  (accountId, projectId) => workbenchStore().restrictiveRules.rulesFor(accountId, projectId),
+  (accountId, projectId) => getSkillsService().restrictions(accountId, projectId)
+]);
+const guardAll = (runners) => Object.fromEntries(Object.entries(runners).map(([kind, runner]) => [kind, engineRestrictions.guard(runner)]));
+const folderSetupFor = (spec, restrictOnly) => getFolderSetup().forEngine(spec.accountId, { cwd: spec.cwd, additionalDirectories: spec.additionalDirectories }, { restrictOnly });
 function getWorkbenchService() {
   if (service) return service;
   let pkg2 = getPackagedRuntime(), previewServers = getPreviewServers(), userMcp = mcpRunnerOption(getMcpService(), { projectOf: (accountId, sessionId2) => sessionOf(getWorkbenchService, accountId, sessionId2)?.projectId ?? null, log: log("workbench-mcp") }), localOptions = {
@@ -601,9 +609,9 @@ function getWorkbenchService() {
   }, local = new LocalClaudeRunner({
     ...localOptions,
     shellPrefixDir: path98.join(DATA_ROOT, "workbench", "bin"),
-    folderSetup: (spec) => {
-      let policy = managedPolicy(spec.accountId), categories = policy?.strictPluginCategories ?? [], restrictOnly = !!(policy?.strictPluginOnlyCustomization || policy?.allowManagedPermissionRulesOnly || categories.includes("skills") || categories.includes("agents"));
-      return getFolderSetup().forEngine(spec.accountId, { cwd: spec.cwd, additionalDirectories: spec.additionalDirectories }, { restrictOnly });
+    folderSetup: (spec, { restrictOnly = !1 } = {}) => {
+      let policy = managedPolicy(spec.accountId), categories = policy?.strictPluginCategories ?? [];
+      return folderSetupFor(spec, restrictOnly || !!(policy?.strictPluginOnlyCustomization || policy?.allowManagedPermissionRulesOnly || categories.includes("skills") || categories.includes("agents")));
     },
     mcpServers: async (spec) => {
       if (spec.automation) return;
@@ -659,9 +667,8 @@ function getWorkbenchService() {
     } catch (err) {
       console.warn("[workbench] imported configuration not attached", err);
     }
-    // Rules the user confirmed in the import dialog. Those that restrict hold under every policy.
+    // Allow rules the user confirmed in the import dialog; those that restrict come from engineRestrictions.
     imports.allow.length > 0 && !policy?.allowManagedPermissionRulesOnly && !policy?.strictPluginOnlyCustomization && (out2.allowRules = [...new Set([...spec.allowRules ?? [], ...imports.allow])]);
-    out2.denyRules = imports.deny, out2.askRules = imports.ask;
     pluginDirs.length > 0 && (out2.plugins = pluginDirs);
     let hooks2 = engineHookCommands(pluginEntries.flatMap((e10) => e10.hookCommands), imports.hooks), hooksOff = !hooksEnabled(spec.accountId) || !!policy?.disableAllHooks || !!policy?.allowManagedHooksOnly || !!policy?.strictPluginCategories?.includes("hooks");
     return out2.disableAllHooks = hooksOff, hooks2.length > 0 && !hooksOff && (out2.hooks = hooks2), (policy?.strictPluginOnlyCustomization || policy?.disableSideload) && (out2.plugins = []), out2;
@@ -683,7 +690,7 @@ function getWorkbenchService() {
       wslBroker: (host) => getWorkbenchKeyProxy().wslBroker(host),
       onGuardPaths: (spec, homeDir) => wslPaths.set(spec.sessionId, { cwd: spec.cwd, additionalDirectories: spec.additionalDirectories, homeDir })
     }
-  }), sshCapabilities = { kind: "ssh", permissionModes: ["default", "acceptEdits", "plan"], efforts: ["low", "medium", "high", "max", "xhigh"], steerPriorities: ["next", "now"], resume: !0, fork: !1, setModel: !0, setEffort: !0, contextReport: !0, attachments: { images: !0, pdf: !1 }, remote: !0 }, baseRunners = {
+  }), sshCapabilities = { kind: "ssh", permissionModes: ["default", "acceptEdits", "plan"], efforts: ["low", "medium", "high", "max", "xhigh"], steerPriorities: ["next", "now"], resume: !0, fork: !1, setModel: !0, setEffort: !0, contextReport: !0, attachments: { images: !0, pdf: !1 }, remote: !0 }, baseRunners = guardAll({
     ...Object.fromEntries(Object.entries(table.runners).map(([k2, r]) => [k2, withSessionExtras(r, extras)])),
     wsl: { kind: "wsl", capabilities: () => wslRunner.capabilities(), async start(spec) {
       wslStarting.set(spec.sessionId, spec.accountId);
@@ -699,7 +706,7 @@ function getWorkbenchService() {
       if (!validRemoteNetwork(network)) throw new WorkbenchError("INVALID_COMMAND", "Invalid remote network configuration");
       return runner.start({ ...spec, remoteNetwork: network });
     } }
-  }, runners = Object.fromEntries(Object.entries(baseRunners).map(([k2, r]) => [k2, getBehaviors().wrapRunner(r)])), { auth, fluxgate } = authWiring();
+  }), runners = Object.fromEntries(Object.entries(baseRunners).map(([k2, r]) => [k2, getBehaviors().wrapRunner(r)])), { auth, fluxgate } = authWiring();
   deepReview = new WorkbenchDeepReviewService({
     service: getWorkbenchService,
     diff: getDiffService,
@@ -707,7 +714,7 @@ function getWorkbenchService() {
     deepReviewStore: new SqliteDeepReviewStore(db.$client),
     runners,
     auth,
-    subagentRunners: { "local-claude": createDeepReviewSubagentRunner(localOptions) }
+    subagentRunners: { "local-claude": engineRestrictions.guard(createDeepReviewSubagentRunner({ ...localOptions, folderSetup: (spec) => folderSetupFor(spec, !0) })) }
   }), deepReview.onDeepReviewUpdated((e10) => service?.emitHostEvent(e10.accountId, e10.sessionId, "deep_review.updated", e10.payload));
   let titleRunner = new LocalClaudeRunner({ ...localOptions, loadSdk: titleSdk(localOptions.loadSdk) }), worktreeHooks = () => createWorktreeHooks(getWorktreeService()), st2 = workbenchStore(), catalog = createModelCatalog({
     fluxgateCatalog: () => fluxgate.catalog(),
@@ -797,6 +804,7 @@ function getWorkbenchService() {
         revoke: async (accountId, cmd) => cmd.kind === "browser_site" ? revokeBrowserSite(accountId, cmd.site) : getApprovalsDomain().rules.revoke(accountId, cmd.ruleId, { projectId: cmd.projectId ?? null })
       },
       sideQuestions: sideQuestionHandler(side, st2),
+      restrictions: engineRestrictions,
       // ── C4 (W4-INTEG-BE) ──
       environments: environmentHook(getEnvironments),
       thinking,

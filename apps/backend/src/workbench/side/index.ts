@@ -64,6 +64,7 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
           let cut3 = allEvents[cutIndex], atEngineRef = cut3.kind === "assistant.message" ? cut3.payload.engineRef : cut3.payload.messageId;
           runnerMeta = {
             cwd: mainRecord.cwd,
+            projectId: mainRecord.projectId ?? null,
             model: mainRecord.model,
             effort: mainRecord.effort,
             permissionMode: mainRecord.permissionMode,
@@ -240,6 +241,7 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
           // Same system prompt as the main session (forked transcript, warm prompt cache).
           promptAppend: meta3.promptAppend,
           allowRules: [],
+          projectId: meta3.projectId,
           engineSession,
           promptSuggestions: !1,
           // The memory of the chat it was asked in.

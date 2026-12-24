@@ -2,6 +2,7 @@
 // @ts-nocheck
 import { checkProjectLocalSettings } from "../env";
 import { WorkbenchError } from "../errors";
+import { NO_FOLDER_SETUP, restrictionsOnly } from "../folder-setup/service";
 import { AsyncChannel } from "../runners/channel";
 import { LocalClaudeRunner } from "../runners/local-claude";
 import { waitForExit } from "../runners/process-tree";
@@ -95,6 +96,8 @@ let WslClaudeRunner, WslClaudeSession;
           guardPaths,
           configSanitizedInWsl: !0,
           mcpServers: () => ({}),
+          // Nothing of a folder in WSL is taken but the rules that restrict.
+          folderSetup: () => windowsCwd ? restrictionsOnly(windowsCwd, spec.cwd) : NO_FOLDER_SETUP,
           closeGraceMs: this.opts.closeGraceMs ?? 4e3,
           ...this.opts.interruptTimeoutMs ? { interruptTimeoutMs: this.opts.interruptTimeoutMs } : {},
           log: this.opts.log,
@@ -156,6 +159,9 @@ let WslClaudeRunner, WslClaudeSession;
       }
       setEffort(effort) {
         return this.inner.setEffort(effort);
+      }
+      setRestrictiveRules(rules) {
+        return this.inner.setRestrictiveRules(rules);
       }
       respondPermission(requestId, response) {
         return this.inner.respondPermission(requestId, response);

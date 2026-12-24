@@ -174,16 +174,22 @@ let SkillsManager;
           }
         record4.dir && removeCopy(record4.dir, this.dataDir), this.store.remove(accountId, recordId);
       }
-      /** What a session gets: account-wide imports, imports of its project, and the rules and hooks of both. */
+      recordsFor(accountId, projectId) {
+        return this.store.list(accountId, projectId ?? "").filter((r) => r.scope !== "project" || r.projectId === projectId);
+      }
+      /** Imported rules that restrict (approvals/restrictions.ts). */
+      restrictions(accountId, projectId) {
+        let records = this.recordsFor(accountId, projectId), rules = (kind) => [...new Set(records.flatMap((r) => r.permissionsSnapshot?.[kind] ?? []))];
+        return { askRules: rules("ask"), denyRules: rules("deny") };
+      }
+      /** What a session gets: account-wide imports, imports of its project, and the allow rules and hooks of both. */
       forSession(accountId, projectId) {
-        let records = this.store.list(accountId, projectId ?? "").filter((r) => r.scope !== "project" || r.projectId === projectId), own = libraryRecord(this.libraryDir(accountId)), rules = (kind) => [...new Set(records.flatMap((r) => r.permissionsSnapshot?.[kind] ?? []))];
+        let records = this.recordsFor(accountId, projectId), own = libraryRecord(this.libraryDir(accountId)), rules = (kind) => [...new Set(records.flatMap((r) => r.permissionsSnapshot?.[kind] ?? []))];
         return {
           // What the user wrote comes before what was imported under the same name.
           account: [...own ? [own] : [], ...records.filter((r) => r.scope !== "project")],
           project: records.filter((r) => r.scope === "project"),
           allow: rules("allow"),
-          deny: rules("deny"),
-          ask: rules("ask"),
           hooks: records.flatMap((r) => r.enabledHookCommands ?? [])
         };
       }

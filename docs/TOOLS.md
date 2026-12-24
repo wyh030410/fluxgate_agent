@@ -21,6 +21,11 @@ This is the tool surface available to a **Workbench local-Claude session**. It i
 
 Local-Claude supports `default`, `acceptEdits`, `plan`, `auto`, and `bypassPermissions`; the built-in default is `default` (`workbench/contracts/permissions.ts`, `workbench/service.ts`, and `workbench/runners/local-claude.ts`). Policy or account/project settings may disable modes, and `bypassPermissions` additionally requires the `permissions.allowBypass` setting.
 
+Deny and ask rules: `workbench/approvals/restrictions.ts` puts together what the user added in Settings and what an import brought. Every runner is
+wrapped by its `guard`, so every engine start (session, restart, side question, deep review, automation, WSL, SSH) has them, and a change reaches running engines.
+A new way to start an engine must go through a guarded runner and name its `projectId`. The rules of the folder's own settings files are added where the engine starts
+(`folder-setup/service.ts`, for SSH in `apps/remote-host/host.mjs`), trusted folder or not.
+
 Tool calls go through `canUseTool`, the workbench approval handlers, and `workbench/always-rules.ts`. An approval can be once or always, but dangerous/outside-workspace work cannot be made always-allowed. Shell rules are intentionally narrow (a safe command/prefix, not an arbitrary shell); `WebFetch` is narrowed by domain; MCP rules may cover one MCP tool or an entire named server.
 
 The working directory plus approved `additionalDirectories` define the normal filesystem boundary. `workbench/read-boundary.ts` resolves lexical and real paths (including symlinks) for read tools; `workbench/guards.ts` separately assesses file and shell writes. The runner passes `additionalDirectories` and, when enabled, `blockWritesOutsideWorkingDirectories` to the SDK (`workbench/runners/local-claude.ts`).
