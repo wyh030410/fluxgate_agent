@@ -67,6 +67,8 @@ function fn2(arg) {
   const list2 = [];
   for (const item of Array.from(document.querySelectorAll(const_Ut))) {
     if (item === arg || item.contains(arg) || fn_Ee(item)) continue;
+    // A closed dialog leaves its empty frame over the whole window; that must not hide the page.
+    if (item.matches('[data-slot$="viewport"]:not(:has(*))')) continue;
     const value3 = fn(item);
     if (value3) {
       list2.push(value3);

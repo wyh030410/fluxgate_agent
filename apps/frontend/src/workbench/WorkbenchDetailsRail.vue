@@ -1,5 +1,5 @@
 <script lang="ts">
-import { ArrowUpRightIcon, CheckIcon, ChevronRightIcon, CodeXmlIcon, CopyIcon, ExternalLinkIcon, FileIcon, FileImageIcon, FileJsonIcon, FileTextIcon, FileVideoIcon, FolderOpenIcon, XIcon } from "lucide-vue-next";
+import { ArrowUpRightIcon, CheckIcon, ChevronRightIcon, CodeXmlIcon, CopyIcon, ExternalLinkIcon, FileIcon, FileImageIcon, FileJsonIcon, FileTextIcon, FileVideoIcon, FolderOpenIcon, GitBranchIcon, XIcon } from "lucide-vue-next";
 import { computed, onBeforeUnmount, ref, shallowRef, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAnchoredToast } from "@/shared/lib/anchoredToast.js";
@@ -19,6 +19,7 @@ function fn_xw(sessionId, arg) {
   return !arg || arg.sessionId !== sessionId ? null : {
     sessionId,
     status: arg.status,
+    branch: typeof arg.branch == 'string' && arg.branch ? arg.branch : null,
     files: fn_Zs(arg.files),
     additions: fn_Zs(arg.additions),
     deletions: fn_Zs(arg.deletions)
@@ -361,6 +362,29 @@ onBeforeUnmount(() => {
           </button>
         </WbTooltip>
       </div>
+      <div v-if="computedValue.changes?.files" class="wb-section" data-detail-section="changes">
+        <WbTooltip :text="t('workbenchPanels.openDiff')" :disabled="!available.includes('diff')">
+          <button
+            type="button"
+            class="wb-head wb-head-action"
+            data-detail-toggle="changes"
+            :disabled="!available.includes('diff')"
+            @click="emit('open', 'diff')"
+          >
+            <span class="wb-label">{{ t('workbenchPanels.diff') }} <ArrowUpRightIcon class="wb-action-icon" :size="13" :stroke-width="1.75" aria-hidden="true" /></span>
+            <span class="wb-value wb-changes">
+              <span>{{ t('workbenchPanels.fileCount', { count: value(computedValue.changes.files) }) }}</span>
+              <span class="wb-added" :aria-label="`${t('workbenchPanels.added')} ${computedValue.changes.additions}`">+{{ value(computedValue.changes.additions ?? 0) }}</span>
+              <span class="wb-removed" :aria-label="`${t('workbenchPanels.removed')} ${computedValue.changes.deletions}`">−{{ value(computedValue.changes.deletions ?? 0) }}</span>
+            </span>
+          </button>
+        </WbTooltip>
+        <span v-if="computedValue.changes.branch" class="wb-branch" :title="computedValue.changes.branch" data-changes-branch="">
+          <GitBranchIcon :size="13" :stroke-width="1.75" aria-hidden="true" />
+          <span>{{ computedValue.changes.branch }}</span>
+        </span>
+      </div>
+      <slot name="extra" :session="session" />
       <div v-if="computedValue2.length" class="wb-section" data-detail-section="outputs">
         <WbCollapsible v-model:open="open2">
           <ul class="wb-list">
@@ -458,7 +482,6 @@ onBeforeUnmount(() => {
           </template>
         </WbCollapsible>
       </div>
-      <slot name="extra" :session="session" />
     </WbScrollArea>
   </section>
 </template>
@@ -632,6 +655,41 @@ onBeforeUnmount(() => {
   display: inline-flex;
   font-variant-numeric: tabular-nums;
   gap: 8px;
+}
+
+.wb-changes {
+  align-items: center;
+  display: inline-flex;
+  font-variant-numeric: tabular-nums;
+  gap: 8px;
+}
+
+.wb-added {
+  color: var(--wb-success-fg);
+}
+
+.wb-removed {
+  color: var(--wb-danger-fg);
+}
+
+.wb-branch {
+  align-items: center;
+  color: var(--wb-fg-3);
+  display: flex;
+  font: var(--wb-text-xs,12px)/1.5 var(--font-mono,ui-monospace,monospace);
+  gap: 6px;
+  margin-top: 6px;
+  min-width: 0;
+}
+
+.wb-branch svg {
+  flex-shrink: 0;
+}
+
+.wb-branch span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .wb-details-meter {

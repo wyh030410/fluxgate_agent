@@ -100,14 +100,35 @@
       "approval": {
         "title": "允许 AI 使用 {site}？",
         "fallbackTitle": "安全检查多次拦截了在 {site} 上的操作，这一次由你决定",
+        "step": {
+          "open": "打开这个页面",
+          "reload": "刷新页面",
+          "back": "回到上一页",
+          "forward": "前进到下一页",
+          "read": "读取页面内容",
+          "screenshot": "截取页面",
+          "console": "读取页面的控制台",
+          "click": "点击 {target}",
+          "type": "在 {target} 中输入“{text}”",
+          "type_enter": "在 {target} 中输入“{text}”并按回车"
+        },
+        "writeTitle": "允许在 {site} 上执行这个操作？",
         "once": "允许一次",
+        "session": "本会话允许",
         "always": "总是允许",
         "deny": "拒绝",
         "note": "本地开发服务器和项目文件不需要审批。",
+        "writeNote": "只允许这一个操作。在外部网站上，每次点击或输入前都会问你。",
+        "scopeNote": {
+          "once": "“允许一次”到页面刷新或换页为止。本地开发服务器和项目文件不需要审批。",
+          "session": "“本会话允许”最长 24 小时。本地开发服务器和项目文件不需要审批。"
+        },
         "resolved": {
           "once": "已允许一次",
+          "action": "已允许这个操作",
+          "session": "已在本会话允许 {site}",
           "always": "已总是允许 {site}，可在设置里撤销",
-          "deny": "已拒绝，没有打开"
+          "deny": "已拒绝，没有执行"
         }
       },
       "settings": {

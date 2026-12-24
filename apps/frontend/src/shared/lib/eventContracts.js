@@ -108,7 +108,7 @@ const const_g8 = ['starting', 'running', 'stopped', 'failed'];
 
 const const_b8 = ['not_git_repository', 'repo_has_no_commits', 'repo_untrusted', 'git_unavailable'];
 
-const const_v8 = ['unapproved_site', 'classifier_fallback'];
+const const_v8 = ['unapproved_site', 'classifier_fallback', 'external_write'];
 
 const const_nv = ['idle', 'running', 'closed'];
 
@@ -733,6 +733,9 @@ export const const_sessionCreated2 = {
       max: 255
     })),
     siteReason: schema.optional(schema.oneOf(const_v8)),
+    siteScopes: schema.optional(schema.array(schema.literal('once', 'session', 'always'), {
+      max: 2
+    })),
     alwaysRules: schema.optional(schema.nullable(slashCommands)),
     sessionGrant: schema.optional(schema.nullable(schema.oneOf(['acceptEdits']))),
     sessionMode: schema.optional(schema.nullable(schema.oneOf(['acceptEdits']))),
@@ -749,7 +752,7 @@ export const const_sessionCreated2 = {
   'permission.resolved': schema.object({
     requestId: schema.uuid(),
     decision: schema.literal('allow', 'deny', 'cancelled'),
-    scope: schema.literal('once', 'always', 'session', null),
+    scope: schema.literal('once', 'session', 'always', null),
     resolvedBy: client,
     resolvedAt: schema.iso(),
     reason: schema.literal('answered', 'rule', 'mode', 'interrupted', 'session_closed', 'engine_cancelled'),
@@ -861,6 +864,7 @@ export const const_sessionCreated2 = {
   }),
   'diff.stats': schema.object({
     baseRef: parentToolUseId,
+    branch: schema.optional(parentToolUseId),
     files: schema.array(schema.object({
       path: schema.string({
         min: 1

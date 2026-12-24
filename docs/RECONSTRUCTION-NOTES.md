@@ -303,3 +303,15 @@ Owner decision: the gateway serves Claude Code only, and nothing in the app may 
 - `tool.result` may carry `diff` (the engine's `structuredPatch`) and `images` (ids in the attachment store; the bytes never enter the event log).
 - Mermaid diagrams are not drawn: the package is not installed.
 - Tests: `transcript-text.test.mjs`, `tool-result.test.mjs`; UI scenarios `tx`, `dp` (diff pane), `fi`.
+
+## Panels like the Claude desktop app (Claude Code)
+
+- Browser pane: files of the project open from a read-only server on 127.0.0.1 (`preview-servers/project-files.ts`); a website is allowed
+  once, for the session (24 h) or always; each click and each text on a website is asked for in every permission mode. The pane was never
+  drawn before (closed dialogs leave an empty frame over the window) and now opens when Claude opens a page. A page behind another view
+  has the size of a window, so that clicks land. UI scenarios `ps`, `ph`; test `browser-approvals.test.mjs`.
+- Pull requests: one that `gh pr create` opens in the chat is managed; all are followed after a restart, without opening the session;
+  "就绪后合并" can be turned off; the setting for auto archive holds for all. Repairs never push. UI scenario `pn` (fake gh:
+  `tools/smoke/ui/fake-gh.mjs`), test `pull-requests.test.mjs`.
+- Details list the changes with their branch; the plan has a panel where selected text gets a comment, sent as "keep planning"; the open
+  panels of a session come back after a restart (`workbench/lib/paneLayoutStore.js`), without starting a terminal. UI scenario `pn`.

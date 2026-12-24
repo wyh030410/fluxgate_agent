@@ -25,7 +25,7 @@ function pngSize(base644) {
     return null;
   }
 }
-let AutomationError, CONSOLE_MAX, WORLD_NAME, HELPERS, SNAPSHOT_SCRIPT, TARGET_SCRIPT, PROBE_SCRIPT, FOCUS_CHECK_SCRIPT, FILL_PREPARE_SCRIPT, READ_VALUE_SCRIPT, PAGE_INFO_SCRIPT, PreviewAutomation;
+let attachments = 0, AutomationError, CONSOLE_MAX, WORLD_NAME, HELPERS, SNAPSHOT_SCRIPT, TARGET_SCRIPT, PROBE_SCRIPT, FOCUS_CHECK_SCRIPT, FILL_PREPARE_SCRIPT, READ_VALUE_SCRIPT, PAGE_INFO_SCRIPT, PreviewAutomation;
 
     AutomationError = class extends Error {
       constructor(code, message) {
@@ -249,7 +249,7 @@ ${HELPERS}
       async attach(sessionId2, tab) {
         let key = `${sessionId2}\0${tab.tabId}`, existing = this.pages.get(key);
         if (existing && !existing.cdp.closed) return existing;
-        let cdp = await this.host.attach(sessionId2, tab.tabId), page = { sessionId: sessionId2, tabId: tab.tabId, cdp, contextId: null, console: [], mainFrameId: null, navEpoch: 0, frameEpoch: 0, mainOrigin: tab.url ? originKey(tab.url) : null, snapshotEpoch: -1, loads: 0, unsubscribe: [] }, push2 = (e10) => {
+        let cdp = await this.host.attach(sessionId2, tab.tabId), page = { attachment: ++attachments, sessionId: sessionId2, tabId: tab.tabId, cdp, contextId: null, console: [], mainFrameId: null, navEpoch: 0, frameEpoch: 0, mainOrigin: tab.url ? originKey(tab.url) : null, snapshotEpoch: -1, loads: 0, unsubscribe: [] }, push2 = (e10) => {
           page.console.push({ ...e10, origin: page.mainOrigin }), page.console.length > CONSOLE_MAX && page.console.shift();
         };
         page.unsubscribe.push(
@@ -302,7 +302,7 @@ ${HELPERS}
             all.push(u2), depth === 0 && direct.push(u2), walk(child, depth + 1);
           }
         };
-        return walk(main, 0), { tabId: page.tabId, url: frameUrlOf(main.frame), frameUrls: all, childFrames: direct, navEpoch: page.navEpoch, frameEpoch: page.frameEpoch };
+        return walk(main, 0), { doc: { tab: page.tabId, id: `${page.attachment}:${page.navEpoch}` }, tabId: page.tabId, url: frameUrlOf(main.frame), frameUrls: all, childFrames: direct, navEpoch: page.navEpoch, frameEpoch: page.frameEpoch };
       }
       /** What the site gate needs before a page tool runs (throws no_page / unavailable like the tools). */
       async pageContext(sessionId2) {

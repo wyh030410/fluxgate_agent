@@ -72,8 +72,6 @@ function denyMessage(reason, site, takeover) {
       return "Browser tools are turned off in Settings. Ask the user to turn them on; do not try other ways to browse.";
     case "sensitive_action":
       return `This step${where2} involves ${TAKEOVER_TEXT[takeover ?? "purchase"]}. That always needs the user: ask them to do it themselves in the Browser pane, then continue.`;
-    case "external_write_unavailable":
-      return `Typing, clicking or running scripts on external sites${where2} is disabled in this app: Claude Code's safety classifier for external pages cannot be reached here, so these actions are not checked and are refused. You can still read the page. Ask the user to do this step in the Browser pane, or work against a local dev server.`;
     case "classifier_blocked":
       return `The safety check blocked this action${where2}. Do not retry it; explain to the user what you wanted to do.`;
     case "host_owned":
@@ -99,7 +97,8 @@ function decideBrowserCall(f) {
   if (f.action === "write") {
     if (f.sensitive) return deny("sensitive_action", t2.site, f.sensitive.kind);
     let c10 = f.classifier ?? { state: "unavailable" };
-    if (c10.state === "unavailable") return deny("external_write_unavailable", t2.site);
+    // Nothing reviews the action here, so the user does: every single one, in every permission mode, whatever was approved before.
+    if (c10.state === "unavailable") return { verdict: "ask", reason: "external_write", site: t2.site, url: t2.url };
     if (c10.state === "blocked")
       return c10.fallback ? { verdict: "ask", reason: "classifier_fallback", site: t2.site, url: t2.url } : deny("classifier_blocked", t2.site);
   }

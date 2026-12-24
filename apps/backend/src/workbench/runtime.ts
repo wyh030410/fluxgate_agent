@@ -804,7 +804,7 @@ function initWorkbench() {
       beforeMigrate: async (from) => {
         await getWorkbenchService().releaseAccount(from), getWorkbenchAttachments().forgetAccount(from);
       }
-    }), recovered > 0 && console.log(`[workbench] recovered ${recovered} interrupted session(s)`), cleanedEmpty > 0 && console.log(`[workbench] cleaned ${cleanedEmpty} empty session(s) on startup`), getWorktreeService().startCleanup(), diffRefresher ??= createDiffStatsRefresher({ service: getWorkbenchService, diff: getDiffService, log: log("workbench-diff") }), diffRefresher.start(), getBehaviors().autoArchive?.start(), getReviewService(), getChrome().start(), getScheduler().startup().catch((err) => console.warn("[workbench-scheduler] startup failed", err)), getComputerUse().prepare().catch((err) => console.warn("[workbench-cu] preparation failed", err)), getPreviewServers().toolkit.loadSdk().catch(() => {
+    }), recovered > 0 && console.log(`[workbench] recovered ${recovered} interrupted session(s)`), cleanedEmpty > 0 && console.log(`[workbench] cleaned ${cleanedEmpty} empty session(s) on startup`), getWorktreeService().startCleanup(), diffRefresher ??= createDiffStatsRefresher({ service: getWorkbenchService, diff: getDiffService, log: log("workbench-diff") }), diffRefresher.start(), getBehaviors().autoArchive?.start(), getReviewService(), getChrome().start(), getPullRequests(), getScheduler().startup().catch((err) => console.warn("[workbench-scheduler] startup failed", err)), getComputerUse().prepare().catch((err) => console.warn("[workbench-cu] preparation failed", err)), getPreviewServers().toolkit.loadSdk().catch(() => {
     }), managedSettingsInspector()().catch(() => {
     }), gitLfsAvailable(getGitClient()).catch(() => {
     });

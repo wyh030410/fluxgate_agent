@@ -12,7 +12,7 @@ export function fn_la(arg) {
   return regExp.test(arg) || regExp2.test(arg);
 }
 
-export const const_Ko = ['terminal', 'diff', 'browser', 'files', 'preview', 'decisions'];
+export const const_Ko = ['terminal', 'diff', 'browser', 'files', 'preview', 'plan', 'decisions'];
 
 const const__w = 90;
 

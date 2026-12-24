@@ -286,7 +286,7 @@ export const const_LN = ['normal', 'dangerous', 'outside_workspace'];
 
 export const const_MN = ['allow', 'deny'];
 
-export const const_NN = ['once', 'always', 'session'];
+export const const_NN = ['once', 'session', 'always'];
 
 export const const_Fk = ['once', 'hourly', 'daily', 'weekly', 'cron'];
 

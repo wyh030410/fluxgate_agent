@@ -1,0 +1,186 @@
+// Approvals of the browser pane, project pages in it, and the check of the computer-use helper. No browser, no
+// network beyond 127.0.0.1; the helper is only asked for its read-only probe.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import http from "node:http";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { buildBackend } from "./helpers/backend-process.mjs";
+
+const HELPER = path.resolve("../../resources/workbench-w5/fluxgate-cu-helper.ps1");
+const ACCOUNT = "fluxgate:a", SESSION = "11111111-1111-4111-8111-111111111111", SITE = "https://shop.example/cart";
+let mod, dir;
+test.before(async () => {
+  await mkdir("test/.generated", { recursive: true });
+  dir = await mkdtemp(path.resolve("test/.generated/browser-approvals-"));
+  const file = path.join(dir, "entry.mjs");
+  await buildBackend(file, { entry: "test/panes-entry.ts" });
+  mod = await import(pathToFileURL(file).href);
+});
+test.after(() => rm(dir, { recursive: true, force: true }));
+
+test("the shipped computer-use helper is the one the app expects", () => {
+  const script = readFileSync(HELPER, "utf8");
+  assert.equal(mod.helperDigest(script), mod.HELPER_SHA256);
+  // The window titles the helper refuses are the ones the app refuses.
+  const inScript = /FluxgateTitle = new Regex\(@"([^"]+)"/.exec(script)[1];
+  assert.equal(new RegExp(inScript, "i").source, mod.FLUXGATE_SURFACE_TITLE_RE.source);
+});
+
+test("a changed helper is still refused; the shipped one answers its probe", { skip: process.platform !== "win32" }, async () => {
+  const changed = path.join(dir, "fluxgate-cu-helper.ps1");
+  await writeFile(changed, `${readFileSync(HELPER, "utf8")}\n# changed\n`);
+  const bad = new mod.WindowsDesktopDriver({ helperPath: changed });
+  assert.equal((await bad.probe()).available, false);
+  const good = new mod.WindowsDesktopDriver({ helperPath: HELPER });
+  try {
+    assert.equal((await good.probe()).available, true);
+  } finally {
+    await good.dispose?.();
+  }
+});
+
+function gate(opts = {}) {
+  const saved = new Set();
+  return Object.assign(mod.createBrowserToolGate({ store: { isApproved: (_, s) => saved.has(s), approve: (_, s) => !!saved.add(s), touch() {} }, ...opts }), { saved });
+}
+const ask = (over = {}) => ({ accountId: ACCOUNT, sessionId: SESSION, toolName: "mcp__fluxgate_preview__preview_snapshot", input: {}, url: SITE, permissionMode: "default", projectRoots: [], ...over });
+const doc = (id, tab = "t1") => ({ url: SITE, frameUrls: [], doc: { tab, id } });
+
+test("every action on an external site is asked for, in every mode and after every approval", async () => {
+  const g = gate();
+  g.approveSite(ACCOUNT, "shop.example");
+  g.allowSession(ACCOUNT, SESSION, "shop.example");
+  for (const permissionMode of ["default", "acceptEdits", "auto", "bypassPermissions"]) {
+    const verdict = await g.evaluate(ask({ toolName: "preview_click", permissionMode, target: { name: "Next", role: "button" } }));
+    assert.deepEqual([verdict.verdict, verdict.reason, verdict.site], ["ask", "external_write", "shop.example"], permissionMode);
+    assert.equal((await g.evaluate(ask({ permissionMode }))).verdict, "allow", `reading in ${permissionMode}`);
+  }
+  const prompt = mod.sitePermissionPrompt({ reason: "external_write", site: "shop.example", url: SITE }, 'click button "Next"');
+  assert.match(prompt.description, /click button "Next"/);
+  // What the user must do himself stays refused, as do switched off tools.
+  const order = await g.evaluate(ask({ toolName: "preview_click", permissionMode: "bypassPermissions", target: { tag: "button", text: "Place order" } }));
+  assert.deepEqual([order.verdict, order.reason], ["deny", "sensitive_action"]);
+  const card = await g.evaluate(ask({ toolName: "preview_fill", input: { value: "4" }, target: { tag: "input", name: "cardnumber" } }));
+  assert.deepEqual([card.verdict, card.takeover], ["deny", "payment_details"]);
+  assert.equal((await gate({ isBrowserEnabled: () => false }).evaluate(ask({ toolName: "preview_click" }))).verdict, "deny");
+  assert.equal((await gate({ managedPolicy: () => ({ browserBlockList: ["*.example"] }) }).evaluate(ask({ toolName: "preview_click" }))).reason, "disabled");
+  assert.equal((await gate({ hostOwnedPorts: () => ["5679"] }).evaluate(ask({ toolName: "preview_click", url: "http://127.0.0.1:5679/" }))).verdict, "deny");
+});
+
+test("allow once is for one page, allow for this session for one session and a day", async () => {
+  let now = 1000;
+  const g = gate({ now: () => now });
+  const verdict = async (over) => (await g.evaluate(ask(over))).verdict;
+  assert.deepEqual(g.siteScopes(ACCOUNT, SESSION, "shop.example"), ["once", "always"]);
+  g.allowPage(ACCOUNT, SESSION, "shop.example", { tab: "t1", id: "1:4" });
+  assert.equal(await verdict({ page: doc("1:4") }), "allow");
+  assert.equal(await verdict({ page: doc("1:5") }), "ask", "after a reload");
+  assert.equal(await verdict({ page: doc("1:4", "t2") }), "ask", "another tab");
+  assert.equal(await verdict({ page: doc("1:4"), url: "https://other.example/" }), "ask", "another site");
+  assert.equal(await verdict({ page: doc("1:4"), sessionId: "s2" }), "ask", "another session");
+  assert.equal(await verdict({ page: doc("1:4"), accountId: "fluxgate:b" }), "ask", "another account");
+  assert.deepEqual(g.siteScopes(ACCOUNT, SESSION, "shop.example"), ["session", "always"]);
+  g.allowSession(ACCOUNT, SESSION, "shop.example");
+  assert.equal(await verdict({ page: doc("9:9") }), "allow");
+  assert.equal(await verdict({ sessionId: "s2" }), "ask");
+  now += 24 * 60 * 60 * 1000;
+  assert.equal(await verdict({}), "ask", "a day later");
+  g.allowSession(ACCOUNT, SESSION, "shop.example");
+  g.resetSession(SESSION);
+  assert.equal(await verdict({}), "ask", "after archiving");
+  assert.equal(g.saved.size, 0, "nothing is saved on the device");
+});
+
+/** The tools with a browser that only remembers where it is. */
+function tools(t, { root = dir, answers = [], mode = "default" } = {}) {
+  const cards = [], done = [];
+  const toolkit = new mod.PreviewToolkit({
+    manager: {}, browserGate: gate(),
+    approvals: { permissionMode: () => mode, request: async (_, req) => (cards.push(req), answers.shift() ?? { decision: "deny", message: null }) }
+  });
+  const page = { url: "about:blank", epoch: 0, desc: 'button "Next"' };
+  const context = () => ({ url: page.url, frameUrls: [], tabId: "t1", navEpoch: page.epoch, frameEpoch: 0, doc: { tab: "t1", id: `1:${page.epoch}` } });
+  toolkit.automation = {
+    pageContext: async () => context(), currentUrl: async () => page.url,
+    navigate: async (_, url) => (done.push(`go ${url}`), page.epoch++, /^https?:/.test(url) && (page.url = page.redirect ?? url), { url: page.url, title: "T" }),
+    snapshot: async () => ({ url: page.url, title: "T", text: "text" }),
+    probeTarget: async () => ({ target: { name: "Next", role: "button" }, desc: page.desc, page: context(), frame: null }),
+    click: async () => (done.push("click"), { clicked: page.desc, url: page.url, newConsole: [] })
+  };
+  t.after(() => toolkit.projectFiles.dispose());
+  const handlers = toolkit.handlers({ accountId: ACCOUNT, sessionId: SESSION, root, authorizedDirs: [] });
+  const text = (r) => r.content.map((c) => c.text).join("\n");
+  return { page, cards, done, run: async (name, args = {}) => { const r = await handlers[name](args); return { error: !!r.isError, text: text(r) }; } };
+}
+const allow = (scope) => ({ decision: "allow", scope });
+
+test("the tools ask once for a page and again after it changed", async (t) => {
+  const b = tools(t, { answers: [allow("once"), allow("session"), allow("once")] });
+  assert.match((await b.run("preview_navigate", { url: SITE })).text, /"T"/);
+  assert.deepEqual([b.cards.length, b.cards[0].siteScopes], [1, ["once", "always"]]);
+  assert.equal((await b.run("preview_snapshot")).error, false);
+  assert.equal(b.cards.length, 1, "the opened page is covered");
+  await b.run("preview_navigate", { url: "reload" });
+  assert.deepEqual([b.cards.length, b.cards[1].siteScopes], [2, ["session", "always"]]);
+  await b.run("preview_snapshot");
+  assert.equal(b.cards.length, 2);
+  // A click is its own question, with exactly what would happen.
+  assert.equal((await b.run("preview_click", { ref: "e1" })).error, false);
+  assert.deepEqual([b.cards[2].siteReason, b.cards[2].siteScopes, b.cards[2].allowAlways, b.cards[2].input.action], ["external_write", ["once"], false, 'click button "Next"']);
+  assert.equal((await b.run("preview_click", { ref: "e1" })).error, true, "the next click was denied");
+  assert.equal(b.done.filter((d) => d === "click").length, 1);
+});
+
+test("allowing a site does not allow the site it sends the page to", async (t) => {
+  const b = tools(t, { answers: [allow("once")] });
+  b.page.redirect = "https://other.example/";
+  assert.match((await b.run("preview_navigate", { url: SITE })).text, /will ask the user before reading other\.example/);
+  assert.equal((await b.run("preview_snapshot")).error, true);
+});
+
+test("a click is dropped when the element changed while the user was asked", async (t) => {
+  const b = tools(t, { mode: "bypassPermissions", answers: [allow("once")] });
+  await b.run("preview_navigate", { url: SITE });
+  assert.equal(b.cards.length, 0, "opening needs no question in Bypass");
+  b.cards.push = (card) => { b.page.desc = 'button "Pay"'; return Array.prototype.push.call(b.cards, card); };
+  const r = await b.run("preview_click", { ref: "e1" });
+  assert.deepEqual([r.error, b.done.includes("click"), b.cards.length], [true, false, 1]);
+});
+
+const get = (url, headers = {}, method = "GET") => new Promise((resolve, reject) => {
+  const u = new URL(url);
+  http.request({ host: u.hostname, port: u.port, path: u.pathname + u.search, method, headers }, (res) => {
+    const parts = [];
+    res.on("data", (d) => parts.push(d)).on("end", () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(parts).toString() }));
+  }).on("error", reject).end();
+});
+
+test("a project page opens from a loopback server that serves nothing else", async (t) => {
+  const root = await mkdtemp(path.join(dir, "project-")), outside = await mkdtemp(path.join(dir, "outside-"));
+  for (const d of [".git", ".claude", "docs", "my pages"]) await mkdir(path.join(root, d));
+  for (const [f, text] of [["index.html", "<h1>Hi</h1>"], ["style.css", "p{}"], [".env", "KEY=1"], [".env.local", "K"], [".git/config.html", "x"], [".claude/a.html", "x"], ["app.js.map", "{}"], ["notes.txt", "x"], ["my pages/ü.html", "umlaut"]]) await writeFile(path.join(root, f), text);
+  await writeFile(path.join(outside, "secret.html"), "secret");
+  await symlink(outside, path.join(root, "link"), "junction");
+  const b = tools(t, { root });
+  assert.equal((await b.run("preview_navigate", { url: "index.html" })).error, false);
+  assert.equal(b.cards.length, 0, "needs no approval");
+  const opened = new URL(b.page.url), base = `${opened.origin}/${opened.pathname.split("/")[1]}`;
+  assert.equal(opened.hostname, "127.0.0.1");
+  assert.match(opened.pathname, /^\/[0-9a-f]{48}\/index\.html$/);
+  const page = await get(b.page.url);
+  assert.deepEqual([page.status, page.body, page.headers["referrer-policy"]], [200, "<h1>Hi</h1>", "same-origin"]);
+  assert.equal((await get(`${base}/style.css`)).status, 200);
+  assert.deepEqual(await get(b.page.url, { range: "bytes=1-2" }).then((r) => [r.status, r.body, r.headers["content-range"]]), [206, "h1", "bytes 1-2/11"]);
+  for (const p of [".env", ".env.local", ".git/config.html", ".claude/a.html", "app.js.map", "notes.txt", "link/secret.html", "..%2foutside.html", "%2e%2e/x.html", "index.html::$DATA", "missing.html"]) assert.equal((await get(`${base}/${p}`)).status, 404, p);
+  assert.equal((await get(`${opened.origin}/index.html`)).status, 404, "without the token");
+  assert.equal((await get(b.page.url, { host: "evil.example" })).status, 403, "another host name");
+  assert.equal((await get(b.page.url, {}, "POST")).status, 405);
+  // "/x" on a project page means the project, not the server's root.
+  assert.equal((await b.run("preview_navigate", { url: "/my pages/ü.html" })).error, false);
+  assert.equal((await get(b.page.url)).body, "umlaut");
+  assert.equal((await b.run("preview_navigate", { url: pathToFileURL(path.join(root, "index.html")).href })).error, false, "a file address inside the project");
+  for (const url of ["../outside.html", "link/secret.html", ".git/config.html", "style.css", "missing.html", pathToFileURL(path.join(outside, "secret.html")).href, "file://server/share/x.html", "javascript:alert(1)", "data:text/html,x"]) assert.equal((await b.run("preview_navigate", { url })).error, true, url);
+});

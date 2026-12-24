@@ -565,6 +565,17 @@ function createBrowserManager(ctx) {
     } catch {
     }
   }
+  /** It works on a page that is drawn, and the page takes the new size only when its bounds change after that. */
+  async function dropGivenSize(tab) {
+    try {
+      await tab.view.webContents.debugger.sendCommand("Emulation.clearDeviceMetricsOverride");
+      if (attached?.tab !== tab) return;
+      const bounds = tab.view.getBounds();
+      tab.view.setBounds({ ...bounds, width: Math.max(1, bounds.width - 1) });
+      setTimeout(layout, 50);
+    } catch {
+    }
+  }
   function layout() {
     const win = usableWindow();
     const session2 = visible ? sessions.get(visible.sessionId) : void 0;
@@ -591,6 +602,8 @@ function createBrowserManager(ctx) {
       hookWindow(win);
       win.contentView.addChildView(desired.view);
       attached = { tab: desired, win };
+      // The panel gives the size now, not the one that Claude's tools gave the hidden page.
+      if (safeCall(() => desired.view.webContents.debugger.isAttached(), false)) setTimeout(() => dropGivenSize(desired), 100);
     }
     desired.view.setBounds(clamped);
   }
@@ -1227,6 +1240,10 @@ function createBrowserManager(ctx) {
       if (!tab) return null;
       const wc = safeCall(() => tab.view.webContents, null);
       return wc && !safeCall(() => wc.isDestroyed(), true) ? wc : null;
+    },
+    /** Whether the panel shows this page right now. */
+    isShown(wc) {
+      return !!attached && safeCall(() => attached.tab.view.webContents === wc, false);
     },
     /** For tests and diagnostics: which tab is attached to the window right now. */
     attachedTabId() {

@@ -140,7 +140,10 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     // "write <absolute file>": the model asks to write that file, then answers in text once it has the result.
     const write = entry.kind === "main" && !entry.toolResult && body?.stream && /^write (.+)$/.exec(mode.messages);
     // "tool <Name> <JSON input>": the model asks for this tool, then answers in text once it has the result.
+    // PLAN-FILE in the input stands for the plan file that Claude Code names in plan mode.
     const single = entry.kind === "main" && !entry.toolResult && body?.stream && /^tool (\S+) (.+)$/s.exec(mode.messages);
+    const planFile = single && /[^\s"`]+[\\/]plans[\\/][\w.-]+\.md/.exec(JSON.stringify(body.messages).replace(/\\\\/g, "\\"))?.[0];
+    if (planFile) single[2] = single[2].replace("PLAN-FILE", () => JSON.stringify(planFile).slice(1, -1));
     // "tools <JSON [[name, input], …]>": the model makes these calls, one an answer, then answers in text
     // (with mode `then`, e.g. "say …", in that one).
     if (mode.messages !== tools) steps = (tools = mode.messages).startsWith("tools ") ? JSON.parse(tools.slice(6)) : [];

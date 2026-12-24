@@ -31,6 +31,9 @@ function fn_workbenchPullRequests(arg) {
     mergeWhenReady: (arg2, strategy) => arg('POST', `${fn(arg2)}/merge-when-ready`, {
       strategy
     }),
+    cancelMergeWhenReady: arg2 => arg('POST', `${fn(arg2)}/merge-when-ready`, {
+      enabled: false
+    }),
     setAutoArchive: (arg2, enabled) => arg('POST', `${fn(arg2)}/auto-archive`, {
       enabled
     })
@@ -179,6 +182,7 @@ defineExpose({
       @set-allowed-reviewers="fn(() => client2.setAutoFix(sessionId, true, $event))"
       @set-auto-archive="fn(() => client2.setAutoArchive(sessionId, $event))"
       @enable-merge-when-ready="fn(() => client2.mergeWhenReady(sessionId, $event))"
+      @disable-merge-when-ready="fn(() => client2.cancelMergeWhenReady(sessionId))"
       @refresh-ci="handleRefreshCi"
     />
     <WbButton
@@ -230,7 +234,7 @@ defineExpose({
 .w5-section {
   animation: w5-in var(--wb-dur-fast) var(--wb-ease-out);
   border-top: 1px solid var(--wb-border);
-  margin: 0 20px;
+  margin: 0 16px;
   padding: 12px 0;
 }
 

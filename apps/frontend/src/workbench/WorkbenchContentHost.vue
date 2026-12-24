@@ -66,6 +66,7 @@ function fn_OI2(arg) {
 const props = defineProps({
   session: {}
 });
+const emit = defineEmits(['openPlan']);
 const workbenchHost = useWorkbenchHost();
 const contentRead = globalThis.window?.studioDesktop?.workbench?.contentRead;
 const value = contentRead ? fn_OI2(contentRead) : null;
@@ -102,5 +103,5 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <WorkbenchContentEntries :session="session" :read="read" :visible="visible" @read="handleRead" />
+  <WorkbenchContentEntries :session="session" :read="read" :visible="visible" @read="handleRead" @open-plan="emit('openPlan')" />
 </template>

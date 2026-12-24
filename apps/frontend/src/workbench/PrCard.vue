@@ -46,7 +46,7 @@ const props = defineProps({
     type: Boolean
   }
 });
-const emit = defineEmits(['set-auto-fix', 'set-allowed-reviewers', 'set-auto-archive', 'enable-merge-when-ready', 'refresh-ci']);
+const emit = defineEmits(['set-auto-fix', 'set-allowed-reviewers', 'set-auto-archive', 'enable-merge-when-ready', 'disable-merge-when-ready', 'refresh-ci']);
 const {
   t
 } = useI18n();
@@ -89,17 +89,17 @@ function fn() {
   }
 }
 watch([() => props.record.mergeWhenReady, () => props.toggleDisabled], ([arg, arg2], [arg3, arg4]) => {
-  if (arg || arg4 && !arg2) {
+  if (arg !== arg3 || arg4 && !arg2) {
     state2.value = false;
     fn();
   }
 });
 onBeforeUnmount(fn);
 function handleUpdateModelValue(arg) {
-  !arg || props.record.mergeWhenReady || state2.value || (state2.value = true, fn(), value = setTimeout(() => {
+  arg === props.record.mergeWhenReady || state2.value || (state2.value = true, fn(), value = setTimeout(() => {
     state2.value = false;
     value = null;
-  }, 15000), emit('enable-merge-when-ready', props.record.mergeStrategy));
+  }, 15000), arg ? emit('enable-merge-when-ready', props.record.mergeStrategy) : emit('disable-merge-when-ready'));
 }
 function fn2(arg) {
   return arg ? arg.charAt(0).toUpperCase() + arg.slice(1) : '';
@@ -210,20 +210,20 @@ function fn3(arg) {
       <span v-if="invalid" class="pr-reviewers-error" role="alert">{{ t('workbench.pr.allowedReviewersInvalid') }}</span>
       <span v-else class="pr-reviewers-hint">{{ computedValue4.length ? t('workbench.pr.allowedReviewersHint') : t('workbench.pr.allowedReviewersNone') }}</span>
     </div>
-    <div v-if="record.prState === 'open' &amp;&amp; record.runnerKind !== 'ssh'" class="pr-card-toggle-row">
+    <div v-if="record.prState === 'open'" class="pr-card-toggle-row">
       <WbTooltip :text="t('workbench.pr.mergeWhenReadyTip')">
         <span class="pr-toggle-trigger">
           <WbSwitch
             :id="id3"
             :model-value="record.mergeWhenReady"
-            :disabled="toggleDisabled || state2 || record.mergeWhenReady"
+            :disabled="toggleDisabled || state2"
             :aria-label="t('workbench.pr.mergeWhenReady')"
             @update:modelValue="handleUpdateModelValue"
           />
           <label :for="id3" class="pr-toggle-text">{{ t('workbench.pr.mergeWhenReady') }}</label>
         </span>
       </WbTooltip>
-      <span v-if="state2" class="pr-toggle-status pr-toggle-status--loading"><WbSpinner size="xs" aria-hidden="true" /> {{ t('workbench.pr.mergingWhenReady') }}</span>
+      <span v-if="state2" class="pr-toggle-status pr-toggle-status--loading"><WbSpinner size="xs" aria-hidden="true" /> {{ t(record.mergeWhenReady ? 'workbench.pr.mergeWhenReadyStopping' : 'workbench.pr.mergingWhenReady') }}</span>
       <span v-else-if="record.mergeWhenReady" class="pr-toggle-status">{{ t('workbench.pr.mergeWhenReadyOn') }}</span>
     </div>
     <div class="pr-card-toggle-row">
@@ -231,15 +231,15 @@ function fn3(arg) {
         <span class="pr-toggle-trigger">
           <WbSwitch
             :id="id4"
-            :model-value="record.autoArchive"
-            :disabled="toggleDisabled"
+            :model-value="record.autoArchive || record.autoArchiveDefault === true"
+            :disabled="toggleDisabled || record.autoArchiveDefault === true"
             :aria-label="t('workbench.pr.autoArchive')"
             @update:modelValue="$emit('set-auto-archive', $event)"
           />
           <label :for="id4" class="pr-toggle-text">{{ t('workbench.pr.autoArchive') }}</label>
         </span>
       </WbTooltip>
-      <span class="pr-toggle-status">{{ record.autoArchive ? t('workbench.pr.autoArchiveEnabled') : t('workbench.pr.autoArchiveDisabled') }}</span>
+      <span class="pr-toggle-status">{{ t(record.autoArchiveDefault ? 'workbench.pr.autoArchiveByDefault' : record.autoArchive ? 'workbench.pr.autoArchiveEnabled' : 'workbench.pr.autoArchiveDisabled') }}</span>
     </div>
   </WbFrame>
 </template>
@@ -252,6 +252,12 @@ function fn3(arg) {
   gap: 8px;
   line-height: 1.5;
   transition: border-color var(--wb-dur-fast) var(--wb-ease-out);
+}
+
+.pr-card :deep(.wb-frame__panel) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .pr-card--ci-failed {

@@ -231,11 +231,14 @@ const request2 = computed(() => ({
   site: props.item.site ?? '',
   url: typeof props.item.input?.url == 'string' ? props.item.input.url : undefined,
   action: typeof props.item.input?.action == 'string' ? props.item.input.action : undefined,
-  reason: props.item.siteReason ?? 'unapproved_site'
+  step: props.item.input?.step ?? null,
+  reason: props.item.siteReason ?? 'unapproved_site',
+  pageScopes: !!props.item.siteScopes,
+  scopes: props.item.siteScopes ?? (props.item.siteReason && props.item.siteReason !== 'unapproved_site' ? ['once'] : ['once', 'always'])
 }));
 const resolved = computed(() => {
   const value4 = item2.value;
-  return value4.status === 'allowed' ? value4.scope === 'always' ? 'always' : 'once' : value4.status === 'denied' || value4.status === 'cancelled' ? 'deny' : null;
+  return value4.status === 'allowed' ? value4.scope ?? 'once' : value4.status === 'denied' || value4.status === 'cancelled' ? 'deny' : null;
 });
 const computedValue17 = computed(() => {
   if (computedValue5.value) {
@@ -318,7 +321,7 @@ function handleDenyKeydown(arg) {
   }
 }
 function handleRespond(arg) {
-  disabled.value || !needsInput.value || fn2(arg.decision, arg.scope === 'always' ? 'always' : 'once');
+  disabled.value || !needsInput.value || fn2(arg.decision, arg.scope ?? 'once');
 }
 function handleClick(arg) {
   const value4 = fn_cs(arg, arg2 => {

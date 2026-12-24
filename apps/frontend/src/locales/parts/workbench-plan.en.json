@@ -44,7 +44,18 @@
         "statusPending": "Waiting for approval",
         "statusApproved": "Approved",
         "statusKept": "Keep planning",
-        "statusCancelled": "No longer active"
+        "statusCancelled": "No longer active",
+        "commentHint": "Select text to comment on it.",
+        "comment": "Comment",
+        "comments": "Your comments",
+        "commentPlaceholder": "What should change here?",
+        "addComment": "Add comment",
+        "removeComment": "Remove comment",
+        "cancel": "Cancel",
+        "sendKeep": "Send comments and keep planning",
+        "send": "Send comments",
+        "feedbackHeading": "Comments on the plan:",
+        "tooLong": "The comments are too long to send together. Shorten or remove some."
       },
       "question": {
         "title": "Your answer is needed",

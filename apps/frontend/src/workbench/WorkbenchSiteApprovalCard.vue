@@ -33,7 +33,19 @@ const {
 } = useI18n();
 const ariaLabelledby = `wb-site-card-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
 const value = inject(APPROVAL_DOCK, null);
-const question = computed(() => props.request.reason === 'classifier_fallback' ? t('workbench.browser.approval.fallbackTitle', {
+const STEPS = ['open', 'reload', 'back', 'forward', 'read', 'screenshot', 'console', 'click', 'type', 'type_enter'];
+const action = computed(() => {
+  const step = props.request.step;
+  return STEPS.includes(step?.kind) ? t(`workbench.browser.approval.step.${step.kind}`, {
+    target: step.target ?? '',
+    text: step.text ?? ''
+  }) : props.request.action;
+});
+// At most two ways to allow; the first one is the main button.
+const scopes = computed(() => props.request.scopes ?? ['once']);
+const question = computed(() => props.request.reason === 'external_write' ? t('workbench.browser.approval.writeTitle', {
+  site: props.request.site
+}) : props.request.reason === 'classifier_fallback' ? t('workbench.browser.approval.fallbackTitle', {
   site: props.request.site
 }) : t('workbench.browser.approval.title', {
   site: props.request.site
@@ -68,7 +80,7 @@ fn_ca2({
   disabled: () => props.busy,
   busy: () => props.busy,
   composerHasDraft: () => props.composerHasDraft,
-  onPrimary: () => fn('allow', 'once')
+  onPrimary: () => fn('allow', scopes.value[0])
 });
 </script>
 
@@ -82,26 +94,26 @@ fn_ca2({
     next-test-id="workbench-approval-dock-next"
     counter-test-id="workbench-approval-dock-counter"
     :question="question"
-    :primary-label="t('workbench.browser.approval.once')"
+    :primary-label="t(`workbench.browser.approval.${scopes[0]}`)"
     :primary-disabled="busy"
     :primary-loading="busy &amp;&amp; !resolved"
     :composer-has-draft="composerHasDraft"
-    :secondary-label="request.reason !== 'classifier_fallback' ? t('workbench.browser.approval.always') : null"
+    :secondary-label="scopes[1] ? t(`workbench.browser.approval.${scopes[1]}`) : null"
     :secondary-disabled="busy"
     :show-actions="!resolved"
-    primary-test-id="workbench-site-once"
-    secondary-test-id="workbench-site-always"
+    :primary-test-id="`workbench-site-${scopes[0]}`"
+    :secondary-test-id="`workbench-site-${scopes[1]}`"
     role="group"
     :aria-labelledby="ariaLabelledby"
     @prev="value?.prev()"
     @next="value?.next()"
-    @primary="fn('allow', 'once')"
-    @secondary="fn('allow', 'always')"
+    @primary="fn('allow', scopes[0])"
+    @secondary="fn('allow', scopes[1])"
   >
     <template #question>
       <span class="wb-site-card__head">
         <GlobeIcon
-          v-if="request.reason !== 'classifier_fallback'"
+          v-if="request.reason === 'unapproved_site'"
           :size="16"
           :stroke-width="1.75"
           aria-hidden="true"
@@ -112,10 +124,10 @@ fn_ca2({
     </template>
     <template #body>
       <div class="wb-site-card__body">
-        <p v-if="request.action" class="wb-site-card__action">{{ request.action }}</p>
+        <p v-if="action" class="wb-site-card__action">{{ action }}</p>
         <p v-if="request.url" class="wb-site-card__url" :title="request.url">{{ request.url }}</p>
-        <p v-if="resolved" class="wb-site-card__resolved" role="status">{{ t(`workbench.browser.approval.resolved.${resolved}`, { site: request.site }) }}</p>
-        <p class="wb-site-card__note">{{ t('workbench.browser.approval.note') }}</p>
+        <p v-if="resolved" class="wb-site-card__resolved" role="status">{{ t(`workbench.browser.approval.resolved.${resolved === 'once' && request.reason !== 'unapproved_site' ? 'action' : resolved}`, { site: request.site }) }}</p>
+        <p class="wb-site-card__note">{{ t(request.reason === 'unapproved_site' ? props.request.pageScopes ? `workbench.browser.approval.scopeNote.${scopes[0]}` : 'workbench.browser.approval.note' : 'workbench.browser.approval.writeNote') }}</p>
       </div>
     </template>
     <template #tertiary>
@@ -158,6 +170,10 @@ fn_ca2({
   color: var(--wb-fg-1);
   font-size: var(--wb-text-sm,13px);
   margin: 0;
+  max-height: 160px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .wb-site-card__url {

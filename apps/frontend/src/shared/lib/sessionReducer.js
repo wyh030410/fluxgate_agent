@@ -520,6 +520,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
           agentId: payload.agentId ?? null,
           message: null,
           response: null,
+          siteScopes: payload.siteScopes ?? null,
           status: 'pending',
           decision: null,
           scope: null,
@@ -753,6 +754,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         const payload = arg2.payload;
         arg.diff = {
           baseRef: payload.baseRef,
+          branch: payload.branch ?? null,
           files: payload.totals.files,
           additions: payload.totals.additions,
           deletions: payload.totals.deletions,

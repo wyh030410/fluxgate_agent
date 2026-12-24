@@ -1511,6 +1511,8 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         this.markResolved(live, cmd.requestId);
         let scope = allow ? cmd.scope ?? "once" : null;
         (pending.kind === "plan" || pending.kind === "question" || pending.host && !pending.host.allowAlways) && (scope = allow ? "once" : null);
+        // "For this session" exists only on a site card or an edit card that offers it.
+        scope === "session" && !(pending.host ? pending.host.siteScopes?.includes("session") : pending.sessionGrant) && (scope = "once");
         let rules = [];
         if (allow && scope === "always" && !pending.host && !pending.site) {
           rules = alwaysRules ?? [];
@@ -1530,7 +1532,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           ...answers && allow ? { answers } : {},
           ...response ? { response } : {}
         }), live.state === "waiting_approval" && live.pending.size === 0 && this.setState(live, "running", "approval_answered"), pending.host)
-          return pending.host.resolve(allow ? { decision: "allow", scope: scope === "always" ? "always" : "once" } : { decision: "deny", message: message ?? null }), {};
+          return pending.host.resolve(allow ? { decision: "allow", scope: scope === "always" || scope === "session" ? scope : "once" } : { decision: "deny", message: message ?? null }), {};
         let updatedInput = answers && pending.input && typeof pending.input == "object" ? { ...pending.input, answers, ...response ? { response } : {} } : void 0;
         if (allow && scope === "always" && !pending.host && !pending.site && rules.length > 0 && live.record.projectId) {
           let syncPromise2 = this.syncAddedApprovalRules({ accountId, projectId: live.record.projectId, sourceSessionId: live.id, rules });
@@ -1572,7 +1574,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           }, onAbort = () => this.cancelPendingRequest(live, requestId, "interrupted");
           signal?.addEventListener("abort", onAbort, { once: !0 });
           let suggestions = req2.allowAlways && req2.alwaysLabel ? [req2.alwaysLabel] : [];
-          live.pending.set(requestId, { toolName: req2.toolName, input: req2.input, suggestions, kind: "tool", site: req2.site, host: { resolve: finish, allowAlways: req2.allowAlways } });
+          live.pending.set(requestId, { toolName: req2.toolName, input: req2.input, suggestions, kind: "tool", site: req2.site, host: { resolve: finish, allowAlways: req2.allowAlways, siteScopes: req2.siteScopes } });
           let payload = {
             requestId,
             kind: "tool",
@@ -1584,7 +1586,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             blockedPath: null,
             decisionReason: null,
             suggestions,
-            ...req2.site ? { site: req2.site, siteReason: req2.siteReason ?? "unapproved_site" } : {}
+            ...req2.site ? { site: req2.site, siteReason: req2.siteReason ?? "unapproved_site", ...req2.siteScopes ? { siteScopes: req2.siteScopes } : {} } : {}
           };
           if (!this.emit(live, "permission.requested", payload)) {
             live.pending.delete(requestId), finish({ decision: "cancelled" });
