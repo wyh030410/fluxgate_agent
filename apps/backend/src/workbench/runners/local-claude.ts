@@ -811,7 +811,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         let engine = this.engine;
         if (typeof toolUseId != "string" || !toolUseId) return !1;
         // A command can be moved only some seconds after its start: ask again until then.
-        for (let end = Date.now() + (this.opts.backgroundWaitMs ?? 4e3); engine && !engine.exited; ) {
+        for (let end = Date.now() + (this.opts.backgroundWaitMs ?? 8e3); engine && !engine.exited; ) {
           try {
             if (await engine.query.backgroundTasks(toolUseId) === !0) return !0;
           } catch (err) {

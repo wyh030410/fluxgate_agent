@@ -8,6 +8,7 @@ import { modelFamily, shortModelName, splitModels } from "@/shared/lib/modelMenu
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
 import PixelModelIcon from "@/shared/PixelModelIcon.vue";
 import WbProviderIcon from "@/shared/WbProviderIcon.vue";
+import { WorkflowIcon } from "lucide-vue-next";
 import WbMenuCheckboxItem from "@/shared/WbMenuCheckboxItem.vue";
 import WbMenuSeparator from "@/shared/WbMenuSeparator.vue";
 import WbMenuSub from "@/shared/WbMenuSub.vue";
@@ -339,7 +340,8 @@ defineExpose({
                 <WbProviderIcon v-if="provider &amp;&amp; provider !== 'claude'" :icon="icon" :provider="provider" :size="16" />
                 <span class="wb-mp-label" data-testid="workbench-model-label">{{ computedValue2 }}</span>
                 <span v-if="isDeprecated" class="wb-mp-deprecated" data-testid="workbench-model-deprecated">{{ t('workbenchPerm.deprecatedBadge') }}</span>
-                <span v-if="computedValue4" class="wb-mp-effort" data-testid="workbench-effort-label">{{ effortText }}</span>
+                <span v-if="computedValue4" class="wb-mp-effort" data-testid="workbench-effort-label">{{ computedValue5 }}</span>
+                <span v-if="ultracodeOffered &amp;&amp; ultracode" class="wb-mp-ultracode" data-testid="workbench-ultracode-on"><WorkflowIcon :size="13" :stroke-width="1.75" aria-hidden="true" /><span class="sr-only">{{ t('workbenchPerm.ultracode') }}</span></span>
               </template>
               <span
                 v-if="pendingModel || pendingEffort"
@@ -576,11 +578,12 @@ defineExpose({
 
 .wb-mp-effort {
   color: var(--wb-fg-3);
-  flex-shrink: 100;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.wb-mp-ultracode {
+  color: var(--wb-primary);
+  display: inline-flex;
+  flex: none;
 }
 
 /* Rows of the model and effort menus: name on the left, tick on the right. */

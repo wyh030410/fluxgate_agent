@@ -65,7 +65,7 @@ module.exports = async (ui) => {
   // A subagent and its conversation, then moved to the background with the button
   await play({
     main: [{ tool: { name: "Agent", input: { description: "Look at the shop", prompt: "SUBAGENT read a.txt", subagent_type: "general-purpose", run_in_background: false } } }, { text: "The subagent goes on." }],
-    agent: [{ text: "I will **read** the file.", tool: { name: "Read", input: { file_path: path.join(RUN, "shop", "a.txt") } } }, { wait: 12000, text: "The file says one." }]
+    agent: [{ text: "I will **read** the file.", tool: { name: "Read", input: { file_path: path.join(RUN, "shop", "a.txt") } } }, { wait: 12, text: "The file says one." }]
   });
   await send(ui, "ask a subagent");
   const inPane = `document.querySelector('${T("workbench-tasks-pane")}')?.innerText ?? ""`;
@@ -80,7 +80,7 @@ module.exports = async (ui) => {
   await ui.click(button);
   ui.check("the turn goes on without the subagent", await wait(`document.body.innerText.includes("The subagent goes on.")`, 10000));
   ui.check("the button is gone", await wait(`!${seen(button)}`, 5000));
-  await wait(`document.body.innerText.includes("The file says one.")`, 30000);
+  ui.check("the subagent works on and ends by itself", await wait(`document.querySelector('[data-task-conversation]')?.innerText.includes("The file says one.") && /已完成/.test(document.querySelector('[data-task-detail-status]')?.innerText)`, 30000), await text("[data-task-detail-status]"));
   await idle();
 
   // A long command: the button moves it to the tasks
@@ -96,8 +96,9 @@ module.exports = async (ui) => {
   ui.check("it is a task with its output", await wait(`(${output}).includes("slow-")`), await text(T("workbench-tasks-pane")));
   await shot("tp-6-moved.png");
   await ui.js(`document.querySelector('${T("workbench-tasks-pane")} [data-task-stop]')?.setAttribute("data-t", "stop2")`);
-  await ui.click('[data-t="stop2"]').catch(() => {});
-  await ui.click(`${T("workbench-tasks-pane")} [data-task-confirm-stop]`).catch(() => {});
+  await ui.click('[data-t="stop2"]');
+  await ui.click(`${T("workbench-tasks-pane")} [data-task-confirm-stop]`);
+  ui.check("and can be stopped there", await wait(`!/运行中/.test(document.querySelector('[data-task-detail-status]')?.innerText ?? "运行中")`), await text("[data-task-detail-status]"));
 
   // Ultracode
   await play({ main: [{ text: "Done with it." }] });
