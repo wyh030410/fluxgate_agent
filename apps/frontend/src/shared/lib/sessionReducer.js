@@ -108,6 +108,13 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
       break;
     case 'conversation.reset':
       arg.engine.pendingSuggestion = null;
+      // The engine starts anew: it reports a goal again if it still has one.
+      arg.goal = null;
+      if (arg2.payload.action === 'clear') {
+        // Rows that settings made (a failed change, another sign-in) belong to the old conversation too.
+        arg.transcript = [];
+        arg.lastError = null;
+      }
       arg.transcript.push({
         type: 'notice',
         id: arg2.id,

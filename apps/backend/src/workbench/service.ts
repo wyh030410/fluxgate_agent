@@ -15,7 +15,7 @@ import { ADDITIONAL_DIRECTORIES_MAX, MARKETPLACE_COMMAND_TYPES, commandHttpStatu
 import { isAccountId, isIsoTime, newUuid, nowIso } from "./contracts/common";
 import { makeErrorBody } from "./contracts/errors";
 import { conversationText, exportConversation } from "./export";
-import { visibleHistory } from "./history";
+import { SAID_KINDS, visibleHistory } from "./history";
 import { engineSessionChanged, engineSessionIds, engineSourceOf, forkOrigin, previewRewind, restoreConversation, rewindSession, storedEvents } from "./rewind";
 import { EVENT_KINDS, WORKTREE_NOTICES, checkEventPayload } from "./contracts/events";
 import { MODEL_PROVIDERS, modelProviderOf, thinkingValue } from "./contracts/models";
@@ -340,10 +340,10 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       }
       /** The messages of the conversation as the user sees it: without what was rewound or cleared. */
       saidNow(accountId, sessionId2) {
-        return visibleHistory(storedEvents(this.store, accountId, sessionId2, ["message.user", "assistant.message", "conversation.reset"]));
+        return visibleHistory(storedEvents(this.store, accountId, sessionId2, SAID_KINDS));
       }
       stillSaid(accountId, sessionId2, events) {
-        if (!this.store.lastEvent(accountId, sessionId2, ["conversation.reset"])) return events;
+        if (!this.store.lastEvent(accountId, sessionId2, ["conversation.reset", "message.retracted"])) return events;
         let seen = new Set(this.saidNow(accountId, sessionId2).map((e10) => e10.id));
         return events.filter((e10) => seen.has(e10.id));
       }
@@ -978,13 +978,20 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         }
         return { sessionId: live.id, cliSessionId: cmd.cliSessionId, engineSessionId };
       }
+      /** The session that is, or before a /clear or a rewind was, this engine session. */
+      sessionOfEngine(accountId, engineSessionId) {
+        let sessions = this.store.listSessions(accountId, { limit: 2e3 }), now2 = sessions.find((s) => s.engineSessionId === engineSessionId);
+        if (now2) return now2;
+        let moved = new Set((this.store.listResetSessions?.(accountId) ?? []).map((r) => r.id));
+        return sessions.find((s) => moved.has(s.id) && storedEvents(this.store, accountId, s.id, ["conversation.reset"]).some((e10) => e10.payload.previous.engineSessionId === engineSessionId));
+      }
       /**
        * `/resume`: continue a session of the terminal here. The client names only the session; its folder is read
        * from the file by the server and gets the checks of a picked folder. Chosen again, it opens the session it
        * became. The earlier messages are written as events, so the conversation is there before the engine starts.
        */
       async resumeCli(accountId, cmd) {
-        let known = this.store.listSessions(accountId, { limit: 2e3 }).find((s) => s.engineSessionId === cmd.cliSessionId);
+        let known = this.sessionOfEngine(accountId, cmd.cliSessionId);
         if (known) return { sessionId: known.id, existing: !0 };
         let handler = this.hooks.domainCommands;
         if (!handler?.cliDescribe) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "CLI import is not available", { hint: "cli_import_unavailable" });
@@ -2137,8 +2144,9 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let { next, changed } = pruneSidebarOrganizationSession(raw2, sessionId2);
         changed && this.store.setSetting("account", accountId, "sidebar.organization", next);
       }
-      /** Text of the first message (automatic titles). */
+      /** Text of the first message of the conversation as it is now (automatic titles). */
       firstUserText(accountId, sessionId2) {
+        if (this.store.lastEvent(accountId, sessionId2, ["conversation.reset"])) return this.saidNow(accountId, sessionId2).find((e10) => e10.kind === "message.user")?.payload.text ?? "";
         return this.store.listEvents(accountId, sessionId2, { kinds: ["message.user"], limit: 1 })[0]?.payload.text ?? "";
       }
       setAutoTitle(accountId, sessionId2, title2) {

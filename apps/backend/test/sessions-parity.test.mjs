@@ -96,6 +96,26 @@ test("titles switched off ask nothing; an unusable answer is dropped", async () 
   assert.deepEqual([options.tools, options.mcpServers, options.settingSources, options.persistSession, options.env], [[], {}, [], false, { K: "1" }]);
 });
 
+test("after /clear the new conversation gets its own title, also after a restart", async () => {
+  const w = workbench(), asked = [], start = () => mod.createAutoTitler({ service: w.service, enabled: () => true, ask: async ({ text }) => (asked.push(text), `Written ${asked.length}`) });
+  let titler = start();
+  const id = await w.session(), live = w.service.live.get(id), title = () => w.service.getSession(A, id).title;
+  const clear = () => {
+    const position = { engineSessionId: randomUUID(), engineVersion: null, source: null };
+    w.service.emit(live, "conversation.reset", { resetId: randomUUID(), action: "clear", messageId: null, trigger: "clear", files: null, engine: position, previous: position, previousTitle: title() });
+    w.service.updateRecord(live, { title: "" });
+  };
+  await w.say(id, "alpha topic"), await w.done(id), await titler.settled();
+  assert.equal(title(), "Written 1");
+  clear();
+  await w.say(id, "bravo topic"), await w.done(id, 2), await titler.settled();
+  assert.deepEqual([title(), asked], ["Written 2", ["alpha topic", "bravo topic"]]);
+  clear(), titler.stop(), titler = start();
+  await w.say(id, "charlie topic"), await w.done(id, 3), await titler.settled();
+  assert.deepEqual([title(), asked.at(-1)], ["Written 3", "charlie topic"]);
+  titler.stop();
+});
+
 test("an accepted plan names the session", async () => {
   const w = workbench(), asked = [];
   const titler = mod.createAutoTitler({ service: w.service, enabled: () => true, ask: async ({ text }) => (asked.push(text), "The plan") });
@@ -257,6 +277,31 @@ test("/resume continues a terminal session in its folder with its messages; agai
   assert.equal(w.service.searchMessages(A, "quokka")[0].archived, true);
   assert.equal(w.service.searchMessages(A, "foo bar")[0].sessionId, sessionId, "an archived session is found by its name too");
   assert.deepEqual(w.service.searchMessages("fluxgate:b", "quokka"), [], "another account sees nothing");
+});
+
+test("/resume finds its session after /clear and rewinds, and opens anew once that session was deleted", async () => {
+  const home = path.join(dir, "cli-d"), engine = path.join(dir, "engine-d"), id = randomUUID();
+  const cli = new mod.CliImportService({ cliConfigDir: home, engineConfigDir: () => engine, sessions: (account, sessionId) => {
+    const s = w.service.getSession(account, sessionId);
+    return { accountId: s.accountId, cwd: s.cwd, authMode: s.authMode, archived: false };
+  } });
+  const w = workbench({ hooks: { domainCommands: mod.createDomainCommandHandler({ cliImport: () => cli, configDirFor: () => engine }) } });
+  const { hash } = transcript(home, w.folder, id), resume = () => w.command("session.resume_cli", { cliSessionId: id, projectHash: hash });
+  const { sessionId } = await resume(), other = await w.session();
+  // As /clear and a rewind do it: the session moves to another engine session, twice.
+  for (const action of ["clear", "rewind"]) {
+    const live = w.service.live.get(sessionId), next = randomUUID(), at = (engineSessionId) => ({ engineSessionId, engineVersion: "x", source: null });
+    w.service.emit(live, "conversation.reset", { resetId: randomUUID(), action, messageId: null, trigger: null, files: null, engine: at(next), previous: at(live.record.engineSessionId), previousTitle: null });
+    w.service.updateRecord(live, { engineSessionId: next });
+    assert.deepEqual(await resume(), { sessionId, existing: true }, action);
+  }
+  assert.equal(w.service.sessionOfEngine("fluxgate:b", id), undefined, "another account's sessions do not count");
+  await w.command("session.delete", { sessionId });
+  const again = await resume();
+  assert.equal(again.existing, false);
+  assert.ok(![sessionId, other].includes(again.sessionId));
+  assert.equal(w.events(again.sessionId, "message.user")[0].payload.text, "where is the zebra handler");
+  assert.deepEqual(await resume(), { sessionId: again.sessionId, existing: true });
 });
 
 test("what was rewound or cleared is not found any more, and is again after the undo", async () => {

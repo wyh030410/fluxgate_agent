@@ -123,6 +123,21 @@ module.exports = async (ui) => {
   await ui.click(T(`resume-item-${cli}`));
   await ui.waitFor(`location.pathname.endsWith("${imported}")`, { timeout: 10000 }).catch(() => {});
   ui.check("chosen again, the same session opens", (await at()) === imported, await at());
+  const pick = async () => {
+    await ui.click(T("workbench-sidebar-new"));
+    await ui.click(T("workbench-sidebar-resume"));
+    await ui.click(T(`resume-item-${cli}`));
+    await ui.waitFor(`location.pathname !== "/workbench"`, { timeout: 15000 }).catch(() => {});
+    await ui.sleep(800);
+  };
+  await send(ui, "/clear");
+  await ui.waitFor(seen(T("workbench-conversation-reset")), { timeout: 30000 });
+  await ui.sleep(800);
+  await pick();
+  await shot("se-resumed-after-clear.png");
+  ui.check("also after /clear", (await at()) === imported && (await ui.js(seen(T("workbench-conversation-reset")))), await at());
+  await ui.click(T("workbench-conversation-restore"));
+  await ui.waitFor(`document.querySelector('${T("workbench-transcript")}')?.innerText.includes("go on please")`, { timeout: 20000 });
 
   // ── a new session in a git folder works in the folder itself
   await ui.click(T("workbench-sidebar-new"));
@@ -164,4 +179,12 @@ module.exports = async (ui) => {
   await ui.sleep(300);
   await shot("se-search-archived.png");
   ui.check("an archived session is found too, marked as archived", await ui.js(`document.querySelector('${hit}')?.innerText.includes("已归档") === true`));
+  await ui.press("Escape");
+  await ui.api("/api/v1/workbench/commands", { method: "POST", body: JSON.stringify({ v: 1, type: "session.delete", commandId: randomUUID(), clientId: "ui-test", clientKind: "desktop", sessionId: imported }) });
+  await ui.sleep(800);
+  await pick();
+  const opened = await ui.waitFor(`document.querySelector('${T("workbench-transcript")}')?.innerText.includes("Answer 12")`, { timeout: 20000 }).catch(() => false);
+  await ui.sleep(500);
+  await shot("se-resumed-after-delete.png");
+  ui.check("a deleted one can be opened again from the terminal's list", opened && (await at()) !== imported, await at());
 };

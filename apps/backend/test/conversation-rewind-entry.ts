@@ -4,3 +4,5 @@ export { SqliteWorkbenchStore } from "../src/workbench/store.js";
 export { SessionService } from "../src/workbench/service.js";
 export { LocalClaudeRunner } from "../src/workbench/runners/local-claude.js";
 export { visibleHistory } from "../src/workbench/history.js";
+export { EVENT_KIND_LIST } from "../src/workbench/contracts/events.js";
+export { CONVERSATION_KINDS } from "../src/workbench/history.js";

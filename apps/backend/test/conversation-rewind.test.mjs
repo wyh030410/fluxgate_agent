@@ -212,3 +212,86 @@ test("a refused tool leaves with its conversation", () => {
   const log = [["message.user", { messageId: "a" }], ["tool.started", {}], ["tool.denied", {}], ["conversation.reset", { action: "clear", resetId: "r", messageId: null, trigger: null }]].map(([kind, payload], i) => ({ id: `e${i}`, seq: i + 1, kind, turnId: null, payload }));
   for (const visible of [mod.visibleHistory, visibleInUi]) assert.deepEqual(visible(log).map((e) => e.kind), ["conversation.reset"]);
 });
+
+/** Sends `first`, then the others into the running turn, and waits until everything is answered. */
+async function steered(a, first, others, prompts) {
+  const s = a.session, from = gateway.requests.length;
+  await a.run("message.send", { sessionId: s, text: first });
+  for (let i = 0; i < 200 && gateway.requests.length === from; i++) await new Promise((r) => setTimeout(r, 25));
+  for (const text of others) await a.run("message.steer", { sessionId: s, text: text.replace(/!$/, ""), priority: text.endsWith("!") ? "now" : "next" });
+  const done = () => { const kinds = a.events(s).map((e) => e.kind); return kinds.filter((k) => k === "conversation.reset").length === others.filter((t) => t === "/clear").length && kinds.lastIndexOf("turn.completed") > kinds.lastIndexOf("turn.started") && gateway.requests.length - from >= prompts; };
+  for (let i = 0; i < 400 && !done(); i++) await new Promise((r) => setTimeout(r, 50));
+  assert.ok(done(), JSON.stringify(a.events(s).map((e) => e.kind)));
+  return a.visible(s).filter((e) => ["conversation.reset", "message.user", "assistant.message"].includes(e.kind)).map((e) => e.kind === "message.user" ? e.payload.text : e.kind.split(".")[0]);
+}
+
+test("a message sent after a /clear that waits for the turn opens the new conversation", async (t) => {
+  const a = await app(t), s = a.session;
+  await a.say(s, "ALPHA first");
+  // BRAVO is answered before the /clear, CHARLIE after it.
+  assert.deepEqual(await steered(a, "SLOW 1500 work", ["BRAVO before", "/clear", "CHARLIE after"], 3), ["conversation", "CHARLIE after", "assistant"]);
+  assert.deepEqual(has(gateway.requests.at(-1).text, "ALPHA", "BRAVO", "CHARLIE"), [false, false, true]);
+  assert.equal(a.svc.getSession(A, s).title, "CHARLIE after");
+  assert.match(a.svc.conversationText(A, s).text, /## User\s+CHARLIE after\s+## Claude\s+REPLY/);
+  assert.deepEqual(visibleInUi(a.events(s)), a.visible(s));
+
+  // It can be rewound to, and undo and redo keep it on its side.
+  const charlie = a.visible(s).find((e) => e.kind === "message.user").payload.messageId, clear = a.events(s).find((e) => e.kind === "conversation.reset").payload.resetId;
+  await a.run("conversation.restore", { sessionId: s, resetId: clear });
+  assert.deepEqual(a.prompts(s), ["ALPHA first", "SLOW 1500 work", "BRAVO before"]);
+  await a.run("conversation.restore", { sessionId: s, resetId: clear });
+  assert.deepEqual(a.visible(s).filter((e) => ["conversation.reset", "message.user"].includes(e.kind)).map((e) => e.payload.text ?? e.payload.action), ["clear", "CHARLIE after"]);
+  assert.equal((await a.run("session.rewind", { sessionId: s, messageId: charlie, scope: "conversation" })).prompt.text, "CHARLIE after");
+  assert.deepEqual(has((await a.say(s, "DELTA next")).context, "ALPHA", "CHARLIE", "DELTA"), [false, false, true]);
+});
+
+test("a message the engine answers before a waiting /clear stays in the old conversation", async (t) => {
+  const a = await app(t), file = path.join(a.cwd, "made.txt");
+  // A tool result takes the message along, the command waits for the end of the turn.
+  assert.deepEqual(await steered(a, `SLOW 1000 WRITE ${file} mock`, ["/clear", "CHARLIE after"], 2), ["conversation"]);
+  assert.ok(gateway.requests.at(-1).text.includes("CHARLIE") && gateway.requests.at(-1).text.includes("SLOW"));
+  const b = await app(t);
+  assert.deepEqual(await steered(b, "SLOW 1500 work", ["/clear", "CHARLIE now!"], 2), ["conversation"]);
+  const c = await app(t);
+  assert.deepEqual(await steered(c, "SLOW 1500 work", ["/clear", "CHARLIE one", "/clear", "DELTA two"], 3), ["conversation", "DELTA two", "assistant"]);
+});
+
+const table = (rows) => rows.map(([kind, payload = {}, turnId = null], i) => ({ id: `e${i}`, seq: i + 1, kind, turnId, payload }));
+const both = (rows) => { const log = table(rows), ours = mod.visibleHistory(log); assert.deepEqual(visibleInUi(log), ours); return ours.map((e) => e.kind + (e.payload.messageId ? `:${e.payload.messageId}` : "")); };
+const CLEAR = { action: "clear", resetId: "r", messageId: "c", trigger: "clear" };
+
+test("which messages come along over a /clear: logs of older versions, not delivered yet, sent while it runs", () => {
+  const user = (messageId) => ["message.user", { messageId }, "t1"], delivered = (messageId, turn) => ["message.delivered", { messageId }, turn];
+  // Older versions noted every waiting message as delivered when the next turn began.
+  assert.deepEqual(both([user("a"), user("c"), user("d"), ["turn.started", { userMessageId: "c" }, "t2"], delivered("c", "t2"), delivered("d", "t2"), ["conversation.reset", CLEAR, "t2"], ["turn.completed", {}, "t2"], ["turn.started", {}, "t3"]]), ["conversation.reset", "message.user:d", "message.delivered:d", "turn.started"].map((k) => k === "conversation.reset" ? "conversation.reset:c" : k));
+  assert.deepEqual(both([user("c"), user("d"), user("x"), delivered("x", "t1"), ["conversation.reset", CLEAR, "t2"], ["message.user", { messageId: "e" }, "t2"], delivered("c", "t2"), delivered("d", "t2"), ["turn.completed", {}, "t2"]]), ["conversation.reset:c", "message.user:d", "message.user:e", "message.delivered:d"]);
+  assert.deepEqual(both([user("c"), user("d"), ["conversation.reset", { ...CLEAR, messageId: null }, "t2"]]), ["conversation.reset"], "a /clear without its message takes nothing along");
+});
+
+test("what the engine took back is in no reading of the conversation", async (t) => {
+  assert.deepEqual(both([["assistant.message", { messageId: "a", blockIndex: 0 }], ["assistant.message", { messageId: "a", blockIndex: 1 }], ["tool.input", { toolUseId: "x" }], ["tool.result", { toolUseId: "x" }], ["message.retracted", { blocks: [{ messageId: "a", blockIndex: 1 }], toolUseIds: ["x"] }], ["assistant.message", { messageId: "b", blockIndex: 0 }]]), ["assistant.message:a", "message.retracted", "assistant.message:b"]);
+  const a = await app(t), s = a.session, live = a.svc.liveFor(A, s);
+  await a.say(s, "ALPHA first");
+  const old = a.events(s).find((e) => e.kind === "assistant.message").payload;
+  a.svc.emit(live, "tool.started", { toolUseId: "x", name: "Bash", messageId: null, parentToolUseId: null }), a.svc.emit(live, "tool.input", { toolUseId: "x", name: "Bash", input: { command: "echo gone" }, parentToolUseId: null });
+  a.svc.emit(live, "message.retracted", { blocks: [{ messageId: old.messageId, blockIndex: old.blockIndex }], toolUseIds: ["x"] });
+  a.svc.emit(live, "assistant.message", { ...old, messageId: randomUUID(), text: "the second answer" });
+  const { text } = a.svc.conversationText(A, s);
+  assert.ok(text.includes("the second answer") && !text.includes(old.text) && !text.includes("echo gone"), text);
+  assert.deepEqual([a.svc.searchMessages(A, old.text).length, a.svc.searchMessages(A, "second answer").length], [0, 1]);
+});
+
+test("every kind of event is on purpose part of the conversation or state of the session", () => {
+  // State outlives /clear and a rewind. A new kind belongs here, or into CONVERSATION_KINDS of both history files
+  // when it makes a row of the conversation or says something about one.
+  const state = `session.created session.state session.renamed session.config session.status engine.ready engine.commands engine.exited mcp.status goal.updated queue.updated
+    background.task workspace.changed diff.stats preview.server side.created side.state side.message side.output side.closed deep_review.updated remote.connection remote.attention environment.preparing
+    collab.config.updated collab.call.updated collab.decisions.updated collab.permission.updated collab.usage.updated crossSession.message task.proposal session.link session.role_changed session.resolved
+    session.reopened session.deleted project.changed schedule.created schedule.updated schedule.deleted schedule.run.triggered schedule.run.started schedule.run.completed schedule.run.skipped
+    pr.created pr.ci_status pr.review_comment pr.closed computer_use.access computer_use.activity`.split(/\s+/);
+  assert.deepEqual([...state, ...mod.CONVERSATION_KINDS].sort(), [...mod.EVENT_KIND_LIST].sort());
+  for (const kind of mod.EVENT_KIND_LIST) {
+    const payload = { messageId: "m", blockIndex: 0, blocks: [], toolUseIds: [] };
+    assert.deepEqual(both([[kind === "conversation.reset" ? "error" : kind, payload], ["conversation.reset", { ...CLEAR, messageId: null }]]).length, state.includes(kind) ? 2 : 1, kind);
+  }
+});

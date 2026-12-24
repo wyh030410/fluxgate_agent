@@ -4,7 +4,7 @@ import { newUuid, nowIso } from "../contracts/common";
 import { SIDE_OUTPUT_KINDS } from "../contracts/events";
 import { engineDirectories } from "../contracts/runner";
 import { WorkbenchError } from "../errors";
-import { visibleHistory } from "../history";
+import { SAID_KINDS, visibleHistory } from "../history";
 import { forkOrigin, storedEvents } from "../rewind";
 
 import { EventEmitter as EventEmitter8 } from "node:events";
@@ -20,7 +20,7 @@ function sideQuestionHandler(side2, store2) {
       } else {
         let at2 = cmd.atMessageId;
         if (!at2) {
-          let last2 = visibleHistory(storedEvents(store2, accountId, main.id, ["message.user", "assistant.message", "conversation.reset"])).filter((e10) => e10.kind !== "conversation.reset" && !e10.payload.parentToolUseId).at(-1);
+          let last2 = visibleHistory(storedEvents(store2, accountId, main.id, SAID_KINDS)).filter((e10) => (e10.kind === "message.user" || e10.kind === "assistant.message") && !e10.payload.parentToolUseId).at(-1);
           at2 = last2 ? last2.payload.messageId : void 0;
         }
         if (!at2) throw new WorkbenchError("INVALID_COMMAND", "nothing to ask about yet", { hint: "empty_session" });

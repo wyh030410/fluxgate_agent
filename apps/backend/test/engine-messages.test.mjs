@@ -215,6 +215,41 @@ test("a subagent's conversation: prompt, text, thinking and tools, nested ones i
   assert.ok(!shown.includes("I look") && !shown.includes("hmm"), "none of it spills into the main conversation");
 });
 
+test("a goal and rows made by settings do not outlive /clear", async () => {
+  const init = (session_id, more) => ({ type: "system", subtype: "init", session_id, claude_code_version: "2", model: "m", ...more });
+  const { SdkEventMapper } = await back, { reduce, newView } = await front, mapper = new SdkEventMapper({ engineSessionId: ID(8) });
+  mapper.map(init(ID(8))), mapper.map({ type: "active_goal", session_id: ID(8), value: { condition: "tests pass", iterations: 0 } });
+  mapper.setGoal({ condition: "tests pass", iterations: 0, lastReason: null }, []);
+  mapper.map({ type: "conversation_reset", session_id: ID(8), trigger: "clear", user_message_uuid: ID(5) });
+  assert.deepEqual(mapper.map(init(ID(9))).filter((e) => e.kind === "goal.updated").map((e) => e.payload), [{ goal: null }]);
+  const state = view(newView), event = (kind, payload) => reduce(state, { id: randomUUID(), kind, payload, ts: "2026-01-01T00:00:00.000Z", turnId: null, seq: 1 }, new Set());
+  event("goal.updated", { goal: { condition: "tests pass", iterations: 0, lastReason: null } });
+  event("session.config", { field: "authMode", value: "workbench_key", previous: "anthropic_key", phase: "applied", commandId: null, error: null });
+  assert.equal(state.transcript.length, 1);
+  event("conversation.reset", { action: "clear", resetId: ID(6), files: null });
+  assert.equal(state.goal, null, "also in a log without the engine's word on it");
+  assert.deepEqual(state.transcript.map((i) => i.reset?.action), ["clear"]);
+});
+
+test("a waiting message is delivered when the engine names it, not when some turn begins", async () => {
+  const { SdkEventMapper } = await back;
+  const init = (...ids) => ({ type: "system", subtype: "init", session_id: ID(8), claude_code_version: "2", model: "m", ...(ids.length ? { user_message_uuids: ids } : {}) });
+  const told = (events) => events.filter((e) => /^(turn.started|message.delivered)$/.test(e.kind)).map((e) => [e.kind, e.payload.userMessageId ?? e.payload.messageId ?? null]);
+  const named = new SdkEventMapper({});
+  named.markTurnRequested("user", ID(1)), named.map(init(ID(1)));
+  for (const id of [ID(2), ID(3)]) named.markSteerQueued(id);
+  named.map({ type: "result", subtype: "success", session_id: ID(8) });
+  assert.deepEqual(told(named.map(init(ID(3)))), [["turn.started", ID(3)], ["message.delivered", ID(3)]]);
+  named.map({ type: "result", subtype: "success", session_id: ID(8) });
+  assert.deepEqual(told(named.map(init(ID(2)))), [["turn.started", ID(2)], ["message.delivered", ID(2)]]);
+  // An engine that names nothing: as before.
+  const silent = new SdkEventMapper({});
+  silent.map(init());
+  silent.markSteerQueued(ID(2));
+  silent.map({ type: "result", subtype: "success", session_id: ID(8) });
+  assert.deepEqual(told(silent.map(init())), [["turn.started", ID(2)], ["message.delivered", ID(2)]]);
+});
+
 test("goal: set, checked, cleared, met", async () => {
   const say = (t) => assistant(randomUUID(), randomUUID(), text(t), { message: { id: randomUUID(), model: "<synthetic>", content: text(t) } });
   const feedback = { type: "user", isSynthetic: true, parent_tool_use_id: null, message: { content: text("Stop hook feedback:\n[tests pass]: two still fail") } };
