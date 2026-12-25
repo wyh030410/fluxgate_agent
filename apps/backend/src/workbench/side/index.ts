@@ -67,6 +67,7 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
             cwd: mainRecord.cwd,
             projectId: mainRecord.projectId ?? null,
             model: mainRecord.model,
+            agent: mainRecord.agent ?? null,
             effort: mainRecord.effort,
             permissionMode: mainRecord.permissionMode,
             authMode: mainRecord.authMode,
@@ -108,7 +109,8 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
       async send(accountId, sideId, text9) {
         let session = this.getSession(accountId, sideId);
         if (session.state === "closed") throw new Error(`side session ${sideId} is already closed`);
-        session.runner && !session.starting || await (session.starting ??= this.startRunner(session).finally(() => {
+        // "Ask before switching models" was changed since the engine started: the next answer comes from one that knows it.
+        session.runner && !session.starting && (session.state !== "idle" || session.askSwitch === this.askSwitch(accountId)) || await (session.starting ??= this.startRunner(session).finally(() => {
           session.starting = null;
         })), this.setState(session, "running");
         let messageId = newUuid(), msg = {
@@ -222,8 +224,18 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
           } catch {
           }
       }
-      /** Start a runner session for the side question (lazy, called on first send). */
+      askSwitch(accountId) {
+        return this.deps.askBeforeModelSwitch?.(accountId) === !0;
+      }
+      /** Start a runner session for the side question (lazy, called on first send, and again after a change of the setting). */
       async startRunner(session) {
+        if (session.runner) {
+          let old = session.runner;
+          session.runner = null, await old.close().catch(() => {
+          }), await session.pumpPromise?.catch(() => {
+          }), session.pumpPromise = null;
+        }
+        let askBeforeModelSwitch = this.askSwitch(session.accountId);
         let meta3 = session.runnerMeta;
         if (!meta3) throw new Error("side session has no runner metadata (main session record not found)");
         let kind = meta3.runnerKind || this.deps.defaultRunnerKind, runner = this.deps.runners[kind];
@@ -231,12 +243,13 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
         let auth = await this.deps.auth.resolve(meta3.authMode, {
           accountId: session.accountId,
           model: meta3.model
-        }), engineSession = meta3.fromEngineSessionId ? { mode: "fork", engineSessionId: meta3.engineSessionId, fromEngineSessionId: meta3.fromEngineSessionId, atEngineRef: meta3.atEngineRef } : { mode: "new", engineSessionId: meta3.engineSessionId }, spec = {
+        }), engineSession = session.asked ? { mode: "resume", engineSessionId: meta3.engineSessionId } : meta3.fromEngineSessionId ? { mode: "fork", engineSessionId: meta3.engineSessionId, fromEngineSessionId: meta3.fromEngineSessionId, atEngineRef: meta3.atEngineRef } : { mode: "new", engineSessionId: meta3.engineSessionId }, spec = {
           sessionId: session.sideId,
           accountId: session.accountId,
           cwd: meta3.cwd,
           additionalDirectories: engineDirectories(meta3.cwd, meta3.additionalDirectories, this.deps.platform).slice(1),
           model: meta3.model,
+          ...meta3.agent ? { agent: meta3.agent } : {},
           effort: meta3.effort,
           // Side questions never ask: manual mode, no saved rules, every approval request is refused below.
           permissionMode: "default",
@@ -248,10 +261,11 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
           projectId: meta3.projectId,
           engineSession,
           promptSuggestions: !1,
+          askBeforeModelSwitch,
           // The memory of the chat it was asked in.
           autoMemoryDirectory: this.deps.memoryDirectory?.(session.accountId, session.mainSessionId, runner.kind, auth.configDir)
         }, rs = await runner.start(spec), events = rs.events[Symbol.asyncIterator]();
-        session.runner = rs;
+        session.runner = rs, session.askSwitch = askBeforeModelSwitch;
         try {
           engineSession.mode === "fork" && await this.dropGoal(session, rs, events);
         } catch (err) {
@@ -277,12 +291,16 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
           clearTimeout(timer);
         }
       }
+      /** The model declined and the user wants to be asked before another one answers; nobody can be asked here, so it is said. */
+      noteDeclined(session, { input }) {
+        input?.mode === "model_switch" && this.emit(session, "side.runner.notification", { level: "warning", key: "refusal_no_fallback", text: "", source: "host", params: { from: input.from } });
+      }
       /** Drain runner events into in-memory SideEvents. */
       async pumpRunner(session, rs, events) {
         try {
           for await (let event of { [Symbol.asyncIterator]: () => events }) {
             if (session.state === "closed") break;
-            this.emit(session, `side.runner.${event.kind}`, event.payload), event.kind === "permission.requested" && rs.respondPermission(event.payload.requestId, { decision: "deny", message: SIDE_APPROVAL_DENIED }).catch(() => !1), event.kind === "turn.started" ? session.state !== "running" && this.setState(session, "running") : (event.kind === "turn.completed" || event.kind === "engine.exited") && session.state === "running" && this.setState(session, "idle");
+            this.emit(session, `side.runner.${event.kind}`, event.payload), event.kind === "permission.requested" && this.noteDeclined(session, event.payload), event.kind === "permission.requested" && rs.respondPermission(event.payload.requestId, { decision: "deny", message: SIDE_APPROVAL_DENIED }).catch(() => !1), event.kind === "assistant.message" && (session.asked = !0), event.kind === "turn.started" ? session.state !== "running" && this.setState(session, "running") : (event.kind === "turn.completed" || event.kind === "engine.exited") && session.state === "running" && this.setState(session, "idle");
           }
         } catch {
         }

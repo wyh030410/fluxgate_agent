@@ -35,6 +35,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       "tool.started",
       "tool.input",
       "tool.result",
+      "message.retracted",
       "error",
       "notification",
       "engine.retry"

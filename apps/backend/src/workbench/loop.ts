@@ -20,7 +20,7 @@ type Loop = {
   accountId: string; sessionId: string; prompt: string; everyMinutes: number | null; startedAt: number; rounds: number; nextAt: number | null; note: string | null;
   running: boolean; roundAt: number; failures: number; pace: { delayMs: number } | "stop" | null; timer: ReturnType<typeof setTimeout> | null;
 };
-type Live = { id: string; accountId: string; busy: boolean; starting: unknown; closing: boolean; state: string; queue: unknown[]; record: { runnerKind: string } };
+type Live = { id: string; accountId: string; busy: boolean; starting: unknown; closing: boolean; state: string; queue: unknown[]; record: { runnerKind: string; agent?: string | null } };
 type Service = {
   liveFor(accountId: string, sessionId: string): Live;
   assertNotArchived(live: Live): void;
@@ -61,11 +61,16 @@ export class SessionLoops {
     this.svc.assertNotArchived(live);
     if (live.closing) throw new WorkbenchError("SESSION_BUSY", "session is reserved");
     // Only an engine on this computer has the tool Claude answers with.
-    if (everyMinutes === null && live.record.runnerKind !== "local-claude") throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "a loop here needs an interval", { hint: "loop_needs_interval" });
+    if (everyMinutes === null && (live.record.runnerKind !== "local-claude" || this.lacksPace(live, this.svc.store.lastEvent(accountId, sessionId, ["engine.ready"])?.payload))) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "a loop here needs an interval", { hint: "loop_needs_interval" });
     this.drop(sessionId);
     const loop: Loop = { accountId, sessionId, prompt, everyMinutes, startedAt: Date.now(), rounds: 0, nextAt: Date.now(), note: null, running: false, roundAt: 0, failures: 0, pace: null, timer: null };
     this.loops.set(sessionId, loop), this.publish(loop, "started"), this.arm(loop, 0);
     return {};
+  }
+  /** The tool list of the subagent that runs the session leaves the tool out: Claude could never ask for another round. */
+  private lacksPace(live: Live, ready: any) {
+    const server = /^mcp__(.+?)__/.exec(this.opts.toolName)?.[1];
+    return !!live.record.agent && !!ready?.mcpServers.some((s: any) => s.name === server && s.status === "connected") && !ready.tools.includes(this.opts.toolName);
   }
   stop(sessionId: string, reason = "stopped") {
     const loop = this.drop(sessionId);
@@ -138,6 +143,8 @@ export class SessionLoops {
     const loop = this.loops.get(event.sessionId);
     if (!loop) return;
     if (event.kind === "turn.completed") this.ended(loop, event.payload.stopReason, event.payload.errorCode ?? null);
+    // The first engine of the session tells its tools only now.
+    else if (event.kind === "engine.ready") { if (loop.everyMinutes === null && this.lacksPace(this.svc.liveFor(loop.accountId, loop.sessionId), event.payload)) this.stop(loop.sessionId, "needs_interval"); }
     // Another conversation is not what the loop was started in.
     else if (event.kind === "conversation.reset") this.stop(loop.sessionId, "reset");
   }

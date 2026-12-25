@@ -51,7 +51,7 @@ export function useRewind({
     if (error.code === 'SESSION_BUSY') return t('workbenchRewind.errors.busy');
     if (error.hint === 'message_not_found' || error.hint === 'rewind_not_a_checkpoint') return t('workbenchRewind.errors.message');
     if (error.hint === 'rewind_files_failed') return t('workbenchRewind.errors.files');
-    const summary = /^summarize_(compacted|goal|nothing|failed)$/.exec(error.hint ?? '');
+    const summary = /^summarize_(compacted|goal|nothing|failed|declined)$/.exec(error.hint ?? '');
     if (summary) return t(`workbenchRewind.summarize.errors.${summary[1]}`);
     return errorText(error);
   };

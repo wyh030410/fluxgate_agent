@@ -2587,7 +2587,10 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           case "engine.ready":
             this.emit(live, "engine.ready", event.payload), this.automation.has(live.id) || this.updateRecord(live, { engineVersion: event.payload.engineVersion ?? "unknown" });
             // The engine says nothing when it does not know the subagent: it goes on as Claude itself.
-            live.record.agent && !live.agentMissing && !event.payload.agents.includes(live.record.agent) && (live.agentMissing = !0, this.emit(live, "notification", { level: "warning", key: "agent_missing", text: `The subagent ${live.record.agent} was not found; Claude answers without it.`, source: "host", params: { name: live.record.agent } }));
+            if (live.record.agent) {
+              let missing = !event.payload.agents.includes(live.record.agent);
+              missing && !live.agentMissing && this.emit(live, "notification", { level: "warning", key: "agent_missing", text: `The subagent ${live.record.agent} was not found; Claude answers without it.`, source: "host", params: { name: live.record.agent } }), live.agentMissing = missing;
+            }
             return;
           case "engine.session_changed":
             this.automation.has(live.id) || engineSessionChanged(this, live, event.payload);
