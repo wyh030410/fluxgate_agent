@@ -76,9 +76,9 @@ test("single calls", { concurrency: 4 }, async (t) => {
     it("with bypass allowed in Settings, auto mode still asks for a file in the folder for temporary files", async () => {
       const name = "temp", other = s.at(name, "elsewhere"), cfg = s.at(name, "cfg"), put = (f) => ["Write", { file_path: f, content: "x" }];
       fs.mkdirSync(other, { recursive: true });
-      const turns = [[put(path.join(other, "1.txt")), put(s.at(name, "work", "2.txt")), put(path.join(cfg, "projects", "p", "memory", "3.md"))]], on = (c, x) => x.respondPermission(c.requestId, { decision: "deny" });
+      const turns = [[put(path.join(other, "1.txt")), put(s.at(name, "work", "2.txt")), put(path.join(cfg, "projects", s.at(name, "work").replace(/[^a-zA-Z0-9]/g, "-"), "memory", "3.md")), put(path.join(cfg, "projects", "p", "memory", "5.md")), put(path.join(cfg, "plans", "6.md"))]], on = (c, x) => x.respondPermission(c.requestId, { decision: "deny" });
       const r = await run(name, { turns, spec: { allowBypassPermissions: true }, on });
-      assert.deepEqual([fs.readdirSync(other), r.cards.map((c) => path.basename(c.input.file_path)), fs.existsSync(s.at(name, "work", "2.txt"))], [[], ["1.txt"], true]);
+      assert.deepEqual([fs.readdirSync(other), r.cards.map((c) => path.basename(c.input.file_path)), fs.existsSync(s.at(name, "work", "2.txt"))], [[], ["1.txt", "5.md", "6.md"], true]);
       const free = await run(name, { permissionMode: "bypassPermissions", turns: [[put(path.join(other, "4.txt"))]], spec: { allowBypassPermissions: true }, on });
       assert.deepEqual([fs.readdirSync(other), free.cards.length], [["4.txt"], 0]);
     }),

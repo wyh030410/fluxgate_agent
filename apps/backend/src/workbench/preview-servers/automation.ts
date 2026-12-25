@@ -104,22 +104,64 @@ const pressedBy = (el) => {
   return hand;
 };
 const clickableOf = (el) => {
-  const by = pressedBy(el);
+  let by = pressedBy(el);
   if (!by) return null;
-  const { placeholder, autocomplete, href, ...facts } = targetOf(by);
+  // The label of a button presses the button.
+  if (by.tagName === 'LABEL' && by.control && /^(submit|button|image)$/.test(by.control.type)) by = by.control;
+  const { placeholder, autocomplete, href, near, ...facts } = targetOf(by);
   return { ...facts, link: by.tagName === 'A' };
+};
+// What stands on an element, also as the text of a picture and inside open shadow roots.
+const wordsOn = (el) => {
+  const out = [el.innerText || el.textContent || ''];
+  let n = 0;
+  const shadow = (root) => { for (const c of root.children) if (!/^(STYLE|SCRIPT|TEMPLATE)$/.test(c.tagName)) out.push(c.innerText || c.textContent || ''); scan(root); };
+  const scan = (root) => {
+    for (const e of root.querySelectorAll('*')) {
+      if (++n > 300) return;
+      const named = e.getAttribute('alt') || e.getAttribute('aria-label') || (e.localName === 'title' ? e.textContent : '');
+      if (named) out.push(named);
+      if (e.shadowRoot) shadow(e.shadowRoot);
+    }
+  };
+  if (el.shadowRoot) shadow(el.shadowRoot);
+  scan(el);
+  return [...new Set(out.map((t) => clip(t, 300)).filter(Boolean))].join(' | ');
+};
+const fieldFacts = (list) => [...list].slice(0, 60).map(f => ({ type: String(f.type || f.tagName || '').toLowerCase(), name: f.getAttribute('name') || '', id: f.id || '', autocomplete: f.getAttribute('autocomplete') || '' }));
+// The elements around: their names and short texts, and the fields beside an element that is in no form.
+const aroundOf = (el, form) => {
+  const near = [];
+  let fields = [];
+  for (let e = el.parentElement, i = 0; e && i < 5 && e !== document.body && e !== document.documentElement; e = e.parentElement, i++) {
+    const text = String(e.textContent || '').trim();
+    if (i < 3) near.push(e.id || '', typeof e.className === 'string' ? e.className : '', text.length <= 80 ? text : '');
+    if (!form) fields = e.querySelectorAll('input,select');
+  }
+  return { near: clip(near.filter(Boolean).join(' | '), 600), nearFields: fieldFacts(fields) };
+};
+// The button that Enter in a field of the form presses.
+const formButtonOf = (form) => {
+  const b = form && [...form.querySelectorAll('button,input'), ...form.elements].find((e) => /^(submit|image)$/.test(e.type) && e.form === form && !e.disabled);
+  return b ? clip([wordsOn(b), b.value, b.getAttribute('aria-label'), b.getAttribute('alt')].filter(Boolean).join(' | '), 300) : '';
+};
+// The element at a point, also inside open shadow roots.
+const elementAt = (x, y) => {
+  let el = document.elementFromPoint(x, y);
+  for (let inner; el && el.shadowRoot && (inner = el.shadowRoot.elementFromPoint(x, y)) && inner !== el; ) el = inner;
+  return el;
 };
 const targetOf = (el) => {
   const form = el.form || el.closest('form');
-  const fields = form ? [...form.elements].slice(0, 60).map(f => ({ type: String(f.type || f.tagName || '').toLowerCase(), name: f.getAttribute('name') || '', id: f.id || '', autocomplete: f.getAttribute('autocomplete') || '' })) : [];
+  const fields = form ? fieldFacts(form.elements) : [];
   const type = typeof el.type === 'string' ? el.type.toLowerCase() : (el.getAttribute('type') || '').toLowerCase();
   const buttonLike = el.tagName === 'INPUT' && /^(submit|button|reset|image)$/.test(type);
   return {
-    tag: el.tagName.toLowerCase(), type, role: roleOf(el), text: clip(el.innerText || el.textContent || '', 300),
+    tag: el.tagName.toLowerCase(), type, role: roleOf(el), text: clip(wordsOn(el), 400),
     name: el.getAttribute('name') || '', id: el.id || '', className: clip(typeof el.className === 'string' ? el.className : '', 200),
     ariaLabel: el.getAttribute('aria-label') || nameOf(el), placeholder: el.getAttribute('placeholder') || '',
     autocomplete: el.getAttribute('autocomplete') || '', value: buttonLike ? clip(el.value, 200) : '',
-    href: el.tagName === 'A' ? absUrl(el.getAttribute('href')) : '', formAction: form ? absUrl(form.getAttribute('action') || '') : '', formFields: fields,
+    href: el.tagName === 'A' ? absUrl(el.getAttribute('href')) : '', formAction: form ? absUrl(form.getAttribute('action') || '') : '', formFields: fields, formButton: formButtonOf(form), ...aroundOf(el, form),
   };
 };
 const resolve = (ref, selector) => {
@@ -187,7 +229,7 @@ ${HELPERS}
   const x = b.left + b.width / 2, y = b.top + b.height / 2;
   const top = document.elementFromPoint(x, y);
   const covered = !!top && top !== el && !el.contains(top) && !top.contains(el);
-  return { x, y, width: b.width, height: b.height, desc: describe(el), disabled: !!el.disabled || el.getAttribute('aria-disabled') === 'true', covered, coveredBy: covered ? describe(top) : null, frame: frameInfo(top || el) };
+  return { x, y, width: b.width, height: b.height, desc: describe(el), disabled: !!el.disabled || el.getAttribute('aria-disabled') === 'true', covered, coveredBy: covered ? describe(top) : null, frame: frameInfo(elementAt(x, y) || el) };
 })()`, PROBE_SCRIPT = (ref, selector, kind) => String.raw`(() => {
 ${HELPERS}
   const r = resolve(${JSON.stringify(ref)}, ${JSON.stringify(selector)});
@@ -198,11 +240,11 @@ ${HELPERS}
   if (${JSON.stringify(kind)} === 'click') {
     el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
     const b = el.getBoundingClientRect();
-    const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-    target.clickable = clickableOf(!top || top.contains(el) || el.getRootNode() !== document ? el : top);
+    const x = b.left + b.width / 2, y = b.top + b.height / 2, top = document.elementFromPoint(x, y), hit = elementAt(x, y);
+    target.clickable = clickableOf(!top || top !== el && top.contains(el) || el.getRootNode() !== document ? el : hit);
     if (top) {
-      frame = frameInfo(top);
-      if (top !== el && !el.contains(top) && !top.contains(el)) target.text = clip(target.text + ' | ' + (top.innerText || top.textContent || top.getAttribute('aria-label') || ''), 400);
+      frame = frameInfo(hit);
+      if (top !== el && !el.contains(top) && !top.contains(el)) target.text = clip(target.text + ' | ' + (wordsOn(top) || top.getAttribute('aria-label') || ''), 400);
     }
   }
   return { target, desc: describe(el), frame };
@@ -317,7 +359,8 @@ ${HELPERS}
       }
       /** Main frame URL, frame URLs and counters, read from the browser (page scripts cannot fake them). */
       async contextOf(page) {
-        let main = (await page.cdp.send("Page.getFrameTree")).frameTree;
+        // Frames of other sites run in processes of their own and are missing in the tree; the app adds their addresses.
+        let { frameTree: main, otherFrames } = await page.cdp.send("Page.getFrameTree");
         page.mainFrameId = main.frame.id;
         let all = [], direct = [], walk = (node, depth) => {
           for (let child of node.childFrames ?? []) {
@@ -326,7 +369,7 @@ ${HELPERS}
             all.push(u2), depth === 0 && direct.push(u2), walk(child, depth + 1);
           }
         };
-        return walk(main, 0), { doc: { tab: page.tabId, id: `${page.attachment}:${page.navEpoch}` }, tabId: page.tabId, url: frameUrlOf(main.frame), frameUrls: all, childFrames: direct, navEpoch: page.navEpoch, frameEpoch: page.frameEpoch };
+        return walk(main, 0), { doc: { tab: page.tabId, id: `${page.attachment}:${page.navEpoch}` }, tabId: page.tabId, url: frameUrlOf(main.frame), frameUrls: [.../* @__PURE__ */ new Set([...all, ...(Array.isArray(otherFrames) ? otherFrames : []).filter((u2) => typeof u2 == "string").slice(0, 100)])], childFrames: direct, navEpoch: page.navEpoch, frameEpoch: page.frameEpoch };
       }
       /** What the site gate needs before a page tool runs (throws no_page / unavailable like the tools). */
       async pageContext(sessionId2) {

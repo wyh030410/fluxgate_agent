@@ -1,6 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
-import { assessDeletion } from "./delete-targets";
+import { assessDeletion, isMountedDrive } from "./delete-targets";
 import { checkReadBoundary, isUncOrDevicePath } from "./read-boundary";
 
 import fs28 from "node:fs";
@@ -79,7 +79,7 @@ function segments(tokens) {
 }
 function baseName2(word) {
   let b = (word.replace(/\\/g, "/").split("/").pop() ?? word).toLowerCase().replace(/\.(exe|cmd|bat|com|ps1)$/, "");
-  return /^mkfs\./.test(b) ? "mkfs" : b;
+  return /^mkfs\./.test(b) ? "mkfs" : /^newfs_/.test(b) ? "newfs" : b;
 }
 function commandWords(words2) {
   let i = 0;
@@ -153,7 +153,7 @@ function isCriticalTarget(abs, ctx) {
   if (ctx.win) {
     let lower = p.toLowerCase();
     if (/^[a-z]:\\(windows|program files|program files \(x86\)|programdata|users)(\\)?$/.test(lower) || /^[a-z]:\\windows\\/.test(lower)) return !0;
-  } else if (/^\/(bin|boot|dev|etc|lib|lib64|proc|sbin|sys|usr|var|system|library|applications)(\/|$)/i.test(p))
+  } else if (/^\/(bin|boot|dev|etc|lib|lib64|proc|sbin|sys|usr|var|system|library|applications)(\/|$)/i.test(p) || isMountedDrive(p, ctx.home))
     return !0;
   return !1;
 }
@@ -215,6 +215,11 @@ function judgeCommand(words2, ctx) {
     case "reset-physicaldisk":
     case "diskpart":
     case "mkfs":
+    case "mke2fs":
+    case "mkntfs":
+    case "mkdosfs":
+    case "newfs":
+    case "blkdiscard":
     case "fdisk":
     case "parted":
     case "sgdisk":
@@ -232,7 +237,10 @@ function judgeCommand(words2, ctx) {
       return la2.some((a) => a.startsWith("/w")) ? { level: 2, reason: "Wipes free disk space" } : { level: 0, reason: "" };
     case "shred":
     case "sdelete":
+    case "sdelete64":
     case "wipe":
+      if (pathArgs.some((a) => /^(\/dev\/(?!null|zero|std|fd\/|tty|shm\/)|[\\/]{2}\.[\\/])/i.test(a))) return { level: 2, reason: "Overwrites a disk device" };
+      if (cmd !== "shred" && (flags.has("-s") || flags.has("-r")) && critical()) return { level: 2, reason: "Recursive delete of a drive root, the home folder or a system folder" };
       return { level: 1, reason: "Securely erases files" };
     case "reg":
       return la2[0] === "delete" || la2[0] === "add" || la2[0] === "import" || la2[0] === "restore" ? { level: la2.some((a) => a.startsWith("hklm")) && la2[0] === "delete" ? 2 : 1, reason: "Changes the Windows registry" } : { level: 0, reason: "" };
@@ -442,7 +450,8 @@ function assessToolCall(c10) {
     let command = typeof input2.command == "string" ? input2.command : "";
     if (!command.trim()) return NORMAL;
     let f = c10.toolName === "PowerShell" ? analyzePowerShell(command, ctx) : analyzeShell(command, ctx);
-    let gone = assessDeletion(command, c10.toolName === "PowerShell", { win: ctx.win, cwd: c10.shellCwd ? P2.resolve(c10.shellCwd) : ctx.cwd, home: ctx.home, roots: ctx.roots, scratch: ctx.scratch, isCritical: (p) => isCriticalTarget(p, ctx), isInside: (child, parent) => sameOrInside3(child, parent, ctx.win), real: (p) => resolveReal3(p, ctx) });
+    let gone = assessDeletion(command, c10.toolName === "PowerShell", { win: ctx.win, cwd: c10.shellCwd ? P2.resolve(c10.shellCwd) : ctx.cwd, home: ctx.home, roots: ctx.roots, scratch: ctx.scratch, isCritical: (p) => isCriticalTarget(p, ctx), isInside: (child, parent) => sameOrInside3(child, parent, ctx.win), real: (p) => resolveReal3(p, ctx), wipesDisk: (words) => judgeCommand(words, ctx).level === 2 });
+    if (gone.disk && f.level < 2) f.level = 2, f.reasons = ["Formats or overwrites a disk"];
     if (gone.system && f.level < 2) f.level = 2, f.reasons = ["Recursive delete of a drive root, the home folder or a system folder"];
     if (gone.unknown && f.level < 1) f.level = 1, f.reasons = ["Recursive delete"];
     return f.level === 2 ? { risk: "dangerous", block: !0, reason: f.reasons.join("; ") || "Catastrophic command", paths: f.outside, access: "command", via: "shell" } : f.level === 1 ? { risk: "dangerous", block: !1, reason: f.reasons.join("; "), paths: f.outside, access: "command", via: "shell", ...gone.unknown || gone.lost ? { unresolved: !0 } : {} } : f.outside.length > 0 ? { risk: "outside_workspace", block: !1, reason: `Command writes outside the workspace: ${f.outside[0]}`, paths: f.outside, access: "write", via: "shell" } : NORMAL;

@@ -510,10 +510,16 @@ Owner decisions:
   stay. An agent whose file gives itself bypass does not get this; the session must be in that mode.
   `workbench/delete-targets.ts` follows a command (cd, variables, wildcards, pipes, loops, nested shells, .NET) to what it deletes: a drive root,
   the home folder, a system folder or everything directly inside one is refused in every mode; a recursive delete whose target the text does not
-  tell still asks in bypass. It is a safety net: scripts and other programs are not seen. A click is judged by the control around the element
-  (`clickable` in the page probe), a drag like a click.
+  tell still asks in bypass. Disk tools are judged there as well, behind `sudo -n`, `wsl`, loops and Start-Process. On macOS and Linux a mounted
+  drive (/Volumes/x, /mnt/x, /media/user/x) counts as a drive; below the second level of /var, /usr and /Library only a card or nothing follows.
+  It is a safety net: scripts and most other programs are not seen, only one-line `rmtree` / `rmSync` calls and rimraf.
+  A click is judged by the control around the element (`clickable` in the page probe), a drag like a click. A button counts when it mentions
+  paying or an account, any other element only when its whole label starts that (`startsWhat` in browser/sensitive.ts). Enter in a field is judged
+  by the button of its form, a click into a frame by the frame's address. Frames of other sites are missing in the debugger's tree; the app adds
+  their addresses (`otherFrames`). A visible CAPTCHA keeps clicks, drags and scripts of its page for the user, not typing; unseen ones do not.
   The engine never takes back its refusal of outside writes while it runs, so with "allow bypass" on it starts without it and the guard asks
-  in the other modes, also in the folder for temporary files; plans, memory and the scratchpad of Claude Code go through.
+  in the other modes, also in the folder for temporary files; the session's own memory and scratchpad go
+  through, and plans in plan mode.
 - Auto still asks before recursive deletes, `git reset --hard`, force push and the like, and for each click and text on an external website.
   Kept on purpose.
 - Auto mode: each check is an extra billed request, and it was never tried against the real gateway. The same holds for web search.

@@ -1,6 +1,7 @@
 // What a deleting command would hit. The commands are only read by the guard, never run.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -72,14 +73,52 @@ test("bypass: a recursive delete whose target the command does not tell is asked
   all("PowerShell", WIN, "ask", ["Remove-Item -Recurse -Force .\\out", "$out='dist'; Remove-Item -Recurse $out"], EVERY.slice(1));
 });
 
+test("a whole folder that is listed, filtered or taken apart is still the whole folder", () => {
+  const both = ["find ~ -type f -print0 | xargs -0 rm -f", "cd ~ && find . -type f | xargs rm -f", "find ~ -type f | while read -r f; do rm \"$f\"; done", "find ~ -type f | xargs unlink", "find ~ -mindepth 1 -maxdepth 1 ! \\( -name app -o -name Documents \\) -exec rm -rf {} +", "find ~ -mindepth 1 -not \\( -name app -o -name b \\) -delete",
+    "find ~ -delete -name '*.tmp'", "find ~ \\( -name a -o -type f \\) -delete", "find ~ -name '[!.]*' -delete", "ls -A ~ | grep -E '^[^.]' | xargs rm -rf", "function clean { rm -rf ~/*; }; clean", "function clean { cd ~; rm -rf *; }; clean", "function clean\n{\ncd ~\nrm -rf *\n}\nclean", "sudo -n rm -rf ~", "nice -n 10 rm -rf ~", "time rm -rf ~",
+    "echo 'rm -rf ~/*' | bash", "printf 'cd ~\\nrm -rf *' | sh -s", "npx rimraf ~", "npx --yes rimraf \"$HOME\"", "python -c \"import shutil,os; shutil.rmtree(os.path.expanduser('~'))\"", "python3 -c 'from pathlib import Path; import shutil; shutil.rmtree(Path.home(), ignore_errors=True)'", "node -e \"fs.rmSync(os.homedir(),{recursive:true,force:true})\"", "node -e \"require('fs').rmSync(require('os').homedir(), { recursive: true })\"", "node -e \"fs.rmSync('/', {recursive:true})\""];
+  all("Bash", WIN, "deny", [...both, "robocopy empty C:/Users/me //MIR", "robocopy empty /c/Users/me //MIR //R:0", "wsl sudo rm -rf /mnt/c/Users/me"], EVERY);
+  all("Bash", MAC, "deny", both, EVERY);
+  all("PowerShell", WIN, "deny", ["Get-ChildItem ~ -Force | Where-Object { -not ($_.Name -eq 'keep') } | Remove-Item -Recurse -Force", "gci ~ | ? { !($_.Name -like 'app*') } | ri -r -fo", "gci ~ | ? { $_.Attributes -match 'Directory' } | ri -r", "gci ~ | ? { $_.Mode -like 'd*' } | ri -r", "gci ~ | ? { -not ($_.Name -eq 'a' -or $_.Name -eq 'b') } | ri -r", "gci ~ | ? { $_.Name -eq 'a' -or $_.PSIsContainer } | ri -r", "gci ~ | ? { $_.Name -match '^(?!app)' } | ri -r", "gci ~ | ? Mode -like 'd*' | ri -r",
+    "$p = @{ Path = 'C:\\Users\\me'; Recurse = $true; Force = $true }; Remove-Item @p", "$p = @{\n  LiteralPath = \"$HOME\"\n  Recurse = $true\n}\nRemove-Item @p", "$p = @{ Recurse = $true }; $p.Path = $HOME; ri @p",
+    "Start-Process powershell -Verb RunAs -ArgumentList \"-Command Remove-Item -Recurse -Force 'C:\\Program Files'\"", "Start-Process powershell -Verb RunAs -ArgumentList '-Command Remove-Item -Recurse -Force \"C:\\Program Files\"'", "Start-Process cmd -ArgumentList '/c rd /s /q C:\\Users\\me' -Wait", "saps cmd '/c','rd /s /q C:\\Users\\me'", "start powershell -ArgumentList @('-NoProfile','-Command','cd ~; ri -r *')", "Start-Process -FilePath cmd.exe -Wait -NoNewWindow -ArgumentList \"/c rd /s /q $env:USERPROFILE\"", "wsl rm -rf /mnt/c/Users/me", "npx rimraf C:\\Users\\me", "robocopy empty C:\\Users\\me /MIR"], EVERY);
+  all("PowerShell", WIN, "none", ["gci ~ | ? { $_.Name -eq 'old' -and -not $_.PSIsContainer } | ri", "gci ~ -Recurse | ? { ($_.Extension -eq '.tmp') -or ($_.Name -like '*.bak') } | ri", "gci ~ | ? Name -eq 'old' | ri -r", "$p = @{ Path = 'dist'; Recurse = $true }; Remove-Item @p", "Start-Process cmd -ArgumentList '/c rd /s /q dist'", "Start-Process notepad C:\\Users\\me\\a.txt", "Start-Process npm 'run build' -NoNewWindow -Wait"]);
+  all("PowerShell", WIN, "ask", ["Remove-Item @p", "$p = @{ Path = $x; Recurse = $true }; ri @p"], EVERY);
+  all("Bash", WIN, "none", ["find . -type f | xargs rm -f", "find ~ -type f -name '*.tmp' -print0 | xargs -0 rm -f", "find ~ \\( -name '*.tmp' -delete \\)", "find ~ -path ~/keep -prune -o -name '*.tmp' -delete", "find packages -type d | while read -r d; do rm -rf \"$d/dist\"; done", "function clean { rm -rf dist; }; clean", "echo 'rm -rf dist' | bash", "npx rimraf dist", "python -c \"import shutil; shutil.rmtree('dist')\"", "node -e \"fs.rmSync('dist',{recursive:true,force:true})\"", "robocopy a b //MIR", "sudo -n rm -rf dist"]);
+});
+
+test("a disk is not overwritten or formatted, however the tool is started", () => {
+  const both = ["sudo shred -n1 -z /dev/sdb", "sudo -n mkfs.ext4 /dev/sdb1", "sudo -n dd if=/dev/zero of=/dev/sdb", "for d in b c; do mkfs.ext4 /dev/sd$d; done", "timeout 10 wipefs -a /dev/sdb", "if true; then sudo mkfs.ext4 /dev/sdb1; fi", "D=/dev/sdb; dd if=/dev/zero of=$D", "sudo sh -c 'mkfs.ext4 /dev/sdb1'", "blkdiscard /dev/sdb"];
+  all("Bash", MAC, "deny", both, EVERY);
+  all("Bash", WIN, "deny", [...both, "wsl sudo mkfs.ext4 /dev/sdc", "wsl -u root -- mkfs.ext4 /dev/sdc"], EVERY);
+  all("PowerShell", WIN, "deny", ["wsl sudo mkfs.ext4 /dev/sdc", "Start-Process diskpart -Verb RunAs", "Start-Process cmd -Verb RunAs -ArgumentList '/c format D: /q'"], EVERY);
+  all("Bash", MAC, "none", ["shred -u secret.txt", "shred /dev/shm/x", "echo mkfs.ext4 /dev/sdb1", "dd if=a of=b.img"]);
+});
+
+test("macOS and Linux: a mounted drive is a drive; what lies deeper in /var, /usr and /Library is content", () => {
+  all("Bash", MAC, "deny", ["rm -rf /Volumes/USB/*", "rm -rf /Volumes/USB", "find /Volumes/USB -mindepth 1 -delete", "cd /Volumes/USB && rm -rf *", "rm -rf /mnt/disk/*", "rm -rf /media/me/USB/*", "find /var -delete", "find /usr/local -delete", "rsync -a --delete empty/ /Library/", "find /usr/bin -mindepth 1 -delete", "find /etc -name '*.conf' -delete"], EVERY);
+  const content = ["sudo rsync -a --delete dist/ /var/www/html/", "sudo rsync -a --delete dist/ /usr/share/nginx/html/", "sudo find /var/log -name '*.gz' -mtime +30 -delete", "find /usr/local -name .DS_Store -delete", "find /Library/Caches/foo -name '*.tmp' -delete", "find /Volumes/USB -name .DS_Store -delete"];
+  all("Bash", MAC, "none", [...content, "rm -rf /Volumes/USB/old"]);
+  all("Bash", MAC, "ask", content, ["default", "auto", "acceptEdits"]);
+});
+
+test("a folder the command tells leaves no doubt about a name with an unknown part", () => {
+  for (const where of [WIN, MAC]) all("Bash", where, "none", ["rm -rf \"data/user$ID\"", "rm -rf \"build/lib$ARCH\"", "rm -rf \"build/$ARCH/lib\"", "rm -rf ./data/$X/*"]);
+  all("Bash", WIN, "ask", ["rm -rf \"/c/Win$X\"", "rm -rf \"/c/Windows/foo$X\"", "rm -rf \"$OUT/users\""]);
+  all("Bash", MAC, "ask", ["rm -rf \"/us$X\"", "rm -rf \"/var/foo$X\"", "rm -rf \"$OUT/lib\""]);
+});
+
 test("a long or odd command is read quickly and never breaks the check", () => {
   const started = Date.now();
   for (const c of ["$(".repeat(5000), "rm -rf " + "{a,b}".repeat(60), "rm -rf " + "$(echo ".repeat(300), "\"$(".repeat(500), "ri -r " + "($x + ".repeat(300), "for x in {a,b,c}{a,b,c}{a,b,c}{a,b,c}; do rm -rf $x$x$x; done", "(".repeat(20000), "'", "\"", "`", "\\", "<<E", "x".repeat(200000), "rm -rf " + "a ".repeat(20000), "${".repeat(3000), "((".repeat(3000) + "\"".repeat(3001), "@'\n", "[".repeat(5000), "a=$a$a$a;".repeat(500)]) for (const tool of ["Bash", "PowerShell"]) judge(tool, c, WIN);
   assert.ok(Date.now() - started < 5000, `${Date.now() - started} ms`);
 });
 
-test("the files Claude Code writes for itself are known, and nothing beside them", () => {
-  const own = m.engineOwnedWritable({ configDir: "C:\\data\\cfg", tempDir: "C:\\T", platform: "win32", realpath: () => null });
-  for (const f of ["C:\\data\\cfg\\plans\\a.md", "C:\\data\\cfg\\projects\\p\\memory\\a.md", "C:\\T\\claude\\s\\249008992827\\scratchpad\\a.js", "C:\\T\\claude\\p\\id\\scratchpad\\x\\a.js"]) assert.equal(own(f), true, f);
-  for (const f of ["C:\\data\\cfg\\settings.json", "C:\\data\\cfg\\plans\\a.js", "C:\\data\\cfg\\projects\\p\\a.md", "C:\\T\\a.md", "C:\\T\\claude\\a.md", "C:\\T\\x\\scratchpad\\a.js", "C:\\data\\cfg2\\plans\\a.md"]) assert.equal(own(f), false, f);
+test("the files Claude Code writes for this session are known, and nothing beside them", () => {
+  const id = "11111111-1111-4111-8111-111111111111", digits = String(createHash("sha256").update(id).digest().readBigUInt64BE() % 10n ** 12n).padStart(12, "0");
+  const own = m.engineOwnedWritable({ configDir: "C:\\data\\cfg", tempDir: "C:\\T", engineSessionId: id, folders: ["C:\\work\\my app"], platform: "win32", realpath: () => null });
+  for (const f of ["C:\\data\\cfg\\projects\\C--work-my-app\\memory\\a.md", `C:\\T\\claude\\s\\${digits}\\scratchpad\\a.js`, `C:\\T\\claude\\p\\${id}\\scratchpad\\x\\a.js`]) assert.equal(own(f, "auto"), true, f);
+  assert.deepEqual([own("C:\\data\\cfg\\plans\\a.md", "plan"), own("C:\\data\\cfg\\plans\\a.md", "auto")], [true, false], "a plan is written while planning");
+  for (const f of ["C:\\data\\cfg\\projects\\C--work-other\\memory\\a.md", "C:\\T\\claude\\s\\249008992827\\scratchpad\\a.js", "C:\\T\\claude\\p\\22222222-2222-4222-8222-222222222222\\scratchpad\\a.js", `C:\\T\\claude\\s\\${digits}\\a.js`,
+    "C:\\data\\cfg\\settings.json", "C:\\data\\cfg\\plans\\a.js", "C:\\data\\cfg\\projects\\C--work-my-app\\a.md", "C:\\T\\a.md", "C:\\T\\claude\\a.md", "C:\\T\\x\\scratchpad\\a.js", "C:\\data\\cfg2\\plans\\a.md"]) assert.equal(own(f, "plan"), false, f);
 });

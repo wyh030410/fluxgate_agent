@@ -1,8 +1,8 @@
 /**
  * What a command deletes. It is followed the way a shell reads it: changes of folder, simple variables, wildcards, pipes,
  * loops, nested shells and .NET calls. `system`: a drive root, the home folder or a system folder goes, or everything
- * directly inside one. `unknown`: a recursive delete whose target the text does not tell. A safety net, not a proof:
- * scripts, aliases and other programs can delete without being seen here.
+ * directly inside one. `disk`: a disk is formatted or overwritten. `unknown`: a recursive delete whose target the text does
+ * not tell. A safety net, not a proof: scripts, aliases and most other programs can delete without being seen here.
  */
 import path from "node:path";
 
@@ -14,12 +14,14 @@ export type DeleteContext = {
   isCritical: (abs: string) => boolean;
   isInside: (child: string, parent: string) => boolean;
   real: (abs: string) => string;
+  /** The judgement of a disk tool, by its plain words. */
+  wipesDisk?: (words: string[]) => boolean;
 };
 /** `lost`: the command was too long or too deep to follow. */
-export type DeleteFinding = { system: boolean; unknown: boolean; lost: boolean };
+export type DeleteFinding = { system: boolean; disk: boolean; unknown: boolean; lost: boolean };
 type Command = { words: string[]; piped: boolean; heredoc?: string };
 type Item = Command | "open" | "close";
-/** What a command prints, as path patterns; `deep`: it lists whole trees. */
+/** What a command prints, as path patterns ("dir/**": every file below); `deep`: it lists whole trees. */
 type Out = { values: string[]; deep?: boolean };
 type State = { vars: Map<string, string[]>; cwd: string[]; before: string[]; stack: string[][] };
 
@@ -38,7 +40,19 @@ const plain = (s: string) => s.replace(/[\uE001-\uE004]/g, (c) => PLAIN[c]);
 
 const EVERYTHING = /^(?:\?*\*+|\*\.\*|\.\*|\.\[[!^]\.\]\*|\.\.?\?\*)$/;
 const WINDOWS_NAMES = ["windows", "system32", "program files", "program files (x86)", "programdata", "users"];
-const POSIX_NAMES = ["bin", "boot", "dev", "etc", "home", "lib", "lib64", "opt", "proc", "root", "sbin", "sys", "usr", "var", "users", "system", "library", "applications"];
+const POSIX_NAMES = ["bin", "boot", "dev", "etc", "home", "lib", "lib64", "opt", "proc", "root", "sbin", "sys", "usr", "var", "users", "system", "library", "applications", "volumes", "mnt", "media"];
+/** Folders whose first two levels are the system; what lies deeper (/var/www/html, /usr/share/x) is content. */
+const SHALLOW = /^\/(?:usr|var|library|applications)(?:\/|$)/i;
+/** Format and partition tools, and those that overwrite a device. */
+const DISK_TOOLS = /^(?:mkfs(?:\..+)?|mke2fs|mkntfs|mkdosfs|newfs(?:_\w+)?|format|format-volume|clear-disk|initialize-disk|remove-partition|reset-physicaldisk|diskpart|diskutil|fdisk|parted|sgdisk|wipefs|blkdiscard|dd|shred|sdelete(?:64)?|wipe)$/;
+
+/** A drive that is mounted into a folder on macOS or Linux, or the folder that holds them. */
+export function isMountedDrive(abs: string, home: string): boolean {
+  const p = abs.replace(/\/+$/, ""), user = home.split("/").pop() ?? "";
+  return /^\/(?:Volumes|mnt|media)(?:\/[^/]+)?$/i.test(p) || !!user && [`/media/${user}`, `/run/media/${user}`].some((d) => p === d || p.startsWith(`${d}/`) && !p.slice(d.length + 1).includes("/"));
+}
+/** Whether a name pattern leaves only some of the names: it has letters or digits outside character classes. */
+const tells = (pattern: string) => pattern.includes(UNKNOWN) || !/\(\?<?!/.test(pattern) && !/^\^?\[[!^]/.test(pattern) && /[\p{L}\p{N}]/u.test(pattern.replace(/\\[a-z]/gi, "").replace(/\[[^\]]*\]/g, ""));
 
 const uniq = (list: string[]) => [...new Set(list.map((v) => v.length > MAX_LENGTH ? UNKNOWN : v))];
 /** Too many combinations: the rest is not told. */
@@ -184,10 +198,13 @@ function read(text: string, dialect: Dialect): Item[] {
 // ---------------------------------------------------------------------------
 // Following the commands
 // ---------------------------------------------------------------------------
-const SH_WORDS = new Set(["if", "then", "elif", "else", "do", "while", "until", "!", "{", "}", "fi", "done", "esac", "time", "coproc"]);
-const WRAPPERS = new Set(["sudo", "doas", "command", "exec", "nohup", "nice", "env", "builtin", "timeout", "stdbuf", "ionice", "winpty", "busybox", "call", "start", "wsl"]);
-/** Options of the wrappers that take a word. */
-const WRAPPER_VALUES = /^(?:-[ugpCTDSkns]|--user|--group|--signal|--distribution)$/;
+const SH_WORDS = new Set(["if", "then", "elif", "else", "do", "while", "until", "!", "{", "}", "fi", "done", "esac", "coproc"]);
+/** Commands that run the command after them, and which of their options take a word. */
+const WRAPPERS: Record<string, RegExp | null> = {
+  sudo: /^(?:-[ugpCTDUhRrt]|--(?:user|group|prompt|chdir|chroot|host|role|type|other-user|command-timeout))$/, doas: /^-[uC]$/, env: /^(?:-[uC]|--unset|--chdir)$/, timeout: /^(?:-[ks]|--signal|--kill-after)$/, nice: /^(?:-n|--adjustment)$/, ionice: /^-[cnp]$/, stdbuf: /^-[ioe]$/, exec: /^-a$/, time: /^-[fo]$/,
+  wsl: /^(?:-[du]|--distribution|--user|--cd)$/, npx: /^(?:-p|--package)$/, bunx: null, pnpx: null, command: null, nohup: null, builtin: null, winpty: null, busybox: null, setsid: null, caffeinate: null, call: null, start: null
+};
+const baseOf = (word: string) => (word.split(/[\\/]/).pop() ?? "").toLowerCase().replace(/\.(exe|cmd|bat|com)$/, "");
 const PS_DELETE = new Set(["remove-item", "ri", "rm", "rmdir", "rd", "del", "erase"]);
 const LISTING = new Set(["get-childitem", "gci", "dir", "ls"]);
 /** They hand on what comes in, or a part that the text does not tell. */
@@ -198,7 +215,7 @@ const VALUE_PARAMS = ["path", "literalpath", "pspath", "filter", "include", "exc
 const SHORT_PARAMS: Record<string, string> = { ea: "erroraction", wa: "warningaction", ev: "errorvariable", ov: "outvariable", lp: "literalpath", ad: "directory", af: "file", f: "force", s: "recurse" };
 
 class Follower {
-  finding: DeleteFinding = { system: false, unknown: false, lost: false };
+  finding: DeleteFinding = { system: false, disk: false, unknown: false, lost: false };
   steps = 0;
   P: typeof path.win32;
   constructor(readonly ctx: DeleteContext) {
@@ -408,7 +425,12 @@ class Follower {
         if (words[2] === "in") st.vars.set(words[1], uniq(words.slice(3).flatMap((w) => this.sh(w, st, depth))));
         return NOTHING;
       }
-      if (words[0] === "case" || words[0] === "function") return NOTHING;
+      if (words[0] === "case") return NOTHING;
+      if (words[0] === "function") {
+        // "function name { first command": the body is read on.
+        words = words.slice(words[2] === "{" ? 3 : 2);
+        return words.length ? this.command({ ...cmd, words }, dialect, st, depth, input, piped) : NOTHING;
+      }
       if (/^(export|declare|local|readonly|typeset)$/.test(words[0])) words = words.slice(1).filter((w) => !w.startsWith("-"));
       for (let set; words.length && (set = /^([A-Za-z_]\w*)(\+?)=(.*)$/s.exec(words[0])); words = words.slice(1)) {
         const [, name, more, value] = set, now = value.startsWith("(") ? this.run(`echo ${value.slice(1, -1)}`, "sh", st, depth + 1).values : value ? this.sh(value, st, depth) : [""];
@@ -428,22 +450,28 @@ class Follower {
       if (words[0] === "&" || words[0] === ".") words = words.slice(1);
     }
     if (!words.length) return NOTHING;
-    words = this.unwrapped(words);
+    const linux = dialect !== "sh" && baseOf(words[0]) === "wsl";
+    words = this.unwrapped(words, dialect);
     if (!words.length) return NOTHING;
+    if (linux) return this.command({ ...cmd, words }, "sh", st, depth, input, piped);
     if (dialect === "cmd") {
       const glued = /^([a-z]+)((?:\/[a-z?]+)+)$/i.exec(words[0]);
       if (glued) words = [glued[1], glued[2], ...words.slice(1)];
     }
     if (dialect !== "sh" && /^[a-z]:\\?$/i.test(words[0])) return st.cwd = [`${words[0].slice(0, 2)}\\`], NOTHING;
-    const first = words[0][0] === "{" ? "" : plain(this.expand(words[0], dialect, st, depth)[0] ?? ""), name = (first.split(/[\\/]/).pop() ?? "").toLowerCase().replace(/\.(exe|cmd|bat|com)$/, ""), args = words.slice(1);
+    const first = words[0][0] === "{" ? "" : plain(this.expand(words[0], dialect, st, depth)[0] ?? ""), name = baseOf(first), args = words.slice(1);
     const values = () => args.flatMap((w) => this.expand(w, dialect, st, depth));
 
-    if (SHELLS.has(name) || /^(powershell|pwsh|cmd)$/.test(name)) return this.shell(name, args, cmd.heredoc, dialect, st, depth, input);
+    if (DISK_TOOLS.test(name) && this.ctx.wipesDisk?.([name, ...values().map(plain)])) this.finding.disk = true;
+    if (SHELLS.has(name) || /^(powershell|pwsh|cmd)$/.test(name)) return this.shell(name, args, cmd.heredoc, dialect, st, depth, input, piped);
+    if (/^(python[\d.]*|py|node|deno|bun|ruby)$/.test(name)) return this.oneLiner(args, dialect, st, depth), UNTOLD;
+    if (name === "rimraf") return this.deletes(values().filter((v) => !v.startsWith("-")), dialect, st), NOTHING;
     if (/^(cd|chdir|pushd|set-location|sl|push-location)$/.test(name)) return this.moved(name, args, dialect, st, depth);
     if (name === "popd" || name === "pop-location") return st.cwd = st.stack.pop() ?? [UNKNOWN], NOTHING;
     if (name === "pwd" || name === "get-location" || name === "gl") return { values: st.cwd };
-    if (name === "robocopy" && args.some((a) => /^\/(mir|purge)$/i.test(a))) {
-      const dirs = values().filter((v) => !/^\/[a-z]/i.test(v) || v.length > 12);
+    // Git Bash needs "//MIR".
+    if (name === "robocopy" && args.some((a) => /^\/{1,2}(mir|purge)$/i.test(a))) {
+      const dirs = values().filter((v) => !/^\/{1,2}[a-z\d]+(:\S*)?$/i.test(v));
       return dirs[1] && this.deletes([dirs[1]], dialect, st), NOTHING;
     }
     if (dialect === "ps") return this.psCommand(name, words, st, depth, input, piped);
@@ -453,7 +481,7 @@ class Follower {
       return name === "echo" ? { values: [cross(args.map((w) => this.cmd(w, st)), " ")[0]] } : UNTOLD;
     }
     switch (name) {
-      case "rm": {
+      case "rm": case "unlink": case "shred": case "wipe": case "srm": {
         const all = values(), end = all.indexOf("--"), options = (end < 0 ? all : all.slice(0, end)).filter((a) => /^-./.test(a)), targets = all.filter((a, i) => a !== "--" && (end >= 0 && i > end || !/^-./.test(a)));
         return this.deletes(targets, dialect, st, { recursive: options.some((o) => /^-[a-z]*r/i.test(o) || /^--r/.test(o)) }), NOTHING;
       }
@@ -472,7 +500,7 @@ class Follower {
       }
       case "ls": {
         const options = args.filter((a) => /^-./.test(a)).join(""), dirs = values().filter((v) => !/^-./.test(v));
-        return { values: /^-\w*d/.test(options) ? dirs : (dirs.length ? dirs : ["."]).map((d) => this.within(d)), deep: options.includes("R") };
+        return { values: /^-\w*d/.test(options) ? dirs : (dirs.length ? dirs : ["."]).map((d) => this.within(d)) };
       }
       case "echo": case "printf": return { values: values().filter((v) => !/^-[neE]+$/.test(v) && !(name === "printf" && /%|^\\n$/.test(v))) };
       case "mktemp": return { values: [`${this.temp()}/${SOME}`] };
@@ -483,17 +511,17 @@ class Follower {
       case "grep": case "egrep": case "rg": case "fd": {
         if (!piped) return { values: [SOME] };
         const pattern = plain(values().find((v) => !v.startsWith("-")) ?? "");
-        return args.some((a) => /^-\w*v|^--invert/.test(a)) || /^[.*^$]*$/.test(pattern) ? input : this.some(input);
+        return args.some((a) => /^-\w*v|^--invert/.test(a)) || !tells(pattern) ? input : this.some(input);
       }
       default: return piped && PASS.has(name) ? input : UNTOLD;
     }
   }
-  unwrapped(words: string[]): string[] {
-    while (words.length && WRAPPERS.has((words[0].split(/[\\/]/).pop() ?? "").toLowerCase().replace(/\.exe$/, ""))) {
-      const name = words[0].toLowerCase();
+  unwrapped(words: string[], dialect: Dialect): string[] {
+    // In PowerShell "start" is Start-Process.
+    for (let name; words.length && Object.hasOwn(WRAPPERS, name = baseOf(words[0])) && !(dialect === "ps" && name === "start"); ) {
       let i = 1;
       for (; i < words.length; i++) {
-        if (WRAPPER_VALUES.test(words[i])) i++;
+        if (WRAPPERS[name]?.test(words[i])) i++;
         else if (!/^-|^[A-Za-z_]\w*=/.test(words[i]) && !(name === "start" && /^(\/|".*"$)/.test(words[i]) && i < words.length - 1) && !(name === "timeout" && /^[\d.]+[smhd]?$/.test(words[i]))) break;
       }
       words = words.slice(i);
@@ -518,12 +546,13 @@ class Follower {
     return NOTHING;
   }
 
-  shell(name: string, args: string[], heredoc: string | undefined, dialect: Dialect, st: State, depth: number, input: Out): Out {
+  shell(name: string, args: string[], heredoc: string | undefined, dialect: Dialect, st: State, depth: number, input: Out, piped = false): Out {
     const inner = (): State => ({ ...st, vars: new Map(st.vars), stack: [] }), text = (from: number) => cross(args.slice(from).map((w) => w[0] === "{" && dialect === "ps" ? [w.slice(1, -1)] : this.expand(w, dialect, st, depth)), " ").slice(0, 8);
     let out = UNTOLD;
     if (SHELLS.has(name)) {
       const at = args.findIndex((a) => /^-[a-z]*c$/i.test(a));
-      if (at < 0) return heredoc !== undefined ? this.run(heredoc, "sh", inner(), depth + 1) : UNTOLD;
+      // "echo '...' | bash"
+      if (at < 0) return heredoc !== undefined ? this.run(heredoc, "sh", inner(), depth + 1) : piped && args.every((a) => a.startsWith("-")) ? this.run(input.values.join(" ").replace(/\\n/g, "\n"), "sh", inner(), depth + 1) : UNTOLD;
       const next = inner(), more = args.slice(at + 2).map((w) => this.expand(w, dialect, st, depth));
       more.forEach((v, i) => next.vars.set(String(i), v));
       next.vars.set("@", uniq(more.slice(1).flat())), next.vars.set("*", next.vars.get("@")!);
@@ -540,6 +569,8 @@ class Follower {
       const flag = /^[-/\u2013\u2014]([a-z]+)$/i.exec(args[i])?.[1].toLowerCase();
       if (!flag || "command".startsWith(flag)) {
         for (const t of text(flag ? i + 1 : i)) out = this.run(t, "ps", inner(), depth + 1);
+        // The quotes in the text of Start-Process are lost on the way; what was meant still counts.
+        if (dialect === "cmd") this.run(args.slice(flag ? i + 1 : i).join(" "), "ps", inner(), depth + 1);
         return out;
       }
       if (flag === "ec" || "encodedcommand".startsWith(flag)) return this.run(Buffer.from(this.expand(args[i + 1] ?? "", dialect, st, depth)[0] ?? "", "base64").toString("utf16le"), "ps", inner(), depth + 1);
@@ -549,6 +580,59 @@ class Follower {
     return UNTOLD;
   }
 
+  /** Code of Python, Node or Ruby on the command line: calls that delete a folder that is written out or is the home folder. */
+  oneLiner(args: string[], dialect: Dialect, st: State, depth: number) {
+    const at = args.findIndex((a) => /^(-[a-z]*[cep]|--eval|--print|eval)$/i.test(a));
+    if (at < 0) return;
+    const HOME = /^(?:\w+\.)*(?:homedir\(\)|home\(\)|expanduser\(\s*["']~["']\s*\)|environ(?:\.get\(|\[)["'](?:HOME|USERPROFILE)["'][\])]|env\.(?:HOME|USERPROFILE)|env\[["'](?:HOME|USERPROFILE)["']\]|dir\.home)$/i;
+    const value = (raw: string): string | null => {
+      const t = raw.trim(), text = /^[rfub]?(["'`])((?:(?!\1).)*)\1$/s.exec(t);
+      if (HOME.test(t.replace(/^require\(["'](?:node:)?os["']\)/, "os"))) return this.ctx.home;
+      if (text) return text[2].replace(/\\\\/g, "\\");
+      const wrapped = /^(?:str|(?:\w+\.)*(?:Path|resolve|expanduser))\((.*)\)$/s.exec(t), joined = /^(?:\w+\.)*join\((.*)\)$/s.exec(t);
+      if (joined) { const parts = splitTop(joined[1], ",").map(value); return parts.every((p) => p !== null) ? parts.join("/") : null; }
+      const inner = wrapped ? value(wrapped[1]) : null;
+      return inner && /^~(?=$|\/)/.test(inner) ? this.ctx.home + inner.slice(1) : inner;
+    };
+    for (const code of this.expand(args[at + 1] ?? "", dialect, st, depth).slice(0, 8).map(plain))
+      for (const call of code.matchAll(/(?:\b(?:rmtree|rmSync|rmdirSync|rmdir|removeSync|emptyDirSync|rm_rf|rm_r|remove_entry_secure)|\.rm)\s*(?=\()/g)) {
+        const open = call.index + call[0].length, target = value(splitTop(code.slice(open + 1, afterGroup(code, open, "ps") - 1), ",")[0]);
+        if (target !== null) this.deletes([target], dialect === "sh" ? "sh" : "ps", st);
+      }
+  }
+
+  /** Whether the tests of `find` leave only some of the files. What stands after the delete no longer counts. */
+  narrows(tests: string[]): boolean {
+    let i = 0, over = false;
+    const any = (): boolean => {
+      const before = over;
+      let all = every(), after = over;
+      while (/^(-o|-or|,)$/.test(tests[i] ?? "")) i++, over = before, all = every() && all, after ||= over;
+      return over = after, all;
+    };
+    const every = (): boolean => {
+      let some = false;
+      while (i < tests.length && !/^(-o|-or|,|\))$/.test(tests[i])) {
+        const before = over;
+        if (one() && !before) some = true;
+      }
+      return some;
+    };
+    const one = (): boolean => {
+      const t = tests[i++];
+      if (t === undefined) return false;
+      if (/^(!|-not)$/.test(t)) return one(), false;
+      if (t === "(") { const inner = any(); return i++, inner; }
+      if (t === "-empty") return true;
+      if (/^-(exec|execdir|ok|okdir)$/.test(t)) {
+        const from = i;
+        while (i < tests.length && !/^(;|\+)$/.test(tests[i])) i++;
+        if (/(^|[\s/;&|'"])(rm|unlink|shred)\s/.test(tests.slice(from, i++).join(" ") + " ")) over = true;
+      } else if (t === "-delete") over = true;
+      return /^-i?(name|path|wholename|regex)$/.test(t) && tells(plain(tests[i++] ?? ""));
+    };
+    return any();
+  }
   /** `find`: where it looks, and whether a pattern leaves only some of the files. */
   find(args: string[], st: State): Out {
     let i = 0;
@@ -556,17 +640,9 @@ class Follower {
     const from = i;
     while (i < args.length && !/^(-.|[(!,]$)/.test(args[i])) i++;
     const dirs = i > from ? args.slice(from, i) : ["."], tests = args.slice(i), exec = tests.findIndex((t) => /^-(exec|execdir|ok|okdir)$/.test(t));
-    const branches: string[][] = [[]];
-    for (const t of tests) /^-(o|or)$/.test(t) ? branches.push([]) : branches.at(-1)!.push(t);
-    const names: string[] = [], only = branches.every((b) => b.some((t, at) => {
-      if (/^(!|-not)$/.test(b[at - 1] ?? "")) return false;
-      if (t === "-empty") return true;
-      const pattern = /^-i?(name|path|wholename|regex)$/.test(t) ? plain(b[at + 1] ?? "") : "";
-      return !/^[.*?/\\]*$/.test(pattern) && names.push(pattern) > 0;
-    }));
-    const found = dirs.map((d) => only ? `${d}/${SOME}` : d), command = exec < 0 ? "" : tests.slice(exec + 1).join(" ");
+    const found = dirs.map((d) => `${d.replace(/[\\/]+$/, "")}/${this.narrows(tests) ? SOME : "**"}`), command = exec < 0 ? "" : tests.slice(exec + 1).join(" ");
     if (tests.includes("-delete") || /(^|[\s/;&|'"])(rm|unlink|shred)\s/.test(command)) this.deletes(found, "sh", st);
-    return { values: found, deep: true };
+    return { values: found };
   }
 
   xargs(args: string[], st: State, depth: number, input: Out): Out {
@@ -612,6 +688,49 @@ class Follower {
     return words;
   }
 
+  /** `Start-Process`: the program with the text it is given. */
+  startProcess(words: string[], st: State, depth: number): Out {
+    let file: string[] | null = null, given: string[] | null = null;
+    for (let i = 0; i < words.length; i++) {
+      const p = /^[-\u2013\u2014]([a-z]+)(?::(.*))?$/is.exec(words[i]), n = p?.[1].toLowerCase() ?? "";
+      if (p && /^(lo|lup|n|pas|usen|wa|whati|conf)/.test(n)) continue;
+      const value = this.ps(p ? p[2] || words[++i] || "" : words[i], st, depth);
+      if (p ? /^(f|pat|psp)/.test(n) : !file) file = value;
+      else if (p ? n.startsWith("a") : !given) given = value;
+    }
+    const text = [file?.[0] ?? "", ...given ?? []].join(" ");
+    return this.command({ words: text.match(/(?:"[^"]*"|[^\s"])+/g) ?? [""], piped: false }, "cmd", { ...st, vars: new Map(st.vars), stack: [] }, depth + 1, NOTHING, false);
+  }
+
+  /** Whether the test of `Where-Object` leaves only some of the items: every way through it names something. */
+  selects(test: string): boolean {
+    const t = test.trim(), parts = (word: RegExp) => {
+      const out: string[] = [];
+      let from = 0;
+      for (let i = 0; i < t.length; i++) {
+        const hit = t[i] === "-" && word.exec(t.slice(i, i + 5));
+        if (/["']/.test(t[i])) i = afterQuote(t, i, "ps") - 1;
+        else if (/[({[]/.test(t[i])) i = afterGroup(t, i, "ps") - 1;
+        else if (hit) out.push(t.slice(from, i)), from = i + hit[0].length, i = from - 1;
+      }
+      return [...out, t.slice(from)];
+    };
+    if (/^[({]/.test(t) && afterGroup(t, 0, "ps") >= t.length) return this.selects(t.slice(1, -1));
+    const either = parts(/^-or\b/i), both = either.length > 1 ? [] : parts(/^-and\b/i);
+    if (either.length > 1) return either.every((p) => this.selects(p));
+    if (both.length > 1) return both.some((p) => this.selects(p));
+    if (/^(!|-not\b)/i.test(t)) return false;
+    // By name, not by kind, size or date.
+    const by = /^(?:\$(?:_|psitem)(?:\.(?:name|basename|fullname|extension|directory|directoryname|parent|pschildname|pspath)\b|(?![\w.]))|(?:name|basename|fullname|extension|directory|directoryname|parent|pschildname|pspath)\b)[\w.()]*?/i.exec(t);
+    if (!by) return /^\$(?:_|psitem)\.length\s+-eq\s+0$/i.test(t);
+    const pattern = /-[ci]?(?:eq|like|match|in)\s+[@(]*\s*["']?([^"'\s})]+)/i.exec(t)?.[1] ?? /\.(?:startswith|endswith|contains)\(\s*["']([^"']+)/i.exec(t)?.[1];
+    return !!pattern && tells(pattern) && !/^\$(true|false|null)$/i.test(pattern);
+  }
+
+  /** The words a hashtable gives to a command as "@name". */
+  splat(table: string): string[] {
+    return splitTop(table.trim().replace(/^@\{|\}$/g, ""), ";").flatMap((l) => splitTop(l, "\n")).flatMap((l) => { const pair = /^\s*["']?([a-z]+)["']?\s*=\s*(.+?)\s*$/is.exec(l); return pair ? [`-${pair[1]}:${pair[2]}`] : []; });
+  }
   params(words: string[], st: State, depth: number) {
     const named: Record<string, string[]> = {}, on = new Set<string>(), free: string[] = [];
     for (let i = 0; i < words.length; i++) {
@@ -639,9 +758,9 @@ class Follower {
       return { ...out, deep: input.deep };
     }
     if (/^(where-object|where|\?)$/.test(name)) {
-      const test = args.join(" "), pattern = /-(?:c|i)?(?:eq|like|match|in)\s+["']?([^"'\s})]+)/i.exec(test)?.[1] ?? /\.(?:startswith|endswith|contains)\(\s*["']([^"']+)/i.exec(test)?.[1];
-      return pattern && !/^[.*^$]*$/.test(pattern) && !/^\$(true|false|null)$/i.test(pattern) ? this.some(input) : input;
+      return this.selects(args.filter((a) => !/^-(filterscript|f\w*|property)$/i.test(a)).join(" ")) ? this.some(input) : input;
     }
+    if (/^(start-process|saps|start)$/.test(name)) return this.startProcess(args, st, depth);
     if (name === "invoke-expression" || name === "iex") {
       let out = UNTOLD;
       for (const t of piped ? input.values : this.params(args, st, depth).free.flatMap((w) => this.ps(w, st, depth))) out = this.run(t, "ps", st, depth + 1);
@@ -653,10 +772,11 @@ class Follower {
       for (const b of blocks) out = this.run(b, "ps", st, depth + 1);
       return name === "return" && args.length ? this.run(args.join(" "), "ps", st, depth + 1) : out;
     }
-    const { named, on, free, paths } = this.params(args, st, depth), given = free.map((w) => this.ps(w, st, depth)), only = [...named.filter ?? [], ...named.include ?? []].filter((v) => !EVERYTHING.test(v));
+    const known = args.flatMap((w) => /^@\w+$/.test(w) ? st.vars.get(w.toLowerCase()) ?? [w] : [w]);
+    const { named, on, free, paths } = this.params(known, st, depth), given = free.map((w) => this.ps(w, st, depth)), only = [...named.filter ?? [], ...named.include ?? []].filter((v) => !EVERYTHING.test(v));
     if (PS_DELETE.has(name)) {
       const slash = free.some((w) => /^\/s$/i.test(w)), targets = [...paths ?? [], ...given.flat().filter((v) => !/^\/[a-z]$/i.test(v)), ...piped ? input.values : []];
-      return this.deletes(only.length ? targets.map((v) => `${stripAll(v)}/${SOME}`) : targets, "ps", st, { recursive: on.has("recurse") || slash || piped && !!input.deep }), NOTHING;
+      return this.deletes(only.length ? targets.map((v) => `${stripAll(v)}/${SOME}`) : targets, "ps", st, { recursive: on.has("recurse") || slash || piped && !!input.deep || known.some((w) => /^@\w+$/.test(w)) }), NOTHING;
     }
     if (LISTING.has(name)) {
       const dirs = paths ?? (given.length ? given.flat() : piped ? input.values : ["."]);
@@ -678,7 +798,11 @@ class Follower {
   /** A PowerShell statement that starts with a value: an assignment, a .NET call or the start of a pipe. */
   expression(text: string, st: State, depth: number, input: Out): Out {
     const set = /^(?:\[[\w.[\]]+\]\s*)*\$(?:\{([^}]+)\}|((?:\w+:)?\w+))\s*(\+?)=(?!=)\s*(.*)$/s.exec(text);
+    const more = /^\$(\w+)(?:\.(\w+)|\[\s*["'](\w+)["']\s*\])\s*=(?!=)\s*(.*)$/s.exec(text), table = more && st.vars.get(`@${more[1].toLowerCase()}`);
+    if (more && table) return st.vars.set(`@${more[1].toLowerCase()}`, [...table, `-${more[2] ?? more[3]}:${more[4]}`]), NOTHING;
     if (set) {
+      const splat = `@${psName(set[1] ?? set[2]).toLowerCase()}`, own = /^(?:\[ordered\]\s*)?(@\{.*)$/is.exec(set[4])?.[1];
+      own ? st.vars.set(splat, [...set[3] ? st.vars.get(splat) ?? [] : [], ...this.splat(own)]) : st.vars.delete(splat);
       const name = psName(set[1] ?? set[2]).toLowerCase(), out = this.run(set[4], "ps", st, depth + 1), values = out.values.length ? out.values : [UNKNOWN];
       st.vars.set(name, set[3] ? [UNKNOWN] : values);
       return { ...out, values };
@@ -745,12 +869,16 @@ class Follower {
       p === ".." && parts.length ? parts.at(-1)!.includes(UNKNOWN) ? parts.push(UNKNOWN) : parts.length > 1 && parts.pop() : parts.push(p);
     });
     while (parts.length > 1 && EVERYTHING.test(parts.at(-1)!)) parts.pop();
-    const last = parts.at(-1)!;
-    if (parts.some((p) => p.includes(UNKNOWN))) {
+    const last = parts.at(-1)!, like = parts.map(pattern), names = ctx.win ? WINDOWS_NAMES : POSIX_NAMES, places: string[] = names.map((n) => ctx.win ? `${parts[0]}\\${n}` : `/${n}`);
+    for (let p = this.P.resolve(ctx.home); p !== this.P.dirname(p); p = this.P.dirname(p)) places.push(p);
+    const first = parts.findIndex((p) => p.includes(UNKNOWN));
+    if (first >= 0) {
+      // A folder that is told: only what lies in it can be meant.
+      const known = !first || shellRoot || share ? null : parts.slice(0, first).join(sep) || sep;
+      if (known && known !== sep && !places.some((p) => ctx.isInside(p, known))) return this.critical(`${known}${sep}${SOME}`) ? "unknown" : null;
       if (last.replace(/[\0*?[\]]/g, "").replace(/[^\p{L}\p{N}\uE005]/gu, "")) {
         // The folder has a name of its own; only one that is also the name of such a folder leaves a doubt.
-        const names = [...ctx.win ? WINDOWS_NAMES : POSIX_NAMES, ...ctx.home.toLowerCase().split(/[\\/]/).filter((n) => n && !n.endsWith(":"))], like = pattern(last);
-        return names.some((n) => like.test(n)) ? "unknown" : null;
+        return [...names, ...ctx.home.toLowerCase().split(/[\\/]/).filter((n) => n && !n.endsWith(":"))].some((n) => like.at(-1)!.test(n)) || known && this.critical(`${known}${sep}${SOME}`) ? "unknown" : null;
       }
       if (parts.length === 1) return "unknown";
       return this.judge(parts.slice(0, -1).join(sep) + sep) && "unknown";
@@ -759,8 +887,6 @@ class Follower {
     const abs = share ? `\\\\${parts.slice(1).join("\\")}` : parts.length === 1 ? `${parts[0]}${sep}` : parts.join(sep);
     if (/[*?[]/.test(abs)) {
       if (this.critical(abs.replace(/[*?[\]]/g, SOME))) return "system";
-      const like = parts.map(pattern), places: string[] = ctx.win ? WINDOWS_NAMES.map((n) => `${parts[0]}\\${n}`) : POSIX_NAMES.map((n) => `/${n}`);
-      for (let p = this.P.resolve(ctx.home); p !== this.P.dirname(p); p = this.P.dirname(p)) places.push(p);
       return places.some((p) => { const own = p.split(/[\\/]/); return own.length === like.length && own.every((n, i) => like[i].test(n)); }) ? "system" : null;
     }
     // A link itself may go; what is inside the folder it leads to may not.
@@ -768,10 +894,10 @@ class Follower {
     return this.critical(abs) || this.critical(real) ? "system" : null;
   }
   critical(abs: string): boolean {
-    const { ctx } = this;
-    if (!ctx.isCritical(abs)) return false;
+    const { ctx } = this, levels = abs.split(/[\\/]/).filter(Boolean).length;
+    if (!ctx.isCritical(abs) || !ctx.win && levels > 2 && SHALLOW.test(abs)) return false;
     // The session's own folder and temporary files may lie below a system folder, never above or in place of one.
-    const top = (p: string) => p === this.P.parse(p).root || ctx.isInside(ctx.home, p) || p.split(/[\\/]/).filter(Boolean).length < (ctx.win ? 3 : 2);
+    const top = (p: string) => p === this.P.parse(p).root || ctx.isInside(ctx.home, p) || !ctx.win && isMountedDrive(p, ctx.home) || p.split(/[\\/]/).filter(Boolean).length < (ctx.win ? 3 : 2);
     return top(abs) || ![...ctx.roots, ...ctx.scratch].some((r) => !top(r) && ctx.isInside(abs, r));
   }
 }

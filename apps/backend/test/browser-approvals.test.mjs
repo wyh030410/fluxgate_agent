@@ -95,6 +95,41 @@ test("paying, signing up and CAPTCHAs are found on whatever is clicked or dragge
   assert.equal(await kind("preview_drag", { tag: "li", text: "one | two" }), null);
 });
 
+test("paying and signing up are told from text about them, in whatever shape a page draws them", async () => {
+  const kind = async (toolName, target, page, input = {}, url = SITE) => { const v = await gate().evaluate(ask({ toolName, input, url, permissionMode: "bypassPermissions", target, page: { url: SITE, frameUrls: [], ...page } })); return v.verdict === "allow" ? null : v.takeover; };
+  const click = (target, page) => kind("preview_click", target, page), box = (text, more) => ({ tag: "div", role: "div", text, clickable: { tag: "div", role: "div", text }, ...more }), inLink = (text) => ({ tag: "span", role: "span", text, clickable: { tag: "a", role: "link", link: true, text } });
+  const card = [{ type: "text", name: "cardnumber" }], login = [{ type: "text", name: "user" }, { type: "password", name: "pw" }];
+  // One password field is a sign-in, however the page draws its button.
+  for (const t of [{ tag: "button", role: "button", text: "Log in" }, { tag: "input", type: "submit", role: "button", text: "", value: "Sign in" }, { tag: "a", role: "link", text: "Forgot password?" }, { tag: "div", text: "登录" }, { tag: "button", role: "button", text: "Save" }])
+    assert.equal(await click({ ...t, formFields: login, clickable: { ...t, formFields: login } }), null, t.text);
+  assert.equal(await click({ tag: "button", text: "Go", formFields: [...login, login[1]], clickable: { tag: "button", text: "Go", formFields: [...login, login[1]] } }), "account_creation");
+  for (const t of [{ tag: "h2", text: "Checkout" }, { tag: "p", text: "We accept all cards. Pay on delivery." }, box("购买须知"), { tag: "li", text: "支付方式", clickable: { tag: "li", text: "支付方式" } }, box("已购买"), box("待付款"), box("我的订阅"), box("1200人付款"), inLink("红色跑鞋 ¥99 1200人付款"), inLink("Why teams pay for quality"), { tag: "li", text: "Register a handler" }, box("Register a handler"),
+    { tag: "span", text: "×", formFields: card, clickable: { tag: "button", role: "button", text: "×", formFields: card } }, { tag: "span", text: "+", formAction: "https://shop.example/checkout", clickable: { tag: "button", role: "button", text: "+", formAction: "https://shop.example/checkout" } }, { tag: "div", text: "", formFields: card }, { tag: "div", text: "支付", clickable: { tag: "div", role: "tab", text: "支付" } },
+    { tag: "button", role: "button", text: "Search", nearFields: card }]) assert.equal(await click(t), null, JSON.stringify(t));
+  for (const text of ["Register domain", "修复支付页面"]) assert.equal(await kind("preview_drag", { tag: "div", role: "button", text: `${text} | Done`, clickable: { tag: "div", role: "button", text } }), null, text);
+  for (const t of [inLink("同意协议并支付"), inLink("选择支付方式并付款"), inLink("Accept terms and place order"), { tag: "button", role: "button", text: "付 款" }, { tag: "span", text: "结 算", clickable: { tag: "button", role: "button", text: "结 算" } }, box("立即抢购"), { tag: "button", role: "button", text: "Order now" }, box("Order now"), box("Start free trial"), box("Start your 14-day free trial"),
+    box("Pay $49.00 By clicking you accept our conditions of sale and delivery rules"), box("去结算(3)"), box("立即支付 ¥99.00"), box("Proceed to checkout"), box("Buy now →"), { tag: "a", role: "link", text: "立即支付", ariaLabel: "" }, { tag: "label", text: "Go", clickable: { tag: "input", type: "submit", role: "button", text: "", value: "Pay now" } }, { tag: "button", role: "button", text: "Continue", nearFields: card }, { tag: "span", text: "继续", nearFields: card }])
+    assert.equal(await click(t), "purchase", JSON.stringify(t));
+  for (const t of [inLink("同意协议并注册"), box("登录 / 注册"), box("Create a free account"), box("Sign up for free")]) assert.equal(await click(t), "account_creation", JSON.stringify(t));
+  // Enter in a field presses the button of its form.
+  const field = (formButton, more) => ({ tag: "input", type: "text", role: "textbox", text: "", name: "fullname", formButton, ...more }), enter = { text: "Enter" };
+  assert.equal(await kind("preview_press_key", field("Pay now"), {}, enter), "purchase");
+  assert.equal(await kind("preview_press_key", field("提交 订单"), {}, enter), "purchase");
+  assert.equal(await kind("preview_fill", field("Sign up"), {}, { action: "press_key", text: "Enter" }), "account_creation");
+  for (const [t, input] of [[field("Search"), enter], [field("Log in", { formFields: login }), enter], [field("Pay now"), { text: "a" }], [{ tag: "button", role: "button", text: "Cancel", formButton: "Pay now" }, enter]]) assert.equal(await kind("preview_press_key", t, {}, input), null, JSON.stringify(t));
+  // The frame that is hit, by its address; and CAPTCHAs of other sites or drawn in the page.
+  const frame = { tag: "iframe", role: "iframe", text: "", ariaLabel: "" }, into = (url) => kind("preview_click", frame, { hitFrames: [url] }, {}, url);
+  for (const u of ["https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/b/turnstile/x", "https://www.recaptcha.net/recaptcha/api2/anchor?size=invisible", "https://newassets.hcaptcha.com/captcha/v1/x"]) assert.equal(await into(u), "captcha", u);
+  for (const u of ["https://www.paypal.com/smart/buttons?x=1", "https://pay.google.com/gp/p/ui/pay", "https://js.stripe.com/v3/elements-inner-card-1.html"]) assert.equal(await into(u), "purchase", u);
+  assert.equal(await into("https://www.youtube.com/embed/x?ref=/pay"), null);
+  const next = { tag: "button", role: "button", text: "Continue" }, seen = { frameUrls: ["https://challenges.cloudflare.com/x"] };
+  assert.deepEqual([await click(next, seen), await kind("preview_drag", { tag: "div", text: "" }, seen), await kind("preview_fill", field("Send"), seen)], ["captcha", "captcha", null]);
+  assert.equal(await click(next, { frameUrls: ["https://www.google.com/recaptcha/api2/anchor?ar=1&size=invisible", "https://www.google.com/recaptcha/api2/bframe?k=1"] }), null, "one that works unseen");
+  assert.equal(await kind("preview_drag", { tag: "span", text: ">>", near: "nc_wrapper | >>请按住滑块，拖动到最右边" }), "captcha");
+  assert.equal(await click({ tag: "div", role: "checkbox", text: "I am human", near: "h-captcha" }), "captcha");
+  assert.equal(await click({ tag: "button", role: "button", text: "登录", near: "login-form | 验证码 登录" }), null);
+});
+
 test("allow once is for one page, allow for this session for one session and a day", async () => {
   let now = 1000;
   const g = gate({ now: () => now });

@@ -569,7 +569,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             additionalDirectories: [...this.spec.additionalDirectories ?? [], ...this.folderSetup.directories],
             ...this.opts.guardPaths ?? {},
             shellCwd: input2.cwd,
-            ...!this.blockWrites && !bypass && FILE_WRITE_TOOLS.has(input2.tool_name) ? { scratchDirs: [], writeAllowed: this.engineWritable ??= engineOwnedWritable({ configDir: this.spec.auth.configDir, tempDir: this.opts.guardPaths ? null : os37.tmpdir() }) } : {},
+            ...!this.blockWrites && !bypass && FILE_WRITE_TOOLS.has(input2.tool_name) ? { scratchDirs: [], writeAllowed: (real) => (this.engineWritable ??= engineOwnedWritable({ configDir: this.spec.auth.configDir, tempDir: this.opts.guardPaths ? null : os37.tmpdir(), engineSessionId: this.engineSessionId, folders: [this.spec.cwd, ...this.opts.guardPaths ? [] : [repositoryOf(this.spec.cwd)?.top, repositoryOf(this.spec.cwd)?.main].filter(Boolean)], platform: this.opts.guardPaths?.platform, realpath: this.opts.guardPaths?.realpath }))(real, permissionMode) } : {},
             strictReads,
             ...strictReads ? {} : { readAllowed: this.engineReadable }
           }, assessment = assessToolCall(call), readRoots = strictReads ? [] : this.spec.readRoots ?? [];
@@ -787,7 +787,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             this.held && !_LocalClaudeSession.keepsReadyHold(message) && this.releaseHeld();
             for (let event of engine.mapper.map(message)) {
               // From its first init on the engine session exists; until then a restart starts it the same way again.
-              if (event.kind === "engine.session_changed") this.engineSessionId = event.payload.engineSessionId, this.engineReadable = null;
+              if (event.kind === "engine.session_changed") this.engineSessionId = event.payload.engineSessionId, this.engineReadable = null, this.engineWritable = null;
               if (event.kind === "engine.session_changed" || event.kind === "engine.ready") this.bootMode = { mode: "resume", engineSessionId: this.engineSessionId };
               if (event.kind === "engine.mode") {
                 // The engine changed the mode itself (EnterPlanMode, an approved plan). It never raises the ceiling.
