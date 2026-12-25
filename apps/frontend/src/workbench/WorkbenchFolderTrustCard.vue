@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { FolderCogIcon } from "lucide-vue-next";
 import { computed, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import HookSends from "@/shared/HookSends.vue";
+import PermissionMark from "@/shared/PermissionMark.vue";
 import WbAlert from "@/shared/WbAlert.vue";
 import WbBadge from "@/shared/WbBadge.vue";
 import WbButton from "@/shared/WbButton.vue";
@@ -59,8 +59,8 @@ const groups = computed(() => {
     data-testid="workbench-folder-trust"
   >
     <div class="wb-folder-trust__panel">
-      <header class="wb-folder-trust__head">
-        <FolderCogIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
+      <header class="wb-folder-trust__head" :class="{ 'px-night': !folded }">
+        <PermissionMark name="folder" :size="folded ? 'bare' : 'large'" />
         <h3 :id="titleId">{{ t(setup.changed ? 'workbenchFolderSetup.titleChanged' : 'workbenchFolderSetup.title') }}</h3>
         <WbButton
           v-if="compact"
@@ -74,7 +74,7 @@ const groups = computed(() => {
       </header>
       <template v-if="!folded">
       <p class="wb-folder-trust__body">{{ t(setup.changed ? 'workbenchFolderSetup.bodyChanged' : 'workbenchFolderSetup.body') }}</p>
-      <code class="wb-folder-trust__path">{{ setup.root }}</code>
+      <div class="px-subject"><code class="wb-folder-trust__path">{{ setup.root }}</code></div>
       <div class="wb-folder-trust__list">
         <section v-for="group in groups" :key="group.id" :data-testid="`workbench-folder-trust-${group.id}`">
           <p class="wb-folder-trust__label">{{ t(`workbenchFolderSetup.group.${group.id}`) }}</p>
@@ -135,6 +135,13 @@ const groups = computed(() => {
   gap: 8px;
 }
 
+.wb-folder-trust__head.px-night {
+  border-radius: calc(var(--wb-radius-lg,12px) - 1px) calc(var(--wb-radius-lg,12px) - 1px) 0 0;
+  gap: 12px;
+  margin: -16px -18px 6px;
+  padding: 11px 18px 15px;
+}
+
 .wb-folder-trust__head h3 {
   color: var(--wb-fg-0);
   flex: 1;
@@ -171,14 +178,14 @@ const groups = computed(() => {
 }
 
 .wb-folder-trust .wb-folder-trust__path {
-  color: var(--wb-fg-3);
+  color: var(--wb-fg-1);
 }
 
 .wb-folder-trust__list {
   display: grid;
   gap: 8px;
   margin: 4px 0;
-  max-height: min(260px, 30vh);
+  max-height: min(240px, 24vh);
   overflow-y: auto;
 }
 

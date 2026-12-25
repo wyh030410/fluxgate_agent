@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { PlugIcon } from "lucide-vue-next";
 import { computed, ref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import McpShownPairs from "@/shared/McpShownPairs.vue";
+import PermissionMark from "@/shared/PermissionMark.vue";
 import WbAlert from "@/shared/WbAlert.vue";
 import WbBadge from "@/shared/WbBadge.vue";
 import WbButton from "@/shared/WbButton.vue";
@@ -77,8 +77,8 @@ async function decide(item, decision) {
     data-testid="workbench-project-mcp"
   >
     <div class="wb-project-mcp__panel">
-      <header class="wb-project-mcp__head">
-        <PlugIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
+      <header class="wb-project-mcp__head" :class="{ 'px-night': !folded }">
+        <PermissionMark name="tool" :size="folded ? 'bare' : 'large'" />
         <h3 :id="titleId">{{ t('workbenchMcp.project.title') }}</h3>
         <WbButton
           v-if="compact"
@@ -97,7 +97,7 @@ async function decide(item, decision) {
               <strong>{{ item.name }}</strong>
               <WbBadge v-if="item.state === 'changed'" variant="warning" size="sm">{{ t('workbench.ext.mcp.project.state.changed') }}</WbBadge>
             </span>
-            <code>{{ item.transport === 'stdio' ? [item.command, ...item.args].join(' ') : item.url }}</code>
+            <code class="wb-project-mcp__start">{{ item.transport === 'stdio' ? [item.command, ...item.args].join(' ') : item.url }}</code>
             <span v-if="item.targetChanged" class="wb-project-mcp__note" data-mcp-target-changed="">{{ t(`workbenchMcp.project.${item.transport === 'stdio' ? 'commandChanged' : 'urlChanged'}`) }}</span>
             <WbAlert v-if="item.overrides" variant="warning" compact="" data-mcp-overrides="">{{ t('workbenchMcp.project.overrides', { name: item.overrides }) }}</WbAlert>
             <McpShownPairs :pairs="item.env" :removed="item.removed" :remote="item.transport !== 'stdio'" />
@@ -142,6 +142,21 @@ async function decide(item, decision) {
   color: var(--wb-fg-2);
   display: flex;
   gap: 8px;
+}
+
+.wb-project-mcp__head.px-night {
+  border-radius: calc(var(--wb-radius-lg,12px) - 1px) calc(var(--wb-radius-lg,12px) - 1px) 0 0;
+  gap: 12px;
+  margin: -16px -18px 6px;
+  padding: 11px 18px 15px;
+}
+
+.wb-project-mcp__start {
+  background: #13100e;
+  border: 1px solid var(--wb-border-control);
+  border-radius: var(--wb-radius-sm,6px);
+  margin: 4px 0;
+  padding: 7px 10px;
 }
 
 .wb-project-mcp__head h3 {

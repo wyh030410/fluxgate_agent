@@ -1,0 +1,204 @@
+/* The look shared by everything that asks for a permission: a small night sky with a line of pixel ground, the thing
+   asked about as a pixel object in a tile, and calm marks for the risk. Switched on by `px-night`, so cards that ask for
+   nothing keep their plain header. */
+.px-night.px-night {
+  --px-night: #2e211b;
+  --px-ground-a: #8a5a3c;
+  --px-ground-b: #744a31;
+  --px-star: #e9a274;
+  background: linear-gradient(90deg,var(--px-ground-a) 50%,var(--px-ground-b) 0) 0 100%/18px 4px repeat-x,var(--px-night);
+  isolation: isolate;
+  position: relative;
+}
+
+.px-night.px-night.is-warning {
+  --px-night: #30260f;
+  --px-ground-a: #93702a;
+  --px-ground-b: #7a5c20;
+  --px-star: #fbbf24;
+}
+
+.px-night.px-night.is-danger {
+  --px-night: #341c18;
+  --px-ground-a: #97473a;
+  --px-ground-b: #7d382d;
+  --px-star: #ff8a6b;
+}
+
+.px-night.px-night.is-done {
+  --px-night: #211f1a;
+  --px-ground-a: #4f5a3e;
+  --px-ground-b: #434d35;
+}
+
+.px-night.px-night.is-off {
+  --px-night: #211d1a;
+  --px-ground-a: #4a413a;
+  --px-ground-b: #3f3731;
+}
+
+.px-night:after {
+  background: #fff6d8;
+  /* Above the first line of text, so a long title never runs into them. */
+  box-shadow: 14px 4px var(--px-star),-20px 5px #ff8fb3,27px -1px #fff6d8,-38px 0 var(--px-star),38px 5px #fff6d8,-66px 4px #fff6d8,-92px -1px #ff8fb3;
+  content: "";
+  height: 2px;
+  pointer-events: none;
+  position: absolute;
+  right: 52px;
+  top: 5px;
+  width: 2px;
+  z-index: -1;
+}
+
+.px-night.is-done:after,
+.px-night.is-off:after {
+  opacity: .35;
+}
+
+.px-night :is(.wb-q__text,.wb-ask__title,.wb-switch__title) {
+  font-weight: 600;
+}
+
+.px-mark {
+  align-items: center;
+  background: #00000052;
+  clip-path: polygon(3px 0,calc(100% - 3px) 0,calc(100% - 3px) 3px,100% 3px,100% calc(100% - 3px),calc(100% - 3px) calc(100% - 3px),calc(100% - 3px) 100%,3px 100%,3px calc(100% - 3px),0 calc(100% - 3px),0 3px,3px 3px);
+  display: inline-flex;
+  flex: none;
+  height: 39px;
+  justify-content: center;
+  width: 39px;
+}
+
+.px-mark .wb-pixel-item {
+  height: 27px;
+  width: 27px;
+}
+
+.px-mark.is-small {
+  background: #ffffff0d;
+  height: 28px;
+  width: 28px;
+}
+
+.px-mark.is-small .wb-pixel-item {
+  height: 18px;
+  width: 18px;
+}
+
+.px-mark.is-bare {
+  background: none;
+  clip-path: none;
+  height: 18px;
+  width: 18px;
+}
+
+.px-mark.is-bare .wb-pixel-item {
+  height: 18px;
+  width: 18px;
+}
+
+/* A title with its tile. */
+.px-head {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+}
+
+.px-head__copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.px-chips {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-width: 0;
+}
+
+.px-chip {
+  background: #ffffff12;
+  border-radius: 3px;
+  color: var(--wb-fg-2);
+  display: inline-block;
+  font: 500 var(--wb-text-xs,12px)/1.5 var(--font-body);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 1px 6px;
+}
+
+code.px-chip {
+  font-family: var(--font-mono);
+  font-weight: 400;
+}
+
+.px-chip.is-normal,
+.px-chip.is-allow {
+  background: var(--wb-success-bg);
+  color: var(--wb-success-fg);
+}
+
+.px-chip.is-warning,
+.px-chip.is-ask {
+  background: var(--wb-warning-bg);
+  color: var(--wb-warning-fg);
+}
+
+.px-chip.is-danger,
+.px-chip.is-deny {
+  background: var(--wb-danger-bg);
+  color: var(--wb-danger-fg);
+}
+
+/* What the request is about: a file, an address, a program. Always complete. */
+.px-subject {
+  background: #13100e;
+  border: 1px solid var(--wb-border-control);
+  border-radius: var(--wb-radius-sm,6px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 180px;
+  min-width: 0;
+  overflow: auto;
+  padding: 9px 12px;
+}
+
+.px-subject strong {
+  color: var(--wb-fg-0);
+  font-size: var(--wb-text-base,14px);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.px-subject code {
+  color: var(--wb-fg-2);
+  font: 400 var(--wb-text-xs,12px)/1.6 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+/* A short remark with a pixel object in front. */
+.px-remark {
+  align-items: flex-start;
+  color: var(--wb-fg-2);
+  display: flex;
+  font-size: var(--wb-text-xs,12px);
+  gap: 8px;
+  line-height: 1.55;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.px-remark > div,
+.px-remark > span:last-child {
+  flex: 1;
+  min-width: 0;
+}

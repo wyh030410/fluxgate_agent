@@ -2,6 +2,7 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-vue-next";
 import { computed, ref, unref, useAttrs, useSlots } from "vue";
 import { useI18n } from "vue-i18n";
+import PermissionMark from "@/shared/PermissionMark.vue";
 import WbButton from "@/shared/WbButton.vue";
 import WbGroup from "@/ui/groups/WbGroup.vue";
 
@@ -14,6 +15,14 @@ const props = defineProps({
     default: 'half'
   },
   title: {
+    default: null
+  },
+  // A request for a permission: its pixel object, which also switches the night header on.
+  icon: {
+    default: null
+  },
+  // warning, danger, done or off
+  tone: {
     default: null
   },
   needsInput: {
@@ -123,7 +132,13 @@ defineExpose({
       v-bind="computedValue4"
       @keydown="handleKeydown"
     >
-      <header v-if="hasHeader()" class="wb-action-card__header" data-slot="action-card-header">
+      <header
+        v-if="hasHeader()"
+        class="wb-action-card__header"
+        :class="icon ? ['px-night', tone &amp;&amp; `is-${tone}`] : null"
+        data-slot="action-card-header"
+      >
+        <PermissionMark v-if="icon" :name="icon" />
         <div class="wb-action-card__header-main">
           <slot name="header">
             <h3 v-if="title" class="wb-action-card__title">{{ title }}</h3>
@@ -308,6 +323,12 @@ defineExpose({
   padding: 10px 16px;
 }
 
+.wb-action-card__header.px-night {
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px 15px;
+}
+
 .wb-action-card__header-main {
   flex: 1;
   min-width: 0;
@@ -384,6 +405,9 @@ defineExpose({
 @container (max-width: 360px) {
   .wb-action-card__header {
     padding: 9px 12px;
+  }
+  .wb-action-card__header.px-night {
+    padding: 10px 12px 14px;
   }
   .wb-action-card__body:not(.is-flush) {
     padding: 12px;

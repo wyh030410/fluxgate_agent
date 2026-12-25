@@ -2,6 +2,8 @@
 import { computed, onMounted, ref, unref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { fn_planErrorAlreadyResolved } from "@/shared/lib/planErrors.js";
+import PermissionMark from "@/shared/PermissionMark.vue";
+import { ruleWords } from "@/shared/lib/ruleWords.ts";
 import WbButton from "@/shared/WbButton.vue";
 import WbInput from "@/shared/WbInput.vue";
 import WbSelect from "@/shared/WbSelect.vue";
@@ -115,6 +117,10 @@ const computedValue2 = computed(() => {
 });
 const state10 = ref(null);
 const computedValue3 = computed(() => fn_ele(fn_tle(state4.value, state6.value), props.projectId));
+function describe(rule) {
+  const words = ruleWords(rule);
+  return t(`workbenchApproval.what.${words.key}`, words);
+}
 async function handleClick(quiet) {
   if (quiet !== true) state5.value = 'loading';
   try {
@@ -219,6 +225,7 @@ watch(() => [props.projectId, props.onlyProject], () => {
 <template>
   <section class="wb-rules" :aria-labelledby="ariaLabelledby">
     <header class="wb-rules__head">
+      <PermissionMark name="form" />
       <h3 :id="ariaLabelledby" class="wb-rules__title">{{ t('workbenchApproval.rules.title') }}</h3>
       <input
         v-if="state4.length > 0 || state9.length > 0"
@@ -271,18 +278,22 @@ watch(() => [props.projectId, props.onlyProject], () => {
       <span>{{ t('workbench.plan.rules.loadFailed') }}</span>
       <button type="button" class="btn btn-sm" data-action="retry" @click="handleClick">{{ t('workbench.plan.rules.retry') }}</button>
     </div>
-    <p v-else-if="state4.length === 0 &amp;&amp; state9.length === 0" class="wb-rules__empty">{{ t('workbench.plan.rules.empty') }}</p>
+    <div v-else-if="state4.length === 0" class="wb-rules__empty">
+      <PermissionMark name="star" />
+      <p><strong>{{ t('workbench.plan.rules.empty') }}</strong><span>{{ t('workbenchApproval.rules.emptyHint') }}</span></p>
+    </div>
+    <p v-else-if="!computedValue3.length" class="wb-rules__intro" role="status">{{ t('workbenchApproval.rules.noMatch') }}</p>
     <template v-else>
       <div v-for="item in computedValue3" :key="item.key" class="wb-rules__group" :data-group="item.key">
-        <h4 class="wb-rules__group-title" :title="item.root ?? ''">{{ item.scope === 'all_projects' ? t('workbench.plan.rules.scopeAll') : item.title ?? t('workbench.plan.rules.unknownProject') }} <span v-if="item.current" class="wb-rules__chip">{{ t('workbench.plan.rules.scopeThisProject') }}</span></h4>
+        <h4 class="wb-rules__group-title"><PermissionMark :name="item.scope === 'all_projects' ? 'star' : 'folder'" size="bare" />{{ item.scope === 'all_projects' ? t('workbench.plan.rules.scopeAll') : item.title ?? t('workbench.plan.rules.unknownProject') }} <span v-if="item.current" class="wb-rules__chip">{{ t('workbench.plan.rules.scopeThisProject') }}</span><small v-if="item.root">{{ item.root }}</small></h4>
         <ul class="wb-rules__list">
           <li v-for="rule in item.rules" :key="rule.id" class="wb-rules__row" :data-rule-id="rule.id">
-            <span class="wb-rules__name">
-              <span class="wb-rules__chip" :class="`is-${rule.behavior ?? 'allow'}`">{{ t(`workbenchApproval.rules.${rule.behavior ?? 'allow'}`) }}</span>
-              <code class="wb-rules__rule" :title="rule.rule">{{ rule.rule }}</code>
+            <span class="wb-rules__behaves" :class="`is-${rule.behavior ?? 'allow'}`"><PermissionMark :name="rule.behavior ?? 'allow'" size="bare" />{{ t(`workbenchApproval.rules.${rule.behavior ?? 'allow'}`) }}</span>
+            <span class="wb-rules__what">
+              <code class="wb-rules__rule">{{ rule.rule }}</code>
+              <span class="wb-rules__words">{{ describe(rule.rule) }}</span>
+              <span class="wb-rules__meta">{{ t(fn_planRulesScopeAll(rule, projectId, rule.projectId)) }} · {{ t('workbench.plan.rules.createdAt', { time: fn_My(rule.createdAt) }) }}</span>
             </span>
-            <span class="wb-rules__scope">{{ t(fn_planRulesScopeAll(rule, projectId, rule.projectId)) }}</span>
-            <span class="wb-rules__time">{{ t('workbench.plan.rules.createdAt', { time: fn_My(rule.createdAt) }) }}</span>
             <span class="wb-rules__actions">
               <template v-if="id === rule.id">
                 <button
@@ -321,13 +332,15 @@ watch(() => [props.projectId, props.onlyProject], () => {
       class="wb-rules__group"
       data-group="sites"
     >
-      <h4 class="wb-rules__group-title">{{ t('workbench.plan.rules.sites') }}</h4>
-      <p v-if="!state9.length" class="wb-rules__empty">{{ t('workbench.plan.rules.sitesEmpty') }}</p>
+      <h4 class="wb-rules__group-title"><PermissionMark name="web" size="bare" />{{ t('workbench.plan.rules.sites') }}</h4>
+      <p v-if="!state9.length" class="wb-rules__empty is-line">{{ t('workbench.plan.rules.sitesEmpty') }}</p>
       <ul v-else class="wb-rules__list">
         <li v-for="item in computedValue2" :key="item.site" class="wb-rules__row" :data-site="item.site">
-          <code class="wb-rules__rule" :title="item.site">{{ item.site }}</code>
-          <span class="wb-rules__scope" />
-          <span class="wb-rules__time">{{ t('workbench.plan.rules.createdAt', { time: fn_My(item.createdAt) }) }}</span>
+          <span class="wb-rules__behaves is-allow"><PermissionMark name="allow" size="bare" />{{ t('workbenchApproval.rules.allow') }}</span>
+          <span class="wb-rules__what">
+            <code class="wb-rules__rule">{{ item.site }}</code>
+            <span class="wb-rules__meta">{{ t('workbench.plan.rules.createdAt', { time: fn_My(item.createdAt) }) }}</span>
+          </span>
           <span class="wb-rules__actions">
             <template v-if="id === `site:${item.site}`">
               <button
@@ -434,23 +447,39 @@ watch(() => [props.projectId, props.onlyProject], () => {
   width: 140px;
 }
 
-.wb-rules__name {
+.wb-rules__behaves {
   align-items: center;
-  display: flex;
+  color: var(--wb-success-fg);
+  display: inline-flex;
+  font-size: var(--wb-text-xs,12px);
+  font-weight: 500;
   gap: 8px;
-  min-width: 0;
 }
 
-.wb-rules__name .wb-rules__chip {
-  flex: none;
-}
-
-.wb-rules__chip.is-deny {
+.wb-rules__behaves.is-deny {
   color: var(--wb-danger-fg);
 }
 
-.wb-rules__chip.is-ask {
+.wb-rules__behaves.is-ask {
   color: var(--wb-warning-fg);
+}
+
+.wb-rules__what {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wb-rules__words:first-letter {
+  text-transform: uppercase;
+}
+
+.wb-rules__words {
+  color: var(--wb-fg-2);
+  font-size: var(--wb-text-xs,12px);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .wb-rules__skeleton {
@@ -475,9 +504,32 @@ watch(() => [props.projectId, props.onlyProject], () => {
 }
 
 .wb-rules__empty {
+  align-items: center;
+  border: 1px dashed var(--wb-border-control);
+  border-radius: var(--wb-radius-md,8px);
   color: var(--wb-fg-3);
+  display: flex;
   font-size: var(--wb-text-sm,13px);
+  gap: 14px;
+  line-height: 1.5;
   margin: 0;
+  padding: 14px 16px;
+}
+
+.wb-rules__empty.is-line {
+  padding: 9px 14px;
+}
+
+.wb-rules__empty p {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+
+.wb-rules__empty strong {
+  color: var(--wb-fg-1);
+  font-weight: 500;
 }
 
 .wb-rules__group {
@@ -492,8 +544,15 @@ watch(() => [props.projectId, props.onlyProject], () => {
   display: flex;
   font-size: var(--wb-text-xs,12px);
   font-weight: 500;
-  gap: 8px;
-  margin: 0;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 6px 0 2px;
+}
+
+.wb-rules__group-title small {
+  color: var(--wb-fg-3);
+  font: 400 var(--wb-text-xs,12px)/1.5 var(--font-mono);
+  overflow-wrap: anywhere;
 }
 
 .wb-rules__chip {
@@ -517,9 +576,9 @@ watch(() => [props.projectId, props.onlyProject], () => {
   align-items: center;
   display: grid;
   gap: 12px;
-  grid-template-columns: minmax(0,1fr) auto auto auto;
+  grid-template-columns: 74px minmax(0,1fr) auto;
   min-height: 36px;
-  padding: 6px 10px;
+  padding: 9px 12px;
   transition: background-color var(--wb-dur-fast,.15s) var(--wb-ease-out);
 }
 
@@ -533,21 +592,13 @@ watch(() => [props.projectId, props.onlyProject], () => {
 
 .wb-rules__rule {
   color: var(--wb-fg-0);
-  font-family: var(--font-mono);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font: 400 var(--wb-text-sm,13px)/1.5 var(--font-mono);
+  overflow-wrap: anywhere;
 }
 
-.wb-rules__rule,
-.wb-rules__scope,
-.wb-rules__time {
-  font-size: var(--wb-text-xs,12px);
-  white-space: nowrap;
-}
-
-.wb-rules__scope,
-.wb-rules__time {
+.wb-rules__meta {
   color: var(--wb-fg-3);
+  font-size: var(--wb-text-xs,12px);
 }
 
 .wb-rules__actions {
@@ -571,11 +622,12 @@ watch(() => [props.projectId, props.onlyProject], () => {
 
 @media (max-width:640px) {
   .wb-rules__row {
+    gap: 6px 12px;
     grid-template-columns: minmax(0,1fr) auto;
   }
-  .wb-rules__scope,
-  .wb-rules__time {
-    display: none;
+  .wb-rules__what {
+    grid-column: 1/-1;
+    grid-row: 2;
   }
 }
 </style>

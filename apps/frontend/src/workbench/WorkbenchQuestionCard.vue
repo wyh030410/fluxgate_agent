@@ -390,6 +390,8 @@ fn_ca2({
     ref_key="cardRef"
     ref="cardRef"
     size="half"
+    icon="question"
+    :tone="needsInput ? null : computedValue5 === 'answered' ? 'done' : 'off'"
     :needs-input="needsInput"
     :flush-body="needsInput"
     :pager="needsInput &amp;&amp; value ? value.pager.value : null"

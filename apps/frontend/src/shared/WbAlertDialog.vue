@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, ref, useAttrs, watch } from "vue";
 import { AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogOverlay, AlertDialogPortal, AlertDialogRoot, AlertDialogTitle, AlertDialogTrigger } from "@/vendor/reka-ui.js";
+import PermissionMark from "@/shared/PermissionMark.vue";
 import WbButton from "@/shared/WbButton.vue";
 import { const_Jf, createDialogStack, fn_Pm2 } from "@/shared/lib/dialogStack.js";
 
@@ -51,6 +52,13 @@ const props = defineProps({
   },
   contentClass: {
     default: ''
+  },
+  // A question about a permission: its pixel object, which also switches the night header on.
+  icon: {
+    default: null
+  },
+  tone: {
+    default: null
   },
   cancelTestId: {
     default: undefined
@@ -225,14 +233,21 @@ function handleClick2(arg) {
           @escape-key-down="handleEscapeKeyDown"
           @close-auto-focus="handleCloseAutoFocus"
         >
-          <div class="wb-alert-header" data-slot="alert-dialog-header">
+          <div
+            class="wb-alert-header"
+            :class="icon ? ['px-night', tone &amp;&amp; `is-${tone}`] : null"
+            data-slot="alert-dialog-header"
+          >
             <slot name="header">
-              <AlertDialogTitle v-if="title" class="wb-alert-title" data-slot="alert-dialog-title">{{ title }}</AlertDialogTitle>
-              <AlertDialogDescription
-                v-if="description"
-                class="wb-alert-description"
-                data-slot="alert-dialog-description"
-              >{{ description }}</AlertDialogDescription>
+              <PermissionMark v-if="icon" :name="icon" />
+              <div class="wb-alert-copy">
+                <AlertDialogTitle v-if="title" class="wb-alert-title" data-slot="alert-dialog-title">{{ title }}</AlertDialogTitle>
+                <AlertDialogDescription
+                  v-if="description"
+                  class="wb-alert-description"
+                  data-slot="alert-dialog-description"
+                >{{ description }}</AlertDialogDescription>
+              </div>
             </slot>
           </div>
           <div v-if="$slots.default" class="wb-alert-body">
@@ -399,6 +414,38 @@ function handleClick2(arg) {
   flex-direction: column;
   gap: 8px;
   padding: 22px 24px 18px;
+}
+
+.wb-alert-copy {
+  display: contents;
+}
+
+.wb-alert-header.px-night {
+  align-items: center;
+  border-radius: calc(var(--wb-radius-xl) - 1px) calc(var(--wb-radius-xl) - 1px) 0 0;
+  flex-direction: row;
+  gap: 14px;
+  padding: 18px 24px 22px;
+}
+
+.wb-alert-header.px-night .wb-alert-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.wb-alert-header.px-night .wb-alert-title {
+  font-family: var(--font-body,system-ui,sans-serif);
+  font-size: 17px;
+}
+
+.wb-alert-header.px-night + .wb-alert-body {
+  max-height: 46vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-top: 14px;
 }
 
 .wb-alert-title {

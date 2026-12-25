@@ -3,9 +3,10 @@ import { ChevronDownIcon, MessageSquareIcon } from "lucide-vue-next";
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, unref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbButton from "@/shared/WbButton.vue";
+import PermissionMark from "@/shared/PermissionMark.vue";
+import { ruleWords } from "@/shared/lib/ruleWords.ts";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
 import WbTooltip from "@/shared/WbTooltip.vue";
-import WbAlert from "@/shared/WbAlert.vue";
 import WbAlertDialog from "@/shared/WbAlertDialog.vue";
 import { fn_Dxe2, fn_Oxe2, fn_Pxe, fn_Rxe2, fn_Sxe2 } from "@/shared/lib/menuContext.js";
 import WbMenu from "@/shared/WbMenu.vue";
@@ -18,6 +19,7 @@ import { APPROVAL_DOCK, const_ad, fn_ca2 } from "@/workbench/lib/approvalDock.js
 import WbActionCard from "@/workbench/WbActionCard.vue";
 import WbInput from "@/shared/WbInput.vue";
 import { guardReason } from "@/workbench/lib/guardReasons.js";
+import { permissionHeadline, permissionKind, riskMark, shortToolName } from "@/workbench/lib/permissionLook.ts";
 import WorkbenchApprovalDiff from "@/workbench/WorkbenchApprovalDiff.vue";
 import WorkbenchPlanCard from "@/workbench/WorkbenchPlanCard.vue";
 import WorkbenchElicitationCard from "@/workbench/WorkbenchElicitationCard.vue";
@@ -147,6 +149,43 @@ const computedValue11 = computed(() => {
   const alwaysScope = state3.value?.extra.alwaysScope;
   return alwaysScope === 'mcp_tool' && computedValue6.value[0] ? [computedValue6.value[0]] : alwaysScope === 'mcp_server' && computedValue6.value[1] ? [computedValue6.value[1]] : computedValue6.value;
 });
+const describe = rule => {
+  const words = ruleWords(rule);
+  return t(`workbenchApproval.what.${words.key}`, words);
+};
+const isExact = rule => ruleWords(rule).key === 'exact';
+// What "always allow" would remember, said on the card itself: one exact command is not what people expect.
+const remembered = computed(() => {
+  if (!needsInput.value || !computedValue7.value) return null;
+  if (computedValue5.value) return t('workbenchW3.previewStart.alwaysNote');
+  const rules = computedValue6.value;
+  if (computedValue10.value) return t('workbenchApproval.remember.either', {
+    what: describe(rules[0]),
+    more: describe(rules[1])
+  });
+  return t('workbenchApproval.remember.rule', {
+    what: rules.map(describe).join(t('workbenchApproval.remember.join'))
+  }) + (rules.some(isExact) ? t('workbenchApproval.remember.exact') : '');
+});
+const mark = computed(() => clickOnly.value && !computedValue3.value ? null : riskMark(props.item));
+const tone = computed(() => !needsInput.value ? dataStatus.value === 'allowed' ? 'done' : 'off' : props.item.risk === 'dangerous' ? 'danger' : props.item.risk === 'outside_workspace' ? 'warning' : null);
+// The name of the file is what people look for; the whole path stands below it.
+const targetName = computed(() => computedValue4.value.target?.split(/[\\/]/).filter(Boolean).pop() ?? '');
+// The engine often sends the start of the path or address as the description: it stands in full right below.
+const isRepeated = computed(() => {
+  const said = computedValue15.value?.replace(/(\u2026|\.\.\.)$/, ''), { command, target, url, query } = computedValue4.value;
+  return command === null && !!said && (said === targetName.value || [target, url, query].some(whole => whole?.startsWith(said)));
+});
+const urlHost = computed(() => {
+  try {
+    return new URL(computedValue4.value.url).host;
+  } catch {
+    return '';
+  }
+});
+// What the last question before a risky action is about, in full.
+const subject = computed(() => computedValue5.value?.command ?? computedValue4.value.command ?? computedValue4.value.target ?? computedValue4.value.url);
+const lineCount = computed(() => Math.max(...[computedValue4.value.command, computedValue4.value.contentKind === 'notebook' ? computedValue4.value.content : null, computedValue5.value?.command, computedValue5.value?.launchJson].map(text => text?.split('\n').length ?? 0)));
 const items = computed(() => {
   if (!computedValue7.value) return [];
   const list = [{
@@ -262,9 +301,11 @@ const computedValue17 = computed(() => {
   }
   return computedValue4.value.command !== null && !props.item.title ? te('workbenchPerm.allowAiCommand') ? t('workbenchPerm.allowAiCommand', {
     assistant: assistant.value
-  }) : props.item.toolName || t('workbenchPerm.permissionRequest') : props.item.title ? props.item.title : props.item.toolName ? te('workbenchPerm.allowAiTool') ? t('workbenchPerm.allowAiTool', {
+  }) : props.item.toolName || t('workbenchPerm.permissionRequest') : props.item.title ? props.item.title : permissionHeadline(props.item) ? t(`workbenchApproval.ask.${permissionHeadline(props.item)}`, {
+    assistant: assistant.value
+  }) : props.item.toolName ? te('workbenchPerm.allowAiTool') ? t('workbenchPerm.allowAiTool', {
     assistant: assistant.value,
-    tool: props.item.toolName
+    tool: shortToolName(props.item.toolName)
   }) : props.item.toolName : t('workbenchPerm.permissionRequest');
 });
 const dataStatus = computed(() => props.expired && props.item.status === 'pending' ? 'expired' : props.item.status);
@@ -279,7 +320,8 @@ function fn2(arg, arg2, arg3 = {}) {
     emit('respond', value4);
   }
 }
-function fn3(alwaysScope) {
+// A tool of a server can be remembered alone or with its whole server; the button itself takes the narrow one.
+function fn3(alwaysScope = computedValue10.value ? 'mcp_tool' : undefined) {
   disabled.value || !needsInput.value || !computedValue7.value || (state3.value = {
     kind: 'always',
     decision: 'allow',
@@ -504,6 +546,8 @@ watch(needsInput, arg => {
   <div v-else ref_key="rootEl" ref="rootEl" class="wb-approval-wrap">
     <WbActionCard
       size="half"
+      :icon="permissionKind(item)"
+      :tone="tone"
       :needs-input="needsInput"
       :pager="needsInput &amp;&amp; value2 ? value2.pager.value : null"
       prev-test-id="workbench-approval-dock-prev"
@@ -519,7 +563,19 @@ watch(needsInput, arg => {
       @keydown="handleKeydown2"
     >
       <template #header>
-        <h3 :id="ariaLabelledby" class="wb-approval-title">{{ computedValue17 }}</h3>
+        <div class="px-head__copy">
+          <h3 :id="ariaLabelledby" class="wb-approval-title">{{ computedValue17 }}</h3>
+          <div v-if="item.toolName || mark" class="px-chips">
+            <code v-if="item.toolName" class="px-chip">{{ item.toolName }}</code>
+            <span v-if="item.mcpServer?.name" class="px-chip">{{ t('workbenchApproval.fromServer', { name: item.mcpServer.name }) }}</span>
+            <span
+              v-if="mark"
+              class="px-chip"
+              :class="{ normal: 'is-normal', outside: 'is-warning', dangerous: 'is-danger' }[mark]"
+              data-testid="workbench-approval-mark"
+            >{{ t(`workbenchApproval.mark.${mark}`) }}</span>
+          </div>
+        </div>
       </template>
       <template #header-actions>
         <span
@@ -537,15 +593,12 @@ watch(needsInput, arg => {
       <template #body>
         <div class="wb-approval-payload">
           <p
-            v-if="computedValue15 &amp;&amp; !computedValue5"
+            v-if="computedValue15 &amp;&amp; !computedValue5 &amp;&amp; !isRepeated"
             class="wb-approval-summary"
             data-testid="workbench-approval-summary"
           >{{ computedValue15 }}</p>
-          <p v-if="computedValue16" class="wb-approval-reason" data-testid="workbench-approval-reason">{{ computedValue16 }}</p>
-          <p v-if="item.askRule" class="wb-approval-reason" data-testid="workbench-approval-ask-rule">{{ t('workbenchApproval.askRule', { rule: item.askRule }) }}</p>
-          <p v-if="item.agentId" class="wb-approval-reason" data-testid="workbench-approval-subagent">{{ t('workbenchApproval.fromSubagent') }}</p>
           <template v-if="computedValue5">
-            <section v-if="computedValue5.command" class="wb-block">
+            <section v-if="computedValue5.command" class="wb-term">
               <pre class="wb-code wb-code--cmd" :class="{ 'is-open': isOpen }"><span class="wb-code__prompt" aria-hidden="true">$ </span><code :class="{ 'is-open': isOpen }" data-testid="workbench-preview-command">{{ fn(computedValue5.command) }}</code></pre>
             </section>
             <dl class="wb-facts">
@@ -580,32 +633,22 @@ watch(needsInput, arg => {
               <pre class="wb-code" :class="{ 'is-open': isOpen }" data-testid="workbench-preview-launch-json"><code>{{ fn(computedValue5.launchJson) }}</code></pre>
             </section>
           </template>
-          <section v-if="!computedValue5 &amp;&amp; computedValue4.command !== null" class="wb-block">
+          <section v-if="!computedValue5 &amp;&amp; computedValue4.command !== null" class="wb-term">
             <pre class="wb-code wb-code--cmd" :class="{ 'is-open': isOpen }"><span class="wb-code__prompt" aria-hidden="true">$ </span><code :class="{ 'is-open': isOpen }" data-testid="workbench-approval-command">{{ fn(computedValue4.command) }}</code></pre>
           </section>
-          <dl
-            v-if="!computedValue5 &amp;&amp; computedValue4.command === null &amp;&amp; (computedValue4.target || computedValue4.url || computedValue4.query)"
-            class="wb-facts"
-          >
-            <div v-if="computedValue4.target" class="wb-fact" data-testid="workbench-approval-target">
-              <dt>{{ t('workbenchPerm.target') }}</dt>
-              <dd>
-                <code>{{ computedValue4.target }}</code>
-              </dd>
+          <template v-if="!computedValue5 &amp;&amp; computedValue4.command === null">
+            <div v-if="computedValue4.target" class="px-subject" role="group" :aria-label="t('workbenchPerm.target')" data-testid="workbench-approval-target">
+              <strong v-if="targetName &amp;&amp; targetName !== computedValue4.target">{{ targetName }}</strong>
+              <code>{{ computedValue4.target }}</code>
             </div>
-            <div v-if="computedValue4.url" class="wb-fact" data-testid="workbench-approval-url">
-              <dt>{{ t('workbenchPerm.url') }}</dt>
-              <dd>
-                <code>{{ computedValue4.url }}</code>
-              </dd>
+            <div v-if="computedValue4.url" class="px-subject" role="group" :aria-label="t('workbenchPerm.url')" data-testid="workbench-approval-url">
+              <strong v-if="urlHost">{{ urlHost }}</strong>
+              <code>{{ computedValue4.url }}</code>
             </div>
-            <div v-if="computedValue4.query" class="wb-fact" data-testid="workbench-approval-query">
-              <dt>{{ t('workbenchPerm.searchQuery') }}</dt>
-              <dd>
-                <code>{{ computedValue4.query }}</code>
-              </dd>
+            <div v-if="computedValue4.query" class="px-subject" role="group" :aria-label="t('workbenchPerm.searchQuery')" data-testid="workbench-approval-query">
+              <strong>{{ computedValue4.query }}</strong>
             </div>
-          </dl>
+          </template>
           <WorkbenchApprovalDiff
             v-if="computedValue4.edits.length || computedValue4.contentKind === 'write'"
             :session-id="sessionId"
@@ -631,7 +674,17 @@ watch(needsInput, arg => {
             :aria-expanded="isOpen ? 'true' : 'false'"
             data-testid="workbench-approval-expand"
             @click="isOpen = !isOpen"
-          >{{ isOpen ? t('workbenchPerm.collapseDetails') : t('workbenchPerm.expandDetails') }}</WbButton>
+          >{{ isOpen ? t('workbenchPerm.collapseDetails') : lineCount > const_Io ? t('workbenchApproval.showAllLines', { n: lineCount }) : t('workbenchPerm.expandDetails') }}</WbButton>
+          <div v-if="computedValue3" class="wb-approval-risk" :class="item.risk === 'dangerous' ? 'is-danger' : 'is-warning'">
+            <PermissionMark :name="item.risk" size="bare" />
+            <div>
+              <p v-if="computedValue16" class="wb-approval-risk__why" data-testid="workbench-approval-reason">{{ computedValue16 }}</p>
+              <p data-testid="workbench-approval-risk">{{ item.risk === 'outside_workspace' ? t('workbenchPerm.outsideWorkspaceRisk') : t('workbenchPerm.dangerousRisk') }}</p>
+            </div>
+          </div>
+          <p v-else-if="computedValue16" class="wb-approval-reason" data-testid="workbench-approval-reason">{{ computedValue16 }}</p>
+          <p v-if="item.askRule" class="wb-approval-reason" data-testid="workbench-approval-ask-rule">{{ t('workbenchApproval.askRule', { rule: item.askRule }) }}</p>
+          <p v-if="item.agentId" class="wb-approval-reason" data-testid="workbench-approval-subagent">{{ t('workbenchApproval.fromSubagent') }}</p>
           <WbCollapsible
             v-if="computedValue14"
             :title="title"
@@ -663,12 +716,10 @@ watch(needsInput, arg => {
               <pre v-if="item.input" class="wb-code wb-raw__code"><code>{{ computedValue12 }}</code></pre>
             </div>
           </WbCollapsible>
-          <WbAlert
-            v-if="computedValue3"
-            variant="danger"
-            :description="item.risk === 'outside_workspace' ? t('workbenchPerm.outsideWorkspaceRisk') : t('workbenchPerm.dangerousRisk')"
-            data-testid="workbench-approval-risk"
-          />
+          <p v-if="remembered &amp;&amp; !commenting" class="px-remark" data-testid="workbench-approval-remember">
+            <PermissionMark name="star" size="bare" />
+            <span>{{ remembered }}</span>
+          </p>
           <WbInput
             v-if="needsInput &amp;&amp; commenting"
             ref="commentInput"
@@ -806,6 +857,8 @@ watch(needsInput, arg => {
       :open="!!(state3 &amp;&amp; needsInput)"
       :title="title2"
       :description="description"
+      :icon="state3?.kind === 'folder' ? 'folder' : state3?.kind === 'always' ? 'star' : item.risk || 'dangerous'"
+      :tone="state3?.kind === 'risk' ? item.risk === 'outside_workspace' ? 'warning' : 'danger' : null"
       :variant="state3?.kind === 'risk' ? 'destructive' : 'default'"
       :cancel-label="t('workbenchPerm.cancel')"
       :confirm-label="state3?.kind === 'folder' ? t('workbenchApproval.folderSessionConfirm') : state3?.kind === 'always' ? t(computedValue5 ? 'workbenchPerm.alwaysAllowPreview' : 'workbenchPerm.alwaysAllow') : t('workbenchPerm.confirmRisk')"
@@ -831,6 +884,7 @@ watch(needsInput, arg => {
           <ul class="wb-rule-list" data-testid="workbench-approval-rules">
             <li v-for="item3 in computedValue11" :key="item3">
               <code>{{ item3 }}</code>
+              <span v-if="!computedValue5">{{ describe(item3) }}{{ isExact(item3) ? t('workbenchApproval.remember.exactNote') : '' }}</span>
             </li>
           </ul>
           <p
@@ -838,6 +892,9 @@ watch(needsInput, arg => {
             class="wb-confirm-note"
           >{{ t('workbenchPerm.ruleCoversAllUses') }}</p>
         </div>
+      </template>
+      <template v-else-if="state3?.kind === 'risk' &amp;&amp; subject" #default>
+        <pre class="wb-code wb-confirm-subject" data-testid="workbench-approval-confirm-subject"><code>{{ subject }}</code></pre>
       </template>
     </WbAlertDialog>
   </div>
@@ -863,7 +920,7 @@ watch(needsInput, arg => {
 
 .wb-approval-title {
   color: var(--wb-fg-0);
-  font: 500 var(--wb-text-sm,13px)/1.5 var(--font-body);
+  font: 600 var(--wb-text-base,14px)/1.45 var(--font-body);
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -954,13 +1011,72 @@ watch(needsInput, arg => {
   word-break: break-word;
 }
 
+/* A small terminal: three pixel lamps on a bar, then the command. */
+.wb-term {
+  background: #13100e;
+  border: 1px solid var(--wb-border-control);
+  border-radius: var(--wb-radius-sm,6px);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.wb-term:before {
+  background: linear-gradient(#ff8fb3 0 0) 12px 7px/6px 6px no-repeat,linear-gradient(#ffc94d 0 0) 24px 7px/6px 6px no-repeat,linear-gradient(#7ed491 0 0) 36px 7px/6px 6px no-repeat,#ffffff0a;
+  content: "";
+  display: block;
+  height: 20px;
+}
+
 .wb-code--cmd {
-  background: var(--wb-bg-surface);
-  border-color: var(--wb-border-control);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  color: var(--wb-fg-0);
+  font-size: var(--wb-text-sm,13px);
+}
+
+.wb-approval-risk {
+  border-radius: 3px;
+  display: flex;
+  font-size: var(--wb-text-sm,13px);
+  gap: 10px;
+  line-height: 1.5;
+  padding: 9px 12px;
+}
+
+.wb-approval-risk > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.wb-approval-risk p {
+  color: var(--wb-fg-2);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.wb-approval-risk .wb-approval-risk__why {
+  color: var(--wb-fg-0);
+  font-weight: 500;
+}
+
+.wb-approval-risk.is-warning {
+  background: var(--wb-warning-bg);
+  box-shadow: inset 3px 0 #fbbf24;
+}
+
+.wb-approval-risk.is-danger {
+  background: var(--wb-danger-bg);
+  box-shadow: inset 3px 0 #ff7a5c;
+}
+
+.wb-confirm-subject {
+  color: var(--wb-fg-0);
+  max-height: 30vh;
 }
 
 .wb-code__prompt {
-  color: var(--wb-fg-3);
+  color: var(--wb-primary);
   -webkit-user-select: none;
   -moz-user-select: none;
   user-select: none;
@@ -1076,13 +1192,30 @@ watch(needsInput, arg => {
 .wb-rule-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 10px;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
+.wb-rule-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.wb-rule-list span:first-letter {
+  text-transform: uppercase;
+}
+
+.wb-rule-list span {
+  color: var(--wb-fg-1);
+  line-height: 1.5;
+}
+
 .wb-rule-list code {
+  align-self: flex-start;
+  max-width: 100%;
   background: var(--wb-bg-subtle);
   border: 1px solid var(--wb-border);
   border-radius: var(--wb-radius-sm,6px);

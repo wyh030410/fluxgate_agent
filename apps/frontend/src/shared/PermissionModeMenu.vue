@@ -2,6 +2,8 @@
 import { ChevronDownIcon } from "lucide-vue-next";
 import { computed, nextTick, ref, unref } from "vue";
 import { useI18n } from "vue-i18n";
+import BypassFacts from "@/shared/BypassFacts.vue";
+import PermissionMark from "@/shared/PermissionMark.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import WbAlertDialog from "@/shared/WbAlertDialog.vue";
 import WbMenuRadioGroup from "@/shared/WbMenuRadioGroup.vue";
@@ -153,7 +155,7 @@ defineExpose({
       @update:open="handleUpdateOpen"
       @keydown="handleKeydown2"
     >
-      <WbMenuLabel data-testid="workbench-permission-menu-header">{{ t('workbenchPerm.menuHeader') }}</WbMenuLabel>
+      <WbMenuLabel data-testid="workbench-permission-menu-header">{{ t(variant === 'field' ? 'workbenchPerm.permissionModeLabel' : 'workbenchPerm.menuHeader') }}</WbMenuLabel>
       <WbMenuRadioGroup :model-value="modelValue">
         <WbMenuRadioItem
           v-for="(item, index) in computedValue"
@@ -164,10 +166,11 @@ defineExpose({
           :aria-keyshortcuts="index < 9 ? String(index + 1) : undefined"
           :shortcut="index < 9 ? String(index + 1) : undefined"
           class="wb-pm-row"
-          :class="{ 'is-disabled': item.disabled, 'has-action': !!(item.disabled &amp;&amp; item.action) }"
+          :class="[`is-mode-${item.mode}`, { 'is-disabled': item.disabled, 'has-action': !!(item.disabled &amp;&amp; item.action) }]"
           :data-testid="`workbench-permission-mode-${item.mode}`"
           @select="fn5(item, $event)"
         >
+          <PermissionMark :name="item.mode" size="small" />
           <span class="wb-pm-row-copy">
             <span class="wb-pm-row-name">{{ fn2(item.mode) }}</span>
             <small class="wb-pm-row-reason">{{ fn3(item) }}</small>
@@ -185,7 +188,7 @@ defineExpose({
             ref_key="triggerEl"
             ref="triggerEl"
             type="button"
-            :class="[variant === 'field' ? 'wb-pm-field' : 'wb-inline-choice', { 'is-attention': attentionRequired &amp;&amp; variant === 'inline' }]"
+            :class="[variant === 'field' ? 'wb-pm-field' : 'wb-inline-choice', `is-mode-${modelValue}`, { 'is-attention': attentionRequired &amp;&amp; variant === 'inline' }]"
             :data-attention="attentionRequired &amp;&amp; variant === 'inline' ? 'true' : undefined"
             :disabled="disabled"
             :aria-disabled="pending ? 'true' : undefined"
@@ -194,6 +197,7 @@ defineExpose({
             data-testid="workbench-permission-mode-trigger"
             @keydown="handleKeydown"
           >
+            <PermissionMark :name="modelValue || 'default'" size="bare" />
             <span class="wb-pm-label" data-testid="workbench-permission-mode-label">{{ computedValue2 }}</span>
             <ChevronDownIcon
               v-if="variant === 'field'"
@@ -220,12 +224,16 @@ defineExpose({
       :cancel-label="t('workbenchPerm.cancel')"
       :confirm-label="t('workbenchPerm.confirmRisk')"
       variant="destructive"
+      icon="bypassPermissions"
+      tone="danger"
       cancel-test-id="workbench-bypass-cancel"
       confirm-test-id="workbench-bypass-accept"
       data-testid="workbench-bypass-confirm"
       @confirm="handleConfirm"
       @cancel="handleCancel"
-    />
+    >
+      <BypassFacts />
+    </WbAlertDialog>
   </div>
 </template>
 
@@ -299,6 +307,14 @@ html.lite .wb-pending-dot {
   opacity: var(--wb-disabled-opacity);
 }
 
+.wb-pm-field .wb-pm-label {
+  flex: 1;
+}
+
+.wb-pm .is-mode-bypassPermissions .wb-pm-label {
+  color: #ff9c84;
+}
+
 .wb-pm-caret {
   color: var(--wb-fg-3);
   flex: 0 0 auto;
@@ -316,21 +332,48 @@ html.lite .wb-pending-dot {
 }
 
 .wb-pm-menu {
-  max-width: min(380px,calc(100vw - 24px));
-  min-width: 288px;
+  max-width: min(400px,calc(100vw - 24px));
+  min-width: 312px;
 }
 
 .wb-pm-row {
-  align-items: flex-start;
-  padding-block: 6px;
+  padding-block: 7px;
 }
 
-.wb-pm-row .wb-menu-indicator,
-.wb-pm-row .wb-menu-shortcut {
-  margin-top: 2px;
+.wb-pm-row .wb-menu-check-label {
+  gap: 10px;
 }
 
-.wb-pm-row.is-disabled {
+.wb-pm-row[data-state=checked] {
+  background: color-mix(in srgb,var(--wb-primary) 13%,transparent);
+  border-radius: 0;
+  box-shadow: inset 3px 0 var(--wb-primary);
+}
+
+.wb-pm-row[data-state=checked][data-highlighted] {
+  background: color-mix(in srgb,var(--wb-primary) 20%,transparent);
+}
+
+.wb-pm-row .wb-menu-indicator {
+  color: var(--wb-primary);
+}
+
+.wb-pm-row.is-mode-bypassPermissions .wb-pm-row-name {
+  color: #ff9c84;
+}
+
+.wb-pm-row.is-mode-bypassPermissions[data-state=checked] {
+  background: color-mix(in srgb,#ff7a5c 12%,transparent);
+  box-shadow: inset 3px 0 #ff7a5c;
+}
+
+.wb-pm-row.is-disabled .px-mark {
+  filter: grayscale(.8);
+  opacity: .6;
+}
+
+.wb-pm-row.is-disabled,
+.wb-pm-row.is-disabled .wb-pm-row-name {
   color: var(--wb-fg-3);
 }
 

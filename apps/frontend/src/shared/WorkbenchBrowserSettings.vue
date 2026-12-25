@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PermissionMark from "@/shared/PermissionMark.vue";
 import { computed, onMounted, ref, unref } from "vue";
 import { useI18n } from "vue-i18n";
 import { const_eC, fn_errorsLimit, isFailed } from "@/shared/lib/planErrors.js";
@@ -45,7 +46,10 @@ onMounted(() => {
 
 <template>
   <section class="wb-browser-settings" :aria-label="t('workbench.browser.settings.title')">
-    <h3 class="wb-browser-settings__title">{{ t('workbench.browser.settings.title') }}</h3>
+    <div class="px-head">
+      <PermissionMark name="site" />
+      <h3 class="wb-browser-settings__title">{{ t('workbench.browser.settings.title') }}</h3>
+    </div>
     <div class="wb-browser-settings__row">
       <div class="wb-browser-settings__text">
         <span :id="value2.enabled" class="wb-browser-settings__label">{{ t('workbench.browser.settings.enabled') }}</span>
@@ -104,9 +108,9 @@ onMounted(() => {
     <div class="wb-browser-settings__group">
       <div class="wb-browser-settings__label">{{ t('workbench.browser.settings.limits') }}</div>
       <ul class="wb-browser-settings__limits">
-        <li>{{ t('workbench.browser.settings.limitLocal') }}</li>
-        <li>{{ t('workbench.browser.settings.limitWrites') }}</li>
-        <li>{{ t('workbench.browser.settings.limitSensitive') }}</li>
+        <li><PermissionMark name="allow" size="bare" />{{ t('workbench.browser.settings.limitLocal') }}</li>
+        <li><PermissionMark name="ask" size="bare" />{{ t('workbench.browser.settings.limitWrites') }}</li>
+        <li><PermissionMark name="deny" size="bare" />{{ t('workbench.browser.settings.limitSensitive') }}</li>
       </ul>
     </div>
     <p v-if="state5" class="wb-browser-settings__error" role="alert">{{ state5 }}</p>
@@ -178,15 +182,24 @@ onMounted(() => {
 .wb-browser-settings__limits {
   color: var(--text-2);
   font-size: 13px;
-  line-height: 1.6;
+  display: grid;
+  gap: 8px;
+  line-height: 1.55;
+  list-style: none;
   margin: 0;
-  padding-left: 18px;
+  padding: 0;
+}
+
+.wb-browser-settings__limits li {
+  align-items: flex-start;
+  display: flex;
+  gap: 10px;
 }
 
 .wb-switch {
   background: var(--border-hover,#c7c7c7);
   border: 0;
-  border-radius: 999px;
+  border-radius: 2px;
   cursor: pointer;
   flex: none;
   height: 20px;
@@ -212,7 +225,7 @@ onMounted(() => {
 
 .wb-switch__thumb {
   background: var(--bg-0);
-  border-radius: 50%;
+  border-radius: 1px;
   box-shadow: 0 1px 2px #0003;
   height: 16px;
   left: 2px;

@@ -2,6 +2,7 @@
 import { computed, inject, nextTick, onBeforeUnmount, ref, unref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAnchoredToast } from "@/shared/lib/anchoredToast.js";
+import PermissionMark from "@/shared/PermissionMark.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import WbScrollArea from "@/shared/WbScrollArea.vue";
 import { fn_planErrorAlreadyResolved } from "@/shared/lib/planErrors.js";
@@ -365,7 +366,8 @@ fn_ca2({
   <WbPromptCard
     class="wb-plan-card"
     :class="`is-${computedValue11}`"
-    :tone="showActions ? 'warning' : 'default'"
+    icon="plan"
+    :tone="showActions ? 'default' : computedValue11 === 'approved' ? 'done' : 'off'"
     :risk="computedValue10?.requiresConfirmation ? 'high' : 'low'"
     :pager="showActions &amp;&amp; value ? value.pager.value : null"
     prev-test-id="workbench-approval-dock-prev"
@@ -392,7 +394,6 @@ fn_ca2({
   >
     <template #question>
       <span class="wb-plan-card__head">
-        <span class="wb-plan-card__dot" aria-hidden="true" />
         <span :id="ariaLabelledby" class="wb-plan-card__title">{{ question }}</span>
         <span v-if="computedValue8" class="wb-plan-card__meta">{{ t('workbench.plan.card.lines', { n: computedValue8 }) }}</span>
         <WbTooltip v-if="computedValue7" :text="computedValue5.filePath ?? ''">
@@ -458,10 +459,11 @@ fn_ca2({
                 :data-mode="item2.mode"
                 :aria-keyshortcuts="String(index + 1)"
                 :key-hint="index + 1"
-                :label="t(item2.labelKey)"
-                :description="t(item2.hintKey)"
                 :disabled="computedValue11 === 'submitting'"
-              />
+              >
+                <span class="wb-radio-label wb-plan-card__mode-name"><PermissionMark :name="item2.mode" size="bare" />{{ t(item2.labelKey) }}</span>
+                <span class="wb-radio-desc">{{ t(item2.hintKey) }}</span>
+              </WbRadioItem>
             </WbRadioGroup>
           </div>
           <label
@@ -490,21 +492,10 @@ fn_ca2({
   min-width: 0;
 }
 
-.wb-plan-card__dot {
-  background: var(--wb-warning);
-  border-radius: var(--wb-radius-pill,9999px);
-  flex: none;
-  height: 8px;
-  width: 8px;
-}
-
-.is-approved .wb-plan-card__dot {
-  background: var(--wb-success);
-}
-
-.is-cancelled .wb-plan-card__dot,
-.is-kept_planning .wb-plan-card__dot {
-  background: var(--wb-fg-3);
+.wb-plan-card__mode-name {
+  align-items: center;
+  display: flex;
+  gap: 8px;
 }
 
 .wb-plan-card__title {

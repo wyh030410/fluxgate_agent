@@ -31,7 +31,7 @@
     "riskConfirmTitle": "再次确认高风险操作",
     "riskConfirmBody": "只允许这一次。请确认命令、目标和影响范围。",
     "bypassTitle": "启用跳过权限",
-    "bypassWarning": "跳过权限后，工具会直接执行，不再逐项询问。仅在你理解并接受风险时启用。",
+    "bypassWarning": "跳过权限后，Claude 直接动手，不再逐项问你。请只在你能随时恢复的文件夹里使用。",
     "bypassSettingWarning": "开启后，权限菜单里会出现「跳过权限」。每次选择它时仍要再次确认，组织策略强制的审批不受影响。",
     "confirmRisk": "我已了解风险",
     "cancel": "取消",

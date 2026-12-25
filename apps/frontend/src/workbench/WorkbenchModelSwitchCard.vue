@@ -52,6 +52,8 @@ async function send(decision) {
 <template>
   <WbActionCard
     size="half"
+    icon="model"
+    :tone="needsInput ? null : status === 'allowed' ? 'done' : 'off'"
     :needs-input="needsInput"
     :pager="needsInput && dock ? dock.pager.value : null"
     prev-test-id="workbench-approval-dock-prev"
