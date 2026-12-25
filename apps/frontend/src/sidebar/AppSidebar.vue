@@ -15,7 +15,8 @@ import { showError } from "@/shared/lib/diagnostics.js";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import { fn_ixe } from "@/shared/lib/dialogStack.js";
 import ConfirmDialog from "@/shared/ConfirmDialog.vue";
-import { fn_Aoe, fn_Eoe } from "@/shared/lib/settingsText.js";
+import { accountName } from "@/shared/lib/accountName.js";
+import { fn_Aoe } from "@/shared/lib/settingsText.js";
 import { useSessionMarks } from "@/shared/lib/workbenchSettings.js";
 import { useTranscriptViewMode } from "@/ssh/lib/workbenchUiState.js";
 import { fn_i } from "@/ui/greeting/lib/greeting.js";
@@ -373,7 +374,7 @@ const state4 = ref(false);
 watch(() => account.value?.avatar_url, () => {
   state4.value = false;
 });
-const computedValue5 = computed(() => fn_Eoe(account.value, 'Fluxgate'));
+const computedValue5 = computed(() => accountName(account.value, 'Fluxgate'));
 const computedValue6 = computed(() => fn_Aoe(computedValue5.value));
 const state5 = reactive({
   visible: false,

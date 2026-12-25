@@ -81,6 +81,7 @@
       "unitVideo": "条"
     },
     "defaultName": "Fluxgate 用户",
+    "keyName": "API 密钥 …{end}",
     "contactKind": {
       "wechat": "微信",
       "qq": "QQ",

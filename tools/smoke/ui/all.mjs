@@ -226,6 +226,19 @@ const plan = [
   ["sc", () => run("sc", "sc-schedules.cjs", { extra: E })],
   // What the user sees at 1400, 1100 and 900 px in both languages.
   ["lk", () => run("lk", "lk-look.cjs", { extra: E })],
+  // The first start behind a company certificate: a server on this computer whose certificate nobody signed.
+  ["tc", () => {
+    const dir = path.join(work, "tc-cert"), openssl = path.join(path.dirname(gitBash()), "..", "mingw64", "bin", "openssl.exe");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "c.cnf"), "[req]\ndistinguished_name=dn\nprompt=no\nx509_extensions=leaf\n[dn]\nCN=127.0.0.1\n[leaf]\nsubjectAltName=IP:127.0.0.1\n");
+    const made = spawnSync(openssl, ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-keyout", "key.pem", "-out", "cert.pem", "-config", "c.cnf"], { cwd: dir, encoding: "utf8", windowsHide: true });
+    if (made.status !== 0) return { name: "tc", ok: false, fails: [`openssl: ${made.error ?? made.stderr}`], out: "" };
+    const env = { FLUXGATE_SITE_ORIGIN: "https://127.0.0.1:47996", FLUXGATE_UI_CERT: dir };
+    const a = run("tc", "tc-first-certificate.cjs", { phase: "1", env });
+    return a.ok ? run("tc", "tc-first-certificate.cjs", { phase: "2", env, fresh: false }) : a;
+  }],
+  // Small windows with long texts, where the keyboard is after something closed, contrast.
+  ["nl", () => run("nl", "nl-narrow-look.cjs", { extra: [...E, "--gateway-mode", "models=many"] })],
   // Text typed into dialogs, requests that fail, names and dates.
   ["dl", () => run("dl", "dl-dialogs.cjs", { extra: E })],
   ["rq", () => {

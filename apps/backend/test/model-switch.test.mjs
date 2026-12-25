@@ -44,6 +44,29 @@ test("switch: the other model answers and stays; the setting off: it happens by 
   assert.ok(kinds(a, auto.s, "notification").some((n) => n.key === "refusal_fallback"));
 });
 
+test("a model the list does not name: the session says it answers, goes on with it after a new start and in a fork", async (t) => {
+  const offered = [MODEL, "claude-sonnet-5"].map((id) => ({ id, label: id, available: true, efforts: [] }));
+  const a = await engineApp(t, { mod, dir, gateway, hooks: { modelCatalog: async () => offered } }), { s } = await flagged(a, false);
+  await until("the answer", () => a.turns(s) === 1);
+  const to = kinds(a, s, "notification").find((n) => n.key === "refusal_fallback").params.to;
+  assert.ok(!offered.some((m) => m.id === to));
+  await until("the model of the session", () => a.svc.getSession(A, s).model === to);
+  assert.deepEqual(kinds(a, s, "session.config").filter((c) => c.field === "model").map((c) => [c.value, c.previous]), [[to, MODEL]]);
+  await a.close();
+  await a.run("message.send", { sessionId: s, text: "again" });
+  await until("the next answer", () => a.turns(s) === 2);
+  assert.deepEqual([kinds(a, s, "turn.completed")[1].stopReason, gateway.requests.at(-1).model], ["end_turn", to]);
+  const fork = (await a.run("session.fork", { sessionId: s, fromMessageId: kinds(a, s, "assistant.message").at(-1).messageId })).sessionId;
+  await a.run("message.send", { sessionId: fork, text: "in the fork" });
+  await until("the answer in the fork", () => a.turns(fork) === 1);
+  assert.equal(gateway.requests.at(-1).model, to);
+  // The user cannot choose it, and a model only the user chose is refused when it is gone.
+  await assert.rejects(a.run("session.set_model", { sessionId: s, model: to }), { hint: "model_unknown" });
+  const own = await a.create({ model: "claude-sonnet-5" });
+  offered.pop();
+  await assert.rejects(a.run("message.send", { sessionId: own, text: "hello" }), { hint: "model_unknown" });
+});
+
 test("stay: nothing is sent to the other model, the part of the answer goes, the conversation goes on", async (t) => {
   const a = await engineApp(t, { mod, dir, gateway }), { s, card } = await flagged(a), n = gateway.requests.length;
   await a.run("permission.respond", { sessionId: s, requestId: card.requestId, decision: "deny" });

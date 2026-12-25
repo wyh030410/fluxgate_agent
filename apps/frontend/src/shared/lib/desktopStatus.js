@@ -85,6 +85,9 @@ const const_Vf2 = ref(false);
 
 const const_ud = ref(false);
 
+/** The gateway cannot be reached because its certificate is not known here: a company network's own one. */
+const gatewayCertificate = ref(false);
+
 const const_Wf = ref(false);
 
 const const_pd = ref(false);
@@ -154,6 +157,7 @@ async function refreshStatus() {
     const_Vf2.value = false;
     if (value.logged_in) {
       const_ud.value = false;
+      gatewayCertificate.value = false;
       const_pd.value = false;
     } else {
       const_Xa.value = null;
@@ -173,7 +177,9 @@ typeof window < 'u' && window.addEventListener('focus', () => {
 
 async function checkGatewayReachability() {
   try {
-    const value = !!(await api.get('/integration/reachability'))?.reachable;
+    const answer = await api.get('/integration/reachability'),
+      value = !!answer?.reachable;
+    gatewayCertificate.value = !!answer?.certificate;
     return const_ud.value = !value, value;
   } catch {
     return const_ud.value = true, false;
@@ -218,9 +224,13 @@ async function startLogin() {
         site: fluxgate,
         status: status2,
         openUrl,
-        post: (arg, arg2) => api.post(arg, arg2, {
-          timeoutMs: 60000
-        })
+        post: async (arg, arg2) => {
+          const answer = await api.post(arg, arg2, {
+            timeoutMs: 60000
+          });
+          if (answer?.code === 'UNREACHABLE') checkGatewayReachability();
+          return answer;
+        }
       }))) return;
       const_Kf = false;
       await refreshStatus();
@@ -306,6 +316,7 @@ export function useDesktopStatus() {
     statusLoaded: readonly(const_qf),
     statusFetchFailed: readonly(const_Vf2),
     gatewayUnreachable: readonly(const_ud),
+    gatewayCertificate: readonly(gatewayCertificate),
     balanceUsd,
     activePlanName,
     subscriptionCyclePct,

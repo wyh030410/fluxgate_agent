@@ -12,7 +12,7 @@ import WbButton from "@/shared/WbButton.vue";
 import { useDesktopStatus } from "@/shared/lib/desktopStatus.js";
 import { fn_settingsAboutCheckFailedToast } from "@/shared/lib/updateCard.js";
 import { fn_bo2 } from "@/shared/lib/providerIcons.js";
-import { fn_Eoe } from "@/shared/lib/settingsText.js";
+import { accountName } from "@/shared/lib/accountName.js";
 import WbBadge from "@/shared/WbBadge.vue";
 import WbMenuRadioGroup from "@/shared/WbMenuRadioGroup.vue";
 import WbMenuRadioItem from "@/shared/WbMenuRadioItem.vue";
@@ -79,7 +79,7 @@ const {
   openUrl,
   loadSupport
 } = useDesktopStatus();
-const computedValue4 = computed(() => fn_Eoe(account.value, t('account.defaultName')));
+const computedValue4 = computed(() => accountName(account.value, t('account.defaultName')));
 const computedValue5 = computed(() => fn_bo2(balanceUsd.value));
 const panelEl = ref(null);
 const subEl = ref(null);

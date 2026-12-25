@@ -2384,16 +2384,21 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         if (previous === "dontAsk") return;
         this.updateRecord(live, { permissionMode: mode }), this.emit(live, "session.config", { field: "permissionMode", value: mode, previous, phase: "applied", commandId: null, error: null });
       }
-      /** The engine moved the whole session to another model after a refusal; the next start uses it too. */
-      async followEngineModel(live, model) {
+      /** The engine moved the whole session to another model after a refusal; the next start uses it too, also when the
+       *  gateway's list does not name it (engineChoseModel). A model the policy forbids is refused then, by name. */
+      followEngineModel(live, model) {
         let previous = live.record.model;
         if (model === previous || this.automation.has(live.id)) return;
-        try {
-          await this.checkModel(live.accountId, live.record.authMode, live.record.runnerKind, model, !0);
-        } catch {
-          return;
-        }
-        live.record.model === previous && (this.updateRecord(live, { model }), this.emit(live, "session.config", { field: "model", value: model, previous, phase: "applied", commandId: null, error: null }), await this.restartForThinking(live));
+        this.updateRecord(live, { model }), this.emit(live, "session.config", { field: "model", value: model, previous, phase: "applied", commandId: null, error: null });
+        // During a turn this waits for its end; a failed check changes nothing, the next start reads the choice again.
+        this.restartForThinking(live).catch(() => {});
+      }
+      /** Whether the engine, not the user, put this conversation on its model; a fork goes on with it. */
+      engineChoseModel(record4) {
+        let last2 = storedEvents(this.store, record4.accountId, record4.id, ["session.config"]).filter((e10) => e10.payload.field === "model" && e10.payload.phase === "applied").at(-1);
+        if (last2) return last2.payload.commandId === null && last2.payload.value === record4.model;
+        let parent2 = record4.parentSessionId ? this.store.getSession(record4.accountId, record4.parentSessionId) : null;
+        return parent2?.model === record4.model && this.engineChoseModel(parent2);
       }
       endEngineForSuggestions(live) {
         live.suggestionRestart = !1, live.runner && this.closeRunner(live).catch((err) => this.logger.warn("[workbench] ending the engine after a suggestion setting change failed", err));
@@ -2526,7 +2531,9 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         // A session that is in it stays in it when the policy goes: the other modes allow more.
         if (modeProblem && spec.permissionMode !== "dontAsk") throw modeProblem;
         let tModel = performance2.now();
-        await this.checkModel(live.accountId, record4.authMode, record4.runnerKind, record4.model, !0);
+        await this.checkModel(live.accountId, record4.authMode, record4.runnerKind, record4.model, !0).catch((err) => {
+          if (err.hint !== "model_unknown" || !this.engineChoseModel(record4)) throw err;
+        });
         let modelMs = performance2.now() - tModel;
         policy?.allowManagedPermissionRulesOnly && (spec.allowRules = []), this.automation.get(live.id)?.ready && (spec.automation = { maxPermissionMode: "acceptEdits", allowPush: !1 }, spec.permissionMode = record4.permissionMode === "plan" ? "plan" : record4.permissionMode === "default" ? "default" : "acceptEdits", spec.allowBypassPermissions = !1, spec.allowRules = [], spec.engineSession = { mode: "new", engineSessionId: newUuid() }, spec.goal = null, spec.tasks = [], spec.promptAppend = null);
         // null: an automation engine, which refuses the mode itself.
@@ -2658,7 +2665,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             this.followEngineMode(live, event.payload.mode);
             return;
           case "engine.model":
-            this.followEngineModel(live, event.payload.model).catch((err) => this.logger.warn("[workbench] following the engine's model failed", err));
+            this.followEngineModel(live, event.payload.model);
             return;
           default:
             // An event this version does not know (a newer remote host) is not worth the session.

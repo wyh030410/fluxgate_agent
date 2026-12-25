@@ -97,7 +97,7 @@ function handleKeydown(arg) {
   <aside class="wb-diff-files" :aria-label="t('workbench.diff.filesHeading')" data-testid="diff-file-list">
     <div class="wb-diff-files-head">
       <span class="wb-diff-files-title">{{ t('workbench.diff.filesHeading') }}</span>
-      <span class="wb-diff-files-count">{{ t('workbench.diff.fileCount', { n: files.length }) }}</span>
+      <span class="wb-diff-files-count">{{ t('workbench.diff.fileCount', { n: files.length }, files.length) }}</span>
     </div>
     <ul
       ref_key="listEl"

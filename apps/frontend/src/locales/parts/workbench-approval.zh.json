@@ -34,6 +34,7 @@
       "outsideBody": "要写入 {path}，请先把所在文件夹加入本会话，再让 Claude 重试。",
       "outside": "不能写入工作区外的文件。",
       "allowOnce": "允许这一次并重试",
+      "allowOnceLabel": "允许这一次并重试：{what}",
       "allowFailed": "没有成功，请重试。",
       "allowRedacted": "这个调用里有类似密钥的内容，应用已没有原文。请让 Claude 重试，再允许那一次。",
       "retryMessage": "我允许这一次操作，请原样再执行一次（{tool}）：{what}",

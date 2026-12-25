@@ -2593,6 +2593,8 @@ var engineMessages = (() => {
       case "informational": {
         if (m.level === "info") return null;
         let text = noticeText(m.content);
+        let safeguards = /^(.{1,60})'s safeguards stopped the response above\b/.exec(text);
+        if (safeguards) return notice("info", "safeguards_retry", "", { from: safeguards[1] });
         return text ? notice(m.level === "warning" ? "warning" : "info", "engine_info", text) : null;
       }
       case "model_refusal_fallback": {

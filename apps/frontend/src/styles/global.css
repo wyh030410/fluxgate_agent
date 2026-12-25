@@ -1027,6 +1027,15 @@ html.lite .seg-item.on {
   box-shadow: 0 0 0 1px var(--border-strong);
 }
 
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* The connect dialog (personal-key.js) reads it for its error. */
+.fx-key {
+  --danger: var(--wb-danger-fg);
+}
+
 ::-webkit-scrollbar {
   height: 6px;
   width: 6px;

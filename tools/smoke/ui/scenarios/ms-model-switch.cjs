@@ -52,5 +52,7 @@ module.exports = async (ui) => {
   await ui.click(`${CARD} [data-action="switch"]`);
   await idle();
   ui.check("after the switch the other model answers", (await gwRequests()).filter((r) => r.kind === "main").at(-1).model === "claude-opus-4-8", (await gwRequests()).at(-1).model);
+  const label = () => ui.js(`document.querySelector('${T("workbench-model-label")}').innerText`);
+  ui.check("the message box names the model that answers", (await label()) === "Opus 4.8", await label());
   await shot("switched");
 };

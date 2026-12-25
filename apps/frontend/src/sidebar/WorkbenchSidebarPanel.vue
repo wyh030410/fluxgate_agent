@@ -437,6 +437,11 @@ function fn16() {
 function fn17(arg) {
   return arg.id === scheduledText ? t('workbenchLead.project.schedules') : arg.id === noFolderText ? t('workbenchShell.sidebar.noFolder') : groupBy2.value === 'date' ? t(`workbenchSession.groups.${arg.id}`) : arg.label || t('workbenchSession.folderGroup');
 }
+// The list can be up to 15 seconds old: a session that waits since then must not be missing.
+function choose(filter) {
+  fn18(filter);
+  workbenchHost.refreshLists().catch(() => {});
+}
 function fn18(arg) {
   value2 ??= {
     prefs: prefs.value,
@@ -1717,7 +1722,7 @@ onBeforeUnmount(() => {
                   :key="status"
                   :value="status"
                   :data-testid="`workbench-filter-${status}`"
-                  @select="fn18({ status })"
+                  @select="choose({ status })"
                 >{{ t(`workbenchSession.filter.${status}`) }}</WbMenuRadioItem>
               </WbMenuRadioGroup>
               <template v-if="environments.length">
@@ -1729,7 +1734,7 @@ onBeforeUnmount(() => {
                     :key="environment"
                     :value="environment"
                     :data-testid="`workbench-filter-env-${environment}`"
-                    @select="fn18({ environment })"
+                    @select="choose({ environment })"
                   >{{ t(`workbenchSession.filter.${environment}`) }}</WbMenuRadioItem>
                 </WbMenuRadioGroup>
               </template>
@@ -2103,6 +2108,10 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+:global(.wb-side__organize-menu .wb-menu-scroll) {
+  max-height: var(--reka-dropdown-menu-content-available-height,380px);
+}
+
 .wb-side {
   /* The size of the whole sidebar: titles, row height, group labels, small print. */
   --sh-font-body: 16px;

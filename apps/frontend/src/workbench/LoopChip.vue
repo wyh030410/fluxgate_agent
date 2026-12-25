@@ -39,18 +39,18 @@ const next = computed(() => {
   return seconds < 60 ? t('workbenchLoop.chip.seconds', { n: seconds }) : t('workbenchLoop.chip.minutes', { n: Math.ceil(seconds / 60) });
 });
 const pace = computed(() => `${intervalText(t, props.loop.everyMinutes)} · ${t('workbenchLoop.costShort')}`);
-const more = computed(() => [`${props.loop.prompt.slice(0, 300)}`, props.loop.note, t('workbenchLoop.cost')].filter(Boolean).join('\n'));
+const more = computed(() => [`${props.loop.prompt.slice(0, 300)}`, intervalText(t, props.loop.everyMinutes), props.loop.note, t('workbenchLoop.cost')].filter(Boolean).join('\n'));
 </script>
 
 <template>
   <div class="wb-loop" role="group" :aria-label="t('workbenchLoop.chip.label')" data-testid="workbench-loop">
     <RepeatIcon class="wb-loop__fix" :size="14" :stroke-width="1.75" aria-hidden="true" />
-    <span class="wb-loop__fix wb-loop__dim">{{ t('workbenchLoop.chip.label') }}</span>
+    <span class="wb-loop__fix wb-loop__dim wb-loop__label">{{ t('workbenchLoop.chip.label') }}</span>
     <WbTooltip :text="more">
       <span class="wb-loop__text" tabindex="0">{{ loop.prompt }}</span>
     </WbTooltip>
     <span class="wb-loop__dim wb-loop__pace">{{ pace }}</span>
-    <span class="wb-loop__fix wb-loop__dim" data-testid="workbench-loop-next">{{ next }}</span>
+    <span class="wb-loop__dim wb-loop__next" data-testid="workbench-loop-next">{{ next }}</span>
     <WbButton v-if="!readonly" variant="ghost" size="xs" class="wb-loop__fix" data-testid="workbench-loop-stop" @click="emit('stop')">{{ t('workbenchLoop.chip.stop') }}</WbButton>
   </div>
 </template>
@@ -79,12 +79,32 @@ const more = computed(() => [`${props.loop.prompt.slice(0, 300)}`, props.loop.no
   color: var(--wb-fg-3);
 }
 
+.wb-loop__next {
+  flex: none;
+}
+
+.wb-loop__next,
 .wb-loop__pace {
-  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The width of the message box. The tooltip has the pace too. */
+@container (max-width: 560px) {
+  .wb-loop__pace {
+    display: none;
+  }
+}
+
+@container (max-width: 380px) {
+  .wb-loop__label {
+    display: none;
+  }
+  .wb-loop__next {
+    flex-shrink: 1;
+  }
 }
 
 .wb-loop__text {

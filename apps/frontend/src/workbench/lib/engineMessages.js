@@ -9,10 +9,7 @@ export const SUBAGENTS = Symbol('workbench-subagents');
 export const RUN_IN_BACKGROUND = Symbol('workbench-run-in-background');
 
 /** claude-opus-5-6 -> Opus 5.6; anything else as the model menu writes it. */
-export function modelName(id) {
-  const match = /^claude-([a-z]+)-(\d+)-(\d{1,2})(?:-\d{8})?(?:\[\w+\])?$/.exec(id);
-  return match ? `${match[1][0].toUpperCase()}${match[1].slice(1)} ${match[2]}.${match[3]}` : fn_nh(id, []);
-}
+export const modelName = id => fn_nh(id, []);
 
 const MODEL_PARAMS = new Set(['from', 'to']);
 export const noticeParams = params => Object.fromEntries(Object.entries(params ?? {}).map(([key, value]) => [key, MODEL_PARAMS.has(key) ? modelName(value) : value]));

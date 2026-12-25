@@ -35,6 +35,16 @@ module.exports = async (ui) => {
   const wide = async (w) => { ui.win().setContentSize(w, height); await ui.sleep(900); };
   const height = ui.win().getContentSize()[1];
   const terminalText = () => ui.js(`document.querySelector('${body("terminal")} .xterm-rows')?.innerText ?? ""`);
+  /** The bar of the terminal in a small group: its name and "+" are there; the text keeps clear of the edge. */
+  const terminalFits = async (where) => {
+    const v = await ui.js(`(() => {
+      const r = (s) => document.querySelector(s)?.getBoundingClientRect(), list = r(".wbt-tabs"), label = document.querySelector(".wbt-tab.is-active .wbt-tab-label"), l = label?.getBoundingClientRect(), add = document.querySelector('${T("workbench-terminal-new")}'), a = add?.getBoundingClientRect();
+      const pane = r('${body("terminal")} .wbt-xterm'), row = Math.max(...[...document.querySelectorAll('${body("terminal")} .xterm-rows > div')].map((e) => e.getBoundingClientRect().right));
+      return { name: Math.round(Math.min(l.right, list.right) - l.left), whole: label.scrollWidth <= label.clientWidth && l.right <= list.right + 1, add: a.width > 0 && add.contains(document.elementFromPoint(a.left + a.width / 2, a.top + a.height / 2)), margin: Math.round(pane.right - row), over: Math.round(Math.max(...[...document.querySelectorAll('${body("terminal")} .xterm-rows > div')].map((e) => (e.lastElementChild?.getBoundingClientRect().right ?? 0) - e.getBoundingClientRect().right))) };
+    })()`);
+    ui.check(`${where}: the terminal's name and "+" are there`, v.whole && v.add, v);
+    ui.check(`${where}: its last column is whole`, v.margin >= 8 && v.over <= 0, v);
+  };
   const cardLine = (kind) => ui.js(`document.querySelector('[data-pane-card="${kind}"] [data-pane-card-line]')?.innerText ?? null`);
 
   if (process.env.FLUXGATE_UI_PHASE === "2") {
@@ -94,6 +104,8 @@ module.exports = async (ui) => {
     ui.check("the menu puts the terminal beside the changes", p.diff && p.terminal && p.diff.right <= p.terminal.left + 1 && Math.abs(p.diff.height - p.terminal.height) < 2 && p.diff.width >= 279, p);
     ui.check("the details made room", !!details && !(await box(".wb-rail")), details);
     ui.check("the conversation keeps its least width", (await box(".wb-main")).width >= 359, await box(".wb-main"));
+    await ui.sleep(700);
+    await terminalFits("beside the changes");
     await shot("pg-1-beside.png");
 
     // Side by side and stacked: the browser below the terminal
@@ -198,6 +210,13 @@ module.exports = async (ui) => {
       if (!(await box("[data-panel-area]"))) { await ui.click('[data-panel-open="terminal"]').catch(async () => { await ui.click(".wb-panel-toolbar .wb-panel-menu-trigger"); await ui.click('[data-menu-entry="terminal"]'); }); await ui.sleep(800); }
       const pane = await box("[data-panel-area]"), groups = await ui.js(`[...document.querySelectorAll("[data-panel-group]")].map((e) => e.dataset.panelGroup)`);
       await shot(`pg-6-${w}.png`);
+      if (w === 900) {
+        const low = Object.fromEntries(Object.entries(await places("diff", "files", "terminal")).map(([k, b]) => [k, Math.round(b?.height)]));
+        ui.check("900 px: three panels below each other are high enough to read", Object.values(low).every((h) => h >= 159), low);
+        await terminalFits("900 px");
+        const at = await box(body("diff")), image = await wc.capturePage({ x: Math.floor(at.right) - 4, y: Math.floor(at.bottom) - 4, width: 2, height: 2 }), corner = [...image.toBitmap().subarray(0, 3)];
+        ui.check("no white corner between the scrollbars", corner.every((c) => c < 90), corner);
+      }
       ui.check(`${w} px: the columns stand below each other, nothing sticks out`, pane && pane.right <= w + 0.5 && pane.left >= 0 && groups.length > 0 && groups.every((g) => g.startsWith("0:")) && !(await ui.js("document.documentElement.scrollWidth > innerWidth")), { pane, groups });
     }
     await wide(1400);

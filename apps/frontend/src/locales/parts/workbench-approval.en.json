@@ -34,6 +34,7 @@
       "outsideBody": "To write {path}, add its folder to this session, then ask Claude to try again.",
       "outside": "Files outside the workspace can't be written.",
       "allowOnce": "Allow once and retry",
+      "allowOnceLabel": "Allow once and retry: {what}",
       "allowFailed": "That did not work. Try again.",
       "allowRedacted": "This call contained something like a key, and the app no longer has the original. Ask Claude to try again, then allow that call.",
       "retryMessage": "I allow this one action. Make exactly the same call again ({tool}): {what}",
