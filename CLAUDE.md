@@ -77,6 +77,12 @@ id made on this computer (`docs/LOGIN-RECOVERY.md`). The key must never reach lo
   script AI tasks and the status judge are removed from the UI and refused by the backend (`services/engine-only.ts`).
   Details: docs/RECONSTRUCTION-NOTES.md "Pass 12".
 
+- Pass 13 (Claude Code): parity with the Code tab of the official desktop app, branch `feat/harness-parity` (not pushed, not
+  published). 182 differences were listed, 157 are closed; the rest is in "Parity: what still differs" at the end of
+  docs/RECONSTRUCTION-NOTES.md. All deny/ask rules live in `workbench/approvals/restrictions.ts`; project setup takes effect
+  only after the folder is trusted (`workbench/folder-setup/`). After a change of sdk-mapping, engine-notices or host-hooks
+  run `node tools/remote-host/sync-engine-messages.mjs`. Never use `git stash` with several worktrees: the list is shared.
+
 ## Current status
 - `npm run build` ✅  `npm test` ✅ (login flow vs mock gateway)  `npm run typecheck` ✅ (tsc + free-identifier scan).
 - `npm run smoke:backend` ✅ — backend launched like main.ts startBackend (temp data dir, random port): health,

@@ -311,7 +311,8 @@ Owner decision: the gateway serves Claude Code only, and nothing in the app may 
   drawn before (closed dialogs leave an empty frame over the window) and now opens when Claude opens a page. A page behind another view
   has the size of a window, so that clicks land. UI scenarios `ps`, `ph`; test `browser-approvals.test.mjs`.
 - Pull requests: one that `gh pr create` opens in the chat is managed; all are followed after a restart, without opening the session;
-  "就绪后合并" can be turned off; the setting for auto archive holds for all. Repairs never push. UI scenario `pn` (fake gh:
+  "就绪后合并" can be turned off; the setting for auto archive holds for all. Repairs never push. The Auto-fix switch is the
+  user's own allowance for file edits of a repair, also in a "Don't ask" session; repairs get no commands in any mode. UI scenario `pn` (fake gh:
   `tools/smoke/ui/fake-gh.mjs`), test `pull-requests.test.mjs`.
 - Details list the changes with their branch; the plan has a panel where selected text gets a comment, sent as "keep planning"; the open
   panels of a session come back after a restart (`workbench/lib/paneLayoutStore.js`), without starting a terminal. UI scenario `pn`.
@@ -476,3 +477,22 @@ Measured in the hidden harness on one Windows 11 PC, medians, milliseconds after
 - A first connection that fails because of a certificate: `/integration/reachability` answers `certificate`, and the start screen leads to
   these settings. UI scenario `tc`.
 - Tests: `company-network.test.mjs`, `engine-restart.test.mjs`, `global-shortcut.test.mjs`, `updater-state.test.mjs`; UI scenario `ds`.
+
+## Parity: what still differs (Claude Code)
+
+Owner decisions:
+- Bypass and Auto still ask before recursive deletes, `git reset --hard`, force push and the like; each click and text on an external
+  website is asked for. Kept on purpose.
+- Auto mode: each check is an extra billed request, and it was never tried against the real gateway. The same holds for web search.
+- Auto and Bypass are not offered in WSL and SSH sessions.
+- Hooks that call an MCP tool do not run: the engine calls the tool past every rule and card. WorktreeCreate/WorktreeRemove do not run either.
+- Repairs of pull requests commit but never push; comments by GitHub Apps are ignored.
+- No code signature, no ARM64 build, no update feed.
+- Agent SDK 0.3.337; newer versions need a download and new integrity pins. Mermaid diagrams need the package `mermaid`.
+- A project settings file with `env`, a helper command or an unknown key switches off that project's skills, commands and agents.
+
+Not built or not possible here:
+- Rewind and summaries in WSL and SSH sessions, a fork over SSH (no such machine to test with). SSH and WSL were tested with stand-ins only.
+- The command sandbox for macOS and WSL. Spell check (needs dictionary downloads). A status line script. A preview of Office files.
+- Attachments such as xlsx, pptx and zip are refused with a reason. A client certificate with a password is not used by Claude's own web fetching.
+- `/compact` and the automatic compaction can still switch the model without the card of "Ask before switching models".
