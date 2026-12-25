@@ -362,6 +362,8 @@
         "desc": "They run by themselves on session events: commands, web requests or questions to the model. They come from trusted folders, imported configuration and plugins.",
         "switch": "Run hooks",
         "locked": "Your organization's policy turns these hooks off.",
+        "headers": "Headers: {names}",
+        "sends": "Sends from your environment: {names}",
         "empty": "No hooks are active.",
         "skipped": "Not run",
         "skippedDesc": "These hooks come with your folders, imports or plugins, but do not run here.",

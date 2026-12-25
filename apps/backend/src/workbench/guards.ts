@@ -465,7 +465,7 @@ function createPermissionGuard(opts = {}) {
     }).risk === "outside_workspace" ? { risk: "outside_workspace", reason: `Path resolves outside the workspace: ${r.blockedPath}` } : a.block ? { risk: "dangerous", autoDeny: !0, reason: a.reason ?? "Catastrophic command" } : a.risk === "normal" ? { risk: "normal" } : { risk: a.risk, reason: a.reason ?? void 0 };
   };
 }
-let NORMAL, FILE_WRITE_TOOLS, FILE_READ_TOOLS, SHELL_TOOL_NAMES, WRITE_COMMANDS, CMD_STYLE_COMMANDS, SHELL_EXES, COPY_LIKE;
+let NORMAL, FILE_WRITE_TOOLS: Set<string>, FILE_READ_TOOLS: Set<string>, SHELL_TOOL_NAMES: Set<string>, WRITE_COMMANDS, CMD_STYLE_COMMANDS, SHELL_EXES, COPY_LIKE;
 
     NORMAL = { risk: "normal", block: !1, reason: null, paths: [], access: null, via: null }, FILE_WRITE_TOOLS = /* @__PURE__ */ new Set(["Write", "Edit", "MultiEdit", "NotebookEdit"]), FILE_READ_TOOLS = /* @__PURE__ */ new Set(["Read", "Glob", "Grep", "LS", "NotebookRead"]), SHELL_TOOL_NAMES = /* @__PURE__ */ new Set(["Bash", "PowerShell"]);
     WRITE_COMMANDS = /* @__PURE__ */ new Set([

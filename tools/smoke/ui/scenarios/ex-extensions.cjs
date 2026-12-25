@@ -88,7 +88,7 @@ module.exports = async (ui) => {
   put("shop/kit/.claude-plugin/plugin.json", kit("1.0.0"));
   put("shop/kit/commands/where.md", "PLACE_IS ${user_config.place}");
   put("shop/kit/output-styles/pirate.md", "---\nname: pirate\ndescription: Talks like a pirate\n---\nMARK_PIRATE");
-  put("shop/kit/hooks/hooks.json", { hooks: { Stop: [{ hooks: [{ type: "prompt", prompt: "Is the work finished? $ARGUMENTS" }, { type: "mcp_tool", server: "kit-files", tool: "save" }] }] } });
+  put("shop/kit/hooks/hooks.json", { hooks: { Stop: [{ hooks: [{ type: "prompt", prompt: "Is the work finished? $ARGUMENTS" }, { type: "mcp_tool", server: "kit-files", tool: "save" }] }], PreCompact: [{ hooks: [{ type: "http", url: "http://127.0.0.1:9/hook", headers: { "X-T": "$GITHUB_TOKEN" }, allowedEnvVars: ["GITHUB_TOKEN"] }] }] } });
   put("shop/base/.claude-plugin/plugin.json", { name: "base", version: "1.2.0" });
   put("shop/base/commands/base.md", "MARK_BASE");
   put("shop/lonely/.claude-plugin/plugin.json", { name: "lonely", version: "1.0.0", dependencies: ["nowhere"] });
@@ -120,6 +120,7 @@ module.exports = async (ui) => {
   await ui.sleep(500);
   const shown = await text(T("wb-plugin-preview"));
   ui.check("the preview names style, language server, model question, settings and the plugin that comes along", ["pirate", "kit-language-server --stdio", "询问模型", "Is the work finished", "Access token", "加密保存", "base", "会一起安装"].every((w) => shown.includes(w)), shown);
+  ui.check("and what the web request hook sends", /X-T/.test(shown) && /会发送你的环境变量[^\n]*GITHUB_TOKEN/.test(shown), shown);
   ui.check("and why one hook will not run", /不会征求你的同意/.test(shown), shown);
   for (const w of [1400, 1100, 900]) {
     await size(w);
@@ -172,6 +173,7 @@ module.exports = async (ui) => {
   await clickOn(`[...${row("kit")}.querySelectorAll(".wb-plugins-hooks button")].find((e) => e.innerText.trim() === "Stop")`);
   await ui.sleep(800);
   ui.check("the hook that asks the model is on", (await plugins()).find((p) => p.name === "kit").enabledHookIds.length === 1);
+  ui.check("next to its switch stands what the web request hook sends", await ui.js(`/PreCompact[^]*GITHUB_TOKEN/.test(${row("kit")}.innerText)`), await text(T("wb-plugin-row")));
   await widths("5-plugins", T("wb-plugin-row"));
   await clickOn(`${row("base")}.querySelector('[role="switch"]')`);
   ui.check("without the plugin it needs it says that it is not in use", await until(`/未生效.*base/.test(${row("kit")}.innerText)`), await text(T("wb-plugin-row")));

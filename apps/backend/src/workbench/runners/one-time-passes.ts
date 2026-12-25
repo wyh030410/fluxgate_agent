@@ -1,7 +1,8 @@
 // @ts-nocheck
 /*
  * What the user decided about single tool calls, for one engine session:
- * - a pass: one call that auto mode refused, or could not check, may run once. Only the very same call, only until the
+ * - a pass: one call that auto mode refused, or could not check, may run once. Only the very same call in the same
+ *   folder, by the same agent or by the conversation that goes on from it, only until the
  *   turn that makes it ends, and only after every other protection of the runner had its say (local-claude.ts preToolUse).
  *   The engine's own deny and ask rules still hold for it.
  * - a note: the user's words about a call. Claude reads them together with its result.
@@ -16,6 +17,7 @@ const UNCHECKED_REASON = "The auto mode check could not be reached, so you decid
 const PASS_MODES = ["auto", "default", "acceptEdits"];
 const NOTES_MAX = 100;
 /** What a tool that would need a card gets in dontAsk mode. */
+const DONT_ASK_STAYS = "This session does not ask for permission, and only the user can change its mode. Go on without plan mode.";
 const DONT_ASK_MESSAGE = "This session does not ask for permission: only what was allowed beforehand runs, and this was not.";
 
 function withoutVerdict(reason) {
@@ -30,25 +32,37 @@ function callKey(tool, input) {
   return JSON.stringify([tool, sorted(tool === "Bash" || tool === "PowerShell" ? rest : input ?? null)]);
 }
 
+function remember(map, key, value) {
+  map.set(key, value), map.size > NOTES_MAX && map.delete(map.keys().next().value);
+}
+
 class OneTimePasses {
   passes = [];
   notes = /* @__PURE__ */ new Map();
+  /** The folder each of the last calls was made in. */
+  cwds = /* @__PURE__ */ new Map();
   /** Returns the function that takes the pass back. */
-  grant(tool, input) {
-    let pass = { key: callKey(tool, input) };
+  grant(tool, input, { cwd, agentId } = {}) {
+    let pass = { key: callKey(tool, input), cwd, agentId };
     this.passes.push(pass);
     return () => {
       this.passes = this.passes.filter((p) => p !== pass);
     };
   }
   /** True once for the call that has a pass. */
-  use(tool, input, mode) {
+  use(tool, input, mode, { cwd, agentId } = {}) {
     if (!this.passes.length || !PASS_MODES.includes(mode)) return !1;
-    let key = callKey(tool, input), index = this.passes.findIndex((p) => p.key === key);
+    let key = callKey(tool, input), index = this.passes.findIndex((p) => p.key === key && p.cwd === cwd && (!agentId || p.agentId === agentId));
     return index >= 0 && (this.passes.splice(index, 1), !0);
   }
+  came(toolUseId, cwd) {
+    remember(this.cwds, toolUseId, cwd);
+  }
+  cwdOf(toolUseId) {
+    return this.cwds.get(toolUseId);
+  }
   note(toolUseId, text) {
-    this.notes.set(toolUseId, text), this.notes.size > NOTES_MAX && this.notes.delete(this.notes.keys().next().value);
+    remember(this.notes, toolUseId, text);
   }
   /** The notes about these calls, each given out once. */
   takeNotes(toolUseIds) {
@@ -65,4 +79,4 @@ const allowedNote = (tool, comment) => `The user allowed the ${tool} call above 
 const uncheckedAllowedNote = (tool, comment) => `Auto mode's check could not be reached, so the user was asked about the ${tool} call above and allowed it once. It has not run yet: make the same call again now, with exactly the same input.${comment ? ` The user added this message for you: ${comment}` : ""}`;
 const uncheckedDeniedNote = (tool, message) => `Auto mode's check could not be reached, so the user was asked about the ${tool} call above and refused it. Do not try it again in another way. ${message}`;
 
-export { DONT_ASK_MESSAGE, OneTimePasses, UNCHECKED_REASON, USER_ALLOWED, USER_DENIED, allowedNote, callKey, uncheckedAllowedNote, uncheckedDeniedNote, withoutVerdict };
+export { DONT_ASK_MESSAGE, DONT_ASK_STAYS, OneTimePasses, UNCHECKED_REASON, USER_ALLOWED, USER_DENIED, allowedNote, callKey, uncheckedAllowedNote, uncheckedDeniedNote, withoutVerdict };

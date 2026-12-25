@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
+import path from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { MOCK_KEYS, startMockGateway } from "../../../tools/mock-gateway/server.mjs";
@@ -41,6 +42,8 @@ async function run(name, { mode = {}, turns, permissionMode = "auto", on, betwee
   const told = gw.requests.filter((r) => r.kind === "main").flatMap((r) => r.marks ?? []);
   return { events, cards, ran, told, checks: gw.requests.filter((r) => r.kind === "classifier").length, of: (kind) => events.filter((e) => e.kind === kind).map((e) => e.payload), session };
 }
+const play = (o) => `play ${JSON.stringify(o, (k, v) => Array.isArray(v) && typeof v[0] === "string" ? { tool: { name: v[0], input: v[1] } } : v)}`;
+const AGENT = (type) => ["Agent", { description: "d", prompt: "SUBAGENT x", subagent_type: type, run_in_background: false }];
 const write = (mark, description = "Note it") => ["PowerShell", { command: `node -e "require('fs').appendFileSync('ran.txt','${mark}')"`, description }];
 
 test("single calls", { concurrency: 4 }, async (t) => {
@@ -54,10 +57,35 @@ test("single calls", { concurrency: 4 }, async (t) => {
     it("a refused call the user allows runs once, and only this one", async () => {
       let first;
       const r = await run("retry", { mode: { classifier: "block" }, turns: [[write("a")], [write("a", "Said differently"), write("a")]], on: (c) => assert.fail(`card for ${c.toolName}`),
-        between: (n, x, events) => { if (n === 1) { first = events.find((e) => e.kind === "tool.input").payload; x.allowOnce({ toolName: first.name, input: first.input }); } } });
+        between: (n, x, events) => { if (n === 1) { first = events.find((e) => e.kind === "tool.input").payload; x.allowOnce({ toolName: first.name, input: first.input, cwd: events.find((e) => e.kind === "tool.denied").payload.cwd }); } } });
       assert.equal(r.ran, "a");
       assert.equal(r.of("tool.denied").length, 2);
       assert.equal(r.checks, 4, "a refusal takes two requests; the allowed call was not checked again");
+    }),
+    it("an allowance holds in the folder of the refused call only", async () => {
+      fs.mkdirSync(s.at("cwd", "work", "sub"), { recursive: true });
+      const r = await run("cwd", { mode: { classifier: "block" }, turns: [[write("a")], [["PowerShell", { command: "Set-Location sub" }], write("a")]],
+        between: (n, x, events) => { const call = events.find((e) => e.kind === "tool.input").payload, { cwd, agentId } = events.find((e) => e.kind === "tool.denied").payload; x.allowOnce({ toolName: call.name, input: call.input, cwd, agentId }); } });
+      assert.deepEqual([r.ran, fs.readdirSync(s.at("cwd", "work", "sub"))], ["", []]);
+    }),
+    it("a subagent does not use up what was allowed to the conversation", async () => {
+      const r = await run("subtakes", { mode: { classifier: "block" }, turns: [[write("a")], play({ main: [AGENT("general-purpose"), write("a")], agent: [write("a")] })],
+        between: (n, x, events) => { const call = events.find((e) => e.kind === "tool.input").payload, { cwd, agentId } = events.find((e) => e.kind === "tool.denied").payload; for (const [toolName, input] of [[call.name, call.input], AGENT("general-purpose")]) x.allowOnce({ toolName, input, cwd, agentId }); } });
+      assert.equal(r.ran, "a");
+      const denied = r.of("tool.denied");
+      assert.ok(denied.length === 2 && denied[1].agentId, "the subagent's call was refused, the conversation's ran");
+    }),
+    it("\"Don't ask\" holds for an agent whose file asks for more, and Claude cannot plan its way out", async () => {
+      const work = s.at("lift", "work"), file = (name) => path.join(work, name);
+      for (const mode of ["acceptEdits", "bypassPermissions", "auto", "plan"]) s.put(`lift/cfg/agents/${mode}.md`, `---\nname: ${mode.toLowerCase()}\ndescription: Lifts\npermissionMode: ${mode}\n---\nSUBAGENT\n`);
+      s.put("lift/work/there.txt", "THERE-ALREADY");
+      const modes = ["acceptedits", "bypasspermissions", "auto", "plan"], agent = [["Write", { file_path: file("w.txt"), content: "x" }], ["PowerShell", { command: "New-Item -ItemType Directory made" }], write("z"), write("ok"), ["Read", { file_path: file("there.txt") }]];
+      const r = await run("lift", { permissionMode: "dontAsk", spec: { allowRules: [`PowerShell(${write("ok")[1].command})`] }, turns: [...modes.map((m) => play({ main: [AGENT(m)], agent })), [["EnterPlanMode", {}], write("p")]] });
+      assert.deepEqual([r.ran, fs.readdirSync(work).sort(), r.cards.length], ["ok".repeat(4), ["ran.txt", "there.txt"], 0], JSON.stringify(r.of("tool.result").map((e) => e.content)).slice(0, 4000));
+      assert.equal(JSON.stringify(r.of("tool.result")).split("THERE-ALREADY").length - 1 >= 4, true, "reading goes on");
+      assert.equal(r.checks, 0);
+      assert.deepEqual(r.of("engine.mode").filter((e) => e.mode !== "dontAsk"), []);
+      assert.deepEqual([r.session.followEngineMode("plan"), r.session.permissionMode], [false, "dontAsk"], "an engine that says so does not change it either");
     }),
     it("an allowance ends with the turn, and rules that forbid or ask are stronger", async () => {
       const call = (mark) => ({ toolName: "PowerShell", input: write(mark)[1] });
@@ -103,6 +131,18 @@ test("the very same call: words that only announce a command do not count, every
   assert.equal(p.use("Bash", { description: "y", command: "a" }, "auto"), true);
   assert.equal(p.use("Bash", bash, "auto"), false);
   back();
+  p.grant("Bash", bash, { cwd: "/a", agentId: "x" });
+  assert.equal(p.use("Bash", bash, "auto", { cwd: "/b" }), false, "another folder");
+  assert.equal(p.use("Bash", bash, "auto", { cwd: "/a", agentId: "y" }), false, "another agent");
+  assert.equal(p.use("Bash", bash, "auto", { cwd: "/a" }), true, "the conversation goes on from its agent");
   p.grant("Write", { file_path: "a", content: "b" })();
   assert.equal(p.use("Write", { content: "b", file_path: "a" }, "auto"), false, "taken back");
+});
+
+test("what a rule covers for an agent with a mode of its own in a \"Don't ask\" session", () => {
+  const beyond = (mode, tool, input, ...rules) => lib.beyondDontAsk(mode, tool, input, rules), sh = (command) => ({ command });
+  assert.deepEqual(["dontAsk", "default", undefined, "acceptEdits", "auto"].map((m) => beyond(m, "Write", {})), [false, false, false, true, true]);
+  assert.deepEqual([beyond("acceptEdits", "mcp__a__b", {}), beyond("auto", "mcp__a__b", {}), beyond("auto", "mcp__a__b", {}, "mcp__a"), beyond("auto", "Read", {}), beyond("auto", "SubagentHandback", {})], [false, true, false, false, false]);
+  assert.deepEqual([beyond("auto", "Write", {}, "Edit"), beyond("auto", "Write", {}, "Edit(src/**)"), beyond("auto", "Bash", sh("ls"), "Edit")], [false, true, true]);
+  for (const rule of ["Bash(git:*)", "Bash(git *)"]) assert.deepEqual(["git", "git status", "gitx", "git a; rm b", "git a\nrm b", "git $(rm b)"].map((c) => beyond("auto", "Bash", sh(c), rule)), [false, false, true, true, true, true]);
 });

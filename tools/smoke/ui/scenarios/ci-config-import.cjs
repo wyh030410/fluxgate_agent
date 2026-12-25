@@ -17,7 +17,7 @@ module.exports = async (ui) => {
   put("agents/tester.md", "---\nname: tester\ndescription: MARK_TESTER\n---\nTest.");
   put("output-styles/pirate.md", "---\nname: Pirate\ndescription: Arr\n---\nMARK_PIRATE");
   put(".credentials.json", { token: "never" });
-  put("settings.json", { env: { A: "b" }, permissions: { allow: ["Bash(npm test:*)"], deny: ["Read(./private/**)"] }, hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "echo one" }, { type: "command", command: "echo two" }] }] } });
+  put("settings.json", { env: { A: "b" }, permissions: { allow: ["Bash(npm test:*)"], deny: ["Read(./private/**)"] }, hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "echo one" }, { type: "command", command: "echo two" }] }], PreCompact: [{ hooks: [{ type: "http", url: "http://127.0.0.1:9/hook", headers: { "X-T": "$GITHUB_TOKEN" }, allowedEnvVars: ["GITHUB_TOKEN"] }] }] } });
   await gw({ marks: "MARK_HOME|MARK_TIDY|MARK_SHIP now|MARK_TESTER|MARK_PIRATE|MARK_PLUGIN now|Explanatory Style Active" });
   await loginFromWelcome(ui, "A");
   await skipTour(ui);
@@ -38,6 +38,7 @@ module.exports = async (ui) => {
   await ui.sleep(500);
   const preview = await ui.js(`document.querySelector('[data-testid="wb-import-preview"]').innerText`);
   ui.check("the preview shows every part", ["tidy-up", "git:ship", "tester", "pirate", "CLAUDE.md", "Bash(npm test:*)", "Read(./private/**)", "echo one", "echo two"].every((t) => preview.includes(t)) && !preview.includes("never"), preview);
+  ui.check("a web request hook says which variable it sends", /会发送你的环境变量[^\n]*GITHUB_TOKEN/.test(preview), preview);
   const ticked = await ui.js(`[...document.querySelectorAll('[data-testid="wb-import-preview"] li')].map((li) => [li.innerText.replace(/\\s+/g, " ").trim(), !!li.querySelector('[aria-checked="true"], input:checked, [data-state="checked"]')])`);
   const on = (text) => ticked.find(([t]) => t.includes(text))?.[1];
   ui.check("what forbids is ticked, what allows or runs by itself is not", on("Read(./private/**)") === true && on("Bash(npm test:*)") === false && on("echo one") === false && on("tidy-up") === true, ticked);

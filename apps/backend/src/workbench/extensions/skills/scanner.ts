@@ -1,6 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { hookSpecId, parseHookSpec } from "../plugins/extras";
+import { sentWith } from "../../runners/http-hook";
 import { frontmatter, frontmatterHas } from "../../folder-setup/frontmatter";
 import { listItems } from "./items";
 
@@ -159,7 +160,7 @@ function parseSettings(settingsPath) {
           continue;
         }
         let id = spec ? hookSpecId(event, matcher2, { ...spec, timeoutSec }) : hookId(event, command, matcher2, timeoutSec);
-        result2.hooks.some((h) => h.id === id) || result2.hooks.push({ id, event, command, matcher: matcher2, timeoutSec, riskLevel: spec ? "medium" : hookRisk(command), ...spec ? { spec } : {} });
+        result2.hooks.some((h) => h.id === id) || result2.hooks.push({ id, event, command, matcher: matcher2, timeoutSec, riskLevel: spec ? "medium" : hookRisk(command), ...spec ? { spec, ...sentWith(spec.headers, spec.allowedEnvVars) } : {} });
       }
   }
   return result2.warnings = [...new Set(result2.warnings)], result2;

@@ -2,6 +2,7 @@
 import { FolderCogIcon } from "lucide-vue-next";
 import { computed, ref, useId } from "vue";
 import { useI18n } from "vue-i18n";
+import HookSends from "@/shared/HookSends.vue";
 import WbAlert from "@/shared/WbAlert.vue";
 import WbBadge from "@/shared/WbBadge.vue";
 import WbButton from "@/shared/WbButton.vue";
@@ -38,7 +39,7 @@ const groups = computed(() => {
       mark: item.power
     }));
   return [
-    ['hooks', setup.hooks.map(hook => ({ text: hook.command, note: [hook.event, hook.matcher].filter(Boolean).join(' · ') }))],
+    ['hooks', setup.hooks.map(hook => ({ text: hook.command, note: [hook.event, hook.matcher].filter(Boolean).join(' · '), hook }))],
     ['allow', setup.allow.map(text => ({ text }))],
     ['directories', setup.directories.map(text => ({ text }))],
     ['skills', ofKind('skill')],
@@ -81,6 +82,7 @@ const groups = computed(() => {
             <li v-for="(row, index) in group.rows" :key="index">
               <code>{{ row.text }}</code>
               <span v-if="row.note" class="wb-folder-trust__note">{{ row.note }}</span>
+              <HookSends v-if="row.hook" :hook="row.hook" />
               <WbBadge v-if="row.mark" variant="warning" size="sm">{{ t('workbenchFolderSetup.power') }}</WbBadge>
             </li>
           </ul>

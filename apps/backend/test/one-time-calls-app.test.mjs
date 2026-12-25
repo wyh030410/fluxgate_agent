@@ -157,6 +157,10 @@ test("single calls and tasks", { concurrency: 3, timeout: 280_000 }, async (t) =
       assert.deepEqual(["refused", "allowed", "w"].map(r.has), [false, true, false]);
       const results = (await r.events(sessionId, "tool.result")).map((e) => JSON.stringify(e.payload));
       assert.deepEqual([(await r.events(sessionId, "permission.requested")).length, results.some((x) => x.includes("INSIDE"))], [0, true], results.join("\n"));
+      // Claude cannot leave the mode by planning, and what follows is refused as before.
+      await r.say(sessionId, [["EnterPlanMode", {}], note("planned"), ["Bash", { command: "git config --file planned.txt a.b c", description: "x" }]]);
+      await r.turns(sessionId, 2);
+      assert.deepEqual([r.has("planned"), (await r.run.api("GET", `/workbench/sessions/${sessionId}`)).permissionMode, (await r.events(sessionId, "session.config")).length, (await r.events(sessionId, "permission.requested")).length], [false, "dontAsk", 0, 0]);
       // The policy goes: nobody can pick the mode any more, the session keeps it until the user takes another.
       await r.run.stop();
       r.setPolicy({});
@@ -164,7 +168,7 @@ test("single calls and tasks", { concurrency: 3, timeout: 280_000 }, async (t) =
       assert.equal((await runner()).permissionModes.includes("dontAsk"), false);
       await r.refused({ type: "session.create", projectId: r.projectId, permissionMode: "dontAsk" }, "mode_dontAsk_unavailable");
       await r.say(sessionId, [note("later")]);
-      await r.turns(sessionId, 2);
+      await r.turns(sessionId, 3);
       assert.equal(r.has("later"), false);
       await r.command({ type: "session.set_permission_mode", sessionId, mode: "default" });
       await r.refused({ type: "session.set_permission_mode", sessionId, mode: "dontAsk" }, "mode_dontAsk_unavailable");

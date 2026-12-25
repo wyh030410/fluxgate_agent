@@ -16,7 +16,7 @@ import { isInside2, refuse, removeManagedDir } from "./snapshot";
 interface Row { id: string; account_id: string; name: string; kind: "github" | "git" | "folder"; label: string; url: string | null; ref: string | null; commit_sha: string | null; root_dir: string; added_at: string; updated_at: string; auto_update: number; checked_at: string | null }
 interface Db { prepare(sql: string): { get(...a: unknown[]): any; all(...a: unknown[]): any[]; run(...a: unknown[]): any } }
 interface Plugin { id: string; name: string; source: string; version: string; contentHash: string; commit: string | null; scope: string; projectId: string | null; enabledHookIds: string[]; components: Component[]; installDir: string; enabled: boolean; options: unknown[]; dependencies: PluginDependency[]; update: { available?: boolean } | null }
-interface Component { kind: string; name?: string; id?: string; event?: string; matcher?: string; command?: string; url?: string; transport?: string; args?: string[]; env?: { key: string; value: string | null; masked: string | null }[]; digest?: string; supported: boolean }
+interface Component { kind: string; name?: string; id?: string; event?: string; matcher?: string; command?: string; url?: string; transport?: string; args?: string[]; env?: { key: string; value: string | null; masked: string | null }[]; digest?: string; sends?: string[]; supported: boolean }
 export interface PluginOrigin { dir: string; key: string; commit: string | null; entry: PluginEntry }
 interface Preview { contentHash: string; name: string; version: string; components: Component[]; options: unknown[]; dependencies: PluginDependency[] }
 /** A plugin another one needs. `install`: comes along; `ok` / `off`: is there; the rest keeps the plugin from working. */
@@ -25,7 +25,7 @@ type Manager = InstanceType<typeof PluginsManager>;
 export interface MarketplaceOptions { db: Db; dataDir: string; plugins: () => Manager; git: GitSource; allowed?: (accountId: string) => boolean; log?: (message: string, fields?: unknown) => void }
 
 const summary = (r: Row, c: Catalogue | null, problem: string | null) => ({ id: r.id, name: r.name, kind: r.kind, label: r.label, commit: r.commit_sha, owner: c?.owner ?? null, description: c?.description ?? null, pluginCount: c?.plugins.length ?? 0, updatedAt: r.updated_at, checkedAt: r.checked_at, autoUpdate: r.auto_update === 1, problem });
-const labelOf = (c: Component) => c.kind === "hook" ? `${c.event}${c.matcher ? ` · ${c.matcher}` : ""}: ${c.command}` : c.kind === "mcp" ? `${c.name}: ${[c.command ?? c.url ?? "", ...c.args ?? []].join(" ")}${(c.env ?? []).map((p) => ` · ${p.key}=${p.value ?? p.masked}`).join("")}` : c.kind === "lsp" && c.command ? `${c.name}: ${[c.command, ...c.args ?? []].join(" ")}` : `${c.name}`;
+const labelOf = (c: Component) => c.kind === "hook" ? `${c.event}${c.matcher ? ` · ${c.matcher}` : ""}: ${c.command}${(c.sends ?? []).map((n) => ` · $${n}`).join("")}` : c.kind === "mcp" ? `${c.name}: ${[c.command ?? c.url ?? "", ...c.args ?? []].join(" ")}${(c.env ?? []).map((p) => ` · ${p.key}=${p.value ?? p.masked}`).join("")}` : c.kind === "lsp" && c.command ? `${c.name}: ${[c.command, ...c.args ?? []].join(" ")}` : `${c.name}`;
 const identity = (c: Component) => c.kind === "hook" || c.kind === "lsp" ? `${c.kind}:${c.id}` : c.kind === "mcp" ? `mcp:${c.name}:${c.transport}:${c.digest ?? ""}` : `${c.kind}:${c.name}`;
 
 export class PluginMarketplaces {

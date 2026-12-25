@@ -30,6 +30,14 @@ export function fillHeader(value: string, allowed: string[], env: Record<string,
   return value.replace(/\$\{(\w+)\}|\$(\w+)/g, (_m, a, b) => (allowed.includes(a ?? b) ? env[a ?? b] ?? "" : "")).replace(/[\r\n\0]/g, "");
 }
 
+/** What a hook sends besides the event, for the user to see before allowing it: its headers, and the variables whose values go with them. */
+export function sentWith(headers: unknown, allowed: unknown): { headers?: string[]; sends?: string[] } {
+  if (!headers || typeof headers !== "object" || Array.isArray(headers)) return {};
+  const values = Object.values(headers).filter((v) => typeof v === "string").join("\n"), names = Object.keys(headers);
+  const sends = [...new Set([...values.matchAll(/\$\{(\w+)\}|\$(\w+)/g)].map((m) => m[1] ?? m[2]))].filter((n) => Array.isArray(allowed) && allowed.includes(n));
+  return { ...names.length ? { headers: names } : {}, ...sends.length ? { sends } : {} };
+}
+
 export function postHook(spec: { url: string; headers?: Record<string, string>; allowedEnvVars?: string[] }, input: unknown, env: Record<string, string | undefined>, timeoutMs: number): Promise<HttpHookResult> {
   const fail = (stderr: string, timedOut = false, code: number | null = null): HttpHookResult => ({ code, stdout: "", stderr, timedOut });
   if (httpHookProblem(spec.url)) return Promise.resolve(fail("The address is not allowed."));

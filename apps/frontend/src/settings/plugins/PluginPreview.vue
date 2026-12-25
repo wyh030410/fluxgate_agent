@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
+import HookSends from "@/shared/HookSends.vue";
 import McpShownPairs from "@/shared/McpShownPairs.vue";
 import WbAlert from "@/shared/WbAlert.vue";
 import WbBadge from "@/shared/WbBadge.vue";
@@ -47,6 +48,7 @@ const titleOf = component => component.kind === 'hook' ? `${component.event}${co
           <div class="wb-mcp-row-main">
             <span class="wb-mcp-name">{{ titleOf(component) }}</span>
             <span v-if="RUNS.includes(component.kind)" class="wb-mcp-mono wb-mcp-note"><template v-if="component.type">{{ t(`workbench.ext.hooks.type.${component.type}`) }} · </template>{{ [component.command || component.url, ...component.args ?? []].join(' ') }}</span>
+            <HookSends :hook="component" />
             <McpShownPairs v-if="component.kind === 'mcp' || component.kind === 'lsp'" :pairs="component.env" :remote="component.kind === 'mcp' && component.transport !== 'stdio'" />
             <span v-if="!RUNS.includes(component.kind) && component.description" class="wb-mcp-note">{{ component.description }}</span>
             <span v-if="!component.supported" class="wb-mcp-err">{{ reasonOf(component) }}</span>
@@ -70,7 +72,7 @@ const titleOf = component => component.kind === 'hook' ? `${component.event}${co
               <span v-if="need.version" class="wb-mcp-note">{{ need.version }}</span>
               <WbBadge :variant="{ ok: 'success', install: 'info' }[need.state] ?? 'warning'" size="sm">{{ t(`workbenchPlugins.needs.${need.state}`, { marketplace: need.marketplace ?? '' }) }}</WbBadge>
             </div>
-            <div v-for="(component, index) in need.preview?.components ?? []" :key="index" class="wb-mcp-note">{{ t(`workbenchPlugins.kind.${component.kind}`) }} · {{ titleOf(component) }}<span v-if="RUNS.includes(component.kind)" class="wb-mcp-mono"> · {{ [component.command || component.url, ...component.args ?? []].join(' ') }}</span></div>
+            <div v-for="(component, index) in need.preview?.components ?? []" :key="index" class="wb-mcp-note">{{ t(`workbenchPlugins.kind.${component.kind}`) }} · {{ titleOf(component) }}<span v-if="RUNS.includes(component.kind)" class="wb-mcp-mono"> · {{ [component.command || component.url, ...component.args ?? []].join(' ') }}</span><HookSends :hook="component" /></div>
           </div>
         </li>
       </ul>

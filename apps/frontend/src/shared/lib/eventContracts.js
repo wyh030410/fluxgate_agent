@@ -797,6 +797,7 @@ export const const_sessionCreated2 = {
       max: 4000
     }),
     agentId: parentToolUseId,
+    cwd: schema.optional(schema.string()),
     allowedBy: schema.optional(schema.uuid())
   }),
   'permission.requested': schema.object({

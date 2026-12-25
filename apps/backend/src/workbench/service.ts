@@ -1855,7 +1855,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         try {
           let rs = await this.ensureRunner(live);
           if (!rs.allowOnce) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "this engine cannot take a single allowance", { hint: "allow_once_unsupported" });
-          takeBack = rs.allowOnce({ toolName: call.name, input: call.input });
+          takeBack = rs.allowOnce({ toolName: call.name, input: call.input, cwd: denied.cwd, agentId: denied.agentId });
           let sent = await this.sendMessage(accountId, live.id, cmd.text, [], [], client, "next");
           return this.emit(live, "tool.denied", { ...denied, reasonCode: USER_ALLOWED, allowedBy: sent.messageId }), sent;
         } catch (err) {
@@ -2363,6 +2363,8 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       followEngineMode(live, mode) {
         let previous = live.record.permissionMode;
         if (!isPermissionMode(mode) || mode === previous || live.modeChanges > 0 || live.refreshAfterTurn && previous === "bypassPermissions" || this.automation.has(live.id)) return;
+        // Nobody but the user takes a session out of "don't ask".
+        if (previous === "dontAsk") return;
         this.updateRecord(live, { permissionMode: mode }), this.emit(live, "session.config", { field: "permissionMode", value: mode, previous, phase: "applied", commandId: null, error: null });
       }
       /** The engine moved the whole session to another model after a refusal; the next start uses it too. */

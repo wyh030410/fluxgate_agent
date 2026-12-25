@@ -10,9 +10,10 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { sentWith } from "../runners/http-hook";
 import { frontmatter, getsCredential, ownShell, unclearHead } from "./frontmatter";
 
-export type SetupHook = { event: string; matcher: string | null; type: string; command: string; source: string; credential?: true };
+export type SetupHook = { event: string; matcher: string | null; type: string; command: string; source: string; credential?: true; headers?: string[]; sends?: string[] };
 export type SetupItem = { kind: "skill" | "command" | "agent"; name: string; description: string | null; source: string; power: boolean };
 export type BlockedSettings = { file: string; keys: string[] };
 export type SettingsPart = { file: string; exists: boolean; blockedKeys: string[]; hooks: SetupHook[]; allow: string[]; deny: string[]; ask: string[]; directories: string[]; cleanup: boolean; keys: string[] };
@@ -106,7 +107,7 @@ export function parseHooks(value: unknown, source: string): SetupHook[] {
     for (const h of Array.isArray(group.hooks) ? group.hooks : []) {
       if (!plain(h)) continue;
       const text = [h.command, h.url, h.prompt, h.tool].find((x) => typeof x === "string") as string | undefined;
-      out.push({ event, matcher: typeof group.matcher === "string" && group.matcher ? group.matcher : null, type: String(h.type ?? "command"), command: [text ?? JSON.stringify(h), ...strings(h.args)].join(" "), source, ...(getsCredential(h) ? { credential: true as const } : {}) });
+      out.push({ event, matcher: typeof group.matcher === "string" && group.matcher ? group.matcher : null, type: String(h.type ?? "command"), command: [text ?? JSON.stringify(h), ...strings(h.args)].join(" "), source, ...(h.type === "http" ? sentWith(h.headers, h.allowedEnvVars) : {}), ...(getsCredential(h) ? { credential: true as const } : {}) });
     }
   }
   return out;
