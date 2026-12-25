@@ -146,6 +146,17 @@ module.exports = async (ui) => {
         }
         for (const tab of SETTINGS[part]) await go(`settings/${tab}`, async () => { await base(at); await openSettings(tab); }, { within: MAIN, ...(tab === "styles" ? { alike: 5 } : {}) });
       }
+      if (part === "set6") {
+        // The cross of a short message over the settings closes the message, not the settings.
+        await base(at);
+        await openSettings("styles");
+        await ui.click(`${T("settings-pane-styles")} button[title="复制"]`);
+        const shown = await wait(`!!document.querySelector('[data-sonner-toast] [data-close-button]')`, 3000);
+        await ui.click("[data-sonner-toast] [data-close-button]", { timeout: 1500 }).catch((e) => log.left.push({ where: "toast", why: String(e) }));
+        await ui.sleep(700);
+        const now = await ui.js(`({ settings: ${seen(T("settings-dialog"))}, toasts: document.querySelectorAll("[data-sonner-toast]").length })`);
+        ui.check("the cross of a short message closes only the message", now.settings && now.toasts === 0, { shown, ...now });
+      }
       if (EXTENSIONS[part]) {
         const claude = process.env.CLAUDE_CONFIG_DIR, put = (rel, text) => { const f = path.join(claude, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof text === "string" ? text : JSON.stringify(text)); };
         if (!claude || !/fluxgate-tmp/i.test(claude)) throw new Error("needs a scratch CLAUDE_CONFIG_DIR");
