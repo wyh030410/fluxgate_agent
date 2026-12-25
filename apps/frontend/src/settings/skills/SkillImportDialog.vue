@@ -2,6 +2,7 @@
 import { FolderOpenIcon } from "lucide-vue-next";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import HookSends from "@/shared/HookSends.vue";
 import WbButton from "@/shared/WbButton.vue";
 import WbAlert from "@/shared/WbAlert.vue";
 import WbDialog from "@/shared/WbDialog.vue";
@@ -203,6 +204,7 @@ const riskVariant = risk => risk === 'high' ? 'danger' : risk === 'medium' ? 'wa
                 <WbBadge :variant="riskVariant(hook.riskLevel)" size="sm">{{ t(`workbench.ext.skills.hook.risk.${hook.riskLevel}`) }}</WbBadge>
               </span>
               <span class="wb-skill-code wb-mcp-mono wb-mcp-note">{{ hook.command }}</span>
+              <HookSends :hook="hook" />
             </label>
           </li>
         </ul>

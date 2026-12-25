@@ -6,6 +6,7 @@ import { frontmatterHas } from "../../folder-setup/frontmatter";
 import { parseItem } from "../../folder-setup/scan";
 import { shownPairs } from "../mcp/config-file";
 import { collectCustomPaths } from "./custom-paths";
+import { sentWith } from "../../runners/http-hook";
 import { hookSpecId, parseDependencies, parseHookSpec, parseLspServers, parseOptions } from "./extras";
 import { isInside2, readRegularFileNoFollow } from "./snapshot";
 
@@ -355,7 +356,7 @@ function buildComponents(manifest) {
       kind: "hook",
       id: h.spec ? hookSpecId(h.event, h.matcher, h.spec) : pluginHookId(h.event, h.matcher, h.command),
       event: h.event,
-      ...h.spec ? { type: h.spec.type, spec: h.spec } : {},
+      ...h.spec ? { type: h.spec.type, spec: h.spec, ...sentWith(h.spec.headers, h.spec.allowedEnvVars) } : {},
       ...h.matcher ? { matcher: h.matcher } : {},
       command: h.command,
       ...h.timeoutSec ? { timeoutSec: h.timeoutSec } : {},

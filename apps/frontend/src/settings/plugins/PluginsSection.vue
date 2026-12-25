@@ -2,6 +2,7 @@
 import { PlusIcon, RotateCwIcon, SearchIcon, SlidersHorizontalIcon, Trash2Icon } from "lucide-vue-next";
 import { computed, onMounted, ref, shallowRef, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import HookSends from "@/shared/HookSends.vue";
 import WbButton from "@/shared/WbButton.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import WbAlert from "@/shared/WbAlert.vue";
@@ -382,6 +383,10 @@ async function handleConfirm() {
                 @click="fn6(value, item.id)"
               >{{ item.event }}</WbButton>
             </WbTooltip>
+          </div>
+          <div v-for="item in fn3(value).filter(hook => hook.headers)" :key="`sends-${item.id}`" class="wb-plugins-hooks">
+            <span class="wb-mcp-note">{{ item.event }}</span>
+            <HookSends :hook="item" />
           </div>
           <div v-if="lspOf(value).length" class="wb-plugins-hooks">
             <span class="wb-mcp-note">{{ t('workbenchPlugins.lsp.label') }}</span>

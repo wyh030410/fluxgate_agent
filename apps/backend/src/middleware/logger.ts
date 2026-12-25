@@ -20,41 +20,24 @@ function statusColor(status2) {
 function formatTime() {
   return (/* @__PURE__ */ new Date()).toLocaleTimeString("zh-CN", { hour12: !1 });
 }
-var SENSITIVE_KEY_RE = /^(key|api[-_]?key|x[-_]?api[-_]?key|authorization|proxy[-_]?authorization|access[-_]?token|refresh[-_]?token|secret|client[-_]?secret|password|x[-_]?studio[-_]?token)$/i, SENSITIVE_KEYS_SRC = "key|api[-_]?key|x[-_]?api[-_]?key|authorization|proxy[-_]?authorization|access[-_]?token|refresh[-_]?token|secret|client[-_]?secret|password|x[-_]?studio[-_]?token", REDACTED = "***";
-function redactValue(value, depth = 0) {
-  if (depth > 20 || value === null || typeof value != "object") return value;
-  if (Array.isArray(value)) return value.map((v10) => redactValue(v10, depth + 1));
-  let out2 = {};
-  for (let [k2, v10] of Object.entries(value))
-    out2[k2] = SENSITIVE_KEY_RE.test(k2) || k2 === "value" && value.secret === true ? REDACTED : redactValue(v10, depth + 1);
-  return out2;
-}
-// What the user typed there can be a secret under any name: the options of a plugin, pasted settings.
-var PRIVATE_COMMAND = "plugin.set_options", PRIVATE_PATH = /\/settings-behaviors\/advanced\/?$/;
-function redactBodyForLog(text9, path107 = "") {
-  if (PRIVATE_PATH.test(path107)) return REDACTED;
+// A body can hold a secret under any name (a passphrase, a variable, a server's argument), so none is printed: only
+// which command it is.
+function commandForLog(text9) {
   try {
-    let body = JSON.parse(text9);
-    if (body?.type === PRIVATE_COMMAND) body = { ...body, values: REDACTED };
-    return JSON.stringify(redactValue(body));
+    let { type } = JSON.parse(text9);
+    return typeof type == "string" && /^[a-z_]{1,40}(?:\.[a-z_]{1,40}){1,3}$/.test(type) ? type : "";
   } catch {
-    if (text9.includes(PRIVATE_COMMAND)) return REDACTED;
-    return text9.replace(new RegExp(`("(?:${SENSITIVE_KEYS_SRC})"\\s*:\\s*)("(?:[^"\\\\]|\\\\.)*"?|[^,}\\s]+)`, "gi"), `$1"${REDACTED}"`).replace(new RegExp(`(^|[?&\\s])((?:${SENSITIVE_KEYS_SRC})=)[^&\\s]*`, "gi"), `$1$2${REDACTED}`).replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]+/gi, `$1${REDACTED}`);
+    return "";
   }
 }
 var requestLogger = async (c10, next) => {
-  let method = c10.req.method, path107 = c10.req.path, start = performance.now(), time3 = formatTime(), bodyInfo = "";
-  if (!c10.req.header("content-type")?.toLowerCase().startsWith("multipart/form-data") && ["POST", "PUT", "PATCH"].includes(method))
+  let method = c10.req.method, path107 = c10.req.path, start = performance.now(), time3 = formatTime(), command = "";
+  if (method === "POST" && path107.endsWith("/workbench/commands"))
     try {
-      let text9 = await c10.req.raw.clone().text();
-      if (text9) {
-        let safe2 = redactBodyForLog(text9, path107), truncated = safe2.length > 500 ? safe2.slice(0, 500) + "..." : safe2;
-        bodyInfo = `
-  ${colors.dim}body: ${truncated}${colors.reset}`;
-      }
+      command = commandForLog(await c10.req.raw.clone().text());
     } catch {
     }
-  console.log(`${colors.dim}${time3}${colors.reset} ${colors.cyan}${method}${colors.reset} ${path107}${bodyInfo}`), await next();
+  console.log(`${colors.dim}${time3}${colors.reset} ${colors.cyan}${method}${colors.reset} ${path107}${command && ` ${command}`}`), await next();
   let ms2 = (performance.now() - start).toFixed(0), status2 = c10.res.status, sc2 = statusColor(status2);
   console.log(`${colors.dim}${time3}${colors.reset} ${colors.cyan}${method}${colors.reset} ${path107} ${sc2}${status2}${colors.reset} ${colors.dim}${ms2}ms${colors.reset}`);
 }, errorHandler2 = async (c10, next) => {
@@ -100,4 +83,4 @@ function handleAppError(err, c10) {
   return c10.json({ code: status2, message: "Internal Server Error", request_id: requestId }, status2);
 }
 
-export { REDACTED, SENSITIVE_KEYS_SRC, SENSITIVE_KEY_RE, colors, errorHandler2, formatTime, handleAppError, normalizeErrorStatus, redactBodyForLog, redactValue, requestIdFor, requestLogger, statusColor };
+export { colors, commandForLog, errorHandler2, formatTime, handleAppError, normalizeErrorStatus, requestIdFor, requestLogger, statusColor };

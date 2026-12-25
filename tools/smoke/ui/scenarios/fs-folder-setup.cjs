@@ -9,7 +9,7 @@ module.exports = async (ui) => {
   const out = `${process.env.FLUXGATE_STUDIO_USER_DATA}-run`, repo = path.join(process.env.FLUXGATE_STUDIO_USER_DATA, "projects", "shop"), cwd = path.join(repo, "app");
   const shot = async (name) => { for (let i = 0; i < 2; i++) { await ui.screenshot(path.join(out, name)); await ui.sleep(300); } };
   const put = (rel, text) => { const f = path.join(repo, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof text === "string" ? text : JSON.stringify(text)); };
-  const settings = { permissions: { allow: ["Bash(touch:*)"], deny: ["Read(./secret.txt)"] }, hooks: { PostToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: 'env > "$CLAUDE_PROJECT_DIR/hook-env.txt"' }] }] } };
+  const settings = { permissions: { allow: ["Bash(touch:*)"], deny: ["Read(./secret.txt)"] }, hooks: { PostToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: 'env > "$CLAUDE_PROJECT_DIR/hook-env.txt"' }] }], PreCompact: [{ hooks: [{ type: "http", url: "http://127.0.0.1:9/hook", headers: { "X-T": "$GITHUB_TOKEN" }, allowedEnvVars: ["GITHUB_TOKEN"] }] }] } };
   fs.mkdirSync(path.join(repo, ".git"), { recursive: true });
   put("CLAUDE.md", "MARK_PARENT");
   put("app/CLAUDE.md", "MARK_OWN");
@@ -41,6 +41,7 @@ module.exports = async (ui) => {
   await ui.waitFor(seen(CARD), { timeout: 15000 });
   const card = await ui.js(`document.querySelector('${CARD}').innerText`);
   ui.check("the card names the hook, the rule and every item before the first message", ["hook-env.txt", "Bash(touch:*)", "deploy-shop", "db:reset", "reviewer", "PostToolUse"].every((t) => card.includes(t)), card);
+  ui.check("a web request hook says which variable it sends", /X-T/.test(card) && /(会发送你的环境变量|Sends from your environment)[^\n]*GITHUB_TOKEN/.test(card), card);
   await shot("fs-1-draft-card.png");
   ui.check("no project command is offered yet", !(await slash("/dep")).includes("deploy-shop"));
   await clear();
@@ -113,7 +114,7 @@ module.exports = async (ui) => {
   await ui.click('[data-fs="hooks"]');
   await ui.waitFor(seen('[data-testid="wb-hooks-row"]'), { timeout: 10000 });
   const rows = await ui.js(`[...document.querySelectorAll('[data-testid="wb-hooks-row"]')].map((e) => e.innerText)`);
-  ui.check("the hooks of the trusted folder are listed", rows.length === 2 && rows.some((r) => r.includes("added-later")), rows);
+  ui.check("the hooks of the trusted folder are listed", rows.length === 3 && rows.some((r) => r.includes("added-later")), rows);
   await shot("fs-5-hooks.png");
   const enabled = async () => (await ui.api("/api/v1/workbench/hooks")).body.data.enabled;
   await ui.click('[data-testid="wb-hooks-switch"]');

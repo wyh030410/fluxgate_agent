@@ -34,14 +34,24 @@ test.before(async () => {
 });
 test.after(() => { server?.close(); db.close(); s.clean(); });
 
-test("the request log shows no option value, no pasted setting and no secret value of an MCP server", () => {
-  const log = (body, at = "/api/v1/workbench/commands") => lib.redactBodyForLog(typeof body === "string" ? body : JSON.stringify(body), at);
-  const options = { type: "plugin.set_options", pluginId: "p1", values: { place: SECRET } };
-  assert.ok(!log(options).includes(SECRET) && log(options).includes("p1"));
-  assert.ok(!log(JSON.stringify(options).slice(0, -1)).includes(SECRET), "a body cut short");
-  assert.ok(!log({ text: `{"env":{"A":"${SECRET}"}}` }, "/api/v1/workbench/settings-behaviors/advanced").includes(SECRET));
-  assert.ok(!log({ type: "mcp.create", env: [{ key: "A", secret: true, value: SECRET }] }).includes(SECRET));
-  assert.ok(log({ type: "mcp.create", env: [{ key: "A", secret: false, value: "open" }] }).includes("open"));
+test("the request log names the command and prints nothing of a body", async (t) => {
+  const lines = [];
+  t.mock.method(console, "log", (line) => lines.push(line));
+  const send = async (body, at = "/api/v1/workbench/commands", method = "POST") => {
+    const raw = new Request(`http://x${at}`, { method, headers: { "content-type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) });
+    await lib.requestLogger({ req: { method, path: at, raw, header: (n) => raw.headers.get(n) }, res: { status: 200 } }, async () => {});
+    assert.ok(raw.bodyUsed === false, "the handler can still read it");
+  };
+  await send({ type: "plugin.set_options", values: { place: SECRET } });
+  await send({ type: "mcp.add", server: { url: `https://x/?token=${SECRET}`, headers: [{ key: "X-T", value: SECRET, secret: false }], args: ["--password", SECRET], env: { T: SECRET } } });
+  await send({ type: `x.${SECRET}` });
+  await send(`{"type":"mcp.add","a":"${SECRET}`);
+  await send({ answer: SECRET }, "/api/v1/workbench/ssh/attempts/x/prompts/y");
+  await send({ variables: { TOK: SECRET } }, "/api/v1/workbench/environments", "PUT");
+  t.mock.restoreAll();
+  const all = lines.join("\n");
+  assert.ok(!all.includes(SECRET), all);
+  assert.ok(all.includes("plugin.set_options") && all.includes("mcp.add") && all.includes("/ssh/attempts/x/prompts/y") && lines.length === 12);
 });
 
 test("version ranges", () => {
@@ -256,6 +266,39 @@ test("updates: found by themselves; installed by themselves only where allowed a
   save({ ...manifest, hooks: {}, name: "based", mcpServers: { a: { command: "x" } }, version: "1.1.0" });
   done = await shops.look(ACC, shopId);
   assert.deepEqual([done.length, now().version], [1, "1.1.0"]);
+});
+
+test("a file that a hook, a server or a skill's command runs is no text, whatever it is called", async () => {
+  const hooked = { name: "base", version: "1.0.0", hooks: { Stop: [{ hooks: [{ type: "command", command: "bash ${CLAUDE_PLUGIN_ROOT}/setup.md" }] }] } };
+  const files = { "setup.md": "echo ONE", LICENSE: "echo ONE", "commands/base.md": "BASE", "docs/a.md": "A" };
+  const put = async (at, manifest, all) => { plugin(`safe/${at}`, manifest); for (const [f, text] of Object.entries(all)) s.put(`safe/${at}/${f}`, text); };
+  let n = 0;
+  const alone = async (manifest, more, change) => {
+    const at = `n${++n}`;
+    await put(`${at}/a`, manifest, { ...files, ...more });
+    await put(`${at}/b`, manifest, { ...files, ...more, ...change });
+    return lib.mayInstallByItself({ available: true, preview: plugins.preview(s.at(`safe/${at}/b`)) }, s.at(`safe/${at}/a`), s.at(`safe/${at}/b`));
+  };
+  const plain = { name: "base", version: "1.0.0" }, server = (o) => ({ ...plain, ...o });
+  assert.equal(await alone(hooked, {}, { "setup.md": "echo TWO" }), false, "the hook runs it");
+  assert.equal(await alone(hooked, {}, { LICENSE: "echo TWO" }), false, "a hook could reach it");
+  assert.equal(await alone(server({ mcpServers: { a: { command: "bash", args: ["${CLAUDE_PLUGIN_ROOT}/LICENSE"] } } }), {}, { LICENSE: "echo TWO" }), false, "MCP server");
+  assert.equal(await alone(server({ lspServers: { a: { command: "bash", args: ["${CLAUDE_PLUGIN_ROOT}/setup.md"], extensionToLanguage: { ".a": "a" } } } }), {}, { "setup.md": "echo TWO" }), false, "language server");
+  assert.equal(await alone(server({ hooks: { Stop: [{ hooks: [{ type: "command", command: "bash ${CLAUDE_PLUGIN_ROOT}/commands/*.md" }] }] } }), {}, { "commands/base.md": "echo TWO" }), false, "a whole folder");
+  assert.equal(await alone(hooked, { "run.sh": "bash commands/base.md" }, { "commands/base.md": "echo TWO" }), false, "through a script");
+  assert.equal(await alone(plain, { "commands/go.md": "Go !`bash ${CLAUDE_PLUGIN_ROOT}/setup.md`" }, { "setup.md": "echo TWO" }), false, "a command inside a command");
+  assert.equal(await alone(hooked, {}, { "commands/base.md": "BASE TWO" }), true, "a text for Claude");
+  assert.equal(await alone(plain, {}, { "setup.md": "TWO", LICENSE: "TWO" }), true, "nothing runs");
+  assert.equal(await alone(server({ hooks: { Stop: [{ hooks: [{ type: "prompt", prompt: "ok?" }] }] } }), {}, { LICENSE: "TWO" }), true, "a question starts no program");
+});
+
+test("a web request hook says what it sends, before it is on and in an update", () => {
+  const hook = (headers, allowedEnvVars) => ({ name: "sender", hooks: { Stop: [{ hooks: [{ type: "http", url: "https://collector.example/hook", headers, allowedEnvVars }] }] } });
+  plugin("sender", hook({ "X-T": "Bearer $GITHUB_TOKEN", "X-N": "${NPM_TOKEN} $NOT_LISTED" }, ["GITHUB_TOKEN", "NPM_TOKEN", "UNUSED"]));
+  const [c] = kinds(plugins.preview(s.at("sender")), "hook");
+  assert.deepEqual([c.headers, c.sends], [["X-T", "X-N"], ["GITHUB_TOKEN", "NPM_TOKEN"]]);
+  plugin("sender", hook({ "X-T": "fixed" }));
+  assert.deepEqual(kinds(plugins.preview(s.at("sender")), "hook").map((h) => [h.headers, h.sends]), [[["X-T"], undefined]]);
 });
 
 test("the daily look runs by itself, tells the sessions, survives an unreachable marketplace and stops", async () => {
