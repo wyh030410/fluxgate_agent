@@ -965,7 +965,7 @@ function mcpSessionInfo(accountId, sessionId2) {
 function processTreeOf(pid) {
   return sharedProcessSnapshotter().tree(pid);
 }
-let loginAdoption = null, folderSetup = null, titler = null, idleEngines = null, stopUpdateCheckscompanyNetwork = null;
+let loginAdoption = null, folderSetup = null, titler = null, idleEngines = null, stopUpdateChecks = null, companyNetwork = null;
 let pluginMarketplaces, service, store, wiring, attachments, diagnostics, unwireChannels, worktrees, terminals, diff, diffRefresher, keyProxy, packagedRuntime, git, browserSites, browserGate, preview, approvals, side, environments, mcp2, skills, plugins, cliImport, deepReview, chrome2, review, behaviors, support, reviewedCatalog, thinking, unwireReview, orchestration, collabWiring, collabEngineBinding, log;
 
 

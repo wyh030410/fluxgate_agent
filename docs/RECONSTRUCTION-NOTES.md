@@ -438,14 +438,23 @@ Measured in the hidden harness on one Windows 11 PC, medians, milliseconds after
   `keepAwake.enabled`. The switch is in the settings and in the schedule dialog.
 - Tests: `background-tasks.test.mjs`; UI scenarios `tp` (needs Git Bash), `sp` (fake gh).
 
-## Conversation: summaries, /loop, subagent sessions, thinking, model switchShell: shortcut, company network, /context after a restart (Claude Code)
+## Conversation: summaries, /loop, subagent sessions, thinking, model switch (Claude Code)
 
 - Summarize from a message on or up to it (`workbench/summarize.ts`): choices of the rewind dialog; undo brings the whole conversation back.
   Test `conversation-rewind.test.mjs`, UI scenarios `sz`, `rw`.
 - `/loop` (`workbench/loop.ts`): repeats a prompt in the open session, with an interval (at least a minute) or at Claude's own pace (tool
   `set_loop_pace`). It ends with stop, an error, the archive, the sign-out and the app; nothing of it is kept on disk. The engine's own
   scheduler stays off. Test `conversation-loop.test.mjs`, UI scenario `lp`.
-- A subagent for a whole session: `workbench_sessions.agent`, sent as the SDK option `agent`, only on this computer. The permission mode stays`desktop.globalShortcut` (machine, null = off): registered by the main process (`workbench/global-shortcut.ts`), at least two modifier keys, given
+- A subagent for a whole session: `workbench_sessions.agent`, sent as the SDK option `agent`, only on this computer. The permission mode stays
+  the session's. The engine goes on without a missing subagent and says nothing, so the app says it. Test `session-agent.test.mjs`, UI `ag`.
+- Thinking off or with a budget (`models/engine-thinking.ts`): a list read from engine 2.1.337, only for models that really follow
+  `MAX_THINKING_TOKENS`. Check it when the engine is updated: `session-thinking.test.mjs` compares it with the requests. UI scenario `th`.
+- `models.askBeforeSwitch` (off by default, account): the engine's dialog `refusal_fallback_prompt` as a card (`runners/model-switch.ts`, kind
+  `elicitation`, mode `model_switch`). Off, the engine switches by itself as before. Test `model-switch.test.mjs`, UI scenario `ms`.
+
+## Shell: shortcut, company network, /context after a restart (Claude Code)
+
+- `desktop.globalShortcut` (machine, null = off): registered by the main process (`workbench/global-shortcut.ts`), at least two modifier keys, given
   back on change, off and quit. The rule for a combination stands in three places that a test compares (`global-shortcut.test.mjs`).
   Pressed, main shows the window and the page (`shared/lib/globalShortcut.js`) opens a new session; an open question is left alone.
   The hidden harness replaces Electron's `globalShortcut` completely (`ui.shortcuts`).
@@ -454,12 +463,8 @@ Measured in the hidden harness on one Windows 11 PC, medians, milliseconds after
   read at every start before the first request. The authority is copied as PEM to `<data>/workbench/network/company-ca.pem` for the engine
   (`NODE_EXTRA_CA_CERTS`), npm installs of MCP servers and the downloads of the main process (`own-authorities.ts`). The client certificate
   is shown by our own requests and by the engine (`CLAUDE_CODE_CLIENT_CERT`/`_KEY`). The password of a key is kept encrypted and never given to
-  the session's. The engine goes on without a missing subagent and says nothing, so the app says it. Test `session-agent.test.mjs`, UI `ag`.
-- Thinking off or with a budget (`models/engine-thinking.ts`): a list read from engine 2.1.337, only for models that really follow
-  `MAX_THINKING_TOKENS`. Check it when the engine is updated: `session-thinking.test.mjs` compares it with the requests. UI scenario `th`.
-- `models.askBeforeSwitch` (off by default, account): the engine's dialog `refusal_fallback_prompt` as a card (`runners/model-switch.ts`, kind
-  `elicitation`, mode `model_switch`). Off, the engine switches by itself as before. Test `model-switch.test.mjs`, engine: Claude Code passes `CLAUDE_CODE_CLIENT_KEY_PASSPHRASE` on to every command it runs. The embedded browser uses the Windows store.
+  the engine: Claude Code passes `CLAUDE_CODE_CLIENT_KEY_PASSPHRASE` on to every command it runs. The embedded browser uses the Windows store.
 - `context.request` has `start`: a typed /context starts an engine that has ended, without a model request and quietly when it cannot; the
   popover of the ring still shows the last report. A report that is not fresh says so.
 - Spell check stays off: Electron on Windows downloads dictionaries from Google when Windows has no speller for the language.
-- Tests: `company-network.test.mjs`, `engine-restart.test.mjs`, `global-shortcut.test.mjs`, `updater-state.test.mjs`; UI scenario `ms`.`ds`.
+- Tests: `company-network.test.mjs`, `engine-restart.test.mjs`, `global-shortcut.test.mjs`, `updater-state.test.mjs`; UI scenario `ds`.
