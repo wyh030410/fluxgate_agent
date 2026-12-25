@@ -5,6 +5,7 @@ import { z } from "zod";
 import { SCHEDULE_KINDS } from "../contracts/scheduler";
 import { EFFORT_LEVELS } from "../contracts/permissions";
 import { LOOP_PACE_TOOL } from "../loop";
+import { DONT_ASK } from "../contracts/mode-order";
 
 export const SCHED_MCP_SERVER = "fluxgate_schedules";
 export const SCHED_AUTO_ALLOWED_TOOLS = [`mcp__${SCHED_MCP_SERVER}__list_scheduled_tasks`, `mcp__${SCHED_MCP_SERVER}__${LOOP_PACE_TOOL}`];
@@ -33,20 +34,27 @@ const input = (a) => Object.fromEntries(Object.entries({
   timezone: a.timezone, permissionMode: a.permission_mode, model: a.model, effort: a.effort, worktree: a.worktree
 }).filter(([, v]) => v !== undefined));
 
+/** Runs of a task have a mode of their own: from a "Don't ask" session Claude makes, changes and runs only tasks in that mode. */
+const stays = (c, a) => c.permissionMode?.() === DONT_ASK ? { ...a, permission_mode: DONT_ASK } : a;
+function mayStart(s, c, taskId) {
+  const task = c.permissionMode?.() === DONT_ASK ? s.getSchedule(c.accountId, taskId) : null;
+  if (task && task.permissionMode !== DONT_ASK) throw new Error("This session does not ask for permission, and this task runs in another mode: only the user can change, resume or run it.");
+}
+
 export const SCHED_TOOLS = [
   { name: "list_scheduled_tasks", readOnly: true, shape: {}, description: "List the user's scheduled tasks in this app: when they run, what they ask, whether they are paused.",
     run: (s, c) => s.listSchedules(c.accountId).map(view) },
   { name: "create_scheduled_task", shape: fields, description: "Create a scheduled task: at the given times this app starts a new session in the folder of this session and sends it the prompt. Runs only happen while the app is open. Use it when the user asks for something recurring or at a later time.",
     run: async (s, c, a) => {
       if (a.kind !== "manual" && !a.schedule) throw new Error("schedule is required for this kind");
-      return view(await s.create(c.accountId, { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...input(a), projectId: c.projectId() }));
+      return view(await s.create(c.accountId, { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...input(stays(c, a)), projectId: c.projectId() }));
     } },
   { name: "update_scheduled_task", shape: { id, ...Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v.optional()])) }, description: "Change a scheduled task. Only the given fields change; kind and schedule go together.",
-    run: async (s, c, { id: taskId, ...a }) => view(await s.update(c.accountId, taskId, input(a))) },
+    run: async (s, c, { id: taskId, ...a }) => (mayStart(s, c, taskId), view(await s.update(c.accountId, taskId, input(stays(c, a))))) },
   { name: "pause_scheduled_task", shape: { id, paused: z.boolean().describe("true: no more runs until it is resumed; false: resume.") }, description: "Pause or resume a scheduled task.",
-    run: async (s, c, a) => view(await (a.paused ? s.pause(c.accountId, a.id) : s.resume(c.accountId, a.id))) },
+    run: async (s, c, a) => (a.paused || mayStart(s, c, a.id), view(await (a.paused ? s.pause(c.accountId, a.id) : s.resume(c.accountId, a.id)))) },
   { name: "run_scheduled_task", shape: { id }, description: "Run a scheduled task now, in its own new session.",
-    run: async (s, c, a) => { const r = await s.runNow(c.accountId, a.id); return { status: r.status, session_id: r.sessionId, note: r.note }; } },
+    run: async (s, c, a) => { mayStart(s, c, a.id); const r = await s.runNow(c.accountId, a.id); return { status: r.status, session_id: r.sessionId, note: r.note }; } },
   // Not a schedule: it answers the /loop of this session (workbench/loop.ts) and does nothing when none is running.
   { name: LOOP_PACE_TOOL, readOnly: true, shape: { delay_seconds: z.number().optional().describe("Seconds until the prompt runs again, 60 to 3600."), stop: z.boolean().optional().describe("true: nothing is left to do, end the loop."), reason: z.string().max(300).optional().describe("One line for the user: why then, or why it ends.") },
     description: "Only while a /loop without an interval runs in this session: say when its prompt runs again, or end it.",

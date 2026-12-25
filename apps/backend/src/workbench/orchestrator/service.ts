@@ -5,7 +5,7 @@ import { isUuid, newUuid, nowIso } from "../contracts/common";
 import { DEFAULT_ORCH_LIMITS, STARTED_SESSION_MODE_CEILING } from "../contracts/orchestrator";
 import { WorkbenchError, toErrorBody } from "../errors";
 import { renderEnvelope, renderReport, renderReportBody, renderTaskBrief } from "./envelope";
-import { clampPermissionMode, decideInbound, isInboundPolicy, minMode, modeRank, permissionClass } from "./inbound";
+import { clampPermissionMode, decideInbound, isInboundPolicy, minMode, permissionClass, withinMode } from "./inbound";
 import { StartScheduler } from "./scheduler";
 import { collectEvidence, renderTranscript } from "./transcript";
 import { clip4, sessionHref, stableUuid } from "./types";
@@ -574,7 +574,7 @@ let BUSY3, HUMAN_CLIENT_KINDS2, HOUR_MS, OrchestratorService;
           let startedByTarget = this.store.getLink(m.accountId, sender.id)?.parentSessionId === target.id || sender.startedBySessionId === target.id, isTargetParentOfSender = this.leadService ? this.leadService.parentOfChild(m.accountId, sender.id) === target.id : !0;
           if (startedByTarget && isTargetParentOfSender) return !0;
         }
-        return modeRank(target.permissionMode) <= modeRank(minMode(m.senderMode, sender.permissionMode));
+        return withinMode(target.permissionMode, minMode(m.senderMode, sender.permissionMode));
       }
       scheduleDrain(accountId, sessionId2) {
         if (this.disposed) return;

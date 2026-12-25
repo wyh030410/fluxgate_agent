@@ -54,7 +54,7 @@
       "refreshedUpdates": "{n} plugin has an update | {n} plugins have updates",
       "checked": "Checked {date}",
       "auto": "Install updates automatically",
-      "autoNote": "Only updates that change nothing but texts. When hooks, servers, commands or scripts change, you are asked first."
+      "autoNote": "Only for plugins with nothing that runs by itself: no hooks, servers, embedded commands or tools allowed in advance, even switched off. And only when nothing but texts changes. You are asked about every other update."
     },
     "update": {
       "check": "Check for update",

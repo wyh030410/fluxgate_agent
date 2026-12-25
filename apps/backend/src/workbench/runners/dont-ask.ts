@@ -24,6 +24,5 @@ function covers(rule: string, tool: string, input: any): boolean {
 /** A call in a "Don't ask" session whose own mode (`mode`, as the engine reports it) could let it through although nothing allowed it. */
 export function beyondDontAsk(mode: unknown, tool: string, input: unknown, allowed: string[]): boolean {
   if (typeof mode !== "string" || !mode || mode === "dontAsk" || mode === "default") return false;
-  const lifted = mode === "acceptEdits" ? FILE_WRITE_TOOLS.has(tool) || SHELL_TOOL_NAMES.has(tool) : !FILE_READ_TOOLS.has(tool) && !NEVER_ASKED.includes(tool);
-  return lifted && !allowed.some((rule) => covers(rule, tool, input));
+  return !FILE_READ_TOOLS.has(tool) && !NEVER_ASKED.includes(tool) && !allowed.some((rule) => covers(rule, tool, input));
 }

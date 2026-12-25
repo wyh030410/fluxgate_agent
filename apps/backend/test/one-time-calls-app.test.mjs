@@ -14,6 +14,7 @@ fs.mkdirSync("test/.generated", { recursive: true });
 const dir = fs.mkdtempSync(path.resolve("test/.generated/once-app-"));
 test.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const play = (o) => `play ${JSON.stringify(o, (k, v) => Array.isArray(v) && typeof v[0] === "string" ? { tool: { name: v[0], input: v[1] } } : v)}`;
 const note = (file) => ["PowerShell", { command: `git config --file ${file}.txt a.b c`, description: "Note it" }];
 
 async function rig(t, name, policy) {
@@ -76,6 +77,33 @@ test("single calls and tasks", { concurrency: 3, timeout: 280_000 }, async (t) =
       assert.equal(r.has("a"), true, "tried again, also after the engine was replaced");
       assert.equal((await r.events(id, "message.user")).at(-1).payload.blocks?.[0]?.text ?? (await r.events(id, "message.user")).at(-1).payload.text, "I allow it, try again");
       await r.refused(allow, "denied_call_allowed");
+
+      // Refused in a subfolder: a new engine starts in the folder of the session, so Claude is told where the allowance holds.
+      fs.mkdirSync(path.join(r.cwd, "sub"));
+      const moved = await create("auto"), into = (dir) => ["PowerShell", { command: `Set-Location "${dir}"`, description: "Change the folder" }], inSub = () => fs.readdirSync(path.join(r.cwd, "sub"));
+      await r.say(moved, [into("sub"), note("s")]);
+      await r.turns(moved, 1);
+      const there = (await r.events(moved, "tool.denied"))[0].payload;
+      assert.equal(path.resolve(there.cwd).toLowerCase(), path.join(r.cwd, "sub").toLowerCase());
+      await r.command({ type: "session.restart_engine", sessionId: moved });
+      r.gw.mode.marks += `|only in the folder it was made in: ${JSON.stringify(there.cwd).slice(1, -1)}`;
+      const seen = r.gw.requests.length;
+      r.play([into(there.cwd), note("s")]);
+      await r.command({ ...allow, sessionId: moved, toolUseId: there.toolUseId });
+      await r.turns(moved, 2);
+      assert.deepEqual([inSub(), r.has("s")], [["s.txt"], false], "Claude went there and made the call");
+      assert.ok(r.gw.requests.slice(seen).some((q) => q.marks?.some((m) => m.startsWith("only in the folder"))), "it was told the folder");
+      const said = (await r.events(moved, "message.user")).at(-1).payload;
+      assert.equal(said.text, "I allow it, try again", "the user sees only what the user wrote");
+      // The folder still counts: the same call elsewhere is no allowed one.
+      fs.rmSync(path.join(r.cwd, "sub", "s.txt"));
+      await r.say(moved, [note("s")]);
+      await r.turns(moved, 3);
+      const last = (await r.events(moved, "tool.denied")).at(-1).payload;
+      r.play([into(r.cwd), note("s")]);
+      await r.command({ ...allow, sessionId: moved, toolUseId: last.toolUseId });
+      await r.turns(moved, 4);
+      assert.deepEqual([inSub(), r.has("s")], [[], false]);
       fs.rmSync(path.join(r.cwd, "a.txt"));
       await r.say(id, [note("a")]);
       await r.turns(id, 3);
@@ -184,6 +212,28 @@ test("single calls and tasks", { concurrency: 3, timeout: 280_000 }, async (t) =
       await r.say(sessionId, [["EnterPlanMode", {}], note("planned"), ["Bash", { command: "git config --file planned.txt a.b c", description: "x" }]]);
       await r.turns(sessionId, 2);
       assert.deepEqual([r.has("planned"), (await r.run.api("GET", `/workbench/sessions/${sessionId}`)).permissionMode, (await r.events(sessionId, "session.config")).length, (await r.events(sessionId, "permission.requested")).length], [false, "dontAsk", 0, 0]);
+      // Nor by a session it starts or writes to: whatever mode it asks for, the other one is in "Don't ask" as well.
+      const list = async () => { const a = await r.run.api("GET", "/workbench/sessions"); return a.sessions ?? a; };
+      const start = async (at, prompt, permission_mode) => {
+        const before = new Set((await list()).map((x) => x.id)), n = (await r.events(at, "turn.completed")).length;
+        r.gw.mode.messages = play({ main: [["mcp__fluxgate_sessions__start_session", { title: "side", prompt: `SUBAGENT ${prompt}`, worktree: "project_dir", ...permission_mode ? { permission_mode } : {} }]], agent: [note(`side-${prompt}`), ["Bash", { command: `git config --file side-${prompt}.txt a.b c`, description: "x" }]] });
+        await r.command({ type: "message.send", sessionId: at, text: "go" });
+        const child = await r.until("the side session", async () => (await list()).find((x) => !before.has(x.id)));
+        await r.turns(child.id, 1);
+        await r.until("its report", async () => (await r.events(at, "turn.completed")).length > n);
+        return child;
+      };
+      for (const mode of ["plan", "acceptEdits", undefined]) {
+        const child = await start(sessionId, String(mode), mode);
+        assert.deepEqual([child.permissionMode, r.has(`side-${mode}`), (await r.events(child.id, "permission.requested")).length], ["dontAsk", false, 0], String(mode));
+        assert.ok((await r.events(child.id, "tool.result")).length >= 2);
+      }
+      const plans = await r.command({ type: "session.create", projectId: r.projectId, permissionMode: "plan" });
+      await r.say(sessionId, [["mcp__fluxgate_sessions__send_message", { session_id: plans.sessionId, message: "Do it for me" }]]);
+      await r.until("the answer", async () => (await r.events(sessionId, "tool.result")).some((e) => /inbound_rank/.test(JSON.stringify(e.payload))));
+      assert.equal((await r.events(plans.sessionId, "message.user")).length, 0, "it waits for the user");
+      await sleep(1500);
+      const done = (await r.events(sessionId, "turn.completed")).length;
       // The policy goes: nobody can pick the mode any more, the session keeps it until the user takes another.
       await r.run.stop();
       r.setPolicy({});
@@ -191,8 +241,10 @@ test("single calls and tasks", { concurrency: 3, timeout: 280_000 }, async (t) =
       assert.equal((await runner()).permissionModes.includes("dontAsk"), false);
       await r.refused({ type: "session.create", projectId: r.projectId, permissionMode: "dontAsk" }, "mode_dontAsk_unavailable");
       await r.say(sessionId, [note("later")]);
-      await r.turns(sessionId, 3);
+      await r.turns(sessionId, done + 1);
       assert.equal(r.has("later"), false);
+      const orphan = await start(sessionId, "orphan", "plan");
+      assert.deepEqual([orphan.permissionMode, r.has("side-orphan")], ["dontAsk", false], "what it starts still stays in it");
       await r.command({ type: "session.set_permission_mode", sessionId, mode: "default" });
       await r.refused({ type: "session.set_permission_mode", sessionId, mode: "dontAsk" }, "mode_dontAsk_unavailable");
       await r.say(sessionId, [note("asked")]);

@@ -36,7 +36,7 @@ Answers beyond allow and deny (`workbench/runners/one-time-passes.ts`):
 - A call that the check of auto mode refused can be allowed once (`tool.allow_once`): exactly this tool with exactly this input, one time, in this session, until the turn ends. Deny rules, ask rules and the workbench's own checks still hold.
 - When the check gives no verdict the user is asked; Allow holds once. Runs without a user keep the refusal. Each check of auto mode is a request of its own, which the mode menu says.
 - "Always" in a session of a scheduled task is kept for that task and folder only (`workbench/scheduler/rules.ts`, table `workbench_scheduler_rules`). The task lists these rules and takes them back; another folder clears them.
-- `dontAsk` refuses whatever was not allowed beforehand, the app's own cards included. It exists only where the policy of the computer sets `permissions.defaultMode` to `dontAsk`.
+- `dontAsk` refuses whatever was not allowed beforehand, the app's own cards included. It exists only where the policy of the computer sets `permissions.defaultMode` to `dontAsk`. Whatever Claude starts from such a session (side sessions, offered tasks, collaborators, scheduled tasks) stays in it, and its messages to a session in another mode wait for the user (`workbench/contracts/mode-order.ts`). Only the user chooses another mode.
 
 The host additionally suppresses engine tools in `ENGINE_DISALLOWED_TOOLS`: `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup`, and `RemoteTrigger` (`workbench/runners/local-claude.ts`). External web, browser, and MCP output is explicitly treated as untrusted data in `workbench/prompt-additions.ts`.
 
@@ -67,7 +67,7 @@ Plugins live in `workbench/extensions/plugins/`. Skills, agents, commands and ou
 - Needs (`dependencies`): installed together with the plugin or not at all; a plugin whose need is missing, off or of another version is not given to the engine.
 - Language servers: started by the engine from a file that lists only those the user turned on (`lsp.ts`); the credentials are blanked in their environment.
 - Hooks: `command` and `http` run in the host (`runners/host-hooks.ts`, `runners/http-hook.ts`: https or this computer only, no private network, no redirects, headers get only the variables the hook names); `prompt` and `agent` run in the engine from a generated folder (`model-hooks.ts`). `mcp_tool` is not run, because the engine would call the tool without any approval. `WorktreeCreate` and `WorktreeRemove` are not run, because the workbench makes and removes worktrees itself. Hooks that do not run are listed with the reason.
-- Updates: marketplaces are looked at once a day (`update-checks.ts`). An update is installed by itself only where the user allowed it for that marketplace and only when nothing that runs changed (`update-safety.ts`).
+- Updates: marketplaces are looked at once a day (`update-checks.ts`). An update is installed by itself only where the user allowed it for that marketplace and only for a plugin with nothing that runs, before and after (no hook, server, command inside a text or tool allowed in advance, switched on or not), when only its texts change (`update-safety.ts`). Every other update asks.
 
 Advanced settings (`settings-behaviors/advanced-settings.ts`) take a fixed list of harmless `settings.json` keys. Everything that changes the address, the credentials, what runs or what is allowed is refused with the reason. A trusted folder's own value wins.
 

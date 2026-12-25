@@ -95,7 +95,7 @@ module.exports = async (ui) => {
   commitAll(path.join(root, "shop"));
   const server = await gitServer(root);
 
-  await gw({ marks: "PLACE_IS Hamburg|MARK_PIRATE|Klingon|MARK_TWO" });
+  await gw({ marks: "PLACE_IS Hamburg|MARK_PIRATE|Klingon|MARK_TWO|MARK_NOT_YET" });
   await loginFromWelcome(ui, "A");
   await skipTour(ui);
   await firstTurn(ui, "hello");
@@ -215,26 +215,25 @@ module.exports = async (ui) => {
   ui.check("the open conversation has setting, style and language with its next message", ["PLACE_IS Hamburg", "MARK_PIRATE", "Klingon"].every((w) => r.marks.includes(w)), r.marks);
 
   // ── updates
-  put("shop/kit/commands/where.md", "PLACE_IS ${user_config.place} MARK_TWO");
+  put("shop/kit/commands/where.md", "PLACE_IS ${user_config.place} MARK_NOT_YET");
+  put("shop/base/commands/base.md", "MARK_BASE MARK_TWO");
   commitAll(path.join(root, "shop"));
-  const kitNow = async () => (await plugins()).find((p) => p.name === "kit");
-  const wait = async (ok) => { for (let i = 0; i < 80; i++) { if (ok(await kitNow())) return true; await ui.sleep(500); } return false; };
-  ui.check("the update is found without a click, and not installed", await wait((p) => p.update?.available));
+  const now = async (name) => (await plugins()).find((p) => p.name === name);
+  const wait = async (name, ok) => { for (let i = 0; i < 80; i++) { if (ok(await now(name))) return true; await ui.sleep(500); } return false; };
+  ui.check("the update is found without a click, and not installed", await wait("kit", (p) => p.update?.available) && await wait("base", (p) => p.update?.available));
   await settings("wb-plugins");
   await tab("/^插件/");
   ui.check("the page shows it", await until(seen(T("wb-plugin-has-update"))));
   await clickOn(`document.querySelector('${T("wb-market-auto")}')`);
-  ui.check("where the user allowed it, the next look installs it", await wait((p) => p.update?.updatedAt), (await kitNow()).update);
+  ui.check("where the user allowed it, the next look installs it", await wait("base", (p) => p.update?.updatedAt), (await now("base")).update);
+  ui.check("a plugin with servers and hooks waits for the user, also when only a text changed", (await now("kit")).update?.available === true && !(await now("kit")).update.updatedAt, (await now("kit")).update);
   await closeSettings();
   await settings("wb-plugins");
   await tab("/^插件/");
-  ui.check("the page says that it was updated by itself", await until(seen(T("wb-plugin-self-updated"))) && !(await ui.js(seen(T("wb-plugin-has-update")))));
+  ui.check("the page says that it was updated by itself", await until(`${row("base")}?.querySelector('${T("wb-plugin-self-updated")}') && !${row("base")}.querySelector('${T("wb-plugin-has-update")}') && !!${row("kit")}.querySelector('${T("wb-plugin-has-update")}')`));
   await widths("11-updated", T("wb-markets"));
-  put("shop/kit/.claude-plugin/plugin.json", kit("2.0.0", { mcpServers: { "kit-files": { command: "node", args: ["other.js"] } } }));
-  commitAll(path.join(root, "shop"));
-  ui.check("one that changes a server waits for the user", await wait((p) => p.update?.available) && (await kitNow()).version === "1.0.0");
   await closeSettings();
-  ui.check("the open conversation has the new text", (await main("/kit:where")).marks.includes("MARK_TWO"));
+  ui.check("the open conversation has the new text", (await main("/base:base")).marks.includes("MARK_TWO") && !(await main("/kit:where")).marks.includes("MARK_NOT_YET"));
 
   // ── known MCP servers
   await settings("wb-plugins");

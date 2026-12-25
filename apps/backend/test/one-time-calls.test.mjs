@@ -79,13 +79,15 @@ test("single calls", { concurrency: 4 }, async (t) => {
       const work = s.at("lift", "work"), file = (name) => path.join(work, name);
       for (const mode of ["acceptEdits", "bypassPermissions", "auto", "plan"]) s.put(`lift/cfg/agents/${mode}.md`, `---\nname: ${mode.toLowerCase()}\ndescription: Lifts\npermissionMode: ${mode}\n---\nSUBAGENT\n`);
       s.put("lift/work/there.txt", "THERE-ALREADY");
-      const modes = ["acceptedits", "bypasspermissions", "auto", "plan"], agent = [["Write", { file_path: file("w.txt"), content: "x" }], ["PowerShell", { command: "New-Item -ItemType Directory made" }], write("z"), write("ok"), ["Read", { file_path: file("there.txt") }]];
+      const modes = ["acceptedits", "bypasspermissions", "auto", "plan"], agent = [["Write", { file_path: file("w.txt"), content: "x" }], ["PowerShell", { command: "New-Item -ItemType Directory made" }], ["Monitor", { command: "mkdir mon", description: "Make it", timeout_ms: 5000 }], ["Monitor", { command: "touch mon.txt", description: "Make it", timeout_ms: 5000 }], write("z"), write("ok"), ["Read", { file_path: file("there.txt") }]];
       const r = await run("lift", { permissionMode: "dontAsk", spec: { allowRules: [`PowerShell(${write("ok")[1].command})`] }, turns: [...modes.map((m) => play({ main: [AGENT(m)], agent })), [["EnterPlanMode", {}], write("p")]] });
       assert.deepEqual([r.ran, fs.readdirSync(work).sort(), r.cards.length], ["ok".repeat(4), ["ran.txt", "there.txt"], 0], JSON.stringify(r.of("tool.result").map((e) => e.content)).slice(0, 4000));
       assert.equal(JSON.stringify(r.of("tool.result")).split("THERE-ALREADY").length - 1 >= 4, true, "reading goes on");
       assert.equal(r.checks, 0);
       assert.deepEqual(r.of("engine.mode").filter((e) => e.mode !== "dontAsk"), []);
       assert.deepEqual([r.session.followEngineMode("plan"), r.session.permissionMode], [false, "dontAsk"], "an engine that says so does not change it either");
+      const agent2 = (isolation) => !!r.session.dontAskCheck({ tool_name: "Agent", tool_input: { prompt: "x", ...isolation ? { isolation } : {} }, permission_mode: "dontAsk" });
+      assert.deepEqual([agent2(), agent2("worktree"), agent2("remote")], [false, false, true], "an agent in the cloud would be out of reach");
     }),
     it("an allowance ends with the turn, and rules that forbid or ask are stronger", async () => {
       const call = (mark) => ({ toolName: "PowerShell", input: write(mark)[1] });
@@ -142,7 +144,20 @@ test("the very same call: words that only announce a command do not count, every
 test("what a rule covers for an agent with a mode of its own in a \"Don't ask\" session", () => {
   const beyond = (mode, tool, input, ...rules) => lib.beyondDontAsk(mode, tool, input, rules), sh = (command) => ({ command });
   assert.deepEqual(["dontAsk", "default", undefined, "acceptEdits", "auto"].map((m) => beyond(m, "Write", {})), [false, false, false, true, true]);
-  assert.deepEqual([beyond("acceptEdits", "mcp__a__b", {}), beyond("auto", "mcp__a__b", {}), beyond("auto", "mcp__a__b", {}, "mcp__a"), beyond("auto", "Read", {}), beyond("auto", "SubagentHandback", {})], [false, true, false, false, false]);
+  assert.deepEqual([beyond("acceptEdits", "mcp__a__b", {}), beyond("auto", "mcp__a__b", {}), beyond("auto", "mcp__a__b", {}, "mcp__a"), beyond("auto", "Read", {}), beyond("auto", "SubagentHandback", {})], [true, true, false, false, false]);
+  for (const mode of ["acceptEdits", "bypassPermissions", "auto", "plan", "someNewMode"]) assert.deepEqual(["Monitor", "Workflow", "Skill", "WebFetch", "SomethingNew", "Read", "Grep", "TodoWrite"].map((tool) => beyond(mode, tool, {})), [true, true, true, true, true, false, false, false], mode);
   assert.deepEqual([beyond("auto", "Write", {}, "Edit"), beyond("auto", "Write", {}, "Edit(src/**)"), beyond("auto", "Bash", sh("ls"), "Edit")], [false, true, true]);
   for (const rule of ["Bash(git:*)", "Bash(git *)"]) assert.deepEqual(["git", "git status", "gitx", "git a; rm b", "git a\nrm b", "git $(rm b)"].map((c) => beyond("auto", "Bash", sh(c), rule)), [false, false, true, true, true, true]);
+});
+
+test("what a \"Don't ask\" session starts or writes to stays in that mode, whatever is asked for; the others keep their order", () => {
+  const all = ["plan", "dontAsk", "default", "acceptEdits", "auto", "bypassPermissions"], only = (list) => [...new Set(list)];
+  assert.deepEqual(only([undefined, ...all].map((m) => lib.cappedMode(m, "dontAsk"))), ["dontAsk"]);
+  assert.deepEqual(only(all.map((m) => lib.lowestMode("dontAsk", m))), ["dontAsk"]);
+  assert.deepEqual(only([null, "default", "acceptEdits", "plan"].map((m) => lib.sideSessionMode("dontAsk", m))), ["dontAsk"], "also where the project starts in plan mode");
+  assert.deepEqual(only(all.flatMap((m) => [lib.lowerPermissionMode(m, "dontAsk"), lib.lowerPermissionMode("dontAsk", m)]).map(lib.clampSpawnPermissionMode)), ["dontAsk"]);
+  assert.deepEqual(only(["read_only", "edit_worktree", "edit_and_command", "follow_leader"].map((l) => lib.permissionLevelToSessionMode(l, "dontAsk"))), ["dontAsk"]);
+  const gets = (senderMode) => all.filter((receiverMode) => lib.decideInbound("parity", { senderMode, receiverMode, sameProject: true }).action === "accept");
+  assert.deepEqual([gets("dontAsk"), gets("plan"), gets("default")], [["dontAsk"], ["plan"], ["plan", "dontAsk", "default"]]);
+  assert.deepEqual([lib.cappedMode("plan", "default"), lib.cappedMode("auto", "default"), lib.cappedMode("dontAsk", "plan"), lib.lowestMode("auto", "acceptEdits"), lib.sideSessionMode("default", "plan"), lib.withinMode("unknown", "auto")], ["plan", "default", "plan", "acceptEdits", "plan", false]);
 });

@@ -146,8 +146,8 @@ export class PluginMarketplaces {
     return { marketplaceId: id, autoUpdate: enabled };
   }
   /**
-   * The daily look. Fetches only when the repository has moved. In a marketplace the user allowed it for, updates that
-   * change nothing but texts are installed; the answer lists the versions they replaced.
+   * The daily look. Fetches only when the repository has moved. In a marketplace the user allowed it for, updates of
+   * plugins without anything that runs are installed when only texts change (update-safety.ts); the answer lists the versions they replaced.
    */
   async look(accountId: string, id: string): Promise<{ pluginId: string; retiredDir: string }[]> {
     this.assertAllowed(accountId);
@@ -160,7 +160,7 @@ export class PluginMarketplaces {
           const plugin = plugins.get(accountId, pluginId) as Plugin | null, origin = plugin && await this.locate(r, plugin.source, true);
           if (!plugin || !origin) continue;
           const check = this.compare(plugin, origin);
-          if (!check.available || !mayInstallByItself(check, path.join(plugin.installDir, "files"), origin.dir)) continue;
+          if (!check.available || !mayInstallByItself(check, plugin.components, path.join(plugin.installDir, "files"), origin.dir)) continue;
           done.push({ pluginId, retiredDir: plugins.update(accountId, pluginId, check.preview!.contentHash, origin).retiredDir });
           plugins.store.setUpdate(pluginId, { updatedAt: nowIso() });
         } catch (err) {
