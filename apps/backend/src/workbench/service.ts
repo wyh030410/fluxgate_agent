@@ -211,6 +211,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       "workspace.changed",
       "diff.stats",
       "preview.server",
+      "page.opened",
       "notification",
       // C4 (wave 4): ! commands, local review, status labels, turn summaries, unrelated-task cards
       "shell.command",
@@ -736,6 +737,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
               let scratchCwd = live.record.cwd;
               this.emit(live, "session.deleted", { sessionId: live.id });
               let deleted = this.store.deleteSession(accountId, live.id);
+              deleted && this.attachments?.removePagePictures?.(accountId, live.id);
               return deleted && noFolder && this.scratchRoot && hasScratch && removeScratchDir(this.scratchRoot, scratchCwd, live.id, this.platform), this.cleanupSidebarOrganization(accountId, live.id), this.hooks.environments?.forget(accountId, live.id), live.listeners.clear(), this.live.delete(live.id), { deleted };
             } finally {
               live.closing = !1;

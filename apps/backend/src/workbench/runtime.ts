@@ -60,6 +60,7 @@ import { createAccountUsageReader } from "./models/usage";
 import { createOrchestrator } from "./orchestrator/index";
 import { ORCH_AUTO_ALLOWED_TOOLS, sessionId } from "./orchestrator/mcp";
 import { createPreviewServers } from "./preview-servers/index";
+import { browserToolsPrompt } from "./prompt-additions";
 import { withPreviewAllowRules } from "./preview-servers/mcp-tools";
 import { toC2Payload } from "./preview-servers/types";
 import { ProjectSessionService } from "./projects/session-service";
@@ -359,6 +360,19 @@ function getPreviewServers() {
       return { directories: [...s.additionalDirectories ?? []], deny: [...engineRestrictions.rulesFor(accountId, s.projectId ?? null).denyRules, ...restrictionsOnly(s.cwd).restrict.deny] };
     },
     hostOwnedPorts,
+    // The card of a website Claude opened. The event names the picture; its bytes are in the attachment store only.
+    pageOpened: ({ accountId, sessionId: sessionId2 }, card, picture) => {
+      getWorkbenchService().getSession(accountId, sessionId2);
+      let image = null;
+      if (picture) {
+        try {
+          image = getWorkbenchAttachments().storeToolImage(accountId, sessionId2, picture, "page");
+        } catch (err) {
+          console.warn("[workbench] the picture of a page was not kept", err?.code ?? "unknown");
+        }
+      }
+      service?.emitHostEvent(accountId, sessionId2, "page.opened", { ...card, image });
+    },
     notify: (ctx, n) => {
       service?.emitHostEvent(ctx.accountId, ctx.sessionId, "notification", n);
     },
@@ -689,7 +703,10 @@ function getWorkbenchService() {
     let configs = Object.fromEntries(pluginEntries.filter((e10) => Object.keys(e10.optionValues).length).map((e10) => [`${e10.engineName}@inline`, { options: e10.optionValues }])), hooksDir = hooksOff ? null : modelHooksDir(path98.join(DATA_ROOT, "workbench", "plugins", ".hooks"), hooks2);
     Object.keys(configs).length && (out2.pluginConfigs = configs), hooksDir && (out2.plugins = [...out2.plugins ?? [], { type: "local", path: hooksDir }]), out2.advancedSettings = getWorkbenchService().getSettings(spec.accountId).account["engine.advanced"] ?? {};
     return out2.disableAllHooks = hooksOff, hooks2.length > 0 && !hooksOff && (out2.hooks = hooks2), (policy?.strictPluginOnlyCustomization || policy?.disableSideload) && (out2.plugins = []), out2;
-  }, packaged = isPackagedRelease(), table = workbenchRunners(withPreviewAllowRules(local, { enabled: (spec) => previewServers.exposed(spec) }), { packaged }), defaultRunnerKind = table.defaultRunnerKind, wslPaths = /* @__PURE__ */ new Map(), localGuard2 = createPermissionGuard({ log: log("workbench-guard") }), wslStarting = /* @__PURE__ */ new Map(), wslRunner = createWslRunner({
+  }, packaged = isPackagedRelease(), table = workbenchRunners(withPreviewAllowRules(local, {
+    enabled: (spec) => previewServers.exposed(spec),
+    promptAppend: (spec) => sessionOf(getWorkbenchService, spec.accountId, spec.sessionId)?.promptAdditionsEnabled ? browserToolsPrompt() : null
+  }), { packaged }), defaultRunnerKind = table.defaultRunnerKind, wslPaths = /* @__PURE__ */ new Map(), localGuard2 = createPermissionGuard({ log: log("workbench-guard") }), wslStarting = /* @__PURE__ */ new Map(), wslRunner = createWslRunner({
     packaged,
     baseEnv: process.env,
     cacheDir: path98.join(DATA_ROOT, "workbench"),

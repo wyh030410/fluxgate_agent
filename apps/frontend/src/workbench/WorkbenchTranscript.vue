@@ -53,7 +53,12 @@ function fn_pg(arg, arg2) {
   }
   const before = [];
   for (const item of fallback) {
-    const value = item.toolUseId ? map2.get(item.toolUseId) : undefined;
+    const above = item.aboveToolId ? arg.findIndex(row => row.key === map2.get(item.aboveToolId)) : -1;
+    if (above === 0) {
+      before.push(item);
+      continue;
+    }
+    const value = above > 0 ? arg[above - 1].key : item.toolUseId ? map2.get(item.toolUseId) : undefined;
     if (value) {
       const value3 = after.get(value) ?? [];
       value3.push(item);

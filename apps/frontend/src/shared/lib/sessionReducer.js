@@ -115,6 +115,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
       if (arg2.payload.action === 'clear') {
         // Rows that settings made (a failed change, another sign-in) belong to the old conversation too.
         arg.transcript = [];
+        arg.openedPages = [];
         arg.lastError = null;
       }
       arg.transcript.push({
@@ -818,6 +819,12 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         };
         break;
       }
+    case 'page.opened':
+      (arg.openedPages ??= []).push({
+        ...arg2.payload,
+        ts: arg2.ts
+      });
+      break;
     case 'preview.server':
       {
         const payload = arg2.payload,

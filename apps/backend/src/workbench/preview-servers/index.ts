@@ -39,6 +39,7 @@ function createPreviewServers(opts = {}) {
     approvalStore,
     hostOwnedPorts: hostOwnedPorts2,
     notify: opts.notify,
+    pageOpened: opts.pageOpened,
     isBrowserEnabled: opts.isBrowserEnabled,
     enabled: opts.enabled,
     importSdk: opts.importSdk,
@@ -51,7 +52,7 @@ function createPreviewServers(opts = {}) {
     exposed: (spec) => toolkit.exposed(spec),
     contextOf: (record4) => ({ accountId: record4.accountId, sessionId: record4.id, root: record4.cwd, authorizedDirs: [...record4.additionalDirectories] }),
     async beforeArchive(record4) {
-      await manager.stopAll(record4.id), manager.forget(record4.id), await toolkit.automation.release(record4.id), await toolkit.projectFiles.close(record4.id), gate?.resetSession(record4.id);
+      toolkit.cards.drop(record4.id), await manager.stopAll(record4.id), manager.forget(record4.id), await toolkit.automation.release(record4.id), await toolkit.projectFiles.close(record4.id), gate?.resetSession(record4.id);
     },
     async shutdown() {
       await manager.shutdown(), await toolkit.automation.dispose(), await toolkit.projectFiles.dispose();

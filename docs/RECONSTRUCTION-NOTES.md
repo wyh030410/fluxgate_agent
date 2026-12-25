@@ -427,6 +427,24 @@ Measured in the hidden harness on one Windows 11 PC, medians, milliseconds after
 - Chrome extension: a site that comes up again offers "for this session" (24 h, opening pages only; `chrome/session-sites.ts`). Clicks
   and entries keep asking. Test `extension-sites.test.mjs`, UI `cx` (`scenarios/fake-extension.cjs` stands in for the extension).
 
+### Cards of the websites Claude opened
+
+- When a website was opened by its address, `preview-servers/page-cards.ts` publishes the durable host event `page.opened`
+  `{ toolUseId, url, title, image }` after the tool has answered. Local pages keep the dev-server card. The event is part of
+  the conversation (a rewind or /clear hides it), but not of what the engine, the export or a carried conversation gets.
+- The picture is the top of the visible page (865 : 315, WebP, at most 120 KB). It needs the site gate's leave to read the
+  page, checked before and after it is taken. There is none when the page has a password, one-time-code or card field, a
+  sign-in or payment frame or a checkout address (`pageIsSensitive`), when the page changed, or when it takes too long. The
+  next preview tool waits for it at most 1.2 s, so that it shows the page as it was opened.
+- Pictures are in the attachment store with `purpose: "page"`: they cannot be sent as an attachment and are deleted with the
+  session. A fork shows the pictures of the session it came from, until that one is deleted.
+- `WebPageCard.vue` stands above the group of tool calls it belongs to; a page opened again before the user writes again
+  has one card. `pageCards.js` also finds the tab that shows the page.
+- The prompt entry `show-web-sources` is added when an engine starts with the browser tools (`withPreviewAllowRules`), not to
+  the stored prompt of the session. The panel now comes up while the page loads.
+- The folded line of tool calls names the first three kinds and counts the rest.
+- Test `page-cards.test.mjs`, UI scenario `wc`.
+
 ## Tasks, background, panel groups (Claude Code)
 
 - Tasks panel (`panels/tasks/TasksPane.vue`, state in `workbench/lib/backgroundTasks.js`): the output of the open task is read again every

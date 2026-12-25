@@ -6,7 +6,7 @@ const CONVERSATION_KINDS = new Set([
   "thinking.delta", "thinking.message", "tool.started", "tool.input", "tool.progress", "tool.result", "tool.denied", "permission.requested",
   "permission.resolved", "tasks.updated", "subagent.started", "subagent.output", "subagent.ended", "context.usage",
   "context.compaction", "prompt.suggestion", "engine.retry", "error", "notification", "shell.command", "review.updated",
-  "task.spawned", "conversation.reset", "message.retracted", "message.held", "message.released", "remote.output_gap", "remote.process"
+  "task.spawned", "page.opened", "conversation.reset", "message.retracted", "message.held", "message.released", "remote.output_gap", "remote.process"
 ]);
 /** Messages typed after a /clear that was still waiting: the ones the engine did not answer before it cleared. */
 function sentAfterClear(branch, reset) {
@@ -28,7 +28,7 @@ function withoutRetracted(events) {
     for (const id of e.payload.toolUseIds) tools.add(id);
   }
   if (!blocks.size && !tools.size) return events;
-  return events.filter(({ kind, payload: p }) => !(/^(assistant|thinking)\./.test(kind) && blocks.has(`${p.messageId}:${p.blockIndex}`) || (kind.startsWith("tool.") || kind === "permission.requested") && tools.has(p.toolUseId)));
+  return events.filter(({ kind, payload: p }) => !(/^(assistant|thinking)\./.test(kind) && blocks.has(`${p.messageId}:${p.blockIndex}`) || (kind.startsWith("tool.") || kind === "permission.requested" || kind === "page.opened") && tools.has(p.toolUseId)));
 }
 const isCopiedSummary = (e) => e.kind === "conversation.reset" && e.payload.action === "summarize" && e.payload.messageId === null;
 function visibleHistory(events) {

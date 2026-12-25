@@ -198,6 +198,7 @@
       "search": "Searched {n} time | Searched {n} times",
       "web": "Looked up the web {n} time | Looked up the web {n} times",
       "tools": "Used {n} tool | Used {n} tools",
+      "more": "and {n} more action | and {n} more actions",
       "separator": " · ",
       "background": "({n} background)",
       "failed": "({n} failed)",
@@ -246,6 +247,20 @@
         "pending": "To do",
         "in_progress": "In progress",
         "completed": "Completed"
+      }
+    },
+    "webPage": {
+      "label": "Web page Claude opened: {title}",
+      "open": "Open",
+      "more": "More actions",
+      "external": "Open in system browser",
+      "copy": "Copy link",
+      "copied": "Copied",
+      "copyFailed": "Could not copy, try again",
+      "failed": "Could not open the page, try again",
+      "state": {
+        "open": "{host}, open in browser",
+        "closed": "{host}, closed in browser"
       }
     },
     "preview": {
