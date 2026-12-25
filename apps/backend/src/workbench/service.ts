@@ -15,11 +15,12 @@ import { ADDITIONAL_DIRECTORIES_MAX, MARKETPLACE_COMMAND_TYPES, commandHttpStatu
 import { isAccountId, isIsoTime, newUuid, nowIso } from "./contracts/common";
 import { makeErrorBody } from "./contracts/errors";
 import { conversationText, exportConversation } from "./export";
-import { SAID_KINDS, visibleHistory } from "./history";
+import { SAID_KINDS, isCopiedSummary, newestOf, visibleHistory } from "./history";
 import { engineSessionChanged, engineSessionIds, engineSourceOf, forkOrigin, openGoal, previewRewind, restoreConversation, rewindSession, storedEvents } from "./rewind";
 import { LOOP_PACE_TOOL, SessionLoops } from "./loop";
 import { SCHED_MCP_SERVER } from "./scheduler/mcp";
-import { summarizeConversation } from "./summarize";
+import { lastEntry, summarizeConversation } from "./summarize";
+import { carryTasks, currentTasks } from "./engine-tasks";
 import { EVENT_KINDS, WORKTREE_NOTICES, checkEventPayload } from "./contracts/events";
 import { MODEL_PROVIDERS, modelProviderOf, thinkingValue } from "./contracts/models";
 import { EFFORT_LEVELS, PERMISSION_MODES, PERMISSION_RISKS } from "./contracts/permissions";
@@ -31,7 +32,7 @@ import { normalizeWorkspacePath } from "./contracts/workspace";
 import { TOKEN_PATTERNS, WorkbenchError, toErrorBody } from "./errors";
 import { buildPromptAppend } from "./prompt-additions";
 import { modelSupportsAutoMode } from "./runners/capabilities";
-import { DONT_ASK_MESSAGE, USER_ALLOWED } from "./runners/one-time-passes";
+import { DONT_ASK_MESSAGE, USER_ALLOWED, callKey } from "./runners/one-time-passes";
 import { inspectScratchDir, removeScratchDir, resolveScratchDir, resolveScratchProjectRoot } from "./scratch";
 import { shellDeliveryText } from "./shell-delivery";
 import { GitClient, gitLfsAvailable } from "./worktree/git";
@@ -1695,7 +1696,18 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             text: `Thinking effort "${current}" is not supported by ${model ?? "the default model"}; it was reset to the model default.`
           }));
           efforts2.includes("xhigh") || await this.applyUltracode(live, !1, cmd.commandId);
+          await this.restartForThinking(live);
         }), {};
+      }
+      /** What the engine is started with for the session's thinking choice; the choice may not fit its model. */
+      async thinkingEnv(live) {
+        let { authMode, runnerKind, model, thinking: thinking2 } = live.record, verdict = thinking2 ? await this.checkThinking(live.accountId, authMode, runnerKind, model, thinking2, !1, null) : null;
+        return JSON.stringify(verdict?.ok ? verdict.env : {});
+      }
+      /** The engine reads the thinking choice when it starts: when the choice means something else for the new model, it starts again. */
+      async restartForThinking(live) {
+        if (!live.record.thinking || !live.runner || await this.thinkingEnv(live) === live.engineThinking) return;
+        live.busy || BUSY_STATES.has(live.state) || live.starting ? live.refreshAfterTurn = !0 : await this.closeRunner(live);
       }
       /** Auto mode ends when the model has none: back to Manual, and the session says so. */
       async leaveAutoMode(live, model, commandId) {
@@ -1850,12 +1862,15 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let eventsOf = (kind, afterSeq) => this.store.listEvents(accountId, live.id, { kinds: [kind], afterSeq, limit: 2e4 }).filter((e10) => e10.payload.toolUseId === cmd.toolUseId), refused = eventsOf("tool.denied", 0), denied = refused.at(-1)?.payload, call = denied && eventsOf("tool.input", Math.max(0, refused[0].seq - 1e4)).at(-1)?.payload;
         if (denied?.reasonType !== "classifier" || !call) throw new WorkbenchError("INVALID_COMMAND", "auto mode did not refuse this call", { hint: "denied_call_not_found" });
         if (denied.reasonCode === USER_ALLOWED || live.allowingOnce?.has(cmd.toolUseId)) throw new WorkbenchError("INVALID_COMMAND", "this call was already allowed once", { hint: "denied_call_allowed" });
+        // The log has "***" where a secret was; the pass has to be for the call as it was made.
+        let key = live.redactedCalls?.get(cmd.toolUseId);
+        if (!key && JSON.stringify(call.input).includes("***")) throw new WorkbenchError("INVALID_COMMAND", "the original of this call is gone", { hint: "denied_call_redacted" });
         (live.allowingOnce ??= /* @__PURE__ */ new Set()).add(cmd.toolUseId);
         let takeBack = null;
         try {
           let rs = await this.ensureRunner(live);
           if (!rs.allowOnce) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "this engine cannot take a single allowance", { hint: "allow_once_unsupported" });
-          takeBack = rs.allowOnce({ toolName: call.name, input: call.input, cwd: denied.cwd, agentId: denied.agentId });
+          takeBack = rs.allowOnce({ toolName: call.name, input: call.input, cwd: denied.cwd, agentId: denied.agentId, ...key ? { key } : {} });
           let sent = await this.sendMessage(accountId, live.id, cmd.text, [], [], client, "next");
           return this.emit(live, "tool.denied", { ...denied, reasonCode: USER_ALLOWED, allowedBy: sent.messageId }), sent;
         } catch (err) {
@@ -2125,7 +2140,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           throw new WorkbenchError("INVALID_COMMAND", "nothing to fork yet", { hint: "empty_session" });
         let history = visibleHistory(storedEvents(this.store, accountId, parent.id)), cutIndex = history.findIndex((e10) => (e10.kind === "message.user" || e10.kind === "assistant.message") && e10.payload.messageId === cmd.fromMessageId);
         if (cutIndex < 0) throw new WorkbenchError("INVALID_COMMAND", "message not found in this session", { hint: "message_not_found" });
-        let cut3 = history[cutIndex], engineRef = cut3.kind === "assistant.message" ? cut3.payload.engineRef : cut3.payload.messageId, id = newUuid(), title2 = cmd.title?.trim() || (parent.record.title ? `${parent.record.title} (fork)` : ""), noFolder = this.isNoFolderSession(accountId, parent.record), cwd = noFolder && this.scratchRoot ? resolveScratchDir(this.scratchRoot, id, this.platform) : parent.record.cwd, record4 = this.store.createSession({
+        let newest = newestOf(history), afterSummary = newest.summary !== null && newest.messageId === cmd.fromMessageId, cut3 = history[cutIndex], engineRef = afterSummary ? lastEntry(this, parent) : cut3.kind === "assistant.message" ? cut3.payload.engineRef : cut3.payload.messageId, id = newUuid(), title2 = cmd.title?.trim() || (parent.record.title ? `${parent.record.title} (fork)` : ""), noFolder = this.isNoFolderSession(accountId, parent.record), cwd = noFolder && this.scratchRoot ? resolveScratchDir(this.scratchRoot, id, this.platform) : parent.record.cwd, record4 = this.store.createSession({
           ...parent.record,
           id,
           cwd,
@@ -2160,9 +2175,11 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           ...noFolder ? { noFolder: !0 } : {}
         });
         let COPY = /* @__PURE__ */ new Set(["turn.started", "turn.completed", "message.user", "assistant.message", "thinking.message", "tool.denied", "tool.started", "tool.input", "tool.result", "tasks.updated", "subagent.started", "subagent.ended", "background.task", "context.usage", "context.compaction", "error", "notification", "message.retracted"]), copied = [];
-        for (let e10 of history.slice(0, cutIndex + 1))
-          COPY.has(e10.kind) && (live.seq += 1, copied.push({ ...e10, id: newUuid(), sessionId: id, seq: live.seq }));
-        return copied.length > 0 && (this.store.insertEvents(copied), this.updateRecord(live, { lastSeq: live.seq }), live.ring.push(...copied)), this.emit(live, "session.state", { state: "idle", previous: null, reason: "forked" }), { sessionId: id };
+        // A summary comes along as a line of the conversation, without the way back: that belongs to the parent.
+        let position = { engineSessionId: record4.engineSessionId, engineVersion: null, source: { engineSessionId: from, atEngineRef: engineRef ?? null } }, isSummary = (e10) => e10.kind === "conversation.reset" && e10.payload.action === "summarize";
+        for (let e10 of history.slice(0, afterSummary ? history.length : cutIndex + 1))
+          (COPY.has(e10.kind) || isSummary(e10)) && (live.seq += 1, copied.push({ ...e10, id: newUuid(), sessionId: id, seq: live.seq, ...isSummary(e10) ? { payload: { ...e10.payload, messageId: null, engine: position, previous: position, previousTitle: null } } : {} }));
+        return copied.length > 0 && (this.store.insertEvents(copied), this.updateRecord(live, { lastSeq: live.seq }), live.ring.push(...copied)), afterSummary && this.emit(live, "goal.updated", { goal: null }), this.emit(live, "session.state", { state: "idle", previous: null, reason: "forked" }), { sessionId: id };
       }
       conversationText(accountId, sessionId2) {
         return conversationText(this, accountId, sessionId2);
@@ -2376,7 +2393,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         } catch {
           return;
         }
-        live.record.model === previous && (this.updateRecord(live, { model }), this.emit(live, "session.config", { field: "model", value: model, previous, phase: "applied", commandId: null, error: null }));
+        live.record.model === previous && (this.updateRecord(live, { model }), this.emit(live, "session.config", { field: "model", value: model, previous, phase: "applied", commandId: null, error: null }), await this.restartForThinking(live));
       }
       endEngineForSuggestions(live) {
         live.suggestionRestart = !1, live.runner && this.closeRunner(live).catch((err) => this.logger.warn("[workbench] ending the engine after a suggestion setting change failed", err));
@@ -2384,8 +2401,15 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       markResolved(live, requestId) {
         live.pending.delete(requestId), live.resolved.add(requestId), live.resolved.size > RESOLVED_MEMORY && live.resolved.delete(live.resolved.values().next().value);
       }
+      /** A hash of a call that is not stored word for word, in memory only, for allowDeniedOnce. */
+      rememberCall(live, { toolUseId, name: name40, input }) {
+        let calls = live.redactedCalls ??= /* @__PURE__ */ new Map();
+        calls.set(toolUseId, callKey(name40, input)), calls.size > RESOLVED_MEMORY && calls.delete(calls.keys().next().value);
+      }
       emit(live, kind, payload) {
+        let whole = payload;
         payload = redactEventSecrets(payload);
+        kind === "tool.input" && JSON.stringify(payload.input)?.includes("***") && this.rememberCall(live, whole);
         let err = checkEventPayload(kind, payload);
         if (err) {
           if (this.strictEvents) throw new Error(`invalid event payload: ${err}`);
@@ -2473,6 +2497,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           projectId: record4.projectId ?? null,
           engineSession,
           goal: openGoal(this.store, record4),
+          tasks: currentTasks(this.store, record4),
           // C3 (CHAT-10): next-prompt suggestions only when the account explicitly turned them on (0.6.4: default off)
           // and the window would show them (QA 0.6.4 D-8: not while "摘要和后续步骤" is on).
           promptSuggestions: this.effectivePromptSuggestions(live.accountId),
@@ -2503,9 +2528,18 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let tModel = performance2.now();
         await this.checkModel(live.accountId, record4.authMode, record4.runnerKind, record4.model, !0);
         let modelMs = performance2.now() - tModel;
-        policy?.allowManagedPermissionRulesOnly && (spec.allowRules = []), this.automation.get(live.id)?.ready && (spec.automation = { maxPermissionMode: "acceptEdits", allowPush: !1 }, spec.permissionMode = record4.permissionMode === "plan" ? "plan" : record4.permissionMode === "default" ? "default" : "acceptEdits", spec.allowBypassPermissions = !1, spec.allowRules = [], spec.engineSession = { mode: "new", engineSessionId: newUuid() }, spec.goal = null, spec.promptAppend = null);
+        policy?.allowManagedPermissionRulesOnly && (spec.allowRules = []), this.automation.get(live.id)?.ready && (spec.automation = { maxPermissionMode: "acceptEdits", allowPush: !1 }, spec.permissionMode = record4.permissionMode === "plan" ? "plan" : record4.permissionMode === "default" ? "default" : "acceptEdits", spec.allowBypassPermissions = !1, spec.allowRules = [], spec.engineSession = { mode: "new", engineSessionId: newUuid() }, spec.goal = null, spec.tasks = [], spec.promptAppend = null);
         // null: an automation engine, which refuses the mode itself.
         live.engineBypass = spec.automation ? null : spec.allowBypassPermissions || spec.permissionMode === "bypassPermissions";
+        // The copy of a conversation has no task list of its own yet. Where the files are out of reach the panel is empty too.
+        if (spec.engineSession.mode === "fork" && spec.tasks.length)
+          try {
+            if (record4.runnerKind === "wsl" || runner.capabilities().remote) throw new Error("not on this computer");
+            carryTasks(auth.configDir, spec.engineSession.fromEngineSessionId, engineSessionId, spec.tasks);
+          } catch (err) {
+            this.logger.warn("[workbench] the task list did not come along", err?.code ?? "unknown"), spec.tasks = [], this.emit(live, "tasks.updated", { items: [], toolUseId: null });
+          }
+        live.engineThinking = await this.thinkingEnv(live);
         let tRunner = performance2.now(), started = await runner.start(spec), runnerMs = performance2.now() - tRunner;
         return this.logTiming(`[workbench-timing] startRunner kind=${record4.runnerKind} checkFolder=${folderMs.toFixed(1)}ms auth=${authMs.toFixed(1)}ms model=${modelMs.toFixed(1)}ms runnerStart=${runnerMs.toFixed(1)}ms total=${(performance2.now() - tTotal).toFixed(1)}ms`), started;
       }

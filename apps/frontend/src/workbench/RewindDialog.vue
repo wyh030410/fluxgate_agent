@@ -99,6 +99,7 @@ function handleKeydown(event) {
       </ul>
       <template v-else>
         <p v-if="prompt" class="wb-rewind__quote">{{ words(prompt) }}</p>
+        <p v-if="state.preview?.background" class="wb-rewind__note" data-testid="workbench-rewind-background">{{ t('workbenchRewind.background', state.preview.background) }}</p>
         <template v-if="state.direction">
           <label class="wb-rewind__focus">
             <span>{{ t('workbenchRewind.summarize.focus') }}</span>

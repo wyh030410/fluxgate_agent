@@ -25,6 +25,7 @@ module.exports = async (ui) => {
   }
   fs.writeFileSync(path.join(project, "zz deep", "inner", "very-last.md"), "LAST-FILE-CONTENT");
   fs.writeFileSync(path.join(project, "CLAUDE.md"), "# Memory of this project\n");
+  fs.writeFileSync(path.join(project, "alpha-notes.txt"), "x");
   const note = path.join(dir, "note.txt");
   fs.writeFileSync(note, "dropped");
 
@@ -60,6 +61,23 @@ module.exports = async (ui) => {
   const got = await (async () => { for (let i = 0; i < 100; i++) { const r = await gwRequests(), hit = (r.requests ?? r).find((e) => e.kind === "main" && e.userText?.includes("look at")); if (hit) return hit; await ui.sleep(300); } })();
   ui.check("the message names the file", /very-last\.md/.test(got?.userText ?? ""), got ?? { box: await value(), menu: await found().catch(() => null), focus: await ui.js("document.activeElement?.dataset.testid ?? document.activeElement?.tagName") });
   await ui.waitFor(`!document.querySelector('${id("workbench-composer-stop")}')`, { timeout: 30000 });
+  // A chosen mention is finished: the next Enter sends, and what is typed after it stays.
+  const idle = () => ui.waitFor(`!document.querySelector('${id("workbench-composer-stop")}')`, { timeout: 30000 });
+  const sent = async (text) => { for (let i = 0; i < 20; i++) { if ((await gwRequests()).some((e) => e.kind === "main" && e.userText?.includes(text))) return true; await ui.sleep(300); } return false; };
+  for (const [n, query, file, mention, more] of [[1, "@alpha-n", "alpha-notes.txt", "@alpha-notes.txt", ""], [2, "@alpha-n", "alpha-notes.txt", "@alpha-notes.txt", "and explain it"], [3, "@very-la", "zz deep/inner/very-last.md", '@"zz deep/inner/very-last.md"', "please"]]) {
+    await search(`see${n} ${query}`, file);
+    await ui.press("Enter");
+    if (more) await ui.sleep(50), await ui.type(more);
+    await ui.press("Enter");
+    ui.check(`chosen, then Enter at once sends the whole text (${n})`, await sent(`see${n} ${mention}${more && ` ${more}`}`) && (await value()) === "", { box: await value(), menu: await found().catch(() => null) });
+    await ui.sleep(300), await idle();
+  }
+  // Results of an earlier text are not chosen for the text that stands there now.
+  await search("see4 @alpha-n", "alpha-notes.txt");
+  await ui.type("x and more", { gap: 1 });
+  await ui.press("Enter");
+  ui.check("Enter does not choose what no longer fits", await sent("see4 @alpha-nx and more"), await value());
+  await ui.sleep(300), await idle();
   ui.check("folders are offered", await search("@zz", "zz deep") && (await found()).some(([p, t]) => p === "zz deep" && t === "dir"), await found().catch(() => null));
   await shot("cm-mention-folder.png");
   await clear();
@@ -69,6 +87,7 @@ module.exports = async (ui) => {
   await shot("cm-mention-agent.png");
   await clear();
 
+  await ui.js(`document.querySelector('${id("workbench-message-assistant")}').scrollIntoView({ block: "center" })`), await ui.sleep(500);
   await ui.dropFiles(id("workbench-message-assistant"), [note], { drop: false });
   await shot("cm-drop.png", 1);
   ui.check("the chat shows where files land", await ui.js(seen(id("workbench-drop-overlay"))));

@@ -1,6 +1,7 @@
 import { autoFixRequest } from "@/workbench/lib/autoFixMessage.js";
 import { isPlainObject } from "@/shared/lib/routes.js";
 import { EFFORT_LEVELS, PERMISSION_MODES } from "@/shared/lib/deepReviewContracts.js";
+import { isCopiedSummary } from "@/shared/lib/conversationHistory.js";
 import { fn_Wk } from "@/shared/lib/collabCalls.js";
 import { fn_AF2, fn_xF2 } from "@/shared/lib/orchestratorState.js";
 import { fn_Pf2, fn_RF } from "@/shared/lib/crossSession.js";
@@ -127,6 +128,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
           resetId: arg2.payload.resetId,
           action: arg2.payload.action,
           files: arg2.payload.files?.changed ?? 0,
+          copied: isCopiedSummary(arg2),
           ...(arg2.payload.action === 'summarize' ? { direction: arg2.payload.direction, summary: arg2.payload.summary ?? '' } : {})
         }
       });

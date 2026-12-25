@@ -110,6 +110,8 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
       todoOrder = [];
       todoItems = /* @__PURE__ */ new Map();
       pendingTaskCreates = /* @__PURE__ */ new Map();
+      /** What a TaskUpdate changed, until its result says that it worked. */
+      pendingTaskUpdates = /* @__PURE__ */ new Map();
       nextTaskSeq = 0;
       turnEndedSinceTask = !1;
       turnApiOutputTokens = /* @__PURE__ */ new Map();
@@ -125,6 +127,8 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
       pendingReset = null;
       constructor(opts = {}) {
         this.authMode = opts.authMode ?? null, this.newId = opts.newId ?? newUuid, this.log = opts.log ?? null, this.conversationSessionId = opts.engineSessionId ?? null, this.goal = opts.goal ?? null;
+        for (let item of opts.tasks ?? []) this.todoOrder.push(item.id), this.todoItems.set(item.id, { ...item }), this.nextTaskSeq = Math.max(this.nextTaskSeq, Number(item.id) || 0);
+        this.turnEndedSinceTask = this.todoOrder.length > 0;
       }
       get turnActive() {
         return this.inTurn;
@@ -553,7 +557,7 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
             let images = toolResultImages(block.content), diff = block.is_error === !0 || content.filter((b) => b?.type === "tool_result").length !== 1 ? null : toolResultDiff(m.tool_use_result);
             let result = ev2("tool.result", { toolUseId: block.tool_use_id, isError: block.is_error === !0, content: text9, truncated, parentToolUseId: mainThread ? null : String(m.parent_tool_use_id), ...diff ? { diff } : {} });
             // For service.ts (toolResultPayload), which stores the images and sends their ids. Not enumerable: no copy, log or JSON of the event has them.
-            images.length > 0 && Object.defineProperty(result.payload, "imageData", { value: images }), out2.push(result), mainThread && this.reconcileTaskCreateResult(block.tool_use_id, block.is_error === !0, text9, out2), mainThread && this.pendingSteers.length > 0 && (this.toolResultSinceSteer = !0), this.noteBackgroundOutput(block.tool_use_id, text9, out2);
+            images.length > 0 && Object.defineProperty(result.payload, "imageData", { value: images }), out2.push(result), mainThread && this.reconcileTaskCreateResult(block.tool_use_id, block.is_error === !0, text9, out2), mainThread && this.reconcileTaskUpdateResult(block.tool_use_id, block.is_error === !0 || m.tool_use_result?.success === !1, out2), mainThread && this.pendingSteers.length > 0 && (this.toolResultSinceSteer = !0), this.noteBackgroundOutput(block.tool_use_id, text9, out2);
             // Told once a turn, for the first search that the gateway did not do.
             let searchNotice = this.webSearches.delete(block.tool_use_id) && !this.webSearchTold ? webSearchNotice(block.is_error === !0, text9, m.tool_use_result) : null;
             searchNotice && (this.webSearchTold = !0, out2.push(ev2("notification", searchNotice)));
@@ -653,6 +657,7 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
         if (name40 === "TaskUpdate") {
           let rawId = input2.taskId ?? input2.id, id = rawId != null ? String(rawId).replace(/^#/, "").trim() : "";
           if (!id) return;
+          this.pendingTaskUpdates.set(toolUseId, { id, before: this.todoItems.has(id) ? { ...this.todoItems.get(id) } : null, index: this.todoOrder.indexOf(id) });
           if (this.turnEndedSinceTask = !1, input2.status === "deleted") {
             let existed = this.todoItems.delete(id);
             this.todoOrder = this.todoOrder.filter((x2) => x2 !== id), existed && this.emitTasksUpdated(out2, toolUseId, this.currentTaskItems());
@@ -670,6 +675,14 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
           }
           typeof input2.subject == "string" && input2.subject.trim() && (item.content = input2.subject.trim()), input2.activeForm !== void 0 && (item.activeForm = typeof input2.activeForm == "string" && input2.activeForm ? input2.activeForm : null), (input2.status === "pending" || input2.status === "in_progress" || input2.status === "completed") && (item.status = input2.status), this.emitTasksUpdated(out2, toolUseId, this.currentTaskItems());
         }
+      }
+      /** The engine did not know the task, or could not change it: the list is as it was. */
+      reconcileTaskUpdateResult(toolUseId, failed, out2) {
+        let change = this.pendingTaskUpdates.get(toolUseId);
+        if (!change || !this.pendingTaskUpdates.delete(toolUseId) || !failed) return;
+        let { id, before, index } = change;
+        before ? (this.todoItems.has(id) || this.todoOrder.splice(index, 0, id), this.todoItems.set(id, before)) : (this.todoItems.delete(id), this.todoOrder = this.todoOrder.filter((x2) => x2 !== id));
+        this.emitTasksUpdated(out2, toolUseId, this.currentTaskItems());
       }
       reconcileTaskCreateResult(toolUseId, isError3, text9, out2) {
         let provisionalId = this.pendingTaskCreates.get(toolUseId);

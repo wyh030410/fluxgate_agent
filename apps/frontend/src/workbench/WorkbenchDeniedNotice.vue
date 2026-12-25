@@ -19,7 +19,7 @@ const emit = defineEmits(['setPermissionMode']);
 const { t } = useI18n();
 const host = useWorkbenchHost();
 const sending = ref(null);
-const failed = ref(false);
+const failed = ref(null);
 const denials = computed(() => props.permissionMode === 'auto' ? turnDenials(props.transcript ?? []) : []);
 const last = computed(() => denials.value.at(-1) ?? null);
 const title = computed(() => denials.value.length > 1 ? t('workbenchApproval.denied.titleMore', { n: denials.value.length }) : t('workbenchApproval.denied.title', { tool: last.value?.name }));
@@ -27,7 +27,7 @@ const calls = computed(() => denials.value.slice(-SHOWN).map(item => ({ id: item
 async function allowOnce(call) {
   if (sending.value) return;
   sending.value = call.id;
-  failed.value = false;
+  failed.value = null;
   const what = call.what.length > 300 ? `${call.what.slice(0, 300)}…` : call.what;
   try {
     const result = await host.command({
@@ -36,9 +36,9 @@ async function allowOnce(call) {
       toolUseId: call.id,
       text: t('workbenchApproval.denied.retryMessage', { tool: call.tool, what })
     });
-    failed.value = !result.ok;
+    failed.value = result.ok ? null : result.error?.hint === 'denied_call_redacted' ? 'allowRedacted' : 'allowFailed';
   } catch {
-    failed.value = true;
+    failed.value = 'allowFailed';
   } finally {
     sending.value = null;
   }
@@ -61,7 +61,7 @@ async function allowOnce(call) {
         >{{ t('workbenchApproval.denied.allowOnce') }}</WbButton>
       </li>
     </ul>
-    <p v-if="failed" class="wb-denied__error" role="alert">{{ t('workbenchApproval.denied.allowFailed') }}</p>
+    <p v-if="failed" class="wb-denied__error" role="alert">{{ t(`workbenchApproval.denied.${failed}`) }}</p>
     <template #action>
       <WbButton
         variant="outline"

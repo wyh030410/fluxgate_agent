@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { newUuid } from "./contracts/common";
 import { engineDirectories } from "./contracts/runner";
+import { carryTasks, currentTasks } from "./engine-tasks";
 import { WorkbenchError } from "./errors";
 import { assertIdle, assertSupported, endEngine, engineSourceOf, forkOrigin, moveTo, openGoal, targetOf, transcriptFile } from "./rewind";
 
@@ -137,6 +138,8 @@ function previewSummary(svc, live, messageId) {
   if (openGoal(svc.store, live.record)) return { from: false, upTo: false, reason: "goal" };
   return summaryChoices(origin.entries(), messageId);
 }
+/** The last entry of the conversation, for a copy of it that is only made later. */
+const lastEntry = (svc, live) => originOf(svc, live)?.entries().findLast((e) => isMessage(e) && !e.isSidechain)?.uuid ?? null;
 const removeSession = (configDir, file, id) => {
   for (const p of [file, file && path.join(path.dirname(file), id), path.join(configDir, "file-history", id)]) if (p) fs.rmSync(p, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 };
@@ -170,8 +173,12 @@ async function summarizeConversation(svc, accountId, cmd) {
     if (fs.existsSync(history(origin.from))) fs.cpSync(history(origin.from), history(next), { recursive: true });
     const target2 = path.join(path.dirname(made), `${next}.jsonl`);
     fs.writeFileSync(`${target2}.tmp`, `${joined.map((e) => JSON.stringify(e)).join("\n")}\n`), fs.renameSync(`${target2}.tmp`, target2);
+    // Tasks are work, like files: a summary does not change them, wherever they were made.
+    const tasks = currentTasks(svc.store, live.record);
+    carryTasks(origin.configDir, origin.from, next, tasks);
     const version = live.record.engineVersion ?? joined.findLast((e) => e.version)?.version ?? "unknown";
     moveTo(svc, live, { engineSessionId: next, engineVersion: version, source: null }, { resetId: newUuid(), action: "summarize", messageId: cmd.messageId, direction: cmd.direction, summary });
+    if (JSON.stringify(currentTasks(svc.store, live.record)) !== JSON.stringify(tasks)) svc.emit(live, "tasks.updated", { items: tasks, toolUseId: null });
     // Like in Claude Code: "from here" folds the prompt too, so it comes back to be sent again or changed.
     return { prompt: cmd.direction === "from" ? { text: target.payload.text, attachments: target.payload.attachments } : null };
   } finally {
@@ -180,4 +187,4 @@ async function summarizeConversation(svc, accountId, cmd) {
   }
 }
 
-export { joinFrom, joinUpTo, previewSummary, summarizeConversation, summaryChoices, summaryText };
+export { joinFrom, joinUpTo, lastEntry, previewSummary, summarizeConversation, summaryChoices, summaryText };

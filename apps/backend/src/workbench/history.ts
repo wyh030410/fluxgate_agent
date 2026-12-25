@@ -32,6 +32,7 @@ function withoutRetracted(events) {
   if (!blocks.size && !tools.size) return events;
   return events.filter(({ kind, payload: p }) => !(/^(assistant|thinking)\./.test(kind) && blocks.has(`${p.messageId}:${p.blockIndex}`) || (kind.startsWith("tool.") || kind === "permission.requested") && tools.has(p.toolUseId)));
 }
+const isCopiedSummary = (e) => e.kind === "conversation.reset" && e.payload.action === "summarize" && e.payload.messageId === null;
 function visibleHistory(events) {
   let branch = [], other = /* @__PURE__ */ new Map(), hiddenTurn = null;
   // A message that waited for a /clear stands behind it, although the log has it before.
@@ -52,6 +53,11 @@ function visibleHistory(events) {
       const known = new Set(back.map((x) => x.id)), marked = back.some((x) => x.kind === "conversation.reset" && x.payload.action === "undo" && x.payload.resetId === resetId);
       branch = [...back, ...state(branch).filter((x) => !known.has(x.id))].sort((a, b) => at(a) - at(b));
       if (action === "undo" && !marked) branch.push(e);
+      continue;
+    }
+    // Copied into a fork: the fork begins with the summary, and there is no other side to go back to.
+    if (isCopiedSummary(e)) {
+      branch.push(e);
       continue;
     }
     // The part up to a message became a summary that stands where it was; the rest stays, but not how full the context was.
@@ -77,7 +83,14 @@ function visibleHistory(events) {
   return withoutRetracted(branch);
 }
 
+const isSaid = (e) => (e.kind === "message.user" || e.kind === "assistant.message") && !e.payload.parentToolUseId;
+/** The last message of the conversation, and the summary when that is newer: then Claude knows more than up to the message. */
+function newestOf(history) {
+  const summary = history.findLastIndex((e) => e.kind === "conversation.reset" && e.payload.action === "summarize"), said = history.findLastIndex(isSaid);
+  return { messageId: history[said]?.payload.messageId ?? null, summary: summary > said ? history[summary] : null };
+}
+
 /** What visibleHistory() needs of the log to say which messages are in the conversation. */
 let SAID_KINDS = ["message.user", "message.delivered", "message.retracted", "turn.started", "assistant.message", "conversation.reset"];
 
-export { CONVERSATION_KINDS, SAID_KINDS, visibleHistory };
+export { CONVERSATION_KINDS, SAID_KINDS, isCopiedSummary, newestOf, visibleHistory };

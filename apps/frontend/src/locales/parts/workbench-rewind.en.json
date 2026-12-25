@@ -21,6 +21,7 @@
     "files": "{count} file(s) will change:",
     "moreFiles": "and {count} more",
     "note": "Only files Claude edited with its file tools are restored. Changes made by commands or by you stay.",
+    "background": "Changing the conversation stops {n} background task. | Changing the conversation stops {n} background tasks.",
     "back": "Back",
     "cancel": "Cancel",
     "summarize": {

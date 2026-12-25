@@ -52,6 +52,12 @@ module.exports = async (ui) => {
   const after = await last();
   ui.check("new lines appear without a click", after >= before + 3, { before, after });
   await shot("tp-1-output.png");
+  // Going back or summarizing ends it, and the dialog says so.
+  await ui.click(T("workbench-rewind-button"));
+  ui.check("the rewind dialog names the running task", await wait(`document.querySelector('${T("workbench-rewind-background")}')?.innerText.includes("改动对话会停止 1 个后台任务")`, 30000), await text(T("workbench-rewind-dialog")));
+  await shot("tp-1-rewind.png");
+  await ui.press("Escape");
+  await wait(`!document.querySelector('${T("workbench-rewind-dialog")}')`);
   await ui.js(`document.querySelector('${T("workbench-tasks-pane")} [data-task-stop]')?.setAttribute("data-t", "stop")`);
   await ui.click('[data-t="stop"]');
   await ui.click(`${T("workbench-tasks-pane")} [data-task-confirm-stop]`);

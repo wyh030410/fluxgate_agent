@@ -11,7 +11,7 @@ import path from "node:path";
 import readline from "node:readline";
 import { newUuid } from "./contracts/common";
 import { WorkbenchError } from "./errors";
-import { visibleHistory } from "./history";
+import { isCopiedSummary, visibleHistory } from "./history";
 import { previewSummary } from "./summarize";
 
 const PAGE = 2e4, REWIND_TIMEOUT_MS = 3e4;
@@ -53,7 +53,7 @@ const forkOrigin = (store, record) => record.engineVersion ? record.engineSessio
  * the last one reported, and after a rewind, an undo or a fork the one from where the conversation continues.
  */
 function openGoal(store, record, before = Infinity) {
-  const events = storedEvents(store, record.accountId, record.id, ["goal.updated", "conversation.reset"]);
+  const events = storedEvents(store, record.accountId, record.id, ["goal.updated", "conversation.reset"]).filter((e) => !isCopiedSummary(e));
   const seqOf = (sessionId, messageId) => storedEvents(store, record.accountId, sessionId, ["message.user", "assistant.message"]).find((e) => e.payload.messageId === messageId)?.seq ?? 0;
   let cutAt = null;
   for (;;) {
@@ -143,8 +143,10 @@ const filesOf = (r) => ({ changed: r.filesChanged?.length ?? 0, insertions: r.in
 async function previewRewind(svc, accountId, cmd) {
   const live = svc.liveFor(accountId, cmd.sessionId);
   assertIdle(svc, live), assertSupported(svc, live), targetOf(svc, live, cmd.messageId);
+  // Ends with the engine when the conversation goes back or is summarized.
+  const background = live.runner?.backgroundCount?.() ?? 0;
   const conversation = await positionBefore(svc, live, cmd.messageId) !== null, r = await rewindFiles(svc, live, cmd.messageId, true);
-  return { conversation, summarize: previewSummary(svc, live, cmd.messageId), code: r.canRewind === true, files: (r.filesChanged ?? []).slice(0, 200).map((f) => { const rel = path.relative(live.record.cwd, f); return !rel || rel.startsWith("..") || path.isAbsolute(rel) ? f : rel; }), ...filesOf(r) };
+  return { conversation, background, summarize: previewSummary(svc, live, cmd.messageId), code: r.canRewind === true, files: (r.filesChanged ?? []).slice(0, 200).map((f) => { const rel = path.relative(live.record.cwd, f); return !rel || rel.startsWith("..") || path.isAbsolute(rel) ? f : rel; }), ...filesOf(r) };
 }
 
 /** End the engine and its event stream, so nothing of the old position arrives after the switch. */
@@ -188,7 +190,7 @@ async function restoreConversation(svc, accountId, cmd) {
   const live = svc.liveFor(accountId, cmd.sessionId);
   assertIdle(svc, live);
   const last = storedEvents(svc.store, accountId, live.id, ["conversation.reset"]).findLast((e) => e.payload.resetId === cmd.resetId);
-  if (!last || !visibleHistory(storedEvents(svc.store, accountId, live.id)).some((e) => e.kind === "conversation.reset" && e.payload.resetId === cmd.resetId))
+  if (!last || isCopiedSummary(last) || !visibleHistory(storedEvents(svc.store, accountId, live.id)).some((e) => e.kind === "conversation.reset" && e.payload.resetId === cmd.resetId))
     throw new WorkbenchError("INVALID_COMMAND", "nothing to restore", { hint: "reset_not_found" });
   live.closing = true;
   try {

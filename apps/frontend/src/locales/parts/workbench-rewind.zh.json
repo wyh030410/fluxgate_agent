@@ -21,6 +21,7 @@
     "files": "将改动 {count} 个文件：",
     "moreFiles": "另有 {count} 个",
     "note": "只恢复 Claude 用文件工具改过的文件。命令或你自己做的改动不会撤销。",
+    "background": "改动对话会停止 {n} 个后台任务。",
     "back": "返回",
     "cancel": "取消",
     "summarize": {
