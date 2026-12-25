@@ -1,5 +1,5 @@
 <script lang="ts">
-import { PlusIcon, RotateCwIcon, SearchIcon, Trash2Icon } from "lucide-vue-next";
+import { PlusIcon, RotateCwIcon, SearchIcon, SlidersHorizontalIcon, Trash2Icon } from "lucide-vue-next";
 import { computed, onMounted, ref, shallowRef, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbButton from "@/shared/WbButton.vue";
@@ -15,6 +15,7 @@ import { OFFICIAL_MARKETPLACE, pluginError, pluginsRequest, versionOf } from "@/
 import MarketplaceAddDialog from "@/settings/plugins/MarketplaceAddDialog.vue";
 import MarketplacesPanel from "@/settings/plugins/MarketplacesPanel.vue";
 import PluginBrowserDialog from "@/settings/plugins/PluginBrowserDialog.vue";
+import PluginOptionsDialog from "@/settings/plugins/PluginOptionsDialog.vue";
 import PluginInstallDialog from "@/settings/plugins/PluginInstallDialog.vue";
 import PluginUpdateDialog from "@/settings/plugins/PluginUpdateDialog.vue";
 
@@ -65,7 +66,8 @@ const props = defineProps({
 const emit = defineEmits(['changed']);
 const {
   t,
-  te
+  te,
+  locale
 } = useI18n();
 const projectId2 = computed(() => props.projectId ?? null);
 const withoutFolder = useWithoutFolder(() => props.projectId);
@@ -89,10 +91,10 @@ async function fn(arg) {
 async function fn2(arg, arg2) {
   try {
     await const_pluginAdoptMcp.adopt(arg, arg2);
-    state.value[arg] = state.value[arg]?.filter(arg3 => arg3.name !== arg2) ?? [];
+    state.value[arg] = state.value[arg]?.filter(arg3 => arg3.serverName !== arg2) ?? [];
     emit('changed');
-  } catch {
-    state2.value[arg] = t('workbenchSession.requestFailed');
+  } catch (err) {
+    state2.value[arg] = pluginError(err, t, te);
   }
 }
 const open = ref(false);
@@ -109,7 +111,41 @@ const adding = ref(false);
 const updates = ref(new Set());
 const checks = ref({});
 const update = ref(null);
+function skipText(item) {
+  const own = `workbenchPlugins.reason.${item.skipReason}`, shared = `workbench.ext.mcp.import.skip.${item.skipReason}`;
+  return t(te(own) ? own : te(shared) ? shared : 'workbench.ext.mcp.import.skip.invalid_entry');
+}
 const suggest = computed(() => catalogueState.value === 'ready' && !catalogue.value.marketplaces.some(marketplace => marketplace.label === OFFICIAL_MARKETPLACE));
+const hasUpdate = plugin => updates.value.has(plugin.id) || !!plugin.update?.available;
+// Options, and the other parts a plugin needs before it works.
+const configuring = ref(null);
+const blocked = plugin => plugin.needs.filter(need => need.state !== 'ok');
+function handleConfigured(plugin) {
+  configuring.value = null;
+  put(plugin);
+  delete state.value[plugin.id];
+  emit('changed');
+}
+const lspOf = plugin => plugin.components.filter(component => component.kind === 'lsp' && component.supported);
+async function toggleLsp(plugin, id) {
+  const key = plugin.id + id;
+  if (state5.value.has(key)) return;
+  state5.value = new Set([...state5.value, key]);
+  tell(plugin);
+  try {
+    put((await const_pluginAdoptMcp.setLspEnabled(plugin.id, id, !plugin.enabledLspIds.includes(id))).plugin);
+    emit('changed');
+  } catch (err) {
+    tell(plugin, err);
+    refresh();
+  } finally {
+    const left = new Set(state5.value);
+    left.delete(key);
+    state5.value = left;
+  }
+}
+/** Plugins that stop working without this one. */
+const dependents = plugin => plugins.value.filter(other => other.needs.some(need => need.name === plugin.name)).map(other => other.name);
 async function loadCatalogue() {
   try {
     catalogue.value = await const_pluginAdoptMcp.marketplaces();
@@ -180,7 +216,7 @@ function fn3(arg) {
 }
 function fn4(arg) {
   const list = [],
-    list2 = ['skill', 'command', 'agent', 'mcp', 'hook'];
+    list2 = ['skill', 'command', 'agent', 'style', 'mcp', 'hook', 'lsp'];
   for (const item of list2) {
     const length = arg.components.filter(component => component.kind === item && component.supported).length;
     if (length) {
@@ -193,6 +229,9 @@ function fn4(arg) {
 }
 function handleInstalled(arg) {
   put(arg);
+  // Others may wait for this one.
+  if (plugins.value.some(plugin => plugin.needs.some(need => need.name === arg.name))) refresh();
+  if (arg.missingOptions.length) configuring.value = arg;
   emit('changed');
 }
 async function fn5(arg) {
@@ -203,6 +242,7 @@ async function fn5(arg) {
   try {
     const value = await const_pluginAdoptMcp.setEnabled(arg.id, !arg.enabled);
     put(value.plugin);
+    if (dependents(arg).length) refresh();
     emit('changed');
   } catch (err) {
     tell(arg, err);
@@ -239,6 +279,7 @@ async function handleConfirm() {
     tell(value);
     try {
       await const_pluginAdoptMcp.uninstall(value.id);
+      if (dependents(value).length) refresh();
       drop(value.id);
       loadCatalogue();
       emit('changed');
@@ -291,12 +332,19 @@ async function handleConfirm() {
             <span class="wb-mcp-name">{{ value.name }}</span>
             <WbBadge v-if="versionOf(value.version, value.commit)" variant="outline" size="sm">{{ versionOf(value.version, value.commit) }}</WbBadge>
             <WbBadge variant="secondary" size="sm">{{ t(value.scope === 'project' &amp;&amp; withoutFolder ? 'workbench.ext.withoutFolder' : `workbench.ext.plugins.scope.${value.scope}`) }}</WbBadge>
-            <WbBadge v-if="updates.has(value.id)" variant="info" size="sm" data-testid="wb-plugin-has-update">{{ t('workbenchPlugins.update.available') }}</WbBadge>
+            <WbBadge v-if="hasUpdate(value)" variant="info" size="sm" data-testid="wb-plugin-has-update">{{ t('workbenchPlugins.update.available') }}</WbBadge>
           </div>
           <div v-if="value.description" class="wb-mcp-note">{{ value.description }}</div>
           <div class="wb-mcp-note">{{ fn4(value) }}</div>
           <div class="wb-mcp-note wb-mcp-mono wb-plugins-source">{{ value.source }}</div>
           <div v-if="checks[value.id]?.text" :class="checks[value.id].error ? 'wb-mcp-err' : 'wb-mcp-note'" role="status" data-testid="wb-plugin-note">{{ checks[value.id].text }}</div>
+          <div v-if="value.update?.updatedAt" class="wb-mcp-note" data-testid="wb-plugin-self-updated">{{ t('workbenchPlugins.update.byItself', { date: new Date(value.update.updatedAt).toLocaleDateString(locale) }) }}</div>
+          <div v-for="need in blocked(value)" :key="need.name" class="wb-mcp-err" data-testid="wb-plugin-need">{{ t(`workbenchPlugins.needs.blocked.${need.state}`, { name: need.name, version: need.version ?? '' }) }}</div>
+          <div v-if="value.missingOptions.length" class="wb-plugins-missing">
+            <span class="wb-mcp-err">{{ t('workbenchPlugins.options.missing', { names: value.missingOptions.join(', ') }) }}</span>
+            <WbButton variant="outline" size="xs" @click="configuring = value">{{ t('workbenchPlugins.options.fill') }}</WbButton>
+          </div>
+          <div v-for="program in value.missingPrograms" :key="program" class="wb-mcp-err" data-testid="wb-plugin-no-program">{{ t('workbenchPlugins.lsp.noProgram', { program }) }}</div>
           <details
             v-if="value.components.some(component => component.kind === 'mcp')"
             class="wb-plugins-mcp-details"
@@ -306,12 +354,17 @@ async function handleConfirm() {
             <div class="wb-plugins-candidates">
               <WbButton
                 v-for="item in state[value.id]"
-                :key="item.name"
+                :key="item.serverName"
                 variant="outline"
                 size="sm"
-                @click="fn2(value.id, item.name)"
-              >{{ t('workbench.ext.mcp.add') }} · {{ item.name }}</WbButton>
+                :disabled="!item.importable"
+                @click="fn2(value.id, item.serverName)"
+              >{{ t('workbench.ext.mcp.add') }} · {{ item.serverName }}</WbButton>
             </div>
+            <template v-for="item in state[value.id]" :key="item.serverName">
+              <p v-if="!item.importable" class="wb-mcp-err">{{ item.serverName }}: {{ skipText(item) }}</p>
+            </template>
+            <p v-if="state[value.id]?.length === 0" class="wb-mcp-note">{{ t('workbenchPlugins.mcpAdded') }}</p>
             <p v-if="state2[value.id]" class="wb-mcp-err" role="alert">{{ state2[value.id] }}</p>
           </details>
           <div v-if="fn3(value).length" class="wb-plugins-hooks">
@@ -330,8 +383,36 @@ async function handleConfirm() {
               >{{ item.event }}</WbButton>
             </WbTooltip>
           </div>
+          <div v-if="lspOf(value).length" class="wb-plugins-hooks">
+            <span class="wb-mcp-note">{{ t('workbenchPlugins.lsp.label') }}</span>
+            <WbTooltip
+              v-for="item in lspOf(value)"
+              :key="item.id"
+              :text="`${t(value.enabledLspIds.includes(item.id) ? 'workbenchPlugins.lsp.disable' : 'workbenchPlugins.lsp.enable')}: ${[item.command, ...item.args].join(' ')}`"
+            >
+              <WbButton
+                :variant="value.enabledLspIds.includes(item.id) ? 'secondary' : 'outline'"
+                size="xs"
+                data-testid="wb-plugin-lsp"
+                :aria-pressed="value.enabledLspIds.includes(item.id)"
+                :disabled="state5.has(value.id + item.id)"
+                @click="toggleLsp(value, item.id)"
+              >{{ item.name }}</WbButton>
+            </WbTooltip>
+          </div>
         </div>
         <div class="wb-mcp-row-actions">
+          <WbTooltip v-if="value.options.length" :text="t('workbenchPlugins.options.open')">
+            <WbButton
+              variant="ghost"
+              size="icon-sm"
+              data-testid="wb-plugin-options-open"
+              :aria-label="`${t('workbenchPlugins.options.open')} ${value.name}`"
+              @click="configuring = value"
+            >
+              <SlidersHorizontalIcon :size="15" :stroke-width="1.75" />
+            </WbButton>
+          </WbTooltip>
           <WbTooltip :text="t('workbenchPlugins.update.check')">
             <WbButton
               variant="ghost"
@@ -370,6 +451,7 @@ async function handleConfirm() {
       :state="catalogueState"
       :updates="updates"
       @retry="loadCatalogue"
+      @changed="loadCatalogue"
       @add="adding = true"
       @refreshed="handleRefreshed"
       @removed="handleMarketRemoved"
@@ -393,6 +475,7 @@ async function handleConfirm() {
       @added="loadCatalogue"
     />
     <PluginUpdateDialog :update="update" @close="update = null" @updated="handleUpdated" />
+    <PluginOptionsDialog :plugin="configuring" @close="configuring = null" @saved="handleConfigured" />
     <PluginInstallDialog
       :open="open"
       :project-id="projectId2"
@@ -403,7 +486,7 @@ async function handleConfirm() {
     <ConfirmDialog
       :open="!!state3"
       :title="t('workbench.ext.plugins.removeTitle')"
-      :message="state3 ? t('workbench.ext.plugins.removeMessage', { name: state3.name }) : ''"
+      :message="state3 ? [t('workbench.ext.plugins.removeMessage', { name: state3.name }), dependents(state3).length ? t('workbenchPlugins.needs.removeBreaks', { names: dependents(state3).join(', ') }) : ''].join(' ').trim() : ''"
       :confirm-text="t('workbench.ext.mcp.remove')"
       :loading="loading2"
       @cancel="state3 = null"
@@ -492,6 +575,13 @@ async function handleConfirm() {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 4px;
+}
+
+.wb-plugins-missing {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .wb-plugins-source {

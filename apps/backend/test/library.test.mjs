@@ -120,9 +120,10 @@ test("every hook event of the SDK runs here or is named as one that does not; co
 
 test("an import names the hooks it cannot take, and why", () => {
   s.put("hooks/settings.json", { hooks: { Stop: [{ matcher: "m", hooks: [{ type: "http", url: "http://127.0.0.1/x" }, { type: "command", command: "echo a", args: ["b"] }, { type: "prompt", prompt: "key sk-ant-abcdefgh12345678" }, { type: "command", command: "echo ok" }] }] } });
-  // Addresses and keys in them are not kept.
+  // One with a key in it is not kept.
   const scan = manager.scan(s.at("hooks"));
-  assert.deepEqual(scan.skippedHooks, [{ event: "Stop", matcher: "m", kind: "http", command: "" }, { event: "Stop", matcher: "m", kind: "args", command: "echo a" }, { event: "Stop", matcher: "m", kind: "prompt", command: "" }]);
-  assert.equal(scan.hooks.length, 1);
-  assert.deepEqual(manager.import(ACC, { sourceDir: s.at("hooks"), scope: "user" }).skippedHooks.length, 3);
+  assert.deepEqual(scan.skippedHooks, [{ event: "Stop", matcher: "m", kind: "args", command: "echo a" }]);
+  assert.deepEqual(scan.hooks.map((h) => h.spec?.type ?? "command"), ["http", "command"]);
+  assert.ok(scan.warnings.includes("hook_command_sensitive") && !JSON.stringify(scan).includes("sk-ant-"));
+  assert.deepEqual(manager.import(ACC, { sourceDir: s.at("hooks"), scope: "user" }).skippedHooks.length, 1);
 });

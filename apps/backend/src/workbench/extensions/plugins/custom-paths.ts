@@ -1,11 +1,11 @@
-// Component paths a manifest names itself (plugin.json or the marketplace entry). As in Claude Code: `commands` and `agents`
-// replace the default folder, `skills` adds to it. Names follow the engine: a file is its base name, a folder's files too.
+// Component paths a manifest names itself (plugin.json or the marketplace entry). As in Claude Code: `commands`, `agents` and
+// `outputStyles` replace the default folder, `skills` adds to it. Names follow the engine: a file is its base name, a folder's files too.
 import fs from "node:fs";
 import path from "node:path";
 import { parseItem } from "../../folder-setup/scan";
 import { addUnknown, collectCommands, isDir, isFile3, isValidComponentName, markdownProblem, readText, relPosix, resolveInside } from "./installer";
 
-type Kind = "commands" | "agents" | "skills";
+type Kind = "commands" | "agents" | "skills" | "outputStyles";
 interface Item { name: string; description?: string; path: string | null; problem?: string }
 interface Context { root: string; components: Record<string, Item[] | undefined> }
 const MAX = 500;
@@ -26,7 +26,7 @@ function skillName(dir: string, root: string): string {
   } catch {}
   return named && isValidComponentName(named) ? named : dir === root ? "skill" : path.basename(dir);
 }
-/** One `commands` / `agents` / `skills` field: a path or a list of paths. */
+/** One `commands` / `agents` / `skills` / `outputStyles` field: a path or a list of paths. */
 export function collectCustomPaths(ctx: Context, kind: Kind, value: unknown, origin: string): void {
   const paths = typeof value === "string" ? [value] : Array.isArray(value) ? value.slice(0, MAX) : null;
   if (!paths) return addUnknown(ctx, origin, "custom_path_not_supported");
@@ -36,7 +36,7 @@ export function collectCustomPaths(ctx: Context, kind: Kind, value: unknown, ori
     else if (kind !== "skills" && isFile3(full) && full.endsWith(".md")) push(ctx, kind, path.basename(full, ".md"), full);
     else if (!isDir(full)) addUnknown(ctx, `${origin}:${String(p).slice(0, 100)}`, "missing_file");
     else if (kind === "commands") collectCommands(ctx, full, []);
-    else if (kind === "agents") {
+    else if (kind === "agents" || kind === "outputStyles") {
       for (const f of fs.readdirSync(full).sort()) if (f.endsWith(".md") && isFile3(path.join(full, f))) push(ctx, kind, f.slice(0, -3), path.join(full, f));
     } else if (isFile3(path.join(full, "SKILL.md"))) push(ctx, kind, skillName(full, ctx.root), path.join(full, "SKILL.md"));
     else for (const d of fs.readdirSync(full).sort()) if (isFile3(path.join(full, d, "SKILL.md"))) push(ctx, kind, d, path.join(full, d, "SKILL.md"));

@@ -11,6 +11,7 @@ import WbSwitch from "@/shared/WbSwitch.vue";
 
 const {
   t,
+  te,
   locale
 } = useI18n();
 const workbenchHost = useWorkbenchHost();
@@ -48,8 +49,11 @@ async function forget(id) {
     busy.value = false;
   }
 }
-const KNOWN_REASONS = ['event', 'args', 'powershell', 'if', 'credential', 'neighbour'];
-const reason = hook => t(`workbench.ext.hooks.reason.${KNOWN_REASONS.includes(hook.kind) ? hook.kind : 'type'}`, { type: hook.kind });
+const KNOWN_REASONS = ['event', 'worktree', 'args', 'powershell', 'if', 'credential', 'neighbour', 'mcp_tool', 'url', 'prompt', 'user_config'];
+const reason = hook => {
+  const kind = hook.kind === 'event' && hook.event.startsWith('Worktree') ? 'worktree' : hook.kind;
+  return t(`workbench.ext.hooks.reason.${KNOWN_REASONS.includes(kind) ? kind : 'type'}`, { type: hook.kind });
+};
 const day = value => new Date(value).toLocaleDateString(locale.value);
 onMounted(load);
 </script>
@@ -86,6 +90,7 @@ onMounted(load);
               <span class="wb-mcp-name">{{ hook.event }}</span>
               <span v-if="hook.matcher" class="wb-mcp-note">{{ hook.matcher }}</span>
               <WbBadge variant="secondary" size="sm">{{ t(`workbench.ext.hooks.source.${hook.source}`, { name: hook.name }) }}</WbBadge>
+              <WbBadge v-if="hook.type && hook.type !== 'command'" variant="outline" size="sm">{{ te(`workbench.ext.hooks.type.${hook.type}`) ? t(`workbench.ext.hooks.type.${hook.type}`) : hook.type }}</WbBadge>
             </div>
             <div class="wb-hooks-command wb-mcp-mono wb-mcp-note">{{ hook.command }}</div>
           </div>

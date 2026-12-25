@@ -27,6 +27,12 @@ function pluginsRoutes(deps) {
     } catch (err) {
       return fail12(c10, err);
     }
+  }), app36.get("/plugins/:id/options", (c10) => {
+    try {
+      return c10.json({ ok: !0, data: { options: deps.manager().optionsOf(account2(), c10.req.param("id")) } });
+    } catch (err) {
+      return fail12(c10, err);
+    }
   }), app36.get("/plugins/:id", (c10) => {
     try {
       let plugin = deps.manager().get(account2(), c10.req.param("id"));

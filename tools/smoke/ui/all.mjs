@@ -171,6 +171,10 @@ const plan = [
     try { return run("ci", "ci-config-import.cjs", { extra: E }); } finally { delete process.env.CLAUDE_CONFIG_DIR; }
   }],
   ["pl", () => run("pl", "pl-plugin-marketplaces.cjs", { extra: E })],
+  ["ex", () => {
+    const env = { FLUXGATE_PLUGIN_CHECK_MS: "4000" }, a = run("ex", "ex-extensions.cjs", { phase: "1", extra: E, env });
+    return a.ok ? run("ex", "ex-extensions.cjs", { phase: "2", extra: E, env, fresh: false }) : a;
+  }],
   // Skills, sub-agents, hooks that do not run, instruction files; the user's Claude folder is a scratch one here too.
   ["sk", () => {
     process.env.CLAUDE_CONFIG_DIR = path.join(work, "claude-home-sk");

@@ -45,6 +45,8 @@ export type EngineFolderSetup = SetupPart & {
   directories: string[];
   /** The same for the settings files alone and for the skills, commands and agents alone. */
   only: { settings: SetupPart; items: SetupPart };
+  /** Settings the folder's trusted files name themselves: they count before what the user set for all folders. */
+  settingKeys?: string[];
   /** Skills and commands the folder has now, trusted or not. */
   skills: string[];
   /** `skills` is not all of them. */
@@ -182,7 +184,7 @@ export class FolderSetupService {
     const itemsTrusted = !opts.restrictOnly && this.trusts(row, { needsTrust: setup.items.length > 0 || setup.itemPowers.length > 0, powers: setup.itemPowers });
     const unblocked = (["project", "local"] as const).filter((_s, i) => ![settings, localSettings][i].blockedKeys.length), allHooks = [settings, localSettings].some((s) => !s.blockedKeys.length && s.hooks.length > 0);
     return {
-      sources, restrict: { deny: rules("deny"), ask: rules("ask") }, directories,
+      sources, restrict: { deny: rules("deny"), ask: rules("ask") }, directories, settingKeys: [...new Set(loaded.flatMap((s) => s.keys))],
       allow: [...new Set(loaded.flatMap((s) => s.allow).map((r) => absoluteRule(r, setup.cwd)))],
       hooks: sources.length > 0 && (settingsHooks || itemHooks),
       // The engine deletes old transcripts by this value: a folder must not shorten the user's history.

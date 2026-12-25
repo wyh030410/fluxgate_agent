@@ -9,7 +9,8 @@
       "agent": "Agent",
       "mcp": "MCP",
       "hook": "Hook",
-      "lsp": "LSP",
+      "lsp": "Language server",
+      "style": "Output style",
       "unknown": "Other"
     },
     "source": "Source",
@@ -31,7 +32,7 @@
     },
     "market": {
       "title": "Marketplaces",
-      "desc": "A marketplace is a Git repository or folder that lists plugins. It is fetched only when you click.",
+      "desc": "A marketplace is a Git repository or folder that lists plugins. Those you add are checked for updates once a day.",
       "add": "Add marketplace",
       "addTitle": "Add plugin marketplace",
       "sourceLabel": "Repository",
@@ -50,7 +51,10 @@
       "removeTitle": "Remove marketplace",
       "removeMessage": "Remove \"{name}\"? Plugins installed from it are uninstalled too.",
       "refreshed": "Up to date. No plugin needs an update.",
-      "refreshedUpdates": "{n} plugin has an update | {n} plugins have updates"
+      "refreshedUpdates": "{n} plugin has an update | {n} plugins have updates",
+      "checked": "Checked {date}",
+      "auto": "Install updates automatically",
+      "autoNote": "Only updates that change nothing but texts. When hooks, servers, commands or scripts change, you are asked first."
     },
     "update": {
       "check": "Check for update",
@@ -61,10 +65,12 @@
       "confirm": "Update",
       "added": "Added",
       "removed": "Removed",
-      "runs": "This update changes hooks or MCP servers. Review them before you continue.",
+      "runs": "This update changes something that runs: hooks, MCP servers or language servers. Review it before you continue.",
       "renamed": "This update renames the plugin from “{from}” to “{to}”. Its commands start with the new name.",
       "contentOnly": "No components were added or removed. File contents changed.",
-      "hooksKept": "The {n} hook you turned on stays on and uses the new files. New hooks are off. | The {n} hooks you turned on stay on and use the new files. New hooks are off."
+      "hooksKept": "The {n} hook you turned on stays on and uses the new files. New hooks are off. | The {n} hooks you turned on stay on and use the new files. New hooks are off.",
+      "setup": "This update changes the plugin's settings or the plugins it needs.",
+      "byItself": "Updated automatically on {date}"
     },
     "error": {
       "generic": "That did not work. Try again.",
@@ -101,7 +107,73 @@
       "plugin_already_installed": "This plugin is already installed.",
       "plugin_name_taken": "Another plugin with this name is installed, and both would answer to the same commands. Uninstall that one first.",
       "plugin_up_to_date": "Up to date.",
-      "plugin_duplicate_hook": "The same hook is declared more than once, so the plugin cannot be installed."
+      "plugin_duplicate_hook": "The same hook is declared more than once, so the plugin cannot be installed.",
+      "plugin_options_invalid": "The plugin describes its settings incorrectly, so it cannot be installed.",
+      "plugin_dependencies_invalid": "The plugin lists the plugins it needs incorrectly, so it cannot be installed.",
+      "plugin_dependency_missing": "A plugin it needs cannot be installed. See the list above.",
+      "plugin_option_invalid": "This value does not fit.",
+      "plugin_option_too_long": "This value is too long.",
+      "plugin_option_out_of_range": "This number is outside the allowed range.",
+      "plugin_option_unknown": "The plugin no longer has this setting. Open the settings again.",
+      "plugin_mcp_not_importable": "This server cannot be added.",
+      "secret_store_unavailable": "Secret values cannot be stored encrypted on this computer right now, so nothing was saved."
+    },
+    "mcpAdded": "Added. You find them under MCP servers.",
+    "options": {
+      "open": "Plugin settings",
+      "title": "Settings of {name}",
+      "note": "The plugin receives these values. Secret ones are stored encrypted. MCP servers you already added from this plugin keep their old values.",
+      "save": "Save",
+      "none": "Not set",
+      "range": "From {min} to {max}.",
+      "lines": "One per line.",
+      "kept": "Saved. Type to replace it.",
+      "forget": "Delete saved value",
+      "asks": "Settings it asks for",
+      "required": "required",
+      "secret": "stored encrypted",
+      "missing": "Still to fill in: {names}",
+      "fill": "Fill in"
+    },
+    "needs": {
+      "title": "Plugins it needs",
+      "ok": "Installed",
+      "off": "Installed, turned off",
+      "install": "Will be installed too",
+      "missing": "Not found",
+      "marketplace": "In a marketplace you have not added: {marketplace}",
+      "version": "Needs another version",
+      "broken": "Not working",
+      "installAll": "Install {n} plugins",
+      "removeBreaks": "These plugins need it and will stop working: {names}.",
+      "blocked": {
+        "missing": "Not in use: it needs the plugin {name}, which is not installed.",
+        "off": "Not in use: it needs the plugin {name}, which is turned off.",
+        "version": "Not in use: it needs the plugin {name} in version {version}.",
+        "broken": "Not in use: it needs the plugin {name}, which does not work itself."
+      }
+    },
+    "lsp": {
+      "label": "Language servers",
+      "enable": "Turn on, runs",
+      "disable": "Turn off, runs",
+      "noProgram": "The program {program} was not found. Install it, then start a new conversation."
+    },
+    "reason": {
+      "option_missing": "Fill in the plugin's settings first.",
+      "option_secret_place": "It would put a secret value in its command, where other programs can read it.",
+      "invalid_lsp_config": "The language server is not described correctly.",
+      "lsp_transport": "Language servers that use a network connection do not run here.",
+      "lsp_environment": "It asks for variables of the workbench, so it does not run.",
+      "lsp_secret": "It would store a secret value in a readable file, so it does not run.",
+      "hook_type_not_supported": "Hooks that call an MCP tool do not run: no one would be asked before the tool runs.",
+      "hook_url": "This address is not allowed: use https, or a server on this computer",
+      "hook_prompt": "It has no question for the model",
+      "hook_user_config": "It would put plugin settings into a command",
+      "hook_args": "Separate arguments not supported",
+      "hook_powershell": "PowerShell not supported",
+      "hook_if": "Condition not supported",
+      "hook_event": "This kind of hook does not run at this event"
     }
   }
 }

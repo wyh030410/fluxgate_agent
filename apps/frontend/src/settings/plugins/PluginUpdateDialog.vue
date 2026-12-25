@@ -47,6 +47,7 @@ async function run() {
     <div v-if="update" class="wb-plugin-update" data-testid="wb-plugin-update">
       <PluginPreview :preview="update.check.preview" :source="update.plugin.source" :keeps-hooks="update.check.hooksKept > 0">
         <WbAlert v-if="update.check.runsChanged" variant="warning" :description="t('workbenchPlugins.update.runs')" />
+        <WbAlert v-if="update.check.setupChanged" variant="info" :description="t('workbenchPlugins.update.setup')" />
         <WbAlert v-if="update.check.renamed" variant="warning" data-testid="wb-plugin-renamed" :description="t('workbenchPlugins.update.renamed', update.check.renamed)" />
         <div class="wb-plugin-update-diff" data-testid="wb-plugin-update-diff">
           <div v-if="update.check.fromVersion !== update.check.preview.version" class="wb-mcp-note">{{ versionOf(update.check.fromVersion, update.plugin.commit) }} → {{ versionOf(update.check.preview.version, update.check.preview.commit) }}</div>
@@ -55,7 +56,7 @@ async function run() {
             <div v-for="(item, index) in update.check[side]" :key="index" class="wb-plugin-update-line">
               <WbBadge :variant="side === 'added' ? 'success' : 'danger'" size="sm">{{ t(`workbenchPlugins.update.${side}`) }}</WbBadge>
               <span class="wb-mcp-note">{{ t(`workbenchPlugins.kind.${item.kind}`) }}</span>
-              <span :class="item.kind === 'hook' || item.kind === 'mcp' ? 'wb-mcp-mono' : ''">{{ item.label }}</span>
+              <span :class="['hook', 'mcp', 'lsp'].includes(item.kind) ? 'wb-mcp-mono' : ''">{{ item.label }}</span>
             </div>
           </template>
           <div v-if="update.check.hooksKept" class="wb-mcp-note">{{ t('workbenchPlugins.update.hooksKept', { n: update.check.hooksKept }, update.check.hooksKept) }}</div>

@@ -17,6 +17,7 @@ import WbSegmentedControl from "@/shared/WbSegmentedControl.vue";
 import WbSelect from "@/shared/WbSelect.vue";
 import { useSettingValue } from "@/shared/lib/usageApi.js";
 import { modelName } from "@/workbench/lib/engineMessages.js";
+import AdvancedSettingsSection from "@/shared/AdvancedSettingsSection.vue";
 import WbSettingsCloudBadge from "@/shared/WbSettingsCloudBadge.vue";
 import CollabDefaultsSection from "@/shared/CollabDefaultsSection.vue";
 import { fn_commands } from "@/shared/lib/guideAndTour.js";
@@ -980,6 +981,7 @@ onMounted(() => {
         </div>
       </div>
     </WbFrame>
+    <AdvancedSettingsSection />
     <WbSettingsCloudBadge>
       <WbFrame
         :title="t('wbSettings.code.cloudSection')"

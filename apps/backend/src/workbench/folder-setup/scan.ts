@@ -15,7 +15,7 @@ import { frontmatter, getsCredential, ownShell, unclearHead } from "./frontmatte
 export type SetupHook = { event: string; matcher: string | null; type: string; command: string; source: string; credential?: true };
 export type SetupItem = { kind: "skill" | "command" | "agent"; name: string; description: string | null; source: string; power: boolean };
 export type BlockedSettings = { file: string; keys: string[] };
-export type SettingsPart = { file: string; exists: boolean; blockedKeys: string[]; hooks: SetupHook[]; allow: string[]; deny: string[]; ask: string[]; directories: string[]; cleanup: boolean };
+export type SettingsPart = { file: string; exists: boolean; blockedKeys: string[]; hooks: SetupHook[]; allow: string[]; deny: string[]; ask: string[]; directories: string[]; cleanup: boolean; keys: string[] };
 export type FolderSetup = {
   cwd: string;
   /** Folder the trust belongs to: the repository root (the main checkout for a worktree), else the folder. */
@@ -114,12 +114,13 @@ export function parseHooks(value: unknown, source: string): SetupHook[] {
 
 function readSettings(cwd: string, name: string): SettingsPart & { raw: string } {
   const file = path.join(cwd, ".claude", name), source = `.claude/${name}`;
-  const part = { file, exists: fs.existsSync(file), blockedKeys: [] as string[], hooks: [] as SetupHook[], allow: [] as string[], deny: [] as string[], ask: [] as string[], directories: [] as string[], cleanup: false, raw: "" };
+  const part = { file, exists: fs.existsSync(file), blockedKeys: [] as string[], hooks: [] as SetupHook[], allow: [] as string[], deny: [] as string[], ask: [] as string[], directories: [] as string[], cleanup: false, keys: [] as string[], raw: "" };
   if (!part.exists) return part;
   let data: unknown;
   try { data = JSON.parse(readText(file) ?? ""); } catch { return { ...part, blockedKeys: ["(unparsable file)"] }; }
   if (!plain(data)) return { ...part, blockedKeys: ["(not an object)"] };
-  part.blockedKeys = Object.keys(data).filter((k) => !FOLDER_SETTINGS_ALLOWED_KEYS.has(k));
+  part.keys = Object.keys(data);
+  part.blockedKeys = part.keys.filter((k) => !FOLDER_SETTINGS_ALLOWED_KEYS.has(k));
   if (plain(data.permissions)) {
     part.blockedKeys.push(...Object.keys(data.permissions).filter((k) => !PERMISSION_KEYS.has(k)).map((k) => `permissions.${k}`));
     part.allow = strings(data.permissions.allow);

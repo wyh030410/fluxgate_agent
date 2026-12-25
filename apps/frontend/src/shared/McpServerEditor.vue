@@ -232,6 +232,8 @@ const props = defineProps({
     type: Boolean
   },
   server: {},
+  /** A known server to start a new one from. */
+  preset: {},
   projectId: {},
   defaultScope: {},
   /** The project is the one that chats without a folder share. */
@@ -269,6 +271,10 @@ const computedValue2 = computed(() => /(^|[\\/])npx(\.cmd|\.exe)?$/i.test(state4
 watch(() => props.open, arg => {
   if (arg) {
     Object.assign(state4, props.server ? fn_hbe(props.server) : fn_Ky('stdio', props.defaultScope ?? 'user', props.projectId));
+    if (!props.server && props.preset) {
+      const { name, transport, command, argsText, url } = fn_hbe(props.preset);
+      Object.assign(state4, { name, transport, command, argsText, url });
+    }
     if (!props.server && state4.scope === 'project') {
       state4.projectId = props.projectId;
     }

@@ -151,7 +151,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
 
 
 
-    SEQ_RESTART_GAP = 1e6, TITLE_MAX = 200, RING_SIZE = 2e3, RESOLVED_MEMORY = 500, BUSY_STATES = /* @__PURE__ */ new Set(["starting", "running", "waiting_approval", "stopping"]), SUGGESTION_KEYS = ["suggestions.enabled", "summaries.enabled"], ENGINE_START_KEYS = ["models.askBeforeSwitch", "agents.progressSummaries", "defaults.fallbackModels"], DOMAIN_COMMAND_TYPES = [
+    SEQ_RESTART_GAP = 1e6, TITLE_MAX = 200, RING_SIZE = 2e3, RESOLVED_MEMORY = 500, BUSY_STATES = /* @__PURE__ */ new Set(["starting", "running", "waiting_approval", "stopping"]), SUGGESTION_KEYS = ["suggestions.enabled", "summaries.enabled"], ENGINE_START_KEYS = ["models.askBeforeSwitch""engine.advanced", "agents.progressSummaries", "defaults.fallbackModels"], DOMAIN_COMMAND_TYPES = [
       ...C6_COMMAND_TYPES,
       ...Object.keys(C5_COMMAND_CHECKS).filter((k2) => k2 !== "session.delete"),
       "shell.run",
@@ -2317,6 +2317,9 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           live.accountId !== accountId || !live.runner || typeof live.engineSuggestions != "boolean" || live.engineSuggestions === want ? live.accountId === accountId && live.engineSuggestions === want && (live.suggestionRestart = !1) : live.busy || BUSY_STATES.has(live.state) || live.starting ? live.suggestionRestart = !0 : this.endEngineForSuggestions(live);
       }
       /** A setting the engine reads only at its start changed: idle engines end now, busy ones after their turn. */
+      setAdvancedSettings(accountId, value) {
+        this.store.setSetting("account", accountId, "engine.advanced", value), this.refreshEngines(accountId);
+      }
       refreshEngines(accountId) {
         for (let live of this.live.values())
           live.accountId !== accountId || !live.runner && !live.starting || (live.busy || BUSY_STATES.has(live.state) || live.starting ? live.refreshAfterTurn = !0 : this.closeRunner(live).catch((err) => this.logger.warn("[workbench] ending the engine after a setting change failed", err)));

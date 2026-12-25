@@ -13,7 +13,7 @@ module.exports = async (ui) => {
   fs.writeFileSync(path.join(cwd, "CLAUDE.md"), "MARK_OLD\n");
   fs.writeFileSync(path.join(bare, "a.txt"), "a");
   fs.mkdirSync(process.env.CLAUDE_CONFIG_DIR, { recursive: true });
-  fs.writeFileSync(path.join(process.env.CLAUDE_CONFIG_DIR, "settings.json"), JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "http", url: "http://127.0.0.1/x" }] }], WorktreeCreate: [{ hooks: [{ type: "command", command: "echo made" }] }], Notification: [{ hooks: [{ type: "command", command: "true" }] }] } }));
+  fs.writeFileSync(path.join(process.env.CLAUDE_CONFIG_DIR, "settings.json"), JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "http", url: "http://127.0.0.1/x" }, { type: "mcp_tool", server: "notes", tool: "list" }] }], WorktreeCreate: [{ hooks: [{ type: "command", command: "echo made" }] }], Notification: [{ hooks: [{ type: "command", command: "true" }] }] } }));
   await gw({ record: "1", marks: "MARK_OLD|MARK_NEW|MARK_SKILL|MARK_BODY one|MARK_BODY two|MARK_BODY three|MARK_AGENT|MARK_PROMPT" });
   const mains = async () => (await gwRequests()).filter((r) => r.kind === "main"), last = async () => (await mains()).at(-1);
   const idle = () => ui.waitFor(`!document.querySelector('${id("workbench-composer-stop")}')`, { timeout: 60000 });
@@ -228,8 +228,8 @@ module.exports = async (ui) => {
   await ui.waitFor(seen(id("wb-hooks-skipped")), { timeout: 10000 });
   const text = (sel) => ui.js(`[...document.querySelectorAll('${id(sel)}')].map((e) => e.innerText.replace(/\\s+/g, " "))`);
   const skipped = await text("wb-hooks-skipped"), active = await text("wb-hooks-row");
-  ui.check("hooks of other types and events are named with the reason", skipped.length === 2 && skipped.some((t) => /WorktreeCreate/.test(t) && /事件|Event not/.test(t)) && skipped.some((t) => /Stop/.test(t) && /http/.test(t)), skipped);
-  ui.check("the one that runs is not among them", active.length === 1 && /Notification/.test(active[0]), active);
+  ui.check("hooks of other types and events are named with the reason", skipped.length === 2 && skipped.some((t) => /WorktreeCreate/.test(t) && /工作树由工作台|worktrees itself/.test(t)) && skipped.some((t) => /Stop/.test(t) && /MCP/.test(t)), skipped);
+  ui.check("those that run are not among them", active.length === 2 && active.some((t) => /Notification/.test(t)) && active.some((t) => /Stop/.test(t) && /127\.0\.0\.1/.test(t)), active);
   await shot("sk-14-hooks.png");
 
   // A skill in the project's folder: written there, used only after the folder is trusted.

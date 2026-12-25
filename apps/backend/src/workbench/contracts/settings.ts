@@ -7,6 +7,7 @@ import { c3, isPlainObject5, isUuid } from "./common";
 import { THINKING_SELECTION_CHECK } from "./models";
 import { EFFORT_LEVELS, PERMISSION_MODES } from "./permissions";
 import { validRemoteNetwork } from "./ssh-network";
+import { advancedSettingsCheck } from "../settings-behaviors/advanced-settings";
 
 /** network.proxyUrl. No user name or password: settings are stored and exported in clear. */
 function isProxyAddress(value) {
@@ -184,6 +185,7 @@ let SETTING_SCOPES, BRANCH_PREFIX_EXAMPLE_SUFFIX, numberIn, OUTPUT_STYLE_CHOICES
       "sessionStatus.modelAssist": { scope: "account", default: !1, check: c3.boolean(), doc: "\u72B6\u6001\u6807\u8BB0\u7684\u5C0F\u6A21\u578B\u590D\u6838\uFF08\u53EF\u9009\uFF0C\u9ED8\u8BA4\u5173\uFF09\uFF1A\u6BCF\u8F6E\u7ED3\u675F\u6700\u591A 1 \u6B21\u5C0F\u6A21\u578B\u8BF7\u6C42" },
       "hooks.enabled": { scope: "account", default: !0, check: c3.boolean(), doc: "Run hooks from project folders, imports and plugins" },
       "skills.overrides": { scope: "account", default: {}, check: skillOverridesCheck, doc: "Which skills Claude and the / menu get: name -> on / name-only / user-invocable-only / off (the skillOverrides setting of Claude Code)" },
+      "engine.advanced": { scope: "account", default: {}, check: advancedSettingsCheck, doc: "Harmless keys of Claude Code's settings.json (settings-behaviors/advanced-settings.ts)" },
       "workflows.dynamic": { scope: "account", default: !0, check: c3.boolean(), doc: "\u52A8\u6001\u5DE5\u4F5C\u6D41\u7A0B\uFF1A\u5141\u8BB8Workflow \u5DE5\u5177\uFF1B\u5173\u6389\u540E\u4E0B\u6B21\u5F15\u64CE\u542F\u52A8\u65F6\u79FB\u9664\u8FD9\u4E9B\u5DE5\u5177" },
       "summaries.enabled": { scope: "account", default: !0, check: c3.boolean(), doc: "\u6458\u8981\u548C\u540E\u7EED\u6B65\u9AA4\uFF1A\u6BCF\u8F6E\u7ED3\u675F\u663E\u793A\u7B80\u77ED\u603B\u7ED3\u548C\u4E0B\u4E00\u6B65\uFF08\u65B0\u4F1A\u8BDD\u751F\u6548\uFF09" },
       "unrelatedTask.mode": { scope: "account", default: "ask", check: c3.oneOf(UNRELATED_TASK_MODES), doc: "\u63D0\u51FA\u4E0E\u5F53\u524D\u4F1A\u8BDD\u65E0\u5173\u7684\u4EFB\u52A1\u65F6\uFF1A\u95EE\u6211 / \u65B0\u5F00\u4F1A\u8BDD / \u5728\u5F53\u524D\u4F1A\u8BDD\u505A\uFF08\u65B0\u4F1A\u8BDD\u751F\u6548\uFF09" },

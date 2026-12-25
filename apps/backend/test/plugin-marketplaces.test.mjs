@@ -133,7 +133,7 @@ test("custom paths: commands and agents replace the default folder, skills add t
   s.put("own/deep/one/SKILL.md", md("one", "ONE")); s.put("own/lone/SKILL.md", md("lonely", "at ${CLAUDE_PLUGIN_ROOT}/data.txt")); s.put("own/data.txt", "data");
   const p = plugins.preview(s.at("own"));
   assert.deepEqual([names(p, "command"), names(p, "agent"), names(p, "skill")], [["x", "sub:y"], ["z"], ["usual", "one", "lonely"]]);
-  assert.deepEqual(reasons(p), ["lsp_not_supported", "path_outside_plugin", "missing_file"]);
+  assert.deepEqual(reasons(p), ["path_outside_plugin", "missing_file"]);
   const plugin = plugins.install(ACC, s.at("own"), undefined, "user", null, p.contentHash), entry = plugins.engineEntries(ACC, null).find((e) => e.pluginId === plugin.id);
   s.put("w1/a.txt", "a");
   const r = await engineRun(lib, s, { cwd: s.at("w1"), messages: ["hi", "/own:x"], spec: { plugins: [{ type: "local", path: entry.sdkPluginDir }] } });

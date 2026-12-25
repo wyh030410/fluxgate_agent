@@ -95,6 +95,31 @@
         "countMin": "Choose at least {min}",
         "countMax": "Choose at most {max}"
       }
+    },
+    "catalog": {
+      "open": "Known servers",
+      "title": "Known MCP servers",
+      "desc": "Addresses come from the vendors' documentation. Choosing one fills in the form; nothing connects until you save it.",
+      "pick": "Choose",
+      "added": "Added",
+      "access": {
+        "open": "No account needed",
+        "signIn": "Sign-in needed",
+        "local": "Runs on this computer"
+      },
+      "about": {
+        "microsoft-learn": "Search Microsoft's documentation and code samples",
+        "cloudflare-docs": "Search Cloudflare's documentation",
+        "context7": "Current documentation of programming libraries",
+        "notion": "Read and write your Notion pages",
+        "linear": "Work with issues and projects in Linear",
+        "atlassian": "Jira and Confluence",
+        "sentry": "Look into errors reported to Sentry",
+        "supabase": "Work with your Supabase projects and databases",
+        "stripe": "Stripe account and documentation. It can also change payment data.",
+        "playwright": "Open and operate web pages in a browser of its own",
+        "chrome-devtools": "Inspect web pages with Chrome's developer tools"
+      }
     }
   }
 }

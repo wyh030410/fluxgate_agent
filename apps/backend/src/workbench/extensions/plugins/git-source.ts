@@ -1,4 +1,4 @@
-// Fetches one commit of a repository for the plugin marketplaces. Only on the user's action, never with a prompt, without
+// Fetches one commit of a repository for the plugin marketplaces. Never with a prompt, without
 // hooks, submodules, LFS downloads or links; what arrives is only read, nothing of it runs.
 import { execFile } from "node:child_process";
 import fs from "node:fs";
@@ -45,6 +45,12 @@ export class GitSource {
     const commit = (await this.git(dest, ["rev-parse", "HEAD"])).trim();
     if (src.sha && commit !== src.sha) throw new WorkbenchError("INVALID_COMMAND", "the repository answered with another commit", { hint: "marketplace_ref_not_found" });
     return commit;
+  }
+  /** The commit a branch or tag (or the default branch) points to now, without fetching it. Null: cannot be told. */
+  async head(src: GitRef, cwd: string): Promise<string | null> {
+    const lines = (await this.git(cwd, ["ls-remote", "--quiet", "--", src.url, ...src.ref ? [src.ref, `${src.ref}^{}`] : ["HEAD"]], true)).split("\n").map((l) => l.trim().split(/\s+/)), of = (name: string) => lines.find((l) => l[1] === name)?.[0];
+    // The order in which git itself reads a name when it fetches.
+    return (src.ref ? of(`refs/tags/${src.ref}^{}`) ?? of(`refs/tags/${src.ref}`) ?? of(`refs/heads/${src.ref}`) : of("HEAD")) ?? null;
   }
   /** Links are checked out as small text files; a plugin that has any is refused like one from a folder. */
   async hasLinks(repo: string, sub: string | null): Promise<boolean> {

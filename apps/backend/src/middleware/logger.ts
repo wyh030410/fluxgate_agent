@@ -26,13 +26,19 @@ function redactValue(value, depth = 0) {
   if (Array.isArray(value)) return value.map((v10) => redactValue(v10, depth + 1));
   let out2 = {};
   for (let [k2, v10] of Object.entries(value))
-    out2[k2] = SENSITIVE_KEY_RE.test(k2) ? REDACTED : redactValue(v10, depth + 1);
+    out2[k2] = SENSITIVE_KEY_RE.test(k2) || k2 === "value" && value.secret === true ? REDACTED : redactValue(v10, depth + 1);
   return out2;
 }
-function redactBodyForLog(text9) {
+// What the user typed there can be a secret under any name: the options of a plugin, pasted settings.
+var PRIVATE_COMMAND = "plugin.set_options", PRIVATE_PATH = /\/settings-behaviors\/advanced\/?$/;
+function redactBodyForLog(text9, path107 = "") {
+  if (PRIVATE_PATH.test(path107)) return REDACTED;
   try {
-    return JSON.stringify(redactValue(JSON.parse(text9)));
+    let body = JSON.parse(text9);
+    if (body?.type === PRIVATE_COMMAND) body = { ...body, values: REDACTED };
+    return JSON.stringify(redactValue(body));
   } catch {
+    if (text9.includes(PRIVATE_COMMAND)) return REDACTED;
     return text9.replace(new RegExp(`("(?:${SENSITIVE_KEYS_SRC})"\\s*:\\s*)("(?:[^"\\\\]|\\\\.)*"?|[^,}\\s]+)`, "gi"), `$1"${REDACTED}"`).replace(new RegExp(`(^|[?&\\s])((?:${SENSITIVE_KEYS_SRC})=)[^&\\s]*`, "gi"), `$1$2${REDACTED}`).replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]+/gi, `$1${REDACTED}`);
   }
 }
@@ -42,7 +48,7 @@ var requestLogger = async (c10, next) => {
     try {
       let text9 = await c10.req.raw.clone().text();
       if (text9) {
-        let safe2 = redactBodyForLog(text9), truncated = safe2.length > 500 ? safe2.slice(0, 500) + "..." : safe2;
+        let safe2 = redactBodyForLog(text9, path107), truncated = safe2.length > 500 ? safe2.slice(0, 500) + "..." : safe2;
         bodyInfo = `
   ${colors.dim}body: ${truncated}${colors.reset}`;
       }

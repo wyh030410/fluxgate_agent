@@ -50,6 +50,9 @@ const markets = computed(() => [{ value: 'all', label: t('workbenchPlugins.brows
 const scopes = computed(() => [{ value: 'user', label: t('workbench.ext.plugins.scopeUser') }, ...props.projectId ? [{ value: 'project', label: t(props.withoutFolder ? 'workbench.ext.withoutFolder' : 'workbench.ext.plugins.scopeProject') }] : [], { value: 'machine', label: t('workbench.ext.plugins.scopeMachine') }]);
 const found = computed(() => props.plugins.filter(p => (market.value === 'all' || p.marketplaceId === market.value) && matchesPlugin(p, query.value)));
 const isInstalled = plugin => plugin.installed.some(i => i.scope !== 'project' || i.projectId === props.projectId);
+// The plugins it needs: some come along, one that cannot be had keeps it from being installed.
+const coming = computed(() => preview.value?.needs?.filter(need => need.state === 'install') ?? []);
+const stuck = computed(() => preview.value?.needs?.some(need => ['missing', 'marketplace', 'version'].includes(need.state)));
 function back() {
   chosen.value = null;
   preview.value = null;
@@ -60,7 +63,7 @@ async function view(plugin) {
   loading.value = plugin;
   error.value = null;
   try {
-    const result = await const_pluginAdoptMcp.previewFrom(plugin.marketplaceId, plugin.name);
+    const result = await const_pluginAdoptMcp.previewFrom(plugin.marketplaceId, plugin.name, props.projectId);
     if (!props.open) return;
     chosen.value = plugin;
     preview.value = result.preview;
@@ -75,7 +78,8 @@ async function install() {
   installing.value = true;
   error.value = null;
   try {
-    const { plugin } = await const_pluginAdoptMcp.installFrom(chosen.value.marketplaceId, chosen.value.name, scope.value, props.projectId, preview.value.contentHash);
+    const { plugin, along = [] } = await const_pluginAdoptMcp.installFrom(chosen.value.marketplaceId, chosen.value.name, scope.value, props.projectId, preview.value.contentHash, coming.value.map(need => ({ key: need.key, expectedContentHash: need.preview.contentHash })));
+    for (const other of along) emit('installed', other);
     emit('installed', plugin);
     back();
   } catch (err) {
@@ -144,12 +148,13 @@ async function install() {
       <WbField v-if="!isInstalled(chosen)" :label="t('workbench.ext.mcp.editor.scope')">
         <WbSelect v-model="scope" :options="scopes" />
       </WbField>
+      <WbAlert v-if="stuck" variant="warning" data-testid="wb-browser-stuck" :description="t('workbenchPlugins.error.plugin_dependency_missing')" />
       <WbAlert v-if="error" variant="danger" data-testid="wb-browser-error" :description="error" />
     </div>
     <template v-if="chosen" #footer>
       <WbButton variant="outline" data-testid="wb-browser-back" :disabled="installing" @click="back">{{ t('workbenchPlugins.browser.back') }}</WbButton>
       <WbButton v-if="isInstalled(chosen)" variant="default" disabled>{{ t('workbenchPlugins.browser.installed') }}</WbButton>
-      <WbButton v-else variant="default" data-testid="wb-browser-install" :loading="installing" :disabled="installing" @click="install">{{ t('workbench.ext.plugins.install.confirm') }}</WbButton>
+      <WbButton v-else variant="default" data-testid="wb-browser-install" :loading="installing" :disabled="installing || stuck" @click="install">{{ coming.length ? t('workbenchPlugins.needs.installAll', { n: coming.length + 1 }) : t('workbench.ext.plugins.install.confirm') }}</WbButton>
     </template>
   </WbDialog>
 </template>

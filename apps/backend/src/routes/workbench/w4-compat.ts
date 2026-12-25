@@ -70,7 +70,8 @@ function w4CompatRoutes(deps) {
         source = raw2.source;
       else
         throw new WorkbenchError("INVALID_COMMAND", "source (npm package name) or folderHandle is required", { hint: "client_paths_not_accepted" });
-      return c10.json({ ok: !0, data: { preview: deps.plugins().preview(source) } });
+      let preview2 = deps.plugins().preview(source);
+      return c10.json({ ok: !0, data: { preview: { ...preview2, needs: deps.plugins().needsOf({ id: "", accountId: account2(), source: source, scope: "user", projectId: null, dependencies: preview2.dependencies }) } } });
     } catch (err) {
       return errorResponse(c10, err);
     }

@@ -1,5 +1,5 @@
 <script lang="ts">
-import { ChevronRightIcon, DownloadIcon, LogInIcon, PackageIcon, PencilIcon, PlusIcon, RefreshCwIcon, ScrollTextIcon, Trash2Icon } from "lucide-vue-next";
+import { ChevronRightIcon, DownloadIcon, LayoutGridIcon, LogInIcon, PackageIcon, PencilIcon, PlusIcon, RefreshCwIcon, ScrollTextIcon, Trash2Icon } from "lucide-vue-next";
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbButton from "@/shared/WbButton.vue";
@@ -21,6 +21,8 @@ import McpImportDialog from "@/shared/McpImportDialog.vue";
 import McpInstallDialog from "@/shared/McpInstallDialog.vue";
 import McpLogDialog from "@/shared/McpLogDialog.vue";
 import McpServerEditor from "@/shared/McpServerEditor.vue";
+import McpCatalogDialog from "@/shared/McpCatalogDialog.vue";
+import { presetOf } from "@/shared/lib/mcpCatalog.js";
 
 function fn_wbe(arg) {
   switch (arg) {
@@ -199,7 +201,15 @@ watch(projectId2, () => {
   refresh2();
   fn6();
 });
-function fn7(value) {
+const choosing = ref(false);
+const preset = ref(null);
+/** Picking a known server opens the usual form with its address in it. */
+function pickKnown(entry) {
+  choosing.value = false;
+  fn7(null, presetOf(entry));
+}
+function fn7(value, start = null) {
+  preset.value = start;
   server.value = value;
   open2.value = true;
 }
@@ -355,6 +365,10 @@ async function fn10(arg, arg2) {
         <WbButton variant="outline" size="sm" @click="open3 = true">
           <DownloadIcon :size="14" :stroke-width="1.75" />
           <span>{{ t('workbench.ext.mcp.importFromDesktop') }}</span>
+        </WbButton>
+        <WbButton variant="outline" size="sm" data-testid="wb-mcp-catalog-open" @click="choosing = true">
+          <LayoutGridIcon :size="14" :stroke-width="1.75" />
+          <span>{{ t('workbenchMcp.catalog.open') }}</span>
         </WbButton>
         <WbButton variant="default" size="sm" @click="fn7(null)">
           <PlusIcon :size="14" :stroke-width="1.75" />
@@ -570,12 +584,14 @@ async function fn10(arg, arg2) {
     <McpServerEditor
       :open="open2"
       :server="server"
+      :preset="preset"
       :project-id="projectId2"
       :without-folder="withoutFolder"
       :default-scope="projectId2 &amp;&amp; !withoutFolder ? 'project' : 'user'"
       @close="open2 = false"
       @saved="handleSaved"
     />
+    <McpCatalogDialog :open="choosing" :names="servers.map(item => item.name)" @close="choosing = false" @pick="pickKnown" />
     <McpClientDialog :server="clientFor" @close="clientFor = null" @submit="signInWith" />
     <McpImportDialog :open="open3" @close="open3 = false" @imported="handleImported" />
     <McpLogDialog :open="!!server2" :server="server2" @close="server2 = null" />

@@ -95,6 +95,31 @@
         "countMin": "至少选择 {min} 项",
         "countMax": "最多选择 {max} 项"
       }
+    },
+    "catalog": {
+      "open": "常用服务器",
+      "title": "常用 MCP 服务器",
+      "desc": "地址来自各服务商的官方文档。选择后只会填好表单，保存之后才会连接。",
+      "pick": "选择",
+      "added": "已添加",
+      "access": {
+        "open": "无需账号",
+        "signIn": "需要登录",
+        "local": "在本机运行"
+      },
+      "about": {
+        "microsoft-learn": "搜索微软的官方文档和代码示例",
+        "cloudflare-docs": "搜索 Cloudflare 的官方文档",
+        "context7": "查询各种编程库的最新文档",
+        "notion": "读写你的 Notion 页面",
+        "linear": "处理 Linear 中的任务和项目",
+        "atlassian": "使用 Jira 和 Confluence",
+        "sentry": "查看 Sentry 收集的错误",
+        "supabase": "管理你的 Supabase 项目和数据库",
+        "stripe": "查看 Stripe 账户和文档，也可以改动支付数据",
+        "playwright": "在单独的浏览器中打开和操作网页",
+        "chrome-devtools": "用 Chrome 开发者工具检查网页"
+      }
     }
   }
 }
