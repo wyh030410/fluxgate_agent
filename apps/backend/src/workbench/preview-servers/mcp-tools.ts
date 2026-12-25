@@ -363,12 +363,13 @@ let PREVIEW_MCP_SERVER_NAME, PREVIEW_TOOL_NAMES, PREVIEW_AUTO_ALLOWED, PREVIEW_A
       /** The user took time to answer: the element on an external page must still be the one the card described. */
       async stillThere(ctx, target, kind, before) {
         if (classifyBrowserTarget(before.page.url).kind !== "external") return null;
-        let now5 = await this.automation.probeTarget(ctx.sessionId, target, kind), what = (p) => JSON.stringify([p.target, p.desc, p.frame, p.page.navEpoch]);
+        let now5 = await this.automation.probeTarget(ctx.sessionId, target, kind), what = (p) => JSON.stringify([{ ...p.target, near: void 0 }, p.desc, p.frame, p.page.navEpoch]);
         return what(now5) === what(before) ? null : fail7("The element changed after the user was asked, so nothing was done; take a new snapshot and try again.");
       }
       /** A click into an embedded frame: judged by the frame's site (several possible sites: all must pass). */
       async frameSiteCheck(ctx, call, req2, pc2, frame) {
-        let urls = frameCandidates(pc2, frame);
+        let urls = frameCandidates(pc2, frame), shown = [frame.src, frame.href].filter((u2) => /^https?:/.test(u2 ?? ""));
+        req2 = { ...req2, page: { ...req2.page, hitFrames: shown.length ? shown : [...urls, ...pc2.frameUrls ?? []] } };
         if (urls.length === 0)
           return fail7("The click would land inside an embedded frame whose address cannot be read, so it was refused. Open the frame's address with preview_navigate and act there.");
         if (urls.length === 1) return this.siteCheck(ctx, call, { ...req2, url: urls[0] });

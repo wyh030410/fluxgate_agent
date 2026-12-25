@@ -5,13 +5,27 @@ const { webContents } = require("electron");
 const { gw, loginFromWelcome, seen, send } = require("./lib.cjs");
 const { PREVIEW, command, projectSession, toolMode } = require("./project.cjs");
 
-const PAGE = `<!doctype html><title>Shop</title><style>body{font:16px sans-serif;margin:32px}</style><h1>Orders</h1><button onclick="document.title='Clicked'">Next page</button>`;
+const PAGE = `<!doctype html><meta charset="utf-8"><title>Shop</title><style>body{font:16px sans-serif;margin:32px}</style><h1>Orders</h1><button onclick="document.title='Clicked'">Next page</button>
+<p><button id="buy" onclick="document.title='Bought'"><span>Buy now</span></button></p><div id="pay" style="cursor:pointer"><b>立即支付</b></div><div id="card" style="cursor:pointer"><h2>Red shoes</h2><p>Light shoes for long walks, in six colours and all sizes. Buy now, pay later is not offered.</p></div>
+<script>for (const id of ["pay", "card"]) document.getElementById(id).addEventListener("click", () => { document.title = id; })</script>`;
+
+// What a page can look like. `hits`: the ids of what was clicked; Enter in a form clicks its button.
+const SHAPES = `<!doctype html><meta charset="utf-8"><title>Shapes</title><style>.b{cursor:pointer}a{display:inline-block}form,div{margin:4px}</style>
+<a id="alt" href="#"><img alt="立即支付" width="60" height="20"></a><pay-button id="shadow"></pay-button><form><label id="forlabel" for="hid">Go</label><input type="submit" id="hid" value="Pay now" style="position:absolute;left:-999px"></form>
+<button id="spaced"><span>付 款</span></button><div id="small" class="b">Pay $49.00 <small>By clicking you accept our conditions of sale and delivery rules</small></div><div><p><input autocomplete="cc-number"></p><button id="loose">Continue</button></div><a href="#"><span id="terms">同意协议并支付</span></a>
+<form><input id="enter" name="fullname"><button><span>提交订单</span></button></form><form><input id="mail" type="email" name="email"><button>Sign up</button></form><div class="nc_wrapper"><span id="knob">&gt;&gt;</span><span>请按住滑块，拖动到最右边</span></div>
+<form><input name="user"><input type="password" name="pw"><button id="login" type="button">Log in</button><a id="forgot" href="#">Forgot password?</a></form><h2 id="head">Checkout</h2><li id="tab" class="b">支付方式</li><a href="#"><div id="goods">红色跑鞋 ¥99 1200人付款</div></a><form action="/checkout"><button type="button"><span id="step">+</span></button></form><form><input id="search" name="q"><button id="find">Search</button></form>
+<script>customElements.define("pay-button", class extends HTMLElement { constructor() { super(); this.attachShadow({ mode: "open" }).innerHTML = "<button>Buy now</button>"; } });
+window.hits = []; addEventListener("click", (e) => { e.preventDefault(); hits.push(e.target.id); }, true);</script>`;
+const FRAMES = `<!doctype html><title>Frames</title><script>window.hits = []; addEventListener("click", (e) => hits.push(e.target.id), true)</script><button id="on">Continue</button><div id="wrap"><iframe id="cap" src="https://newassets.hcaptcha.com/captcha/v1/x.html" width="200" height="60"></iframe></div>`;
+const QUIET = FRAMES.replace("x.html", "x.html#frame=checkbox-invisible").replace("</div>", `</div><iframe id="pay" src="https://www.paypal.com/smart/buttons" width="200" height="60"></iframe>`);
 
 module.exports = async (ui) => {
   const RUN = `${process.env.FLUXGATE_STUDIO_USER_DATA}-run`;
   const shot = async (name) => { for (let i = 0; i < 2; i++) { await ui.screenshot(path.join(RUN, name)); await ui.sleep(300); } };
   const panes = () => webContents.getAllWebContents().filter((w) => !w.isDestroyed() && w !== ui.win().webContents && !w.getURL().includes("/workbench") && /^(https?|about):/.test(w.getURL()));
-  const replies = () => ui.js(`document.body.innerText.split("MOCK-REPLY").length`);
+  // The number of the last reply: a long conversation does not keep all of them on the page.
+  const LAST = `Math.max(0, ...[...document.body.innerText.matchAll(/MOCK-REPLY #(\\d+)/g)].map((m) => +m[1]))`, replies = () => ui.js(LAST);
   const card = (kind) => seen(`[data-testid="workbench-site-${kind}"]`);
   await loginFromWelcome(ui, "A");
   const { sessionId } = await projectSession(ui, path.join(RUN, "shop"), { "index.html": '<!doctype html><link rel="stylesheet" href="style.css"><title>My shop</title><h1>My shop</h1>', "style.css": "body{background:#134;color:#fff;font:20px sans-serif}" }, "default");
@@ -20,14 +34,14 @@ module.exports = async (ui) => {
     const before = await replies();
     await gw(toolMode(PREVIEW + name, input));
     await send(ui, name);
-    const end = await ui.waitFor(`(document.body.innerText.split("MOCK-REPLY").length > ${before} && "done") || ((${card("once")} || ${card("session")}) && "asked")`, { timeout: 60000, every: 300 }).catch(() => "nothing");
+    const end = await ui.waitFor(`(${LAST} > ${before} && "done") || ((${card("once")} || ${card("session")}) && "asked")`, { timeout: 60000, every: 300 }).catch(() => "nothing");
     await ui.sleep(700);
     return end;
   };
   const answer = async (kind) => {
     const before = await replies();
     await ui.click(`[data-testid="workbench-site-${kind}"]`);
-    await ui.waitFor(`document.body.innerText.split("MOCK-REPLY").length > ${before}`, { timeout: 30000 });
+    await ui.waitFor(`${LAST} > ${before}`, { timeout: 30000 });
     await ui.sleep(700);
   };
 
@@ -40,7 +54,7 @@ module.exports = async (ui) => {
   await shot("ps-1-project-page.png");
 
   // Nothing goes to the network: the pane's own session answers for the site.
-  local.session.protocol.handle("https", () => new Response(PAGE, { headers: { "content-type": "text/html" } }));
+  local.session.protocol.handle("https", (req) => new Response({ "/shapes": SHAPES, "/frames": FRAMES, "/quiet": QUIET }[new URL(req.url).pathname] ?? PAGE, { headers: { "content-type": "text/html" } }));
   const site = () => panes().find((w) => w.getURL().startsWith("https://shop.example"));
   ui.check("a website is asked for", (await use("preview_navigate", { url: "https://shop.example/orders" })) === "asked" && !site());
   ui.check("with two ways to allow", await ui.js(`${card("once")} && ${card("always")} && !${card("session")}`));
@@ -66,7 +80,36 @@ module.exports = async (ui) => {
   await command(ui, "session.set_permission_mode", { sessionId, mode: "bypassPermissions", bypassConfirmed: true });
   await use("preview_navigate", { url: "reload" });
   ui.check("with permissions skipped a click needs no question", site().getTitle() === "Shop" && (await use("preview_click", { selector: "button" })) === "done" && site().getTitle() === "Clicked", site().getTitle());
+  for (const selector of ["#buy span", "#pay b", "#pay"]) {
+    await use("preview_navigate", { url: "reload" });
+    ui.check(`paying is left to the user, also on ${selector}`, (await use("preview_click", { selector })) === "done" && site().getTitle() === "Shop", site().getTitle());
+  }
+  await use("preview_click", { selector: "#card" });
+  ui.check("a product with a long text can be opened", site().getTitle() === "card", site().getTitle());
   ui.check("the conversation stays at its end", await ui.js(`(() => { const el = [...document.querySelectorAll("*")].filter((e) => e.scrollHeight > e.clientHeight + 200 && e.innerText?.includes("MOCK-REPLY") && getComputedStyle(e).overflowY !== "visible").pop(); return !!el && el.scrollHeight - el.scrollTop - el.clientHeight < 60; })()`));
+  // Several tools in one turn; what the page noticed.
+  const useAll = async (calls) => {
+    const before = await replies();
+    await gw({ messages: `tools ${JSON.stringify(calls.map(([name, input]) => [PREVIEW + name, input]))}` });
+    await send(ui, "go on");
+    await ui.waitFor(`${LAST} > ${before}`, { timeout: 90000, every: 300 });
+    await ui.sleep(500);
+    return site().executeJavaScript("hits.splice(0)");
+  };
+  const press = (...ids) => ids.map((id) => ["preview_click", { selector: `#${id}` }]), go = (at) => use("preview_navigate", { url: `https://shop.example/${at}` });
+  await go("shapes");
+  const paid = await useAll([...press("alt", "shadow", "forlabel", "spaced", "small", "loose", "terms"), ["preview_fill", { selector: "#enter", value: "Ann", submit: true }], ["preview_fill", { selector: "#mail", value: "a@b.invalid", submit: true }], ["preview_drag", { fromSelector: "#knob", toSelector: "#head" }], ["preview_eval", { script: "document.links[0].click()" }]]);
+  ui.check("no shape of a button that pays or signs up is pressed", paid.length === 0, paid);
+  const free = await useAll([...press("login", "forgot", "head", "tab", "goods", "step"), ["preview_fill", { selector: "#search", value: "shoes", submit: true }]]);
+  ui.check("signing in, tabs, products and a search are not taken for it", ["login", "forgot", "head", "tab", "goods", "step", "find"].every((id) => free.includes(id)), free);
+  await go("frames");
+  const held = await useAll([...press("on", "wrap", "cap"), ["preview_drag", { fromSelector: "#on", toSelector: "#wrap" }]]);
+  ui.check("a CAPTCHA of another site keeps its page for the user", site().mainFrame.framesInSubtree.length === 2 && held.length === 0, held);
+  await go("quiet");
+  const quiet = await useAll(press("pay", "on"));
+  ui.check("one that works unseen does not", quiet.join() === "on", quiet);
+  const inFrame = await site().mainFrame.framesInSubtree.find((f) => f.url.includes("paypal")).executeJavaScript("document.title");
+  ui.check("nothing was clicked in the frame of a payment service", inFrame === "Shop", inFrame);
   await gw({ messages: "ok" });
   await shot("ps-5-after.png");
 };

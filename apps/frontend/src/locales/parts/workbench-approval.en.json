@@ -163,8 +163,9 @@
       "tools": "Reading files, opening web pages, using MCP tools",
       "asks": "Still asks you, or is refused",
       "rules": "Whatever your own Ask and Deny rules cover",
-      "person": "Paying, creating accounts and solving CAPTCHAs on external websites: you do these yourself",
-      "blocked": "Deleting a whole drive, your home folder or a system folder, formatting a disk: always refused",
+      "person": "Paying, creating accounts and solving CAPTCHAs on external websites: when Claude's step is recognised as one of these, it is left to you",
+      "blocked": "Commands seen to delete a whole drive, your home folder or a system folder, or to format a disk, are refused. This check reads the command only: it cannot catch every way, such as a script that deletes",
+      "unclear": "Deleting a folder when the command does not show which one",
       "outside": "Changing files outside the project folder",
       "sites": "Clicking, typing, uploading files or running scripts on external websites",
       "apps": "The first use of an app on your computer"

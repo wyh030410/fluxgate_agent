@@ -58,6 +58,9 @@ test("single calls", { concurrency: 4 }, async (t) => {
       const free = await run(name, { permissionMode: "bypassPermissions", spec, turns: [calls], on: (c) => assert.fail(`card for ${c.toolName}`) });
       assert.deepEqual([files(), free.cards.length], [[false, true, true], 0]);
       again();
+      fs.writeFileSync(s.at(name, "work", "name.txt"), "build");
+      const unclear = await run(name, { permissionMode: "bypassPermissions", spec, turns: [[ps("$x = Get-Content name.txt; Remove-Item -Recurse $x")]], on: (c, x) => x.respondPermission(c.requestId, { decision: "deny" }) });
+      assert.deepEqual([files()[0], unclear.cards.map((c) => c.toolName)], [true, ["PowerShell"]], "the command does not tell what goes");
       const asks = await run(name, { permissionMode: "bypassPermissions", spec: { ...spec, askRules: ["PowerShell(Remove-Item:*)"], denyRules: ["Write"] }, turns: [calls], on: (c, x) => x.respondPermission(c.requestId, { decision: "deny" }) });
       assert.deepEqual([files(), asks.cards.map((c) => c.toolName)], [[true, true, false], ["PowerShell"]]);
     }),
@@ -69,6 +72,15 @@ test("single calls", { concurrency: 4 }, async (t) => {
       assert.deepEqual([fs.readdirSync(other), r.cards.map((c) => path.basename(c.input.file_path))], [["2.txt"], ["1.txt", "3.txt"]]);
       const never = await run(`${name}off`, { permissionMode: "default", turns: [[put("4.txt")]], on: (c) => assert.fail(`card for ${c.toolName}`) });
       assert.deepEqual([fs.readdirSync(other), never.of("tool.denied").length], [["2.txt"], 1], "not allowed in Settings: refused as before");
+    }),
+    it("with bypass allowed in Settings, auto mode still asks for a file in the folder for temporary files", async () => {
+      const name = "temp", other = s.at(name, "elsewhere"), cfg = s.at(name, "cfg"), put = (f) => ["Write", { file_path: f, content: "x" }];
+      fs.mkdirSync(other, { recursive: true });
+      const turns = [[put(path.join(other, "1.txt")), put(s.at(name, "work", "2.txt")), put(path.join(cfg, "projects", s.at(name, "work").replace(/[^a-zA-Z0-9]/g, "-"), "memory", "3.md")), put(path.join(cfg, "projects", "p", "memory", "5.md")), put(path.join(cfg, "plans", "6.md"))]], on = (c, x) => x.respondPermission(c.requestId, { decision: "deny" });
+      const r = await run(name, { turns, spec: { allowBypassPermissions: true }, on });
+      assert.deepEqual([fs.readdirSync(other), r.cards.map((c) => path.basename(c.input.file_path)), fs.existsSync(s.at(name, "work", "2.txt"))], [[], ["1.txt", "5.md", "6.md"], true]);
+      const free = await run(name, { permissionMode: "bypassPermissions", turns: [[put(path.join(other, "4.txt"))]], spec: { allowBypassPermissions: true }, on });
+      assert.deepEqual([fs.readdirSync(other), free.cards.length], [["4.txt"], 0]);
     }),
     it("words with an allowance reach Claude next to the result", async () => {
       const r = await run("comment", { permissionMode: "default", turns: [[write("a"), write("b")]], on: (c, x, n) => x.respondPermission(c.requestId, { decision: "allow", scope: "once", rules: [], ...n === 1 ? { comment: "ONLY-THE-FIRST please" } : {} }) });

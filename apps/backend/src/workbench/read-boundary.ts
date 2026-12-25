@@ -1,5 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { createHash } from "node:crypto";
 import fs27 from "node:fs";
 import os7 from "node:os";
 import path31 from "node:path";
@@ -127,10 +128,30 @@ function engineOwnedReadable(opts) {
     return ENGINE_READABLE_FOLDERS.has(parts[0]) ? parts.length >= 2 : parts[0] === "projects" && parts.length >= 4 ? parts[2] === "memory" || session !== null && parts[2] === session : !1;
   };
 }
+/**
+ * The files Claude Code writes for this session: its plan while it plans, the memory of the session's own folders and its
+ * scratchpad in the folder for temporary files. Those of other projects and sessions are not among them: memory is read as
+ * instructions there. `folders`: the working folder and its repository.
+ */
+function engineOwnedWritable(opts) {
+  let win = (opts.platform ?? process.platform) === "win32", P2 = win ? path31.win32 : path31.posix, base = { P: P2, realpath: opts.realpath ?? defaultRealpath2 }, below = (real, root) => {
+    let folder = resolveReal2(root, base);
+    return sameOrInside2(real, folder, win) ? P2.relative(folder, real).split(/[\\/]+/).map((s) => win ? s.toLowerCase() : s) : [];
+  };
+  // The names the engine gives: a folder with "-" for every other sign, cut at 200; a session by its id or 12 digits of its hash.
+  let session = String(opts.engineSessionId ?? "").toLowerCase(), digits = session && String(createHash("sha256").update(session).digest().readBigUInt64BE() % 10n ** 12n).padStart(12, "0"), projects = (opts.folders ?? []).flatMap((f) => [f, resolveReal2(f, base)]).map((f) => (win ? f.toLowerCase() : f).replace(/[^a-zA-Z0-9]/g, "-")), isOwn = (name) => projects.some((p) => p.length <= 200 ? name === p : name.startsWith(`${p.slice(0, 200)}-`));
+  return (real, mode) => {
+    let own = below(real, opts.configDir), temp = opts.tempDir ? below(real, opts.tempDir) : [];
+    if (own[0] === "plans") return mode === "plan" && own.length === 2 && real.endsWith(".md");
+    if (own[0] === "projects") return own[2] === "memory" && own.length >= 4 && real.endsWith(".md") && isOwn(own[1]);
+    if (!session || !/^claude(-\d+)?$/.test(temp[0] ?? "")) return !1;
+    return temp[1] === "s" && temp[2] === digits && temp[3] === "scratchpad" && temp.length > 4 || temp[2] === session && temp[3] === "scratchpad" && temp.length > 4;
+  };
+}
 let READ_BOUNDARY_TOOLS, GLOB_MAGIC2, CLIMBS2, ABSOLUTE_ALTERNATIVE2, ENGINE_READABLE_FOLDERS;
 
     READ_BOUNDARY_TOOLS = /* @__PURE__ */ new Set(["Read", "Glob", "Grep", "LS", "NotebookRead"]), GLOB_MAGIC2 = /[*?[\]{}()!]/;
     CLIMBS2 = /(^|[\\/{,])\s*\.\.(?=$|[\\/},])/, ABSOLUTE_ALTERNATIVE2 = /[{,]\s*(?:[a-z]:|[\\/~])/i;
     ENGINE_READABLE_FOLDERS = /* @__PURE__ */ new Set(["plans", "skills", "plugins", "agents", "commands", "output-styles"]);
 
-export { ABSOLUTE_ALTERNATIVE2, CLIMBS2, ENGINE_READABLE_FOLDERS, GLOB_MAGIC2, READ_BOUNDARY_TOOLS, candidatePaths2, checkGlobPattern2, checkPathArg2, checkReadBoundary, defaultRealpath2, engineOwnedReadable, isAbsolutePattern2, isDeviceNamespace2, isUncOrDevicePath, makeCtx2, outsidePath, resolveReal2, sameOrInside2, staticPrefix2, trimSep2 };
+export { ABSOLUTE_ALTERNATIVE2, CLIMBS2, ENGINE_READABLE_FOLDERS, GLOB_MAGIC2, READ_BOUNDARY_TOOLS, candidatePaths2, checkGlobPattern2, checkPathArg2, checkReadBoundary, defaultRealpath2, engineOwnedReadable, engineOwnedWritable, isAbsolutePattern2, isDeviceNamespace2, isUncOrDevicePath, makeCtx2, outsidePath, resolveReal2, sameOrInside2, staticPrefix2, trimSep2 };

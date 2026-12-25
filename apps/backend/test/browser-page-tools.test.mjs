@@ -23,6 +23,7 @@ test.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDe
 class FakePage extends EventEmitter {
   constructor(url, state) {
     super();
+    this.mainFrame = { framesInSubtree: (state.otherFrames ?? []).map((url) => ({ url, parent: {} })) };
     this.url = url; this.state = state; this.sent = []; this.once = () => this;
     const debug = (this.debugger = new EventEmitter());
     debug.isAttached = () => !!debug.on2; debug.attach = () => { debug.on2 = true; }; debug.detach = () => { debug.on2 = false; };
@@ -45,7 +46,7 @@ class FakePage extends EventEmitter {
       : /el\.files\]\.map\(\(f\) => f\.name\) : null/.test(s) ? this.state.held ?? []
       : /left: scrollX/.test(s) ? { width: 1000, height: 800, left: 0, top: this.state.top ?? 0 }
       : /r\.el\.scrollIntoView/.test(s) ? { x: 100, y: 200, width: 60, height: 30, desc: 'button "Go"' }
-      : /labels: all/.test(s) ? { labels: this.state.labels ?? [], fields: this.state.fields ?? [] }
+      : /labels: all/.test(s) ? { labels: this.state.labels ?? [], fields: this.state.fields ?? [], texts: this.state.texts ?? [] }
       : /activeElement/.test(s) ? this.state.focus ?? { target: null, desc: null, frame: null }
       : /error: 'apart'/.test(s) ? { from: { x: 1, y: 1 }, to: { x: 50, y: 90 }, target: { tag: "li", text: "one | two" }, desc: 'listitem "one"', toDesc: 'listitem "two"', covered: null, frame: this.state.frame ?? null }
       : /scrollingElement/.test(s) ? { x: 5, y: 5, width: 100, height: 500, desc: 'button "Menu"', frame: this.state.frame ?? null, box: "page", at: { left: 0, top: this.sent.some(([m, q]) => m.startsWith("Input") && q.type === "mouseWheel") ? 400 : 0, maxLeft: 0, maxTop: 900 } }
@@ -254,6 +255,15 @@ test("a script is shown in full; pages for paying or signing up get none", async
     const s = setup(t, { mode: "bypassPermissions", answers: [allow("once")], ...state });
     const no = await s.run("preview_eval", { script: "1" });
     assert.deepEqual([no.error, s.cards.length, s.input().length], [true, 0, 0], JSON.stringify(state));
+  }
+  // A frame of another site is no part of the debugger's tree; the app tells its address.
+  const held = setup(t, { mode: "bypassPermissions", otherFrames: ["https://newassets.hcaptcha.com/captcha/v1/x"] });
+  for (const [name, args] of ACTS.slice(0, 3)) assert.match((await held.run(name, args)).text, /CAPTCHA/, name);
+  assert.equal(held.input().length, 0);
+  // Links and boxes that pay count for a script that can press them, not for one that reads.
+  for (const [script, texts, fails] of [["document.links[0].click()", ["Home", "Buy now"], true], ["document.querySelector('b')['cl' + 'ick']()", ["立即支付"], true], ["document.title", ["Buy now", "Sign up"], false], ["(function () { return 1; })", ["Buy now"], false], ["document.links[0].click()", ["Purchase history", "支付方式", "Checkout help"], false]]) {
+    const s = setup(t, { mode: "bypassPermissions", texts });
+    assert.equal((await s.run("preview_eval", { script })).error, fails, script);
   }
   const words = setup(t, { answers: [allow("once")] });
   assert.equal((await words.run("preview_eval", { script: `${" ".repeat(700)}[...document.links].find((a) => a.text === "Buy now").click()` })).error, true);

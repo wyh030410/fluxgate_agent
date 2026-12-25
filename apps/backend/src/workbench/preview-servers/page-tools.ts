@@ -1,7 +1,7 @@
 /** The preview tools for keys, scrolling, page size, waiting, requests, dragging, tabs and scripts. The site gate of
  *  mcp-tools.ts decides about each: looking needs the site's approval, acting on an external site a question every time (not in bypass). */
 import { z } from "zod";
-import { detectSensitiveAction } from "../browser/sensitive";
+import { detectSensitiveAction, startsWhat } from "../browser/sensitive";
 import { classifyBrowserTarget, siteKeyOf2 } from "../browser/site-policy";
 import { redactSecrets } from "../errors";
 import { AutomationError, originKey } from "./automation";
@@ -76,6 +76,8 @@ const PAGE_SHAPES = {
 };
 
 const isExternal = (url: any) => classifyBrowserTarget(url).kind === "external";
+/** What a script has to have to press something: a call that does it, or a way to hide one. */
+const ACTS = /[cC]lick|dispatch|[sS]ubmit|trigger|\bfire\b|\btap\b|\.on\w+\s*\(|\beval\b|\bFunction\b|\bimport\b|atob|fromCharCode|\\[ux]|\]\s*\(|\$\(/;
 /** Scripts and buttons that lead to a purchase, an account or a CAPTCHA stay with the user (sensitive.ts). */
 function scriptTouches(page: any, script: any) {
   const at = { url: page.page.url, frameUrls: page.page.frameUrls }, find = (target: any, gesture = "submit") => detectSensitiveAction({ gesture, target, page: at });
@@ -86,6 +88,11 @@ function scriptTouches(page: any, script: any) {
   for (const label of page.labels ?? []) {
     const hit = find(label, "click");
     if (hit) return hit;
+  }
+  // Links and other elements stand on nearly every page: they count for a script that can press them.
+  if (ACTS.test(script)) for (const text of page.texts ?? []) {
+    const kind = startsWhat(text);
+    if (kind) return { kind, evidence: "label" };
   }
   return find({ tag: "button", formFields: page.fields ?? [] });
 }

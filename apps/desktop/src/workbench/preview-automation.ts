@@ -51,6 +51,14 @@ var PREVIEW_CANCEL_PICK = "studio:workbench:preview:cancel-pick";
 var PREVIEW_VALIDATE_ELEMENT = "studio:workbench:preview:validate-element";
 var PICKER_WORLD_ID = 1873;
 var MAX_URL = 8192;
+/** Every embedded frame, also those of other sites: they run in processes of their own, which the debugger leaves out. */
+function frameUrls(wc) {
+  try {
+    return (wc.mainFrame?.framesInSubtree ?? []).filter((f) => f !== wc.mainFrame && f.parent).slice(0, 100).map((f) => f.url).filter((url) => typeof url === "string" && url);
+  } catch {
+    return [];
+  }
+}
 function previewPaneFromBrowser(getManager) {
   const unavailable = { ok: false, error: "UNAVAILABLE" };
   return {
@@ -285,7 +293,8 @@ function createPreviewAutomationHost(opts) {
           if (m.method === "Page.captureScreenshot") return { ok: true, result: await capture(a.wc, m.params ?? {}, opts) };
           const scale = /^Input\.dispatch(Mouse|Drag)Event$/.test(m.method) ? opts.pane.drawnScale?.(a.wc) ?? 1 : 1;
           const params = scale === 1 ? m.params ?? {} : { ...m.params, x: m.params.x * scale, y: m.params.y * scale };
-          return { ok: true, result: await a.wc.debugger.sendCommand(m.method, params) };
+          const result = await a.wc.debugger.sendCommand(m.method, params);
+          return { ok: true, result: m.method === "Page.getFrameTree" ? { ...result, otherFrames: frameUrls(a.wc) } : result };
         } catch (err) {
           return fail("CDP_ERROR", String(err?.message ?? err).slice(0, 500));
         }
