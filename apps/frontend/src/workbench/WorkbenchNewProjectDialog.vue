@@ -99,6 +99,8 @@ const computedValue3 = computed(() => computedValue2.value === null && !disabled
 const computedValue4 = computed(() => state2.value === 0 ? computedValue.value && !!props.draft.folder : props.permissionModes.includes(props.draft.permissionMode));
 const models = computed(() => props.catalog?.models ?? []);
 const fallbackEfforts = computed(() => props.catalog ? fn_Fr(props.draft.model, props.catalog) : []);
+/** Why "Next" cannot be pressed yet. */
+const nextBlocked = computed(() => computedValue4.value ? '' : t(`workbenchShell.wizard.blocked.${state2.value > 0 ? 'permission' : computedValue.value ? 'folder' : 'projectName'}`));
 const computedValue5 = computed(() => !!props.catalog?.models && props.catalog.models.filter(model2 => model2.available).length === 0);
 const computedValue6 = computed(() => t('workbenchSession.wizardStepAnnouncement', {
   current: state2.value + 1,
@@ -451,14 +453,17 @@ function handleClick2() {
         <WbButton variant="ghost" size="sm" :disabled="disabled" @click="emit('cancel')">{{ t('workbenchSession.cancel') }}</WbButton>
         <span class="wb-wizard__grow" />
         <WbButton v-if="state2 > 0" variant="outline" size="sm" :disabled="disabled" @click="fn2(state2 - 1)">{{ t('workbenchSession.back') }}</WbButton>
-        <WbButton
-          v-if="state2 < 2"
-          variant="default"
-          size="sm"
-          :disabled="disabled || !computedValue4"
-          data-testid="workbench-wizard-next"
-          @click="handleClick"
-        >{{ t('workbenchSession.next') }}</WbButton>
+        <WbTooltip v-if="state2 < 2" :text="nextBlocked" :disabled="!nextBlocked" side="top">
+          <span class="wb-wizard__start-wrap">
+            <WbButton
+              variant="default"
+              size="sm"
+              :disabled="disabled || !computedValue4"
+              data-testid="workbench-wizard-next"
+              @click="handleClick"
+            >{{ t('workbenchSession.next') }}</WbButton>
+          </span>
+        </WbTooltip>
         <WbTooltip
           v-else
           :text="computedValue2 ? t(`workbenchShell.wizard.blocked.${computedValue2}`) : ''"

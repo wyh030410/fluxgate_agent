@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, provide, ref, unref, useAttrs } from "vue";
 import { DropdownMenuContent, DropdownMenuGroup, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuTrigger } from "@/vendor/reka-ui.js";
+import { overlayPadding } from "@/shared/lib/overlayPlace.js";
 import { createDialogStack, fn_Pm2 } from "@/shared/lib/dialogStack.js";
 import WbMenuRadioGroup from "@/shared/WbMenuRadioGroup.vue";
 import WbMenuRadioItem from "@/shared/WbMenuRadioItem.vue";
@@ -39,7 +40,7 @@ const props = defineProps({
     default: 0
   },
   collisionPadding: {
-    default: 10
+    default: () => overlayPadding
   },
   modal: {
     type: Boolean,

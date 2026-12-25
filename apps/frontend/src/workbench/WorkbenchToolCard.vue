@@ -673,6 +673,7 @@ onBeforeUnmount(() => {
   cursor: pointer;
   display: inline-flex;
   gap: 4px;
+  min-height: 24px;
   padding: 0;
 }
 

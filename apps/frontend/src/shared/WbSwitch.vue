@@ -104,6 +104,13 @@ function handleClick() {
   box-shadow: inset 0 0 0 1px var(--wb-border-control);
 }
 
+/* What is drawn is 18 px high, what the mouse can hit is 26. */
+.wb-switch:after {
+  content: "";
+  inset: -4px;
+  position: absolute;
+}
+
 .wb-switch.is-checked {
   background: var(--wb-primary);
 }

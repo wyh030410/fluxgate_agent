@@ -489,6 +489,7 @@ watch(() => props.sessionId, () => {
   color: var(--wb-fg-0);
   cursor: pointer;
   font: inherit;
+  min-height: 24px;
   outline: none;
   padding: 0;
   text-decoration: underline;
@@ -499,7 +500,8 @@ watch(() => props.sessionId, () => {
   color: var(--wb-fg-2);
   cursor: pointer;
   font-size: var(--wb-text-xs);
-  margin-top: 10px;
+  line-height: 24px;
+  margin-top: 8px;
 }
 
 .wb-context-categories {

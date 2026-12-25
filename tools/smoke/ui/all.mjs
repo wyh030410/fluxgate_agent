@@ -253,6 +253,12 @@ const plan = [
   ["nl", () => run("nl", "nl-narrow-look.cjs", { extra: [...E, "--gateway-mode", "models=many"] })],
   // Text typed into dialogs, requests that fail, names and dates.
   ["dl", () => run("dl", "dl-dialogs.cjs", { extra: E })],
+  // Every button of the main screens is clicked (every-button.cjs); long, one run per part and window size.
+  ...["welcome", "start1", "start2", "session1", "session2", "session3", "session4", "cards1", "cards2", "panels1", "panels2", "panels3", "settings1", "settings2", "settings3", "narrow"].flatMap((part) => (part === "narrow" ? ["760x700"] : ["1440x900", "900x640"]).map((size) => [`eb-${part}-${size.split("x")[0]}`, () => {
+    const name = `eb-${part}-${size.split("x")[0]}`, home = path.join(work, "claude-home-eb");
+    fs.mkdirSync(home, { recursive: true });
+    return run(name, "bt-every-button.cjs", { phase: `${part}-${size}`, extra: ["--timeout", "850", ...(part === "welcome" ? G : E)], env: { ...fakePty(path.join(work, "pty-eb")), ...fakeGh(path.join(work, "gh-eb")), CLAUDE_CONFIG_DIR: home, FLUXGATE_WORKBENCH_GIT_BASH_PATH: gitBash() } });
+  }])),
   ["rq", () => {
     const a = run("rq", "rq-resume-after-quit.cjs", { phase: "1", extra: [...E, "--gateway-mode", "messages=slow 60"] });
     return a.ok ? run("rq", "rq-resume-after-quit.cjs", { phase: "2", extra: E, fresh: false }) : a;
@@ -261,7 +267,7 @@ const plan = [
 fs.mkdirSync(work, { recursive: true });
 let bad = 0;
 for (const [name, fn] of plan) {
-  if (only && !only.includes(name)) continue;
+  if (only ? !only.includes(name) : name.startsWith("eb-")) continue; // eb-*: hours, only when named
   const t0 = Date.now();
   const r = await fn();
   if (!r.ok) bad++;

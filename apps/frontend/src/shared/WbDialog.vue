@@ -341,7 +341,7 @@ function handleOpenAutoFocus(arg) {
   flex-direction: column;
   font-family: var(--font-body,system-ui,sans-serif);
   grid-row: 2;
-  max-height: calc(100vh - 48px);
+  max-height: calc(100vh - 2 * var(--titlebar-h, 48px));
   min-height: 0;
   min-width: 0;
   outline: none;

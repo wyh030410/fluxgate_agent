@@ -269,15 +269,13 @@ defineExpose({
           :text="t('workbench.diff.statsSummary', { add: snapshot.totalAdditions, del: snapshot.totalDeletions })"
           side="bottom"
         >
-          <button
-            type="button"
+          <span
             class="wb-diff-total-stats"
             data-testid="diff-total-stats-badge"
-            @click="openFromStatsBadge()"
           >
             <span class="wb-diff-add-num">+{{ snapshot.totalAdditions }}</span>
             <span class="wb-diff-del-num">−{{ snapshot.totalDeletions }}</span>
-          </button>
+          </span>
         </WbTooltip>
       </div>
       <Teleport defer="" :to="toolsTarget || 'body'" :disabled="!embedded || !toolsTarget">
@@ -287,15 +285,13 @@ defineExpose({
             :text="t('workbench.diff.statsSummary', { add: snapshot.totalAdditions, del: snapshot.totalDeletions })"
             side="bottom"
           >
-            <button
-              type="button"
+            <span
               class="wb-diff-total-stats"
               data-testid="diff-total-stats-badge"
-              @click="openFromStatsBadge()"
             >
               <span class="wb-diff-add-num">+{{ snapshot.totalAdditions }}</span>
               <span class="wb-diff-del-num">−{{ snapshot.totalDeletions }}</span>
-            </button>
+            </span>
           </WbTooltip>
           <WbButton
             v-if="computedValue2 > 0 &amp;&amp; !archived"
@@ -613,7 +609,6 @@ defineExpose({
   background: var(--wb-bg-surface);
   border: 1px solid var(--wb-border);
   border-radius: var(--wb-radius-pill);
-  cursor: pointer;
   display: inline-flex;
   font-family: var(--wb-code-font-family,var(--font-mono,ui-monospace,monospace));
   font-size: var(--wb-text-xs);
@@ -623,15 +618,6 @@ defineExpose({
   padding: 0 10px;
   transition: background-color var(--wb-dur-fast) var(--wb-ease-out),border-color var(--wb-dur-fast) var(--wb-ease-out);
   height: 28px;
-}
-
-.wb-diff-total-stats:hover {
-  background: var(--wb-bg-hover);
-  border-color: var(--wb-border-hover);
-}
-
-.wb-diff-total-stats:focus-visible {
-  box-shadow: var(--wb-ring);
 }
 
 /* No room in a narrow bar; the toolbar above and the list below say it too. */
@@ -923,6 +909,20 @@ defineExpose({
   padding: 0;
   transition: opacity var(--wb-dur-fast) var(--wb-ease-out),background-color var(--wb-dur-fast) var(--wb-ease-out);
   width: 18px;
+}
+
+/* Drawn small beside the line number, easier to hit than it looks. Only while it shows: there is one on every line. */
+.wb-diff-line:hover .wb-diff-add-comment-btn,
+.wb-diff-add-comment-btn.is-visible {
+  position: relative;
+  z-index: 1;
+}
+
+.wb-diff-line:hover .wb-diff-add-comment-btn:after,
+.wb-diff-add-comment-btn.is-visible:after {
+  content: "";
+  inset: -4px;
+  position: absolute;
 }
 
 .wb-diff-add-comment-btn:hover {

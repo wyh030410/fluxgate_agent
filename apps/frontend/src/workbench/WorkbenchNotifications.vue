@@ -17,6 +17,8 @@ const props = defineProps({
   },
   retrying: {},
   retryError: {},
+  /** The session on the screen: its own notices do not offer to open it. */
+  activeSessionId: {},
   /** As a line above the message box instead of a card over the page. */
   docked: {
     type: Boolean
@@ -72,7 +74,7 @@ const computedValue5 = computed(() => computedValue2.value ? [heading.value, com
       </div>
       <p v-if="retryError === computedValue2.key" class="wb-notice__error" role="alert">{{ t('workbenchW3.notify.retryFailed') }}</p>
       <div class="actions">
-        <WbButton :variant="docked ? 'outline' : 'default'" size="xs" @click="emit('openSession', computedValue2.sessionId)">{{ t('workbenchPanels.openSession') }}</WbButton>
+        <WbButton v-if="computedValue2.sessionId !== activeSessionId" :variant="docked ? 'outline' : 'default'" size="xs" @click="emit('openSession', computedValue2.sessionId)">{{ t('workbenchPanels.openSession') }}</WbButton>
         <WbButton
           v-if="retryable &amp;&amp; computedValue2.status !== 'unavailable'"
           variant="outline"
