@@ -15,6 +15,9 @@ import WorkbenchComposer from "@/workbench/WorkbenchComposer.vue";
 import { fn_ao } from "@/workbench/lib/newSessionDraft.js";
 import WorkbenchTranscript from "@/workbench/WorkbenchTranscript.vue";
 import WorkbenchApprovalCard from "@/workbench/WorkbenchApprovalCard.vue";
+import WebPageCard from "@/workbench/WebPageCard.vue";
+import { pageCardEntries } from "@/workbench/lib/pageCards.js";
+import { useComputerUse } from "@/shared/lib/computerUseApi.js";
 import ContextUsagePopover from "@/workbench/ContextUsagePopover.vue";
 import { useModeLimits } from "@/workbench/lib/modeLimits.js";
 import WorkbenchDeniedNotice from "@/workbench/WorkbenchDeniedNotice.vue";
@@ -226,6 +229,7 @@ const value4 = inject(const_Qr);
 const value5 = value4.sessionState(props.sessionId);
 const computedValue = computed(() => value5.value.view);
 const value6 = value4.draftOf(props.sessionId);
+const modeLimits = useModeLimits(() => props.models, () => computedValue.value?.model ?? null);
 const sending = ref(false);
 const error = ref(null);
 const set21 = ref(new Set());
@@ -261,6 +265,13 @@ const computedValue3 = computed(() => {
 const items = computed(() => fn_oE(fn_rE(computedValue.value?.transcript ?? []), fn_workbenchLeadLineReopened(log.value, t, {
   parentIsLead: props.parentIsLead
 })));
+// The browser panel beside this view belongs to the lead session, so a card opens its page the way a link here does.
+const browser = useComputerUse();
+const pageEntries = computed(() => pageCardEntries(computedValue.value));
+async function showPage(page) {
+  emit('openLink', page.url);
+  return { ok: true };
+}
 async function fn6() {
   try {
     log.value = (await value4.lead.info(props.sessionId)).log;
@@ -581,8 +592,18 @@ defineExpose({
         :loading="value5.status === 'loading'"
         :archived="archived"
         :expired-permission-ids="expiredPermissionIds"
+        :anchored-entries="pageEntries"
         @open-link="emit('openLink', $event)"
       >
+        <template #anchor="{ entry }">
+          <WebPageCard
+            :page="entry.data.page"
+            :state="null"
+            :available="browser.available"
+            :show="showPage"
+            :open-external="browser.openExternal"
+          />
+        </template>
         <template #permission="{ item }">
           <WorkbenchApprovalCard
             :item="item"

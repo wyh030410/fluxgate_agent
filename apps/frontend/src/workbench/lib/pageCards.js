@@ -1,8 +1,13 @@
 // The websites Claude opened in a conversation, one card each (WebPageCard.vue).
-const plain = (url, query = true) => {
+// Parameters that only say where a visitor came from; sites take them out of the address by themselves.
+const TRACKING = /^(utm_\w+|mc_[ce]id|_ga|_gl|gclid|dclid|fbclid|msclkid|yclid|igshid|spm|spm_id_from|vd_source)$/i;
+
+/** The same for two addresses of one page. What stands behind the "?" names the page on many sites, and so does "#/…". */
+const plain = url => {
   try {
-    const { origin, pathname, search } = new URL(url);
-    return origin + pathname + (query ? search : '');
+    const { origin, pathname, searchParams, hash } = new URL(url),
+      query = new URLSearchParams([...searchParams].filter(([name]) => !TRACKING.test(name))).toString();
+    return `${origin}${pathname}?${query}${/^#[!/]/.test(hash) ? hash : ''}`;
   } catch {
     return url;
   }
@@ -26,9 +31,24 @@ export function pageCards(view) {
   return [...cards.values()];
 }
 
-/** The tab that shows the page; many sites change what stands behind the "?" of their address. */
+/** The cards as entries of WorkbenchTranscript, each above the tool call that opened its page. */
+export function pageCardEntries(view) {
+  const cards = pageCards(view);
+  if (!cards.length) return [];
+  const startOf = new Map((view.transcript ?? []).filter((item) => item.type === 'tool').map((item) => [item.id, item.ts]));
+  return cards.map((page) => ({
+    key: page.key,
+    createdAt: startOf.get(page.toolUseId) ?? page.ts,
+    aboveToolId: page.toolUseId,
+    inlineByTime: true,
+    data: { kind: 'web_page', page }
+  }));
+}
+
+/** The tab that shows the page. */
 export function tabOfPage(tabs, url) {
-  return tabs.find((tab) => plain(tab.url) === plain(url)) ?? tabs.find((tab) => plain(tab.url, false) === plain(url, false)) ?? null;
+  const page = plain(url);
+  return tabs.find((tab) => plain(tab.url) === page) ?? null;
 }
 
 export function hostOf(url) {

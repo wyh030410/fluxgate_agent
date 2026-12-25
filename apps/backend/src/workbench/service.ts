@@ -2194,10 +2194,12 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           agent: record4.agent,
           ...noFolder ? { noFolder: !0 } : {}
         });
-        let COPY = /* @__PURE__ */ new Set(["turn.started", "turn.completed", "message.user", "assistant.message", "thinking.message", "tool.denied", "tool.started", "tool.input", "tool.result", "tasks.updated", "subagent.started", "subagent.ended", "background.task", "context.usage", "context.compaction", "error", "notification", "message.retracted"]), copied = [];
+        let COPY = /* @__PURE__ */ new Set(["turn.started", "turn.completed", "message.user", "assistant.message", "thinking.message", "tool.denied", "tool.started", "tool.input", "tool.result", "tasks.updated", "subagent.started", "subagent.ended", "background.task", "context.usage", "context.compaction", "error", "notification", "message.retracted", "page.opened"]), copied = [];
         // A summary comes along as a line of the conversation, without the way back: that belongs to the parent.
         let position = { engineSessionId: record4.engineSessionId, engineVersion: null, source: { engineSessionId: from, atEngineRef: engineRef ?? null } }, isSummary = (e10) => e10.kind === "conversation.reset" && e10.payload.action === "summarize";
-        for (let e10 of history.slice(0, afterSummary ? history.length : cutIndex + 1))
+        // The card of a website comes a moment after its tool call, so it may stand behind the chosen message.
+        let upTo = afterSummary ? history.length : cutIndex + 1, calls = new Set(history.slice(0, upTo).filter((e10) => e10.kind.startsWith("tool.")).map((e10) => e10.payload.toolUseId));
+        for (let e10 of history.filter((e11, i) => i < upTo || e11.kind === "page.opened" && calls.has(e11.payload.toolUseId)))
           (COPY.has(e10.kind) || isSummary(e10)) && (live.seq += 1, copied.push({ ...e10, id: newUuid(), sessionId: id, seq: live.seq, ...isSummary(e10) ? { payload: { ...e10.payload, messageId: null, engine: position, previous: position, previousTitle: null } } : {} }));
         return copied.length > 0 && (this.store.insertEvents(copied), this.updateRecord(live, { lastSeq: live.seq }), live.ring.push(...copied)), this.engineChoseModel(parent.record) && this.emit(live, "session.config", { field: "model", value: record4.model, previous: null, phase: "applied", commandId: null, error: null }), afterSummary && this.emit(live, "goal.updated", { goal: null }), this.emit(live, "session.state", { state: "idle", previous: null, reason: "forked" }), { sessionId: id };
       }

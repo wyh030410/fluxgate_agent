@@ -40,7 +40,7 @@ module.exports = async (ui) => {
   await loginFromWelcome(ui, "A");
   // Not into the clipboard of this computer.
   await ui.js(`Object.defineProperty(navigator.clipboard, "writeText", { value: async (t) => { window.__copied = t; } }), true`);
-  const { sessionId } = await projectSession(ui, path.join(RUN, "shop"), { "index.html": "<!doctype html><title>Mine</title><h1>Mine</h1>", "a.txt": "a", "b.txt": "b" }, "default");
+  const { sessionId, projectId } = await projectSession(ui, path.join(RUN, "shop"), { "index.html": "<!doctype html><title>Mine</title><h1>Mine</h1>", "a.txt": "a", "b.txt": "b" }, "default");
   fs.writeFileSync(note, sessionId);
   await command(ui, "settings.set", { scope: "account", key: "permissions.allowBypass", value: true });
   await command(ui, "session.set_permission_mode", { sessionId, mode: "bypassPermissions", bypassConfirmed: true });
@@ -139,6 +139,17 @@ module.exports = async (ui) => {
   await size(1400, 860);
   await command(ui, "settings.set", { scope: "account", key: "permissions.allowBypass", value: true }).catch(() => {});
 
+  // Why a page does not open is said in words that help.
+  const browser = (enabled) => ui.js(`window.studioDesktop.workbenchBrowser.setSettings({ enabled: ${enabled} })`);
+  await browser(false);
+  await ui.sleep(800);
+  await ui.js(`document.querySelector('${T()}').scrollIntoView({ block: "center" })`);
+  await ui.click(T("open"));
+  ui.check("the browser is switched off: the card says that, not \"try again\"", await until(`document.body.innerText.includes("内置浏览器已在设置中关闭") && !document.body.innerText.includes("没能打开")`, 5000));
+  await shot("wc-10-browser-off.png");
+  await browser(true);
+  await ui.sleep(800);
+
   // English, by the settings.
   await ui.click('[data-testid="sidebar-account-btn"]');
   await ui.waitFor(seen('[data-testid="account-menu-settings"]'));
@@ -174,6 +185,32 @@ module.exports = async (ui) => {
   if (site === "asked") await ui.click('[data-testid="workbench-site-once"]');
   ui.check("a chat without a folder: the site is asked for, then its card", site === "asked" && await until(`document.body.innerText.includes("END-CHAT") && ${drawn}`, 30000), [site, await count()]);
   await shot("wc-9-chat.png");
+
+  // A session that a lead started, in the panel beside it.
+  const lead = (await command(ui, "session.create", { projectId, permissionMode: "acceptEdits", title: "Lead", worktree: { mode: "project_dir" } })).sessionId;
+  await command(ui, "session.set_role", { sessionId: lead, role: "lead" });
+  await goTo(ui, `/workbench/${lead}`);
+  await ui.waitFor(`!!document.querySelector('[data-testid="workbench-composer-input"]')`, { timeout: 20000 });
+  await gw({ messages: `play ${JSON.stringify({ main: [{ tool: { name: "mcp__fluxgate_sessions__start_session", input: { title: "Research", prompt: "SUBAGENT look it up", worktree: "project_dir" } } }, { text: "END-LEAD" }], agent: [{ text: "I will open the source.", ...nav(NEWS) }, { text: "END-SIDE" }] })}` });
+  await send(ui, "lead question");
+  // The panel goes to a new side session by itself.
+  ui.check("the lead has a side session", await until(`document.querySelector('[data-side-view], [data-side-row]')`, 40000));
+  if (!(await until(`document.querySelector('[data-side-view]')`, 5000))) await ui.click("[data-side-row]");
+  const S = (id = "") => `[data-side-view] ${T(id)}`;
+  const siteAsked = await until(`${seen('[data-side-view] [data-testid="workbench-site-once"]')} && "asked" || document.querySelector('${S()}') && "card"`, 40000);
+  if (siteAsked === "asked") await ui.click('[data-side-view] [data-testid="workbench-site-once"]');
+  // Its page is in a tab that was never on the screen, and Chromium draws none of those: the card has the drawn picture.
+  ui.check("beside its lead a side session asks for the site and shows the card", siteAsked === "asked" && await until(`document.querySelector('${S("title")}')?.innerText === ${JSON.stringify(TITLE)}`, 30000), [siteAsked, await ui.js(`document.querySelector('[data-side-view]')?.innerText`)]);
+  ui.check("nothing of it is cut off there", await ui.js(`(() => { const c = document.querySelector('${S()}'), r = c.getBoundingClientRect(), v = c.closest('[data-side-view]').getBoundingClientRect(), b = c.querySelector('${T("more")}').getBoundingClientRect(); return r.right <= v.right && b.right <= r.right && c.querySelector('${T("title")}').getBoundingClientRect().width > 80; })()`));
+  await ui.sleep(1000);
+  await shot("wc-11-side.png");
+  await ui.js(`window.studioDesktop.workbenchBrowser.setSettings({ openLinksIn: "builtin" })`);
+  await ui.sleep(500);
+  const sideTabs = panes().filter((w) => w.getURL() === NEWS).length;
+  await ui.click(S("open"));
+  for (let i = 0; i < 40 && panes().filter((w) => w.getURL() === NEWS).length <= sideTabs; i++) await ui.sleep(250);
+  ui.check("Open there shows the page in the panel beside the lead", panes().filter((w) => w.getURL() === NEWS).length === sideTabs + 1 && (await panel()) === "browser", [sideTabs, await panel()]);
+  await shot("wc-12-side-open.png");
   const main = (await gwRequests()).filter((r) => r.kind === "main").length;
   ui.check("the model was asked", main > 5);
 };

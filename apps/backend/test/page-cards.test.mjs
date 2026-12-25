@@ -11,7 +11,7 @@ import Database from "better-sqlite3";
 import sharp from "sharp";
 import { buildBackend } from "./helpers/backend-process.mjs";
 import { startEngineGateway } from "./helpers/engine-gateway.mjs";
-import { pageCards, tabOfPage } from "../../frontend/src/workbench/lib/pageCards.js";
+import { pageCardEntries, pageCards, tabOfPage } from "../../frontend/src/workbench/lib/pageCards.js";
 
 const A = "fluxgate:a", SESSION = "11111111-1111-4111-8111-111111111111", NEWS = "https://news.example/results?q=3";
 const require = createRequire(import.meta.url);
@@ -97,6 +97,7 @@ test("no picture: signing in, paying, a page that was not wholly looked at, a fa
   for (const [why, state] of Object.entries({
     password: { fields: [{ type: "password" }] }, card: { fields: [{ type: "text", autocomplete: "section-a cc-number" }] }, code: { fields: [{ type: "text", autocomplete: "one-time-code" }] }, words: { fields: [{ type: "tel", placeholder: "银行卡号" }] },
     checkout: { lands: "https://news.example/checkout" }, frame: { frames: ["https://js.stripe.com/v3/elements-inner-card-1.html#x"] }, login: { frames: ["https://login.other.example/box"] },
+    sms: { fields: [{ type: "tel", placeholder: "请输入手机号" }, { type: "text", placeholder: "请输入短信验证码" }] }, "sign-in address": { lands: "https://news.example/user/login?next=1" },
     partly: { partly: true }, failed: { shot: "fail" }, broken: { shot: Buffer.from("no picture") },
     "a form that came up": { during: (api) => { api.state.fields = [{ type: "password" }]; } }, "another page": { during: (api) => { api.go(NEWS); } }
   })) {
@@ -106,6 +107,11 @@ test("no picture: signing in, paying, a page that was not wholly looked at, a fa
     assert.ok(!a.log.join().includes("news.example"), `${why}: the log names no page: ${a.log}`);
   }
   assert.equal(mod.pageIsSensitive({ url: NEWS, frameUrls: ["https://www.youtube.com/embed/x", "https://ads.example/display/pay-less", "https://news.example/blog/design-inspiration"], fields: [{ type: "search", name: "q" }, { type: "email", name: "newsletter" }] }), false);
+  const by = (url, name) => mod.pageIsSensitive({ url, fields: name ? [{ type: "text", name }] : [] });
+  for (const url of ["https://accounts.google.com/v3/signin/identifier", "https://passport.site.example/x", "https://site.example/#/login", "https://site.example/Login.aspx?a=1", "https://site.example/app?x=1#!/sign-in"]) assert.ok(by(url), url);
+  for (const url of ["https://news.example/2026/sign-in-with-apple-explained", "https://news.example/login-problems.html", "https://docs.example/guide?from=/login", "https://docs.example/guide#login", "https://news.example/authors/x"]) assert.ok(!by(url), url);
+  for (const name of ["smsCode", "verify_code", "login-otp", "vcode"]) assert.ok(by(NEWS, name), name);
+  for (const name of ["postcode", "promo-code", "coupon", "q"]) assert.ok(!by(NEWS, name), name);
 });
 
 test("a site that may not be read: no picture and no title; a refused or local page: no card", async () => {
@@ -176,13 +182,38 @@ test("in a conversation: the model and the export get nothing of the card; delet
   assert.ok(svc.emitHostEvent(A, sessionId, "page.opened", { toolUseId: "toolu_1", url: "https://zebra.example/", title: "ZEBRATITLE", image }));
   // Another engine, which gets the conversation again.
   await svc.closeProjectEngine(A, sessionId);
+  svc.emit(svc.liveFor(A, sessionId), "tool.started", { toolUseId: "toolu_2", name: "Read", messageId: null, parentToolUseId: null });
   await say("second");
   const sent = JSON.stringify(gateway.requests), told = [sent, mod.conversationText(svc, A, sessionId).text].join("\n");
   assert.ok(sent.includes("second") && !/zebra/i.test(told) && !told.includes(image.attachmentId));
   assert.equal(svc.listEvents(A, sessionId, 0, 5000).filter((e) => e.kind === "page.opened").length, 1, "kept for the next start of the app");
   assert.ok(JSON.stringify(svc.listEvents(A, sessionId, 0, 5000).find((e) => e.kind === "page.opened")).length < 1000, "the event has no picture in it");
+  // A fork from before the pages has no card; one from the last answer has both, although one card came after that answer.
+  const folder = path.join(root, "files", Buffer.from(A).toString("hex"));
+  svc.emitHostEvent(A, sessionId, "page.opened", { toolUseId: "toolu_2", url: "https://late.example/", title: null, image });
+  const answers = svc.listEvents(A, sessionId, 0, 5000).filter((e) => e.kind === "assistant.message"), cardsOf = (id) => svc.listEvents(A, id, 0, 5000).filter((e) => e.kind === "page.opened").map((e) => [e.payload.toolUseId, e.payload.image.attachmentId]);
+  const early = await run("session.fork", { sessionId, fromMessageId: answers[0].payload.messageId }), late = await run("session.fork", { sessionId, fromMessageId: answers.at(-1).payload.messageId });
+  assert.deepEqual([cardsOf(early.sessionId), cardsOf(late.sessionId)], [[], [["toolu_1", image.attachmentId], ["toolu_2", image.attachmentId]]]);
+  await run("session.delete", { sessionId: late.sessionId });
+  assert.equal(fs.readdirSync(folder).length, 2, "the picture belongs to the first session");
   await run("session.delete", { sessionId });
-  assert.deepEqual(fs.readdirSync(path.join(root, "files", Buffer.from(A).toString("hex"))), []);
+  assert.deepEqual(fs.readdirSync(folder), []);
+});
+
+test("deleting a project deletes the pictures of all its sessions, and no others", async () => {
+  const root = fs.mkdtempSync(path.join(dir, "erase-")), db = new Database(path.join(root, "db.sqlite3"));
+  mod.initWorkbenchSchema(db), mod.initOrchestratorSchema(db);
+  const store = new mod.ProjectSettingsStore(db, { dataRoot: root }), attachments = new mod.WorkbenchAttachmentService({ storageDir: path.join(root, "files"), sessionBelongsToAccount: () => true });
+  const project = (title) => store.createProject({ accountId: A, title, rootPath: path.join(root, title) }).id;
+  const session = (projectId) => { const id = randomUUID(); db.prepare("INSERT INTO workbench_sessions (id, account_id, project_id, runner_kind, auth_mode, cwd, created_at, updated_at) VALUES (?, ?, ?, 'local-claude', 'x', ?, 't', 't')").run(id, A, projectId, root); return id; };
+  const [gone, stays] = [project("gone"), project("stays")], picture = await mod.cardPicture(shot), keep = (id) => attachments.storeToolImage(A, id, picture, "page").attachmentId;
+  const lost = [keep(session(gone)), keep(session(gone))], kept = keep(session(stays));
+  new mod.ProjectOperations(store, { attachments }).erase(A, gone);
+  assert.equal(store.getProject(A, gone), null);
+  for (const id of lost) await assert.rejects(attachments.readImage(A, id), (e) => e.code === "ATTACHMENT_NOT_FOUND");
+  assert.deepEqual((await attachments.readImage(A, kept)).data, picture);
+  assert.equal(fs.readdirSync(path.join(root, "files", Buffer.from(A).toString("hex"))).length, 2);
+  db.close();
 });
 
 test("the prompt about sources is only for engines that have the browser tools", async () => {
@@ -203,6 +234,14 @@ test("one card for a page that is opened again before the user writes again, and
   assert.deepEqual(pageCards({}), []);
   const tabs = [{ tabId: "1", url: "https://news.example/results" }, { tabId: "2", url: `${NEWS}#more` }];
   assert.equal(tabOfPage(tabs, NEWS).tabId, "2");
-  assert.equal(tabOfPage(tabs, "https://news.example/results?utm=1").tabId, "1");
+  assert.equal(tabOfPage(tabs, "https://news.example/results?utm_source=1").tabId, "1");
   assert.equal(tabOfPage(tabs, "https://news.example/other"), null);
+  assert.deepEqual(pageCardEntries(view).map((e) => [e.aboveToolId, e.createdAt]), [["x", at(2)], ["b", at(2)], ["c", at(6)]]);
+  // Pages that differ only behind the "?" or in "#/…" are different pages; "#part" is a place on one.
+  const wx = (mid) => ({ tabId: mid, url: `https://mp.example/s?__biz=A&mid=${mid}` });
+  assert.equal(tabOfPage([wx("2")], wx("1").url), null);
+  assert.equal(tabOfPage([wx("2"), wx("1")], `${wx("1").url}&utm_source=x#rd`).tabId, "1");
+  assert.equal(tabOfPage([{ tabId: "1", url: "https://d.example/#/api" }], "https://d.example/#/install"), null);
+  const docs = { transcript: view.transcript, openedPages: [page("a", "https://d.example/#/install", 1), page("b", "https://d.example/#/api", 2)] };
+  assert.deepEqual(pageCards(docs).map((c) => c.url), ["https://d.example/#/install", "https://d.example/#/api"]);
 });

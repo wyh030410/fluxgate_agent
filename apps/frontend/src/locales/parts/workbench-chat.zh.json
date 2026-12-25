@@ -258,6 +258,8 @@
       "copied": "已复制",
       "copyFailed": "复制失败，请重试",
       "failed": "没能打开，请重试",
+      "tooManyTabs": "标签页太多了，请先关闭一个再打开",
+      "browserOff": "内置浏览器已在设置中关闭",
       "state": {
         "open": "{host}，已在浏览器面板中打开",
         "closed": "{host}，已不在浏览器面板中"

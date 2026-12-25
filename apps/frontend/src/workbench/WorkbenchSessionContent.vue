@@ -46,7 +46,7 @@ import WorkbenchOfferedTaskCard from "@/workbench/WorkbenchOfferedTaskCard.vue";
 import WorkbenchHostEvents from "@/workbench/WorkbenchHostEvents.vue";
 import WorkbenchPreviewCard from "@/workbench/WorkbenchPreviewCard.vue";
 import WebPageCard from "@/workbench/WebPageCard.vue";
-import { pageCards, tabOfPage } from "@/workbench/lib/pageCards.js";
+import { pageCardEntries, tabOfPage } from "@/workbench/lib/pageCards.js";
 import { createWorkbenchToolsApi } from "@/workbench/lib/sessionFolders.js";
 import WorkbenchSessionOptions from "@/workbench/WorkbenchSessionOptions.vue";
 import WorkbenchFileMenu from "@/workbench/WorkbenchFileMenu.vue";
@@ -1559,8 +1559,8 @@ const pageState = page => tabsKnown.value !== props.sessionId ? null : tabOfPage
 async function showPage(page) {
   const tab = tabOfPage(computerUse.view(props.sessionId).tabs, page.url);
   layoutRef.value?.openPanel('browser');
-  if (tab && (await computerUse.tab('activate', props.sessionId, tab.tabId)).ok) return true;
-  return (await computerUse.open(props.sessionId, page.url)).ok;
+  if (tab && (await computerUse.tab('activate', props.sessionId, tab.tabId)).ok) return { ok: true };
+  return computerUse.open(props.sessionId, page.url);
 }
 async function stopServer(arg) {
   await workbenchToolsApi.stop(props.sessionId, arg);
@@ -1642,18 +1642,7 @@ const anchoredEntries = computed(() => {
       }
     });
   }
-  for (const page of pageCards(view)) {
-    value24.push({
-      key: page.key,
-      createdAt: (page.toolUseId ? map3.get(page.toolUseId) : undefined) ?? page.ts,
-      aboveToolId: page.toolUseId,
-      inlineByTime: true,
-      data: {
-        kind: 'web_page',
-        page
-      }
-    });
-  }
+  value24.push(...pageCardEntries(view));
   for (const call of view?.collabCalls ?? []) {
     const createdAt2 = (call.toolUseId ? map3.get(call.toolUseId) : undefined) ?? call.createdAt ?? call.startedAt ?? createdAt;
     value24.push({

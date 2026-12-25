@@ -95,8 +95,8 @@ let import_mammoth, WorkbenchAttachmentService, DOCX_MIME, ALLOWED_IMAGE_READ_MI
         }
         return { attachmentId: id, name: info2.name, mimeType: info2.mimeType, size: info2.size };
       }
-      /** The session is deleted: the pictures of the websites it showed go too. */
-      removePagePictures(accountId, sessionId2) {
+      /** The sessions are deleted: the pictures of the websites they showed go too. */
+      removePagePictures(accountId, ...sessionIds) {
         let dir = path56.dirname(this.filePath(accountId, "x")), names = [];
         try {
           names = syncFs.readdirSync(dir).filter((name40) => name40.endsWith(".json"));
@@ -105,7 +105,7 @@ let import_mammoth, WorkbenchAttachmentService, DOCX_MIME, ALLOWED_IMAGE_READ_MI
         for (let name40 of names)
           try {
             let meta3 = JSON.parse(syncFs.readFileSync(path56.join(dir, name40), "utf8"));
-            if (meta3.purpose !== "page" || meta3.sessionId !== sessionId2) continue;
+            if (meta3.purpose !== "page" || !sessionIds.includes(meta3.sessionId)) continue;
             this.records.delete(name40.slice(0, -5)), syncFs.rmSync(path56.join(dir, name40.replace(/\.json$/, ".bin")), { force: !0 }), syncFs.rmSync(path56.join(dir, name40), { force: !0 });
           } catch {
           }

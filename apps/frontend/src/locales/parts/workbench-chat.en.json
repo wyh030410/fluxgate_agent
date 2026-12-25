@@ -258,6 +258,8 @@
       "copied": "Copied",
       "copyFailed": "Could not copy, try again",
       "failed": "Could not open the page, try again",
+      "tooManyTabs": "Too many tabs, close one first",
+      "browserOff": "The built-in browser is off in Settings",
       "state": {
         "open": "{host}, open in browser",
         "closed": "{host}, closed in browser"

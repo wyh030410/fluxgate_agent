@@ -41,9 +41,13 @@ function detectSensitiveAction(input2) {
 }
 /** A page to sign in or to pay on, by its address, its frames and its fields: no picture of it is kept. */
 function pageIsSensitive({ url, frameUrls = [], fields = [] }) {
-  if (PURCHASE_PATH.test(pathOf(url)) || frameUrls.some((u2) => PRIVATE_FRAMES.test(String(u2).split(/[?#]/)[0]))) return !0;
-  return fields.some((f) => (f.type ?? "").toLowerCase() === "password" || /^(cc-|current-password|new-password|one-time-code)|\s(cc-|current-password|new-password|one-time-code)/i.test(f.autocomplete ?? "") || PAYMENT_FIELD.test(`${f.name ?? ""} ${f.id ?? ""} ${f.placeholder ?? ""} ${f.ariaLabel ?? ""}`));
+  if (PURCHASE_PATH.test(pathOf(url)) || SIGN_IN_PAGE.test(String(url).replace(/\?[^#]*/, "").replace(/\/*#[!/]+/, "/").replace(/#.*/, "")) || frameUrls.some((u2) => PRIVATE_FRAMES.test(String(u2).split(/[?#]/)[0]))) return !0;
+  return fields.some((f) => (f.type ?? "").toLowerCase() === "password" || /^(cc-|current-password|new-password|one-time-code)|\s(cc-|current-password|new-password|one-time-code)/i.test(f.autocomplete ?? "") || [PAYMENT_FIELD, CODE_FIELD].some((w) => w.test(`${f.name ?? ""} ${f.id ?? ""} ${f.placeholder ?? ""} ${f.ariaLabel ?? ""}`)));
 }
+// The address of a page to sign in or to register on (also "/#/login"); a word inside a longer name does not count.
+const SIGN_IN_PAGE = /^https?:\/\/(?:[^/]*\b(?:login|signin|passport|sso|accounts)\b|[^/]+\/(?:.*\/)?(?:log[-_]?in|sign[-_]?in|sign[-_]?up|logon|register|passport|sso|oauth2?)(?:\.\w+)?(?:\/|$))/i;
+// A field for a code sent by SMS or e-mail: many sites sign in with it alone, without a password.
+const CODE_FIELD = /验证码|校验码|动态码|动态密码|(?:sms|verif(?:y|ication)|auth|login|one.?time).?(?:code|pass)|(?:^|[^a-z])(?:otp|vcode|passcode)(?![a-z])/i;
 // Fields in frames of other sites cannot be read, but their addresses tell what they are for.
 const PRIVATE_FRAMES = /^https?:\/\/(?:[^/]*\b(?:login|signin|passport|sso|accounts|checkout|pay|payments?|payment-[\w-]+)\b|[^/]+\/(?:.*[/_.-])?(?:log-?in|sign-?in|passport|check-?out|payments?|card-?(?:form|number|fields?)|elements-inner-(?:card|payment)[\w-]*)(?:[/_.-]|$))/i;
 let CAPTCHA_WORDS, CAPTCHA_FRAMES, PAYMENT_FIELD, PURCHASE_WORDS, SIGNUP_WORDS, PURCHASE_PATH, SIGNUP_PATH;

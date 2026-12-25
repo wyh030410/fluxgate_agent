@@ -18,7 +18,8 @@ const props = defineProps<{
   /** "open": a tab of the browser panel has it, "closed": none has, null: not known. */
   state: "open" | "closed" | null;
   available: boolean;
-  show: (page: any) => Promise<boolean>;
+  /** What the browser answered; `error` says why the page did not open. */
+  show: (page: any) => Promise<{ ok: boolean; error?: string }>;
   openExternal: (url: string) => Promise<any>;
 }>();
 const { t } = useI18n();
@@ -50,7 +51,8 @@ async function open() {
   if (busy.value) return;
   busy.value = true;
   try {
-    if (!(await props.show(props.page))) toast.show(actions.value, t("workbenchChat.webPage.failed"));
+    const shown = await props.show(props.page);
+    if (!shown.ok) toast.show(actions.value, t(`workbenchChat.webPage.${{ LIMIT_REACHED: "tooManyTabs", DISABLED: "browserOff" }[shown.error ?? ""] ?? "failed"}`));
   } finally {
     busy.value = false;
   }

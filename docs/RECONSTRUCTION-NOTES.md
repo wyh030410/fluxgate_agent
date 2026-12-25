@@ -433,13 +433,15 @@ Measured in the hidden harness on one Windows 11 PC, medians, milliseconds after
   `{ toolUseId, url, title, image }` after the tool has answered. Local pages keep the dev-server card. The event is part of
   the conversation (a rewind or /clear hides it), but not of what the engine, the export or a carried conversation gets.
 - The picture is the top of the visible page (865 : 315, WebP, at most 120 KB). It needs the site gate's leave to read the
-  page, checked before and after it is taken. There is none when the page has a password, one-time-code or card field, a
-  sign-in or payment frame or a checkout address (`pageIsSensitive`), when the page changed, or when it takes too long. The
+  page, checked before and after it is taken. There is none when the page has a field for a password, a code
+  by SMS or a card, a sign-in or payment frame, or the address of a sign-in or checkout page (`pageIsSensitive`), when the page changed, or when it takes too long, as for a
+  tab that was never on the screen (a side session beside its lead). The
   next preview tool waits for it at most 1.2 s, so that it shows the page as it was opened.
 - Pictures are in the attachment store with `purpose: "page"`: they cannot be sent as an attachment and are deleted with the
-  session. A fork shows the pictures of the session it came from, until that one is deleted.
+  session or its project. A fork has the cards too, with the pictures of the session it came from until that one is deleted.
 - `WebPageCard.vue` stands above the group of tool calls it belongs to; a page opened again before the user writes again
-  has one card. `pageCards.js` also finds the tab that shows the page.
+  has one card. `pageCards.js` also finds the tab that shows the page: the address counts with its "?" part (without tracking
+  parameters) and with "#/…". A side session beside its lead shows the cards; Open works there like a link.
 - The prompt entry `show-web-sources` is added when an engine starts with the browser tools (`withPreviewAllowRules`), not to
   the stored prompt of the session. The panel now comes up while the page loads.
 - The folded line of tool calls names the first three kinds and counts the rest.

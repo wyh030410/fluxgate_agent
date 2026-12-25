@@ -6,4 +6,7 @@ export { PreviewToolkit, withPreviewAllowRules } from "../src/workbench/preview-
 export { MAX_BYTES, cardPicture } from "../src/workbench/preview-servers/page-cards.js";
 export { WorkbenchAttachmentService } from "../src/workbench/attachments/service.js";
 export { browserToolsPrompt, buildPromptAppend } from "../src/workbench/prompt-additions.js";
+export { ProjectOperations } from "../src/workbench/projects/operations.js";
+export { ProjectSettingsStore } from "../src/workbench/projects/settings.js";
+export { initOrchestratorSchema } from "../src/workbench/orchestrator/schema.js";
 export { conversationText } from "../src/workbench/export.js";
