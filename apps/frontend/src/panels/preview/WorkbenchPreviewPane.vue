@@ -9,6 +9,7 @@ import WbTooltip from "@/shared/WbTooltip.vue";
 import WbBadge from "@/shared/WbBadge.vue";
 import WbSkeleton from "@/shared/WbSkeleton.vue";
 import WbEmpty from "@/shared/WbEmpty.vue";
+import PaneEmpty from "@/workbench/PaneEmpty.vue";
 import WbGroup from "@/ui/groups/WbGroup.vue";
 import WbToolbar from "@/ui/toolbar/WbToolbar.vue";
 import { fn_Pt2 } from "@/panels/preview/lib/previewLoaders.js";
@@ -383,11 +384,7 @@ defineExpose({
     </div>
     <div ref_key="pdfContainerRef" ref="pdfContainerRef" class="wb-preview-body">
       <div v-if="state.status === 'empty'" class="wb-preview-empty" data-testid="preview-empty">
-        <WbEmpty :description="t('workbench.preview.empty')">
-          <template #icon>
-            <FileTextIcon :size="22" :stroke-width="1.5" />
-          </template>
-        </WbEmpty>
+        <PaneEmpty art="preview" :description="t('workbench.preview.empty')" />
       </div>
       <div
         v-else-if="state.status === 'loading'"
@@ -710,6 +707,13 @@ defineExpose({
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The name of the file says it, too. */
+@container wb-tabbar (max-width: 640px) {
+  .wb-preview-header.is-embedded .wb-preview-kind-badge {
+    display: none;
+  }
 }
 
 .wb-preview-kind-badge {

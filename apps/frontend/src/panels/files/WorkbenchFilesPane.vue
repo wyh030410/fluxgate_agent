@@ -14,7 +14,7 @@ import WbMenuItem from "@/shared/WbMenuItem.vue";
 import WbMenuCheckboxItem from "@/shared/WbMenuCheckboxItem.vue";
 import WbMenu from "@/shared/WbMenu.vue";
 import WbSkeleton from "@/shared/WbSkeleton.vue";
-import WbEmpty from "@/shared/WbEmpty.vue";
+import PaneEmpty from "@/workbench/PaneEmpty.vue";
 import WorkbenchFileEditor from "@/panels/files/WorkbenchFileEditor.vue";
 import WorkbenchFileTree from "@/panels/files/WorkbenchFileTree.vue";
 import { fn_xs, root } from "@/panels/files/lib/fileEditorState.js";
@@ -715,7 +715,7 @@ defineExpose({
         <WbTooltip :text="t('workbenchFiles.refresh')" side="bottom">
           <button
             type="button"
-            class="wb-files-icon"
+            class="wb-files-icon wb-files-refresh"
             :aria-label="t('workbenchFiles.refresh')"
             @click="handleClick6"
           >
@@ -813,7 +813,7 @@ defineExpose({
       </WbTooltip>
       <main class="wb-files-main">
         <div v-if="!computedValue.state.path" class="wb-files-placeholder">
-          <WbEmpty variant="compact" :title="t('workbenchFiles.chooseFile')" />
+          <PaneEmpty art="files" :title="t('workbenchFiles.chooseFile')" />
         </div>
         <div
           v-else-if="computedValue.state.loading"
@@ -1305,6 +1305,13 @@ defineExpose({
 
 @container (max-width: 560px) {
   .wb-files-root {
+    display: none;
+  }
+}
+
+/* It is in the menu beside it, too. */
+@container wb-tabbar (max-width: 380px) {
+  .wb-files-refresh {
     display: none;
   }
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { EllipsisVerticalIcon, ExternalLinkIcon, Trash2Icon } from "lucide-vue-next";
+import { EllipsisVerticalIcon, ExternalLinkIcon, ShieldCheckIcon, Trash2Icon } from "lucide-vue-next";
 import { ref, unref } from "vue";
 import { useI18n } from "vue-i18n";
 import WbTooltip from "@/shared/WbTooltip.vue";
@@ -7,6 +7,10 @@ import WbMenuSeparator from "@/shared/WbMenuSeparator.vue";
 import WbMenuItem from "@/shared/WbMenuItem.vue";
 import WbMenuCheckboxItem from "@/shared/WbMenuCheckboxItem.vue";
 import WbMenu from "@/shared/WbMenu.vue";
+import WbMenuLabel from "@/shared/WbMenuLabel.vue";
+import WbMenuRadioGroup from "@/shared/WbMenuRadioGroup.vue";
+import WbMenuRadioItem from "@/shared/WbMenuRadioItem.vue";
+import { PAGE_SIZES } from "@/panels/browser/pageSizes.js";
 
 defineProps({
   settings: {},
@@ -15,6 +19,10 @@ defineProps({
   },
   canOpenExternally: {
     type: Boolean
+  },
+  /** The page width in use, null for one that Claude chose; undefined without a page. */
+  size: {
+    default: undefined
   }
 });
 const emit = defineEmits(['action']);
@@ -38,6 +46,13 @@ function fn(arg) {
         :side-offset="4"
         content-class="wb-browser-menu-content"
       >
+        <template v-if="size !== undefined">
+          <WbMenuLabel>{{ t('workbench.browser.size.label') }}</WbMenuLabel>
+          <WbMenuRadioGroup :model-value="size ?? ''" @update:model-value="fn(`size:${$event}`)">
+            <WbMenuRadioItem v-for="item in PAGE_SIZES" :key="item.id" :value="item.id">{{ t(`workbench.browser.size.${item.id}`) }}</WbMenuRadioItem>
+          </WbMenuRadioGroup>
+          <WbMenuSeparator />
+        </template>
         <WbMenuCheckboxItem
           :checked="settings.keepCookies &amp;&amp; !remote"
           :disabled="remote"
@@ -53,6 +68,9 @@ function fn(arg) {
         <WbMenuItem :disabled="!canOpenExternally" @select="fn('open-external')"><template #icon>
             <ExternalLinkIcon :size="14" :stroke-width="1.75" />
           </template> {{ t('workbench.browser.menu.openExternal') }}</WbMenuItem>
+        <WbMenuItem @select="fn('sites')"><template #icon>
+            <ShieldCheckIcon :size="14" :stroke-width="1.75" />
+          </template> {{ t('workbench.browser.menu.sites') }}</WbMenuItem>
         <WbMenuItem destructive="" @select="fn('clear-data')"><template #icon>
             <Trash2Icon :size="14" :stroke-width="1.75" />
           </template> {{ t('workbench.browser.menu.clearData') }}</WbMenuItem>

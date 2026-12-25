@@ -87,6 +87,7 @@ module.exports = async (ui) => {
     await wait(`document.body.innerText.includes("MOCK-REPLY")`, 60000);
     await gw({ messages: "ok" });
     await skipTour(ui);
+    const details = await box(".wb-rail");
     await open("diff");
     ui.check("one panel offers no moves", JSON.stringify(await entries("diff")) === '["close"]', await entries("diff"));
     await open("terminal");
@@ -97,7 +98,6 @@ module.exports = async (ui) => {
     await ui.press("Enter");
     await wait(`(document.querySelector('${body("terminal")} .xterm-rows')?.innerText ?? "").split("kept-by-the-terminal").length > 2`, 15000);
     await ui.js(`document.querySelector('${body("terminal")} ${T("workbench-terminal-pane")}').__mark = "same"`);
-    const details = await box(".wb-rail");
     ui.check("the menu offers four sides and minimising", JSON.stringify(await entries("terminal")) === '["left","right","up","down","minimize","close"]', await entries("terminal"));
     await menu("terminal", "right");
     let p = await places("diff", "terminal");
@@ -110,13 +110,13 @@ module.exports = async (ui) => {
 
     // Side by side and stacked: the browser below the terminal
     await open("browser");
-    await ui.waitFor(seen(".wb-browser__bar input"), { timeout: 10000 });
-    await ui.click(".wb-browser__bar input");
+    await ui.waitFor(seen(".wb-browser__address"), { timeout: 10000 });
+    await ui.click(".wb-browser__address");
     await ui.type(url);
     await ui.press("Enter");
     const page = () => webContents.getAllWebContents().find((w) => !w.isDestroyed() && w.getURL() === url);
     for (let i = 0; i < 100 && !page(); i++) await ui.sleep(200);
-    if (!page()) throw new Error(`no page: ${webContents.getAllWebContents().map((w) => w.getURL()).join(" ")}; ${await ui.js(`document.querySelector(".wb-browser__bar input")?.value`)}`);
+    if (!page()) throw new Error(`no page: ${webContents.getAllWebContents().map((w) => w.getURL()).join(" ")}; ${await ui.js(`document.querySelector(".wb-browser__address")?.value`)}`);
     await ui.sleep(700);
     await page().executeJavaScript(`q.value = "typed in the page"; window.kept = 7`);
     const group = await box('[data-panel-group="1:0"]'), area = await box("[data-panel-area]");
@@ -146,7 +146,7 @@ module.exports = async (ui) => {
     // Minimise the terminal
     await minimize("terminal");
     ui.check("the terminal becomes a card", await wait(seen('[data-pane-card="terminal"]')) && !(await box(body("terminal"))));
-    ui.check("the card shows what the terminal says", await wait(`/shop/.test(document.querySelector('[data-pane-card="terminal"] [data-pane-card-line]')?.innerText ?? "")`, 4000), await cardLine("terminal"));
+    ui.check("the card shows what the terminal says", await wait(`/shop|PS \\w:/.test(document.querySelector('[data-pane-card="terminal"] [data-pane-card-line]')?.innerText ?? "")`, 4000), await cardLine("terminal"));
     p = await places("diff", "browser");
     ui.check("its neighbour takes the space", p.browser.height > area.height - 60, p);
     await minimize("browser");

@@ -7,7 +7,7 @@ import WbButton from "@/shared/WbButton.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import WbAlert from "@/shared/WbAlert.vue";
 import WbSkeleton from "@/shared/WbSkeleton.vue";
-import WbEmpty from "@/shared/WbEmpty.vue";
+import PaneEmpty from "@/workbench/PaneEmpty.vue";
 import { fn_Yx, fn__4, fn_ia, fn_y4 } from "@/workbench/lib/usagePopover.js";
 import DiffFileList from "@/panels/diff/DiffFileList.vue";
 import DiffLineComment from "@/panels/diff/DiffLineComment.vue";
@@ -388,7 +388,7 @@ defineExpose({
       role="status"
       data-testid="diff-empty-state"
     >
-      <WbEmpty variant="compact" :title="t('workbench.diff.empty')" />
+      <PaneEmpty art="diff" :title="t('workbench.diff.empty')" />
     </div>
     <div v-else class="wb-diff-body" :style="{ '--wb-diff-files-w': `${startWidth}px` }">
       <DiffFileList

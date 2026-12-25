@@ -2551,10 +2551,10 @@ onBeforeUnmount(() => {
 }
 
 .wb-page__notices {
-  bottom: var(--sp-4);
+  bottom: calc(var(--wb-toast-bottom,0px) + var(--sp-4));
   position: absolute;
-  right: var(--sp-4);
-  width: min(360px,calc(100% - 32px));
+  right: calc(var(--wb-toast-right,0px) + var(--sp-4));
+  width: min(360px,calc(var(--wb-toast-width,100%) - 32px));
   z-index: var(--wb-z-toast,1700);
 }
 

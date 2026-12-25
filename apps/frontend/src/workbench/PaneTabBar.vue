@@ -51,6 +51,7 @@ function handleContextMenu(event) {
       closable=""
       :aria-label="label"
       class="wb-pane-tabs"
+      :class="{ 'is-many': tabs.length > 3 }"
       @update:model-value="emit('open', $event)"
       @close="emit('close', $event)"
     />
@@ -92,7 +93,7 @@ function handleContextMenu(event) {
 <style scoped>
 .wb-tabbar {
   align-items: center;
-  background: var(--wb-bg-surface);
+  background: transparent;
   border-bottom: 1px solid var(--wb-border);
   box-sizing: border-box;
   container: wb-tabbar/inline-size;
@@ -116,9 +117,29 @@ function handleContextMenu(event) {
   padding-bottom: 0;
 }
 
+/* Quiet: the open panel stands on a soft ground, without a line. */
+.wb-pane-tabs :deep(.wb-tabs__indicator),
+.wb-pane-tabs :deep(.wb-tabs__tab.is-fallback-surface:after) {
+  display: none;
+}
+
 .wb-pane-tabs :deep(.wb-tabs__tab) {
+  border-radius: 9px;
   font-size: var(--wb-text-sm);
-  height: 30px;
+  gap: 7px;
+  height: 28px;
+}
+
+.wb-pane-tabs :deep(.wb-tabs__tab:focus-visible) {
+  box-shadow: inset 0 0 0 2px var(--wb-ring-border,var(--wb-primary));
+}
+
+.wb-pane-tabs :deep(.wb-tabs__tab.is-active) {
+  background: var(--wb-bg-active);
+}
+
+.wb-pane-tabs :deep(.wb-tabs__tab:not(.is-active) .wb-panel-pixel) {
+  opacity: .72;
 }
 
 @media (hover:hover) {
@@ -137,8 +158,8 @@ function handleContextMenu(event) {
   overflow: visible;
 }
 
-/* The tools keep their size; the tabs give way. */
-.wb-pane-tools > :deep(:not(.wb-browser__tabs)) {
+/* The tools keep their size; the tabs give way. Only the name of a file may get shorter. */
+.wb-pane-tools > :deep(:not([data-pane-tools-of=preview])) {
   flex-shrink: 0;
 }
 
@@ -182,6 +203,21 @@ function handleContextMenu(event) {
   box-shadow: var(--wb-ring);
 }
 
+/* Without room for all names only the open panel keeps its own; the others are named in the tooltip. */
+@container wb-tabbar (max-width: 900px) {
+  .wb-pane-tabs.is-many :deep(.wb-tabs__tab-wrap:not(.is-active) .wb-tabs__label) {
+    clip-path: inset(50%);
+    position: absolute;
+    width: 1px;
+  }
+  .wb-pane-tabs.is-many :deep(.wb-tabs__tab-wrap:not(.is-active) .wb-tabs__tab) {
+    padding: 0 7px;
+  }
+  .wb-pane-tabs.is-many :deep(.wb-tabs__tab-wrap:not(.is-active) .wb-tabs__close) {
+    display: none;
+  }
+}
+
 /* In a narrow group it is in the menu. */
 @container wb-tabbar (max-width: 440px) {
   .wb-pane-icon.is-minimize {
@@ -189,9 +225,20 @@ function handleContextMenu(event) {
   }
 }
 
+/* Its name is enough there, and the menu closes it. */
 @container wb-tabbar (max-width: 320px) {
   .wb-pane-tabs {
-    min-width: 60px;
+    min-width: 44px;
+  }
+  .wb-pane-tabs :deep(.wb-tabs__tab-wrap .wb-tabs__close),
+  .wb-pane-tabs :deep(.wb-tabs__tab.is-active .wb-panel-pixel) {
+    display: none;
+  }
+  .wb-pane-tabs :deep(.wb-tabs__tab.is-active) {
+    padding: 0 8px;
+  }
+  .wb-pane-tools {
+    gap: 2px;
   }
 }
 

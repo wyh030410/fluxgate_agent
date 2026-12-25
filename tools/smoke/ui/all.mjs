@@ -153,6 +153,8 @@ const plan = [
     const a = run("pg", "pg-pane-grid.cjs", { ...opts, phase: "1" });
     return a.ok ? run("pg", "pg-pane-grid.cjs", { ...opts, phase: "2", fresh: false }) : a;
   }],
+  // Every panel at four window sizes: wide enough, nothing cut or covered.
+  ["pw", () => run("pw", "pw-pane-room.cjs", { extra: E, env: fakePty(path.join(work, "pty-pw")) })],
   ["tp", () => {
     const bash = gitBash();
     process.env.FLUXGATE_WORKBENCH_GIT_BASH_PATH = bash;

@@ -5,7 +5,7 @@ import { useI18n } from "vue-i18n";
 import WbAlert from "@/shared/WbAlert.vue";
 import WbBadge from "@/shared/WbBadge.vue";
 import WbButton from "@/shared/WbButton.vue";
-import WbEmpty from "@/shared/WbEmpty.vue";
+import PaneEmpty from "@/workbench/PaneEmpty.vue";
 import WbScrollArea from "@/shared/WbScrollArea.vue";
 import WbTextarea from "@/shared/WbTextarea.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
@@ -163,7 +163,7 @@ function handleClick(event) {
 
 <template>
   <div ref="pane" class="wb-plan-pane" data-testid="workbench-plan-pane">
-    <WbEmpty v-if="!plan" variant="compact" :title="t('workbench.plan.pane.empty')" />
+    <PaneEmpty v-if="!plan" art="plan" :title="t('workbench.plan.pane.empty')" />
     <template v-else>
       <div class="wb-plan-pane__head">
         <WbBadge :variant="status[1]" size="sm" data-plan-status="">{{ t(`workbench.plan.pane.${status[0]}`) }}</WbBadge>

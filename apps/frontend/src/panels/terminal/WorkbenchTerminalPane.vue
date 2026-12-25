@@ -11,7 +11,7 @@ import WbAlert from "@/shared/WbAlert.vue";
 import WbMenuItem from "@/shared/WbMenuItem.vue";
 import WbMenuCheckboxItem from "@/shared/WbMenuCheckboxItem.vue";
 import WbMenu from "@/shared/WbMenu.vue";
-import WbEmpty from "@/shared/WbEmpty.vue";
+import PaneEmpty from "@/workbench/PaneEmpty.vue";
 import WbPopover from "@/shared/WbPopover.vue";
 import { fn_vn } from "@/ssh/lib/provisionApi.js";
 import WbContextMenu from "@/ui/context-menu/WbContextMenu.vue";
@@ -629,17 +629,17 @@ onBeforeUnmount(() => {
           <WbSpinner size="sm" />
           <span>{{ t('workbench.terminal.state.connecting') }}</span>
         </div>
-        <WbEmpty v-else-if="title" variant="compact" :title="title">
+        <PaneEmpty v-else-if="title" art="unplugged" :title="title">
           <template #action>
             <WbButton variant="outline" size="sm" @click="handleClick">{{ t('workbench.terminal.retry') }}</WbButton>
           </template>
-        </WbEmpty>
-        <WbEmpty v-else-if="computedValue3" variant="compact" :title="t('workbench.terminal.archived')" />
-        <WbEmpty v-else variant="compact" :title="t('workbench.terminal.empty')">
+        </PaneEmpty>
+        <PaneEmpty v-else-if="computedValue3" art="moon" :title="t('workbench.terminal.archived')" />
+        <PaneEmpty v-else art="terminal" :title="t('workbench.terminal.empty')">
           <template #action>
             <WbButton variant="outline" size="sm" :loading="loading" @click="handleClick2">{{ t('workbench.terminal.new') }}</WbButton>
           </template>
-        </WbEmpty>
+        </PaneEmpty>
       </div>
       <div v-if="description" class="wbt-error-wrap">
         <WbAlert variant="danger" :description="description">
@@ -904,6 +904,7 @@ onBeforeUnmount(() => {
     height: var(--wb-h-sm);
     overflow: hidden;
     pointer-events: none;
+    visibility: hidden;
     width: 0;
   }
   .wbt-head.is-embedded .wbt-overflow-wrap {

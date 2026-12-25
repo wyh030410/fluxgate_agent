@@ -3,7 +3,7 @@
 import { CopyIcon, RefreshCwIcon, XIcon } from "lucide-vue-next";
 import { computed, inject, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import WbEmpty from "@/shared/WbEmpty.vue";
+import PaneEmpty from "@/workbench/PaneEmpty.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import { useBackgroundTasks } from "@/workbench/lib/backgroundTasks.js";
 import { SUBAGENTS } from "@/workbench/lib/engineMessages.js";
@@ -59,7 +59,7 @@ watch(() => props.sessionId, () => {
 
 <template>
   <div class="wb-tasks" data-testid="workbench-tasks-pane">
-    <WbEmpty v-if="!tasks.length" class="wb-tasks__none" variant="compact" :title="t('workbench.tasks.empty')" />
+    <PaneEmpty v-if="!tasks.length" class="wb-tasks__none" art="tasks" :title="t('workbench.tasks.empty')" />
     <template v-else>
       <div class="wb-tasks__list" :class="{ 'is-split': selected }">
         <WorkbenchBackgroundTasks

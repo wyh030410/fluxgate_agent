@@ -41,11 +41,13 @@ export function loadPanes(sessionId) {
     panelsVisible: saved.panelsVisible === true && opened.length > 0,
     preview,
     minimized: list(saved.minimized),
+    // Only when the user closed the details himself.
+    ...(saved.details === false ? { details: false } : {}),
     ...(grid ? { grid, recent: list([saved.active, ...(Array.isArray(saved.recent) ? saved.recent : [])]) } : fromTwoGroups({ opened, active, lower: saved.lower, shown: saved.shown }, oldSplit()))
   };
 }
 
-/** `patch`: opened, active, panelsVisible, grid, recent, minimized or preview (path of the file in the preview panel). */
+/** `patch`: opened, active, panelsVisible, grid, recent, minimized, details or preview (path of the file in the preview panel). */
 export function savePanes(sessionId, patch) {
   const all = readAll(),
     { [sessionId]: { lower: _lower, shown: _shown, ...before } = {}, ...others } = all,

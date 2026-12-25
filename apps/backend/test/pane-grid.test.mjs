@@ -179,3 +179,30 @@ test("random moves lose no panel and keep the shares whole", () => {
     assert.equal(l.active === null, l.opened.every((p) => l.minimized.includes(p)));
   }
 });
+
+test("an opened panel gets its room and the details make way", async () => {
+  const r = await lib("paneRoom");
+  // The space beside the sidebar at 1440, 1280 and 1100 px.
+  assert.equal(r.railFits(1100, 0), true);
+  assert.equal(r.railFits(1100, 1), false);
+  assert.equal(r.railFits(1600, 1), true);
+  assert.deepEqual([1100, 940, 760].map((w) => r.isNarrow(w, true)), [false, false, true]);
+  assert.equal(r.isNarrow(940, false), true);
+  assert.equal(r.paneWidth(null, 1100), 560);
+  assert.equal(r.paneWidth(null, 1600), 800);
+  for (const chosen of [null, 100, 700, 5000]) for (let w = 920; w < 3000; w += 70) {
+    const pane = r.paneWidth(chosen, w);
+    assert.ok(pane >= r.PANE_MIN && w - pane >= r.CHAT_MIN, `${chosen} ${w} ${pane}`);
+  }
+  assert.equal(r.drawerWidth(560), 536);
+});
+
+test("a width squeezed by the details of an earlier version is not taken over", async () => {
+  const r = await lib("paneRoom");
+  store.set("fluxgate-agent:workbench-panel-width", "380");
+  assert.equal(r.loadPaneWidth(1, 4), null);
+  store.set("fluxgate-agent:workbench-panel-width", "700");
+  assert.equal(r.loadPaneWidth(1, 4), 700);
+  store.set("fluxgate-agent:workbench-pane-width", "450");
+  assert.equal(r.loadPaneWidth(1, 4), 450);
+});

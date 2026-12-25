@@ -59,7 +59,7 @@ function previewPaneFromBrowser(getManager) {
     navigate: (sessionId, tabId, url) => getManager()?.navigate(sessionId, tabId, url) ?? unavailable,
     command: (sessionId, tabId, op) => getManager()?.command(sessionId, tabId, op) ?? unavailable,
     webContentsOf: (sessionId, tabId) => getManager()?.webContentsOf(sessionId, tabId) ?? null,
-    emulate: (sessionId, tabId, emulation) => getManager()?.emulate(sessionId, tabId, emulation) ?? unavailable,
+    emulate: (sessionId, tabId, emulation, leaving) => getManager()?.emulate(sessionId, tabId, emulation, leaving) ?? unavailable,
     drawnScale: (wc) => getManager()?.drawnScale(wc) ?? 1,
     atFullSize: (wc, run) => getManager()?.atFullSize(wc, run) ?? run(),
     isShown: (wc) => getManager()?.isShown(wc) ?? false
@@ -149,7 +149,7 @@ function createPreviewAutomationHost(opts) {
     share.attachIds.delete(attachId);
     if (share.attachIds.size === 0) {
       // Without the tools the page has the size of the panel again.
-      if (!a.wc.isDestroyed()) void Promise.resolve(opts.pane.emulate?.(a.sessionId, a.tabId, null)).catch(() => {
+      if (!a.wc.isDestroyed()) void Promise.resolve(opts.pane.emulate?.(a.sessionId, a.tabId, null, true)).catch(() => {
       });
       shares.delete(a.wc);
       try {
