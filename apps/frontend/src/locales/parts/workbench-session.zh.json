@@ -197,6 +197,19 @@
       "relMinutes": "{n} 分钟前",
       "relHours": "{n} 小时前",
       "relDays": "{n} 天前"
+    },
+    "filter": {
+      "status": "状态",
+      "all": "全部",
+      "running": "运行中",
+      "waiting": "等待你处理",
+      "done": "已结束",
+      "local": "本机",
+      "wsl": "WSL",
+      "ssh": "SSH",
+      "active": "只显示符合筛选的会话。",
+      "none": "没有符合筛选的会话。",
+      "clear": "显示全部"
     }
   }
 }

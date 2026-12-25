@@ -32,7 +32,7 @@ function mcpRuleCheck(manager, opts) {
   return (spec, toolName) => {
     try {
       let projectId = opts.projectOf(spec.accountId, spec.sessionId);
-      return manager.ruleHolds(spec.accountId, projectId, toolName, opts.rules(spec.accountId, projectId));
+      return manager.ruleHolds(spec.accountId, projectId, toolName, opts.rules(spec.accountId, projectId, spec.sessionId));
     } catch (err) {
       return opts.log?.(`MCP rules not checked: ${String(err?.message ?? err).slice(0, 200)}`), !1;
     }

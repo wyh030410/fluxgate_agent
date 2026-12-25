@@ -43,6 +43,8 @@ function createWave5CommandHandler(deps) {
             return deps.scheduler().resume(accountId, cmd.scheduleId);
           case "schedule.delete":
             return await deps.scheduler().delete(accountId, cmd.scheduleId), {};
+          case "schedule.revoke_rule":
+            return await deps.scheduler().revokeRule(accountId, cmd.scheduleId, cmd.ruleId), {};
           case "schedule.run_now": {
             let run3 = await deps.scheduler().runNow(accountId, cmd.scheduleId);
             return { runId: run3.id, run: run3 };

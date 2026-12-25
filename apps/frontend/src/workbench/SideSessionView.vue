@@ -622,6 +622,7 @@ defineExpose({
       <WorkbenchDeniedNotice
         v-if="!attentionRequired &amp;&amp; !archived"
         class="wb-side-denied"
+        :session-id="sessionId"
         :transcript="items"
         :permission-mode="computedValue?.permissionMode"
         :busy="!!computedValue3.permissionMode"

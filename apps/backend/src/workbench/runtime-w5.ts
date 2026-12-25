@@ -54,6 +54,7 @@ function getScheduler() {
     activeAccountId: currentAccountId,
     catchUp: () => getWorkbenchService().getSettings(currentAccountId()).machine["schedules.catchUp"] !== !1,
     maxConcurrentRuns: 2,
+    rulesTakenBack: (accountId, scheduleId) => getWorkbenchService().refreshApprovalRules({ accountId, projectId: null, scheduleId }),
     validateConfig: (account2, cfg) => scheduledSessionProblem(getWorkbenchService(), account2, cfg),
     createSession: (input2) => createScheduledSession(getWorkbenchService(), input2, (id) => {
       scheduler?.onSessionFinished(id, "failed", "message_start_failed");

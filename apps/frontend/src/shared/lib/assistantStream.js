@@ -433,6 +433,9 @@ export function fn_settingsBehaviorsStatus(arg = {}) {
         updatedAt,
         runnerKind: arg2.runnerKind ?? value10?.runnerKind,
         statusLabel: arg2.statusLabel,
+        ...(value10?.scheduleId ? {
+          scheduleId: value10.scheduleId
+        } : {}),
         ...(role2 !== undefined ? {
           role: role2
         } : {}),

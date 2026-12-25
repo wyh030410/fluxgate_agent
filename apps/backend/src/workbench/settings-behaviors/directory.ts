@@ -107,7 +107,7 @@ let MODE_RANK2, SPAWN_MODE_CEILING, SYSTEM_CLIENT_ID;
 
 
 
-    MODE_RANK2 = { plan: 0, default: 1, acceptEdits: 2, auto: 3, bypassPermissions: 4 }, SPAWN_MODE_CEILING = "acceptEdits";
+    MODE_RANK2 = { plan: 0, dontAsk: 0.5, default: 1, acceptEdits: 2, auto: 3, bypassPermissions: 4 }, SPAWN_MODE_CEILING = "acceptEdits";
     SYSTEM_CLIENT_ID = "settings-behaviors";
 
 export { MODE_RANK2, SPAWN_MODE_CEILING, SYSTEM_CLIENT_ID, clampSpawnPermissionMode, commandError, gitChangesProbe, isPermissionMode2, lowerPermissionMode, sessionDirectoryFromService, spawnerFromDirectory, toSession, trustGatedChangesProbe };

@@ -163,7 +163,7 @@ function validateManagedPluginArray(value, key, warnings) {
 }
 let STRICT_TRUE, MACHINE_ONLY, PERMISSION_MODE_STRICTNESS, POLICY_KEYS, POLICY_KEY_LIST, AWARE_ONLY_KEYS, SOURCE_PRIORITY, REMOTE_FOLDER_ENTRY_MAX;
 
-    STRICT_TRUE = { kind: "bool", strict: !0 }, MACHINE_ONLY = { kind: "machine-only" }, PERMISSION_MODE_STRICTNESS = ["plan", "default", "acceptEdits", "auto", "bypassPermissions"];
+    STRICT_TRUE = { kind: "bool", strict: !0 }, MACHINE_ONLY = { kind: "machine-only" }, PERMISSION_MODE_STRICTNESS = ["plan", "dontAsk", "default", "acceptEdits", "auto", "bypassPermissions"];
     POLICY_KEYS = {
       // ── Permission modes (POLICY-02) ─────────────────────────────────────────
       "permissions.disableBypassPermissionsMode": {

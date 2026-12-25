@@ -12,6 +12,6 @@ function ruleMatches2(rule, toolName, primaryInput2) {
 }
 let PERMISSION_MODES, EFFORT_LEVELS, STEER_PRIORITIES, PERMISSION_REQUEST_KINDS, PERMISSION_RISKS, PERMISSION_DECISIONS, PERMISSION_SCOPES, RULE_BEHAVIORS, RULE_RE;
 
-    PERMISSION_MODES = ["default", "acceptEdits", "plan", "bypassPermissions", "auto"], EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"], STEER_PRIORITIES = ["next", "now"], PERMISSION_REQUEST_KINDS = ["tool", "question", "plan", "elicitation"], PERMISSION_RISKS = ["normal", "dangerous", "outside_workspace"], PERMISSION_DECISIONS = ["allow", "deny"], PERMISSION_SCOPES = ["once", "session", "always"], RULE_BEHAVIORS = ["allow", "ask", "deny"], RULE_RE = /^([A-Za-z_][A-Za-z0-9_.:-]*)(?:\((.*)\))?$/s;
+    PERMISSION_MODES = ["default", "acceptEdits", "plan", "bypassPermissions", "auto", "dontAsk"], EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"], STEER_PRIORITIES = ["next", "now"], PERMISSION_REQUEST_KINDS = ["tool", "question", "plan", "elicitation"], PERMISSION_RISKS = ["normal", "dangerous", "outside_workspace"], PERMISSION_DECISIONS = ["allow", "deny"], PERMISSION_SCOPES = ["once", "session", "always"], RULE_BEHAVIORS = ["allow", "ask", "deny"], RULE_RE = /^([A-Za-z_][A-Za-z0-9_.:-]*)(?:\((.*)\))?$/s;
 
 export { EFFORT_LEVELS, PERMISSION_DECISIONS, PERMISSION_MODES, PERMISSION_REQUEST_KINDS, PERMISSION_RISKS, PERMISSION_SCOPES, RULE_BEHAVIORS, RULE_RE, STEER_PRIORITIES, parsePermissionRule, ruleMatches2 };

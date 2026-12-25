@@ -166,6 +166,9 @@ let WslClaudeRunner, WslClaudeSession;
       respondPermission(requestId, response) {
         return this.inner.respondPermission(requestId, response);
       }
+      allowOnce(call) {
+        return this.inner.allowOnce(call);
+      }
       requestContextUsage() {
         return this.inner.requestContextUsage();
       }

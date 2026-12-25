@@ -45,6 +45,7 @@ function fakeSession(promptSuggestions) {
     spec: { promptSuggestions },
     opts: { interruptTimeoutMs: 50 },
     stopGuard: null,
+    once: { clear() {} },
     cancelPending() {},
     emit() {},
     log() {},

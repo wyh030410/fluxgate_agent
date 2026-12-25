@@ -2,10 +2,10 @@
   "workbenchApproval": {
     "sessionEdits": "本会话允许所有编辑",
     "sessionEditsHint": "本次会话切换为「接受编辑」。受保护的文件和命令仍会询问。",
-    "denyWithReason": "拒绝并说明",
-    "denyReasonLabel": "告诉 Claude 应该怎么做",
-    "denyReasonPlaceholder": "告诉 Claude 应该怎么做",
-    "sendDenial": "拒绝并发送",
+    "addComment": "附上说明",
+    "commentLabel": "告诉 Claude 应该怎么做，或补充说明",
+    "commentPlaceholder": "告诉 Claude 应该怎么做，或补充说明",
+    "yourComment": "你的说明：{text}",
     "back": "返回",
     "askRule": "按你的规则 {rule}，这项操作每次都会询问。",
     "fromSubagent": "由子代理发起",
@@ -32,7 +32,12 @@
       "rule": "你的一条权限规则禁止了这项操作。",
       "outsideTitle": "Claude 不能写入工作区外的文件",
       "outsideBody": "要写入 {path}，请先把所在文件夹加入本会话，再让 Claude 重试。",
-      "outside": "不能写入工作区外的文件。"
+      "outside": "不能写入工作区外的文件。",
+      "allowOnce": "允许这一次并重试",
+      "allowFailed": "没有成功，请重试。",
+      "retryMessage": "我允许这一次操作，请原样再执行一次（{tool}）：{what}",
+      "userAllowed": "安全检查没有允许这项操作，之后你允许了一次，Claude 可以重试。",
+      "userDenied": "安全检查没有响应，你拒绝了这项操作。"
     },
     "modeReason": {
       "modelUnsupported": "所选模型不支持"
@@ -96,7 +101,9 @@
       "admin": "以管理员身份启动程序",
       "forkBomb": "会耗尽系统资源的命令（fork 炸弹）",
       "networkScript": "运行从网络下载的脚本",
-      "catastrophic": "可能造成严重破坏的命令"
+      "catastrophic": "可能造成严重破坏的命令",
+      "manyRefusals": "自动模式已拦下 {n} 项操作，这一项由你来决定。",
+      "unchecked": "自动模式的安全检查没有响应，请你来决定。"
     },
     "folderSession": "本会话允许此文件夹",
     "folderSessionTitle": "将此文件夹加入本会话？",
@@ -108,6 +115,7 @@
       "summary": "记忆摘要",
       "gone": "打不开这条记忆，它可能已被删除。",
       "empty": "这条记忆是空的。"
-    }
+    },
+    "scheduledScope": "只对这个定时任务生效，可以在任务的「始终允许」里撤销。"
   }
 }

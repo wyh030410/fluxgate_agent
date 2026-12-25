@@ -96,6 +96,15 @@ const plan = [
   ["pa", () => run("pa", "pa-own-words.cjs", { extra: E })],
   ["pr", () => run("pr", "pr-permission-rules.cjs", { extra: E })],
   ["pm", () => run("pm", "pm-auto-mode.cjs", { extra: [...E, "--gateway-mode", "models=many"] })],
+  ["ap", () => {
+    const a = run("ap", "ap-approvals-more.cjs", { phase: "1", extra: [...E, "--gateway-mode", "models=many"] });
+    if (!a.ok) return a;
+    // The policy of this computer, read from the application data folder; here a scratch one.
+    const appData = path.join(work, "ap-appdata");
+    fs.mkdirSync(path.join(appData, "Fluxgate"), { recursive: true });
+    fs.writeFileSync(path.join(appData, "Fluxgate", "workbench-policy.json"), JSON.stringify({ "permissions.defaultMode": "dontAsk" }));
+    return run("ap", "ap-approvals-more.cjs", { phase: "2", extra: E, fresh: false, env: { APPDATA: appData } });
+  }],
   ["fl", () => run("fl", "fl-file-links.cjs", { extra: E })],
   ["cm-send", () => run("cm-send", "cm-composer-send.cjs", { extra: E })],
   ["cm-restart", () => {

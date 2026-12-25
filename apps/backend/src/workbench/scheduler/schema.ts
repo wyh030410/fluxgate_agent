@@ -1,5 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { SCHEDULE_RULES_SCHEMA } from "./rules";
 function initSchedulerSchema(db3) {
   db3.exec(`
     CREATE TABLE IF NOT EXISTS workbench_scheduler_schedules (
@@ -68,6 +69,7 @@ function initSchedulerSchema(db3) {
   // Added later: databases of earlier versions get the columns here.
   let columns = new Set(db3.prepare("PRAGMA table_info(workbench_scheduler_schedules)").all().map((c10) => c10.name));
   columns.has("description") || db3.exec("ALTER TABLE workbench_scheduler_schedules ADD COLUMN description TEXT NOT NULL DEFAULT ''");
+  for (let sql2 of SCHEDULE_RULES_SCHEMA) db3.exec(sql2);
   columns.has("worktree") || db3.exec("ALTER TABLE workbench_scheduler_schedules ADD COLUMN worktree INTEGER NOT NULL DEFAULT 0");
 }
 

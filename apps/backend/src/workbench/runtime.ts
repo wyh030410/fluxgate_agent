@@ -609,7 +609,7 @@ function getWorkbenchService() {
   }, local = new LocalClaudeRunner({
     ...localOptions,
     shellPrefixDir: path98.join(DATA_ROOT, "workbench", "bin"),
-    mcpRuleHolds: mcpRuleCheck(getMcpService(), { projectOf: (accountId, sessionId2) => sessionOf(getWorkbenchService, accountId, sessionId2)?.projectId ?? null, rules: (accountId, projectId) => workbenchStore().listApprovalRules(accountId, projectId), log: log("workbench-mcp") }),
+    mcpRuleHolds: mcpRuleCheck(getMcpService(), { projectOf: (accountId, sessionId2) => sessionOf(getWorkbenchService, accountId, sessionId2)?.projectId ?? null, rules: (accountId, projectId, sessionId2) => [...workbenchStore().listApprovalRules(accountId, projectId), ...workbenchStore().scheduleRules.of(sessionOf(getWorkbenchService, accountId, sessionId2))], log: log("workbench-mcp") }),
     folderSetup: (spec, { restrictOnly = !1, ...how } = {}) => {
       let policy = managedPolicy(spec.accountId), categories = policy?.strictPluginCategories ?? [];
       return folderSetupFor(spec, restrictOnly || !!(policy?.strictPluginOnlyCustomization || policy?.allowManagedPermissionRulesOnly || categories.includes("skills") || categories.includes("agents")), how);

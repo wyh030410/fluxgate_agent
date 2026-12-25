@@ -424,9 +424,9 @@ test("deleting a task archives its sessions; an older database gets the new colu
   const { sessionId } = one.s.listRuns(A, task.id)[0];
   await one.s.delete(A, task.id);
   assert.deepEqual(one.archived, [sessionId]);
-  db.exec("ALTER TABLE workbench_scheduler_schedules DROP COLUMN description; ALTER TABLE workbench_scheduler_schedules DROP COLUMN worktree");
+  db.exec("ALTER TABLE workbench_scheduler_schedules DROP COLUMN description; ALTER TABLE workbench_scheduler_schedules DROP COLUMN worktree; DROP TABLE workbench_scheduler_rules");
   const two = scheduler("2026-03-01T08:00:00Z", { db }), again = await two.s.create(A, daily);
-  assert.deepEqual([again.description, again.worktree], ["", false]);
+  assert.deepEqual([again.description, again.worktree, two.s.listRules(A, again.id)], ["", false, []]);
 });
 
 test("the model can list, create, change, pause and run tasks; only looking is allowed without a question", async () => {

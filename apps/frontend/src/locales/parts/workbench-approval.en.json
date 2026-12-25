@@ -2,10 +2,10 @@
   "workbenchApproval": {
     "sessionEdits": "Allow all edits this session",
     "sessionEditsHint": "Switches this session to Accept edits. Protected files and commands still ask.",
-    "denyWithReason": "Deny with a note",
-    "denyReasonLabel": "Tell Claude what to do instead",
-    "denyReasonPlaceholder": "Tell Claude what to do instead",
-    "sendDenial": "Deny and send",
+    "addComment": "Add a note",
+    "commentLabel": "Tell Claude what to do instead, or add a note",
+    "commentPlaceholder": "Tell Claude what to do instead, or add a note",
+    "yourComment": "Your note: {text}",
     "back": "Back",
     "askRule": "Your rule {rule} always asks for this.",
     "fromSubagent": "Requested by a subagent",
@@ -32,7 +32,12 @@
       "rule": "One of your permission rules denies this action.",
       "outsideTitle": "Claude can't write outside the workspace",
       "outsideBody": "To write {path}, add its folder to this session, then ask Claude to try again.",
-      "outside": "Files outside the workspace can't be written."
+      "outside": "Files outside the workspace can't be written.",
+      "allowOnce": "Allow once and retry",
+      "allowFailed": "That did not work. Try again.",
+      "retryMessage": "I allow this one action. Make exactly the same call again ({tool}): {what}",
+      "userAllowed": "The safety check did not allow this action. You then allowed it once, so Claude can try again.",
+      "userDenied": "The safety check did not answer, and you denied the action."
     },
     "modeReason": {
       "modelUnsupported": "Not available for the selected model"
@@ -96,7 +101,9 @@
       "admin": "Starts a program as administrator",
       "forkBomb": "Fork bomb",
       "networkScript": "Runs a script downloaded from the network",
-      "catastrophic": "Catastrophic command"
+      "catastrophic": "Catastrophic command",
+      "manyRefusals": "Auto mode has blocked {n} actions, so you decide about this one.",
+      "unchecked": "The safety check of auto mode did not answer, so you decide."
     },
     "folderSession": "Allow this folder for the session",
     "folderSessionTitle": "Add this folder to the session?",
@@ -108,6 +115,7 @@
       "summary": "Memory summary",
       "gone": "This memory can't be opened. It may have been deleted.",
       "empty": "This memory is empty."
-    }
+    },
+    "scheduledScope": "Holds for this scheduled task only. You can take it back under \"Always allowed\" in the task."
   }
 }

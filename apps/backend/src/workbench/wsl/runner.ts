@@ -24,7 +24,7 @@ let WSL_UNAVAILABLE, WslRunner, WslRunnerSession;
       capabilities() {
         return {
           kind: this.kind,
-          permissionModes: ["default", "acceptEdits", "plan"],
+          permissionModes: ["default", "acceptEdits", "plan", "dontAsk"],
           efforts: ["low", "medium", "high", "xhigh", "max"],
           steerPriorities: ["next", "now"],
           resume: !0,

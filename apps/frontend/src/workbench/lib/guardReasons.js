@@ -51,6 +51,11 @@ export function guardReason(text, t) {
   const reason = text?.trim().replace(PREFIX, '');
   if (!reason) return null;
   if (reason === 'Path is outside allowed working directories') return t('workbenchApproval.guard.outsideFolders');
+  // Auto mode's check gave no answer (apps/backend/src/workbench/runners/one-time-passes.ts).
+  if (reason === 'The auto mode check could not be reached, so you decide.') return t('workbenchApproval.guard.unchecked');
+  // After several refusals in a row (or many in a session) the engine asks instead of refusing once more.
+  const refusals = /^(\d+) (?:consecutive )?actions were blocked(?: this session)?\. Please review the transcript/.exec(reason);
+  if (refusals) return t('workbenchApproval.guard.manyRefusals', { n: refusals[1] });
   for (const [pattern, key] of PATHS) {
     const found = pattern.exec(reason);
     if (found) return t(`workbenchApproval.guard.${key}`, { path: found[1] === '(cd outside the workspace)' ? 'cd' : found[1] });

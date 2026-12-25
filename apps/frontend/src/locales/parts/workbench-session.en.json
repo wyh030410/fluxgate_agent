@@ -197,6 +197,19 @@
       "relMinutes": "{n}m ago",
       "relHours": "{n}h ago",
       "relDays": "{n}d ago"
+    },
+    "filter": {
+      "status": "Status",
+      "all": "All",
+      "running": "Running",
+      "waiting": "Waiting for you",
+      "done": "Done",
+      "local": "This computer",
+      "wsl": "WSL",
+      "ssh": "SSH",
+      "active": "Only sessions that fit the filter are shown.",
+      "none": "No session fits the filter.",
+      "clear": "Show all"
     }
   }
 }

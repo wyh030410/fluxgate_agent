@@ -22,13 +22,14 @@ function queryRoutes(deps) {
           unrelatedTask: settings.account["unrelatedTask.mode"]
         }
       });
+      let caps = service2.capabilities(), policy = await service2.policy(accountId);
       return c10.json({
         ok: !0,
         data: {
           protocol: 1,
           accountId,
-          runner: { ...service2.capabilities(), disabledModes: (await service2.policy(accountId))?.disabledModes ?? [] },
-          runnerModes: service2.runnerModes(),
+          runner: { ...caps, permissionModes: service2.offeredModes(caps.permissionModes, policy), disabledModes: policy?.disabledModes ?? [] },
+          runnerModes: service2.runnerModes(policy),
           promptAdditions: {
             version: PROMPT_ADDITIONS_VERSION,
             enabled: settings.account["promptAdditions.enabled"] === !0,

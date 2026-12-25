@@ -22,6 +22,6 @@ function clampPermissionMode(requested, ceiling) {
 }
 let MODE_RANK;
 
-    MODE_RANK = { plan: 0, default: 1, acceptEdits: 2, auto: 3, bypassPermissions: 4 };
+    MODE_RANK = { plan: 0, dontAsk: 0.5, default: 1, acceptEdits: 2, auto: 3, bypassPermissions: 4 };
 
 export { MODE_RANK, clampPermissionMode, decideInbound, isInboundPolicy, minMode, modeRank, permissionClass };

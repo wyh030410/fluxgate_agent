@@ -79,21 +79,24 @@
       "acceptEdits": "接受编辑",
       "plan": "计划",
       "auto": "自动",
-      "bypassPermissions": "跳过权限确认"
+      "bypassPermissions": "跳过权限确认",
+      "dontAsk": "不询问"
     },
     "permissionModesShort": {
       "default": "手动",
       "acceptEdits": "接受编辑",
       "plan": "计划",
       "auto": "自动",
-      "bypassPermissions": "跳过权限确认"
+      "bypassPermissions": "跳过权限确认",
+      "dontAsk": "不询问"
     },
     "permissionModeDescriptions": {
-      "auto": "由 AI 处理权限决策",
+      "auto": "由 AI 处理权限决策。每次检查都会额外产生一次计费请求",
       "default": "更改前始终询问",
       "acceptEdits": "自动接受所有文件编辑",
       "plan": "在进行更改前制定计划",
-      "bypassPermissions": "AI 可以在不询问的情况下修改或删除文件"
+      "bypassPermissions": "AI 可以在不询问的情况下修改或删除文件",
+      "dontAsk": "只执行事先允许的操作，其余一律拒绝"
     },
     "modeReasons": {
       "autoUnsupported": "当前接入暂不支持",
@@ -199,6 +202,7 @@
     "customInstructions": "自定义指令",
     "customInstructionsPlaceholder": "添加你自己的指令（默认空）",
     "close": "关闭",
-    "settingsError": "设置操作失败。请重试。"
+    "settingsError": "设置操作失败。请重试。",
+    "autoCost": "自动模式：每次检查都会额外产生一次计费请求。"
   }
 }

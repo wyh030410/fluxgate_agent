@@ -1,10 +1,14 @@
 import { const_U82, max8, max9 } from "@/shared/lib/environmentContracts.js";
+import { ENVIRONMENTS, STATUSES } from "@/sidebar/lib/sessionFilter.js";
 
 const fluxgateWorkbenchSessionSidebarV1Text = 'fluxgate.workbench.session-sidebar.v1';
 
 export const sessionsText = '__sessions__';
 
 export const noFolderText = '__no_folder__';
+
+/** The group of the sessions that scheduled tasks started. */
+export const scheduledText = '__scheduled__';
 
 export function fn_dt(arg) {
   return arg.noFolder === true;
@@ -16,6 +20,8 @@ export function fn_dd(arg) {
     return {
       groupBy: value?.groupBy === 'date' ? 'date' : 'project',
       sortBy: ['title', 'manual'].includes(value?.sortBy) ? value.sortBy : 'updated',
+      status: STATUSES.includes(value?.status) ? value.status : 'all',
+      environment: ENVIRONMENTS.includes(value?.environment) ? value.environment : 'all',
       ...(Array.isArray(value?.order) ? {
         order: [...new Set(value.order.filter(item => typeof item == 'string'))]
       } : {})
@@ -23,7 +29,9 @@ export function fn_dd(arg) {
   } catch {
     return {
       groupBy: 'project',
-      sortBy: 'updated'
+      sortBy: 'updated',
+      status: 'all',
+      environment: 'all'
     };
   }
 }

@@ -7,7 +7,8 @@ const const_cre = ['auto', 'default', 'acceptEdits', 'plan', 'bypassPermissions'
 export function fn_workbenchPermModeReasonsPolicyDisabled(arg = {}) {
   const set25 = new Set(arg.availableModes ?? const_Mk),
     set26 = new Set(arg.policyDisabledModes ?? []);
-  return const_cre.map(mode => {
+  // "Don't ask" is no choice of this menu: it appears where a computer's policy makes it the default.
+  return [...const_cre, ...(set25.has('dontAsk') ? ['dontAsk'] : [])].map(mode => {
     const reason2 = set25.has(mode) ? arg.unavailableReasons?.[mode] ?? null : null;
     return set26.has(mode) ? {
       mode,
@@ -147,5 +148,6 @@ export function fn_Dxe2(arg, decision, scope = 'once', arg2 = false, arg3 = {}) 
     decision,
     scope
   };
+  if (message) value.message = message;
   return arg3.alwaysScope && scope === 'always' && (value.alwaysScope = arg3.alwaysScope), arg3.answers && (value.answers = arg3.answers), arg3.response && (value.response = arg3.response), arg3.nextMode && (value.nextMode = arg3.nextMode), value;
 }

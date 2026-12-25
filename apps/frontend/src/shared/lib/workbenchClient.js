@@ -263,6 +263,9 @@ export function fn_workbench(arg = {}) {
         ...(typeof item.runnerKind == 'string' && {
           runnerKind: item.runnerKind
         }),
+        ...(typeof item.scheduleTrigger?.scheduleId == 'string' && {
+          scheduleId: item.scheduleTrigger.scheduleId
+        }),
         ...(role2 !== undefined && {
           role: role2
         }),

@@ -272,7 +272,7 @@ export const const_deepReviewUpdated2 = {
   }
 };
 
-export const PERMISSION_MODES = ['default', 'acceptEdits', 'plan', 'bypassPermissions', 'auto'];
+export const PERMISSION_MODES = ['default', 'acceptEdits', 'plan', 'bypassPermissions', 'auto', 'dontAsk'];
 
 export const const_Mk = ['default', 'acceptEdits', 'plan', 'bypassPermissions'];
 

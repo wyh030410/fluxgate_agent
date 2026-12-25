@@ -192,7 +192,8 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     if (mode.messages !== tools) steps = (tools = mode.messages).startsWith("tools ") ? JSON.parse(tools.slice(6)) : [];
     const call = write ? ["Write", { file_path: write[1], content: "mock" }] : single ? [single[1], JSON.parse(single[2])] : entry.kind === "main" && body?.stream ? steps.shift() : null;
     if (call && !steps.length && mode.messages.startsWith("tools ") && mode.then) mode.messages = mode.then;
-    // classifier: "allow" (default) or "block": how the safety check of auto mode grades every action.
+    // classifier: "allow" (default) or "block": how the safety check of auto mode grades every action; "down": it cannot be reached.
+    if (entry.kind === "classifier" && mode.classifier === "down") return json(503, { type: "error", error: { type: "api_error", message: "mock outage" } });
     const grade = entry.kind === "classifier" ? `<severity>${mode.classifier === "block" ? 90 : 0}</severity>` : null;
     // "context": the model answers with the prompts it was sent, so a test can see what the conversation still holds.
     const prompts = () => (body?.messages ?? []).filter((m) => m.role === "user").flatMap((m) => typeof m.content === "string" ? [m.content] : m.content.filter((c) => c.type === "text").map((c) => c.text))
