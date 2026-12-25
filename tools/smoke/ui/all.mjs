@@ -228,6 +228,8 @@ const plan = [
   ["sc", () => run("sc", "sc-schedules.cjs", { extra: E })],
   // What the user sees at 1400, 1100 and 900 px in both languages.
   ["lk", () => run("lk", "lk-look.cjs", { extra: E })],
+  // Everything that asks for a permission, at 1440, 1100 and 900 px in both languages.
+  ["pk", () => run("pk", "pk-permission-look.cjs", { extra: E })],
   // The first start behind a company certificate: a server on this computer whose certificate nobody signed.
   ["tc", () => {
     const dir = path.join(work, "tc-cert"), openssl = path.join(path.dirname(gitBash()), "..", "mingw64", "bin", "openssl.exe");

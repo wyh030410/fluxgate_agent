@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, unref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import BypassFacts from "@/shared/BypassFacts.vue";
+import PermissionMark from "@/shared/PermissionMark.vue";
 import WbButton from "@/shared/WbButton.vue";
 import WbFrame from "@/shared/WbFrame.vue";
 import WbDialog from "@/shared/WbDialog.vue";
@@ -170,9 +172,12 @@ onBeforeUnmount(handleChange);
       </div>
       <p v-if="catalogAvailable &amp;&amp; !models.length" class="wb-hint">{{ t('workbenchPerm.noModels') }}</p>
       <template #header>
-        <div>
-          <p class="wb-eyebrow">{{ t('workbenchPerm.modelSection') }}</p>
-          <h2 :id="ariaLabelledby" class="wb-frame__title">{{ t('workbenchPerm.modelSettingsTitle') }}</h2>
+        <div class="px-head">
+          <PermissionMark name="model" />
+          <div>
+            <p class="wb-eyebrow">{{ t('workbenchPerm.modelSection') }}</p>
+            <h2 :id="ariaLabelledby" class="wb-frame__title">{{ t('workbenchPerm.modelSettingsTitle') }}</h2>
+          </div>
         </div>
       </template>
     </WbFrame>
@@ -227,9 +232,12 @@ onBeforeUnmount(handleChange);
         />
       </div>
       <template #header>
-        <div>
-          <p class="wb-eyebrow">{{ t('workbenchPerm.permissionSection') }}</p>
-          <h2 :id="ariaLabelledby2" class="wb-frame__title">{{ t('workbenchPerm.permissionSettingsTitle') }}</h2>
+        <div class="px-head">
+          <PermissionMark name="default" />
+          <div>
+            <p class="wb-eyebrow">{{ t('workbenchPerm.permissionSection') }}</p>
+            <h2 :id="ariaLabelledby2" class="wb-frame__title">{{ t('workbenchPerm.permissionSettingsTitle') }}</h2>
+          </div>
         </div>
       </template>
     </WbFrame>
@@ -316,9 +324,12 @@ onBeforeUnmount(handleChange);
         />
       </div>
       <template #header>
-        <div>
-          <p class="wb-eyebrow">{{ t('workbenchPerm.instructionsSection') }}</p>
-          <h2 class="wb-frame__title">{{ t('workbenchPerm.suggestionsSetting') }}</h2>
+        <div class="px-head">
+          <PermissionMark name="question" />
+          <div>
+            <p class="wb-eyebrow">{{ t('workbenchPerm.instructionsSection') }}</p>
+            <h2 class="wb-frame__title">{{ t('workbenchPerm.suggestionsSetting') }}</h2>
+          </div>
         </div>
       </template>
     </WbFrame>
@@ -341,12 +352,16 @@ onBeforeUnmount(handleChange);
       :confirm-label="t('workbenchPerm.confirmRisk')"
       variant="destructive"
       :loading="busy"
+      icon="bypassPermissions"
+      tone="danger"
       cancel-test-id="workbench-bypass-setting-cancel"
       confirm-test-id="workbench-bypass-setting-accept"
       data-testid="workbench-bypass-setting-confirm"
       @cancel="handleCancel"
       @confirm="handleConfirm"
-    />
+    >
+      <BypassFacts />
+    </WbAlertDialog>
   </div>
 </template>
 
@@ -369,7 +384,7 @@ onBeforeUnmount(handleChange);
 
 .wb-settings-title {
   color: var(--wb-fg-0);
-  font-family: var(--font-serif,"Noto Serif SC",Georgia,serif);
+  font-family: var(--font-body,system-ui,sans-serif);
   font-size: 21px;
   font-weight: 600;
   line-height: 1.3;
@@ -525,6 +540,11 @@ onBeforeUnmount(handleChange);
   min-width: 0;
 }
 
+.wb-setting-row:not(.is-col) > :last-child:not(:first-child) {
+  flex: 0 0 auto;
+  max-width: 60%;
+}
+
 .wb-setting-copy strong {
   color: var(--wb-fg-1);
   font-size: var(--wb-text-sm);
@@ -539,7 +559,7 @@ onBeforeUnmount(handleChange);
 
 .wb-setting-control {
   flex: 0 0 auto;
-  width: 200px;
+  width: 220px;
 }
 
 .wb-setting-actions {

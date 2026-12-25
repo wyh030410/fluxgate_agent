@@ -61,6 +61,27 @@ module.exports = async (ui) => {
   ui.check("its tool answers", await told("MARK_ECHO one"));
   await idle();
 
+  // "Always allow" itself remembers this one tool; the whole server is the other choice of the menu.
+  await ask("call always", [["mcp__std__echo", { text: "two" }]]);
+  await until(seen('[data-testid="workbench-approval-always-allow"]'), 30000);
+  await ui.sleep(500);
+  const promise = await text('[data-testid="workbench-approval-remember"]');
+  ui.check("the card names what would be remembered", /std[\s\S]*echo|echo[\s\S]*std/.test(promise ?? ""), promise);
+  const given = await text('[data-testid="workbench-approval-arguments"]');
+  ui.check("the card shows what the tool is called with", /text\s+two/.test(given ?? ""), given);
+  await shot("mc-2-tool-card.png");
+  await ui.click('[data-testid="workbench-approval-always-allow"]');
+  await until(seen('[data-testid="workbench-approval-confirm-accept"]'), 5000);
+  await ui.sleep(300);
+  const rules = await ui.js(`[...document.querySelectorAll('[data-testid="workbench-approval-rules"] code')].map((e) => e.textContent)`);
+  ui.check("only the rule of the tool is about to be saved", rules.join() === "mcp__std__echo", rules);
+  await ui.click('[data-testid="workbench-approval-confirm-accept"]');
+  ui.check("allowed, it runs", await told("MARK_ECHO two"));
+  await idle();
+  await ask("call again", [["mcp__std__echo", { text: "three" }]]);
+  ui.check("the next call of the tool is not asked about", await told("MARK_ECHO three") && !(await ui.js(seen('[data-testid="workbench-approval-deny"]'))));
+  await idle();
+
   // 3. Killed, seen as gone, reconnected.
   execFileSync("taskkill", ["/PID", String(child()), "/F"], { windowsHide: true, stdio: "pipe" });
   await gw({ messages: "ok" });

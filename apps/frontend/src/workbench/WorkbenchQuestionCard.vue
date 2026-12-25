@@ -390,6 +390,8 @@ fn_ca2({
     ref_key="cardRef"
     ref="cardRef"
     size="half"
+    icon="question"
+    :tone="needsInput ? null : computedValue5 === 'answered' ? 'done' : 'off'"
     :needs-input="needsInput"
     :flush-body="needsInput"
     :pager="needsInput &amp;&amp; value ? value.pager.value : null"
@@ -589,9 +591,9 @@ fn_ca2({
 
 .wb-q-card__question {
   color: var(--wb-fg-0);
-  font-size: var(--wb-text-sm,13px);
-  font-weight: 400;
-  line-height: 1.55;
+  font-size: var(--wb-text-base,14px);
+  font-weight: 600;
+  line-height: 1.5;
   margin: 0;
   outline: none;
   overflow-wrap: anywhere;

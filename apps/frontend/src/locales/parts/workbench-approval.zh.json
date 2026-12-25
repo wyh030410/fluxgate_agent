@@ -7,6 +7,7 @@
     "commentPlaceholder": "告诉 Claude 应该怎么做，或补充说明",
     "yourComment": "你的说明：{text}",
     "back": "返回",
+    "arguments": "调用参数",
     "askRule": "按你的规则 {rule}，这项操作每次都会询问。",
     "fromSubagent": "由子代理发起",
     "newFile": "新文件",
@@ -62,7 +63,9 @@
       "invalid": "请按「工具」或「工具(匹配内容)」的格式填写。",
       "tooBroad": "允许终端命令时必须写明具体命令，例如 Bash(npm test:*)。",
       "removed": "已撤销，这条规则不再生效。",
-      "failed": "添加失败，请重试。"
+      "failed": "添加失败，请重试。",
+      "emptyHint": "在审批卡片上点「始终允许」，或在上面添加一条，规则就会出现在这里。",
+      "noMatch": "没有符合搜索的规则。"
     },
     "guard": {
       "join": "；",
@@ -119,6 +122,50 @@
       "gone": "打不开这条记忆，它可能已被删除。",
       "empty": "这条记忆是空的。"
     },
-    "scheduledScope": "只对这个定时任务生效，可以在任务的「始终允许」里撤销。"
+    "scheduledScope": "只对这个定时任务生效，可以在任务的「始终允许」里撤销。",
+    "ask": {
+      "edit": "允许 {assistant} 修改这个文件？",
+      "write": "允许 {assistant} 写入这个文件？",
+      "read": "允许 {assistant} 读取这个文件？",
+      "find": "允许 {assistant} 在文件里搜索？",
+      "web": "允许 {assistant} 打开这个网页？",
+      "webSearch": "允许 {assistant} 上网搜索？"
+    },
+    "fromServer": "MCP 服务器：{name}",
+    "mark": {
+      "normal": "普通操作",
+      "outside": "在项目文件夹之外",
+      "dangerous": "影响较大"
+    },
+    "what": {
+      "exact": "只有这一条命令，一字不差",
+      "prefix": "以「{text}」开头的命令",
+      "pattern": "符合「{text}」的命令",
+      "allCommands": "所有 {tool} 命令",
+      "domain": "读取 {text} 上的网页",
+      "path": "对「{text}」使用 {tool}",
+      "tool": "{tool} 的所有操作",
+      "mcpTool": "服务器 {server} 的工具 {tool}",
+      "mcpServer": "服务器 {server} 的所有工具",
+      "other": "{tool}（{text}）"
+    },
+    "remember": {
+      "rule": "「始终允许」会记住：{what}。",
+      "either": "「始终允许」会记住：{what}。按钮旁的箭头里可以改选：{more}。",
+      "join": "；",
+      "exact": "命令稍有不同就会再问。",
+      "exactNote": "。命令稍有不同就会再问。"
+    },
+    "bypass": {
+      "runs": "这些不再问你，直接执行",
+      "edits": "修改、新建和删除项目里的文件",
+      "commands": "运行命令，包括你没看过的命令",
+      "tools": "读取文件、打开网页、使用 MCP 工具",
+      "asks": "这些仍然会先问你",
+      "dangerous": "危险命令，例如递归删除、git reset --hard、强制推送",
+      "outside": "会写到项目文件夹之外的命令",
+      "sites": "在外部网站上点击、输入、上传文件或运行脚本",
+      "apps": "第一次操作你电脑上的某个应用"
+    }
   }
 }

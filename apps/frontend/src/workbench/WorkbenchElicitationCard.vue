@@ -102,6 +102,8 @@ async function accept() {
 <template>
   <WbActionCard
     size="half"
+    :icon="isUrl ? 'web' : 'form'"
+    :tone="needsInput ? null : status === 'allowed' ? 'done' : 'off'"
     :needs-input="needsInput"
     :pager="needsInput && dock ? dock.pager.value : null"
     prev-test-id="workbench-approval-dock-prev"

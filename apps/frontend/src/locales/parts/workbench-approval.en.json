@@ -7,6 +7,7 @@
     "commentPlaceholder": "Tell Claude what to do instead, or add a note",
     "yourComment": "Your note: {text}",
     "back": "Back",
+    "arguments": "What the tool is called with",
     "askRule": "Your rule {rule} always asks for this.",
     "fromSubagent": "Requested by a subagent",
     "newFile": "New file",
@@ -62,7 +63,9 @@
       "invalid": "Write the rule as Tool or Tool(pattern).",
       "tooBroad": "An allow rule for a shell must name a command, for example Bash(npm test:*).",
       "removed": "Removed. The rule no longer applies.",
-      "failed": "Could not add the rule. Try again."
+      "failed": "Could not add the rule. Try again.",
+      "emptyHint": "Choose \"Always allow\" on a request, or add a rule above, and it shows up here.",
+      "noMatch": "No rule matches your search."
     },
     "guard": {
       "join": "; ",
@@ -119,6 +122,50 @@
       "gone": "This memory can't be opened. It may have been deleted.",
       "empty": "This memory is empty."
     },
-    "scheduledScope": "Holds for this scheduled task only. You can take it back under \"Always allowed\" in the task."
+    "scheduledScope": "Holds for this scheduled task only. You can take it back under \"Always allowed\" in the task.",
+    "ask": {
+      "edit": "Allow {assistant} to change this file?",
+      "write": "Allow {assistant} to write this file?",
+      "read": "Allow {assistant} to read this file?",
+      "find": "Allow {assistant} to search in files?",
+      "web": "Allow {assistant} to open this web page?",
+      "webSearch": "Allow {assistant} to search the web?"
+    },
+    "fromServer": "MCP server: {name}",
+    "mark": {
+      "normal": "Ordinary action",
+      "outside": "Outside the project folder",
+      "dangerous": "High impact"
+    },
+    "what": {
+      "exact": "only this exact command",
+      "prefix": "commands that start with \"{text}\"",
+      "pattern": "commands that match \"{text}\"",
+      "allCommands": "all {tool} commands",
+      "domain": "reading web pages on {text}",
+      "path": "{tool} on \"{text}\"",
+      "tool": "every use of {tool}",
+      "mcpTool": "the tool {tool} of the server {server}",
+      "mcpServer": "all tools of the server {server}",
+      "other": "{tool} ({text})"
+    },
+    "remember": {
+      "rule": "\"Always allow\" remembers {what}.",
+      "either": "\"Always allow\" remembers {what}. The arrow next to it offers {more}.",
+      "join": "; ",
+      "exact": " A slightly different command asks again.",
+      "exactNote": ". A slightly different command asks again."
+    },
+    "bypass": {
+      "runs": "Runs at once, without asking you",
+      "edits": "Changing, creating and deleting files in the project",
+      "commands": "Running commands, also ones you have not seen",
+      "tools": "Reading files, opening web pages, using MCP tools",
+      "asks": "Still asks you first",
+      "dangerous": "Dangerous commands such as recursive deletes, git reset --hard or a force push",
+      "outside": "Commands that write outside the project folder",
+      "sites": "Clicking, typing, uploading files or running scripts on external websites",
+      "apps": "The first use of an app on your computer"
+    }
   }
 }

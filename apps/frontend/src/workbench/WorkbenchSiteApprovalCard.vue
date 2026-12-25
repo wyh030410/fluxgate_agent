@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { GlobeIcon, ShieldAlertIcon } from "lucide-vue-next";
 import { computed, inject, onBeforeUnmount, unref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbButton from "@/shared/WbButton.vue";
@@ -92,7 +91,8 @@ fn_ca2({
   <WbPromptCard
     class="wb-site-card"
     :class="{ 'is-resolved': !!resolved }"
-    :tone="resolved ? 'default' : 'warning'"
+    :icon="request.extension || request.reason !== 'unapproved_site' ? 'site' : 'web'"
+    :tone="resolved ? resolved === 'deny' ? 'off' : 'done' : request.reason === 'unapproved_site' ? 'default' : 'warning'"
     :pager="!resolved &amp;&amp; value ? value.pager.value : null"
     prev-test-id="workbench-approval-dock-prev"
     next-test-id="workbench-approval-dock-next"
@@ -116,13 +116,6 @@ fn_ca2({
   >
     <template #question>
       <span class="wb-site-card__head">
-        <GlobeIcon
-          v-if="request.reason === 'unapproved_site'"
-          :size="16"
-          :stroke-width="1.75"
-          aria-hidden="true"
-        />
-        <ShieldAlertIcon v-else :size="16" :stroke-width="1.75" aria-hidden="true" />
         <span :id="ariaLabelledby" class="wb-site-card__title">{{ question }}</span>
       </span>
     </template>
@@ -133,14 +126,17 @@ fn_ca2({
         <ul v-if="files.length" class="wb-site-card__files" data-testid="workbench-site-files">
           <li v-for="file in files" :key="file.name"><span>{{ file.name }}</span><small>{{ sizeOf(file.size) }}</small></li>
         </ul>
-        <p v-if="request.url" class="wb-site-card__url" :title="request.url">{{ request.url }}</p>
+        <div v-if="request.url" class="px-subject">
+          <strong>{{ request.site }}</strong>
+          <code class="wb-site-card__url">{{ request.url }}</code>
+        </div>
         <p v-if="resolved" class="wb-site-card__resolved" role="status">{{ t(`workbench.browser.approval.resolved.${resolved === 'once' && request.reason !== 'unapproved_site' ? 'action' : resolved}`, { site: request.site }) }}</p>
         <p class="wb-site-card__note">{{ files.length ? t('workbench.browser.approval.uploadNote') : t(request.reason === 'unapproved_site' ? props.request.pageScopes ? `workbench.browser.approval.${request.extension ? 'extensionNote' : 'scopeNote'}.${scopes[0]}` : 'workbench.browser.approval.note' : 'workbench.browser.approval.writeNote') }}</p>
       </div>
     </template>
     <template #tertiary>
       <WbButton
-        variant="ghost"
+        variant="secondary"
         size="md"
         class="wb-site-card__deny"
         :disabled="busy"
@@ -171,7 +167,7 @@ fn_ca2({
 .wb-site-card__body {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .wb-site-card__action {
@@ -185,7 +181,8 @@ fn_ca2({
 }
 
 .wb-site-card__script {
-  background: var(--wb-bg-hover);
+  background: #13100e;
+  border: 1px solid var(--wb-border-control);
   border-radius: var(--wb-radius-sm,6px);
   color: var(--wb-fg-1);
   font: var(--wb-text-xs,12px)/1.5 var(--font-mono);
@@ -222,15 +219,6 @@ fn_ca2({
   font-size: inherit;
 }
 
-.wb-site-card__url {
-  color: var(--wb-fg-3);
-  font: var(--wb-text-xs,12px)/1.5 var(--font-mono);
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .wb-site-card__resolved {
   color: var(--wb-fg-2);
   font-size: var(--wb-text-xs,12px);
@@ -241,9 +229,5 @@ fn_ca2({
   color: var(--wb-fg-3);
   font-size: var(--wb-text-xs,12px);
   margin: 0;
-}
-
-.wb-site-card__deny {
-  margin-left: auto;
 }
 </style>

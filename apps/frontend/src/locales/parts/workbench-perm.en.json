@@ -31,7 +31,7 @@
     "riskConfirmTitle": "Confirm this high-risk action",
     "riskConfirmBody": "This allows it once. Confirm the command, target, and scope.",
     "bypassTitle": "Enable bypass permissions",
-    "bypassWarning": "With bypass permissions, tools run without asking first. Enable it only if you understand and accept the risk.",
+    "bypassWarning": "Claude acts right away and no longer asks you step by step. Use it only in a folder you can restore.",
     "bypassSettingWarning": "This adds Bypass permissions to the permission menu. Choosing it still asks for confirmation, and approvals enforced by your organization still apply.",
     "confirmRisk": "I understand the risk",
     "cancel": "Cancel",

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { unref } from "vue";
 import { useI18n } from "vue-i18n";
+import PermissionMark from "@/shared/PermissionMark.vue";
 import WbButton from "@/shared/WbButton.vue";
 import WbFrame from "@/shared/WbFrame.vue";
 import WbAlert from "@/shared/WbAlert.vue";
@@ -53,10 +54,13 @@ const {
       <WbAlert variant="danger" :description="error" />
     </div>
     <template #header>
-      <div>
-        <p class="wb-eyebrow">{{ t('workbenchPerm.permissionSection') }}</p>
-        <h2 id="wb-rules-title" class="wb-frame__title">{{ t('workbenchPerm.savedRulesTitle') }}</h2>
-        <p class="wb-frame__description">{{ t('workbenchPerm.savedRulesHint') }}</p>
+      <div class="px-head">
+        <PermissionMark name="form" />
+        <div>
+          <p class="wb-eyebrow">{{ t('workbenchPerm.permissionSection') }}</p>
+          <h2 id="wb-rules-title" class="wb-frame__title">{{ t('workbenchPerm.savedRulesTitle') }}</h2>
+          <p class="wb-frame__description">{{ t('workbenchPerm.savedRulesHint') }}</p>
+        </div>
       </div>
     </template>
   </WbFrame>
