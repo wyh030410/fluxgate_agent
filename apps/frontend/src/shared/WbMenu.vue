@@ -54,6 +54,10 @@ const props = defineProps({
   },
   contentClass: {
     default: ''
+  },
+  /** To change with a trigger that is replaced by another element: the menu and the focus keep to the one mounted first. */
+  triggerKey: {
+    default: undefined
   }
 });
 const emit = defineEmits(['update:open', 'select']);
@@ -104,6 +108,7 @@ function fn5(arg, arg2) {
 <template>
   <DropdownMenuRoot v-model:open="open2" :modal="modal">
     <DropdownMenuTrigger
+      :key="triggerKey"
       as-child=""
       @pointerdown.capture="handlePointerdownCapture"
       @pointerup.capture="handlePointerdownCapture"

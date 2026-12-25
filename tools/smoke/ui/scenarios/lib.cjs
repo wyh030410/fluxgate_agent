@@ -60,6 +60,10 @@ async function openLoginDialog(ui) {
   for (let i = 0; i < 4; i++) {
     await ui.click('[data-testid="sidebar-login-btn"]');
     if (await ui.waitFor(seen('[data-testid="account-menu-login"]'), { timeout: 2500 }).catch(() => false)) {
+      // It once opened at the top of the window and jumped to its button a second later: a click in between hit nothing.
+      const [menu, button] = [await ui.rect('[data-testid="account-menu"]'), await ui.rect('[data-testid="sidebar-login-btn"]')];
+      const gap = button.y - (menu.y + menu.h);
+      if (gap < 0 || gap > 24) throw new Error(`the sign-in menu is not beside its button: ${JSON.stringify({ menu, button })}`);
       await ui.click('[data-testid="account-menu-login"]');
       await ui.waitFor(seen(D("dialog")), { timeout: 10000 });
       return;

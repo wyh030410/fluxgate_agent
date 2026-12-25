@@ -319,6 +319,7 @@ onBeforeUnmount(() => {
       :side="railCollapsed ? 'right' : 'top'"
       align="start"
       :side-offset="8"
+      :trigger-key="loggedIn ? 'account' : 'login'"
       content-class="am-wb-menu"
       data-testid="account-menu"
       @update:open="emit('update:open', $event)"
