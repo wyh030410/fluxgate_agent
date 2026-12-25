@@ -87,6 +87,14 @@ function transcriptFiles(configDir, engineSessionId) {
 }
 /** The one written last. */
 const transcriptFile = (configDir, engineSessionId) => transcriptFiles(configDir, engineSessionId).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0] ?? null;
+/** Whether anything was said in a transcript; its beginning is enough. */
+function hasConversation(file) {
+  const fd = fs.openSync(file, "r");
+  try {
+    const head = Buffer.alloc(1 << 20);
+    return /"type":"(?:user|assistant)"/.test(head.toString("utf8", 0, fs.readSync(fd, head, 0, head.length, 0)));
+  } finally { fs.closeSync(fd); }
+}
 
 /**
  * The entry a prompt follows in the engine's transcript: { parent: uuid | null }, or null when the prompt is not an
@@ -214,4 +222,4 @@ function engineSessionChanged(svc, live, p) {
   else svc.updateRecord(live, { engineSessionId: engine.engineSessionId, engineVersion: engine.engineVersion });
 }
 
-export { assertIdle, assertSupported, endEngine, engineSessionChanged, engineSessionIds, engineSourceOf, forkOrigin, moveTo, openGoal, previewRewind, promptParent, restoreConversation, rewindSession, storedEvents, targetOf, transcriptFile };
+export { assertIdle, assertSupported, endEngine, engineSessionChanged, engineSessionIds, engineSourceOf, forkOrigin, hasConversation, moveTo, openGoal, previewRewind, promptParent, restoreConversation, rewindSession, storedEvents, targetOf, transcriptFile };

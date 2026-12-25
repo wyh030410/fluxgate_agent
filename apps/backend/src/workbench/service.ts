@@ -32,7 +32,7 @@ import { normalizeWorkspacePath } from "./contracts/workspace";
 import { TOKEN_PATTERNS, WorkbenchError, toErrorBody } from "./errors";
 import { buildPromptAppend } from "./prompt-additions";
 import { modelSupportsAutoMode } from "./runners/capabilities";
-import { DONT_ASK_MESSAGE, USER_ALLOWED, callKey } from "./runners/one-time-passes";
+import { DONT_ASK_MESSAGE, USER_ALLOWED, allowedElsewhere, callKey } from "./runners/one-time-passes";
 import { inspectScratchDir, removeScratchDir, resolveScratchDir, resolveScratchProjectRoot } from "./scratch";
 import { shellDeliveryText } from "./shell-delivery";
 import { GitClient, gitLfsAvailable } from "./worktree/git";
@@ -1438,13 +1438,21 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           let title2 = this.autoTitle(text9);
           title2 && this.rename(live, title2, "auto");
         }
+        await this.openTurn(live, runnerMessage);
+        return { messageId, delivery: "turn" };
+      }
+      /** Give a message to the engine as a new turn (`live.busy` is set). A stop pressed on the way there is carried out as soon as the engine has it. */
+      async openTurn(live, message) {
+        let opening = live.opening = { stop: !1 }, rs;
         try {
-          let rs = await this.ensureRunner(live, "running");
-          live.state !== "running" && this.setState(live, "running", "message"), await rs.send(runnerMessage);
+          rs = await this.ensureRunner(live, "running");
+          live.state !== "running" && live.state !== "stopping" && this.setState(live, "running", "message"), await rs.send(message);
         } catch (err) {
           throw live.busy = !1, live.state !== "error" && this.setState(live, "error", err instanceof WorkbenchError ? err.code : "INTERNAL"), err;
+        } finally {
+          live.opening = null;
         }
-        return { messageId, delivery: "turn" };
+        opening.stop && await rs.interrupt().catch((err) => this.logger.warn("[workbench] a stop during the start of a turn failed", err));
       }
       async queueAdd(accountId, cmd, client) {
         let live = this.liveFor(accountId, cmd.sessionId);
@@ -1511,13 +1519,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         if (live.state === "archived" || live.closing || this.automation.has(live.id)) return !1;
         let message = { messageId: newUuid(), blocks: [{ type: "text", text: shellDeliveryText(event) }] };
         if (live.busy || BUSY_STATES.has(live.state)) return await (await this.ensureRunner(live)).steer(message, "next"), !0;
-        live.busy = !0;
-        try {
-          let rs = await this.ensureRunner(live, "running");
-          live.state !== "running" && this.setState(live, "running", "message"), await rs.send(message);
-        } catch (err) {
-          throw live.busy = !1, live.state !== "error" && this.setState(live, "error", err instanceof WorkbenchError ? err.code : "INTERNAL"), err;
-        }
+        live.busy = !0, await this.openTurn(live, message);
         return !0;
       }
       /** C2 / PANEL-14: stop one background task; the main turn and other tasks continue. */
@@ -1595,6 +1597,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       async interrupt(accountId, sessionId2) {
         let live = this.liveFor(accountId, sessionId2);
         if (live.summarizing) return live.summarizing.cancel(), { wasRunning: !0 };
+        if (live.opening) return live.opening.stop = !0, live.state !== "stopping" && this.setState(live, "stopping", "interrupt"), { wasRunning: !0 };
         return !(live.busy || BUSY_STATES.has(live.state)) || !live.runner ? { wasRunning: !1 } : (live.state !== "stopping" && this.setState(live, "stopping", "interrupt"), this.cancelHostRequests(live, "interrupted"), await live.runner.interrupt(), { wasRunning: !0 });
       }
       /** Run config changes of one session one at a time (a failure does not block the next one). */
@@ -1704,10 +1707,19 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let { authMode, runnerKind, model, thinking: thinking2 } = live.record, verdict = thinking2 ? await this.checkThinking(live.accountId, authMode, runnerKind, model, thinking2, !1, null) : null;
         return JSON.stringify(verdict?.ok ? verdict.env : {});
       }
-      /** The engine reads the thinking choice when it starts: when the choice means something else for the new model, it starts again. */
+      /**
+       * The engine reads the thinking choice when it starts: when the choice means something else for the new model, it starts
+       * again, but not while a turn or work in the background would end with it. Then the end of a later turn looks again.
+       */
       async restartForThinking(live) {
-        if (!live.record.thinking || !live.runner || await this.thinkingEnv(live) === live.engineThinking) return;
-        live.busy || BUSY_STATES.has(live.state) || live.starting ? live.refreshAfterTurn = !0 : await this.closeRunner(live);
+        live.thinkingBehind = !1;
+        if (!live.record.thinking || !live.runner || await this.thinkingEnv(live) === live.engineThinking || !live.runner) return;
+        live.busy || BUSY_STATES.has(live.state) || live.starting || live.runner.turnAhead?.() || live.runner.backgroundCount?.() > 0 ? live.thinkingBehind = !0 : await this.closeRunner(live);
+      }
+      /** An engine that was marked during a turn ends now; messages that wait in it for the next turn are answered first. */
+      refreshEngine(live) {
+        if (!live.refreshAfterTurn || live.busy || live.starting || live.runner?.turnAhead?.()) return;
+        live.refreshAfterTurn = !1, this.closeRunner(live).catch((err) => this.logger.warn("[workbench] engine refresh failed", err));
       }
       /** Auto mode ends when the model has none: back to Manual, and the session says so. */
       async leaveAutoMode(live, model, commandId) {
@@ -1863,7 +1875,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         if (denied?.reasonType !== "classifier" || !call) throw new WorkbenchError("INVALID_COMMAND", "auto mode did not refuse this call", { hint: "denied_call_not_found" });
         if (denied.reasonCode === USER_ALLOWED || live.allowingOnce?.has(cmd.toolUseId)) throw new WorkbenchError("INVALID_COMMAND", "this call was already allowed once", { hint: "denied_call_allowed" });
         // The log has "***" where a secret was; the pass has to be for the call as it was made.
-        let key = live.redactedCalls?.get(cmd.toolUseId);
+        let key = live.redactedCalls?.get(cmd.toolUseId), elsewhere = denied.cwd && path25.relative(denied.cwd, live.record.cwd) !== "";
         if (!key && JSON.stringify(call.input).includes("***")) throw new WorkbenchError("INVALID_COMMAND", "the original of this call is gone", { hint: "denied_call_redacted" });
         (live.allowingOnce ??= /* @__PURE__ */ new Set()).add(cmd.toolUseId);
         let takeBack = null;
@@ -1871,7 +1883,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           let rs = await this.ensureRunner(live);
           if (!rs.allowOnce) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "this engine cannot take a single allowance", { hint: "allow_once_unsupported" });
           takeBack = rs.allowOnce({ toolName: call.name, input: call.input, cwd: denied.cwd, agentId: denied.agentId, ...key ? { key } : {} });
-          let sent = await this.sendMessage(accountId, live.id, cmd.text, [], [], client, "next");
+          let sent = await this.sendMessage(accountId, live.id, cmd.text, [], [], client, "next", null, {}, "steer", void 0, elsewhere ? allowedElsewhere(denied.cwd) : null);
           return this.emit(live, "tool.denied", { ...denied, reasonCode: USER_ALLOWED, allowedBy: sent.messageId }), sent;
         } catch (err) {
           throw takeBack?.(), err;
@@ -2179,7 +2191,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let position = { engineSessionId: record4.engineSessionId, engineVersion: null, source: { engineSessionId: from, atEngineRef: engineRef ?? null } }, isSummary = (e10) => e10.kind === "conversation.reset" && e10.payload.action === "summarize";
         for (let e10 of history.slice(0, afterSummary ? history.length : cutIndex + 1))
           (COPY.has(e10.kind) || isSummary(e10)) && (live.seq += 1, copied.push({ ...e10, id: newUuid(), sessionId: id, seq: live.seq, ...isSummary(e10) ? { payload: { ...e10.payload, messageId: null, engine: position, previous: position, previousTitle: null } } : {} }));
-        return copied.length > 0 && (this.store.insertEvents(copied), this.updateRecord(live, { lastSeq: live.seq }), live.ring.push(...copied)), afterSummary && this.emit(live, "goal.updated", { goal: null }), this.emit(live, "session.state", { state: "idle", previous: null, reason: "forked" }), { sessionId: id };
+        return copied.length > 0 && (this.store.insertEvents(copied), this.updateRecord(live, { lastSeq: live.seq }), live.ring.push(...copied)), this.engineChoseModel(parent.record) && this.emit(live, "session.config", { field: "model", value: record4.model, previous: null, phase: "applied", commandId: null, error: null }), afterSummary && this.emit(live, "goal.updated", { goal: null }), this.emit(live, "session.state", { state: "idle", previous: null, reason: "forked" }), { sessionId: id };
       }
       conversationText(accountId, sessionId2) {
         return conversationText(this, accountId, sessionId2);
@@ -2390,7 +2402,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let previous = live.record.model;
         if (model === previous || this.automation.has(live.id)) return;
         this.updateRecord(live, { model }), this.emit(live, "session.config", { field: "model", value: model, previous, phase: "applied", commandId: null, error: null });
-        // During a turn this waits for its end; a failed check changes nothing, the next start reads the choice again.
+        // A failed check changes nothing, the next start reads the choice again.
         this.restartForThinking(live).catch((err) => this.logger.warn("[workbench] following the engine's model failed", err));
       }
       /** Whether the engine, not the user, put this conversation on its model; a fork goes on with it. */
@@ -2401,6 +2413,8 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         return parent2?.model === record4.model && this.engineChoseModel(parent2);
       }
       endEngineForSuggestions(live) {
+        // Messages that wait in the engine for the next turn are answered first.
+        if (live.runner?.turnAhead?.()) return void (live.suggestionRestart = !0);
         live.suggestionRestart = !1, live.runner && this.closeRunner(live).catch((err) => this.logger.warn("[workbench] ending the engine after a suggestion setting change failed", err));
       }
       markResolved(live, requestId) {
@@ -2618,12 +2632,13 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
               })();
             live.busy = !1, this.cancelHostRequests(live, "interrupted");
             for (let requestId of [...live.pending.keys()]) this.markResolved(live, requestId);
-            live.refreshAfterTurn && (live.refreshAfterTurn = !1, setTimeout(() => {
-              live.busy || this.closeRunner(live).catch((err) => this.logger.warn("[workbench] engine refresh failed", err));
-            }, 0)), live.oldInstructions && setTimeout(() => this.applyInstructions(live), 0), live.mcpSync && setTimeout(() => this.applyMcpSync(live), 0);
+            live.refreshAfterTurn && setTimeout(() => this.refreshEngine(live), 0), live.oldInstructions && setTimeout(() => this.applyInstructions(live), 0), live.mcpSync && setTimeout(() => this.applyMcpSync(live), 0);
             let failed = event.payload.stopReason === "error";
-            this.updateRecord(live, { lastErrorCode: failed ? event.payload.errorCode ?? "TURN_FAILED" : null }), live.state !== "archived" && this.setState(live, failed ? "error" : "idle", event.payload.stopReason), !failed && event.payload.stopReason !== "interrupted" && live.queue.length > 0 && setTimeout(() => {
+            this.updateRecord(live, { lastErrorCode: failed ? event.payload.errorCode ?? "TURN_FAILED" : null }), live.state !== "archived" && this.setState(live, failed ? "error" : "idle", event.payload.stopReason), !failed && event.payload.stopReason !== "interrupted" && live.queue.length > 0 && !live.thinkingBehind && setTimeout(() => {
               this.drainQueue(live);
+            }, 0);
+            live.thinkingBehind && setTimeout(async () => {
+              await this.restartForThinking(live).catch((err) => this.logger.warn("[workbench] starting the engine again for the thinking choice failed", err)), !failed && event.payload.stopReason !== "interrupted" && await this.drainQueue(live);
             }, 0);
             return;
           }

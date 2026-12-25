@@ -137,14 +137,17 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
       get busy() {
         return this.inTurn || this.pendingTrigger !== null;
       }
-      /** The requested turn never started (interrupted while queued): emit an empty interrupted turn. */
-      cancelRequestedTurn() {
-        if (this.inTurn || !this.pendingTrigger) return [];
-        let trigger = this.pendingTrigger;
-        return this.pendingTrigger = null, this.interruptRequested = !1, [
-          ev2("turn.started", { trigger: trigger.trigger, userMessageId: trigger.userMessageId }),
-          ev2("turn.completed", { stopReason: "interrupted", durationMs: null, durationApiMs: null, numTurns: null, usage: null, costUsd: null, errorCode: null })
-        ];
+      /**
+       * A stop sent before the engine began the turn: the engine takes the message all the same and ends its turn at once.
+       * False when that end does not come in time. `again` repeats the stop for a turn that goes on.
+       */
+      async stopped(again, timeoutMs, gone) {
+        let start = Date.now(), began = null;
+        for (; this.interruptRequested && !gone(); await new Promise((resolve) => setTimeout(resolve, 20))) {
+          if (Date.now() - start > timeoutMs) return !1;
+          this.inTurn && (began ??= Date.now()) < Date.now() - 100 && (began = Infinity, Promise.resolve(again()).catch(() => {}));
+        }
+        return !0;
       }
       /** The runner is about to push a user message that should open a turn. */
       markTurnRequested(trigger, userMessageId) {
@@ -155,7 +158,7 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
         this.pendingSteers.push(messageId), this.toolResultSinceSteer = !1, priority === "now" && this.inTurn && (this.nowSteerPending = !0);
       }
       markInterruptRequested() {
-        this.inTurn && (this.interruptRequested = !0);
+        this.busy && (this.interruptRequested = !0);
       }
       markManualCompact() {
         this.manualCompact = !0;
@@ -165,12 +168,13 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
         let t2 = this.tasks.get(taskId);
         return t2 ? { kind: t2.kind, taskType: t2.taskType, toolUseId: t2.toolUseId, background: t2.background, reported: t2.emitted, ended: t2.final, outputFile: t2.outputFile } : null;
       }
-      /** Engine died while a turn was open: close the turn so clients do not hang. */
+      /** Engine died while a turn was open, or before the one it was asked for began: close the turn so clients do not hang. */
       abortOpenTurn(code) {
-        if (!this.inTurn) return [];
-        this.inTurn = !1;
+        if (!this.busy) return [];
+        let out2 = [];
+        this.ensureTurn(out2), this.inTurn = !1;
         let interrupted = this.interruptRequested;
-        return this.interruptRequested = !1, [ev2("turn.completed", {
+        return this.interruptRequested = !1, [...out2, ev2("turn.completed", {
           stopReason: interrupted ? "interrupted" : "error",
           durationMs: null,
           durationApiMs: null,

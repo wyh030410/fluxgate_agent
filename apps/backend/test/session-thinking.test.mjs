@@ -9,6 +9,7 @@ import { A, engineApp, until } from "./helpers/engine-app.mjs";
 import { startEngineGateway } from "./helpers/engine-gateway.mjs";
 import { canSwitchThinking, thinkingChoices } from "../../frontend/src/workbench/lib/thinkingChoices.js";
 
+const DECLINES = "claude-opus-5-5";
 let mod, dir, gateway, check;
 const IDS = ["claude-sonnet-4-20250514", "claude-sonnet-4-5-20250929", "claude-haiku-4-5", "claude-opus-4-5", "claude-opus-4-6", "claude-sonnet-4-6", "claude-opus-4-7", "claude-opus-4-8", "claude-sonnet-5", "claude-opus-5"];
 const ALWAYS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5", "claude-opus-4-1", "claude-3-7-sonnet-20250219", "claude-something-9"];
@@ -18,7 +19,9 @@ test.before(async () => {
   const file = path.join(dir, "entry.mjs");
   await buildBackend(file, { entry: "test/session-thinking-entry.ts" });
   mod = await import(pathToFileURL(file).href);
-  gateway = await startEngineGateway();
+  // Opus 5 declines what is FLAGGED: the engine goes on with Opus 4.8, for which "off" means something else.
+  gateway = await startEngineGateway({ reply: (prompt, body) => prompt.includes("BACKGROUND") && !prompt.includes("<tool_result>") ? { name: "PowerShell", input: { command: "Start-Sleep 5; 'DONE'", run_in_background: true, description: "wait" } }
+    : body.tools?.length && JSON.stringify(body.messages).includes("FLAGGED") && body.model === DECLINES ? { refusal: "PARTIAL" } : null });
   // As in a packaged app: no reviews at all.
   const list = [...IDS, ...ALWAYS].map((id) => ({ id, label: id, efforts: ["low", "medium", "high"], isDefault: id === "claude-opus-4-6" }));
   const catalog = mod.createReviewedModelCatalog({ directory: async () => list, reviews: async () => [], runner: () => ({ efforts: [], vision: true, pdf: true, auto: true }) });
@@ -73,6 +76,30 @@ test("a change in an open session counts from the next message, also during a tu
   // A model that always thinks: the stored choice does no harm there.
   await a.run("session.set_model", { sessionId: s, model: "claude-opus-5-5" });
   assert.equal((await a.say(s, "FIVE")).type, "adaptive");
+});
+
+test("the engine changes the model itself: one new start with the choice, not while it has work of its own", async (t) => {
+  const a = await app(t), s = await a.create({ model: "claude-opus-4-6", permissionMode: "acceptEdits", thinking: { mode: "off" } });
+  await a.run("session.set_model", { sessionId: s, model: DECLINES });
+  await a.run("settings.set", { scope: "account", key: "models.askBeforeSwitch", value: false });
+  const starts = () => a.events(s).filter((e) => e.kind === "engine.ready").length;
+  assert.equal((await a.say(s, "ONE"))?.type, "adaptive", "this model always thinks");
+  const said = a.say(s, "BACKGROUND"), card = await until("the card", () => a.events(s).find((e) => e.kind === "permission.requested"));
+  await a.run("permission.respond", { sessionId: s, requestId: card.payload.requestId, decision: "allow", scope: "once" });
+  await said;
+  const running = a.svc.live.get(s).runner;
+  assert.equal(running.backgroundCount(), 1);
+  await a.say(s, "FLAGGED");
+  await until("the other model", () => a.svc.getSession(A, s).model !== DECLINES);
+  await new Promise((r) => setTimeout(r, 500));
+  assert.equal(a.svc.live.get(s).runner, running, "the command in the background goes on");
+  assert.equal(running.backgroundCount(), 1);
+  await until("it ended by itself", () => a.events(s).some((e) => e.kind === "background.task" && e.payload.status === "completed"));
+  await until("then the engine ends", () => !a.svc.live.get(s).runner);
+  const n = starts();
+  assert.equal((await a.say(s, "TWO"))?.type, "disabled");
+  assert.equal((await a.say(s, "THREE"))?.type, "disabled");
+  assert.equal(starts(), n + 1);
 });
 
 test("the choice counts again when the session comes back to a model it fits, whatever engine ran in between", async (t) => {

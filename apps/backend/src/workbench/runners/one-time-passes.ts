@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { createHash } from "node:crypto";
+import path from "node:path";
 /*
  * What the user decided about single tool calls, for one engine session:
  * - a pass: one call that auto mode refused, or could not check, may run once. Only the very same call in the same
@@ -33,6 +34,8 @@ function callKey(tool, input) {
   return createHash("sha256").update(JSON.stringify([tool, sorted(tool === "Bash" || tool === "PowerShell" ? rest : input ?? null)])).digest("hex");
 }
 
+const sameFolder = (a, b) => a === b || !!a && !!b && path.relative(a, b) === "";
+
 function remember(map, key, value) {
   map.set(key, value), map.size > NOTES_MAX && map.delete(map.keys().next().value);
 }
@@ -53,7 +56,7 @@ class OneTimePasses {
   /** True once for the call that has a pass. */
   use(tool, input, mode, { cwd, agentId } = {}) {
     if (!this.passes.length || !PASS_MODES.includes(mode)) return !1;
-    let key = callKey(tool, input), index = this.passes.findIndex((p) => p.key === key && p.cwd === cwd && (!agentId || p.agentId === agentId));
+    let key = callKey(tool, input), index = this.passes.findIndex((p) => p.key === key && sameFolder(p.cwd, cwd) && (!agentId || p.agentId === agentId));
     return index >= 0 && (this.passes.splice(index, 1), !0);
   }
   came(toolUseId, cwd) {
@@ -77,7 +80,9 @@ class OneTimePasses {
 }
 
 const allowedNote = (tool, comment) => `The user allowed the ${tool} call above and added this message for you: ${comment}`;
+/** An engine that started again is in the folder of the session, not in the one it had gone to. */
+const allowedElsewhere = (cwd) => `The user allows the refused call once, in the folder it was made in: ${cwd}. If you are in another folder now, change to it first with a call of its own, then make the refused call again with exactly the same input.`;
 const uncheckedAllowedNote = (tool, comment) => `Auto mode's check could not be reached, so the user was asked about the ${tool} call above and allowed it once. It has not run yet: make the same call again now, with exactly the same input.${comment ? ` The user added this message for you: ${comment}` : ""}`;
 const uncheckedDeniedNote = (tool, message) => `Auto mode's check could not be reached, so the user was asked about the ${tool} call above and refused it. Do not try it again in another way. ${message}`;
 
-export { DONT_ASK_MESSAGE, DONT_ASK_STAYS, OneTimePasses, UNCHECKED_REASON, USER_ALLOWED, USER_DENIED, allowedNote, callKey, uncheckedAllowedNote, uncheckedDeniedNote, withoutVerdict };
+export { DONT_ASK_MESSAGE, DONT_ASK_STAYS, OneTimePasses, UNCHECKED_REASON, USER_ALLOWED, USER_DENIED, allowedElsewhere, allowedNote, callKey, uncheckedAllowedNote, uncheckedDeniedNote, withoutVerdict };
