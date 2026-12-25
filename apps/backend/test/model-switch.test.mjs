@@ -17,7 +17,7 @@ test.before(async () => {
   const file = path.join(dir, "entry.mjs");
   await buildBackend(file, { entry: "test/conversation-loop-entry.ts" });
   mod = await import(pathToFileURL(file).href);
-  gateway = await startEngineGateway({ reply: (prompt, body) => body.tools?.length && body.model === MODEL && JSON.stringify(body.messages).includes("FLAGGED") ? { refusal: "PARTIAL" } : null });
+  gateway = await startEngineGateway({ reply: (prompt, body) => body.tools?.length && body.model === MODEL && JSON.stringify(body.messages).includes("FLAGGED") ? { refusal: "PARTIAL" } : prompt.includes("<summary>") ? "<summary>\nFOLDED\n</summary>" : null });
 });
 test.after(async () => { await gateway.close(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
 
@@ -92,6 +92,46 @@ test("stop while it asks ends the turn and the card", async (t) => {
   assert.equal(kinds(a, s, "permission.resolved")[0].decision, "cancelled");
   assert.equal(a.svc.getSession(A, s).state, "idle");
   await assert.rejects(a.run("permission.respond", { sessionId: s, requestId: card.requestId, decision: "allow", scope: "once", answers: {} }));
+});
+
+test("a summary: nothing goes to the other model unless it may", async (t) => {
+  const a = await engineApp(t, { mod, dir, gateway });
+  await a.run("settings.set", { scope: "account", key: "models.askBeforeSwitch", value: true });
+  const s = await a.create({ model: "claude-sonnet-5" });
+  for (const text of ["FLAGGED one", "two"]) { const n = a.turns(s); await a.run("message.send", { sessionId: s, text }); await until("the answer", () => a.turns(s) > n); }
+  await a.run("session.set_model", { sessionId: s, model: MODEL });
+  const messageId = kinds(a, s, "message.user")[1].messageId, n = gateway.requests.length;
+  await assert.rejects(a.run("session.summarize", { sessionId: s, messageId, direction: "from" }), { hint: "summarize_declined" });
+  assert.deepEqual([...new Set(gateway.requests.slice(n).map((r) => r.model))], [MODEL]);
+  assert.equal(kinds(a, s, "conversation.reset").length, 0);
+  await a.run("settings.set", { scope: "account", key: "models.askBeforeSwitch", value: false });
+  await a.run("session.summarize", { sessionId: s, messageId, direction: "from" });
+  assert.equal(kinds(a, s, "conversation.reset").length, 1);
+  assert.notEqual(gateway.requests.at(-1).model, MODEL);
+});
+
+test("a side question: another model answers only if it may, also when the setting changes in between", async (t) => {
+  const a = await engineApp(t, { mod, dir, gateway }), s = await a.create({ model: "claude-sonnet-5" }), seen = [];
+  await a.run("message.send", { sessionId: s, text: "FLAGGED one" });
+  await until("the answer", () => a.turns(s) === 1);
+  await a.run("session.set_model", { sessionId: s, model: MODEL });
+  let ask = true;
+  const side = mod.createSideQuestionService({ store: a.svc.store, runners: a.svc.runners, defaultRunnerKind: "local-claude", auth: a.svc.auth, askBeforeModelSwitch: () => ask, publish: (_a, _s, kind, p) => kind === "side.output" && seen.push(p) });
+  t.after(() => side.shutdown());
+  const { sideId } = await side.open(A, s, kinds(a, s, "assistant.message").at(-1).messageId);
+  const put = async (text) => { const n = gateway.requests.length; seen.length = 0; await side.send(A, sideId, text); await until("the end", () => seen.some((p) => p.kind === "turn.completed") && !side.isAsking(A, s)); return gateway.requests.slice(n); };
+  // The engine tries once more by itself and keeps the first part of the declined answer, with a line that says so.
+  const left = () => { const gone = new Set(seen.filter((p) => p.kind === "message.retracted").flatMap((p) => p.payload.blocks.map((b) => b.messageId))); return seen.filter((p) => p.kind === "assistant.message" && !gone.has(p.payload.messageId)).length; };
+  const notes = () => seen.filter((p) => p.kind === "notification").map((p) => [p.payload.key, p.payload.params?.from]);
+  for (const round of ["what is this", "and this"]) {
+    assert.deepEqual([...new Set((await put(round)).map((r) => r.model))], [MODEL]);
+    assert.deepEqual([notes(), left()], [[["engine_info", undefined], ["refusal_no_fallback", MODEL]], 1]);
+  }
+  ask = false;
+  const other = await put("now you may");
+  assert.notEqual(other.at(-1).model, MODEL);
+  assert.ok(other.at(-1).text.includes("FLAGGED one") && other.at(-1).text.includes("what is this"), "the side conversation goes on");
+  assert.deepEqual([notes(), left()], [[["engine_info", undefined], ["refusal_fallback", MODEL]], 2]);
 });
 
 test("only the known dialog is shown", () => {

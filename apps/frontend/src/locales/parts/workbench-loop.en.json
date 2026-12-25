@@ -8,7 +8,8 @@
       "loop_expired": "The loop ended after 24 hours. Start it again if you still need it.",
       "loop_reset": "The loop ended because the conversation was cleared, rewound or summarized.",
       "loop_finished": "The loop is done: Claude found nothing left to do.",
-      "loop_no_pace": "The loop ended: Claude did not ask for another round."
+      "loop_no_pace": "The loop ended: Claude did not ask for another round.",
+      "loop_needs_interval": "The loop ended: in this session it needs an interval, for example /loop 10m …"
     }
   },
   "workbenchLoop": {

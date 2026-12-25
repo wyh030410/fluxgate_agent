@@ -335,7 +335,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             mainModel: this.model,
             projectMemory: policy.claudeMd,
             ownsEndpoint: this.opts.ownsEndpoint
-          }), Object.assign(env2, this.opts.proxyEnv?.(this.spec.envBase), this.opts.powershellTool ? { CLAUDE_CODE_USE_POWERSHELL_TOOL: "1" } : null, this.opts.toolEnv?.(this.spec));
+          }), Object.assign(env2, this.opts.proxyEnv?.(this.spec.envBase), this.opts.powershellTool ? { CLAUDE_CODE_USE_POWERSHELL_TOOL: "1" } : null, this.spec.noModelSwitch ? { CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK: "1" } : null, this.opts.toolEnv?.(this.spec));
           this.homes = [env2.USERPROFILE, env2.HOME, os37.homedir()].filter(Boolean);
           folder.hooks && !this.spec.disableAllHooks && this.opts.shellPrefixDir && (env2.CLAUDE_CODE_SHELL_PREFIX = ensureShellPrefix(this.opts.shellPrefixDir));
           for (let key of ENGINE_ENV_OVERRIDE_KEYS) {
@@ -449,7 +449,9 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             ConfigChange: [{ hooks: [this.configChange] }, ...hostHooks.ConfigChange ?? []],
             InstructionsLoaded: [{ hooks: [this.instructionsLoaded] }, ...hostHooks.InstructionsLoaded ?? []]
           },
-          systemPrompt: this.spec.promptAppend ? { type: "preset", preset: "claude_code", append: this.spec.promptAppend } : { type: "preset", preset: "claude_code" },
+          // The engine keeps the first system prompt of a conversation and sends it again after every resume. With a subagent
+          // that is its text, which must not outlive a change or the removal of the subagent: there it is made anew.
+          systemPrompt: { type: "preset", preset: "claude_code", ...this.spec.promptAppend ? { append: this.spec.promptAppend } : {}, ...this.spec.agent && !this.spec.automation ? { snapshot: !1 } : {} },
           // Its instructions, tools and model hold for the whole session; the permission mode stays ours.
           ...this.spec.agent && !this.spec.automation ? { agent: this.spec.agent } : {},
           permissionMode: this.permissionMode,

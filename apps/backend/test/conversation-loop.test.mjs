@@ -122,6 +122,23 @@ test("what may be started: at least a minute, at most a day, and a pace by Claud
   await assert.rejects(a.run("loop.start", { sessionId: s, prompt: "x", everyMinutes: null }), { hint: "loop_needs_interval" });
 });
 
+test("a subagent without the tool for the pace: said at once, and refused as soon as it is known", async (t) => {
+  const a = await app(t), agents = path.join(a.configDir, "agents");
+  fs.mkdirSync(agents, { recursive: true });
+  for (const [name, front] of [["narrow", "tools: Read, Grep\n"], ["wide", ""]]) fs.writeFileSync(path.join(agents, `${name}.md`), `---\nname: ${name}\ndescription: d\n${front}---\nYou help.\n`);
+  const s = await a.create({ agent: "narrow" }), wide = await a.create({ agent: "wide" }), start = (sessionId, everyMinutes = null) => a.run("loop.start", { sessionId, prompt: "PACED look", everyMinutes });
+  pace = [];
+  await start(s);
+  await until("the end", () => a.loops(s).at(-1).loop === null);
+  assert.deepEqual([a.loops(s).at(-1).reason, a.loops(s).at(-1).loop], ["needs_interval", null]);
+  await until("the turn", () => a.turns(s) === 1);
+  await assert.rejects(start(s), { hint: "loop_needs_interval" });
+  await start(s, 60);
+  await until("a round", () => a.loops(s).at(-1).reason === "waiting");
+  pace = [{ stop: true }];
+  for (const n of [1, 2]) { pace = [{ stop: true }]; await start(wide); await until("a round", () => a.turns(wide) === n && a.loops(wide).at(-1).loop === null); assert.equal(a.loops(wide).at(-1).reason, "finished"); }
+});
+
 test("/loop as it is typed: the interval before or after the prompt, in both languages", () => {
   const all = { "5m check the build": [5, "check the build"], "check the build every 20m": [20, "check the build"], "check every 2 hours": [120, "check"], "10s go": [1, "go"], "90s go": [2, "go"], "3d go": [1440, "go"],
     "每 5 分钟 检查构建": [5, "检查构建"], "每隔10分钟，检查": [10, "检查"], "检查构建 每 2 小时": [120, "检查构建"], "5分钟": [5, ""], "": [null, ""], "check the build": [null, "check the build"],

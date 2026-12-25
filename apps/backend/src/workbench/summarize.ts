@@ -15,6 +15,8 @@ import { WorkbenchError } from "./errors";
 import { assertIdle, assertSupported, endEngine, engineSourceOf, forkOrigin, moveTo, openGoal, targetOf, transcriptFile } from "./rewind";
 
 const SUMMARY_TIMEOUT_MS = 10 * 60_000, QUOTE_MAX = 600, FOCUS_MAX = 2000;
+/** What the engine says of a compaction that the model's safety check stopped. */
+const DECLINED = /safeguards|usage policy|\/legal\/aup/i;
 const failed = (hint, message = "the conversation could not be summarized") => new WorkbenchError("INVALID_COMMAND", message, { hint });
 
 type Entry = Record<string, any>;
@@ -92,6 +94,8 @@ async function compactCopy(svc, live, engineSession, command: string, signal: Ab
     additionalDirectories: engineDirectories(record.cwd, record.additionalDirectories, svc.platform).slice(1),
     ...record.agent ? { agent: record.agent } : {}, model: record.model, effort: record.effort, permissionMode: "default", allowBypassPermissions: false, allowRules: [],
     auth, promptAppend: record.promptAppend, engineSession, promptSuggestions: false,
+    // /compact hands a declined summary to another model without a question, so whoever wants to be asked gets none.
+    noModelSwitch: svc.setting(live.accountId, "models.askBeforeSwitch") === true,
     autoMemoryDirectory: svc.store.sessionMemoryDir?.(live.accountId, live.id, runner.kind, auth.configDir)
   });
   let timer, stop;
@@ -104,15 +108,16 @@ async function compactCopy(svc, live, engineSession, command: string, signal: Ab
   const events = rs.events[Symbol.asyncIterator]();
   try {
     await Promise.race([rs.send({ messageId: newUuid(), blocks: [{ type: "text", text: command }] }), ended]);
-    let done = false, error = null;
+    let done = false, error = null, declined = false;
     for (;;) {
       const { done: over, value: event } = await Promise.race([events.next(), ended]);
       if (over || event.kind === "engine.exited") throw failed("summarize_failed");
       if (event.kind === "permission.requested") rs.respondPermission(event.payload.requestId, { decision: "deny", message: "Only a summary is written here." }).catch(() => {});
       else if (event.kind === "error") error = event.payload;
-      else if (event.kind === "context.compaction" && event.payload.phase !== "started") done = event.payload.phase === "completed";
+      else if (event.kind === "context.compaction" && event.payload.phase !== "started") done = event.payload.phase === "completed", declined = DECLINED.test(event.payload.error ?? "");
       else if (event.kind === "turn.completed") {
         if (done) return;
+        if (declined) throw failed("summarize_declined", "the model declined to write the summary; choose another model and try again");
         const p = event.payload, code = error?.code ?? p.error?.code;
         if (code) throw new WorkbenchError(code, "the conversation could not be summarized", { hint: error?.hint ?? p.error?.hint ?? null });
         throw failed("summarize_failed");

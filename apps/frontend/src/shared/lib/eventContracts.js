@@ -114,7 +114,7 @@ const const_nv = ['idle', 'running', 'closed'];
 
 const const_y8 = ['user', 'app_exit', 'main_archived', 'engine_failed'];
 
-export const const_turnStarted = ['turn.started', 'turn.completed', 'assistant.delta', 'assistant.message', 'thinking.delta', 'thinking.message', 'tool.started', 'tool.input', 'tool.result', 'error', 'notification', 'engine.retry'];
+export const const_turnStarted = ['turn.started', 'turn.completed', 'assistant.delta', 'assistant.message', 'thinking.delta', 'thinking.message', 'tool.started', 'tool.input', 'tool.result', 'message.retracted', 'error', 'notification', 'engine.retry'];
 
 const const_w8 = ['end_turn', 'interrupted', 'error', 'max_turns', 'max_budget', 'max_tokens', 'refusal', 'other'];
 

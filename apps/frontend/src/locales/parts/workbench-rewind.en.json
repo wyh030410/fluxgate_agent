@@ -50,7 +50,8 @@
         "compacted": "The conversation was compacted after this message, so Claude no longer has it word for word.",
         "goal": "A goal is still open. Finish or clear it first.",
         "message": "This message cannot be used as the border of a summary.",
-        "failed": "The summary could not be written. Nothing was changed."
+        "failed": "The summary could not be written. Nothing was changed.",
+        "declined": "The model declined to write the summary. Choose another model and try again. Nothing was changed."
       }
     },
     "divider": {

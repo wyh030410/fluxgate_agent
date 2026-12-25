@@ -63,6 +63,9 @@ function fn_xs2(arg, arg2) {
   }
 }
 
+/** What the side panel shows of the notices: a declined answer, and who answered instead. */
+const SIDE_NOTICES = new Set(['refusal_fallback', 'refusal_no_fallback', 'engine_info']);
+
 function fn_assistantDelta(arg, arg2, arg3, id) {
   switch (arg2) {
     case 'assistant.delta':
@@ -122,6 +125,27 @@ function fn_assistantDelta(arg, arg2, arg3, id) {
           text: fn_Lt(arg3.message) ?? fn_Lt(arg3.code) ?? '',
           streaming: false
         });
+        return;
+      }
+    case 'message.retracted':
+      {
+        // A declined answer goes, as in the conversation.
+        const gone = new Set([...arg3.blocks.map(block => `${block.messageId}:${block.blockIndex}`), ...arg3.toolUseIds]);
+        arg.messages = arg.messages.filter(message => message.role !== 'assistant' && message.role !== 'tool' || !gone.has(message.id));
+        return;
+      }
+    case 'notification':
+      {
+        if (SIDE_NOTICES.has(arg3.key)) {
+          fn_xs2(arg, {
+            id,
+            role: 'notice',
+            text: arg3.params ? '' : fn_Lt(arg3.text) ?? '',
+            key: arg3.key,
+            params: arg3.params,
+            streaming: false
+          });
+        }
         return;
       }
     case 'turn.completed':

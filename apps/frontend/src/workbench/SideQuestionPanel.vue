@@ -10,6 +10,7 @@ import WbAlert from "@/shared/WbAlert.vue";
 import { fn_wK2 } from "@/shared/lib/dialogStack.js";
 import { const_Jr, fn_cs, fn_os } from "@/vendor/codemirror.js";
 import { fn_Ol } from "@/workbench/lib/newSessionDraft.js";
+import { noticeParams } from "@/workbench/lib/engineMessages.js";
 import WbCodeBlockActions from "@/workbench/WbCodeBlockActions.vue";
 
 const props = defineProps({
@@ -196,6 +197,7 @@ defineExpose({
             class="wb-side__spin"
             aria-hidden="true"
           />{{ item.text }}</p>
+        <p v-else-if="item.role === 'notice'" class="wb-side__notice" role="status" data-testid="workbench-side-notice">{{ item.text || t(`workbench.notify.${item.key}`, noticeParams(item.params)) }}</p>
         <p v-else class="wb-side__error" role="alert">{{ item.text }}</p>
       </template>
       <p v-if="computedValue" class="wb-side__running" aria-hidden="true"><span class="wb-side__dot" aria-hidden="true" />{{ t('workbenchSide.sideRunning') }}</p>
@@ -420,6 +422,12 @@ defineExpose({
   display: flex;
   font: var(--wb-text-xs,12px)/1.4 var(--font-mono);
   gap: 6px;
+  margin: 0;
+}
+
+.wb-side__notice {
+  color: var(--wb-fg-3);
+  font-size: var(--wb-text-xs,12px);
   margin: 0;
 }
 

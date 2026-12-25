@@ -1,4 +1,5 @@
-// "Ask before switching models": the switch in the settings, the card when a model declines a message, and both answers.
+// "Ask before switching models": the switch in the settings, the card when a model declines a message, and both answers;
+// a side question and a summary, which cannot ask, stay with the model and say so.
 const path = require("node:path");
 const { firstTurn, gw, gwRequests, loginFromWelcome, seen, send } = require("./lib.cjs");
 const { command } = require("./project.cjs");
@@ -46,6 +47,25 @@ module.exports = async (ui) => {
   await idle();
   ui.check("staying sends nothing and says what to do", (await sees("没有换模型")) && (await gwRequests()).filter((r) => r.kind === "main").length === before);
   await shot("stayed");
+  const others = async () => (await gwRequests()).filter((r) => r.model === "claude-opus-4-8").length;
+  await send(ui, "/btw what is this?");
+  const SIDE = T("workbench-side-panel"), panel = () => ui.js(`document.querySelector('${SIDE}')?.innerText ?? ""`);
+  await ui.waitFor(`/Opus 5\\.5 拒绝了/.test(document.querySelector('${SIDE}')?.innerText ?? "")`, { timeout: 60000 });
+  await ui.waitFor(`!document.querySelector('${SIDE} .wb-side__running')`, { timeout: 30000 });
+  ui.check("a side question is not handed to another model, and the panel says why", (await others()) === 0 && (await ui.js(`document.querySelectorAll('${T("workbench-side-assistant")}').length`)) === 1, await panel());
+  await shot("side");
+  await ui.click(T("workbench-side-close"));
+  await ui.waitFor(`!document.querySelector('${SIDE}')`, { timeout: 5000 });
+  await ui.js(`[...document.querySelectorAll('${T("workbench-message-user")}')][0].setAttribute("data-ms", "1"), document.querySelector('[data-ms]').scrollIntoView({ block: "center" })`), await ui.sleep(1500);
+  await ui.click(`[data-ms] ${T("workbench-rewind-button")}`);
+  await ui.waitFor(seen(T("workbench-summarize-from")), { timeout: 30000 });
+  await ui.click(T("workbench-summarize-from"));
+  await ui.waitFor(seen(T("workbench-summarize-start")), { timeout: 5000 });
+  await ui.click(T("workbench-summarize-start"));
+  ui.check("a declined summary changes nothing and says what to do", (await sees("模型拒绝写这段总结")) && (await others()) === 0 && (await sees("BRAVO two")), await others());
+  await shot("summary");
+  await ui.press("Escape");
+  await ui.waitFor(`!document.querySelector('${T("workbench-rewind-dialog")}')`, { timeout: 5000 });
   await send(ui, "CHARLIE three");
   await ui.waitFor(seen(`${CARD} [data-action="switch"]`), { timeout: 30000 });
   await ui.sleep(1500); // the conversation scrolls to the card

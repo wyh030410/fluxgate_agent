@@ -20,7 +20,7 @@ test.before(async () => {
 });
 test.after(async () => { await gateway.close(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
 const app = (t) => engineApp(t, { mod, dir, gateway });
-const define = (a, front = "") => { const f = path.join(a.configDir, "agents", "helper.md"); fs.mkdirSync(path.dirname(f), { recursive: true }), fs.writeFileSync(f, `---\nname: helper\ndescription: Helps\n${front}---\nYOU ARE THE HELPER\n`); };
+const define = (a, front = "", text = "YOU ARE THE HELPER") => { const f = path.join(a.configDir, "agents", "helper.md"); fs.mkdirSync(path.dirname(f), { recursive: true }), fs.writeFileSync(f, `---\nname: helper\ndescription: Helps\n${front}---\n${text}\n`); };
 const say = async (a, s, text) => { const n = a.turns(s), r = gateway.requests.length; await a.run("message.send", { sessionId: s, text }); await until("the answer", () => a.turns(s) > n); return gateway.requests.slice(r); };
 
 test("the subagent's instructions and tools hold for the whole session, also after a restart, /clear, a fork and a summary", async (t) => {
@@ -63,6 +63,45 @@ test("a subagent that is gone is said once, and only this computer can run one",
   await assert.rejects(a.create({ agent: "" }));
   const draft = { folder: {}, touched: {}, agent: "helper" };
   assert.deepEqual([fn_sessionCreate("p", draft).agent, fn_sessionCreate("p", { ...draft, runner: "wsl" }).agent, fn_sessionCreate("p", { ...draft, runner: "ssh" }).agent, fn_sessionCreate("p", { ...draft, agent: null }).agent], ["helper", undefined, undefined, undefined]);
+});
+
+test("a subagent that is edited or removed while the session exists: its old instructions and tools go with the next engine", async (t) => {
+  const a = await app(t), next = async (text) => { await a.close(), a.start(); return (await say(a, s, text)).at(-1); };
+  define(a, "tools: Read, Write\n");
+  const s = await a.create({ agent: "helper" });
+  await say(a, s, "ONE");
+  define(a, "tools: Read, Edit\n", "SECOND EDITION");
+  const edited = await next("TWO");
+  assert.ok(edited.system.includes("SECOND EDITION") && !edited.system.includes("YOU ARE THE HELPER"));
+  assert.ok(edited.tools.includes("Edit") && !edited.tools.includes("Write"));
+  assert.ok(edited.text.includes("ONE"), "the conversation goes on");
+  const file = path.join(a.configDir, "agents", "helper.md");
+  fs.rmSync(file);
+  const gone = await next("THREE");
+  assert.ok(!/SECOND EDITION|YOU ARE THE HELPER/.test(gone.system) && gone.system.includes("Claude Code") && gone.text.includes("ONE"), "Claude itself answers");
+  const missing = () => a.events(s).filter((e) => e.payload.key === "agent_missing").length;
+  assert.equal(missing(), 1);
+  // It comes back and goes again while the app runs: that is said again.
+  for (const there of [true, false]) {
+    there ? define(a) : fs.rmSync(file);
+    await a.svc.closeProjectEngine(A, s);
+    assert.equal((await say(a, s, "FOUR")).at(-1).system.includes("YOU ARE THE HELPER"), there);
+  }
+  assert.equal(missing(), 2);
+});
+
+test("a side question of the session is answered by the subagent too", async (t) => {
+  const a = await app(t);
+  define(a, "tools: Read\n");
+  const s = await a.create({ agent: "helper" });
+  await say(a, s, "ONE");
+  const side = mod.createSideQuestionService({ store: a.svc.store, runners: a.svc.runners, defaultRunnerKind: "local-claude", auth: a.svc.auth });
+  t.after(() => side.shutdown());
+  const n = gateway.requests.length, { sideId } = await side.open(A, s, a.events(s).findLast((e) => e.kind === "assistant.message").payload.messageId);
+  await side.send(A, sideId, "what was that");
+  await until("the side answer", () => gateway.requests.length > n && !side.isAsking(A, s));
+  const asked = gateway.requests.at(-1);
+  assert.ok(asked.system.includes("YOU ARE THE HELPER") && asked.text.includes("ONE") && !asked.tools.includes("Bash"));
 });
 
 test("a profile without the column gets it and keeps its sessions", async (t) => {

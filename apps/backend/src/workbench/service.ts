@@ -2391,7 +2391,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         if (model === previous || this.automation.has(live.id)) return;
         this.updateRecord(live, { model }), this.emit(live, "session.config", { field: "model", value: model, previous, phase: "applied", commandId: null, error: null });
         // During a turn this waits for its end; a failed check changes nothing, the next start reads the choice again.
-        this.restartForThinking(live).catch(() => {});
+        this.restartForThinking(live).catch((err) => this.logger.warn("[workbench] following the engine's model failed", err));
       }
       /** Whether the engine, not the user, put this conversation on its model; a fork goes on with it. */
       engineChoseModel(record4) {
@@ -2630,7 +2630,10 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           case "engine.ready":
             this.emit(live, "engine.ready", event.payload), this.automation.has(live.id) || this.updateRecord(live, { engineVersion: event.payload.engineVersion ?? "unknown" });
             // The engine says nothing when it does not know the subagent: it goes on as Claude itself.
-            live.record.agent && !live.agentMissing && !event.payload.agents.includes(live.record.agent) && (live.agentMissing = !0, this.emit(live, "notification", { level: "warning", key: "agent_missing", text: `The subagent ${live.record.agent} was not found; Claude answers without it.`, source: "host", params: { name: live.record.agent } }));
+            if (live.record.agent) {
+              let missing = !event.payload.agents.includes(live.record.agent);
+              missing && !live.agentMissing && this.emit(live, "notification", { level: "warning", key: "agent_missing", text: `The subagent ${live.record.agent} was not found; Claude answers without it.`, source: "host", params: { name: live.record.agent } }), live.agentMissing = missing;
+            }
             return;
           case "engine.session_changed":
             this.automation.has(live.id) || engineSessionChanged(this, live, event.payload);

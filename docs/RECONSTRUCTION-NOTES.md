@@ -447,11 +447,15 @@ Measured in the hidden harness on one Windows 11 PC, medians, milliseconds after
   `set_loop_pace`). It ends with stop, an error, the archive, the sign-out and the app; nothing of it is kept on disk. The engine's own
   scheduler stays off. Test `conversation-loop.test.mjs`, UI scenario `lp`.
 - A subagent for a whole session: `workbench_sessions.agent`, sent as the SDK option `agent`, only on this computer. The permission mode stays
-  the session's. The engine goes on without a missing subagent and says nothing, so the app says it. Test `session-agent.test.mjs`, UI `ag`.
+  the session's. The engine goes on without a missing subagent and says nothing, so the app says it. These sessions
+  run with `systemPrompt.snapshot: false`: the engine would otherwise replay the first system prompt, with the text of a subagent that was
+  since changed or removed. A subagent whose tool list lacks `set_loop_pace` needs an interval for `/loop`. Test `session-agent.test.mjs`, UI `ag`.
 - Thinking off or with a budget (`models/engine-thinking.ts`): a list read from engine 2.1.337, only for models that really follow
   `MAX_THINKING_TOKENS`. Check it when the engine is updated: `session-thinking.test.mjs` compares it with the requests. UI scenario `th`.
 - `models.askBeforeSwitch` (off by default, account): the engine's dialog `refusal_fallback_prompt` as a card (`runners/model-switch.ts`, kind
-  `elicitation`, mode `model_switch`). Off, the engine switches by itself as before. The session then names the model that answers and goes on
+  `elicitation`, mode `model_switch`). Off, the engine switches by itself as before.
+  A side question cannot ask: it stays with the model and says so. The engine's compaction switches without its dialog, so the rewind summary
+  runs with `CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK`; `/compact` and the automatic compaction of the session itself still switch silently. The session then names the model that answers and goes on
   with it, also when the gateway's list does not have it (`engineChoseModel`); a model the policy forbids is refused at the next start. Test `model-switch.test.mjs`, UI scenario `ms`.
 
 ## Shell: shortcut, company network, /context after a restart (Claude Code)
