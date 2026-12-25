@@ -19,7 +19,7 @@ function engineToolName(tool4) {
   return `mcp__${PREVIEW_MCP_SERVER_NAME}__${tool4}`;
 }
 function autoVerifyText(on) {
-  return on ? "Auto-verify is on for this project: after editing files that affect a running web app or API, verify the change with the preview tools (screenshot, snapshot, click, fill, press_key, scroll, resize, wait, console, network, fetch) before finishing." : "Auto-verify is off for this project; verify when the user asks.";
+  return on ? "Auto-verify is on for this project: after editing files that affect a running web app or API, verify the change with the preview tools (screenshot, snapshot, click, fill, press_key, scroll, find, zoom, resize, wait, console, network, fetch) before finishing." : "Auto-verify is off for this project; verify when the user asks.";
 }
 function describeTool(name40, autoVerify) {
   let verify2 = ` ${autoVerifyText(autoVerify)} The user can change this at any time: the preview tools report the current setting, and the latest report counts.`;
@@ -83,6 +83,15 @@ function hostContext(ctx) {
 function callMetaOf(extra) {
   let e10 = extra, signal = e10?.signal instanceof AbortSignal ? e10.signal : void 0, id = e10?._meta?.["claudecode/toolUseId"];
   return { signal, toolUseId: typeof id == "string" && id.length <= 200 ? id : null };
+}
+/** The site as the card names it; a page of this computer with its port. */
+function siteLabel(url2) {
+  try {
+    let u2 = new URL(url2);
+    return (isLoopbackHostname(u2.hostname) ? u2.host : siteKeyOf2(url2) ?? u2.host).slice(0, 255) || "file";
+  } catch {
+    return "file";
+  }
 }
 function clip5(text9, max3) {
   return text9.length > max3 ? `${text9.slice(0, max3 - 1)}\u2026` : text9;
@@ -311,12 +320,14 @@ let PREVIEW_MCP_SERVER_NAME, PREVIEW_TOOL_NAMES, PREVIEW_AUTO_ALLOWED, PREVIEW_A
       async siteCheck(ctx, call, req2) {
         if (this.hostOwnedUrl(req2.url)) return fail7(HOST_OWNED_MESSAGE);
         let verdict = await this.evaluate(ctx, req2);
-        if (verdict.verdict === "allow") return null;
+        if (verdict.verdict === "allow" && !req2.always) return null;
         if (verdict.verdict === "deny")
           return this.takeover(ctx, verdict), fail7(verdict.message);
+        // Asked every time, on a local page and in every mode too.
+        if (req2.always) verdict = { verdict: "ask", reason: "external_write", site: siteLabel(req2.url), url: req2.shownUrl ?? req2.url };
         let approvals2 = this.opts.approvals;
         if (!approvals2)
-          return fail7(`${verdict.site} is an external site. The preview tools only act on it after the user approves the site, and approval is not available here. Nothing was done.`);
+          return fail7(req2.always ? "This needs the user's approval, which is not available here. Nothing was done." : `${verdict.site} is an external site. The preview tools only act on it after the user approves the site, and approval is not available here. Nothing was done.`);
         let always = verdict.reason === "unapproved_site", scopes = always ? this.gate.siteScopes?.(ctx.accountId, ctx.sessionId, verdict.site) ?? ["once", "always"] : ["once"], prompt = sitePermissionPrompt(verdict, req2.action, scopes), d;
         try {
           d = await approvals2.request(hostContext(ctx), {

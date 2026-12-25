@@ -35,6 +35,7 @@ function createPreviewServers(opts = {}) {
     browser,
     browserGate: gate,
     approvals: opts.approvals,
+    readAccess: opts.readAccess,
     approvalStore,
     hostOwnedPorts: hostOwnedPorts2,
     notify: opts.notify,

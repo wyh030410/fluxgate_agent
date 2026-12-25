@@ -124,7 +124,10 @@
           "wait": "等待页面变化",
           "network": "读取页面的网络请求",
           "close_tab": "关闭这个标签页",
-          "script": "在页面中运行这段脚本"
+          "script": "在页面中运行这段脚本",
+          "find": "在页面中查找“{text}”",
+          "zoom": "放大查看页面的一部分",
+          "upload": "把下面的文件交给页面（{target}）"
         },
         "writeTitle": "允许在 {site} 上执行这个操作？",
         "once": "允许一次",
@@ -147,7 +150,9 @@
           "session": "已在本会话允许 {site}",
           "always": "已总是允许 {site}，可在设置里撤销",
           "deny": "已拒绝，没有执行"
-        }
+        },
+        "uploadTitle": "允许把文件交给 {site}？",
+        "uploadNote": "只交出这些文件，只有这一次。页面拿到后可能立即上传。"
       },
       "settings": {
         "title": "浏览器",

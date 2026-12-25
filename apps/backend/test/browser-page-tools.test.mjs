@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { buildBackend } from "./helpers/backend-process.mjs";
@@ -34,10 +34,17 @@ class FakePage extends EventEmitter {
     if (method === "Page.getFrameTree") return { frameTree: { frame: { id: "main", url: this.url }, childFrames: (this.state.frames ?? []).map((url) => ({ frame: { id: url, url } })) } };
     if (method === "Page.createIsolatedWorld") return { executionContextId: 7 };
     if (method === "Page.captureScreenshot" && this.state.shot) return this.sent.push([method, p]), { data: this.state.shot };
+    if (method === "Page.getLayoutMetrics" && this.state.metrics) return this.state.metrics;
     if (method === "Network.getResponseBody") return { body: this.state.body ?? "" };
     if (method !== "Runtime.evaluate") return this.sent.push([method, p]), {};
     const s = p.expression;
+    if (/fieldOf/.test(s) && p.returnByValue === false) return { result: { objectId: "field-1" } };
     const value = p.replMode ? (this.sent.push(["script", s]), this.state.result)
+      : /const query = norm/.test(s) ? { url: this.url, ...this.state.found ?? { total: 0, list: [] } }
+      : /no_field/.test(s) ? this.state.field ?? { error: "no_field", desc: 'button "Go"' }
+      : /el\.files\]\.map\(\(f\) => f\.name\) : null/.test(s) ? this.state.held ?? []
+      : /left: scrollX/.test(s) ? { width: 1000, height: 800, left: 0, top: this.state.top ?? 0 }
+      : /r\.el\.scrollIntoView/.test(s) ? { x: 100, y: 200, width: 60, height: 30, desc: 'button "Go"' }
       : /labels: all/.test(s) ? { labels: this.state.labels ?? [], fields: this.state.fields ?? [] }
       : /activeElement/.test(s) ? this.state.focus ?? { target: null, desc: null, frame: null }
       : /error: 'apart'/.test(s) ? { from: { x: 1, y: 1 }, to: { x: 50, y: 90 }, target: { tag: "li", text: "one | two" }, desc: 'listitem "one"', toDesc: 'listitem "two"', covered: null, frame: this.state.frame ?? null }
@@ -48,7 +55,7 @@ class FakePage extends EventEmitter {
   }
 }
 const allow = (scope) => ({ decision: "allow", scope });
-function setup(t, { url = SHOP, answers = [], mode = "default", pane = {}, resizePng, ...state } = {}) {
+function setup(t, { url = SHOP, answers = [], access = () => ({ directories: [], deny: [] }), mode = "default", pane = {}, resizePng, ...state } = {}) {
   const page = new FakePage(url, state), tabs = [{ tabId: "t1", url, title: "Cart" }], calls = [], cards = [], sizes = [], saved = new Set();
   let active = "t1";
   const app = mod.createPreviewAutomationHost({ resizePng, pane: {
@@ -63,7 +70,7 @@ function setup(t, { url = SHOP, answers = [], mode = "default", pane = {}, resiz
   port.postMessage = (m) => setImmediate(() => child.emit("message", structuredClone(m)));
   app.attach(child);
   const toolkit = new mod.PreviewToolkit({
-    manager: {}, browser: mod.createParentPortBrowserHost(port), browserGate: mod.createBrowserToolGate({ store: { isApproved: (_, s) => saved.has(s), approve: (_, s) => !!saved.add(s), touch() {} } }),
+    readAccess: access, manager: {}, browser: mod.createParentPortBrowserHost(port), browserGate: mod.createBrowserToolGate({ store: { isApproved: (_, s) => saved.has(s), approve: (_, s) => !!saved.add(s), touch() {} } }),
     approvals: { permissionMode: () => mode, request: async (_, req) => (cards.push(req), answers.shift() ?? { decision: "deny", message: null }) }
   });
   toolkit.automation.opts = { settleMs: 1, loadTimeoutMs: 50 };
@@ -74,12 +81,12 @@ function setup(t, { url = SHOP, answers = [], mode = "default", pane = {}, resiz
 
 test("each tool is offered and has its class at the site gate", () => {
   const kinds = Object.fromEntries(mod.PAGE_TOOL_NAMES.map((n) => [n, mod.classifyBrowserAction(`mcp__fluxgate_preview__${n}`, {}).kind]));
-  assert.deepEqual(kinds, { preview_scroll: "read", preview_press_key: "write", preview_hover: "read", preview_drag: "write", preview_resize: "read", preview_wait: "read", preview_network: "read", preview_tabs: "read", preview_eval: "write" });
+  assert.deepEqual(kinds, { preview_scroll: "read", preview_press_key: "write", preview_hover: "read", preview_drag: "write", preview_resize: "read", preview_wait: "read", preview_network: "read", preview_tabs: "read", preview_eval: "write", preview_find: "read", preview_zoom: "read", preview_upload: "write" });
   for (const n of mod.PAGE_TOOL_NAMES) assert.ok(mod.PREVIEW_TOOL_NAMES.includes(n) && mod.PREVIEW_AUTO_ALLOWED.includes(n), n);
 });
 
 const ACTS = [["preview_press_key", { key: "Enter" }, "key_page"], ["preview_drag", { fromSelector: "#a", toSelector: "#b" }, "drag"], ["preview_eval", { script: "document.title" }, "script"], ["preview_click", { selector: "button", button: "right" }, null]];
-const LOOKS = [["preview_scroll", { direction: "down" }, "scroll"], ["preview_hover", { selector: "button" }, "hover"], ["preview_resize", { preset: "mobile" }, "resize"], ["preview_wait", { seconds: 0.1 }, "wait"], ["preview_network", {}, "network"]];
+const LOOKS = [["preview_scroll", { direction: "down" }, "scroll"], ["preview_hover", { selector: "button" }, "hover"], ["preview_resize", { preset: "mobile" }, "resize"], ["preview_wait", { seconds: 0.1 }, "wait"], ["preview_network", {}, "network"], ["preview_find", { query: "cart" }, "find"], ["preview_zoom", { selector: "button" }, "zoom"]];
 
 test("on an external site acting is asked for every time, in every mode; a refusal does nothing", async (t) => {
   for (const mode of ["default", "bypassPermissions"]) for (const [name, args, step] of ACTS.slice(0, 3)) {
@@ -96,13 +103,13 @@ test("looking needs the site's approval once; on a local page nothing is asked",
     const no = setup(t, {});
     assert.equal((await no.run(name, args)).error, true, name);
     assert.deepEqual([no.cards[0].siteReason, no.cards[0].input.step.kind, no.input().length, no.sizes.length], ["unapproved_site", step, 0, 0], name);
-    const yes = setup(t, { answers: [allow("once")] });
+    const yes = setup(t, { answers: [allow("once")], shot: "PIC" });
     assert.equal((await yes.run(name, args)).error, false, name);
     assert.equal((await yes.run(name, args)).error, false, name);
     assert.equal(yes.cards.length, 1, name);
   }
   for (const [name, args] of [...LOOKS, ...ACTS.slice(0, 3)]) {
-    const b = setup(t, { url: LOCAL, result: 3 });
+    const b = setup(t, { url: LOCAL, result: 3, shot: "PIC" });
     const r = await b.run(name, args);
     assert.deepEqual([r.error, b.cards.length], [false, 0], `${name}: ${r.text}`);
   }
@@ -169,9 +176,18 @@ test("a page drawn smaller than its size is pictured at its size, without a clip
   assert.deepEqual([await take({ clip }), steps.splice(0)], [{ data: "SMALL" }, ["full", "fit", ["RAW", 800, 500]]]);
   assert.deepEqual([await take({}), steps.splice(0)], [{ data: "RAW" }, ["full", "fit"]]);
   assert.ok(b.page.sent.every(([, p]) => !p?.clip));
+  // A part of the page is cut out of the full picture, also when the page is scrolled.
+  b.page.state.metrics = { cssVisualViewport: { pageX: 0, pageY: 300, clientWidth: 1600, clientHeight: 1000 } };
+  assert.deepEqual([await take({ clip: { x: 400, y: 800, width: 160, height: 100, scale: 4 } }), steps.splice(0)], [{ data: "SMALL" }, ["full", "fit", ["RAW", 640, 400, { x: 0.25, y: 0.5, width: 0.1, height: 0.1 }]]]);
   drawn = 1;
   assert.deepEqual([await take({ clip }), steps], [{ data: "RAW" }, []]);
   assert.deepEqual(b.page.sent.at(-1)[1].clip, clip);
+});
+
+test("a wide page that is scrolled is pictured where it is", async (t) => {
+  const b = setup(t, { url: LOCAL, shot: "PIC", metrics: { cssVisualViewport: { pageX: 0, pageY: 900, clientWidth: 2800, clientHeight: 1000 } } });
+  await b.run("preview_screenshot");
+  assert.deepEqual(b.page.sent.at(-1)[1].clip, { x: 0, y: 900, width: 2800, height: 1000, scale: 0.5 });
 });
 
 test("waiting ends with the text, reports when it does not come, and stops with the turn", async (t) => {
@@ -238,4 +254,86 @@ test("a script is shown in full; pages for paying or signing up get none", async
   const words = setup(t, { answers: [allow("once")] });
   assert.equal((await words.run("preview_eval", { script: `${" ".repeat(700)}[...document.links].find((a) => a.text === "Buy now").click()` })).error, true);
   assert.equal(words.input().length, 0);
+});
+
+const PNG = (w, h) => { const b = Buffer.alloc(33); b.writeUInt32BE(0x89504e47, 0); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); return b.toString("base64"); };
+test("zoom takes a region in pixels of the last screenshot, also on a scrolled page, and only of that picture", async (t) => {
+  const b = setup(t, { url: LOCAL, shot: PNG(500, 400), top: 300 }), region = { x: 50, y: 20, width: 100, height: 40 };
+  assert.match((await b.run("preview_zoom", region)).text, /take a preview_screenshot/);
+  await b.run("preview_screenshot");
+  assert.equal((await b.run("preview_zoom", region)).error, false);
+  assert.deepEqual(b.page.sent.at(-1)[1].clip, { x: 100, y: 340, width: 200, height: 80, scale: 4 });
+  b.page.state.top = 0;
+  assert.match((await b.run("preview_zoom", region)).text, /scrolled or changed its size/);
+  for (const bad of [{}, { x: 1, y: 2 }, { ...region, selector: "a" }]) assert.equal((await b.run("preview_zoom", bad)).error, true);
+  await b.run("preview_zoom", { selector: "button" });
+  assert.deepEqual(b.page.sent.at(-1)[1].clip, { x: 92, y: 192, width: 76, height: 46, scale: 4 });
+});
+
+const FIELD = { target: { tag: "input", type: "file" }, desc: 'file input "Photo"', multiple: false, folder: false, disabled: false };
+const gifts = (b) => b.page.sent.filter(([m]) => m === "DOM.setFileInputFiles").map(([, p]) => p);
+test("files go to a page only after the user saw them and the site, in every mode and on every page", async (t) => {
+  await writeFile(path.join(dir, "cat.png"), "cat");
+  for (const [url, site] of [[LOCAL, "localhost:5173"], [SHOP, "shop.example"]]) for (const mode of ["default", "bypassPermissions", "auto"]) {
+    const no = setup(t, { url, mode, field: FIELD });
+    no.saved.add("shop.example");
+    assert.equal((await no.run("preview_upload", { selector: "#photo", files: ["cat.png"] })).error, true);
+    const card = no.cards[0];
+    assert.deepEqual([no.cards.length, card.site, card.siteReason, card.siteScopes, card.allowAlways, card.input.url, card.input.step], [1, site, "external_write", ["once"], false, url, { kind: "upload", target: FIELD.desc, files: [{ name: "cat.png", size: 3 }] }], `${url} ${mode}`);
+    assert.equal(gifts(no).length, 0);
+    const yes = setup(t, { url, mode, field: FIELD, answers: [allow("once")] });
+    const r = await yes.run("preview_upload", { selector: "#photo", files: ["cat.png"] });
+    assert.deepEqual([r.error, gifts(yes).map((p) => p.files.map((f) => path.basename(f)))], [false, [["cat.png"]]], r.text);
+    // The next one is asked for again.
+    await yes.run("preview_upload", { selector: "#photo", files: ["cat.png"] });
+    assert.deepEqual([yes.cards.length, gifts(yes).length], [2, 1]);
+  }
+});
+
+test("only files Claude may read leave the folders, whatever names them", async (t) => {
+  const outside = await mkdtemp(path.resolve("test/.generated/outside-")), extra = await mkdtemp(path.resolve("test/.generated/extra-"));
+  t.after(() => Promise.all([outside, extra].map((d) => rm(d, { recursive: true, force: true }))));
+  await mkdir(path.join(dir, ".git"), { recursive: true }), await mkdir(path.join(dir, "private/deep"), { recursive: true });
+  for (const f of [path.join(outside, "secret.txt"), path.join(extra, "ok.txt"), path.join(dir, ".env"), path.join(dir, ".git/config"), path.join(dir, "private/deep/a.txt"), path.join(dir, "cat.png")]) await writeFile(f, "x");
+  await symlink(outside, path.join(dir, "link"), "junction");
+  const run = async (files, access) => { const b = setup(t, { url: LOCAL, field: { ...FIELD, multiple: true }, answers: [allow("once")], access }), r = await b.run("preview_upload", { selector: "#photo", files }); return [r.error, b.cards.length, gifts(b).length, r.text]; };
+  for (const f of [path.join(outside, "secret.txt"), "../" + path.basename(outside) + "/secret.txt", "link/secret.txt", ".env", ".git/config", ".GIT/config", ".env::$DATA", "\\\\server\\share\\a.txt", "missing.txt", "private"])
+    assert.deepEqual((await run(["cat.png", f])).slice(0, 3), [true, 0, 0], f);
+  const deny = (...rules) => () => ({ directories: [], deny: rules }), abs = dir.replace(/\\/g, "/").replace(/^([A-Za-z]):/, (_x, d) => `/${d.toLowerCase()}`);
+  for (const rule of ["Read", "Read(private)", "Read(private/**)", "Read(./private/**)", "Read(/private/**)", `Read(/${abs}/private/**)`, `Read(${dir}\\private\\**)`, "Read(*.txt)", "Read(**/deep/?.txt)", "Read(private/deep/[a-c].txt)", ...process.platform === "win32" ? ["Read(PRIVATE/**)"] : []]) {
+    const r = await run(["private/deep/a.txt"], deny(rule));
+    assert.deepEqual([r.slice(0, 3), r[3].includes(rule)], [[true, 0, 0], true], rule);
+  }
+  assert.equal((await run(["private/deep/a.txt"], deny("Read(public/**)", "Read(*.md)", "Bash(rm *)", "Edit(private/**)", "Read(~/private/**)")))[0], false);
+  const inExtra = path.join(extra, "ok.txt");
+  assert.equal((await run([inExtra]))[0], true);
+  assert.equal((await run([inExtra], () => ({ directories: [extra], deny: [] })))[0], false);
+  assert.deepEqual((await run(["cat.png"], () => { throw new Error("db gone"); })).slice(0, 3), [true, 0, 0]);
+});
+
+test("nothing is given when the file, the rules, the field or the page changed while the user was asked", async (t) => {
+  const file = path.join(dir, "draft.txt"), changes = {
+    file: () => writeFile(file, "something else"),
+    rules: (b) => { b.rules = ["Read(draft.txt)"]; },
+    field: (b) => { b.page.state.field = { ...FIELD, desc: 'file input "Passport"' }; },
+    page: (b) => { b.page.event("Page.frameNavigated", { frame: { id: "main", url: b.page.url } }); return new Promise((r) => setTimeout(r, 20)); }
+  };
+  for (const [name, change] of Object.entries(changes)) {
+    await writeFile(file, "draft");
+    const b = setup(t, { url: LOCAL, field: FIELD, access: () => ({ directories: [], deny: b.rules ?? [] }) });
+    b.toolkit.opts.approvals.request = async () => (await change(b), allow("once"));
+    const r = await b.run("preview_upload", { selector: "#photo", files: ["draft.txt"] });
+    assert.deepEqual([r.error, gifts(b).length], [true, 0], `${name}: ${r.text}`);
+  }
+});
+
+test("the field decides: one file, no folders, no other element; an unread site tells nothing", async (t) => {
+  await writeFile(path.join(dir, "a.txt"), "a"), await writeFile(path.join(dir, "b.txt"), "b");
+  const run = async (state, files = ["a.txt"]) => { const b = setup(t, { url: LOCAL, answers: [allow("once")], ...state }); return [(await b.run("preview_upload", { selector: "x", files })).text, b.cards.length]; };
+  assert.deepEqual(await run({ field: FIELD }, ["a.txt", "b.txt"]), ['file input "Photo" takes one file.', 0]);
+  assert.match((await run({ field: { ...FIELD, folder: true } }))[0], /whole folder/);
+  assert.match((await run({}))[0], /button "Go" is no file field/);
+  assert.match((await run({ url: SHOP }))[0], /^no file field was found there/);
+  const b = setup(t, { url: LOCAL }), cdp = await b.toolkit.opts.browser.attach(SESSION, "t1"), ok = path.join(dir, "a.txt");
+  for (const p of [{ files: [ok] }, { files: [], objectId: "o" }, { files: ["a.txt"], objectId: "o" }, { files: ["\\\\srv\\x"], objectId: "o" }, { files: [ok], nodeId: 3 }]) await assert.rejects(cdp.send("DOM.setFileInputFiles", p), /few files of this computer/, JSON.stringify(p));
 });

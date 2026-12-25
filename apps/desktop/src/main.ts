@@ -1402,7 +1402,13 @@ async function flushWorkbenchBrowser() {
   }
 }
 var workbenchPreviewPane = previewPaneFromBrowser(() => workbenchBrowser?.manager ?? null);
-var previewHost = createPreviewAutomationHost({ pane: workbenchPreviewPane, resizePng: (png, width, height) => import_electron2.nativeImage.createFromBuffer(Buffer.from(png, "base64")).resize({ width, height, quality: "best" }).toPNG().toString("base64"), log: (line) => startupLog.write(line) });
+/** `part`: the shares of the picture to keep (preview_zoom). */
+function previewPicture(image, part) {
+  if (!part) return image;
+  const { width: w, height: h } = image.getSize(), x = Math.min(w - 1, Math.max(0, Math.round(part.x * w))), y = Math.min(h - 1, Math.max(0, Math.round(part.y * h)));
+  return image.crop({ x, y, width: Math.min(w - x, Math.max(1, Math.round(part.width * w))), height: Math.min(h - y, Math.max(1, Math.round(part.height * h))) });
+}
+var previewHost = createPreviewAutomationHost({ pane: workbenchPreviewPane, resizePng: (png, width, height, part) => previewPicture(import_electron2.nativeImage.createFromBuffer(Buffer.from(png, "base64")), part).resize({ width, height, quality: "best" }).toPNG().toString("base64"), log: (line) => startupLog.write(line) });
 var disposePreviewPicker = null;
 try {
   disposePreviewPicker = registerPreviewElementPicker({ ...workbenchSender, ipcMain: import_electron2.ipcMain, pane: workbenchPreviewPane });

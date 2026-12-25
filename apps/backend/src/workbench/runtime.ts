@@ -41,7 +41,7 @@ import { PluginMarketplaces } from "./extensions/plugins/marketplace";
 import { projectInstructions, projectPluginDir, syncEngineConfig } from "./extensions/skills/deliver";
 import { listStyleFiles } from "./settings-behaviors/style-files";
 import { createSkillsService } from "./extensions/skills/index";
-import { FolderSetupService } from "./folder-setup/service";
+import { FolderSetupService, restrictionsOnly } from "./folder-setup/service";
 import { BuiltinSkills } from "./extensions/skills/library";
 import { createPermissionGuard } from "./guards";
 import { createDomainCommandHandler, engineHookCommands, environmentHook, sessionOf, thinkingCheck, thinkingEnvFor, withSessionExtras } from "./integration-w4";
@@ -349,6 +349,11 @@ function getPreviewServers() {
     approvals: {
       request: (ctx, req2, signal) => getWorkbenchService().requestHostApproval(ctx, req2, signal),
       permissionMode: (ctx) => getWorkbenchService().permissionModeOf(ctx)
+    },
+    // What Claude may read in this session now, for tools that give a file to a page.
+    readAccess: ({ accountId, sessionId: sessionId2 }) => {
+      let s = getWorkbenchService().getSession(accountId, sessionId2);
+      return { directories: [...s.additionalDirectories ?? []], deny: [...engineRestrictions.rulesFor(accountId, s.projectId ?? null).denyRules, ...restrictionsOnly(s.cwd).restrict.deny] };
     },
     hostOwnedPorts,
     notify: (ctx, n) => {
