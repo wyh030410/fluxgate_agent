@@ -14,7 +14,7 @@ const GROUPS = [{
 }, {
   id: 'asks',
   icon: 'default',
-  rows: ['rules', 'person', 'apps', 'blocked']
+  rows: ['rules', 'unclear', 'person', 'apps', 'blocked']
 }];
 </script>
 

@@ -75,6 +75,26 @@ test("every action on an external site is asked for after every approval; only b
   assert.equal((await gate({ hostOwnedPorts: () => ["5679"] }).evaluate(ask({ toolName: "preview_click", url: "http://127.0.0.1:5679/" }))).verdict, "deny");
 });
 
+test("paying, signing up and CAPTCHAs are found on whatever is clicked or dragged, also when permissions are bypassed", async () => {
+  const kind = async (toolName, target, page) => { const v = await gate().evaluate(ask({ toolName, permissionMode: "bypassPermissions", target, ...page ? { page } : {} })); return v.verdict === "allow" ? null : v.takeover; };
+  const button = (text, more) => ({ tag: "button", role: "button", text, ...more }), card = [{ type: "text", name: "cardnumber" }], span = (text, clickable, more) => ({ tag: "span", role: "span", text, ariaLabel: text, clickable, ...more });
+  for (const [target, wanted] of [
+    [span("Buy now", button("Buy now")), "purchase"], [span("", button("立即支付")), "purchase"], [span("¥99", button("¥99 立即支付")), "purchase"], [{ tag: "div", text: "立即支付" }, "purchase"], [{ tag: "div", text: "Buy now", clickable: { tag: "div", text: "Buy now" } }, "purchase"],
+    [{ tag: "svg", text: "", clickable: button("", { ariaLabel: "Place order" }) }, "purchase"], [{ tag: "div", text: "Sign up" }, "account_creation"], [span("注册", { tag: "a", link: true, text: "注册" }), "account_creation"],
+    [span("Continue", null, { formFields: card }), "purchase"], [span("Continue", button("Continue", { formFields: card })), "purchase"], [span("Next", button("Next", { formAction: "https://shop.example/checkout" })), "purchase"],
+    [span("Next", null, { formFields: [{ type: "password" }, { type: "password" }] }), "account_creation"], [span("", { tag: "div", id: "geetest_btn" }), "captcha"], [{ tag: "div", text: "Long text about the shop. ".repeat(20), clickable: button("Pay") }, "purchase"]
+  ]) assert.equal(await kind("preview_click", target), wanted, JSON.stringify(target));
+  for (const target of [
+    span("Next page", button("Next page")), { tag: "p", text: "You can pay by card or register an account to see your orders and what you bought before." }, { tag: "div", text: "Phone ".repeat(20) + "Buy now", clickable: { tag: "div", text: "Phone ".repeat(20) + "Buy now" } },
+    span("Purchase history", { tag: "a", link: true, text: "Purchase history" }), span("支付方式", { tag: "a", link: true, text: "支付方式" }), span("Red shoes", { tag: "a", link: true, text: "Red shoes $49", href: "https://shop.example/p/1" }),
+    { tag: "input", type: "text", text: "", formFields: [{ type: "text", name: "q" }] }, span("Remember my card", { tag: "label", text: "Remember my card", formFields: card }, { formFields: card }), { tag: "input", type: "text", name: "cardnumber", formFields: card }
+  ]) assert.equal(await kind("preview_click", target), null, JSON.stringify(target));
+  const captcha = { url: SITE, frameUrls: ["https://hcaptcha.com/x"] };
+  assert.equal(await kind("preview_drag", { tag: "li", text: "one | two" }, captcha), "captcha");
+  assert.equal(await kind("preview_drag", { tag: "div", text: "Slide to pay | " }), "purchase");
+  assert.equal(await kind("preview_drag", { tag: "li", text: "one | two" }), null);
+});
+
 test("allow once is for one page, allow for this session for one session and a day", async () => {
   let now = 1000;
   const g = gate({ now: () => now });

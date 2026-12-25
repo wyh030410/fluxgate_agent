@@ -5,13 +5,16 @@ const { webContents } = require("electron");
 const { gw, loginFromWelcome, seen, send } = require("./lib.cjs");
 const { PREVIEW, command, projectSession, toolMode } = require("./project.cjs");
 
-const PAGE = `<!doctype html><title>Shop</title><style>body{font:16px sans-serif;margin:32px}</style><h1>Orders</h1><button onclick="document.title='Clicked'">Next page</button>`;
+const PAGE = `<!doctype html><meta charset="utf-8"><title>Shop</title><style>body{font:16px sans-serif;margin:32px}</style><h1>Orders</h1><button onclick="document.title='Clicked'">Next page</button>
+<p><button id="buy" onclick="document.title='Bought'"><span>Buy now</span></button></p><div id="pay" style="cursor:pointer"><b>立即支付</b></div><div id="card" style="cursor:pointer"><h2>Red shoes</h2><p>Light shoes for long walks, in six colours and all sizes. Buy now, pay later is not offered.</p></div>
+<script>for (const id of ["pay", "card"]) document.getElementById(id).addEventListener("click", () => { document.title = id; })</script>`;
 
 module.exports = async (ui) => {
   const RUN = `${process.env.FLUXGATE_STUDIO_USER_DATA}-run`;
   const shot = async (name) => { for (let i = 0; i < 2; i++) { await ui.screenshot(path.join(RUN, name)); await ui.sleep(300); } };
   const panes = () => webContents.getAllWebContents().filter((w) => !w.isDestroyed() && w !== ui.win().webContents && !w.getURL().includes("/workbench") && /^(https?|about):/.test(w.getURL()));
-  const replies = () => ui.js(`document.body.innerText.split("MOCK-REPLY").length`);
+  // The number of the last reply: a long conversation does not keep all of them on the page.
+  const LAST = `Math.max(0, ...[...document.body.innerText.matchAll(/MOCK-REPLY #(\\d+)/g)].map((m) => +m[1]))`, replies = () => ui.js(LAST);
   const card = (kind) => seen(`[data-testid="workbench-site-${kind}"]`);
   await loginFromWelcome(ui, "A");
   const { sessionId } = await projectSession(ui, path.join(RUN, "shop"), { "index.html": '<!doctype html><link rel="stylesheet" href="style.css"><title>My shop</title><h1>My shop</h1>', "style.css": "body{background:#134;color:#fff;font:20px sans-serif}" }, "default");
@@ -20,14 +23,14 @@ module.exports = async (ui) => {
     const before = await replies();
     await gw(toolMode(PREVIEW + name, input));
     await send(ui, name);
-    const end = await ui.waitFor(`(document.body.innerText.split("MOCK-REPLY").length > ${before} && "done") || ((${card("once")} || ${card("session")}) && "asked")`, { timeout: 60000, every: 300 }).catch(() => "nothing");
+    const end = await ui.waitFor(`(${LAST} > ${before} && "done") || ((${card("once")} || ${card("session")}) && "asked")`, { timeout: 60000, every: 300 }).catch(() => "nothing");
     await ui.sleep(700);
     return end;
   };
   const answer = async (kind) => {
     const before = await replies();
     await ui.click(`[data-testid="workbench-site-${kind}"]`);
-    await ui.waitFor(`document.body.innerText.split("MOCK-REPLY").length > ${before}`, { timeout: 30000 });
+    await ui.waitFor(`${LAST} > ${before}`, { timeout: 30000 });
     await ui.sleep(700);
   };
 
@@ -66,6 +69,12 @@ module.exports = async (ui) => {
   await command(ui, "session.set_permission_mode", { sessionId, mode: "bypassPermissions", bypassConfirmed: true });
   await use("preview_navigate", { url: "reload" });
   ui.check("with permissions skipped a click needs no question", site().getTitle() === "Shop" && (await use("preview_click", { selector: "button" })) === "done" && site().getTitle() === "Clicked", site().getTitle());
+  for (const selector of ["#buy span", "#pay b", "#pay"]) {
+    await use("preview_navigate", { url: "reload" });
+    ui.check(`paying is left to the user, also on ${selector}`, (await use("preview_click", { selector })) === "done" && site().getTitle() === "Shop", site().getTitle());
+  }
+  await use("preview_click", { selector: "#card" });
+  ui.check("a product with a long text can be opened", site().getTitle() === "card", site().getTitle());
   ui.check("the conversation stays at its end", await ui.js(`(() => { const el = [...document.querySelectorAll("*")].filter((e) => e.scrollHeight > e.clientHeight + 200 && e.innerText?.includes("MOCK-REPLY") && getComputedStyle(e).overflowY !== "visible").pop(); return !!el && el.scrollHeight - el.scrollTop - el.clientHeight < 60; })()`));
   await gw({ messages: "ok" });
   await shot("ps-5-after.png");

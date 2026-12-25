@@ -186,6 +186,7 @@ ${HELPERS}
   const covered = (el, t) => !!t && t !== el && !el.contains(t) && !t.contains(el);
   const target = targetOf(a.el), goal = targetOf(b.el);
   target.text = clip([target.text, goal.text, goal.className, goal.id].join(' | '), 400);
+  target.clickable = clickableOf(a.el);
   return { from: p, to: q, target, desc: describe(a.el), toDesc: describe(b.el), covered: covered(a.el, top) ? describe(top) : null, frame: frameInfo(top) || frameInfo(end) };
 })()`;
 async function probeDrag(a: any, sessionId: any, from: any, to: any) {
@@ -238,7 +239,7 @@ const CONTROLS_SCRIPT = String.raw`(() => {
 ${HELPERS}
   const all = (s, n) => [...document.querySelectorAll(s)].slice(0, n);
   return {
-    labels: all('button,input[type=submit],input[type=button],input[type=image],[role=button]', 400).map(targetOf).map((t) => ({ tag: 'button', text: t.text, ariaLabel: t.ariaLabel, value: t.value, name: t.name, id: t.id, className: t.className, formAction: t.formAction })),
+    labels: all('button,input[type=submit],input[type=button],input[type=image],[role=button]', 400).concat(all('[onclick]', 400).filter((e) => (e.innerText || '').trim().length <= 60)).map(targetOf).map((t) => ({ tag: 'button', text: t.text, ariaLabel: t.ariaLabel, value: t.value, name: t.name, id: t.id, className: t.className, formAction: t.formAction })),
     fields: all('input,select,textarea', 400).map((f) => ({ type: String(f.type || '').toLowerCase(), name: f.getAttribute('name') || '', id: f.id || '', autocomplete: f.getAttribute('autocomplete') || '' })),
   };
 })()`;

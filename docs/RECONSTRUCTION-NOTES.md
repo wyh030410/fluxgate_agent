@@ -508,8 +508,12 @@ Owner decisions:
 - Bypass asks as little as the official app (owner decision 2026-12-25): dangerous commands, writes outside the folder and actions on external
   websites run. The user's own ask/deny rules, the refusal of catastrophic commands, paying / signing up / CAPTCHAs and the first use of an app
   stay. An agent whose file gives itself bypass does not get this; the session must be in that mode.
+  `workbench/delete-targets.ts` follows a command (cd, variables, wildcards, pipes, loops, nested shells, .NET) to what it deletes: a drive root,
+  the home folder, a system folder or everything directly inside one is refused in every mode; a recursive delete whose target the text does not
+  tell still asks in bypass. It is a safety net: scripts and other programs are not seen. A click is judged by the control around the element
+  (`clickable` in the page probe), a drag like a click.
   The engine never takes back its refusal of outside writes while it runs, so with "allow bypass" on it starts without it and the guard asks
-  in the other modes.
+  in the other modes, also in the folder for temporary files; plans, memory and the scratchpad of Claude Code go through.
 - Auto still asks before recursive deletes, `git reset --hard`, force push and the like, and for each click and text on an external website.
   Kept on purpose.
 - Auto mode: each check is an extra billed request, and it was never tried against the real gateway. The same holds for web search.

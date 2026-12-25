@@ -92,6 +92,23 @@ const frameInfo = (el) => {
   try { const w = el.contentWindow; if (w) href = String(w.location.href); } catch (e) { href = null; }
   return { tag: el.tagName.toLowerCase(), src, href, sameOrigin: href !== null };
 };
+// What a click on an element works: the closest control around it, or the outermost element that still shows a hand.
+const PRESSABLE = 'a[href],button,input,select,textarea,label,summary,[role=button],[role=link],[role=menuitem],[role=tab],[role=option],[role=checkbox],[role=radio],[role=switch],[onclick]';
+const pressedBy = (el) => {
+  const up = (e) => e.parentElement || (e.getRootNode() instanceof ShadowRoot ? e.getRootNode().host : null);
+  let hand = null, open = true;
+  for (let e = el; e && e !== document.body && e !== document.documentElement; e = up(e)) {
+    if (e.matches(PRESSABLE)) return e;
+    if (open && getComputedStyle(e).cursor === 'pointer') hand = e; else open = false;
+  }
+  return hand;
+};
+const clickableOf = (el) => {
+  const by = pressedBy(el);
+  if (!by) return null;
+  const { placeholder, autocomplete, href, ...facts } = targetOf(by);
+  return { ...facts, link: by.tagName === 'A' };
+};
 const targetOf = (el) => {
   const form = el.form || el.closest('form');
   const fields = form ? [...form.elements].slice(0, 60).map(f => ({ type: String(f.type || f.tagName || '').toLowerCase(), name: f.getAttribute('name') || '', id: f.id || '', autocomplete: f.getAttribute('autocomplete') || '' })) : [];
@@ -182,6 +199,7 @@ ${HELPERS}
     el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
     const b = el.getBoundingClientRect();
     const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    target.clickable = clickableOf(!top || top.contains(el) || el.getRootNode() !== document ? el : top);
     if (top) {
       frame = frameInfo(top);
       if (top !== el && !el.contains(top) && !top.contains(el)) target.text = clip(target.text + ' | ' + (top.innerText || top.textContent || top.getAttribute('aria-label') || ''), 400);

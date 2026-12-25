@@ -9,10 +9,10 @@ import { WorkbenchError, redactSecrets } from "../errors";
 import { NO_FOLDER_SETUP, UNREAD_FOLDER_SETUP, restrictionsOnly } from "../folder-setup/service";
 import { repositoryOf, skillDirsAbove } from "../folder-setup/scan";
 import { ensureShellPrefix } from "../folder-setup/shell-prefix";
-import { assessToolCall, preToolUseDecision } from "../guards";
+import { FILE_WRITE_TOOLS, assessToolCall, preToolUseDecision } from "../guards";
 import { leaseEngineAuth } from "../keyproxy/engine-auth";
 import { describeOverrides, managedSettingsInspector } from "../managed-settings";
-import { engineOwnedReadable } from "../read-boundary";
+import { engineOwnedReadable, engineOwnedWritable } from "../read-boundary";
 import { AUTOMATION_TOOLS, automationToolAllowed } from "./automation";
 import { localAutoModeAvailability, noteEngineModels } from "./capabilities";
 import { AsyncChannel } from "./channel";
@@ -213,7 +213,8 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       }
       /**
        * The engine refuses file tools that write outside the session's folders. It never takes that back while it runs, so
-       * one that may be set to bypass starts without it; the guard then asks for such a write in every other mode.
+       * one that may be set to bypass starts without it; the guard then asks for such a write in every other mode, also in
+       * the folder for temporary files.
        */
       get blockWrites() {
         return this.opts.blockWritesOutsideWorkspace !== !1 && !(this.spec.allowBypassPermissions && this.guardActive());
@@ -559,7 +560,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "Automation repair allows file tools only; command execution and push are disabled." } };
         if (this.askAll) return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "The permission rules changed during this turn." } };
         try {
-          let strictReads = this.spec.readBoundary === "workspace";
+          let strictReads = this.spec.readBoundary === "workspace", permissionMode = this.modeOf(input2), bypass = permissionMode === "bypassPermissions" && this.permissionMode === "bypassPermissions";
           this.engineReadable ??= engineOwnedReadable({ configDir: this.spec.auth.configDir, engineSessionId: this.engineSessionId });
           let call = {
             toolName: input2.tool_name,
@@ -567,12 +568,14 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             cwd: this.spec.cwd,
             additionalDirectories: [...this.spec.additionalDirectories ?? [], ...this.folderSetup.directories],
             ...this.opts.guardPaths ?? {},
+            shellCwd: input2.cwd,
+            ...!this.blockWrites && !bypass && FILE_WRITE_TOOLS.has(input2.tool_name) ? { scratchDirs: [], writeAllowed: this.engineWritable ??= engineOwnedWritable({ configDir: this.spec.auth.configDir, tempDir: this.opts.guardPaths ? null : os37.tmpdir() }) } : {},
             strictReads,
             ...strictReads ? {} : { readAllowed: this.engineReadable }
           }, assessment = assessToolCall(call), readRoots = strictReads ? [] : this.spec.readRoots ?? [];
           if (readRoots.length > 0 && assessment.risk === "outside_workspace" && assessment.access === "read" && assessToolCall({ ...call, readRoots }).risk === "normal")
             return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow", permissionDecisionReason: "Read inside the git repository of this session (read-only)." } };
-          let permissionMode = this.modeOf(input2), decision = preToolUseDecision(assessment, { engineBlocksOutsideWrites: this.blockWrites, permissionMode, sessionMode: this.permissionMode, readBoundary: this.spec.readBoundary ?? "ask" });
+          let decision = preToolUseDecision(assessment, { engineBlocksOutsideWrites: this.blockWrites, permissionMode, sessionMode: this.permissionMode, readBoundary: this.spec.readBoundary ?? "ask" });
           return decision ? (decision.decision === "ask" && this.forcedAsks.set(input2.tool_use_id, assessment), this.log(`tool guard: ${decision.decision} ${input2.tool_name} (${assessment.reason ?? assessment.risk})`), { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: decision.decision, permissionDecisionReason: decision.reason } }) : this.afterGuard(input2);
         } catch (err) {
           return this.log(`tool guard failed: ${String(err?.message ?? err)}`), this.unboundMcpRule(input2);

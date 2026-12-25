@@ -127,10 +127,21 @@ function engineOwnedReadable(opts) {
     return ENGINE_READABLE_FOLDERS.has(parts[0]) ? parts.length >= 2 : parts[0] === "projects" && parts.length >= 4 ? parts[2] === "memory" || session !== null && parts[2] === session : !1;
   };
 }
+/** The files Claude Code writes for itself: plans, memory, and its scratchpad in the folder for temporary files. */
+function engineOwnedWritable(opts) {
+  let win = (opts.platform ?? process.platform) === "win32", P2 = win ? path31.win32 : path31.posix, base = { P: P2, realpath: opts.realpath ?? defaultRealpath2 }, below = (real, root) => {
+    let folder = resolveReal2(root, base);
+    return sameOrInside2(real, folder, win) ? P2.relative(folder, real).split(/[\\/]+/).map((s) => win ? s.toLowerCase() : s) : [];
+  };
+  return (real) => {
+    let own = below(real, opts.configDir), temp = opts.tempDir ? below(real, opts.tempDir) : [], pad = temp.indexOf("scratchpad");
+    return own[0] === "plans" && own.length >= 2 && real.endsWith(".md") || own[0] === "projects" && own[2] === "memory" && own.length >= 4 && real.endsWith(".md") || /^claude(-\d+)?$/.test(temp[0] ?? "") && pad >= 2 && pad <= 3 && temp.length > pad + 1;
+  };
+}
 let READ_BOUNDARY_TOOLS, GLOB_MAGIC2, CLIMBS2, ABSOLUTE_ALTERNATIVE2, ENGINE_READABLE_FOLDERS;
 
     READ_BOUNDARY_TOOLS = /* @__PURE__ */ new Set(["Read", "Glob", "Grep", "LS", "NotebookRead"]), GLOB_MAGIC2 = /[*?[\]{}()!]/;
     CLIMBS2 = /(^|[\\/{,])\s*\.\.(?=$|[\\/},])/, ABSOLUTE_ALTERNATIVE2 = /[{,]\s*(?:[a-z]:|[\\/~])/i;
     ENGINE_READABLE_FOLDERS = /* @__PURE__ */ new Set(["plans", "skills", "plugins", "agents", "commands", "output-styles"]);
 
-export { ABSOLUTE_ALTERNATIVE2, CLIMBS2, ENGINE_READABLE_FOLDERS, GLOB_MAGIC2, READ_BOUNDARY_TOOLS, candidatePaths2, checkGlobPattern2, checkPathArg2, checkReadBoundary, defaultRealpath2, engineOwnedReadable, isAbsolutePattern2, isDeviceNamespace2, isUncOrDevicePath, makeCtx2, outsidePath, resolveReal2, sameOrInside2, staticPrefix2, trimSep2 };
+export { ABSOLUTE_ALTERNATIVE2, CLIMBS2, ENGINE_READABLE_FOLDERS, GLOB_MAGIC2, READ_BOUNDARY_TOOLS, candidatePaths2, checkGlobPattern2, checkPathArg2, checkReadBoundary, defaultRealpath2, engineOwnedReadable, engineOwnedWritable, isAbsolutePattern2, isDeviceNamespace2, isUncOrDevicePath, makeCtx2, outsidePath, resolveReal2, sameOrInside2, staticPrefix2, trimSep2 };

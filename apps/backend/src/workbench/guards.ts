@@ -1,5 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { assessDeletion } from "./delete-targets";
 import { checkReadBoundary, isUncOrDevicePath } from "./read-boundary";
 
 import fs28 from "node:fs";
@@ -203,7 +204,15 @@ function judgeCommand(words2, ctx) {
       return sub === "push" && (flags.has("-f") || flags.has("--force") || flags.has("--force-with-lease") || flags.has("--delete") || la2.some((a) => /^\+/.test(a) || /^:/.test(a) || /^--mirror$/.test(a))) ? { level: 1, reason: "Force push or remote branch delete" } : sub === "reset" && flags.has("--hard") ? { level: 1, reason: "git reset --hard discards changes" } : sub === "clean" && [...flags].some((f) => f === "-f" || f === "--force") ? { level: 1, reason: "git clean deletes untracked files" } : (sub === "checkout" || sub === "restore") && (la2.includes("--") || la2.includes(".")) && !flags.has("-b") ? { level: 1, reason: "Discards uncommitted changes" } : sub === "branch" && (flags.has("-D") || flags.has("-d") && flags.has("-f")) ? { level: 1, reason: "Force-deletes a branch" } : sub === "stash" && la2.some((a) => a === "drop" || a === "clear") ? { level: 1, reason: "Deletes stashed changes" } : ["filter-branch", "filter-repo", "update-ref", "reflog"].includes(sub) && (sub !== "reflog" || la2.includes("expire") || la2.includes("delete")) ? { level: 1, reason: "Rewrites git history or refs" } : { level: 0, reason: "" };
     }
     case "format":
-      return pathArgs.some((a) => /^[a-z]:$/i.test(a)) ? { level: 2, reason: "Formats a drive" } : { level: 0, reason: "" };
+      return pathArgs.some((a) => /^([a-z]:[\\/]?$|[\\/]{2}[?.][\\/])/i.test(a)) ? { level: 2, reason: "Formats a drive" } : { level: 0, reason: "" };
+    case "format-volume":
+      return { level: 2, reason: "Formats a drive" };
+    case "diskutil":
+      return /^(erase|partition|reformat|zero|random|secureerase)/.test(la2[0] ?? "") || la2[0] === "apfs" && /^(delete|erase)/.test(la2[1] ?? "") ? { level: 2, reason: "Disk partitioning or formatting tool" } : { level: 0, reason: "" };
+    case "clear-disk":
+    case "initialize-disk":
+    case "remove-partition":
+    case "reset-physicaldisk":
     case "diskpart":
     case "mkfs":
     case "fdisk":
@@ -371,6 +380,7 @@ function analyzeShell(command, ctx, depth = 0) {
       }
     }
     for (let r of seg.redirects) {
+      /^\/dev\/(sd|hd|vd|nvme|mmcblk|r?disk)\w/.test(r) && add2(2, "Writes raw data to a disk device");
       let p = shellWordToPath(r, ctx);
       p && isOutside(p, ctx) && findings.outside.push(p);
     }
@@ -415,7 +425,7 @@ function assessToolCall(c10) {
     let outside2 = [];
     for (let raw2 of fileToolPaths(c10.toolName, input2)) {
       let abs = P2.isAbsolute(raw2) ? P2.resolve(raw2) : P2.resolve(ctx.cwd, raw2);
-      isOutside(abs, ctx) && outside2.push(abs);
+      isOutside(abs, ctx) && !c10.writeAllowed?.(resolveReal3(abs, ctx)) && outside2.push(abs);
     }
     if (outside2.length === 0) return NORMAL;
     let viaLink = resolveReal3(outside2[0], ctx).toLowerCase() !== P2.resolve(outside2[0]).toLowerCase();
@@ -428,20 +438,24 @@ function assessToolCall(c10) {
       reason: `Writes outside the workspace${viaLink ? " (through a link)" : ""}: ${outside2[0]}`
     };
   }
-  if (SHELL_TOOL_NAMES.has(c10.toolName)) {
+  if (SHELL_TOOL_NAMES.has(c10.toolName) || c10.toolName === "Monitor") {
     let command = typeof input2.command == "string" ? input2.command : "";
     if (!command.trim()) return NORMAL;
     let f = c10.toolName === "PowerShell" ? analyzePowerShell(command, ctx) : analyzeShell(command, ctx);
-    return f.level === 2 ? { risk: "dangerous", block: !0, reason: f.reasons.join("; ") || "Catastrophic command", paths: f.outside, access: "command", via: "shell" } : f.level === 1 ? { risk: "dangerous", block: !1, reason: f.reasons.join("; "), paths: f.outside, access: "command", via: "shell" } : f.outside.length > 0 ? { risk: "outside_workspace", block: !1, reason: `Command writes outside the workspace: ${f.outside[0]}`, paths: f.outside, access: "write", via: "shell" } : NORMAL;
+    let gone = assessDeletion(command, c10.toolName === "PowerShell", { win: ctx.win, cwd: c10.shellCwd ? P2.resolve(c10.shellCwd) : ctx.cwd, home: ctx.home, roots: ctx.roots, scratch: ctx.scratch, isCritical: (p) => isCriticalTarget(p, ctx), isInside: (child, parent) => sameOrInside3(child, parent, ctx.win), real: (p) => resolveReal3(p, ctx) });
+    if (gone.system && f.level < 2) f.level = 2, f.reasons = ["Recursive delete of a drive root, the home folder or a system folder"];
+    if (gone.unknown && f.level < 1) f.level = 1, f.reasons = ["Recursive delete"];
+    return f.level === 2 ? { risk: "dangerous", block: !0, reason: f.reasons.join("; ") || "Catastrophic command", paths: f.outside, access: "command", via: "shell" } : f.level === 1 ? { risk: "dangerous", block: !1, reason: f.reasons.join("; "), paths: f.outside, access: "command", via: "shell", ...gone.unknown || gone.lost ? { unresolved: !0 } : {} } : f.outside.length > 0 ? { risk: "outside_workspace", block: !1, reason: `Command writes outside the workspace: ${f.outside[0]}`, paths: f.outside, access: "write", via: "shell" } : NORMAL;
   }
   return NORMAL;
 }
 /**
  * `sessionMode`: the mode the user gave the session. Only with bypass there is nothing asked, as in Claude Code; an agent
- * whose file gives itself that mode does not get it here. What `block` names stays refused.
+ * whose file gives itself that mode does not get it here. What `block` names stays refused, and a recursive delete whose
+ * target the command does not tell (`unresolved`) is still asked about.
  */
 function preToolUseDecision(a, opts) {
-  if (!a.block && opts.permissionMode === "bypassPermissions" && opts.sessionMode === "bypassPermissions" && (a.risk === "dangerous" || a.access === "write")) return null;
+  if (!a.block && opts.permissionMode === "bypassPermissions" && opts.sessionMode === "bypassPermissions" && !a.unresolved && (a.risk === "dangerous" || a.access === "write")) return null;
   return a.block ? { decision: "deny", reason: `Blocked by the workbench safety check: ${a.reason}` } : a.risk === "dangerous" ? { decision: "ask", reason: `Needs a separate confirmation: ${a.reason}` } : a.risk === "outside_workspace" && a.access === "write" ? a.via === "file_tool" && opts.engineBlocksOutsideWrites ? null : { decision: "ask", reason: `Needs a separate confirmation: ${a.reason}` } : a.risk === "outside_workspace" && a.access === "read" ? opts.readBoundary === "workspace" ? { decision: "deny", reason: `Blocked by the workbench safety check: only files inside the workspace may be read here. ${a.reason}` } : opts.permissionMode === "bypassPermissions" ? null : { decision: "ask", reason: `Needs a separate confirmation: ${a.reason}` } : null;
 }
 function createPermissionGuard(opts = {}) {
