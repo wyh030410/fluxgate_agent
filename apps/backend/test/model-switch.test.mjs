@@ -125,13 +125,13 @@ test("a side question: another model answers only if it may, also when the setti
   const notes = () => seen.filter((p) => p.kind === "notification").map((p) => [p.payload.key, p.payload.params?.from]);
   for (const round of ["what is this", "and this"]) {
     assert.deepEqual([...new Set((await put(round)).map((r) => r.model))], [MODEL]);
-    assert.deepEqual([notes(), left()], [[["engine_info", undefined], ["refusal_no_fallback", MODEL]], 1]);
+    assert.deepEqual([notes(), left()], [[["safeguards_retry", "Opus 5.5"], ["refusal_no_fallback", MODEL]], 1]);
   }
   ask = false;
   const other = await put("now you may");
   assert.notEqual(other.at(-1).model, MODEL);
   assert.ok(other.at(-1).text.includes("FLAGGED one") && other.at(-1).text.includes("what is this"), "the side conversation goes on");
-  assert.deepEqual([notes(), left()], [[["engine_info", undefined], ["refusal_fallback", MODEL]], 2]);
+  assert.deepEqual([notes(), left()], [[["safeguards_retry", "Opus 5.5"], ["refusal_fallback", MODEL]], 2]);
 });
 
 test("only the known dialog is shown", () => {
