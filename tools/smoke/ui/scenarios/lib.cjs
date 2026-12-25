@@ -48,7 +48,8 @@ async function connect(ui, user, as = "new") {
 }
 // Welcome page "Log in".
 async function loginFromWelcome(ui, user = "A", as) {
-  await ui.waitFor(seen('[data-testid="splash-login-btn"]'), { timeout: 30000 });
+  // Its buttons do nothing until the page has faded in.
+  await ui.waitFor(seen('.splash-actions-slot.is-visible [data-testid="splash-login-btn"]'), { timeout: 30000 });
   await ui.click('[data-testid="splash-login-btn"]');
   const id = await connect(ui, user, as);
   await splashGone(ui);

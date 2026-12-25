@@ -24,9 +24,14 @@ async function scenario(ui, exits) {
   answer("studio:git-status", () => git);
   answer("studio:reset-git", () => git);
   // The page may have asked before the answer was replaced, and it asks only once: load it again.
+  // The welcome page comes once in the life of a window, so wait for it and have it again after that.
+  await ui.waitFor(seen('.splash-actions-slot.is-visible [data-testid="splash-login-btn"]'), { timeout: 30000 });
   await ui.js("window.__snOld = true");
-  await ui.js("location.reload()").catch(() => {});
+  await ui.js("sessionStorage.removeItem('studio:splash-done'); location.reload()").catch(() => {});
   await ui.waitFor("!window.__snOld && document.readyState === 'complete'", { timeout: 30000 });
+  // Chromium drops mouse input in the first moments of a loaded page (measured: 16 of 40 clicks at once, none of 40 after 700 ms).
+  await ui.waitFor(seen('.splash-actions-slot.is-visible [data-testid="splash-login-btn"]'), { timeout: 30000 });
+  await ui.sleep(700);
 
   await loginFromWelcome(ui, "A");
   await ui.waitFor(seen(T("workbench-composer-input")));
