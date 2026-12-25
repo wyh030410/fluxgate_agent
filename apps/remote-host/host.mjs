@@ -2835,14 +2835,18 @@ var engineMessages = (() => {
     get busy() {
       return this.inTurn || this.pendingTrigger !== null;
     }
-    /** The requested turn never started (interrupted while queued): emit an empty interrupted turn. */
-    cancelRequestedTurn() {
-      if (this.inTurn || !this.pendingTrigger) return [];
-      let trigger = this.pendingTrigger;
-      return this.pendingTrigger = null, this.interruptRequested = false, [
-        ev2("turn.started", { trigger: trigger.trigger, userMessageId: trigger.userMessageId }),
-        ev2("turn.completed", { stopReason: "interrupted", durationMs: null, durationApiMs: null, numTurns: null, usage: null, costUsd: null, errorCode: null })
-      ];
+    /**
+     * A stop sent before the engine began the turn: the engine takes the message all the same and ends its turn at once.
+     * False when that end does not come in time. `again` repeats the stop for a turn that goes on.
+     */
+    async stopped(again, timeoutMs, gone) {
+      let start = Date.now(), began = null;
+      for (; this.interruptRequested && !gone(); await new Promise((resolve) => setTimeout(resolve, 20))) {
+        if (Date.now() - start > timeoutMs) return false;
+        this.inTurn && (began ??= Date.now()) < Date.now() - 100 && (began = Infinity, Promise.resolve(again()).catch(() => {
+        }));
+      }
+      return true;
     }
     /** The runner is about to push a user message that should open a turn. */
     markTurnRequested(trigger, userMessageId) {
@@ -2853,7 +2857,7 @@ var engineMessages = (() => {
       this.pendingSteers.push(messageId), this.toolResultSinceSteer = false, priority === "now" && this.inTurn && (this.nowSteerPending = true);
     }
     markInterruptRequested() {
-      this.inTurn && (this.interruptRequested = true);
+      this.busy && (this.interruptRequested = true);
     }
     markManualCompact() {
       this.manualCompact = true;
@@ -2863,12 +2867,13 @@ var engineMessages = (() => {
       let t2 = this.tasks.get(taskId);
       return t2 ? { kind: t2.kind, taskType: t2.taskType, toolUseId: t2.toolUseId, background: t2.background, reported: t2.emitted, ended: t2.final, outputFile: t2.outputFile } : null;
     }
-    /** Engine died while a turn was open: close the turn so clients do not hang. */
+    /** Engine died while a turn was open, or before the one it was asked for began: close the turn so clients do not hang. */
     abortOpenTurn(code) {
-      if (!this.inTurn) return [];
-      this.inTurn = false;
+      if (!this.busy) return [];
+      let out2 = [];
+      this.ensureTurn(out2), this.inTurn = false;
       let interrupted = this.interruptRequested;
-      return this.interruptRequested = false, [ev2("turn.completed", {
+      return this.interruptRequested = false, [...out2, ev2("turn.completed", {
         stopReason: interrupted ? "interrupted" : "error",
         durationMs: null,
         durationApiMs: null,
@@ -43781,6 +43786,7 @@ var init_local_claude = __esm({
       async interrupt() {
         const engine = this.engine;
         if (!engine || engine.exited || !engine.mapper.busy) return;
+        const early = !engine.mapper.turnActive;
         engine.mapper.markInterruptRequested();
         this.cancelPending("interrupted");
         if (this.stopGuard) {
@@ -43797,7 +43803,7 @@ var init_local_claude = __esm({
           await this.hardStop(engine);
           return;
         }
-        if (!engine.mapper.turnActive) for (const event of engine.mapper.cancelRequestedTurn()) this.emit(event);
+        if (early && !await engine.mapper.stopped(() => engine.query.interrupt(), timeoutMs, () => engine.exited)) await this.hardStop(engine);
       }
       followEngineMode(mode) {
         if (mode === "bypassPermissions" && !this.spec.allowBypassPermissions || this.spec.automation && (mode === "auto" || mode === "bypassPermissions")) return false;

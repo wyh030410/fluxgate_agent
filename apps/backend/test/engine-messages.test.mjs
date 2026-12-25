@@ -31,13 +31,14 @@ const front = load(`
   export { fn_deepReviewUpdated as reduce } from "@/shared/lib/sessionReducer.js";
   export { fn_VF as newView } from "@/shared/lib/collabHost.js";
   export { const_sessionCreated2 as checks } from "@/shared/lib/eventContracts.js";
+  export { fn_Sd as sideStore } from "@/workbench/lib/sideSession.js";
   export { fn_gg as rows } from "@/workbench/lib/newSessionDraft.js";
   export { fn_nh as unlisted } from "@/shared/lib/settingsText.js";
   export * from "@/workbench/lib/engineMessages.js";
   export * from "@/workbench/lib/contextUsage.js";
 `, { packages: "bundle", platform: "browser", alias: { "@": path.join(FRONT, "src") }, nodePaths: [path.join(FRONT, "node_modules")], loader: { ".vue": "empty", ".css": "empty", ".svg": "empty", ".png": "empty" },
   // Only the modules' top level touches the page.
-  banner: { js: "const stub = new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => \"\" : k === \"then\" ? undefined : stub), apply: () => stub, construct: () => stub }); const window = stub, document = stub, localStorage = stub, location = stub;" } });
+  define: { "import.meta.glob": "noGlob" }, banner: { js: "const noGlob = () => ({}); const stub = new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => \"\" : k === \"then\" ? undefined : stub), apply: () => stub, construct: () => stub }); const window = stub, document = stub, localStorage = stub, location = stub;" } });
 
 const view = (make) => make({ sessionId: ID(2), payload: { projectId: ID(3), title: "t", model: null, runnerKind: "local", effort: null, permissionMode: "default", authMode: "anthropic_key", cwd: "C:/p", promptAdditions: { enabled: true, version: 1 } } });
 const ID = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -116,11 +117,13 @@ test("engine notes and failed hooks are shown", async () => {
   assert.equal(notices(state)[1].level, "error");
 });
 
-test("the engine's line about a reply its safeguards stopped is shown in the language of the interface", async () => {
-  const { noticeParams } = await front;
+test("the engine's line about a reply its safeguards stopped is shown in the language of the interface, in the side panel too", async () => {
+  const { noticeParams, sideStore } = await front, side = sideStore();
   const { state } = await run([{ type: "system", subtype: "informational", level: "notice", content: "Opus 5.5's safeguards stopped the response above · continuing once with that noted" }]);
   assert.deepEqual(notices(state).map((n) => [n.key, n.text, noticeParams(n.params)]), [["safeguards_retry", "", { from: "Opus 5.5" }]]);
   for (const lang of ["zh", "en"]) assert.match(JSON.parse(fs.readFileSync(path.join(FRONT, `src/locales/parts/workbench-messages.${lang}.json`), "utf8")).workbench.notify.safeguards_retry, /\{from\}/);
+  side.handleEvents(ID(2), [{ id: "e1", kind: "side.output", sessionId: ID(2), payload: { sideId: ID(9), kind: "notification", payload: { level: "info", key: "safeguards_retry", text: "", source: "engine", params: { from: "Opus 5.5" } } } }]);
+  assert.deepEqual(side.get(ID(9)).messages.map((m) => [m.role, m.key, noticeParams(m.params)]), [["notice", "safeguards_retry", { from: "Opus 5.5" }]]);
 });
 
 test("hooks: plain output is context, a failure is reported once, a start hook runs with the first message", async () => {

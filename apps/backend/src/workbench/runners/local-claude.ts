@@ -28,6 +28,7 @@ import { elicitationInput, elicitationResult } from "./elicitation";
 import { ASK_BEFORE_SWITCH, MODEL_SWITCH_DIALOG, modelSwitchInput, modelSwitchResult } from "./model-switch";
 import { engineCommands } from "./engine-commands";
 import { LiveMcp } from "./live-mcp";
+import { hasConversation, transcriptFile } from "../rewind";
 import { beyondDontAsk } from "./dont-ask";
 import { DONT_ASK_MESSAGE, DONT_ASK_STAYS, OneTimePasses, UNCHECKED_REASON, USER_ALLOWED, USER_DENIED, allowedNote, uncheckedAllowedNote, uncheckedDeniedNote, withoutVerdict } from "./one-time-passes";
 import { spawn as spawn5 } from "node:child_process";
@@ -287,9 +288,21 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       activeSettingSources() {
         return [...this.settingSources];
       }
+      /**
+       * An engine that was ended in its first moments may have left a transcript with no word of the conversation. The next one
+       * can neither resume that nor use its id again: the file goes and the engine starts the way the first one did.
+       */
+      settleBootMode() {
+        let first = this.engineSessionId === this.spec.engineSession.engineSessionId ? this.spec.engineSession : { mode: "new", engineSessionId: this.engineSessionId };
+        if (first.mode === "resume") return;
+        let file = transcriptFile(this.spec.auth.configDir, this.engineSessionId);
+        if (file && hasConversation(file)) this.bootMode.mode === "new" && (this.bootMode = { mode: "resume", engineSessionId: this.engineSessionId });
+        else file && fs32.rmSync(file, { force: !0 }), this.bootMode = first;
+      }
       async boot() {
         if (this.closed) throw new WorkbenchError("SESSION_NOT_FOUND", "runner session closed");
         if (this.alive()) return;
+        this.opts.configSanitizedInWsl || this.settleBootMode();
         let tTotal = performance3.now(), tManaged = performance3.now();
         await this.checkManagedSettings();
         let managedMs = performance3.now() - tManaged, tSdk = performance3.now();
@@ -992,6 +1005,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       async interrupt() {
         let engine = this.engine;
         if (!engine || engine.exited || !engine.mapper.busy) return;
+        let early = !engine.mapper.turnActive;
         if (engine.mapper.markInterruptRequested(), this.once.clear(), this.cancelPending("interrupted"), this.stopGuard) {
           let guard = this.stopGuard.beginStop(engine.pid, engine.spawnedAt);
           this.lastStop = guard.done, await guard.ready;
@@ -1016,7 +1030,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           await this.hardStop(engine);
           return;
         }
-        if (!engine.mapper.turnActive) for (let event of engine.mapper.cancelRequestedTurn()) this.emit(event);
+        early && !await engine.mapper.stopped(() => engine.query.interrupt(), timeoutMs, () => engine.exited) && await this.hardStop(engine);
       }
       followEngineMode(mode) {
         if (mode === "bypassPermissions" && !this.spec.allowBypassPermissions || this.spec.automation && (mode === "auto" || mode === "bypassPermissions")) return !1;
@@ -1254,9 +1268,14 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       idleHold() {
         let mapper = this.engine?.mapper;
         if (!mapper) return null;
-        if (mapper.busy || this.pending.size > 0) return "busy";
+        if (this.turnAhead() || this.pending.size > 0) return "busy";
         if (mapper.liveTasks.size > 0 || [...mapper.tasks.values()].some((t2) => t2.emitted && !t2.final)) return "tasks";
         return mapper.goal ? "goal" : this.engine.mcp?.hasProcesses() ? "servers" : null;
+      }
+      /** A turn runs, or messages of the user wait in the engine for the next one: they would end with it. */
+      turnAhead() {
+        let mapper = this.engine?.mapper;
+        return this.alive() && (mapper.busy || mapper.pendingSteers.length > 0);
       }
       /** Commands and agents that go on in the background and end with this engine. */
       backgroundCount() {

@@ -19,7 +19,7 @@ const note = (file) => ["PowerShell", { command: `git config --file ${file}.txt 
 async function rig(t, name, policy) {
   const defer = cleanups(t), at = (...p) => path.join(dir, name, ...p), home = at("home"), cwd = at("project"), dataDir = at("data");
   for (const d of [home, cwd, dataDir]) fs.mkdirSync(d, { recursive: true });
-  const gw = await startMockGateway({ mode: { models: "many", marks: "added this message|WITH-THE-ALLOWANCE" } });
+  const gw = await startMockGateway({ mode: { models: "many", marks: "in the folder it was made in|added this message|WITH-THE-ALLOWANCE" } });
   defer(() => gw.close());
   const kp = generateKeyPairSync("ed25519"), secretKey = randomBytes(32).toString("hex"), clientId = randomUUID(), roaming = path.join(home, "r");
   const setPolicy = (value) => { fs.mkdirSync(path.join(roaming, "Fluxgate"), { recursive: true }); fs.writeFileSync(path.join(roaming, "Fluxgate", "workbench-policy.json"), JSON.stringify(value)); };
@@ -106,6 +106,19 @@ test("single calls and tasks", { concurrency: 3, timeout: 280_000 }, async (t) =
       const late = (await r.events(fourth, "tool.denied"))[0].payload.toolUseId;
       await r.run.stop(), await r.start();
       await r.refused({ ...allow, sessionId: fourth, toolUseId: late }, "denied_call_redacted");
+
+      // Refused in a subfolder, and the engine that takes the allowance starts in the folder of the session: Claude is told where it holds.
+      const below = await create("auto"), into = ["PowerShell", { command: "Set-Location sub" }];
+      fs.mkdirSync(path.join(r.cwd, "sub"));
+      await r.say(below, [into, note("s")]);
+      await r.turns(below, 1);
+      await r.command({ type: "session.restart_engine", sessionId: below });
+      r.play([into, note("s")]);
+      await r.command({ ...allow, sessionId: below, toolUseId: (await r.events(below, "tool.denied")).at(-1).payload.toolUseId });
+      await r.turns(below, 2);
+      assert.deepEqual([r.has("s"), r.has("sub/s")], [false, true]);
+      assert.ok(r.gw.requests.some((q) => q.marks?.some((m) => m.startsWith("in the folder it was made in"))));
+      assert.equal((await r.events(below, "message.user")).at(-1).payload.text, "I allow it, try again");
 
       const manual = await create("default");
       await r.say(manual, [note("b")]);

@@ -60,6 +60,12 @@ test("a model the list does not name: the session says it answers, goes on with 
   await a.run("message.send", { sessionId: fork, text: "in the fork" });
   await until("the answer in the fork", () => a.turns(fork) === 1);
   assert.equal(gateway.requests.at(-1).model, to);
+  // Also when the first conversation has gone back to another model since.
+  const later = (await a.run("session.fork", { sessionId: s, fromMessageId: kinds(a, s, "assistant.message").at(-1).messageId })).sessionId;
+  await a.run("session.set_model", { sessionId: s, model: "claude-sonnet-5" });
+  await a.run("message.send", { sessionId: later, text: "in the second fork" });
+  await until("the answer in the second fork", () => a.turns(later) === 1);
+  assert.equal(gateway.requests.at(-1).model, to);
   // The user cannot choose it, and a model only the user chose is refused when it is gone.
   await assert.rejects(a.run("session.set_model", { sessionId: s, model: to }), { hint: "model_unknown" });
   const own = await a.create({ model: "claude-sonnet-5" });
@@ -125,13 +131,13 @@ test("a side question: another model answers only if it may, also when the setti
   const notes = () => seen.filter((p) => p.kind === "notification").map((p) => [p.payload.key, p.payload.params?.from]);
   for (const round of ["what is this", "and this"]) {
     assert.deepEqual([...new Set((await put(round)).map((r) => r.model))], [MODEL]);
-    assert.deepEqual([notes(), left()], [[["engine_info", undefined], ["refusal_no_fallback", MODEL]], 1]);
+    assert.deepEqual([notes(), left()], [[["safeguards_retry", "Opus 5.5"], ["refusal_no_fallback", MODEL]], 1]);
   }
   ask = false;
   const other = await put("now you may");
   assert.notEqual(other.at(-1).model, MODEL);
   assert.ok(other.at(-1).text.includes("FLAGGED one") && other.at(-1).text.includes("what is this"), "the side conversation goes on");
-  assert.deepEqual([notes(), left()], [[["engine_info", undefined], ["refusal_fallback", MODEL]], 2]);
+  assert.deepEqual([notes(), left()], [[["safeguards_retry", "Opus 5.5"], ["refusal_fallback", MODEL]], 2]);
 });
 
 test("only the known dialog is shown", () => {
