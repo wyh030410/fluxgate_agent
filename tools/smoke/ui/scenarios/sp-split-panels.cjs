@@ -2,7 +2,7 @@
 // comes back, also at 900 px; the checks of a pull request; the switch that keeps the computer awake for schedules.
 const fs = require("node:fs");
 const path = require("node:path");
-const { goTo, gw, loginFromWelcome, seen, send, skipTour } = require("./lib.cjs");
+const { goTo, gw, laidOut, loginFromWelcome, openPanel, seen, send, skipTour } = require("./lib.cjs");
 const { command, projectSession, toolMode } = require("./project.cjs");
 
 const T = (id) => `[data-testid="${id}"]`;
@@ -31,7 +31,7 @@ module.exports = async (ui) => {
   await wait(`document.body.innerText.includes("MOCK-REPLY")`, 60000);
   await gw({ messages: "ok" });
   await skipTour(ui);
-  const open = async (panel) => { await ui.click(`[data-panel-open="${panel}"]`); await wait(seen(tab(panel)), 8000); };
+  const open = async (panel) => { await openPanel(ui, panel); await wait(seen(tab(panel)), 8000); };
   await open("diff");
   await open("terminal");
   if (!(await ui.js(seen(tab("terminal"))))) throw new Error("the terminal did not open");
@@ -64,8 +64,10 @@ module.exports = async (ui) => {
   // 900 px: the panels lie over the conversation, with both groups.
   const [w, h] = ui.win().getContentSize();
   ui.win().setContentSize(900, h);
-  await ui.sleep(900);
-  if (!(await both())) { await ui.click('[data-panel-open="terminal"]'); await ui.sleep(700); }
+  await ui.sleep(200);
+  await laidOut(ui);
+  await ui.sleep(700);
+  if (!(await both())) { await openPanel(ui, "terminal"); await ui.sleep(700); }
   await shot("sp-3-900.png");
   const pane = await ui.js(seen("[data-panel-area]")) ? await middle("[data-panel-area]") : null;
   ui.check("both groups fit at 900 px", !!pane && await both() && pane.right <= 900.5 && pane.left >= 0 && (await middle(body("terminal"))).height > 80, pane);

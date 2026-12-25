@@ -3,6 +3,8 @@
 // shows the one of its panels used last, and `active` is the first of all. A minimised panel keeps its place in the grid.
 
 export const COLUMN_MIN = 292;
+/** The last column has the buttons of the window above it. */
+export const LAST_EXTRA = 80;
 export const ROW_MIN = 212;
 export const MAX_COLUMNS = 4;
 export const MAX_ROWS = 4;
@@ -161,7 +163,7 @@ export function takeSizes(whole, grid) {
 
 /** The place of every group in an area of that size, in shares of it. */
 export function rects(grid, width, height) {
-  const list = [], widths = atLeast(grid.map(column => column.w), width, COLUMN_MIN);
+  const list = [], widths = columnShares(grid.map(column => column.w), width);
   let left = 0;
   grid.forEach((column, c) => {
     const heights = atLeast(column.groups.map(group => group.h), height, ROW_MIN);
@@ -175,6 +177,16 @@ export function rects(grid, width, height) {
   return list;
 }
 
+/** The widths of the columns; the last one gets its extra when all of them have room. */
+export function columnShares(shares, width) {
+  const last = shares.length - 1, least = (COLUMN_MIN + LAST_EXTRA) / width;
+  if (!(width >= shares.length * COLUMN_MIN + LAST_EXTRA) || !last) return atLeast(shares, width, COLUMN_MIN);
+  const even = atLeast(shares, width, COLUMN_MIN);
+  if (even[last] >= least) return even;
+  const others = even.slice(0, last), sum = others.reduce((total, share) => total + share, 0), left = 1 - least;
+  return [...atLeast(others.map(share => share / sum), width * left, COLUMN_MIN).map(share => share * left), least];
+}
+
 /** Shares of `total` pixels, none below `min` when there is room for that. */
 export function atLeast(shares, total, min) {
   if (!(total > 0) || shares.length < 2) return shares;
@@ -184,9 +196,9 @@ export function atLeast(shares, total, min) {
   return shares.map((share, i) => short[i] || rest <= 0 ? least + (rest <= 0 ? left / shares.length : 0) : least + (share - least) * left / rest);
 }
 
-/** Moves the line between part `i` and the next one; both keep `min`. */
-export function resizeShares(shares, i, change, min = SHARE_MIN) {
-  const both = shares[i] + shares[i + 1], least = Math.min(min, both / 2), first = Math.min(both - least, Math.max(least, shares[i] + change));
+/** Moves the line between part `i` and the next one; both keep `min`, the next one `minNext`. */
+export function resizeShares(shares, i, change, min = SHARE_MIN, minNext = min) {
+  const both = shares[i] + shares[i + 1], least = Math.min(min, both / 2), most = Math.max(least, both - minNext), first = Math.min(most, Math.max(least, shares[i] + change));
   return shares.map((share, at) => at === i ? first : at === i + 1 ? both - first : share);
 }
 

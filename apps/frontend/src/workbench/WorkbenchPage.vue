@@ -19,7 +19,7 @@ import { const_YS, fn_Axe, fn_Ixe2, fn_aie, fn_hie, fn_nh } from "@/shared/lib/s
 import { useComputerUse } from "@/shared/lib/computerUseApi.js";
 import { fn_Wxe, fn_browserEnabled2, useSessionMarks } from "@/shared/lib/workbenchSettings.js";
 import WbPopover from "@/shared/WbPopover.vue";
-import { const_a } from "@/ui/topbar-slot/lib/topbarPanels.js";
+import { topbarBellId } from "@/ui/topbar-slot/lib/topbarPanels.js";
 import { createWorkbenchFetch, fn_sshClient } from "@/ssh/lib/sshApi.js";
 import { fn_vn } from "@/ssh/lib/provisionApi.js";
 import { useTranscriptViewMode } from "@/ssh/lib/workbenchUiState.js";
@@ -2228,7 +2228,7 @@ onBeforeUnmount(() => {
       :reconnecting="reconnecting"
       @retry="handleRetry"
     />
-    <Teleport v-if="projectId" defer="" :to="const_a">
+    <Teleport v-if="projectId" defer="" :to="`#${topbarBellId}`">
       <WbTooltip
         :text="computedValue5 > 0 ? `${t('workbenchSplit.notifications')} (${computedValue5})` : t('workbenchSplit.notifications')"
       >
@@ -2262,7 +2262,7 @@ onBeforeUnmount(() => {
                 :aria-label="t('workbenchSplit.notifications')"
                 :aria-expanded="ariaExpanded"
               >
-                <BellIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
+                <BellIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
                 <span v-if="computedValue5 > 0" class="wb-page__bell-badge">{{ computedValue5 > 99 ? '99+' : computedValue5 }}</span>
               </button>
             </template>
@@ -2588,13 +2588,13 @@ onBeforeUnmount(() => {
   color: var(--wb-fg-2);
   cursor: pointer;
   display: inline-flex;
-  height: 28px;
+  height: var(--wb-h-md,32px);
   justify-content: center;
   outline: none;
   padding: 0;
   position: relative;
   transition: background-color var(--wb-dur-fast,.12s) var(--wb-ease-out),color var(--wb-dur-fast,.12s) var(--wb-ease-out);
-  width: 28px;
+  width: var(--wb-h-md,32px);
 }
 
 .wb-page__project-notifications-trigger:hover,

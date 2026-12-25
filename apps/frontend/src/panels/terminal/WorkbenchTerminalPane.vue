@@ -17,6 +17,7 @@ import { fn_vn } from "@/ssh/lib/provisionApi.js";
 import WbContextMenu from "@/ui/context-menu/WbContextMenu.vue";
 import { fn_An, fn_In, fn_Pn } from "@/panels/terminal/lib/terminalSocket.js";
 import { offerPaneStatus } from "@/workbench/lib/paneStatus.js";
+import { offerPaneTabs } from "@/workbench/lib/paneTabs.js";
 import WorkbenchTerminalView from "@/panels/terminal/WorkbenchTerminalView.vue";
 
 const maxlength = 40;
@@ -363,8 +364,15 @@ function handleUpdateModelValue() {
 }
 // The last line of the open terminal, for the card while the panel is minimised.
 let withdrawStatus = null;
+let withdrawNew = null;
 watch(() => props.sessionId, () => {
   withdrawStatus?.();
+  withdrawNew?.();
+  // "New terminal" in the row of the panels; the terminals themselves are tabs of this panel.
+  withdrawNew = offerPaneTabs(props.sessionId, 'terminal', {
+    create: handleClick2,
+    blocked: () => computedValue3.value ? t('workbench.terminal.archived') : computedValue2.value ? t('workbench.terminal.limit', { n: maxTerminals.value }) : null
+  });
   withdrawStatus = offerPaneStatus(props.sessionId, 'terminal', () => fn4()?.lastLine() ?? '');
   state.value = [];
   terminalId.value = null;
@@ -386,6 +394,7 @@ watch(() => props.archived, arg => {
 });
 onBeforeUnmount(() => {
   withdrawStatus?.();
+  withdrawNew?.();
   if (value2) {
     clearTimeout(value2);
   }

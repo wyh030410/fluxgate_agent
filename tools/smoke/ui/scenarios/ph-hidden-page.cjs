@@ -2,7 +2,7 @@
 // lands on the button. When its panel is shown, the page takes the size of the panel.
 const path = require("node:path");
 const { webContents } = require("electron");
-const { goTo, gw, loginFromWelcome, send } = require("./lib.cjs");
+const { goTo, gw, loginFromWelcome, openPanel, send } = require("./lib.cjs");
 const { PREVIEW, command, projectSession, toolMode } = require("./project.cjs");
 
 module.exports = async (ui) => {
@@ -23,7 +23,7 @@ module.exports = async (ui) => {
   await gw({ messages: "ok" });
   await goTo(ui, `/workbench/${sessionId}`);
   await ui.sleep(1000);
-  await ui.click('[data-panel-open="browser"]');
+  await openPanel(ui, "browser");
   await ui.sleep(1500);
   const box = ui.win().contentView.children[0]?.getBounds(), width = await page().executeJavaScript("innerWidth");
   ui.check("shown, it has the size of the panel", !!box && Math.abs(box.width - width) < 20, [box, width]);

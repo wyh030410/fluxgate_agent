@@ -1,21 +1,24 @@
 <script setup lang="ts">
 // The bar of one group of panels: its tabs and the buttons that arrange it, and the tools of the open panel (they come from
 // the panel itself) beside them or, without room, in a row below. The bars are placed by the layout.
-import { ColumnsIcon, Maximize2Icon, Minimize2Icon, PanelRightCloseIcon, XIcon } from "lucide-vue-next";
-import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+import { ChevronDownIcon, ColumnsIcon, EllipsisIcon, Maximize2Icon, Minimize2Icon, PanelRightCloseIcon, PlusIcon, XIcon } from "lucide-vue-next";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbTabs from "@/shared/WbTabs.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import WbContextMenu from "@/ui/context-menu/WbContextMenu.vue";
 import PanelMenu from "@/workbench/PanelMenu.vue";
 import { toolsRoom } from "@/workbench/lib/paneRoom.js";
+import { GAP, fitTabs } from "@/workbench/lib/tabFit.js";
 
 const props = defineProps({
   /** The panel that is open in this group, or null when there is none at all. */
   shown: {},
+  /** The id of the open tab: the panel, or one of its web pages. */
+  current: {},
   tabs: {},
   label: {},
-  /** (panel) => [{ id, label }] what can be done with it now. */
+  /** (panel, page) => [{ id, label }] what can be done with it now. */
   entries: { type: Function },
   /** 2 when the tools stand in a row of their own. */
   rows: { default: 1 },
@@ -23,34 +26,88 @@ const props = defineProps({
   wide: { default: null },
   /** The bar at the top right also hides the panels. */
   hides: { type: Boolean },
-  drawer: { type: Boolean }
+  drawer: { type: Boolean },
+  /** What "+" offers; null for a bar without it. */
+  adds: { default: null },
+  /** The bar stands in the top row of the window. */
+  top: { type: Boolean },
+  /** Pixels at its right that belong to the buttons of the window. */
+  reserve: { default: 0 },
+  /** One menu instead of the single buttons. */
+  tight: { type: Boolean }
 });
-const emit = defineEmits(['tools', 'filled', 'wide', 'open', 'close', 'arrange', 'hide']);
+const emit = defineEmits(['tools', 'filled', 'wide', 'open', 'close', 'arrange', 'hide', 'add']);
 const { t } = useI18n();
 const toolsEl = shallowRef(null);
 const menuRef = shallowRef(null);
 const asked = ref({ panel: null, items: [] });
 const barEl = shallowRef(null);
-/** All names when there is room, else only that of the open panel, in the narrowest one without its cross. */
-function fitNames() {
-  const el = barEl.value?.querySelector('.wb-pane-tabs'), list = el?.querySelector('[role="tablist"]');
-  if (!list) return;
-  for (const state of ['all', 'open', 'tight']) {
-    el.dataset.names = state;
-    if (list.scrollWidth <= list.clientWidth + 1) return;
+// The first tab in sight when not all of them are.
+let first = 0;
+/** Shares the row out: see lib/tabFit.js. `turn`: tabs to move on, for the wheel. */
+function fitNames(turn = 0) {
+  const bar = barEl.value, el = bar?.querySelector('.wb-pane-tabs'), list = el?.querySelector('[role="tablist"]');
+  if (!list || !bar.offsetWidth) return;
+  const wraps = [...list.querySelectorAll('.wb-tabs__tab-wrap')], width = part => bar.querySelector(part)?.offsetWidth ?? 0;
+  for (const wrap of wraps) {
+    wrap.style.width = '';
+    delete wrap.dataset.bare;
   }
+  delete el.dataset.tight;
+  const tabs = wraps.map(wrap => ({ named: Math.ceil(wrap.getBoundingClientRect().width), page: !!wrap.querySelector('[data-page-tab]') }));
+  bar.dataset.more = '';
+  const withList = width('.wb-pane-new');
+  delete bar.dataset.more;
+  const fresh = width('.wb-pane-new'), css = getComputedStyle(bar),
+    taken = ['padding-left', 'padding-right', '--wb-tools-min'].reduce((all, name) => all + (Number.parseFloat(css.getPropertyValue(name)) || 0), 3 * Number.parseFloat(css.columnGap)),
+    own = wraps.findIndex(wrap => wrap.classList.contains('is-active')),
+    fit = fitTabs(tabs, own, Math.floor(bar.clientWidth - taken - fresh - width('.wb-pane-actions')), withList - fresh, first + turn, !turn);
+  first = fit.first;
+  if (fit.list) bar.dataset.more = '';
+  wraps.forEach((wrap, i) => {
+    wrap.style.width = `${fit.widths[i]}px`;
+    if (fit.bare && i !== own && !tabs[i].page) wrap.dataset.bare = '';
+  });
+  // No room for a letter and the cross.
+  if (own >= 0 && fit.widths[own] < 80) el.dataset.tight = '';
+  list.style.maxWidth = `${fit.widths.slice(first, fit.last + 1).reduce((all, one) => all + one + GAP, -GAP)}px`;
+  list.scrollLeft = wraps[first].offsetLeft - wraps[0].offsetLeft;
+}
+const allTabs = computed(() => props.tabs.map(({ id, label }) => ({ id, label, checked: id === props.current })));
+const one = computed(() => [
+  ...(props.shown ? props.entries(props.shown) : []),
+  ...(props.wide === null ? [] : [{ id: 'wide', label: t(props.wide ? 'workbenchPanels.enlargeBack' : 'workbenchPanels.enlarge') }]),
+  ...(props.adds ? [{ id: 'more', separator: true }, ...props.adds] : [])
+]);
+/** The one menu of a tight bar. */
+function choose(id) {
+  if (id === 'wide') emit('wide');
+  else if (props.adds?.some(entry => entry.id === id)) emit('add', id);
+  else emit('arrange', id, props.shown);
+}
+function handleWheel(event) {
+  const way = Math.sign(event.deltaX || event.deltaY);
+  if (way && barEl.value.dataset.more !== undefined) fitNames(way);
 }
 let resizeObserver, mutationObserver;
 onMounted(() => {
   emit('tools', toolsEl.value);
   // A panel without tools gets no empty row.
-  mutationObserver = new MutationObserver(() => emit('filled', !!toolsEl.value?.querySelector('button, .wb-badge')));
+  mutationObserver = new MutationObserver(() => {
+    emit('filled', !!toolsEl.value?.querySelector('button, .wb-badge'));
+    fitNames();
+  });
   mutationObserver.observe(toolsEl.value, { childList: true, subtree: true });
-  resizeObserver = new ResizeObserver(fitNames);
+  resizeObserver = new ResizeObserver(() => fitNames());
   resizeObserver.observe(barEl.value);
   fitNames();
 });
-watch(() => [props.tabs, props.shown, props.rows, props.wide], () => nextTick(fitNames), { flush: 'post' });
+watch(() => [props.tabs, props.shown, props.rows, props.wide, props.current, props.reserve, props.tight], () => nextTick(() => fitNames()), { flush: 'post' });
+// Another page with a key of the browser: the focus goes with it.
+watch(() => props.current, (now, before) => {
+  const focused = document.activeElement;
+  if (focused?.matches?.('[role="tab"]') && focused.dataset.value === before && barEl.value?.contains(focused)) barEl.value.querySelector('.wb-pane-tabs [aria-selected="true"]')?.focus({ preventScroll: true });
+}, { flush: 'post' });
 onBeforeUnmount(() => {
   mutationObserver?.disconnect();
   resizeObserver?.disconnect();
@@ -63,7 +120,7 @@ function handleContextMenu(event) {
   const box = tab.getBoundingClientRect(), panel = tab.dataset.panelTab,
     // With the menu key there is no pointer position.
     x = event.clientX || box.left + 12, y = event.clientY || box.bottom;
-  asked.value = { panel, items: props.entries(panel).map(entry => ({ kind: 'item', ...entry })) };
+  asked.value = { panel, items: props.entries(panel, tab.dataset.pageTab).map(entry => ({ kind: 'item', ...entry })) };
   menuRef.value?.openAt(x, y, tab);
 }
 </script>
@@ -72,13 +129,13 @@ function handleContextMenu(event) {
   <div
     ref="barEl"
     class="wb-tabbar"
-    :class="{ 'has-tools-row': rows > 1 }"
-    :style="{ '--wb-tools-min': `${rows > 1 ? 0 : toolsRoom(shown)}px` }"
+    :class="{ 'has-tools-row': rows > 1, 'is-top': top, 'app-drag': top }"
+    :style="{ '--wb-tools-min': `${rows > 1 ? 0 : toolsRoom(shown)}px`, '--wb-bar-end': `${reserve}px` }"
     @contextmenu="handleContextMenu"
   >
     <WbTabs
       v-if="tabs.length"
-      :model-value="shown ?? ''"
+      :model-value="current ?? ''"
       :tabs="tabs"
       variant="underline"
       size="sm"
@@ -87,10 +144,26 @@ function handleContextMenu(event) {
       class="wb-pane-tabs"
       @update:model-value="emit('open', $event)"
       @close="emit('close', $event)"
+      @wheel="handleWheel"
     />
+    <div v-if="!tight || tabs.length" class="wb-pane-new">
+      <span class="wb-pane-all">
+        <PanelMenu :label="t('workbenchPanels.allTabs')" :entries="allTabs" data-panel-all-tabs="" @select="emit('open', $event)">
+          <ChevronDownIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
+        </PanelMenu>
+      </span>
+      <PanelMenu v-if="adds &amp;&amp; !tight" :label="t('workbenchPanels.addPanel')" :entries="adds" data-panel-add="" @select="emit('add', $event)">
+        <PlusIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
+      </PanelMenu>
+    </div>
     <div ref="toolsEl" class="wb-pane-tools" data-pane-tools="" />
     <div class="wb-pane-actions">
-      <WbTooltip v-if="wide !== null" :text="t(wide ? 'workbenchPanels.enlargeBack' : 'workbenchPanels.enlarge')" side="bottom">
+      <span v-if="tight" class="wb-pane-arrange" :data-panel-arrange="shown" data-panel-add="">
+        <PanelMenu :label="t('workbenchPanels.more')" :entries="one" @select="choose">
+          <EllipsisIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
+        </PanelMenu>
+      </span>
+      <WbTooltip v-if="wide !== null &amp;&amp; !tight" :text="t(wide ? 'workbenchPanels.enlargeBack' : 'workbenchPanels.enlarge')" side="bottom">
         <button
           type="button"
           class="wb-pane-icon"
@@ -102,7 +175,7 @@ function handleContextMenu(event) {
           <Maximize2Icon v-else :size="18" :stroke-width="1.75" aria-hidden="true" />
         </button>
       </WbTooltip>
-      <span v-if="shown" class="wb-pane-arrange" :data-panel-arrange="shown">
+      <span v-if="shown &amp;&amp; !tight" class="wb-pane-arrange" :data-panel-arrange="shown">
         <PanelMenu :label="t('wbArrange.arrange')" :entries="entries(shown)" @select="emit('arrange', $event, shown)">
           <ColumnsIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
         </PanelMenu>
@@ -132,8 +205,8 @@ function handleContextMenu(event) {
   box-sizing: border-box;
   column-gap: 6px;
   display: grid;
-  grid-template: "tabs tools actions" 40px / minmax(0,auto) minmax(var(--wb-tools-min,0px),1fr) auto;
-  padding: 0 8px;
+  grid-template: "tabs new tools actions" 40px / minmax(0,auto) auto minmax(var(--wb-tools-min,0px),1fr) auto;
+  padding: 0 calc(8px + var(--wb-bar-end,0px)) 0 8px;
   z-index: 2;
 }
 
@@ -143,7 +216,35 @@ function handleContextMenu(event) {
 }
 
 .wb-tabbar.has-tools-row {
-  grid-template: "tabs . actions" 40px "tools tools tools" 40px / minmax(0,auto) minmax(0,1fr) auto;
+  grid-template: "tabs new . actions" 40px "tools tools tools tools" 40px / minmax(0,auto) auto minmax(0,1fr) auto;
+}
+
+/* The top row of the window: as high as its buttons, with the line under it that goes through the whole window. */
+.wb-tabbar.is-top {
+  grid-template-rows: 49px;
+}
+
+.wb-tabbar.is-top.has-tools-row {
+  grid-template-rows: 49px 40px;
+}
+
+.wb-tabbar.is-top:not(.has-tools-row) {
+  box-shadow: none;
+}
+
+.wb-tabbar.is-top > :not(.wb-pane-tools) {
+  padding-bottom: 1px;
+}
+
+.wb-pane-new {
+  align-items: center;
+  display: flex;
+  gap: 2px;
+  grid-area: new;
+}
+
+.wb-tabbar:not([data-more]) .wb-pane-all {
+  display: none;
 }
 
 .wb-pane-tabs {
@@ -155,6 +256,12 @@ function handleContextMenu(event) {
   border-bottom: 0;
   min-height: 40px;
   padding-bottom: 0;
+}
+
+/* Only whole tabs are shown, so none has to fade out. */
+.wb-pane-tabs :deep(.wb-tabs__list.wb-tabs__list--underline) {
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 
 /* Quiet: the open panel stands on a soft ground, without a line. */
@@ -189,6 +296,24 @@ function handleContextMenu(event) {
   opacity: .8;
 }
 
+/* A web page may have a long name. */
+.wb-pane-tabs :deep(.wb-tabs__tab-wrap:has([data-page-tab])) {
+  max-width: 180px;
+}
+
+/* fitNames gives each its width. */
+.wb-pane-tabs :deep(.wb-tabs__tab) {
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.wb-pane-tabs :deep(.wb-tabs__label) {
+  /* Room for g, p and y, which hang below the line. */
+  line-height: 1.5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* The open panel has a cross; the others close with the middle button or their menu. */
 .wb-pane-tabs :deep(.wb-tabs__close) {
   border-radius: 6px;
@@ -205,23 +330,24 @@ function handleContextMenu(event) {
   display: none;
 }
 
-/* The others are named in the tooltip. */
-.wb-pane-tabs:not([data-names=all]) :deep(.wb-tabs__tab-wrap:not(.is-active) .wb-tabs__label) {
+/* Without its name, which is in the tooltip and in the list of all tabs. */
+.wb-pane-tabs :deep(.wb-tabs__tab-wrap[data-bare] .wb-tabs__label) {
   clip-path: inset(50%);
   overflow: hidden;
   position: absolute;
   width: 1px;
 }
 
-.wb-pane-tabs:not([data-names=all]) :deep(.wb-tabs__tab-wrap:not(.is-active) .wb-tabs__tab) {
+.wb-pane-tabs :deep(.wb-tabs__tab-wrap[data-bare] .wb-tabs__tab) {
+  justify-content: center;
   padding: 0 8px;
 }
 
-.wb-pane-tabs[data-names=tight] :deep(.wb-tabs__close) {
+.wb-pane-tabs[data-tight] :deep(.wb-tabs__close) {
   display: none;
 }
 
-.wb-pane-tabs[data-names=tight] :deep(.wb-tabs__tab.is-active) {
+.wb-pane-tabs[data-tight] :deep(.wb-tabs__tab.is-active) {
   padding-right: 10px;
 }
 
@@ -239,8 +365,12 @@ function handleContextMenu(event) {
 
 .has-tools-row > .wb-pane-tools {
   border-top: 1px solid var(--wb-border);
-  margin: 0 -8px;
+  margin: 0 calc(-8px - var(--wb-bar-end,0px)) 0 -8px;
   padding: 0 8px;
+}
+
+.is-top > .wb-pane-tools {
+  border-top: 0;
 }
 
 .wb-pane-tools > :deep([data-pane-tools-of]) {

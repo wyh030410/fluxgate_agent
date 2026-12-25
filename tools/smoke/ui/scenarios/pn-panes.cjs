@@ -60,7 +60,7 @@ module.exports = async (ui) => {
 
 
   ui.check("no plan panel is offered before there is a plan", await (async () => {
-    await ui.click('.wb-panel-menu-trigger[aria-label="更多面板"]');
+    await ui.click("[data-panels-open] button");
     await ui.sleep(500);
     const items = await ui.js(`[...document.querySelectorAll('[role^="menuitem"]')].map((e) => e.innerText.trim())`);
     await ui.press("Escape");

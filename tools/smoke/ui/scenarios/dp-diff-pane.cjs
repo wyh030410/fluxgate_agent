@@ -1,7 +1,7 @@
 // The diff pane: colours of the language, markup in a file stays text, a diff of 5000 lines stays usable.
 const fs = require("node:fs");
 const path = require("node:path");
-const { loginFromWelcome, seen, send } = require("./lib.cjs");
+const { loginFromWelcome, openPanel, seen, send } = require("./lib.cjs");
 const T = (id) => `[data-testid="${id}"]`;
 
 module.exports = async (ui) => {
@@ -26,7 +26,7 @@ module.exports = async (ui) => {
   await send(ui, "first");
   await ui.waitFor(`document.body.innerText.includes("MOCK-REPLY")`, { timeout: 60000, every: 500 });
   // Without Git the pane shows what changed since it was opened.
-  await ui.click('[data-panel-open="diff"]');
+  await openPanel(ui, "diff");
   await ui.waitFor(seen(T("diff-empty-state")), { timeout: 20000 });
   fs.writeFileSync(file("a.ts"), "const a = 2;\nconst html = '<script>window.__bad = 1</script>';\n/* one\n three */\n");
   for (const name of ["big.ts", "big.txt"]) fs.writeFileSync(file(name), big(1));

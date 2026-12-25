@@ -5,18 +5,23 @@ import { useI18n } from "vue-i18n";
 import WbButton from "@/shared/WbButton.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import { fn_kK } from "@/shared/lib/dialogStack.js";
+import { windowButtonsWidth } from "@/shared/lib/windowButtons.js";
+import { topbarOpenId } from "@/ui/topbar-slot/lib/topbarPanels.js";
 import WbEmpty from "@/shared/WbEmpty.vue";
 import WbSheet from "@/ui/combobox/WbSheet.vue";
 import { const_Ko } from "@/workbench/lib/newSessionDraft.js";
-import { COLUMN_MIN, MAX_COLUMNS, MAX_ROWS, MINIMIZABLE, ROW_MIN, closePanel, fit, locate, minimizePanel, movePanel, noPanes, openPanel, place, rects, resizeShares, settle, shownIn, stepTarget, takeSizes, visible } from "@/workbench/lib/paneGroups.js";
+import { COLUMN_MIN, LAST_EXTRA, MAX_COLUMNS, MAX_ROWS, MINIMIZABLE, ROW_MIN, closePanel, fit, locate, minimizePanel, movePanel, noPanes, openPanel, place, rects, resizeShares, settle, shownIn, stepTarget, takeSizes, visible } from "@/workbench/lib/paneGroups.js";
 import { readPaneStatus } from "@/workbench/lib/paneStatus.js";
+import { paneOffer } from "@/workbench/lib/paneTabs.js";
+import { takeTopRow } from "@/workbench/lib/topRow.js";
 import { usePaneTabDrag } from "@/workbench/lib/usePaneTabDrag.js";
 import PaneCard from "@/workbench/PaneCard.vue";
 import PaneDropZone from "@/workbench/PaneDropZone.vue";
 import PaneGrip from "@/workbench/PaneGrip.vue";
 import PaneTabBar from "@/workbench/PaneTabBar.vue";
+import PanelsOpenButton from "@/workbench/PanelsOpenButton.vue";
 import { loadPanes, savePanes } from "@/workbench/lib/paneLayoutStore.js";
-import { BAR_ROW, CHAT_MIN, GUTTER, PANE_MAX, RAIL, barRows, drawerWidth, forgetOldPaneWidth, insetOf, isNarrow, loadPaneWidth, needOf, paneMax, paneMin, paneWidth, paneWidthKey, railFits, widthClass } from "@/workbench/lib/paneRoom.js";
+import { BAR_ROW, CHAT_MIN, GUTTER, RAIL, TITLE_ROW, TOP_BAR, barRows, drawerWidth, insetOf, isNarrow, isTight, loadPaneWidth, needOf, paneMin, paneWidth, paneWidthKey, railFits, topRowNeeds, widthClass } from "@/workbench/lib/paneRoom.js";
 import { offerNoticeDock, reserveToastPlace } from "@/workbench/lib/toastPlace.js";
 import PixelPanelIcon from "@/workbench/PixelPanelIcon.vue";
 import PaneEmpty from "@/workbench/PaneEmpty.vue";
@@ -29,6 +34,8 @@ function fn_yo() {
     ...noPanes(),
     panelsVisible: false,
     detailsVisible: true,
+    // Panels take the place of the details, until the user asks for both.
+    detailsBeside: false,
     asideVisible: true,
     drawer: null
   };
@@ -38,6 +45,7 @@ function fn_panelsToggle(arg, arg2, arg3) {
     case 'open':
       return arg3.includes(arg2.panel) ? {
         ...openPanel(arg, arg2.panel),
+        detailsBeside: arg.detailsBeside && arg.panelsVisible,
         panelsVisible: true,
         drawer: 'panels'
       } : arg;
@@ -60,6 +68,7 @@ function fn_panelsToggle(arg, arg2, arg3) {
       return {
         // There would be nothing to see with minimised panels only: the last one comes back.
         ...(!arg.panelsVisible && !arg.active && arg.minimized.length ? openPanel(arg, arg.minimized.at(-1)) : arg),
+        detailsBeside: false,
         panelsVisible: !arg.panelsVisible,
         drawer: arg.panelsVisible ? null : 'panels'
       };
@@ -68,6 +77,7 @@ function fn_panelsToggle(arg, arg2, arg3) {
         ...arg,
         // Closing the drawer says nothing about the details beside the conversation.
         detailsVisible: arg2.narrow || !arg2.currentlyVisible,
+        detailsBeside: !arg2.narrow && !arg2.currentlyVisible,
         // Where there is no room for both, the details asked for take the turn of the panels.
         panelsVisible: arg.panelsVisible && (arg2.currentlyVisible || !arg2.instead),
         drawer: arg2.currentlyVisible ? null : 'details'
@@ -96,7 +106,7 @@ function fn_panelsToggle(arg, arg2, arg3) {
 const const_xt = {
   centerMin: CHAT_MIN,
   rail: RAIL,
-  panelMax: PANE_MAX,
+  asideMax: 1200,
   aside: 440,
   asideMin: 300,
   asideDefault: 440,
@@ -105,8 +115,7 @@ const const_xt = {
 const const_ow = 0.6;
 const fluxgateAgentWorkbenchAsideWidthKey = 'fluxgate-agent:workbench-aside-width';
 const const_Fl = {
-  asideFloat: 660,
-  overflow: 520
+  asideFloat: 660
 };
 function fn_Wr(arg) {
   return arg > 0 && arg < const_Fl.asideFloat;
@@ -121,33 +130,32 @@ function fn_lw(arg, arg2, arg3, arg4 = false, arg5 = const_xt.asideDefault) {
   const taken = aside && !asideFloating ? fn_Qo(arg5, arg2, panelsVisible ? needOf(1) : 0) : 0,
     columns = panelsVisible ? Math.max(1, Math.min(arg.grid.length, MAX_COLUMNS, Math.floor((arg2 - CHAT_MIN - taken) / COLUMN_MIN))) : 0,
     detailsFit = narrow || railFits(arg2, columns, taken);
-  details &&= detailsFit;
+  details &&= detailsFit && (narrow || !panelsVisible || !!arg.detailsBeside);
   return {
     narrow,
     detailsFit,
     details,
     panels: panelsVisible,
     aside,
-    asideFloating,
-    overflow: arg2 < const_Fl.overflow
+    asideFloating
   };
 }
 function fn_Hr(arg, arg2 = 0) {
   const {
     asideMin,
     asideCenterMin,
-    panelMax
+    asideMax
   } = const_xt;
   if (!(arg > 0)) return {
     min: asideMin,
-    max: panelMax
+    max: asideMax
   };
   if (fn_Wr(arg)) {
     const value = Math.max(200, arg - 24),
       min = Math.min(asideMin, value);
     return {
       min,
-      max: Math.max(min, Math.min(panelMax, value))
+      max: Math.max(min, Math.min(asideMax, value))
     };
   }
   const max = Math.max(asideMin, Math.min(Math.floor(arg * const_ow), arg - arg2 - asideCenterMin));
@@ -311,6 +319,11 @@ onBeforeUpdate(() => {
 const computedValue2 = computed(() => fn_lw(computedValue.value, state2.value, detailsEnabled.value, state6.value, widthRef2.value ?? props.asideWidth));
 const available = computed(() => props.availablePanels.filter(availablePanel => const_Ko.includes(availablePanel) && !!slots[availablePanel]));
 const fn = (arg, arg2) => value2.owner(arg, arg2) === hostId;
+// The panels reach up into the top row of the window: their tabs stand there, beside the title of the session. Not in a
+// drawer, in two sessions side by side, below a banner, or where their last column is too narrow for the window's buttons.
+const topFree = ref(false);
+const paired = ref(false);
+const inTopRow = computed(() => topFree.value && computedValue2.value.panels && !computedValue2.value.narrow && ariaValuenow2.value >= topRowNeeds(columns.value));
 // The room for groups: what there is now, and what there would be without the details.
 const areaHeight = computed(() => Math.max(0, workspaceHeight.value - (computedValue2.value.narrow ? height.value : 0)));
 // A notice above the message box makes the panels of a drawer a little lower; it does not put them together.
@@ -326,7 +339,7 @@ const folded = computed(() => fit(computedValue.value.grid, columnsIn(ariaValuem
 const signature = grid2 => grid2.map(column => column.groups.map(group => group.panels.join()).join('|')).join('/');
 const grid = computed(() => foldedSizes.value && folded.value !== computedValue.value.grid && signature(foldedSizes.value) === signature(folded.value) ? foldedSizes.value : folded.value);
 const columns = computed(() => Math.max(1, grid.value.length));
-const groups = computed(() => rects(grid.value, computedValue2.value.narrow ? 0 : ariaValuenow2.value, areaHeight.value).map(group => ({
+const groups = computed(() => rects(grid.value, computedValue2.value.narrow ? 0 : ariaValuenow2.value, areaHeight.value + (inTopRow.value ? TITLE_ROW : 0)).map(group => ({
   ...group,
   key: `${group.c}:${group.r}`,
   shown: shownIn(group, computedValue.value.recent)
@@ -340,11 +353,19 @@ const cardWidth = ({ left, width: share }) => {
   return share * (computedValue2.value.narrow ? drawerWidth(state2.value) : ariaValuenow2.value) - l - r;
 };
 const hides = group => group.r === 0 && group.c === columns.value - 1;
-const rowsOf = group => filled[group.key] ? barRows(group.shown, cardWidth(group), group.panels.length, hides(group) ? wide.value === null ? 2 : 3 : 1) : 1;
+const atTop = group => inTopRow.value && group.r === 0;
+/** The buttons of a bar: "+", arrange, enlarge, hide. */
+const buttonsOf = group => 1 + (group.r === 0 ? 1 : 0) + (hides(group) ? wide.value === null ? 1 : 2 : 0);
+/** Room at the end of the last bar: for the buttons of the window, or for the one that closes a session beside another. */
+const reserveOf = group => !hides(group) || computedValue2.value.narrow ? 0 : atTop(group) ? windowButtonsWidth.value : paired.value ? 36 : 0;
+const tightAt = group => group.r === 0 && isTight(cardWidth(group) - reserveOf(group), buttonsOf(group));
+/** In the top row are only tabs; the tools of the open one stand below it, as the address of a web page does. */
+const rowsOf = group => filled[group.key] ? atTop(group) ? 2 : barRows(group.shown, cardWidth(group) - reserveOf(group), tabsOf(group).length, buttonsOf(group)) : 1;
+const barOf = group => atTop(group) ? TOP_BAR + BAR_ROW * (rowsOf(group) - 1) : BAR_ROW * rowsOf(group);
 const percent = share => `${(share * 100).toFixed(4)}%`;
 /** The place of a card, of its bar or of the panel in it. */
 const boxOf = (share, part) => {
-  const { l, r, t: t2, b } = insetOf(share, computedValue2.value.narrow), bar = part === 'body' ? BAR_ROW * rowsOf(share) : 0;
+  const { l, r, t: t2, b } = insetOf(share, computedValue2.value.narrow), bar = part === 'body' ? barOf(share) : 0;
   return {
     left: `calc(${percent(share.left)} + ${l}px)`,
     width: `calc(${percent(share.width)} - ${l + r}px)`,
@@ -374,7 +395,7 @@ function fn4(arg) {
   } catch {}
 }
 // The width is remembered for each number of columns.
-const widths = reactive(Array.from({ length: MAX_COLUMNS + 1 }, (_, count) => count ? loadPaneWidth(count, MAX_COLUMNS) : null));
+const widths = reactive(Array.from({ length: MAX_COLUMNS + 1 }, (_, count) => count ? loadPaneWidth(count) : null));
 // As wide as the window allows until the user goes back; the width he chose is kept.
 const enlarged = ref(false);
 const widthRef = computed({
@@ -398,7 +419,7 @@ watch(target, now => {
 const resizing = computed(() => target.value !== null);
 const floating = computed(() => computedValue2.value.aside && computedValue2.value.asideFloating);
 const computedValue4 = computed(() => computedValue2.value.aside && !computedValue2.value.asideFloating);
-const widest = taken => Math.min(paneMax(MAX_COLUMNS), state2.value - taken - computedValue7.value);
+const widest = taken => state2.value - taken - computedValue7.value;
 const computedValue5 = computed(() => computedValue2.value.panels && !computedValue2.value.narrow ? needOf(1) : 0);
 const computedValue6 = computed(() => fn_Hr(state2.value, computedValue5.value));
 const ariaValuenow = computed(() => fn_Qo(widthRef2.value ?? props.asideWidth, state2.value, computedValue5.value));
@@ -407,6 +428,7 @@ const ariaValuemax = computed(() => computedValue6.value.max);
 const computedValue7 = computed(() => computedValue4.value ? const_xt.asideCenterMin : const_xt.centerMin);
 const computedValue8 = computed(() => (computedValue2.value.details && !computedValue2.value.narrow ? const_xt.rail : 0) + (computedValue4.value ? ariaValuenow.value : 0));
 const ariaValuenow2 = computed(() => computedValue2.value.narrow ? drawerWidth(state2.value) : paneWidth(widthRef.value, state2.value, columns.value, computedValue8.value, computedValue7.value));
+const leastWidth = computed(() => paneMin(columns.value, ariaValuemax2.value));
 const ariaValuemax2 = computed(() => paneWidth(Infinity, state2.value, columns.value, computedValue8.value, computedValue7.value));
 /** What the button for the width does now: false enlarges, true goes back, null is no button where it would change nothing. */
 const wide = computed(() => {
@@ -426,7 +448,27 @@ const width = computed(() => computedValue2.value.panels ? `min(${ariaValuenow2.
 const description = computed(() => computedValue2.value.panels ? t('workbenchPanels.panels') : t('workbenchPanels.details'));
 const panelIcons = {};
 const panelIcon = name => panelIcons[name] ??= () => h(PixelPanelIcon, { name });
-const tabsOf = group => group.panels.map(dataPanelTab => ({
+const pagesOf = panel => paneOffer(props.session.id, panel)?.tabs?.() ?? [];
+/** The open tab of a group: its panel, or the open one of the pages in it. */
+const currentOf = group => group.shown && pagesOf(group.shown).length ? `${group.shown}:${paneOffer(props.session.id, group.shown).active()}` : group.shown;
+/** The web pages are tabs like the other panels. */
+const tabsOf = group => group.panels.flatMap(panel => {
+  const pages = pagesOf(panel), own = tabOf(panel), current = pages.length ? paneOffer(props.session.id, panel).active() : null;
+  return pages.length ? pages.map(page => ({
+    ...own,
+    id: `${panel}:${page.id}`,
+    icon: page.icon,
+    label: page.label,
+    closeLabel: t('workbench.browser.closeTab'),
+    tabAttrs: {
+      ...own.tabAttrs,
+      ...(page.id === current ? {} : { id: `${own.tabAttrs.id}-${page.id}`, 'data-pane-heading': undefined }),
+      'data-page-tab': page.id,
+      title: page.title
+    }
+  })) : [own];
+});
+const tabOf = dataPanelTab => ({
   id: dataPanelTab,
   icon: panelIcon(dataPanelTab),
   label: t(`workbenchPanels.${dataPanelTab}`),
@@ -441,13 +483,14 @@ const tabsOf = group => group.panels.map(dataPanelTab => ({
     'data-pane-heading': computedValue.value.active === dataPanelTab ? '' : undefined,
     'aria-controls': `wb-panel-${hostId}-${props.session.id}-${dataPanelTab}`
   }
-}));
+});
 const DIRECTIONS = ['left', 'right', 'up', 'down'];
 const paneEl = shallowRef(null);
 const moved = (panel, target2) => movePanel(state3[props.session.id] ?? fn_yo(), computedValue.value, grid.value, panel, target2, room.value);
 const canArrange = (panel, direction) => !!place(grid.value, panel, stepTarget(grid.value, panel, direction) ?? {}, room.value);
 /** What the menu of a panel offers: only what is possible now. */
-const entriesOf = panel => [
+const entriesOf = (panel, page) => [
+  ...(page ? [{ id: `page:${page}`, label: t('workbench.browser.closeTab') }] : []),
   ...DIRECTIONS.filter(direction => canArrange(panel, direction)).map(direction => ({ id: direction, label: t(`wbArrange.move.${direction}`) })),
   ...(MINIMIZABLE.includes(panel) ? [{ id: 'minimize', label: t('wbArrange.minimize') }] : []),
   { id: 'close', label: t('workbenchPanels.closePanel', { panel: t(`workbenchPanels.${panel}`) }) }
@@ -461,7 +504,65 @@ async function moveTab(panel, target2) {
   }, false);
   root.value?.querySelector('[data-pane-heading]')?.focus();
 }
+/** A tab is a panel, or `panel:page`. */
+function splitTab(id) {
+  const at = id.indexOf(':');
+  return at < 0 ? { panel: id } : { panel: id.slice(0, at), page: id.slice(at + 1) };
+}
+function openTab(id) {
+  const { panel, page } = splitTab(id);
+  if (page) paneOffer(props.session.id, panel)?.open(page);
+  return fn12({
+    type: 'open',
+    panel
+  }, false);
+}
+/** The panel goes with its last page. */
+async function closeTab(id) {
+  const { panel, page } = splitTab(id), last = pagesOf(panel).length < 2;
+  if (page) await paneOffer(props.session.id, panel)?.close(page);
+  if (!page || last) await fn12({
+    type: 'close',
+    panel
+  });
+}
+// All panels, for "+" and the button that opens them.
+const panelEntries = computed(() => available.value.map(id => ({
+  id,
+  icon: id,
+  label: t(`workbenchPanels.${id}`),
+  counts: id === 'diff' ? props.diffBadge : null
+})));
+/** "New terminal", or why there can be none now. */
+function newTerminal() {
+  const blocked = paneOffer(props.session.id, 'terminal').blocked?.();
+  return { id: 'new:terminal', icon: 'terminal', label: [t('workbenchPanels.newTerminal'), blocked].filter(Boolean).join(' · '), disabled: !!blocked };
+}
+const makes = computed(() => [
+  ...(pagesOf('browser').length ? [{ id: 'new:browser', icon: 'browser', label: t('workbenchPanels.newPage') }] : []),
+  ...(computedValue.value.opened.includes('terminal') && paneOffer(props.session.id, 'terminal') ? [newTerminal()] : [])
+]);
+const addEntries = computed(() => [...makes.value, ...(makes.value.length ? [{ id: 'panels', separator: true }] : []), ...panelEntries.value]);
+const openEntries = computed(() => [
+  ...(computedValue.value.active ? [{ id: 'again', label: t('workbenchPanels.showPanels') }, { id: 'panels', separator: true }] : []),
+  ...panelEntries.value
+]);
+/** "+" of a group opens there what is not open yet. */
+async function add(id, group) {
+  if (group.shown && computedValue.value.active !== group.shown) await fn12({
+    type: 'open',
+    panel: group.shown
+  }, false);
+  if (!id.startsWith('new:')) return handleOpen(id);
+  const panel = id.slice(4);
+  await fn12({
+    type: 'open',
+    panel
+  }, false);
+  paneOffer(props.session.id, panel)?.create();
+}
 function arrange(id, panel) {
+  if (id.startsWith('page:')) return closeTab(`${panel}:${id.slice(5)}`);
   if (DIRECTIONS.includes(id)) return moveTab(panel, stepTarget(grid.value, panel, id));
   return fn12({
     type: id,
@@ -471,13 +572,13 @@ function arrange(id, panel) {
 const { drag, start: startTabDrag } = usePaneTabDrag({
   groups() {
     const box = paneEl.value.getBoundingClientRect();
-    return groups.value.map(group => ({ c: group.c, r: group.r, bar: BAR_ROW * rowsOf(group), rect: onScreen(group, box) }));
+    return groups.value.map(group => ({ c: group.c, r: group.r, bar: barOf(group), rect: onScreen(group, box) }));
   },
   target: (panel, target2) => !!place(grid.value, panel, target2, room.value),
   preview(panel, target2) {
     const next = place(grid.value, panel, target2, room.value),
       { c, r } = locate(next, panel);
-    return onScreen(rects(next, 0, 0).find(group => group.c === c && group.r === r), paneEl.value.getBoundingClientRect());
+    return onScreen(rects(next, computedValue2.value.narrow ? 0 : ariaValuenow2.value, areaHeight.value + (inTopRow.value ? TITLE_ROW : 0)).find(group => group.c === c && group.r === r), paneEl.value.getBoundingClientRect());
   },
   drop: moveTab
 });
@@ -489,7 +590,12 @@ const onScreen = (share, box) => {
 function handleTabKey(event) {
   const direction = event.altKey && { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[event.key],
     panel = direction && event.target.closest?.('[data-panel-tab]')?.dataset.panelTab;
-  if (!panel) return;
+  if (!panel) {
+    // The tab of a web page also has the keys of the browser: the next page, load again, the address.
+    const page = event.target.closest?.('[data-page-tab]');
+    if (page) paneOffer(props.session.id, page.dataset.panelTab)?.key?.(event);
+    return;
+  }
   event.preventDefault();
   event.stopPropagation();
   moveTab(panel, stepTarget(grid.value, panel, direction));
@@ -525,7 +631,10 @@ function setSizes({ c, r }, shares) {
     layout = state3[props.session.id];
   if (folded.value !== computedValue.value.grid) foldedSizes.value = next;else state3[props.session.id] = { ...layout, grid: takeSizes(layout.grid, next) };
 }
-const resized = (line, shares, pixels) => resizeShares(shares, line.r ?? line.c, pixels / lengthAt(line), (line.r === undefined ? COLUMN_MIN : ROW_MIN) / lengthAt(line));
+function resized(line, shares, pixels) {
+  const least = line.r === undefined ? COLUMN_MIN : ROW_MIN, last = line.c + 2 === columns.value && ariaValuenow2.value >= topRowNeeds(columns.value);
+  return resizeShares(shares, line.r ?? line.c, pixels / lengthAt(line), least / lengthAt(line), (least + (line.r === undefined && last ? LAST_EXTRA : 0)) / lengthAt(line));
+}
 const saveSizes = () => savePanes(props.session.id, {
   grid: state3[props.session.id].grid
 });
@@ -633,17 +742,15 @@ function fn5(arg) {
     reset() {
       arg.widthRef.value = null;
       fn4(arg.key());
-      arg.forget?.();
     }
   };
 }
 const value3 = fn5({
   target: 'panel',
   key: () => paneWidthKey(columns.value),
-  forget: () => forgetOldPaneWidth(columns.value),
   widthRef,
   shown: () => ariaValuenow2.value,
-  min: () => paneMin(columns.value),
+  min: () => leastWidth.value,
   max: () => ariaValuemax2.value,
   clamp: arg => paneWidth(arg, state2.value, columns.value, computedValue8.value, computedValue7.value),
   disabled: () => computedValue2.value.narrow
@@ -714,7 +821,8 @@ watch(() => props.session.id, arg => {
       layout = saved && settle({
         ...fn_yo(),
         ...saved,
-        detailsVisible: saved.details !== false
+        detailsVisible: saved.details !== false,
+        detailsBeside: saved.beside === true
       });
     state3[arg] = layout ? { ...layout, panelsVisible: saved.panelsVisible && !!layout.active } : fn_yo();
     restored[arg] = saved?.opened ?? [];
@@ -758,7 +866,14 @@ function fn10() {
   height.value = composer.value?.getBoundingClientRect().height || 80;
   dockHeight.value = dock.value?.offsetHeight ? dock.value.offsetHeight + 6 : 0;
 }
+/** Whether the row above the panels is that of the window. */
+function lookUp() {
+  const box = workspaceEl.value?.getBoundingClientRect();
+  paired.value = !!workspaceEl.value?.closest('.paired');
+  topFree.value = !!box?.width && Math.abs(box.top - TITLE_ROW) < 1.5 && Math.abs(box.right - window.innerWidth) < 1.5 && !paired.value;
+}
 function fn11() {
+  lookUp();
   workspaceHeight.value = workspaceEl.value?.clientHeight ?? 0;
   fn9(root.value?.getBoundingClientRect().width ?? 0);
   fn10();
@@ -768,6 +883,7 @@ onMounted(() => {
   fn11();
   if (typeof ResizeObserver == 'function') {
     resizeObserver = new ResizeObserver(arg => {
+      lookUp();
       for (const item of arg) {
         if (item.target === root.value) {
           fn9(item.contentRect.width);
@@ -793,6 +909,9 @@ onMounted(() => {
     window.addEventListener('resize', fn11);
   }
 });
+watch(() => inTopRow.value ? ariaValuenow2.value : null, width2 => takeTopRow(hostId, width2), {
+  immediate: true
+});
 // Notices keep away from the panels.
 watch(() => computedValue2.value.panels && !computedValue2.value.narrow ? [ariaValuenow2.value + computedValue8.value, height.value, state2.value] : null, room2 => {
   const right = root.value?.getBoundingClientRect().right;
@@ -805,6 +924,7 @@ watch(() => floating.value ? null : dock.value, el => offerNoticeDock(hostId, el
   flush: 'post'
 });
 onBeforeUnmount(() => {
+  takeTopRow(hostId, null);
   reserveToastPlace(hostId, null);
   offerNoticeDock(hostId, null);
   resizeObserver?.disconnect();
@@ -842,7 +962,8 @@ async function fn12(arg, arg2 = true) {
     grid: value10.grid,
     recent: value10.recent,
     minimized: value10.minimized,
-    details: value10.detailsVisible
+    details: value10.detailsVisible,
+    beside: value10.detailsBeside
   });
   emit('layoutChange', {
     sessionId,
@@ -852,7 +973,7 @@ async function fn12(arg, arg2 = true) {
     }
   });
   await nextTick();
-  !(!arg2 || sessionId !== props.session.id) && (arg.type === 'open' || arg.type === 'panels.toggle' && computedValue2.value.panels ? root.value?.querySelector('[data-pane-heading]')?.focus() : arg.type === 'details.toggle' && computedValue2.value.details ? root.value?.querySelector('[data-details-heading]')?.focus() : arg.type === 'close' && (fromCard || !value5?.isConnected) ? (fromCard && root.value?.querySelector('[data-pane-card] button') || root.value?.querySelector('[data-testid="workbench-composer-input"]'))?.focus() : value5?.isConnected ? value5.focus() : arg.type === 'minimize' && root.value?.querySelector(`[data-pane-card="${arg.panel}"] button`)?.focus());
+  !(!arg2 || sessionId !== props.session.id) && (arg.type === 'open' || arg.type === 'panels.toggle' && computedValue2.value.panels ? root.value?.querySelector('[data-pane-heading]')?.focus() : arg.type === 'details.toggle' && computedValue2.value.details ? root.value?.querySelector('[data-details-heading]')?.focus() : arg.type === 'close' && (fromCard || !value5?.isConnected) ? (fromCard && root.value?.querySelector('[data-pane-card] button') || root.value?.querySelector('[data-testid="workbench-composer-input"]'))?.focus() : value5?.isConnected ? value5.focus() : arg.type === 'minimize' ? root.value?.querySelector(`[data-pane-card="${arg.panel}"] button`)?.focus() : (arg.type === 'panels.toggle' || arg.type === 'drawer.dismiss') && document.querySelector('[data-panels-open] button')?.focus());
 }
 async function handleClick(active) {
   const id = props.session.id;
@@ -954,6 +1075,8 @@ defineExpose({
   showAside,
   asideShown: () => computedValue2.value.aside,
   closeActivePanel,
+  /** Whether this panel is the one in use, and in sight. */
+  inUse: panel => computedValue2.value.panels && computedValue.value.active === panel,
   focusPane,
   removeSession,
   hostId
@@ -972,21 +1095,17 @@ defineExpose({
     <Teleport v-if="mounted &amp;&amp; showToolbar" defer="" :to="toolbarTarget || 'body'" :disabled="!toolbarTarget">
       <div class="wb-toolbar-row">
         <WorkbenchPanelToolbar
-          :available="available"
-          :active="computedValue.active"
-          :panels-visible="computedValue2.panels"
           :details-visible="computedValue2.details"
           :details-enabled="detailsEnabled"
-          :overflow="computedValue2.overflow"
-          :diff-badge="diffBadge"
           :aside-label="state6 ? asideLabel ?? null : null"
           :aside-visible="computedValue2.aside"
-          @open="handleOpen"
-          @toggle-panels="togglePanels"
           @toggle-details="toggleDetails"
           @toggle-aside="toggleAside"
         />
       </div>
+    </Teleport>
+    <Teleport v-if="mounted &amp;&amp; showToolbar &amp;&amp; !computedValue2.panels &amp;&amp; available.length" defer="" :to="toolbarTarget ? `#${topbarOpenId}` : 'body'" :disabled="!toolbarTarget">
+      <PanelsOpenButton :entries="openEntries" @select="$event === 'again' ? handleOpen(computedValue.active) : handleOpen($event)" />
     </Teleport>
     <div
       ref_key="workspaceEl"
@@ -1076,6 +1195,50 @@ defineExpose({
       >
         <slot name="aside" :session="session" :floating="floating" :toggle="toggleAside" />
       </aside>
+      <Teleport
+        v-if="mounted"
+        :to="sheetBodyEl || 'body'"
+        :disabled="!computedValue2.narrow || !computedValue2.details || !sheetBodyEl"
+      >
+        <aside
+          class="wb-rail"
+          :class="{ drawer: computedValue2.narrow }"
+          v-show="computedValue2.details &amp;&amp; (!computedValue2.narrow || !!sheetBodyEl)"
+        >
+          <WorkbenchDetailsRail
+            :key="session.id"
+            :session="session"
+            :environment-name="environmentName"
+            :changes="changes"
+            :loading="loading"
+            :available="available"
+            :drawer="computedValue2.narrow"
+            @close="computedValue2.narrow ? fn13() : toggleDetails()"
+            @open="handleOpen"
+            @context="emit('openContext', session.id)"
+            @open-path="emit('openPath', $event)"
+            @open-memory="emit('openMemory', $event)"
+            @init-memory="emit('initMemory')"
+          >
+            <template #environment>
+              <slot name="details-environment" :session="session" />
+            </template>
+            <template #tasks>
+              <slot name="details-tasks" :session="session">
+                <WorkbenchBackgroundTasks
+                  :session-id="session.id"
+                  :subagents="session.subagents"
+                  :background-tasks="session.backgroundTasks"
+                  :readonly="session.state === 'archived'"
+                />
+              </slot>
+            </template>
+            <template #extra>
+              <slot name="details-extra" :session="session" />
+            </template>
+          </WorkbenchDetailsRail>
+        </aside>
+      </Teleport>
       <WbTooltip
         v-if="computedValue2.panels &amp;&amp; !computedValue2.narrow"
         :text="t('workbenchPanels.resizeHint')"
@@ -1085,12 +1248,12 @@ defineExpose({
       >
         <div
           class="wb-resizer"
-          :class="{ 'is-resizing': target === 'panel' }"
+          :class="{ 'is-resizing': target === 'panel', 'beside-top': inTopRow }"
           role="separator"
           aria-orientation="vertical"
           tabindex="0"
           :aria-label="t('workbenchPanels.resize')"
-          :aria-valuemin="paneMin(columns)"
+          :aria-valuemin="leastWidth"
           :aria-valuemax="ariaValuemax2"
           :aria-valuenow="ariaValuenow2"
           data-panel-resizer=""
@@ -1105,6 +1268,7 @@ defineExpose({
           <PaneGrip />
         </div>
       </WbTooltip>
+      <div v-if="inTopRow" class="wb-pane-room" />
       <Teleport
         v-if="mounted"
         :to="sheetBodyEl || 'body'"
@@ -1114,16 +1278,16 @@ defineExpose({
           ref_key="paneEl"
           ref="paneEl"
           class="wb-pane"
-          :class="{ drawer: computedValue2.narrow }"
+          :class="{ drawer: computedValue2.narrow, 'is-top': inTopRow }"
           :aria-label="t('workbenchPanels.panels')"
           data-panel-area=""
           v-show="computedValue2.panels &amp;&amp; (!computedValue2.narrow || !!sheetBodyEl)"
         >
+          <div class="wb-pane-ground" :class="{ 'is-top': inTopRow }" aria-hidden="true" />
           <div
             v-for="group in groups.length ? groups : [{ key: '0:0', left: 0, top: 0, width: 1, height: 1 }]"
             :key="`card-${group.key}`"
             class="wb-card"
-            :class="{ 'is-active': groups.length > 1 &amp;&amp; group.panels.includes(computedValue.active) }"
             :style="boxOf(group, 'card')"
             aria-hidden="true"
           />
@@ -1131,8 +1295,14 @@ defineExpose({
             v-for="(group, i) in groups.length ? groups : [{ key: '0:0', c: 0, r: 0, panels: [], shown: null, left: 0, top: 0, width: 1, height: 1 }]"
             :key="group.key"
             class="wb-group-bar"
+            :class="{ 'is-other': groups.length > 1 &amp;&amp; !group.panels.includes(computedValue.active) }"
             :style="boxOf(group, 'bar')"
             :shown="group.shown"
+            :current="currentOf(group)"
+            :top="atTop(group)"
+            :reserve="reserveOf(group)"
+            :tight="tightAt(group)"
+            :adds="group.r === 0 ? addEntries : null"
             :tabs="tabsOf(group)"
             :label="groups.length > 1 ? t('wbArrange.group', { n: i + 1, total: groups.length }) : t('workbenchPanels.panels')"
             :entries="entriesOf"
@@ -1146,8 +1316,9 @@ defineExpose({
             @tools="setTools(group.key, $event)"
             @filled="filled[group.key] = $event"
             @wide="toggleWide"
-            @open="fn12({ type: 'open', panel: $event }, false)"
-            @close="fn12({ type: 'close', panel: $event })"
+            @open="openTab"
+            @close="closeTab"
+            @add="add($event, group)"
             @arrange="arrange"
             @hide="computedValue2.narrow ? fn13() : togglePanels()"
           />
@@ -1233,50 +1404,6 @@ defineExpose({
           <PaneDropZone :drag="drag" :label="drag ? t(`workbenchPanels.${drag.panel}`) : ''" />
         </section>
       </Teleport>
-      <Teleport
-        v-if="mounted"
-        :to="sheetBodyEl || 'body'"
-        :disabled="!computedValue2.narrow || !computedValue2.details || !sheetBodyEl"
-      >
-        <aside
-          class="wb-rail"
-          :class="{ drawer: computedValue2.narrow }"
-          v-show="computedValue2.details &amp;&amp; (!computedValue2.narrow || !!sheetBodyEl)"
-        >
-          <WorkbenchDetailsRail
-            :key="session.id"
-            :session="session"
-            :environment-name="environmentName"
-            :changes="changes"
-            :loading="loading"
-            :available="available"
-            :drawer="computedValue2.narrow"
-            @close="computedValue2.narrow ? fn13() : toggleDetails()"
-            @open="handleOpen"
-            @context="emit('openContext', session.id)"
-            @open-path="emit('openPath', $event)"
-            @open-memory="emit('openMemory', $event)"
-            @init-memory="emit('initMemory')"
-          >
-            <template #environment>
-              <slot name="details-environment" :session="session" />
-            </template>
-            <template #tasks>
-              <slot name="details-tasks" :session="session">
-                <WorkbenchBackgroundTasks
-                  :session-id="session.id"
-                  :subagents="session.subagents"
-                  :background-tasks="session.backgroundTasks"
-                  :readonly="session.state === 'archived'"
-                />
-              </slot>
-            </template>
-            <template #extra>
-              <slot name="details-extra" :session="session" />
-            </template>
-          </WorkbenchDetailsRail>
-        </aside>
-      </Teleport>
     </div>
   </section>
 </template>
@@ -1332,8 +1459,6 @@ html[data-panes-open]:has([data-testid=workbench-side-panel]) {
   display: flex;
   flex-shrink: 0;
   justify-content: flex-end;
-  min-height: 40px;
-  padding: 4px 12px;
 }
 
 .wb-workspace {
@@ -1412,19 +1537,63 @@ html[data-panes-open]:has([data-testid=workbench-side-panel]) {
   width: 100%;
 }
 
-/* Each group of panels is a card of its own; its bar and its panel are placed on it. */
-.wb-card {
-  background: var(--wb-bg-surface);
-  border-radius: 12px;
-  box-shadow: 0 0 0 1px var(--wb-border-control),var(--wb-shadow-sm);
-  box-sizing: border-box;
-  pointer-events: none;
-  position: absolute;
-  transition: box-shadow var(--wb-dur-fast) var(--wb-ease-out);
+/* Up to the top edge of the window: the tabs stand in its top row. The room below that row is kept by .wb-pane-room. */
+.wb-pane.is-top {
+  bottom: 0;
+  position: fixed;
+  right: 0;
+  top: 0;
+  z-index: 11;
 }
 
-.wb-card.is-active {
-  box-shadow: 0 0 0 1px color-mix(in srgb,var(--wb-primary) 38%,transparent),var(--wb-shadow-sm);
+.wb-pane-room {
+  flex: 0 0 var(--wb-panel-w);
+}
+
+/* One ground for all panels, up to the edges of the window; lines part it from the conversation and the groups. */
+.wb-pane-ground {
+  background: var(--wb-bg-surface);
+  border-left: 1px solid var(--wb-border-control);
+  box-sizing: border-box;
+  /* Its line lies beside the panels, not under them. */
+  inset: 0 0 0 calc(var(--wb-gutter) - 1px);
+  pointer-events: none;
+  position: absolute;
+}
+
+.wb-pane.drawer > .wb-pane-ground {
+  left: 0;
+}
+
+.wb-pane-ground.is-top:before {
+  background: var(--wb-bg-canvas);
+  border-bottom: 1px solid var(--wb-border);
+  content: "";
+  /* With its line, which goes on from that under the title. */
+  height: 49px;
+  inset: 0 0 auto;
+  position: absolute;
+}
+
+/* Not a WbCard, whose styles have the same name. */
+.wb-card:before {
+  content: none;
+}
+
+/* The place of a group; its bar and its panel stand on it. */
+.wb-card {
+  background: none;
+  border-radius: 0;
+  border: 0;
+  box-shadow: none;
+  pointer-events: none;
+  position: absolute;
+}
+
+/* Of several open tabs the one in use is the brighter one. */
+.wb-group-bar.is-other :deep(.wb-tabs__tab.is-active) {
+  background: var(--wb-bg-hover);
+  color: var(--wb-fg-2);
 }
 
 :deep(.wb-layout-sheet-popup) {
@@ -1442,6 +1611,11 @@ html[data-panes-open]:has([data-testid=workbench-side-panel]) {
   touch-action: none;
   width: var(--wb-gutter);
   z-index: 3;
+}
+
+/* Above the panels, which reach into the top row. */
+.wb-resizer.beside-top {
+  z-index: 12;
 }
 
 .resizing,
@@ -1477,7 +1651,6 @@ html[data-panes-open]:has([data-testid=workbench-side-panel]) {
 .wb-panel-body {
   --wb-pane-min: 0px;
   animation: wb-fade-in .12s var(--wb-ease-out);
-  border-radius: 0 0 12px 12px;
   overflow: auto;
 }
 
@@ -1505,6 +1678,30 @@ html[data-panes-open]:has([data-testid=workbench-side-panel]) {
   cursor: col-resize;
   margin: 0 0 0 -6px;
   width: 12px;
+}
+
+/* In the top row of the window everything that is not to move the window has to say so. */
+.wb-split.is-column {
+  -webkit-app-region: no-drag;
+}
+
+.wb-split:before {
+  background: var(--wb-border-control);
+  content: "";
+  height: 1px;
+  left: 0;
+  position: absolute;
+  right: 0;
+  top: 5px;
+}
+
+.wb-split.is-column:before {
+  bottom: 0;
+  height: auto;
+  left: 5px;
+  right: auto;
+  top: 0;
+  width: 1px;
 }
 
 .wb-pane-cards {
@@ -1656,10 +1853,6 @@ html.lite .wb-panel-body {
   animation: none !important;
 }
 
-html.lite .wb-card {
-  transition: none !important;
-}
-
 @media (prefers-reduced-motion:reduce) {
   * {
     scroll-behavior: auto;
@@ -1668,9 +1861,6 @@ html.lite .wb-card {
   .wb-pane,
   .wb-panel-body {
     animation: none !important;
-  }
-  .wb-card {
-    transition: none !important;
   }
 }
 </style>

@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
 const { nativeImage, webContents } = require("electron");
-const { goTo, gw, loginFromWelcome, seen, send, skipTour } = require("./lib.cjs");
+const { goTo, gw, laidOut, loginFromWelcome, openPanel, seen, send, skipTour } = require("./lib.cjs");
 const { projectSession, toolMode } = require("./project.cjs");
 
 const T = (id) => `[data-testid="${id}"]`;
@@ -18,7 +18,42 @@ const PAGE = `<!doctype html><meta name="viewport" content="width=device-width">
 module.exports = async (ui) => {
   const RUN = `${process.env.FLUXGATE_STUDIO_USER_DATA}-run`, dir = path.join(RUN, "shop"), wc = ui.win().webContents;
   const wait = (what, timeout = 10000) => ui.waitFor(what, { timeout, every: 150 }).then(() => true, () => false);
-  const size = async (w, h) => { ui.win().setContentSize(w, h); await wait(`Math.abs(innerWidth * ${wc.getZoomFactor()} - ${w}) < 2`, 5000); await ui.sleep(800); };
+  const size = async (w, h) => { ui.win().setContentSize(w, h); await wait(`Math.abs(innerWidth * ${wc.getZoomFactor()} - ${w}) < 2`, 5000); await laidOut(ui); await ui.sleep(800); };
+  /** The sizes above, and the large ones: a window can hardly be larger than the screen, so there the app is made smaller. */
+  const LARGE = [[1707, 1019], [2560, 1392]];
+  const large = async (w, h) => {
+    const { workAreaSize: screen } = require("electron").screen.getPrimaryDisplay(), zoom = Math.min(1, screen.width / w, (screen.height - 40) / h);
+    wc.setZoomFactor(zoom);
+    ui.win().setContentSize(Math.round(w * zoom), Math.round(h * zoom));
+    await wait(`Math.abs(innerWidth - ${w}) < 4`, 5000); await laidOut(ui); await ui.sleep(800);
+  };
+  /** The top row of the window: what stands there can be clicked (Windows swallows clicks where the window can be moved),
+      is large enough and keeps clear of the buttons of the window. */
+  const topRow = () => ui.js(`(() => {
+    const bad = [], regions = [], name = (e) => e.getAttribute("aria-label") || e.textContent.trim().slice(0, 20) || e.className;
+    for (const e of document.querySelectorAll("*")) { const how = getComputedStyle(e).getPropertyValue("-webkit-app-region") || getComputedStyle(e).getPropertyValue("app-region"); if (how !== "drag" && how !== "no-drag") continue; const r = e.getBoundingClientRect(); if (r.width && r.height && r.top < 49) regions.push([how, r]); }
+    const moves = (x, y) => { let last = null; for (const [how, r] of regions) if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) last = how; return last === "drag"; };
+    const buttons = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--titlebar-controls-w")) || 0, side = document.querySelector(".wb-layout").getBoundingClientRect().left;
+    let n = 0;
+    for (const e of document.querySelectorAll('button, a[href], input, [role="tab"], [data-panel-resizer], [data-panel-split]')) {
+      const r = e.getBoundingClientRect(), list = e.closest('.wb-pane-tabs [role="tablist"]')?.getBoundingClientRect();
+      if (!r.width || !r.height || r.top >= 48 || e.closest("[inert], .wb-main") || !e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+      if (list && (r.right <= list.left + 1 || r.left >= list.right - 1)) continue;
+      n++;
+      const y = (Math.max(0, r.top) + Math.min(48, r.bottom)) / 2;
+      for (const x of [r.left + 2, (r.left + r.right) / 2, r.right - 2]) if (moves(x, y)) { bad.push(name(e) + " moves the window"); break; }
+      if (r.right > innerWidth - buttons + .5) bad.push(name(e) + " lies under the buttons of the window");
+      if (e.matches("[data-panel-resizer], [data-panel-split]") || r.left < side) continue;
+      const least = e.matches(".wb-tabs__close") ? 24 : 32;
+      if (r.height < least - .5 || r.width < least - .5) bad.push(name(e) + " is small " + [r.width, r.height]);
+      const at = document.elementFromPoint((r.left + r.right) / 2, y);
+      if (!e.contains(at)) bad.push(name(e) + " is covered by " + (at?.className ?? "nothing"));
+    }
+    if (!moves(innerWidth - buttons / 2, 24) && buttons) bad.push("nothing to take hold of the window by");
+    const bars = [...document.querySelectorAll(".wb-tabbar")].map((e) => Math.round(e.getBoundingClientRect().top));
+    return { bad, n, buttons, bars, drags: regions.some(([how]) => how === "drag") };
+  })()`);
+  const topIsFree = async (where) => { const t = await topRow(); ui.check(`${where}: everything in the top row can be clicked`, !t.bad.length && t.n > 4 && t.drags && t.buttons > 100, t); return t; };
   const views = () => ui.win().contentView.children.filter((v) => v.webContents && v.webContents !== wc && v.webContents.getURL().startsWith("http"));
   /** The window with the web page in its place: the page is a view of its own, which a picture of the window does not hold. */
   const shot = async (name) => {
@@ -39,17 +74,12 @@ module.exports = async (ui) => {
   };
   const shown = (panel) => ui.js(`document.querySelector('[data-pane-heading][data-panel-tab]')?.dataset.panelTab === ${JSON.stringify(panel)} && ${seen("[data-panel-area]")}`);
   const open = async (panel) => {
-    if (panel !== "preview" && await ui.js(seen(`[data-panel-open="${panel}"]`))) { if (wc.getZoomFactor() === 1) await ui.click(`[data-panel-open="${panel}"]`); else await ui.js(`document.querySelector('[data-panel-open="${panel}"]').click()`); }
-    else {
-      await ui.click("[data-more-menu] .wb-panel-menu-trigger, .wb-panel-toolbar .wb-panel-menu-trigger");
-      await wait(seen("[data-menu-entry]"), 3000);
-      if (!(await ui.js(seen(`[data-menu-entry="${panel}"]`)))) { await ui.click('[data-menu-entry="addPanel"]'); await wait(seen(`[data-menu-entry="${panel}"]`), 3000); }
-      await ui.click(`[data-menu-entry="${panel}"]`);
-    }
+    await openPanel(ui, panel);
     if (!(await wait(`document.querySelector('[data-pane-heading][data-panel-tab]')?.dataset.panelTab === ${JSON.stringify(panel)}`, 8000))) throw new Error(`${panel} did not open`);
     await wait(`!document.querySelector('[role="menu"]')`, 3000);
     await ui.sleep(700);
   };
+  const newPage = async () => { await ui.click("[data-panel-add] button"); await wait(seen('[data-menu-entry="new:browser"]'), 3000); await ui.click('[data-menu-entry="new:browser"]'); };
   /** A narrower window puts the panels away; that may take a moment. */
   const ready = async (panel) => { for (let i = 0; i < 3; i++) { if (!(await shown(panel))) await open(panel); await ui.sleep(400); if (await shown(panel)) return; } };
   /** What is wrong with the open panel: a list of words, empty when all is well. */
@@ -57,7 +87,7 @@ module.exports = async (ui) => {
     const bad = [], box = (e) => e.getBoundingClientRect(), n = Math.round, name = (e) => e.dataset?.testid || e.getAttribute("aria-label") || String(e.className?.baseVal ?? e.className).split(" ")[0] || e.tagName;
     const area = document.querySelector("[data-panel-area]"), a = box(area), tab = document.querySelector("[data-pane-heading][data-panel-tab]"), body = document.querySelector('[role="tabpanel"]:not([aria-hidden])[data-panel-instance]');
     const drawer = !!area.closest("[data-drawer-sheet], .wb-sheet-drawer-host");
-    if (a.left < 0 || a.top < 0 || a.right > innerWidth + .5 || a.bottom > innerHeight + .5) bad.push("the panel leaves the window");
+    if (a.left < 0 || a.top < 0 || a.right > innerWidth + 1 || a.bottom > innerHeight + 1) bad.push("the panel leaves the window");
     if (document.documentElement.scrollWidth > innerWidth) bad.push("the window scrolls sideways");
     if (!drawer && a.width < 550) bad.push("only " + n(a.width) + " px wide");
     const main = box(document.querySelector(".wb-main"));
@@ -65,12 +95,14 @@ module.exports = async (ui) => {
     const label = tab.querySelector(".wb-tabs__label") ?? tab, t = box(tab), list = box(tab.closest('[role="tablist"]'));
     if (t.left < list.left - 1 || t.right > list.right + 1 || label.scrollWidth > label.clientWidth + 1) bad.push("the tab of the panel is cut");
     // The names may make room, the icons of the other panels do not.
-    if (a.width > 500) for (const e of document.querySelectorAll('.wb-pane-tabs [role="tab"]')) { const r = box(e), l = box(e.closest('[role="tablist"]')); if (r.left < l.left - 1 || r.right > l.right + 1) bad.push("the icon of a panel is cut: " + e.dataset.panelTab); }
+    if (a.width > 500) for (const e of document.querySelectorAll('.wb-pane-tabs [role="tab"]')) { const r = box(e), l = box(e.closest('[role="tablist"]')); if ((r.left < l.left - 1 || r.right > l.right + 1) && !document.querySelector("[data-panel-all-tabs] button")?.getClientRects().length) bad.push("the icon of a panel is cut and no list has it: " + e.dataset.panelTab); }
     const scrolls = (e) => { for (let p = e.parentElement; p && p !== area; p = p.parentElement) { const s = getComputedStyle(p); if (/auto|scroll/.test(s.overflowX + s.overflowY) && (p.scrollHeight > p.clientHeight + 1 || p.scrollWidth > p.clientWidth + 1)) { const b = box(p), r = box(e); if (r.left < b.left || r.right > b.right || r.top < b.top || r.bottom > b.bottom) return true; } } return false; };
     for (const e of area.querySelectorAll('button, input, textarea, [role="tab"], [role="menuitem"], a[href], select')) {
       const r = box(e);
       if (!r.width || !r.height || e.closest("[inert]") || !e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) || e.classList.contains("xterm-helper-textarea") || scrolls(e)) continue;
       if (r.left < a.left - .5 || r.right > a.right + .5 || r.top < a.top - .5 || r.bottom > a.bottom + .5) { bad.push(name(e) + " sticks out " + [r.left - a.left, a.right - r.right, a.bottom - r.bottom].map(n)); continue; }
+      const row = e.closest('.wb-pane-tabs [role="tablist"]'), seenIn = row && box(row);
+      if (row && (r.right <= seenIn.left + 1 || r.left >= seenIn.right - 1)) continue; // the list of all tabs has it, see above
       const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       if (!at || !(e.contains(at) || at.contains(e) || e.closest("label")?.contains(at))) bad.push(name(e) + " is covered by " + (at ? name(at) : "nothing"));
     }
@@ -90,11 +122,11 @@ module.exports = async (ui) => {
       if (e.closest(".wb-notice") ? !e.contains(at) : over) bad.push(name(e) + (e.closest(".wb-notice") ? " of the notice is covered" : " is under the notice"));
     }
     // Easy to hit and all alike: 32 px and an icon of 18, crosses and the button in the address field 24.
-    for (const e of area.querySelectorAll('.wb-tabbar button, .wb-browser__tabs button, .wb-browser__bar button, .wb-files-toolbar .wb-files-icon, .wb-diff-file-bar button, .wb-preview-toolbar button')) {
-      const r = box(e), small = e.matches('.wb-tabs__close, .wbt-tab-close, .wb-browser__tab-close, .wb-input-group__icon-btn'), least = small ? 24 : 32, icon = e.querySelector("svg");
+    for (const e of area.querySelectorAll('.wb-tabbar button, .wb-browser__bar button, .wb-files-toolbar .wb-files-icon, .wb-diff-file-bar button, .wb-preview-toolbar button')) {
+      const r = box(e), small = e.matches('.wb-tabs__close, .wbt-tab-close, .wb-input-group__icon-btn'), least = small ? 24 : 32, icon = e.querySelector("svg");
       if (!r.width || !e.checkVisibility({ checkVisibilityCSS: true }) || e.matches(".wb-diff-total-stats")) continue;
       if (r.height < least - .5 || r.width < least - .5) bad.push(name(e) + " is small: " + [r.width, r.height].map(n));
-      if (!small && icon && !e.matches('.wb-browser__tab-btn') && Math.abs(box(icon).width - 18) > .6) bad.push(name(e) + " has an icon of " + box(icon).width);
+      if (!small && icon && !icon.matches('.wb-browser-tab-icon') && Math.abs(box(icon).width - 18) > .6) bad.push(name(e) + " has an icon of " + box(icon).width);
       if (parseFloat(getComputedStyle(e).fontSize) < 12 && e.textContent.trim()) bad.push(name(e) + " has small text");
     }
     const tools = document.querySelector(".has-tools-row > .wb-pane-tools");
@@ -158,6 +190,22 @@ module.exports = async (ui) => {
         noticed += m.notice;
         verdict(`${panel} ${w}x${h}`, m);
         await shot(`pw-${panel}-${w}.png`);
+        if (panel === "browser" || panel === "diff") {
+          const t = await topIsFree(`${panel} ${w}x${h}`), side = m.layout;
+          if (!m.drawer) ui.check(`${panel} ${w}x${h}: the tabs stand in the top row`, t.bars[0] === 0, t.bars);
+          if (!m.drawer) ui.check(`${panel} ${w}x${h}: the conversation keeps its room`, m.chat >= Math.min(519, side - 561) && m.pane + m.chat >= side - 1 && m.pane + m.chat <= side + 1, m);
+        }
+      }
+      if (panel === "browser" || panel === "diff") {
+        for (const [w, h] of LARGE) {
+          await large(w, h);
+          const m = await measure(), share = m.pane / m.layout, where = `${panel} ${w}x${h}`;
+          verdict(where, m);
+          ui.check(`${where}: the conversation has a third, but not less than 520`, m.chat >= 519 && Math.abs(m.pane - Math.min(m.layout * 2 / 3, m.layout - 520)) <= 3 && (w < 2000 || Math.abs(share - 2 / 3) < 0.005), { ...m, share });
+          await topIsFree(where);
+          await shot(`pw-${panel}-${w}.png`);
+        }
+        wc.setZoomFactor(1);
       }
     }
     ui.check("a notice stood there all the while", noticed > 20, noticed);
@@ -201,10 +249,20 @@ module.exports = async (ui) => {
     wc.setZoomFactor(1);
     await size(...SIZES[0]);
     await ready("browser");
-    ui.check("the tab shows the icon and the title of the page", await wait(`!!document.querySelector('${T("browser-tab-icon")}')?.naturalWidth && document.querySelector(".wb-browser__tab.is-active")?.textContent.includes("Little shop")`));
+    for (const [w, h] of LARGE) { await large(w, h); verdict(`the page at ${w}x${h}`, await measure()); ui.check(`the page at ${w}x${h} is in its place`, (await pageFits()).ok); await topIsFree(`the page at ${w}x${h}`); await shot(`pw-page-${w}.png`); }
+    wc.setZoomFactor(1);
+    await size(...SIZES[0]);
+    // What has no room in the row is in its list.
+    ui.check("a list of all tabs stands beside those that do not fit", await ui.js(seen("[data-panel-all-tabs] button")));
+    await ui.click("[data-panel-all-tabs] button"); await wait(seen('[data-menu-entry="tasks"]'), 3000); await shot("pw-all-tabs.png");
+    await ui.click('[data-menu-entry="tasks"]');
+    ui.check("and leads to them", await wait(`document.querySelector('[data-pane-heading][data-panel-tab]')?.dataset.panelTab === "tasks"`, 4000));
+    await ui.sleep(500);
+    await ready("browser");
+    ui.check("the tab shows the icon and the title of the page", await wait(`!!document.querySelector('${T("browser-tab-icon")}')?.naturalWidth && document.querySelector('[data-page-tab][data-pane-heading]')?.textContent.includes("Little shop")`));
 
     // The strip between conversation and panels, with real input events: also from its outer pixels and over the web page.
-    const strip = () => ui.js(`(() => { const r = document.querySelector("[data-panel-resizer]").getBoundingClientRect(), p = document.querySelector("[data-panel-area]").getBoundingClientRect(), e = document.querySelector("[data-panel-resizer]"); return { left: r.left, right: r.right, y: r.top + r.height / 2, pane: Math.round(p.width), now: Number(e.getAttribute("aria-valuenow")), most: Number(e.getAttribute("aria-valuemax")), saved: localStorage.getItem("fluxgate-agent:workbench-pane-width") }; })()`);
+    const strip = () => ui.js(`(() => { const r = document.querySelector("[data-panel-resizer]").getBoundingClientRect(), p = document.querySelector("[data-panel-area]").getBoundingClientRect(), e = document.querySelector("[data-panel-resizer]"); return { left: r.left, right: r.right, y: r.top + r.height / 2, pane: Math.round(p.width), now: Number(e.getAttribute("aria-valuenow")), most: Number(e.getAttribute("aria-valuemax")), saved: localStorage.getItem("fluxgate-agent:workbench-panes-width") }; })()`);
     const mouse = (type, x, y, more = {}) => wc.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button: "left", clickCount: 1, ...more });
     const pull = async (x, y, by) => {
       mouse("mouseMove", x, y); mouse("mouseDown", x, y);
@@ -350,7 +408,7 @@ module.exports = async (ui) => {
     ui.check("and opens again", await wait(`!document.querySelector("[data-problem]") && ${seen(".wb-browser-surface")}`, 8000));
     await visit(`http://127.0.0.1:${free}/`);
     await wait(seen('[data-problem="noServer"]'), 12000);
-    await ui.click(T("browser-new-tab"));
+    await newPage();
     ui.check("a new tab offers the pages seen before", await wait(`[...document.querySelectorAll('${T("browser-start-recent")}')].some((e) => e.textContent.includes("Little shop"))`, 6000));
     ui.check("the address field of the new tab has the focus", await wait(`document.activeElement?.matches(".wb-start .wb-browser__address")`, 3000));
     for (const [w, h] of SIZES) {
@@ -379,6 +437,13 @@ module.exports = async (ui) => {
     const rail = () => ui.js(seen(".wb-rail")), toggle = async () => { await ui.click("[data-details-toggle]"); await ui.sleep(500); };
     ui.check("the details make way for the panel", !(await rail()));
     await ui.click("[data-panels-hide]");
+    await wait(seen("[data-panels-open] button"), 4000);
+    await topIsFree("without panels");
+    await ui.click("[data-panels-open] button"); await wait(seen('[data-menu-entry="terminal"]'), 3000);
+    const offers = await ui.js(`[...document.querySelectorAll("[data-menu-entry]")].map((e) => e.dataset.menuEntry)`);
+    ui.check("one button with a name opens every panel", ["terminal", "diff", "browser", "files", "plan", "tasks"].every((id) => offers.includes(id)) && await ui.js(`document.querySelector("[data-panels-open]").textContent.includes("面板")`), offers);
+    await shot("pw-closed-menu.png");
+    await ui.press("Escape"); await ui.sleep(300);
     ui.check("the details come back when the panels are gone", await wait(seen(".wb-rail"), 4000));
     await open("browser");
     await toggle();
@@ -392,6 +457,18 @@ module.exports = async (ui) => {
     await toggle();
     ui.check("and open again when asked for", await rail());
 
+    await large(...LARGE[1]);
+    if (!(await ui.js(seen("[data-panel-area]")))) { await ui.js(`document.querySelector("[data-panels-open] button").focus()`); await ui.press("Enter"); await wait(seen('[data-menu-entry="again"]'), 3000); await ui.js(`document.querySelector('[data-menu-entry="again"]').click()`); await ui.sleep(700); }
+    // There is room for the details as well when they are asked for.
+    await ui.js(`document.querySelector("[data-details-toggle]").click()`); await ui.sleep(700);
+    const both = await measure();
+    ui.check("in a wide window the details stand between the conversation and the panels", both.rail && await ui.js(`(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return r(".wb-rail").left >= r(".wb-main").right - 1 && r(".wb-rail").right <= r(".wb-card").left + 1 && r("[data-panel-area]").right >= innerWidth - 1; })()`), both);
+    await topIsFree("with the details");
+    await shot("pw-details-2560.png");
+    await ui.js(`document.querySelector("[data-details-toggle]").click()`); await ui.sleep(500);
+    wc.setZoomFactor(1);
+    await size(...SIZES[0]);
+
     // The other language.
     await ui.js(`(localStorage.setItem("fluxgate-agent:locale", "en"), setTimeout(() => location.reload(), 50), true)`);
     await ui.sleep(1500);
@@ -400,7 +477,7 @@ module.exports = async (ui) => {
     for (const panel of ["terminal", "tasks", "browser"]) for (const [w, h] of [SIZES[0], SIZES[2], SIZES[3]]) {
       await size(w, h);
       await ready(panel);
-      if (panel === "browser" && await ui.js(`!${seen(".wb-start")}`)) { await ui.click(T("browser-new-tab")); await ui.sleep(600); }
+      if (panel === "browser" && await ui.js(`!${seen(".wb-start")}`)) { await newPage(); await ui.sleep(600); }
       verdict(`${panel} ${w}x${h}, English`, await measure());
       await shot(`pw-en-${panel}-${w}.png`);
     }

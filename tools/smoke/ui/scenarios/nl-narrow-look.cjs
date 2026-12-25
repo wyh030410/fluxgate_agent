@@ -1,7 +1,7 @@
 // Small windows and both languages: the loop chip with a long prompt, the list of refused calls, the menu and the filter
 // of the session list, the panels, where the keyboard is after something closed, the name of the account, contrast.
 const path = require("node:path");
-const { gw, loginFromWelcome, seen, send, skipTour } = require("./lib.cjs");
+const { gw, loginFromWelcome, openPanel, seen, send, skipTour } = require("./lib.cjs");
 const { command, projectSession, toolMode } = require("./project.cjs");
 
 module.exports = async (ui) => {
@@ -32,7 +32,7 @@ module.exports = async (ui) => {
   })()`);
   const focused = () => ui.js(`document.activeElement?.dataset.testid ?? document.activeElement?.tagName`);
   const enterOn = async (selector) => { await ui.js(`document.querySelector(${JSON.stringify(selector)}).focus()`); await ui.press("Enter"); };
-  const openPanel = async (panel) => { await ui.click(`[data-panel-open="${panel}"]`); await ui.sleep(700); };
+  const showPanel = async (panel) => { await openPanel(ui, panel); await ui.sleep(700); };
   const arrange = async (panel, entry) => { await ui.click(`[data-panel-arrange="${panel}"] button`); await ui.sleep(300); await ui.click(`[data-menu-entry="${entry}"]`); await ui.sleep(700); };
   /** Contrast of a text against what is behind it, with every opacity above it. */
   const contrast = (selector) => ui.js(`(() => {
@@ -74,7 +74,7 @@ module.exports = async (ui) => {
     await idle();
     for (const where of ["1400", "1100", "900", "panels"]) {
       await size(where === "panels" ? 1400 : +where);
-      if (where === "panels") { await openPanel("files"); await openPanel("browser"); await arrange("browser", "right"); }
+      if (where === "panels") { await showPanel("files"); await showPanel("browser"); await arrange("browser", "right"); }
       await clearNotices();
       const at = [await reachable(T("workbench-loop-stop")), await reachable(T("workbench-composer-input")), await reachable(T("workbench-composer-send"))];
       const fits = await ui.js(`(() => { const a = document.querySelector('${T("workbench-loop")}').getBoundingClientRect(), b = document.querySelector(".wb-main").getBoundingClientRect(); const n = document.querySelector('${T("workbench-loop-next")}'); return a.right <= b.right && a.left >= b.left && n.scrollWidth <= n.clientWidth; })()`);
@@ -124,7 +124,7 @@ module.exports = async (ui) => {
   await until(`document.querySelectorAll('${T("workbench-message-user")}').length >= 4`);
   await idle();
   await gw({ messages: "ok" });
-  await openPanel("diff");
+  await showPanel("diff");
   await until(seen(".wb-diff-files-count"), 10000);
   ui.check("one file is not '1 files'", (await text(".wb-diff-files-count")) === "1 file", await text(".wb-diff-files-count"));
   await arrange("diff", "close");

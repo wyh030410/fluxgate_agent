@@ -20,6 +20,7 @@ import { fn_usage } from "@/shared/lib/usageApi.js";
 import WbEmpty from "@/shared/WbEmpty.vue";
 import { fn_commands as fn_commands2 } from "@/shared/lib/guideAndTour.js";
 import { const_a } from "@/ui/topbar-slot/lib/topbarPanels.js";
+import { offerPanelOpener } from "@/workbench/lib/panelOpener.js";
 import { const_ce, fn_ed as fn_ed2 } from "@/ssh/lib/sshRemoteApi.js";
 import SshRemoteHost from "@/ssh/SshRemoteHost.vue";
 import { RESEND_KEY, const_ad as const_ad2, const_nd, const_sd, fn_od, useTranscriptViewMode } from "@/ssh/lib/workbenchUiState.js";
@@ -1720,7 +1721,11 @@ const computedValue16 = computed(() => {
 });
 const modeLimits = useModeLimits(() => props.models, () => computedValue.value.view?.model ?? null);
 const composerHasDraft = computed(() => computedValue.value.draft.text.trim().length > 0 || computedValue.value.draft.attachments.length > 0 || (computedValue.value.elementRefs?.length ?? 0) > 0);
+// Beside another session only the one in use has its buttons in the top row; the focus itself is not reactive.
+const focusChanges = ref(0);
+onBeforeUnmount(inject(const_Ad2, null)?.subscribe(() => focusChanges.value++) ?? (() => {}));
 const enableGlobalShortcut = computed(() => {
+  void focusChanges.value;
   const activeSessionId = focus?.snapshot().activeSessionId;
   return !activeSessionId || activeSessionId === props.sessionId;
 });
@@ -1869,9 +1874,8 @@ function handleLayoutChange({
   }
 }
 function togglePanel(arg) {
-  const value24 = state18[props.sessionId];
-  if (value24?.active === arg && value24.opened.includes(arg)) {
-    layoutRef.value?.closeActivePanel();
+  if (layoutRef.value?.inUse(arg)) {
+    layoutRef.value.closeActivePanel();
   } else {
     layoutRef.value?.openPanel(arg);
   }
@@ -1887,6 +1891,14 @@ function readSide() {
   if (side.busy || sideView?.state === 'running') return t('workbenchSide.sideRunning');
   return sideView?.messages.findLast(message => message.role === 'assistant')?.text.trim().split('\n')[0] || sideView?.title || t('workbenchSide.sideIdle');
 }
+let withdrawOpener = () => {};
+watch(enableGlobalShortcut, inUse => {
+  withdrawOpener();
+  withdrawOpener = inUse ? offerPanelOpener(togglePanel) : () => {};
+}, {
+  immediate: true
+});
+onBeforeUnmount(() => withdrawOpener());
 let fn22 = () => {};
 watch(() => props.sessionId, sessionId2 => {
   fn22();
