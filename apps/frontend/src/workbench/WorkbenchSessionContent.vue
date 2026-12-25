@@ -2699,7 +2699,7 @@ defineExpose({
           data-panel-detach="terminal"
           @click="fn19(sessionId2, 'terminal')"
         >
-          <AppWindowIcon :size="15" :stroke-width="1.75" />
+          <AppWindowIcon :size="18" :stroke-width="1.75" />
         </button>
       </Teleport>
     </template>
@@ -2774,7 +2774,7 @@ defineExpose({
           data-panel-detach="diff"
           @click="fn19(sessionId2, 'diff')"
         >
-          <AppWindowIcon :size="15" :stroke-width="1.75" />
+          <AppWindowIcon :size="18" :stroke-width="1.75" />
         </button>
       </Teleport>
     </template>
@@ -3175,16 +3175,26 @@ defineExpose({
   cursor: pointer;
   display: inline-grid;
   flex-shrink: 0;
-  height: 26px;
+  height: var(--wb-h-md);
   padding: 0;
   place-items: center;
   transition: background var(--wb-dur-fast,.15s) var(--wb-ease-out);
-  width: 26px;
+  width: var(--wb-h-md);
+  order: 1;
 }
 
 .wb-session__detach:hover {
   background: var(--wb-bg-hover);
   color: var(--wb-fg-0);
+}
+
+.wb-session__detach:active {
+  background: var(--wb-bg-active);
+}
+
+.wb-session__detach:focus-visible {
+  box-shadow: var(--wb-ring);
+  outline: none;
 }
 
 .wb-session__voice {

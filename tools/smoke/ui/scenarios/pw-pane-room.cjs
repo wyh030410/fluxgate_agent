@@ -89,6 +89,20 @@ module.exports = async (ui) => {
       const at = document.elementFromPoint(r.left + r.width / 2, y), over = at?.closest(".wb-notice");
       if (e.closest(".wb-notice") ? !e.contains(at) : over) bad.push(name(e) + (e.closest(".wb-notice") ? " of the notice is covered" : " is under the notice"));
     }
+    // Easy to hit and all alike: 32 px and an icon of 18, crosses and the button in the address field 24.
+    for (const e of area.querySelectorAll('.wb-tabbar button, .wb-browser__tabs button, .wb-browser__bar button, .wb-files-toolbar .wb-files-icon, .wb-diff-file-bar button, .wb-preview-toolbar button')) {
+      const r = box(e), small = e.matches('.wb-tabs__close, .wbt-tab-close, .wb-browser__tab-close, .wb-input-group__icon-btn'), least = small ? 24 : 32, icon = e.querySelector("svg");
+      if (!r.width || !e.checkVisibility({ checkVisibilityCSS: true }) || e.matches(".wb-diff-total-stats")) continue;
+      if (r.height < least - .5 || r.width < least - .5) bad.push(name(e) + " is small: " + [r.width, r.height].map(n));
+      if (!small && icon && !e.matches('.wb-browser__tab-btn') && Math.abs(box(icon).width - 18) > .6) bad.push(name(e) + " has an icon of " + box(icon).width);
+      if (parseFloat(getComputedStyle(e).fontSize) < 12 && e.textContent.trim()) bad.push(name(e) + " has small text");
+    }
+    const tools = document.querySelector(".has-tools-row > .wb-pane-tools");
+    if (tools && ![...tools.querySelectorAll("button")].some((e) => box(e).width)) bad.push("an empty row for tools");
+    const bar = [...document.querySelectorAll(".wb-tabbar")].filter((e) => e.closest("[data-panel-group]") ? e.closest("[data-panel-group]").querySelector('[data-panel-tab="' + body.dataset.panelInstance.split(":").at(-1) + '"]') : true).at(-1);
+    if (Math.abs(box(bar).bottom - box(body).top) > 1) bad.push("the bar and the panel do not meet " + [box(bar).bottom, box(body).top]);
+    const strip = document.querySelector("[data-panel-resizer]");
+    if (strip) { const s = box(strip), card = box(document.querySelector(".wb-card")); if (s.width < 12 || s.left < main.right - .5 || s.right > card.left + .5) bad.push("the strip to drag lies on something " + [s.left, s.right, main.right, card.left].map(n)); }
     return { bad, pane: n(a.width), chat: n(main.width), layout: n(box(document.querySelector(".wb-layout")).width), rail: ${seen(".wb-rail")}, drawer, notice: !!notice };
   })()`);
   /** The native view of the page against its place in the panel, in the pixels of the window. */
@@ -166,6 +180,7 @@ module.exports = async (ui) => {
     await ui.type(url);
     await ui.press("Enter");
     for (let i = 0; i < 60 && !views().length; i++) await ui.sleep(200);
+    await wait(`!!document.querySelector('${T("browser-tab-icon")}')?.naturalWidth`, 20000);
     await ui.sleep(1200);
     for (const zoom of [1, 1.25, 0.8]) for (const [w, h] of SIZES) {
       wc.setZoomFactor(zoom);
@@ -187,6 +202,95 @@ module.exports = async (ui) => {
     await size(...SIZES[0]);
     await ready("browser");
     ui.check("the tab shows the icon and the title of the page", await wait(`!!document.querySelector('${T("browser-tab-icon")}')?.naturalWidth && document.querySelector(".wb-browser__tab.is-active")?.textContent.includes("Little shop")`));
+
+    // The strip between conversation and panels, with real input events: also from its outer pixels and over the web page.
+    const strip = () => ui.js(`(() => { const r = document.querySelector("[data-panel-resizer]").getBoundingClientRect(), p = document.querySelector("[data-panel-area]").getBoundingClientRect(), e = document.querySelector("[data-panel-resizer]"); return { left: r.left, right: r.right, y: r.top + r.height / 2, pane: Math.round(p.width), now: Number(e.getAttribute("aria-valuenow")), most: Number(e.getAttribute("aria-valuemax")), saved: localStorage.getItem("fluxgate-agent:workbench-pane-width") }; })()`);
+    const mouse = (type, x, y, more = {}) => wc.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button: "left", clickCount: 1, ...more });
+    const pull = async (x, y, by) => {
+      mouse("mouseMove", x, y); mouse("mouseDown", x, y);
+      for (let i = 1; i <= 8; i++) { mouse("mouseMove", x + by * i / 8, y, { modifiers: ["leftButtonDown"] }); await ui.sleep(40); }
+      const during = await strip();
+      return { during, letGo: async () => { mouse("mouseUp", x + by, y); await ui.sleep(400); return strip(); } };
+    };
+    await ui.js(`document.querySelector("[data-panel-resizer]").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`);
+    await ui.sleep(300);
+    const start = await strip();
+    const grip = await ui.js(`(() => { const s = getComputedStyle(document.querySelector("[data-panel-resizer] .wb-grip"), "::after"); return [Number(s.opacity), parseFloat(s.height), parseFloat(s.width)]; })()`);
+    ui.check("the strip has a grip that is always there", grip[0] >= 0.5 && grip[1] >= 24 && grip[2] >= 3, grip);
+    for (const [edge, x] of [["left", start.left + 1], ["right", start.right - 2]]) {
+      const p = await pull(x, start.y, -100), at = await p.letGo();
+      ui.check(`the strip can be taken by its ${edge} edge`, Math.abs(at.pane - start.pane - 100) <= 2 && Number(at.saved) === at.pane, { start, at });
+      await ui.sleep(600);
+      const over = views()[0].getBounds(), q = await pull(at.left + 4, at.y, 160);
+      if (edge === "left") await shot("pw-dragging-1440.png");
+      await ui.sleep(500);
+      ui.check(`no hint while dragging (${edge})`, !(await ui.js(`!!document.querySelector(".wb-tooltip-popup")`)));
+      const back = await q.letGo();
+      ui.check(`dragging goes on over the web page (${edge})`, at.left + 164 > over.x + 60 && Math.abs(back.pane - at.pane + 160) <= 2 && !(await ui.js(`document.querySelector(".wb-workspace").classList.contains("resizing")`)), { over, at, during: q.during, back });
+      await ui.sleep(600);
+      const fit = await pageFits();
+      ui.check("the page follows the new width", fit.ok, fit);
+      const now = await strip(), y = now.y, m = (now.left + now.right) / 2;
+      for (const clickCount of [1, 2]) { mouse("mouseDown", m, y, { clickCount }); mouse("mouseUp", m, y, { clickCount }); await ui.sleep(60); }
+      await ui.sleep(300);
+      const reset = await strip();
+      ui.check("a double click brings the usual width back", reset.pane === start.pane && reset.saved === null, { start, reset });
+    }
+    // A hidden window tells the page of the pointer about once a second: leaving and coming back must not become one move.
+    mouse("mouseMove", start.left - 200, start.y); await ui.sleep(2500);
+    mouse("mouseMove", start.left + 7, start.y); await ui.sleep(60); mouse("mouseMove", start.left + 8, start.y);
+    ui.check("the strip says what it can do", await wait(`[...document.querySelectorAll('.wb-tooltip-popup')].some((e) => e.textContent.includes("双击恢复默认"))`, 4000));
+    await shot("pw-strip-hover-1440.png");
+    mouse("mouseMove", start.left - 200, start.y);
+    // Large and back.
+    for (const chosen of [null, 480]) {
+      if (chosen) { const s = await strip(); await (await pull(s.left + 6, s.y, s.pane - chosen)).letGo(); }
+      const before = await strip();
+      await ui.click('[data-panels-wide="enlarge"]'); await ui.sleep(500);
+      const large = await strip();
+      ui.check(`one click makes the panels as wide as they can be${chosen ? ", also from a chosen width" : ""}`, large.pane === large.most && large.pane > before.pane + 40 && large.saved === before.saved, { before, large });
+      await ui.sleep(400);
+      ui.check("the page in the large panel is in its place", (await pageFits()).ok);
+      verdict("the large panel", await measure());
+      await shot(`pw-large-${chosen ?? "usual"}-1440.png`);
+      await ui.click('[data-panels-wide="back"]'); await ui.sleep(500);
+      const again = await strip();
+      ui.check("and one click brings the width from before back", again.pane === before.pane && again.saved === before.saved, { before, again });
+    }
+    await ui.js(`document.querySelector("[data-panel-resizer]").focus()`);
+    const k = await strip();
+    await ui.press("Left"); await ui.sleep(200);
+    ui.check("the arrow keys still change the width", (await strip()).pane === k.pane + 16, [k, await strip()]);
+    await ui.js(`document.querySelector("[data-panel-resizer]").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`);
+    await ui.sleep(500);
+
+    // Two and three cards: the strips between them are as easy to take.
+    const put = async (panel, entry) => { await ui.click(`[data-panel-arrange="${panel}"] button`); await wait(seen(`[data-menu-entry="${entry}"]`), 3000); await ui.click(`[data-menu-entry="${entry}"]`); await ui.sleep(700); };
+    await put("browser", "down");
+    verdict("two cards 1440x900", await measure());
+    await shot("pw-cards-1440.png");
+    const line = () => ui.js(`(() => { const r = document.querySelector("[data-panel-split]").getBoundingClientRect(); return { x: r.left + r.width / 2, top: r.top, bottom: r.bottom, cards: [...document.querySelectorAll(".wb-card")].map((e) => { const c = e.getBoundingClientRect(); return [Math.round(c.top), Math.round(c.bottom)]; }) }; })()`);
+    const l1 = await line();
+    ui.check("the strip between two cards lies on neither", l1.bottom - l1.top >= 12 && l1.cards[0][1] <= l1.top + 1 && l1.cards[1][0] >= l1.bottom - 1, l1);
+    for (const y of [l1.top + 1, l1.bottom - 2]) {
+      const a = await line(), at = y - l1.top + a.top;
+      mouse("mouseMove", a.x, at); mouse("mouseDown", a.x, at);
+      for (let i = 1; i <= 6; i++) { mouse("mouseMove", a.x, at + 10 * i, { modifiers: ["leftButtonDown"] }); await ui.sleep(40); }
+      mouse("mouseUp", a.x, at + 60); await ui.sleep(400);
+      const b = await line();
+      ui.check("it can be dragged from its edge, over the web page", Math.abs(b.top - a.top - 60) <= 2, { a, b });
+      for (const clickCount of [1, 2]) { mouse("mouseDown", b.x, b.top + 6, { clickCount }); mouse("mouseUp", b.x, b.top + 6, { clickCount }); await ui.sleep(60); }
+      await ui.sleep(300);
+      const c = await line();
+      ui.check("a double click makes both alike", Math.abs((c.cards[0][1] - c.cards[0][0]) - (c.cards[1][1] - c.cards[1][0])) <= 12, c);
+    }
+    for (const [w, h] of [SIZES[1], SIZES[3]]) { await size(w, h); await ready("browser"); verdict(`cards ${w}x${h}`, await measure()); await shot(`pw-cards-${w}.png`); }
+    await size(...SIZES[0]); await ready("browser");
+    await put("browser", "up").catch(() => {});
+    // Back into one card.
+    const many = await ui.js(`document.querySelectorAll("[data-panel-group]").length`);
+    if (many > 1) { const [from, to] = await ui.js(`['[data-panel-tab="browser"]', '[data-panel-group]:not(:has([data-panel-tab="browser"])) [data-panel-tab]'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })`); mouse("mouseMove", ...from); mouse("mouseDown", ...from); for (let i = 1; i <= 8; i++) { mouse("mouseMove", from[0] + (to[0] - from[0]) * i / 8, from[1] + (to[1] - from[1]) * i / 8, { modifiers: ["leftButtonDown"] }); await ui.sleep(40); } mouse("mouseUp", ...to); await ui.sleep(600); }
+    ui.check("a panel dragged by its tab joins the others", await ui.js(`document.querySelectorAll("[data-panel-group]").length`) === 1);
 
     // Page sizes: the page gets that width and is made smaller until it fits.
     const inPage = (code) => views()[0].webContents.executeJavaScript(code);

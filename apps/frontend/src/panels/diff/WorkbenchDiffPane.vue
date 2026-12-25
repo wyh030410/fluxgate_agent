@@ -319,8 +319,8 @@ defineExpose({
               data-testid="diff-toggle-context-btn"
               @click="ariaPressed = !ariaPressed"
             >
-              <UnfoldVerticalIcon v-if="ariaPressed" :size="16" :stroke-width="1.75" aria-hidden="true" />
-              <FoldVerticalIcon v-else :size="16" :stroke-width="1.75" aria-hidden="true" />
+              <UnfoldVerticalIcon v-if="ariaPressed" :size="18" :stroke-width="1.75" aria-hidden="true" />
+              <FoldVerticalIcon v-else :size="18" :stroke-width="1.75" aria-hidden="true" />
             </button>
           </WbTooltip>
           <WbTooltip :text="t('workbench.diff.refresh')" side="bottom">
@@ -331,7 +331,7 @@ defineExpose({
               data-testid="diff-refresh-btn"
               @click="$emit('refresh')"
             >
-              <RefreshCwIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
+              <RefreshCwIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
             </button>
           </WbTooltip>
           <WbTooltip v-if="!embedded" :text="t('workbench.diff.cancelComment')" side="bottom">
@@ -342,7 +342,7 @@ defineExpose({
               data-testid="diff-close-btn"
               @click="$emit('close')"
             >
-              <XIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
+              <XIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
             </button>
           </WbTooltip>
         </div>
@@ -428,12 +428,12 @@ defineExpose({
           <WbTooltip :text="t('workbench.diff.copyPath')" side="bottom">
             <button
               type="button"
-              class="wb-diff-icon-btn sm"
+              class="wb-diff-icon-btn"
               :aria-label="t('workbench.diff.copyPath')"
               data-testid="diff-copy-path-btn"
               @click="fn13(computedValue.path, $event)"
             >
-              <CopyIcon :size="14" :stroke-width="1.75" aria-hidden="true" />
+              <CopyIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
             </button>
           </WbTooltip>
         </div>
@@ -588,6 +588,16 @@ defineExpose({
   min-width: 0;
 }
 
+/* In the bar the numbers stand at the left, the buttons at the right. */
+[data-pane-tools-of=diff] {
+  gap: 2px;
+  justify-content: flex-end;
+}
+
+[data-pane-tools-of=diff] .wb-diff-total-stats {
+  margin-right: auto;
+}
+
 .wb-diff-title {
   color: var(--wb-fg-0);
   font-size: var(--wb-text-sm);
@@ -610,8 +620,9 @@ defineExpose({
   font-variant-numeric: tabular-nums;
   gap: 6px;
   outline: none;
-  padding: 2px 8px;
+  padding: 0 10px;
   transition: background-color var(--wb-dur-fast) var(--wb-ease-out),border-color var(--wb-dur-fast) var(--wb-ease-out);
+  height: 28px;
 }
 
 .wb-diff-total-stats:hover {
@@ -624,8 +635,15 @@ defineExpose({
 }
 
 /* No room in a narrow bar; the toolbar above and the list below say it too. */
-@container wb-tabbar (max-width: 440px) {
+@container wb-tools (max-width: 200px) {
   .wb-diff-total-stats {
+    display: none;
+  }
+}
+
+/* The button that sends the comments needs the place. */
+@container wb-tools (max-width: 340px) {
+  [data-pane-tools-of=diff]:has([data-testid=diff-submit-all-btn]) .wb-diff-total-stats {
     display: none;
   }
 }
@@ -646,17 +664,13 @@ defineExpose({
   color: var(--wb-fg-2);
   cursor: pointer;
   display: inline-flex;
-  height: var(--wb-h-sm);
+  height: var(--wb-h-md);
   justify-content: center;
   outline: none;
   padding: 0;
   transition: background-color var(--wb-dur-fast) var(--wb-ease-out),color var(--wb-dur-fast) var(--wb-ease-out);
-  width: var(--wb-h-sm);
-}
-
-.wb-diff-icon-btn.sm {
-  height: var(--wb-h-xs);
-  width: var(--wb-h-xs);
+  width: var(--wb-h-md);
+  flex: none;
 }
 
 .wb-diff-icon-btn:hover {
@@ -668,6 +682,11 @@ defineExpose({
 .wb-diff-icon-btn[aria-pressed=true] {
   background: var(--wb-bg-active);
   color: var(--wb-fg-0);
+}
+
+.wb-diff-icon-btn:active,
+.wb-diff-total-stats:active {
+  background: var(--wb-bg-active);
 }
 
 .wb-diff-icon-btn:focus-visible {
@@ -717,10 +736,10 @@ defineExpose({
 .wb-diff-resizer:before {
   bottom: 0;
   content: "";
-  left: -4px;
+  left: -3px;
   position: absolute;
   top: 0;
-  width: 8px;
+  width: 12px;
 }
 
 .wb-diff-resizer-line {
@@ -790,11 +809,12 @@ defineExpose({
   flex-shrink: 0;
   font-size: var(--wb-text-xs);
   gap: 8px;
-  min-height: 36px;
-  padding: 0 12px;
+  min-height: 40px;
+  padding: 0 8px 0 16px;
   position: sticky;
   top: 0;
   z-index: 3;
+  box-sizing: border-box;
 }
 
 .wb-diff-file-path {
@@ -847,7 +867,7 @@ defineExpose({
   color: color-mix(in srgb,var(--wb-code-fg,var(--wb-fg-2)) 68%,transparent);
   font-size: var(--wb-text-xs);
   left: 0;
-  padding: 3px 12px;
+  padding: 3px 16px;
   position: sticky;
 }
 

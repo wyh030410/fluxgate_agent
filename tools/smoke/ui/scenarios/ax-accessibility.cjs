@@ -136,7 +136,7 @@ module.exports = async (ui) => {
   await audit("a small card instead of the browser");
   await ui.click('[data-panel-open="diff"]');
   await ui.sleep(1200);
-  const crowded = await ui.js(`(() => { const bar = document.querySelector('.wb-tabbar'), r = [...bar.querySelectorAll('.wb-pane-tabs, .wb-pane-tools button, .wb-pane-actions button')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect()).sort((a, b) => a.left - b.left); return r.slice(1).filter((x, i) => x.left < r[i].right - 1).length; })()`);
+  const crowded = await ui.js(`(() => { const bar = document.querySelector('.wb-tabbar'), r = [...bar.querySelectorAll('.wb-pane-tabs, .wb-pane-tools button, .wb-pane-actions button')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect()); return r.filter((a, i) => r.some((b, j) => j > i && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)).length; })()`);
   ui.check("nothing in the bar of a narrow panel lies on something else", crowded === 0, crowded);
   for (const w of [1400, 1100, 900]) { await wide(w); await shot(`4-changes-${w}`); }
   await wide(1400);

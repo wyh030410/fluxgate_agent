@@ -83,17 +83,17 @@ watch(() => props.sessionId, () => {
           </div>
           <WbTooltip v-if="!conversation" :text="t('workbench.tasks.copyId')">
             <button type="button" class="wb-tasks__btn" :aria-label="t('workbench.tasks.copyId')" @click="copyId({ taskId: selected.taskId })">
-              <CopyIcon :size="14" :stroke-width="1.75" aria-hidden="true" />
+              <CopyIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
             </button>
           </WbTooltip>
           <WbTooltip v-if="!conversation" :text="t('workbenchShell.panels.refreshOutput')">
             <button type="button" class="wb-tasks__btn" :aria-label="t('workbenchShell.panels.refreshOutput')" :disabled="output?.loading" @click="loadOutput(selected.taskId)">
-              <RefreshCwIcon :size="14" :stroke-width="1.75" aria-hidden="true" />
+              <RefreshCwIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
             </button>
           </WbTooltip>
           <WbTooltip :text="t('workbenchShell.panels.closeOutput')">
             <button type="button" class="wb-tasks__btn" :aria-label="t('workbenchShell.panels.closeOutput')" data-task-detail-close="" @click="show(selected.taskId)">
-              <XIcon :size="14" :stroke-width="1.75" aria-hidden="true" />
+              <XIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
             </button>
           </WbTooltip>
         </header>
@@ -147,7 +147,8 @@ watch(() => props.sessionId, () => {
   display: flex;
   flex-shrink: 0;
   gap: 2px;
-  padding: 8px 10px 6px 16px;
+  padding: 4px 8px 4px 16px;
+  min-height: 40px;
 }
 
 .wb-tasks__heading {
@@ -176,16 +177,21 @@ watch(() => props.sessionId, () => {
   color: var(--wb-fg-2);
   cursor: pointer;
   display: inline-grid;
-  height: 26px;
+  height: 32px;
   outline: none;
   padding: 0;
   place-items: center;
-  width: 26px;
+  width: 32px;
+  flex: none;
 }
 
 .wb-tasks__btn:hover:not(:disabled) {
   background: var(--wb-bg-hover);
   color: var(--wb-fg-0);
+}
+
+.wb-tasks__btn:active:not(:disabled) {
+  background: var(--wb-bg-active);
 }
 
 .wb-tasks__btn:focus-visible {

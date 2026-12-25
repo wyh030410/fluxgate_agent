@@ -269,7 +269,7 @@ watch(() => props.serverEvents?.length ?? 0, (arg, arg2) => {
             :aria-label="t(`${value}.title`)"
             data-testid="browser-dev-servers-trigger"
           >
-            <ServerIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
+            <ServerIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
             <span v-if="computedValue2.running" class="wb-dev-badge">{{ computedValue2.running }}</span>
           </button>
         </template>
@@ -287,14 +287,14 @@ watch(() => props.serverEvents?.length ?? 0, (arg, arg2) => {
 
 .wb-dev-trigger {
   background: transparent;
-  border: 0;
   border-radius: var(--wb-radius-sm,6px);
+  border: 0;
   color: var(--wb-fg-2);
   cursor: pointer;
   gap: 4px;
-  height: 28px;
+  height: 32px;
   justify-content: center;
-  min-width: 28px;
+  min-width: 32px;
   outline: none;
   padding: 0 6px;
   position: relative;
@@ -305,6 +305,10 @@ watch(() => props.serverEvents?.length ?? 0, (arg, arg2) => {
 .wb-dev-trigger:hover {
   background: var(--wb-bg-hover);
   color: var(--wb-fg-0);
+}
+
+.wb-dev-trigger:active {
+  background: var(--wb-bg-active);
 }
 
 .wb-dev-trigger:focus-visible {

@@ -166,9 +166,11 @@ function handleKeydown(arg) {
   color: var(--wb-fg-2);
   display: flex;
   font-size: var(--wb-text-xs);
-  height: 36px;
+  height: 40px;
   justify-content: space-between;
-  padding: 0 12px;
+  padding: 0 16px;
+  box-sizing: border-box;
+  flex: none;
 }
 
 .wb-diff-files-title {
@@ -187,7 +189,7 @@ function handleKeydown(arg) {
   margin: 0;
   outline: none;
   overflow-y: auto;
-  padding: 4px;
+  padding: 8px;
 }
 
 .wb-diff-files-list:focus-visible {

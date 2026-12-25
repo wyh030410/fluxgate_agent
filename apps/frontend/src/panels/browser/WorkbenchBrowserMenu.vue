@@ -81,7 +81,7 @@ function fn(arg) {
             :aria-label="t('workbench.browser.menu.label')"
             data-testid="browser-more-menu"
           >
-            <EllipsisVerticalIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
+            <EllipsisVerticalIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
           </button>
         </template>
       </WbMenu>
@@ -98,23 +98,27 @@ function fn(arg) {
 
 .wb-browser__icon {
   background: transparent;
-  border: 0;
   border-radius: var(--wb-radius-sm,6px);
+  border: 0;
   color: var(--wb-fg-2);
   cursor: pointer;
   flex: none;
-  height: 28px;
+  height: 32px;
   justify-content: center;
   outline: none;
   padding: 0;
   transition: background-color var(--wb-dur-fast,.12s) var(--wb-ease-out),color var(--wb-dur-fast,.12s) var(--wb-ease-out);
-  width: 28px;
+  width: 32px;
 }
 
 .wb-browser__icon:hover,
 .wb-browser__icon[data-state=open] {
   background: var(--wb-bg-hover);
   color: var(--wb-fg-0);
+}
+
+.wb-browser__icon:active {
+  background: var(--wb-bg-active);
 }
 
 .wb-browser__icon:focus-visible {
