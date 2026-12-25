@@ -188,23 +188,24 @@ test("an opened panel gets its room and the details make way", async () => {
   assert.equal(r.railFits(1600, 1), true);
   assert.deepEqual([1100, 940, 760].map((w) => r.isNarrow(w, true)), [false, false, true]);
   assert.equal(r.isNarrow(940, false), true);
-  assert.equal(r.paneWidth(null, 1100), 560);
-  assert.equal(r.paneWidth(null, 1600), 800);
+  // Two thirds for the panels, as long as the conversation keeps 520; without a largest width.
+  assert.deepEqual([940, 1100, 1367, 1600, 2220, 4000].map((w) => r.paneWidth(null, w)), [560, 580, 847, 1067, 1480, 2667]);
   for (const chosen of [null, 100, 700, 5000]) for (let w = 920; w < 3000; w += 70) {
     const pane = r.paneWidth(chosen, w);
     assert.ok(pane >= r.PANE_MIN && w - pane >= r.CHAT_MIN, `${chosen} ${w} ${pane}`);
   }
+  assert.equal(r.paneWidth(1900, 2600), 1900, "what the user dragged stays");
   assert.equal(r.drawerWidth(560), 536);
 });
 
 test("a width squeezed by the details of an earlier version is not taken over", async () => {
   const r = await lib("paneRoom");
   store.set("fluxgate-agent:workbench-panel-width", "380");
-  assert.equal(r.loadPaneWidth(1, 4), null);
+  assert.equal(r.loadPaneWidth(1), null);
   store.set("fluxgate-agent:workbench-panel-width", "700");
-  assert.equal(r.loadPaneWidth(1, 4), 700);
+  assert.equal(r.loadPaneWidth(1), 700);
   store.set("fluxgate-agent:workbench-pane-width", "450");
-  assert.equal(r.loadPaneWidth(1, 4), 450);
+  assert.equal(r.loadPaneWidth(1), 450);
 });
 
 test("the tools get a row of their own before anything is squeezed", async () => {
@@ -222,4 +223,14 @@ test("the strip to drag is at least 12 px wide everywhere, a drawer has none", a
   assert.ok(r.insetOf(left, false).r + r.insetOf(right, false).l >= 12);
   assert.ok(r.insetOf(left, false).b + r.insetOf(right, false).t >= 12);
   assert.equal(r.insetOf(left, true).l, r.insetOf(right, true).r);
+  // The panels reach the edges of the window.
+  assert.deepEqual([r.insetOf(left, false).t, r.insetOf(right, false).r, r.insetOf(right, false).b, r.insetOf(left, true).l], [0, 0, 0, 0]);
+});
+
+test("the last column has room for its tabs beside the buttons of the window", async () => {
+  const g = await lib("paneGroups"), r = await lib("paneRoom");
+  for (const n of [2, 3, 4]) for (let width = r.topRowNeeds(n); width < 2400; width += 37) {
+    const px = g.columnShares(Array(n).fill(1 / n), width).map((w) => w * width);
+    assert.ok(Math.abs(px.reduce((a, b) => a + b) - width) < 0.01 && px.every((w) => w >= g.COLUMN_MIN - 0.01) && px.at(-1) >= g.COLUMN_MIN + g.LAST_EXTRA - 0.01, `${n} ${width} ${px}`);
+  }
 });

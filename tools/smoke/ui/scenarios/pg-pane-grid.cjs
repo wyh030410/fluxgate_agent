@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
 const { webContents } = require("electron");
-const { goTo, gw, loginFromWelcome, seen, send, skipTour } = require("./lib.cjs");
+const { goTo, gw, laidOut, loginFromWelcome, openPanel, seen, send, skipTour } = require("./lib.cjs");
 const { command, projectSession, toolMode } = require("./project.cjs");
 
 const T = (id) => `[data-testid="${id}"]`;
@@ -26,13 +26,13 @@ module.exports = async (ui) => {
   let current = "";
   const errors = [];
   wc.on("console-message", (event) => { if (event.level === "error") errors.push(String(event.message).slice(0, 300)); });
-  const open = async (panel) => { await ui.click(`[data-panel-open="${panel}"]`); if (!(await wait(seen(tab(panel)), 8000))) throw new Error(`${panel} did not open`); await ui.sleep(400); };
+  const open = async (panel) => { await openPanel(ui, panel); if (!(await wait(seen(tab(panel)), 8000))) throw new Error(`${panel} did not open`); await ui.sleep(400); };
   const menu = async (panel, entry) => { await ui.click(`[data-panel-arrange="${panel}"] button`); await wait(seen(`[data-menu-entry="${entry}"]`), 3000); await ui.click(`[data-menu-entry="${entry}"]`); await ui.sleep(500); };
   // A button in the bar; in a narrow group it is in the menu.
   const minimize = async (panel) => { if (await ui.js(seen(`[data-panel-minimize="${panel}"]`))) await ui.click(`[data-panel-minimize="${panel}"]`); else await menu(panel, "minimize"); };
   const entries = async (panel) => { await ui.click(`[data-panel-arrange="${panel}"] button`); await ui.sleep(400); const list = await ui.js(`[...document.querySelectorAll("[data-menu-entry]")].map((e) => e.dataset.menuEntry)`); await ui.press("Escape"); await ui.sleep(300); return list; };
   const places = async (...panels) => Object.fromEntries(await Promise.all(panels.map(async (p) => [p, await box(body(p))])));
-  const wide = async (w) => { ui.win().setContentSize(w, height); await ui.sleep(900); };
+  const wide = async (w) => { ui.win().setContentSize(w, height); await ui.sleep(200); await laidOut(ui); await ui.sleep(700); };
   const height = ui.win().getContentSize()[1];
   const terminalText = () => ui.js(`document.querySelector('${body("terminal")} .xterm-rows')?.innerText ?? ""`);
   /** The bar of the terminal in a small group: its name and "+" are there; the text keeps clear of the edge. */
@@ -208,7 +208,7 @@ module.exports = async (ui) => {
     const three = await ui.js(`[...document.querySelectorAll("[data-panel-group]")].map((e) => [e.dataset.panelGroup, e.querySelector('[data-panel-tab]').dataset.panelTab].join())`);
     for (const w of [1100, 900]) {
       await wide(w);
-      if (!(await box("[data-panel-area]"))) { await ui.click('[data-panel-open="terminal"]').catch(async () => { await ui.click(".wb-panel-toolbar .wb-panel-menu-trigger"); await ui.click('[data-menu-entry="terminal"]'); }); await ui.sleep(800); }
+      if (!(await box("[data-panel-area]"))) { await openPanel(ui, "terminal"); await ui.sleep(800); }
       const pane = await box("[data-panel-area]"), groups = await ui.js(`[...document.querySelectorAll("[data-panel-group]")].map((e) => e.dataset.panelGroup)`);
       await shot(`pg-6-${w}.png`);
       if (w === 900) {
@@ -224,7 +224,7 @@ module.exports = async (ui) => {
       ui.check(`${w} px: the columns stand below each other, nothing sticks out`, pane && pane.right <= w + 0.5 && pane.left >= 0 && groups.length > 0 && groups.every((g) => g.startsWith("0:")) && !(await ui.js("document.documentElement.scrollWidth > innerWidth")), { pane, groups });
     }
     await wide(1400);
-    if (!(await box("[data-panel-area]"))) await ui.click('[data-panel-open="terminal"]');
+    if (!(await box("[data-panel-area]"))) await openPanel(ui, "terminal");
     await ui.sleep(700);
     const again = await ui.js(`[...document.querySelectorAll("[data-panel-group]")].map((e) => [e.dataset.panelGroup, e.querySelector('[data-panel-tab]').dataset.panelTab].join())`);
     ui.check("in the wide window the columns are back", JSON.stringify(again) === JSON.stringify(three), { three, again });
@@ -243,7 +243,26 @@ module.exports = async (ui) => {
     ui.check("back in the first the card is there", await wait(seen('[data-pane-card="terminal"]')));
     await ui.click('[data-pane-card="terminal"] [data-pane-card-expand]');
     await ui.sleep(900);
+    for (let i = 0; i < 20 && !(await terminalText()).trim(); i++) await ui.sleep(200); // drawn again
     ui.check("with the terminal as it was", (await terminalText()).replace(/\s/g, "").includes("kept-by-the-terminal"), await terminalText());
+    // Two sessions side by side: the top row belongs to neither, so the tabs stand above their panels.
+    for (const w of [1400, 2300]) {
+      const { workAreaSize: screen } = require("electron").screen.getPrimaryDisplay(), zoom = Math.min(1, screen.width / w), wc = ui.win().webContents;
+      wc.setZoomFactor(zoom);
+      await wide(Math.round(w * zoom));
+      await goTo(ui, `/workbench/${sessionId}?splitSession=${otherId}`);
+      ui.check(`${w} px: two sessions side by side`, await wait(`document.querySelectorAll(".wb-split.paired .wb-session").length === 2`, 8000));
+      await ui.sleep(900);
+      if (!(await box("[data-panel-area]"))) await openPanel(ui, "diff");
+      await ui.sleep(900);
+      const pair = await ui.js(`(() => { const covered = [...document.querySelectorAll("[data-panels-hide], [data-split-close]")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && !e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }).length, details = document.querySelectorAll("[data-details-toggle]").length, area = [...document.querySelectorAll("[data-panel-area]")].find((e) => e.getBoundingClientRect().width), own = area?.closest("[data-wb-session]") ?? document.querySelector(".wb-split"), a = area?.getBoundingClientRect(), o = own.getBoundingClientRect(); return { covered, details, openers: document.querySelectorAll("[data-panels-open]").length, top: a?.top, inside: !!a && a.left >= o.left - 1 && a.right <= o.right + 1 && a.bottom > a.top && [...area.querySelectorAll('.wb-tabbar')].every((e) => e.getBoundingClientRect().top >= 47), raised: !!document.querySelector(".wb-pane.is-top") }; })()`);
+      ui.check(`${w} px: the panels stay in their session, below the top row`, pair.inside && !pair.raised && pair.openers <= 1 && pair.details === 1 && (w < 2000 || !pair.covered), pair);
+      await shot(`pg-11-pair-${w}.png`);
+      wc.setZoomFactor(1);
+      await goTo(ui, `/workbench/${sessionId}`);
+      await wide(1400);
+    }
+    if (!(await box("[data-panel-area]"))) { await openPanel(ui, "diff"); await ui.sleep(700); }
     // For the next start: changes and files beside each other, the terminal minimised.
     await minimize("terminal");
     await ui.sleep(300);

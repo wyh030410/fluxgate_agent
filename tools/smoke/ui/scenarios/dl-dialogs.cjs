@@ -60,9 +60,9 @@ module.exports = async (ui) => {
   const header = () => ui.js(`(() => {
     const box = (e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; };
     const name = document.querySelector('${T("workbench-title-name")}') ?? document.querySelector('${T("workbench-title-input")}'), arrow = document.querySelector('${T("workbench-title-trigger")}');
-    const buttons = [...document.querySelectorAll(".wb-topbar__toolbar button")].filter((e) => e.getClientRects().length).map(box);
+    const buttons = [...document.querySelectorAll(".wb-topbar__toolbar button, [data-panels-open] button")].filter((e) => e.getClientRects().length).map(box);
     const end = box(arrow ?? name)[1], r = (arrow ?? name).getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    return { name: box(name), arrow: arrow && box(arrow), buttons, clear: buttons.length > 2 && end <= Math.min(...buttons.map((b) => b[0])) && (!arrow || box(name)[1] <= box(arrow)[0] + 1), free: !!at && (arrow ?? name).contains(at), width: name.getBoundingClientRect().width };
+    return { name: box(name), arrow: arrow && box(arrow), buttons, clear: buttons.length >= 2 && !!document.querySelector('[data-panels-open] button') && end <= Math.min(...buttons.map((b) => b[0])) && (!arrow || box(name)[1] <= box(arrow)[0] + 1), free: !!at && (arrow ?? name).contains(at), width: name.getBoundingClientRect().width };
   })()`);
   await part("title", async () => {
     for (const lang of ["zh", "en"]) {

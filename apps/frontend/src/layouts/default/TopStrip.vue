@@ -3,6 +3,7 @@ import { unref } from "vue";
 import { fn_AP2 } from "@/shared/lib/theme.js";
 import { fn_Xl2 } from "@/sidebar/lib/projectCards.js";
 import WorkbenchTopBar from "@/layouts/default/WorkbenchTopBar.vue";
+import { panelsAbove } from "@/workbench/lib/topRow.js";
 
 const {
   isRailCollapsed
@@ -13,7 +14,7 @@ const {
 </script>
 
 <template>
-  <header class="sh-topstrip app-drag" :class="{ 'is-rail-collapsed': isRailCollapsed }" data-testid="top-strip">
+  <header class="sh-topstrip app-drag" :class="{ 'is-rail-collapsed': isRailCollapsed, 'is-code': mode === 'code' }" :style="panelsAbove ? { paddingRight: `${panelsAbove}px` } : undefined" data-testid="top-strip">
     <WorkbenchTopBar v-if="mode === 'code'" />
   </header>
 </template>
@@ -32,6 +33,18 @@ const {
   padding-right: calc(var(--sp-3) + var(--titlebar-controls-w, 0px));
   position: relative;
   z-index: 10;
+}
+
+/* The line under the top row lies on the first pixel below it: the row itself is as high as the buttons of the window. */
+.sh-topstrip.is-code:after {
+  background: var(--wb-border);
+  content: "";
+  height: 1px;
+  left: 0;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  top: 100%;
 }
 
 .sh-topstrip.is-rail-collapsed {

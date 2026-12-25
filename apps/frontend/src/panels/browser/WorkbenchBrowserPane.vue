@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CopyIcon, ExternalLinkIcon, GlobeIcon, HandIcon, LockIcon, PlusIcon, RotateCwIcon, ShieldCheckIcon, TriangleAlertIcon, XIcon } from "lucide-vue-next";
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, unref, watch } from "vue";
+import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CopyIcon, ExternalLinkIcon, GlobeIcon, HandIcon, LockIcon, RotateCwIcon, ShieldCheckIcon, XIcon } from "lucide-vue-next";
+import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import WbSpinner from "@/shared/WbSpinner.vue";
 import WbButton from "@/shared/WbButton.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import WbAlert from "@/shared/WbAlert.vue";
@@ -11,6 +10,8 @@ import WbInputGroup from "@/shared/WbInputGroup.vue";
 import { fn_Fxe, fn_Lxe2, fn_Mxe2, fn_Nxe2, fn_Uxe2, fn_errorsLimit, fn_jxe, isFailed } from "@/shared/lib/planErrors.js";
 import { useComputerUse } from "@/shared/lib/computerUseApi.js";
 import { offerPaneStatus } from "@/workbench/lib/paneStatus.js";
+import { offerPaneTabs } from "@/workbench/lib/paneTabs.js";
+import BrowserTabIcon from "@/panels/browser/BrowserTabIcon.vue";
 import WorkbenchBrowserMenu from "@/panels/browser/WorkbenchBrowserMenu.vue";
 import WorkbenchBrowserPopupBar from "@/panels/browser/WorkbenchBrowserPopupBar.vue";
 import WorkbenchBrowserSurface from "@/panels/browser/WorkbenchBrowserSurface.vue";
@@ -96,13 +97,8 @@ async function chooseSize(id) {
   if (!tab || !item) return;
   fn4(item.size ? await computerUse.setSize(props.sessionId, tab.tabId, item.size) : await computerUse.tab('resetSize', props.sessionId, tab.tabId));
 }
-/** The open page is in sight when there are more tabs than fit. */
-watch(() => [computedValue.value.activeTabId, computedValue.value.tabs.length], () => nextTick(() => {
-  tablistEl.value?.querySelector('.is-active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-}));
 const state = ref(null);
 const open = ref(false);
-const tablistEl = ref(null);
 const addressEl = ref(null);
 const state2 = ref('');
 const state3 = ref(false);
@@ -251,39 +247,12 @@ function fn7(arg) {
   computerUse.tab('activate', props.sessionId, arg);
 }
 function fn8(arg) {
-  computerUse.tab('close', props.sessionId, arg);
+  return computerUse.tab('close', props.sessionId, arg);
 }
 function fn9(arg) {
   const value4 = computedValue2.value;
   if (value4) {
     computerUse.tab(arg, props.sessionId, value4.tabId);
-  }
-}
-function handleKeydown(arg) {
-  const tabs = computedValue.value.tabs;
-  if (!tabs.length) return;
-  const value4 = Array.from(tablistEl.value?.querySelectorAll('[role="tab"]') ?? []),
-    index = tabs.findIndex(tab => tab.tabId === computedValue.value.activeTabId);
-  let value5 = -1;
-  if (arg.key === 'ArrowRight') {
-    value5 = (index + 1) % tabs.length;
-  } else {
-    if (arg.key === 'ArrowLeft') {
-      value5 = (index - 1 + tabs.length) % tabs.length;
-    } else {
-      if (arg.key === 'Home') {
-        value5 = 0;
-      } else {
-        if (arg.key === 'End') {
-          value5 = tabs.length - 1;
-        }
-      }
-    }
-  }
-  if (value5 >= 0 && tabs[value5]) {
-    arg.preventDefault();
-    fn7(tabs[value5].tabId);
-    nextTick(() => value4[value5]?.focus());
   }
 }
 function handleKeydown2(arg) {
@@ -308,7 +277,28 @@ function handleKeydown2(arg) {
 }
 // The open page, for the card while the panel is minimised.
 let withdrawStatus = null;
+// The pages are tabs beside the other panels; the row of tabs belongs to the layout.
+let withdrawTabs = null;
+const icons = new Map();
+const iconOf = (sessionId2, id) => {
+  if (!icons.has(id)) icons.set(id, () => h(BrowserTabIcon, { tab: computerUse.view(sessionId2).tabs.find(tab => tab.tabId === id) }));
+  return icons.get(id);
+};
+watch(() => computedValue.value.tabs.map(tab => tab.tabId), ids => {
+  for (const id of icons.keys()) if (!ids.includes(id)) icons.delete(id);
+});
 watch(() => props.sessionId, sessionId2 => {
+  withdrawTabs?.();
+  withdrawTabs = offerPaneTabs(sessionId2, 'browser', {
+    tabs: () => !computerUse.available || !settings.value.enabled ? [] : computerUse.view(sessionId2).tabs.map(tab => {
+      const label = fn_Nxe2(tab, t('workbench.browser.newTab'));
+      return { id: tab.tabId, label, title: tab.url === 'about:blank' ? label : `${label}\n${tab.url}`, icon: iconOf(sessionId2, tab.tabId) };
+    }),
+    active: () => computerUse.view(sessionId2).activeTabId,
+    open: fn7,
+    close: fn8,
+    create: handleClick
+  });
   withdrawStatus?.();
   withdrawStatus = offerPaneStatus(sessionId2, 'browser', () => computedValue2.value ? fn_Nxe2(computedValue2.value, t('workbench.browser.newTab')) : '');
 }, {
@@ -324,6 +314,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   clearTimeout(copiedTimer);
   withdrawStatus?.();
+  withdrawTabs?.();
   value3?.();
   if (value2) {
     clearTimeout(value2);
@@ -357,67 +348,134 @@ onBeforeUnmount(() => {
       </PaneEmpty>
     </div>
     <template v-else>
-      <div class="wb-browser__tabs" :class="{ 'has-tabs': computedValue.tabs.length }">
-        <div
-          v-if="computedValue.tabs.length"
-          ref_key="tablistEl"
-          ref="tablistEl"
-          class="wb-browser__tablist"
-          role="tablist"
-          :aria-label="t('workbench.browser.tabs')"
-          data-scrolls-sideways=""
-          @keydown="handleKeydown"
-          @wheel="event => { if (!event.deltaX) event.currentTarget.scrollLeft += event.deltaY; }"
-        >
-          <div
-            v-for="tab in computedValue.tabs"
-            :key="tab.tabId"
-            class="wb-browser__tab"
-            :class="{ 'is-active': tab.tabId === computedValue.activeTabId }"
-          >
-            <WbTooltip :text="tab.url === 'about:blank' ? t('workbench.browser.newTab') : tab.url">
+      <div class="wb-browser__bar-wrap">
+        <form class="wb-browser__bar" @submit.prevent="fn5">
+          <template v-if="barShown">
+            <WbTooltip :text="t('workbench.browser.back')">
+              <span class="wb-browser__btn-wrap">
+                <button
+                  type="button"
+                  class="wb-browser__icon"
+                  :disabled="!computedValue2?.canGoBack"
+                  :aria-label="t('workbench.browser.back')"
+                  @click="fn9('back')"
+                >
+                  <ArrowLeftIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
+                </button>
+              </span>
+            </WbTooltip>
+            <WbTooltip :text="t('workbench.browser.forward')">
+              <span class="wb-browser__btn-wrap">
+                <button
+                  type="button"
+                  class="wb-browser__icon"
+                  :disabled="!computedValue2?.canGoForward"
+                  :aria-label="t('workbench.browser.forward')"
+                  @click="fn9('forward')"
+                >
+                  <ArrowRightIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
+                </button>
+              </span>
+            </WbTooltip>
+            <WbTooltip v-if="computedValue2?.loading" :text="t('workbench.browser.stop')">
               <button
                 type="button"
-                class="wb-browser__tab-btn"
-                role="tab"
-                :aria-selected="tab.tabId === computedValue.activeTabId"
-                :tabindex="tab.tabId === computedValue.activeTabId ? 0 : -1"
-                @click="fn7(tab.tabId)"
-                @auxclick.middle.prevent="fn8(tab.tabId)"
+                class="wb-browser__icon"
+                :aria-label="t('workbench.browser.stop')"
+                @click="fn9('stop')"
               >
-                <WbSpinner v-if="tab.loading" :size="16" class="wb-browser__tab-icon" />
-                <TriangleAlertIcon v-else-if="tab.error || tab.crashed" :size="16" :stroke-width="1.75" class="wb-browser__tab-icon is-error" aria-hidden="true" />
-                <img v-else-if="tab.favicon" class="wb-browser__tab-icon" :src="tab.favicon" alt="" data-testid="browser-tab-icon">
-                <GlobeIcon v-else :size="16" :stroke-width="1.75" class="wb-browser__tab-icon" aria-hidden="true" />
-                <span class="wb-browser__tab-label">{{ fn_Nxe2(tab, t('workbench.browser.newTab')) }}</span>
+                <XIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
               </button>
             </WbTooltip>
-            <WbTooltip :text="t('workbench.browser.closeTab')">
+            <WbTooltip v-else :text="t('workbench.browser.reload')">
+              <span class="wb-browser__btn-wrap">
+                <button
+                  type="button"
+                  class="wb-browser__icon"
+                  :disabled="!computedValue2 || starting"
+                  :aria-label="t('workbench.browser.reload')"
+                  @click="fn9('reload')"
+                >
+                  <RotateCwIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
+                </button>
+              </span>
+            </WbTooltip>
+            <WbInputGroup class="wb-browser__address-group" size="sm" :invalid="!!state4">
+              <input
+                ref_key="addressEl"
+                ref="addressEl"
+                v-model="state2"
+                class="wb-input wb-browser__address"
+                type="text"
+                inputmode="url"
+                spellcheck="false"
+                autocomplete="off"
+                :aria-label="t('workbench.browser.address')"
+                :placeholder="t('workbench.browser.addressPlaceholder')"
+                :aria-invalid="!!state4"
+                @focus="handleFocus"
+                @blur="state3 = false"
+                @keydown.esc.prevent="fn"
+              >
+              <template #prefix>
+                <LockIcon
+                  v-if="computedValue4"
+                  :size="16"
+                  :stroke-width="1.75"
+                  class="wb-browser__scheme-icon is-secure"
+                  aria-hidden="true"
+                />
+                <GlobeIcon
+                  v-else
+                  :size="16"
+                  :stroke-width="1.75"
+                  class="wb-browser__scheme-icon"
+                  aria-hidden="true"
+                />
+              </template>
+              <template v-if="!starting" #suffix>
+                <WbTooltip :text="t(copied ? 'workbench.browser.copied' : 'workbench.browser.copyAddress')">
+                  <button
+                    type="button"
+                    class="wb-input-group__icon-btn"
+                    :aria-label="t(copied ? 'workbench.browser.copied' : 'workbench.browser.copyAddress')"
+                    data-testid="browser-copy-address"
+                    @click="copyAddress"
+                  >
+                    <CheckIcon v-if="copied" :size="16" :stroke-width="2" class="wb-browser__done" aria-hidden="true" />
+                    <CopyIcon v-else :size="16" :stroke-width="1.85" aria-hidden="true" />
+                  </button>
+                </WbTooltip>
+              </template>
+            </WbInputGroup>
+            <WbTooltip v-if="fn_Uxe2(computedValue2)" :text="t('workbench.browser.menu.openExternal')">
               <button
                 type="button"
-                class="wb-browser__icon wb-browser__tab-close"
-                :aria-label="t('workbench.browser.closeTab')"
-                @click.stop="fn8(tab.tabId)"
+                class="wb-browser__icon wb-browser__spare"
+                :aria-label="t('workbench.browser.menu.openExternal')"
+                data-testid="browser-open-external"
+                @click="handleAction('open-external')"
               >
-                <XIcon :size="14" :stroke-width="1.75" aria-hidden="true" />
+                <ExternalLinkIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
               </button>
             </WbTooltip>
-          </div>
-        </div>
-        <WbTooltip v-if="computedValue.tabs.length" :text="t('workbench.browser.newTab')">
-          <button
-            type="button"
-            class="wb-browser__icon"
-            :aria-label="t('workbench.browser.newTab')"
-            data-testid="browser-new-tab"
-            @click="handleClick"
-          >
-            <PlusIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
-          </button>
-        </WbTooltip>
-        <div class="wb-browser__tools">
+            <div v-if="computedValue3" class="wb-browser__sizes wb-browser__roomy" role="group" :aria-label="t('workbench.browser.size.label')">
+              <WbTooltip v-for="item in PAGE_SIZES" :key="item.id" :text="t(`workbench.browser.size.${item.id}`)">
+                <button
+                  type="button"
+                  class="wb-browser__size"
+                  :aria-label="t(`workbench.browser.size.${item.id}`)"
+                  :aria-pressed="sizeId === item.id"
+                  :data-page-size="item.id"
+                  @click="chooseSize(item.id)"
+                >
+                  <component :is="item.icon" :size="18" :stroke-width="1.75" aria-hidden="true" />
+                </button>
+              </WbTooltip>
+            </div>
+          </template>
           <WbTooltip :text="text">
-            <span class="wb-browser__profile">
+            <span class="wb-browser__profile" :class="{ 'is-alone': !barShown }">
               <ShieldCheckIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
               <span class="wb-browser__profile-label">{{ t('workbench.browser.cleanProfile') }}</span>
             </span>
@@ -433,142 +491,6 @@ onBeforeUnmount(() => {
             :size="computedValue3 ? sizeId : undefined"
             @action="handleAction"
           />
-          <WbTooltip v-if="closable &amp;&amp; !embedded" :text="t('workbench.browser.closePane')">
-            <button
-              type="button"
-              class="wb-browser__icon"
-              :aria-label="t('workbench.browser.closePane')"
-              @click="emit('close')"
-            >
-              <XIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
-            </button>
-          </WbTooltip>
-        </div>
-      </div>
-      <div v-if="barShown" class="wb-browser__bar-wrap">
-        <form class="wb-browser__bar" @submit.prevent="fn5">
-          <WbTooltip :text="t('workbench.browser.back')">
-            <span class="wb-browser__btn-wrap">
-              <button
-                type="button"
-                class="wb-browser__icon"
-                :disabled="!computedValue2?.canGoBack"
-                :aria-label="t('workbench.browser.back')"
-                @click="fn9('back')"
-              >
-                <ArrowLeftIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
-              </button>
-            </span>
-          </WbTooltip>
-          <WbTooltip :text="t('workbench.browser.forward')">
-            <span class="wb-browser__btn-wrap">
-              <button
-                type="button"
-                class="wb-browser__icon"
-                :disabled="!computedValue2?.canGoForward"
-                :aria-label="t('workbench.browser.forward')"
-                @click="fn9('forward')"
-              >
-                <ArrowRightIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
-              </button>
-            </span>
-          </WbTooltip>
-          <WbTooltip v-if="computedValue2?.loading" :text="t('workbench.browser.stop')">
-            <button
-              type="button"
-              class="wb-browser__icon"
-              :aria-label="t('workbench.browser.stop')"
-              @click="fn9('stop')"
-            >
-              <XIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
-            </button>
-          </WbTooltip>
-          <WbTooltip v-else :text="t('workbench.browser.reload')">
-            <span class="wb-browser__btn-wrap">
-              <button
-                type="button"
-                class="wb-browser__icon"
-                :disabled="!computedValue2 || starting"
-                :aria-label="t('workbench.browser.reload')"
-                @click="fn9('reload')"
-              >
-                <RotateCwIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
-              </button>
-            </span>
-          </WbTooltip>
-          <WbInputGroup class="wb-browser__address-group" size="sm" :invalid="!!state4">
-            <input
-              ref_key="addressEl"
-              ref="addressEl"
-              v-model="state2"
-              class="wb-input wb-browser__address"
-              type="text"
-              inputmode="url"
-              spellcheck="false"
-              autocomplete="off"
-              :aria-label="t('workbench.browser.address')"
-              :placeholder="t('workbench.browser.addressPlaceholder')"
-              :aria-invalid="!!state4"
-              @focus="handleFocus"
-              @blur="state3 = false"
-              @keydown.esc.prevent="fn"
-            >
-            <template #prefix>
-              <LockIcon
-                v-if="computedValue4"
-                :size="16"
-                :stroke-width="1.75"
-                class="wb-browser__scheme-icon is-secure"
-                aria-hidden="true"
-              />
-              <GlobeIcon
-                v-else
-                :size="16"
-                :stroke-width="1.75"
-                class="wb-browser__scheme-icon"
-                aria-hidden="true"
-              />
-            </template>
-            <template v-if="!starting" #suffix>
-              <WbTooltip :text="t(copied ? 'workbench.browser.copied' : 'workbench.browser.copyAddress')">
-                <button
-                  type="button"
-                  class="wb-input-group__icon-btn"
-                  :aria-label="t(copied ? 'workbench.browser.copied' : 'workbench.browser.copyAddress')"
-                  data-testid="browser-copy-address"
-                  @click="copyAddress"
-                >
-                  <CheckIcon v-if="copied" :size="16" :stroke-width="2" class="wb-browser__done" aria-hidden="true" />
-                  <CopyIcon v-else :size="16" :stroke-width="1.85" aria-hidden="true" />
-                </button>
-              </WbTooltip>
-            </template>
-          </WbInputGroup>
-          <WbTooltip v-if="fn_Uxe2(computedValue2)" :text="t('workbench.browser.menu.openExternal')">
-            <button
-              type="button"
-              class="wb-browser__icon wb-browser__roomy"
-              :aria-label="t('workbench.browser.menu.openExternal')"
-              data-testid="browser-open-external"
-              @click="handleAction('open-external')"
-            >
-              <ExternalLinkIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
-            </button>
-          </WbTooltip>
-          <div v-if="computedValue3" class="wb-browser__sizes wb-browser__roomy" role="group" :aria-label="t('workbench.browser.size.label')">
-            <WbTooltip v-for="item in PAGE_SIZES" :key="item.id" :text="t(`workbench.browser.size.${item.id}`)">
-              <button
-                type="button"
-                class="wb-browser__size"
-                :aria-label="t(`workbench.browser.size.${item.id}`)"
-                :aria-pressed="sizeId === item.id"
-                :data-page-size="item.id"
-                @click="chooseSize(item.id)"
-              >
-                <component :is="item.icon" :size="18" :stroke-width="1.75" aria-hidden="true" />
-              </button>
-            </WbTooltip>
-          </div>
         </form>
         <div v-if="computedValue2?.loading" class="wb-browser__progress" role="progressbar" :aria-label="t('workbench.browser.loading')" data-testid="browser-progress"><span /></div>
       </div>
@@ -598,7 +520,7 @@ onBeforeUnmount(() => {
         </template><template #title>{{ t('workbench.browser.takeover.title') }}</template> {{ t(`workbench.browser.takeover.${computedValue.takeover.kind}`, { site: computedValue.takeover.site ?? '' }) }}</WbAlert>
       <WorkbenchBrowserPopupBar :popups="computedValue.popups" @action="handleAction2" />
       <div class="wb-browser__body">
-        <div v-if="computedValue3" class="wb-browser__stage">
+        <div v-if="computedValue3" class="wb-browser__stage" :class="{ 'is-framed': viewport }">
           <BrowserNightSky v-if="viewport" sky-only />
           <div v-if="viewport" class="wb-browser__given">
             <WbTooltip :text="t('workbench.browser.viewport', { size: viewport })">
@@ -661,124 +583,6 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
-/* The pages at the left, what can be done with them at the right. */
-.wb-browser__tools {
-  align-items: center;
-  display: flex;
-  flex: none;
-  gap: 2px;
-  margin-left: auto;
-}
-
-.wb-browser__tabs:not(.has-tabs) .wb-browser__tools {
-  flex: 1 1 auto;
-}
-
-.wb-browser__tabs:not(.has-tabs) .wb-browser__profile {
-  margin-right: auto;
-}
-
-.wb-browser__tabs {
-  align-items: center;
-  box-sizing: border-box;
-  display: flex;
-  flex-shrink: 0;
-  gap: 4px;
-  height: 40px;
-  min-width: 0;
-  padding: 0 8px;
-}
-
-.wb-browser__tablist {
-  align-items: center;
-  display: flex;
-  gap: 4px;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.wb-browser__tab {
-  align-items: center;
-  border-radius: var(--wb-radius-sm,8px);
-  color: var(--wb-fg-3);
-  display: inline-flex;
-  flex: 0 1 auto;
-  font-size: var(--wb-text-xs,12px);
-  height: 32px;
-  max-width: 190px;
-  min-width: 72px;
-  padding: 0;
-  transition: background-color var(--wb-dur-fast,.12s) var(--wb-ease-out),color var(--wb-dur-fast,.12s) var(--wb-ease-out);
-}
-
-.wb-browser__tab:hover {
-  background: var(--wb-bg-hover);
-  color: var(--wb-fg-1);
-}
-
-.wb-browser__tab.is-active {
-  background: var(--wb-bg-active);
-  color: var(--wb-fg-0);
-  min-width: 108px;
-}
-
-.wb-browser__tab-btn {
-  align-items: center;
-  background: transparent;
-  border: 0;
-  border-radius: var(--wb-radius-sm,8px);
-  color: inherit;
-  cursor: pointer;
-  display: inline-flex;
-  flex: 1 1 auto;
-  font: inherit;
-  gap: 7px;
-  height: 100%;
-  min-width: 0;
-  outline: none;
-  padding: 0 4px 0 9px;
-  text-align: left;
-}
-
-.wb-browser__tab-btn:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--wb-ring-border,var(--wb-primary));
-}
-
-.wb-browser__tab-icon {
-  color: var(--wb-fg-3);
-  flex: none;
-  height: 16px;
-  object-fit: contain;
-  width: 16px;
-}
-
-.wb-browser__tab-icon.is-error {
-  color: var(--wb-danger);
-}
-
-.wb-browser__tab-label {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.wb-browser__icon.wb-browser__tab-close {
-  border-radius: 6px;
-  display: none;
-  height: 24px;
-  margin-right: 4px;
-  width: 24px;
-}
-
-.wb-browser__tab:focus-within .wb-browser__tab-close,
-.wb-browser__tab.is-active .wb-browser__tab-close,
-.wb-browser__tab:hover .wb-browser__tab-close {
-  display: inline-flex;
-}
-
 .wb-browser__profile {
   align-items: center;
   color: var(--wb-fg-3);
@@ -786,8 +590,17 @@ onBeforeUnmount(() => {
   flex: none;
   font-size: var(--wb-text-xs,12px);
   gap: 4px;
-  padding: 0 6px;
+  height: 32px;
+  padding: 0 7px;
   white-space: nowrap;
+}
+
+.wb-browser__profile.is-alone {
+  margin-right: auto;
+}
+
+.wb-browser__profile:not(.is-alone) .wb-browser__profile-label {
+  display: none;
 }
 
 .wb-browser__btn-wrap,
@@ -876,10 +689,6 @@ onBeforeUnmount(() => {
 /* Lying, it is told apart from the phone. */
 .wb-browser__size[data-page-size=tablet] svg {
   transform: rotate(90deg);
-}
-
-.wb-browser__tab:has(.wb-browser__tab-btn:active) {
-  background: var(--wb-bg-active);
 }
 
 .wb-browser__icon:active:not(:disabled),
@@ -975,8 +784,12 @@ onBeforeUnmount(() => {
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
-  padding: 0 8px 8px;
   position: relative;
+}
+
+/* A page of a given size stands on the night sky; else it fills the panel up to its edges. */
+.wb-browser__stage.is-framed {
+  padding: 0 8px 8px;
 }
 
 .wb-browser__given {
@@ -1030,22 +843,40 @@ onBeforeUnmount(() => {
   padding: 24px 16px;
 }
 
-@container (max-width: 640px) {
-  .wb-browser__tabs.has-tabs .wb-browser__profile-label {
+@container (max-width: 760px) {
+  .wb-browser__spare {
     display: none;
   }
 }
 
-@container (max-width: 400px) {
-  .wb-browser__tabs.has-tabs .wb-browser__profile {
+@container (max-width: 560px) {
+  .wb-browser__profile:not(.is-alone) {
     display: none;
   }
 }
 
 /* What has no room in the bar is in the menu. */
-@container (max-width: 459px) {
+@container (max-width: 520px) {
   .wb-browser__roomy {
     display: none;
+  }
+}
+
+/* A narrow column: the address has a line of its own. */
+@container (max-width: 400px) {
+  .wb-browser__bar:has(.wb-browser__address-group) {
+    flex-wrap: wrap;
+    height: 76px;
+    padding-bottom: 4px;
+  }
+
+  .wb-browser__bar .wb-browser__address-group {
+    flex: 1 0 calc(100% - 8px);
+    order: 1;
+  }
+
+  .wb-browser__btn-wrap:has(+ .wb-browser__address-group) {
+    margin-right: auto;
   }
 }
 
@@ -1055,8 +886,7 @@ onBeforeUnmount(() => {
 
 @media (prefers-reduced-motion:reduce) {
   .wb-browser__icon,
-  .wb-browser__size,
-  .wb-browser__tab {
+  .wb-browser__size {
     transition: none;
   }
   .wb-browser__progress span {

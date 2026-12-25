@@ -1720,7 +1720,11 @@ const computedValue16 = computed(() => {
 });
 const modeLimits = useModeLimits(() => props.models, () => computedValue.value.view?.model ?? null);
 const composerHasDraft = computed(() => computedValue.value.draft.text.trim().length > 0 || computedValue.value.draft.attachments.length > 0 || (computedValue.value.elementRefs?.length ?? 0) > 0);
+// Beside another session only the one in use has its buttons in the top row; the focus itself is not reactive.
+const focusChanges = ref(0);
+onBeforeUnmount(inject(const_Ad2, null)?.subscribe(() => focusChanges.value++) ?? (() => {}));
 const enableGlobalShortcut = computed(() => {
+  void focusChanges.value;
   const activeSessionId = focus?.snapshot().activeSessionId;
   return !activeSessionId || activeSessionId === props.sessionId;
 });

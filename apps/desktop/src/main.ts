@@ -1050,6 +1050,21 @@ import_electron2.ipcMain.handle(QUIT_CANCEL_CHANNEL, (event, ...args) => {
 });
 import_electron2.ipcMain.on("studio:flush-done", () => {
 });
+const titleBarColors = new WeakMap();
+/** The system's own window buttons are as high as the top row of the page, also when the page is zoomed. */
+function updateTitleBarOverlay(target) {
+  const colors = target && !target.isDestroyed() && titleBarColors.get(target);
+  if (!colors || process.platform === "darwin") return;
+  try {
+    target.setTitleBarOverlay({
+      color: colors.titleBarColor,
+      symbolColor: colors.symbolColor,
+      height: Math.round(colors.height * (target.webContents?.getZoomFactor?.() || 1))
+    });
+  } catch (err) {
+    startupLog.write(`titlebar-overlay: ${err.message}`);
+  }
+}
 import_electron2.ipcMain.on("studio:titlebar-theme", (event, theme, mode) => {
   let allowed = false;
   try {
@@ -1068,11 +1083,8 @@ import_electron2.ipcMain.on("studio:titlebar-theme", (event, theme, mode) => {
   }
   if (process.platform === "darwin") return;
   try {
-    target.setTitleBarOverlay({
-      color: colors.titleBarColor,
-      symbolColor: colors.symbolColor,
-      height: colors.height
-    });
+    titleBarColors.set(target, colors);
+    updateTitleBarOverlay(target);
   } catch (err) {
     startupLog.write(`titlebar-theme: ${err.message}`);
   }
@@ -1120,6 +1132,7 @@ import_electron2.ipcMain.handle("studio:set-zoom-factor", (event, factor) => {
   }
   try {
     wc.setZoomFactor(normalized);
+    updateTitleBarOverlay(target);
     return { ok: true, zoomFactor: normalized };
   } catch (err) {
     startupLog.write(`set-zoom-factor: ${err.message}`);

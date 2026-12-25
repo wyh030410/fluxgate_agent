@@ -2,7 +2,7 @@
 // aloud and how often, a name on everything that can be pressed, in the conversation, on an approval card, in Settings and
 // in the side chat. And the colours of changes for people who cannot tell green from red, kept over a restart of the page.
 const path = require("node:path");
-const { goTo, gw, loginFromWelcome, seen, send } = require("./lib.cjs");
+const { goTo, gw, loginFromWelcome, openPanel, seen, send } = require("./lib.cjs");
 const { projectSession } = require("./project.cjs");
 
 const T = (id) => `[data-testid="${id}"]`;
@@ -123,7 +123,7 @@ module.exports = async (ui) => {
   await ui.sleep(1200);
   await audit("conversation");
   for (const panel of ["diff", "files", "browser"]) {
-    await ui.click(`[data-panel-open="${panel}"]`);
+    await openPanel(ui, panel);
     await ui.sleep(1500);
     await audit(`the panel ${panel}`);
   }
@@ -134,7 +134,7 @@ module.exports = async (ui) => {
   await ui.click('[data-menu-entry="minimize"]');
   await ui.waitFor(seen('[data-pane-card="browser"]'), { timeout: 5000 });
   await audit("a small card instead of the browser");
-  await ui.click('[data-panel-open="diff"]');
+  await openPanel(ui, "diff");
   await ui.sleep(1200);
   const crowded = await ui.js(`(() => { const bar = document.querySelector('.wb-tabbar'), r = [...bar.querySelectorAll('.wb-pane-tabs, .wb-pane-tools button, .wb-pane-actions button')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect()); return r.filter((a, i) => r.some((b, j) => j > i && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)).length; })()`);
   ui.check("nothing in the bar of a narrow panel lies on something else", crowded === 0, crowded);

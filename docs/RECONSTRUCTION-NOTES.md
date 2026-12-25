@@ -316,7 +316,14 @@ Owner decision: the gateway serves Claude Code only, and nothing in the app may 
   `tools/smoke/ui/fake-gh.mjs`), test `pull-requests.test.mjs`.
 - Details list the changes with their branch; the plan has a panel where selected text gets a comment, sent as "keep planning"; the open
   panels of a session come back after a restart (`workbench/lib/paneLayoutStore.js`), without starting a terminal. UI scenario `pn`.
-- Room for the panels: `workbench/lib/paneRoom.js` (an opened panel gets at least 560 px, the details make way and come back; panels lie in a
+- One top row for the whole window: with panels open their tabs stand in it, and every web page is a tab of its own there. The panels
+  (`.wb-pane.is-top` in `WorkbenchSessionLayout.vue`) are placed over the title bar and stay where they are in the document;
+  `workbench/lib/topRow.js` tells the title bar how much they take, `shared/lib/windowButtons.js` how wide the buttons of the window are.
+  Where that row is not free (drawer, two sessions side by side, a banner, columns too narrow, macOS) the tabs have a row of their own.
+  "+" opens panels, pages and terminals; with no panel open the button "面板" does (`PanelsOpenButton.vue`). A panel offers its pages with
+  `workbench/lib/paneTabs.js`. Everything in the row must be `no-drag`, else Windows swallows the clicks: `pw` computes it.
+- Room for the panels: `workbench/lib/paneRoom.js` (by default two thirds of the space beside the sidebar while the conversation keeps
+  520 px, at least 560 px, no largest width; the details make way and stand beside the panels only when asked for; panels lie in a
   drawer below 920 px beside the sidebar). Pixel drawings: `workbench/lib/paneArt.js`. The page widths above a page (`setSize`) use Electron's own
   device emulation, not the debugger, so that Claude's page tools stay free to attach. While panels are open,
   the notice that stays until it is closed is a line above the message box (`workbench/lib/toastPlace.js`), so it covers no button. UI scenario `pw`.

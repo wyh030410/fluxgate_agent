@@ -609,8 +609,8 @@ function createBrowserManager(ctx) {
       // The panel gives the size now, not the one that Claude's tools gave the hidden page.
       if (safeCall(() => desired.view.webContents.debugger.isAttached(), false)) setTimeout(() => dropGivenSize(desired), 100);
     }
-    // The place of the page has round corners.
-    safeCall(() => desired.view.setBorderRadius?.(Math.round(8 * zoom)), void 0);
+    // A page of a given size has round corners, one that fills the panel has none.
+    safeCall(() => desired.view.setBorderRadius?.(desired.emulation ? Math.round(8 * zoom) : 0), void 0);
     if (!desired.emulation) return desired.view.setBounds(clamped);
     const height = desired.emulation.preset ? userHeight(desired.emulation, clamped) : desired.emulation.height;
     const resized = height !== desired.emulation.height;

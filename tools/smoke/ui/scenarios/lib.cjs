@@ -89,6 +89,32 @@ async function skipTour(ui, waitMs = 2000) {
   for (let t = 0; t < waitMs && !(await ui.js(vis)); t += 250) await ui.sleep(250);
   if (await ui.js(vis)) { await ui.click('[data-testid="workbench-tour-skip"]'); await ui.sleep(400); }
 }
+/** Open (or go to) a panel: with the button at the top right, or with "+" beside the tabs while others are open. */
+async function openPanel(ui, panel) {
+  const opener = "[data-panels-open] button", add = "[data-panel-add] button", entry = `[data-menu-entry="${panel}"]`;
+  await ui.waitFor(`${seen(opener)} || ${seen(add)}`, { timeout: 8000 });
+  const by = await ui.js(seen(opener)) ? opener : add;
+  for (let i = 0; i < 3; i++) {
+    if (ui.win().webContents.getZoomFactor() === 1) await ui.click(by);
+    // The harness clicks in the pixels of an app that is not zoomed.
+    else { await ui.js(`document.querySelector('${by}').focus()`); await ui.press("Enter"); }
+    if (await ui.waitFor(seen(entry), { timeout: 2500 }).catch(() => false)) break;
+  }
+  await ui.sleep(150);
+  if (ui.win().webContents.getZoomFactor() === 1) await ui.click(entry); else await ui.js(`document.querySelector('${entry}').click()`);
+  await ui.waitFor(`!document.querySelector('[role="menu"]')`, { timeout: 3000 }).catch(() => {});
+}
+/** The menu of a panel: one of its entries; in a tight bar the same button has all of them. */
+async function arrangePanel(ui, panel, entry) {
+  await ui.click(`[data-panel-arrange="${panel}"] button`);
+  await ui.waitFor(seen(`[data-menu-entry="${entry}"]`), { timeout: 3000 });
+  await ui.sleep(100);
+  await ui.click(`[data-menu-entry="${entry}"]`);
+}
+/** A hidden window lays the page out only now and then: wait until the panels know the new size. */
+async function laidOut(ui) {
+  await ui.waitFor(`(() => { const e = document.querySelector("[data-layout-width]"); return !e?.getClientRects().length || Math.abs(e.dataset.layoutWidth - e.getBoundingClientRect().width) < 2; })()`, { timeout: 6000 }).catch(() => {});
+}
 async function send(ui, text) {
   await ui.click('[data-testid="workbench-composer-input"]');
   await ui.type(text);
@@ -114,4 +140,4 @@ async function firstTurn(ui, text = "first") {
 const errorCard = (ui, timeout = 60000) => ui.waitFor(`document.querySelector('[data-testid="workbench-error-card"]')?.innerText`, { timeout, every: 300 }).catch(() => null);
 const goTo = (ui, path) => ui.js(`document.getElementById("__nuxt").__vue_app__.config.globalProperties.$router.push(${JSON.stringify(path)}).then(() => true)`);
 const workbenchAccount = async (ui) => (await ui.api("/api/v1/workbench/info")).body?.data?.accountId ?? null;
-module.exports = { D, chooseNoFolder, connect, dialogError, dialogOpen, errorCard, firstTurn, goTo, gw, gwRequests, loginFromWelcome, loginInApp, logoutFromMenu, mockKeys, openLoginDialog, seen, send, setKey, skipTour, splashGone, status, submitKey, workbenchAccount };
+module.exports = { D, arrangePanel, chooseNoFolder, connect, dialogError, dialogOpen, errorCard, firstTurn, goTo, gw, gwRequests, laidOut, loginFromWelcome, loginInApp, logoutFromMenu, mockKeys, openLoginDialog, openPanel, seen, send, setKey, skipTour, splashGone, status, submitKey, workbenchAccount };

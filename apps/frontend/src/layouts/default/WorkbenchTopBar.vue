@@ -12,7 +12,7 @@ import WbMenuItem from "@/shared/WbMenuItem.vue";
 import WbMenuLabel from "@/shared/WbMenuLabel.vue";
 import WbMenu from "@/shared/WbMenu.vue";
 import { fn_Xxe2, fn_Yxe2, useSessionMarks } from "@/shared/lib/workbenchSettings.js";
-import { wbTopbarPanelsText } from "@/ui/topbar-slot/lib/topbarPanels.js";
+import { topbarOpenId, wbTopbarPanelsText } from "@/ui/topbar-slot/lib/topbarPanels.js";
 import { availableViewModes, effectiveViewMode, useTranscriptViewMode } from "@/ssh/lib/workbenchUiState.js";
 import ProjectSettingsDialog from "@/ssh/ProjectSettingsDialog.vue";
 import WbKbd from "@/ui/kbd/WbKbd.vue";
@@ -346,6 +346,7 @@ watch(computedValue, () => {
     <span class="wb-topbar__spacer" />
     <WbToolbar class="wb-topbar__toolbar app-no-drag" :aria-label="t('workbenchPanels.toolbar')">
       <div :id="wbTopbarPanelsText" class="wb-topbar__panels" data-testid="workbench-topbar-panels" />
+      <div :id="topbarOpenId" class="wb-topbar__panels" />
     </WbToolbar>
   </div>
 </template>
@@ -386,7 +387,7 @@ watch(computedValue, () => {
   display: inline-flex;
   font: 500 var(--wb-text-sm)/1.3 var(--font-body,system-ui,sans-serif);
   gap: 4px;
-  height: var(--wb-h-sm);
+  height: var(--wb-h-md);
   max-width: min(520px,50vw);
   min-width: 0;
   padding: 0 8px;
@@ -396,6 +397,7 @@ watch(computedValue, () => {
 .wb-topbar__trigger.is-chev {
   flex-shrink: 0;
   justify-content: center;
+  min-width: var(--wb-h-md);
   padding: 0 4px;
 }
 
@@ -506,10 +508,6 @@ watch(computedValue, () => {
 .wb-topbar__panels :deep(button[aria-pressed=true]) {
   background: var(--wb-bg-active);
   color: var(--wb-fg-0);
-}
-
-.wb-topbar__panels :deep(.wb-diff-badge) {
-  font-size: var(--wb-text-xs);
 }
 
 html.lite .wb-topbar__trigger {
