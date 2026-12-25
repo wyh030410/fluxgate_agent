@@ -1,8 +1,21 @@
-// Notices stand at the bottom right of the window; while panels are open there they stand over the conversation instead.
-// The places are CSS variables of the document: notices are drawn outside of the session layout.
-const places = new Map();
+// Notices stand at the bottom right of the window. While panels are open there, a notice that stays until it is closed
+// becomes a line above the message box, where it covers nothing; the short toasts, and that notice while the side chat lies
+// over the conversation, only move aside. Those places are CSS variables of the document: they are drawn outside of the
+// session layout.
+import { shallowRef } from "vue";
 
-/** `place`: { right, bottom } in pixels taken by the panels and the message box, or null. */
+const places = new Map(), docks = new Map();
+
+/** The element above the message box that takes the notices now, or null. */
+export const noticeDock = shallowRef(null);
+
+export function offerNoticeDock(id, el) {
+  docks.delete(id);
+  if (el) docks.set(id, el);
+  noticeDock.value = [...docks.values()].at(-1) ?? null;
+}
+
+/** `place`: { right, bottom, width } in pixels: what the panels and the message box take, and the room beside them; or null. */
 export function reserveToastPlace(id, place) {
   if (place) places.set(id, place);else places.delete(id);
   const root = globalThis.document?.documentElement, all = [...places.values()];

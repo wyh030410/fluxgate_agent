@@ -144,9 +144,10 @@ module.exports = async (ui) => {
     ui.check("the line between the rows moves with the keyboard", Math.abs(after.terminal.height - lower.terminal.height - 16) < 2, { after: after.terminal, lower: lower.terminal });
 
     // Minimise the terminal
+    const said = await ui.js(`(document.querySelector('${body("terminal")} .xterm-rows')?.innerText ?? "").replace(/\\s/g, "")`);
     await minimize("terminal");
     ui.check("the terminal becomes a card", await wait(seen('[data-pane-card="terminal"]')) && !(await box(body("terminal"))));
-    ui.check("the card shows what the terminal says", await wait(`/shop|PS \\w:/.test(document.querySelector('[data-pane-card="terminal"] [data-pane-card-line]')?.innerText ?? "")`, 4000), await cardLine("terminal"));
+    ui.check("the card shows what the terminal says", await wait(`((line) => line.length > 9 && ${JSON.stringify(said)}.includes(line))((document.querySelector('[data-pane-card="terminal"] [data-pane-card-line]')?.innerText ?? "").replace(/\\s/g, ""))`, 4000), { card: await cardLine("terminal"), said });
     p = await places("diff", "browser");
     ui.check("its neighbour takes the space", p.browser.height > area.height - 60, p);
     await minimize("browser");
@@ -211,6 +212,9 @@ module.exports = async (ui) => {
       const pane = await box("[data-panel-area]"), groups = await ui.js(`[...document.querySelectorAll("[data-panel-group]")].map((e) => e.dataset.panelGroup)`);
       await shot(`pg-6-${w}.png`);
       if (w === 900) {
+        ui.check("900 px: a notice does not put the panels together", groups.length === 3, groups);
+        for (let i = 0; i < 12 && await ui.js(seen(".wb-notice[data-notice]")); i++) { await ui.click(".wb-notice[data-notice] .wb-notice__head .icon"); await ui.sleep(250); }
+        await ui.sleep(400);
         const low = Object.fromEntries(Object.entries(await places("diff", "files", "terminal")).map(([k, b]) => [k, Math.round(b?.height)]));
         ui.check("900 px: three panels below each other are high enough to read", Object.values(low).every((h) => h >= 159), low);
         await terminalFits("900 px");

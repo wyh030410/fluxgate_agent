@@ -16,7 +16,7 @@ import PaneDropZone from "@/workbench/PaneDropZone.vue";
 import PaneTabBar from "@/workbench/PaneTabBar.vue";
 import { loadPanes, savePanes } from "@/workbench/lib/paneLayoutStore.js";
 import { CHAT_MIN, PANE_MAX, RAIL, drawerWidth, forgetOldPaneWidth, insetOf, isNarrow, loadPaneWidth, needOf, paneMax, paneMin, paneWidth, paneWidthKey, railFits, widthClass } from "@/workbench/lib/paneRoom.js";
-import { reserveToastPlace } from "@/workbench/lib/toastPlace.js";
+import { offerNoticeDock, reserveToastPlace } from "@/workbench/lib/toastPlace.js";
 import PixelPanelIcon from "@/workbench/PixelPanelIcon.vue";
 import PaneEmpty from "@/workbench/PaneEmpty.vue";
 import WorkbenchPanelToolbar from "@/workbench/WorkbenchPanelToolbar.vue";
@@ -275,6 +275,8 @@ const root = shallowRef();
 const workspaceEl = shallowRef(null);
 const sheetBodyEl = shallowRef(null);
 const composer = shallowRef();
+const dock = shallowRef();
+const dockHeight = ref(0);
 // While the page is still loading (a pending Suspense) Vue puts off what a Teleport shows, and loses track of it when it
 // changes meanwhile: a restored session with several panels then broke. So they come once this is on the page.
 const mounted = ref(false);
@@ -310,7 +312,8 @@ const available = computed(() => props.availablePanels.filter(availablePanel => 
 const fn = (arg, arg2) => value2.owner(arg, arg2) === hostId;
 // The room for groups: what there is now, and what there would be without the details.
 const areaHeight = computed(() => Math.max(0, workspaceHeight.value - (computedValue2.value.narrow ? height.value : 0)));
-const rows = computed(() => workspaceHeight.value ? Math.max(1, Math.min(MAX_ROWS, Math.floor(areaHeight.value / ROW_MIN))) : MAX_ROWS);
+// A notice above the message box makes the panels of a drawer a little lower; it does not put them together.
+const rows = computed(() => workspaceHeight.value ? Math.max(1, Math.min(MAX_ROWS, Math.floor((areaHeight.value + (computedValue2.value.narrow ? dockHeight.value : 0)) / ROW_MIN))) : MAX_ROWS);
 const columnsIn = width2 => computedValue2.value.narrow ? 1 : Math.max(1, Math.min(MAX_COLUMNS, Math.floor(width2 / COLUMN_MIN)));
 const room = computed(() => ({
   columns: columnsIn(widest(computedValue4.value ? ariaValuenow.value : 0)),
@@ -706,6 +709,7 @@ function fn9(value9) {
 }
 function fn10() {
   height.value = composer.value?.getBoundingClientRect().height || 80;
+  dockHeight.value = dock.value?.offsetHeight ? dock.value.offsetHeight + 6 : 0;
 }
 function fn11() {
   workspaceHeight.value = workspaceEl.value?.clientHeight ?? 0;
@@ -749,8 +753,12 @@ watch(() => computedValue2.value.panels && !computedValue2.value.narrow ? [ariaV
 }, {
   flush: 'post'
 });
+watch(() => (computedValue2.value.panels || open.value) && !floating.value ? dock.value : null, el => offerNoticeDock(hostId, el), {
+  flush: 'post'
+});
 onBeforeUnmount(() => {
   reserveToastPlace(hostId, null);
+  offerNoticeDock(hostId, null);
   resizeObserver?.disconnect();
   window.removeEventListener('resize', fn11);
   value8();
@@ -942,6 +950,7 @@ defineExpose({
           <slot name="conversation" :session="session" />
         </div>
         <div ref_key="composer" ref="composer" class="wb-composer">
+          <div ref_key="dock" ref="dock" class="wb-notice-dock" data-notice-dock="" />
           <div v-if="cards.length || slots.cards" class="wb-pane-cards">
             <slot name="cards" :session="session" />
             <PaneCard
@@ -1532,6 +1541,27 @@ html[data-panes-open]:has([data-testid=workbench-side-panel]) {
 
 @media (max-width:899px) {
   .wb-pane-cards {
+    padding-inline: 12px;
+  }
+}
+
+.wb-notice-dock {
+  box-sizing: border-box;
+  margin: 0 auto;
+  max-width: 880px;
+  min-width: 0;
+  padding: 6px 24px 0;
+  width: 100%;
+}
+
+/* Without a notice it takes no row. */
+.wb-notice-dock:not(:has(.wb-notice)) {
+  padding: 0;
+  position: absolute;
+}
+
+@media (max-width:899px) {
+  .wb-notice-dock {
     padding-inline: 12px;
   }
 }

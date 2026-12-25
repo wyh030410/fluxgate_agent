@@ -51,7 +51,7 @@ function handleContextMenu(event) {
       closable=""
       :aria-label="label"
       class="wb-pane-tabs"
-      :class="{ 'is-many': tabs.length > 3 }"
+      :class="{ 'is-many': tabs.length > 3, 'is-full': tabs.length > 5 }"
       @update:model-value="emit('open', $event)"
       @close="emit('close', $event)"
     />
@@ -214,6 +214,42 @@ function handleContextMenu(event) {
     padding: 0 7px;
   }
   .wb-pane-tabs.is-many :deep(.wb-tabs__tab-wrap:not(.is-active) .wb-tabs__close) {
+    display: none;
+  }
+}
+
+/* All seven icons fit beside the tools of the browser and the terminal, also in the drawer of a 900 px window: closing and
+   minimising the open panel are in the menu then. */
+@container wb-tabbar (max-width: 560px) {
+  .wb-pane-tabs.is-full {
+    max-width: 62%;
+  }
+  .wb-pane-tabs.is-full :deep(.wb-tabs__tab-wrap.is-active .wb-tabs__close),
+  .wb-tabbar:has(.is-full) .wb-pane-icon.is-minimize {
+    display: none;
+  }
+  .wb-pane-tabs.is-full :deep(.wb-tabs__tab.is-active) {
+    gap: 5px;
+    padding: 0 8px;
+  }
+  .wb-tabbar:has(.is-full) .wb-pane-tools :deep(.wbt-head) {
+    gap: 2px;
+    margin-left: 0;
+    padding-left: 4px;
+  }
+  .wb-pane-tabs.is-many :deep(.wb-tabs__list) {
+    gap: 0;
+  }
+  .wb-pane-tabs.is-many :deep(.wb-tabs__tab-wrap:not(.is-active) .wb-tabs__tab) {
+    padding: 0 5px;
+  }
+  .wb-pane-tabs.is-full :deep(.wb-tabs__tab-wrap:not(.is-active) .wb-tabs__tab) {
+    padding: 0 4px;
+  }
+}
+
+@container wb-tabbar (max-width: 530px) {
+  .wb-pane-tabs.is-full :deep(.wb-tabs__tab.is-active .wb-panel-pixel) {
     display: none;
   }
 }

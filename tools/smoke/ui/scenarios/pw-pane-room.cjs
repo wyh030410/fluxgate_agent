@@ -64,6 +64,8 @@ module.exports = async (ui) => {
     if (!drawer && main.width < 359.5) bad.push("the conversation has " + n(main.width));
     const label = tab.querySelector(".wb-tabs__label") ?? tab, t = box(tab), list = box(tab.closest('[role="tablist"]'));
     if (t.left < list.left - 1 || t.right > list.right + 1 || label.scrollWidth > label.clientWidth + 1) bad.push("the tab of the panel is cut");
+    // The names may make room, the icons of the other panels do not.
+    if (a.width > 500) for (const e of document.querySelectorAll('.wb-pane-tabs [role="tab"]')) { const r = box(e), l = box(e.closest('[role="tablist"]')); if (r.left < l.left - 1 || r.right > l.right + 1) bad.push("the icon of a panel is cut: " + e.dataset.panelTab); }
     const scrolls = (e) => { for (let p = e.parentElement; p && p !== area; p = p.parentElement) { const s = getComputedStyle(p); if (/auto|scroll/.test(s.overflowX + s.overflowY) && (p.scrollHeight > p.clientHeight + 1 || p.scrollWidth > p.clientWidth + 1)) { const b = box(p), r = box(e); if (r.left < b.left || r.right > b.right || r.top < b.top || r.bottom > b.bottom) return true; } } return false; };
     for (const e of area.querySelectorAll('button, input, textarea, [role="tab"], [role="menuitem"], a[href], select')) {
       const r = box(e);
@@ -75,7 +77,19 @@ module.exports = async (ui) => {
     for (const e of [body, ...body.querySelectorAll("*")]) if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth && /auto|scroll/.test(getComputedStyle(e).overflowX) && !e.closest("pre, .xterm, .cm-editor, [data-scrolls-sideways], .wb-diff-body")) bad.push(name(e) + " scrolls sideways " + [e.scrollWidth, e.clientWidth]);
     for (const e of body.querySelectorAll(".wb-empty__title, .wb-empty__description, h2, h3, p")) if (e.checkVisibility() && (box(e).right > a.right + .5 || box(e).left < a.left - .5)) bad.push("text is cut: " + e.textContent.trim().slice(0, 30));
     for (const e of document.querySelectorAll(".wb-notice, [data-sonner-toast]")) { const r = box(e); if (r.width && r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top) bad.push("a notice lies on the panel"); }
-    return { bad, pane: n(a.width), chat: n(main.width), layout: n(box(document.querySelector(".wb-layout")).width), rail: ${seen(".wb-rail")}, drawer };
+    // Nor on anything else that can be used: the buttons of a waiting plan, of a message, the message box.
+    const notice = document.querySelector(".wb-notice");
+    if (notice) { const r = box(notice); if (r.right > innerWidth || r.bottom > innerHeight || notice.scrollWidth > notice.clientWidth + 1) bad.push("the notice is cut"); }
+    for (const e of document.querySelectorAll('.wb-main button, .wb-main input, .wb-main textarea, .wb-main [contenteditable="true"], .wb-notice button')) {
+      const r = box(e);
+      let clip = innerHeight, from = 0;
+      for (let p = e.parentElement; p; p = p.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowY)) { clip = Math.min(clip, box(p).bottom); from = Math.max(from, box(p).top); }
+      const y = r.top + r.height / 2;
+      if (!r.width || y < from || y > clip) continue;
+      const at = document.elementFromPoint(r.left + r.width / 2, y), over = at?.closest(".wb-notice");
+      if (e.closest(".wb-notice") ? !e.contains(at) : over) bad.push(name(e) + (e.closest(".wb-notice") ? " of the notice is covered" : " is under the notice"));
+    }
+    return { bad, pane: n(a.width), chat: n(main.width), layout: n(box(document.querySelector(".wb-layout")).width), rail: ${seen(".wb-rail")}, drawer, notice: !!notice };
   })()`);
   /** The native view of the page against its place in the panel, in the pixels of the window. */
   const pageFits = async () => {
@@ -86,6 +100,7 @@ module.exports = async (ui) => {
     return { ok: view.x >= p[0] - 1.5 && view.y >= p[1] - 1.5 && view.x + view.width <= p[2] + 1.5 && view.y + view.height <= p[3] + 1.5 && view.x + view.width <= w && view.y + view.height <= h && view.width > 60, place: p.map(Math.round), view, zoom, screen: require("electron").screen.getPrimaryDisplay().scaleFactor };
   };
   const report = [];
+  let noticed = 0;
   const verdict = (where, m) => { report.push(`${where}: pane ${m.pane}, chat ${m.chat}, layout ${m.layout}${m.rail ? ", rail" : ""}${m.drawer ? ", drawer" : ""} ${m.bad.join(" | ")}`); ui.check(`${where}: whole, nothing covered`, !m.bad.length, m); };
 
   const server = http.createServer((q, r) => q.url === "/icon.png" ? r.writeHead(200, { "content-type": "image/png" }).end(Buffer.from(ICON, "base64")) : q.url === "/slow" ? setTimeout(() => r.writeHead(200, { "content-type": "text/html" }).end("<title>Slow</title>late"), 4000) : r.writeHead(200, { "content-type": "text/html" }).end(PAGE));
@@ -125,9 +140,24 @@ module.exports = async (ui) => {
       for (const [w, h] of SIZES) {
         await size(w, h);
         await ready(panel);
-        verdict(`${panel} ${w}x${h}`, await measure());
+        const m = await measure();
+        noticed += m.notice;
+        verdict(`${panel} ${w}x${h}`, m);
         await shot(`pw-${panel}-${w}.png`);
       }
+    }
+    ui.check("a notice stood there all the while", noticed > 20, noticed);
+    // With the plan and its buttons in sight.
+    for (const [w, h] of SIZES) {
+      await size(w, h);
+      await ready("tasks");
+      await ui.js(`(() => { let p = document.querySelector(".wb-plan-card"); while (p && !(/auto|scroll/.test(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight + 1 && !p.closest(".wb-plan-card"))) p = p.parentElement; if (p) p.scrollTop = p.scrollHeight; })()`);
+      await ui.sleep(600);
+      const m = await measure();
+      verdict(`the plan waits ${w}x${h}`, m);
+      const free = await ui.js(`[...document.querySelectorAll('.wb-plan-card [data-testid^="workbench-prompt-"]')].map((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })`);
+      if (!m.drawer) ui.check(`its buttons can be clicked at ${w}x${h}`, free.length > 1 && free.every(Boolean), free);
+      await shot(`pw-plan-waits-${w}.png`);
     }
     // A page, also with the app zoomed.
     await size(...SIZES[0]);
@@ -142,7 +172,11 @@ module.exports = async (ui) => {
       await size(w, h);
       await ready("browser");
       await ui.sleep(300);
-      const where = `the page at ${w}x${h}${zoom === 1 ? "" : `, zoom ${zoom}`}`, fit = await pageFits();
+      const where = `the page at ${w}x${h}${zoom === 1 ? "" : `, zoom ${zoom}`}`, since = Date.now();
+      let fit = await pageFits();
+      // The page follows its place a moment later: a notice that moves above the message box makes the drawer lower.
+      while (!fit.ok && Date.now() - since < 2000) { await ui.sleep(100); fit = await pageFits(); }
+      fit.after = Date.now() - since;
       report.push(`${where}: ${JSON.stringify(fit)}`);
       ui.check(`${where} is in its place`, fit.ok, fit);
       const m = await measure();
@@ -191,11 +225,24 @@ module.exports = async (ui) => {
     await wait(seen(T("browser-problem")), 8000);
     // Port 1 is one that Chromium never opens; a port nobody listens on answers with a refusal.
     ui.check("a page that does not open says so and can be tried again", await ui.js(seen(T("browser-retry"))));
+    await ui.sleep(500);
+    await shot("pw-failed.png");
     const free = await new Promise((done) => { const s = http.createServer().listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => done(port)); }); });
     await visit(`http://127.0.0.1:${free}/`);
     ui.check("where no server runs yet the browser says that", await wait(seen('[data-problem="noServer"]'), 12000));
     await ui.sleep(500);
     await shot("pw-no-server.png");
+    await visit(url);
+    await wait(seen(".wb-browser-surface"), 8000);
+    for (let i = 0; i < 40 && !views().length; i++) await ui.sleep(150);
+    views()[0]?.webContents.forcefullyCrashRenderer();
+    ui.check("a page that crashed says so", await wait(seen('[data-problem="crashed"]'), 8000));
+    await ui.sleep(500);
+    await shot("pw-crashed.png");
+    await ui.click(T("browser-retry"));
+    ui.check("and opens again", await wait(`!document.querySelector("[data-problem]") && ${seen(".wb-browser-surface")}`, 8000));
+    await visit(`http://127.0.0.1:${free}/`);
+    await wait(seen('[data-problem="noServer"]'), 12000);
     await ui.click(T("browser-new-tab"));
     ui.check("a new tab offers the pages seen before", await wait(`[...document.querySelectorAll('${T("browser-start-recent")}')].some((e) => e.textContent.includes("Little shop"))`, 6000));
     ui.check("the address field of the new tab has the focus", await wait(`document.activeElement?.matches(".wb-start .wb-browser__address")`, 3000));
@@ -208,6 +255,18 @@ module.exports = async (ui) => {
     await size(...SIZES[0]);
     await ui.click(T("browser-start-recent"));
     ui.check("a page seen before opens again", await wait(seen(".wb-browser-surface"), 6000));
+
+    // The menu leads to the list of allowed sites itself.
+    await ui.click(".wb-browser-menu-anchor button");
+    await wait(seen('[role="menuitem"]'), 3000);
+    await ui.js(`[...document.querySelectorAll('[role="menuitem"]')].find((e) => /允许的网站/.test(e.textContent)).setAttribute("data-pw-sites", "")`);
+    await ui.click("[data-pw-sites]");
+    const list = '[data-testid="settings-dialog"] [data-group="sites"]';
+    ui.check("'Allowed sites' shows the list of sites", await wait(`(() => { const e = document.querySelector('${list}'), r = e?.getBoundingClientRect(); if (!r?.height || r.top < 0 || r.bottom > innerHeight) return false; return e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + 10)); })()`, 10000));
+    await ui.sleep(700);
+    await shot("pw-sites.png");
+    await ui.click(T("settings-dialog-close"));
+    await ui.sleep(700);
 
     // The details make way for the panels, come back after them, and can take their turn.
     const rail = () => ui.js(seen(".wb-rail")), toggle = async () => { await ui.click("[data-details-toggle]"); await ui.sleep(500); };

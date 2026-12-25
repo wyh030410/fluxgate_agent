@@ -14,19 +14,24 @@ const id = useId();
 const CELL = 3, WIDTH = 240, BACK = 26, FRONT = 13;
 const back = hills(WIDTH, BACK, [[13, 2, 0.1], [7, 5, 0.4], [3, 9, 0]]);
 const front = hills(WIDTH, FRONT, [[6, 3, 0.65], [3, 7, 0.2]]);
-// left and top in percent, colour, seconds of its rhythm (0: still)
-const STARS = [[6, 9, 0, 0], [13, 31, 1, 4.1], [21, 14, 0, 0], [28, 46, 2, 5.3], [34, 7, 1, 0], [43, 19, 0, 3.7], [52, 5, 2, 0], [61, 24, 0, 4.6], [68, 10, 1, 0], [74, 38, 0, 0], [81, 17, 0, 5.9], [88, 6, 2, 3.9], [93, 29, 1, 0], [9, 55, 0, 5.1], [90, 52, 0, 4.4], [47, 58, 1, 0]];
+// left and top in percent, colour, seconds of its rhythm (0: still), big
+const STARS = [[13, 31, 1, 4.1, 1], [28, 46, 2, 5.3], [43, 24, 0, 3.7], [61, 24, 0, 4.6], [74, 38, 0, 0], [93, 29, 1, 0, 1], [9, 55, 0, 5.1], [90, 52, 0, 4.4], [47, 58, 1, 0]];
+// Behind texts: only beside them (left in percent of the edge there, below 0 from the right), and above them in a high panel.
+const EDGE = [[34, 7, 0, 0], [72, 19, 1, 4.1, 1], [18, 32, 0, 0], [58, 43, 2, 5.3], [30, 56, 0, 5.1], [-26, 6, 2, 3.9, 1], [-70, 30, 0, 0], [-22, 39, 1, 4.4], [-60, 50, 0, 3.7], [-30, 61, 2, 0]];
+const TOP = [[22, 5, 1, 0], [30, 11, 0, 4.6], [43, 7, 0, 0], [55, 4, 2, 5.9, 1], [66, 10, 1, 0]];
+const side = 'max(20px, 50% - 224px)';
+const placeOf = left => left < 0 ? { right: `calc(${side} * ${-left / 100})` } : { left: `calc(${side} * ${left / 100})` };
 const COLORS = ['#fff6d8', '#e9a274', '#ff8fb3'];
 </script>
 
 <template>
   <div class="wb-night" aria-hidden="true">
     <span
-      v-for="([left, top, color, rhythm], i) in skyOnly ? STARS.filter(star => star[1] > 20) : STARS"
+      v-for="([left, top, color, rhythm, big], i) in skyOnly ? STARS : [...EDGE, ...TOP]"
       :key="i"
       class="wb-night__star"
-      :class="{ 'is-big': i % 5 === 1 }"
-      :style="{ left: `${left}%`, top: `${top}%`, background: COLORS[color], color: COLORS[color], animationDuration: `${rhythm}s`, animationDelay: `-${i % 4}s` }"
+      :class="{ 'is-big': big, 'is-top': !skyOnly && i >= EDGE.length }"
+      :style="{ ...(skyOnly || i >= EDGE.length ? { left: `${left}%` } : placeOf(left)), top: `${top}%`, background: COLORS[color], color: COLORS[color], animationDuration: `${rhythm}s`, animationDelay: `-${i % 4}s` }"
     />
     <template v-if="!skyOnly">
       <PixelArt v-bind="SCENERY.moon" class="wb-night__moon" />
@@ -72,6 +77,12 @@ const COLORS = ['#fff6d8', '#e9a274', '#ff8fb3'];
 
 .wb-night__star.is-big {
   box-shadow: 2px 0,-2px 0,0 2px,0 -2px;
+}
+
+@container (max-height: 640px) {
+  .wb-night__star.is-top {
+    display: none;
+  }
 }
 
 .wb-night__moon {

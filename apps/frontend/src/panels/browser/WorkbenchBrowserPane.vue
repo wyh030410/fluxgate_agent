@@ -50,7 +50,7 @@ const props = defineProps({
     default: null
   }
 });
-const emit = defineEmits(['close', 'open-settings']);
+const emit = defineEmits(['close', 'open-settings', 'open-sites']);
 const {
   t
 } = useI18n();
@@ -229,7 +229,7 @@ async function handleAction(arg) {
   } else if (arg.startsWith('size:')) {
     await chooseSize(arg.slice(5));
   } else if (arg === 'sites') {
-    emit('open-settings');
+    emit('open-sites');
   } else {
     if (arg === 'clear-data') {
       open.value = true;

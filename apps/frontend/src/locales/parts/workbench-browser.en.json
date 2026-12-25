@@ -175,7 +175,7 @@
       "start": {
         "title": "Which page would you like to see?",
         "go": "Open",
-        "recent": "Open before",
+        "recent": "Recently opened",
         "hint": "You can also ask Claude to start a dev server. It will show up here."
       },
       "size": {

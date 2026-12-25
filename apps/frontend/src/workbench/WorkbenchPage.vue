@@ -35,6 +35,7 @@ import WorkbenchArchiveDialog from "@/workbench/WorkbenchArchiveDialog.vue";
 import WorkbenchInitRepoDialog from "@/workbench/WorkbenchInitRepoDialog.vue";
 import WorkbenchContainerRepoDialog from "@/workbench/WorkbenchContainerRepoDialog.vue";
 import WorkbenchNotifications from "@/workbench/WorkbenchNotifications.vue";
+import { noticeDock } from "@/workbench/lib/toastPlace.js";
 import { fn_Sd2 } from "@/workbench/lib/panelComponents.js";
 import { const_Ad2, const_Ka, fn_Ed2, fn_Rd, fn_Ul, fn_tl, fn_u8, set8 } from "@/workbench/lib/shortcuts.js";
 import SessionExpiredStatusBar from "@/workbench/SessionExpiredStatusBar.vue";
@@ -2467,18 +2468,21 @@ onBeforeUnmount(() => {
       />
     </Teleport>
     <div class="wb-page__notices">
-      <WorkbenchNotifications
-        :notices="const_Qo"
-        :hints="hints"
-        :retryable="retryable"
-        :retrying="retrying"
-        :retry-error="retryError"
-        @open-session="handleOpenSession"
-        @dismiss="fn_exe"
-        @settings="handleOpenSettings('workbench')"
-        @retry="handleRetry2"
-        @dismiss-hint="hints = hints.filter(hint => hint.key !== $event)"
-      />
+      <Teleport :to="noticeDock || 'body'" :disabled="!noticeDock">
+        <WorkbenchNotifications
+          :notices="const_Qo"
+          :hints="hints"
+          :docked="!!noticeDock"
+          :retryable="retryable"
+          :retrying="retrying"
+          :retry-error="retryError"
+          @open-session="handleOpenSession"
+          @dismiss="fn_exe"
+          @settings="handleOpenSettings('workbench')"
+          @retry="handleRetry2"
+          @dismiss-hint="hints = hints.filter(hint => hint.key !== $event)"
+        />
+      </Teleport>
     </div>
     <WorkbenchLinkChoiceDialog />
     <WorkbenchShortcutDialog

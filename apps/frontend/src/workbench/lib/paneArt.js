@@ -32,19 +32,22 @@ export const PANE_ART = {
     '#bbbbbbbbbbbbbbbbbbb#',
     '.###################.'
   ] },
-  // a page with a crack
-  broken: { palette: { ...WARM, k: '#ff8fb3' }, rows: [
-    '.#############.',
-    '#-r-y-g-------#',
-    '###############',
-    '#bbbbbbkbbbbbb#',
-    '#bbbbbkkbbbbbb#',
-    '#bbbbbbkkbbbbb#',
-    '#bbbbbbbkbbbbb#',
-    '#bbbbbkkkbbbbb#',
-    '#bbbbkbbbkbbbb#',
-    '#bbbbbbbbbbbbb#',
-    '.#############.'
+  // a page with a warning sign
+  broken: { palette: { ...WARM, l: '#5a463a', k: '#3a2413' }, rows: [
+    '.###############.',
+    '#-r-y-g---------#',
+    '#################',
+    '#bbbbbbbbbbbbbbb#',
+    '#bllllllbbbbbbbb#',
+    '#bbbbbbbbbbyybbb#',
+    '#bllllbbbbyyyybb#',
+    '#bbbbbbbbbykkybb#',
+    '#blllllbbyykkyyb#',
+    '#bbbbbbbbyykkyyb#',
+    '#blllbbbyyykkyyy#',
+    '#bbbbbbbyyyyyyyy#',
+    '.######yyyykkyyyy',
+    '.......yyyyyyyyyy'
   ] },
   // two ends of a cable that are not connected
   unplugged: { palette: { '#': '#e9a274', o: '#c77f52', w: '#f8f2eb', c: '#744a31', y: '#ffc94d' }, rows: [
