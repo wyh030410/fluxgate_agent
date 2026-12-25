@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Session titles written by a small Claude model through the built-in Claude Code. The first line of the first
 // message stays the title until (and unless) this answers; a name given by the user always wins.
 import { newUuid } from "./contracts/common";
@@ -16,22 +15,22 @@ export function cleanTitle(answer: string): string {
   return Array.from(title).length > TITLE_LENGTH_MAX ? "" : title;
 }
 /** The newest small model of the catalog; null = the model of the session. */
-export const smallModelOf = (models) => (models ?? []).find((m) => /haiku/i.test(m.id) && m.available !== false)?.id ?? null;
+export const smallModelOf = (models: any) => (models ?? []).find((m: any) => /haiku/i.test(m.id) && m.available !== false)?.id ?? null;
 
 /** SDK options of a title request: no tools, no settings, no MCP, nothing written to the session list. */
-export function titleEngineOptions(options) {
+export function titleEngineOptions(options: any) {
   return {
     ...options, tools: [], allowedTools: [], mcpServers: {}, settingSources: [], plugins: [], additionalDirectories: [],
     systemPrompt: SYSTEM_PROMPT, maxTurns: 1, persistSession: false, thinking: { type: "disabled" }, includePartialMessages: false
   };
 }
-export const titleSdk = (load) => async () => {
+export const titleSdk = (load: any) => async () => {
   const sdk = await load();
-  return { ...sdk, query: (params) => sdk.query({ ...params, options: titleEngineOptions(params.options) }) };
+  return { ...sdk, query: (params: any) => sdk.query({ ...params, options: titleEngineOptions(params.options) }) };
 };
 
 /** One request to the built-in engine; resolves to the raw answer or throws. */
-export async function askForTitle({ runner, auth, cwd, accountId, model, text, timeoutMs = TIMEOUT_MS, onSession }) {
+export async function askForTitle({ runner, auth, cwd, accountId, model, text, timeoutMs = TIMEOUT_MS, onSession }: any) {
   const id = newUuid();
   const session = await runner.start({
     sessionId: id, accountId, cwd, additionalDirectories: [], model, effort: null, permissionMode: "default", allowBypassPermissions: false,
@@ -64,26 +63,26 @@ export async function askForTitle({ runner, auth, cwd, accountId, model, text, t
  * Watches the sessions of `service`: after the first finished turn, and once more when a plan is accepted, asks
  * `ask({accountId, record, text})` for a title and stores it while the title is still an automatic one.
  */
-export function createAutoTitler({ service, ask, enabled, log = () => {} }) {
+export function createAutoTitler({ service, ask, enabled, log = () => {} }: any) {
   const plans = new Map(), tried = new Set(), planned = new Set(), cleared = new Map();
   let chain = Promise.resolve(), stopped = false;
-  const auto = (accountId, sessionId) => {
+  const auto = (accountId: any, sessionId: any) => {
     const record = service.getSession(accountId, sessionId);
     return record.titleSource === "auto" && !record.archivedAt ? record : null;
   };
   // One at a time: each request is an engine process.
-  const request = (accountId, sessionId, text, still) => (chain = chain.then(async () => {
+  const request = (accountId: any, sessionId: any, text: any, still: any) => (chain = chain.then(async () => {
     try {
       const record = !stopped && enabled(accountId) && auto(accountId, sessionId);
       if (!record || !still(record)) return;
       const title = cleanTitle(await ask({ accountId, record, text }));
       const now = title && !stopped && auto(accountId, sessionId);
       if (now && still(now)) service.setAutoTitle(accountId, sessionId, title);
-    } catch (err) {
+    } catch (err: any) {
       log(`title not written (${String(err?.code ?? err?.message ?? err).slice(0, 120)}); the first line stays`);
     }
   }));
-  const off = service.subscribeAll((event) => {
+  const off = service.subscribeAll((event: any) => {
     try {
       const { accountId, sessionId, kind, payload } = event;
       if (kind === "permission.requested" && payload.kind === "plan" && typeof payload.input?.plan === "string") plans.set(payload.requestId, payload.input.plan);
@@ -103,9 +102,9 @@ export function createAutoTitler({ service, ask, enabled, log = () => {} }) {
         // Only the cut first line is replaced: not the name of a scheduled task, an import or a forked session.
         if (!text || record.title !== deriveTitle(text)) return;
         tried.add(sessionId);
-        request(accountId, sessionId, text, (r) => r.title === deriveTitle(text));
+        request(accountId, sessionId, text, (r: any) => r.title === deriveTitle(text));
       }
-    } catch (err) {
+    } catch (err: any) {
       log(`title skipped (${String(err?.message ?? err).slice(0, 120)})`);
     }
   });

@@ -18,7 +18,7 @@ function abortable(ms2, signal) {
     signal?.addEventListener("abort", onAbort, { once: !0 });
   });
 }
-let CU_DRIVER_ERRORS, CuDriverError, TINY_PNG, FakeDesktopDriver;
+let CU_DRIVER_ERRORS, CuDriverError: any, TINY_PNG, FakeDesktopDriver;
 
     CU_DRIVER_ERRORS = [
       "cancelled",

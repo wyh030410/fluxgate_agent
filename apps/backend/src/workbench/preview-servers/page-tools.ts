@@ -1,4 +1,3 @@
-// @ts-nocheck
 /** The preview tools for keys, scrolling, page size, waiting, requests, dragging, tabs and scripts. The site gate of
  *  mcp-tools.ts decides about each: looking needs the site's approval, acting on an external site a question every time. */
 import { z } from "zod";
@@ -13,7 +12,7 @@ import { formatRequest, hasFailed, requestsOf, shownUrl } from "./page-network";
 
 const PAGE_TOOL_NAMES = ["preview_scroll", "preview_press_key", "preview_hover", "preview_drag", "preview_resize", "preview_wait", "preview_network", "preview_tabs", "preview_eval", "preview_find", "preview_zoom", "preview_upload"];
 const PAGE_READ_ONLY = ["preview_wait", "preview_network", "preview_find", "preview_zoom"];
-const SIZES = { mobile: { width: 375, height: 812, mobile: true }, tablet: { width: 768, height: 1024, mobile: true }, desktop: null };
+const SIZES: Record<string, any> = { mobile: { width: 375, height: 812, mobile: true }, tablet: { width: 768, height: 1024, mobile: true }, desktop: null };
 const BODY_MAX = 2e4, WAIT_MAX = 30;
 
 const PAGE_DESCRIPTIONS = {
@@ -76,10 +75,10 @@ const PAGE_SHAPES = {
   }
 };
 
-const isExternal = (url) => classifyBrowserTarget(url).kind === "external";
+const isExternal = (url: any) => classifyBrowserTarget(url).kind === "external";
 /** Scripts and buttons that lead to a purchase, an account or a CAPTCHA stay with the user (sensitive.ts). */
-function scriptTouches(page, script) {
-  const at = { url: page.page.url, frameUrls: page.page.frameUrls }, find = (target, gesture = "submit") => detectSensitiveAction({ gesture, target, page: at });
+function scriptTouches(page: any, script: any) {
+  const at = { url: page.page.url, frameUrls: page.page.frameUrls }, find = (target: any, gesture = "submit") => detectSensitiveAction({ gesture, target, page: at });
   for (let i = 0; i < script.length; i += 300) {
     const hit = find({ tag: "button", text: script.slice(i, i + 400) });
     if (hit) return hit;
@@ -90,21 +89,21 @@ function scriptTouches(page, script) {
   }
   return find({ tag: "button", formFields: page.fields ?? [] });
 }
-const SENSITIVE = { purchase: "buying something", payment_details: "payment details", account_creation: "creating an account", captcha: "a CAPTCHA" };
+const SENSITIVE: Record<string, string> = { purchase: "buying something", payment_details: "payment details", account_creation: "creating an account", captcha: "a CAPTCHA" };
 
 /** `h`: the shared pieces of mcp-tools.ts. */
-function pageToolHandlers(toolkit, ctx, h) {
+function pageToolHandlers(toolkit: any, ctx: any, h: any) {
   const { ok, fail, signalsOf, expectOf, formatConsole } = h, sid = ctx.sessionId, a = () => toolkit.automation;
-  const consoleText = (entries) => {
-    const errors = entries.filter((e) => e.level === "error" || e.level === "exception" || e.level === "dialog");
+  const consoleText = (entries: any) => {
+    const errors = entries.filter((e: any) => e.level === "error" || e.level === "exception" || e.level === "dialog");
     return `Console after: ${formatConsole(errors.length ? errors : entries.slice(-10))}`;
   };
-  const read = async (tool, action, step, call) => {
+  const read = async (tool: any, action: any, step: any, call: any) => {
     const pc = await a().pageContext(sid);
     return { pc, blocked: await toolkit.siteCheck(ctx, call, { tool, input: {}, url: pc.url, page: signalsOf(pc), action, step }), expect: expectOf(pc) };
   };
   /** An embedded frame of another site under the pointer: its site has to be allowed as well. */
-  const readTarget = async (tool, target, words, kind, call) => {
+  const readTarget = async (tool: any, target: any, words: any, kind: any, call: any) => {
     const gate = await read(tool, "read the page", { kind }, call);
     if (gate.blocked) return gate;
     const p = await pointOf(a(), sid, target, true);
@@ -112,7 +111,7 @@ function pageToolHandlers(toolkit, ctx, h) {
     return { ...gate, frame: p.frame, expect: expectOf(p.context, p.frame) };
   };
   return {
-    preview_scroll: async ({ direction, amount, ref, selector }, call) => {
+    preview_scroll: async ({ direction, amount, ref, selector }: any, call: any) => {
       if (!direction && !ref && !selector) return fail("Give a direction, or a ref / selector to bring into view.");
       const gate = await read("preview_scroll", "scroll the page", { kind: "scroll" }, call);
       if (gate.blocked) return gate.blocked;
@@ -120,14 +119,14 @@ function pageToolHandlers(toolkit, ctx, h) {
       const where = `${r.box === "page" ? "Page" : r.box} at ${r.at.top} of ${r.at.maxTop} px down${r.at.maxLeft ? `, ${r.at.left} of ${r.at.maxLeft} px right` : ""}`;
       return ok(direction ? `${r.moved ? `Scrolled ${direction}` : `Nothing moved: it cannot scroll further ${direction} here`}. ${where}.` : `${r.desc} is in view. ${where}.`);
     },
-    preview_hover: async ({ ref, selector }, call) => {
+    preview_hover: async ({ ref, selector }: any, call: any) => {
       if (!ref && !selector) return fail("Give a ref from preview_snapshot or a CSS selector.");
-      const gate = await readTarget("preview_hover", { ref, selector }, (desc) => `move the mouse over ${desc}`, "hover", call);
+      const gate = await readTarget("preview_hover", { ref, selector }, (desc: any) => `move the mouse over ${desc}`, "hover", call);
       if (gate.blocked) return gate.blocked;
-      const r = await hover(a(), sid, { ref, selector }, { expect: gate.expect, frame: gate.frame });
+      const r = await hover(a(), sid, { ref, selector }, { expect: gate.expect, frame: (gate as any).frame });
       return ok(`The mouse is over ${r.desc}.\n${consoleText(r.newConsole)}`);
     },
-    preview_press_key: async ({ key: raw, repeat }, call) => {
+    preview_press_key: async ({ key: raw, repeat }: any, call: any) => {
       const key = parseKey(raw), times = repeat ?? 1, probe = await focused(a(), sid), on = probe.desc ?? "the page";
       const label = times > 1 ? `${key.label} × ${times}` : key.label;
       // Enter and Space press the focused button, so they are judged like Enter.
@@ -137,7 +136,7 @@ function pageToolHandlers(toolkit, ctx, h) {
       const r = await pressKey(a(), sid, key, { times, desc: probe.desc, expect: expectOf(probe.page, probe.frame) });
       return ok(`Pressed ${label} on ${on}.${r.url ? ` Page: ${r.url}` : ""}\n${consoleText(r.newConsole)}`);
     },
-    preview_drag: async ({ fromRef, fromSelector, toRef, toSelector }, call) => {
+    preview_drag: async ({ fromRef, fromSelector, toRef, toSelector }: any, call: any) => {
       const from = { ref: fromRef, selector: fromSelector }, to = { ref: toRef, selector: toSelector };
       const pc = await a().pageContext(sid);
       let p;
@@ -154,7 +153,7 @@ function pageToolHandlers(toolkit, ctx, h) {
       const r = await drag(a(), sid, from, to, { desc: p.desc, toDesc: p.toDesc, expect: expectOf(p.page) });
       return ok(`Dragged ${r.desc} to ${r.toDesc}.${r.url ? ` Page: ${r.url}` : ""}\n${consoleText(r.newConsole)}`);
     },
-    preview_resize: async ({ preset, width, height, colorScheme }, call) => {
+    preview_resize: async ({ preset, width, height, colorScheme }: any, call: any) => {
       if (preset && (width || height)) return fail("Give a preset or width and height, not both.");
       if (!width !== !height) return fail("width and height go together.");
       if (!preset && !width && !colorScheme) return fail("Give a preset, width and height, or a colorScheme.");
@@ -169,21 +168,21 @@ function pageToolHandlers(toolkit, ctx, h) {
       a().assertStillOn(page, gate.expect, now.url);
       return ok(`The page is ${now.w}x${now.h}${size === null ? " (the size of the pane)" : size?.mobile ? ", with touch and a phone's user agent; reload if the page picks its layout while loading" : ""}${colorScheme ? `; colour scheme ${colorScheme}` : ""}.`);
     },
-    preview_wait: async ({ text, textGone, url, seconds }, call) => {
+    preview_wait: async ({ text, textGone, url, seconds }: any, call: any) => {
       const gate = await read("preview_wait", "wait for the page", { kind: "wait" }, call);
       if (gate.blocked) return gate.blocked;
       const conditional = text !== undefined || textGone !== undefined || url !== undefined, r = await waitFor(a(), sid, { text, textGone, url, seconds: seconds ?? (conditional ? 10 : 1) }, { expect: gate.expect, signal: call.signal });
       const after = `${(r.ms / 1e3).toFixed(1)} s`;
       return r.conditional ? r.met ? ok(`It happened after ${after}.`) : fail(`It did not happen within ${after}. Look at the page with preview_snapshot.`) : ok(`Waited ${after}.`);
     },
-    preview_network: async ({ filter, failedOnly, limit, requestId }, call) => {
+    preview_network: async ({ filter, failedOnly, limit, requestId }: any, call: any) => {
       const gate = await read("preview_network", "read the requests of the page", { kind: "network" }, call);
       if (gate.blocked) return gate.blocked;
       const page = await a().page(sid);
       await a().assertUnchanged(page, gate.expect);
       const own = requestsOf(page, gate.expect.origin);
       if (requestId) {
-        const entry = own.find((e) => e.id === requestId);
+        const entry = own.find((e: any) => e.id === requestId);
         if (!entry) return fail(`No request ${requestId} of this page; list the requests again.`);
         if (entry.frameDocument && originKey(entry.url) !== gate.expect.origin) return fail("That is the page of an embedded frame from another site; open its address with preview_navigate to read it.");
         if (entry.error || !entry.done) return fail(`${formatRequest(entry)}\nThere is no body to read.`);
@@ -198,12 +197,12 @@ function pageToolHandlers(toolkit, ctx, h) {
         const shown = redactSecrets(String(body.body ?? ""));
         return ok(`${formatRequest(entry)} ${entry.mimeType}\n\n${shown.length > BODY_MAX ? `${shown.slice(0, BODY_MAX)}\n… (${shown.length - BODY_MAX} more characters)` : shown || "(empty)"}`);
       }
-      const list = own.filter((e) => (!failedOnly || hasFailed(e)) && (!filter || e.url.includes(filter)));
+      const list = own.filter((e: any) => (!failedOnly || hasFailed(e)) && (!filter || e.url.includes(filter)));
       if (!list.length) return ok(own.length ? `No matching requests (${own.length} others).` : "No requests recorded. They are recorded from the first preview tool on this tab; reload the page to see all of them.");
       const last = list.slice(-(limit ?? 50));
       return ok(`${list.length > last.length ? `The last ${last.length} of ${list.length} requests:\n` : ""}${last.map(formatRequest).join("\n")}`);
     },
-    preview_tabs: async ({ op, tab: number, url }, call) => {
+    preview_tabs: async ({ op, tab: number, url }: any, call: any) => {
       const host = a().host;
       if (op === "new") {
         const opened = await host.open(sid, "about:blank", { reuse: false, activate: true });
@@ -233,13 +232,13 @@ function pageToolHandlers(toolkit, ctx, h) {
       // Closing loses what was typed into the page, like reloading it.
       const blocked = await toolkit.siteCheck(ctx, call, { tool: "preview_tabs", input: { action: "reload" }, url: tab.url, page: { url: tab.url, frameUrls: [], doc: null }, opens: {}, action: "close the tab", step: { kind: "close_tab" } });
       if (blocked) return blocked;
-      const again = (await host.tabs(sid)).tabs.find((t) => t.tabId === tab.tabId);
+      const again = (await host.tabs(sid)).tabs.find((t: any) => t.tabId === tab.tabId);
       if (!again) return fail("The tab is closed already.");
       if (originKey(again.url) !== originKey(tab.url)) return fail("The tab shows another site now, so it was not closed; list the tabs again.");
       await host.tab(sid, tab.tabId, "close");
       return ok(`Closed tab ${number}.`);
     },
-    preview_eval: async ({ script }, call) => {
+    preview_eval: async ({ script }: any, call: any) => {
       const pc = await a().pageContext(sid);
       if (isExternal(pc.url)) {
         const touched = scriptTouches(await controls(a(), sid), script);
@@ -250,7 +249,7 @@ function pageToolHandlers(toolkit, ctx, h) {
       const r = await runScript(a(), sid, script, { expect: expectOf(pc) });
       return (r.failed ? fail : ok)(`${r.failed ? "The script failed: " : ""}${r.text}${originKey(r.url) !== originKey(pc.url) ? `\nThe page went to ${shownUrl(r.url)}.` : ""}\n${consoleText(r.newConsole)}`);
     },
-    preview_find: async ({ query }, call) => {
+    preview_find: async ({ query }: any, call: any) => {
       const words = query.replace(/\s+/g, " ").trim();
       if (!words) return fail("Give the words to look for.");
       const gate = await read("preview_find", `find ${JSON.stringify(words)} on the page`, { kind: "find", text: words }, call);
@@ -258,7 +257,7 @@ function pageToolHandlers(toolkit, ctx, h) {
       const r = await findInPage(a(), sid, words, { expect: gate.expect });
       return r.total ? ok(`${r.total > r.list.length ? `The first ${r.list.length} of ${r.total} elements` : r.total === 1 ? "1 element" : `${r.total} elements`} with ${JSON.stringify(words)}:\n${r.list.join("\n")}`) : ok(`Nothing on the page has ${JSON.stringify(words)}. Embedded frames are not searched; try other words or preview_snapshot.`);
     },
-    preview_zoom: async ({ ref, selector, x, y, width, height }, call) => {
+    preview_zoom: async ({ ref, selector, x, y, width, height }: any, call: any) => {
       const given = [x, y, width, height].filter((v) => v !== undefined).length, target = !!(ref || selector);
       if (target === given > 0 || given > 0 && given < 4) return fail("Give a ref or selector, or a region with x, y, width and height.");
       const gate = await read("preview_zoom", "take a picture of a part of the page", { kind: "zoom" }, call);
@@ -266,7 +265,7 @@ function pageToolHandlers(toolkit, ctx, h) {
       const r = await zoom(a(), sid, { ref, selector, region: given ? { x, y, width, height } : null }, { expect: gate.expect });
       return { content: [{ type: "image", data: r.data, mimeType: "image/png" }, { type: "text", text: `${r.desc ?? "The region"} of ${shownUrl(r.url)}, ${r.times} times its size (${r.width}x${r.height}).` }] };
     },
-    preview_upload: async ({ ref, selector, files: asked }, call) => {
+    preview_upload: async ({ ref, selector, files: asked }: any, call: any) => {
       const target = { ref, selector };
       if (!ref && !selector) return fail('Give the ref or selector of the file field; preview_find "file" finds it.');
       const access = () => {
@@ -297,7 +296,7 @@ function pageToolHandlers(toolkit, ctx, h) {
       });
       if (blocked) return blocked;
       // The user took time to answer: the same page, the same field, the same files, the rules as they are now.
-      const now = await probe(), what = (q) => JSON.stringify([q.target, q.desc, q.multiple, q.page.navEpoch, originKey(q.page.url)]);
+      const now = await probe(), what = (q: any) => JSON.stringify([q.target, q.desc, q.multiple, q.page.navEpoch, originKey(q.page.url)]);
       if (what(now) !== what(p)) return fail("The file field changed after the user was asked, so nothing was uploaded; take a new snapshot and try again.");
       const still = checkUploadFiles(asked, ctx.root, access());
       if (JSON.stringify(still) !== JSON.stringify(files)) return fail("A file changed after the user was asked, so nothing was uploaded; try again.");

@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The conversation in a Claude Code transcript as workbench events, so an imported CLI session shows what was said.
 import fs from "node:fs";
 import { isUuid, newUuid } from "../contracts/common";
@@ -7,7 +6,7 @@ import { tryParseLine } from "./scanner";
 
 const READ_MAX = 32 * 1024 * 1024, EVENTS_MAX = 6000, TEXT_MAX = 200_000;
 
-function readLines(filePath, max) {
+function readLines(filePath: any, max: any) {
   const fd = fs.openSync(filePath, "r");
   try {
     const size = fs.fstatSync(fd).size, start = Math.max(0, size - max), buffer = Buffer.alloc(size - start);
@@ -25,7 +24,7 @@ function readLines(filePath, max) {
   }
 }
 /** What the person typed: without the engine's own notes; a slash command as it was typed; "" for command output. */
-export function userText(content) {
+export function userText(content: any) {
   let text = typeof content === "string" ? content : Array.isArray(content) ? content.map((b) => b?.type === "text" ? String(b.text ?? "") : b?.type === "image" ? "[image]" : "").filter(Boolean).join("\n") : "";
   if (/^\s*<(local-command-stdout|local-command-stderr|local-command-caveat|bash-stdout|bash-stderr|task-notification)>/.test(text)) return "";
   const command = /<command-name>\s*([^<]+?)\s*<\/command-name>/.exec(text);
@@ -34,32 +33,32 @@ export function userText(content) {
   if (bash) return `! ${bash[1].trim()}`;
   return text.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, "").trim().slice(0, TEXT_MAX);
 }
-const isToolResult = (entry) => Array.isArray(entry.message?.content) && entry.message.content.some((b) => b?.type === "tool_result");
+const isToolResult = (entry: any) => Array.isArray(entry.message?.content) && entry.message.content.some((b: any) => b?.type === "tool_result");
 
 /** The entries of the conversation as it stands: a rewound transcript keeps its abandoned branches in the file. */
-function currentBranch(entries) {
-  const byId = new Map(entries.filter((e) => e.uuid).map((e) => [e.uuid, e]));
-  const leaf = entries.findLast((e) => e.uuid && !e.isSidechain && (e.type === "user" || e.type === "assistant"));
+function currentBranch(entries: any) {
+  const byId = new Map(entries.filter((e: any) => e.uuid).map((e: any) => [e.uuid, e]));
+  const leaf = entries.findLast((e: any) => e.uuid && !e.isSidechain && (e.type === "user" || e.type === "assistant"));
   const chain = new Set(), replies = new Set();
   for (let e = leaf; e && !chain.has(e.uuid); e = byId.get(e.parentUuid ?? e.logicalParentUuid)) {
     chain.add(e.uuid);
     if (e.type === "assistant" && e.message?.id) replies.add(e.message.id);
   }
   // Tools called at the same time hang off the chain: their results and the other blocks of the same reply belong to it.
-  const siblings = new Set(entries.filter((e) => e.type === "assistant" && !e.isSidechain && replies.has(e.message?.id)).map((e) => e.uuid));
-  return entries.filter((e) => chain.has(e.uuid) || siblings.has(e.uuid) || !e.isSidechain && e.type === "user" && isToolResult(e) && (chain.has(e.parentUuid) || siblings.has(e.parentUuid)));
+  const siblings = new Set(entries.filter((e: any) => e.type === "assistant" && !e.isSidechain && replies.has(e.message?.id)).map((e: any) => e.uuid));
+  return entries.filter((e: any) => chain.has(e.uuid) || siblings.has(e.uuid) || !e.isSidechain && e.type === "user" && isToolResult(e) && (chain.has(e.parentUuid) || siblings.has(e.parentUuid)));
 }
 
 /** `[{ kind, payload, ts, turnId }]` in order, and whether older messages were left out. */
-export function transcriptEvents(filePath, limits = {}) {
+export function transcriptEvents(filePath: any, limits: { readMax?: number; eventsMax?: number } = {}) {
   const { lines, cut } = readLines(filePath, limits.readMax ?? READ_MAX), out = [], mapper = new SdkEventMapper();
-  let turnId = null, ts = new Date(0).toISOString(), stopReason = "end_turn";
-  const push = (events) => { for (const { kind, payload } of events) if (kind !== "turn.started" && kind !== "turn.completed" && kind !== "context.usage") out.push({ kind, payload, ts, turnId }); };
+  let turnId: any = null, ts = new Date(0).toISOString(), stopReason = "end_turn";
+  const push = (events: any) => { for (const { kind, payload } of events) if (kind !== "turn.started" && kind !== "turn.completed" && kind !== "context.usage") out.push({ kind, payload, ts, turnId }); };
   const close = () => {
     if (turnId) out.push({ kind: "turn.completed", ts, turnId, payload: { stopReason, durationMs: null, durationApiMs: null, numTurns: null, usage: null, costUsd: null, errorCode: null } });
     turnId = null, stopReason = "end_turn";
   };
-  const open = (trigger, userMessageId) => {
+  const open = (trigger: any, userMessageId: any) => {
     turnId = newUuid();
     out.push({ kind: "turn.started", ts, turnId, payload: { trigger, userMessageId } });
   };

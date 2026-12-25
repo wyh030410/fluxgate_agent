@@ -68,7 +68,7 @@ function contextReportEvent(raw2) {
   let categories = Array.isArray(r.categories) ? r.categories.map((cat) => ({ name: String(cat?.name ?? ""), tokens: Number(cat?.tokens) || 0 })).filter((x2) => x2.name) : [], used = typeof r.totalTokens == "number" ? r.totalTokens : null, window2 = typeof r.maxTokens == "number" ? r.maxTokens : typeof r.rawMaxTokens == "number" ? r.rawMaxTokens : null, percent = typeof r.percentage == "number" ? r.percentage : used !== null && window2 ? Math.round(used / window2 * 1e3) / 10 : null;
   return ev2("context.usage", { usedTokens: used, contextWindow: window2, percent, categories, source: "engine_report" });
 }
-let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
+let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper: any;
 
 
     TOOL_RESULT_EVENT_LIMIT = 64 * 1024;

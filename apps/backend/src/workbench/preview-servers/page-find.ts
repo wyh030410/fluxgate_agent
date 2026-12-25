@@ -1,11 +1,10 @@
-// @ts-nocheck
 /** Finding elements of a page by their words, and looking at a part of it from close up. */
 import { AutomationError, HELPERS, PAGE_INFO_SCRIPT, pngSize } from "./automation";
 
 const FOUND_MAX = 20, ZOOM_MAX = 4, ZOOM_WIDTH = 1400;
 
 /** Interactive elements first, then the innermost element around a text; also inside shadow roots. Known refs stay valid. */
-const FIND_SCRIPT = (query) => String.raw`(() => {
+const FIND_SCRIPT = (query: any) => String.raw`(() => {
 ${HELPERS}
   const norm = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLowerCase();
   const query = norm(${JSON.stringify(query)}), words = query.split(' ');
@@ -42,7 +41,7 @@ ${HELPERS}
   });
   return { url: location.href, total: found.length, list };
 })()`;
-export async function findInPage(a, sessionId, query, { expect }) {
+export async function findInPage(a: any, sessionId: any, query: any, { expect }: any) {
   const page = await a.page(sessionId);
   await a.assertUnchanged(page, expect);
   const r = await a.evalWorld(page, FIND_SCRIPT(query));
@@ -51,7 +50,7 @@ export async function findInPage(a, sessionId, query, { expect }) {
   return r;
 }
 
-const BOX_SCRIPT = (ref, selector) => String.raw`(() => {
+const BOX_SCRIPT = (ref: any, selector: any) => String.raw`(() => {
 ${HELPERS}
   const r = resolve(${JSON.stringify(ref)}, ${JSON.stringify(selector)});
   if (r.error) return r;
@@ -61,7 +60,7 @@ ${HELPERS}
 })()`;
 const VIEW_SCRIPT = "({ width: innerWidth, height: innerHeight, left: scrollX, top: scrollY })";
 /** `region`: pixels of the last picture that preview_screenshot returned. */
-export async function zoom(a, sessionId, { ref = null, selector = null, region }, { expect }) {
+export async function zoom(a: any, sessionId: any, { ref = null, selector = null, region }: any, { expect }: any) {
   const page = await a.page(sessionId);
   await a.assertUnchanged(page, expect);
   let box, view = await a.evalWorld(page, VIEW_SCRIPT);

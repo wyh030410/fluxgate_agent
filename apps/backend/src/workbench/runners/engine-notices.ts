@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Engine messages that are not part of the reply: what each one becomes for the user (a notice, a goal
 // change, a retracted message) and which ones are known and deliberately not shown. Pure functions; the
 // mapper (sdk-mapping.ts) keeps the state.
@@ -15,18 +14,18 @@ const QUIET = new Set([
   "system/worker_shutting_down", "system/conversation_reset", "system/post_turn_summary", "system/turn_duration"
 ]);
 
-export const messageName = (m) => m?.type === "system" ? `system/${String(m.subtype ?? "")}` : String(m?.type ?? "");
-export const isQuiet = (name) => QUIET.has(name);
-export const noticeText = (value) => redactSecrets(typeof value == "string" ? value : "").trim().slice(0, NOTICE_TEXT_MAX);
+export const messageName = (m: any) => m?.type === "system" ? `system/${String(m.subtype ?? "")}` : String(m?.type ?? "");
+export const isQuiet = (name: any) => QUIET.has(name);
+export const noticeText = (value: any) => redactSecrets(typeof value == "string" ? value : "").trim().slice(0, NOTICE_TEXT_MAX);
 
-function notice(level, key, text, params) {
-  let clean = params ? Object.fromEntries(Object.entries(params).filter(([, v]) => typeof v == "string" && v).map(([k, v]) => [k, v.slice(0, 200)])) : null;
+function notice(level: any, key: any, text: any, params?: any) {
+  let clean = params ? Object.fromEntries(Object.entries(params).filter(([, v]: any) => typeof v == "string" && v).map(([k, v]: any) => [k, v.slice(0, 200)])) : null;
   return { level, key, text, source: "engine", ...clean && Object.keys(clean).length ? { params: clean } : {} };
 }
 
 const MEMORY_SCOPES = new Set(["personal", "team", "organization"]);
 /** Memories the engine put before the model with this message. A file is named, a distilled text comes with its words. */
-function recalled(list) {
+function recalled(list: any) {
   let out = [];
   for (let m of Array.isArray(list) ? list : []) {
     if (out.length >= 20 || typeof m?.path != "string" || !m.path) continue;
@@ -38,7 +37,7 @@ function recalled(list) {
 }
 
 /** The notification payload for one engine system message, or null when there is nothing to show. */
-export function systemNotice(m) {
+export function systemNotice(m: any) {
   switch (m.subtype) {
     case "informational": {
       // `info` is for the engine's own transcript view only.
@@ -75,7 +74,7 @@ export function systemNotice(m) {
 }
 
 /** A WebSearch call that did not search: the gateway refused it (keyproxy/web-search.ts) or nothing was searched. A call the user denied is not one. */
-export function webSearchNotice(isError, text, result) {
+export function webSearchNotice(isError: any, text: any, result: any) {
   let failed = isError
     ? /The gateway did not run the web search|^\W*API Error|issue with the selected model/i.test(text)
     : result?.searchCount === 0 || /Web search error: unavailable/i.test(text);
@@ -83,7 +82,7 @@ export function webSearchNotice(isError, text, result) {
 }
 
 /** The answer to the command of a skill that is switched off in the settings. The engine names its own file, which the user does not have. */
-export function skillOffNotice(text) {
+export function skillOffNotice(text: any) {
   let skill = /^Skill "([^"\n]{1,200})" is disabled via skillOverrides\./.exec(text.trim())?.[1];
   return skill ? notice("warning", "skill_off", "", { skill }) : null;
 }
@@ -92,16 +91,16 @@ export function skillOffNotice(text) {
  * The /goal state. The engine reports it as `active_goal` only to its cloud host; in this app the same
  * facts arrive as its own texts, so both are read. `undefined` = the text says nothing about a goal.
  */
-export function goalFromMessage(m) {
+export function goalFromMessage(m: any) {
   let v = m.value;
   return v && typeof v == "object" && typeof v.condition == "string" && v.condition ? goal(v.condition, v.iterations, v.last_reason) : null;
 }
-export function goalFromEngineText(text) {
+export function goalFromEngineText(text: any) {
   let set = /^Goal set: ([\s\S]+)$/.exec(text.trim());
   if (set) return goal(set[1].trim(), 0, null);
   return /^(?:Goal cleared|No goal set)\b/.test(text.trim()) ? null : undefined;
 }
-export function goalFromFeedback(current, text) {
+export function goalFromFeedback(current: any, text: any) {
   let head = "Stop hook feedback:\n[";
   if (!current || !text.startsWith(head)) return undefined;
   let rest = text.slice(head.length), mark = `${current.condition}]: `;
@@ -114,7 +113,7 @@ export function goalFromFeedback(current, text) {
   }
   return goal(current.condition, current.iterations + 1, rest.slice(at));
 }
-function goal(condition, iterations, reason) {
+function goal(condition: any, iterations: any, reason: any) {
   return { condition: redactSecrets(condition).slice(0, 2e3), iterations: Number.isFinite(iterations) && iterations > 0 ? Math.floor(iterations) : 0, lastReason: typeof reason == "string" && reason.trim() ? redactSecrets(reason.trim()).slice(0, 2e3) : null };
 }
 
@@ -122,7 +121,7 @@ function goal(condition, iterations, reason) {
 export class EngineMessageIndex {
   byUuid = new Map();
   byPrefix = new Map();
-  add(uuid, entry) {
+  add(uuid: any, entry: any) {
     if (typeof uuid != "string" || !uuid) return;
     let list = this.byUuid.get(uuid);
     if (!list) {
@@ -138,7 +137,7 @@ export class EngineMessageIndex {
     list.push(entry);
   }
   /** Entries of these messages, each only once; ids nobody knows are skipped. */
-  take(uuids) {
+  take(uuids: any) {
     let out = [];
     for (let uuid of Array.isArray(uuids) ? uuids : []) {
       if (typeof uuid != "string") continue;
@@ -149,6 +148,6 @@ export class EngineMessageIndex {
     return out;
   }
 }
-export function retractedPayload(entries) {
-  return { blocks: entries.filter((e) => e.messageId).map(({ messageId, blockIndex }) => ({ messageId, blockIndex })), toolUseIds: entries.filter((e) => e.toolUseId).map((e) => e.toolUseId) };
+export function retractedPayload(entries: any) {
+  return { blocks: entries.filter((e: any) => e.messageId).map(({ messageId, blockIndex }: any) => ({ messageId, blockIndex })), toolUseIds: entries.filter((e: any) => e.toolUseId).map((e: any) => e.toolUseId) };
 }

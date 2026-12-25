@@ -127,7 +127,7 @@ const HOOK_TIMEOUT_S = 600, CALLBACK_GRACE_S = 5;
 const hookTimeout = (hook) => Math.max(1, hook.timeoutSec ?? HOOK_TIMEOUT_S);
 const START_TIMEOUT_S = 600;
 const CONTEXT_EVENTS = new Set(["UserPromptSubmit", "UserPromptExpansion", "SessionStart"]), CONTEXT_MAX = 1e4;
-let OUTPUT_MAX, KNOWN_EVENTS;
+let OUTPUT_MAX, KNOWN_EVENTS: any;
 
 
     OUTPUT_MAX = 64 * 1024, // All hook events of the SDK (HOOK_EVENTS) but WorktreeCreate / WorktreeRemove: a hook there replaces the way

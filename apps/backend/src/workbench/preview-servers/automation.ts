@@ -27,7 +27,7 @@ function pngSize(base644) {
     return null;
   }
 }
-let attachments = 0, AutomationError, CONSOLE_MAX, WORLD_NAME, HELPERS, SNAPSHOT_SCRIPT, TARGET_SCRIPT, PROBE_SCRIPT, FOCUS_CHECK_SCRIPT, FILL_PREPARE_SCRIPT, READ_VALUE_SCRIPT, PAGE_INFO_SCRIPT, PreviewAutomation;
+let attachments = 0, AutomationError: any, CONSOLE_MAX, WORLD_NAME, HELPERS: any, SNAPSHOT_SCRIPT, TARGET_SCRIPT, PROBE_SCRIPT, FOCUS_CHECK_SCRIPT, FILL_PREPARE_SCRIPT, READ_VALUE_SCRIPT, PAGE_INFO_SCRIPT: any, PreviewAutomation;
 
     AutomationError = class extends Error {
       constructor(code, message) {

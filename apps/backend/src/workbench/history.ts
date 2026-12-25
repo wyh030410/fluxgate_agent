@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Which events of a session belong to the conversation the user sees now. /clear, a rewind and their undo do not
 // delete anything: each adds a durable `conversation.reset` event, and readers of the log apply it with
 // visibleHistory(). The interface has the same rules (apps/frontend/src/shared/lib/conversationHistory.js);
@@ -11,34 +10,34 @@ let CONVERSATION_KINDS = /* @__PURE__ */ new Set([
   "task.spawned", "conversation.reset", "message.retracted", "message.held", "message.released", "remote.output_gap", "remote.process"
 ]);
 /** Messages typed after a /clear that was still waiting: the ones the engine did not answer before it cleared. */
-function sentAfterClear(branch, reset) {
-  const from = reset.payload.messageId ? branch.findIndex((x) => x.kind === "message.user" && x.payload.messageId === reset.payload.messageId) : -1;
+function sentAfterClear(branch: any, reset: any) {
+  const from = reset.payload.messageId ? branch.findIndex((x: any) => x.kind === "message.user" && x.payload.messageId === reset.payload.messageId) : -1;
   if (from < 0) return [];
   const rest = branch.slice(from + 1), answered = new Set();
   for (const x of rest) if (x.turnId !== reset.turnId) {
     if (x.kind === "message.delivered") answered.add(x.payload.messageId);
     else if (x.kind === "turn.started") answered.add(x.payload.userMessageId);
   }
-  const sent = new Set(rest.filter((x) => x.kind === "message.user" && !answered.has(x.payload.messageId)).map((x) => x.payload.messageId));
-  return rest.filter((x) => (x.kind === "message.user" || x.kind === "message.delivered") && sent.has(x.payload.messageId));
+  const sent = new Set(rest.filter((x: any) => x.kind === "message.user" && !answered.has(x.payload.messageId)).map((x: any) => x.payload.messageId));
+  return rest.filter((x: any) => (x.kind === "message.user" || x.kind === "message.delivered") && sent.has(x.payload.messageId));
 }
 /** Without what the engine took back (a reply that was refused and answered again). */
-function withoutRetracted(events) {
+function withoutRetracted(events: any) {
   const blocks = new Set(), tools = new Set();
   for (const e of events) if (e.kind === "message.retracted") {
     for (const b of e.payload.blocks) blocks.add(`${b.messageId}:${b.blockIndex}`);
     for (const id of e.payload.toolUseIds) tools.add(id);
   }
   if (!blocks.size && !tools.size) return events;
-  return events.filter(({ kind, payload: p }) => !(/^(assistant|thinking)\./.test(kind) && blocks.has(`${p.messageId}:${p.blockIndex}`) || (kind.startsWith("tool.") || kind === "permission.requested") && tools.has(p.toolUseId)));
+  return events.filter(({ kind, payload: p }: any) => !(/^(assistant|thinking)\./.test(kind) && blocks.has(`${p.messageId}:${p.blockIndex}`) || (kind.startsWith("tool.") || kind === "permission.requested") && tools.has(p.toolUseId)));
 }
-const isCopiedSummary = (e) => e.kind === "conversation.reset" && e.payload.action === "summarize" && e.payload.messageId === null;
-function visibleHistory(events) {
-  let branch = [], other = /* @__PURE__ */ new Map(), hiddenTurn = null;
+const isCopiedSummary = (e: any) => e.kind === "conversation.reset" && e.payload.action === "summarize" && e.payload.messageId === null;
+function visibleHistory(events: any) {
+  let branch: any[] = [], other = /* @__PURE__ */ new Map(), hiddenTurn = null;
   // A message that waited for a /clear stands behind it, although the log has it before.
-  const place = /* @__PURE__ */ new Map(), at = (e) => place.get(e.id) ?? e.seq;
-  const said = (messageId) => branch.some((x) => x.kind === "message.user" && x.payload.messageId === messageId);
-  const state = (list) => list.filter((e) => !CONVERSATION_KINDS.has(e.kind));
+  const place = /* @__PURE__ */ new Map(), at = (e: any) => place.get(e.id) ?? e.seq;
+  const said = (messageId: any) => branch.some((x) => x.kind === "message.user" && x.payload.messageId === messageId);
+  const state = (list: any) => list.filter((e: any) => !CONVERSATION_KINDS.has(e.kind));
   for (const e of events) {
     if (e.kind !== "conversation.reset") {
       if (hiddenTurn && e.turnId === hiddenTurn && CONVERSATION_KINDS.has(e.kind) && e.kind !== "message.user" && !(e.kind === "message.delivered" && said(e.payload.messageId))) continue;
@@ -50,8 +49,8 @@ function visibleHistory(events) {
       const back = other.get(resetId);
       if (!back) continue;
       other.set(resetId, branch);
-      const known = new Set(back.map((x) => x.id)), marked = back.some((x) => x.kind === "conversation.reset" && x.payload.action === "undo" && x.payload.resetId === resetId);
-      branch = [...back, ...state(branch).filter((x) => !known.has(x.id))].sort((a, b) => at(a) - at(b));
+      const known = new Set(back.map((x: any) => x.id)), marked = back.some((x: any) => x.kind === "conversation.reset" && x.payload.action === "undo" && x.payload.resetId === resetId);
+      branch = [...back, ...state(branch).filter((x: any) => !known.has(x.id))].sort((a, b) => at(a) - at(b));
       if (action === "undo" && !marked) branch.push(e);
       continue;
     }
@@ -73,7 +72,7 @@ function visibleHistory(events) {
     const cut = action === "rewind" || action === "summarize" ? branch.findIndex((x) => x.kind === "message.user" && x.payload.messageId === messageId) : 0;
     if (cut < 0) continue;
     const waiting = action === "clear" ? sentAfterClear(branch, e) : [];
-    waiting.forEach((x, i) => place.set(x.id, e.seq + (i + 1) / (waiting.length + 1)));
+    waiting.forEach((x: any, i: any) => place.set(x.id, e.seq + (i + 1) / (waiting.length + 1)));
     // The /clear prompt itself belongs to neither side.
     other.set(resetId, action === "clear" ? branch.filter((x) => !waiting.includes(x) && !(CONVERSATION_KINDS.has(x.kind) && (e.turnId && x.turnId === e.turnId || messageId && x.payload.messageId === messageId))) : branch);
     branch = [...branch.slice(0, cut), ...state(branch.slice(cut)), e, ...waiting];
@@ -83,10 +82,10 @@ function visibleHistory(events) {
   return withoutRetracted(branch);
 }
 
-const isSaid = (e) => (e.kind === "message.user" || e.kind === "assistant.message") && !e.payload.parentToolUseId;
+const isSaid = (e: any) => (e.kind === "message.user" || e.kind === "assistant.message") && !e.payload.parentToolUseId;
 /** The last message of the conversation, and the summary when that is newer: then Claude knows more than up to the message. */
-function newestOf(history) {
-  const summary = history.findLastIndex((e) => e.kind === "conversation.reset" && e.payload.action === "summarize"), said = history.findLastIndex(isSaid);
+function newestOf(history: any) {
+  const summary = history.findLastIndex((e: any) => e.kind === "conversation.reset" && e.payload.action === "summarize"), said = history.findLastIndex(isSaid);
   return { messageId: history[said]?.payload.messageId ?? null, summary: summary > said ? history[summary] : null };
 }
 

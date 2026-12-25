@@ -1,4 +1,3 @@
-// @ts-nocheck
 /** What the preview tools do on a page besides clicking, typing and reading: keys, scrolling, waiting, dragging, scripts. */
 import { AutomationError, HELPERS, PAGE_INFO_SCRIPT, frameUrlOf, originKey, remoteText } from "./automation";
 import { redactSecrets } from "../errors";
@@ -8,7 +7,7 @@ const SCRIPT_RESULT_MAX = 2e4, SCRIPT_TIMEOUT_MS = 2e4;
 // ---------------------------------------------------------------------------
 // Keys
 // ---------------------------------------------------------------------------
-const NAMED = {
+const NAMED: Record<string, any[]> = {
   enter: ["Enter", "Enter", 13, "\r"], return: ["Enter", "Enter", 13, "\r"], tab: ["Tab", "Tab", 9], escape: ["Escape", "Escape", 27], esc: ["Escape", "Escape", 27],
   backspace: ["Backspace", "Backspace", 8], delete: ["Delete", "Delete", 46], del: ["Delete", "Delete", 46], insert: ["Insert", "Insert", 45], space: [" ", "Space", 32, " "],
   arrowup: ["ArrowUp", "ArrowUp", 38], arrowdown: ["ArrowDown", "ArrowDown", 40], arrowleft: ["ArrowLeft", "ArrowLeft", 37], arrowright: ["ArrowRight", "ArrowRight", 39],
@@ -16,13 +15,13 @@ const NAMED = {
   home: ["Home", "Home", 36], end: ["End", "End", 35], pageup: ["PageUp", "PageUp", 33], pagedown: ["PageDown", "PageDown", 34]
 };
 for (let i = 1; i <= 12; i++) NAMED[`f${i}`] = [`F${i}`, `F${i}`, 111 + i];
-const MODIFIERS = { alt: 1, option: 1, ctrl: 2, control: 2, meta: 4, cmd: 4, command: 4, win: 4, shift: 8 }, MODIFIER_NAMES = [[2, "Ctrl"], [1, "Alt"], [4, "Meta"], [8, "Shift"]];
-const PUNCTUATION = { "-": ["Minus", 189], "=": ["Equal", 187], "+": ["Equal", 187], ",": ["Comma", 188], ".": ["Period", 190], "/": ["Slash", 191], "?": ["Slash", 191], ";": ["Semicolon", 186], "'": ["Quote", 222], "[": ["BracketLeft", 219], "]": ["BracketRight", 221], "\\": ["Backslash", 220], "`": ["Backquote", 192] };
+const MODIFIERS: Record<string, number> = { alt: 1, option: 1, ctrl: 2, control: 2, meta: 4, cmd: 4, command: 4, win: 4, shift: 8 }, MODIFIER_NAMES = [[2, "Ctrl"], [1, "Alt"], [4, "Meta"], [8, "Shift"]];
+const PUNCTUATION: Record<string, any[]> = { "-": ["Minus", 189], "=": ["Equal", 187], "+": ["Equal", 187], ",": ["Comma", 188], ".": ["Period", 190], "/": ["Slash", 191], "?": ["Slash", 191], ";": ["Semicolon", 186], "'": ["Quote", 222], "[": ["BracketLeft", 219], "]": ["BracketRight", 221], "\\": ["Backslash", 220], "`": ["Backquote", 192] };
 
 /** "Enter", "ctrl+a", "shift+Tab", "?" → what the browser gets; `label` is what the user reads on the card. */
-function parseKey(raw) {
+function parseKey(raw: any) {
   const text = String(raw ?? "").trim() || (raw === " " ? "space" : "");
-  const parts = text === "+" ? ["+"] : text.endsWith("++") ? [...text.slice(0, -2).split("+"), "+"] : text.split("+"), last = parts.pop();
+  const parts = text === "+" ? ["+"] : text.endsWith("++") ? [...text.slice(0, -2).split("+"), "+"] : text.split("+"), last = parts.pop()!;
   let modifiers = 0;
   for (const p of parts) {
     const bit = MODIFIERS[p.trim().toLowerCase()];
@@ -46,7 +45,7 @@ function parseKey(raw) {
     throw new AutomationError("clipboard", "copy, cut and paste keys are not available: the clipboard belongs to the user. Use preview_fill to enter text.");
   // The keys of the app and of the system stay with the user.
   if (modifiers & 4 && key !== "Enter") throw new AutomationError("bad_key", "shortcuts with the Windows / Command key are not available");
-  return { key, code, keyCode, text: chars, modifiers, submits: key === "Enter" || key === " ", label: [...MODIFIER_NAMES.filter(([bit]) => modifiers & bit).map(([, n]) => n), key === " " ? "Space" : key].join("+") };
+  return { key, code, keyCode, text: chars, modifiers, submits: key === "Enter" || key === " ", label: [...MODIFIER_NAMES.filter(([bit]: any) => modifiers & bit).map(([, n]) => n), key === " " ? "Space" : key].join("+") };
 }
 
 const FOCUSED_SCRIPT = String.raw`(() => {
@@ -57,11 +56,11 @@ ${HELPERS}
   return { target: targetOf(el), desc: describe(el), frame: frameInfo(el) };
 })()`;
 /** The element that keys go to. */
-async function focused(a, sessionId) {
+async function focused(a: any, sessionId: any) {
   const page = await a.page(sessionId), context = await a.contextOf(page), r = await a.evalWorld(page, FOCUSED_SCRIPT);
   return { page: context, target: r?.target ?? void 0, desc: r?.desc ?? null, frame: r?.frame ?? null };
 }
-async function pressKey(a, sessionId, key, opts = {}) {
+async function pressKey(a: any, sessionId: any, key: any, opts: any = {}) {
   const page = await a.page(sessionId);
   await a.assertUnchanged(page, opts.expect);
   const now = await a.evalWorld(page, FOCUSED_SCRIPT);
@@ -81,7 +80,7 @@ async function pressKey(a, sessionId, key, opts = {}) {
 // ---------------------------------------------------------------------------
 // Scrolling and hovering
 // ---------------------------------------------------------------------------
-const POINT_SCRIPT = (ref, selector, scroll) => String.raw`(() => {
+const POINT_SCRIPT = (ref: any, selector: any, scroll: any) => String.raw`(() => {
 ${HELPERS}
   let el = null;
   if (${JSON.stringify(ref || selector ? 1 : 0)}) {
@@ -103,15 +102,15 @@ ${HELPERS}
   return { x, y, width: b.width, height: b.height, desc: el ? describe(el) : null, frame: frameInfo(top), box: box === root ? 'page' : describe(box),
     at: { left: Math.round(box.scrollLeft), top: Math.round(box.scrollTop), maxLeft: Math.max(0, box.scrollWidth - box.clientWidth), maxTop: Math.max(0, box.scrollHeight - box.clientHeight) } };
 })()`;
-async function pointOf(a, sessionId, target, scroll) {
+async function pointOf(a: any, sessionId: any, target: any, scroll: any) {
   const page = await a.page(sessionId), context = await a.contextOf(page), ref = target.ref ?? null, selector = target.selector ?? null;
   if (ref && page.snapshotEpoch !== page.navEpoch) throw a.targetError("unknown_ref", ref, selector);
   const r = await a.evalWorld(page, POINT_SCRIPT(ref, selector, scroll));
   if (r?.error) throw a.targetError(r.error, ref, selector);
   return { page, context, ...r };
 }
-const soon = (p, ms) => Promise.race([p, new Promise((resolve) => setTimeout(resolve, ms).unref?.())]);
-async function scroll(a, sessionId, { ref, selector, direction, amount }, opts) {
+const soon = (p: any, ms: any) => Promise.race([p, new Promise((resolve) => setTimeout(resolve, ms).unref?.())]);
+async function scroll(a: any, sessionId: any, { ref, selector, direction, amount }: any, opts: any) {
   const target = { ref, selector };
   // Without a direction: bring the element into view.
   if (!direction) {
@@ -136,7 +135,7 @@ async function scroll(a, sessionId, { ref, selector, direction, amount }, opts) 
   a.assertStillOn(page, opts.expect, after.context.url);
   return { desc: p.desc, box: p.box, at: after.at, moved: after.at.left !== before.left || after.at.top !== before.top };
 }
-async function hover(a, sessionId, target, opts) {
+async function hover(a: any, sessionId: any, target: any, opts: any) {
   const p = await pointOf(a, sessionId, target, true), page = p.page;
   if (p.width <= 0 || p.height <= 0) throw new AutomationError("not_found", `${p.desc} has no visible area`);
   if (JSON.stringify(p.frame) !== JSON.stringify(opts.frame ?? null)) throw new AutomationError("frame_changed", "what is under the pointer changed after it was checked, so nothing was done; try again");
@@ -150,7 +149,7 @@ async function hover(a, sessionId, target, opts) {
 // ---------------------------------------------------------------------------
 // Waiting
 // ---------------------------------------------------------------------------
-async function waitFor(a, sessionId, { seconds, text, textGone, url }, opts) {
+async function waitFor(a: any, sessionId: any, { seconds, text, textGone, url }: any, opts: any) {
   const page = await a.page(sessionId), started = Date.now(), ms = seconds * 1e3, conditional = text !== void 0 || textGone !== void 0 || url !== void 0;
   await a.assertUnchanged(page, opts.expect);
   for (; ; ) {
@@ -171,7 +170,7 @@ async function waitFor(a, sessionId, { seconds, text, textGone, url }, opts) {
 // ---------------------------------------------------------------------------
 // Dragging
 // ---------------------------------------------------------------------------
-const DRAG_SCRIPT = (from, to) => String.raw`(() => {
+const DRAG_SCRIPT = (from: any, to: any) => String.raw`(() => {
 ${HELPERS}
   const a = resolve(${JSON.stringify(from.ref ?? null)}, ${JSON.stringify(from.selector ?? null)});
   if (a.error) return { ...a, which: 'from' };
@@ -189,7 +188,7 @@ ${HELPERS}
   target.text = clip([target.text, goal.text, goal.className, goal.id].join(' | '), 400);
   return { from: p, to: q, target, desc: describe(a.el), toDesc: describe(b.el), covered: covered(a.el, top) ? describe(top) : null, frame: frameInfo(top) || frameInfo(end) };
 })()`;
-async function probeDrag(a, sessionId, from, to) {
+async function probeDrag(a: any, sessionId: any, from: any, to: any) {
   const page = await a.page(sessionId), context = await a.contextOf(page);
   for (const t of [from, to]) if (t.ref && page.snapshotEpoch !== page.navEpoch) throw a.targetError("unknown_ref", t.ref, null);
   const r = await a.evalWorld(page, DRAG_SCRIPT(from, to));
@@ -198,13 +197,13 @@ async function probeDrag(a, sessionId, from, to) {
   if (r.covered) throw new AutomationError("covered", `${r.desc} is covered by ${r.covered}, so nothing was dragged`);
   return { page: context, ...r };
 }
-async function drag(a, sessionId, from, to, opts) {
+async function drag(a: any, sessionId: any, from: any, to: any, opts: any) {
   const page = await a.page(sessionId), p = await probeDrag(a, sessionId, from, to);
   if (p.frame || p.desc !== opts.desc || p.toDesc !== opts.toDesc) throw new AutomationError("changed", "the elements changed after they were checked, so nothing was dragged; take a new snapshot and try again");
   await a.assertUnchanged(page, opts.expect);
-  const mark = page.console.length, epoch = page.navEpoch, send = (method, params) => page.cdp.send(method, params), mouse = (type, at, buttons) => send("Input.dispatchMouseEvent", { type, x: at.x, y: at.y, button: "left", buttons, clickCount: 1 });
-  let data = null, moved = 0;
-  const off = page.cdp.on("Input.dragIntercepted", (e) => {
+  const mark = page.console.length, epoch = page.navEpoch, send = (method: any, params: any) => page.cdp.send(method, params), mouse = (type: any, at: any, buttons: any) => send("Input.dispatchMouseEvent", { type, x: at.x, y: at.y, button: "left", buttons, clickCount: 1 });
+  let data: any = null, moved = 0;
+  const off = page.cdp.on("Input.dragIntercepted", (e: any) => {
     data = e.data;
   });
   // Without this the browser would start a drag of the operating system, outside the page.
@@ -212,10 +211,10 @@ async function drag(a, sessionId, from, to, opts) {
   try {
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: p.from.x, y: p.from.y, button: "none" });
     await mouse("mousePressed", p.from, 1);
-    const STEPS = 12, step = (i) => ({ x: p.from.x + (p.to.x - p.from.x) * i / STEPS, y: p.from.y + (p.to.y - p.from.y) * i / STEPS });
+    const STEPS = 12, step = (i: any) => ({ x: p.from.x + (p.to.x - p.from.x) * i / STEPS, y: p.from.y + (p.to.y - p.from.y) * i / STEPS });
     for (let i = 1; i <= STEPS && !data; i++) await soon(mouse("mouseMoved", step(i), 1), 1e3), moved = i, await new Promise((r) => setTimeout(r, 15));
     if (data) {
-      const move = (type, at) => send("Input.dispatchDragEvent", { type, x: at.x, y: at.y, data });
+      const move = (type: any, at: any) => send("Input.dispatchDragEvent", { type, x: at.x, y: at.y, data });
       await move("dragEnter", step(moved));
       for (let i = moved; i <= STEPS; i++) await move("dragOver", step(i));
       await move("drop", p.to);
@@ -244,11 +243,11 @@ ${HELPERS}
   };
 })()`;
 /** The buttons and fields of the page: a script can use any of them. */
-async function controls(a, sessionId) {
+async function controls(a: any, sessionId: any) {
   const page = await a.page(sessionId), context = await a.contextOf(page);
   return { page: context, ...await a.evalWorld(page, CONTROLS_SCRIPT) };
 }
-async function runScript(a, sessionId, expression, opts) {
+async function runScript(a: any, sessionId: any, expression: any, opts: any) {
   const page = await a.page(sessionId);
   await a.assertUnchanged(page, opts.expect);
   const mark = page.console.length, epoch = page.navEpoch;

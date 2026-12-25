@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The certificates of the user's own network (workbench/company-network.ts). The password goes in and never comes back.
 import { Hono } from "hono";
 import { c3, runCheck } from "../../workbench/contracts/common";

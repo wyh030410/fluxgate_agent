@@ -1,6 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
-let SCHEDULE_KINDS, RUN_STATUSES;
+let SCHEDULE_KINDS: any, RUN_STATUSES;
 
     SCHEDULE_KINDS = ["once", "hourly", "daily", "weekly", "cron", "manual"], RUN_STATUSES = [
       "pending",

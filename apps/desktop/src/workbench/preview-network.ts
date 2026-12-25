@@ -1,9 +1,8 @@
-// @ts-nocheck
 /** What the preview tools get to see of a page's requests: no headers, no cookies, no sent data. */
 var NETWORK_EVENTS = ["Network.requestWillBeSent", "Network.responseReceived", "Network.loadingFinished", "Network.loadingFailed"];
-var url = (v) => String(v ?? "").slice(0, 4096);
-var answer = (r) => ({ url: url(r.url), status: r.status, statusText: String(r.statusText ?? "").slice(0, 200), mimeType: String(r.mimeType ?? "").slice(0, 200) });
-function slimNetworkEvent(method, params) {
+var url = (v: any) => String(v ?? "").slice(0, 4096);
+var answer = (r: any) => ({ url: url(r.url), status: r.status, statusText: String(r.statusText ?? "").slice(0, 200), mimeType: String(r.mimeType ?? "").slice(0, 200) });
+function slimNetworkEvent(method: any, params: any) {
   if (!NETWORK_EVENTS.includes(method) || !params) return params;
   const base = { requestId: params.requestId, timestamp: params.timestamp };
   switch (method) {
