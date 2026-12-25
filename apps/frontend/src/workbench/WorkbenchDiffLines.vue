@@ -61,11 +61,11 @@ const numbered = computed(() => props.lines.some((line) => (line.newLine ?? line
 }
 
 .wb-diff-line.is-add .wb-diff-line__mark {
-  color: var(--wb-success-fg);
+  color: var(--wb-diff-add-fg);
 }
 
 .wb-diff-line.is-remove .wb-diff-line__mark {
-  color: var(--wb-danger-fg);
+  color: var(--wb-diff-remove-fg);
 }
 
 .wb-diff-line__text {
@@ -75,10 +75,10 @@ const numbered = computed(() => props.lines.some((line) => (line.newLine ?? line
 }
 
 .wb-diff-line.is-add :deep(.is-changed) {
-  background: color-mix(in srgb, var(--wb-success) 32%, transparent);
+  background: color-mix(in srgb, var(--wb-diff-add-strong) 32%, transparent);
 }
 
 .wb-diff-line.is-remove :deep(.is-changed) {
-  background: color-mix(in srgb, var(--wb-danger) 32%, transparent);
+  background: color-mix(in srgb, var(--wb-diff-remove-strong) 32%, transparent);
 }
 </style>

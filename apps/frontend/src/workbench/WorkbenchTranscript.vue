@@ -387,6 +387,8 @@ const state3 = ref(false);
 const state4 = ref('');
 const computedValue2 = computed(() => computedValue.value.findLast(item => item.type === 'assistant' && !item.parentToolUseId));
 const computedValue3 = computed(() => computedValue2.value?.type === 'assistant' && computedValue2.value.streaming);
+// Said once a run: an answer in twenty pieces would talk over itself.
+let replied = false;
 watch([state3, () => props.loading, () => props.running, () => computedValue2.value?.id, computedValue3], ([arg, arg2, arg3, arg4, arg5], [, arg6, arg7, arg8, arg9]) => {
   if (!arg) return;
   const value7 = computedValue.value.at(-1);
@@ -396,7 +398,10 @@ watch([state3, () => props.loading, () => props.running, () => computedValue2.va
     if (!arg6 && arg7 && !arg3 && (value7?.type === 'error' || value7?.type === 'turn' && value7.stopReason === 'error')) {
       state4.value = '';
     } else {
-      if (!arg6 && arg4 === arg8 && arg9 && !arg5) {
+      if (arg3 && !arg7) replied = false;
+      if (!arg6 && arg4 === arg8 && arg9 && !arg5) replied = true;
+      if (!arg3 && !arg6 && replied) {
+        replied = false;
         state4.value = 'workbenchChat.transcript.replyReady';
       } else {
         if (arg3) {
@@ -968,7 +973,7 @@ const computedValue14 = computed(() => computedValue.value.length === 0 && !prop
           data-testid="workbench-transcript-running"
         ><ThinkingSpark :label="runningNote || (awaitsApproval ? t('workbenchChat.transcript.permissionPending') : null)" :since="askedAt" :until="retry ? retry.until : null" /></div>
       </div>
-      <div role="status" aria-atomic="true" class="sr-only">{{ running && !loading && runningNote ? runningNote : state4 ? t(state4) : '' }}</div>
+      <div role="status" aria-atomic="true" class="sr-only">{{ !loading && awaitsApproval ? t('workbenchChat.transcript.permissionPending') : running && !loading && runningNote ? runningNote : state4 ? t(state4) : '' }}</div>
       <div class="wb-transcript__jump-wrap">
         <button
           v-if="computedValue13"

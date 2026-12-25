@@ -253,11 +253,11 @@ function handleSelect(arg) {
 }
 
 .wb-diff-badge .add {
-  color: var(--wb-success-fg);
+  color: var(--wb-diff-add-fg);
 }
 
 .wb-diff-badge .del {
-  color: var(--wb-danger-fg);
+  color: var(--wb-diff-remove-fg);
 }
 
 .wb-divider {

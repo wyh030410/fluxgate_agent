@@ -371,6 +371,8 @@ function handleAuxclick(arg) {
     :data-find-id="item.id"
     data-testid="workbench-message-user"
   >
+    <!-- For screen readers: a heading to jump to. Its words are only its name, so copying a message does not take them along. -->
+    <h3 class="sr-only" :aria-label="t('workbenchChat.message.speaker.user')" />
     <div class="wb-msg__user-col">
       <div
         v-if="computedValue8.length"
@@ -483,6 +485,7 @@ function handleAuxclick(arg) {
     :data-find-id="item.id"
     data-testid="workbench-message-assistant"
   >
+    <h3 class="sr-only" :aria-label="t(`workbenchChat.message.speaker.${nested ? 'nested' : 'assistant'}`)" />
     <div class="wb-msg__assistant-flow">
       <div
         ref_key="mdContainerRef"

@@ -319,6 +319,7 @@ export const const_sessionStatusEnabled = {
   'keepAwake.enabled': true,
   'keepAwake.schedules': false,
   'appearance.codeTheme': 'default',
+  'appearance.diffColors': 'default',
   'appearance.codeFontFamily': '',
   'appearance.codeFontSize': 14,
   'notifications.taskDone': true,

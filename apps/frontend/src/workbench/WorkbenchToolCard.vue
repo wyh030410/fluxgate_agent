@@ -337,8 +337,8 @@ onBeforeUnmount(() => {
               <h4>{{ computedValue19 }}</h4>
             </button>
             <span v-if="computedValue14" class="wb-tool__diff-badges">
-              <WbBadge v-if="computedValue14.added" variant="success">+{{ computedValue14.added }}</WbBadge>
-              <WbBadge v-if="computedValue14.removed" variant="danger">-{{ computedValue14.removed }}</WbBadge>
+              <WbBadge v-if="computedValue14.added" variant="success" class="is-diff-add">+{{ computedValue14.added }}</WbBadge>
+              <WbBadge v-if="computedValue14.removed" variant="danger" class="is-diff-remove">-{{ computedValue14.removed }}</WbBadge>
             </span>
             <WbTooltip
               :text="state4 === 'params' ? t('workbenchChat.tool.copied') : t('workbenchChat.tool.copyParameters')"

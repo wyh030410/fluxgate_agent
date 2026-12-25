@@ -105,7 +105,15 @@
       "zoom125": "125%",
       "zoom150": "150%",
       "petSection": "Pixel pet",
-      "petLabel": "Show beside the chat box"
+      "petLabel": "Show beside the chat box",
+      "diffColors": {
+        "label": "Colours for changes",
+        "desc": "The colours of added and removed text when changes are compared. Choose blue and orange if green and red look alike to you.",
+        "default": "Green and red",
+        "blueOrange": "Blue and orange",
+        "added": "an added line",
+        "removed": "a removed line"
+      }
     },
     "assistant": {
       "title": "Your Assistant",

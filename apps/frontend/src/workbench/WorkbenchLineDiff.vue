@@ -88,11 +88,11 @@ const mark = { add: '+', remove: '-' };
 }
 
 .is-add .wb-line-diff__mark {
-  color: var(--wb-success-fg);
+  color: var(--wb-diff-add-fg);
 }
 
 .is-remove .wb-line-diff__mark {
-  color: var(--wb-danger-fg);
+  color: var(--wb-diff-remove-fg);
 }
 
 .wb-line-diff__text {

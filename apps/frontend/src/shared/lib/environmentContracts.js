@@ -533,6 +533,12 @@ export const const_promptAdditionsEnabled = {
     }),
     doc: '代码主题（文件 / diff / 终端视图）'
   },
+  'appearance.diffColors': {
+    scope: 'machine',
+    default: 'default',
+    check: schema.oneOf(['default', 'blue-orange']),
+    doc: '增加和删除的行的颜色'
+  },
   'appearance.codeFontFamily': {
     scope: 'machine',
     default: '',

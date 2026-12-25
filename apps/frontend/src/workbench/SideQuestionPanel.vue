@@ -41,6 +41,11 @@ let value = null;
 const computedValue = computed(() => props.busy || props.side?.state === 'running');
 const computedValue2 = computed(() => !computedValue.value && target.value.trim().length > 0);
 const computedValue3 = computed(() => props.side?.messages ?? []);
+// Said once when it starts and once when it is done, not with every piece of the answer.
+const said = ref('');
+watch(computedValue, (busy, before) => {
+  said.value = busy ? t('workbenchSide.sideRunning') : before && computedValue3.value.at(-1)?.role === 'assistant' ? t('workbenchChat.transcript.replyReady') : '';
+});
 const computedValue4 = computed(() => t('workbenchChat.message.copied'));
 const wrapLabel = computed(() => t('workbenchChat.message.wrapCode'));
 const foldLabel = computed(() => t('workbenchChat.message.foldCode'));
@@ -172,20 +177,18 @@ defineExpose({
       ref_key="list"
       ref="list"
       class="wb-side__list"
-      aria-live="polite"
       @click="handleAuxclick"
       @auxclick="handleAuxclick"
     >
       <template v-for="item in computedValue3" :key="`${item.role}:${item.id}`">
         <div v-if="item.role === 'user'" class="wb-side__user" data-testid="workbench-side-user">
+          <h3 class="sr-only" :aria-label="t('workbenchChat.message.speaker.user')" />
           <span>{{ item.text }}</span>
         </div>
-        <div
-          v-else-if="item.role === 'assistant'"
-          class="wb-side__assistant wb-side__md"
-          data-testid="workbench-side-assistant"
-          v-html="fn(item.text)"
-        />
+        <template v-else-if="item.role === 'assistant'">
+          <h3 class="sr-only" :aria-label="t('workbenchChat.message.speaker.assistant')" />
+          <div class="wb-side__assistant wb-side__md" data-testid="workbench-side-assistant" v-html="fn(item.text)" />
+        </template>
         <p v-else-if="item.role === 'tool'" class="wb-side__tool"><LoaderCircleIcon
             v-if="item.streaming"
             :size="12"
@@ -195,8 +198,9 @@ defineExpose({
           />{{ item.text }}</p>
         <p v-else class="wb-side__error" role="alert">{{ item.text }}</p>
       </template>
-      <p v-if="computedValue" class="wb-side__running" role="status"><span class="wb-side__dot" aria-hidden="true" />{{ t('workbenchSide.sideRunning') }}</p>
+      <p v-if="computedValue" class="wb-side__running" aria-hidden="true"><span class="wb-side__dot" aria-hidden="true" />{{ t('workbenchSide.sideRunning') }}</p>
     </div>
+    <div class="sr-only" role="status" data-testid="workbench-side-status">{{ said }}</div>
     <WbAlert
       v-if="error"
       variant="danger"

@@ -9,7 +9,7 @@ import WbSelect from "@/shared/WbSelect.vue";
 import WbSwitch from "@/shared/WbSwitch.vue";
 import { petEnabled, setPetEnabled } from "@/workbench/lib/composerPet.js";
 import { useSettingValue } from "@/shared/lib/usageApi.js";
-import { darkCodeTheme, fn_appearanceCodeFontFamily } from "@/shared/lib/codeThemes.js";
+import { applyDiffColors, darkCodeTheme, fn_appearanceCodeFontFamily } from "@/shared/lib/codeThemes.js";
 
 function fn_RP2() {
   fn_K0();
@@ -63,6 +63,22 @@ const {
 function handleUpdateModelValue(arg) {
   setValue(String(arg));
 }
+const {
+  value: diffColors,
+  setValue: setDiffColors
+} = useSettingValue('appearance.diffColors');
+const diffOptions = computed(() => ['default', 'blue-orange'].map(value2 => ({
+  value: value2,
+  label: t(`wbSettings.appearance.diffColors.${value2 === 'default' ? 'default' : 'blueOrange'}`),
+  testId: `wb-appearance-diff-${value2}`
+})));
+watch(diffColors, value2 => {
+  typeof document < 'u' && applyDiffColors(document.documentElement, {
+    'appearance.diffColors': value2
+  });
+}, {
+  immediate: true
+});
 const {
   value: appearanceCodeFontFamily,
   setValue: setValue2
@@ -165,6 +181,28 @@ watch(appearanceCodeTheme, appearanceCodeTheme2 => {
               </span>
             </template>
           </WbSelect>
+        </div>
+      </div>
+      <div class="wb-settings-row" data-testid="wb-appearance-diff-colors-row">
+        <div class="wb-settings-row-main">
+          <div class="wb-settings-row-line">
+            <span class="wb-settings-row-name">{{ t('wbSettings.appearance.diffColors.label') }}</span>
+          </div>
+          <p class="wb-settings-row-sub">{{ t('wbSettings.appearance.diffColors.desc') }}</p>
+          <div class="wb-diff-sample" aria-hidden="true" data-testid="wb-appearance-diff-sample">
+            <span class="is-add">+ {{ t('wbSettings.appearance.diffColors.added') }}</span>
+            <span class="is-remove">− {{ t('wbSettings.appearance.diffColors.removed') }}</span>
+          </div>
+        </div>
+        <div class="wb-settings-row-control">
+          <WbSegmentedControl
+            size="sm"
+            :model-value="diffColors"
+            :options="diffOptions"
+            :aria-label="t('wbSettings.appearance.diffColors.label')"
+            data-testid="wb-appearance-diff-colors-picker"
+            @update:modelValue="setDiffColors(String($event))"
+          />
         </div>
       </div>
       <div class="wb-settings-row" data-testid="wb-appearance-font-family-row">
@@ -364,6 +402,28 @@ watch(appearanceCodeTheme, appearanceCodeTheme2 => {
   .wb-settings-select {
     width: 100%;
   }
+}
+
+.wb-diff-sample {
+  display: flex;
+  font: var(--wb-text-xs,12px)/1.6 var(--font-mono);
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.wb-diff-sample span {
+  border-radius: var(--wb-radius-xs,4px);
+  padding: 0 8px;
+}
+
+.wb-diff-sample .is-add {
+  background: var(--wb-diff-add);
+  color: var(--wb-diff-add-fg);
+}
+
+.wb-diff-sample .is-remove {
+  background: var(--wb-diff-remove);
+  color: var(--wb-diff-remove-fg);
 }
 
 .wb-code-theme-opt {

@@ -12,6 +12,13 @@ export function darkCodeTheme(id) {
   return String(id).endsWith('-light') ? 'default' : id;
 }
 
+/** `root`: the page; `settings`: all settings or the changed ones. */
+export function applyDiffColors(root, settings) {
+  const value = settings?.machine ?? settings;
+  if (value?.['appearance.diffColors'] === 'blue-orange') root.dataset.wbDiffColors = 'blue-orange';
+  else delete root.dataset.wbDiffColors;
+}
+
 export function fn_appearanceCodeFontFamily(arg, arg2) {
   const value = 'machine' in arg2 && arg2.machine && typeof arg2.machine == 'object' ? arg2.machine : arg2,
     value2 = typeof value['appearance.codeFontFamily'] == 'string' ? value['appearance.codeFontFamily'].trim() : '',

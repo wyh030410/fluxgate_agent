@@ -188,6 +188,7 @@ const plan = [
   ["ws", () => run("ws", "ws-web-search.cjs", { extra: E })],
   ["bt", () => run("bt", "bt-browser-tools.cjs", { extra: E })],
   ["bf", () => run("bf", "bf-browser-files.cjs", { extra: E })],
+  ["ax", () => run("ax", "ax-accessibility.cjs", { extra: E })],
   ["ph", () => run("ph", "ph-hidden-page.cjs", { extra: E })],
   // The terminal sessions of a scratch home folder, never the real one.
   ["se", () => run("se", "se-sessions.cjs", { extra: E, env: { CLAUDE_CONFIG_DIR: path.join(work, "profiles", "se-cli") } })],

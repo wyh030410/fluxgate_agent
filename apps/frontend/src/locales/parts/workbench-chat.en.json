@@ -44,7 +44,12 @@
       "imageCopyFailed": "Could not copy the image. Try again.",
       "toolImage": "Image {n}",
       "closePreview": "Close preview",
-      "imagePreview": "Image preview"
+      "imagePreview": "Image preview",
+      "speaker": {
+        "user": "Your message",
+        "assistant": "Claude's reply",
+        "nested": "Reply of a subtask"
+      }
     },
     "time": {
       "justNow": "Just now",

@@ -137,6 +137,11 @@ function handleContextMenu(event) {
   overflow: visible;
 }
 
+/* The tools keep their size; the tabs give way. */
+.wb-pane-tools > :deep(:not(.wb-browser__tabs)) {
+  flex-shrink: 0;
+}
+
 .wb-pane-actions {
   align-items: center;
   display: flex;
