@@ -61,6 +61,7 @@ const fn_Xl = () => ({
     effort: false
   },
   text: '',
+  agent: null,
   additionalFolders: []
 });
 function fn_qs(arg, arg2, arg3) {
@@ -1006,6 +1007,7 @@ watch(() => workbenchHost.accountId.value, (arg, arg2) => {
       ...draft.value,
       text: arg ? fn__M() : '',
       folder: arg ? fn_Hi() : null,
+      agent: null,
       additionalFolders: []
     };
     transcriptViewMode.drafts.delete('__new__');
@@ -1185,6 +1187,7 @@ function fn14(arg = null) {
     permissionMode: value13.permissionMode,
     model: null,
     effort: null,
+    agent: null,
     additionalFolders: [],
     touched: {
       ...draft.value.touched,
@@ -1626,6 +1629,7 @@ async function handleSend(arg) {
       fn_Wi2('');
       draft.value.text = '';
       draft.value.ultracode = false;
+      draft.value.agent = null;
       draft.value.additionalFolders = [];
       transcriptViewMode.drafts.delete('__new__');
       map3.clear();
@@ -2317,6 +2321,7 @@ onBeforeUnmount(() => {
         :worktree-checked="worktreeChecked"
         :ultracode="draftUltracode"
         @set-ultracode="draft.ultracode = $event"
+        @set-agent="draft.agent = $event"
         @update:text="draft.text = $event, error2 = null;"
         @send="handleSend"
         @select-runner="handleSelectRunner"

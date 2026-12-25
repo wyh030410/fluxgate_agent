@@ -13,6 +13,8 @@ import ProjectDefaultsForm from "@/ssh/ProjectDefaultsForm.vue";
 import EnvironmentPicker from "@/workbench/EnvironmentPicker.vue";
 import { fn__pe } from "@/shared/lib/usageApi.js";
 import { fn_Al, fn_Tr, maxlength } from "@/workbench/lib/sessionCreate.js";
+import ThinkingChoice from "@/workbench/ThinkingChoice.vue";
+import { canSwitchThinking } from "@/workbench/lib/thinkingChoices.js";
 import ThinkingSettings from "@/workbench/ThinkingSettings.vue";
 import ModelCapabilities from "@/workbench/ModelCapabilities.vue";
 import RunnerPicker from "@/workbench/RunnerPicker.vue";
@@ -388,9 +390,15 @@ function handleClick2() {
                 @set-effort="handleSetEffort"
               />
             </div>
-            <ModelCapabilities :model="model" />
+            <ModelCapabilities v-if="!canSwitchThinking(model)" :model="model" />
+            <ThinkingChoice
+              v-if="canSwitchThinking(model)"
+              :model="model"
+              :selection="draft.thinking"
+              @request-change="fn({ thinking: $event })"
+            />
             <ThinkingSettings
-              v-if="canChooseThinking"
+              v-else-if="canChooseThinking"
               :model="model"
               :selection="draft.thinking ?? { mode: 'default' }"
               @request-change="fn({ thinking: $event })"

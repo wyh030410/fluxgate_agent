@@ -261,7 +261,7 @@ function thinkingCheck(reviewed) {
         capabilities: { vision: null, pdf: null, auto: null, thinking: { kind: "unknown" } },
         review: null
       };
-      if (!subject.review && req2.selection.mode !== "default") return { ok: !1, reason: "capability_unknown" };
+      if (!subject.review && !subject.capabilities.thinking.builtin && req2.selection.mode !== "default") return { ok: !1, reason: "capability_unknown" };
       let plan = prepareThinkingLaunch(subject, req2.selection, { engineStarted: req2.engineStarted, current: req2.current ?? void 0 });
       return plan.ok ? { ok: !0, env: plan.env } : { ok: !1, reason: plan.reason };
     }

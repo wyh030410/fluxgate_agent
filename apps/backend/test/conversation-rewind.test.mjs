@@ -22,7 +22,8 @@ test.before(async () => {
   const file = path.join(dir, "entry.mjs");
   await buildBackend(file, { entry: "test/conversation-rewind-entry.ts" });
   mod = await import(pathToFileURL(file).href);
-  gateway = await startEngineGateway();
+  // /compact asks for a <summary>: which prompts it covers and what it was told come back in it.
+  gateway = await startEngineGateway({ reply: (prompt) => /tool.*summary/is.test(prompt) && prompt.includes("<summary>") ? `<analysis>thinking</analysis>\n<summary>\nFOLDED ${prompt.includes("SLOWSUM") ? "SLOWSUM" : ""}\n\nsecond line\n</summary>` : null });
 });
 test.after(async () => { await gateway.close(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
 
@@ -284,7 +285,7 @@ test("what the engine took back is in no reading of the conversation", async (t)
 test("every kind of event is on purpose part of the conversation or state of the session", () => {
   // State outlives /clear and a rewind. A new kind belongs here, or into CONVERSATION_KINDS of both history files
   // when it makes a row of the conversation or says something about one.
-  const state = `session.created session.state session.renamed session.config session.status engine.ready engine.commands engine.exited mcp.status goal.updated queue.updated
+  const state = `session.created session.state session.renamed session.config session.status engine.ready engine.commands engine.exited mcp.status goal.updated loop.updated queue.updated
     background.task workspace.changed diff.stats preview.server side.created side.state side.message side.output side.closed deep_review.updated remote.connection remote.attention environment.preparing
     collab.config.updated collab.call.updated collab.decisions.updated collab.permission.updated collab.usage.updated crossSession.message task.proposal session.link session.role_changed session.resolved
     session.reopened session.deleted project.changed schedule.created schedule.updated schedule.deleted schedule.run.triggered schedule.run.started schedule.run.completed schedule.run.skipped
@@ -294,4 +295,102 @@ test("every kind of event is on purpose part of the conversation or state of the
     const payload = { messageId: "m", blockIndex: 0, blocks: [], toolUseIds: [] };
     assert.deepEqual(both([[kind === "conversation.reset" ? "error" : kind, payload], ["conversation.reset", { ...CLEAR, messageId: null }]]).length, state.includes(kind) ? 2 : 1, kind);
   }
+});
+
+const words = (context) => ["ALPHA", "BRAVO", "CHARLIE", "DELTA", "FOLDED"].filter((w) => context.includes(w));
+const transcripts = (a) => fs.readdirSync(path.join(a.configDir, "projects")).flatMap((d) => fs.readdirSync(path.join(a.configDir, "projects", d)).filter((f) => f.endsWith(".jsonl"))).sort();
+
+test("summarize up to here: a summary stands for the earlier part, the rest is exact, files can still go back, undo brings all back", async (t) => {
+  const a = await app(t), s = a.session, file = path.join(a.cwd, "made.txt"), kept = path.join(a.cwd, "kept.txt");
+  const one = await a.say(s, `ALPHA WRITE ${file} first`), two = await a.say(s, "BRAVO second"), three = await a.say(s, `CHARLIE WRITE ${kept} mock`), four = await a.say(s, "DELTA fourth");
+  assert.deepEqual((await a.run("session.rewind_preview", { sessionId: s, messageId: one.messageId })).summarize, { from: true, upTo: false, reason: null });
+  const old = a.svc.getSession(A, s).engineSessionId;
+  await a.restart();
+  const before = a.visible(s).map((e) => e.id), sent = gateway.requests.length;
+  assert.deepEqual(await a.run("session.summarize", { sessionId: s, messageId: three.messageId, direction: "up_to", focus: "keep the PORT number" }), { prompt: null });
+  const asked = gateway.requests.slice(sent).map((r) => r.text).join("\n");
+  assert.equal(gateway.requests.length, sent + 1, "one request");
+  assert.deepEqual([...words(asked).slice(0, 3), asked.includes("PORT")], ["ALPHA", "BRAVO", true], "only the earlier part is summarized");
+  const reset = a.events(s).findLast((e) => e.kind === "conversation.reset").payload;
+  assert.deepEqual([reset.action, reset.direction, reset.summary, reset.previous.engineSessionId], ["summarize", "up_to", "FOLDED \n\nsecond line", old]);
+  assert.deepEqual(a.visible(s).filter((e) => ["conversation.reset", "message.user"].includes(e.kind)).map((e) => e.payload.text ?? e.payload.action), ["summarize", `CHARLIE WRITE ${kept} mock`, "DELTA fourth"]);
+  assert.deepEqual(visibleInUi(a.events(s)), a.visible(s));
+
+  await a.restart();
+  const next = await a.say(s, "ECHO fifth");
+  assert.deepEqual(words(next.context), ["CHARLIE", "DELTA", "FOLDED"]);
+  assert.ok(next.context.indexOf("FOLDED") < next.context.indexOf("CHARLIE") && next.context.includes("tool_use") && !next.context.includes("Resume directly"), "in order, with the tools of the kept part");
+  assert.equal(next.context.split("DELTA fourth").length, 2, "nothing twice");
+  assert.ok(next.context.includes(`${old}.jsonl`), "the full transcript it points to is the one that stays");
+
+  // The kept messages can be gone back to, also the first one, with their files.
+  const plan = await a.run("session.rewind_preview", { sessionId: s, messageId: three.messageId });
+  assert.deepEqual([plan.conversation, plan.code, plan.files, plan.summarize.upTo], [true, true, ["kept.txt"], false]);
+  await a.run("session.rewind", { sessionId: s, messageId: three.messageId, scope: "both" });
+  assert.deepEqual([fs.existsSync(kept), fs.existsSync(file)], [false, true]);
+  assert.deepEqual(words((await a.say(s, "FOXTROT sixth")).context), ["FOLDED"]);
+  assert.deepEqual(visibleInUi(a.events(s)), a.visible(s));
+
+  // Undo of the summary: everything is there again, for the user and for Claude, and redo goes back to the summary.
+  await a.run("conversation.restore", { sessionId: s, resetId: reset.resetId });
+  assert.deepEqual(a.visible(s).filter((e) => before.includes(e.id)).map((e) => e.id), before);
+  await a.restart();
+  assert.deepEqual(words((await a.say(s, "GOLF seventh")).context), ["ALPHA", "BRAVO", "CHARLIE", "DELTA"]);
+  await a.run("conversation.restore", { sessionId: s, resetId: reset.resetId });
+  assert.deepEqual(words((await a.say(s, "HOTEL eighth")).context), ["FOLDED"]);
+  assert.ok(two && four);
+});
+
+test("summarize from here: the earlier part is exact, a summary follows, and the message comes back", async (t) => {
+  const a = await app(t), s = a.session, file = path.join(a.cwd, "made.txt");
+  await a.say(s, `ALPHA WRITE ${file} first`);
+  const two = await a.say(s, "BRAVO second");
+  await a.say(s, "CHARLIE third");
+  const files = transcripts(a).length;
+  const { prompt } = await a.run("session.summarize", { sessionId: s, messageId: two.messageId, direction: "from" });
+  assert.equal(prompt.text, "BRAVO second");
+  assert.equal(transcripts(a).length, files + 1, "the working copy is gone");
+  assert.deepEqual(a.visible(s).filter((e) => ["conversation.reset", "message.user"].includes(e.kind)).map((e) => e.payload.action ?? e.payload.text.slice(0, 5)), ["ALPHA", "summarize"]);
+  assert.deepEqual(visibleInUi(a.events(s)), a.visible(s));
+  await a.restart();
+  const next = await a.say(s, "DELTA fourth");
+  assert.deepEqual(words(next.context), ["ALPHA", "DELTA", "FOLDED"]);
+  assert.ok(next.context.indexOf("ALPHA") < next.context.indexOf("FOLDED") && next.context.includes("tool_use"));
+  // Rewound right after it and not used since, the conversation still ends with the summary; the summary can be summarized.
+  await a.run("session.rewind", { sessionId: s, messageId: next.messageId, scope: "conversation" });
+  assert.match(a.svc.conversationText(A, s).text, /FOLDED/);
+  const resetId = a.events(s).find((e) => e.kind === "conversation.reset").payload.resetId;
+  assert.deepEqual(words((await a.say(s, "ECHO fifth")).context), ["ALPHA", "FOLDED"]);
+  await a.run("conversation.restore", { sessionId: s, resetId });
+  assert.deepEqual(words((await a.say(s, "FOXTROT sixth")).context), ["ALPHA", "BRAVO", "CHARLIE"]);
+});
+
+test("a summary that is stopped, fails or is impossible leaves everything as it was", async (t) => {
+  const a = await app(t), s = a.session, one = await a.say(s, "ALPHA first"), two = await a.say(s, "BRAVO second"), record = a.svc.getSession(A, s), files = transcripts(a), seq = a.events(s).at(-1).seq;
+  const same = () => { assert.equal(a.svc.getSession(A, s).engineSessionId, record.engineSessionId), assert.deepEqual(transcripts(a), files), assert.ok(!a.events(s).some((e) => e.kind === "conversation.reset")); };
+  const slow = a.raw("session.summarize", { sessionId: s, messageId: two.messageId, direction: "up_to", focus: "SLOW 20000 please" });
+  for (let i = 0; i < 200 && !gateway.requests.at(-1).text.includes("SLOW 20000"); i++) await new Promise((r) => setTimeout(r, 50));
+  assert.equal((await a.raw("message.send", { sessionId: s, text: "in between" })).error.code, "SESSION_BUSY");
+  assert.equal((await a.run("turn.interrupt", { sessionId: s })).wasRunning, true);
+  assert.equal((await slow).error.hint, "summarize_cancelled");
+  same();
+  assert.equal((await a.raw("session.summarize", { sessionId: s, messageId: one.messageId, direction: "up_to" })).error.hint, "summarize_nothing");
+  assert.equal((await a.raw("session.summarize", { sessionId: s, messageId: randomUUID(), direction: "from" })).error.hint, "message_not_found");
+  a.svc.emit(a.svc.liveFor(A, s), "goal.updated", { goal: { condition: "all green", status: "active", iterations: 0, lastReason: null } });
+  assert.equal((await a.raw("session.summarize", { sessionId: s, messageId: two.messageId, direction: "from" })).error.hint, "summarize_goal");
+  a.svc.emit(a.svc.liveFor(A, s), "goal.updated", { goal: null });
+  // After /compact Claude has the earlier messages as a summary only.
+  await a.say(s, "/compact");
+  assert.deepEqual((await a.run("session.rewind_preview", { sessionId: s, messageId: two.messageId })).summarize, { from: false, upTo: false, reason: "compacted" });
+  assert.ok(seq);
+});
+
+test("both readings of the log agree on summaries, whatever came before and after", () => {
+  const S = (resetId, direction, messageId) => ["conversation.reset", { action: "summarize", resetId, direction, messageId, trigger: null, summary: "x" }], user = (messageId) => ["message.user", { messageId }], undo = (resetId, action = "undo") => ["conversation.reset", { action, resetId, messageId: null, trigger: null }];
+  const base = [["session.created"], user("a"), ["context.usage"], user("b"), ["session.config"], user("c"), ["context.usage"]];
+  assert.deepEqual(both([...base, S("s", "up_to", "b"), user("d")]), ["session.created", "conversation.reset:b", "message.user:b", "session.config", "message.user:c", "message.user:d"]);
+  assert.deepEqual(both([...base, S("s", "from", "b"), user("d")]), ["session.created", "message.user:a", "context.usage", "session.config", "conversation.reset:b", "message.user:d"]);
+  assert.deepEqual(both([...base, S("s", "up_to", "b"), user("d"), undo("s")]), ["session.created", "message.user:a", "context.usage", "message.user:b", "session.config", "message.user:c", "context.usage", "conversation.reset"]);
+  assert.deepEqual(both([...base, S("s", "up_to", "b"), S("r", "up_to", "c"), undo("r"), user("d"), undo("r", "redo")]), ["session.created", "session.config", "conversation.reset:c", "message.user:c"]);
+  assert.deepEqual(both([...base, S("s", "up_to", "b"), S("r", "from", "c"), user("d")]), ["session.created", "conversation.reset:b", "message.user:b", "session.config", "conversation.reset:c", "message.user:d"]);
 });

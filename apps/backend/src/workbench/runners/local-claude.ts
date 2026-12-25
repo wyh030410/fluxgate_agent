@@ -24,6 +24,7 @@ import { toolPolicyDecision } from "../tool-policy";
 import { releaseWriteLeases, writeLeaseDecision } from "../write-lease";
 
 import { elicitationInput, elicitationResult } from "./elicitation";
+import { ASK_BEFORE_SWITCH, MODEL_SWITCH_DIALOG, modelSwitchInput, modelSwitchResult } from "./model-switch";
 import { engineCommands } from "./engine-commands";
 import { LiveMcp } from "./live-mcp";
 import { spawn as spawn5 } from "node:child_process";
@@ -378,6 +379,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         }), onNotRun: () => {
           this.hookNoticeShown || (this.hookNoticeShown = !0, this.emit({ kind: "notification", payload: { level: "warning", key: "hooks_need_git_bash", text: "Hooks were not run because Git Bash was not found on this computer.", source: "host" } }));
         } });
+        let askSwitch = this.spec.askBeforeModelSwitch === !0 && !this.spec.automation;
         let mcpServers = this.spec.automation ? {} : merged.servers;
         let allowedTools = this.spec.automation ? [...AUTOMATION_TOOLS] : [.../* @__PURE__ */ new Set([...this.spec.allowedTools ?? [], ...this.opts.allowedTools?.(this.spec, mcpServers) ?? []])], options4 = {
           cwd: this.spec.cwd,
@@ -400,6 +402,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             ...this.spec.outputStyle ? { outputStyle: this.spec.outputStyle } : {},
             ...this.spec.skillOverrides && Object.keys(this.spec.skillOverrides).length ? { skillOverrides: this.spec.skillOverrides } : {},
             ...this.spec.ultracode ? { ultracode: !0 } : {},
+            ...askSwitch ? ASK_BEFORE_SWITCH : {},
             ...autoMemoryDirectory ? { autoMemoryDirectory } : {},
             ...(this.flagSkipPreflight = this.opts.skipWebFetchPreflight?.() === !0) ? { skipWebFetchPreflight: !0 } : {},
             crossSessionInbound: "refuse"
@@ -428,10 +431,13 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             InstructionsLoaded: [{ hooks: [this.instructionsLoaded] }, ...hostHooks.InstructionsLoaded ?? []]
           },
           systemPrompt: this.spec.promptAppend ? { type: "preset", preset: "claude_code", append: this.spec.promptAppend } : { type: "preset", preset: "claude_code" },
+          // Its instructions, tools and model hold for the whole session; the permission mode stays ours.
+          ...this.spec.agent && !this.spec.automation ? { agent: this.spec.agent } : {},
           permissionMode: this.permissionMode,
           allowDangerouslySkipPermissions: this.spec.allowBypassPermissions || this.permissionMode === "bypassPermissions",
           canUseTool: this.canUseTool,
           onElicitation: this.onElicitation,
+          ...askSwitch ? { onUserDialog: this.onUserDialog, supportedDialogKinds: [MODEL_SWITCH_DIALOG] } : {},
           // Snapshots of the files Claude edits, for rewindFiles.
           enableFileCheckpointing: !this.spec.automation,
           includePartialMessages: !0,
@@ -791,6 +797,24 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         this.emit({ kind: "permission.requested", payload: { requestId, kind: "elicitation", toolName: `mcp__${input2.serverName || "server"}`, toolUseId: null, input: input2, title: null, description: null, blockedPath: null, decisionReason: null, suggestions: [], suppressAlways: !0 } });
         signal.addEventListener("abort", () => {
           this.pending.delete(requestId) && (this.emitCancelled(requestId, "engine_cancelled"), resolve10({ action: "cancel" }));
+        }, { once: !0 });
+      });
+      /** The model declined a message: only the user decides whether another one answers it. */
+      onUserDialog = (request, { signal }) => new Promise((resolve10) => {
+        let input2 = signal.aborted ? null : modelSwitchInput(request);
+        if (!input2) {
+          resolve10({ behavior: "cancelled" });
+          return;
+        }
+        let requestId = newUuid();
+        this.pending.set(requestId, { resolve: (answer) => {
+          let result = modelSwitchResult(answer);
+          // What the declined answer had shown so far goes; after a switch the engine says so itself.
+          result.result === "edit_prompt" && this.engine && this.engine.mapper.retracted(request.payload.retractedMessageUuids).forEach((event) => this.emit(event)), resolve10(result);
+        }, input: input2 });
+        this.emit({ kind: "permission.requested", payload: { requestId, kind: "elicitation", toolName: "ModelSwitch", toolUseId: null, input: input2, title: null, description: null, blockedPath: null, decisionReason: null, suggestions: [], agentId: null } });
+        signal.addEventListener("abort", () => {
+          this.pending.delete(requestId) && (this.emitCancelled(requestId, "engine_cancelled"), resolve10({ behavior: "cancelled" }));
         }, { once: !0 });
       });
       emitCancelled(requestId, reason) {

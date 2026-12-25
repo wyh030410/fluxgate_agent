@@ -55,6 +55,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       "engine.exited": { durable: !0, fromRunner: !0 },
       "message.retracted": { durable: !0, fromRunner: !0 },
       "goal.updated": { durable: !0, fromRunner: !0 },
+      "loop.updated": { durable: !0, fromRunner: !1 },
       "turn.started": { durable: !0, fromRunner: !0 },
       "turn.completed": { durable: !0, fromRunner: !0 },
       "message.user": { durable: !0, fromRunner: !1 },
@@ -142,14 +143,17 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
         baseRef: c3.optional(nstr3),
         worktreeNotice: c3.optional(c3.nullable(c3.oneOf(WORKTREE_NOTICES))),
         noFolder: c3.optional(c3.boolean()),
+        agent: c3.optional(nstr3),
         collabConfig: c3.optional(c3.nullable(SESSION_COLLAB_CONFIG_CHECK))
       }),
       "session.state": c3.object({ state: sessionStates, previous: c3.nullable(sessionStates), reason: nstr3 }),
       "session.renamed": c3.object({ title: str6, source: c3.literal("user", "auto") }),
       "conversation.reset": c3.object({
         resetId: c3.uuid(),
-        action: c3.literal("clear", "rewind", "undo", "redo"),
+        action: c3.literal("clear", "rewind", "summarize", "undo", "redo"),
         messageId: c3.nullable(c3.uuid()),
+        direction: c3.optional(c3.literal("from", "up_to")),
+        summary: c3.optional(str6),
         trigger: nstr3,
         files: c3.nullable(c3.object({ changed: c3.number({ int: !0, min: 0 }), insertions: c3.number({ int: !0, min: 0 }), deletions: c3.number({ int: !0, min: 0 }), skipped: c3.number({ int: !0, min: 0 }) })),
         engine: enginePositionCheck,
@@ -206,6 +210,10 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       "message.retracted": c3.object({
         blocks: c3.array(c3.object({ messageId: c3.uuid(), blockIndex: c3.number({ int: !0, min: 0 }) }), { max: 5e3 }),
         toolUseIds: c3.array(c3.string({ min: 1 }), { max: 5e3 })
+      }),
+      "loop.updated": c3.object({
+        loop: c3.nullable(c3.object({ prompt: str6, everyMinutes: nint, rounds: c3.number({ int: !0, min: 0 }), nextAt: c3.nullable(c3.iso()), note: nstr3 })),
+        reason: c3.string({ min: 1, max: 40 })
       }),
       "goal.updated": c3.object({
         goal: c3.nullable(c3.object({ condition: c3.string({ min: 1, max: 2e3 }), iterations: c3.number({ int: !0, min: 0 }), lastReason: c3.nullable(c3.string({ max: 2e3 })) }))

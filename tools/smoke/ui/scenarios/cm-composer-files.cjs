@@ -58,7 +58,7 @@ module.exports = async (ui) => {
   await ui.sleep(300);
   await ui.press("Enter");
   const got = await (async () => { for (let i = 0; i < 100; i++) { const r = await gwRequests(), hit = (r.requests ?? r).find((e) => e.kind === "main" && e.userText?.includes("look at")); if (hit) return hit; await ui.sleep(300); } })();
-  ui.check("the message names the file", /very-last\.md/.test(got?.userText ?? ""), got);
+  ui.check("the message names the file", /very-last\.md/.test(got?.userText ?? ""), got ?? { box: await value(), menu: await found().catch(() => null), focus: await ui.js("document.activeElement?.dataset.testid ?? document.activeElement?.tagName") });
   await ui.waitFor(`!document.querySelector('${id("workbench-composer-stop")}')`, { timeout: 30000 });
   ui.check("folders are offered", await search("@zz", "zz deep") && (await found()).some(([p, t]) => p === "zz deep" && t === "dir"), await found().catch(() => null));
   await shot("cm-mention-folder.png");

@@ -12,6 +12,7 @@ import readline from "node:readline";
 import { newUuid } from "./contracts/common";
 import { WorkbenchError } from "./errors";
 import { visibleHistory } from "./history";
+import { previewSummary } from "./summarize";
 
 const PAGE = 2e4, REWIND_TIMEOUT_MS = 3e4;
 
@@ -60,7 +61,8 @@ function openGoal(store, record, before = Infinity) {
     if (!last) break;
     if (last.kind === "goal.updated") return last.payload.goal;
     const { action, resetId, messageId } = last.payload;
-    if (action === "clear") return null;
+    // A conversation is only summarized while no goal is open.
+    if (action === "clear" || action === "summarize") return null;
     cutAt = action === "rewind" ? messageId : null;
     before = cutAt ? seqOf(record.id, messageId) : events.findLast((e) => e.seq < last.seq && e.payload.resetId === resetId)?.seq ?? 0;
   }
@@ -77,18 +79,21 @@ function engineSessionIds(store, record) {
   return ids;
 }
 
+/** Where the engine keeps the transcript of this session (one per folder the session was in). */
+function transcriptFiles(configDir, engineSessionId) {
+  if (!/^[0-9a-f-]{36}$/i.test(engineSessionId)) return [];
+  const projects = path.join(configDir, "projects");
+  try { return fs.readdirSync(projects, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => path.join(projects, d.name, `${engineSessionId}.jsonl`)).filter((file) => fs.existsSync(file)); } catch { return []; }
+}
+/** The one written last. */
+const transcriptFile = (configDir, engineSessionId) => transcriptFiles(configDir, engineSessionId).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0] ?? null;
+
 /**
  * The entry a prompt follows in the engine's transcript: { parent: uuid | null }, or null when the prompt is not an
  * entry of its own (sent into a running turn, or not written).
  */
 async function promptParent(configDir, engineSessionId, messageId) {
-  if (!/^[0-9a-f-]{36}$/i.test(engineSessionId)) return null;
-  const projects = path.join(configDir, "projects");
-  let dirs = [];
-  try { dirs = fs.readdirSync(projects, { withFileTypes: true }).filter((d) => d.isDirectory()); } catch { return null; }
-  for (const dir of dirs) {
-    const file = path.join(projects, dir.name, `${engineSessionId}.jsonl`);
-    if (!fs.existsSync(file)) continue;
+  for (const file of transcriptFiles(configDir, engineSessionId)) {
     const input = fs.createReadStream(file, "utf8");
     try {
       for await (const line of readline.createInterface({ input, crlfDelay: Infinity })) {
@@ -139,7 +144,7 @@ async function previewRewind(svc, accountId, cmd) {
   const live = svc.liveFor(accountId, cmd.sessionId);
   assertIdle(svc, live), assertSupported(svc, live), targetOf(svc, live, cmd.messageId);
   const conversation = await positionBefore(svc, live, cmd.messageId) !== null, r = await rewindFiles(svc, live, cmd.messageId, true);
-  return { conversation, code: r.canRewind === true, files: (r.filesChanged ?? []).slice(0, 200).map((f) => { const rel = path.relative(live.record.cwd, f); return !rel || rel.startsWith("..") || path.isAbsolute(rel) ? f : rel; }), ...filesOf(r) };
+  return { conversation, summarize: previewSummary(svc, live, cmd.messageId), code: r.canRewind === true, files: (r.filesChanged ?? []).slice(0, 200).map((f) => { const rel = path.relative(live.record.cwd, f); return !rel || rel.startsWith("..") || path.isAbsolute(rel) ? f : rel; }), ...filesOf(r) };
 }
 
 /** End the engine and its event stream, so nothing of the old position arrives after the switch. */
@@ -207,4 +212,4 @@ function engineSessionChanged(svc, live, p) {
   else svc.updateRecord(live, { engineSessionId: engine.engineSessionId, engineVersion: engine.engineVersion });
 }
 
-export { engineSessionChanged, engineSessionIds, engineSourceOf, forkOrigin, openGoal, previewRewind, promptParent, restoreConversation, rewindSession, storedEvents };
+export { assertIdle, assertSupported, endEngine, engineSessionChanged, engineSessionIds, engineSourceOf, forkOrigin, moveTo, openGoal, previewRewind, promptParent, restoreConversation, rewindSession, storedEvents, targetOf, transcriptFile };

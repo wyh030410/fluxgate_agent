@@ -1,0 +1,76 @@
+// Thinking off or with a budget, for the models that let the user choose: what the real built-in Claude Code then sends.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { buildBackend } from "./helpers/backend-process.mjs";
+import { A, engineApp, until } from "./helpers/engine-app.mjs";
+import { startEngineGateway } from "./helpers/engine-gateway.mjs";
+import { canSwitchThinking, thinkingChoices } from "../../frontend/src/workbench/lib/thinkingChoices.js";
+
+let mod, dir, gateway, check;
+const IDS = ["claude-sonnet-4-20250514", "claude-sonnet-4-5-20250929", "claude-haiku-4-5", "claude-opus-4-5", "claude-opus-4-6", "claude-sonnet-4-6", "claude-opus-4-7", "claude-opus-4-8", "claude-sonnet-5", "claude-opus-5"];
+const ALWAYS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5", "claude-opus-4-1", "claude-3-7-sonnet-20250219", "claude-something-9"];
+test.before(async () => {
+  fs.mkdirSync("test/.generated", { recursive: true });
+  dir = fs.mkdtempSync(path.resolve("test/.generated/think-"));
+  const file = path.join(dir, "entry.mjs");
+  await buildBackend(file, { entry: "test/session-thinking-entry.ts" });
+  mod = await import(pathToFileURL(file).href);
+  gateway = await startEngineGateway();
+  // As in a packaged app: no reviews at all.
+  const list = [...IDS, ...ALWAYS].map((id) => ({ id, label: id, efforts: ["low", "medium", "high"], isDefault: id === "claude-opus-4-6" }));
+  const catalog = mod.createReviewedModelCatalog({ directory: async () => list, reviews: async () => [], runner: () => ({ efforts: [], vision: true, pdf: true, auto: true }) });
+  check = mod.thinkingCheck(catalog.list), check.list = catalog.list;
+});
+test.after(async () => { await gateway.close(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+
+async function app(t) {
+  const wrap = (runner, self) => mod.withSessionExtras(runner, async (spec) => ({ engineEnv: await mod.thinkingEnvFor(check, self.svc.getSession(A, spec.sessionId)) ?? undefined }));
+  const a = await engineApp(t, { mod, dir, gateway, wrap }), start = a.start;
+  a.svc.hooks.thinking = check;
+  a.start = () => { start(), a.svc.hooks.thinking = check; };
+  a.say = async (s, text = "hi") => { const n = a.turns(s); await a.run("message.send", { sessionId: s, text }); await until("the answer", () => a.turns(s) > n); return gateway.requests.at(-1).thinking; };
+  return a;
+}
+
+test("the list of models is the engine's: off is really off, a budget is kept, the others are not offered", async (t) => {
+  const a = await app(t);
+  for (const model of IDS) {
+    const s = await a.create({ model, thinking: { mode: "off" } });
+    assert.deepEqual(await a.say(s), { type: "disabled" }, model);
+    await a.close();
+  }
+  const s = await a.create({ model: "claude-sonnet-4-5-20250929", thinking: { mode: "budget", budgetTokens: 4000 } });
+  assert.equal((await a.say(s)).budget_tokens, 4000);
+  const models = await check.list({ runnerKind: "local-claude", authMode: "fluxgate" });
+  for (const m of models) assert.equal(canSwitchThinking(m), IDS.includes(m.id), m.id);
+  for (const m of await check.list({ runnerKind: "ssh", authMode: "fluxgate" })) assert.equal(canSwitchThinking(m), false);
+  for (const model of ALWAYS) await assert.rejects(a.create({ model, thinking: { mode: "off" } }), model);
+  await assert.rejects(a.create({ model: "claude-opus-4-6", thinking: { mode: "budget", budgetTokens: 4000 } }), "no budget where thinking is adaptive");
+  await assert.rejects(a.create({ model: "claude-haiku-4-5", thinking: { mode: "budget", budgetTokens: 32000 } }));
+  assert.deepEqual(thinkingChoices(models.find((m) => m.id === "claude-haiku-4-5"), { mode: "budget", budgetTokens: 5000 }), ["default", "off", "4000", "5000", "10000", "20000", "31999"]);
+  assert.deepEqual([thinkingChoices(models.find((m) => m.id === "claude-opus-4-6")), thinkingChoices(models.find((m) => m.id === "claude-opus-5-5"))], [["default", "off"], ["default"]]);
+});
+
+test("a change in an open session counts from the next message, also during a turn and after a restart", async (t) => {
+  const a = await app(t), s = await a.create({ model: "claude-opus-4-6" });
+  assert.equal((await a.say(s, "ONE")).type, "adaptive");
+  await a.run("session.set_thinking", { sessionId: s, thinking: { mode: "off" } });
+  assert.equal((await a.say(s, "TWO")).type, "disabled");
+  assert.ok(gateway.requests.at(-1).text.includes("ONE"), "the conversation goes on");
+  const n = a.turns(s);
+  await a.run("message.send", { sessionId: s, text: "SLOW 1500 x" });
+  await until("it runs", () => a.svc.getSession(A, s).state === "running");
+  await a.run("session.set_thinking", { sessionId: s, thinking: { mode: "default" } });
+  await until("the turn", () => a.turns(s) > n);
+  await new Promise((r) => setTimeout(r, 500));
+  assert.equal((await a.say(s, "THREE")).type, "adaptive");
+  await a.run("session.set_thinking", { sessionId: s, thinking: { mode: "off" } });
+  await a.close(), a.start();
+  assert.equal((await a.say(s, "FOUR")).type, "disabled");
+  // A model that always thinks: the stored choice does no harm there.
+  await a.run("session.set_model", { sessionId: s, model: "claude-opus-5-5" });
+  assert.equal((await a.say(s, "FIVE")).type, "adaptive");
+});

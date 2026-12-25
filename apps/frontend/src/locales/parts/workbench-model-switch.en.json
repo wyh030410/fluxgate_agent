@@ -1,0 +1,17 @@
+{
+  "workbenchModelSwitch": {
+    "title": "{from} did not answer this message",
+    "text": "Its safety check stopped the message. This sometimes happens with harmless messages too. {to} can answer instead, and the session then goes on with {to}. Or keep your model and reword the message.",
+    "switch": "Switch to {to}",
+    "stay": "Don't switch",
+    "allowed": "Switched to {to}.",
+    "denied": "The model was not changed. Reword the message above and send it again, or choose another model next to the message box.",
+    "cancelled": "Cancelled. The model was not changed."
+  },
+  "wbSettings": {
+    "code": {
+      "askSwitch": "Ask before switching models",
+      "askSwitchDesc": "When a model's safety check stops a message, ask you before another model answers it. When off, the switch happens by itself and the conversation says so."
+    }
+  }
+}

@@ -46,6 +46,9 @@ export function fn_sessionCreate(projectId, arg) {
         thinking: arg.thinking
       } : {})
     };
+  if (arg.agent && (arg.runner ?? 'local') === 'local') {
+    value2.agent = arg.agent;
+  }
   if (arg.touched.permissionMode) {
     value2.permissionMode = arg.permissionMode;
   }

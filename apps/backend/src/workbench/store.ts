@@ -63,6 +63,7 @@ function sessionFromRow(r) {
     cwd: str8(r.cwd),
     additionalDirectories: stringList(r.additional_directories_json),
     thinking: thinkingOf(r.thinking_json),
+    agent: nstr4(r.agent),
     ultracode: Number(r.ultracode ?? 0) === 1,
     environmentId: nstr4(r.environment_id),
     model: nstr4(r.model),
@@ -175,8 +176,8 @@ let str8, nstr4, nnum3, SESSION_COLUMNS, JSON_SESSION_COLUMNS, SqliteWorkbenchSt
         id, account_id, project_id, title, title_source, runner_kind, engine_session_id, engine_version, cwd, model, effort,
         permission_mode, auth_mode, prompt_additions_enabled, prompt_additions_version, prompt_append, worktree_path, branch,
         base_ref, parent_session_id, fork_from_message_id, state, last_seq, created_at, updated_at, additional_directories_json,
-        thinking_json, environment_id, ssh_environment_id, started_by_session_id, schedule_id, schedule_run_id, collab_config_json)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        thinking_json, environment_id, ssh_environment_id, started_by_session_id, schedule_id, schedule_run_id, collab_config_json, agent)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
           input2.id,
           input2.accountId,
           input2.projectId,
@@ -208,7 +209,8 @@ let str8, nstr4, nnum3, SESSION_COLUMNS, JSON_SESSION_COLUMNS, SqliteWorkbenchSt
           input2.startedBySessionId ?? null,
           input2.scheduleTrigger?.scheduleId ?? null,
           input2.scheduleTrigger?.runId ?? null,
-          input2.collabConfig ? JSON.stringify(input2.collabConfig) : null
+          input2.collabConfig ? JSON.stringify(input2.collabConfig) : null,
+          input2.agent ?? null
         ), this.getSession(input2.accountId, input2.id);
       }
       /** Record-only deletion; never touches worktrees or any user files. */

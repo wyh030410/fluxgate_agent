@@ -8,6 +8,7 @@ export const SLASH_ACTIONS = {
   /** The engine starts with an empty context; the old conversation stays above. */
   clear: ({ session, arg }) => session.sendRaw(arg ? `/clear ${arg}` : '/clear'),
   rename: ({ session, ui, arg }) => (arg ? session.simple('session.rename', { title: arg.slice(0, 200) }) : ui.startRename()),
+  loop: ({ session, arg }) => session.loopTyped(arg),
   rewind: ({ session }) => session.rewind.openList(),
   export: ({ session, arg }) => session.exportTo(arg.replace(/^(["'])(.*)\1$/, '$2'), `/export ${arg}`),
   outputStyle: ({ session, ui, arg }) => (arg ? session.setOutputStyle(arg) : ui.outputStyles())

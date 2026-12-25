@@ -20,6 +20,7 @@ import { guardReason } from "@/workbench/lib/guardReasons.js";
 import WorkbenchApprovalDiff from "@/workbench/WorkbenchApprovalDiff.vue";
 import WorkbenchPlanCard from "@/workbench/WorkbenchPlanCard.vue";
 import WorkbenchElicitationCard from "@/workbench/WorkbenchElicitationCard.vue";
+import WorkbenchModelSwitchCard from "@/workbench/WorkbenchModelSwitchCard.vue";
 import WorkbenchQuestionCard from "@/workbench/WorkbenchQuestionCard.vue";
 import WorkbenchSiteApprovalCard from "@/workbench/WorkbenchSiteApprovalCard.vue";
 
@@ -473,7 +474,8 @@ watch(needsInput, arg => {
     :data-testid="`workbench-approval-${item.id}`"
     data-kind="elicitation"
   >
-    <WorkbenchElicitationCard :key="item.id" :item="item2" :session-id="sessionId" :submit="submit" />
+    <WorkbenchModelSwitchCard v-if="item.input?.mode === 'model_switch'" :key="item.id" :item="item2" :session-id="sessionId" :submit="submit" />
+    <WorkbenchElicitationCard v-else :key="item.id" :item="item2" :session-id="sessionId" :submit="submit" />
   </div>
   <div
     v-else-if="dataKind === 'question'"

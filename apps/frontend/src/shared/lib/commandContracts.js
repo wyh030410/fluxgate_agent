@@ -21,7 +21,7 @@ const const_X8 = ['user', 'project', 'machine'];
 
 const const_J8 = ['user', 'project'];
 
-const const_projectCreate = [...const_Gk, ...const_Lk, ...Object.keys(const_sessionDelete), 'project.create', 'project.rename', 'session.create', 'message.send', 'message.steer', 'queue.add', 'queue.update', 'queue.remove', 'queue.send_now', 'queue.reorder', 'turn.interrupt', 'session.set_permission_mode', 'session.set_model', 'session.set_effort', 'session.set_ultracode', 'permission.respond', 'session.resume', 'session.fork', 'session.rewind_preview', 'session.rewind', 'conversation.restore', 'session.export', 'session.rename', 'session.archive', 'session.restore', 'session.relocate', 'settings.set', 'background.stop', 'task.background', 'diff.comments.submit', 'worktree.init_repo', 'worktree.remove', 'worktree.recreate', 'worktree.trust_repo', 'approval.revoke', 'approval.add', 'side.ask', 'side.close', 'context.request', 'session.add_directory', 'session.restart_engine', 'session.set_thinking', 'session.import_cli', 'session.resume_cli', 'shell.run', 'mcp.add', 'mcp.update', 'mcp.remove', 'mcp.set_enabled', 'mcp.test', 'mcp.install', 'mcp.import_desktop', 'mcp.project_decide', 'mcp.oauth_start', 'mcp.oauth_cancel', 'mcp.oauth_sign_out', 'session.mcp_reconnect', 'session.mcp_toggle', 'skill.import', 'skill.remove', 'skill.hook_toggle', 'plugin.install', 'plugin.set_enabled', 'plugin.uninstall', 'plugin.set_hook_enabled', 'plugin.adopt_mcp', 'plugin.update', 'plugin.marketplace_add', 'plugin.marketplace_refresh', 'plugin.marketplace_remove', 'review.run', 'review.finding.dismiss', 'review.finding.reopen', 'review.finding.fix', 'review.apply_fixes', 'folders.pin', 'folders.remove', 'auto_archive.run', 'task.start_offered', 'task.dismiss_offered'];
+const const_projectCreate = [...const_Gk, ...const_Lk, ...Object.keys(const_sessionDelete), 'project.create', 'project.rename', 'session.create', 'message.send', 'message.steer', 'queue.add', 'queue.update', 'queue.remove', 'queue.send_now', 'queue.reorder', 'turn.interrupt', 'session.set_permission_mode', 'session.set_model', 'session.set_effort', 'session.set_ultracode', 'permission.respond', 'session.resume', 'session.fork', 'session.rewind_preview', 'session.rewind', 'session.summarize', 'loop.start', 'loop.stop', 'conversation.restore', 'session.export', 'session.rename', 'session.archive', 'session.restore', 'session.relocate', 'settings.set', 'background.stop', 'task.background', 'diff.comments.submit', 'worktree.init_repo', 'worktree.remove', 'worktree.recreate', 'worktree.trust_repo', 'approval.revoke', 'approval.add', 'side.ask', 'side.close', 'context.request', 'session.add_directory', 'session.restart_engine', 'session.set_thinking', 'session.import_cli', 'session.resume_cli', 'shell.run', 'mcp.add', 'mcp.update', 'mcp.remove', 'mcp.set_enabled', 'mcp.test', 'mcp.install', 'mcp.import_desktop', 'mcp.project_decide', 'mcp.oauth_start', 'mcp.oauth_cancel', 'mcp.oauth_sign_out', 'session.mcp_reconnect', 'session.mcp_toggle', 'skill.import', 'skill.remove', 'skill.hook_toggle', 'plugin.install', 'plugin.set_enabled', 'plugin.uninstall', 'plugin.set_hook_enabled', 'plugin.adopt_mcp', 'plugin.update', 'plugin.marketplace_add', 'plugin.marketplace_refresh', 'plugin.marketplace_remove', 'review.run', 'review.finding.dismiss', 'review.finding.reopen', 'review.finding.fix', 'review.apply_fixes', 'folders.pin', 'folders.remove', 'auto_archive.run', 'task.start_offered', 'task.dismiss_offered'];
 
 export const const_taskStartOffered = [...const_Gk, ...const_Lk, 'approval.add', 'task.start_offered', 'task.dismiss_offered', ...Object.keys(const_sessionDelete)];
 
@@ -110,6 +110,10 @@ export const const_projectCreate2 = {
     runnerKind: schema.optional(schema.literal('local-claude', 'fake', 'wsl', 'ssh')),
     sshEnvironmentId: schema.optional(schema.uuid()),
     startedBySessionId: schema.optional(schema.uuid()),
+    agent: schema.optional(schema.nullable(schema.string({
+      min: 1,
+      max: 200
+    }))),
     projectId: schema.optional(sessionId2),
     noFolder: schema.optional(schema.boolean()),
     title: schema.optional(const_di),
@@ -237,6 +241,29 @@ export const const_projectCreate2 = {
     sessionId: sessionId2,
     messageId: schema.uuid(),
     scope: schema.literal('both', 'conversation', 'code')
+  }),
+  'loop.start': schema.object({
+    sessionId: sessionId2,
+    prompt: schema.string({
+      min: 1,
+      max: 32000
+    }),
+    everyMinutes: schema.nullable(schema.number({
+      int: true,
+      min: 1,
+      max: 1440
+    }))
+  }),
+  'loop.stop': schema.object({
+    sessionId: sessionId2
+  }),
+  'session.summarize': schema.object({
+    sessionId: sessionId2,
+    messageId: schema.uuid(),
+    direction: schema.literal('from', 'up_to'),
+    focus: schema.optional(schema.string({
+      max: 2000
+    }))
   }),
   'conversation.restore': schema.object({
     sessionId: sessionId2,

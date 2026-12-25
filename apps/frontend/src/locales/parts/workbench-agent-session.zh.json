@@ -1,0 +1,12 @@
+{
+  "workbench": {
+    "notify": {
+      "agent_missing": "没有找到子代理“{name}”，这个会话由 Claude 直接回答。"
+    }
+  },
+  "workbenchAgentSession": {
+    "chip": "由 {name} 进行",
+    "hint": "整个会话由子代理 {name} 进行：使用它的说明和工具；你没有选模型时也用它的模型。权限仍按这里的设置。",
+    "remove": "不用这个子代理"
+  }
+}

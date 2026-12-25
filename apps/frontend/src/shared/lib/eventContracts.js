@@ -168,6 +168,10 @@ const const_sessionCreated = {
     durable: true,
     fromRunner: true
   },
+  'loop.updated': {
+    durable: true,
+    fromRunner: false
+  },
   'goal.updated': {
     durable: true,
     fromRunner: true
@@ -461,6 +465,7 @@ export const const_sessionCreated2 = {
       sessionId: schema.uuid(),
       messageId: schema.uuid()
     })),
+    agent: schema.optional(parentToolUseId),
     additionalDirectories: schema.optional(schema.array(schema.string({
       min: 1
     }), {
@@ -484,7 +489,9 @@ export const const_sessionCreated2 = {
   }),
   'conversation.reset': schema.object({
     resetId: schema.uuid(),
-    action: schema.literal('clear', 'rewind', 'undo', 'redo'),
+    action: schema.literal('clear', 'rewind', 'summarize', 'undo', 'redo'),
+    direction: schema.optional(schema.literal('from', 'up_to')),
+    summary: schema.optional(schema.string()),
     messageId: schema.nullable(schema.uuid()),
     trigger: parentToolUseId,
     files: schema.nullable(schema.object({
@@ -596,6 +603,22 @@ export const const_sessionCreated2 = {
     }), {
       max: 5000
     })
+  }),
+  'loop.updated': schema.object({
+    loop: schema.nullable(schema.object({
+      prompt: schema.string(),
+      everyMinutes: schema.nullable(schema.number({
+        int: true,
+        min: 1
+      })),
+      rounds: schema.number({
+        int: true,
+        min: 0
+      }),
+      nextAt: parentToolUseId,
+      note: parentToolUseId
+    })),
+    reason: schema.string()
   }),
   'goal.updated': schema.object({
     goal: schema.nullable(schema.object({

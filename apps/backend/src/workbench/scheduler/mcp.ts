@@ -4,9 +4,10 @@
 import { z } from "zod";
 import { SCHEDULE_KINDS } from "../contracts/scheduler";
 import { EFFORT_LEVELS } from "../contracts/permissions";
+import { LOOP_PACE_TOOL } from "../loop";
 
 export const SCHED_MCP_SERVER = "fluxgate_schedules";
-export const SCHED_AUTO_ALLOWED_TOOLS = [`mcp__${SCHED_MCP_SERVER}__list_scheduled_tasks`];
+export const SCHED_AUTO_ALLOWED_TOOLS = [`mcp__${SCHED_MCP_SERVER}__list_scheduled_tasks`, `mcp__${SCHED_MCP_SERVER}__${LOOP_PACE_TOOL}`];
 
 const id = z.string().uuid().describe("Task id from list_scheduled_tasks.");
 const fields = {
@@ -45,7 +46,11 @@ export const SCHED_TOOLS = [
   { name: "pause_scheduled_task", shape: { id, paused: z.boolean().describe("true: no more runs until it is resumed; false: resume.") }, description: "Pause or resume a scheduled task.",
     run: async (s, c, a) => view(await (a.paused ? s.pause(c.accountId, a.id) : s.resume(c.accountId, a.id))) },
   { name: "run_scheduled_task", shape: { id }, description: "Run a scheduled task now, in its own new session.",
-    run: async (s, c, a) => { const r = await s.runNow(c.accountId, a.id); return { status: r.status, session_id: r.sessionId, note: r.note }; } }
+    run: async (s, c, a) => { const r = await s.runNow(c.accountId, a.id); return { status: r.status, session_id: r.sessionId, note: r.note }; } },
+  // Not a schedule: it answers the /loop of this session (workbench/loop.ts) and does nothing when none is running.
+  { name: LOOP_PACE_TOOL, readOnly: true, shape: { delay_seconds: z.number().optional().describe("Seconds until the prompt runs again, 60 to 3600."), stop: z.boolean().optional().describe("true: nothing is left to do, end the loop."), reason: z.string().max(300).optional().describe("One line for the user: why then, or why it ends.") },
+    description: "Only while a /loop without an interval runs in this session: say when its prompt runs again, or end it.",
+    run: (_s, c, a) => c.loopPace(a) }
 ];
 
 export async function callSchedTool(scheduler, caller, name, args) {

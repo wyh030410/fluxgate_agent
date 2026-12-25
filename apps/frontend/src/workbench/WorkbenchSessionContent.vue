@@ -59,6 +59,8 @@ import { fn_Sd, fn_compact } from "@/workbench/lib/sideSession.js";
 import { fn_Sd2 } from "@/workbench/lib/panelComponents.js";
 import BackgroundTasksHost from "@/workbench/BackgroundTasksHost.vue";
 import GoalChip from "@/workbench/GoalChip.vue";
+import LoopChip from "@/workbench/LoopChip.vue";
+import LoopDialog from "@/workbench/LoopDialog.vue";
 import SubagentConversation from "@/workbench/SubagentConversation.vue";
 import { RUN_IN_BACKGROUND, SUBAGENTS } from "@/workbench/lib/engineMessages.js";
 import SideQuestionPanel from "@/workbench/SideQuestionPanel.vue";
@@ -2412,6 +2414,12 @@ defineExpose({
           @choose="handleChoose"
           @dismiss="handleDismiss"
         />
+        <LoopChip
+          v-if="computedValue.view?.loop"
+          :loop="computedValue.view.loop"
+          :readonly="computedValue.archived"
+          @stop="computedValue.stopLoop()"
+        />
         <GoalChip
           v-if="computedValue.view?.goal"
           :goal="computedValue.view.goal"
@@ -2433,6 +2441,7 @@ defineExpose({
           :mention-results="computedValue.mentionResults"
           :mention-loading="computedValue.mentionLoading"
           :agents="computedValue.agents"
+          :session-agent="computedValue.view?.agent"
           :history="computedValue.history"
           :slash-commands="computedValue.slashCommands"
           :slash-items="computedValue.slashItems"
@@ -2546,6 +2555,12 @@ defineExpose({
           @close="openAgentId = null"
         />
         <RewindDialog :rewind="computedValue.rewind" />
+        <LoopDialog
+          :state="computedValue.loop"
+          :self-paced="computedValue.view?.runnerKind === 'local-claude'"
+          @start="(prompt, minutes) => computedValue.submitLoop(prompt, minutes)"
+          @close="computedValue.loop.open = false"
+        />
         <ExportDialog
           :open="computedValue.exporting"
           :session-id="sessionId"

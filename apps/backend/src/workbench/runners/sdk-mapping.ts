@@ -202,6 +202,11 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
         let payload = retractedPayload([...this.produced.take(uuids), ...open]);
         (payload.blocks.length > 0 || payload.toolUseIds.length > 0) && out2.push(ev2("message.retracted", payload));
       }
+      /** Messages of a declined answer that the user did not hand to another model. */
+      retracted(uuids) {
+        let out2 = [];
+        return this.retract(uuids, out2, [...this.openBlocks.values()]), this.openBlocks.clear(), out2;
+      }
       noteUnknown(m) {
         let name40 = messageName(m).slice(0, 80);
         isQuiet(name40) || this.unknownSeen.has(name40) || this.unknownSeen.size >= 50 || (this.unknownSeen.add(name40), this.log?.(`engine message not handled: ${name40.replace(/[^\w/.-]/g, "?")}`));

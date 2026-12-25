@@ -125,6 +125,10 @@ const {
   setValue: setAgentSummaries
 } = useSettingValue('agents.progressSummaries');
 const {
+  value: askBeforeSwitch,
+  setValue: setAskBeforeSwitch
+} = useSettingValue('models.askBeforeSwitch');
+const {
   value: fallbackModels,
   setValue: setFallbackModels
 } = useSettingValue('defaults.fallbackModels');
@@ -535,6 +539,22 @@ onMounted(() => {
             :aria-label="t('wbSettings.code.agentSummaries')"
             data-testid="wb-code-agent-summaries-toggle"
             @update:modelValue="setAgentSummaries"
+          />
+        </div>
+      </div>
+      <div class="wb-settings-row" data-testid="wb-code-ask-switch-row">
+        <div class="wb-settings-row-main">
+          <div class="wb-settings-row-line">
+            <span class="wb-settings-row-name">{{ t('wbSettings.code.askSwitch') }}</span>
+          </div>
+          <p class="wb-settings-row-sub">{{ t('wbSettings.code.askSwitchDesc') }}</p>
+        </div>
+        <div class="wb-settings-row-control">
+          <WbSwitch
+            :model-value="askBeforeSwitch"
+            :aria-label="t('wbSettings.code.askSwitch')"
+            data-testid="wb-code-ask-switch-toggle"
+            @update:modelValue="setAskBeforeSwitch"
           />
         </div>
       </div>

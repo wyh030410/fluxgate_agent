@@ -509,7 +509,7 @@ function getBehaviors() {
       return trust ? trust.isTrusted(accountId, cwd) : !0;
     }),
     // Only the schedules of the account in use run.
-    activeSchedules: () => getScheduler().upcomingCount(currentAccountId()),
+    activeSchedules: () => getScheduler().upcomingCount(currentAccountId()) + getWorkbenchService().loops.count(currentAccountId()),
     log: log("workbench-settings")
   });
 }
@@ -630,7 +630,7 @@ function getWorkbenchService() {
             return !1;
           }
         }
-      }), await collabEngineBinding.loadSdk(), Object.assign(merged, collabEngineBinding.mcpServers(spec) ?? {}), merged[SCHED_MCP_SERVER] = createSchedulerMcpServer(await previewServers.toolkit.loadSdk(), getScheduler(), { accountId: spec.accountId, projectId: () => getWorkbenchService().getSession(spec.accountId, spec.sessionId).projectId }), Object.keys(merged).length > 0 ? merged : void 0;
+      }), await collabEngineBinding.loadSdk(), Object.assign(merged, collabEngineBinding.mcpServers(spec) ?? {}), merged[SCHED_MCP_SERVER] = createSchedulerMcpServer(await previewServers.toolkit.loadSdk(), getScheduler(), { accountId: spec.accountId, projectId: () => getWorkbenchService().getSession(spec.accountId, spec.sessionId).projectId, loopPace: (answer) => getWorkbenchService().loops.pace(spec.accountId, spec.sessionId, answer) }), Object.keys(merged).length > 0 ? merged : void 0;
     },
     allowedTools: (spec, servers) => {
       let browser = servers["fluxgate-browser"], writes = browser?.type === "sdk" && browser.instance instanceof BrowserMcpServer ? ["navigate", "click", "fill"].map((tool4) => "mcp__fluxgate-browser__" + tool4) : [], orchestrationTools = getWorkbenchService().getSettings(spec.accountId).account["orchestrator.enabled"] === !1 || !servers.fluxgate_sessions ? [] : [...ORCH_AUTO_ALLOWED_TOOLS].filter((name40) => !spec.confirmOrchestratorStart || !name40.endsWith("__start_session")), collabTools = servers.fluxgate_collab ? [...COLLAB_AUTO_ALLOWED_TOOLS] : [];
@@ -744,6 +744,7 @@ function getWorkbenchService() {
   }), service = new ProjectSessionService({
     store: st2,
     runners,
+    helperRunners: baseRunners,
     defaultRunnerKind,
     auth,
     attachments: getWorkbenchAttachments(),

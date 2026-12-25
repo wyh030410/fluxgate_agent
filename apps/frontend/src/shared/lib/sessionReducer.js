@@ -126,7 +126,8 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         reset: {
           resetId: arg2.payload.resetId,
           action: arg2.payload.action,
-          files: arg2.payload.files?.changed ?? 0
+          files: arg2.payload.files?.changed ?? 0,
+          ...(arg2.payload.action === 'summarize' ? { direction: arg2.payload.direction, summary: arg2.payload.summary ?? '' } : {})
         }
       });
       break;
@@ -461,6 +462,11 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         arg.activity = arg.activity.filter(item => !ids.has(item.id));
         break;
       }
+    case 'loop.updated':
+      arg.loop = arg2.payload.loop && {
+        ...arg2.payload.loop
+      };
+      break;
     case 'goal.updated':
       arg.goal = arg2.payload.goal && {
         ...arg2.payload.goal

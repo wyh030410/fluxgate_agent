@@ -37,6 +37,10 @@ export function useRewind({
     fromList: false,
     messageId: null,
     preview: null,
+    // Which part becomes a summary ('from', 'up_to'), once that was chosen, and what it should keep in mind.
+    direction: null,
+    focus: '',
+    summarizing: false,
     busy: false,
     error: null
   });
@@ -47,6 +51,8 @@ export function useRewind({
     if (error.code === 'SESSION_BUSY') return t('workbenchRewind.errors.busy');
     if (error.hint === 'message_not_found' || error.hint === 'rewind_not_a_checkpoint') return t('workbenchRewind.errors.message');
     if (error.hint === 'rewind_files_failed') return t('workbenchRewind.errors.files');
+    const summary = /^summarize_(compacted|goal|nothing|failed)$/.exec(error.hint ?? '');
+    if (summary) return t(`workbenchRewind.summarize.errors.${summary[1]}`);
     return errorText(error);
   };
   function refusal() {
@@ -62,6 +68,7 @@ export function useRewind({
       fromList: true,
       messageId: null,
       preview: null,
+      direction: null,
       error: null
     });
   }
@@ -73,6 +80,7 @@ export function useRewind({
       fromList,
       messageId,
       preview: null,
+      direction: null,
       error: null
     });
     const result = await runtime.command({
@@ -83,9 +91,17 @@ export function useRewind({
     if (!state.open || state.messageId !== messageId) return;
     if (result.ok) state.preview = result;else state.error = hintText(result.error);
   }
-  const back = () => Object.assign(state, {
+  const back = () => Object.assign(state, state.direction ? {
+    direction: null,
+    error: null
+  } : {
     messageId: null,
     preview: null,
+    error: null
+  });
+  const chooseSummary = direction => Object.assign(state, {
+    direction,
+    focus: '',
     error: null
   });
   function close() {
@@ -125,6 +141,45 @@ export function useRewind({
       state.busy = false;
     }
   }
+  async function summarize() {
+    if (state.busy || !state.messageId || !state.direction) return;
+    Object.assign(state, {
+      busy: true,
+      summarizing: true,
+      error: null
+    });
+    const {
+      direction,
+      messageId
+    } = state;
+    try {
+      const focus = state.focus.trim();
+      const result = await runtime.command({
+        type: 'session.summarize',
+        sessionId,
+        messageId,
+        direction,
+        ...(focus ? {
+          focus
+        } : {})
+      });
+      if (!result.ok) {
+        // Stopped by the user: back to the choice, nothing was changed.
+        if (result.error.hint !== 'summarize_cancelled') state.error = hintText(result.error);
+        return;
+      }
+      state.open = false;
+      if (result.prompt && !autoFixRequest(result.prompt.text)) giveBack(result.prompt);
+      nextTick(() => composer.value?.focus?.());
+    } finally {
+      state.busy = false;
+      state.summarizing = false;
+    }
+  }
+  const stopSummary = () => state.summarizing ? runtime.command({
+    type: 'turn.interrupt',
+    sessionId
+  }) : undefined;
   async function restore(resetId) {
     if (state.busy) return;
     state.busy = true;
@@ -163,6 +218,9 @@ export function useRewind({
     back,
     close,
     confirm,
+    chooseSummary,
+    summarize,
+    stopSummary,
     restore,
     escape
   });
