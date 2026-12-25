@@ -281,6 +281,8 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
         reason: c3.nullable(c3.string({ max: 2e3 })),
         message: c3.string({ max: 4e3 }),
         agentId: nstr3,
+        /** The folder the call was made in: an allowance holds only there. */
+        cwd: c3.optional(str6),
         /** Allowed once after the refusal: the message of the user that says so. */
         allowedBy: c3.optional(c3.uuid())
       }),
