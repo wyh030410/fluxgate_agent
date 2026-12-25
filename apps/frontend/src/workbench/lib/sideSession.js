@@ -64,7 +64,7 @@ function fn_xs2(arg, arg2) {
 }
 
 /** What the side panel shows of the notices: a declined answer, and who answered instead. */
-const SIDE_NOTICES = new Set(['refusal_fallback', 'refusal_no_fallback', 'engine_info', 'safeguards_retry']);
+const SIDE_NOTICES = new Set(['refusal_fallback', 'refusal_no_fallback', 'safeguards_retry', 'engine_info']);
 
 function fn_assistantDelta(arg, arg2, arg3, id) {
   switch (arg2) {

@@ -121,6 +121,7 @@ test("the engine's line about a reply its safeguards stopped is shown in the lan
   const { noticeParams, sideStore } = await front, side = sideStore();
   const { state } = await run([{ type: "system", subtype: "informational", level: "notice", content: "Opus 5.5's safeguards stopped the response above · continuing once with that noted" }]);
   assert.deepEqual(notices(state).map((n) => [n.key, n.text, noticeParams(n.params)]), [["safeguards_retry", "", { from: "Opus 5.5" }]]);
+  assert.match(fs.readFileSync(path.join(FRONT, "src/workbench/lib/sideSession.js"), "utf8"), /SIDE_NOTICES = new Set\([^)]*'safeguards_retry'/, "the side panel shows it too");
   for (const lang of ["zh", "en"]) assert.match(JSON.parse(fs.readFileSync(path.join(FRONT, `src/locales/parts/workbench-messages.${lang}.json`), "utf8")).workbench.notify.safeguards_retry, /\{from\}/);
   side.handleEvents(ID(2), [{ id: "e1", kind: "side.output", sessionId: ID(2), payload: { sideId: ID(9), kind: "notification", payload: { level: "info", key: "safeguards_retry", text: "", source: "engine", params: { from: "Opus 5.5" } } } }]);
   assert.deepEqual(side.get(ID(9)).messages.map((m) => [m.role, m.key, noticeParams(m.params)]), [["notice", "safeguards_retry", { from: "Opus 5.5" }]]);
