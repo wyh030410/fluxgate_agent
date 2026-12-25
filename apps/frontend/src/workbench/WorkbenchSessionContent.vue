@@ -1215,10 +1215,12 @@ function fn9(composer) {
   computedValue.value.composer = composer;
 }
 async function closeSideCard() {
-  await computedValue.value.closeSide();
+  // The card goes at once; the keyboard does not wait for the engine of the side question to end.
+  const closed = computedValue.value.closeSide();
   await nextTick();
   const next = document.querySelector('[data-pane-card] button');
   if (next) next.focus(); else computedValue.value.composer?.focus();
+  await closed;
 }
 // Its button goes with the loop.
 async function endLoop() {
