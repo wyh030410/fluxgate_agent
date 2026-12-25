@@ -44,7 +44,12 @@
       "imageCopyFailed": "图片复制失败，请重试",
       "toolImage": "图片 {n}",
       "closePreview": "关闭预览",
-      "imagePreview": "图片预览"
+      "imagePreview": "图片预览",
+      "speaker": {
+        "user": "你的消息",
+        "assistant": "Claude 的回复",
+        "nested": "子任务的回复"
+      }
     },
     "time": {
       "justNow": "刚刚",

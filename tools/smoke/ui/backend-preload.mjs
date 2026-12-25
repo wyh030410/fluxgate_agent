@@ -4,3 +4,12 @@
 // binary redirect.
 import "../outbound-recorder.mjs";
 import "./sqlite-redirect.mjs";
+import Module from "node:module";
+
+// Stand-ins for native modules that a checkout does not have (fake-pty.mjs); the utility process ignores NODE_PATH.
+if (process.env.FLUXGATE_UI_MODULES) {
+  const before = process.env.NODE_PATH;
+  process.env.NODE_PATH = process.env.FLUXGATE_UI_MODULES;
+  Module._initPaths();
+  if (before === undefined) delete process.env.NODE_PATH; else process.env.NODE_PATH = before;
+}

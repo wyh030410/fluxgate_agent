@@ -228,7 +228,7 @@ function handleKeydown(arg) {
 
 .wb-diff-file-dot.is-added,
 .wb-diff-file-dot.is-untracked {
-  background: var(--wb-success);
+  background: var(--wb-diff-add-strong);
 }
 
 .wb-diff-file-dot.is-modified,
@@ -237,7 +237,7 @@ function handleKeydown(arg) {
 }
 
 .wb-diff-file-dot.is-deleted {
-  background: var(--wb-danger);
+  background: var(--wb-diff-remove-strong);
 }
 
 .wb-diff-file-names {
@@ -290,11 +290,11 @@ function handleKeydown(arg) {
 }
 
 .wb-diff-stat-add {
-  color: var(--wb-success-fg);
+  color: var(--wb-diff-add-fg);
 }
 
 .wb-diff-stat-del {
-  color: var(--wb-danger-fg);
+  color: var(--wb-diff-remove-fg);
 }
 
 @media (prefers-reduced-motion:reduce) {

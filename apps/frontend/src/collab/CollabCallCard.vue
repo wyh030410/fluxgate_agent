@@ -451,11 +451,11 @@ const computedValue7 = computed(() => !!props.call.responseText || !!props.call.
 }
 
 .wb-collab-call__diff-stat .is-add {
-  color: var(--wb-success-fg);
+  color: var(--wb-diff-add-fg);
 }
 
 .wb-collab-call__diff-stat .is-del {
-  color: var(--wb-danger-fg);
+  color: var(--wb-diff-remove-fg);
 }
 
 .wb-collab-call__findings {

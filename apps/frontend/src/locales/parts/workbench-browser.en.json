@@ -124,7 +124,10 @@
           "wait": "Wait for the page to change",
           "network": "Read the network requests of the page",
           "close_tab": "Close this tab",
-          "script": "Run this script in the page"
+          "script": "Run this script in the page",
+          "find": "Find “{text}” on the page",
+          "zoom": "Look at a part of the page from close up",
+          "upload": "Give the files below to the page ({target})"
         },
         "writeTitle": "Allow this action on {site}?",
         "once": "Allow once",
@@ -147,7 +150,9 @@
           "session": "Allowed {site} for this session",
           "always": "Always allowed {site}; you can revoke it in Settings",
           "deny": "Denied; nothing was done"
-        }
+        },
+        "uploadTitle": "Allow these files to go to {site}?",
+        "uploadNote": "Only these files, only this once. The page may send them on as soon as it has them."
       },
       "settings": {
         "title": "Browser",

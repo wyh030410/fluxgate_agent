@@ -36,8 +36,8 @@ const totals = computed(() => (hunks.value ?? []).reduce((sum, hunk) => ({ added
   <section v-if="hunks?.length" class="wb-approval-diff" data-testid="workbench-approval-diff">
     <header class="wb-approval-diff__head">
       <h4>{{ current.state === 'missing' ? t('workbenchApproval.newFile') : t('workbenchPerm.proposedChanges') }}</h4>
-      <WbBadge v-if="totals.added" variant="success">+{{ totals.added }}</WbBadge>
-      <WbBadge v-if="totals.removed" variant="danger">-{{ totals.removed }}</WbBadge>
+      <WbBadge v-if="totals.added" variant="success" class="is-diff-add">+{{ totals.added }}</WbBadge>
+      <WbBadge v-if="totals.removed" variant="danger" class="is-diff-remove">-{{ totals.removed }}</WbBadge>
     </header>
     <div v-for="(hunk, index) in hunks" :key="index" class="wb-approval-diff__hunk" data-testid="workbench-approval-edit">
       <p v-if="hunk.replaceAll" class="wb-approval-diff__note" data-testid="workbench-approval-replace-all">{{ t('workbenchPerm.replaceAll') }}</p>

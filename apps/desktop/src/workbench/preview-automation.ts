@@ -5,6 +5,7 @@ import { isWorkbenchSender } from "./folders";
 import { NETWORK_EVENTS, slimNetworkEvent } from "./preview-network";
 
 import * as import_node_crypto14 from "node:crypto";
+import * as import_node_path14 from "node:path";
 var PREVIEW_BRIDGE_CHANNEL = "fluxgate.workbench.preview.v1";
 var PREVIEW_CDP_METHODS = [
   "Page.enable",
@@ -26,6 +27,7 @@ var PREVIEW_CDP_METHODS = [
   // Drags stay inside the page: with interception on, Chromium never starts a drag of the operating system.
   "Input.setInterceptDrags",
   "Input.dispatchDragEvent",
+  "DOM.setFileInputFiles",
   "Network.enable",
   "Network.getResponseBody"
 ];
@@ -67,6 +69,10 @@ var SESSION_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
 var TAB_RE = /^[A-Za-z0-9_-]{1,128}$/;
 function isPlain(v) {
   return !!v && typeof v === "object" && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
+}
+/** Files for a file field that the backend checked and the user allowed: full local paths, nothing else. */
+function isFileGift(p) {
+  return isPlain(p) && Object.keys(p).sort().join() === "files,objectId" && typeof p.objectId === "string" && p.objectId.length > 0 && p.objectId.length <= 200 && Array.isArray(p.files) && p.files.length >= 1 && p.files.length <= 10 && p.files.every((f) => typeof f === "string" && f.length <= 32e3 && !f.includes("\0") && !/^[\\/]{2}/.test(f) && import_node_path14.isAbsolute(f));
 }
 function httpUrl(v) {
   if (typeof v !== "string" || v.length > MAX_URL) return null;
@@ -110,7 +116,13 @@ async function capture(wc, params, opts) {
   if (!opts.resizePng || (opts.pane.drawnScale?.(wc) ?? 1) === 1) return takePicture(wc, params);
   const { clip, ...rest } = params;
   const shot = await opts.pane.atFullSize(wc, () => takePicture(wc, rest));
-  return !clip || !shot?.data ? shot : { data: opts.resizePng(shot.data, Math.round(clip.width * clip.scale), Math.round(clip.height * clip.scale)) };
+  if (!clip || !shot?.data) return shot;
+  // The part of the page, as shares of what the picture shows (a clip counts from the top of the document).
+  const metrics = await wc.debugger.sendCommand("Page.getLayoutMetrics").catch(() => null), seen = metrics?.cssVisualViewport;
+  const part = seen?.clientWidth > 0 && (clip.width < seen.clientWidth - 1 || clip.height < seen.clientHeight - 1) ? { x: (clip.x - seen.pageX) / seen.clientWidth, y: (clip.y - seen.pageY) / seen.clientHeight, width: clip.width / seen.clientWidth, height: clip.height / seen.clientHeight } : null;
+  // Without a detour Chromium multiplies a clip by the pixel density of the screen.
+  const times = clip.scale * (part ? metrics.layoutViewport?.clientWidth / metrics.cssLayoutViewport?.clientWidth || 1 : 1);
+  return { data: opts.resizePng(shot.data, Math.round(clip.width * times), Math.round(clip.height * times), ...part ? [part] : []) };
 }
 function createPreviewAutomationHost(opts) {
   const attachments = /* @__PURE__ */ new Map();
@@ -261,6 +273,7 @@ function createPreviewAutomationHost(opts) {
         const a = typeof m.attachId === "string" ? attachments.get(m.attachId) : void 0;
         if (!a || a.child !== child) return fail("NOT_FOUND", "unknown page channel");
         if (typeof m.method !== "string" || !PREVIEW_CDP_METHODS.includes(m.method)) return fail("FORBIDDEN", `method not allowed: ${String(m.method)}`);
+        if (m.method === "DOM.setFileInputFiles" && !isFileGift(m.params)) return fail("INVALID_ARGUMENT", "a file field takes a few files of this computer");
         if (m.params !== void 0 && !isPlain(m.params)) return fail("INVALID_ARGUMENT", "params must be an object");
         if (a.wc.isDestroyed()) {
           dropAttachment(a.attachId, "tab closed");

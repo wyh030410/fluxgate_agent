@@ -272,6 +272,14 @@ defineExpose({
     return list.join(`
 `);
   },
+  lastLine: () => {
+    const active2 = value?.buffer.active;
+    for (let count = (active2?.length ?? 0) - 1; count >= 0; count--) {
+      const line = active2.getLine(count)?.translateToString(true).trim();
+      if (line) return line;
+    }
+    return '';
+  },
   setScrollLock: value7 => {
     state2.value = value7;
   }

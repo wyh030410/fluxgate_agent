@@ -9,6 +9,7 @@ import path from "node:path";
 import { MOCK_KEYS } from "../../mock-gateway/server.mjs";
 import { containsKey, searchKey } from "../find-key.mjs";
 import { fakeGh } from "./fake-gh.mjs";
+import { fakePty } from "./fake-pty.mjs";
 import { assertScratchPath } from "./paths.mjs";
 
 const repo = path.resolve(import.meta.dirname, "../..", "..");
@@ -142,6 +143,12 @@ const plan = [
   ["sn", () => run("sn", "sn-shell-native.cjs", { extra: E })],
   ["np", () => run("np", "np-network-powershell.cjs", { extra: E })],
   ["sp", () => run("sp", "sp-split-panels.cjs", { extra: E, env: fakeGh(path.join(work, "gh-sp")) })],
+  // Panels beside each other, and minimised; the second start finds them again and reads the arrangement of an older version.
+  ["pg", () => {
+    const opts = { extra: [...E, "--gateway-port", "47995"], env: fakePty(path.join(work, "pty")) };
+    const a = run("pg", "pg-pane-grid.cjs", { ...opts, phase: "1" });
+    return a.ok ? run("pg", "pg-pane-grid.cjs", { ...opts, phase: "2", fresh: false }) : a;
+  }],
   ["tp", () => {
     const bash = gitBash();
     process.env.FLUXGATE_WORKBENCH_GIT_BASH_PATH = bash;
@@ -203,6 +210,8 @@ const plan = [
   ["cx", () => run("cx", "cx-extension-sites.cjs", { extra: E })],
   ["ws", () => run("ws", "ws-web-search.cjs", { extra: E })],
   ["bt", () => run("bt", "bt-browser-tools.cjs", { extra: E })],
+  ["bf", () => run("bf", "bf-browser-files.cjs", { extra: E })],
+  ["ax", () => run("ax", "ax-accessibility.cjs", { extra: E })],
   ["ph", () => run("ph", "ph-hidden-page.cjs", { extra: E })],
   // The terminal sessions of a scratch home folder, never the real one.
   ["se", () => run("se", "se-sessions.cjs", { extra: E, env: { CLAUDE_CONFIG_DIR: path.join(work, "profiles", "se-cli") } })],

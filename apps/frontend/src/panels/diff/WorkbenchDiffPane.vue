@@ -623,12 +623,19 @@ defineExpose({
   box-shadow: var(--wb-ring);
 }
 
+/* No room in a narrow bar; the toolbar above and the list below say it too. */
+@container wb-tabbar (max-width: 440px) {
+  .wb-diff-total-stats {
+    display: none;
+  }
+}
+
 .wb-diff-add-num {
-  color: var(--wb-success-fg);
+  color: var(--wb-diff-add-fg);
 }
 
 .wb-diff-del-num {
-  color: var(--wb-danger-fg);
+  color: var(--wb-diff-remove-fg);
 }
 
 .wb-diff-icon-btn {
@@ -923,11 +930,11 @@ defineExpose({
 }
 
 .wb-diff-line.is-add .wb-diff-line-sign {
-  color: var(--wb-success-fg);
+  color: var(--wb-diff-add-fg);
 }
 
 .wb-diff-line.is-del .wb-diff-line-sign {
-  color: var(--wb-danger-fg);
+  color: var(--wb-diff-remove-fg);
 }
 
 .wb-diff-line-code {

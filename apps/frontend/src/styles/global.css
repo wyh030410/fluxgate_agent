@@ -2530,6 +2530,10 @@ html.is-resizing-sidebar * {
   --wb-text: var(--wb-fg-1);
   --wb-diff-add: rgba(22,163,74,.12);
   --wb-diff-remove: rgba(220,38,38,.1);
+  --wb-diff-add-fg: var(--wb-success-fg);
+  --wb-diff-remove-fg: var(--wb-danger-fg);
+  --wb-diff-add-strong: var(--wb-success);
+  --wb-diff-remove-strong: var(--wb-danger);
 }
 
 :root[data-theme=dark],
@@ -2589,6 +2593,10 @@ html.is-resizing-sidebar * {
   --wb-ring-danger: 0 0 0 3px rgba(239,68,68,.28);
   --wb-diff-add: rgba(34,197,94,.16);
   --wb-diff-remove: rgba(239,68,68,.16);
+  --wb-diff-add-fg: var(--wb-success-fg);
+  --wb-diff-remove-fg: var(--wb-danger-fg);
+  --wb-diff-add-strong: var(--wb-success);
+  --wb-diff-remove-strong: var(--wb-danger);
   --wb-info-border: rgba(59,130,246,.36);
   --wb-success-border: rgba(34,197,94,.34);
   --wb-warning-border: rgba(245,158,11,.36);
@@ -3099,4 +3107,27 @@ html.lite .wb-progress.is-indeterminate .wb-progress__indicator {
     left: 0;
     width: 35%;
   }
+}
+
+/* Added and removed lines in blue and orange (Settings > Appearance), for people who cannot tell green from red. */
+:root[data-wb-diff-colors][data-wb-diff-colors=blue-orange],
+html[data-wb-diff-colors=blue-orange] [data-theme=dark] {
+  --wb-diff-add: rgba(56,139,253,.2);
+  --wb-diff-remove: rgba(240,136,62,.18);
+  --wb-diff-add-fg: #79c0ff;
+  --wb-diff-remove-fg: #ffa657;
+  --wb-diff-add-strong: #388bfd;
+  --wb-diff-remove-strong: #f0883e;
+}
+
+html[data-wb-diff-colors=blue-orange] .wb-badge.is-diff-add {
+  background: var(--wb-diff-add);
+  border-color: transparent;
+  color: var(--wb-diff-add-fg);
+}
+
+html[data-wb-diff-colors=blue-orange] .wb-badge.is-diff-remove {
+  background: var(--wb-diff-remove);
+  border-color: transparent;
+  color: var(--wb-diff-remove-fg);
 }

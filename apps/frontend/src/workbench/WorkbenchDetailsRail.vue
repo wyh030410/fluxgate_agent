@@ -679,11 +679,11 @@ onBeforeUnmount(() => {
 }
 
 .wb-added {
-  color: var(--wb-success-fg);
+  color: var(--wb-diff-add-fg);
 }
 
 .wb-removed {
-  color: var(--wb-danger-fg);
+  color: var(--wb-diff-remove-fg);
 }
 
 .wb-branch {

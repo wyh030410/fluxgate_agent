@@ -33,7 +33,7 @@ const {
 } = useI18n();
 const ariaLabelledby = `wb-site-card-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
 const value = inject(APPROVAL_DOCK, null);
-const STEPS = ['open', 'reload', 'back', 'forward', 'read', 'screenshot', 'console', 'click', 'double_click', 'right_click', 'middle_click', 'type', 'type_enter', 'key', 'key_page', 'scroll', 'hover', 'drag', 'resize', 'wait', 'network', 'close_tab', 'script'];
+const STEPS = ['open', 'reload', 'back', 'forward', 'read', 'screenshot', 'console', 'click', 'double_click', 'right_click', 'middle_click', 'type', 'type_enter', 'key', 'key_page', 'scroll', 'hover', 'drag', 'resize', 'wait', 'network', 'close_tab', 'script', 'find', 'zoom', 'upload'];
 const action = computed(() => {
   const step = props.request.step;
   return STEPS.includes(step?.kind) ? t(`workbench.browser.approval.step.${step.kind}`, {
@@ -41,9 +41,13 @@ const action = computed(() => {
     text: step.text ?? ''
   }) : props.request.action;
 });
+const files = computed(() => props.request.step?.kind === 'upload' && Array.isArray(props.request.step.files) ? props.request.step.files : []);
+const sizeOf = bytes => bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
 // At most two ways to allow; the first one is the main button.
 const scopes = computed(() => props.request.scopes ?? ['once']);
-const question = computed(() => props.request.reason === 'external_write' ? t('workbench.browser.approval.writeTitle', {
+const question = computed(() => files.value.length ? t('workbench.browser.approval.uploadTitle', {
+  site: props.request.site
+}) : props.request.reason === 'external_write' ? t('workbench.browser.approval.writeTitle', {
   site: props.request.site
 }) : props.request.reason === 'classifier_fallback' ? t('workbench.browser.approval.fallbackTitle', {
   site: props.request.site
@@ -126,9 +130,12 @@ fn_ca2({
       <div class="wb-site-card__body">
         <p v-if="action" class="wb-site-card__action">{{ action }}</p>
         <pre v-if="request.step?.kind === 'script'" class="wb-site-card__script" tabindex="0">{{ request.step.text }}</pre>
+        <ul v-if="files.length" class="wb-site-card__files" data-testid="workbench-site-files">
+          <li v-for="file in files" :key="file.name"><span>{{ file.name }}</span><small>{{ sizeOf(file.size) }}</small></li>
+        </ul>
         <p v-if="request.url" class="wb-site-card__url" :title="request.url">{{ request.url }}</p>
         <p v-if="resolved" class="wb-site-card__resolved" role="status">{{ t(`workbench.browser.approval.resolved.${resolved === 'once' && request.reason !== 'unapproved_site' ? 'action' : resolved}`, { site: request.site }) }}</p>
-        <p class="wb-site-card__note">{{ t(request.reason === 'unapproved_site' ? props.request.pageScopes ? `workbench.browser.approval.${request.extension ? 'extensionNote' : 'scopeNote'}.${scopes[0]}` : 'workbench.browser.approval.note' : 'workbench.browser.approval.writeNote') }}</p>
+        <p class="wb-site-card__note">{{ files.length ? t('workbench.browser.approval.uploadNote') : t(request.reason === 'unapproved_site' ? props.request.pageScopes ? `workbench.browser.approval.${request.extension ? 'extensionNote' : 'scopeNote'}.${scopes[0]}` : 'workbench.browser.approval.note' : 'workbench.browser.approval.writeNote') }}</p>
       </div>
     </template>
     <template #tertiary>
@@ -188,6 +195,31 @@ fn_ca2({
   overflow-wrap: anywhere;
   padding: 8px;
   white-space: pre-wrap;
+}
+
+.wb-site-card__files {
+  color: var(--wb-fg-0);
+  display: flex;
+  flex-direction: column;
+  font: var(--wb-text-xs,12px)/1.5 var(--font-mono);
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  max-height: 200px;
+  overflow: auto;
+  padding: 0;
+}
+
+.wb-site-card__files li {
+  display: flex;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.wb-site-card__files small {
+  color: var(--wb-fg-3);
+  flex: none;
+  font-size: inherit;
 }
 
 .wb-site-card__url {

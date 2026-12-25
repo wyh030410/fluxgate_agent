@@ -105,7 +105,15 @@
       "zoom125": "125%",
       "zoom150": "150%",
       "petSection": "像素宠物",
-      "petLabel": "在聊天输入框旁显示"
+      "petLabel": "在聊天输入框旁显示",
+      "diffColors": {
+        "label": "增删颜色",
+        "desc": "对比改动时，增加和删除的内容用什么颜色。分不清红绿时选蓝和橙。",
+        "default": "绿和红",
+        "blueOrange": "蓝和橙",
+        "added": "增加的一行",
+        "removed": "删除的一行"
+      }
     },
     "assistant": {
       "title": "你的助手",

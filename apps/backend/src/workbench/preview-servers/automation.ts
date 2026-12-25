@@ -60,11 +60,13 @@ const roleOf = (el) => {
     if (ty === 'checkbox' || ty === 'radio') return ty;
     if (ty === 'submit' || ty === 'button' || ty === 'reset' || ty === 'image') return 'button';
     if (ty === 'range') return 'slider';
+    if (ty === 'file') return 'file input';
     return 'textbox';
   }
   if (el.isContentEditable) return 'textbox';
   return t;
 };
+const isFile = (el) => !!el && el.tagName === 'INPUT' && el.type === 'file';
 const nameOf = (el) => {
   const aria = el.getAttribute('aria-label'); if (aria) return clip(aria, 80);
   const by = el.getAttribute('aria-labelledby');
@@ -133,7 +135,7 @@ ${HELPERS}
         continue;
       }
       if (child.nodeType !== 1 || SKIP.has(child.tagName)) continue;
-      if (!visible(child)) continue;
+      if (!visible(child) && !isFile(child)) continue;
       if (child.shadowRoot) walk(child.shadowRoot, depth);
       const role = roleOf(child);
       if (child.matches(INTERACTIVE)) {
@@ -142,7 +144,8 @@ ${HELPERS}
         let extra = '';
         if (child.disabled) extra += ' [disabled]';
         if (role === 'checkbox' || role === 'radio') extra += child.checked ? ' [checked]' : ' [unchecked]';
-        if (role === 'textbox' || role === 'combobox' || role === 'slider') extra += ' value=' + JSON.stringify(clip(child.isContentEditable ? child.innerText : child.value, 120));
+        if (role === 'textbox' || role === 'combobox' || role === 'slider') extra += ' value=' + JSON.stringify(clip(child.isContentEditable ? child.innerText : child.type === 'password' ? child.value && '(hidden)' : child.value, 120));
+        if (isFile(child)) extra += (child.multiple ? ' [multiple]' : '') + (child.files.length ? ' files=' + JSON.stringify([...child.files].slice(0, 10).map((f) => f.name)) : '');
         if (role === 'link') { const h = child.getAttribute('href'); if (h) extra += ' href=' + clip(h, 120); }
         lines.push(pad + '- ' + role + ' "' + nameOf(child) + '" [ref=' + ref + ']' + extra);
         if (!LEAF.has(child.tagName)) walk(child, depth + 1);
@@ -386,12 +389,15 @@ ${HELPERS}
         let info2 = await this.evalMain(page, PAGE_INFO_SCRIPT), metrics = await page.cdp.send("Page.getLayoutMetrics").catch(() => null), vw2 = Math.round(metrics?.cssVisualViewport?.clientWidth ?? metrics?.layoutViewport?.clientWidth ?? 0), vh2 = Math.round(metrics?.cssVisualViewport?.clientHeight ?? metrics?.layoutViewport?.clientHeight ?? 0), maxWidth = opts.maxWidth ?? 1400, params = { format: "png", captureBeyondViewport: !1 }, width = vw2, height = vh2;
         if (vw2 > maxWidth && vh2 > 0) {
           let scale = maxWidth / vw2;
-          params.clip = { x: 0, y: 0, width: vw2, height: vh2, scale }, width = Math.round(vw2 * scale), height = Math.round(vh2 * scale);
+          // A clip counts from the top of the document.
+          params.clip = { x: metrics?.cssVisualViewport?.pageX ?? 0, y: metrics?.cssVisualViewport?.pageY ?? 0, width: vw2, height: vh2, scale }, width = Math.round(vw2 * scale), height = Math.round(vh2 * scale);
         }
         let shot = await page.cdp.send("Page.captureScreenshot", params);
         if (!shot?.data) throw new AutomationError("page_error", "the browser returned no image");
         opts.expect && this.assertStillOn(page, opts.expect, info2.url);
-        let dims = pngSize(shot.data);
+        let dims = pngSize(shot.data), view = await this.evalWorld(page, "({ width: innerWidth, height: innerHeight, left: scrollX, top: scrollY })").catch(() => null);
+        // preview_zoom takes its region in pixels of this picture.
+        page.shot = view && { navEpoch: page.navEpoch, width: dims?.width ?? width, height: dims?.height ?? height, view };
         return { data: shot.data, mimeType: "image/png", width: dims?.width ?? width, height: dims?.height ?? height, url: info2.url, title: info2.title };
       }
       /** After a read: same navigation and same origin as approved, else the result is discarded. */

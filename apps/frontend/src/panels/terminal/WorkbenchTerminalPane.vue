@@ -16,6 +16,7 @@ import WbPopover from "@/shared/WbPopover.vue";
 import { fn_vn } from "@/ssh/lib/provisionApi.js";
 import WbContextMenu from "@/ui/context-menu/WbContextMenu.vue";
 import { fn_An, fn_In, fn_Pn } from "@/panels/terminal/lib/terminalSocket.js";
+import { offerPaneStatus } from "@/workbench/lib/paneStatus.js";
 import WorkbenchTerminalView from "@/panels/terminal/WorkbenchTerminalView.vue";
 
 const maxlength = 40;
@@ -360,7 +361,11 @@ function handleUpdateModelValue() {
     item.setScrollLock(ariaPressed.value);
   }
 }
+// The last line of the open terminal, for the card while the panel is minimised.
+let withdrawStatus = null;
 watch(() => props.sessionId, () => {
+  withdrawStatus?.();
+  withdrawStatus = offerPaneStatus(props.sessionId, 'terminal', () => fn4()?.lastLine() ?? '');
   state.value = [];
   terminalId.value = null;
   environment.value = null;
@@ -380,6 +385,7 @@ watch(() => props.archived, arg => {
   }
 });
 onBeforeUnmount(() => {
+  withdrawStatus?.();
   if (value2) {
     clearTimeout(value2);
   }

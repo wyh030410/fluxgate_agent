@@ -7,10 +7,12 @@ import { classifyBrowserTarget, siteKeyOf2 } from "../browser/site-policy";
 import { redactSecrets } from "../errors";
 import { AutomationError, originKey } from "./automation";
 import { controls, drag, focused, hover, parseKey, pointOf, pressKey, probeDrag, runScript, scroll, waitFor } from "./page-actions";
+import { findInPage, zoom } from "./page-find";
+import { checkUploadFiles, giveFiles, probeField } from "./page-upload";
 import { formatRequest, hasFailed, requestsOf, shownUrl } from "./page-network";
 
-const PAGE_TOOL_NAMES = ["preview_scroll", "preview_press_key", "preview_hover", "preview_drag", "preview_resize", "preview_wait", "preview_network", "preview_tabs", "preview_eval"];
-const PAGE_READ_ONLY = ["preview_wait", "preview_network"];
+const PAGE_TOOL_NAMES = ["preview_scroll", "preview_press_key", "preview_hover", "preview_drag", "preview_resize", "preview_wait", "preview_network", "preview_tabs", "preview_eval", "preview_find", "preview_zoom", "preview_upload"];
+const PAGE_READ_ONLY = ["preview_wait", "preview_network", "preview_find", "preview_zoom"];
 const SIZES = { mobile: { width: 375, height: 812, mobile: true }, tablet: { width: 768, height: 1024, mobile: true }, desktop: null };
 const BODY_MAX = 2e4, WAIT_MAX = 30;
 
@@ -23,7 +25,10 @@ const PAGE_DESCRIPTIONS = {
   preview_wait: "Wait until text appears (text), disappears (textGone) or the address contains something (url), or for some seconds. Use it instead of guessing a time.",
   preview_network: "List the requests of the page in the session's browser pane with method, status, type and time, or read the body of one response (requestId from the list). failedOnly shows errors and 4xx / 5xx.",
   preview_tabs: "The tabs of the session's browser pane: list, new (optionally with a url), select or close (tab number from the list). The other preview tools act on the selected tab.",
-  preview_eval: "Run JavaScript in the page and return the value of the last expression (top-level await works). For checking and debugging, not for changing the app: edit the source for that. On an external site the user sees the whole script and decides each time."
+  preview_eval: "Run JavaScript in the page and return the value of the last expression (top-level await works). For checking and debugging, not for changing the app: edit the source for that. On an external site the user sees the whole script and decides each time.",
+  preview_find: "Find elements of the page by their words (label, text, placeholder, name) and get refs for preview_click / preview_fill / preview_zoom / preview_upload. Buttons, links and fields come first, then texts, at most 20. Quicker than a snapshot of a long page; file fields are found even when the page hides them.",
+  preview_zoom: "Look at a part of the page from close up, up to 4 times its size: an element (ref or selector), or a region in pixels of the last preview_screenshot (x, y, width, height).",
+  preview_upload: "Put files of the session folder into a file field of the page (ref or selector of the field, its label or the area around it). The user sees the files and the site and decides each time, also on local pages. The page may send the files as soon as it has them."
 };
 const ref = z.string().max(20).optional(), selector = z.string().max(500).optional();
 const PAGE_SHAPES = {
@@ -58,7 +63,17 @@ const PAGE_SHAPES = {
     op: z.enum(["list", "new", "select", "close"]), tab: z.number().int().min(1).max(200).optional().describe("Tab number from the list, for select and close"),
     url: z.string().min(1).max(4e3).optional().describe("For new: an absolute URL or a file of the project")
   },
-  preview_eval: { script: z.string().min(1).max(1e4) }
+  preview_eval: { script: z.string().min(1).max(1e4) },
+  preview_find: { query: z.string().min(1).max(200).describe("Words to look for, e.g. Sign in, search, file") },
+  preview_zoom: {
+    ref: ref.describe("Element ref from preview_snapshot or preview_find"), selector: selector.describe("CSS selector, when there is no ref"),
+    x: z.number().min(0).max(2e4).optional().describe("Left edge in pixels of the last screenshot; needs y, width and height"), y: z.number().min(0).max(2e4).optional(),
+    width: z.number().min(1).max(2e4).optional(), height: z.number().min(1).max(2e4).optional()
+  },
+  preview_upload: {
+    ref: ref.describe("Ref of the file field from preview_find or preview_snapshot"), selector: selector.describe("CSS selector, when there is no ref"),
+    files: z.array(z.string().min(1).max(1e3)).min(1).max(10).describe("Paths relative to the session folder")
+  }
 };
 
 const isExternal = (url) => classifyBrowserTarget(url).kind === "external";
@@ -234,6 +249,60 @@ function pageToolHandlers(toolkit, ctx, h) {
       if (blocked) return blocked;
       const r = await runScript(a(), sid, script, { expect: expectOf(pc) });
       return (r.failed ? fail : ok)(`${r.failed ? "The script failed: " : ""}${r.text}${originKey(r.url) !== originKey(pc.url) ? `\nThe page went to ${shownUrl(r.url)}.` : ""}\n${consoleText(r.newConsole)}`);
+    },
+    preview_find: async ({ query }, call) => {
+      const words = query.replace(/\s+/g, " ").trim();
+      if (!words) return fail("Give the words to look for.");
+      const gate = await read("preview_find", `find ${JSON.stringify(words)} on the page`, { kind: "find", text: words }, call);
+      if (gate.blocked) return gate.blocked;
+      const r = await findInPage(a(), sid, words, { expect: gate.expect });
+      return r.total ? ok(`${r.total > r.list.length ? `The first ${r.list.length} of ${r.total} elements` : r.total === 1 ? "1 element" : `${r.total} elements`} with ${JSON.stringify(words)}:\n${r.list.join("\n")}`) : ok(`Nothing on the page has ${JSON.stringify(words)}. Embedded frames are not searched; try other words or preview_snapshot.`);
+    },
+    preview_zoom: async ({ ref, selector, x, y, width, height }, call) => {
+      const given = [x, y, width, height].filter((v) => v !== undefined).length, target = !!(ref || selector);
+      if (target === given > 0 || given > 0 && given < 4) return fail("Give a ref or selector, or a region with x, y, width and height.");
+      const gate = await read("preview_zoom", "take a picture of a part of the page", { kind: "zoom" }, call);
+      if (gate.blocked) return gate.blocked;
+      const r = await zoom(a(), sid, { ref, selector, region: given ? { x, y, width, height } : null }, { expect: gate.expect });
+      return { content: [{ type: "image", data: r.data, mimeType: "image/png" }, { type: "text", text: `${r.desc ?? "The region"} of ${shownUrl(r.url)}, ${r.times} times its size (${r.width}x${r.height}).` }] };
+    },
+    preview_upload: async ({ ref, selector, files: asked }, call) => {
+      const target = { ref, selector };
+      if (!ref && !selector) return fail('Give the ref or selector of the file field; preview_find "file" finds it.');
+      const access = () => {
+        try {
+          return toolkit.opts.readAccess(ctx);
+        } catch {
+          throw new AutomationError("unavailable", "which files may be read here cannot be told, so nothing was uploaded");
+        }
+      };
+      const files = checkUploadFiles(asked, ctx.root, access()), pc = await a().pageContext(sid);
+      const probe = async () => {
+        try {
+          return await probeField(a(), sid, target);
+        } catch (err) {
+          // What is on a page is not told before the page may be read.
+          if (isExternal(pc.url) && (await toolkit.evaluate(ctx, { tool: "preview_snapshot", input: {}, url: pc.url, page: signalsOf(pc), action: "read the page" })).verdict !== "allow") throw new AutomationError("not_found", "no file field was found there; take a snapshot first");
+          throw err;
+        }
+      };
+      const p = await probe();
+      if (p.disabled) return fail(`${p.desc} is disabled.`);
+      if (p.folder) return fail(`${p.desc} takes a whole folder, which preview_upload does not give. Ask the user to do it.`);
+      if (files.length > 1 && !p.multiple) return fail(`${p.desc} takes one file.`);
+      const own = await toolkit.projectFiles.owns(sid, p.page.url), names = files.map((f) => f.shown);
+      const blocked = await toolkit.siteCheck(ctx, call, {
+        tool: "preview_upload", always: true, input: {}, url: p.page.url, shownUrl: own ? decodeURIComponent(new URL(p.page.url).pathname.split("/").slice(2).join("/")) : shownUrl(p.page.url),
+        target: p.target, page: signalsOf(p.page), action: `give the page ${names.join(", ")}`, step: { kind: "upload", target: p.desc, files: files.map((f) => ({ name: f.shown, size: f.size })) }
+      });
+      if (blocked) return blocked;
+      // The user took time to answer: the same page, the same field, the same files, the rules as they are now.
+      const now = await probe(), what = (q) => JSON.stringify([q.target, q.desc, q.multiple, q.page.navEpoch, originKey(q.page.url)]);
+      if (what(now) !== what(p)) return fail("The file field changed after the user was asked, so nothing was uploaded; take a new snapshot and try again.");
+      const still = checkUploadFiles(asked, ctx.root, access());
+      if (JSON.stringify(still) !== JSON.stringify(files)) return fail("A file changed after the user was asked, so nothing was uploaded; try again.");
+      const r = await giveFiles(a(), sid, target, files, { expect: expectOf(p.page) });
+      return ok(`Gave ${names.join(", ")} to ${p.desc}.${r.held && !r.held.length ? " The field is empty again: the page took them or refused them, so check the page." : ""}${r.url ? ` Page: ${shownUrl(r.url)}` : ""}\n${consoleText(r.newConsole)}`);
     }
   };
 }

@@ -1227,6 +1227,7 @@ export function fn_compact(sessionId, arg) {
   const value12 = fn_Sd(),
     side = reactive({
       open: false,
+      minimized: false,
       sideId: null,
       busy: false,
       error: null
@@ -1234,6 +1235,7 @@ export function fn_compact(sessionId, arg) {
     sideView = computed(() => value12.get(side.sideId));
   function openSide() {
     side.open = true;
+    side.minimized = false;
     side.error = null;
     if (!side.sideId) {
       side.sideId = value12.openOf(sessionId).at(-1)?.sideId ?? null;
@@ -1243,6 +1245,7 @@ export function fn_compact(sessionId, arg) {
     const text = arg2.trim();
     if (!(!text || side.busy)) {
       side.open = true;
+      side.minimized = false;
       side.busy = true;
       side.error = null;
       try {

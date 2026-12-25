@@ -1,0 +1,175 @@
+// The arrangement of the panels: columns with groups above each other, moving, folding when there is no room, minimising.
+import test from "node:test";
+import assert from "node:assert/strict";
+
+const lib = (name) => import(`../../frontend/src/workbench/lib/${name}.js`);
+const g = await lib("paneGroups");
+const store = new Map();
+globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => void store.set(k, String(v)) };
+const look = (grid) => grid.map((column) => column.groups.map((group) => group.panels.join("+")).join("/")).join(" | ");
+const sums = (grid) => { assert.ok(!grid.length || Math.abs(grid.reduce((n, c) => n + c.w, 0) - 1) < 1e-9); for (const c of grid) assert.ok(Math.abs(c.groups.reduce((n, x) => n + x.h, 0) - 1) < 1e-9); };
+const open = (...panels) => panels.reduce((layout, panel) => g.openPanel(layout, panel), g.noPanes());
+const all = ["diff", "files", "terminal", "browser", "plan"], room = { columns: 4, rows: 4 };
+const move = (layout, panel, target, { available = all, columns = 4, rows = 4 } = {}) => {
+  const seen = g.visible(layout, available);
+  return g.movePanel(layout, seen, g.fit(seen.grid, columns, rows), panel, target, { columns, rows });
+};
+
+test("panels go beside, above and into each other", () => {
+  let l = open("diff", "files", "terminal", "browser");
+  assert.equal(look(l.grid), "diff+files+terminal+browser");
+  assert.equal(l.active, "browser");
+  l = move(l, "terminal", { c: 0, r: 0, side: "right" });
+  l = move(l, "browser", { c: 1, r: 0, side: "bottom" });
+  l = move(l, "files", { c: 0, r: 0, side: "left" });
+  assert.equal(look(l.grid), "files | diff | terminal/browser");
+  sums(l.grid);
+  l = move(l, "files", { c: 2, r: 0, side: "into" });
+  assert.equal(look(l.grid), "diff | terminal+files/browser");
+  assert.equal(l.active, "files");
+  l = move(l, "diff", { c: 1, r: 1, side: "bottom" });
+  assert.equal(look(l.grid), "terminal+files/browser/diff", "an empty column gives its space back");
+  sums(l.grid);
+});
+
+test("a move that changes nothing or has no room is refused", () => {
+  const one = open("diff");
+  for (const side of ["into", "left", "right", "top", "bottom"]) assert.equal(move(one, "diff", { c: 0, r: 0, side }), null, side);
+  let l = move(open("diff", "files", "terminal"), "terminal", { c: 0, r: 0, side: "right" });
+  assert.equal(move(l, "terminal", { c: 0, r: 0, side: "right" }), null, "it is there already");
+  assert.equal(move(l, "files", { c: 0, r: 0, side: "left" }, { columns: 2 }), null, "no room for a third column");
+  assert.ok(move(l, "terminal", { c: 0, r: 0, side: "left" }, { columns: 2 }), "changing sides needs no more room");
+  l = move(l, "files", { c: 0, r: 0, side: "bottom" }, { rows: 2 });
+  assert.equal(move(l, "terminal", { c: 0, r: 0, side: "top" }, { rows: 2 }), null);
+  assert.equal(move(l, "nothing", { c: 0, r: 0, side: "top" }), null);
+  assert.equal(move(l, "diff", { c: 7, r: 0, side: "into" }), null);
+  assert.equal(move(l, "diff", null), null);
+});
+
+test("one step with the keyboard and back", () => {
+  const go = (l, panel, direction) => move(l, panel, g.stepTarget(l.grid, panel, direction));
+  let l = open("diff", "terminal");
+  l = go(l, "terminal", "down");
+  assert.equal(look(l.grid), "diff/terminal");
+  l = go(l, "terminal", "up");
+  assert.equal(look(l.grid), "diff+terminal");
+  l = go(l, "terminal", "left");
+  assert.equal(look(l.grid), "terminal | diff");
+  assert.equal(go(l, "terminal", "left"), null);
+  assert.equal(look(go(l, "terminal", "right").grid), "diff+terminal");
+});
+
+test("closing: the neighbour in the same group follows, other groups stay", () => {
+  let l = open("diff", "files", "terminal");
+  l = move(l, "terminal", { c: 0, r: 0, side: "bottom" });
+  l = g.openPanel(l, "diff");
+  const shown = (layout) => layout.grid.flatMap((c) => c.groups.map((group) => g.shownIn(group, layout.recent)));
+  assert.deepEqual(shown(l), ["diff", "terminal"]);
+  l = g.closePanel(l, "diff");
+  assert.deepEqual([l.active, shown(l)], ["files", ["files", "terminal"]]);
+  l = g.closePanel(l, "files");
+  assert.deepEqual([l.active, look(l.grid)], ["terminal", "terminal"]);
+  l = g.closePanel(l, "terminal");
+  assert.deepEqual([l.active, l.grid, l.opened], [null, [], []]);
+});
+
+test("a minimised panel keeps its place", () => {
+  let l = move(open("diff", "terminal", "browser"), "browser", { c: 0, r: 0, side: "right" });
+  l = g.minimizePanel(l, "browser");
+  assert.deepEqual([l.active, l.opened, look(g.visible(l, all).grid)], ["terminal", ["diff", "terminal", "browser"], "diff+terminal"]);
+  sums(g.visible(l, all).grid);
+  l = move(l, "terminal", { c: 0, r: 0, side: "bottom" });
+  l = g.openPanel(l, "browser");
+  assert.deepEqual([l.active, l.minimized, look(l.grid)], ["browser", [], "diff/terminal | browser"]);
+  l = g.minimizePanel(g.minimizePanel(l, "browser"), "browser");
+  assert.deepEqual(g.closePanel(l, "browser").minimized, [], "closing it takes the card away");
+  let only = g.minimizePanel(open("terminal"), "terminal");
+  assert.deepEqual([only.active, only.opened, g.visible(only, all).grid], [null, ["terminal"], []]);
+  only = g.openPanel(only, "files");
+  assert.equal(look(g.visible(only, all).grid), "files");
+});
+
+test("without room the columns stand below each other, then become tabs, and unfold again", () => {
+  let l = move(move(open("diff", "files", "terminal"), "files", { c: 0, r: 0, side: "right" }), "terminal", { c: 1, r: 0, side: "right" });
+  assert.equal(look(l.grid), "diff | files | terminal");
+  const before = structuredClone(l.grid);
+  assert.equal(look(g.fit(l.grid, 2, 4)), "diff | files/terminal");
+  assert.equal(look(g.fit(l.grid, 1, 4)), "diff/files/terminal");
+  assert.equal(look(g.fit(l.grid, 1, 2)), "diff/files+terminal");
+  assert.equal(look(g.fit(l.grid, 1, 1)), "diff+files+terminal");
+  assert.equal(look(g.fit(l.grid, 0, 0)), "diff+files+terminal");
+  sums(g.fit(l.grid, 2, 2));
+  assert.deepEqual(l.grid, before);
+  assert.equal(g.fit(l.grid, 3, 1), l.grid, "the same when all of it fits");
+  // What is moved while folded becomes the arrangement; nothing is lost.
+  l = move(l, "diff", { c: 0, r: 1, side: "into" }, { columns: 1, rows: 2 });
+  assert.equal(look(l.grid), "files+terminal+diff");
+});
+
+test("sizes: least widths, dividers and hidden panels", () => {
+  assert.deepEqual(g.atLeast([0.5, 0.5], 1000, 280), [0.5, 0.5]);
+  const [a, b] = g.atLeast([0.1, 0.9], 1000, 280);
+  assert.ok(Math.abs(a - 0.28) < 1e-9 && Math.abs(a + b - 1) < 1e-9);
+  assert.deepEqual(g.atLeast([0.1, 0.9], 400, 280), [0.5, 0.5], "no room for both: halves");
+  assert.deepEqual(g.resizeShares([0.4, 0.4, 0.2], 0, 0.1).map((n) => +n.toFixed(3)), [0.5, 0.3, 0.2]);
+  assert.deepEqual(g.resizeShares([0.5, 0.5], 0, 9, 0.2).map((n) => +n.toFixed(3)), [0.8, 0.2]);
+  assert.deepEqual(g.resizeShares([0.5, 0.5], 0, -9, 0.2).map((n) => +n.toFixed(3)), [0.2, 0.8]);
+  let l = move(move(open("diff", "files", "terminal"), "files", { c: 0, r: 0, side: "right" }), "terminal", { c: 1, r: 0, side: "right" });
+  l = g.minimizePanel(l, "terminal");
+  const seen = g.visible(l, all).grid.map((c, i) => ({ ...c, w: i ? 0.25 : 0.75 }));
+  const whole = g.takeSizes(l.grid, seen);
+  sums(whole);
+  assert.equal(whole[2].w, l.grid[2].w, "the hidden column keeps its share");
+  assert.ok(Math.abs(whole[0].w / whole[1].w - 3) < 1e-9);
+  const placed = g.rects(l.grid, 0, 0);
+  assert.deepEqual(placed.map(({ c, r }) => [c, r]), [[0, 0], [1, 0], [2, 0]]);
+  assert.ok(Math.abs(placed[2].left + placed[2].width - 1) < 1e-9);
+});
+
+test("saved arrangements: this version, older ones, damaged ones", async () => {
+  const { loadPanes, savePanes } = await lib("paneLayoutStore"), KEY = "fluxgate-agent:workbench-panes";
+  let l = move(open("diff", "terminal", "browser"), "terminal", { c: 0, r: 0, side: "right" });
+  l = g.minimizePanel(l, "browser");
+  savePanes("a", { ...l, panelsVisible: true });
+  const back = g.settle({ ...g.noPanes(), ...loadPanes("a") });
+  assert.deepEqual([look(back.grid), back.active, back.minimized], [look(l.grid), l.active, ["browser"]]);
+
+  // 0.6.x: tabs only, then two groups with a divider for all sessions.
+  store.set(KEY, JSON.stringify({ tabs: { opened: ["files", "diff"], active: "files", panelsVisible: true }, two: { opened: ["diff", "files", "terminal"], active: "terminal", panelsVisible: true, lower: ["terminal"], shown: { upper: "files", lower: "terminal" } } }));
+  store.set("fluxgate-agent:workbench-panel-split", "0.700");
+  assert.equal(look(g.settle(loadPanes("tabs")).grid), "files+diff");
+  const two = g.settle(loadPanes("two"));
+  assert.equal(look(two.grid), "diff+files/terminal");
+  assert.deepEqual([two.active, g.shownIn(two.grid[0].groups[0], two.recent), +two.grid[0].groups[0].h.toFixed(3)], ["terminal", "files", 0.7]);
+  savePanes("two", { ...two });
+  assert.equal("lower" in JSON.parse(store.get(KEY)).two, false);
+
+  const bad = (saved) => { store.set(KEY, JSON.stringify({ x: { opened: ["diff", "files"], active: "diff", panelsVisible: true, ...saved } })); const l = g.settle(loadPanes("x")); sums(l.grid); assert.deepEqual([...l.grid.flatMap((c) => c.groups.flatMap((x) => x.panels))].sort(), ["diff", "files"]); return l; };
+  bad({ grid: "no" });
+  bad({ grid: [] });
+  bad({ grid: [null, { groups: 4 }, { w: -3, groups: [{ h: "x", panels: ["diff", "diff", "evil", 7] }, null] }] });
+  bad({ grid: [{ w: 1e9, groups: [{ h: 0, panels: ["files"] }] }, { groups: [{ panels: ["files", "diff"] }] }], recent: { a: 1 }, minimized: "terminal" });
+  assert.deepEqual(bad({ minimized: ["files", "files", "terminal"] }).minimized, ["files"]);
+});
+
+test("random moves lose no panel and keep the shares whole", () => {
+  let seed = 7;
+  const pick = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  let l = open(...all);
+  for (let i = 0; i < 3000; i++) {
+    const panel = all[pick(all.length)], what = pick(8), columns = 1 + pick(4), rows = 1 + pick(4);
+    if (what === 0) l = g.closePanel(l, panel);
+    else if (what === 1) l = g.openPanel(l, panel);
+    else if (what === 2) l = g.minimizePanel(l, panel);
+    else {
+      const available = all.filter(() => pick(6)), seen = g.visible(l, available), grid = g.fit(seen.grid, columns, rows);
+      if (!g.locate(grid, panel)) continue;
+      const c = pick(grid.length), target = { c, r: pick(grid[c].groups.length), side: ["into", "left", "right", "top", "bottom"][pick(5)] };
+      l = g.movePanel(l, seen, grid, panel, target, { columns, rows }) ?? l;
+    }
+    sums(l.grid);
+    assert.deepEqual(l.grid.flatMap((c) => c.groups.flatMap((x) => x.panels)).sort(), [...l.opened].sort());
+    assert.ok(l.grid.length <= 8 && (l.active === null || !l.minimized.includes(l.active)));
+    assert.equal(l.active === null, l.opened.every((p) => l.minimized.includes(p)));
+  }
+});

@@ -1,5 +1,5 @@
 <script lang="ts">
-import { AppWindowIcon, GitBranchPlusIcon, RefreshCwIcon, Undo2Icon, XIcon } from "lucide-vue-next";
+import { AppWindowIcon, GitBranchPlusIcon, MessagesSquareIcon, RefreshCwIcon, Undo2Icon, XIcon } from "lucide-vue-next";
 import { computed, effectScope, inject, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, shallowRef, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { apiHeaders, request } from "@/shared/lib/api.js";
@@ -63,6 +63,7 @@ import LoopChip from "@/workbench/LoopChip.vue";
 import LoopDialog from "@/workbench/LoopDialog.vue";
 import SubagentConversation from "@/workbench/SubagentConversation.vue";
 import { RUN_IN_BACKGROUND, SUBAGENTS } from "@/workbench/lib/engineMessages.js";
+import PaneCard from "@/workbench/PaneCard.vue";
 import SideQuestionPanel from "@/workbench/SideQuestionPanel.vue";
 import ForkDialog from "@/workbench/ForkDialog.vue";
 import WorkbenchProjectMcpCard from "@/workbench/WorkbenchProjectMcpCard.vue";
@@ -1836,6 +1837,17 @@ function togglePanel(arg) {
     layoutRef.value?.openPanel(arg);
   }
 }
+function minimizeSide() {
+  computedValue.value.side.minimized = true;
+  computedValue.value.composer?.focus?.();
+}
+/** The line on the card of a minimised side chat. */
+function readSide() {
+  const { side, sideView } = computedValue.value;
+  if (side.error) return side.error;
+  if (side.busy || sideView?.state === 'running') return t('workbenchSide.sideRunning');
+  return sideView?.messages.findLast(message => message.role === 'assistant')?.text.trim().split('\n')[0] || sideView?.title || t('workbenchSide.sideIdle');
+}
 let fn22 = () => {};
 watch(() => props.sessionId, sessionId2 => {
   fn22();
@@ -2030,6 +2042,18 @@ defineExpose({
     @release="handleRelease"
     @layout-change="handleLayoutChange"
   >
+    <template #cards>
+      <PaneCard
+        v-if="computedValue.side.open && computedValue.side.minimized"
+        :key="sessionId"
+        kind="side"
+        :icon="MessagesSquareIcon"
+        :name="t('workbenchSide.sidePanelTitle')"
+        :read="readSide"
+        @expand="computedValue.side.minimized = false"
+        @close="computedValue.closeSide"
+      />
+    </template>
     <template #conversation>
       <section
         :key="sessionId"
@@ -2071,12 +2095,15 @@ defineExpose({
         />
         <SideQuestionPanel
           v-if="computedValue.side.open"
+          v-show="!computedValue.side.minimized"
+          :minimized="computedValue.side.minimized"
           class="wb-session__side"
           :side="computedValue.sideView"
           :busy="computedValue.side.busy"
           :error="computedValue.side.error"
           @send="computedValue.askSide"
           @close="computedValue.closeSide"
+          @minimize="minimizeSide"
           @open-link="handleCardLink"
         />
         <SshRemoteHost

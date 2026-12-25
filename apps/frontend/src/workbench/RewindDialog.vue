@@ -293,12 +293,12 @@ function handleKeydown(event) {
 }
 
 .wb-rewind__files .is-add {
-  color: var(--wb-success-fg);
+  color: var(--wb-diff-add-fg);
 }
 
 .wb-rewind__error,
 .wb-rewind__files .is-del {
-  color: var(--wb-danger-fg);
+  color: var(--wb-diff-remove-fg);
 }
 
 .wb-rewind__back {
