@@ -1252,6 +1252,7 @@ function handleOpenLink(arg, arg2) {
 }
 const computedValue8 = computed(() => fn_Qxe2(computedValue2.value));
 const railRef = shallowRef(null);
+const railBanner = ref(false);
 const busy2 = ref(false);
 let value12 = null;
 let set23 = new Set();
@@ -2132,6 +2133,7 @@ defineExpose({
         <p v-if="state12" class="wb-session__banner is-error" role="alert">{{ t('workbenchSession.requestFailed') }}</p>
         <p v-if="computedValue.view?.preparingWsl" class="wb-session__notice" role="status">{{ t('wbWave6.wslPreparing') }}</p>
         <ProjectPauseBanner
+          v-if="!(computedValue8 && railBanner)"
           :paused="!!computedValue2?.projectPaused &amp;&amp; (computedValue2?.role === 'lead' || computedValue2?.role === 'side')"
           :busy="busy2"
           @resume="handleResume"
@@ -2868,7 +2870,7 @@ defineExpose({
         :orch="orch"
       />
     </template>
-    <template v-if="computedValue8" #aside="{ toggle }">
+    <template v-if="computedValue8" #aside="{ toggle, floating }">
       <ProjectLeadRail
         ref_key="railRef"
         ref="railRef"
@@ -2880,7 +2882,8 @@ defineExpose({
         :allow-bypass="allowBypass"
         :refresh-catalog="props.refreshCatalog ?? (() => workbenchHost.refreshModels({ refresh: true }))"
         :plugin-menu-items="props.pluginMenuItems ?? []"
-        :pause-banner="false"
+        :pause-banner="floating"
+        @pause-banner="railBanner = $event"
         @open-session="emit('openSession', $event)"
         @open-split="fn13($event, 'split')"
         @open-window="fn13($event, 'window')"

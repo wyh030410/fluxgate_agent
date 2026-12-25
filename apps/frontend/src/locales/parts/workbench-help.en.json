@@ -54,6 +54,7 @@
         "description": "Preview an issue report for Fluxgate support. It includes application and engine versions, OS, known error codes and time. Logs are optional.",
         "preview": "Preview report",
         "reviewed": "I checked the report, filenames and usernames before sharing.",
+        "reviewFirst": "Tick the box above to export or copy.",
         "copy": "Copy report",
         "open": "Open Fluxgate support",
         "opened": "The Fluxgate support channel was opened. Paste the report and attach the ZIP only if you choose to share them."

@@ -11,6 +11,7 @@
     "storage": {
       "assetCache": {
         "title": "素材缓存",
+        "empty": "没有可清空的文件",
         "usage": "{size} / {limit} · {n} 个文件",
         "clear": "清空"
       }

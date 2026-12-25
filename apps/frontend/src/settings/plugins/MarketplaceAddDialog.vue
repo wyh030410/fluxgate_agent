@@ -2,6 +2,7 @@
 import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbAlert from "@/shared/WbAlert.vue";
+import WbBlocked from "@/shared/WbBlocked.vue";
 import WbButton from "@/shared/WbButton.vue";
 import WbDialog from "@/shared/WbDialog.vue";
 import WbField from "@/shared/WbField.vue";
@@ -94,7 +95,9 @@ async function add() {
     </div>
     <template #footer>
       <WbButton variant="outline" :disabled="busy" @click="emit('close')">{{ t('workbench.ext.mcp.editor.cancel') }}</WbButton>
-      <WbButton variant="default" data-testid="wb-market-confirm" :loading="busy" :disabled="busy || !source.trim()" @click="add">{{ busy ? t('workbenchPlugins.market.adding') : t('workbenchPlugins.market.confirm') }}</WbButton>
+      <WbBlocked :reason="source.trim() ? '' : t('workbenchPlugins.market.blocked')">
+        <WbButton variant="default" data-testid="wb-market-confirm" :loading="busy" :disabled="busy || !source.trim()" @click="add">{{ busy ? t('workbenchPlugins.market.adding') : t('workbenchPlugins.market.confirm') }}</WbButton>
+      </WbBlocked>
     </template>
   </WbDialog>
 </template>

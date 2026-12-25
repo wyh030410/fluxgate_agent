@@ -35,6 +35,7 @@
       "desc": "A marketplace is a Git repository or folder that lists plugins. Those you add are checked for updates once a day.",
       "add": "Add marketplace",
       "addTitle": "Add plugin marketplace",
+      "blocked": "Enter a repository or choose a folder first",
       "sourceLabel": "Repository",
       "placeholder": "owner/repo or https://…/repo.git",
       "hint": "You can name a branch or tag: owner/repo{'@'}v1.",

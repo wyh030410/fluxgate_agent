@@ -2,6 +2,7 @@
 import { ArrowLeftIcon, CircleStopIcon, EllipsisIcon, PanelRightCloseIcon } from "lucide-vue-next";
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import WbBlocked from "@/shared/WbBlocked.vue";
 import WbButton from "@/shared/WbButton.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import WbAlert from "@/shared/WbAlert.vue";
@@ -124,7 +125,9 @@ const props = defineProps({
     default: true
   }
 });
-const emit = defineEmits(['openSession', 'openSplit', 'openWindow', 'archive', 'newSide', 'collapse', 'openLink', 'openSettings', 'schedule', 'projectChanged', 'openOutput']);
+const emit = defineEmits(['openSession', 'openSplit', 'openWindow', 'archive', 'newSide', 'collapse', 'openLink', 'openSettings', 'schedule', 'projectChanged', 'openOutput', 'pauseBanner']);
+// The session shows the banner itself unless this one stands over it.
+watch(() => props.pauseBanner, shown => emit('pauseBanner', shown), { immediate: true });
 const {
   t
 } = useI18n();
@@ -434,14 +437,16 @@ defineExpose({
       <header class="wb-lead-head">
         <h2 class="wb-lead-title">{{ t('workbenchLead.rail.title') }}<span class="wb-lead-count" data-side-count="">{{ sides.length }}</span></h2>
         <div class="wb-lead-actions">
-          <WbButton
-            variant="ghost"
-            size="xs"
-            class="wb-lead-text"
-            :disabled="!computedValue4 || value2.busy.value.has('stopAll')"
-            data-stop-all=""
-            @click="value2.stopAll()"
-          ><CircleStopIcon :size="14" :stroke-width="1.75" aria-hidden="true" />{{ t('workbenchLead.rail.stopAll') }}</WbButton>
+          <WbBlocked :reason="computedValue4 ? '' : t('workbenchLead.rail.nothingRuns')">
+            <WbButton
+              variant="ghost"
+              size="xs"
+              class="wb-lead-text"
+              :disabled="!computedValue4 || value2.busy.value.has('stopAll')"
+              data-stop-all=""
+              @click="value2.stopAll()"
+            ><CircleStopIcon :size="14" :stroke-width="1.75" aria-hidden="true" />{{ t('workbenchLead.rail.stopAll') }}</WbButton>
+          </WbBlocked>
           <ProjectMenu
             v-if="projectId &amp;&amp; parentIsLead"
             :project-id="projectId"

@@ -54,6 +54,7 @@
         "description": "预览发给 Fluxgate 支持的问题报告。报告包含应用与引擎版本、操作系统、已知错误代码和时间，日志可选。",
         "preview": "预览报告",
         "reviewed": "我已检查报告、文件名和用户名，确认后再分享。",
+        "reviewFirst": "勾选上面这一项后，才能导出或复制。",
         "copy": "复制报告",
         "open": "打开 Fluxgate 支持",
         "opened": "已打开 Fluxgate 支持渠道。是否粘贴报告、附加 ZIP，由你自行选择。"

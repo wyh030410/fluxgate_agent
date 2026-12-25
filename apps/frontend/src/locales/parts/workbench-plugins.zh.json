@@ -35,6 +35,7 @@
       "desc": "市场是一个 Git 仓库或文件夹，里面列出可安装的插件。已添加的市场每天会检查一次更新。",
       "add": "添加市场",
       "addTitle": "添加插件市场",
+      "blocked": "请先填写仓库地址或选择文件夹",
       "sourceLabel": "仓库",
       "placeholder": "owner/repo 或 https://…/repo.git",
       "hint": "可以指定分支或标签：owner/repo{'@'}v1。",

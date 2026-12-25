@@ -3,6 +3,7 @@ import { FolderOpenIcon } from "lucide-vue-next";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import HookSends from "@/shared/HookSends.vue";
+import WbBlocked from "@/shared/WbBlocked.vue";
 import WbButton from "@/shared/WbButton.vue";
 import WbAlert from "@/shared/WbAlert.vue";
 import WbDialog from "@/shared/WbDialog.vue";
@@ -215,12 +216,14 @@ const riskVariant = risk => risk === 'high' ? 'danger' : risk === 'medium' ? 'wa
     <template #footer>
       <template v-if="step === 'source'">
         <WbButton variant="outline" @click="emit('close')">{{ t('workbench.ext.mcp.editor.cancel') }}</WbButton>
-        <WbButton
-          variant="default"
-          :loading="loading"
-          :disabled="!source || loading"
-          @click="preview"
-        >{{ t('workbench.ext.skills.import.scan') }}</WbButton>
+        <WbBlocked :reason="source || loading ? '' : t('workbench.ext.skills.import.scanBlocked')">
+          <WbButton
+            variant="default"
+            :loading="loading"
+            :disabled="!source || loading"
+            @click="preview"
+          >{{ t('workbench.ext.skills.import.scan') }}</WbButton>
+        </WbBlocked>
       </template>
       <template v-else>
         <WbButton variant="outline" :disabled="saving" @click="preset ? emit('close') : step = 'source';">{{ t(preset ? 'workbench.ext.mcp.editor.cancel' : 'workbench.ext.skills.import.back') }}</WbButton>

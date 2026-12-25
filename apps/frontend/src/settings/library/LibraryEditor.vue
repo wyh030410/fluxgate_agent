@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbAlert from "@/shared/WbAlert.vue";
+import WbBlocked from "@/shared/WbBlocked.vue";
 import WbButton from "@/shared/WbButton.vue";
 import WbDialog from "@/shared/WbDialog.vue";
 import WbField from "@/shared/WbField.vue";
@@ -67,6 +68,11 @@ const models = computed(() => [...new Set(['', 'sonnet', 'opus', 'haiku', form.v
 })));
 const nameError = computed(() => !props.item && form.value.name && !NAME.test(form.value.name) ? t('wbLibrary.error.library_name') : undefined);
 const ready = computed(() => !loading.value && form.value.name && !nameError.value && form.value.description.trim() && form.value.body.trim());
+/** Why "Save" cannot be pressed yet. */
+const blocked = computed(() => {
+  if (loading.value || ready.value) return '';
+  return nameError.value ?? t(`wbLibrary.missing.${!form.value.name ? 'name' : !form.value.description.trim() ? 'description' : 'body'}`);
+});
 const failed = error => {
   const key = `wbLibrary.error.${errorHint(error)}`;
   problem.value = t(te(key) ? key : 'wbLibrary.actionFailed');
@@ -187,13 +193,15 @@ async function save() {
     </div>
     <template #footer>
       <WbButton variant="outline" :disabled="saving" @click="emit('close')">{{ t('workbench.ext.mcp.editor.cancel') }}</WbButton>
-      <WbButton
-        variant="default"
-        :loading="saving"
-        :disabled="!ready || saving"
-        data-testid="wb-library-save"
-        @click="save"
-      >{{ t('wbLibrary.save') }}</WbButton>
+      <WbBlocked :reason="blocked">
+        <WbButton
+          variant="default"
+          :loading="saving"
+          :disabled="!ready || saving"
+          data-testid="wb-library-save"
+          @click="save"
+        >{{ t('wbLibrary.save') }}</WbButton>
+      </WbBlocked>
     </template>
   </WbDialog>
 </template>

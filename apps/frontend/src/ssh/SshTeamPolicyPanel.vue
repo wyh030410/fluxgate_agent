@@ -1,6 +1,7 @@
 <script>
 import { computed, reactive, ref, unref } from "vue";
 import { useI18n } from "vue-i18n";
+import WbBlocked from "@/shared/WbBlocked.vue";
 import WbButton from "@/shared/WbButton.vue";
 import WbFrame from "@/shared/WbFrame.vue";
 import WbAlert from "@/shared/WbAlert.vue";
@@ -106,12 +107,14 @@ const computedValue = computed(() => (props.routeCheckResult?.notices ?? ['allow
               class="ssh-mono ssh-team-grow"
               :placeholder="t('workbench.ssh_provision.team.check_route_placeholder')"
             />
-            <WbButton
-              size="sm"
-              variant="secondary"
-              :disabled="!modelValue.trim()"
-              @click="emit('check-route', modelValue.trim())"
-            >{{ t('workbench.ssh_provision.team.check_route_btn') }}</WbButton>
+            <WbBlocked :reason="modelValue.trim() ? '' : t('workbench.ssh_provision.team.check_route_blocked')">
+              <WbButton
+                size="sm"
+                variant="secondary"
+                :disabled="!modelValue.trim()"
+                @click="emit('check-route', modelValue.trim())"
+              >{{ t('workbench.ssh_provision.team.check_route_btn') }}</WbButton>
+            </WbBlocked>
           </div>
         </WbField>
         <div v-if="routeCheckResult" class="ssh-team-route-result">

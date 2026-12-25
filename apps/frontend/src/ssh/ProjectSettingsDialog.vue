@@ -2,6 +2,7 @@
 import { BookOpenIcon, CodeIcon, FolderIcon, Layers3Icon, StarIcon } from "lucide-vue-next";
 import { computed, inject, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import WbBlocked from "@/shared/WbBlocked.vue";
 import WbButton from "@/shared/WbButton.vue";
 import WbFrame from "@/shared/WbFrame.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
@@ -344,12 +345,14 @@ function handleClick2() {
             />
           </WbFrame>
           <div class="project-buttons">
-            <WbButton
-              variant="outline"
-              size="sm"
-              :disabled="!item.leadSessionId || item.paused || item.archived"
-              @click="fn6('session.lead.restart')"
-            >{{ fn('restart') }}</WbButton>
+            <WbBlocked :reason="item.archived || item.paused ? fn('restartNotNow') : item.leadSessionId ? '' : fn('restartNoLead')">
+              <WbButton
+                variant="outline"
+                size="sm"
+                :disabled="!item.leadSessionId || item.paused || item.archived"
+                @click="fn6('session.lead.restart')"
+              >{{ fn('restart') }}</WbButton>
+            </WbBlocked>
             <WbButton variant="outline" size="sm" @click="fn6(item.paused ? 'project.resume' : 'project.pause')">{{ fn(item.paused ? 'resume' : 'pause') }}</WbButton>
             <WbButton
               variant="outline"
@@ -414,7 +417,9 @@ function handleClick2() {
               />
             </WbField>
             <div class="project-buttons">
-              <WbButton variant="default" size="sm" :disabled="text === text2" @click="fn8()">{{ fn('save') }}</WbButton>
+              <WbBlocked :reason="text === text2 ? fn('noChanges') : ''">
+                <WbButton variant="default" size="sm" :disabled="text === text2" @click="fn8()">{{ fn('save') }}</WbButton>
+              </WbBlocked>
               <WbButton variant="outline" size="sm" @click="text = text2">{{ fn('discard') }}</WbButton>
               <WbButton variant="destructive-outline" size="sm" @click="fn8(true)">{{ fn('remove') }}</WbButton>
             </div>
@@ -551,14 +556,18 @@ function handleClick2() {
     <template #footer>
       <span class="wb-psd-future">{{ fn('future') }}</span>
       <div v-if="dataProjectPane === 'general' || dataProjectPane === 'memory'" class="project-buttons">
-        <WbButton variant="outline" size="sm" :disabled="disabled || !computedValue2" @click="handleClick">{{ fn('discard') }}</WbButton>
-        <WbButton
-          variant="default"
-          size="sm"
-          data-defaults-save=""
-          :disabled="disabled || !computedValue2 || !state.title.trim()"
-          @click="fn4(computedValue)"
-        >{{ fn('save') }}</WbButton>
+        <WbBlocked :reason="computedValue2 ? '' : fn('noChanges')">
+          <WbButton variant="outline" size="sm" :disabled="disabled || !computedValue2" @click="handleClick">{{ fn('discard') }}</WbButton>
+        </WbBlocked>
+        <WbBlocked :reason="!computedValue2 ? fn('noChanges') : state.title.trim() ? '' : fn('noTitle')">
+          <WbButton
+            variant="default"
+            size="sm"
+            data-defaults-save=""
+            :disabled="disabled || !computedValue2 || !state.title.trim()"
+            @click="fn4(computedValue)"
+          >{{ fn('save') }}</WbButton>
+        </WbBlocked>
       </div>
     </template>
   </WbDialog>

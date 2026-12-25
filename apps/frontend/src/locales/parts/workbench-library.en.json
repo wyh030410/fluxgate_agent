@@ -3,6 +3,11 @@
     "withClaude": "Create with Claude",
     "command": "Command",
     "save": "Save",
+    "missing": {
+      "name": "Enter a name first",
+      "description": "Enter a description first",
+      "body": "Enter the instructions first"
+    },
     "name": "Name",
     "description": "Description",
     "instructions": "Instructions",

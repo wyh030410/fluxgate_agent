@@ -256,6 +256,9 @@ function handleClick2() {
 function fn4(arg) {
   if (arg.leadSessionId) {
     fn26(arg.leadSessionId);
+  } else {
+    // Its lead session was deleted, or there never was one: the row starts a new session there.
+    fn55(arg.id);
   }
 }
 const activeId = computed(() => typeof route.params.sessionId == 'string' && route.params.sessionId !== 'projects' ? route.params.sessionId : null);
@@ -1356,7 +1359,6 @@ onBeforeUnmount(() => {
                     type="button"
                     class="sh-row wb-side__select"
                     :class="{ 'has-tree-toggle': !!(item.leadSessionId &amp;&amp; fn12(item.leadSessionId)) }"
-                    :disabled="!item.leadSessionId"
                     :aria-current="item.leadSessionId &amp;&amp; item.leadSessionId === activeId ? 'page' : undefined"
                     :title="projectTitle(item)"
                     :data-project-open="item.id"

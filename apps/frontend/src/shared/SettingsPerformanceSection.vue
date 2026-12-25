@@ -110,6 +110,7 @@ onMounted(() => {
             :data-testid="`settings-text-concurrency-${item}`"
             class="lang-option"
             :class="{ on: state4 === item }"
+            :aria-pressed="state4 === item"
             :disabled="disabled"
             @click="fn2(item)"
           >{{ item }}</button>
@@ -141,6 +142,7 @@ onMounted(() => {
             :data-testid="`settings-image-concurrency-${item}`"
             class="lang-option"
             :class="{ on: state5 === item }"
+            :aria-pressed="state5 === item"
             :disabled="disabled2"
             @click="fn4(item)"
           >{{ item }}</button>
