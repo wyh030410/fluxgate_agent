@@ -521,10 +521,16 @@ Owner decisions:
   the home folder, a system folder or everything directly inside one is refused in every mode; a recursive delete whose target the text does not
   tell still asks in bypass. Disk tools are judged there as well, behind `sudo -n`, `wsl`, loops and Start-Process. On macOS and Linux a mounted
   drive (/Volumes/x, /mnt/x, /media/user/x) counts as a drive; below the second level of /var, /usr and /Library only a card or nothing follows.
-  It is a safety net: scripts and most other programs are not seen, only one-line `rmtree` / `rmSync` calls and rimraf.
-  A click is judged by the control around the element (`clickable` in the page probe), a drag like a click. A button counts when it mentions
-  paying or an account, any other element only when its whole label starts that (`startsWhat` in browser/sensitive.ts). Enter in a field is judged
-  by the button of its form, a click into a frame by the frame's address. Frames of other sites are missing in the debugger's tree; the app adds
+  It is a safety net: script files and most other programs are not seen, only rimraf and Python / Node code written in the command itself
+  (`delete-code.ts`; variables, loops, the home folder). `delete-filters.ts` tells whether a filter (find, grep, Where-Object) still lets the
+  protected folder through. The forms are listed in `delete-forms.test.mjs`; add new ones there.
+  A click is judged by the control around the element (`clickable` in the page probe), a drag like a click. A button counts when its label asks
+  for paying or an account (`asksFor` in browser/sensitive.ts), any other element, a link too, only when its whole label starts that (`startsWhat`);
+  ids and class names count only for a button without a label. Enter in a field is judged by the button of its form or beside it. In a frame, also
+  one of another site, the app asks the page in there what is hit (`Page.evaluateInFrames`, direct frames only); if none answers the address of the
+  frame decides. A page script is held back only when it can act. Addresses of the home network (10.x, 172.16-31.x, 192.168.x) and `.test` names count
+  as the user's own shop: his pay buttons can be tried there, everything else is asked as on a website. Labels in other languages than English and
+  Chinese are not read. Frames of other sites are missing in the debugger's tree; the app adds
   their addresses (`otherFrames`). A visible CAPTCHA keeps clicks, drags and scripts of its page for the user, not typing; unseen ones do not.
   The engine never takes back its refusal of outside writes while it runs, so with "allow bypass" on it starts without it and the guard asks
   in the other modes, also in the folder for temporary files; the session's own memory and scratchpad go

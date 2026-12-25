@@ -17,6 +17,14 @@ const SHAPES = `<!doctype html><meta charset="utf-8"><title>Shapes</title><style
 <form><input name="user"><input type="password" name="pw"><button id="login" type="button">Log in</button><a id="forgot" href="#">Forgot password?</a></form><h2 id="head">Checkout</h2><li id="tab" class="b">支付方式</li><a href="#"><div id="goods">红色跑鞋 ¥99 1200人付款</div></a><form action="/checkout"><button type="button"><span id="step">+</span></button></form><form><input id="search" name="q"><button id="find">Search</button></form>
 <script>customElements.define("pay-button", class extends HTMLElement { constructor() { super(); this.attachShadow({ mode: "open" }).innerHTML = "<button>Buy now</button>"; } });
 window.hits = []; addEventListener("click", (e) => { e.preventDefault(); hits.push(e.target.id); }, true);</script>`;
+// Buttons in frames of the page itself, of a text and of another site; forms whose fields hide the form's own names; a box under a button.
+const INNER = `<!doctype html><meta charset="utf-8"><body style="margin:0"><button id="b" style="width:120px;height:40px">LABEL</button><script>addEventListener("click", () => parent.postMessage("in-frame", "*"), true)</script>`;
+const inner = (id, label) => `<iframe id="${id}" width="140" height="${id.length * 7 + 40}" SRC></iframe>`.replace("SRC", id.startsWith("doc") ? `srcdoc='${INNER.replace("LABEL", label)}'` : `src="${id.startsWith("far") ? "https://widgets.example" : ""}/inner?${encodeURIComponent(label)}"`);
+const DEEP = `<!doctype html><meta charset="utf-8"><title>Deep</title><style>form,div{margin:4px}</style>${inner("sameBuy", "Buy now")}${inner("docBuyIt", "立即支付")}<div style="transform:scale(.7);transform-origin:0 0;height:60px">${inner("farBuyNow1", "Buy now").replace("<iframe", '<iframe style="padding:12px;border:5px solid"')}</div>${inner("sameNextPage", "Next page")}${inner("farNextPageOf", "Next page")}
+<form><input name="elements"><input name="getAttribute"><input name="querySelectorAll"><input name="closest"><input id="odd" name="form"><button id="oddnext">Search</button></form><form action="/pay"><input name="elements"><input name="action"><button id="oddpay">Weiter</button></form>
+<div style="position:relative;width:160px;height:30px"><input type="checkbox" id="under"><button id="over" style="position:absolute;inset:0">Buy now</button></div><input type="checkbox" id="free"><div><input id="loosemail" type="email"><button>Sign up</button></div><div><input id="loosefind"><button>Search</button></div>
+<form><label for="n1">Card number</label><input id="n1" name="f1"><input name="f2" placeholder="MM / YY"><button id="labelled">Submit</button></form>
+<script>window.hits = []; addEventListener("message", (e) => hits.push(e.data)); addEventListener("click", (e) => { e.target.type === "checkbox" || e.preventDefault(); hits.push(e.target.id); }, true); addEventListener("keydown", (e) => { if (e.key === "Enter" && /^loose/.test(e.target.id)) hits.push("enter-" + e.target.id); });</script>`;
 const FRAMES = `<!doctype html><title>Frames</title><script>window.hits = []; addEventListener("click", (e) => hits.push(e.target.id), true)</script><button id="on">Continue</button><div id="wrap"><iframe id="cap" src="https://newassets.hcaptcha.com/captcha/v1/x.html" width="200" height="60"></iframe></div>`;
 const QUIET = FRAMES.replace("x.html", "x.html#frame=checkbox-invisible").replace("</div>", `</div><iframe id="pay" src="https://www.paypal.com/smart/buttons" width="200" height="60"></iframe>`);
 
@@ -54,7 +62,7 @@ module.exports = async (ui) => {
   await shot("ps-1-project-page.png");
 
   // Nothing goes to the network: the pane's own session answers for the site.
-  local.session.protocol.handle("https", (req) => new Response({ "/shapes": SHAPES, "/frames": FRAMES, "/quiet": QUIET }[new URL(req.url).pathname] ?? PAGE, { headers: { "content-type": "text/html" } }));
+  local.session.protocol.handle("https", (req) => new Response({ "/shapes": SHAPES, "/frames": FRAMES, "/quiet": QUIET, "/deep": DEEP, "/inner": INNER.replace("LABEL", decodeURIComponent(new URL(req.url).search.slice(1))) }[new URL(req.url).pathname] ?? PAGE, { headers: { "content-type": "text/html" } }));
   const site = () => panes().find((w) => w.getURL().startsWith("https://shop.example"));
   ui.check("a website is asked for", (await use("preview_navigate", { url: "https://shop.example/orders" })) === "asked" && !site());
   ui.check("with two ways to allow", await ui.js(`${card("once")} && ${card("always")} && !${card("session")}`));
@@ -102,6 +110,11 @@ module.exports = async (ui) => {
   ui.check("no shape of a button that pays or signs up is pressed", paid.length === 0, paid);
   const free = await useAll([...press("login", "forgot", "head", "tab", "goods", "step"), ["preview_fill", { selector: "#search", value: "shoes", submit: true }]]);
   ui.check("signing in, tabs, products and a search are not taken for it", ["login", "forgot", "head", "tab", "goods", "step", "find"].every((id) => free.includes(id)), free);
+  await go("deep");
+  const stays = await useAll([...press("sameBuy", "docBuyIt", "farBuyNow1", "oddpay", "labelled"), ["preview_fill", { selector: "#under", value: true }], ["preview_fill", { selector: "#loosemail", value: "a@b.invalid", submit: true }]]);
+  ui.check("nor one inside a frame, in an odd form or over a box", stays.length === 0, stays);
+  const goes = await useAll([...press("sameNextPage", "farNextPageOf", "oddnext"), ["preview_fill", { selector: "#free", value: true }], ["preview_fill", { selector: "#loosefind", value: "shoes", submit: true }]]);
+  ui.check("harmless ones beside them are pressed", goes.filter((h) => h === "in-frame").length === 2 && ["oddnext", "free", "enter-loosefind"].every((h) => goes.includes(h)), goes);
   await go("frames");
   const held = await useAll([...press("on", "wrap", "cap"), ["preview_drag", { fromSelector: "#on", toSelector: "#wrap" }]]);
   ui.check("a CAPTCHA of another site keeps its page for the user", site().mainFrame.framesInSubtree.length === 2 && held.length === 0, held);

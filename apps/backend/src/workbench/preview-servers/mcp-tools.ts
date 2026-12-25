@@ -2,7 +2,8 @@
 // @ts-nocheck
 import { body } from "../../routes/assistant";
 import { createBrowserToolGate, sitePermissionPrompt, takeoverNotification } from "../browser/gate";
-import { classifyBrowserTarget, denyMessage, isLoopbackHostname, siteKeyOf2 } from "../browser/site-policy";
+import { detectSensitiveAction } from "../browser/sensitive";
+import { classifyBrowserAction, classifyBrowserTarget, denyMessage, isLoopbackHostname, siteKeyOf2 } from "../browser/site-policy";
 import { redactSecrets } from "../errors";
 import { AutomationError, PreviewAutomation, originKey } from "./automation";
 import { BrowserUnavailableError, NO_BROWSER_HOST } from "./browser-host";
@@ -367,9 +368,12 @@ let PREVIEW_MCP_SERVER_NAME, PREVIEW_TOOL_NAMES, PREVIEW_AUTO_ALLOWED, PREVIEW_A
         return what(now5) === what(before) ? null : fail7("The element changed after the user was asked, so nothing was done; take a new snapshot and try again.");
       }
       /** A click into an embedded frame: judged by the frame's site (several possible sites: all must pass). */
-      async frameSiteCheck(ctx, call, req2, pc2, frame) {
+      async frameSiteCheck(ctx, call, req2, pc2, frame, inFrame = []) {
         let urls = frameCandidates(pc2, frame), shown = [frame.src, frame.href].filter((u2) => /^https?:/.test(u2 ?? ""));
         req2 = { ...req2, page: { ...req2.page, hitFrames: shown.length ? shown : [...urls, ...pc2.frameUrls ?? []] } };
+        // What is worked in there; of several frames that could be meant, one that pays or signs up counts.
+        let gesture = classifyBrowserAction(engineToolName(req2.tool), req2.input).gesture, within = (f) => ({ ...req2.page, url: f.url }), inside2 = inFrame.find((f) => detectSensitiveAction({ gesture, target: f.target, page: within(f) })) ?? inFrame[0];
+        inside2 && (req2 = { ...req2, target: inside2.target, page: within(inside2) });
         if (urls.length === 0)
           return fail7("The click would land inside an embedded frame whose address cannot be read, so it was refused. Open the frame's address with preview_navigate and act there.");
         if (urls.length === 1) return this.siteCheck(ctx, call, { ...req2, url: urls[0] });
@@ -481,7 +485,7 @@ ${r.text || "(empty page)"}${r.truncated ? `
             if (isResult(probe)) return probe;
             let how = double && (button ?? "left") !== "left" ? null : double ? "double-click" : button === "right" ? "right-click" : button === "middle" ? "middle-click" : "click";
             if (!how) return fail7("A double click uses the left button.");
-            let req2 = { tool: "preview_click", input: { ref, selector }, target: probe.target, page: signalsOf(probe.page), action: `${how} ${probe.desc}`, step: { kind: how.replace("-", "_"), target: probe.desc } }, blocked = probe.frame ? await this.frameSiteCheck(ctx, call, req2, probe.page, probe.frame) : await this.siteCheck(ctx, call, { ...req2, url: probe.page.url });
+            let req2 = { tool: "preview_click", input: { ref, selector }, target: probe.target, page: signalsOf(probe.page), action: `${how} ${probe.desc}`, step: { kind: how.replace("-", "_"), target: probe.desc } }, blocked = probe.frame ? await this.frameSiteCheck(ctx, call, req2, probe.page, probe.frame, probe.inFrame) : await this.siteCheck(ctx, call, { ...req2, url: probe.page.url });
             blocked ??= await this.stillThere(ctx, { ref, selector }, "click", probe);
             if (blocked) return blocked;
             let r = await a.click(sid4, { ref, selector }, { button, double, expect: expectOf(probe.page, probe.frame) }), errors = r.newConsole.filter((e10) => e10.level === "error" || e10.level === "exception" || e10.level === "dialog");
@@ -491,7 +495,10 @@ Console after the click: ${formatConsole(errors.length ? errors : r.newConsole.s
           preview_fill: async ({ ref, selector, value, submit }, call) => {
             let probe = await this.probe(ctx, { ref, selector }, "fill");
             if (isResult(probe)) return probe;
-            let input2 = submit ? { ref, selector, value, submit, action: "press_key", text: "Enter" } : { ref, selector, value }, blocked = await this.siteCheck(ctx, call, {
+            // A checkbox is clicked, not typed into.
+            let toggle = probe.target?.tag === "input" && /^(checkbox|radio)$/.test(probe.target.type);
+            if (toggle && (probe = await this.probe(ctx, { ref, selector }, "click"), isResult(probe))) return probe;
+            let input2 = toggle ? { ref, selector, value, action: "click" } : submit ? { ref, selector, value, submit, action: "press_key", text: "Enter" } : { ref, selector, value }, req2 = {
               tool: "preview_fill",
               input: input2,
               url: probe.page.url,
@@ -499,8 +506,8 @@ Console after the click: ${formatConsole(errors.length ? errors : r.newConsole.s
               page: signalsOf(probe.page),
               action: `type ${JSON.stringify(String(value ?? ""))} into ${probe.desc}${submit ? " and press Enter" : ""}`,
               step: { kind: submit ? "type_enter" : "type", target: probe.desc, text: String(value ?? "") }
-            });
-            blocked ??= await this.stillThere(ctx, { ref, selector }, "fill", probe);
+            }, blocked = toggle && probe.frame ? await this.frameSiteCheck(ctx, call, req2, probe.page, probe.frame, probe.inFrame) : await this.siteCheck(ctx, call, req2);
+            blocked ??= await this.stillThere(ctx, { ref, selector }, toggle ? "click" : "fill", probe);
             if (blocked) return blocked;
             let r = await a.fill(sid4, { ref, selector }, value, { submit, expect: expectOf(probe.page) }), errors = r.newConsole.filter((e10) => e10.level === "error" || e10.level === "exception" || e10.level === "dialog");
             return ok2(`Filled ${r.filled} with ${JSON.stringify(r.value)}${submit ? " and pressed Enter" : ""}.${r.url ? ` Page: ${r.url}` : ""}

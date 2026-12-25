@@ -1,8 +1,8 @@
 /** The preview tools for keys, scrolling, page size, waiting, requests, dragging, tabs and scripts. The site gate of
  *  mcp-tools.ts decides about each: looking needs the site's approval, acting on an external site a question every time (not in bypass). */
 import { z } from "zod";
-import { detectSensitiveAction, startsWhat } from "../browser/sensitive";
-import { classifyBrowserTarget, siteKeyOf2 } from "../browser/site-policy";
+import { asksFor, detectSensitiveAction, isButton, startsWhat } from "../browser/sensitive";
+import { classifyBrowserTarget, isOwnNetwork, siteKeyOf2 } from "../browser/site-policy";
 import { redactSecrets } from "../errors";
 import { AutomationError, originKey } from "./automation";
 import { controls, drag, focused, hover, parseKey, pointOf, pressKey, probeDrag, runScript, scroll, waitFor } from "./page-actions";
@@ -76,23 +76,30 @@ const PAGE_SHAPES = {
 };
 
 const isExternal = (url: any) => classifyBrowserTarget(url).kind === "external";
-/** What a script has to have to press something: a call that does it, or a way to hide one. */
-const ACTS = /[cC]lick|dispatch|[sS]ubmit|trigger|\bfire\b|\btap\b|\.on\w+\s*\(|\beval\b|\bFunction\b|\bimport\b|atob|fromCharCode|\\[ux]|\]\s*\(|\$\(/;
-/** Scripts and buttons that lead to a purchase, an account or a CAPTCHA stay with the user (sensitive.ts). */
+/** What a script has to have to press, fill in or send something: a call that does it, or a way to hide one. Reading ".clickable" or "onclick" is none. */
+const ACTS = /(?<![\w#-])click(?![\w-])|dispatch|(?<![\w#=\-"'])(?:requestS|s)ubmit(?![\w-])|\btrigger\b|\bfire\b|\btap\b|\.on\w+\s*\(|\beval\b|\bFunction\b|\bimport\b|atob|fromCharCode|\\[ux]|\]\s*\(|\$\(|\bfetch\b|XMLHttpRequest|sendBeacon|\.(?:value|checked|innerHTML|src|href)\s*=(?!=)|\blocation\s*=(?!=)|\blocation\s*\.\s*(?:assign|replace)\b/;
+/** Scripts and buttons that lead to a purchase, an account or a CAPTCHA stay with the user (sensitive.ts). A script that only reads touches none of them. */
 function scriptTouches(page: any, script: any) {
-  const at = { url: page.page.url, frameUrls: page.page.frameUrls }, find = (target: any, gesture = "submit") => detectSensitiveAction({ gesture, target, page: at });
-  for (let i = 0; i < script.length; i += 300) {
-    const hit = find({ tag: "button", text: script.slice(i, i + 400) });
-    if (hit) return hit;
+  const at = { url: page.page.url, frameUrls: page.page.frameUrls }, find = (target: any, gesture = "click") => detectSensitiveAction({ gesture, target, page: at });
+  const held = find({ tag: "div" });
+  if (held?.kind === "captcha" || !ACTS.test(script)) return held?.kind === "captcha" ? held : null;
+  // What the script looks for: its texts and patterns.
+  for (const [, text] of script.matchAll(/(?=["'`/]([^"'`/\n]{2,80})["'`/])/g)) {
+    const kind = asksFor(text.replace(/\\[bsw][+*]?/g, " "));
+    if (kind) return { kind, evidence: "script" };
   }
   for (const label of page.labels ?? []) {
-    const hit = find(label, "click");
+    const hit = find(label);
     if (hit) return hit;
   }
-  // Links and other elements stand on nearly every page: they count for a script that can press them.
-  if (ACTS.test(script)) for (const text of page.texts ?? []) {
+  // Links and other elements stand on nearly every page: only what they say as a whole counts.
+  for (const text of page.texts ?? []) {
     const kind = startsWhat(text);
     if (kind) return { kind, evidence: "label" };
+  }
+  for (const form of page.forms ?? []) {
+    const hit = find({ tag: "button", ...form });
+    if (hit) return hit;
   }
   return find({ tag: "button", formFields: page.fields ?? [] });
 }
@@ -136,9 +143,10 @@ function pageToolHandlers(toolkit: any, ctx: any, h: any) {
     preview_press_key: async ({ key: raw, repeat }: any, call: any) => {
       const key = parseKey(raw), times = repeat ?? 1, probe = await focused(a(), sid), on = probe.desc ?? "the page";
       const label = times > 1 ? `${key.label} × ${times}` : key.label;
-      // Enter and Space press the focused button, so they are judged like Enter.
-      const req = { tool: "preview_press_key", input: { text: key.submits ? "Enter" : key.label }, target: probe.target, page: signalsOf(probe.page), action: `press ${label} on ${on}`, step: probe.desc ? { kind: "key", text: label, target: probe.desc } : { kind: "key_page", text: label } };
-      const blocked = probe.frame ? await toolkit.frameSiteCheck(ctx, call, req, probe.page, probe.frame) : await toolkit.siteCheck(ctx, call, { ...req, url: probe.page.url });
+      // Enter and Space press the focused button, so they are judged like Enter; elsewhere Space is a character or scrolls.
+      const presses = key.key === "Enter" || key.submits && (probe.frame ? probe.inFrame.some((f: any) => isButton(f.target)) : isButton(probe.target));
+      const req = { tool: "preview_press_key", input: { text: presses ? "Enter" : key.label }, target: probe.target, page: signalsOf(probe.page), action: `press ${label} on ${on}`, step: probe.desc ? { kind: "key", text: label, target: probe.desc } : { kind: "key_page", text: label } };
+      const blocked = probe.frame ? await toolkit.frameSiteCheck(ctx, call, req, probe.page, probe.frame, probe.inFrame) : await toolkit.siteCheck(ctx, call, { ...req, url: probe.page.url });
       if (blocked) return blocked;
       const r = await pressKey(a(), sid, key, { times, desc: probe.desc, expect: expectOf(probe.page, probe.frame) });
       return ok(`Pressed ${label} on ${on}.${r.url ? ` Page: ${r.url}` : ""}\n${consoleText(r.newConsole)}`);
@@ -247,7 +255,7 @@ function pageToolHandlers(toolkit: any, ctx: any, h: any) {
     },
     preview_eval: async ({ script }: any, call: any) => {
       const pc = await a().pageContext(sid);
-      if (isExternal(pc.url)) {
+      if (isExternal(pc.url) && !isOwnNetwork(pc.url)) {
         const touched = scriptTouches(await controls(a(), sid), script);
         if (touched) return fail(`Scripts do not run on this page: it has to do with ${SENSITIVE[touched.kind]}, which is left to the user. Read it with preview_snapshot, or ask the user to do that step.`);
       }

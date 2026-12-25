@@ -6,6 +6,16 @@ function isLoopbackHostname(hostname3) {
   let h = hostname3.toLowerCase().replace(/\.$/, "");
   return h === "localhost" || h.endsWith(".localhost") || h === "[::1]" || h === "[::]" || h === "0.0.0.0" || /^\[::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4}\]$/.test(h) || /^\[::ffff:127\.\d+\.\d+\.\d+\]$/.test(h) ? !0 : /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h);
 }
+/** A server the user builds something on: this computer, an address in the home network, or a ".test" name. An intranet name can be a real shop. */
+function isOwnNetwork(raw2) {
+  let host;
+  try {
+    host = new URL(raw2).hostname.toLowerCase().replace(/\.$/, "");
+  } catch {
+    return !1;
+  }
+  return isLoopbackHostname(host) || /^(?:10\.\d+|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d+\.\d+$/.test(host) || /\.test$/.test(host);
+}
 function siteKeyOf2(raw2) {
   let u2;
   try {
@@ -180,10 +190,10 @@ let SITE_CHECK_EXEMPT_MODES, MAX_URL, MAX_SITE, NAVIGATE, READ, WRITE_GESTURE, T
       run_script: "other"
     };
     TAKEOVER_TEXT = {
-      purchase: "buying something",
+      purchase: "buying something or moving money",
       payment_details: "entering payment details",
       account_creation: "creating an account",
       captcha: "solving a CAPTCHA"
     };
 
-export { MAX_SITE, MAX_URL, NAVIGATE, READ, SITE_CHECK_EXEMPT_MODES, TAKEOVER_TEXT, WRITE_GESTURE, baseActionName, classifyBrowserAction, classifyBrowserTarget, decideBrowserCall, deny, denyMessage, isInside, isLoopbackHostname, isSiteKey, siteKeyOf2 };
+export { MAX_SITE, MAX_URL, NAVIGATE, READ, SITE_CHECK_EXEMPT_MODES, TAKEOVER_TEXT, WRITE_GESTURE, baseActionName, classifyBrowserAction, classifyBrowserTarget, decideBrowserCall, deny, denyMessage, isInside, isLoopbackHostname, isOwnNetwork, isSiteKey, siteKeyOf2 };

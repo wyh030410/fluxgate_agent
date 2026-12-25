@@ -23,7 +23,7 @@ test.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDe
 class FakePage extends EventEmitter {
   constructor(url, state) {
     super();
-    this.mainFrame = { framesInSubtree: (state.otherFrames ?? []).map((url) => ({ url, parent: {} })) };
+    this.mainFrame = { framesInSubtree: (state.otherFrames ?? []).map((url) => ({ url, parent: {} })), frames: (state.inFrames ?? []).map((v) => ({ executeJavaScript: async () => v && JSON.stringify(v) })) };
     this.url = url; this.state = state; this.sent = []; this.once = () => this;
     const debug = (this.debugger = new EventEmitter());
     debug.isAttached = () => !!debug.on2; debug.attach = () => { debug.on2 = true; }; debug.detach = () => { debug.on2 = false; };
@@ -46,7 +46,7 @@ class FakePage extends EventEmitter {
       : /el\.files\]\.map\(\(f\) => f\.name\) : null/.test(s) ? this.state.held ?? []
       : /left: scrollX/.test(s) ? { width: 1000, height: 800, left: 0, top: this.state.top ?? 0 }
       : /r\.el\.scrollIntoView/.test(s) ? { x: 100, y: 200, width: 60, height: 30, desc: 'button "Go"' }
-      : /labels: all/.test(s) ? { labels: this.state.labels ?? [], fields: this.state.fields ?? [], texts: this.state.texts ?? [] }
+      : /labels: all/.test(s) ? { labels: this.state.labels ?? [], fields: this.state.fields ?? [], texts: this.state.texts ?? [], forms: this.state.forms ?? [] }
       : /activeElement/.test(s) ? this.state.focus ?? { target: null, desc: null, frame: null }
       : /error: 'apart'/.test(s) ? { from: { x: 1, y: 1 }, to: { x: 50, y: 90 }, target: { tag: "li", text: "one | two" }, desc: 'listitem "one"', toDesc: 'listitem "two"', covered: null, frame: this.state.frame ?? null }
       : /scrollingElement/.test(s) ? { x: 5, y: 5, width: 100, height: 500, desc: 'button "Menu"', frame: this.state.frame ?? null, box: "page", at: { left: 0, top: this.sent.some(([m, q]) => m.startsWith("Input") && q.type === "mouseWheel") ? 400 : 0, maxLeft: 0, maxTop: 900 } }
@@ -251,11 +251,15 @@ test("a script is shown in full; pages for paying or signing up get none", async
   const b = setup(t, { answers: [allow("once")], result: { a: 1 } });
   const r = await b.run("preview_eval", { script });
   assert.deepEqual([r.error, b.cards[0].input.step.text, /"a": 1/.test(r.text)], [false, script, true], r.text);
-  for (const state of [{ labels: [{ tag: "button", text: "Place order" }] }, { fields: [{ type: "text", name: "cardnumber" }] }, { fields: [{ type: "password" }, { type: "password" }] }, { frames: ["https://hcaptcha.com/x"] }]) {
+  // A script that reads is kept only from a CAPTCHA; one that can press, from what the page would do.
+  const act = "document.forms[0].submit()", read = "[...document.querySelectorAll('.clickable')].map((e) => e.onclick)";
+  for (const [state, reads] of [[{ labels: [{ tag: "button", text: "Place order" }] }, true], [{ fields: [{ type: "text", name: "cardnumber" }] }, true], [{ fields: [{ type: "password" }, { type: "password" }] }, true], [{ forms: [{ formAction: "https://shop.example/signup", formFields: [], text: "" }] }, true], [{ frames: ["https://hcaptcha.com/x"] }, false]]) for (const script of [act, read]) {
     const s = setup(t, { mode: "bypassPermissions", answers: [allow("once")], ...state });
-    const no = await s.run("preview_eval", { script: "1" });
-    assert.deepEqual([no.error, s.cards.length, s.input().length], [true, 0, 0], JSON.stringify(state));
+    const r2 = await s.run("preview_eval", { script });
+    assert.deepEqual([r2.error, s.cards.length, s.input().length], [!(reads && script === read), 0, +(reads && script === read)], JSON.stringify([state, script]));
   }
+  const own = setup(t, { url: "http://192.168.1.20:5173/", mode: "bypassPermissions", labels: [{ tag: "button", text: "Place order" }] });
+  assert.equal((await own.run("preview_eval", { script: "document.querySelector('button').click()" })).error, false);
   // A frame of another site is no part of the debugger's tree; the app tells its address.
   const held = setup(t, { mode: "bypassPermissions", otherFrames: ["https://newassets.hcaptcha.com/captcha/v1/x"] });
   for (const [name, args] of ACTS.slice(0, 3)) assert.match((await held.run(name, args)).text, /CAPTCHA/, name);
@@ -268,6 +272,15 @@ test("a script is shown in full; pages for paying or signing up get none", async
   const words = setup(t, { answers: [allow("once")] });
   assert.equal((await words.run("preview_eval", { script: `${" ".repeat(700)}[...document.links].find((a) => a.text === "Buy now").click()` })).error, true);
   assert.equal(words.input().length, 0);
+});
+
+test("a key in an embedded frame is judged by what has the focus in there, also in one of another site", async (t) => {
+  const url = "https://widgets.example/box", focus = { target: { tag: "iframe", role: "iframe", text: "" }, desc: "iframe", frame: { tag: "iframe", src: url, href: null, sameOrigin: false }, box: { left: 0, top: 0, scale: 1, width: 200, height: 60 } };
+  const inside = (text) => ({ url, target: { tag: "button", role: "button", text } });
+  for (const [key, inFrames, fails] of [["Enter", [null, inside("Buy now")], true], ["Space", [inside("Buy now")], true], ["Enter", [inside("Next page")], false], ["a", [inside("Buy now")], false], ["Enter", [], false]]) {
+    const b = setup(t, { mode: "bypassPermissions", focus, inFrames }), r = await b.run("preview_press_key", { key });
+    assert.deepEqual([r.error, b.input().length > 0], [fails, !fails], `${key} ${JSON.stringify(inFrames)}: ${r.text}`);
+  }
 });
 
 const PNG = (w, h) => { const b = Buffer.alloc(33); b.writeUInt32BE(0x89504e47, 0); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); return b.toString("base64"); };
