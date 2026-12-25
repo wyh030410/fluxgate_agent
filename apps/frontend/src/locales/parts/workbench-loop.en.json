@@ -21,6 +21,7 @@
       "label": "Loop",
       "running": "round {n} is running",
       "waiting": "next round as soon as the session is free",
+      "held": "next round once you send or remove the queued message",
       "seconds": "next round in {n} s",
       "minutes": "next round in {n} min",
       "stop": "Stop"

@@ -2,6 +2,7 @@
 // pace, and the end of the loop with the app (phase 2).
 const path = require("node:path");
 const { firstTurn, gw, loginFromWelcome, seen, send, skipTour, splashGone } = require("./lib.cjs");
+const { command } = require("./project.cjs");
 
 const T = (id) => `[data-testid="workbench-${id}"]`;
 
@@ -62,9 +63,25 @@ module.exports = async (ui) => {
   await ui.waitFor(`document.querySelectorAll('${T("message-user")}').length === 3`, { timeout: 90000, every: 300 });
   ui.check("the second round came after a minute", Date.now() - began > 58000 && Date.now() - began < 75000, String(Date.now() - began));
   await next();
+  // A message held in the queue after a stop goes first, and the chip says so.
+  await gw({ messages: "slow 30" });
+  await send(ui, "BRAVO two");
+  await ui.waitFor(seen(T("transcript-running")), { timeout: 10000 });
+  await ui.click(T("composer-input"));
+  await ui.type("CHARLIE three");
+  await ui.press("Enter", { modifiers: ["control"] });
+  await ui.waitFor(`document.querySelectorAll("[data-queue-row]").length === 1`, { timeout: 8000 });
+  const data = (await ui.api("/api/v1/workbench/sessions")).body?.data, s = (Array.isArray(data) ? data : data.sessions ?? data.items)[0];
+  await command(ui, "turn.interrupt", { sessionId: s.id });
+  await gw({ messages: "ok" });
+  const held = await ui.waitFor(`document.querySelector('${T("loop-next")}')?.textContent.includes("先发送或移除排队的消息")`, { timeout: 80000 }).catch(() => false);
+  ui.check("the chip says that queued messages wait for the user", !!held, await chip());
+  await all("held");
+  await ui.click(T("queue-remove"));
+  await ui.waitFor(`!document.querySelector("[data-queue-row]")`, { timeout: 8000 });
   await ui.click(T("loop-stop"));
   await ui.waitFor(`!document.querySelector('${T("loop")}')`, { timeout: 5000 });
-  ui.check("stop ends it", (await texts()).split("|").length === 3);
+  ui.check("stop ends it", (await texts()).split("|").length === 4, await texts());
 
   // Claude's own pace; the tool asks nothing, and "stop" ends the loop.
   const pace = (input) => ({ tool: { name: "mcp__fluxgate_schedules__set_loop_pace", input } });

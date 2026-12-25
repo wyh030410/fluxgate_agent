@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { createHash } from "node:crypto";
 /*
  * What the user decided about single tool calls, for one engine session:
  * - a pass: one call that auto mode refused, or could not check, may run once. Only the very same call, only until the
@@ -24,18 +25,18 @@ function withoutVerdict(reason) {
 
 const sorted = (value) => Array.isArray(value) ? value.map(sorted) : value && typeof value == "object" ? Object.fromEntries(Object.keys(value).sort().map((k) => [k, sorted(value[k])])) : value;
 
-/** The words a command is announced with are not part of what it does. */
+/** Which call it is, as a hash: the input may hold a secret. The words a command is announced with are not part of what it does. */
 function callKey(tool, input) {
   let { description, ...rest } = input && typeof input == "object" ? input : {};
-  return JSON.stringify([tool, sorted(tool === "Bash" || tool === "PowerShell" ? rest : input ?? null)]);
+  return createHash("sha256").update(JSON.stringify([tool, sorted(tool === "Bash" || tool === "PowerShell" ? rest : input ?? null)])).digest("hex");
 }
 
 class OneTimePasses {
   passes = [];
   notes = /* @__PURE__ */ new Map();
-  /** Returns the function that takes the pass back. */
-  grant(tool, input) {
-    let pass = { key: callKey(tool, input) };
+  /** `key`: the call as it was made, when `input` is a copy without its secrets. Returns the function that takes the pass back. */
+  grant(tool, input, key = callKey(tool, input)) {
+    let pass = { key };
     this.passes.push(pass);
     return () => {
       this.passes = this.passes.filter((p) => p !== pass);

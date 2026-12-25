@@ -340,7 +340,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         } catch (err) {
           throw lease?.revoke("boot_failed"), err;
         }
-        let input2 = new AsyncChannel(), mapper = new SdkEventMapper({ authMode: this.spec.auth.mode, engineSessionId: this.engineSessionId, goal: this.lastMapper ? this.lastMapper.goal : this.spec.goal, log: (m) => this.log(m) }), engine = {
+        let input2 = new AsyncChannel(), mapper = new SdkEventMapper({ authMode: this.spec.auth.mode, engineSessionId: this.engineSessionId, goal: this.lastMapper ? this.lastMapper.goal : this.spec.goal, tasks: this.lastMapper ? this.lastMapper.currentTaskItems() : this.spec.tasks, log: (m) => this.log(m) }), engine = {
           query: null,
           input: input2,
           mapper,
@@ -582,8 +582,8 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         return text9 ? { hookSpecificOutput: { hookEventName: "PostToolBatch", additionalContext: text9 } } : {};
       };
       /** The user allows one call that auto mode's check refused; returns the function that takes it back. */
-      allowOnce({ toolName, input }) {
-        return this.once.grant(toolName, input);
+      allowOnce({ toolName, input, key }) {
+        return this.once.grant(toolName, input, key);
       }
       cwdMoved = async ({ cwd, new_cwd: moved }) => {
         for (let dir of [cwd, moved]) typeof dir == "string" && dir && this.cwds.add(dir);
@@ -1227,6 +1227,11 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         if (mapper.busy || this.pending.size > 0) return "busy";
         if (mapper.liveTasks.size > 0 || [...mapper.tasks.values()].some((t2) => t2.emitted && !t2.final)) return "tasks";
         return mapper.goal ? "goal" : this.engine.mcp?.hasProcesses() ? "servers" : null;
+      }
+      /** Commands and agents that go on in the background and end with this engine. */
+      backgroundCount() {
+        let mapper = this.engine?.mapper;
+        return mapper ? (/* @__PURE__ */ new Set([...mapper.liveTasks, ...[...mapper.tasks].filter(([, t2]) => t2.emitted && !t2.final).map(([id]) => id)])).size : 0;
       }
       diagnostics() {
         return { pid: this.engine?.pid ?? null, alive: this.alive(), stderrTail: redactSecrets(this.stderrTail) };

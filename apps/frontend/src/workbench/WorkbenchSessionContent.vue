@@ -2447,6 +2447,7 @@ defineExpose({
         <LoopChip
           v-if="computedValue.view?.loop"
           :loop="computedValue.view.loop"
+          :held="!computedValue.running &amp;&amp; !!computedValue.view.queue?.length"
           :readonly="computedValue.archived"
           @stop="computedValue.stopLoop()"
         />

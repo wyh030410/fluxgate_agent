@@ -4,8 +4,8 @@ import { newUuid, nowIso } from "../contracts/common";
 import { SIDE_OUTPUT_KINDS } from "../contracts/events";
 import { engineDirectories } from "../contracts/runner";
 import { WorkbenchError } from "../errors";
-import { SAID_KINDS, visibleHistory } from "../history";
-import { forkOrigin, storedEvents } from "../rewind";
+import { SAID_KINDS, newestOf, visibleHistory } from "../history";
+import { engineSourceOf, forkOrigin, storedEvents } from "../rewind";
 
 import { EventEmitter as EventEmitter8 } from "node:events";
 function createSideQuestionService(deps) {
@@ -20,8 +20,7 @@ function sideQuestionHandler(side2, store2) {
       } else {
         let at2 = cmd.atMessageId;
         if (!at2) {
-          let last2 = visibleHistory(storedEvents(store2, accountId, main.id, SAID_KINDS)).filter((e10) => (e10.kind === "message.user" || e10.kind === "assistant.message") && !e10.payload.parentToolUseId).at(-1);
-          at2 = last2 ? last2.payload.messageId : void 0;
+          at2 = endOf(visibleHistory(storedEvents(store2, accountId, main.id, SAID_KINDS)));
         }
         if (!at2) throw new WorkbenchError("INVALID_COMMAND", "nothing to ask about yet", { hint: "empty_session" });
         sideId = (await side2.open(accountId, main.id, at2, cmd.title)).sideId;
@@ -36,6 +35,11 @@ function sideQuestionHandler(side2, store2) {
     close: (accountId, main, sideId) => side2.mainOf(accountId, sideId) === main.id ? side2.close(accountId, sideId, "user") : Promise.resolve(!1),
     closeForSession: (accountId, sessionId2) => side2.closeForSession(accountId, sessionId2)
   };
+}
+/** Where a side question about the whole conversation stands; a conversation that is only a summary has no message. */
+function endOf(history) {
+  let { messageId, summary } = newestOf(history);
+  return messageId ?? summary?.payload.messageId ?? summary?.payload.resetId;
 }
 const GOAL_CLEAR_MS = 60_000;
 let SIDE_APPROVAL_DENIED, SideQuestionService;
@@ -57,12 +61,13 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
       async open(accountId, mainSessionId, atMessageId, title2) {
         let allEvents = visibleHistory(storedEvents(this.deps.store, accountId, mainSessionId)), cutIndex = allEvents.findIndex(
           (e10) => (e10.kind === "message.user" || e10.kind === "assistant.message") && e10.payload.messageId === atMessageId
-        );
+        ), afterSummary = newestOf(allEvents).summary !== null && endOf(allEvents) === atMessageId;
+        if (afterSummary) cutIndex = allEvents.length - 1;
         if (cutIndex < 0)
           throw new WorkbenchError("INVALID_COMMAND", "message not found in this session", { hint: "message_not_found" });
         let contextSnapshot = allEvents.slice(0, cutIndex + 1), mainRecord = this.deps.store.getSession(accountId, mainSessionId), runnerMeta = null;
         if (mainRecord) {
-          let cut3 = allEvents[cutIndex], atEngineRef = cut3.kind === "assistant.message" ? cut3.payload.engineRef : cut3.payload.messageId;
+          let cut3 = allEvents[cutIndex], atEngineRef = afterSummary ? engineSourceOf(this.deps.store, mainRecord)?.atEngineRef : cut3.kind === "assistant.message" ? cut3.payload.engineRef : cut3.payload.messageId;
           runnerMeta = {
             cwd: mainRecord.cwd,
             projectId: mainRecord.projectId ?? null,

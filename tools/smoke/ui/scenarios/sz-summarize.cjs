@@ -1,7 +1,8 @@
 // "Summarize from here" and "Summarize up to here": the choice in the rewind dialog, stop, the line with the summary,
 // undo, and the same after a restart. The mock answers with the prompts it was sent (mode "context").
 const path = require("node:path");
-const { firstTurn, gw, loginFromWelcome, seen, send, skipTour, splashGone } = require("./lib.cjs");
+const { firstTurn, goTo, gw, loginFromWelcome, seen, send, skipTour, splashGone } = require("./lib.cjs");
+const { command } = require("./project.cjs");
 
 const T = (id) => `[data-testid="workbench-${id}"]`;
 const SUMMARY = "**ZULU summary** of the work\\n\\n- the port is 8080\\n- the tests pass".replace(/\\n/g, "\n");
@@ -71,6 +72,18 @@ module.exports = async (ui) => {
     await ui.waitFor(seen(T("summary-text")), { timeout: 5000 });
     ui.check("the summary can be read", await ui.js(`document.querySelector('${T("summary-text")}').innerText.includes("the port is 8080") && !document.querySelector('${T("summary-text")}').innerText.includes("**")`));
     await all("up-to");
+    // A fork has the line and the summary, but not the way back, which belongs to this session.
+    const list = (await ui.api("/api/v1/workbench/sessions")).body?.data, here = (Array.isArray(list) ? list : list.sessions ?? list.items)[0];
+    const log = (await ui.api(`/api/v1/workbench/sessions/${here.id}/events`)).body?.data;
+    const said = (log.events ?? log).findLast((e) => e.kind === "assistant.message").payload.messageId;
+    const fork = await command(ui, "session.fork", { sessionId: here.id, fromMessageId: said });
+    await goTo(ui, `/workbench/${fork.sessionId ?? fork.data?.sessionId}`);
+    await divider();
+    ui.check("a fork shows the summary, without undo", (await texts()) === "BRAVO two|CHARLIE three" && await ui.js(`!!document.querySelector('${T("summary-toggle")}') && !document.querySelector('${T("conversation-restore")}')`), await texts());
+    await shot("fork");
+    await command(ui, "session.delete", { sessionId: fork.sessionId ?? fork.data?.sessionId, confirm: true }).catch(() => {});
+    await goTo(ui, `/workbench/${here.id}`);
+    await divider();
     const sent = await ask("DELTA four");
     ui.check("Claude has the summary and the later messages, in order", /ZULU[^]*BRAVO two[^]*CHARLIE three[^]*DELTA four/.test(sent) && !sent.includes("ALPHA one"), sent);
     return;

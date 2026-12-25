@@ -274,6 +274,8 @@ const state4 = ref(0);
 const map2 = new Map();
 const state5 = ref(false);
 const state6 = ref(null);
+// What was chosen from the `@` menu for the text in the box: such a mention is finished, what follows it is text.
+const chosenMentions = new Set();
 const state7 = ref(false);
 const state8 = ref(false);
 let value = -1 / 0;
@@ -306,7 +308,9 @@ const mentions = computed(() => {
         path: `agent-${name}`,
         type: 'agent'
       }));
-    return [...props.mentionResults, ...matchingResources(resources.value, state6.value), ...agents];
+    // Until the search has answered, the results belong to an earlier text: only what still fits can be chosen.
+    const results = props.mentionLoading ? props.mentionResults.filter(item => item.path.toLocaleLowerCase().includes(localeLowerCase.trim())) : props.mentionResults;
+    return [...results, ...matchingResources(resources.value, state6.value), ...agents];
   }
   return props.mentionCandidates.filter(mentionCandidate => mentionCandidate.toLocaleLowerCase().includes(localeLowerCase)).slice(0, 12);
 });
@@ -427,7 +431,8 @@ watch(() => props.attachments.map(attachment => `${attachment.localId}:${attachm
 }, {
   immediate: true
 });
-watch(() => props.modelValue, () => nextTick(() => {
+watch(() => props.modelValue, text2 => nextTick(() => {
+  if (!text2) chosenMentions.clear();
   fn5();
   handleClick();
 }));
@@ -488,7 +493,7 @@ function handleClick() {
     return;
   }
   const value7 = value6[1];
-  if (/^\s/.test(value7)) {
+  if (/^\s/.test(value7) || [...chosenMentions].some(mention => value7.startsWith(mention))) {
     state6.value = null;
     return;
   }
@@ -512,6 +517,7 @@ function handleSelectMention(path, type) {
   const selectionStart = textarea.value?.selectionStart ?? props.modelValue.length,
     value4 = props.modelValue.slice(0, selectionStart).lastIndexOf('@'),
     value5 = `${props.modelValue.slice(0, value4)}@${arg} ${props.modelValue.slice(selectionStart)}`;
+  chosenMentions.add(`${arg} `);
   emit('update:modelValue', value5);
   state6.value = null;
   nextTick(() => {

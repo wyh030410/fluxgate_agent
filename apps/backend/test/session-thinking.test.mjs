@@ -74,3 +74,32 @@ test("a change in an open session counts from the next message, also during a tu
   await a.run("session.set_model", { sessionId: s, model: "claude-opus-5-5" });
   assert.equal((await a.say(s, "FIVE")).type, "adaptive");
 });
+
+test("the choice counts again when the session comes back to a model it fits, whatever engine ran in between", async (t) => {
+  const a = await app(t), model = (sessionId, id) => a.run("session.set_model", { sessionId, model: id });
+  const s = await a.create({ model: "claude-opus-4-6", thinking: { mode: "off" } });
+  assert.equal((await a.say(s, "ONE")).type, "disabled");
+  await model(s, "claude-opus-5-5"), await a.close();
+  assert.equal((await a.say(s, "TWO")).type, "adaptive");
+  await model(s, "claude-opus-4-6");
+  assert.equal((await a.say(s, "THREE")).type, "disabled");
+  // The same while a turn runs: from the next message on.
+  await model(s, "claude-opus-5-5"), await a.close();
+  const n = a.turns(s);
+  await a.run("message.send", { sessionId: s, text: "SLOW 1500 x" });
+  await until("it runs", () => a.svc.getSession(A, s).state === "running");
+  await model(s, "claude-opus-4-6");
+  await until("the turn", () => a.turns(s) > n);
+  await new Promise((r) => setTimeout(r, 500));
+  assert.equal((await a.say(s, "FOUR")).type, "disabled");
+  const b = await a.create({ model: "claude-sonnet-4-5-20250929", thinking: { mode: "budget", budgetTokens: 4000 } });
+  await model(b, "claude-opus-4-6"), await a.say(b, "ONE");
+  await model(b, "claude-sonnet-4-5-20250929");
+  assert.equal((await a.say(b, "TWO")).budget_tokens, 4000);
+  // Without a choice the engine stays.
+  const c = await a.create({ model: "claude-opus-4-6" });
+  await a.say(c, "ONE");
+  const engine = a.svc.live.get(c).runner;
+  await model(c, "claude-sonnet-4-5-20250929");
+  assert.equal(a.svc.live.get(c).runner, engine);
+});

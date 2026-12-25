@@ -30,7 +30,7 @@ const label = computed(() => [t(props.reset.action === 'summarize' ? `workbenchR
     <span class="wb-reset__label">{{ label }}</span>
     <WbButton v-if="reset.summary" variant="ghost" size="xs" :aria-expanded="open" data-testid="workbench-summary-toggle" @click="open = !open">{{ t(open ? 'workbenchRewind.summarize.hide' : 'workbenchRewind.summarize.show') }}</WbButton>
     <WbButton
-      v-if="rewind"
+      v-if="rewind &amp;&amp; !reset.copied"
       variant="ghost"
       size="xs"
       :title="reset.files ? t('workbenchRewind.divider.filesStay') : undefined"

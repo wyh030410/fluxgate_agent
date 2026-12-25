@@ -84,6 +84,29 @@ test("single calls and tasks", { concurrency: 3, timeout: 280_000 }, async (t) =
       await r.command({ type: "session.set_permission_mode", sessionId: id, mode: "plan" });
       await r.refused({ ...allow, toolUseId: again }, "not_in_auto_mode");
 
+      // Something that looks like a token is not in the log, but the pass is for the call as it was made.
+      const secret = `ghp_${"abcdefghij0123456789".repeat(2)}`, token = (v = secret) => ["PowerShell", { command: `git config --file t.txt a.b ${v}`, description: "Note it" }], third = await create("auto");
+      await r.say(third, [token()]);
+      await r.turns(third, 1);
+      const hidden = (await r.events(third, "tool.denied"))[0].payload.toolUseId;
+      assert.ok(!JSON.stringify(await r.events(third)).includes(secret), "the token is nowhere in the log");
+      r.play([token(secret.replace("ghp_a", "ghp_b"))]);
+      await r.command({ ...allow, sessionId: third, toolUseId: hidden });
+      await r.turns(third, 2);
+      assert.equal(r.has("t"), false, "another token is another call");
+      const other2 = (await r.events(third, "tool.denied")).findLast((e) => e.payload.toolUseId !== hidden).payload.toolUseId;
+      r.play([token(secret.replace("ghp_a", "ghp_b"))]);
+      await r.command({ ...allow, sessionId: third, toolUseId: other2 });
+      await r.turns(third, 3);
+      assert.equal(r.has("t"), true, "the very same one runs");
+      fs.rmSync(path.join(r.cwd, "t.txt"));
+      const fourth = await create("auto");
+      await r.say(fourth, [token()]);
+      await r.turns(fourth, 1);
+      const late = (await r.events(fourth, "tool.denied"))[0].payload.toolUseId;
+      await r.run.stop(), await r.start();
+      await r.refused({ ...allow, sessionId: fourth, toolUseId: late }, "denied_call_redacted");
+
       const manual = await create("default");
       await r.say(manual, [note("b")]);
       const card = await r.card(manual);

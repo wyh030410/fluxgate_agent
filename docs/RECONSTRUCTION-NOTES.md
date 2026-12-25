@@ -441,7 +441,8 @@ Measured in the hidden harness on one Windows 11 PC, medians, milliseconds after
 ## Conversation: summaries, /loop, subagent sessions, thinking, model switch (Claude Code)
 
 - Summarize from a message on or up to it (`workbench/summarize.ts`): choices of the rewind dialog; undo brings the whole conversation back.
-  Test `conversation-rewind.test.mjs`, UI scenarios `sz`, `rw`.
+  Test `conversation-rewind.test.mjs`, UI scenarios `sz`, `rw`. Claude's task list (`<config>/tasks/<engine session>`) goes along to the new
+  engine session (`workbench/engine-tasks.ts`); a fork right after a summary has the summary, without its undo. Test `conversation-carry.test.mjs`.
 - `/loop` (`workbench/loop.ts`): repeats a prompt in the open session, with an interval (at least a minute) or at Claude's own pace (tool
   `set_loop_pace`). It ends with stop, an error, the archive, the sign-out and the app; nothing of it is kept on disk. The engine's own
   scheduler stays off. Test `conversation-loop.test.mjs`, UI scenario `lp`.

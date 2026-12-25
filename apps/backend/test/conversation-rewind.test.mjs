@@ -393,4 +393,6 @@ test("both readings of the log agree on summaries, whatever came before and afte
   assert.deepEqual(both([...base, S("s", "up_to", "b"), user("d"), undo("s")]), ["session.created", "message.user:a", "context.usage", "message.user:b", "session.config", "message.user:c", "context.usage", "conversation.reset"]);
   assert.deepEqual(both([...base, S("s", "up_to", "b"), S("r", "up_to", "c"), undo("r"), user("d"), undo("r", "redo")]), ["session.created", "session.config", "conversation.reset:c", "message.user:c"]);
   assert.deepEqual(both([...base, S("s", "up_to", "b"), S("r", "from", "c"), user("d")]), ["session.created", "conversation.reset:b", "message.user:b", "session.config", "conversation.reset:c", "message.user:d"]);
+  // In a fork the line is a copy: it stays where it is and has no other side.
+  assert.deepEqual(both([["session.created"], S("s", "up_to", null), user("b"), S("r", "from", null), undo("s"), user("c")]), ["session.created", "conversation.reset", "message.user:b", "conversation.reset", "message.user:c"]);
 });

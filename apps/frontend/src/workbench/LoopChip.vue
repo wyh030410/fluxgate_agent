@@ -9,6 +9,11 @@ import { intervalText } from "@/workbench/lib/loop.js";
 
 const props = defineProps({
   loop: {},
+  // The session is idle, but messages of the user wait in the queue: they go first, and only he can send them.
+  held: {
+    type: Boolean,
+    default: false
+  },
   readonly: {
     type: Boolean,
     default: false
@@ -30,7 +35,7 @@ onBeforeUnmount(() => clearInterval(timer));
 const next = computed(() => {
   if (!props.loop.nextAt) return t('workbenchLoop.chip.running', { n: props.loop.rounds });
   const seconds = Math.ceil((Date.parse(props.loop.nextAt) - now.value) / 1000);
-  if (seconds <= 0) return t('workbenchLoop.chip.waiting');
+  if (seconds <= 0) return t(props.held ? 'workbenchLoop.chip.held' : 'workbenchLoop.chip.waiting');
   return seconds < 60 ? t('workbenchLoop.chip.seconds', { n: seconds }) : t('workbenchLoop.chip.minutes', { n: Math.ceil(seconds / 60) });
 });
 const pace = computed(() => `${intervalText(t, props.loop.everyMinutes)} · ${t('workbenchLoop.costShort')}`);
