@@ -78,19 +78,37 @@ let import_mammoth, WorkbenchAttachmentService, DOCX_MIME, ALLOWED_IMAGE_READ_MI
         }
         return this.records.set(id, { accountId, sessionId: sessionId2, info: info2, data: Buffer.from(file4.data) }), info2;
       }
-      /** Keep an image that a tool returned. Synchronous, so that the event that names it comes after the file. */
-      storeToolImage(accountId, sessionId2, data) {
+      /**
+       * Keep an image that a tool returned. Synchronous, so that the event that names it comes after the file.
+       * `purpose` "page": the picture on the card of a website (preview-servers/page-cards.ts), for the user alone.
+       */
+      storeToolImage(accountId, sessionId2, data, purpose) {
         if (data.length > this.maxBytes) throw new WorkbenchError("ATTACHMENT_TOO_LARGE", "image exceeds the configured size limit");
         let detected = detect(data, "image");
         if (!ALLOWED_IMAGE_READ_MIMES.has(detected.mimeType)) throw new WorkbenchError("ATTACHMENT_UNSUPPORTED", "only png, jpeg, webp, and gif images can be read");
         let id = randomUUID17(), info2 = { attachmentId: id, name: `image.${detected.mimeType.slice(6).replace("jpeg", "jpg")}`, mimeType: detected.mimeType, size: data.length, kind: "image" }, file4 = this.filePath(accountId, id);
         syncFs.mkdirSync(path56.dirname(file4), { recursive: !0 });
         try {
-          syncFs.writeFileSync(file4, data, { flag: "wx" }), syncFs.writeFileSync(this.metaPath(accountId, id), JSON.stringify({ sessionId: sessionId2, info: info2 }), { flag: "wx" });
+          syncFs.writeFileSync(file4, data, { flag: "wx" }), syncFs.writeFileSync(this.metaPath(accountId, id), JSON.stringify({ sessionId: sessionId2, ...purpose ? { purpose } : {}, info: info2 }), { flag: "wx" });
         } catch (err) {
           throw syncFs.rmSync(file4, { force: !0 }), syncFs.rmSync(this.metaPath(accountId, id), { force: !0 }), err;
         }
         return { attachmentId: id, name: info2.name, mimeType: info2.mimeType, size: info2.size };
+      }
+      /** The sessions are deleted: the pictures of the websites they showed go too. */
+      removePagePictures(accountId, ...sessionIds) {
+        let dir = path56.dirname(this.filePath(accountId, "x")), names = [];
+        try {
+          names = syncFs.readdirSync(dir).filter((name40) => name40.endsWith(".json"));
+        } catch {
+        }
+        for (let name40 of names)
+          try {
+            let meta3 = JSON.parse(syncFs.readFileSync(path56.join(dir, name40), "utf8"));
+            if (meta3.purpose !== "page" || !sessionIds.includes(meta3.sessionId)) continue;
+            this.records.delete(name40.slice(0, -5)), syncFs.rmSync(path56.join(dir, name40.replace(/\.json$/, ".bin")), { force: !0 }), syncFs.rmSync(path56.join(dir, name40), { force: !0 });
+          } catch {
+          }
       }
       /** Session ids that have at least one uploaded attachment for this account. */
       sessionIdsWithAttachments(accountId) {
@@ -114,7 +132,7 @@ let import_mammoth, WorkbenchAttachmentService, DOCX_MIME, ALLOWED_IMAGE_READ_MI
         let refs = [], blocks = [];
         for (let id of ids2) {
           let item = await this.getStored(accountId, id);
-          if (!item || item.sessionId && item.sessionId !== sessionId2 || !this.ownsBoundSession(accountId, item.sessionId))
+          if (!item || item.purpose === "page" || item.sessionId && item.sessionId !== sessionId2 || !this.ownsBoundSession(accountId, item.sessionId))
             throw new WorkbenchError("ATTACHMENT_NOT_FOUND", "attachment was not found for this account");
           let { info: info2, data } = item;
           if (refs.push(info2), info2.kind === "image") blocks.push({ type: "image", mediaType: info2.mimeType, dataBase64: data.toString("base64") });
@@ -198,7 +216,7 @@ ${result2.value}` });
         let cached3 = this.records.get(id);
         if (cached3?.accountId === accountId) return cached3;
         try {
-          let [raw2, data] = await Promise.all([fs43.readFile(this.metaPath(accountId, id), "utf8"), fs43.readFile(this.filePath(accountId, id))]), parsed = JSON.parse(raw2), stored = { accountId, sessionId: parsed.sessionId, info: parsed.info, data };
+          let [raw2, data] = await Promise.all([fs43.readFile(this.metaPath(accountId, id), "utf8"), fs43.readFile(this.filePath(accountId, id))]), parsed = JSON.parse(raw2), stored = { accountId, sessionId: parsed.sessionId, purpose: parsed.purpose, info: parsed.info, data };
           return this.records.set(id, stored), stored;
         } catch (err) {
           if (err.code === "ENOENT") return null;

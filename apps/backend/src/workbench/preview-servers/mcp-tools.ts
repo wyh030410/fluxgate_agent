@@ -10,6 +10,7 @@ import { detectPreviewServers } from "./detect";
 import { createLaunchFile, effectivePortOf, isLocalPreviewHost, launchFilePath, launchFileText, parseLaunchText, readLaunchFile } from "./launch-config";
 import { previewStartCard } from "./launch-plan";
 import { stripAnsi2 } from "./manager";
+import { PageCards } from "./page-cards";
 import { ProjectFileError, ProjectFiles, projectPathOf } from "./project-files";
 import { PAGE_DESCRIPTIONS, PAGE_READ_ONLY, PAGE_SHAPES, PAGE_TOOL_NAMES, pageToolHandlers } from "./page-tools";
 import { createMemoryPreviewApprovalStore } from "./schema";
@@ -41,7 +42,7 @@ function describeTool(name40, autoVerify) {
     case "preview_fill":
       return "Type into an input / textarea, choose a select option, or set a checkbox (ref or CSS selector); reports console errors that followed.";
     case "preview_navigate":
-      return "Navigate the session's browser pane: absolute URL, a file of the project (index.html, docs/page.html), a path on the current origin (/settings), back, forward or reload. Local servers and project files need no approval. External sites need the user's approval, and so does each click or entry there.";
+      return "Navigate the session's browser pane: absolute URL, a file of the project (index.html, docs/page.html), a path on the current origin (/settings), back, forward or reload. Local servers and project files need no approval. External sites need the user's approval, and so does each click or entry there. Also use it to show the user a source: when you researched something on the web, open the one or few pages that matter most (for example the original announcement). Each appears in the conversation as a card with a picture, and beside it in the browser pane.";
     case "preview_console":
       return "Read console messages, uncaught exceptions and dialogs of the page in the session's browser pane.";
     case "preview_fetch":
@@ -118,7 +119,8 @@ function withPreviewAllowRules(runner, opts = {}) {
       if (opts.enabled && !opts.enabled(spec)) return runner.start(spec);
       let rules = [...spec.allowRules];
       for (let r of PREVIEW_ALLOW_RULES) rules.includes(r) || rules.push(r);
-      return runner.start({ ...spec, allowRules: rules });
+      let told = opts.promptAppend?.(spec);
+      return runner.start({ ...spec, allowRules: rules, ...told ? { promptAppend: [spec.promptAppend, told].filter(Boolean).join("\n\n") } : {} });
     }
   }), wrapped;
 }
@@ -193,13 +195,19 @@ let PREVIEW_MCP_SERVER_NAME, PREVIEW_TOOL_NAMES, PREVIEW_AUTO_ALLOWED, PREVIEW_A
       gate;
       approvalStore;
       projectFiles = new ProjectFiles();
+      cards;
       sdk = null;
       constructor(opts) {
         this.opts = opts, this.automation = new PreviewAutomation(opts.browser ?? NO_BROWSER_HOST), this.gate = opts.browserGate ?? createBrowserToolGate({
           store: NO_SITES,
           isBrowserEnabled: opts.isBrowserEnabled,
           hostOwnedPorts: () => this.hostOwned().map(String)
-        }), this.approvalStore = opts.approvalStore ?? createMemoryPreviewApprovalStore();
+        }), this.approvalStore = opts.approvalStore ?? createMemoryPreviewApprovalStore(), this.cards = new PageCards({
+          automation: this.automation,
+          mayRead: async (ctx, page) => (await this.readVerdict(ctx, page.url, page)).verdict === "allow",
+          publish: opts.pageOpened,
+          log: (line) => this.log(line)
+        });
       }
       log(line) {
         try {
@@ -391,9 +399,13 @@ let PREVIEW_MCP_SERVER_NAME, PREVIEW_TOOL_NAMES, PREVIEW_AUTO_ALLOWED, PREVIEW_A
           throw err;
         }
       }
-      /** Where a navigation landed; another site's title is only shown when the tools may read it. */
-      async landed(ctx, r) {
-        let v10 = this.hostOwnedUrl(r.url) ? { verdict: "deny", site: null } : await this.evaluate(ctx, { tool: "preview_snapshot", input: {}, url: r.url, page: signalsOf(await this.automation.pageContext(ctx.sessionId)), action: "read the page" });
+      async readVerdict(ctx, url2, page) {
+        return this.hostOwnedUrl(url2) ? { verdict: "deny", site: null } : this.evaluate(ctx, { tool: "preview_snapshot", input: {}, url: url2, page: signalsOf(page), action: "read the page" });
+      }
+      /** Where a navigation landed; another site's title is only shown when the tools may read it. `call`: opened by its address, so the conversation gets a card. */
+      async landed(ctx, r, call = null) {
+        let page = await this.automation.pageContext(ctx.sessionId), v10 = await this.readVerdict(ctx, r.url, page);
+        call && this.cards.opened(ctx, call.toolUseId ?? null, r, page, v10.verdict === "allow");
         return v10.verdict === "allow" ? ok2(`Now at ${r.url} ("${r.title}").`) : ok2(`Now at ${r.url}. The preview tools ${v10.verdict === "ask" ? `will ask the user before reading ${v10.site}` : "cannot read this page"}.`);
       }
       // -------------------------------------------------------------------------
@@ -412,6 +424,7 @@ let PREVIEW_MCP_SERVER_NAME, PREVIEW_TOOL_NAMES, PREVIEW_AUTO_ALLOWED, PREVIEW_A
           out2[name40] = async (args, call) => {
             if (!this.browserEnabled()) return fail7(denyMessage("disabled", null));
             try {
+              await this.cards.finish(ctx.sessionId);
               return withSetting(name40, await raw2[name40](args ?? {}, call ?? {}));
             } catch (err) {
               return this.errorResult(err);
@@ -528,7 +541,7 @@ Console after: ${formatConsole(errors.length ? errors : r.newConsole.slice(-10))
             let blocked = await this.siteCheck(ctx, call, { tool: "preview_navigate", input: { url: u2.href }, url: u2.href, opens, step: { kind: "open" }, action: `open ${u2.href}` });
             if (blocked) return blocked;
             let moved = await a.navigate(sid4, u2.href);
-            return await this.opened(ctx, opens), this.landed(ctx, moved);
+            return await this.opened(ctx, opens), this.landed(ctx, moved, call);
           },
           preview_fetch: async ({ url: url2, method, headers, body: body6 }) => {
             let u2;

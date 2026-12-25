@@ -198,6 +198,7 @@
       "search": "搜索了 {n} 次",
       "web": "联网查询 {n} 次",
       "tools": "使用了 {n} 个工具",
+      "more": "以及另外 {n} 项操作",
       "separator": "，",
       "background": "（含 {n} 个后台命令）",
       "failed": "（{n} 个失败）",
@@ -246,6 +247,22 @@
         "pending": "待办",
         "in_progress": "进行中",
         "completed": "已完成"
+      }
+    },
+    "webPage": {
+      "label": "Claude 打开的网页：{title}",
+      "open": "打开",
+      "more": "更多操作",
+      "external": "在系统浏览器打开",
+      "copy": "复制链接",
+      "copied": "已复制",
+      "copyFailed": "复制失败，请重试",
+      "failed": "没能打开，请重试",
+      "tooManyTabs": "标签页太多了，请先关闭一个再打开",
+      "browserOff": "内置浏览器已在设置中关闭",
+      "state": {
+        "open": "{host}，已在浏览器面板中打开",
+        "closed": "{host}，已不在浏览器面板中"
       }
     },
     "preview": {

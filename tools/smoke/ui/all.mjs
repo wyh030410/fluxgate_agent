@@ -216,6 +216,12 @@ const plan = [
     return a.ok ? run("pn", "pn-panes.cjs", { ...opts, phase: "2", fresh: false }) : a;
   }],
   ["ps", () => run("ps", "ps-page-approvals.cjs", { extra: E })],
+  // The card of a website Claude opened; the second start finds it again.
+  ["wc", () => {
+    const opts = { extra: [...E, "--gateway-port", "47998"] };
+    const a = run("wc", "wc-web-card.cjs", { ...opts, phase: "1" });
+    return a.ok ? run("wc", "wc-web-card.cjs", { ...opts, phase: "2", fresh: false }) : a;
+  }],
   ["ca", () => run("ca", "ca-computer-apps.cjs", { extra: E })],
   ["cx", () => run("cx", "cx-extension-sites.cjs", { extra: E })],
   ["ws", () => run("ws", "ws-web-search.cjs", { extra: E })],

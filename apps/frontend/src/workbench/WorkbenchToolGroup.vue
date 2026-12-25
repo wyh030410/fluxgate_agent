@@ -176,7 +176,10 @@ const computedValue9 = computed(() => computedValue2.value.waiting > 0 ? 'warn' 
 }
 
 .wb-tool-group__label {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -197,6 +200,7 @@ const computedValue9 = computed(() => computedValue2.value.waiting > 0 ? 'warn' 
 
 .wb-tool-group__active {
   color: var(--wb-fg-3);
+  flex-shrink: 4;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

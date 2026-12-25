@@ -45,6 +45,8 @@ import WorkbenchDecisionCard from "@/workbench/WorkbenchDecisionCard.vue";
 import WorkbenchOfferedTaskCard from "@/workbench/WorkbenchOfferedTaskCard.vue";
 import WorkbenchHostEvents from "@/workbench/WorkbenchHostEvents.vue";
 import WorkbenchPreviewCard from "@/workbench/WorkbenchPreviewCard.vue";
+import WebPageCard from "@/workbench/WebPageCard.vue";
+import { pageCardEntries, tabOfPage } from "@/workbench/lib/pageCards.js";
 import { createWorkbenchToolsApi } from "@/workbench/lib/sessionFolders.js";
 import WorkbenchSessionOptions from "@/workbench/WorkbenchSessionOptions.vue";
 import WorkbenchFileMenu from "@/workbench/WorkbenchFileMenu.vue";
@@ -1546,6 +1548,20 @@ async function openServer(arg) {
     reuse: true
   });
 }
+// The websites Claude opened: which of them the browser panel still has.
+const tabsKnown = ref(null);
+watch(() => [props.sessionId, !!computedValue.value.view?.openedPages?.length], async ([sessionId2, any]) => {
+  if (any && computerUse.available && tabsKnown.value !== sessionId2 && (await computerUse.refresh(sessionId2)).ok) tabsKnown.value = sessionId2;
+}, {
+  immediate: true
+});
+const pageState = page => tabsKnown.value !== props.sessionId ? null : tabOfPage(computerUse.view(props.sessionId).tabs, page.url) ? 'open' : 'closed';
+async function showPage(page) {
+  const tab = tabOfPage(computerUse.view(props.sessionId).tabs, page.url);
+  layoutRef.value?.openPanel('browser');
+  if (tab && (await computerUse.tab('activate', props.sessionId, tab.tabId)).ok) return { ok: true };
+  return computerUse.open(props.sessionId, page.url);
+}
 async function stopServer(arg) {
   await workbenchToolsApi.stop(props.sessionId, arg);
 }
@@ -1626,6 +1642,7 @@ const anchoredEntries = computed(() => {
       }
     });
   }
+  value24.push(...pageCardEntries(view));
   for (const call of view?.collabCalls ?? []) {
     const createdAt2 = (call.toolUseId ? map3.get(call.toolUseId) : undefined) ?? call.createdAt ?? call.startedAt ?? createdAt;
     value24.push({
@@ -1739,6 +1756,13 @@ function showOpenedPage(events) {
     }
   }
 }
+// Already while the page loads: the panel comes up when a tab goes to another page during such a call.
+watch(() => computerUse.view(props.sessionId).tabs.filter(tab => tab.loading && /^https?:/.test(tab.url)).map(tab => `${tab.tabId} ${tab.url}`), (now, before) => {
+  if (openingPages.size && now.some(tab => !before.includes(tab))) {
+    openingPages.clear();
+    layoutRef.value?.revealPanel('browser');
+  }
+});
 const value19 = workbenchHost.onEvents((arg, arg2) => {
   if (arg !== props.sessionId) return;
   showOpenedPage(arg2);
@@ -2318,6 +2342,14 @@ defineExpose({
                 :open-server="openServer"
                 :stop-server="stopServer"
                 :fetch-logs="fetchLogs"
+              />
+              <WebPageCard
+                v-else-if="entry.data.kind === 'web_page'"
+                :page="entry.data.page"
+                :state="pageState(entry.data.page)"
+                :available="computerUse.available"
+                :show="showPage"
+                :open-external="computerUse.openExternal"
               />
               <CollabCallCard
                 v-else-if="entry.data.kind === 'collab_call'"

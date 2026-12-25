@@ -84,6 +84,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       "workspace.changed": { durable: !1, fromRunner: !1 },
       "diff.stats": { durable: !0, fromRunner: !1 },
       "preview.server": { durable: !0, fromRunner: !1 },
+      "page.opened": { durable: !0, fromRunner: !1 },
       "side.created": { durable: !1, fromRunner: !1 },
       "side.state": { durable: !1, fromRunner: !1 },
       "side.message": { durable: !1, fromRunner: !1 },
@@ -407,6 +408,12 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
         preferredPort: c3.optional(c3.nullable(c3.number({ int: !0, min: 1, max: 65535 }))),
         attached: c3.optional(c3.boolean()),
         toolUseId: c3.optional(nstr3)
+      }),
+      "page.opened": c3.object({
+        toolUseId: nstr3,
+        url: c3.string({ min: 1, max: 4e3 }),
+        title: c3.nullable(c3.string({ max: 300 })),
+        image: c3.nullable(c3.object({ attachmentId: c3.uuid(), name: c3.string({ max: 200 }), mimeType: c3.string({ max: 100 }), size: c3.number({ int: !0, min: 0 }) }))
       }),
       "side.created": c3.object({ sideId: c3.uuid(), atMessageId: c3.uuid(), title: c3.string({ min: 1, max: 200 }) }),
       "side.state": c3.object({ sideId: c3.uuid(), state: c3.oneOf(SIDE_STATES), previous: c3.nullable(c3.oneOf(SIDE_STATES)) }),
