@@ -2,6 +2,7 @@
 import { Undo2Icon } from "lucide-vue-next";
 import { computed, inject } from "vue";
 import { useI18n } from "vue-i18n";
+import WbBlocked from "@/shared/WbBlocked.vue";
 import WbButton from "@/shared/WbButton.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import { rewindKey } from "@/workbench/lib/rewind.js";
@@ -17,12 +18,23 @@ const visible = computed(() => !!rewind?.value.supported && rewind.value.prompts
 </script>
 
 <template>
-  <WbTooltip v-if="visible" :text="t('workbenchRewind.button')">
+  <WbBlocked v-if="visible &amp;&amp; rewind.running" :reason="t('workbenchRewind.errors.busy')">
     <WbButton
       variant="ghost"
       size="icon-xs"
       class="wb-msg__action-btn"
-      :disabled="rewind.running"
+      disabled
+      :aria-label="t('workbenchRewind.button')"
+      data-testid="workbench-rewind-button"
+    >
+      <Undo2Icon :size="14" :stroke-width="1.75" aria-hidden="true" />
+    </WbButton>
+  </WbBlocked>
+  <WbTooltip v-else-if="visible" :text="t('workbenchRewind.button')">
+    <WbButton
+      variant="ghost"
+      size="icon-xs"
+      class="wb-msg__action-btn"
       :aria-label="t('workbenchRewind.button')"
       data-testid="workbench-rewind-button"
       @click="rewind.select(messageId)"

@@ -87,10 +87,16 @@ page of the browser panel, what is smaller than 24 px, what is disabled without 
 node tools/smoke/ui/all.mjs ... --only eb-start1-900,eb-session2-1440
 ```
 
-Parts: `welcome`, `start1-2`, `session1-4`, `cards1-2`, `panels1-3`, `settings1-3` with `-900` or `-1440`, and `narrow-760`
-(the sidebar as a drawer). They take up to twelve minutes each, so they run only when they are named. Every run folder
-holds `eb-<part>.json` with each click and its outcome, and a picture of every screen. Never pressed: signing out, quitting,
-what opens another program or drives the computer (the list `NEVER` in the scenario).
+Parts: `welcome`, `start`, `session`, `cards`, `panels`, `settings` with `-900` or `-1440`, and `narrow` with `-760` (the
+sidebar as a drawer), each with the number of the run: `every-button-parts.cjs` says into how many runs a part is divided.
+They take up to twelve minutes each, so they run only when they are named. Every run folder holds `eb-<part>.json` with each
+click and its outcome, and a picture of every screen. Never pressed: signing out, quitting, what opens another program or
+drives the computer (the list `NEVER` in the scenario).
+
+A run fails when it leaves something out: because the time is over (then the part needs more runs), because a screen could not
+be opened again, or because a button was only ever behind an open drawer. Before each screen the sessions are put back to what
+they were. Pages behind `https` links are made by the harness (`FLUXGATE_UI_SERVE_HTTPS`), so a click on a link never leaves
+the computer; a name that is looked up all the same fails the run, as everywhere.
 
 `scenarios/bs-settings-buttons.cjs` does the same for everything outside the session. Parts: `set1-6` (the pages of the
 settings), `mcp`, `skills`, `plugins`, `sched`, `proj`, `lead` (the side sessions of a project), `side` (sidebar and

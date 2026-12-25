@@ -1,5 +1,5 @@
 <script lang="ts">
-import { computed, onMounted, ref, unref, useId, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, unref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { fn_planErrorAlreadyResolved } from "@/shared/lib/planErrors.js";
 import { settingsTarget } from "@/shared/lib/settingsDialogState.js";
@@ -82,25 +82,32 @@ const props = defineProps({
 });
 const emit = defineEmits(['site-count']);
 const sitesGroup = ref(null);
-function openSites() {
-  state6.value = '';
-  sitesGroup.value?.focus({
-    preventScroll: true
-  });
-  sitesGroup.value?.scrollIntoView({
-    block: 'nearest'
-  });
-}
-// Asked for from elsewhere, e.g. the menu of the browser: the list is on the page only once the rules are loaded.
-watch([settingsTarget, sitesGroup], ([target, group]) => {
-  if (target !== 'workbench-allowed-sites' || !group || !props.sitesGroupId) return;
-  settingsTarget.value = null;
+// The list may already be in sight: it lights up like a found setting, or the click would seem to do nothing.
+const pointedAt = ref(false);
+let pointedTimer = null;
+function pointAtSites(group) {
   group.focus({
     preventScroll: true
   });
   group.scrollIntoView({
     block: 'center'
   });
+  clearTimeout(pointedTimer);
+  pointedAt.value = true;
+  pointedTimer = setTimeout(() => {
+    pointedAt.value = false;
+  }, 1600);
+}
+onBeforeUnmount(() => clearTimeout(pointedTimer));
+function openSites() {
+  state6.value = '';
+  if (sitesGroup.value) pointAtSites(sitesGroup.value);
+}
+// Asked for from elsewhere, e.g. the menu of the browser: the list is on the page only once the rules are loaded.
+watch([settingsTarget, sitesGroup], ([target, group]) => {
+  if (target !== 'workbench-allowed-sites' || !group || !props.sitesGroupId) return;
+  settingsTarget.value = null;
+  pointAtSites(group);
 }, {
   flush: 'post',
   immediate: true
@@ -345,6 +352,7 @@ watch(() => [props.projectId, props.onlyProject], () => {
       ref="sitesGroup"
       tabindex="-1"
       class="wb-rules__group"
+      :class="{ 'is-search-hit': pointedAt, 'is-search-flash': pointedAt }"
       data-group="sites"
     >
       <h4 class="wb-rules__group-title"><PermissionMark name="web" size="bare" />{{ t('workbench.plan.rules.sites') }}</h4>

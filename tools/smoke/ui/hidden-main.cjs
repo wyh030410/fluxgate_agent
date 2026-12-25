@@ -191,7 +191,11 @@ if (unguarded.length) {
   process.exit(3);
 }
 // Chromium would fetch spell-check dictionaries from Google for new sessions; keep the run on loopback.
-app.on("session-created", (ses) => { try { ses.setSpellCheckerEnabled(false); ses.setSpellCheckerDictionaryDownloadURL("http://127.0.0.1:9/"); } catch {} });
+app.on("session-created", (ses) => {
+  // Links of a scenario that names sites (FLUXGATE_UI_SERVE_HTTPS): their pages are made here, before the network is asked.
+  if (process.env.FLUXGATE_UI_SERVE_HTTPS) ses.protocol.handle("https", (q) => new Response(`<!doctype html><title>${new URL(q.url).hostname}</title><h1>${new URL(q.url).hostname}</h1>`, { headers: { "content-type": "text/html" } }));
+  try { ses.setSpellCheckerEnabled(false); ses.setSpellCheckerDictionaryDownloadURL("http://127.0.0.1:9/"); } catch {}
+});
 // The net log and the switches that keep Chromium itself quiet come on the command line (run.mjs).
 if (!app.commandLine.hasSwitch("log-net-log")) { process.stderr.write("ui harness: no net log: refusing to start\n"); process.exit(3); }
 
