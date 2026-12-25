@@ -19,7 +19,7 @@ import { APPROVAL_DOCK, const_ad, fn_ca2 } from "@/workbench/lib/approvalDock.js
 import WbActionCard from "@/workbench/WbActionCard.vue";
 import WbInput from "@/shared/WbInput.vue";
 import { guardReason } from "@/workbench/lib/guardReasons.js";
-import { permissionHeadline, permissionKind, riskMark, shortToolName } from "@/workbench/lib/permissionLook.ts";
+import { permissionHeadline, permissionKind, requestArguments, riskMark, shortToolName } from "@/workbench/lib/permissionLook.ts";
 import WorkbenchApprovalDiff from "@/workbench/WorkbenchApprovalDiff.vue";
 import WorkbenchPlanCard from "@/workbench/WorkbenchPlanCard.vue";
 import WorkbenchElicitationCard from "@/workbench/WorkbenchElicitationCard.vue";
@@ -185,6 +185,12 @@ const urlHost = computed(() => {
 });
 // What the last question before a risky action is about, in full.
 const subject = computed(() => computedValue5.value?.command ?? computedValue4.value.command ?? computedValue4.value.target ?? computedValue4.value.url);
+// A tool without a command, an address or a text of a file: what it is called with is what people decide about.
+const callArguments = computed(() => {
+  const { command, target, url, query, content, edits } = computedValue4.value;
+  if (computedValue5.value || command !== null || url || query || content !== null || edits.length) return [];
+  return requestArguments(props.item.input, [target, computedValue15.value]);
+});
 const lineCount = computed(() => Math.max(...[computedValue4.value.command, computedValue4.value.contentKind === 'notebook' ? computedValue4.value.content : null, computedValue5.value?.command, computedValue5.value?.launchJson].map(text => text?.split('\n').length ?? 0)));
 const items = computed(() => {
   if (!computedValue7.value) return [];
@@ -268,7 +274,10 @@ const computedValue15 = computed(() => {
 });
 const computedValue16 = computed(() => {
   const value4 = props.item.decisionReason?.trim() ?? '';
-  if (value4) return guardReason(value4, t) ?? (/^this command requires approval\.?$/i.test(value4) && te('workbenchPerm.commandRequiresApproval') ? t('workbenchPerm.commandRequiresApproval') : value4);
+  const known = value4 ? guardReason(value4, t) : null, { command, target } = computedValue4.value;
+  // The path stands in full right above.
+  if (known) return command === null && target && known.endsWith(target) ? known.slice(0, -target.length).replace(/[\s:：]+$/, '') : known;
+  if (value4) return (/^this command requires approval\.?$/i.test(value4) && te('workbenchPerm.commandRequiresApproval') ? t('workbenchPerm.commandRequiresApproval') : value4);
   if (needsInput.value && !computedValue5.value) {
     const value5 = computedValue4.value.command !== null ? 'workbenchPerm.commandRequiresApproval' : 'workbenchPerm.toolRequiresApproval';
     return te(value5) ? t(value5) : null;
@@ -649,6 +658,12 @@ watch(needsInput, arg => {
               <strong>{{ computedValue4.query }}</strong>
             </div>
           </template>
+          <dl v-if="callArguments.length" class="px-subject wb-arguments" :aria-label="t('workbenchApproval.arguments')" data-testid="workbench-approval-arguments">
+            <div v-for="argument in callArguments" :key="argument.name">
+              <dt>{{ argument.name }}</dt>
+              <dd>{{ argument.value }}</dd>
+            </div>
+          </dl>
           <WorkbenchApprovalDiff
             v-if="computedValue4.edits.length || computedValue4.contentKind === 'write'"
             :session-id="sessionId"
@@ -671,10 +686,15 @@ watch(needsInput, arg => {
             variant="link"
             size="xs"
             class="wb-approval-expand"
+            :class="{ 'is-open': isOpen }"
             :aria-expanded="isOpen ? 'true' : 'false'"
             data-testid="workbench-approval-expand"
             @click="isOpen = !isOpen"
           >{{ isOpen ? t('workbenchPerm.collapseDetails') : lineCount > const_Io ? t('workbenchApproval.showAllLines', { n: lineCount }) : t('workbenchPerm.expandDetails') }}</WbButton>
+          <p v-if="remembered &amp;&amp; !commenting" class="px-remark" data-testid="workbench-approval-remember">
+            <PermissionMark name="star" size="bare" />
+            <span>{{ remembered }}</span>
+          </p>
           <div v-if="computedValue3" class="wb-approval-risk" :class="item.risk === 'dangerous' ? 'is-danger' : 'is-warning'">
             <PermissionMark :name="item.risk" size="bare" />
             <div>
@@ -716,10 +736,6 @@ watch(needsInput, arg => {
               <pre v-if="item.input" class="wb-code wb-raw__code"><code>{{ computedValue12 }}</code></pre>
             </div>
           </WbCollapsible>
-          <p v-if="remembered &amp;&amp; !commenting" class="px-remark" data-testid="workbench-approval-remember">
-            <PermissionMark name="star" size="bare" />
-            <span>{{ remembered }}</span>
-          </p>
           <WbInput
             v-if="needsInput &amp;&amp; commenting"
             ref="commentInput"
@@ -1021,10 +1037,10 @@ watch(needsInput, arg => {
 }
 
 .wb-term:before {
-  background: linear-gradient(#ff8fb3 0 0) 12px 7px/6px 6px no-repeat,linear-gradient(#ffc94d 0 0) 24px 7px/6px 6px no-repeat,linear-gradient(#7ed491 0 0) 36px 7px/6px 6px no-repeat,#ffffff0a;
+  background: linear-gradient(#ff8fb3 0 0) 12px 6px/5px 5px no-repeat,linear-gradient(#ffc94d 0 0) 22px 6px/5px 5px no-repeat,linear-gradient(#7ed491 0 0) 32px 6px/5px 5px no-repeat,#ffffff0a;
   content: "";
   display: block;
-  height: 20px;
+  height: 16px;
 }
 
 .wb-code--cmd {
@@ -1133,6 +1149,39 @@ watch(needsInput, arg => {
   align-self: flex-start;
 }
 
+/* Folding a long command up again must not need a way back to its end. */
+.wb-approval.is-docked .wb-approval-expand.is-open {
+  align-self: stretch;
+  background: var(--wb-bg-surface);
+  border-radius: 0;
+  /* Down to the edge, past the padding of the body. */
+  bottom: -14px;
+  box-shadow: 0 -1px var(--wb-border);
+  height: 30px;
+  justify-content: flex-start;
+  margin-inline: -16px;
+  padding-inline: 16px;
+  position: sticky;
+}
+
+.wb-arguments {
+  gap: 8px;
+  margin: 0;
+}
+
+.wb-arguments dt {
+  color: var(--wb-fg-3);
+  font: 400 var(--wb-text-xs,12px)/1.5 var(--font-mono);
+}
+
+.wb-arguments dd {
+  color: var(--wb-fg-0);
+  font: 400 var(--wb-text-sm,13px)/1.55 var(--font-mono);
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .wb-approval-deny,
 .wb-approval-split {
   flex-shrink: 0;
@@ -1226,10 +1275,26 @@ watch(needsInput, arg => {
   padding: 4px 8px;
 }
 
-@container (max-width: 420px) {
+/* A low window: less of a closed command, so the card still leaves room for the composer. */
+@media (max-height: 760px) {
+  .wb-approval.is-docked .wb-code:not(.is-open) {
+    max-height: calc(6.2em + 20px);
+  }
+  .wb-approval.is-docked .wb-approval-expand.is-open {
+    bottom: -10px;
+  }
+  .wb-approval-payload {
+    gap: 6px;
+  }
+}
+
+@container (max-width: 340px) {
   .wb-approval-keys {
     display: none;
   }
+}
+
+@container (max-width: 420px) {
   .wb-facts {
     gap: 4px;
     grid-template-columns: minmax(0,1fr);

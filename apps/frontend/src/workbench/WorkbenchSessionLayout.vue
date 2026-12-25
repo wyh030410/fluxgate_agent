@@ -1270,9 +1270,24 @@ defineExpose({
   overflow: auto;
 }
 
+/* A waiting question takes the room that is left; what is longer scrolls inside its card (styles/permission.css). */
+.wb-composer:has(.wb-approval-dock) {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.wb-composer:not(:has(.wb-approval-dock)) {
+  flex-shrink: 0;
+}
+
+.wb-pane-cards {
+  flex-shrink: 0;
+}
+
 .wb-composer {
   background: var(--wb-bg-canvas);
-  flex-shrink: 0;
   min-width: 0;
   position: relative;
 }

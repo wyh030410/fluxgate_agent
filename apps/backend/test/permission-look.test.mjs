@@ -53,6 +53,14 @@ test("the kind and the risk of a request", () => {
   assert.equal(look.shortToolName("mcp__files"), "mcp__files");
 });
 
+test("what a tool is called with is told, without what the card shows already", () => {
+  const input = { text: "two\nlines", path: "C:/a.txt", n: 0, on: false, list: [1], empty: "", none: null };
+  assert.deepEqual(look.requestArguments(input, ["C:/a.txt", null]), [
+    { name: "text", value: "two\nlines" }, { name: "n", value: "0" }, { name: "on", value: "false" }, { name: "list", value: "[\n  1\n]" }
+  ]);
+  for (const nothing of [null, undefined, "text", [1], {}]) assert.deepEqual(look.requestArguments(nothing, []), []);
+});
+
 test("every wording exists in both languages", async () => {
   for (const lang of ["zh", "en"]) {
     const texts = JSON.parse(await readFile(path.join(src, `locales/parts/workbench-approval.${lang}.json`), "utf8")).workbenchApproval;

@@ -35,6 +35,15 @@ export function shortToolName(name: string): string {
   return name.startsWith("mcp__") ? name.split("__").slice(2).join("__") || name : name;
 }
 
+/** What a tool is called with, without the parts the card already shows. */
+export function requestArguments(input: unknown, shown: readonly (string | null | undefined)[]): { name: string; value: string }[] {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return [];
+  return Object.entries(input).flatMap(([name, value]) => {
+    if (value === null || value === undefined || value === "" || typeof value === "string" && shown.includes(value.trim())) return [];
+    return [{ name, value: typeof value === "string" ? value : JSON.stringify(value, null, 2) }];
+  });
+}
+
 /** Only commands and file tools are examined, so nothing is said about the others. */
 export function riskMark(request: Request): "normal" | "outside" | "dangerous" | null {
   if (request.risk === "dangerous") return "dangerous";

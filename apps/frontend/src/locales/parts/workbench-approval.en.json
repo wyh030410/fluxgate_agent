@@ -7,6 +7,7 @@
     "commentPlaceholder": "Tell Claude what to do instead, or add a note",
     "yourComment": "Your note: {text}",
     "back": "Back",
+    "arguments": "What the tool is called with",
     "askRule": "Your rule {rule} always asks for this.",
     "fromSubagent": "Requested by a subagent",
     "newFile": "New file",

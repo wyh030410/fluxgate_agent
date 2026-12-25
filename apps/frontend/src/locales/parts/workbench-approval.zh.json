@@ -7,6 +7,7 @@
     "commentPlaceholder": "告诉 Claude 应该怎么做，或补充说明",
     "yourComment": "你的说明：{text}",
     "back": "返回",
+    "arguments": "调用参数",
     "askRule": "按你的规则 {rule}，这项操作每次都会询问。",
     "fromSubagent": "由子代理发起",
     "newFile": "新文件",

@@ -8,7 +8,7 @@ const { command, projectSession } = require("./project.cjs");
 module.exports = async (ui) => {
   const { T, ask, idle, setMode, shot, text, until } = require("./permissions-lib.cjs")(ui);
   const run = `${process.env.FLUXGATE_STUDIO_USER_DATA}-run`, dir = path.join(run, "shop");
-  const size = async (w) => { ui.win().setContentSize(w, 900); await ui.waitFor(`innerWidth === ${w}`, { timeout: 5000 }).catch(() => {}); await ui.sleep(700); };
+  const size = async (w, h = 900) => { ui.win().setContentSize(w, h); await ui.waitFor(`innerWidth === ${w} && innerHeight === ${h}`, { timeout: 5000 }).catch(() => {}); await ui.sleep(700); };
   const page = async (tab) => {
     await ui.click(T("sidebar-account-btn"));
     await ui.sleep(700);
@@ -43,6 +43,25 @@ module.exports = async (ui) => {
     }
   };
 
+  /** In a low window as well: every button of the card and the stop button can be reached with the mouse. */
+  const reachable = () => ui.js(`(() => {
+    const out = [];
+    for (const el of document.querySelectorAll('.wb-approval-dock footer button, [data-testid="workbench-composer-stop"], .wb-approval-expand.is-open')) {
+      const r = el.getBoundingClientRect(), at = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+      // The notice of the app lies above the page and can be closed.
+      if (r.top < 0 || r.bottom > innerHeight || !(at && (el.contains(at) || at.closest('[data-testid="workbench-in-app-notice"], .wb-notice, .wb-toast')))) out.push([el.dataset.testid ?? el.textContent.trim(), Math.round(r.top), Math.round(r.bottom), at?.className ?? null]);
+    }
+    return out;
+  })()`);
+  const low = async (name) => {
+    for (const [w, h] of [[1440, 900], [1100, 700], [900, 640]]) {
+      await size(w, h);
+      const bad = await reachable();
+      ui.check(`${name}, ${w} x ${h}: all buttons and the composer can be reached`, !bad.length, bad);
+      await shot(`pk-low-${name}-${w}x${h}.png`);
+    }
+  };
+
   await size(1440);
   await loginFromWelcome(ui, "A");
   await skipTour(ui);
@@ -52,7 +71,7 @@ module.exports = async (ui) => {
   for (const [rule, behavior, project] of [["PowerShell(git push:*)", "deny", null], ["PowerShell(New-Item made.txt)", "allow", projectId], ["WebFetch(domain:example.com)", "allow", projectId], ["Edit(docs/**)", "ask", projectId]])
     await command(ui, "approval.add", { rule, behavior, projectId: project });
 
-  const long = "Get-ChildItem -Recurse -Filter *.log | ForEach-Object {\n  $name = $_.FullName\n  Write-Output $name\n  Remove-Item -Recurse -Force $name\n}\nWrite-Output 'one'\nWrite-Output 'two'\nWrite-Output 'three'";
+  const long = "Get-ChildItem -Recurse -Filter *.log | ForEach-Object {\n  $name = $_.FullName\n  Write-Output $name\n  Remove-Item -Recurse -Force $name\n}\n" + Array.from({ length: 60 }, (_, i) => `Write-Output 'line ${i + 1}'`).join("\n");
   const cards = [
     ["command", ["PowerShell", { command: "New-Item -ItemType File one-" + "very-".repeat(6) + "long-name.txt", description: "Make a file" }]],
     ["danger", ["PowerShell", { command: long, description: "Delete the old logs" }]],
@@ -86,7 +105,13 @@ module.exports = async (ui) => {
       ui.check(`${name}, ${lang}: asked`, await until(seen(card)));
       await ui.sleep(700);
       await widths(`${name}-${lang}`, card);
+      await low(`${name}-${lang}`);
+      await size(900);
       if (name === "command") {
+        for (const w of [1440, 1100, 900]) {
+          await size(w);
+          ui.check(`${lang}, ${w} px: the buttons show their keys`, await ui.js(`getComputedStyle(document.querySelector('${T("workbench-approval-always-shortcut")}')).display !== "none"`));
+        }
         const said = await text(T("workbench-approval-remember"));
         ui.check(`${lang}: the card says what "always allow" remembers`, /一字不差.*稍有不同就会再问|Only this exact command.*slightly different|开头的命令|commands that start with/i.test(said ?? ""), said);
         await ui.click(T("workbench-approval-always-allow"));
@@ -100,7 +125,14 @@ module.exports = async (ui) => {
         await ui.click(T("workbench-approval-expand"));
         await ui.sleep(300);
         const all = await text(T("workbench-approval-command"));
-        ui.check(`${lang}: the whole command can be read`, all?.includes("'three'"), all);
+        ui.check(`${lang}: the whole command can be read`, all?.includes("'line 60'"), all?.slice(-60));
+        await low(`open-${lang}`);
+        ui.check(`${lang}: the unfolded command scrolls to its end`, await ui.js(`(() => { const b = document.querySelector('.wb-approval .wb-action-card__body'); b.scrollTop = b.scrollHeight; return b.scrollTop > 200 && b.scrollTop + b.clientHeight >= b.scrollHeight - 2; })()`));
+        await shot(`pk-low-open-end-${lang}.png`);
+        await size(1440);
+        await ui.click(T("workbench-approval-expand"));
+        await ui.sleep(300);
+        ui.check(`${lang}: a click folds it again`, !(await text(T("workbench-approval-command")))?.includes("'line 60'"));
         await ui.click(T("workbench-approval-allow-once"));
         await until(seen(T("workbench-approval-confirm")), 5000);
         await ui.sleep(400);

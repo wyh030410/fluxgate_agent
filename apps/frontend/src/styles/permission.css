@@ -202,3 +202,62 @@ code.px-chip {
   flex: 1;
   min-width: 0;
 }
+
+/* The waiting card stands between the conversation and the composer. It may use all the room that is left there and no more:
+   its header and its buttons stay, the middle scrolls. */
+.wb-session__dock:has(> .wb-approval-dock),
+.wb-transcript__dock:has(.wb-approval-dock),
+.wb-transcript__dock-inner:has(> .wb-approval-dock) {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.wb-session__dock:has(> .wb-approval-dock) > :not(.wb-approval-dock),
+.wb-approval-dock > .wb-approval-dock__pager,
+.wb-approval-dock :is(.wb-action-card__badge-row,.wb-action-card__header,.wb-action-card__after,.wb-error) {
+  flex-shrink: 0;
+}
+
+.wb-approval-dock,
+.wb-approval-dock :is(.wb-approval-dock__body,.wb-approval-host,.wb-approval-wrap,.wb-action-card-wrap) {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.wb-approval-dock :is(.wb-action-card,.wb-prompt-card) {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+/* Below this there is nothing left to scroll: then the composer gives way. */
+.wb-approval-dock.wb-approval-dock {
+  min-height: 170px;
+}
+
+/* Wide enough for the buttons with their keys. */
+.wb-approval-dock .wb-action-card-wrap.is-size-half {
+  width: min(100%,520px);
+}
+
+/* The shadow at an edge says that there is more behind it. */
+.wb-approval-dock .wb-action-card__body {
+  background: linear-gradient(var(--wb-bg-surface) 40%,transparent) 0 0/100% 28px no-repeat local,linear-gradient(transparent,var(--wb-bg-surface) 60%) 0 100%/100% 28px no-repeat local,linear-gradient(#0000008c,transparent) 0 0/100% 10px no-repeat scroll,linear-gradient(transparent,#0000008c) 0 100%/100% 10px no-repeat scroll;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (max-height: 760px) {
+  .wb-approval-dock .wb-action-card__header.px-night {
+    padding: 7px 16px 11px;
+  }
+  .wb-approval-dock .wb-action-card__body:not(.is-flush) {
+    padding-block: 10px;
+  }
+  .wb-approval-dock .wb-action-card__footer {
+    padding-block: 6px 10px;
+  }
+}

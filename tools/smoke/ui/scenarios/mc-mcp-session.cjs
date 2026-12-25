@@ -67,6 +67,8 @@ module.exports = async (ui) => {
   await ui.sleep(500);
   const promise = await text('[data-testid="workbench-approval-remember"]');
   ui.check("the card names what would be remembered", /std[\s\S]*echo|echo[\s\S]*std/.test(promise ?? ""), promise);
+  const given = await text('[data-testid="workbench-approval-arguments"]');
+  ui.check("the card shows what the tool is called with", /text\s+two/.test(given ?? ""), given);
   await shot("mc-2-tool-card.png");
   await ui.click('[data-testid="workbench-approval-always-allow"]');
   await until(seen('[data-testid="workbench-approval-confirm-accept"]'), 5000);
