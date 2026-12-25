@@ -122,6 +122,8 @@ module.exports = async (ui) => {
   ui.check("open in the system browser", ui.opened.length === before + 1 && JSON.stringify(ui.opened.at(-1)).includes(NEWS), ui.opened);
   await ui.click(T("more"));
   await ui.click(T("copy"));
+  // The closed menu gives the focus back to its button, which must be over before the next message is typed.
+  await until(`!document.querySelector('${T("copy")}') && document.activeElement?.matches('${T("more")}')`, 5000);
   await ui.sleep(500);
   const copied = await ui.js("window.__copied");
   ui.check("copy the link", copied === NEWS, copied);
