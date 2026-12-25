@@ -15,7 +15,9 @@ const dir = fs.mkdtempSync(path.resolve("test/.generated/once-app-"));
 test.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const play = (o) => `play ${JSON.stringify(o, (k, v) => Array.isArray(v) && typeof v[0] === "string" ? { tool: { name: v[0], input: v[1] } } : v)}`;
-const note = (file) => ["PowerShell", { command: `git config --file ${file}.txt a.b c`, description: "Note it" }];
+// The engine has the PowerShell tool on Windows only.
+const SHELL = process.platform === "win32" ? "PowerShell" : "Bash", CD = SHELL === "Bash" ? "cd" : "Set-Location";
+const note = (file) => [SHELL, { command: `git config --file ${file}.txt a.b c`, description: "Note it" }];
 
 async function rig(t, name, policy) {
   const defer = cleanups(t), at = (...p) => path.join(dir, name, ...p), home = at("home"), cwd = at("project"), dataDir = at("data");
@@ -80,7 +82,7 @@ test("single calls and tasks", { concurrency: 3, timeout: 280_000 }, async (t) =
 
       // Refused in a subfolder: a new engine starts in the folder of the session, so Claude is told where the allowance holds.
       fs.mkdirSync(path.join(r.cwd, "sub"));
-      const moved = await create("auto"), into = (dir) => ["PowerShell", { command: `Set-Location "${dir}"`, description: "Change the folder" }], inSub = () => fs.readdirSync(path.join(r.cwd, "sub"));
+      const moved = await create("auto"), into = (dir) => [SHELL, { command: `${CD} "${dir}"`, description: "Change the folder" }], inSub = () => fs.readdirSync(path.join(r.cwd, "sub"));
       await r.say(moved, [into("sub"), note("s")]);
       await r.turns(moved, 1);
       const there = (await r.events(moved, "tool.denied"))[0].payload;
@@ -113,7 +115,7 @@ test("single calls and tasks", { concurrency: 3, timeout: 280_000 }, async (t) =
       await r.refused({ ...allow, toolUseId: again }, "not_in_auto_mode");
 
       // Something that looks like a token is not in the log, but the pass is for the call as it was made.
-      const secret = `ghp_${"abcdefghij0123456789".repeat(2)}`, token = (v = secret) => ["PowerShell", { command: `git config --file t.txt a.b ${v}`, description: "Note it" }], third = await create("auto");
+      const secret = `ghp_${"abcdefghij0123456789".repeat(2)}`, token = (v = secret) => [SHELL, { command: `git config --file t.txt a.b ${v}`, description: "Note it" }], third = await create("auto");
       await r.say(third, [token()]);
       await r.turns(third, 1);
       const hidden = (await r.events(third, "tool.denied"))[0].payload.toolUseId;
@@ -159,7 +161,7 @@ test("single calls and tasks", { concurrency: 3, timeout: 280_000 }, async (t) =
       const r = await rig(t, "task"), base = { task: "note", kind: "manual", scheduleSpec: "manual", timezone: "UTC", permissionMode: "default", projectId: r.projectId };
       const make = async (name) => (await r.command({ type: "schedule.create", input: { ...base, name } })).scheduleId;
       const rules = (id) => r.run.api("GET", `/workbench/schedules/${id}/rules`);
-      const LINE = ["PowerShell", { command: "git config --add --file log.txt a.b c", description: "Add a line" }];
+      const LINE = [SHELL, { command: "git config --add --file log.txt a.b c", description: "Add a line" }];
       const lines = () => (fs.existsSync(path.join(r.cwd, "log.txt")) ? fs.readFileSync(path.join(r.cwd, "log.txt"), "utf8") : "").split("b = c").length - 1;
       const play = async (scheduleId) => {
         r.play([LINE]);
@@ -171,7 +173,7 @@ test("single calls and tasks", { concurrency: 3, timeout: 280_000 }, async (t) =
       await r.command({ type: "permission.respond", sessionId: first, requestId: card.requestId, decision: "allow", scope: "always" });
       await r.turns(first, 1);
       const [rule] = await rules(a);
-      assert.deepEqual([rule.toolName, (await rules(a)).length, lines()], ["PowerShell", 1, 1]);
+      assert.deepEqual([rule.toolName, (await rules(a)).length, lines()], [SHELL, 1, 1]);
       assert.equal((await r.run.api("GET", "/workbench/approvals")).rules?.filter((x) => x.behavior === "allow").length ?? 0, 0, "the folder's other sessions got nothing");
 
       await r.turns(await play(a), 1);
@@ -210,7 +212,7 @@ test("single calls and tasks", { concurrency: 3, timeout: 280_000 }, async (t) =
       const r = await rig(t, "dontask", { "permissions.defaultMode": "dontAsk" });
       const runner = async () => (await r.run.api("GET", "/workbench/info")).runner;
       assert.ok((await runner()).permissionModes.includes("dontAsk"));
-      await r.command({ type: "approval.add", rule: "PowerShell(git config --file allowed.txt a.b c)", behavior: "allow", projectId: r.projectId });
+      await r.command({ type: "approval.add", rule: `${SHELL}(git config --file allowed.txt a.b c)`, behavior: "allow", projectId: r.projectId });
       const { sessionId } = await r.command({ type: "session.create", projectId: r.projectId });
       assert.equal((await r.run.api("GET", `/workbench/sessions/${sessionId}`)).permissionMode, "dontAsk");
       fs.writeFileSync(path.join(r.cwd, "inside.txt"), "INSIDE");

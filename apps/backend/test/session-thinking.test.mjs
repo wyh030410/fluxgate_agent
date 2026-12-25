@@ -10,6 +10,8 @@ import { startEngineGateway } from "./helpers/engine-gateway.mjs";
 import { canSwitchThinking, thinkingChoices } from "../../frontend/src/workbench/lib/thinkingChoices.js";
 
 const DECLINES = "claude-opus-5-5";
+// The engine has Bash, or PowerShell on a Windows computer where it finds no Git.
+const WAIT = (tools) => tools.some((x) => x.name === "PowerShell") ? ["PowerShell", "Start-Sleep 5; 'DONE'"] : ["Bash", "sleep 5; git config --file done.txt a.b c"];
 let mod, dir, gateway, check;
 const IDS = ["claude-sonnet-4-20250514", "claude-sonnet-4-5-20250929", "claude-haiku-4-5", "claude-opus-4-5", "claude-opus-4-6", "claude-sonnet-4-6", "claude-opus-4-7", "claude-opus-4-8", "claude-sonnet-5", "claude-opus-5"];
 const ALWAYS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5", "claude-opus-4-1", "claude-3-7-sonnet-20250219", "claude-something-9"];
@@ -20,7 +22,7 @@ test.before(async () => {
   await buildBackend(file, { entry: "test/session-thinking-entry.ts" });
   mod = await import(pathToFileURL(file).href);
   // Opus 5 declines what is FLAGGED: the engine goes on with Opus 4.8, for which "off" means something else.
-  gateway = await startEngineGateway({ reply: (prompt, body) => prompt.includes("BACKGROUND") && !prompt.includes("<tool_result>") ? { name: "PowerShell", input: { command: "Start-Sleep 5; 'DONE'", run_in_background: true, description: "wait" } }
+  gateway = await startEngineGateway({ reply: (prompt, body) => prompt.includes("BACKGROUND") && !prompt.includes("<tool_result>") ? { name: WAIT(body.tools ?? [])[0], input: { command: WAIT(body.tools ?? [])[1], run_in_background: true, description: "wait" } }
     : body.tools?.length && JSON.stringify(body.messages).includes("FLAGGED") && body.model === DECLINES ? { refusal: "PARTIAL" } : null });
   // As in a packaged app: no reviews at all.
   const list = [...IDS, ...ALWAYS].map((id) => ({ id, label: id, efforts: ["low", "medium", "high"], isDefault: id === "claude-opus-4-6" }));

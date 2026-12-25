@@ -104,7 +104,7 @@ test("the folder's own deny rules hold in automation, without project memory, an
   }
 });
 
-test("WSL: the start and a live change carry the rules, the folder's own with its Linux path", async () => {
+test("WSL: the start and a live change carry the rules, the folder's own with its Linux path", { skip: process.platform !== "win32" }, async () => {
   const cwd = path.join(dir, "wsl"), linux = `/mnt/${cwd[0].toLowerCase()}${cwd.slice(2).replace(/\\/g, "/")}`, stub = stubSdk();
   put(path.join(cwd, ".claude", "settings.json"), { permissions: { deny: ["Read(/s.txt)"], allow: ["Bash(x:*)"] } });
   const prepared = { enginePath: "/home/u/.fluxgate/claude", facts: { home: "/home/u", network: { mode: "mirrored", hostIp: null } } };
@@ -114,7 +114,7 @@ test("WSL: the start and a live change carry the rules, the folder's own with it
   await s.setRestrictiveRules({ ask: [], deny: ["Read(new)"] });
   assert.deepEqual([stub.changes.at(-1).deny, stub.changes.at(-1).ask], [[own, "Read(new)"], []]);
   await s.inner.close();
-}, { skip: process.platform !== "win32" });
+});
 
 test("SSH: the engine host applies the rules, and an older one is refused", async () => {
   const source = fs.readFileSync("../remote-host/host.mjs", "utf8"), entry = "if (isEntry || true) {";

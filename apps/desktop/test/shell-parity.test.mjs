@@ -17,7 +17,7 @@ await build({ entryPoints: [entry], bundle: true, platform: "node", format: "esm
 const m = await import(pathToFileURL(out).href);
 const file = (...p) => { const f = path.join(dir, ...p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, ""); return f; };
 
-test("a system Git brings its Git Bash along, also with only Git\\cmd in PATH", () => {
+test("a system Git brings its Git Bash along, also with only Git\\cmd in PATH", { skip: process.platform !== "win32" }, () => {
   const git = file("Git", "cmd", "git.exe"), bash = file("Git", "bin", "bash.exe"), inner = file("Git", "mingw64", "bin", "git.exe");
   assert.equal(m.bashBeside(git), bash);
   assert.equal(m.bashBeside(inner), bash);

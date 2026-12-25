@@ -52,6 +52,9 @@ function runHookCommand(hook, input2, opts) {
     }), child.on("close", (code) => {
       clearTimeout(timer), resolve10({ code, stdout, stderr, timedOut });
     });
+    // A command may end without reading its input. The pipe then breaks, and an error nobody listens to ends the process.
+    child.stdin?.on("error", () => {
+    });
     try {
       child.stdin?.end(JSON.stringify(input2 ?? {}));
     } catch {

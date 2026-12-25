@@ -10,12 +10,15 @@ import { bundle } from "./helpers/integration.mjs";
 
 const HELPER = path.resolve("../../resources/workbench-w5/fluxgate-cu-helper.ps1");
 const CTX = { accountId: "fluxgate:a", sessionId: "11111111-1111-4111-8111-111111111111" };
-let mod, dir;
+let mod, dir, awake;
 test.before(async () => {
+  // The service's own timers do not keep a process alive; without this it can end in the middle of a wait.
+  awake = setInterval(() => {}, 1000);
   await mkdir("test/.generated", { recursive: true });
   dir = await mkdtemp(path.resolve("test/.generated/computer-use-"));
   mod = await import(pathToFileURL(await bundle("test/computer-use-entry.ts", dir)).href);
 });
+test.after(() => clearInterval(awake));
 test.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const CALC = { id: "calc", name: "Calculator", exePath: "C:\\Apps\\Calc\\calc.exe", signer: "Example Corp", window: { id: "77", title: "Calculator" } };

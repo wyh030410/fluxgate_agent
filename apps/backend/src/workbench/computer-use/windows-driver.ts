@@ -137,7 +137,8 @@ let HELPER_SHA256, HELPER_FILE_NAME, HELPER_PATH_ENV, HARD_STOP_MS, START_TIMEOU
             done({ ok: !1, reason: "spawn_failed" });
             return;
           }
-          this.child = child, child.unref(), child.stdin.unref?.(), child.stdout.unref?.(), child.stderr.unref?.();
+          this.child = child, child.unref(), child.stdin.on("error", () => {
+          }), child.stdin.unref?.(), child.stdout.unref?.(), child.stderr.unref?.();
           let stderr = "";
           child.stderr.on("data", (d) => {
             stderr = (stderr + d.toString("utf8")).slice(-2e3);

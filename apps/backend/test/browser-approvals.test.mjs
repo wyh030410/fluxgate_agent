@@ -11,14 +11,17 @@ import { buildBackend } from "./helpers/backend-process.mjs";
 
 const HELPER = path.resolve("../../resources/workbench-w5/fluxgate-cu-helper.ps1");
 const ACCOUNT = "fluxgate:a", SESSION = "11111111-1111-4111-8111-111111111111", SITE = "https://shop.example/cart";
-let mod, dir;
+let mod, dir, awake;
 test.before(async () => {
+  // The helper and its timers do not keep a process alive; without this it can end in the middle of a wait.
+  awake = setInterval(() => {}, 1000);
   await mkdir("test/.generated", { recursive: true });
   dir = await mkdtemp(path.resolve("test/.generated/browser-approvals-"));
   const file = path.join(dir, "entry.mjs");
   await buildBackend(file, { entry: "test/panes-entry.ts" });
   mod = await import(pathToFileURL(file).href);
 });
+test.after(() => clearInterval(awake));
 test.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 test("the shipped computer-use helper is the one the app expects", () => {

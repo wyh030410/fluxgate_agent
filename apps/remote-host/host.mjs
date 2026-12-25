@@ -3442,6 +3442,8 @@ var engineMessages = (() => {
       }), child.on("close", (code) => {
         clearTimeout(timer), resolve10({ code, stdout, stderr, timedOut });
       });
+      child.stdin?.on("error", () => {
+      });
       try {
         child.stdin?.end(JSON.stringify(input2 ?? {}));
       } catch {
@@ -3875,6 +3877,8 @@ function runHookCommand(hook, input, opts) {
       resolve2({ code, stdout, stderr, timedOut });
     });
     try {
+      child.stdin?.on("error", () => {
+      });
       child.stdin?.end(JSON.stringify(input ?? {}));
     } catch {
     }

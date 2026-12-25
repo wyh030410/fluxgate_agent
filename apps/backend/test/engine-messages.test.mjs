@@ -152,6 +152,19 @@ test("hooks: plain output is context, a failure is reported once, a start hook r
   assert.deepEqual(failures.filter((f) => f.event === "Stop"), [{ event: "Stop", command: "echo broken >&2; exit 3", result: "exit 3", stderr: "broken" }]);
 });
 
+test("hooks: a command that ends without reading its input breaks nothing", async () => {
+  const { hostHookCallbacks } = await back, broken = [], seen = (e) => broken.push(e.code);
+  const hooks = hostHookCallbacks([{ id: "a", event: "UserPromptSubmit", command: "exec 0<&-; echo DONE" }], { cwd: process.cwd(), gitBashPath: gitBash(), baseEnv: process.env, onFailure() {} });
+  process.on("uncaughtException", seen);
+  try {
+    // More than a pipe holds, so writing it is not over when the command ends.
+    const out = await hooks.UserPromptSubmit[0].hooks[0]({ prompt: "x".repeat(4 << 20) });
+    assert.match(out.hookSpecificOutput.additionalContext, /^DONE/);
+    await new Promise((r) => setTimeout(r, 200));
+  } finally { process.off("uncaughtException", seen); }
+  assert.deepEqual(broken, []);
+});
+
 test("a compaction leaves a row with its token counts, a failed one with the reason", async () => {
   const ok = await run([
     { type: "system", subtype: "status", status: "compacting" },
