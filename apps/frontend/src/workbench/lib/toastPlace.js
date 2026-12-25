@@ -1,6 +1,6 @@
-// Notices stand at the bottom right of the window. While panels are open there, a notice that stays until it is closed
-// becomes a line above the message box, where it covers nothing; the short toasts, and that notice while the side chat lies
-// over the conversation, only move aside. Those places are CSS variables of the document: they are drawn outside of the
+// In a session, a notice that stays until it is closed is a line above the message box, where it covers nothing. Outside of a
+// session, and while the side chat lies over the conversation, it stands at the bottom right of the window like the short
+// toasts; with panels open those move aside. Those places are CSS variables of the document: they are drawn outside of the
 // session layout.
 import { shallowRef } from "vue";
 

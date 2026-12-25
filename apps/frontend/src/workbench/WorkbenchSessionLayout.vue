@@ -753,7 +753,8 @@ watch(() => computedValue2.value.panels && !computedValue2.value.narrow ? [ariaV
 }, {
   flush: 'post'
 });
-watch(() => (computedValue2.value.panels || open.value) && !floating.value ? dock.value : null, el => offerNoticeDock(hostId, el), {
+// In a session they are a line above the message box: a card in the corner lay over the stop button in smaller windows.
+watch(() => floating.value ? null : dock.value, el => offerNoticeDock(hostId, el), {
   flush: 'post'
 });
 onBeforeUnmount(() => {

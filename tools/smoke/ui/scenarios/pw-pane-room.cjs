@@ -234,7 +234,10 @@ module.exports = async (ui) => {
     await shot("pw-no-server.png");
     await visit(url);
     await wait(seen(".wb-browser-surface"), 8000);
-    for (let i = 0; i < 40 && !views().length; i++) await ui.sleep(150);
+    // A crash while the page is still being opened is only a detour: it opens in the next process.
+    const opened = () => { const wc = views()[0]?.webContents; return !!wc && !wc.isLoading() && wc.getURL() === url; };
+    for (let i = 0; i < 60 && !opened(); i++) await ui.sleep(150);
+    ui.check("the page is there before it crashes", opened(), views()[0]?.webContents.getURL());
     views()[0]?.webContents.forcefullyCrashRenderer();
     ui.check("a page that crashed says so", await wait(seen('[data-problem="crashed"]'), 8000));
     await ui.sleep(500);

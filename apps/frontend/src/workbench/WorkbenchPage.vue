@@ -742,6 +742,19 @@ const computedValue5 = computed(() => {
     value13 = projectId.value;
   return value13 ? unread.value.filter(item => item.accountId === accountId && item.projectId === value13).length : 0;
 });
+// The open session shows what waits for an answer itself; a notice about it would only take the room of the card.
+const notices = computed(() => noticeDock.value ? const_Qo.value.filter(item => item.kind !== 'approvalNeeded' || item.sessionId !== workbenchHost.activeSessionId.value) : const_Qo.value);
+// Answered there, it must not turn up in the next session.
+watch(() => {
+  const id = workbenchHost.activeSessionId.value;
+  return id ? { id, waits: (workbenchHost.session(id).value?.pendingApprovals?.length ?? 0) > 0 } : null;
+}, (now, before) => {
+  if (now && before?.id === now.id && before.waits && !now.waits) {
+    for (const item of const_Qo.value) {
+      if (item.kind === 'approvalNeeded' && item.sessionId === now.id) fn_exe(item.key);
+    }
+  }
+});
 const systemAllowed = computed(() => !const_Qo.value.some(item => item.status === 'unavailable'));
 const nativeStatus = computed(() => {
   const value13 = const_Qo.value[0];
@@ -2470,7 +2483,7 @@ onBeforeUnmount(() => {
     <div class="wb-page__notices">
       <Teleport :to="noticeDock || 'body'" :disabled="!noticeDock">
         <WorkbenchNotifications
-          :notices="const_Qo"
+          :notices="notices"
           :hints="hints"
           :docked="!!noticeDock"
           :retryable="retryable"

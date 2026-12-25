@@ -158,6 +158,7 @@ module.exports = async (ui) => {
   await shot("command-1100-zh");
 
   // ── the app's own notice says what happened
+  ui.check("the open session does not announce its own question", !/需要你审批/.test((await text(NOTICE)) ?? ""), await text(NOTICE));
   await goTo(ui, "/workbench");
   await ui.sleep(700);
   const notice = await text(NOTICE);
@@ -167,6 +168,10 @@ module.exports = async (ui) => {
   await ui.click(T("workbench-approval-deny"));
   await gw({ messages: "ok" });
   await idle();
+  await goTo(ui, "/workbench");
+  await ui.sleep(700);
+  ui.check("an answered approval is not announced any more", !/需要你审批/.test((await text(NOTICE)) ?? ""), await text(NOTICE));
+  await goTo(ui, `/workbench/${sessionId}`);
   await clearNotices();
   await gw({ messages: "404-model" });
   await send(ui, "one more");

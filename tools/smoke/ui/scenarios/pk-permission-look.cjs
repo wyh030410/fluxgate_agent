@@ -48,8 +48,8 @@ module.exports = async (ui) => {
     const out = [];
     for (const el of document.querySelectorAll('.wb-approval-dock footer button, [data-testid="workbench-composer-stop"], .wb-approval-expand.is-open')) {
       const r = el.getBoundingClientRect(), at = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
-      // The notice of the app lies above the page and can be closed.
-      if (r.top < 0 || r.bottom > innerHeight || !(at && (el.contains(at) || at.closest('[data-testid="workbench-in-app-notice"], .wb-notice, .wb-toast')))) out.push([el.dataset.testid ?? el.textContent.trim(), Math.round(r.top), Math.round(r.bottom), at?.className ?? null]);
+      // Only a short toast, which goes away by itself, may lie above it.
+      if (r.top < 0 || r.bottom > innerHeight || !(at && (el.contains(at) || at.closest('.wb-toast')))) out.push([el.dataset.testid ?? el.textContent.trim(), Math.round(r.top), Math.round(r.bottom), at?.className ?? null]);
     }
     return out;
   })()`);
