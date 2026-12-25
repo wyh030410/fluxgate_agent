@@ -208,7 +208,8 @@ test("single calls and tasks", { concurrency: 3, timeout: 280_000 }, async (t) =
       await r.command({ type: "schedule.update", scheduleId: b, patch: { projectId: await r.project(path.join(dir, "task", "elsewhere")) } });
       assert.deepEqual(await rules(b), []);
     }),
-    t.test("a policy that sets \"Don't ask\"", async (t) => {
+    // Elsewhere the policy is read from /etc only.
+    t.test("a policy that sets \"Don't ask\"", { skip: process.platform !== "win32" }, async (t) => {
       const r = await rig(t, "dontask", { "permissions.defaultMode": "dontAsk" });
       const runner = async () => (await r.run.api("GET", "/workbench/info")).runner;
       assert.ok((await runner()).permissionModes.includes("dontAsk"));
@@ -216,24 +217,31 @@ test("single calls and tasks", { concurrency: 3, timeout: 280_000 }, async (t) =
       const { sessionId } = await r.command({ type: "session.create", projectId: r.projectId });
       assert.equal((await r.run.api("GET", `/workbench/sessions/${sessionId}`)).permissionMode, "dontAsk");
       fs.writeFileSync(path.join(r.cwd, "inside.txt"), "INSIDE");
+      const list = async () => { const a = await r.run.api("GET", "/workbench/sessions"); return a.sessions ?? a; };
+      // The report of a session it started begins a turn of its own, which would take the next list of calls: wait until it is over.
+      const reported = (at, child) => r.until("the report was dealt with", async () => {
+        const all = await r.events(at), told = all.findLastIndex((e) => e.kind === "crossSession.message" && e.payload.message.fromSessionId === child && e.payload.message.status === "delivered");
+        return told >= 0 && all.slice(told).some((e) => e.kind === "turn.completed") && all.findLast((e) => e.kind === "session.state")?.payload.state === "idle";
+      });
       await r.say(sessionId, [note("refused"), note("allowed"), ["Read", { file_path: path.join(r.cwd, "inside.txt") }], ["Read", { file_path: path.join(dir, "backend.mjs"), limit: 1 }], ["Write", { file_path: path.join(r.cwd, "w.txt"), content: "x" }], ["mcp__fluxgate_sessions__start_session", { prompt: "x", title: "x" }]]);
       await r.turns(sessionId, 1);
       assert.deepEqual(["refused", "allowed", "w"].map(r.has), [false, true, false]);
       const results = (await r.events(sessionId, "tool.result")).map((e) => JSON.stringify(e.payload));
       assert.deepEqual([(await r.events(sessionId, "permission.requested")).length, results.some((x) => x.includes("INSIDE"))], [0, true], results.join("\n"));
+      await reported(sessionId, (await list()).find((x) => x.id !== sessionId).id);
       // Claude cannot leave the mode by planning, and what follows is refused as before.
+      const earlier = (await r.events(sessionId, "turn.completed")).length;
       await r.say(sessionId, [["EnterPlanMode", {}], note("planned"), ["Bash", { command: "git config --file planned.txt a.b c", description: "x" }]]);
-      await r.turns(sessionId, 2);
+      await r.turns(sessionId, earlier + 1);
       assert.deepEqual([r.has("planned"), (await r.run.api("GET", `/workbench/sessions/${sessionId}`)).permissionMode, (await r.events(sessionId, "session.config")).length, (await r.events(sessionId, "permission.requested")).length], [false, "dontAsk", 0, 0]);
       // Nor by a session it starts or writes to: whatever mode it asks for, the other one is in "Don't ask" as well.
-      const list = async () => { const a = await r.run.api("GET", "/workbench/sessions"); return a.sessions ?? a; };
       const start = async (at, prompt, permission_mode) => {
-        const before = new Set((await list()).map((x) => x.id)), n = (await r.events(at, "turn.completed")).length;
+        const before = new Set((await list()).map((x) => x.id));
         r.gw.mode.messages = play({ main: [["mcp__fluxgate_sessions__start_session", { title: "side", prompt: `SUBAGENT ${prompt}`, worktree: "project_dir", ...permission_mode ? { permission_mode } : {} }]], agent: [note(`side-${prompt}`), ["Bash", { command: `git config --file side-${prompt}.txt a.b c`, description: "x" }]] });
         await r.command({ type: "message.send", sessionId: at, text: "go" });
         const child = await r.until("the side session", async () => (await list()).find((x) => !before.has(x.id)));
         await r.turns(child.id, 1);
-        await r.until("its report", async () => (await r.events(at, "turn.completed")).length > n);
+        await reported(at, child.id);
         return child;
       };
       for (const mode of ["plan", "acceptEdits", undefined]) {

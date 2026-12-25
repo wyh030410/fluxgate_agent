@@ -143,7 +143,7 @@ test("the tools the model gets", () => {
 });
 
 test("the Windows helper lists the Start menu and refuses to start anything but the authorised program", { skip: process.platform !== "win32" }, async () => {
-  const driver = new mod.WindowsDesktopDriver({ helperPath: HELPER });
+  const driver = new mod.WindowsDesktopDriver({ helperPath: HELPER, startTimeoutMs: 120_000 }); // the first start compiles, slowly on a busy computer
   try {
     const apps = await driver.listApps();
     assert.ok(apps.length > 0 && apps.every((a) => a.id && a.name && /^[A-Za-z]:\\.+\.exe$/i.test(a.exePath)), `${apps.length} apps`);

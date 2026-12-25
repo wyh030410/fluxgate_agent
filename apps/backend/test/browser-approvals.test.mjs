@@ -37,7 +37,7 @@ test("a changed helper is still refused; the shipped one answers its probe", { s
   await writeFile(changed, `${readFileSync(HELPER, "utf8")}\n# changed\n`);
   const bad = new mod.WindowsDesktopDriver({ helperPath: changed });
   assert.equal((await bad.probe()).available, false);
-  const good = new mod.WindowsDesktopDriver({ helperPath: HELPER });
+  const good = new mod.WindowsDesktopDriver({ helperPath: HELPER, startTimeoutMs: 120_000 }); // the first start compiles, slowly on a busy computer
   try {
     assert.equal((await good.probe()).available, true);
   } finally {
