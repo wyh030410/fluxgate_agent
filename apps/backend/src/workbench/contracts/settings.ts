@@ -9,6 +9,8 @@ import { EFFORT_LEVELS, PERMISSION_MODES } from "./permissions";
 import { validRemoteNetwork } from "./ssh-network";
 import { advancedSettingsCheck } from "../settings-behaviors/advanced-settings";
 
+/** desktop.globalShortcut: at least two modifier keys, in this order, and one key (also desktop/src/workbench/global-shortcut.ts). */
+export const isGlobalShortcut = (value) => typeof value === "string" && /^(?=(?:\w+\+){2})(?:Ctrl\+)?(?:Alt\+)?(?:Shift\+)?(?:Cmd\+)?(?:[A-Z]|[0-9]|F(?:[1-9]|1[0-2])|Space)$/.test(value);
 /** network.proxyUrl. No user name or password: settings are stored and exported in clear. */
 function isProxyAddress(value) {
   if (value === "direct") return !0;
@@ -224,6 +226,7 @@ let SETTING_SCOPES, BRANCH_PREFIX_EXAMPLE_SUFFIX, numberIn, OUTPUT_STYLE_CHOICES
       "voice.provider": { scope: "machine", default: "fluxgate_gateway", check: c3.oneOf(["fluxgate_gateway", "windows_offline"]), doc: "\u8BED\u97F3\u8F93\u5165\u65B9\u5F0F\uFF08W5-VOICE\uFF09" },
       "desktop.launchOnStartup": { scope: "machine", default: !1, check: c3.boolean(), doc: "\u5F00\u673A\u542F\u52A8\uFF08\u684C\u9762\u4E3B\u8FDB\u7A0B\uFF09" },
       "desktop.minimizeToTray": { scope: "machine", default: !0, check: c3.boolean(), doc: "\u5173\u95ED\u7A97\u53E3\u65F6\u6700\u5C0F\u5316\u5230\u6258\u76D8\uFF08\u684C\u9762\u4E3B\u8FDB\u7A0B\uFF09" },
+      "desktop.globalShortcut": { scope: "machine", default: null, check: (v10, path107) => v10 === null || isGlobalShortcut(v10) ? null : path107 + ": expected null or a combination like Ctrl+Alt+Space", doc: "Key combination that brings up a new session from every program (null: off)" },
       "desktop.autoUpdate": { scope: "machine", default: !0, check: c3.boolean(), doc: "\u81EA\u52A8\u66F4\u65B0\uFF08Fluxgate \u66F4\u65B0\u901A\u9053\uFF0C\u4ECE\u4E0D\u66F4\u65B0\u968F\u9644\u7684 Claude Code\uFF09" },
       // project (C4): W5-PROJECT-LEAD keys + per-project notifications
       "project.defaults.lead.model": { scope: "project", default: null, check: c3.nullable(c3.string({ min: 1, max: 200 })), doc: "\u9879\u76EE\u4E3B\u5BFC\u4F1A\u8BDD\u7684\u9ED8\u8BA4\u6A21\u578B\uFF08W5-PROJECT-LEAD\uFF1B\u7A7A = \u8D26\u53F7\u9ED8\u8BA4\uFF09" },

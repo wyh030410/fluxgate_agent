@@ -315,7 +315,6 @@
     "desktop": {
       "title": "桌面应用",
       "desc": "控制应用自身的行为。",
-      "preferencesUnavailable": "当前桌面版本暂不支持修改自动更新偏好。",
       "startupSection": "启动",
       "launchOnStartup": "开机启动",
       "launchOnStartupDesc": "登录系统后自动启动工作台。",
@@ -323,14 +322,31 @@
       "minimizeToTrayDesc": "点击关闭按钮时不退出，只最小化到系统托盘。",
       "updateSection": "更新",
       "autoUpdate": "自动更新",
-      "autoUpdateDesc": "发现新版本后自动下载并在下次启动时安装。",
+      "autoUpdateDesc": "启动时和之后每隔几小时查看有没有新版本。有新版本时会提示，下载和安装由你决定。",
       "checkNow": "立即检查更新",
       "dataDirSection": "数据目录",
       "dataDirDesc": "工作台会话记录、设置和日志保存在此目录。",
       "openDataDir": "在文件管理器中打开",
       "shortcutsSection": "快捷键",
       "shortcutsDesc": "查看工作台全部键盘快捷键。",
-      "openShortcuts": "打开快捷键帮助"
+      "openShortcuts": "打开快捷键帮助",
+      "manualUpdate": "手动更新",
+      "manualUpdateDesc": "当前版本 {version}。这个安装包不会自动更新，也无法判断有没有新版本。请到官网查看，下载安装包覆盖安装即可，会话和项目都会保留。",
+      "openSite": "打开官网",
+      "shortcut": {
+        "name": "全局快捷键",
+        "desc": "在任何程序里按下这个组合键，就会打开应用并新建会话。",
+        "space": "空格",
+        "press": "按下组合键…",
+        "change": "更改全局快捷键，当前为 {keys}",
+        "recordHint": "按住 Ctrl、Alt、Shift 中的两个，再按一个字母、数字、F1–F12 或空格。按 Esc 取消。",
+        "taken": "这个组合键已被其他程序占用，目前不起作用。请点击右侧的按键换一个。",
+        "problem": {
+          "key": "这个键不能用。请用字母、数字、F1–F12 或空格。",
+          "modifiers": "请同时按住 Ctrl、Alt、Shift 中的至少两个。",
+          "inUse": "这个组合键在应用里已有别的用途，请换一个。"
+        }
+      }
     }
   }
 }

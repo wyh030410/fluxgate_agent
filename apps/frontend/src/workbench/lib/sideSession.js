@@ -1035,7 +1035,7 @@ export function fn_compact(sessionId, arg) {
           fn13({
             id,
             status: 'ready',
-            context: context2,
+            context: { ...context2, stale: true },
             error: null
           });
         } else {

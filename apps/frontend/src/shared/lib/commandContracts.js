@@ -397,7 +397,8 @@ export const const_projectCreate2 = {
     sideId: schema.uuid()
   }),
   'context.request': schema.object({
-    sessionId: sessionId2
+    sessionId: sessionId2,
+    start: schema.optional(schema.boolean())
   }),
   'session.add_directory': schema.object({
     sessionId: sessionId2,

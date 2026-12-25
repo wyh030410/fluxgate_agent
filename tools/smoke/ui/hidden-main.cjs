@@ -39,6 +39,8 @@ let nextFolder = null;
 const ui_pick = { path: null, button: 0, notifications: false };
 /** Tray icons and system notifications the app asked for (none is ever shown). */
 const trays = [], notifications = [];
+/** System-wide key combinations of the app: never registered here. ui.shortcuts.press runs one; `taken` belong to "another program". */
+const shortcuts = { held: new Map(), taken: new Set(), log: [], press: (key) => { const run = shortcuts.held.get(key); run?.(); return !!run; } };
 const openFails = process.env.FLUXGATE_UI_OPEN_EXTERNAL === "fail";
 const recorder = pathToFileURL(path.join(repo, "tools/smoke/outbound-recorder.mjs")).href;
 // The backend loads the harness's own Electron-ABI better-sqlite3 (run.mjs, sqlite-redirect.mjs).
@@ -141,16 +143,21 @@ Module._load = function (request, ...rest) {
     trays.push(icon);
     return new Proxy(rest, { get: (t, p) => p === "on" ? (name, fn) => { (icon.handlers[name] ??= []).push(fn); } : p === "setContextMenu" ? (menu) => { icon.menu = menu; } : t[p] });
   };
-  // The app takes Esc system-wide while it operates an app: the owner's keyboard is not touched.
-  if (mod.globalShortcut) {
-    const register = mod.globalShortcut.register;
-    mod.globalShortcut.register = function (key, ...rest) { return key === "Escape" ? true : register.call(this, key, ...rest); };
-  }
+  // The app takes Esc system-wide while it operates an app, and the combination of the settings: the owner's keyboard is
+  // not touched.
+  const globalShortcut = {
+    register(key, run) { const ok = !shortcuts.held.has(key) && !shortcuts.taken.has(key); shortcuts.log.push(`${ok ? "register" : "refused"} ${key}`); if (ok) shortcuts.held.set(key, run); return ok; },
+    registerAll(keys, run) { for (const key of keys) this.register(key, run); },
+    unregister(key) { shortcuts.log.push(`unregister ${key}`); shortcuts.held.delete(key); },
+    unregisterAll() { shortcuts.held.clear(); },
+    isRegistered: (key) => shortcuts.held.has(key)
+  };
   wrapped = new Proxy(mod, {
     get(t, k) {
       if (k === "Notification") return Notification;
       if (k === "Tray") return Tray;
       if (k === "dialog") return dialog;
+      if (k === "globalShortcut") return globalShortcut;
       if (k === "BrowserWindow") return HiddenWindow;
       if (k === "shell") return shell;
       if (k === "utilityProcess") return utilityProcess;
@@ -200,6 +207,7 @@ function driver() {
     menus,
     pick: ui_pick,
     trays,
+    shortcuts,
     notifications,
     shellUi,
     pickFolder(dir) { nextFolder = dir; },

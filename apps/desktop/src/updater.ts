@@ -534,7 +534,8 @@ function registerUpdater(getWindow, log, opts = {}) {
     logLine(`update: ${SOURCES.length} approved source(s): ${SOURCES.map((s) => s.id).join(", ")}; ${PUBLIC_KEYS.length} signing key(s): ${PUBLIC_KEYS.map((k) => k.id).join(", ")}`);
     let errorRetries = 0;
     const runScheduledCheck = async () => {
-      if (quittingApp()) return;
+      // Settings > Desktop > Automatic updates. Looking and downloading by hand stay possible.
+      if (quittingApp() || opts.autoCheck?.() === false) return;
       const res = await doCheck("auto");
       if (quittingApp()) return;
       if (res.status === "error" && errorRetries < UPDATE_RETRY_BACKOFF_MS.length) {

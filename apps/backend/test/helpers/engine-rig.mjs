@@ -26,17 +26,18 @@ export async function bundle(root, entry) {
 }
 /** Answers model requests: `script` holds [tool, input] calls to make, one for each main request; then "ok", or what `say(body)` returns. */
 export async function model(script, say = () => null) {
-  const bodies = [];
+  const bodies = [], rig = { /** What each answer says the request had. */ inputTokens: 1 };
   let i = 0;
   const srv = http.createServer(async (q, r) => {
     let raw = "";
-    for await (const c of q) raw += c;
+    // A turn that is stopped cuts its request off.
+    try { for await (const c of q) raw += c; } catch { return; }
     if (!q.url.startsWith("/v1/messages") || q.url.includes("count")) { r.writeHead(404); return r.end("{}"); }
     const b = JSON.parse(raw), main = b.tools?.length > 0, act = main ? script[i++] : null;
     if (main) bodies.push(raw);
     r.writeHead(200, { "content-type": "text/event-stream" });
     const ev = (type, d) => r.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...d })}\n\n`);
-    ev("message_start", { message: { id: `m${randomUUID()}`, type: "message", role: "assistant", model: b.model, content: [], stop_reason: null, usage: { input_tokens: 1, output_tokens: 1 } } });
+    ev("message_start", { message: { id: `m${randomUUID()}`, type: "message", role: "assistant", model: b.model, content: [], stop_reason: null, usage: { input_tokens: rig.inputTokens, output_tokens: 1 } } });
     ev("content_block_start", { index: 0, content_block: act ? { type: "tool_use", id: `toolu_${i}${Date.now()}`, name: act[0], input: {} } : { type: "text", text: "" } });
     ev("content_block_delta", { index: 0, delta: act ? { type: "input_json_delta", partial_json: JSON.stringify(act[1]) } : { type: "text_delta", text: say(raw) ?? "ok" } });
     ev("content_block_stop", { index: 0 });
@@ -45,7 +46,7 @@ export async function model(script, say = () => null) {
     r.end();
   });
   await new Promise((d) => srv.listen(0, "127.0.0.1", d));
-  return { bodies, base: `http://127.0.0.1:${srv.address().port}`, close: () => (srv.closeAllConnections(), srv.close()) };
+  return Object.assign(rig, { bodies, base: `http://127.0.0.1:${srv.address().port}`, close: () => (srv.closeAllConnections(), srv.close()) });
 }
 /** One engine run. Permission requests are answered with "deny" and listed in `asks`. */
 export async function engineRun(lib, s, { cwd, messages = ["hi"], script = [], spec = {}, runner = {}, between, onAsk, limitMs = 90_000 }) {

@@ -11,7 +11,9 @@ function parseDesktopPrefs(settings) {
   return {
     launchOnStartup: m["desktop.launchOnStartup"] === true,
     minimizeToTray: m["desktop.minimizeToTray"] === true,
-    notifications: m["notifications.enabled"] !== false
+    notifications: m["notifications.enabled"] !== false,
+    autoUpdate: m["desktop.autoUpdate"] !== false,
+    globalShortcut: m["desktop.globalShortcut"] ?? null
   };
 }
 function applyLaunchOnStartup(app3, enabled, o) {

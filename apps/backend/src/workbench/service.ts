@@ -151,7 +151,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
 
 
 
-    SEQ_RESTART_GAP = 1e6, TITLE_MAX = 200, RING_SIZE = 2e3, RESOLVED_MEMORY = 500, BUSY_STATES = /* @__PURE__ */ new Set(["starting", "running", "waiting_approval", "stopping"]), SUGGESTION_KEYS = ["suggestions.enabled", "summaries.enabled"], ENGINE_START_KEYS = ["models.askBeforeSwitch""engine.advanced", "agents.progressSummaries", "defaults.fallbackModels"], DOMAIN_COMMAND_TYPES = [
+    SEQ_RESTART_GAP = 1e6, TITLE_MAX = 200, RING_SIZE = 2e3, RESOLVED_MEMORY = 500, BUSY_STATES = /* @__PURE__ */ new Set(["starting", "running", "waiting_approval", "stopping"]), SUGGESTION_KEYS = ["suggestions.enabled", "summaries.enabled"], ENGINE_START_KEYS = ["models.askBeforeSwitch", "engine.advanced", "agents.progressSummaries", "defaults.fallbackModels"], DOMAIN_COMMAND_TYPES = [
       ...C6_COMMAND_TYPES,
       ...Object.keys(C5_COMMAND_CHECKS).filter((k2) => k2 !== "session.delete"),
       "shell.run",
@@ -848,7 +848,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             return { closed: await this.sideQuestions().close(accountId, live.record, cmd.sideId) };
           }
           case "context.request":
-            return this.requestContext(accountId, cmd.sessionId);
+            return this.requestContext(accountId, cmd.sessionId, cmd.start === !0);
           case "settings.set": {
             if (settingScope(cmd.key) !== cmd.scope) throw new WorkbenchError("INVALID_COMMAND", `setting ${cmd.key} is ${settingScope(cmd.key)}-scoped`);
             let err = checkSettingValue(cmd.key, cmd.value);
@@ -1416,6 +1416,8 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       }
       async sendMessage(accountId, sessionId2, text9, attachmentIds2, mentions2, client, steerPriority, queueItemId = null, extra = {}, onBusy = "steer", automationToken, note = null) {
         let live = this.liveFor(accountId, sessionId2);
+        // An engine that starts for a context report is not a turn to add something to: the message starts its own.
+        await live.quietStart?.catch(() => {});
         this.assertNotArchived(live);
         let cleanMentions = mentions2.map((m) => ({ path: normalizeWorkspacePath(m.path) })), refs = [], blocks = [];
         if (attachmentIds2.length > 0) {
@@ -1445,6 +1447,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       }
       async queueAdd(accountId, cmd, client) {
         let live = this.liveFor(accountId, cmd.sessionId);
+        await live.quietStart?.catch(() => {});
         this.assertNotArchived(live);
         let itemId = newUuid(), idle = !live.busy && !BUSY_STATES.has(live.state);
         if (idle && live.queue.length === 0) {
@@ -1503,6 +1506,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       /** The result of a `!` command, for the engine only: the window already shows it as a card. */
       async deliverShellResult(accountId, event) {
         let live = this.liveFor(accountId, event.sessionId);
+        await live.quietStart?.catch(() => {});
         if (live.state === "archived" || live.closing || this.automation.has(live.id)) return !1;
         let message = { messageId: newUuid(), blocks: [{ type: "text", text: shellDeliveryText(event) }] };
         if (live.busy || BUSY_STATES.has(live.state)) return await (await this.ensureRunner(live)).steer(message, "next"), !0;
@@ -2083,9 +2087,20 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let live = this.liveFor(accountId, sessionId2);
         return this.emit(live, kind, payload);
       }
-      /** C3 `context.request`: one categorized context report from the running engine; resolves with its event seq. */
-      requestContext(accountId, sessionId2) {
+      /**
+       * C3 `context.request`: one categorized context report from the engine; resolves with its event seq. `start`: a
+       * conversation whose engine has ended (after a restart of the app, say) gets it back first, as with the next message.
+       */
+      async requestContext(accountId, sessionId2, start = !1) {
         let live = this.liveFor(accountId, sessionId2), rs = live.runner;
+        if (!rs && start && this.canReportAfterStart(live))
+          try {
+            rs = await (live.quietStart ??= this.ensureRunner(live, live.busy ? void 0 : "idle", { quiet: !0 }).finally(() => { live.quietStart = null; }));
+            // A setting changed meanwhile: this engine still has the old one, so it is not kept for the next message.
+            if (live.refreshAfterTurn && !live.busy && live.runner === rs) live.refreshAfterTurn = !1, await this.closeRunner(live), rs = null;
+          } catch (err) {
+            rs = null, this.logger.warn("[workbench] engine not started for a context report", err);
+          }
         return rs ? new Promise((resolve10) => {
           let done = (seq) => {
             clearTimeout(timer), live.listeners.delete(listener), resolve10({ seq });
@@ -2095,7 +2110,12 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           live.listeners.add(listener), rs.requestContextUsage().catch((err) => {
             this.logger.warn("[workbench] context request failed", err), done(null);
           });
-        }) : Promise.resolve({ seq: null });
+        }) : { seq: null };
+      }
+      /** Only an engine on this computer, and only one that knows the conversation already. */
+      canReportAfterStart(live) {
+        let caps = this.capabilities(live.record.runnerKind);
+        return live.state !== "archived" && !!live.record.engineVersion && caps.contextReport === !0 && !caps.remote && !this.automation.has(live.id);
       }
       async fork(accountId, cmd) {
         let parent = this.liveFor(accountId, cmd.sessionId);
@@ -2398,8 +2418,11 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         return event;
       }
       // ── runner lifecycle ──────────────────────────────────────────────────────
-      /** Start the engine if needed. `after`: state to enter once started (default: the state before starting). */
-      async ensureRunner(live, after2) {
+      /**
+       * Start the engine if needed. `after`: state to enter once started (default: the state before starting).
+       * `quiet`: nobody asked Claude anything, so a start that fails leaves no error in the conversation.
+       */
+      async ensureRunner(live, after2, { quiet = !1 } = {}) {
         if (live.runner) return live.runner;
         if (live.starting) return live.starting;
         if (this.shuttingDown) throw new WorkbenchError("SESSION_BUSY", "workbench is shutting down");
@@ -2412,6 +2435,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           let next = after2 ?? (previousState === "error" || previousState === "starting" ? "idle" : previousState);
           return live.state === "starting" && this.setState(live, next, "engine_started"), rs;
         } catch (err) {
+          if (quiet) throw live.state === "starting" && this.setState(live, previousState === "starting" ? "idle" : previousState, "engine_not_started"), err;
           let body6 = toErrorBody(err);
           throw this.emit(live, "error", { ...body6, scope: body6.code === "SESSION_LOAD_FAILED" ? "session" : "engine" }), this.updateRecord(live, { lastErrorCode: body6.code }), this.setState(live, "error", body6.code), err;
         } finally {

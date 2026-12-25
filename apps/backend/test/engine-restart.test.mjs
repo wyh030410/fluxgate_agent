@@ -49,7 +49,7 @@ async function workbench() {
   w.id = (await w.command("session.create", { projectId: (await w.command("project.create", { rootPath: folder })).projectId, model: "claude-sonnet-4-5" })).sessionId;
   w.live = (id = w.id) => w.service.live.get(id);
   w.events = (kinds, id = w.id) => store.listEvents(A, id, { limit: 20000, kinds });
-  w.pid = () => w.live()?.runner?.diagnostics().pid ?? null;
+  w.pid = (id = w.id) => w.live(id)?.runner?.diagnostics().pid ?? null;
   w.goals = (id) => w.events(["goal.updated"], id).map((e) => e.payload.goal && [e.payload.goal.condition, e.payload.goal.iterations]);
   w.still = async () => { for (let calm = 0; calm < 10;) { await new Promise((r) => setTimeout(r, 30)); const { busy, state } = w.live() ?? { state: "idle" }; calm = !busy && (state === "idle" || state === "error") ? calm + 1 : 0; } };
   w.stop = async () => { await w.command("turn.interrupt", { sessionId: w.id }); await w.still(); };
@@ -212,4 +212,64 @@ test("saved instructions wait for background work and an open goal, then apply",
   await until("met, so the engine ended", () => w.pid() !== held);
   await w.say("once more");
   assert.ok(w.srv.bodies.at(-1).includes("MARK_THREE"));
+});
+
+test("/context after a restart: the engine comes back for the report, without asking the model or leaving a trace when it cannot", real, async () => {
+  const w = await workbench(), ask = (fields = {}, id = w.id) => w.command("context.request", { sessionId: id, ...fields });
+  w.srv.inputTokens = 30_000;
+  await w.say(`remember the word apple`);
+  assert.ok((await ask()).seq > 0);
+  const before = w.events(["context.usage"]).at(-1).payload;
+  await w.appRestart();
+  const asked = w.srv.bodies.length, rows = () => w.events(["message.user", "assistant.message", "turn.started", "error"]).length, had = rows();
+  assert.deepEqual([(await ask()).seq, w.pid()], [null, null], "a look at the ring starts nothing");
+  const [one, two] = await Promise.all([ask({ start: true }), ask({ start: true })]);
+  assert.ok(one.seq > 0 && two.seq > 0 && w.pid(), "one engine answers both");
+  const after = w.events(["context.usage"]).at(-1).payload;
+  assert.equal(after.source, "engine_report");
+  assert.ok(after.categories.some((c) => /message/i.test(c.name) && c.tokens > 0), JSON.stringify([before, after]));
+  assert.deepEqual(after, before, "the same picture as before the restart");
+  assert.deepEqual([w.srv.bodies.length, rows(), w.service.getSession(A, w.id).live.state], [asked, had, "idle"], "no model request, nothing new in the conversation");
+  await w.say("which word?");
+  assert.match(w.srv.bodies.at(-1), /apple/, "the same engine goes on with the conversation");
+
+  // A message sent while the engine starts for the report.
+  await w.appRestart();
+  const [report] = await Promise.all([ask({ start: true }), w.say("and now both")]);
+  assert.ok(report.seq > 0 && w.srv.bodies.at(-1).includes("and now both"));
+  // The same through the queue, and with a setting that changes meanwhile.
+  await w.appRestart();
+  const third = ask({ start: true }), ended = w.events(["turn.completed"]).length;
+  await w.command("queue.add", { sessionId: w.id, text: "from the queue" });
+  await third;
+  await until("the queued message ran", () => w.events(["turn.completed"]).length > ended && w.srv.bodies.at(-1).includes("from the queue"));
+  await w.still();
+  await w.appRestart();
+  const fourth = ask({ start: true });
+  w.service.refreshEngines(A);
+  await fourth;
+  assert.equal(w.pid(), null, "an engine with the old setting is not kept");
+  await w.appRestart();
+  fs.renameSync(w.folder, `${w.folder}-away`);
+  const shown = w.events(["error"]).length, starting = ask({ start: true });
+  await w.command("message.send", { sessionId: w.id, text: "nowhere" }).catch(() => {});
+  await starting;
+  assert.ok(w.events(["error"]).length > shown, "the message says why it failed");
+  fs.renameSync(`${w.folder}-away`, w.folder);
+  await w.say("back again");
+
+  // The folder is gone: no report, no error in the conversation, the state as before.
+  await w.appRestart();
+  const errors = w.events(["error"]).length;
+  fs.renameSync(w.folder, `${w.folder}-away`);
+  assert.equal((await ask({ start: true })).seq, null);
+  assert.deepEqual([w.events(["error"]).length, w.service.getSession(A, w.id).live.state, w.pid()], [errors, "idle", null]);
+  fs.renameSync(`${w.folder}-away`, w.folder);
+  assert.ok((await ask({ start: true })).seq > 0);
+
+  // A conversation without a message has no engine conversation yet; an archived one stays closed.
+  const fresh = (await w.command("session.create", { projectId: w.service.getSession(A, w.id).projectId, model: "claude-sonnet-4-5" })).sessionId;
+  assert.deepEqual([(await ask({ start: true }, fresh)).seq, w.pid(fresh)], [null, null]);
+  await w.command("session.archive", { sessionId: w.id });
+  assert.deepEqual([(await ask({ start: true })).seq, w.pid()], [null, null]);
 });

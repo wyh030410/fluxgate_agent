@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { unref } from "vue";
+import { useRouter } from "vue-router";
+import { useGlobalShortcutHost } from "@/shared/lib/globalShortcut.js";
 import { fn_aP } from "@/shared/lib/router.js";
 import AppSidebar from "@/sidebar/AppSidebar.vue";
 import TopStrip from "@/layouts/default/TopStrip.vue";
 
 const isChildWindow = typeof window < 'u' && fn_aP(window.location.search);
+if (!isChildWindow) useGlobalShortcutHost(useRouter());
 </script>
 
 <template>

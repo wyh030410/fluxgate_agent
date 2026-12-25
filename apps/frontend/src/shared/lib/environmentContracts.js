@@ -2,6 +2,7 @@ import { const_M0, fn_Rn, isPlainObject, schema } from "@/shared/lib/routes.js";
 import { EFFORT_LEVELS, PERMISSION_MODES } from "@/shared/lib/deepReviewContracts.js";
 import { thinking } from "@/shared/lib/engineContracts.js";
 import { const_Qh } from "@/shared/lib/modelRuntime.js";
+import { isGlobalShortcut } from "@/shared/lib/globalShortcutRule.js";
 import { isProxyAddress } from "@/shared/lib/proxyAddress.js";
 import { check } from "@/shared/lib/collabCalls.js";
 import { const_Xh, const_Yk } from "@/shared/lib/collabConfig.js";
@@ -604,6 +605,12 @@ export const const_promptAdditionsEnabled = {
     default: true,
     check: schema.boolean(),
     doc: '关闭窗口时最小化到托盘（桌面主进程）'
+  },
+  'desktop.globalShortcut': {
+    scope: 'machine',
+    default: null,
+    check: (value, path) => value === null || isGlobalShortcut(value) ? null : `${path}: expected null or a combination like Ctrl+Alt+Space`,
+    doc: 'Key combination that brings up a new session from every program (null: off)'
   },
   'desktop.autoUpdate': {
     scope: 'machine',

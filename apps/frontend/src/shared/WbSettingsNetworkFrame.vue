@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbFrame from "@/shared/WbFrame.vue";
 import WbInput from "@/shared/WbInput.vue";
+import WbSettingsCertificateRows from "@/shared/WbSettingsCertificateRows.vue";
 import WbSegmentedControl from "@/shared/WbSegmentedControl.vue";
 import WbSwitch from "@/shared/WbSwitch.vue";
 import { isProxyAddress } from "@/shared/lib/proxyAddress.js";
@@ -75,7 +76,8 @@ function saveAddress() {
         <p v-if="invalid" class="wb-network-error" role="alert" data-testid="wb-network-address-error">{{ t('wbSettings.network.addressInvalid') }}</p>
       </div>
     </div>
-    <div class="wb-network-row" data-testid="wb-network-webfetch-row">
+    <WbSettingsCertificateRows />
+    <div class="wb-network-row is-ruled" data-testid="wb-network-webfetch-row">
       <div class="wb-network-main">
         <span class="wb-network-name">{{ t('wbSettings.network.webFetch') }}</span>
         <p class="wb-network-sub">{{ t('wbSettings.network.webFetchDesc') }}</p>
@@ -101,6 +103,7 @@ function saveAddress() {
   padding: 13px 18px;
 }
 
+.wb-network-row.is-ruled,
 .wb-network-row+.wb-network-row {
   border-top: 1px solid var(--wb-border);
 }

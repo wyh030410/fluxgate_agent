@@ -297,7 +297,7 @@ test("a context report nobody can give ends the wait at once", async () => {
   const { fn_contextUsage } = await front, make = (answer) => fn_contextUsage({ send: async () => answer, timers: { set: () => 1, clear() {} } });
   const stored = { source: "engine_report", usedTokens: 5 };
   const got = await make({ seq: null, stored }).request({ sessionId: "s", destination: "popover", afterSeq: 1 });
-  assert.equal(got.context, stored);
+  assert.deepEqual(got.context, { ...stored, stale: true }, "said to be the earlier one");
   await assert.rejects(make({ seq: null, stored: null }).request({ sessionId: "s", destination: "popover", afterSeq: 1 }), /engine_not_running/);
 });
 

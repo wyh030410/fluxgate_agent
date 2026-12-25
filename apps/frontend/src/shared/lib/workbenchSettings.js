@@ -329,6 +329,7 @@ export const const_sessionStatusEnabled = {
   'wellbeing.lateNightReminder': false,
   'desktop.launchOnStartup': false,
   'desktop.minimizeToTray': true,
+  'desktop.globalShortcut': null,
   'desktop.autoUpdate': true
 };
 

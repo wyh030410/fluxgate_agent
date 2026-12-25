@@ -141,6 +141,10 @@ const plan = [
   ["ms", () => run("ms", "ms-model-switch.cjs", { extra: [...E, "--gateway-mode", "models=many"] })],
   ["th", () => run("th", "th-thinking-choice.cjs", { extra: [...E, "--gateway-mode", "models=many"] })],
   ["sn", () => run("sn", "sn-shell-native.cjs", { extra: E })],
+  ["ds", () => {
+    const a = run("ds", "ds-desktop-settings.cjs", { phase: "1", extra: E });
+    return a.ok ? run("ds", "ds-desktop-settings.cjs", { phase: "2", extra: E, fresh: false }) : a;
+  }],
   ["np", () => run("np", "np-network-powershell.cjs", { extra: E })],
   ["sp", () => run("sp", "sp-split-panels.cjs", { extra: E, env: fakeGh(path.join(work, "gh-sp")) })],
   // Panels beside each other, and minimised; the second start finds them again and reads the arrangement of an older version.

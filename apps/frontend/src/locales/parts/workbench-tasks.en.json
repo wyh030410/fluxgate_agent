@@ -50,6 +50,7 @@
       "contextShare": "Of limit",
       "contextPercent": "Context {percent}",
       "contextEngineReport": "Engine report",
+      "contextStale": "Earlier figures; Claude Code did not answer this time",
       "contextTurn": "Latest turn",
       "contextCompactConfirm": "Compacting has the engine replace the conversation so far with a summary that keeps:",
       "contextCompactKeepGoal": "Your goal and the decisions made",

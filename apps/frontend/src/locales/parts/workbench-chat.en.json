@@ -647,7 +647,9 @@
       "not_git_repository": "this folder is not a Git repository",
       "diff_comment_stale": "a comment points at a line that changed; relocate it first",
       "diff_comment_not_found": "the comment does not exist or was already submitted",
-      "terminal_limit": "this session has reached its terminal limit"
+      "terminal_limit": "this session has reached its terminal limit",
+      "server_certificate_unknown": "this network uses the company's own certificate; choose it in Settings > Desktop > Network",
+      "client_certificate_refused": "the network did not accept the client certificate; check it in Settings > Desktop > Network"
     }
   }
 }

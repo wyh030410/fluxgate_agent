@@ -24,6 +24,9 @@ import { createBackendClient, registerComputerUse } from "./workbench/computer-u
 import { ensureDataMarker, registerDataDir, repairMovedWorktrees, writeUninstallPointer } from "./workbench/data-dir";
 import { createDeepLinkGate, createDeepLinkInbox, deepLinkRegistrarFor } from "./workbench/deeplink-host";
 import { registerDeepLinks } from "./workbench/deeplink";
+import { createGlobalShortcut } from "./workbench/global-shortcut";
+import { createOwnAuthorities } from "./workbench/own-authorities";
+import { SHORTCUT_APPLY_CHANNEL, SHORTCUT_CONSUME_CHANNEL, SHORTCUT_PAUSE_CHANNEL, SHORTCUT_PRESSED_CHANNEL, SHORTCUT_STATUS_CHANNEL } from "./workbench/preload-global-shortcut";
 import { applyLaunchOnStartup, closeAction, createTrayController, createTrayHint, parseDesktopPrefs } from "./workbench/desktop-prefs";
 import { registerDiagnostics, registerRevealLogs } from "./workbench/diagnostics";
 import { QUIT_CANCEL_CHANNEL, QUIT_PENDING_CHANNEL, QUIT_PENDING_GET_CHANNEL, createExitCoordinator, decideQuit, exitGuidance, openTaskManager } from "./workbench/exit";
@@ -256,11 +259,37 @@ async function readDesktopPrefs(timeoutMs = 1500) {
     return null;
   }
 }
+/** The key combination that works in every program (Settings > Desktop). The page asks whether it was pressed. */
+var shortcutPressedAt = 0;
+var globalShortcut = createGlobalShortcut({
+  api: import_electron2.globalShortcut,
+  onPressed: () => {
+    if (quitting) return;
+    shortcutPressedAt = Date.now();
+    showMainWindow();
+    if (mainWindow2 && !mainWindow2.isDestroyed()) mainWindow2.webContents.send(SHORTCUT_PRESSED_CHANNEL);
+  },
+  log: (m) => startupLog.write(m)
+});
+for (const [channel, answer] of [
+  [SHORTCUT_STATUS_CHANNEL, () => globalShortcut.status()],
+  [SHORTCUT_APPLY_CHANNEL, async () => (await syncDesktopPrefs(), globalShortcut.status())],
+  [SHORTCUT_PAUSE_CHANNEL, (value) => globalShortcut.pause(value === true)],
+  [SHORTCUT_CONSUME_CHANNEL, () => {
+    // A page that opens much later must not jump to a new session.
+    const pressed = Date.now() - shortcutPressedAt < 3e4;
+    shortcutPressedAt = 0;
+    return pressed;
+  }]
+]) import_electron2.ipcMain.handle(channel, (event, value) => isWorkbenchSender(event, workbenchSender) ? answer(value) : null);
+var refreshAuthorities = createOwnAuthorities({ dataDir: () => currentDataDir, log: (m) => startupLog.write(m) });
 async function syncDesktopPrefs() {
   lastPrefsSync = Date.now();
+  refreshAuthorities();
   const prefs = await readDesktopPrefs();
-  if (!prefs) return;
+  if (!prefs || quitting) return;
   desktopPrefs = prefs;
+  globalShortcut.apply(prefs.globalShortcut);
   applyLaunchOnStartup(import_electron2.app, prefs.launchOnStartup, { platform: process.platform, log: (m) => startupLog.write(m) });
   try {
     if (!prefs.minimizeToTray && mainWindow2 && !mainWindow2.isDestroyed() && mainWindow2.isVisible()) trayController.destroy();
@@ -714,6 +743,8 @@ function createWindow() {
     sessionEnding = true;
   });
   mainWindow2.on("blur", () => {
+    // The settings field that records a combination is no longer in use.
+    globalShortcut.pause(false);
     if (backendReady && Date.now() - lastPrefsSync > 2e3) void syncDesktopPrefs();
   });
   mainWindow2.webContents.on("will-prevent-unload", (event) => unloadGuard.onWillPreventUnload(event));
@@ -965,6 +996,18 @@ import_electron2.ipcMain.handle("studio:pick-directory", async (event) => {
   }
   return { ok: true, path: target, freeBytes };
 });
+/** A certificate or key file of the company network (Settings > Desktop). Only its path is given to the page. */
+import_electron2.ipcMain.handle("studio:pick-certificate", async (event, kind) => {
+  if (!mainWindow2 || !isWorkbenchSender(event, workbenchSender)) return { ok: false };
+  const which = ["authority", "certificate", "key"].includes(kind) ? kind : "authority";
+  const extensions = { authority: ["pem", "crt", "cer"], certificate: ["pem", "crt", "cer"], key: ["key", "pem"] }[which];
+  const res = await import_electron2.dialog.showOpenDialog(mainWindow2, {
+    title: nativeTextNow({ authority: "pickAuthority", certificate: "pickClientCertificate", key: "pickClientKey" }[which]),
+    filters: [{ name: extensions.map((e) => `*.${e}`).join(", "), extensions }, { name: "*.*", extensions: ["*"] }],
+    properties: ["openFile"]
+  });
+  return res.canceled || !res.filePaths[0] ? { ok: false } : { ok: true, path: path24.resolve(res.filePaths[0]) };
+});
 var pickedExportDirs = /* @__PURE__ */ new Set();
 import_electron2.ipcMain.handle("studio:pick-export-directory", async () => {
   if (!mainWindow2) return { ok: false, error: nativeTextNow("windowNotReady") };
@@ -1184,7 +1227,7 @@ import_electron2.ipcMain.handle("studio:reset-git", async () => {
   const restartNeeded = GIT_ENV_KEYS.some((key) => (running[key] ?? "") !== (workbenchRuntimeEnv[key] ?? ""));
   return { ...currentGitStatus(toolsState), restartNeeded };
 });
-registerUpdater(() => mainWindow2, (m) => startupLog.write(m), { quitForUpdate: (launch) => quitForUpdate2(launch) });
+registerUpdater(() => mainWindow2, (m) => startupLog.write(m), { quitForUpdate: (launch) => quitForUpdate2(launch), autoCheck: () => desktopPrefs?.autoUpdate !== false });
 var WORKBENCH_READ_PATH = /^\/api\/v1\/workbench\/(?:info|ssh\/provision\/overview|diagnostics|settings|projects|(?:sessions|projects)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 function workbenchBackendGet(pathname, timeoutMs = 5e3) {
   return new Promise((resolve4, reject) => {
@@ -1812,6 +1855,7 @@ function disposeWorkbenchHost() {
   disposeWorkbenchPreview = null;
 }
 import_electron2.app.on("will-quit", () => {
+  globalShortcut.dispose();
   deepLinks.dispose();
   disposeExtension();
   disposeWorkbenchHost();

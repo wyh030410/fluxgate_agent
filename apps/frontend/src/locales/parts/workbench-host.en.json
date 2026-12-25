@@ -16,7 +16,40 @@
       "address": "Proxy address",
       "addressInvalid": "Enter an address like http://127.0.0.1:7890, without a user name or password.",
       "webFetch": "Fetch web pages without the safety check",
-      "webFetchDesc": "Before Claude fetches a page, Claude Code asks api.anthropic.com whether the site is on Anthropic's block list. Turn this on if that address can't be reached from your network. Site names are then no longer sent to Anthropic, and blocked sites are no longer refused."
+      "webFetchDesc": "Before Claude fetches a page, Claude Code asks api.anthropic.com whether the site is on Anthropic's block list. Turn this on if that address can't be reached from your network. Site names are then no longer sent to Anthropic, and blocked sites are no longer refused.",
+      "certificates": {
+        "authority": "Company network certificate",
+        "authorityDesc": "If your company inspects encrypted connections and you see certificate errors, choose the file your IT department gives you (.pem, .crt or .cer). The app and Claude Code both use it.",
+        "client": "Client certificate",
+        "clientDesc": "If your company network asks each computer for its own certificate, choose the certificate file and then the private key file (PEM format).",
+        "choose": "Choose file",
+        "replace": "Replace",
+        "remove": "Remove",
+        "save": "Save",
+        "cancel": "Cancel",
+        "password": "Key password",
+        "passwordDesc": "This key has a password. It is stored encrypted on this computer.",
+        "named": "{name}, valid until {date}",
+        "namedMore": "{first}, and {count} more",
+        "appOnly": "{cert}. The key has a password, so only the app's own requests use it; Claude does not show it when fetching web pages.",
+        "problem": {
+          "file_missing": "This file was not found, so it is not in use. Choose it again or remove it.",
+          "file_unreadable": "This file could not be read, so it is not in use.",
+          "file_too_large": "This file is too large to be a certificate.",
+          "not_a_certificate": "There is no certificate in this file.",
+          "not_an_authority": "This is not the certificate of an authority. Ask your IT department for the root certificate.",
+          "certificate_expired": "This certificate has expired. Ask your IT department for a new one.",
+          "is_pfx": ".pfx and .p12 files are not supported. Ask your IT department for PEM files.",
+          "not_pem": "The client certificate must be in PEM format (a text file).",
+          "not_a_key": "There is no private key in the key file, or its format is not supported. Choose a key in PEM format.",
+          "key_password_needed": "This key has a password.",
+          "key_password_wrong": "The password is wrong.",
+          "key_does_not_match": "The key does not belong to this certificate.",
+          "password_unreadable": "The saved key password could not be read, so this certificate is not in use. Choose it again.",
+          "password_storage": "This computer cannot store the password safely. Use a key without a password.",
+          "other": "Not saved. Try again."
+        }
+      }
     }
   },
   "workbenchShellParts": {

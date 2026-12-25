@@ -647,7 +647,9 @@
       "not_git_repository": "这个文件夹不是 Git 仓库",
       "diff_comment_stale": "有评论指向的行已经变化，请先重新定位",
       "diff_comment_not_found": "评论不存在或已经提交",
-      "terminal_limit": "这个会话的终端数量已达上限"
+      "terminal_limit": "这个会话的终端数量已达上限",
+      "server_certificate_unknown": "这个网络使用公司自己的证书。请在“设置 > 桌面 > 网络”里选择公司网络证书",
+      "client_certificate_refused": "网络没有接受客户端证书。请在“设置 > 桌面 > 网络”里检查客户端证书"
     }
   }
 }

@@ -9,7 +9,7 @@ import { AUTH_MODES } from "../../workbench/contracts/auth";
 import { createLocalDataService } from "../../workbench/local-data";
 import { getComputerUse, getDomainEvents, getPullRequests, getScheduler, getSessionPrs, getSshService, policyDiagnostics, voiceForAccount } from "../../workbench/runtime-w5";
 import { getSshProvision, getSshRemote, sshNetwork } from "../../workbench/runtime-w6";
-import { getApprovalsDomain, getBehaviors, getBrowserSites, getChrome, getCliImport, getCollab, getDeepReview, getDiffService, getEnvironments, getFolderSetup, library, getGitClient, cliConfigDir, outputStyleFiles, hooksState, getMcpService, getOrchestrator, getPluginMarketplaces, getPluginsService, getPreviewServers, getProjectLead, getReviewService, getSkillsService, getSupportService, getTerminalService, getWorkbenchAttachments, getWorkbenchAuth, getWorkbenchDiagnostics, getWorkbenchMigrator, getWorkbenchService, getWorktreeService, hostOwnedPorts, mcpSessionInfo, processTreeOf, projectWorkspace, readAccountUsage, resolveFolderHandle, reviewedModels, revokeBrowserSite } from "../../workbench/runtime";
+import { getApprovalsDomain, getBehaviors, getBrowserSites, getChrome, getCliImport, getCollab, getCompanyNetwork, getDeepReview, getDiffService, getEnvironments, getFolderSetup, library, getGitClient, cliConfigDir, outputStyleFiles, hooksState, getMcpService, getOrchestrator, getPluginMarketplaces, getPluginsService, getPreviewServers, getProjectLead, getReviewService, getSkillsService, getSupportService, getTerminalService, getWorkbenchAttachments, getWorkbenchAuth, getWorkbenchDiagnostics, getWorkbenchMigrator, getWorkbenchService, getWorktreeService, hostOwnedPorts, mcpSessionInfo, processTreeOf, projectWorkspace, readAccountUsage, resolveFolderHandle, reviewedModels, revokeBrowserSite } from "../../workbench/runtime";
 
 /* ---- */
 
@@ -98,6 +98,7 @@ var workbench = createWorkbenchRoutes({
   skills: getSkillsService,
   claudeHome: cliConfigDir,
   folderSetup: getFolderSetup,
+  companyNetwork: getCompanyNetwork,
   library,
   outputStyleFiles,
   hooksPolicy: hooksState,

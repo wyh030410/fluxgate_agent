@@ -4,6 +4,7 @@ import { createBrowserPreloadBridge } from "./workbench/preload-browser";
 import { createClearDataPreloadBridge, createDesktopPrefsPreloadBridge } from "./workbench/preload-clear-data";
 import { createComputerUsePreloadBridge } from "./workbench/preload-computer-use";
 import { createDeepLinkPreloadBridge } from "./workbench/preload-deeplink";
+import { createGlobalShortcutPreloadBridge } from "./workbench/preload-global-shortcut";
 import { createExtensionBridgePreload } from "./workbench/preload-extension-bridge";
 import { createNotifyPreloadBridge } from "./workbench/preload-notify";
 import { createPreviewAutomationPreloadBridge } from "./workbench/preload-preview-automation";
@@ -149,7 +150,10 @@ import_electron.contextBridge.exposeInMainWorld("studioDesktop", {
     /** Privacy 「清除本机数据」 (POLISH-3-DESK): plan / stopAll / run({ confirm }) — app window only. */
     clearData: createClearDataPreloadBridge(import_electron.ipcRenderer),
     /** Settings saved desktop.launchOnStartup / minimizeToTray: main applies them now. */
-    desktopPrefsChanged: createDesktopPrefsPreloadBridge(import_electron.ipcRenderer)
+    desktopPrefsChanged: createDesktopPrefsPreloadBridge(import_electron.ipcRenderer),
+    globalShortcut: createGlobalShortcutPreloadBridge(import_electron.ipcRenderer),
+    /** kind: authority | certificate | key. { ok, path? } */
+    pickCertificate: (kind) => import_electron.ipcRenderer.invoke("studio:pick-certificate", kind)
   }),
   /** 内置浏览器面板（W2-BROWSER）：标签、导航、原生视图位置、事件订阅 */
   workbenchBrowser: createBrowserPreloadBridge(import_electron.ipcRenderer)

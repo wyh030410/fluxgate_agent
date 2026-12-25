@@ -2,6 +2,7 @@
 // the gateway's own "entry" errors (the key check in front of every /v1 route).
 import { FLUXGATE_SITE_ORIGIN } from "../workbench/contracts/site-urls";
 import { RoutedHttpAgent, RoutedHttpsAgent, isDirect, routeTo } from "../utils/outbound-proxy";
+import { certificatesVersion } from "../utils/own-certificates";
 import http from "node:http";
 import https from "node:https";
 import { getStudioClientHeaders } from "./client-identity";
@@ -47,7 +48,7 @@ export interface GatewayResponse {
 }
 
 const MAX_ANSWER_BYTES = 32 * 1024 * 1024;
-/** The same request through the proxy of this computer. */
+/** The same request through the proxy of this computer, or with the certificates of its network. */
 function getThroughProxy(url: URL, headers: Record<string, string>, signal: AbortSignal): Promise<{ status: number; text: string }> {
   return new Promise((resolve, reject) => {
     const secure = url.protocol === "https:";
@@ -70,7 +71,9 @@ async function gatewayGet(path: string, opts: { key?: string; timeoutMs?: number
   const url = new URL(`${FLUXGATE_SITE_ORIGIN}${path}`);
   const headers = { Accept: "application/json", ...getStudioClientHeaders(), ...(opts.key ? { Authorization: `Bearer ${opts.key}` } : {}) };
   const signal = AbortSignal.timeout(opts.timeoutMs ?? REQUEST_TIMEOUT_MS);
-  if (!isDirect(routeTo(url.hostname, "gateway"))) {
+  // With own certificates also when direct: fetch shows none of ours, and it resumes a TLS session after the authority
+  // that made it valid was removed.
+  if (certificatesVersion() || !isDirect(routeTo(url.hostname, "gateway"))) {
     const { status, text } = await getThroughProxy(url, headers, signal);
     let body: any = null;
     try {
