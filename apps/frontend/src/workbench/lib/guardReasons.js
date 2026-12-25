@@ -16,6 +16,7 @@ const KEYS = {
   'Formats a drive': 'format',
   'Disk partitioning or formatting tool': 'partition',
   'Writes raw data to a disk device': 'rawDisk',
+  'Overwrites a disk device': 'rawDisk',
   'Raw write with dd': 'rawWrite',
   'Changes the boot configuration': 'boot',
   'Deletes shadow copies or backups': 'backupDelete',
