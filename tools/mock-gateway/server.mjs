@@ -12,6 +12,7 @@
 // Control, in process: gateway.mode, gateway.keys, gateway.hold(path); over HTTP: GET /__mock/mode?k=v,
 // GET /__mock/key?user=A&code=API_KEY_DISABLED (empty code: works again), GET /__mock/requests.
 // Mode "search" = ok (default) | ignored | error-frame | <status>: what a web search request gets.
+// Mode messages "refuse <model>": that model's safety check stops every answer of a conversation, other models answer.
 // Mode "marks" = "ONE|TWO": every model request is recorded with those of the words its body contains.
 // Requests are recorded without bodies; the key appears as its user name or "unknown". With mode record=1 the last
 // user turn is kept too: its text without the engine's reminders (`userText`) and its block types (`blocks`).
@@ -91,6 +92,7 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
       // The request for a session title (workbench/auto-title.ts) is told by its system prompt.
       entry.kind = JSON.stringify(body?.system ?? "").includes("Write a title for a coding session.") ? "title" : /\[SUGGESTION MODE/i.test(text) ? "suggest" : /^web_search_/.test(body?.tools?.[0]?.type ?? "") ? "search" : body?.tools?.length ? "main" : "aux";
       entry.model = body?.model;
+      if (body?.thinking) entry.thinking = body.thinking;
       if (entry.kind === "main") entry.tools = body.tools.map((t) => t.name);
       if (mode.marks) entry.marks = mode.marks.split("|").filter((m) => raw.includes(m));
       // Bodies are not kept; mode find=<text> records whether the request holds that text.
@@ -239,7 +241,8 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     if (inStream?.[1] === "text") return fail();
     ev("content_block_stop", { index: 0 });
     if (inStream) return fail();
-    ev("message_delta", { delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 9 } });
+    const refused = entry.kind === "main" && mode.messages === `refuse ${body.model}`;
+    ev("message_delta", { delta: { stop_reason: refused ? "refusal" : "end_turn", stop_sequence: null, ...refused ? { stop_details: { type: "refusal", category: "cyber", explanation: null } } : {} }, usage: { output_tokens: 9 } });
     ev("message_stop", {});
     res.end();
   });

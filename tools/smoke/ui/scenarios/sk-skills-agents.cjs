@@ -100,7 +100,9 @@ module.exports = async (ui) => {
   const mention = await ui.js(`[...document.querySelectorAll('[role="option"], [data-mention-kind]')].map((e) => e.innerText).join("\\n")`);
   ui.check("the new agent is offered after @", mention.includes("fact-finder"), mention);
   await shot("sk-6-mention.png");
-  await ui.press("Enter");
+  // Chosen from the menu it would run the whole session (ag-session-agent.cjs); written out it is asked in the message.
+  await ui.press("Escape");
+  await typed("@agent-fact-finder ");
   await ui.sleep(300);
   const before = await ui.js(`(document.querySelector('${INPUT}').value ?? document.querySelector('${INPUT}').innerText)`);
   await gw({ messages: `play ${JSON.stringify({ main: [{ tool: { name: "Agent", input: { subagent_type: "fact-finder", description: "look", prompt: "SUBAGENT find it" } } }, { text: "MAIN-DONE" }], agent: [{ text: "AGENT-DONE" }] })}` });

@@ -342,6 +342,7 @@ export const const_promptAdditionsEnabled2 = {
   'worktree.branchPrefix': 'fluxgate/',
   'suggestions.enabled': false,
   'agents.progressSummaries': false,
+  'models.askBeforeSwitch': false,
   'defaults.fallbackModels': [],
   'transcript.viewMode': 'normal',
   locale: 'zh',

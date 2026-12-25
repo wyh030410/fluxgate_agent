@@ -83,7 +83,7 @@ module.exports = async (ui) => {
   await ui.js(`[...document.querySelectorAll('.wb-opt-sec button')][0]?.setAttribute("data-ev-thinking", "")`);
   await ui.click("[data-ev-thinking]");
   await ui.sleep(500);
-  ui.check("where thinking cannot be chosen, the effort setting is named", await ui.js(seen(T("thinking-effort-hint"))) && !(await ui.js(`!!document.querySelector('[data-testid="thinking-settings"]')`)));
+  ui.check("thinking can be switched for a model that allows it", await ui.js(seen(T("thinking-choice"))) && !(await ui.js(`!!document.querySelector('[data-testid="thinking-settings"], [data-testid="thinking-effort-hint"]')`)));
   await shot("ev-effort.png");
 
   const first = await context();

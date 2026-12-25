@@ -246,6 +246,12 @@ export const const_promptAdditionsEnabled = {
     check: schema.boolean(),
     doc: '子代理进度摘要（会额外调用模型，默认关闭）'
   },
+  'models.askBeforeSwitch': {
+    scope: 'account',
+    default: false,
+    check: schema.boolean(),
+    doc: '模型拒绝回答时先询问再换模型'
+  },
   'defaults.fallbackModels': {
     scope: 'account',
     default: [],

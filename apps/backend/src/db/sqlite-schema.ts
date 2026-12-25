@@ -1092,7 +1092,9 @@ END`
       // C4 (W4-ENVIRONMENTS): saved environment the session was created from (NULL = local only).
       environment_id: "TEXT",
       // 0.6.0 (B3): per-session collaboration mode configuration snapshot (SessionCollabConfig JSON; NULL = none).
-      collab_config_json: "TEXT"
+      collab_config_json: "TEXT",
+      // The subagent that runs the whole session (NULL = Claude itself).
+      agent: "TEXT"
     };
 
 export { ASSET_LIBRARY_TABLES, DIRECTOR_EXPORT_COLUMNS, DIRECTOR_SHOT_COLUMNS, DIRECTOR_TAKE_COLUMNS, FLUXGATE_DRAMA_COLUMNS, FLUXGATE_EPISODE_COLUMNS, FLUXGATE_EPISODE_PROP_COLUMNS, FLUXGATE_STYLE_PRESET_COLUMNS, LEGACY_SEED_PROMPTS, QUICK_MESSAGE_COLUMNS, QUICK_SESSION_COLUMNS, REMOVED_SEED_PROMPTS, REMOVE_SQL, SEED_SQL, UPGRADE_SQL, WORKBENCH_SESSION_COLUMNS, WORKBENCH_TABLES, ensureColumns, initSqliteSchema, initWorkbenchSchema, sqliteSchemaStatements, stylePresetSeeds };

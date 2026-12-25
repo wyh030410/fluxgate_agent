@@ -437,3 +437,17 @@ Measured in the hidden harness on one Windows 11 PC, medians, milliseconds after
 - `keepAwake.schedules` (off by default, machine): an active schedule of the account in use keeps the computer awake, independent of
   `keepAwake.enabled`. The switch is in the settings and in the schedule dialog.
 - Tests: `background-tasks.test.mjs`; UI scenarios `tp` (needs Git Bash), `sp` (fake gh).
+
+## Conversation: summaries, /loop, subagent sessions, thinking, model switch (Claude Code)
+
+- Summarize from a message on or up to it (`workbench/summarize.ts`): choices of the rewind dialog; undo brings the whole conversation back.
+  Test `conversation-rewind.test.mjs`, UI scenarios `sz`, `rw`.
+- `/loop` (`workbench/loop.ts`): repeats a prompt in the open session, with an interval (at least a minute) or at Claude's own pace (tool
+  `set_loop_pace`). It ends with stop, an error, the archive, the sign-out and the app; nothing of it is kept on disk. The engine's own
+  scheduler stays off. Test `conversation-loop.test.mjs`, UI scenario `lp`.
+- A subagent for a whole session: `workbench_sessions.agent`, sent as the SDK option `agent`, only on this computer. The permission mode stays
+  the session's. The engine goes on without a missing subagent and says nothing, so the app says it. Test `session-agent.test.mjs`, UI `ag`.
+- Thinking off or with a budget (`models/engine-thinking.ts`): a list read from engine 2.1.337, only for models that really follow
+  `MAX_THINKING_TOKENS`. Check it when the engine is updated: `session-thinking.test.mjs` compares it with the requests. UI scenario `th`.
+- `models.askBeforeSwitch` (off by default, account): the engine's dialog `refusal_fallback_prompt` as a card (`runners/model-switch.ts`, kind
+  `elicitation`, mode `model_switch`). Off, the engine switches by itself as before. Test `model-switch.test.mjs`, UI scenario `ms`.

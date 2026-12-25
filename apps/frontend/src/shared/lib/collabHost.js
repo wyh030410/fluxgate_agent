@@ -205,6 +205,7 @@ export function fn_VF(arg) {
     authMode: payload.authMode,
     cwd: payload.cwd || null,
     additionalDirectories: payload.additionalDirectories ?? [],
+    agent: payload.agent ?? null,
     promptAdditions: {
       enabled: payload.promptAdditions.enabled,
       version: payload.promptAdditions.version

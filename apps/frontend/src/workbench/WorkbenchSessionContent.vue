@@ -2441,6 +2441,7 @@ defineExpose({
           :mention-results="computedValue.mentionResults"
           :mention-loading="computedValue.mentionLoading"
           :agents="computedValue.agents"
+          :session-agent="computedValue.view?.agent"
           :history="computedValue.history"
           :slash-commands="computedValue.slashCommands"
           :slash-items="computedValue.slashItems"

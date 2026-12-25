@@ -1,19 +1,15 @@
 // /loop: the service with the real built-in Claude Code against a model server on 127.0.0.1. A minute is short here.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
 import fs from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import Database from "better-sqlite3";
 import { buildBackend } from "./helpers/backend-process.mjs";
+import { A, engineApp, until } from "./helpers/engine-app.mjs";
 import { startEngineGateway } from "./helpers/engine-gateway.mjs";
 import { canLoop, parseLoop, wantsStop } from "../../frontend/src/workbench/lib/loop.js";
 
-const A = "fluxgate:a", KEY = `sk-ant-${"canary0123456789".repeat(2)}`, MINUTE = 1500, PACE = "mcp__fluxgate_schedules__set_loop_pace";
-const require = createRequire(import.meta.url);
-const enginePath = require.resolve(`@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}/claude${process.platform === "win32" ? ".exe" : ""}`);
+const MINUTE = 1500, PACE = "mcp__fluxgate_schedules__set_loop_pace";
 let mod, dir, gateway, pace = [], status = 200;
 test.before(async () => {
   fs.mkdirSync("test/.generated", { recursive: true });
@@ -25,33 +21,7 @@ test.before(async () => {
 });
 test.after(async () => { await gateway.close(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
 
-const until = async (what, check, ms = 30000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 40))) { const v = check(); if (v) return v; } assert.fail(`timeout: ${what}`); };
-async function app(t) {
-  const root = fs.mkdtempSync(path.join(dir, "app-")), cwd = path.join(root, "project"), configDir = path.join(root, "config"), db = new Database(path.join(root, "db.sqlite3"));
-  fs.mkdirSync(cwd), fs.mkdirSync(configDir), mod.initWorkbenchSchema(db);
-  const logger = { info() {}, warn(...a) { process.env.LOOP_LOG && console.log(...a); }, error() {}, log() {} }, self = { db };
-  self.start = () => {
-    const runner = new mod.LocalClaudeRunner({
-      loadSdk: () => import("@anthropic-ai/claude-agent-sdk"), managedSettings: null, resolveExecutable: () => ({ path: enginePath, source: "node_modules" }), log() {}, projectMemory: () => ({ claudeMd: false, localMd: false }), packaged: false,
-      mcpServers: async (spec) => ({ fluxgate_schedules: mod.createSchedulerMcpServer(await import("@anthropic-ai/claude-agent-sdk"), null, { accountId: A, projectId: () => null, loopPace: (a) => self.svc.loops.pace(A, spec.sessionId, a) }) }),
-      allowedTools: () => mod.SCHED_AUTO_ALLOWED_TOOLS
-    });
-    self.svc = new mod.SessionService({
-      store: new mod.SqliteWorkbenchStore(db), runners: { "local-claude": runner }, defaultRunnerKind: "local-claude", logger, strictEvents: true, loopTimes: { minuteMs: MINUTE, retryMs: 100 },
-      auth: { configDirFor: () => configDir, resolve: async () => ({ mode: "anthropic_key", baseUrl: gateway.url, credential: { kind: "api_key", key: KEY }, configDir, smallModel: null }) }
-    });
-  };
-  self.run = async (type, fields) => { const r = await self.svc.dispatch(A, { v: 1, commandId: randomUUID(), clientId: randomUUID(), clientKind: "desktop", type, ...fields }); if (!r.ok) throw Object.assign(new Error(JSON.stringify(r.error)), r.error); return r.data; };
-  self.events = (id) => self.svc.listEvents(A, id, 0, 5000);
-  self.prompts = (id) => self.events(id).filter((e) => e.kind === "message.user").map((e) => e.payload.text);
-  self.loops = (id) => self.events(id).filter((e) => e.kind === "loop.updated").map((e) => e.payload);
-  self.turns = (id) => self.events(id).filter((e) => e.kind === "turn.completed").length;
-  self.create = async () => (await self.run("session.create", { projectId: self.project ??= (await self.run("project.create", { rootPath: cwd })).projectId, permissionMode: "default", model: "claude-opus-5-6" })).sessionId;
-  self.close = async () => { for (const [id, live] of self.svc.live) if (live.runner) await self.svc.closeProjectEngine(A, id); };
-  self.start();
-  t.after(async () => { self.svc.loops.stopAll(); await self.close(); db.close(); });
-  return self;
-}
+const app = (t) => engineApp(t, { mod, dir, gateway, minuteMs: MINUTE });
 
 test("a loop with an interval repeats its prompt, lets the user go first, and ends when he stops it", async (t) => {
   const a = await app(t), s = await a.create(), other = await a.create();

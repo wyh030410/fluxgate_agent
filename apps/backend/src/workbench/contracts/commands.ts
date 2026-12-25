@@ -204,6 +204,7 @@ let COMMAND_TYPES, USER_CLIENT_ONLY_COMMANDS, TEXT_MAX, WORKTREE_MODES, ARCHIVE_
         worktree: c3.optional(c3.object({ mode: c3.oneOf(WORKTREE_MODES) })),
         environmentId: c3.optional(c3.uuid()),
         thinking: c3.optional(c3.nullable(THINKING_SELECTION_CHECK)),
+        agent: c3.optional(c3.nullable(c3.string({ min: 1, max: 200 }))),
         rememberMode: c3.optional(c3.boolean()),
         collabConfig: c3.optional(c3.nullable(SESSION_COLLAB_CONFIG_PATCH_CHECK))
       }),

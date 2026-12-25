@@ -1,5 +1,5 @@
 <script lang="ts">
-import { AlignLeftIcon, ArrowUpIcon, CheckIcon, ChevronLeftIcon, CircleAlertIcon, CircleDotIcon, CornerDownRightIcon, FolderIcon, FolderPlusIcon, GripVerticalIcon, PaperclipIcon, PencilIcon, PlusIcon, PuzzleIcon, RotateCwIcon, SearchIcon, SlashIcon, XIcon } from "lucide-vue-next";
+import { AlignLeftIcon, ArrowUpIcon, BotIcon, CheckIcon, ChevronLeftIcon, CircleAlertIcon, CircleDotIcon, CornerDownRightIcon, FolderIcon, FolderPlusIcon, GripVerticalIcon, PaperclipIcon, PencilIcon, PlusIcon, PuzzleIcon, RotateCwIcon, SearchIcon, SlashIcon, XIcon } from "lucide-vue-next";
 import { requestPlugins } from "@/settings/plugins/lib/pluginBrowser.js";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, unref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -220,6 +220,14 @@ const props = defineProps({
   agents: {
     default: () => []
   },
+  // The subagent that runs the whole session. A new session takes the one chosen with `@` (agentForSession).
+  sessionAgent: {
+    default: null
+  },
+  agentForSession: {
+    type: Boolean,
+    default: false
+  },
   // Earlier messages of the session, newest first, for Up / Down.
   history: {
     default: () => []
@@ -233,7 +241,7 @@ const props = defineProps({
     default: null
   }
 });
-const emit = defineEmits(['update:modelValue', 'send', 'steer', 'queueAdd', 'queueUpdate', 'queueRemove', 'queueSend', 'queueReorder', 'queueTakeBack', 'interrupt', 'setModel', 'setEffort', 'setUltracode', 'setPermissionMode', 'openBypassSettings', 'contextDetails', 'filesSelected', 'removeAttachment', 'retryAttachment', 'addFolder', 'removeAdditionalFolder', 'openPluginsSettings', 'issueImported', 'mentionQuery', 'extensionSelected', 'slashSelected', 'removeElementRef']);
+const emit = defineEmits(['update:modelValue', 'send', 'steer', 'queueAdd', 'queueUpdate', 'queueRemove', 'queueSend', 'queueReorder', 'queueTakeBack', 'interrupt', 'setModel', 'setEffort', 'setUltracode', 'setPermissionMode', 'openBypassSettings', 'contextDetails', 'filesSelected', 'removeAttachment', 'retryAttachment', 'addFolder', 'removeAdditionalFolder', 'openPluginsSettings', 'issueImported', 'mentionQuery', 'extensionSelected', 'slashSelected', 'removeElementRef', 'setAgent']);
 const {
   t,
   te
@@ -487,6 +495,18 @@ function handleClick() {
   state6.value = value7;
 }
 function handleSelectMention(path, type) {
+  if (type === 'agent' && props.agentForSession) {
+    const end = textarea.value?.selectionStart ?? props.modelValue.length,
+      at = props.modelValue.slice(0, end).lastIndexOf('@');
+    emit('setAgent', path.replace(/^agent-/, ''));
+    emit('update:modelValue', props.modelValue.slice(0, at) + props.modelValue.slice(end).trimStart());
+    state6.value = null;
+    nextTick(() => {
+      textarea.value?.focus();
+      textarea.value?.setSelectionRange(at, at);
+    });
+    return;
+  }
   // A path with spaces has to be quoted, or the engine reads only its first word.
   const arg = type !== 'agent' && /\s/.test(path) ? `"${path}"` : path;
   const selectionStart = textarea.value?.selectionStart ?? props.modelValue.length,
@@ -1428,6 +1448,25 @@ onBeforeUnmount(() => {
           data-testid="workbench-element-refs"
           @remove="emit('removeElementRef', $event)"
         />
+        <div v-if="sessionAgent" class="wb-composer__folders" data-testid="workbench-session-agent">
+          <WbTooltip :text="t('workbenchAgentSession.hint', { name: sessionAgent })" side="top">
+            <span class="wb-composer__folder-chip" :class="{ 'is-fixed': !agentForSession }" tabindex="0">
+              <BotIcon :size="13" :stroke-width="1.75" aria-hidden="true" />
+              <span class="wb-composer__chip-name">{{ t('workbenchAgentSession.chip', { name: sessionAgent }) }}</span>
+              <button
+                v-if="agentForSession"
+                type="button"
+                class="wb-composer__mini"
+                :disabled="disabled3"
+                :aria-label="t('workbenchAgentSession.remove')"
+                data-testid="workbench-session-agent-remove"
+                @click="emit('setAgent', null)"
+              >
+                <XIcon :size="12" :stroke-width="1.75" />
+              </button>
+            </span>
+          </WbTooltip>
+        </div>
         <TransitionGroup
           v-if="additionalFolders.length"
           tag="div"
@@ -2540,6 +2579,10 @@ onBeforeUnmount(() => {
   max-width: 260px;
   padding: 3px 4px 3px 8px;
   white-space: nowrap;
+}
+
+.wb-composer__folder-chip.is-fixed {
+  padding-right: 8px;
 }
 
 .wb-composer__error {

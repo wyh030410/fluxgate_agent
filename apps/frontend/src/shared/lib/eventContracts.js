@@ -465,6 +465,7 @@ export const const_sessionCreated2 = {
       sessionId: schema.uuid(),
       messageId: schema.uuid()
     })),
+    agent: schema.optional(parentToolUseId),
     additionalDirectories: schema.optional(schema.array(schema.string({
       min: 1
     }), {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The /loop of this session: what repeats, when the next round is, and the way to end it.
 import { RepeatIcon } from "lucide-vue-next";
-import { computed, onBeforeUnmount, ref } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbButton from "@/shared/WbButton.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
@@ -22,6 +22,10 @@ const now = ref(Date.now());
 const timer = setInterval(() => {
   now.value = Date.now();
 }, 1000);
+// The clock must not lag behind a new time, or ten minutes read as eleven.
+watch(() => props.loop.nextAt, () => {
+  now.value = Date.now();
+}, { flush: 'sync' });
 onBeforeUnmount(() => clearInterval(timer));
 const next = computed(() => {
   if (!props.loop.nextAt) return t('workbenchLoop.chip.running', { n: props.loop.rounds });

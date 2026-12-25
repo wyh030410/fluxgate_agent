@@ -115,7 +115,7 @@ const props = defineProps({
     default: () => []
   }
 });
-const emit = defineEmits(['update:text', 'send', 'selectRunner', 'selectSsh', 'openWizard', 'chooseFolder', 'selectNoFolder', 'selectProject', 'useRawPath', 'toggleWorktree', 'setModel', 'setEffort', 'setUltracode', 'setPermissionMode', 'openBypassSettings', 'addFolder', 'removeAdditionalFolder', 'openPluginsSettings', 'filesSelected', 'removeAttachment', 'retryAttachment', 'dismissDeprecatedNotice']);
+const emit = defineEmits(['update:text', 'send', 'selectRunner', 'selectSsh', 'openWizard', 'chooseFolder', 'selectNoFolder', 'selectProject', 'useRawPath', 'toggleWorktree', 'setModel', 'setEffort', 'setUltracode', 'setPermissionMode', 'openBypassSettings', 'addFolder', 'removeAdditionalFolder', 'openPluginsSettings', 'filesSelected', 'removeAttachment', 'retryAttachment', 'dismissDeprecatedNotice', 'setAgent']);
 const {
   t
 } = useI18n();
@@ -305,6 +305,10 @@ const slashItems = computed(() => buildSlashCommands({
   own: [...(folderSetup.state.names?.commands ?? []), ...(folderSetup.state.names?.skills ?? [])],
   actions: new Set(Object.keys(slashActions))
 }));
+// Another folder may not have the subagent that was chosen.
+watch(() => folderSetup.state.names, names => {
+  if (names && props.draft.agent && !names.agents.includes(props.draft.agent)) emit('setAgent', null);
+});
 function handleSend(message) {
   const slash = resolveSlash(message.text, {
     draft: true
@@ -434,6 +438,9 @@ defineExpose({
         :slash-items="slashItems"
         :resource-project="isLocal ? mcpProject : undefined"
         :agents="folderSetup.state.names?.agents ?? []"
+        :session-agent="isLocal ? draft.agent : null"
+        :agent-for-session="isLocal"
+        @set-agent="emit('setAgent', $event)"
         :mention-candidates="mentionCandidates"
         :mention-results="mentionResults"
         :mention-loading="mentionLoading"

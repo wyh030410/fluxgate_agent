@@ -32,6 +32,9 @@ The working directory plus approved `additionalDirectories` define the normal fi
 
 The host additionally suppresses engine tools in `ENGINE_DISALLOWED_TOOLS`: `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup`, and `RemoteTrigger` (`workbench/runners/local-claude.ts`). External web, browser, and MCP output is explicitly treated as untrusted data in `workbench/prompt-additions.ts`.
 
+`mcp__fluxgate_schedules__set_loop_pace` sets the time of the next round of a `/loop` without an interval, or ends that loop. It needs no
+approval, and works only while such a loop runs in the same session.
+
 ## User-managed MCP servers
 
 MCP configuration, validation, launch, and persistence live in `workbench/extensions/mcp/`; the service is created in `workbench/runtime.ts`. User servers are opt-in: add/import and enable a server before it is passed to a normal local-Claude session. A Claude Desktop configuration can be previewed/imported through the manager (`workbench/extensions/mcp/manager.ts`). The manager can install npm-backed launchers only from its allowlisted registries (`npmjs` and `npmmirror`; `workbench/extensions/mcp/installer.ts`); for example, `@playwright/mcp` can be installed via the MCP manager using the `npmjs` registry.

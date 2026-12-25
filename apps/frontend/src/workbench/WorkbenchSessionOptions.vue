@@ -3,6 +3,8 @@ import { computed, ref, unref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
 import WbCollapsible from "@/shared/WbCollapsible.vue";
+import ThinkingChoice from "@/workbench/ThinkingChoice.vue";
+import { canSwitchThinking } from "@/workbench/lib/thinkingChoices.js";
 import ThinkingSettings from "@/workbench/ThinkingSettings.vue";
 import ModelCapabilities from "@/workbench/ModelCapabilities.vue";
 import { fn__pe } from "@/shared/lib/usageApi.js";
@@ -30,7 +32,7 @@ const model = computed(() => {
 });
 // Without a reviewed list of thinking modes the engine takes only the default: nothing to choose here.
 const reviewClock = fn_Tr(() => model.value?.review?.expiresAt);
-const canChooseThinking = computed(() => fn__pe(model.value, reviewClock.value).length > 1 || !!props.session.thinking && props.session.thinking.mode !== 'default');
+const canChooseThinking = computed(() => fn__pe(model.value, reviewClock.value).length > 1);
 const state2 = ref(null);
 const open = ref(false);
 const open2 = ref(false);
@@ -70,8 +72,17 @@ async function fn2(arg, arg2) {
 <template>
   <WbCollapsible v-model:open="open" :title="t('workbench.usage.thinkingTitle')" class="wb-opt-sec">
     <div class="wb-opt-body">
-      <ModelCapabilities :model="model" />
-      <p v-if="!canChooseThinking" class="wb-opt-hint" data-testid="thinking-effort-hint">{{ t('workbenchMsg.effortHint') }}</p>
+      <ModelCapabilities v-if="!canSwitchThinking(model)" :model="model" />
+      <ThinkingChoice
+        v-if="canSwitchThinking(model)"
+        :model="model"
+        :selection="session.thinking"
+        :disabled="session.state === 'archived'"
+        :pending="restarting"
+        :error="error ? t('workbench.usage.changeFailed') : null"
+        @request-change="fn({ type: 'session.set_thinking', thinking: $event })"
+      />
+      <p v-else-if="!canChooseThinking" class="wb-opt-hint" data-testid="thinking-effort-hint">{{ t('workbenchMsg.effortHint') }}</p>
       <ThinkingSettings
         v-else
         :model="model"

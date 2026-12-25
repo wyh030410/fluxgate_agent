@@ -143,6 +143,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
         baseRef: c3.optional(nstr3),
         worktreeNotice: c3.optional(c3.nullable(c3.oneOf(WORKTREE_NOTICES))),
         noFolder: c3.optional(c3.boolean()),
+        agent: c3.optional(nstr3),
         collabConfig: c3.optional(c3.nullable(SESSION_COLLAB_CONFIG_CHECK))
       }),
       "session.state": c3.object({ state: sessionStates, previous: c3.nullable(sessionStates), reason: nstr3 }),

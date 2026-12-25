@@ -89,7 +89,7 @@ async function compactCopy(svc, live, engineSession, command: string, signal: Ab
     // Like a side question: an engine without rights of its own, under the rules of the same project.
     sessionId: newUuid(), accountId: live.accountId, projectId: record.projectId ?? null, cwd: record.cwd,
     additionalDirectories: engineDirectories(record.cwd, record.additionalDirectories, svc.platform).slice(1),
-    model: record.model, effort: record.effort, permissionMode: "default", allowBypassPermissions: false, allowRules: [],
+    ...record.agent ? { agent: record.agent } : {}, model: record.model, effort: record.effort, permissionMode: "default", allowBypassPermissions: false, allowRules: [],
     auth, promptAppend: record.promptAppend, engineSession, promptSuggestions: false,
     autoMemoryDirectory: svc.store.sessionMemoryDir?.(live.accountId, live.id, runner.kind, auth.configDir)
   });

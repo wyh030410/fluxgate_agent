@@ -110,6 +110,10 @@ export const const_projectCreate2 = {
     runnerKind: schema.optional(schema.literal('local-claude', 'fake', 'wsl', 'ssh')),
     sshEnvironmentId: schema.optional(schema.uuid()),
     startedBySessionId: schema.optional(schema.uuid()),
+    agent: schema.optional(schema.nullable(schema.string({
+      min: 1,
+      max: 200
+    }))),
     projectId: schema.optional(sessionId2),
     noFolder: schema.optional(schema.boolean()),
     title: schema.optional(const_di),

@@ -158,6 +158,8 @@ let SETTING_SCOPES, BRANCH_PREFIX_EXAMPLE_SUFFIX, numberIn, OUTPUT_STYLE_CHOICES
       "suggestions.enabled": { scope: "account", default: !1, check: c3.boolean(), doc: "\u7A7A\u8F93\u5165\u6846\u4E0B\u4E00\u53E5\u5EFA\u8BAE\uFF08CHAT-10\uFF0C\u4F1A\u989D\u5916\u8C03\u7528\u6A21\u578B\uFF0C\u9ED8\u8BA4\u5173\u95ED\uFF09" },
       // Off by default like the suggestions: every running agent asks the model for a line now and then.
       "agents.progressSummaries": { scope: "account", default: !1, check: c3.boolean(), doc: "\u5B50\u4EE3\u7406\u8FDB\u5EA6\u6458\u8981\uFF08\u4F1A\u989D\u5916\u8C03\u7528\u6A21\u578B\uFF0C\u9ED8\u8BA4\u5173\u95ED\uFF09" },
+      // Off: the engine switches to another model by itself when the chosen one declines a message, and says so.
+      "models.askBeforeSwitch": { scope: "account", default: !1, check: c3.boolean(), doc: "模型拒绝回答时先询问再换模型" },
       "defaults.fallbackModels": { scope: "account", default: [], check: c3.array(c3.string({ min: 1, max: 200 }), { max: 3 }), doc: "\u4E3B\u6A21\u578B\u4E0D\u53EF\u7528\u65F6\u4F9D\u6B21\u6539\u7528\u7684\u6A21\u578B\uFF08\u6700\u591A 3 \u4E2A\uFF0C\u53EA\u80FD\u662F\u8D26\u53F7\u91CC\u6709\u7684\uFF0C\u9ED8\u8BA4\u7A7A\uFF09" },
       // One short request to a small model per session, billed like any other.
       "sessionTitles.enabled": { scope: "account", default: !0, check: c3.boolean(), doc: "\u7528\u5C0F\u6A21\u578B\u4E3A\u4F1A\u8BDD\u8D77\u6807\u9898\uFF08\u6BCF\u4E2A\u4F1A\u8BDD\u4E00\u4E24\u6B21\u77ED\u8BF7\u6C42\uFF09" },

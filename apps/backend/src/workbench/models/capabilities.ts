@@ -2,6 +2,7 @@
 // @ts-nocheck
 import { fitDefaultEffort } from "../contracts/models";
 import { EFFORT_LEVELS } from "../contracts/permissions";
+import { engineThinking } from "./engine-thinking";
 
 function record3(v10) {
   return typeof v10 == "object" && v10 !== null && !Array.isArray(v10);
@@ -40,7 +41,7 @@ function createReviewedModelCatalog(sources) {
           vision: intersect2(review2?.vision ?? null, runner.vision),
           pdf: intersect2(review2?.pdf ?? null, runner.pdf),
           auto: intersect2(review2?.auto ?? null, runner.auto),
-          thinking: review2 ? { ...review2.thinking } : { kind: "unknown" }
+          thinking: review2 ? { ...review2.thinking } : engineThinking(model.id, context2.runnerKind) ?? { kind: "unknown" }
         },
         review: review2 ? {
           source: review2.source,
