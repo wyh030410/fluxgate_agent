@@ -2489,6 +2489,7 @@ onBeforeUnmount(() => {
           :retryable="retryable"
           :retrying="retrying"
           :retry-error="retryError"
+          :active-session-id="computedValue3"
           @open-session="handleOpenSession"
           @dismiss="fn_exe"
           @settings="handleOpenSettings('workbench')"

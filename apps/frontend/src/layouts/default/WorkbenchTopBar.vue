@@ -396,6 +396,7 @@ watch(computedValue, () => {
 .wb-topbar__trigger.is-chev {
   flex-shrink: 0;
   justify-content: center;
+  min-width: 28px;
   padding: 0 4px;
 }
 

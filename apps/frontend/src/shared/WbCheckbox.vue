@@ -153,6 +153,13 @@ function handleClick() {
   position: absolute;
 }
 
+/* The box is 16 px, what the mouse can hit is 24. */
+.wb-checkbox:after {
+  content: "";
+  inset: -5px;
+  position: absolute;
+}
+
 .wb-checkbox:not(.is-checked):not(.is-indeterminate):not(.is-disabled):not(.is-invalid):not(:focus-visible):before {
   box-shadow: var(--wb-rim);
 }

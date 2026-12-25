@@ -75,7 +75,7 @@ const open2 = computed({
 </script>
 
 <template>
-  <TooltipRoot v-if="value" v-model:open="open2" :delay-duration="delayDuration">
+  <TooltipRoot v-if="value" v-model:open="open2" :delay-duration="delayDuration" disable-hoverable-content>
     <TooltipTrigger as-child="" v-bind="computedValue">
       <slot />
     </TooltipTrigger>
@@ -102,7 +102,7 @@ const open2 = computed({
     </TooltipPortal>
   </TooltipRoot>
   <TooltipProvider v-else :delay-duration="350" :skip-delay-duration="300">
-    <TooltipRoot v-model:open="open2" :delay-duration="delayDuration">
+    <TooltipRoot v-model:open="open2" :delay-duration="delayDuration" disable-hoverable-content>
       <TooltipTrigger as-child="" v-bind="computedValue">
         <slot />
       </TooltipTrigger>
@@ -153,6 +153,14 @@ const open2 = computed({
   -moz-user-select: none;
   user-select: none;
   z-index: var(--wb-z-tooltip);
+}
+
+/* A label never stands between the mouse and the button under it. The box reka puts around it and the inline style it
+   gives it both take clicks. */
+[data-reka-popper-content-wrapper]:has(>.wb-tooltip-popup),
+.wb-tooltip-popup,
+.wb-tooltip-popup * {
+  pointer-events: none !important;
 }
 
 .wb-tooltip-popup[data-state=delayed-open],
@@ -225,7 +233,15 @@ const open2 = computed({
 
 html.lite .wb-tooltip-popup,
 html.lite .wb-tooltip-popup[data-state=closed],
-html.lite .wb-tooltip-popup[data-state=delayed-open],
+html.lite /* A label never stands between the mouse and the button under it. The box reka puts around it and the inline style it
+   gives it both take clicks. */
+[data-reka-popper-content-wrapper]:has(>.wb-tooltip-popup),
+.wb-tooltip-popup,
+.wb-tooltip-popup * {
+  pointer-events: none !important;
+}
+
+.wb-tooltip-popup[data-state=delayed-open],
 html.lite .wb-tooltip-popup[data-state=instant-open] {
   animation: none !important;
   box-shadow: var(--wb-shadow-md);
@@ -233,7 +249,15 @@ html.lite .wb-tooltip-popup[data-state=instant-open] {
 
 @media (prefers-reduced-motion:reduce) {
   .wb-tooltip-popup[data-state=closed],
-  .wb-tooltip-popup[data-state=delayed-open],
+  /* A label never stands between the mouse and the button under it. The box reka puts around it and the inline style it
+   gives it both take clicks. */
+[data-reka-popper-content-wrapper]:has(>.wb-tooltip-popup),
+.wb-tooltip-popup,
+.wb-tooltip-popup * {
+  pointer-events: none !important;
+}
+
+.wb-tooltip-popup[data-state=delayed-open],
   .wb-tooltip-popup[data-state=instant-open] {
     animation: none !important;
   }

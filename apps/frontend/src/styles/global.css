@@ -1490,7 +1490,20 @@ dialog,
 [role=alertdialog],
 [role=menu],
 [role=listbox],
+[data-sonner-toast],
+.update-card,
 .fx-site-notice {
+  -webkit-app-region: no-drag;
+}
+
+/* Short messages at the top right start under the title bar, not behind minimise, maximise and close. */
+[data-sonner-toaster][data-y-position=top] {
+  top: calc(var(--titlebar-h, 48px) + 8px) !important;
+}
+
+/* The areas count in the order of the document. The sidebar as a drawer comes before the header it covers, so its own
+   buttons would lose: while it is open the header behind it does not move the window. */
+.sh-shell:has(.sh-sidebar-panel.is-floating) .sh-main .app-drag {
   -webkit-app-region: no-drag;
 }
 

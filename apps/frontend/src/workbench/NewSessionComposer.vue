@@ -860,7 +860,7 @@ defineExpose({
 
 .wb-draft__worktree-label {
   cursor: pointer;
-  line-height: 1;
+  line-height: 24px;
 }
 
 .wb-draft__worktree.is-disabled .wb-draft__worktree-label {

@@ -2,6 +2,7 @@
 import { ChevronDownIcon, ChevronUpIcon, ChevronsUpDownIcon } from "lucide-vue-next";
 import { computed, ref, unref } from "vue";
 import { SelectContent, SelectGroup, SelectItem, SelectItemIndicator, SelectItemText, SelectLabel, SelectPortal, SelectRoot, SelectScrollDownButton, SelectScrollUpButton, SelectSeparator, SelectTrigger, SelectValue, SelectViewport } from "@/vendor/reka-ui.js";
+import { overlayPadding } from "@/shared/lib/overlayPlace.js";
 import { createDialogStack } from "@/shared/lib/dialogStack.js";
 
 defineOptions({
@@ -146,7 +147,7 @@ const {
         :side="side"
         :align="align"
         :side-offset="sideOffset"
-        :collision-padding="10"
+        :collision-padding="overlayPadding"
         :avoid-collisions="true"
         :data-testid="contentTestId"
         data-slot="select-popup"

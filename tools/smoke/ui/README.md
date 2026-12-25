@@ -75,3 +75,19 @@ harness's own Electron-ABI copy under `<work>/sqlite-electron` (the repository's
 replaced). A run fails if the backend preload did not load. System notifications and the tray icon are
 intercepted and recorded, like native dialogs. Computer use always gets the fake desktop
 (`FLUXGATE_WORKBENCH_CU_DRIVER=fake`), and Esc is never taken system-wide.
+
+## Every button
+
+`every-button.cjs` lists every visible thing one can click and presses each one the way a mouse does. It reports what is
+covered, what lies in an area that moves the window (asked of Windows itself with WM_NCHITTEST), what lies under the web
+page of the browser panel, what is smaller than 24 px, what is disabled without telling why and what does nothing.
+`scenarios/bt-every-button.cjs` takes it through the app, one part per run, at 1440x900 and at 900x640:
+
+```
+node tools/smoke/ui/all.mjs ... --only eb-start1-900,eb-session2-1440
+```
+
+Parts: `welcome`, `start1-2`, `session1-4`, `cards1-2`, `panels1-3`, `settings1-3` with `-900` or `-1440`, and `narrow-760`
+(the sidebar as a drawer). They take up to twelve minutes each, so they run only when they are named. Every run folder
+holds `eb-<part>.json` with each click and its outcome, and a picture of every screen. Never pressed: signing out, quitting,
+what opens another program or drives the computer (the list `NEVER` in the scenario).
