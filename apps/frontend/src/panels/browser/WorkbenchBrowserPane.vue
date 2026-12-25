@@ -1,24 +1,26 @@
 <script setup lang="ts">
-import { ArrowLeftIcon, ArrowRightIcon, GlobeIcon, HandIcon, LockIcon, PlusIcon, PowerOffIcon, RotateCwIcon, ShieldCheckIcon, XIcon } from "lucide-vue-next";
+import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CopyIcon, ExternalLinkIcon, GlobeIcon, HandIcon, LockIcon, PlusIcon, RotateCwIcon, ShieldCheckIcon, TriangleAlertIcon, XIcon } from "lucide-vue-next";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbSpinner from "@/shared/WbSpinner.vue";
 import WbButton from "@/shared/WbButton.vue";
-import WbProgress from "@/shared/WbProgress.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import WbAlert from "@/shared/WbAlert.vue";
 import WbAlertDialog from "@/shared/WbAlertDialog.vue";
 import WbInputGroup from "@/shared/WbInputGroup.vue";
 import { fn_Fxe, fn_Lxe2, fn_Mxe2, fn_Nxe2, fn_Uxe2, fn_errorsLimit, fn_jxe, isFailed } from "@/shared/lib/planErrors.js";
 import { useComputerUse } from "@/shared/lib/computerUseApi.js";
-import WbEmpty from "@/shared/WbEmpty.vue";
 import { offerPaneStatus } from "@/workbench/lib/paneStatus.js";
 import WorkbenchBrowserMenu from "@/panels/browser/WorkbenchBrowserMenu.vue";
 import WorkbenchBrowserPopupBar from "@/panels/browser/WorkbenchBrowserPopupBar.vue";
 import WorkbenchBrowserSurface from "@/panels/browser/WorkbenchBrowserSurface.vue";
-import WorkbenchPreviewServerCard from "@/panels/browser/WorkbenchPreviewServerCard.vue";
 import WorkbenchDevServersMenu from "@/panels/browser/WorkbenchDevServersMenu.vue";
 import WorkbenchElementPicker from "@/panels/browser/WorkbenchElementPicker.vue";
+import BrowserNightSky from "@/panels/browser/BrowserNightSky.vue";
+import BrowserProblem from "@/panels/browser/BrowserProblem.vue";
+import BrowserStart from "@/panels/browser/BrowserStart.vue";
+import { PAGE_SIZES, sizeIdOf } from "@/panels/browser/pageSizes.js";
+import PaneEmpty from "@/workbench/PaneEmpty.vue";
 
 const props = defineProps({
   sessionId: {},
@@ -48,7 +50,7 @@ const props = defineProps({
     default: null
   }
 });
-const emit = defineEmits(['close', 'open-settings']);
+const emit = defineEmits(['close', 'open-settings', 'open-sites']);
 const {
   t
 } = useI18n();
@@ -59,11 +61,45 @@ const computedValue3 = computed(() => fn_jxe(computedValue2.value));
 const settings = computed(() => computerUse.store.settings);
 const text = computed(() => settings.value.keepCookies && !props.remote ? t('workbench.browser.cleanProfileKeptHint') : t('workbench.browser.cleanProfileHint'));
 const computedValue4 = computed(() => /^https:\/\//i.test(computedValue2.value?.url ?? ''));
-// A page size that Claude chose (preview_resize).
+// A page size that Claude (preview_resize) or the user chose; the page is made smaller until it fits.
 const viewport = computed(() => {
   const size = computedValue2.value?.viewport;
   return size ? `${size.width}×${size.height}` : null;
 });
+const shrunk = computed(() => {
+  const scale = computedValue2.value?.viewport?.scale ?? 1;
+  return scale < 0.995 ? `${Math.round(scale * 100)}%` : '';
+});
+const sizeId = computed(() => sizeIdOf(computedValue2.value?.viewport));
+const problem = computed(() => !!computedValue2.value && !!(computedValue2.value.error || computedValue2.value.crashed));
+const starting = computed(() => !computedValue3.value && !problem.value);
+// The start page has an address field of its own; the bar is there only for the way back.
+const barShown = computed(() => !starting.value || !!computedValue2.value?.canGoBack || !!computedValue2.value?.canGoForward);
+const startRef = ref(null);
+const copied = ref(false);
+let copiedTimer = null;
+async function copyAddress() {
+  try {
+    await navigator.clipboard.writeText(computedValue2.value.url);
+  } catch {
+    return;
+  }
+  copied.value = true;
+  clearTimeout(copiedTimer);
+  copiedTimer = setTimeout(() => {
+    copied.value = false;
+  }, 1600);
+}
+async function chooseSize(id) {
+  const tab = computedValue2.value,
+    item = PAGE_SIZES.find(size => size.id === id);
+  if (!tab || !item) return;
+  fn4(item.size ? await computerUse.setSize(props.sessionId, tab.tabId, item.size) : await computerUse.tab('resetSize', props.sessionId, tab.tabId));
+}
+/** The open page is in sight when there are more tabs than fit. */
+watch(() => [computedValue.value.activeTabId, computedValue.value.tabs.length], () => nextTick(() => {
+  tablistEl.value?.querySelector('.is-active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}));
 const state = ref(null);
 const open = ref(false);
 const tablistEl = ref(null);
@@ -91,6 +127,7 @@ function handleFocus(arg) {
 }
 function fn2() {
   nextTick(() => {
+    if (startRef.value) return startRef.value.focus();
     addressEl.value?.focus();
     addressEl.value?.select();
   });
@@ -189,6 +226,10 @@ async function handleAction(arg) {
     if (!value4 || !fn_Uxe2(value4)) return;
     const value5 = await computerUse.openExternal(value4.url);
     fn6(isFailed(value5) ? t(`workbench.browser.${fn_errorsLimit(value5)}`) : t('workbench.browser.menu.openedExternal'), isFailed(value5));
+  } else if (arg.startsWith('size:')) {
+    await chooseSize(arg.slice(5));
+  } else if (arg === 'sites') {
+    emit('open-sites');
   } else {
     if (arg === 'clear-data') {
       open.value = true;
@@ -281,6 +322,7 @@ onMounted(() => {
   });
 });
 onBeforeUnmount(() => {
+  clearTimeout(copiedTimer);
   withdrawStatus?.();
   value3?.();
   if (value2) {
@@ -300,81 +342,23 @@ onBeforeUnmount(() => {
     @keydown="handleKeydown2"
   >
     <div v-if="!computerUse.available" class="wb-browser__state">
-      <WbEmpty :description="t('workbench.browser.unavailable')">
-        <template #icon>
-          <GlobeIcon :size="22" :stroke-width="1.5" />
-        </template>
-      </WbEmpty>
+      <PaneEmpty art="moon" :title="t('workbench.browser.unavailable')" />
     </div>
     <div v-else-if="!settings.enabled" class="wb-browser__state" role="status">
-      <WbEmpty
+      <PaneEmpty
+        art="moon"
         :title="t('workbench.browser.disabled.title')"
         :description="t('workbench.browser.disabled.body')"
       >
-        <template #icon>
-          <PowerOffIcon :size="22" :stroke-width="1.5" />
-        </template>
-        <template #actions>
+        <template #action>
           <WbButton variant="outline" size="sm" @click="emit('open-settings')">{{ t('workbench.browser.disabled.openSettings') }}</WbButton>
           <WbButton v-if="closable &amp;&amp; !embedded" variant="ghost" size="sm" @click="emit('close')">{{ t('workbench.browser.closePane') }}</WbButton>
         </template>
-      </WbEmpty>
+      </PaneEmpty>
     </div>
     <template v-else>
       <Teleport defer="" :to="toolsTarget || 'body'" :disabled="!embedded || !toolsTarget">
-        <div class="wb-browser__tabs" :class="{ 'is-teleported': embedded &amp;&amp; !!toolsTarget }">
-          <div
-            ref_key="tablistEl"
-            ref="tablistEl"
-            class="wb-browser__tablist"
-            role="tablist"
-            :aria-label="t('workbench.browser.tabs')"
-            @keydown="handleKeydown"
-          >
-            <div
-              v-for="tab in computedValue.tabs"
-              :key="tab.tabId"
-              class="wb-browser__tab"
-              :class="{ 'is-active': tab.tabId === computedValue.activeTabId }"
-            >
-              <WbTooltip :text="tab.url === 'about:blank' ? t('workbench.browser.newTab') : tab.url">
-                <button
-                  type="button"
-                  class="wb-browser__tab-btn"
-                  role="tab"
-                  :aria-selected="tab.tabId === computedValue.activeTabId"
-                  :tabindex="tab.tabId === computedValue.activeTabId ? 0 : -1"
-                  @click="fn7(tab.tabId)"
-                  @auxclick.middle.prevent="fn8(tab.tabId)"
-                >
-                  <WbSpinner v-if="tab.loading" size="xs" />
-                  <span v-else-if="tab.error || tab.crashed" class="wb-browser__dot is-error" aria-hidden="true" />
-                  <span class="wb-browser__tab-label">{{ fn_Nxe2(tab, t('workbench.browser.newTab')) }}</span>
-                </button>
-              </WbTooltip>
-              <WbTooltip :text="t('workbench.browser.closeTab')">
-                <button
-                  type="button"
-                  class="wb-browser__icon wb-browser__tab-close"
-                  :aria-label="t('workbench.browser.closeTab')"
-                  @click.stop="fn8(tab.tabId)"
-                >
-                  <XIcon :size="12" :stroke-width="1.75" aria-hidden="true" />
-                </button>
-              </WbTooltip>
-            </div>
-          </div>
-          <WbTooltip :text="t('workbench.browser.newTab')">
-            <button
-              type="button"
-              class="wb-browser__icon"
-              :aria-label="t('workbench.browser.newTab')"
-              @click="handleClick"
-            >
-              <PlusIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
-            </button>
-          </WbTooltip>
-          <span v-if="!embedded || !toolsTarget" class="wb-browser__spacer" />
+        <div class="wb-browser__tools" :class="{ 'is-teleported': embedded &amp;&amp; !!toolsTarget }">
           <WbTooltip :text="text">
             <span class="wb-browser__profile">
               <ShieldCheckIcon :size="14" :stroke-width="1.75" aria-hidden="true" />
@@ -389,6 +373,7 @@ onBeforeUnmount(() => {
             :settings="settings"
             :remote="remote"
             :can-open-externally="fn_Uxe2(computedValue2)"
+            :size="computedValue3 ? sizeId : undefined"
             @action="handleAction"
           />
           <WbTooltip v-if="closable &amp;&amp; !embedded" :text="t('workbench.browser.closePane')">
@@ -403,7 +388,63 @@ onBeforeUnmount(() => {
           </WbTooltip>
         </div>
       </Teleport>
-      <div class="wb-browser__bar-wrap">
+      <div v-if="computedValue.tabs.length" class="wb-browser__tabs">
+        <div
+          ref_key="tablistEl"
+          ref="tablistEl"
+          class="wb-browser__tablist"
+          role="tablist"
+          :aria-label="t('workbench.browser.tabs')"
+          @keydown="handleKeydown"
+        >
+          <div
+            v-for="tab in computedValue.tabs"
+            :key="tab.tabId"
+            class="wb-browser__tab"
+            :class="{ 'is-active': tab.tabId === computedValue.activeTabId }"
+          >
+            <WbTooltip :text="tab.url === 'about:blank' ? t('workbench.browser.newTab') : tab.url">
+              <button
+                type="button"
+                class="wb-browser__tab-btn"
+                role="tab"
+                :aria-selected="tab.tabId === computedValue.activeTabId"
+                :tabindex="tab.tabId === computedValue.activeTabId ? 0 : -1"
+                @click="fn7(tab.tabId)"
+                @auxclick.middle.prevent="fn8(tab.tabId)"
+              >
+                <WbSpinner v-if="tab.loading" :size="14" class="wb-browser__tab-icon" />
+                <TriangleAlertIcon v-else-if="tab.error || tab.crashed" :size="14" :stroke-width="1.75" class="wb-browser__tab-icon is-error" aria-hidden="true" />
+                <img v-else-if="tab.favicon" class="wb-browser__tab-icon" :src="tab.favicon" alt="" data-testid="browser-tab-icon">
+                <GlobeIcon v-else :size="14" :stroke-width="1.75" class="wb-browser__tab-icon" aria-hidden="true" />
+                <span class="wb-browser__tab-label">{{ fn_Nxe2(tab, t('workbench.browser.newTab')) }}</span>
+              </button>
+            </WbTooltip>
+            <WbTooltip :text="t('workbench.browser.closeTab')">
+              <button
+                type="button"
+                class="wb-browser__icon wb-browser__tab-close"
+                :aria-label="t('workbench.browser.closeTab')"
+                @click.stop="fn8(tab.tabId)"
+              >
+                <XIcon :size="12" :stroke-width="1.75" aria-hidden="true" />
+              </button>
+            </WbTooltip>
+          </div>
+        </div>
+        <WbTooltip :text="t('workbench.browser.newTab')">
+          <button
+            type="button"
+            class="wb-browser__icon"
+            :aria-label="t('workbench.browser.newTab')"
+            data-testid="browser-new-tab"
+            @click="handleClick"
+          >
+            <PlusIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
+          </button>
+        </WbTooltip>
+      </div>
+      <div v-if="barShown" class="wb-browser__bar-wrap">
         <form class="wb-browser__bar" @submit.prevent="fn5">
           <WbTooltip :text="t('workbench.browser.back')">
             <span class="wb-browser__btn-wrap">
@@ -414,7 +455,7 @@ onBeforeUnmount(() => {
                 :aria-label="t('workbench.browser.back')"
                 @click="fn9('back')"
               >
-                <ArrowLeftIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+                <ArrowLeftIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
               </button>
             </span>
           </WbTooltip>
@@ -427,7 +468,30 @@ onBeforeUnmount(() => {
                 :aria-label="t('workbench.browser.forward')"
                 @click="fn9('forward')"
               >
-                <ArrowRightIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+                <ArrowRightIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
+              </button>
+            </span>
+          </WbTooltip>
+          <WbTooltip v-if="computedValue2?.loading" :text="t('workbench.browser.stop')">
+            <button
+              type="button"
+              class="wb-browser__icon"
+              :aria-label="t('workbench.browser.stop')"
+              @click="fn9('stop')"
+            >
+              <XIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
+            </button>
+          </WbTooltip>
+          <WbTooltip v-else :text="t('workbench.browser.reload')">
+            <span class="wb-browser__btn-wrap">
+              <button
+                type="button"
+                class="wb-browser__icon"
+                :disabled="!computedValue2 || starting"
+                :aria-label="t('workbench.browser.reload')"
+                @click="fn9('reload')"
+              >
+                <RotateCwIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
               </button>
             </span>
           </WbTooltip>
@@ -464,54 +528,48 @@ onBeforeUnmount(() => {
                 aria-hidden="true"
               />
             </template>
-            <template #suffix>
-              <WbTooltip v-if="computedValue2?.loading" :text="t('workbench.browser.stop')">
+            <template v-if="!starting" #suffix>
+              <WbTooltip :text="t(copied ? 'workbench.browser.copied' : 'workbench.browser.copyAddress')">
                 <button
                   type="button"
                   class="wb-input-group__icon-btn"
-                  :aria-label="t('workbench.browser.stop')"
-                  @click="fn9('stop')"
+                  :aria-label="t(copied ? 'workbench.browser.copied' : 'workbench.browser.copyAddress')"
+                  data-testid="browser-copy-address"
+                  @click="copyAddress"
                 >
-                  <XIcon :size="14" :stroke-width="1.85" aria-hidden="true" />
+                  <CheckIcon v-if="copied" :size="13" :stroke-width="2" class="wb-browser__done" aria-hidden="true" />
+                  <CopyIcon v-else :size="13" :stroke-width="1.85" aria-hidden="true" />
                 </button>
-              </WbTooltip>
-              <WbTooltip v-else :text="t('workbench.browser.reload')">
-                <span class="wb-browser__btn-wrap">
-                  <button
-                    type="button"
-                    class="wb-input-group__icon-btn"
-                    :disabled="!computedValue2"
-                    :aria-label="t('workbench.browser.reload')"
-                    @click="fn9('reload')"
-                  >
-                    <RotateCwIcon :size="13" :stroke-width="1.85" aria-hidden="true" />
-                  </button>
-                </span>
               </WbTooltip>
             </template>
           </WbInputGroup>
-          <WbTooltip v-if="viewport" :text="t('workbench.browser.viewport', { size: viewport })">
+          <WbTooltip v-if="fn_Uxe2(computedValue2)" :text="t('workbench.browser.menu.openExternal')">
             <button
               type="button"
-              class="wb-browser__viewport"
-              data-testid="browser-viewport"
-              :aria-label="t('workbench.browser.viewport', { size: viewport })"
-              @click="fn9('resetSize')"
+              class="wb-browser__icon wb-browser__roomy"
+              :aria-label="t('workbench.browser.menu.openExternal')"
+              data-testid="browser-open-external"
+              @click="handleAction('open-external')"
             >
-              {{ viewport }}
-              <XIcon :size="12" :stroke-width="1.75" aria-hidden="true" />
+              <ExternalLinkIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
             </button>
           </WbTooltip>
+          <div v-if="computedValue3" class="wb-browser__sizes wb-browser__roomy" role="group" :aria-label="t('workbench.browser.size.label')">
+            <WbTooltip v-for="item in PAGE_SIZES" :key="item.id" :text="t(`workbench.browser.size.${item.id}`)">
+              <button
+                type="button"
+                class="wb-browser__size"
+                :aria-label="t(`workbench.browser.size.${item.id}`)"
+                :aria-pressed="sizeId === item.id"
+                :data-page-size="item.id"
+                @click="chooseSize(item.id)"
+              >
+                <component :is="item.icon" :size="14" :stroke-width="1.75" aria-hidden="true" />
+              </button>
+            </WbTooltip>
+          </div>
         </form>
-        <div class="wb-browser__progress-slot">
-          <WbProgress
-            v-if="computedValue2?.loading"
-            size="xs"
-            indeterminate=""
-            :aria-label="t('workbench.browser.loading')"
-            class="wb-browser__progress"
-          />
-        </div>
+        <div v-if="computedValue2?.loading" class="wb-browser__progress" role="progressbar" :aria-label="t('workbench.browser.loading')" data-testid="browser-progress"><span /></div>
       </div>
       <WbAlert v-if="state4" variant="error" dismissible="" class="wb-browser__alert" @dismiss="state4 = ''">{{ state4 }}</WbAlert>
       <WbAlert
@@ -539,36 +597,40 @@ onBeforeUnmount(() => {
         </template><template #title>{{ t('workbench.browser.takeover.title') }}</template> {{ t(`workbench.browser.takeover.${computedValue.takeover.kind}`, { site: computedValue.takeover.site ?? '' }) }}</WbAlert>
       <WorkbenchBrowserPopupBar :popups="computedValue.popups" @action="handleAction2" />
       <div class="wb-browser__body">
-        <WorkbenchBrowserSurface v-if="computedValue3" :session-id="sessionId" :visible="active" />
-        <div
-          v-else-if="computedValue2 &amp;&amp; (computedValue2.error || computedValue2.crashed)"
-          class="wb-browser__state"
-          role="alert"
-        >
-          <WbEmpty
-            :description="computedValue2.crashed ? t('workbench.browser.pageCrashed') : t('workbench.browser.pageError', { reason: computedValue2.error?.description ?? '' })"
-          >
-            <template #actions>
-              <WbButton variant="outline" size="sm" @click="fn9('reload')">{{ t('workbench.browser.retry') }}</WbButton>
-            </template>
-          </WbEmpty>
-        </div>
-        <div v-else class="wb-browser__empty">
-          <WbEmpty :description="t('workbench.browser.empty')">
-            <template #icon>
-              <GlobeIcon :size="22" :stroke-width="1.5" />
-            </template>
-          </WbEmpty>
-          <div v-if="servers?.length" class="wb-browser__servers">
-            <div class="wb-browser__servers-title">{{ t('workbench.browser.servers') }}</div>
-            <WorkbenchPreviewServerCard
-              v-for="server in servers"
-              :key="server.id"
-              :session-id="sessionId"
-              :server="server"
-            />
+        <div v-if="computedValue3" class="wb-browser__stage">
+          <BrowserNightSky v-if="viewport" sky-only />
+          <div v-if="viewport" class="wb-browser__given">
+            <WbTooltip :text="t('workbench.browser.viewport', { size: viewport })">
+              <button
+                type="button"
+                class="wb-browser__viewport"
+                data-testid="browser-viewport"
+                :aria-label="t('workbench.browser.viewport', { size: viewport })"
+                @click="fn9('resetSize')"
+              >
+                {{ viewport }}
+                <XIcon :size="12" :stroke-width="1.75" aria-hidden="true" />
+              </button>
+            </WbTooltip>
+            <span v-if="shrunk" class="wb-browser__shrunk">{{ t('workbench.browser.size.shrunk', { percent: shrunk }) }}</span>
           </div>
+          <WorkbenchBrowserSurface :session-id="sessionId" :visible="active" />
         </div>
+        <BrowserProblem v-else-if="problem" :tab="computedValue2" @retry="fn9('reload')" />
+        <BrowserStart
+          v-else
+          :key="computedValue2?.tabId ?? ''"
+          ref="startRef"
+          v-model:address="state2"
+          :session-id="sessionId"
+          :servers="servers"
+          :recent="computedValue.recent"
+          :invalid="!!state4"
+          @go="fn5"
+          @open="handleOpen"
+          @reset="fn"
+          @editing="state3 = $event"
+        />
       </div>
       <WbAlertDialog
         :open="open"
@@ -594,51 +656,56 @@ onBeforeUnmount(() => {
   flex-direction: column;
   font-family: var(--font-body,system-ui,sans-serif);
   height: 100%;
-  min-height: 200px;
+  min-height: 180px;
   min-width: 0;
 }
 
-.wb-browser__tabs {
+.wb-browser__tools {
   align-items: center;
-  border-bottom: 1px solid var(--wb-border);
   display: flex;
   gap: 2px;
   height: 36px;
+  justify-content: flex-end;
   min-width: 0;
   padding: 0 8px;
 }
 
-.wb-browser__tabs.is-teleported {
-  border-bottom: 0;
+.wb-browser__tools.is-teleported {
   flex: 1 1 auto;
   height: 32px;
-  justify-content: flex-end;
   padding: 0;
+}
+
+.wb-browser__tabs {
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+  height: 38px;
+  min-width: 0;
+  padding: 0 8px;
 }
 
 .wb-browser__tablist {
   align-items: center;
   display: flex;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
 }
 
-.wb-browser__tabs.is-teleported .wb-browser__tablist {
-  max-width: 150px;
-}
-
 .wb-browser__tab {
   align-items: center;
-  border-radius: var(--wb-radius-sm,6px);
-  color: var(--wb-fg-2);
+  border-radius: 9px;
+  color: var(--wb-fg-3);
   display: inline-flex;
+  flex: 0 1 auto;
   font-size: var(--wb-text-xs,12px);
-  height: 26px;
-  max-width: 170px;
-  min-width: 68px;
-  padding: 0 2px 0 0;
+  height: 28px;
+  max-width: 190px;
+  min-width: 104px;
+  padding: 0 3px 0 0;
   transition: background-color var(--wb-dur-fast,.12s) var(--wb-ease-out),color var(--wb-dur-fast,.12s) var(--wb-ease-out);
 }
 
@@ -656,22 +723,34 @@ onBeforeUnmount(() => {
   align-items: center;
   background: transparent;
   border: 0;
-  border-radius: var(--wb-radius-sm,6px);
+  border-radius: 9px;
   color: inherit;
   cursor: pointer;
   display: inline-flex;
   flex: 1 1 auto;
   font: inherit;
-  gap: 6px;
+  gap: 7px;
   height: 100%;
   min-width: 0;
   outline: none;
-  padding: 0 4px 0 8px;
+  padding: 0 4px 0 9px;
   text-align: left;
 }
 
 .wb-browser__tab-btn:focus-visible {
-  box-shadow: var(--wb-ring);
+  box-shadow: inset 0 0 0 2px var(--wb-ring-border,var(--wb-primary));
+}
+
+.wb-browser__tab-icon {
+  color: var(--wb-fg-3);
+  flex: none;
+  height: 14px;
+  object-fit: contain;
+  width: 14px;
+}
+
+.wb-browser__tab-icon.is-error {
+  color: var(--wb-danger);
 }
 
 .wb-browser__tab-label {
@@ -683,8 +762,11 @@ onBeforeUnmount(() => {
 }
 
 .wb-browser__tab-close {
-  height: 20px;
   opacity: 0;
+}
+
+.wb-browser__icon.wb-browser__tab-close {
+  height: 20px;
   width: 20px;
 }
 
@@ -692,10 +774,6 @@ onBeforeUnmount(() => {
 .wb-browser__tab.is-active .wb-browser__tab-close,
 .wb-browser__tab:hover .wb-browser__tab-close {
   opacity: 1;
-}
-
-.wb-browser__spacer {
-  flex: 1 1 auto;
 }
 
 .wb-browser__profile {
@@ -707,10 +785,6 @@ onBeforeUnmount(() => {
   gap: 4px;
   padding: 0 6px;
   white-space: nowrap;
-}
-
-.wb-browser__tabs.is-teleported .wb-browser__profile-label {
-  display: none;
 }
 
 .wb-browser__btn-wrap,
@@ -739,7 +813,8 @@ onBeforeUnmount(() => {
   color: var(--wb-fg-0);
 }
 
-.wb-browser__icon:focus-visible {
+.wb-browser__icon:focus-visible,
+.wb-browser__size:focus-visible {
   box-shadow: var(--wb-ring);
 }
 
@@ -749,8 +824,6 @@ onBeforeUnmount(() => {
 }
 
 .wb-browser__bar-wrap {
-  background: var(--wb-bg-surface);
-  border-bottom: 1px solid var(--wb-border);
   flex-shrink: 0;
   position: relative;
 }
@@ -759,46 +832,62 @@ onBeforeUnmount(() => {
   align-items: center;
   display: flex;
   gap: 4px;
-  height: 40px;
-  padding: 0 8px;
+  height: 42px;
+  padding: 0 8px 2px;
 }
 
 .wb-browser__address-group {
   flex: 1 1 auto;
-  height: 30px;
+  height: 32px;
+  margin: 0 4px;
   min-width: 0;
 }
 
-.wb-browser__viewport {
-  align-items: center;
-  background: transparent;
-  border: 1px solid var(--wb-border);
-  border-radius: var(--wb-radius-sm,6px);
-  color: var(--wb-fg-2);
-  cursor: pointer;
-  display: inline-flex;
+.wb-browser__sizes {
+  background: var(--wb-bg-subtle);
+  border-radius: 9px;
+  display: flex;
   flex: none;
-  font: var(--wb-text-xs,12px) var(--font-mono,ui-monospace,monospace);
-  gap: 4px;
-  height: 28px;
-  outline: none;
-  padding: 0 6px;
-  white-space: nowrap;
+  gap: 1px;
+  margin-left: 2px;
+  padding: 2px;
 }
 
-.wb-browser__viewport:hover {
-  background: var(--wb-bg-hover);
+.wb-browser__size {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  color: var(--wb-fg-3);
+  cursor: pointer;
+  display: inline-flex;
+  height: 26px;
+  justify-content: center;
+  outline: none;
+  padding: 0;
+  transition: background-color var(--wb-dur-fast,.12s) var(--wb-ease-out),color var(--wb-dur-fast,.12s) var(--wb-ease-out);
+  width: 27px;
+}
+
+/* Lying, it is told apart from the phone. */
+.wb-browser__size[data-page-size=tablet] svg {
+  transform: rotate(90deg);
+}
+
+.wb-browser__size:hover {
   color: var(--wb-fg-0);
 }
 
-.wb-browser__viewport:focus-visible {
-  box-shadow: var(--wb-ring);
+.wb-browser__size[aria-pressed=true] {
+  background: var(--wb-bg-active);
+  color: var(--wb-primary);
 }
 
 .wb-browser__scheme-icon {
   color: var(--wb-fg-3);
 }
 
+.wb-browser__done,
 .wb-browser__scheme-icon.is-secure {
   color: var(--wb-success);
 }
@@ -809,16 +898,12 @@ onBeforeUnmount(() => {
   color: var(--wb-fg-0);
   flex: 1 1 auto;
   font: var(--wb-text-xs,12px) var(--font-mono,ui-monospace,monospace);
-  height: 28px;
+  height: 30px;
   min-width: 0;
   outline: none;
   padding: 0 6px;
+  text-overflow: ellipsis;
   width: 100%;
-}
-
-.wb-browser__address::-moz-placeholder {
-  color: var(--wb-fg-3);
-  font-family: var(--font-body,system-ui,sans-serif);
 }
 
 .wb-browser__address::placeholder {
@@ -826,18 +911,33 @@ onBeforeUnmount(() => {
   font-family: var(--font-body,system-ui,sans-serif);
 }
 
-.wb-browser__progress-slot {
+/* Blocks of pixels that run along the bottom of the bar. */
+.wb-browser__progress {
+  background: var(--wb-bg-active);
   bottom: 0;
-  height: 2px;
+  height: 3px;
   left: 0;
+  overflow: hidden;
   pointer-events: none;
   position: absolute;
   right: 0;
 }
 
-.wb-browser__progress :deep(.wb-progress__track) {
-  background: transparent;
-  border-radius: 0;
+.wb-browser__progress span {
+  animation: wb-browser-run 1.6s steps(24) infinite;
+  background: repeating-linear-gradient(90deg,var(--wb-primary) 0 9px,transparent 9px 12px);
+  display: block;
+  height: 100%;
+  width: 40%;
+}
+
+@keyframes wb-browser-run {
+  0% {
+    transform: translate(-100%);
+  }
+  to {
+    transform: translate(250%);
+  }
 }
 
 .wb-browser__alert {
@@ -855,43 +955,65 @@ onBeforeUnmount(() => {
   position: relative;
 }
 
-.wb-browser__empty,
-.wb-browser__state {
-  align-items: center;
-  color: var(--wb-fg-3);
+/* The page is a view of its own above the app, with round corners: the card shows around it. */
+.wb-browser__stage {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  font-size: var(--wb-text-sm,13px);
-  gap: 14px;
+  min-height: 0;
+  padding: 0 6px 6px;
+  position: relative;
+}
+
+.wb-browser__given {
+  align-items: center;
+  color: var(--wb-fg-3);
+  display: flex;
+  flex: none;
+  font-size: var(--wb-text-xs,12px);
+  gap: 8px;
+  height: 36px;
+  justify-content: center;
+  position: relative;
+}
+
+.wb-browser__viewport {
+  align-items: center;
+  background: var(--wb-bg-popover);
+  border: 1px solid var(--wb-border-control);
+  border-radius: var(--wb-radius-pill,9999px);
+  color: var(--wb-fg-1);
+  cursor: pointer;
+  display: inline-flex;
+  flex: none;
+  font: var(--wb-text-xs,12px) var(--font-mono,ui-monospace,monospace);
+  gap: 6px;
+  height: 24px;
+  outline: none;
+  padding: 0 8px 0 10px;
+  white-space: nowrap;
+}
+
+.wb-browser__viewport:hover {
+  border-color: var(--wb-border-hover);
+  color: var(--wb-fg-0);
+}
+
+.wb-browser__viewport:focus-visible {
+  box-shadow: var(--wb-ring);
+}
+
+.wb-browser__shrunk {
+  white-space: nowrap;
+}
+
+.wb-browser__state {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
   justify-content: center;
   padding: 24px 16px;
-  text-align: center;
-}
-
-.wb-browser__servers {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  text-align: left;
-  width: min(420px,100%);
-}
-
-.wb-browser__servers-title {
-  color: var(--wb-fg-3);
-  font-size: var(--wb-text-xs,12px);
-  font-weight: 500;
-}
-
-.wb-browser__dot {
-  border-radius: 50%;
-  flex: none;
-  height: 6px;
-  width: 6px;
-}
-
-.wb-browser__dot.is-error {
-  background: var(--wb-danger);
 }
 
 @container (max-width: 560px) {
@@ -900,22 +1022,38 @@ onBeforeUnmount(() => {
   }
 }
 
-@container wb-tabbar (max-width: 440px) {
-  .wb-browser__tabs.is-teleported .wb-browser__profile {
+@container wb-tabbar (max-width: 640px) {
+  .wb-browser__tools.is-teleported .wb-browser__profile-label {
     display: none;
   }
 }
 
+@container wb-tabbar (max-width: 400px) {
+  .wb-browser__tools.is-teleported .wb-browser__profile {
+    display: none;
+  }
+}
+
+/* What has no room in the bar is in the menu. */
+@container (max-width: 459px) {
+  .wb-browser__roomy {
+    display: none;
+  }
+}
+
+:global(html.lite) .wb-browser__progress span {
+  animation-duration: 3.2s;
+}
+
 @media (prefers-reduced-motion:reduce) {
   .wb-browser__icon,
+  .wb-browser__size,
   .wb-browser__tab {
     transition: none;
   }
-}
-</style>
-
-<style>
-html.lite {
-  transition: none;
+  .wb-browser__progress span {
+    animation: none;
+    width: 100%;
+  }
 }
 </style>

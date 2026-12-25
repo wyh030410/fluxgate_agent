@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, unref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { fn_planErrorAlreadyResolved } from "@/shared/lib/planErrors.js";
+import { settingsTarget } from "@/shared/lib/settingsDialogState.js";
 import WbButton from "@/shared/WbButton.vue";
 import WbInput from "@/shared/WbInput.vue";
 import WbSelect from "@/shared/WbSelect.vue";
@@ -88,6 +89,20 @@ function openSites() {
     block: 'nearest'
   });
 }
+// Asked for from elsewhere, e.g. the menu of the browser: the list is on the page only once the rules are loaded.
+watch([settingsTarget, sitesGroup], ([target, group]) => {
+  if (target !== 'workbench-allowed-sites' || !group || !props.sitesGroupId) return;
+  settingsTarget.value = null;
+  group.focus({
+    preventScroll: true
+  });
+  group.scrollIntoView({
+    block: 'center'
+  });
+}, {
+  flush: 'post',
+  immediate: true
+});
 defineExpose({
   openSites
 });

@@ -15,3 +15,4 @@ export { PREVIEW_AUTO_ALLOWED, PREVIEW_TOOL_NAMES } from "../src/workbench/previ
 export { classifyBrowserAction } from "../src/workbench/browser/site-policy.js";
 export { createPreviewAutomationHost } from "../../desktop/src/workbench/preview-automation.js";
 export { createParentPortBrowserHost } from "../src/workbench/preview-servers/browser-host.js";
+export { fitEmulation, parseUserSize, readIcon, userHeight } from "../../desktop/src/workbench/browser-emulation.js";

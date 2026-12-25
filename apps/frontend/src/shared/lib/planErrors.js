@@ -96,6 +96,7 @@ function fn_Vle() {
     activeTabId: null,
     notice: null,
     loaded: false,
+    recent: [],
     popups: [],
     takeover: null
   };
@@ -110,6 +111,7 @@ const const_Wle2 = Object.freeze({
   activeTabId: null,
   notice: null,
   loaded: false,
+  recent: Object.freeze([]),
   popups: Object.freeze([]),
   takeover: null
 });
@@ -136,9 +138,20 @@ function fn_zle(arg, arg2, arg3, arg4, arg5) {
   value.loaded = true;
 }
 
+const MAX_RECENT = 6;
+/** The pages of a session, the last one first, for the start page of a new tab. Kept only while the app runs. */
+function noteRecent(view, tab) {
+  if (tab.loading || !fn_jxe(tab)) return;
+  const site = url => url.split('#')[0],
+    before = view.recent.find(page => site(page.url) === site(tab.url));
+  if (before && view.recent[0] === before) Object.assign(before, { title: tab.title || before.title, favicon: tab.favicon ?? before.favicon });
+  else view.recent = [{ url: tab.url, title: tab.title, favicon: tab.favicon ?? before?.favicon ?? null }, ...view.recent.filter(page => page !== before)].slice(0, MAX_RECENT);
+}
+
 function fn_sh(arg, arg2) {
   const value = fn_qa2(arg, arg2.sessionId),
     index = value.tabs.findIndex(tab => tab.tabId === arg2.tabId);
+  noteRecent(value, arg2);
   if (index >= 0) {
     value.tabs.splice(index, 1, {
       ...arg2
@@ -260,7 +273,8 @@ export function fn_Mxe2(arg, arg2) {
 }
 
 export function fn_Nxe2(arg, arg2) {
-  if (arg.title.trim()) return arg.title.trim();
+  // What did not open goes by its address, not by the page before it.
+  if (!arg.error && arg.title.trim()) return arg.title.trim();
   if (arg.url && arg.url !== 'about:blank') try {
     return new URL(arg.url).host || arg.url;
   } catch {
@@ -409,6 +423,12 @@ export function fn_browserEnabled(arg, arg2 = {}) {
       sessionId: sessionId3,
       tabId
     })),
+    /** `size`: "phone", "tablet", "desktop" or null for the width of the panel. */
+    setSize: (sessionId3, tabId, size) => fn2(() => arg.setSize({
+      sessionId: sessionId3,
+      tabId,
+      size
+    })),
     setBounds: (sessionId3, bounds) => fn2(() => arg.setBounds({
       sessionId: sessionId3,
       bounds
@@ -460,7 +480,11 @@ export function fn_browserEnabled(arg, arg2 = {}) {
       popupId,
       action
     })),
-    clearData: () => fn2(() => arg.clearData()),
+    clearData: () => fn2(async () => {
+      const value4 = await arg.clearData();
+      if (!isFailed(value4)) for (const view of Object.values(store.sessions)) view.recent = [];
+      return value4;
+    }),
     async openLink(arg3, url, modifiers = {}) {
       const value4 = fn_nC2(url),
         value5 = fn_Hle({

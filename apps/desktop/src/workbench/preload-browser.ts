@@ -10,6 +10,7 @@ var CHANNEL = Object.freeze({
   close: "studio:workbench:browser:close",
   activate: "studio:workbench:browser:activate",
   resetSize: "studio:workbench:browser:reset-size",
+  setSize: "studio:workbench:browser:set-size",
   list: "studio:workbench:browser:list",
   setBounds: "studio:workbench:browser:set-bounds",
   closeSession: "studio:workbench:browser:close-session",
@@ -40,6 +41,8 @@ function createBrowserPreloadBridge(ipcRenderer2) {
     activate: (args) => call(CHANNEL.activate, tabArgs(args)),
     /** Undo a page size that Claude chose. */
     resetSize: (args) => call(CHANNEL.resetSize, tabArgs(args)),
+    /** A page width chosen above the page: "phone", "tablet", "desktop", or null for the size of the panel. */
+    setSize: (args) => call(CHANNEL.setSize, { ...tabArgs(args), size: typeof field(args, "size") === "string" ? field(args, "size") : null }),
     list: (args) => call(CHANNEL.list, { sessionId: text(field(args, "sessionId")) }),
     setBounds: (args) => {
       const b = field(args, "bounds");

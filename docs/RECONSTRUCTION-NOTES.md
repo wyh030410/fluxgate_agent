@@ -316,6 +316,10 @@ Owner decision: the gateway serves Claude Code only, and nothing in the app may 
   `tools/smoke/ui/fake-gh.mjs`), test `pull-requests.test.mjs`.
 - Details list the changes with their branch; the plan has a panel where selected text gets a comment, sent as "keep planning"; the open
   panels of a session come back after a restart (`workbench/lib/paneLayoutStore.js`), without starting a terminal. UI scenario `pn`.
+- Room for the panels: `workbench/lib/paneRoom.js` (an opened panel gets at least 560 px, the details make way and come back; panels lie in a
+  drawer below 920 px beside the sidebar). Pixel drawings: `workbench/lib/paneArt.js`. The page widths above a page (`setSize`) use Electron's own
+  device emulation, not the debugger, so that Claude's page tools stay free to attach. While panels are open,
+  the notice that stays until it is closed is a line above the message box (`workbench/lib/toastPlace.js`), so it covers no button. UI scenario `pw`.
 
 ## Sessions and schedules as in the official app (Claude Code)
 

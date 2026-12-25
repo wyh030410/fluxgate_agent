@@ -12,17 +12,14 @@
       "stop": "Stop loading",
       "address": "Address",
       "addressPlaceholder": "Enter an address, e.g. localhost:5173",
-      "viewport": "Page size set by Claude: {size}. Click to use the size of the panel again",
-      "loading": "Loading",
+      "viewport": "The page is {size}. Click to fit the panel again",
+      "loading": "Opening the page",
       "cleanProfile": "Clean profile",
       "cleanProfileHint": "Separate browsing data. Your personal browser is never read, and the data is cleared when the app quits. Pages cannot reach local files, Fluxgate's local service or sign-in credentials.",
-      "empty": "Enter an address to open a page",
       "servers": "Dev servers in this session",
       "unavailable": "The browser pane is only available in the desktop app",
-      "retry": "Retry",
+      "retry": "Try again",
       "dismiss": "Dismiss",
-      "pageError": "This page could not be opened: {reason}. Check the address or the server and retry.",
-      "pageCrashed": "The page crashed. Retry to load it again.",
       "blocked": "Blocked: {reason}",
       "errors": {
         "invalid": "Not a valid address",
@@ -68,7 +65,8 @@
         "builtinLinks": "Open links in built-in browser",
         "openExternal": "Open in system browser",
         "openedExternal": "Opened in the system browser",
-        "clearData": "Clear browsing data"
+        "clearData": "Clear browsing data",
+        "sites": "Allowed sites…"
       },
       "clear": {
         "confirm": "Clear cookies, site data and cache? Sites will ask you to sign in again; session history is not affected.",
@@ -171,6 +169,36 @@
         "limitLocal": "Local dev servers and project files never need approval.",
         "limitWrites": "Each click, entry and script on an external site needs your approval, one by one, in every permission mode.",
         "limitSensitive": "Purchases, payment details, creating accounts and CAPTCHAs are always left to you, in every permission mode."
+      },
+      "copyAddress": "Copy address",
+      "copied": "Copied",
+      "start": {
+        "title": "Which page would you like to see?",
+        "go": "Open",
+        "recent": "Recently opened",
+        "hint": "You can also ask Claude to start a dev server. It will show up here."
+      },
+      "size": {
+        "label": "Page width",
+        "fit": "Fit the panel",
+        "phone": "Phone",
+        "tablet": "Tablet",
+        "desktop": "Desktop",
+        "shrunk": "Shown at {percent} to fit"
+      },
+      "problem": {
+        "crashed": {
+          "title": "The page stopped working",
+          "body": "Open it again; the tab is still here."
+        },
+        "noServer": {
+          "title": "No server at {site} yet",
+          "body": "Start the dev server, then try again."
+        },
+        "failed": {
+          "title": "{site} cannot be opened",
+          "body": "Check the address and your connection. {reason}"
+        }
       }
     }
   }

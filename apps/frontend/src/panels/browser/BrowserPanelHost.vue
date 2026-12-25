@@ -1,6 +1,6 @@
 <script lang="ts">
 import { computed, unref } from "vue";
-import { openSettings } from "@/shared/lib/settingsDialogState.js";
+import { openSettings, revealSetting } from "@/shared/lib/settingsDialogState.js";
 import WorkbenchBrowserPane from "@/panels/browser/WorkbenchBrowserPane.vue";
 
 const set = new Set(['Bash', 'BashOutput', 'TaskOutput', 'PowerShell']);
@@ -106,6 +106,10 @@ const props = defineProps({
   }
 });
 const emit = defineEmits(['close']);
+function openSites() {
+  openSettings('workbench');
+  revealSetting('workbench-allowed-sites');
+}
 const servers = computed(() => {
   const value = (props.session?.previewServers ?? []).reduce((total, item) => fn_os(total, item), []);
   return fn_as(value, fn_ns(props.session?.transcript ?? []));
@@ -126,5 +130,6 @@ const servers = computed(() => {
     :data-wb-session="sessionId"
     @close="emit('close')"
     @open-settings="openSettings('workbench')"
+    @open-sites="openSites"
   />
 </template>

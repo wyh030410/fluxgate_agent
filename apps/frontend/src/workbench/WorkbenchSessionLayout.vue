@@ -1,6 +1,6 @@
 <script lang="ts">
 import { GlobeIcon, TerminalIcon } from "lucide-vue-next";
-import { computed, inject, nextTick, onBeforeUnmount, onBeforeUpdate, onMounted, reactive, ref, shallowReactive, shallowRef, unref, useSlots, watch } from "vue";
+import { computed, h, inject, nextTick, onBeforeUnmount, onBeforeUpdate, onMounted, reactive, ref, shallowReactive, shallowRef, unref, useSlots, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbButton from "@/shared/WbButton.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
@@ -15,6 +15,10 @@ import PaneCard from "@/workbench/PaneCard.vue";
 import PaneDropZone from "@/workbench/PaneDropZone.vue";
 import PaneTabBar from "@/workbench/PaneTabBar.vue";
 import { loadPanes, savePanes } from "@/workbench/lib/paneLayoutStore.js";
+import { CHAT_MIN, PANE_MAX, RAIL, drawerWidth, forgetOldPaneWidth, insetOf, isNarrow, loadPaneWidth, needOf, paneMax, paneMin, paneWidth, paneWidthKey, railFits, widthClass } from "@/workbench/lib/paneRoom.js";
+import { offerNoticeDock, reserveToastPlace } from "@/workbench/lib/toastPlace.js";
+import PixelPanelIcon from "@/workbench/PixelPanelIcon.vue";
+import PaneEmpty from "@/workbench/PaneEmpty.vue";
 import WorkbenchPanelToolbar from "@/workbench/WorkbenchPanelToolbar.vue";
 import WorkbenchBackgroundTasks from "@/workbench/WorkbenchBackgroundTasks.vue";
 import WorkbenchDetailsRail from "@/workbench/WorkbenchDetailsRail.vue";
@@ -49,9 +53,7 @@ function fn_panelsToggle(arg, arg2, arg3) {
       }
     case 'arrange':
       return {
-        ...arg2.layout,
-        // Side by side needs the room of the details.
-        detailsVisible: arg2.layout.detailsVisible && !arg2.wide
+        ...arg2.layout
       };
     case 'panels.toggle':
       return {
@@ -63,7 +65,10 @@ function fn_panelsToggle(arg, arg2, arg3) {
     case 'details.toggle':
       return {
         ...arg,
-        detailsVisible: !arg2.currentlyVisible,
+        // Closing the drawer says nothing about the details beside the conversation.
+        detailsVisible: arg2.narrow || !arg2.currentlyVisible,
+        // Where there is no room for both, the details asked for take the turn of the panels.
+        panelsVisible: arg.panelsVisible && (arg2.currentlyVisible || !arg2.instead),
         drawer: arg2.currentlyVisible ? null : 'details'
       };
     case 'aside.toggle':
@@ -88,60 +93,43 @@ function fn_panelsToggle(arg, arg2, arg3) {
   }
 }
 const const_xt = {
-  centerMin: 360,
-  rail: 360,
-  panelMin: 280,
-  panelDefault: 420,
-  panelMax: 1200,
+  centerMin: CHAT_MIN,
+  rail: RAIL,
+  panelMax: PANE_MAX,
   aside: 440,
   asideMin: 300,
   asideDefault: 440,
   asideCenterMin: 360
 };
 const const_ow = 0.6;
-const fluxgateAgentWorkbenchPanelWidthKey = 'fluxgate-agent:workbench-panel-width';
 const fluxgateAgentWorkbenchAsideWidthKey = 'fluxgate-agent:workbench-aside-width';
 const const_Fl = {
-  railInline: 1016,
   asideFloat: 660,
   overflow: 520
 };
-function fn_Go2(arg) {
-  return arg < const_Fl.railInline;
-}
 function fn_Wr(arg) {
   return arg > 0 && arg < const_Fl.asideFloat;
 }
 function fn_lw(arg, arg2, arg3, arg4 = false, arg5 = const_xt.asideDefault) {
-  const narrow = fn_Go2(arg2),
-    aside = arg4 && arg.asideVisible,
+  const aside = arg4 && arg.asideVisible,
     asideFloating = arg4 && fn_Wr(arg2),
+    narrow = isNarrow(arg2, arg.panelsVisible && !aside),
     panelsVisible = arg.panelsVisible && (!narrow || arg.drawer === 'panels');
   let details = arg3 && arg.detailsVisible && (!narrow || arg.drawer === 'details');
-  if (!narrow && aside && details) {
-    const value = panelsVisible ? const_xt.panelMin : 0,
-      value2 = fn_Qo(arg5, arg2, value);
-    if (arg2 - const_xt.asideCenterMin - value - value2 < const_xt.rail) {
-      details = false;
-    }
-  }
+  // How many columns of panels could stand there without the details.
+  const taken = aside && !asideFloating ? fn_Qo(arg5, arg2, panelsVisible ? needOf(1) : 0) : 0,
+    columns = panelsVisible ? Math.max(1, Math.min(arg.grid.length, MAX_COLUMNS, Math.floor((arg2 - CHAT_MIN - taken) / COLUMN_MIN))) : 0,
+    detailsFit = narrow || railFits(arg2, columns, taken);
+  details &&= detailsFit;
   return {
     narrow,
+    detailsFit,
     details,
     panels: panelsVisible,
     aside,
     asideFloating,
     overflow: arg2 < const_Fl.overflow
   };
-}
-/** The width of the panels beside the conversation, with that many columns. */
-function fn__o(arg, arg2, arg3 = 0, arg4 = const_xt.centerMin, columns = 1) {
-  const panelMin = const_xt.panelMin * columns,
-    panelMax = panelMaxOf(columns),
-    value = arg2 > 0 ? arg2 - arg3 - arg4 : panelMax,
-    value2 = Math.max(panelMin, Math.min(panelMax, value)),
-    value3 = Number.isFinite(arg) || arg === Infinity ? arg : const_xt.panelDefault;
-  return Math.round(Math.min(value2, Math.max(panelMin, value3)));
 }
 function fn_Hr(arg, arg2 = 0) {
   const {
@@ -177,14 +165,6 @@ function fn_Qo(arg, arg2, arg3 = 0) {
     } = fn_Hr(arg2, arg3),
     value = Number.isFinite(arg) ? arg : asideDefault;
   return Math.round(Math.min(max, Math.max(min, value)));
-}
-const panelMaxOf = columns => Math.max(const_xt.panelMax, columns * 600);
-function fn_iw(arg, columns = 1) {
-  return Math.max(const_xt.panelDefault, columns > 1 ? columns * 380 : 0, Math.round((arg > 0 ? arg : 0) * 0.36));
-}
-function fn_rw(arg) {
-  const value = arg == null || arg === '' ? Number.NaN : Number(arg);
-  return Number.isFinite(value) ? Math.round(Math.min(panelMaxOf(MAX_COLUMNS), Math.max(const_xt.panelMin, value))) : const_xt.panelDefault;
 }
 function fn_dw(arg) {
   const value = arg == null || arg === '' ? Number.NaN : Number(arg);
@@ -295,6 +275,8 @@ const root = shallowRef();
 const workspaceEl = shallowRef(null);
 const sheetBodyEl = shallowRef(null);
 const composer = shallowRef();
+const dock = shallowRef();
+const dockHeight = ref(0);
 // While the page is still loading (a pending Suspense) Vue puts off what a Teleport shows, and loses track of it when it
 // changes meanwhile: a restored session with several panels then broke. So they come once this is on the page.
 const mounted = ref(false);
@@ -330,7 +312,8 @@ const available = computed(() => props.availablePanels.filter(availablePanel => 
 const fn = (arg, arg2) => value2.owner(arg, arg2) === hostId;
 // The room for groups: what there is now, and what there would be without the details.
 const areaHeight = computed(() => Math.max(0, workspaceHeight.value - (computedValue2.value.narrow ? height.value : 0)));
-const rows = computed(() => workspaceHeight.value ? Math.max(1, Math.min(MAX_ROWS, Math.floor(areaHeight.value / ROW_MIN))) : MAX_ROWS);
+// A notice above the message box makes the panels of a drawer a little lower; it does not put them together.
+const rows = computed(() => workspaceHeight.value ? Math.max(1, Math.min(MAX_ROWS, Math.floor((areaHeight.value + (computedValue2.value.narrow ? dockHeight.value : 0)) / ROW_MIN))) : MAX_ROWS);
 const columnsIn = width2 => computedValue2.value.narrow ? 1 : Math.max(1, Math.min(MAX_COLUMNS, Math.floor(width2 / COLUMN_MIN)));
 const room = computed(() => ({
   columns: columnsIn(widest(computedValue4.value ? ariaValuenow.value : 0)),
@@ -351,11 +334,16 @@ const groupOf = panel => groups.value.find(group => group.panels.includes(panel)
 const isShown = panel => groupOf(panel)?.shown === panel;
 const BAR = 40;
 const percent = share => `${(share * 100).toFixed(4)}%`;
-const boxOf = ({ left, top, width: width2, height: height2 }, part) => ({
-  left: percent(left),
-  width: percent(width2),
-  ...(part === 'bar' ? { top: percent(top) } : { top: `calc(${percent(top)} + ${BAR}px)`, height: `calc(${percent(height2)} - ${BAR}px)` })
-});
+/** The place of a card, of its bar or of the panel in it. */
+const boxOf = (share, part) => {
+  const { l, r, t: t2, b } = insetOf(share, computedValue2.value.narrow), bar = part === 'body' ? BAR : 0;
+  return {
+    left: `calc(${percent(share.left)} + ${l}px)`,
+    width: `calc(${percent(share.width)} - ${l + r}px)`,
+    top: `calc(${percent(share.top)} + ${t2 + bar}px)`,
+    ...(part === 'bar' ? {} : { height: `calc(${percent(share.height)} - ${t2 + b + bar}px)` })
+  };
+};
 // Panels another window of the app shows.
 const elsewhere = computed(() => computedValue.value.opened.filter(panel => isShown(panel) && !fn(props.session.id, panel)));
 const open = computed(() => computedValue2.value.narrow && (computedValue2.value.panels || computedValue2.value.details));
@@ -378,8 +366,7 @@ function fn4(arg) {
   } catch {}
 }
 // The width is remembered for each number of columns.
-const widthKey = count => fluxgateAgentWorkbenchPanelWidthKey + (count > 1 ? `-${count}` : '');
-const widths = reactive(Array.from({ length: MAX_COLUMNS + 1 }, (_, count) => count ? fn2(widthKey(count), fn_rw) : null));
+const widths = reactive(Array.from({ length: MAX_COLUMNS + 1 }, (_, count) => count ? loadPaneWidth(count, MAX_COLUMNS) : null));
 const widthRef = computed({
   get: () => widths[columns.value],
   set: value9 => {
@@ -391,22 +378,25 @@ const target = ref(null);
 const resizing = computed(() => target.value !== null);
 const floating = computed(() => computedValue2.value.aside && computedValue2.value.asideFloating);
 const computedValue4 = computed(() => computedValue2.value.aside && !computedValue2.value.asideFloating);
-const widest = taken => Math.min(panelMaxOf(MAX_COLUMNS), state2.value - taken - computedValue7.value);
-const computedValue5 = computed(() => computedValue2.value.panels && !computedValue2.value.narrow ? const_xt.panelMin : 0);
+const widest = taken => Math.min(paneMax(MAX_COLUMNS), state2.value - taken - computedValue7.value);
+const computedValue5 = computed(() => computedValue2.value.panels && !computedValue2.value.narrow ? needOf(1) : 0);
 const computedValue6 = computed(() => fn_Hr(state2.value, computedValue5.value));
 const ariaValuenow = computed(() => fn_Qo(widthRef2.value ?? props.asideWidth, state2.value, computedValue5.value));
 const ariaValuemin = computed(() => computedValue6.value.min);
 const ariaValuemax = computed(() => computedValue6.value.max);
 const computedValue7 = computed(() => computedValue4.value ? const_xt.asideCenterMin : const_xt.centerMin);
 const computedValue8 = computed(() => (computedValue2.value.details && !computedValue2.value.narrow ? const_xt.rail : 0) + (computedValue4.value ? ariaValuenow.value : 0));
-const ariaValuenow2 = computed(() => fn__o(widthRef.value ?? fn_iw(state2.value, columns.value), state2.value, computedValue8.value, computedValue7.value, columns.value));
-const ariaValuemax2 = computed(() => fn__o(Infinity, state2.value, computedValue8.value, computedValue7.value, columns.value));
+const ariaValuenow2 = computed(() => computedValue2.value.narrow ? drawerWidth(state2.value) : paneWidth(widthRef.value, state2.value, columns.value, computedValue8.value, computedValue7.value));
+const ariaValuemax2 = computed(() => paneWidth(Infinity, state2.value, columns.value, computedValue8.value, computedValue7.value));
 // The widest the panels can get now, for any number of columns.
 const ariaValuemaxAll = computed(() => widest(computedValue8.value));
 const width = computed(() => computedValue2.value.panels ? `min(${ariaValuenow2.value}px, calc(100% - 24px))` : `min(${const_xt.rail}px, calc(100% - 24px))`);
 const description = computed(() => computedValue2.value.panels ? t('workbenchPanels.panels') : t('workbenchPanels.details'));
+const panelIcons = {};
+const panelIcon = name => panelIcons[name] ??= () => h(PixelPanelIcon, { name });
 const tabsOf = group => group.panels.map(dataPanelTab => ({
   id: dataPanelTab,
+  icon: panelIcon(dataPanelTab),
   label: t(`workbenchPanels.${dataPanelTab}`),
   closable: true,
   closeLabel: t('workbenchPanels.closePanel', {
@@ -415,7 +405,7 @@ const tabsOf = group => group.panels.map(dataPanelTab => ({
   tabAttrs: {
     id: `wb-tab-${hostId}-${props.session.id}-${dataPanelTab}`,
     'data-panel-tab': dataPanelTab,
-    title: DIRECTIONS.some(direction => canArrange(dataPanelTab, direction)) ? t('wbArrange.splitHint') : undefined,
+    title: [t(`workbenchPanels.${dataPanelTab}`), DIRECTIONS.some(direction => canArrange(dataPanelTab, direction)) ? t('wbArrange.splitHint') : ''].filter(Boolean).join('\n'),
     'data-pane-heading': computedValue.value.active === dataPanelTab ? '' : undefined,
     'aria-controls': `wb-panel-${hostId}-${props.session.id}-${dataPanelTab}`
   }
@@ -435,8 +425,7 @@ async function moveTab(panel, target2) {
   if (!layout) return;
   await fn12({
     type: 'arrange',
-    layout,
-    wide: visible(layout, available.value).grid.length > columnsIn(ariaValuemaxAll.value)
+    layout
   }, false);
   root.value?.querySelector('[data-pane-heading]')?.focus();
 }
@@ -460,7 +449,10 @@ const { drag, start: startTabDrag } = usePaneTabDrag({
   },
   drop: moveTab
 });
-const onScreen = (share, box) => ({ left: box.left + share.left * box.width, top: box.top + share.top * box.height, width: share.width * box.width, height: share.height * box.height });
+const onScreen = (share, box) => {
+  const { l, r, t: t2, b } = insetOf(share, computedValue2.value.narrow);
+  return { left: box.left + share.left * box.width + l, top: box.top + share.top * box.height + t2, width: share.width * box.width - l - r, height: share.height * box.height - t2 - b };
+};
 /** Alt and an arrow on a tab moves it. */
 function handleTabKey(event) {
   const direction = event.altKey && { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[event.key],
@@ -594,17 +586,19 @@ function fn5(arg) {
     reset() {
       arg.widthRef.value = null;
       fn4(arg.key());
+      arg.forget?.();
     }
   };
 }
 const value3 = fn5({
   target: 'panel',
-  key: () => widthKey(columns.value),
+  key: () => paneWidthKey(columns.value),
+  forget: () => forgetOldPaneWidth(columns.value),
   widthRef,
   shown: () => ariaValuenow2.value,
-  min: () => const_xt.panelMin * columns.value,
+  min: () => paneMin(columns.value),
   max: () => ariaValuemax2.value,
-  clamp: arg => fn__o(arg, state2.value, computedValue8.value, computedValue7.value, columns.value),
+  clamp: arg => paneWidth(arg, state2.value, columns.value, computedValue8.value, computedValue7.value),
   disabled: () => computedValue2.value.narrow
 });
 const value4 = fn5({
@@ -673,8 +667,7 @@ watch(() => props.session.id, arg => {
       layout = saved && settle({
         ...fn_yo(),
         ...saved,
-        // Panels side by side were arranged without the details.
-        detailsVisible: saved.grid.length < 2
+        detailsVisible: saved.details !== false
       });
     state3[arg] = layout ? { ...layout, panelsVisible: saved.panelsVisible && !!layout.active } : fn_yo();
     restored[arg] = saved?.opened ?? [];
@@ -705,9 +698,9 @@ watch(() => [props.retainSessionIds, props.maxCachedSessions], () => {
 });
 function fn9(value9) {
   if (!(value9 > 0)) return;
-  const value10 = fn_Go2(state2.value);
+  const value10 = widthClass(state2.value);
   state2.value = value9;
-  const value11 = fn_Go2(value9);
+  const value11 = widthClass(value9);
   if (value10 !== value11) for (const item of Object.keys(state3)) {
     state3[item] = fn_panelsToggle(state3[item], {
       type: 'resize'
@@ -716,6 +709,7 @@ function fn9(value9) {
 }
 function fn10() {
   height.value = composer.value?.getBoundingClientRect().height || 80;
+  dockHeight.value = dock.value?.offsetHeight ? dock.value.offsetHeight + 6 : 0;
 }
 function fn11() {
   workspaceHeight.value = workspaceEl.value?.clientHeight ?? 0;
@@ -752,7 +746,19 @@ onMounted(() => {
     window.addEventListener('resize', fn11);
   }
 });
+// Notices keep away from the panels.
+watch(() => computedValue2.value.panels && !computedValue2.value.narrow ? [ariaValuenow2.value + computedValue8.value, height.value, state2.value] : null, room2 => {
+  const right = root.value?.getBoundingClientRect().right;
+  reserveToastPlace(hostId, room2 && right > 0 ? { right: window.innerWidth - right + room2[0], bottom: room2[1], width: room2[2] - room2[0] } : null);
+}, {
+  flush: 'post'
+});
+watch(() => (computedValue2.value.panels || open.value) && !floating.value ? dock.value : null, el => offerNoticeDock(hostId, el), {
+  flush: 'post'
+});
 onBeforeUnmount(() => {
+  reserveToastPlace(hostId, null);
+  offerNoticeDock(hostId, null);
   resizeObserver?.disconnect();
   window.removeEventListener('resize', fn11);
   value8();
@@ -787,7 +793,8 @@ async function fn12(arg, arg2 = true) {
     panelsVisible: value10.panelsVisible,
     grid: value10.grid,
     recent: value10.recent,
-    minimized: value10.minimized
+    minimized: value10.minimized,
+    details: value10.detailsVisible
   });
   emit('layoutChange', {
     sessionId,
@@ -823,7 +830,9 @@ function revealPanel(panel) {
 function toggleDetails() {
   fn12({
     type: 'details.toggle',
-    currentlyVisible: computedValue2.value.details
+    currentlyVisible: computedValue2.value.details,
+    narrow: computedValue2.value.narrow,
+    instead: !computedValue2.value.narrow && !computedValue2.value.detailsFit
   });
 }
 function togglePanels() {
@@ -941,6 +950,7 @@ defineExpose({
           <slot name="conversation" :session="session" />
         </div>
         <div ref_key="composer" ref="composer" class="wb-composer">
+          <div ref_key="dock" ref="dock" class="wb-notice-dock" data-notice-dock="" />
           <div v-if="cards.length || slots.cards" class="wb-pane-cards">
             <slot name="cards" :session="session" />
             <PaneCard
@@ -1022,7 +1032,7 @@ defineExpose({
           aria-orientation="vertical"
           tabindex="0"
           :aria-label="t('workbenchPanels.resize')"
-          :aria-valuemin="const_xt.panelMin * columns"
+          :aria-valuemin="paneMin(columns)"
           :aria-valuemax="ariaValuemax2"
           :aria-valuenow="ariaValuenow2"
           data-panel-resizer=""
@@ -1052,6 +1062,14 @@ defineExpose({
           data-panel-area=""
           v-show="computedValue2.panels &amp;&amp; (!computedValue2.narrow || !!sheetBodyEl)"
         >
+          <div
+            v-for="group in groups.length ? groups : [{ key: '0:0', left: 0, top: 0, width: 1, height: 1 }]"
+            :key="`card-${group.key}`"
+            class="wb-card"
+            :class="{ 'is-active': groups.length > 1 &amp;&amp; group.panels.includes(computedValue.active) }"
+            :style="boxOf(group, 'card')"
+            aria-hidden="true"
+          />
           <PaneTabBar
             v-for="(group, i) in groups.length ? groups : [{ key: '0:0', c: 0, r: 0, panels: [], shown: null, left: 0, top: 0, width: 1, height: 1 }]"
             :key="group.key"
@@ -1074,8 +1092,8 @@ defineExpose({
             @hide="computedValue2.narrow ? fn13() : togglePanels()"
           />
           <div v-if="!computedValue.opened.length" class="wb-pane-empty" tabindex="-1" data-pane-heading="">
-            <WbEmpty
-              variant="compact"
+            <PaneEmpty
+              art="window"
               :title="t(available.length ? 'workbenchPanels.choosePanel' : 'workbenchPanels.noPanels')"
             />
           </div>
@@ -1085,7 +1103,7 @@ defineExpose({
                 v-if="fn(sessionId, item2)"
                 :id="`wb-panel-${hostId}-${sessionId}-${item2}`"
                 class="wb-panel-body"
-                :style="sessionId === session.id &amp;&amp; isShown(item2) ? boxOf(groupOf(item2)) : undefined"
+                :style="sessionId === session.id &amp;&amp; isShown(item2) ? boxOf(groupOf(item2), 'body') : undefined"
                 @focusin="usePanel(item2)"
                 @pointerdown.capture="usePanel(item2)"
                 role="tabpanel"
@@ -1110,7 +1128,7 @@ defineExpose({
             v-for="panel in elsewhere"
             :key="panel"
             class="wb-panel-elsewhere"
-            :style="boxOf(groupOf(panel))"
+            :style="boxOf(groupOf(panel), 'body')"
             role="tabpanel"
             data-panel-elsewhere=""
           >
@@ -1195,6 +1213,19 @@ defineExpose({
 </template>
 
 <style>
+html[data-panes-open] [data-sonner-toaster][data-x-position=right] {
+  right: calc(var(--wb-toast-right,0px) + 16px);
+}
+
+html[data-panes-open] [data-sonner-toaster][data-y-position=bottom] {
+  bottom: calc(var(--wb-toast-bottom,0px) + 16px);
+}
+
+/* The side chat stands over the conversation: then the only place that covers no field of a panel is below it. */
+html[data-panes-open]:has([data-testid=workbench-side-panel]) {
+  --wb-toast-bottom: 0px !important;
+}
+
 .wb-composer {
   color: var(--wb-fg-1);
   container-type: inline-size;
@@ -1279,8 +1310,7 @@ defineExpose({
 
 .wb-pane {
   animation: wb-pane-in var(--wb-dur-normal) var(--wb-ease-out);
-  background: var(--wb-bg-surface);
-  border-left: 1px solid var(--wb-border);
+  background: transparent;
   display: flex;
   flex: 0 0 var(--wb-panel-w);
   flex-direction: column;
@@ -1293,10 +1323,28 @@ defineExpose({
 
 .wb-pane.drawer {
   animation: none;
-  border-left: 0;
   flex: 1 1 auto;
   height: 100%;
   width: 100%;
+}
+
+/* Each group of panels is a card of its own; its bar and its panel are placed on it. */
+.wb-card {
+  background: var(--wb-bg-surface);
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--wb-border-control),var(--wb-shadow-sm);
+  box-sizing: border-box;
+  pointer-events: none;
+  position: absolute;
+  transition: box-shadow var(--wb-dur-fast) var(--wb-ease-out);
+}
+
+.wb-card.is-active {
+  box-shadow: 0 0 0 1px color-mix(in srgb,var(--wb-primary) 38%,transparent),var(--wb-shadow-sm);
+}
+
+:deep(.wb-layout-sheet-popup) {
+  background: var(--wb-bg-canvas);
 }
 
 .wb-resizer {
@@ -1319,7 +1367,7 @@ defineExpose({
 }
 
 .wb-resizer-line {
-  background: var(--wb-border);
+  background: transparent;
   bottom: 0;
   left: 0;
   top: 0;
@@ -1407,6 +1455,7 @@ defineExpose({
 .wb-panel-body {
   --wb-pane-min: 0px;
   animation: wb-fade-in .12s var(--wb-ease-out);
+  border-radius: 0 0 12px 12px;
   overflow: auto;
 }
 
@@ -1449,7 +1498,7 @@ defineExpose({
 }
 
 .wb-split:after {
-  background: var(--wb-border);
+  background: transparent;
   content: "";
   height: 1px;
   left: 0;
@@ -1492,6 +1541,27 @@ defineExpose({
 
 @media (max-width:899px) {
   .wb-pane-cards {
+    padding-inline: 12px;
+  }
+}
+
+.wb-notice-dock {
+  box-sizing: border-box;
+  margin: 0 auto;
+  max-width: 880px;
+  min-width: 0;
+  padding: 6px 24px 0;
+  width: 100%;
+}
+
+/* Without a notice it takes no row. */
+.wb-notice-dock:not(:has(.wb-notice)) {
+  padding: 0;
+  position: absolute;
+}
+
+@media (max-width:899px) {
+  .wb-notice-dock {
     padding-inline: 12px;
   }
 }
@@ -1604,6 +1674,7 @@ html.lite .wb-panel-body {
   animation: none !important;
 }
 
+html.lite .wb-card,
 html.lite .wb-resizer-grip,
 html.lite .wb-resizer-line {
   transition: none !important;
@@ -1618,6 +1689,7 @@ html.lite .wb-resizer-line {
   .wb-panel-body {
     animation: none !important;
   }
+  .wb-card,
   .wb-resizer-grip,
   .wb-resizer-line {
     transition: none !important;

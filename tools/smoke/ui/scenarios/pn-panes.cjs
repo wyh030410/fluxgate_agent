@@ -31,7 +31,9 @@ module.exports = async (ui) => {
     await ui.sleep(800);
     await shot("pn-6-restart.png");
     await command(ui, "settings.set", { scope: "account", key: "pr.autoArchive", value: true });
-    const users = () => ui.js(`document.querySelectorAll('[data-testid="workbench-plan-pane"]').length && document.body.innerText.split("MOCK-REPLY").length`), before = await users();
+    const users = () => ui.js(`document.body.innerText.split("MOCK-REPLY").length`), before = await users();
+    await ui.click("[data-details-toggle]");
+    await ui.sleep(500);
     await ui.click('[id^="pr-autofix"]');
     ui.check("automatic repair turns on", await ui.waitFor(`document.querySelector('[id^="pr-autofix"]')?.getAttribute("aria-checked") === "true"`, { timeout: 8000 }).catch(() => false));
     await ui.sleep(500);
@@ -95,6 +97,9 @@ module.exports = async (ui) => {
   const order = await ui.js(`[...document.querySelectorAll('[data-detail-section]')].map((e) => e.dataset.detailSection)`);
   ui.check("it stands right under the changes", order.indexOf("pull-request") === order.indexOf("changes") + 1, order);
   await shot("pn-3-pr.png");
+  // The changes took the room of the details; they come back when asked for.
+  if (!(await ui.js(seen('[id^="pr-merge"]')))) await ui.click("[data-details-toggle]");
+  await ui.sleep(500);
   const merge = '[id^="pr-merge"]', on = (v) => ui.waitFor(`document.querySelector('${merge}')?.getAttribute("aria-checked") === "${v}" && !document.querySelector('${merge}').disabled`, { timeout: 15000 }).catch(() => false);
   await ui.click(merge);
   ui.check("merge when ready turns on", await on(true));

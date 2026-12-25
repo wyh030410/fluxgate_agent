@@ -35,6 +35,7 @@ import WorkbenchArchiveDialog from "@/workbench/WorkbenchArchiveDialog.vue";
 import WorkbenchInitRepoDialog from "@/workbench/WorkbenchInitRepoDialog.vue";
 import WorkbenchContainerRepoDialog from "@/workbench/WorkbenchContainerRepoDialog.vue";
 import WorkbenchNotifications from "@/workbench/WorkbenchNotifications.vue";
+import { noticeDock } from "@/workbench/lib/toastPlace.js";
 import { fn_Sd2 } from "@/workbench/lib/panelComponents.js";
 import { const_Ad2, const_Ka, fn_Ed2, fn_Rd, fn_Ul, fn_tl, fn_u8, set8 } from "@/workbench/lib/shortcuts.js";
 import SessionExpiredStatusBar from "@/workbench/SessionExpiredStatusBar.vue";
@@ -2467,18 +2468,21 @@ onBeforeUnmount(() => {
       />
     </Teleport>
     <div class="wb-page__notices">
-      <WorkbenchNotifications
-        :notices="const_Qo"
-        :hints="hints"
-        :retryable="retryable"
-        :retrying="retrying"
-        :retry-error="retryError"
-        @open-session="handleOpenSession"
-        @dismiss="fn_exe"
-        @settings="handleOpenSettings('workbench')"
-        @retry="handleRetry2"
-        @dismiss-hint="hints = hints.filter(hint => hint.key !== $event)"
-      />
+      <Teleport :to="noticeDock || 'body'" :disabled="!noticeDock">
+        <WorkbenchNotifications
+          :notices="const_Qo"
+          :hints="hints"
+          :docked="!!noticeDock"
+          :retryable="retryable"
+          :retrying="retrying"
+          :retry-error="retryError"
+          @open-session="handleOpenSession"
+          @dismiss="fn_exe"
+          @settings="handleOpenSettings('workbench')"
+          @retry="handleRetry2"
+          @dismiss-hint="hints = hints.filter(hint => hint.key !== $event)"
+        />
+      </Teleport>
     </div>
     <WorkbenchLinkChoiceDialog />
     <WorkbenchShortcutDialog
@@ -2551,10 +2555,10 @@ onBeforeUnmount(() => {
 }
 
 .wb-page__notices {
-  bottom: var(--sp-4);
+  bottom: calc(var(--wb-toast-bottom,0px) + var(--sp-4));
   position: absolute;
-  right: var(--sp-4);
-  width: min(360px,calc(100% - 32px));
+  right: calc(var(--wb-toast-right,0px) + var(--sp-4));
+  width: min(360px,calc(var(--wb-toast-width,100%) - 32px));
   z-index: var(--wb-z-toast,1700);
 }
 

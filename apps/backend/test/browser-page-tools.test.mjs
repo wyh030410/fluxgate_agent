@@ -337,3 +337,21 @@ test("the field decides: one file, no folders, no other element; an unread site 
   const b = setup(t, { url: LOCAL }), cdp = await b.toolkit.opts.browser.attach(SESSION, "t1"), ok = path.join(dir, "a.txt");
   for (const p of [{ files: [ok] }, { files: [], objectId: "o" }, { files: ["a.txt"], objectId: "o" }, { files: ["\\\\srv\\x"], objectId: "o" }, { files: [ok], nodeId: 3 }]) await assert.rejects(cdp.send("DOM.setFileInputFiles", p), /few files of this computer/, JSON.stringify(p));
 });
+
+test("a page width chosen by the user is made to fit the panel", () => {
+  assert.equal(mod.parseUserSize(null), null);
+  for (const bad of ["fit", "constructor", 390, {}, undefined]) assert.equal(mod.parseUserSize(bad), undefined);
+  for (const id of ["phone", "tablet", "desktop"]) for (const area of [{ x: 10, y: 20, width: 540, height: 700 }, { x: 0, y: 0, width: 500, height: 200 }, { x: 0, y: 0, width: 1600, height: 900 }]) {
+    const size = mod.parseUserSize(id), height = mod.userHeight(size, area), { scale, bounds } = mod.fitEmulation({ ...size, height }, area);
+    assert.ok(bounds.x >= area.x && bounds.y >= area.y && bounds.x + bounds.width <= area.x + area.width + 1 && bounds.y + bounds.height <= area.y + area.height + 1, id);
+    if (id === "phone") assert.ok(scale >= 0.59, String(scale));
+  }
+});
+
+test("the icon of a tab: only a small picture", async () => {
+  const answer = (type, bytes) => ({ fetch: async () => new Response(new Uint8Array(bytes), { headers: { "content-type": type } }) });
+  assert.match(await mod.readIcon(answer("image/png", 10), "https://a.test/i.png"), /^data:image\/png;base64,/);
+  assert.equal(await mod.readIcon(answer("text/html", 10), "https://a.test/i.png"), null);
+  assert.equal(await mod.readIcon(answer("image/png", 60000), "https://a.test/i.png"), null);
+  assert.equal(await mod.readIcon(answer("image/png", 10), "file:///c:/x.png"), null);
+});
