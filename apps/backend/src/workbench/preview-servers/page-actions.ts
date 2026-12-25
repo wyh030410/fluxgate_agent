@@ -53,12 +53,12 @@ ${HELPERS}
   let el = document.activeElement;
   while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
   if (!el || el === document.body || el === document.documentElement) return { target: null, desc: null, frame: null };
-  return { target: targetOf(el), desc: describe(el), frame: frameInfo(el) };
+  return { target: targetOf(el), desc: describe(el), frame: frameInfo(el), box: frameBox(el) };
 })()`;
 /** The element that keys go to. */
 async function focused(a: any, sessionId: any) {
   const page = await a.page(sessionId), context = await a.contextOf(page), r = await a.evalWorld(page, FOCUSED_SCRIPT);
-  return { page: context, target: r?.target ?? void 0, desc: r?.desc ?? null, frame: r?.frame ?? null };
+  return { page: context, target: r?.target ?? void 0, desc: r?.desc ?? null, frame: r?.frame ?? null, inFrame: await a.insideFrame(page, r?.box) };
 }
 async function pressKey(a: any, sessionId: any, key: any, opts: any = {}) {
   const page = await a.page(sessionId);
@@ -246,11 +246,11 @@ ${HELPERS}
     const t = e.getAttribute('alt') || e.getAttribute('aria-label') || String(e.textContent || '').slice(0, 400);
     if (t.trim() && t.length < 400) texts.add(clip(t, 200));
   }
+  const forms = roots.flatMap((r) => [...r.querySelectorAll('form')]).slice(0, 100).map((f) => ({ formAction: absUrl(plain(f).getAttribute('action') || ''), formFields: fieldFacts(plain(f).elements), text: formButtonOf(f) }));
   const all = (s, n) => roots.flatMap((r) => [...r.querySelectorAll(s)]).slice(0, n);
   return {
-    texts: [...texts],
+    texts: [...texts], forms, fields: fieldFacts(all('input,select,textarea', 60)),
     labels: all('button,input[type=submit],input[type=button],input[type=image],[role=button]', 400).concat(all('[onclick]', 400).filter((e) => (e.innerText || '').trim().length <= 60)).map(targetOf).map((t) => ({ tag: 'button', text: t.text, ariaLabel: t.ariaLabel, value: t.value, name: t.name, id: t.id, className: t.className, formAction: t.formAction })),
-    fields: all('input,select,textarea', 400).map((f) => ({ type: String(f.type || '').toLowerCase(), name: f.getAttribute('name') || '', id: f.id || '', autocomplete: f.getAttribute('autocomplete') || '' })),
   };
 })()`;
 /** The buttons and fields of the page: a script can use any of them. */

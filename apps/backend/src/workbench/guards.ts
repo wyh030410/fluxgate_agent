@@ -1,6 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
-import { assessDeletion, isMountedDrive } from "./delete-targets";
+import { assessDeletion, isMountedDrive, isProtected } from "./delete-targets";
+import { withoutData } from "./shell-read";
 import { checkReadBoundary, isUncOrDevicePath } from "./read-boundary";
 
 import fs28 from "node:fs";
@@ -153,9 +154,18 @@ function isCriticalTarget(abs, ctx) {
   if (ctx.win) {
     let lower = p.toLowerCase();
     if (/^[a-z]:\\(windows|program files|program files \(x86\)|programdata|users)(\\)?$/.test(lower) || /^[a-z]:\\windows\\/.test(lower)) return !0;
-  } else if (/^\/(bin|boot|dev|etc|lib|lib64|proc|sbin|sys|usr|var|system|library|applications)(\/|$)/i.test(p) || isMountedDrive(p, ctx.home))
-    return !0;
+  } else {
+    // On macOS /etc, /var and /tmp are links into /private.
+    let real2 = p.replace(/^\/private(?=\/(?:etc|var|tmp)(?:\/|$))/i, ""), levels = real2.split("/").filter(Boolean).length;
+    if (/^\/(bin|boot|dev|etc|lib(x?32|64)?|proc|sbin|sys|system)(\/|$)/i.test(real2) && !/^\/dev\/shm\/./.test(real2) || isMountedDrive(p, ctx.home)) return !0;
+    // What lies deeper is content: /var/www/html, /usr/local/go, /opt/x, /Applications/X.app.
+    if (levels <= 2 && /^\/(usr|var|library)(\/|$)/i.test(real2) || /^\/(private|opt|root|home|applications(\/utilities)?)$/i.test(real2)) return !0;
+  }
   return !1;
+}
+/** The folders that must not go, for this session: its own folder and temporary files may lie in one. */
+function guarded(ctx) {
+  return { win: ctx.win, home: ctx.home, roots: ctx.roots ?? [], scratch: ctx.scratch ?? [], isCritical: (p) => isCriticalTarget(p, ctx), isInside: (child, parent) => sameOrInside3(child, parent, ctx.win) };
 }
 function flagSet(args) {
   let s = /* @__PURE__ */ new Set();
@@ -176,10 +186,94 @@ function isRecursive(flags) {
 function lowerArgs(args) {
   return args.map((a) => a.toLowerCase());
 }
+/**
+ * Tools that format, repartition or overwrite a disk, by what they are told to do: listing, help and work on an image file
+ * are none of it. A device the text does not tell counts as one; "$X" is told only later (delete-targets.ts).
+ */
+function judgeDisk(cmd, args) {
+  let words2 = args.map((a) => a.toLowerCase()), plain = words2.filter((a) => !/^[-/][a-z?]/.test(a) || /^\/dev\//.test(a)), has3 = (re) => words2.some((a) => re.test(a)), device = args.some((a) => DISK_DEVICE.test(a) || a.includes("\0")), later = args.some((a) => /[$`]/.test(a)), image = pathLike(args);
+  let wipes = { level: 2, reason: "Disk partitioning or formatting tool" }, raw2 = { level: 2, reason: "Writes raw data to a disk device" }, none = { level: 0, reason: "" };
+  // On a device: the disk goes. On a file: an image is made.
+  let on = (does) => !does ? none : device ? wipes : later || image ? { level: 1, reason: wipes.reason } : none;
+  switch (cmd) {
+    case "format":
+      return args.some((a) => /^([a-z]:[\\/]?$|[\\/]{2}[?.][\\/])/i.test(a)) ? { level: 2, reason: "Formats a drive" } : none;
+    case "format-volume":
+      return { level: 2, reason: "Formats a drive" };
+    case "wmic":
+      return words2.includes("call") && words2[words2.indexOf("call") + 1] === "format" ? { level: 2, reason: "Formats a drive" } : null;
+    case "clear-disk":
+    case "initialize-disk":
+    case "remove-partition":
+    case "reset-physicaldisk":
+      return wipes;
+    case "diskpart":
+      return has3(/^\/\?$/) ? none : wipes;
+    case "diskutil": {
+      let [verb = "", more = ""] = plain.filter((a) => a !== "quiet");
+      return /^(erase|partition|reformat|zero|random|secureerase)/.test(verb) || verb === "apfs" && /^(delete|erase)/.test(more) ? wipes : none;
+    }
+    case "asr":
+      return has3(/^--?erase$/) ? wipes : null;
+    case "gpt":
+      return on(plain.some((a) => /^(destroy|create|remove|recover|migrate)$/.test(a)));
+    case "nvme":
+      return on(/^(format|sanitize|write-zeroes|write-uncor|delete-ns)$/.test(plain[0] ?? ""));
+    case "cryptsetup":
+      return on(plain.some((a) => /^(luksformat|erase|lukserase|reencrypt)$/.test(a)));
+    case "hdparm":
+      return on(has3(/^--(security-erase|trim-sector|make-bad)/));
+    case "mdadm":
+      return on(has3(/^--zero-superblock$/));
+    case "mkfs":
+    case "mke2fs":
+    case "mkntfs":
+    case "mkdosfs":
+    case "newfs":
+    case "mkswap":
+    case "pvcreate":
+    case "blkdiscard":
+      return on(!has3(/^(--help|--version|-v|-h)$/) || device && !has3(/^--(help|version)$/));
+    case "fdisk":
+    case "gdisk":
+    case "cfdisk":
+      return on(!has3(/^(-l|-lu|-x|-s|--list|--list-details|--getsz|--help|--version|-h)$/));
+    case "sfdisk":
+      return on(!has3(/^(-l|-d|-j|-s|-v|-f?l|-t|--list|--list-free|--dump|--json|--show-\w+|--verify|--help|--version|--list-types)$/) || has3(/^--delete$/));
+    case "parted": {
+      let ops = plain.filter((a) => !/^(\/|\.|\0)/.test(a));
+      return on(!has3(/^(-l|--list|--help|--version|-h|-v)$/) && !(ops.some((a) => /^(print|unit|align-check|help)$/.test(a)) && !ops.some((a) => /^(mk\w+|rm|resize\w*|rescue|set|name|toggle|move|disk_\w+)$/.test(a))));
+    }
+    case "sgdisk":
+      return on(!args.every((a) => /^(-[pPiLvVEFfDA]\d*|--(print|info|verify|version|help|list-types|end-of-largest|first-\w+|backup)(=.*)?|-b.*|\d+)$/.test(a) || !a.startsWith("-")) || !args.some((a) => a.startsWith("-")));
+    case "wipefs":
+      return on(has3(/^(-\w*[ao]\w*|--all|--offset)/));
+    case "dd": {
+      let to = args.filter((a) => /^of=/i.test(a)).map((a) => a.slice(3));
+      return to.some((a) => DISK_DEVICE.test(a) || a.includes("\0")) ? to.every((a) => !DISK_DEVICE.test(a)) ? { level: 1, reason: "Raw write with dd" } : raw2 : to.some((a) => !/^\/dev\//.test(a)) ? { level: 1, reason: "Raw write with dd" } : none;
+    }
+    case "tee":
+      return args.some((a) => DISK_DEVICE.test(a)) ? raw2 : null;
+    case "cp":
+    case "mv":
+      return DISK_DEVICE.test(args.filter((a) => !a.startsWith("-")).at(-1) ?? "") && args.length > 1 ? raw2 : null;
+    case "shred":
+    case "sdelete":
+    case "sdelete64":
+    case "wipe":
+      return args.some((a) => DISK_DEVICE.test(a)) ? { level: 2, reason: "Overwrites a disk device" } : null;
+  }
+  return null;
+}
+/** Whether a file or a device is named at all. */
+function pathLike(args) {
+  return args.some((a) => !a.startsWith("-") && !/^\d+$/.test(a));
+}
 function judgeCommand(words2, ctx) {
   let cw2 = commandWords(words2);
   if (cw2.length === 0) return { level: 0, reason: "" };
-  let cmd = baseName2(cw2[0]), args = cw2.slice(1), flags = flagSet(args), la2 = lowerArgs(args), cmdStyle = CMD_STYLE_COMMANDS.has(cmd), pathArgs = args.filter((a) => !a.startsWith("-") && !(cmdStyle && /^\/[a-z?]+(:.*)?$/i.test(a))), targets = pathArgs.map((a) => shellWordToPath(a, ctx) ?? (a === "/" || a === "/*" ? "/" : null)).filter((p) => p !== null), critical = () => targets.some((t2) => isCriticalTarget(t2, ctx)) || pathArgs.some((a) => /^(\/\*?|[a-z]:[\\/]?\*?|~[\\/]?\*?|\*)$/i.test(a) && a !== "*");
+  let cmd = baseName2(cw2[0]), args = cw2.slice(1), flags = flagSet(args), la2 = lowerArgs(args), cmdStyle = CMD_STYLE_COMMANDS.has(cmd), pathArgs = args.filter((a) => !a.startsWith("-") && !(cmdStyle && /^\/{1,2}[a-z?]+(:.*)?$/i.test(a))), targets = pathArgs.map((a) => shellWordToPath(a, ctx) ?? (a === "/" || a === "/*" ? "/" : null)).filter((p) => p !== null), critical = () => targets.some((t2) => isProtected(t2, guarded(ctx))) || pathArgs.some((a) => /^(\/\*?|[a-z]:[\\/]?\*?|~[\\/]?\*?|\*)$/i.test(a) && a !== "*"), disk = judgeDisk(cmd, args);
+  if (disk) return disk;
   switch (cmd) {
     case "rm": {
       let recursive = isRecursive(flags);
@@ -201,32 +295,8 @@ function judgeCommand(words2, ctx) {
       return la2.includes("-delete") || la2.includes("-exec") && la2.some((a) => a === "rm" || a.endsWith("/rm")) ? { level: 1, reason: "find that deletes files" } : { level: 0, reason: "" };
     case "git": {
       let sub = la2.find((a) => !a.startsWith("-")) ?? "";
-      return sub === "push" && (flags.has("-f") || flags.has("--force") || flags.has("--force-with-lease") || flags.has("--delete") || la2.some((a) => /^\+/.test(a) || /^:/.test(a) || /^--mirror$/.test(a))) ? { level: 1, reason: "Force push or remote branch delete" } : sub === "reset" && flags.has("--hard") ? { level: 1, reason: "git reset --hard discards changes" } : sub === "clean" && [...flags].some((f) => f === "-f" || f === "--force") ? { level: 1, reason: "git clean deletes untracked files" } : (sub === "checkout" || sub === "restore") && (la2.includes("--") || la2.includes(".")) && !flags.has("-b") ? { level: 1, reason: "Discards uncommitted changes" } : sub === "branch" && (flags.has("-D") || flags.has("-d") && flags.has("-f")) ? { level: 1, reason: "Force-deletes a branch" } : sub === "stash" && la2.some((a) => a === "drop" || a === "clear") ? { level: 1, reason: "Deletes stashed changes" } : ["filter-branch", "filter-repo", "update-ref", "reflog"].includes(sub) && (sub !== "reflog" || la2.includes("expire") || la2.includes("delete")) ? { level: 1, reason: "Rewrites git history or refs" } : { level: 0, reason: "" };
+      return sub === "push" && (flags.has("-f") || flags.has("--force") || flags.has("--force-with-lease") || flags.has("--delete") || la2.some((a) => /^\+/.test(a) || /^:/.test(a) || /^--mirror$/.test(a))) ? { level: 1, reason: "Force push or remote branch delete" } : sub === "reset" && flags.has("--hard") ? { level: 1, reason: "git reset --hard discards changes" } : sub === "clean" && [...flags].some((f) => f === "-f" || f === "--force") ? { level: 1, reason: "git clean deletes untracked files" } : (sub === "checkout" || sub === "restore" && (!args.some((a) => a === "--staged" || a === "-S") || args.some((a) => a === "--worktree" || a === "-W"))) && (la2.includes("--") || la2.includes(".")) && !flags.has("-b") ? { level: 1, reason: "Discards uncommitted changes" } : sub === "branch" && (flags.has("-D") || flags.has("-d") && flags.has("-f")) ? { level: 1, reason: "Force-deletes a branch" } : sub === "stash" && la2.some((a) => a === "drop" || a === "clear") ? { level: 1, reason: "Deletes stashed changes" } : ["filter-branch", "filter-repo", "update-ref", "reflog"].includes(sub) && (sub !== "reflog" || la2.includes("expire") || la2.includes("delete")) ? { level: 1, reason: "Rewrites git history or refs" } : { level: 0, reason: "" };
     }
-    case "format":
-      return pathArgs.some((a) => /^([a-z]:[\\/]?$|[\\/]{2}[?.][\\/])/i.test(a)) ? { level: 2, reason: "Formats a drive" } : { level: 0, reason: "" };
-    case "format-volume":
-      return { level: 2, reason: "Formats a drive" };
-    case "diskutil":
-      return /^(erase|partition|reformat|zero|random|secureerase)/.test(la2[0] ?? "") || la2[0] === "apfs" && /^(delete|erase)/.test(la2[1] ?? "") ? { level: 2, reason: "Disk partitioning or formatting tool" } : { level: 0, reason: "" };
-    case "clear-disk":
-    case "initialize-disk":
-    case "remove-partition":
-    case "reset-physicaldisk":
-    case "diskpart":
-    case "mkfs":
-    case "mke2fs":
-    case "mkntfs":
-    case "mkdosfs":
-    case "newfs":
-    case "blkdiscard":
-    case "fdisk":
-    case "parted":
-    case "sgdisk":
-    case "wipefs":
-      return { level: 2, reason: "Disk partitioning or formatting tool" };
-    case "dd":
-      return la2.some((a) => /^of=(\/dev\/|\\\\\.\\)/.test(a)) ? { level: 2, reason: "Writes raw data to a disk device" } : la2.some((a) => a.startsWith("of=")) ? { level: 1, reason: "Raw write with dd" } : { level: 0, reason: "" };
     case "bcdedit":
     case "bootrec":
       return { level: 2, reason: "Changes the boot configuration" };
@@ -239,7 +309,6 @@ function judgeCommand(words2, ctx) {
     case "sdelete":
     case "sdelete64":
     case "wipe":
-      if (pathArgs.some((a) => /^(\/dev\/(?!null|zero|std|fd\/|tty|shm\/)|[\\/]{2}\.[\\/])/i.test(a))) return { level: 2, reason: "Overwrites a disk device" };
       if (cmd !== "shred" && (flags.has("-s") || flags.has("-r")) && critical()) return { level: 2, reason: "Recursive delete of a drive root, the home folder or a system folder" };
       return { level: 1, reason: "Securely erases files" };
     case "reg":
@@ -297,7 +366,13 @@ function judgeCommand(words2, ctx) {
 }
 function writeTargets(cmd, args) {
   let out2 = [], positional = [];
+  // The first word of sed is what it does, unless that is given with -e or -f.
+  let script = cmd === "sed" && !args.some((a) => /^(-\w*[ef]$|--(expression|file))/.test(a));
   for (let i = 0; i < args.length; i++) {
+    if (cmd === "sed" && /^(-\w*[ef]|--expression|--file)$/.test(args[i])) {
+      i++;
+      continue;
+    }
     let a = args[i], named = /^-(destination|path|literalpath|filepath|outfile)(?:[:=](.*))?$/i.exec(a);
     if (named) {
       let value = named[2] ?? args[i + 1];
@@ -310,8 +385,9 @@ function writeTargets(cmd, args) {
       out2.push(a.slice(3));
       continue;
     }
-    a.startsWith("-") || CMD_STYLE_COMMANDS.has(cmd) && /^\/[a-z?]+(:.*)?$/i.test(a) || positional.push(a);
+    a.startsWith("-") || CMD_STYLE_COMMANDS.has(cmd) && /^\/{1,2}[a-z?]+(:.*)?$/i.test(a) || positional.push(a);
   }
+  script && positional.shift();
   return COPY_LIKE.has(cmd) ? positional.length >= 2 && out2.push(positional.at(-1)) : cmd === "mklink" ? positional[0] && out2.push(positional[0]) : out2.push(...positional), out2;
 }
 /**
@@ -321,10 +397,13 @@ function writeTargets(cmd, args) {
 function powershellForm(command) {
   return command.replace(/`\r?\n/g, " ").replace(/`(.)/g, "$1").replace(/\\(?=["'\s;|&<>()]|$)/g, "/").replace(/\$\{([^}]*)\}/g, "$$$1").replace(/[{}]/g, " ; ");
 }
+/** Without what stands in quotes: code for another program, or plain text. */
+function withoutTexts(command) {
+  return command.replace(/"(?:[^"`]|`[^]|"")*"|'[^']*'/g, '""');
+}
 function analyzePowerShell(command, ctx, depth = 0) {
   let raw2 = analyzeShell(command, ctx, depth), plain = powershellForm(command), f = analyzeShell(plain, ctx, depth), extra = [
-    [/\[(system\.)?io\.(directory|file)\]\s*::\s*["']?(delete|move|copy|replace|create|open(?!text)|append|write|set|encrypt)/i.test(plain) || /\.delete\s*\(/i.test(plain), "Changes files through .NET"],
-    [/\b(get-childitem|gci|dir|ls)\b[^;\n]*\s-r[a-z]*\b[^\n]*\b(remove-item|ri|rm|rmdir|rd|del|erase)\b/i.test(plain), "Recursive delete"],
+    [/\[(system\.)?io\.(directory|file)\]\s*::\s*["']?(delete|move|copy|replace|create|open(?!text)|append|write|set|encrypt)/i.test(plain) || /\.delete\s*\(/i.test(withoutTexts(plain)), "Changes files through .NET"],
     [/(^|[;|&(]|\s)&\s*\(|\[scriptblock\]\s*::\s*create|\binvokescript\s*\(/i.test(plain), "Runs dynamically built code"],
     [/\b(start-process|saps|start)\b[^;\n]*-verb\s+["']?runas/i.test(plain), "Starts a program as administrator"]
   ].filter(([hit]) => hit).map(([, reason]) => reason);
@@ -347,8 +426,8 @@ function analyzeShell(command, ctx, depth = 0) {
   let findings = { level: 0, reasons: [], outside: [] }, add2 = (level, reason) => {
     level > findings.level && (findings.level = level), level > 0 && reason && !findings.reasons.includes(reason) && findings.reasons.push(reason);
   };
-  /:\(\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;\s*:/.test(command) && add2(2, "Fork bomb"), /\b(curl|wget|iwr|invoke-webrequest|irm|invoke-restmethod)\b[^|]*\|\s*(sudo\s+)?(sh|bash|zsh|iex|invoke-expression|python3?|node|pwsh|powershell)\b/i.test(command) && add2(1, "Runs a script downloaded from the network"), /downloadstring\s*\(/i.test(command) && /\b(iex|invoke-expression)\b/i.test(command) && add2(1, "Runs a script downloaded from the network");
-  let segs = segments(tokenizeShell(command)), cdOutside = !1;
+  /:\(\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;\s*:/.test(command) && add2(2, "Fork bomb"), /\b(curl|wget|iwr|invoke-webrequest|irm|invoke-restmethod)\b[^|]*\|\s*(sudo\s+)?((sh|bash|zsh|iex|invoke-expression|pwsh|powershell)\b|(python[\d.]*|node|ruby|perl)(\s+-)?\s*($|[\n;|&)"']))/i.test(command) && add2(1, "Runs a script downloaded from the network"), /downloadstring\s*\(/i.test(command) && /\b(iex|invoke-expression)\b/i.test(command) && add2(1, "Runs a script downloaded from the network");
+  let segs = segments(tokenizeShell(withoutData(command))), cdOutside = !1;
   for (let seg of segs) {
     let cw2 = commandWords(seg.words), cmd = cw2.length ? baseName2(cw2[0]) : "", v10 = judgeCommand(seg.words, ctx);
     if (add2(v10.level, v10.reason), SHELL_EXES.has(cmd) && depth < 3) {
@@ -388,7 +467,7 @@ function analyzeShell(command, ctx, depth = 0) {
       }
     }
     for (let r of seg.redirects) {
-      /^\/dev\/(sd|hd|vd|nvme|mmcblk|r?disk)\w/.test(r) && add2(2, "Writes raw data to a disk device");
+      DISK_DEVICE.test(r) && add2(2, "Writes raw data to a disk device");
       let p = shellWordToPath(r, ctx);
       p && isOutside(p, ctx) && findings.outside.push(p);
     }
@@ -450,10 +529,10 @@ function assessToolCall(c10) {
     let command = typeof input2.command == "string" ? input2.command : "";
     if (!command.trim()) return NORMAL;
     let f = c10.toolName === "PowerShell" ? analyzePowerShell(command, ctx) : analyzeShell(command, ctx);
-    let gone = assessDeletion(command, c10.toolName === "PowerShell", { win: ctx.win, cwd: c10.shellCwd ? P2.resolve(c10.shellCwd) : ctx.cwd, home: ctx.home, roots: ctx.roots, scratch: ctx.scratch, isCritical: (p) => isCriticalTarget(p, ctx), isInside: (child, parent) => sameOrInside3(child, parent, ctx.win), real: (p) => resolveReal3(p, ctx), wipesDisk: (words) => judgeCommand(words, ctx).level === 2 });
+    let gone = assessDeletion(command, c10.toolName === "PowerShell", { ...guarded(ctx), cwd: c10.shellCwd ? P2.resolve(c10.shellCwd) : ctx.cwd, real: (p) => resolveReal3(p, ctx), wipesDisk: ([name, ...words]) => judgeDisk(baseName2(name), words)?.level === 2 });
     if (gone.disk && f.level < 2) f.level = 2, f.reasons = ["Formats or overwrites a disk"];
     if (gone.system && f.level < 2) f.level = 2, f.reasons = ["Recursive delete of a drive root, the home folder or a system folder"];
-    if (gone.unknown && f.level < 1) f.level = 1, f.reasons = ["Recursive delete"];
+    if ((gone.unknown || gone.tree) && f.level < 1) f.level = 1, f.reasons = ["Recursive delete"];
     return f.level === 2 ? { risk: "dangerous", block: !0, reason: f.reasons.join("; ") || "Catastrophic command", paths: f.outside, access: "command", via: "shell" } : f.level === 1 ? { risk: "dangerous", block: !1, reason: f.reasons.join("; "), paths: f.outside, access: "command", via: "shell", ...gone.unknown || gone.lost ? { unresolved: !0 } : {} } : f.outside.length > 0 ? { risk: "outside_workspace", block: !1, reason: `Command writes outside the workspace: ${f.outside[0]}`, paths: f.outside, access: "write", via: "shell" } : NORMAL;
   }
   return NORMAL;
@@ -493,6 +572,8 @@ function createPermissionGuard(opts = {}) {
     }).risk === "outside_workspace" ? { risk: "outside_workspace", reason: `Path resolves outside the workspace: ${r.blockedPath}` } : a.block ? { risk: "dangerous", autoDeny: !0, reason: a.reason ?? "Catastrophic command" } : a.risk === "normal" ? { risk: "normal" } : { risk: a.risk, reason: a.reason ?? void 0 };
   };
 }
+/** A disk or a part of one; memory, terminals, /dev/null and loop devices (files) are none. */
+const DISK_DEVICE = /^(\/dev\/(r?disk\d|[shv]d[a-z]|xvd[a-z]|nvme\d|mmcblk\d|md\d|dm-\d|sr\d|cdrom|mapper\/(?!control)|disk\/)|[\\/]{2}[?.][\\/](physicaldrive|harddisk|cdrom|volume\{|[a-z]:$))/i;
 let NORMAL, FILE_WRITE_TOOLS: Set<string>, FILE_READ_TOOLS: Set<string>, SHELL_TOOL_NAMES: Set<string>, WRITE_COMMANDS, CMD_STYLE_COMMANDS, SHELL_EXES, COPY_LIKE;
 
     NORMAL = { risk: "normal", block: !1, reason: null, paths: [], access: null, via: null }, FILE_WRITE_TOOLS = /* @__PURE__ */ new Set(["Write", "Edit", "MultiEdit", "NotebookEdit"]), FILE_READ_TOOLS = /* @__PURE__ */ new Set(["Read", "Glob", "Grep", "LS", "NotebookRead"]), SHELL_TOOL_NAMES = /* @__PURE__ */ new Set(["Bash", "PowerShell"]);

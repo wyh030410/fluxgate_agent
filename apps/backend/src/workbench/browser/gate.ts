@@ -1,7 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { detectSensitiveAction } from "./sensitive";
-import { classifyBrowserAction, classifyBrowserTarget, decideBrowserCall, isSiteKey } from "./site-policy";
+import { classifyBrowserAction, classifyBrowserTarget, decideBrowserCall, isOwnNetwork, isSiteKey } from "./site-policy";
 
 function browserPolicyAllows(policy, url2, action) {
   if (!policy) return !0;
@@ -47,7 +47,8 @@ function createBrowserToolGate(opts) {
     async evaluate(req2) {
       let action = classifyBrowserAction(req2.toolName, req2.input ?? null), target = classifyBrowserTarget(req2.url, { projectRoots: req2.projectRoots, hostOwnedPorts: opts.hostOwnedPorts?.() }), enabled = opts.isBrowserEnabled ? safe(() => opts.isBrowserEnabled(), !1) : !0, external = target.kind === "external" ? target : null, policyAllowed = () => !external || safe(() => browserPolicyAllows(opts.managedPolicy?.(req2.accountId) ?? null, external.url, action.kind), !1);
       if (!policyAllowed()) return { verdict: "deny", reason: "disabled", site: external?.site ?? null, message: "This browser action is disabled by device policy." };
-      let sensitive = external && action.kind === "write" ? detectSensitiveAction({ gesture: action.gesture ?? "other", target: req2.target, page: req2.page ?? { url: req2.url } }) : null, classifier = enabled && external && action.kind === "write" && !sensitive ? await classify2(req2, external.site) : void 0;
+      // The buttons of a shop the user builds and opens from another device are his to try, as on localhost.
+      let sensitive = external && !isOwnNetwork(external.url) && action.kind === "write" ? detectSensitiveAction({ gesture: action.gesture ?? "other", target: req2.target, page: req2.page ?? { url: req2.url } }) : null, classifier = enabled && external && action.kind === "write" && !sensitive ? await classify2(req2, external.site) : void 0;
       if (!policyAllowed()) return { verdict: "deny", reason: "disabled", site: external?.site ?? null, message: "This browser action is disabled by device policy." };
       let verdict = decideBrowserCall({
         action: action.kind,

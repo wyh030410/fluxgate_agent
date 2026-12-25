@@ -27,7 +27,7 @@ function pngSize(base644) {
     return null;
   }
 }
-let attachments = 0, AutomationError: any, CONSOLE_MAX, WORLD_NAME, HELPERS: any, SNAPSHOT_SCRIPT, TARGET_SCRIPT, PROBE_SCRIPT, FOCUS_CHECK_SCRIPT, FILL_PREPARE_SCRIPT, READ_VALUE_SCRIPT, PAGE_INFO_SCRIPT: any, PreviewAutomation;
+let attachments = 0, AutomationError: any, CONSOLE_MAX, WORLD_NAME, HELPERS: any, SNAPSHOT_SCRIPT, TARGET_SCRIPT, PROBE_SCRIPT, IN_FRAME_SCRIPT, FOCUS_CHECK_SCRIPT, FILL_PREPARE_SCRIPT, READ_VALUE_SCRIPT, PAGE_INFO_SCRIPT: any, PreviewAutomation;
 
     AutomationError = class extends Error {
       constructor(code, message) {
@@ -37,6 +37,13 @@ let attachments = 0, AutomationError: any, CONSOLE_MAX, WORLD_NAME, HELPERS: any
       code;
     }, CONSOLE_MAX = 500, WORLD_NAME = "fluxgate-preview-tools", HELPERS = String.raw`
 const T = globalThis.__fluxgatePreview || (globalThis.__fluxgatePreview = { refs: new Map(), n: 0 });
+// A field named "id" or "elements" hides what a form itself has under that name; this reads the form's own.
+const plain = (el) => !(el instanceof HTMLFormElement) ? el : new Proxy(el, { get: (form, key) => {
+  for (let p = Object.getPrototypeOf(form); p; p = Object.getPrototypeOf(p)) {
+    const d = Object.getOwnPropertyDescriptor(p, key);
+    if (d) { const v = d.get ? d.get.call(form) : d.value; return typeof v === 'function' ? v.bind(form) : v; }
+  }
+} });
 const clip = (s, n) => { s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 const visible = (el) => {
   if (!(el instanceof Element)) return false;
@@ -47,6 +54,7 @@ const visible = (el) => {
 };
 const INTERACTIVE = 'a[href],button,input:not([type=hidden]),textarea,select,summary,[role=button],[role=link],[role=checkbox],[role=radio],[role=tab],[role=menuitem],[role=switch],[role=option],[contenteditable=""],[contenteditable=true],[onclick],[tabindex]:not([tabindex="-1"])';
 const roleOf = (el) => {
+  el = plain(el);
   const r = el.getAttribute('role'); if (r) return r;
   const t = el.tagName.toLowerCase();
   if (t === 'a') return 'link';
@@ -68,6 +76,7 @@ const roleOf = (el) => {
 };
 const isFile = (el) => !!el && el.tagName === 'INPUT' && el.type === 'file';
 const nameOf = (el) => {
+  el = plain(el);
   const aria = el.getAttribute('aria-label'); if (aria) return clip(aria, 80);
   const by = el.getAttribute('aria-labelledby');
   if (by) { const t = by.split(/\s+/).map(id => document.getElementById(id)).filter(Boolean).map(n => n.textContent).join(' '); if (t.trim()) return clip(t, 80); }
@@ -79,6 +88,7 @@ const nameOf = (el) => {
 };
 const describe = (el) => {
   if (!el || !(el instanceof Element)) return null;
+  el = plain(el);
   const id = el.id ? '#' + el.id : '';
   const cls = el.classList.length ? '.' + [...el.classList].slice(0, 2).join('.') : '';
   return roleOf(el) + ' "' + nameOf(el) + '" <' + el.tagName.toLowerCase() + id + cls + '>';
@@ -92,13 +102,20 @@ const frameInfo = (el) => {
   try { const w = el.contentWindow; if (w) href = String(w.location.href); } catch (e) { href = null; }
   return { tag: el.tagName.toLowerCase(), src, href, sameOrigin: href !== null };
 };
+// Where the page inside a frame is drawn, and its size, by which that page knows itself (IN_FRAME_SCRIPT).
+const frameBox = (el) => {
+  if (!frameInfo(el)) return null;
+  const b = el.getBoundingClientRect(), s = getComputedStyle(el), px = (v) => parseFloat(v) || 0, scale = b.width / el.offsetWidth || 1;
+  return { left: b.left + (el.clientLeft + px(s.paddingLeft)) * scale, top: b.top + (el.clientTop + px(s.paddingTop)) * scale, scale,
+    width: el.clientWidth - px(s.paddingLeft) - px(s.paddingRight), height: el.clientHeight - px(s.paddingTop) - px(s.paddingBottom) };
+};
 // What a click on an element works: the closest control around it, or the outermost element that still shows a hand.
 const PRESSABLE = 'a[href],button,input,select,textarea,label,summary,[role=button],[role=link],[role=menuitem],[role=tab],[role=option],[role=checkbox],[role=radio],[role=switch],[onclick]';
 const pressedBy = (el) => {
-  const up = (e) => e.parentElement || (e.getRootNode() instanceof ShadowRoot ? e.getRootNode().host : null);
+  const up = (f) => { const e = plain(f); return e.parentElement || (e.getRootNode() instanceof ShadowRoot ? e.getRootNode().host : null); };
   let hand = null, open = true;
   for (let e = el; e && e !== document.body && e !== document.documentElement; e = up(e)) {
-    if (e.matches(PRESSABLE)) return e;
+    if (plain(e).matches(PRESSABLE)) return e;
     if (open && getComputedStyle(e).cursor === 'pointer') hand = e; else open = false;
   }
   return hand;
@@ -113,6 +130,7 @@ const clickableOf = (el) => {
 };
 // What stands on an element, also as the text of a picture and inside open shadow roots.
 const wordsOn = (el) => {
+  el = plain(el);
   const out = [el.innerText || el.textContent || ''];
   let n = 0;
   const shadow = (root) => { for (const c of root.children) if (!/^(STYLE|SCRIPT|TEMPLATE)$/.test(c.tagName)) out.push(c.innerText || c.textContent || ''); scan(root); };
@@ -128,22 +146,26 @@ const wordsOn = (el) => {
   scan(el);
   return [...new Set(out.map((t) => clip(t, 300)).filter(Boolean))].join(' | ');
 };
-const fieldFacts = (list) => [...list].slice(0, 60).map(f => ({ type: String(f.type || f.tagName || '').toLowerCase(), name: f.getAttribute('name') || '', id: f.id || '', autocomplete: f.getAttribute('autocomplete') || '' }));
-// The elements around: their names and short texts, and the fields beside an element that is in no form.
+const fieldFacts = (list) => [...list].slice(0, 60).map(f => ({ type: String(f.type || f.tagName || '').toLowerCase(), name: f.getAttribute('name') || '', id: f.id || '', autocomplete: f.getAttribute('autocomplete') || '', placeholder: f.getAttribute('placeholder') || '', label: /^(BUTTON|FIELDSET|OBJECT|OUTPUT)$/.test(f.tagName) ? '' : nameOf(f) }));
+// The elements around: their names and short texts, and the fields and buttons beside an element that is in no form.
 const aroundOf = (el, form) => {
   const near = [];
-  let fields = [];
-  for (let e = el.parentElement, i = 0; e && i < 5 && e !== document.body && e !== document.documentElement; e = e.parentElement, i++) {
+  let fields = [], buttons = null;
+  for (let up = el.parentElement, i = 0; up && i < 5 && up !== document.body && up !== document.documentElement; up = plain(up).parentElement, i++) {
+    const e = plain(up);
     const text = String(e.textContent || '').trim();
     if (i < 3) near.push(e.id || '', typeof e.className === 'string' ? e.className : '', text.length <= 80 ? text : '');
-    if (!form) fields = e.querySelectorAll('input,select');
+    if (form) continue;
+    fields = e.querySelectorAll('input,select,textarea');
+    if (!buttons) { const all = [...e.querySelectorAll('button,input[type=submit],input[type=button],input[type=image],[role=button]')].filter((b) => b !== el && visible(b)); if (all.length) buttons = all; }
   }
-  return { near: clip(near.filter(Boolean).join(' | '), 600), nearFields: fieldFacts(fields) };
+  return { near: clip(near.filter(Boolean).join(' | '), 600), nearFields: fieldFacts(fields), nearButtons: buttons ? clip(buttons.slice(0, 4).map(labelOf).join(' | '), 300) : '' };
 };
+const labelOf = (b) => [wordsOn(b), b.type === 'submit' || b.type === 'button' ? b.tagName === 'INPUT' && b.value : '', b.getAttribute('aria-label'), b.getAttribute('alt')].filter(Boolean).join(' | ');
 // The button that Enter in a field of the form presses.
 const formButtonOf = (form) => {
-  const b = form && [...form.querySelectorAll('button,input'), ...form.elements].find((e) => /^(submit|image)$/.test(e.type) && e.form === form && !e.disabled);
-  return b ? clip([wordsOn(b), b.value, b.getAttribute('aria-label'), b.getAttribute('alt')].filter(Boolean).join(' | '), 300) : '';
+  const own = plain(form), b = form && [...own.querySelectorAll('button,input'), ...own.elements].find((e) => /^(submit|image)$/.test(e.type) && e.form === form && !e.disabled);
+  return b ? clip(labelOf(b), 300) : '';
 };
 // The element at a point, also inside open shadow roots.
 const elementAt = (x, y) => {
@@ -151,9 +173,9 @@ const elementAt = (x, y) => {
   for (let inner; el && el.shadowRoot && (inner = el.shadowRoot.elementFromPoint(x, y)) && inner !== el; ) el = inner;
   return el;
 };
-const targetOf = (el) => {
-  const form = el.form || el.closest('form');
-  const fields = form ? fieldFacts(form.elements) : [];
+const targetOf = (raw) => {
+  const el = plain(raw), form = raw instanceof HTMLFormElement ? raw : el.form instanceof HTMLFormElement ? el.form : el.closest('form'), own = plain(form);
+  const fields = form ? fieldFacts(own.elements) : [];
   const type = typeof el.type === 'string' ? el.type.toLowerCase() : (el.getAttribute('type') || '').toLowerCase();
   const buttonLike = el.tagName === 'INPUT' && /^(submit|button|reset|image)$/.test(type);
   return {
@@ -161,7 +183,7 @@ const targetOf = (el) => {
     name: el.getAttribute('name') || '', id: el.id || '', className: clip(typeof el.className === 'string' ? el.className : '', 200),
     ariaLabel: el.getAttribute('aria-label') || nameOf(el), placeholder: el.getAttribute('placeholder') || '',
     autocomplete: el.getAttribute('autocomplete') || '', value: buttonLike ? clip(el.value, 200) : '',
-    href: el.tagName === 'A' ? absUrl(el.getAttribute('href')) : '', formAction: form ? absUrl(form.getAttribute('action') || '') : '', formFields: fields, formButton: formButtonOf(form), ...aroundOf(el, form),
+    href: el.tagName === 'A' ? absUrl(el.getAttribute('href')) : '', formAction: form ? absUrl(el.getAttribute('formaction') || own.getAttribute('action') || '') : '', formFields: fields, formButton: formButtonOf(form), ...aroundOf(el, form),
   };
 };
 const resolve = (ref, selector) => {
@@ -236,18 +258,29 @@ ${HELPERS}
   if (r.error) return r;
   const el = r.el;
   const target = targetOf(el);
-  let frame = frameInfo(el);
+  let frame = frameInfo(el), box = frameBox(el), at = null;
   if (${JSON.stringify(kind)} === 'click') {
     el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
     const b = el.getBoundingClientRect();
     const x = b.left + b.width / 2, y = b.top + b.height / 2, top = document.elementFromPoint(x, y), hit = elementAt(x, y);
     target.clickable = clickableOf(!top || top !== el && top.contains(el) || el.getRootNode() !== document ? el : hit);
     if (top) {
-      frame = frameInfo(hit);
+      frame = frameInfo(hit), box = frameBox(hit), at = { x, y };
       if (top !== el && !el.contains(top) && !top.contains(el)) target.text = clip(target.text + ' | ' + (wordsOn(top) || top.getAttribute('aria-label') || ''), 400);
     }
   }
-  return { target, desc: describe(el), frame };
+  return { target, desc: describe(el), frame, box: box && { ...box, ...at } };
+})()`, IN_FRAME_SCRIPT = (box) => String.raw`(() => {
+${HELPERS.replace(/^const T = .*$/m, "const T = {};")}
+  const box = ${JSON.stringify(box)};
+  if (Math.abs(innerWidth - box.width) > 2 || Math.abs(innerHeight - box.height) > 2) return null;
+  let el = document.activeElement;
+  if (box.x !== undefined) el = elementAt((box.x - box.left) / box.scale, (box.y - box.top) / box.scale);
+  else while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
+  if (!el || box.x === undefined && el === document.body) return null;
+  const target = targetOf(el);
+  if (box.x !== undefined) target.clickable = clickableOf(el);
+  return JSON.stringify({ target, url: location.href });
 })()`, FOCUS_CHECK_SCRIPT = (ref, selector) => String.raw`(() => {
 ${HELPERS}
   const r = resolve(${JSON.stringify(ref)}, ${JSON.stringify(selector)});
@@ -400,7 +433,23 @@ ${HELPERS}
         if (ref && page.snapshotEpoch !== page.navEpoch) throw this.targetError("unknown_ref", ref, selector);
         let r = await this.evalWorld(page, PROBE_SCRIPT(ref, selector, kind));
         if (r?.error) throw this.targetError(r.error, ref, selector);
-        return { page: ctx, target: r.target, desc: String(r.desc ?? ""), frame: r.frame ?? null };
+        return { page: ctx, target: r.target, desc: String(r.desc ?? ""), frame: r.frame ?? null, inFrame: await this.insideFrame(page, r.box) };
+      }
+      /**
+       * What a click or a key works inside an embedded frame, also one of another site: the page in each frame of the right
+       * size is asked. Empty when none answers; then only the address of the frame tells what it is for.
+       */
+      async insideFrame(page, box) {
+        if (!box) return [];
+        let r = await page.cdp.send("Page.evaluateInFrames", { expression: IN_FRAME_SCRIPT(box) }).catch(() => null);
+        return (Array.isArray(r?.values) ? r.values : []).flatMap((v) => {
+          try {
+            let found = JSON.parse(v);
+            return found?.target && typeof found.target == "object" ? [{ target: found.target, url: String(found.url ?? "") }] : [];
+          } catch {
+            return [];
+          }
+        });
       }
       async world(page) {
         if (page.contextId !== null) return page.contextId;

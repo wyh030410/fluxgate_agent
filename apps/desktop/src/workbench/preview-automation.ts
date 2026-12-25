@@ -10,6 +10,8 @@ var PREVIEW_BRIDGE_CHANNEL = "fluxgate.workbench.preview.v1";
 var PREVIEW_CDP_METHODS = [
   "Page.enable",
   "Page.getFrameTree",
+  // Not one of the browser: the app asks the pages inside the frames, also those of other sites.
+  "Page.evaluateInFrames",
   "Page.getLayoutMetrics",
   "Page.captureScreenshot",
   "Page.createIsolatedWorld",
@@ -52,6 +54,11 @@ var PREVIEW_VALIDATE_ELEMENT = "studio:workbench:preview:validate-element";
 var PICKER_WORLD_ID = 1873;
 var MAX_URL = 8192;
 /** Every embedded frame, also those of other sites: they run in processes of their own, which the debugger leaves out. */
+/** What the page in each frame answers to a script; a frame that does not answer in time is left out. */
+async function askFrames(wc, expression) {
+  const ask = (frame) => Promise.race([frame.executeJavaScript(expression), new Promise((resolve) => setTimeout(resolve, 1500, null).unref?.())]).catch(() => null);
+  return (await Promise.all((wc.mainFrame?.frames ?? []).slice(0, 40).map(ask))).filter((v) => typeof v === "string" && v.length < 1e5);
+}
 function frameUrls(wc) {
   try {
     return (wc.mainFrame?.framesInSubtree ?? []).filter((f) => f !== wc.mainFrame && f.parent).slice(0, 100).map((f) => f.url).filter((url) => typeof url === "string" && url);
@@ -290,6 +297,7 @@ function createPreviewAutomationHost(opts) {
         try {
           if (/^(Runtime\.evaluate|Runtime\.callFunctionOn|Input\.dispatchMouseEvent|Page\.captureScreenshot)$/.test(m.method)) await giveSize(a.wc, (wc) => opts.pane.isShown?.(wc) ?? true, m.params?.type === "mouseMoved").catch(() => {
           });
+          if (m.method === "Page.evaluateInFrames") return { ok: true, result: { values: await askFrames(a.wc, String(m.params?.expression ?? "")) } };
           if (m.method === "Page.captureScreenshot") return { ok: true, result: await capture(a.wc, m.params ?? {}, opts) };
           const scale = /^Input\.dispatch(Mouse|Drag)Event$/.test(m.method) ? opts.pane.drawnScale?.(a.wc) ?? 1 : 1;
           const params = scale === 1 ? m.params ?? {} : { ...m.params, x: m.params.x * scale, y: m.params.y * scale };
