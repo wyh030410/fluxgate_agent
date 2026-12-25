@@ -88,8 +88,12 @@ test("each tool is offered and has its class at the site gate", () => {
 const ACTS = [["preview_press_key", { key: "Enter" }, "key_page"], ["preview_drag", { fromSelector: "#a", toSelector: "#b" }, "drag"], ["preview_eval", { script: "document.title" }, "script"], ["preview_click", { selector: "button", button: "right" }, null]];
 const LOOKS = [["preview_scroll", { direction: "down" }, "scroll"], ["preview_hover", { selector: "button" }, "hover"], ["preview_resize", { preset: "mobile" }, "resize"], ["preview_wait", { seconds: 0.1 }, "wait"], ["preview_network", {}, "network"], ["preview_find", { query: "cart" }, "find"], ["preview_zoom", { selector: "button" }, "zoom"]];
 
-test("on an external site acting is asked for every time, in every mode; a refusal does nothing", async (t) => {
-  for (const mode of ["default", "bypassPermissions"]) for (const [name, args, step] of ACTS.slice(0, 3)) {
+test("on an external site acting is asked for every time; a refusal does nothing; bypass goes on without", async (t) => {
+  for (const [name, args] of ACTS.slice(0, 3)) {
+    const b = setup(t, { mode: "bypassPermissions", result: "x" }), r = await b.run(name, args);
+    assert.deepEqual([r.error, b.cards.length, b.input().length > 0], [false, 0, true], `${name}: ${r.text}`);
+  }
+  for (const mode of ["default", "auto"]) for (const [name, args, step] of ACTS.slice(0, 3)) {
     const b = setup(t, { mode, result: "x" });
     b.saved.add("shop.example");
     assert.equal((await b.run(name, args)).error, true, name);
@@ -272,9 +276,13 @@ test("zoom takes a region in pixels of the last screenshot, also on a scrolled p
 
 const FIELD = { target: { tag: "input", type: "file" }, desc: 'file input "Photo"', multiple: false, folder: false, disabled: false };
 const gifts = (b) => b.page.sent.filter(([m]) => m === "DOM.setFileInputFiles").map(([, p]) => p);
-test("files go to a page only after the user saw them and the site, in every mode and on every page", async (t) => {
+test("files go to a page only after the user saw them and the site, on every page; bypass goes on without", async (t) => {
   await writeFile(path.join(dir, "cat.png"), "cat");
-  for (const [url, site] of [[LOCAL, "localhost:5173"], [SHOP, "shop.example"]]) for (const mode of ["default", "bypassPermissions", "auto"]) {
+  for (const url of [LOCAL, SHOP]) {
+    const b = setup(t, { url, mode: "bypassPermissions", field: FIELD }), r = await b.run("preview_upload", { selector: "#photo", files: ["cat.png"] });
+    assert.deepEqual([r.error, b.cards.length, gifts(b).length], [false, 0, 1], r.text);
+  }
+  for (const [url, site] of [[LOCAL, "localhost:5173"], [SHOP, "shop.example"]]) for (const mode of ["default", "auto"]) {
     const no = setup(t, { url, mode, field: FIELD });
     no.saved.add("shop.example");
     assert.equal((await no.run("preview_upload", { selector: "#photo", files: ["cat.png"] })).error, true);

@@ -320,10 +320,10 @@ let PREVIEW_MCP_SERVER_NAME, PREVIEW_TOOL_NAMES, PREVIEW_AUTO_ALLOWED, PREVIEW_A
       async siteCheck(ctx, call, req2) {
         if (this.hostOwnedUrl(req2.url)) return fail7(HOST_OWNED_MESSAGE);
         let verdict = await this.evaluate(ctx, req2);
-        if (verdict.verdict === "allow" && !req2.always) return null;
+        if (verdict.verdict === "allow" && (!req2.always || this.mode(ctx) === "bypassPermissions")) return null;
         if (verdict.verdict === "deny")
           return this.takeover(ctx, verdict), fail7(verdict.message);
-        // Asked every time, on a local page and in every mode too.
+        // Asked every time, on a local page too; only a session the user set to bypass goes on without.
         if (req2.always) verdict = { verdict: "ask", reason: "external_write", site: siteLabel(req2.url), url: req2.shownUrl ?? req2.url };
         let approvals2 = this.opts.approvals;
         if (!approvals2)

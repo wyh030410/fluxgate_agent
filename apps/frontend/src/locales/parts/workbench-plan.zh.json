@@ -13,7 +13,7 @@
         "approve": "批准",
         "keepPlanning": "继续规划",
         "confirmBypass": "我了解跳过权限的风险",
-        "bypassWarning": "跳过权限后，改文件和执行命令都不再询问。只在隔离的环境里使用。",
+        "bypassWarning": "跳过权限后，改文件、执行命令（包括危险命令）和操作网站都不再询问。只在重要文件都有备份时使用。",
         "approved": "已批准。",
         "approvedAs": "已批准，按「{mode}」执行。",
         "kept": "已退回继续规划。在输入框写下修改意见后发送。",
@@ -35,7 +35,7 @@
         "acceptEdits": "文件改动自动接受，命令仍要审批",
         "default": "每次改文件和执行命令都先问你",
         "auto": "常规操作不再询问，由后台检查把关。每次检查都会额外产生一次计费请求",
-        "bypassPermissions": "大多不再询问，需要再次确认"
+        "bypassPermissions": "几乎不再询问，需要再次确认"
       },
       "pane": {
         "title": "计划",

@@ -485,8 +485,13 @@ Measured in the hidden harness on one Windows 11 PC, medians, milliseconds after
 ## Parity: what still differs (Claude Code)
 
 Owner decisions:
-- Bypass and Auto still ask before recursive deletes, `git reset --hard`, force push and the like; each click and text on an external
-  website is asked for. Kept on purpose.
+- Bypass asks as little as the official app (owner decision 2026-12-25): dangerous commands, writes outside the folder and actions on external
+  websites run. The user's own ask/deny rules, the refusal of catastrophic commands, paying / signing up / CAPTCHAs and the first use of an app
+  stay. An agent whose file gives itself bypass does not get this; the session must be in that mode.
+  The engine never takes back its refusal of outside writes while it runs, so with "allow bypass" on it starts without it and the guard asks
+  in the other modes.
+- Auto still asks before recursive deletes, `git reset --hard`, force push and the like, and for each click and text on an external website.
+  Kept on purpose.
 - Auto mode: each check is an extra billed request, and it was never tried against the real gateway. The same holds for web search.
 - Auto and Bypass are not offered in WSL and SSH sessions.
 - Hooks that call an MCP tool do not run: the engine calls the tool past every rule and card. WorktreeCreate/WorktreeRemove do not run either.

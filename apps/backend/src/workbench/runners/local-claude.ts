@@ -211,8 +211,12 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       constructor(spec, opts) {
         this.spec = spec, this.opts = opts, this.engineSessionId = spec.engineSession.engineSessionId, this.bootMode = spec.engineSession, this.permissionMode = spec.permissionMode, this.model = spec.model, this.effort = spec.effort, this.stopGuard = opts.stopGuard === !1 ? null : new ToolTreeGuard({ log: opts.log, ...opts.stopGuard ?? {} });
       }
+      /**
+       * The engine refuses file tools that write outside the session's folders. It never takes that back while it runs, so
+       * one that may be set to bypass starts without it; the guard then asks for such a write in every other mode.
+       */
       get blockWrites() {
-        return this.opts.blockWritesOutsideWorkspace !== !1;
+        return this.opts.blockWritesOutsideWorkspace !== !1 && !(this.spec.allowBypassPermissions && this.guardActive());
       }
       /**
        * EXT-16 `engine.ready.memoryFiles`: Claude Code reports the files it loads at start through the
@@ -529,7 +533,8 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         return this.opts.toolGuard !== !1 || !!this.spec.automation || !!this.spec.toolPolicy;
       }
       /**
-       * PERM-09 in every permission mode: deny catastrophic commands, force a card for dangerous ones.
+       * PERM-09: deny catastrophic commands in every permission mode, force a card for dangerous ones in all but a session
+       * the user set to bypassPermissions.
        * S-75: reads outside the workspace get a card in every mode but bypassPermissions (plan mode in
        * Claude Code 2.1.329 runs them without asking), or are refused with `readBoundary: 'workspace'`.
        * The mode is the one the engine reports for this very call (subagents, EnterPlanMode), else ours.
@@ -567,7 +572,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
           }, assessment = assessToolCall(call), readRoots = strictReads ? [] : this.spec.readRoots ?? [];
           if (readRoots.length > 0 && assessment.risk === "outside_workspace" && assessment.access === "read" && assessToolCall({ ...call, readRoots }).risk === "normal")
             return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow", permissionDecisionReason: "Read inside the git repository of this session (read-only)." } };
-          let permissionMode = this.modeOf(input2), decision = preToolUseDecision(assessment, { engineBlocksOutsideWrites: this.blockWrites, permissionMode, readBoundary: this.spec.readBoundary ?? "ask" });
+          let permissionMode = this.modeOf(input2), decision = preToolUseDecision(assessment, { engineBlocksOutsideWrites: this.blockWrites, permissionMode, sessionMode: this.permissionMode, readBoundary: this.spec.readBoundary ?? "ask" });
           return decision ? (decision.decision === "ask" && this.forcedAsks.set(input2.tool_use_id, assessment), this.log(`tool guard: ${decision.decision} ${input2.tool_name} (${assessment.reason ?? assessment.risk})`), { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: decision.decision, permissionDecisionReason: decision.reason } }) : this.afterGuard(input2);
         } catch (err) {
           return this.log(`tool guard failed: ${String(err?.message ?? err)}`), this.unboundMcpRule(input2);

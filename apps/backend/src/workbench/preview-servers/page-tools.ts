@@ -1,5 +1,5 @@
 /** The preview tools for keys, scrolling, page size, waiting, requests, dragging, tabs and scripts. The site gate of
- *  mcp-tools.ts decides about each: looking needs the site's approval, acting on an external site a question every time. */
+ *  mcp-tools.ts decides about each: looking needs the site's approval, acting on an external site a question every time (not in bypass). */
 import { z } from "zod";
 import { detectSensitiveAction } from "../browser/sensitive";
 import { classifyBrowserTarget, siteKeyOf2 } from "../browser/site-policy";
@@ -24,7 +24,7 @@ const PAGE_DESCRIPTIONS = {
   preview_wait: "Wait until text appears (text), disappears (textGone) or the address contains something (url), or for some seconds. Use it instead of guessing a time.",
   preview_network: "List the requests of the page in the session's browser pane with method, status, type and time, or read the body of one response (requestId from the list). failedOnly shows errors and 4xx / 5xx.",
   preview_tabs: "The tabs of the session's browser pane: list, new (optionally with a url), select or close (tab number from the list). The other preview tools act on the selected tab.",
-  preview_eval: "Run JavaScript in the page and return the value of the last expression (top-level await works). For checking and debugging, not for changing the app: edit the source for that. On an external site the user sees the whole script and decides each time.",
+  preview_eval: "Run JavaScript in the page and return the value of the last expression (top-level await works). For checking and debugging, not for changing the app: edit the source for that. On an external site the user sees the whole script and decides each time, unless permissions are bypassed.",
   preview_find: "Find elements of the page by their words (label, text, placeholder, name) and get refs for preview_click / preview_fill / preview_zoom / preview_upload. Buttons, links and fields come first, then texts, at most 20. Quicker than a snapshot of a long page; file fields are found even when the page hides them.",
   preview_zoom: "Look at a part of the page from close up, up to 4 times its size: an element (ref or selector), or a region in pixels of the last preview_screenshot (x, y, width, height).",
   preview_upload: "Put files of the session folder into a file field of the page (ref or selector of the field, its label or the area around it). The user sees the files and the site and decides each time, also on local pages. The page may send the files as soon as it has them."

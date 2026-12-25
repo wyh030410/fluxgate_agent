@@ -159,11 +159,13 @@
     "bypass": {
       "runs": "Runs at once, without asking you",
       "edits": "Changing, creating and deleting files in the project",
-      "commands": "Running commands, also ones you have not seen",
+      "commands": "Running commands, also dangerous ones such as recursive deletes, git reset --hard or a force push",
       "tools": "Reading files, opening web pages, using MCP tools",
-      "asks": "Still asks you first",
-      "dangerous": "Dangerous commands such as recursive deletes, git reset --hard or a force push",
-      "outside": "Commands that write outside the project folder",
+      "asks": "Still asks you, or is refused",
+      "rules": "Whatever your own Ask and Deny rules cover",
+      "person": "Paying, creating accounts and solving CAPTCHAs on external websites: you do these yourself",
+      "blocked": "Deleting a whole drive, your home folder or a system folder, formatting a disk: always refused",
+      "outside": "Changing files outside the project folder",
       "sites": "Clicking, typing, uploading files or running scripts on external websites",
       "apps": "The first use of an app on your computer"
     }

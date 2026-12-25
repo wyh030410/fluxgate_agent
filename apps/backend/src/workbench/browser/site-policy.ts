@@ -97,7 +97,9 @@ function decideBrowserCall(f) {
   if (f.action === "write") {
     if (f.sensitive) return deny("sensitive_action", t2.site, f.sensitive.kind);
     let c10 = f.classifier ?? { state: "unavailable" };
-    // Nothing reviews the action here, so the user does: every single one, in every permission mode, whatever was approved before.
+    // Nothing reviews the action here, so the user does: every single one, whatever was approved before. Only a session the
+    // user set to bypass goes on without. What needs the user in person (`sensitive`) stays refused there.
+    if (c10.state === "unavailable" && f.permissionMode === "bypassPermissions") return { verdict: "allow", reason: "mode", site: t2.site };
     if (c10.state === "unavailable") return { verdict: "ask", reason: "external_write", site: t2.site, url: t2.url };
     if (c10.state === "blocked")
       return c10.fallback ? { verdict: "ask", reason: "classifier_fallback", site: t2.site, url: t2.url } : deny("classifier_blocked", t2.site);

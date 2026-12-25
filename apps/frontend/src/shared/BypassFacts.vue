@@ -10,11 +10,11 @@ const {
 const GROUPS = [{
   id: 'runs',
   icon: 'bypassPermissions',
-  rows: ['edits', 'commands', 'tools']
+  rows: ['edits', 'commands', 'outside', 'sites', 'tools']
 }, {
   id: 'asks',
   icon: 'default',
-  rows: ['dangerous', 'outside', 'sites', 'apps']
+  rows: ['rules', 'person', 'apps', 'blocked']
 }];
 </script>
 

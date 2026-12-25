@@ -31,7 +31,7 @@
     "riskConfirmTitle": "再次确认高风险操作",
     "riskConfirmBody": "只允许这一次。请确认命令、目标和影响范围。",
     "bypassTitle": "启用跳过权限",
-    "bypassWarning": "跳过权限后，Claude 直接动手，不再逐项问你。请只在你能随时恢复的文件夹里使用。",
+    "bypassWarning": "跳过权限后，Claude 直接动手，删错了或被网页内容误导时也不会先问你。请只在重要文件都有备份时使用。",
     "bypassSettingWarning": "开启后，权限菜单里会出现「跳过权限」。每次选择它时仍要再次确认，组织策略强制的审批不受影响。",
     "confirmRisk": "我已了解风险",
     "cancel": "取消",
@@ -95,7 +95,7 @@
       "default": "更改前始终询问",
       "acceptEdits": "自动接受所有文件编辑",
       "plan": "在进行更改前制定计划",
-      "bypassPermissions": "AI 可以在不询问的情况下修改或删除文件",
+      "bypassPermissions": "AI 可以不询问就改删文件、运行危险命令、操作网站",
       "dontAsk": "只执行事先允许的操作，其余一律拒绝"
     },
     "modeReasons": {

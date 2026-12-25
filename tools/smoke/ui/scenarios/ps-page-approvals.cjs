@@ -53,9 +53,7 @@ module.exports = async (ui) => {
   await answer("session");
   ui.check("then not for this session", (await use("preview_navigate", { url: "reload" })) === "done");
 
-  await command(ui, "settings.set", { scope: "account", key: "permissions.allowBypass", value: true });
-  await command(ui, "session.set_permission_mode", { sessionId, mode: "bypassPermissions", bypassConfirmed: true });
-  ui.check("a click is asked for, also with permissions skipped", (await use("preview_click", { selector: "button" })) === "asked" && await ui.js(`!${card("always")} && !${card("session")}`) && site().getTitle() === "Shop");
+  ui.check("a click is asked for, also on an allowed site", (await use("preview_click", { selector: "button" })) === "asked" && await ui.js(`!${card("always")} && !${card("session")}`) && site().getTitle() === "Shop");
   const words = await ui.js(`document.querySelector('.wb-site-card__body')?.innerText`);
   ui.check("the card names the button", /Next page/.test(words ?? "") && /shop\.example/.test(words), words);
   await shot("ps-4-click.png");
@@ -64,6 +62,10 @@ module.exports = async (ui) => {
   await use("preview_click", { selector: "button" });
   await answer("once");
   ui.check("allowed: clicked", site().getTitle() === "Clicked", site().getTitle());
+  await command(ui, "settings.set", { scope: "account", key: "permissions.allowBypass", value: true });
+  await command(ui, "session.set_permission_mode", { sessionId, mode: "bypassPermissions", bypassConfirmed: true });
+  await use("preview_navigate", { url: "reload" });
+  ui.check("with permissions skipped a click needs no question", site().getTitle() === "Shop" && (await use("preview_click", { selector: "button" })) === "done" && site().getTitle() === "Clicked", site().getTitle());
   ui.check("the conversation stays at its end", await ui.js(`(() => { const el = [...document.querySelectorAll("*")].filter((e) => e.scrollHeight > e.clientHeight + 200 && e.innerText?.includes("MOCK-REPLY") && getComputedStyle(e).overflowY !== "visible").pop(); return !!el && el.scrollHeight - el.scrollTop - el.clientHeight < 60; })()`));
   await gw({ messages: "ok" });
   await shot("ps-5-after.png");

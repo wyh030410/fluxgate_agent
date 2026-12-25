@@ -92,7 +92,7 @@
       "acceptEdits": "File edits are accepted automatically; commands still ask.",
       "plan": "Read and plan first; changes start after you approve the plan.",
       "auto": "The engine decides which actions need approval.",
-      "bypassPermissions": "Nothing asks for approval; use at your own risk."
+      "bypassPermissions": "Almost nothing asks for approval; use at your own risk."
     },
     "manual": "Custom order",
     "orderFailed": "The order could not be saved on this device. Retry or undo the change.",

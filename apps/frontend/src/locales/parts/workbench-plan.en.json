@@ -13,7 +13,7 @@
         "approve": "Approve",
         "keepPlanning": "Keep planning",
         "confirmBypass": "I understand the risk of bypassing permissions",
-        "bypassWarning": "With permissions bypassed, file edits and commands run without asking. Use it only in an isolated environment.",
+        "bypassWarning": "With permissions bypassed, file edits, commands (also dangerous ones) and actions on websites run without asking. Use it only when everything important is backed up.",
         "approved": "Approved.",
         "approvedAs": "Approved, running in {mode}.",
         "kept": "Sent back to planning. Write your feedback in the prompt box and send it.",

@@ -49,6 +49,27 @@ const write = (mark, description = "Note it") => ["PowerShell", { command: `node
 test("single calls", { concurrency: 4 }, async (t) => {
   const it = (name, fn) => t.test(name, fn);
   await Promise.all([
+    it("bypass runs dangerous commands and writes elsewhere without a card, but not past the user's own rules", async () => {
+      const name = "bypass", spec = { allowBypassPermissions: true }, other = s.at(name, "other"), ps = (command) => ["PowerShell", { command, description: "x" }];
+      const calls = [ps("Remove-Item -Recurse build"), ps(`Set-Content -Path '${path.join(other, "a.txt")}' -Value 1`), ["Write", { file_path: path.join(other, "b.txt"), content: "x" }]];
+      const files = () => [fs.existsSync(s.at(name, "work", "build")), fs.existsSync(path.join(other, "a.txt")), fs.existsSync(path.join(other, "b.txt"))];
+      const again = () => { fs.rmSync(other, { recursive: true, force: true }); fs.mkdirSync(other, { recursive: true }); fs.mkdirSync(s.at(name, "work", "build", "x"), { recursive: true }); };
+      again();
+      const free = await run(name, { permissionMode: "bypassPermissions", spec, turns: [calls], on: (c) => assert.fail(`card for ${c.toolName}`) });
+      assert.deepEqual([files(), free.cards.length], [[false, true, true], 0]);
+      again();
+      const asks = await run(name, { permissionMode: "bypassPermissions", spec: { ...spec, askRules: ["PowerShell(Remove-Item:*)"], denyRules: ["Write"] }, turns: [calls], on: (c, x) => x.respondPermission(c.requestId, { decision: "deny" }) });
+      assert.deepEqual([files(), asks.cards.map((c) => c.toolName)], [[true, true, false], ["PowerShell"]]);
+    }),
+    it("writes outside the folder follow the mode while the engine runs", async () => {
+      const name = "bypasslive", other = s.at(name, "other"), put = (f) => ["Write", { file_path: path.join(other, f), content: "x" }];
+      fs.mkdirSync(other, { recursive: true });
+      const r = await run(name, { permissionMode: "default", spec: { allowBypassPermissions: true }, turns: [[put("1.txt")], [put("2.txt")], [put("3.txt")]], on: (c, x) => x.respondPermission(c.requestId, { decision: "deny" }),
+        between: (n, x) => x.setPermissionMode(n === 1 ? "bypassPermissions" : "acceptEdits") });
+      assert.deepEqual([fs.readdirSync(other), r.cards.map((c) => path.basename(c.input.file_path))], [["2.txt"], ["1.txt", "3.txt"]]);
+      const never = await run(`${name}off`, { permissionMode: "default", turns: [[put("4.txt")]], on: (c) => assert.fail(`card for ${c.toolName}`) });
+      assert.deepEqual([fs.readdirSync(other), never.of("tool.denied").length], [["2.txt"], 1], "not allowed in Settings: refused as before");
+    }),
     it("words with an allowance reach Claude next to the result", async () => {
       const r = await run("comment", { permissionMode: "default", turns: [[write("a"), write("b")]], on: (c, x, n) => x.respondPermission(c.requestId, { decision: "allow", scope: "once", rules: [], ...n === 1 ? { comment: "ONLY-THE-FIRST please" } : {} }) });
       assert.equal(r.ran, "ab");

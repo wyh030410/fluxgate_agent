@@ -52,15 +52,17 @@ function gate(opts = {}) {
 const ask = (over = {}) => ({ accountId: ACCOUNT, sessionId: SESSION, toolName: "mcp__fluxgate_preview__preview_snapshot", input: {}, url: SITE, permissionMode: "default", projectRoots: [], ...over });
 const doc = (id, tab = "t1") => ({ url: SITE, frameUrls: [], doc: { tab, id } });
 
-test("every action on an external site is asked for, in every mode and after every approval", async () => {
+test("every action on an external site is asked for after every approval; only bypass goes on without", async () => {
   const g = gate();
   g.approveSite(ACCOUNT, "shop.example");
   g.allowSession(ACCOUNT, SESSION, "shop.example");
-  for (const permissionMode of ["default", "acceptEdits", "auto", "bypassPermissions"]) {
+  for (const permissionMode of ["default", "acceptEdits", "auto", "plan"]) {
     const verdict = await g.evaluate(ask({ toolName: "preview_click", permissionMode, target: { name: "Next", role: "button" } }));
     assert.deepEqual([verdict.verdict, verdict.reason, verdict.site], ["ask", "external_write", "shop.example"], permissionMode);
     assert.equal((await g.evaluate(ask({ permissionMode }))).verdict, "allow", `reading in ${permissionMode}`);
   }
+  const free = await gate().evaluate(ask({ toolName: "preview_click", permissionMode: "bypassPermissions", target: { name: "Next", role: "button" } }));
+  assert.deepEqual([free.verdict, free.reason], ["allow", "mode"]);
   const prompt = mod.sitePermissionPrompt({ reason: "external_write", site: "shop.example", url: SITE }, 'click button "Next"');
   assert.match(prompt.description, /click button "Next"/);
   // What the user must do himself stays refused, as do switched off tools.
@@ -145,9 +147,9 @@ test("allowing a site does not allow the site it sends the page to", async (t) =
 });
 
 test("a click is dropped when the element changed while the user was asked", async (t) => {
-  const b = tools(t, { mode: "bypassPermissions", answers: [allow("once")] });
+  const b = tools(t, { mode: "auto", answers: [allow("once")] });
   await b.run("preview_navigate", { url: SITE });
-  assert.equal(b.cards.length, 0, "opening needs no question in Bypass");
+  assert.equal(b.cards.length, 0, "opening needs no question in Auto");
   b.cards.push = (card) => { b.page.desc = 'button "Pay"'; return Array.prototype.push.call(b.cards, card); };
   const r = await b.run("preview_click", { ref: "e1" });
   assert.deepEqual([r.error, b.done.includes("click"), b.cards.length], [true, false, 1]);

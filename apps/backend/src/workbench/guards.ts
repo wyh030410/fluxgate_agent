@@ -436,7 +436,12 @@ function assessToolCall(c10) {
   }
   return NORMAL;
 }
+/**
+ * `sessionMode`: the mode the user gave the session. Only with bypass there is nothing asked, as in Claude Code; an agent
+ * whose file gives itself that mode does not get it here. What `block` names stays refused.
+ */
 function preToolUseDecision(a, opts) {
+  if (!a.block && opts.permissionMode === "bypassPermissions" && opts.sessionMode === "bypassPermissions" && (a.risk === "dangerous" || a.access === "write")) return null;
   return a.block ? { decision: "deny", reason: `Blocked by the workbench safety check: ${a.reason}` } : a.risk === "dangerous" ? { decision: "ask", reason: `Needs a separate confirmation: ${a.reason}` } : a.risk === "outside_workspace" && a.access === "write" ? a.via === "file_tool" && opts.engineBlocksOutsideWrites ? null : { decision: "ask", reason: `Needs a separate confirmation: ${a.reason}` } : a.risk === "outside_workspace" && a.access === "read" ? opts.readBoundary === "workspace" ? { decision: "deny", reason: `Blocked by the workbench safety check: only files inside the workspace may be read here. ${a.reason}` } : opts.permissionMode === "bypassPermissions" ? null : { decision: "ask", reason: `Needs a separate confirmation: ${a.reason}` } : null;
 }
 function createPermissionGuard(opts = {}) {
