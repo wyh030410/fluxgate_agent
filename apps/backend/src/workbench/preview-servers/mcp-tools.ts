@@ -106,10 +106,11 @@ function expectOf(pc2, frame) {
 }
 function frameCandidates(pc2, frame) {
   if (frame.sameOrigin && frame.href !== null) return [/^about:(blank|srcdoc)\b/.test(frame.href) ? pc2.url : frame.href];
-  let main = originKey(pc2.url), seen = /* @__PURE__ */ new Set(), out2 = [];
+  // A frame without an address, or with a text for one, belongs to the page and is no site of its own.
+  let main = originKey(pc2.url), seen = /* @__PURE__ */ new Set(), out2 = /^(about:.*)?$/.test(frame.src ?? "") ? [pc2.url] : [];
   for (let u2 of pc2.childFrames) {
     let k2 = originKey(u2);
-    k2 === main || seen.has(k2) || (seen.add(k2), out2.push(u2));
+    k2 === main || /^about:/.test(u2) || seen.has(k2) || (seen.add(k2), out2.push(u2));
   }
   return out2.length > 0 ? out2 : frame.src ? [frame.src] : [];
 }
