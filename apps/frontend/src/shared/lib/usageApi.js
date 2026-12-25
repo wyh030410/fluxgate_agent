@@ -1,4 +1,5 @@
 import { computed, inject, ref, watch } from "vue";
+import { fn_bo2 } from "@/shared/lib/providerIcons.js";
 import { const_promptAdditionsEnabled2, const_sessionStatusEnabled } from "@/shared/lib/workbenchSettings.js";
 
 export const const_Nm = Symbol('wb-setting-dispatch');
@@ -70,7 +71,9 @@ function fn_ah(arg) {
 }
 
 export function fn_ih2(arg) {
-  return fn_ah(arg) ? `${arg.currency} ${arg.amount}` : '--';
+  if (!fn_ah(arg)) return '--';
+  // As in the account menu.
+  return arg.currency === 'USD' ? fn_bo2(arg.amount) : `${arg.currency} ${arg.amount}`;
 }
 
 export function fn_uc(arg, arg2 = 'en') {

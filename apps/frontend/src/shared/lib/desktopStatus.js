@@ -104,6 +104,9 @@ let status2 = {};
 
 watch(() => [const_pa.value, const_Tm2.value?.id ?? null], (arg, arg2) => {
   if (arg2 && (arg[0] !== arg2[0] || arg[1] !== arg2[1])) {
+    // The amounts on the page are those of the account before.
+    const_Xa.value = null;
+    const_Yi.value = [];
     useWorkbenchHost().accountChanged?.()?.catch?.(() => {});
   }
 });
@@ -188,9 +191,10 @@ async function checkGatewayReachability() {
 
 async function fn_integrationOverview(arg = false) {
   if (const_pa.value) try {
-    const value = arg ? '/integration/overview?fresh=1' : '/integration/overview',
+    const id = const_Tm2.value?.id,
+      value = arg ? '/integration/overview?fresh=1' : '/integration/overview',
       value2 = await api.get(value);
-    if (value2) {
+    if (value2 && const_pa.value && const_Tm2.value?.id === id) {
       const_Xa.value = value2;
     }
   } catch {}

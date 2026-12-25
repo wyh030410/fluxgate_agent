@@ -74,13 +74,15 @@ const {
   loggedIn,
   account,
   balanceUsd,
+  refreshOverview,
   startLogin,
   logout,
   openUrl,
   loadSupport
 } = useDesktopStatus();
 const computedValue4 = computed(() => accountName(account.value, t('account.defaultName')));
-const computedValue5 = computed(() => fn_bo2(balanceUsd.value));
+// Not known is not zero.
+const computedValue5 = computed(() => balanceUsd.value == null ? '—' : fn_bo2(balanceUsd.value));
 const panelEl = ref(null);
 const subEl = ref(null);
 const langRowEl = ref(null);
@@ -193,6 +195,7 @@ watch(() => props.open, async arg => {
     state3.value = null;
     return;
   }
+  if (loggedIn.value) refreshOverview();
   fn11();
   if (!computedValue.value) {
     fn3();

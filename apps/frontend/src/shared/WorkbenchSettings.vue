@@ -33,6 +33,10 @@ const props = defineProps({
     default: () => []
   },
   defaultPermissionMode: {},
+  /** Mode of the session that is open; null without one. */
+  sessionPermissionMode: {
+    default: null
+  },
   availableModes: {},
   policyDisabledModes: {},
   allowBypass: {
@@ -80,7 +84,7 @@ const props = defineProps({
     default: false
   }
 });
-const emit = defineEmits(['selectAuthMode', 'clearAuthMode', 'saveAnthropicKey', 'clearAnthropicKey', 'setDefaultModel', 'setDefaultEffort', 'setDefaultPermissionMode', 'setAllowBypass', 'setPromptAdditionsEnabled', 'setSuggestionsEnabled', 'setCustomInstructions', 'revokePermissionRule']);
+const emit = defineEmits(['selectAuthMode', 'clearAuthMode', 'saveAnthropicKey', 'clearAnthropicKey', 'setDefaultModel', 'setDefaultEffort', 'setDefaultPermissionMode', 'setSessionPermissionMode', 'setAllowBypass', 'setPromptAdditionsEnabled', 'setSuggestionsEnabled', 'setCustomInstructions', 'revokePermissionRule']);
 const {
   t
 } = useI18n();
@@ -188,6 +192,24 @@ onBeforeUnmount(handleChange);
             :policy-disabled-modes="policyDisabledModes"
             :disabled="disabled"
             @set-permission-mode="emit('setDefaultPermissionMode', $event.mode)"
+          />
+        </div>
+      </div>
+      <div v-if="sessionPermissionMode" class="wb-setting-row">
+        <span class="wb-setting-copy">
+          <strong>{{ t('workbenchPerm.openSessionPermission') }}</strong>
+          <small>{{ t('workbenchPerm.openSessionPermissionHint') }}</small>
+        </span>
+        <div class="wb-setting-control" data-testid="workbench-session-permission">
+          <PermissionModeMenu
+            variant="field"
+            placement="down"
+            :model-value="sessionPermissionMode"
+            :available-modes="availableModes"
+            :allow-bypass="allowBypass"
+            :policy-disabled-modes="policyDisabledModes"
+            :disabled="disabled"
+            @set-permission-mode="emit('setSessionPermissionMode', $event.mode)"
           />
         </div>
       </div>

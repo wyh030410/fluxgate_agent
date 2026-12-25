@@ -122,7 +122,7 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     if (!key) return entryError("INVALID_API_KEY");
     if (key.code) return entryError(key.code);
     if (p === "/v1/models") return mode.models === "502" ? json(502, { code: 502, message: "mock outage" }) : json(200, { object: "list", data: mode.models === "many" ? MOCK_MANY_MODELS : MOCK_MODELS });
-    if (p === "/v1/usage") return mode.usage === "502" ? json(502, { code: 502, message: "mock outage" }) : json(200, usage());
+    if (p === "/v1/usage") return mode.usage === "502" ? json(502, { code: 502, message: "mock outage" }) : json(200, mode.balance ? { ...usage(), balance: Number(mode.balance), remaining: Number(mode.balance) } : usage());
     if (p === "/v1/messages/count_tokens") return json(200, { input_tokens: 12 });
     if (p !== "/v1/messages") return json(404, { type: "error", error: { type: "not_found_error", message: "not found" } });
 

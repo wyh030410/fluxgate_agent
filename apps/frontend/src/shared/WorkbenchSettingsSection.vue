@@ -115,6 +115,21 @@ async function fn3(arg, arg2) {
     authError.value = fn(new Class_Ps(0, value));
   }
 }
+const openSession = computed(() => {
+  const id = workbenchHost.activeSessionId.value,
+    session = id ? workbenchHost.session(id).value : null;
+  return session && session.state !== 'archived' ? { id, permissionMode: session.permissionMode ?? null } : null;
+});
+async function setSessionPermissionMode(mode) {
+  if (!openSession.value) return;
+  authError.value = null;
+  const answer = await workbenchHost.command({
+    type: 'session.set_permission_mode',
+    sessionId: openSession.value.id,
+    mode
+  });
+  if (!answer.ok) authError.value = fn(new Class_Ps(0, answer.error));
+}
 async function fn4(arg, arg2, arg3 = 'POST') {
   if (!busy.value) {
     busy.value = true;
@@ -180,6 +195,7 @@ onMounted(() => {
       :default-effort="computedValue['defaults.effort'] ?? null"
       :fallback-efforts="workbenchHost.models.value?.runnerEfforts ?? []"
       :default-permission-mode="computedValue['defaults.permissionMode'] ?? 'default'"
+      :session-permission-mode="openSession?.permissionMode ?? null"
       :available-modes="availableModes"
       :allow-bypass="computedValue['permissions.allowBypass'] === true"
       :prompt-additions-enabled="computedValue['promptAdditions.enabled'] !== false"
@@ -197,6 +213,7 @@ onMounted(() => {
       @set-default-model="(arg, arg2) => { fn3('defaults.model', arg); fn3('defaults.effort', arg2); }"
       @set-default-effort="fn3('defaults.effort', $event)"
       @set-default-permission-mode="fn3('defaults.permissionMode', $event)"
+      @set-session-permission-mode="setSessionPermissionMode"
       @set-allow-bypass="fn3('permissions.allowBypass', $event)"
       @set-prompt-additions-enabled="fn3('promptAdditions.enabled', $event)"
       @set-suggestions-enabled="fn3('suggestions.enabled', $event)"

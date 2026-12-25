@@ -78,5 +78,36 @@ module.exports = async (ui) => {
   await ui.sleep(1500);
   await shot("bp-skipped.png");
   ui.check("the model writes the file without a question", fs.existsSync(file("skipped.txt")) && questions === 0, { questions });
+  if (!BUSY) {
+    // The settings show the mode of the open session next to the default for new ones, and change it there.
+    const row = `${T("workbench-session-permission")} ${T("workbench-permission-mode-trigger")}`;
+    const own = () => ui.js(`document.querySelector('${row}')?.innerText`);
+    await openMenu();
+    await ui.click(T("workbench-permission-mode-default"));
+    await ui.sleep(1500);
+    await ui.click(T("sidebar-account-btn"));
+    await ui.sleep(500);
+    await ui.click(T("account-menu-usage"));
+    await ui.waitFor(seen(T("settings-dialog")), { timeout: 8000 });
+    const tab = await ui.js(`[...document.querySelectorAll('[data-testid^="settings-tab-"]')].find((e) => e.textContent.includes("默认值与权限"))?.dataset.testid`);
+    await ui.click(T(tab));
+    await ui.waitFor(seen(row), { timeout: 8000 });
+    await ui.js(`document.querySelector('${row}').scrollIntoView({ block: "center" })`);
+    await ui.sleep(400);
+    ui.check("settings: the open session asks", !(await own()).includes("跳过"), await own());
+    await ui.click(row);
+    await ui.waitFor(seen(T("workbench-permission-mode-bypassPermissions")), { timeout: 5000 });
+    await ui.sleep(300);
+    await ui.click(T("workbench-permission-mode-bypassPermissions"));
+    await ui.waitFor(seen(T("workbench-bypass-accept")), { timeout: 5000 });
+    await ui.sleep(300);
+    await ui.click(T("workbench-bypass-accept"));
+    await ui.sleep(1500);
+    await shot("bp-setting-session.png");
+    ui.check("settings: the open session is switched there", (await own()).includes("跳过"), await own());
+    await ui.press("Escape");
+    await ui.waitFor(`!document.querySelector('${T("settings-dialog")}')`, { timeout: 5000 });
+    ui.check("the composer shows it", (await label())?.includes("跳过"), await label());
+  }
   ui.check("the conversation went on in the same session", (await ui.js("document.body.innerText")).includes("write it again"));
 };
