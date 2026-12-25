@@ -2639,10 +2639,13 @@ onBeforeUnmount(() => {
     max-width: 150px;
     padding: 0 4px;
   }
+  .wb-composer__pickers .wb-mp .wb-inline-choice {
+    max-width: 100%;
+  }
 }
 
 @container (max-width: 340px) {
-  .wb-composer__pickers .wb-inline-choice {
+  .wb-composer__pickers > .wb-inline-choice {
     max-width: 118px;
   }
 }

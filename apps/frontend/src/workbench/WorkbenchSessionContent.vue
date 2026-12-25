@@ -1214,6 +1214,17 @@ async function handleSelect(childDir) {
 function fn9(composer) {
   computedValue.value.composer = composer;
 }
+async function closeSideCard() {
+  await computedValue.value.closeSide();
+  await nextTick();
+  const next = document.querySelector('[data-pane-card] button');
+  if (next) next.focus(); else computedValue.value.composer?.focus();
+}
+// Its button goes with the loop.
+async function endLoop() {
+  const session = computedValue.value;
+  if (await session.stopLoop()) session.composer?.focus();
+}
 // A link to a file of this session opens like any of its files.
 function openFileLink(arg, relative = true) {
   const file = fileOfLink(arg);
@@ -2053,7 +2064,7 @@ defineExpose({
         :name="t('workbenchSide.sidePanelTitle')"
         :read="readSide"
         @expand="computedValue.side.minimized = false"
-        @close="computedValue.closeSide"
+        @close="closeSideCard"
       />
     </template>
     <template #conversation>
@@ -2448,7 +2459,7 @@ defineExpose({
           v-if="computedValue.view?.loop"
           :loop="computedValue.view.loop"
           :readonly="computedValue.archived"
-          @stop="computedValue.stopLoop()"
+          @stop="endLoop"
         />
         <GoalChip
           v-if="computedValue.view?.goal"

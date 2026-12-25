@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbButton from "@/shared/WbButton.vue";
 import WbInput from "@/shared/WbInput.vue";
 import { request } from "@/shared/lib/api.js";
+import { settingsTarget } from "@/shared/lib/settingsDialogState.js";
 
 const { t, te, locale } = useI18n();
 const bridge = globalThis.window?.studioDesktop?.workbench;
@@ -68,6 +69,12 @@ function cancelPassword() {
   password.value = '';
   failed.value = { ...failed.value, client: null };
 }
+const authorityRow = ref(null);
+watch([settingsTarget, authorityRow], ([target, row]) => {
+  if (target !== 'wb-network-authority-row' || !row) return;
+  settingsTarget.value = null;
+  row.scrollIntoView({ block: 'center' });
+}, { flush: 'post', immediate: true });
 onMounted(async () => {
   status.value = pick ? await request('GET', '/workbench/company-network').catch(() => null) : null;
 });
@@ -75,7 +82,7 @@ onMounted(async () => {
 
 <template>
   <template v-if="status">
-    <div class="wb-own-row is-ruled" data-testid="wb-network-authority-row">
+    <div ref="authorityRow" class="wb-own-row is-ruled" data-testid="wb-network-authority-row">
       <div class="wb-own-main">
         <span class="wb-own-name">{{ t('wbSettings.network.certificates.authority') }}</span>
         <p class="wb-own-sub" :class="{ 'is-error': status.ca?.problem }" data-testid="wb-network-authority-line">{{ caLine }}</p>

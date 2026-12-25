@@ -2,7 +2,8 @@
 import { computed, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useDesktopStatus } from "@/shared/lib/desktopStatus.js";
-import { fn_Aoe, fn_Eoe } from "@/shared/lib/settingsText.js";
+import { accountName } from "@/shared/lib/accountName.js";
+import { fn_Aoe } from "@/shared/lib/settingsText.js";
 
 const {
   t
@@ -19,7 +20,7 @@ const state4 = ref(false);
 watch(() => account.value?.avatar_url, () => {
   state4.value = false;
 });
-const computedValue = computed(() => fn_Eoe(account.value, t('account.defaultName')));
+const computedValue = computed(() => accountName(account.value, t('account.defaultName')));
 const computedValue2 = computed(() => fn_Aoe(computedValue.value));
 </script>
 

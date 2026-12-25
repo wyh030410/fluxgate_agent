@@ -3,6 +3,7 @@
     "notify": {
       "refusal_fallback": "{from} declined to continue. The conversation goes on with {to}.",
       "refusal_fallback_local": "{from} declined a subagent's request. {to} answered instead.",
+      "safeguards_retry": "The safeguards of {from} stopped the reply above. Claude goes on once with that noted.",
       "refusal_no_fallback": "{from} declined this request. Rephrase it or choose another model.",
       "model_fallback": "{from} is unavailable right now. {to} answered instead.",
       "session_writes_lost": "The disk is full: part of this conversation could not be saved, and resuming it may miss messages. Free some space.",

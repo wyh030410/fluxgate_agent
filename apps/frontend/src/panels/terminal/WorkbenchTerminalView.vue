@@ -311,15 +311,19 @@ defineExpose({
   width: 100%;
 }
 
+/* The number of columns is counted from the computed width: with the padding in it, the last one is under the scrollbar. */
 .wbt-xterm {
+  box-sizing: content-box;
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
   padding: 8px;
 }
 
+/* xterm measures its letters in here: the spacing of the page would make each line wider than its columns. */
 .wbt-xterm :deep(.xterm) {
   height: 100%;
+  letter-spacing: 0;
 }
 
 .wbt-xterm :deep(.xterm-viewport) {

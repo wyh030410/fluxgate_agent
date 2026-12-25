@@ -106,6 +106,12 @@ test("without room the columns stand below each other, then become tabs, and unf
   assert.equal(look(l.grid), "files+terminal+diff");
 });
 
+test("three groups in a small window: each has room for more than its bar and one line", () => {
+  const l = move(move(open("diff", "files", "terminal"), "files", { c: 0, r: 0, side: "bottom" }), "terminal", { c: 0, r: 1, side: "bottom" });
+  assert.equal(look(l.grid), "diff/files/terminal");
+  for (const r of g.rects(l.grid.map((c) => ({ ...c, groups: c.groups.map((x, i) => ({ ...x, h: [0.1, 0.1, 0.8][i] })) })), 280, 640)) assert.ok(r.height * 640 >= 199.9, JSON.stringify(r));
+});
+
 test("sizes: least widths, dividers and hidden panels", () => {
   assert.deepEqual(g.atLeast([0.5, 0.5], 1000, 280), [0.5, 0.5]);
   const [a, b] = g.atLeast([0.1, 0.9], 1000, 280);

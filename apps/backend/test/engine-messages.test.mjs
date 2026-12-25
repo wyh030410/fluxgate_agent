@@ -32,6 +32,7 @@ const front = load(`
   export { fn_VF as newView } from "@/shared/lib/collabHost.js";
   export { const_sessionCreated2 as checks } from "@/shared/lib/eventContracts.js";
   export { fn_gg as rows } from "@/workbench/lib/newSessionDraft.js";
+  export { fn_nh as unlisted } from "@/shared/lib/settingsText.js";
   export * from "@/workbench/lib/engineMessages.js";
   export * from "@/workbench/lib/contextUsage.js";
 `, { packages: "bundle", platform: "browser", alias: { "@": path.join(FRONT, "src") }, nodePaths: [path.join(FRONT, "node_modules")], loader: { ".vue": "empty", ".css": "empty", ".svg": "empty", ".png": "empty" },
@@ -115,6 +116,13 @@ test("engine notes and failed hooks are shown", async () => {
   assert.equal(notices(state)[1].level, "error");
 });
 
+test("the engine's line about a reply its safeguards stopped is shown in the language of the interface", async () => {
+  const { noticeParams } = await front;
+  const { state } = await run([{ type: "system", subtype: "informational", level: "notice", content: "Opus 5.5's safeguards stopped the response above · continuing once with that noted" }]);
+  assert.deepEqual(notices(state).map((n) => [n.key, n.text, noticeParams(n.params)]), [["safeguards_retry", "", { from: "Opus 5.5" }]]);
+  for (const lang of ["zh", "en"]) assert.match(JSON.parse(fs.readFileSync(path.join(FRONT, `src/locales/parts/workbench-messages.${lang}.json`), "utf8")).workbench.notify.safeguards_retry, /\{from\}/);
+});
+
 test("hooks: plain output is context, a failure is reported once, a start hook runs with the first message", async () => {
   const { hostHookCallbacks } = await back;
   const bash = gitBash();
@@ -157,7 +165,7 @@ test("a compaction leaves a row with its token counts, a failed one with the rea
 });
 
 test("a refused reply is taken back and the notice names both models", async () => {
-  const { modelName, noticeParams } = await front;
+  const { modelName, noticeParams, unlisted } = await front;
   const u = randomUUID();
   const { state, events } = await run([
     assistant("m1", u, [...text("half an answer"), { type: "tool_use", id: "toolu_1", name: "Read", input: {} }]),
@@ -168,6 +176,7 @@ test("a refused reply is taken back and the notice names both models", async () 
   assert.deepEqual(noticeParams(notices(state)[0].params), { from: "Opus 5.6", to: "Sonnet 5.6" });
   assert.ok(events.some((e) => e.kind === "engine.model" && e.payload.model === "claude-sonnet-5-6"));
   assert.equal(modelName("claude-haiku-4-5-20251001"), "Haiku 4.5");
+  assert.equal(unlisted("claude-opus-4-8", [{ id: "claude-sonnet-5-6", label: "Sonnet 5.6" }]), "Opus 4.8", "also in the message box");
   const local = await run([{ type: "system", subtype: "model_refusal_fallback", scope: "local", original_model: "a", fallback_model: "b" }]);
   assert.ok(!local.events.some((e) => e.kind === "engine.model"), "a subagent's fallback leaves the session's model alone");
   const none = await run([{ type: "system", subtype: "model_refusal_no_fallback", original_model: "claude-opus-5-6", api_refusal_explanation: "why" }]);

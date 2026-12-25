@@ -3,6 +3,7 @@
     "notify": {
       "refusal_fallback": "{from} 拒绝继续回答，对话改由 {to} 继续。",
       "refusal_fallback_local": "{from} 拒绝了一个子代理的请求，已改由 {to} 回答。",
+      "safeguards_retry": "{from} 的安全机制中止了上面的回复，Claude 会带着这一提示再继续一次。",
       "refusal_no_fallback": "{from} 拒绝了这个请求。请换个说法，或换一个模型。",
       "model_fallback": "{from} 暂时不可用，这次由 {to} 回答。",
       "session_writes_lost": "磁盘已满：这个会话有一部分没能保存，之后继续时可能缺少消息。请清理磁盘空间。",

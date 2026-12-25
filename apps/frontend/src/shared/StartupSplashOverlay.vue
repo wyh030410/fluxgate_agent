@@ -6,6 +6,7 @@ import { fn_Ud, fn_bn } from "@/vendor/nuxt.js";
 import { fluxgate } from "@/shared/lib/collabConfig.js";
 import WbButton from "@/shared/WbButton.vue";
 import { useDesktopStatus } from "@/shared/lib/desktopStatus.js";
+import { openSettings, revealSetting } from "@/shared/lib/settingsDialogState.js";
 import FluxgateSplash from "@/shared/FluxgateSplash.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 
@@ -43,6 +44,7 @@ const {
   statusLoaded,
   statusFetchFailed,
   gatewayUnreachable,
+  gatewayCertificate,
   loggingIn,
   startLogin: startLogin2,
   openUrl: openUrl2,
@@ -58,6 +60,7 @@ const browserOffline = ref(typeof navigator < 'u' ? navigator.onLine === false :
 const signupBtnRef = ref(null);
 const loginBtnRef = ref(null);
 const websiteBtnRef = ref(null);
+const certificateBtnRef = ref(null);
 const offlineBtnRef = ref(null);
 const computedValue = computed(() => fn_PW({
   welcomeVisible: welcomeVisible.value,
@@ -219,6 +222,11 @@ function handleClick4() {
   fn2(studioSplashDoneKey);
   fn8();
 }
+function openCertificates() {
+  handleClick4();
+  openSettings('wb-desktop');
+  revealSetting('wb-network-authority-row');
+}
 function fn11(arg) {
   if (arg instanceof HTMLButtonElement) return arg;
   const $el = arg?.$el;
@@ -226,7 +234,7 @@ function fn11(arg) {
 }
 function fn12() {
   const list = [];
-  for (const item of [signupBtnRef.value, loginBtnRef.value, websiteBtnRef.value, offlineBtnRef.value]) {
+  for (const item of [signupBtnRef.value, loginBtnRef.value, websiteBtnRef.value, certificateBtnRef.value, offlineBtnRef.value]) {
     const value5 = fn11(item);
     if (value5) {
       list.push(value5);
@@ -373,6 +381,17 @@ onUnmounted(() => {
           data-testid="splash-aux-slot"
         >
           <div class="splash-aux-row">
+            <div v-if="gatewayCertificate" class="splash-aux-row splash-certificate" role="status" data-testid="splash-certificate">
+              <span class="splash-aux-text">{{ t('shell.splash.certificate') }}</span>
+              <button
+                ref_key="certificateBtnRef"
+                ref="certificateBtnRef"
+                type="button"
+                class="splash-aux-link app-no-drag sh-no-lite-anim"
+                data-testid="splash-certificate-settings"
+                @click="openCertificates"
+              >{{ t('shell.splash.certificateSettings') }}</button>
+            </div>
             <button
               v-if="computedValue"
               ref_key="offlineBtnRef"
@@ -662,6 +681,10 @@ onUnmounted(() => {
 .splash-aux-row {
   flex-wrap: wrap;
   gap: 6px 10px;
+}
+
+.splash-certificate {
+  flex-basis: 100%;
 }
 
 .splash-aux-text {

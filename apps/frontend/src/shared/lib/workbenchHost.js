@@ -5,7 +5,7 @@ import { fn_D0, fn_O02 } from "@/shared/lib/routes.js";
 import { const_fP, const_gP, const_mP, const_uP } from "@/shared/lib/router.js";
 import { const_FP2, const_yP, fn_W0, fn_q0 } from "@/shared/lib/theme.js";
 import { const_aN, const_dN } from "@/shared/lib/i18n.js";
-import { const_o7, const_uiMode } from "@/shared/lib/uiMode.js";
+import { const_o7, const_uiMode, useWorkbenchHost } from "@/shared/lib/uiMode.js";
 import { useSettingsDialog } from "@/shared/lib/settingsDialogState.js";
 
 function fn_d7(arg) {
@@ -113,6 +113,8 @@ function fn_workbench2(arg, arg2 = fn_am()) {
     }) ?? (() => {}),
     value3 = arg2.onNotifyStatus?.(arg3 => {
       const_Qo.value = fn_h1(const_Qo.value, arg3);
+      // The session list then shows at once that it waits.
+      if (arg3.kind === 'approvalNeeded') useWorkbenchHost().refreshLists().catch(() => {});
     }) ?? (() => {}),
     fn2 = () => fn(globalThis.document?.visibilityState === 'hidden' ? '' : arg.currentPath());
   return globalThis.document?.addEventListener?.('visibilitychange', fn2), () => {

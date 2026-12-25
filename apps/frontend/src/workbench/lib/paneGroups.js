@@ -3,7 +3,7 @@
 // shows the one of its panels used last, and `active` is the first of all. A minimised panel keeps its place in the grid.
 
 export const COLUMN_MIN = 280;
-export const ROW_MIN = 160;
+export const ROW_MIN = 200;
 export const MAX_COLUMNS = 4;
 export const MAX_ROWS = 4;
 export const SHARE_MIN = 0.1;

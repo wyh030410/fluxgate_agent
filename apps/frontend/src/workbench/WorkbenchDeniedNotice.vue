@@ -50,12 +50,13 @@ async function allowOnce(call) {
     <span>{{ deniedReason(last.denial, t) }}</span>
     <ul class="wb-denied__calls">
       <li v-for="call in calls" :key="call.id" class="wb-denied__call">
-        <code :title="call.what">{{ call.what || call.tool }}</code>
+        <code>{{ call.what || call.tool }}</code>
         <WbButton
           variant="outline"
           size="xs"
           :loading="sending === call.id"
           :disabled="busy || !!sending"
+          :aria-label="t('workbenchApproval.denied.allowOnceLabel', { what: call.what || call.tool })"
           data-testid="workbench-denied-allow-once"
           @click="allowOnce(call)"
         >{{ t('workbenchApproval.denied.allowOnce') }}</WbButton>
@@ -81,7 +82,7 @@ async function allowOnce(call) {
   gap: 4px;
   list-style: none;
   margin: 6px 0 0;
-  max-height: 150px;
+  max-height: 200px;
   overflow-y: auto;
   padding: 0;
 }
@@ -89,18 +90,17 @@ async function allowOnce(call) {
 .wb-denied__call {
   align-items: center;
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   min-width: 0;
 }
 
 .wb-denied__call code {
   color: var(--wb-fg-1);
-  flex: 1;
+  flex: 1 1 260px;
   font: 400 var(--wb-text-xs,12px)/1.55 var(--font-mono);
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .wb-denied__error {

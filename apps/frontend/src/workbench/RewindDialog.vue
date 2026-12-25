@@ -264,6 +264,9 @@ function handleKeydown(event) {
 
 .wb-rewind button.wb-rewind__option:disabled {
   cursor: default;
+}
+
+.wb-rewind__option:disabled .wb-rewind__name {
   opacity: .55;
 }
 

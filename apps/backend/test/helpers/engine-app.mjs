@@ -11,7 +11,7 @@ const KEY = `sk-ant-${"canary0123456789".repeat(2)}`, require = createRequire(im
 const enginePath = require.resolve(`@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}/claude${process.platform === "win32" ? ".exe" : ""}`);
 
 export const until = async (what, check, ms = 30000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 40))) { const v = check(); if (v) return v; } assert.fail(`timeout: ${what}`); };
-export async function engineApp(t, { mod, dir, gateway, minuteMs, permissionMode = "default", wrap = (runner) => runner }) {
+export async function engineApp(t, { mod, dir, gateway, minuteMs, permissionMode = "default", hooks, wrap = (runner) => runner }) {
   const root = fs.mkdtempSync(path.join(dir, "app-")), cwd = path.join(root, "project"), configDir = path.join(root, "config"), db = new Database(path.join(root, "db.sqlite3"));
   fs.mkdirSync(cwd), fs.mkdirSync(configDir), mod.initWorkbenchSchema(db);
   const logger = { info() {}, warn(...a) { self.log.push(a); }, error(...a) { self.log.push(a); }, log() {} }, self = { log: [], db, cwd, configDir };
@@ -22,7 +22,7 @@ export async function engineApp(t, { mod, dir, gateway, minuteMs, permissionMode
       allowedTools: () => mod.SCHED_AUTO_ALLOWED_TOOLS
     });
     self.svc = new mod.SessionService({
-      store: new mod.SqliteWorkbenchStore(db), runners: { "local-claude": wrap(runner, self) }, defaultRunnerKind: "local-claude", logger, strictEvents: true, loopTimes: { minuteMs, retryMs: 100 },
+      store: new mod.SqliteWorkbenchStore(db), runners: { "local-claude": wrap(runner, self) }, defaultRunnerKind: "local-claude", logger, hooks, strictEvents: true, loopTimes: { minuteMs, retryMs: 100 },
       auth: { configDirFor: () => configDir, resolve: async () => ({ mode: "anthropic_key", baseUrl: gateway.url, credential: { kind: "api_key", key: KEY }, configDir, smallModel: null }) }
     });
   };

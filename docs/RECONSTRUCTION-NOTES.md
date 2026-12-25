@@ -450,7 +450,8 @@ Measured in the hidden harness on one Windows 11 PC, medians, milliseconds after
 - Thinking off or with a budget (`models/engine-thinking.ts`): a list read from engine 2.1.337, only for models that really follow
   `MAX_THINKING_TOKENS`. Check it when the engine is updated: `session-thinking.test.mjs` compares it with the requests. UI scenario `th`.
 - `models.askBeforeSwitch` (off by default, account): the engine's dialog `refusal_fallback_prompt` as a card (`runners/model-switch.ts`, kind
-  `elicitation`, mode `model_switch`). Off, the engine switches by itself as before. Test `model-switch.test.mjs`, UI scenario `ms`.
+  `elicitation`, mode `model_switch`). Off, the engine switches by itself as before. The session then names the model that answers and goes on
+  with it, also when the gateway's list does not have it (`engineChoseModel`); a model the policy forbids is refused at the next start. Test `model-switch.test.mjs`, UI scenario `ms`.
 
 ## Shell: shortcut, company network, /context after a restart (Claude Code)
 
@@ -467,4 +468,6 @@ Measured in the hidden harness on one Windows 11 PC, medians, milliseconds after
 - `context.request` has `start`: a typed /context starts an engine that has ended, without a model request and quietly when it cannot; the
   popover of the ring still shows the last report. A report that is not fresh says so.
 - Spell check stays off: Electron on Windows downloads dictionaries from Google when Windows has no speller for the language.
+- A first connection that fails because of a certificate: `/integration/reachability` answers `certificate`, and the start screen leads to
+  these settings. UI scenario `tc`.
 - Tests: `company-network.test.mjs`, `engine-restart.test.mjs`, `global-shortcut.test.mjs`, `updater-state.test.mjs`; UI scenario `ds`.

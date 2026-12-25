@@ -11,7 +11,7 @@ import { fn_SS3, useDesktopStatus } from "@/shared/lib/desktopStatus.js";
 import { showError } from "@/shared/lib/diagnostics.js";
 import { const_Cxe } from "@/shared/lib/modelSettings.js";
 import ConfirmDialog from "@/shared/ConfirmDialog.vue";
-import { fn_Eoe } from "@/shared/lib/settingsText.js";
+import { accountName } from "@/shared/lib/accountName.js";
 import { fn_as } from "@/vendor/codemirror.js";
 import { greetingPeriod } from "@/ui/greeting/lib/greeting.js";
 import { quickAPI } from "@/quick/api/lib/quickApi.js";
@@ -170,7 +170,7 @@ const hasSentInSession = ref(false);
 const state3 = ref('text');
 const composerBoxRef = ref(null);
 let value3 = null;
-const name = computed(() => fn_Eoe(account.value, ''));
+const name = computed(() => accountName(account.value, ''));
 const computedValue = computed(() => {
   const value9 = greetingPeriod();
   return loggedIn.value && name.value ? t(`home.greetingNamed.${value9}`, {

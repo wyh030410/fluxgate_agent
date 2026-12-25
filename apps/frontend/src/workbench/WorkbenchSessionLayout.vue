@@ -759,7 +759,8 @@ onBeforeUnmount(() => {
 });
 async function fn12(arg, arg2 = true) {
   const sessionId = props.session.id,
-    activeElement = document.activeElement;
+    activeElement = document.activeElement,
+    fromCard = !!activeElement?.closest('[data-pane-card]');
   if (!activeElement?.closest('.wb-pane') && (!activeElement?.closest('.wb-rail') || arg.type === 'open') && !activeElement?.closest('[data-pane-card]') && (value5 = activeElement), arg.type === 'close') {
     const value11 = state4[sessionId]?.includes(arg.panel) ?? false;
     if (value11 && props.canRelease && !(await props.canRelease(sessionId, [arg.panel], 'closed'))) return;
@@ -796,7 +797,7 @@ async function fn12(arg, arg2 = true) {
     }
   });
   await nextTick();
-  !(!arg2 || sessionId !== props.session.id) && (arg.type === 'open' || arg.type === 'panels.toggle' && computedValue2.value.panels ? root.value?.querySelector('[data-pane-heading]')?.focus() : arg.type === 'details.toggle' && computedValue2.value.details ? root.value?.querySelector('[data-details-heading]')?.focus() : value5?.isConnected ? value5.focus() : arg.type === 'minimize' && root.value?.querySelector(`[data-pane-card="${arg.panel}"] button`)?.focus());
+  !(!arg2 || sessionId !== props.session.id) && (arg.type === 'open' || arg.type === 'panels.toggle' && computedValue2.value.panels ? root.value?.querySelector('[data-pane-heading]')?.focus() : arg.type === 'details.toggle' && computedValue2.value.details ? root.value?.querySelector('[data-details-heading]')?.focus() : arg.type === 'close' && (fromCard || !value5?.isConnected) ? (fromCard && root.value?.querySelector('[data-pane-card] button') || root.value?.querySelector('[data-testid="workbench-composer-input"]'))?.focus() : value5?.isConnected ? value5.focus() : arg.type === 'minimize' && root.value?.querySelector(`[data-pane-card="${arg.panel}"] button`)?.focus());
 }
 async function handleClick(active) {
   const id = props.session.id;
@@ -1199,6 +1200,7 @@ defineExpose({
   container-type: inline-size;
   display: grid;
   gap: 6px;
+  grid-template-columns: minmax(0,1fr);
   min-width: 0;
   position: relative;
 }

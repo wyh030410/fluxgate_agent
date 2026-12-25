@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { useDesktopStatus } from "@/shared/lib/desktopStatus.js";
-import { fn_Eoe } from "@/shared/lib/settingsText.js";
+import { accountName } from "@/shared/lib/accountName.js";
 import { greetingPeriod } from "@/ui/greeting/lib/greeting.js";
 
 const {
@@ -12,7 +12,7 @@ const {
   loggedIn,
   account
 } = useDesktopStatus();
-const name = computed(() => fn_Eoe(account.value, ''));
+const name = computed(() => accountName(account.value, ''));
 const computedValue = computed(() => {
   const value = greetingPeriod();
   return loggedIn.value && name.value ? t(`home.greetingNamed.${value}`, {

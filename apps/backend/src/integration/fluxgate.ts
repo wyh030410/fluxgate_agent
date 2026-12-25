@@ -1,6 +1,7 @@
 // The Fluxgate account of this app: connecting with a personal API key, the state shown to the UI, models
 // and usage. Contract with the gateway: docs/LOGIN-FLOW.md. The key itself is kept by personal-key.ts.
 import { describeError } from "../utils/error-summary";
+import { certificateFailure } from "../utils/own-certificates";
 import { logTaskProgress, logTaskWarn } from "../utils/task-logger";
 import { FLUXGATE_SITE_ORIGIN } from "../workbench/contracts/site-urls";
 import { gatewayGet, isKeyDead, type GatewayResponse } from "./gateway-client";
@@ -290,12 +291,12 @@ async function fetchSupport(): Promise<SupportInfo> {
   return { contact_info: "" };
 }
 
-async function probeGatewayReachable(timeoutMs = 3500): Promise<{ reachable: boolean; status?: number; error?: string }> {
+async function probeGatewayReachable(timeoutMs = 3500): Promise<{ reachable: boolean; status?: number; error?: string; certificate?: boolean }> {
   try {
     const { status } = await gatewayGet("/api/v1/settings/public", { timeoutMs });
     return status >= 500 ? { reachable: false, status, error: `HTTP ${status}` } : { reachable: true, status };
   } catch (err) {
-    return { reachable: false, error: describeError(err) };
+    return { reachable: false, error: describeError(err), certificate: certificateFailure(err) !== null };
   }
 }
 

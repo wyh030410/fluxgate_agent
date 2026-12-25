@@ -6,7 +6,7 @@
       "loading": "Loading changes…",
       "refresh": "Refresh changes",
       "filesHeading": "Changed files",
-      "fileCount": "{n} files",
+      "fileCount": "{n} file | {n} files",
       "statsSummary": "+{add} -{del}",
       "collapseContext": "Collapse unchanged context",
       "expandContext": "Expand full context",

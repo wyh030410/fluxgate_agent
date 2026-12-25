@@ -344,7 +344,7 @@ async function handleClick4() {
   const value3 = fn4();
   if (value3) {
     if (await fn12(value3.text())) {
-      anchoredToast.show(copyBtnRef.value, t('workbench.terminal.copied'));
+      anchoredToast.show(copyBtnRef.value?.offsetParent ? copyBtnRef.value : overflowWrapRef.value, t('workbench.terminal.copied'));
     }
     state4.value = true;
     if (value2) {
@@ -457,25 +457,25 @@ onBeforeUnmount(() => {
               </button>
             </WbTooltip>
           </div>
-          <WbTooltip
-            v-if="!computedValue3"
-            :text="computedValue2 ? t('workbench.terminal.limit', { n: maxTerminals }) : t('workbench.terminal.new')"
-            side="bottom"
-          >
-            <span class="wbt-tip-wrap">
-              <button
-                type="button"
-                class="wbt-icon"
-                data-testid="workbench-terminal-new"
-                :aria-label="t('workbench.terminal.new')"
-                :disabled="computedValue2 || loading || !!title"
-                @click="handleClick2"
-              >
-                <PlusIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
-              </button>
-            </span>
-          </WbTooltip>
         </div>
+        <WbTooltip
+          v-if="!computedValue3"
+          :text="computedValue2 ? t('workbench.terminal.limit', { n: maxTerminals }) : t('workbench.terminal.new')"
+          side="bottom"
+        >
+          <span class="wbt-tip-wrap">
+            <button
+              type="button"
+              class="wbt-icon"
+              data-testid="workbench-terminal-new"
+              :aria-label="t('workbench.terminal.new')"
+              :disabled="computedValue2 || loading || !!title"
+              @click="handleClick2"
+            >
+              <PlusIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
+            </button>
+          </span>
+        </WbTooltip>
         <div class="wbt-tools">
           <WbTooltip
             v-if="environment"
@@ -532,7 +532,7 @@ onBeforeUnmount(() => {
             <WbTooltip :text="t('workbench.terminal.clear')" side="bottom">
               <button
                 type="button"
-                class="wbt-icon"
+                class="wbt-icon wbt-wide-only"
                 :aria-label="t('workbench.terminal.clear')"
                 @click="fn4()?.clear()"
               >
@@ -547,7 +547,7 @@ onBeforeUnmount(() => {
                 ref_key="copyBtnRef"
                 ref="copyBtnRef"
                 type="button"
-                class="wbt-icon"
+                class="wbt-icon wbt-wide-only"
                 :aria-label="t('workbench.terminal.copy')"
                 @click="handleClick4"
               >
@@ -584,6 +584,12 @@ onBeforeUnmount(() => {
                   <WbMenuItem v-if="environment &amp;&amp; environment.protected.length" @select="handleSelect3"><template #icon>
                       <ShieldCheckIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
                     </template> {{ t('workbench.terminal.protected.title') }}</WbMenuItem>
+                  <WbMenuItem v-if="computedValue" @select="fn4()?.clear()"><template #icon>
+                      <EraserIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+                    </template> {{ t('workbench.terminal.clear') }}</WbMenuItem>
+                  <WbMenuItem v-if="computedValue" @select="handleClick4"><template #icon>
+                      <CopyIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+                    </template> {{ t('workbench.terminal.copy') }}</WbMenuItem>
                   <WbMenuCheckboxItem
                     v-if="computedValue"
                     :model-value="ariaPressed"
@@ -698,7 +704,7 @@ onBeforeUnmount(() => {
 .wbt-tabs {
   align-items: center;
   display: flex;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   gap: 2px;
   min-width: 0;
   overflow-x: auto;
@@ -791,6 +797,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex: 0 0 auto;
   gap: 2px;
+  margin-left: auto;
   min-width: 0;
 }
 
@@ -901,6 +908,22 @@ onBeforeUnmount(() => {
   }
   .wbt-head.is-embedded .wbt-overflow-wrap {
     display: inline-flex;
+  }
+}
+
+/* The menu of a tab closes it too. */
+@container wb-tabbar (max-width: 440px) {
+  .wbt-head.is-embedded {
+    gap: 2px;
+    margin-left: 2px;
+    padding-left: 4px;
+  }
+  .wbt-head.is-embedded .wbt-tab-close {
+    display: none;
+  }
+  .wbt-head.is-embedded .wbt-tab-btn {
+    gap: 4px;
+    padding: 0 6px;
   }
 }
 
