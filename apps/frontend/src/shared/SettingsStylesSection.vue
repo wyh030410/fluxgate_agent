@@ -257,7 +257,7 @@ onBeforeUnmount(() => {
         </template>
         <template v-else>
           <label class="config-switch">
-            <input type="checkbox" class="sr-only" :checked="value.is_active" @change="fn6(value)">
+            <input type="checkbox" class="sr-only" :aria-label="value.name" :checked="value.is_active" @change="fn6(value)">
             <span class="switch" :class="{ on: value.is_active }" />
           </label>
           <button

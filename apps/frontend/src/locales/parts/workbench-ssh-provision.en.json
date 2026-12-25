@@ -179,6 +179,7 @@
         "allowlist_patterns": "Allowed host patterns (source: {source}):",
         "check_route_title": "Check target host and jump-host route",
         "check_route_placeholder": "Enter host or alias (e.g. devbox)",
+        "check_route_blocked": "Enter a host first",
         "check_route_btn": "Check allowlist & jump hosts",
         "hop_target": "Target host: {host} (resolved: {resolved})",
         "hop_jump": "Jump host: {host} (resolved: {resolved})",

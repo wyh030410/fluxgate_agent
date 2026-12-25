@@ -26,7 +26,9 @@ module.exports = async (ui) => {
   // Refused in this harness (the main process knows the loopback mock as its site), so the address is shown.
   const url = await ui.js(`document.querySelector('[data-testid="site-open-url"]')?.textContent ?? null`);
   ui.check("使用情况: the single requests are on <site>/usage", url === "https://fluxgate.tech/usage", url);
-  await ui.click('[data-testid="site-open-close"]').catch(() => {});
+  await ui.click('[data-testid="site-open-close"]');
+  await ui.sleep(500);
+  ui.check("closing that address leaves the settings open", await ui.js(`!document.querySelector('[data-testid="site-open-url"]') && !!document.querySelector('[data-testid="settings-dialog"]')`));
   await ui.js(`document.querySelector('[data-testid="settings-tab-wb-billing"]').click()`);
   const billing = await ui.waitFor(`(document.querySelector('[data-testid="wb-billing-balance-value"]')?.innerText.match(/.*\\d.*/) ?? [])[0]`, { timeout: 10000 }).catch(() => null);
   ui.check("账单: the same", /\$110\.71/.test(billing ?? ""), billing);

@@ -179,6 +179,7 @@
         "allowlist_patterns": "允许的主机模式（来源：{source}）：",
         "check_route_title": "检查目标主机与跳板机链路",
         "check_route_placeholder": "输入主机或别名（例如 devbox）",
+        "check_route_blocked": "请先填写主机",
         "check_route_btn": "检查名单与跳板机",
         "hop_target": "目标主机：{host}（解析为 {resolved}）",
         "hop_jump": "跳板机：{host}（解析为 {resolved}）",

@@ -91,3 +91,8 @@ Parts: `welcome`, `start1-2`, `session1-4`, `cards1-2`, `panels1-3`, `settings1-
 (the sidebar as a drawer). They take up to twelve minutes each, so they run only when they are named. Every run folder
 holds `eb-<part>.json` with each click and its outcome, and a picture of every screen. Never pressed: signing out, quitting,
 what opens another program or drives the computer (the list `NEVER` in the scenario).
+
+`scenarios/bs-settings-buttons.cjs` does the same for everything outside the session. Parts: `set1-6` (the pages of the
+settings), `mcp`, `skills`, `plugins`, `sched`, `proj`, `lead` (the side sessions of a project), `side` (sidebar and
+search), `archive`, `menu` (account menu, help), `frame` (settings list and its search, shortcuts), `keys` (first start and the key dialog), `nokey`, `empty`, `nonet` and `refused`
+(menu and page without a key, no network, a key the gateway refuses), for example `--only bs-set1-900,bs-keys-1440`.

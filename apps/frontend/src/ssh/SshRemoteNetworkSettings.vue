@@ -3,6 +3,7 @@ import { computed, onMounted, ref, unref } from "vue";
 import { useI18n } from "vue-i18n";
 import { fn_I8 } from "@/shared/lib/environmentContracts.js";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
+import WbBlocked from "@/shared/WbBlocked.vue";
 import WbButton from "@/shared/WbButton.vue";
 import WbAlert from "@/shared/WbAlert.vue";
 import WbField from "@/shared/WbField.vue";
@@ -102,13 +103,15 @@ async function fn() {
       </template>
     </WbAlert>
     <div class="ssh-ns-actions">
-      <WbButton
-        type="submit"
-        size="sm"
-        variant="secondary"
-        :loading="ariaBusy"
-        :disabled="ariaBusy || !computedValue || !!computedValue2.length"
-      >{{ t('workbench.ssh.form.save') }}</WbButton>
+      <WbBlocked :reason="computedValue || ariaBusy ? '' : t('workbenchLead.project.noChanges')">
+        <WbButton
+          type="submit"
+          size="sm"
+          variant="secondary"
+          :loading="ariaBusy"
+          :disabled="ariaBusy || !computedValue || !!computedValue2.length"
+        >{{ t('workbench.ssh.form.save') }}</WbButton>
+      </WbBlocked>
     </div>
   </form>
 </template>

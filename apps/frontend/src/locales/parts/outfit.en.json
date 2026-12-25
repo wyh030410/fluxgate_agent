@@ -11,6 +11,7 @@
     "storage": {
       "assetCache": {
         "title": "Asset cache",
+        "empty": "There are no files to clear",
         "usage": "{size} / {limit} · {n} files",
         "clear": "Clear"
       }

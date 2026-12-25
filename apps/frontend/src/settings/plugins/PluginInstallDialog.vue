@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import WbBlocked from "@/shared/WbBlocked.vue";
 import WbButton from "@/shared/WbButton.vue";
 import WbAlert from "@/shared/WbAlert.vue";
 import WbDialog from "@/shared/WbDialog.vue";
@@ -144,12 +145,14 @@ function handleClick4() {
     <template #footer>
       <template v-if="state === 'source'">
         <WbButton variant="outline" @click="handleClick4">{{ t('workbench.ext.mcp.editor.cancel') }}</WbButton>
-        <WbButton
-          variant="default"
-          :loading="loading"
-          :disabled="!modelValue.trim() || loading"
-          @click="handleClick2"
-        >{{ t('workbench.ext.plugins.install.preview') }}</WbButton>
+        <WbBlocked :reason="modelValue.trim() ? '' : t('workbench.ext.plugins.install.previewBlocked')">
+          <WbButton
+            variant="default"
+            :loading="loading"
+            :disabled="!modelValue.trim() || loading"
+            @click="handleClick2"
+          >{{ t('workbench.ext.plugins.install.preview') }}</WbButton>
+        </WbBlocked>
       </template>
       <template v-else>
         <WbButton variant="outline" :disabled="disabled" @click="state = 'source'">{{ t('workbench.ext.skills.import.back') }}</WbButton>

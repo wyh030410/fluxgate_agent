@@ -307,6 +307,12 @@ function fn9(arg) {
     if (arg.leadSessionId) {
       workbenchHost.activeSessionId.value = arg.leadSessionId;
       router.push(`/workbench/${arg.leadSessionId}`);
+    } else {
+      // No lead session: a new session in the folder of the project, as in the sidebar.
+      transcriptViewMode.openDraft(arg.subtitle ? { displayPath: arg.subtitle, projectId: arg.id } : null);
+      if (route.path !== '/workbench') {
+        router.push('/workbench');
+      }
     }
     return;
   }

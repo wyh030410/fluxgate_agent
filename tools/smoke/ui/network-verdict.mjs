@@ -6,7 +6,8 @@
 //     else, with 0 bytes and 0 packets sent and received;
 //   - everything else fails the run: other addresses and ports, TCP, DNS queries, URLs, UDP that sent;
 //   - counts that cannot be read are taken as "sent", and logs that cannot be read whole fail the run.
-const LOOPBACK = /^(127\.\d+\.\d+\.\d+|localhost|::1)$/i;
+// With a port: the network check of the app looks up the host of the mock site as a name, which only fails.
+const LOOPBACK = /^(127\.\d+\.\d+\.\d+(:\d+)?|localhost|::1)$/i;
 const PROBE = { address: "2001:4860:4860::8888", port: 443 };
 // Capture modes that log the byte counts of a socket.
 const COUNTING_MODES = ["Default", "IncludeSensitive", "Everything"];

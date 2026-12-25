@@ -3,6 +3,11 @@
     "withClaude": "让 Claude 创建",
     "command": "命令",
     "save": "保存",
+    "missing": {
+      "name": "请先填写名称",
+      "description": "请先填写描述",
+      "body": "请先填写指令"
+    },
     "name": "名称",
     "description": "描述",
     "instructions": "指令",

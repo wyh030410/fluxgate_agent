@@ -160,6 +160,21 @@ function confirm() {
   const value = computedValue.value[index.value];
   return value ? (emit('select', value), true) : false;
 }
+// In a low window the list ends where the page is cut off, or its first entries could not be reached.
+const popupRef = ref(null);
+const room = ref(280);
+watch(computedValue5, async shown => {
+  if (!shown) return;
+  room.value = 280;
+  await nextTick();
+  const popup = popupRef.value;
+  if (!popup) return;
+  let top = 0;
+  for (let up = popup.parentElement; up; up = up.parentElement) {
+    if (getComputedStyle(up).overflowY !== 'visible') top = Math.max(top, up.getBoundingClientRect().top);
+  }
+  room.value = Math.max(96, Math.min(280, Math.floor(popup.getBoundingClientRect().bottom - top - 12)));
+}, { immediate: true });
 function fn6(arg) {
   emit('select', arg);
 }
@@ -179,6 +194,7 @@ defineExpose({
   <div
     v-if="computedValue5"
     :id="listboxId"
+    ref="popupRef"
     class="wb-slash-menu wb-completion-popup"
     role="listbox"
     :aria-label="mode === 'mention' ? t('workbenchComposer.mentions') : t('slash.menuAriaLabel')"
@@ -195,7 +211,7 @@ defineExpose({
       <WbSpinner v-if="loading" :size="12" />
       <span>{{ computedValue6 }}</span>
     </div>
-    <div class="wb-completion-scroll">
+    <div class="wb-completion-scroll" :style="{ maxHeight: `${room}px` }">
       <template v-if="mode === 'mention'">
         <div
           v-for="group in mentionGroups"

@@ -1183,6 +1183,11 @@ html.lite .seg-item.on {
   clip: rect(0,0,0,0);
 }
 
+/* The hidden checkbox inside has to scroll with its switch, not with the page behind the list. */
+.config-switch {
+  position: relative;
+}
+
 .overlay {
   align-items: center;
   animation: fadeIn .18s var(--ease-out);
@@ -3004,6 +3009,7 @@ html.lite .wb-spinner {
   border-color: transparent;
   color: var(--wb-fg-0);
   height: auto;
+  min-height: 24px;
   padding-inline: 2px;
 }
 
