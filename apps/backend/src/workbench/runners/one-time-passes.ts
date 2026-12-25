@@ -80,9 +80,8 @@ class OneTimePasses {
 }
 
 const allowedNote = (tool, comment) => `The user allowed the ${tool} call above and added this message for you: ${comment}`;
-/** An engine that started again is in the folder of the session, not in the one it had gone to. */
-const allowedElsewhere = (cwd) => `The user allows the refused call once, in the folder it was made in: ${cwd}. If you are in another folder now, change to it first with a call of its own, then make the refused call again with exactly the same input.`;
+const allowedInFolderNote = (tool, folder) => `The ${tool} call that was refused is allowed once, only with exactly the same input and only in the folder it was made in: ${folder ?? "the one this session started in"}. If that is not your current folder, change to it first, in a call of its own, and then make the same call again.`;
 const uncheckedAllowedNote = (tool, comment) => `Auto mode's check could not be reached, so the user was asked about the ${tool} call above and allowed it once. It has not run yet: make the same call again now, with exactly the same input.${comment ? ` The user added this message for you: ${comment}` : ""}`;
 const uncheckedDeniedNote = (tool, message) => `Auto mode's check could not be reached, so the user was asked about the ${tool} call above and refused it. Do not try it again in another way. ${message}`;
 
-export { DONT_ASK_MESSAGE, DONT_ASK_STAYS, OneTimePasses, UNCHECKED_REASON, USER_ALLOWED, USER_DENIED, allowedElsewhere, allowedNote, callKey, uncheckedAllowedNote, uncheckedDeniedNote, withoutVerdict };
+export { DONT_ASK_MESSAGE, DONT_ASK_STAYS, OneTimePasses, UNCHECKED_REASON, USER_ALLOWED, USER_DENIED, allowedInFolderNote, allowedNote, callKey, uncheckedAllowedNote, uncheckedDeniedNote, withoutVerdict };

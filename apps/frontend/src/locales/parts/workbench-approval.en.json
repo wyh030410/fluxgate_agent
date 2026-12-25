@@ -37,6 +37,7 @@
       "allowOnceLabel": "Allow once and retry: {what}",
       "allowFailed": "That did not work. Try again.",
       "allowRedacted": "This call contained something like a key, and the app no longer has the original. Ask Claude to try again, then allow that call.",
+      "allowFolderGone": "The folder this call was made in no longer exists, so it cannot be allowed any more. Ask Claude to do it in the project folder.",
       "retryMessage": "I allow this one action. Make exactly the same call again ({tool}): {what}",
       "userAllowed": "The safety check did not allow this action. You then allowed it once, so Claude can try again.",
       "userDenied": "The safety check did not answer, and you denied the action."

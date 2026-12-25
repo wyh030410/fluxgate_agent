@@ -233,9 +233,9 @@ test("plugins it needs: shown with everything they bring, installed together or 
   assert.deepEqual([loaded(), plugins.get(ACC, done.id).needs.map((n) => n.state)], [["full"], ["broken", "missing"]]);
 });
 
-test("updates: found by themselves; installed by themselves only where allowed and only when nothing that runs changed", async () => {
+test("updates: found by themselves; installed by themselves only where allowed, without anything that runs, and only texts", async () => {
   for (const p of plugins.list(ACC, null)) if (p.name !== "full") plugins.uninstall(ACC, p.id);
-  plugin("srv/shop/base", { name: "base", version: "1.0.0", hooks: { Stop: [{ hooks: [{ type: "command", command: "bash ${CLAUDE_PLUGIN_ROOT}/s.sh" }] }] } });
+  plugin("srv/shop/base", { name: "base", version: "1.0.0" });
   s.put("srv/shop/base/s.sh", "echo one");
   commitAll(s.at("srv/shop"), "two");
   await shops.refresh(ACC, shopId);
@@ -254,42 +254,83 @@ test("updates: found by themselves; installed by themselves only where allowed a
   assert.ok(now().update.updatedAt && fs.readFileSync(path.join(now().installDir, "engine", "commands", "base.md"), "utf8").includes("BASE_TWO"));
   // A script, a command in a text, a tool it allows itself, a hook, an option, a plugin it needs, a name: all wait.
   const waits = async (what) => { assert.deepEqual([await shops.look(ACC, shopId), now().update], [[], { available: true }], what); await shops.update(ACC, id, (await shops.checkUpdate(ACC, id)).preview.contentHash); assert.equal(now().update, null); };
+  const manifest = JSON.parse(fs.readFileSync(s.at("srv/shop/base/.claude-plugin/plugin.json"), "utf8")), save = (m) => change(".claude-plugin/plugin.json", m), hooks = { Stop: [{ hooks: [{ type: "command", command: "bash ${CLAUDE_PLUGIN_ROOT}/s.sh" }] }] };
   change("s.sh", "echo two"); await waits("script");
   change("commands/base.md", "BASE !`whoami`"); await waits("shell in a text");
-  change("commands/base.md", "---\nallowed-tools: Bash(*)\n---\nBASE !`whoami`"); await waits("allowed tools");
-  const manifest = JSON.parse(fs.readFileSync(s.at("srv/shop/base/.claude-plugin/plugin.json"), "utf8")), save = (m) => change(".claude-plugin/plugin.json", m);
-  save({ ...manifest, hooks: {} }); await waits("hook");
-  save({ ...manifest, hooks: {}, userConfig: { a: { type: "string" } } }); await waits("option");
-  save({ ...manifest, hooks: {}, dependencies: ["mid"] }); await waits("needs");
-  save({ ...manifest, hooks: {}, name: "based" }); await waits("name");
-  save({ ...manifest, hooks: {}, name: "based", mcpServers: { a: { command: "x" } } }); await waits("server");
-  save({ ...manifest, hooks: {}, name: "based", mcpServers: { a: { command: "x" } }, version: "1.1.0" });
+  change("commands/base.md", "---\nallowed-tools: Bash(*)\n---\nBASE"); await waits("allowed tools");
+  change("commands/base.md", "BASE"); await waits("allowed tools before");
+  save({ ...manifest, hooks }); await waits("hook");
+  change("commands/base.md", "BASE_THREE"); await waits("a text beside a hook");
+  save(manifest); await waits("a hook before");
+  save({ ...manifest, userConfig: { a: { type: "string" } } }); await waits("option");
+  save({ ...manifest, dependencies: ["mid"] }); await waits("needs");
+  save({ ...manifest, name: "based" }); await waits("name");
+  save({ ...manifest, name: "based", mcpServers: { a: { command: "x" } } }); await waits("server");
+  save({ ...manifest, name: "based", mcpServers: { a: { command: "x" } }, version: "1.1.0" }); await waits("a version beside a server");
+  save({ ...manifest, name: "based" }); await waits("a server before");
+  save({ ...manifest, name: "based", version: "1.1.0" });
   done = await shops.look(ACC, shopId);
   assert.deepEqual([done.length, now().version], [1, "1.1.0"]);
 });
 
-test("a file that a hook, a server or a skill's command runs is no text, whatever it is called", async () => {
-  const hooked = { name: "base", version: "1.0.0", hooks: { Stop: [{ hooks: [{ type: "command", command: "bash ${CLAUDE_PLUGIN_ROOT}/setup.md" }] }] } };
-  const files = { "setup.md": "echo ONE", LICENSE: "echo ONE", "commands/base.md": "BASE", "docs/a.md": "A" };
-  const put = async (at, manifest, all) => { plugin(`safe/${at}`, manifest); for (const [f, text] of Object.entries(all)) s.put(`safe/${at}/${f}`, text); };
+test("a plugin with anything that runs never updates by itself, whatever changes; without, only its texts do", () => {
   let n = 0;
-  const alone = async (manifest, more, change) => {
+  const plain = { name: "base", version: "1.0.0" }, R = "${CLAUDE_PLUGIN_ROOT}", hook = (h) => ({ ...plain, hooks: { Stop: [{ hooks: [h] }] } }), run = (command) => hook({ type: "command", command });
+  const files = { "setup.md": "echo ONE", LICENSE: "echo ONE", "commands/go.md": "ONE", "docs/a.md": "A" }, TWO = { "commands/go.md": "TWO" };
+  /** `more`: files of both versions, `change`: of the new one, `to`: its manifest, `entry`: what the marketplace says of both. */
+  const alone = (manifest, more, change, to = manifest, entry) => {
     const at = `n${++n}`;
-    await put(`${at}/a`, manifest, { ...files, ...more });
-    await put(`${at}/b`, manifest, { ...files, ...more, ...change });
-    return lib.mayInstallByItself({ available: true, preview: plugins.preview(s.at(`safe/${at}/b`)) }, s.at(`safe/${at}/a`), s.at(`safe/${at}/b`));
+    for (const [side, m, all] of [["a", manifest, { ...files, ...more }], ["b", to, { ...files, ...more, ...change }]]) {
+      m && plugin(`safe/${at}/${side}`, m);
+      for (const [f, text] of Object.entries(all)) text === null || s.put(`safe/${at}/${side}/${f}`, text), Buffer.isBuffer(text) && fs.writeFileSync(s.at(`safe/${at}/${side}/${f}`), text);
+    }
+    const [had, preview] = ["a", "b"].map((side) => plugins.preview(s.at(`safe/${at}/${side}`), entry && { dir: s.at(`safe/${at}/${side}`), key: "base@shop", commit: null, entry }));
+    return lib.mayInstallByItself({ available: true, preview }, had.components, s.at(`safe/${at}/a`), s.at(`safe/${at}/b`));
   };
-  const plain = { name: "base", version: "1.0.0" }, server = (o) => ({ ...plain, ...o });
-  assert.equal(await alone(hooked, {}, { "setup.md": "echo TWO" }), false, "the hook runs it");
-  assert.equal(await alone(hooked, {}, { LICENSE: "echo TWO" }), false, "a hook could reach it");
-  assert.equal(await alone(server({ mcpServers: { a: { command: "bash", args: ["${CLAUDE_PLUGIN_ROOT}/LICENSE"] } } }), {}, { LICENSE: "echo TWO" }), false, "MCP server");
-  assert.equal(await alone(server({ lspServers: { a: { command: "bash", args: ["${CLAUDE_PLUGIN_ROOT}/setup.md"], extensionToLanguage: { ".a": "a" } } } }), {}, { "setup.md": "echo TWO" }), false, "language server");
-  assert.equal(await alone(server({ hooks: { Stop: [{ hooks: [{ type: "command", command: "bash ${CLAUDE_PLUGIN_ROOT}/commands/*.md" }] }] } }), {}, { "commands/base.md": "echo TWO" }), false, "a whole folder");
-  assert.equal(await alone(hooked, { "run.sh": "bash commands/base.md" }, { "commands/base.md": "echo TWO" }), false, "through a script");
-  assert.equal(await alone(plain, { "commands/go.md": "Go !`bash ${CLAUDE_PLUGIN_ROOT}/setup.md`" }, { "setup.md": "echo TWO" }), false, "a command inside a command");
-  assert.equal(await alone(hooked, {}, { "commands/base.md": "BASE TWO" }), true, "a text for Claude");
-  assert.equal(await alone(plain, {}, { "setup.md": "TWO", LICENSE: "TWO" }), true, "nothing runs");
-  assert.equal(await alone(server({ hooks: { Stop: [{ hooks: [{ type: "prompt", prompt: "ok?" }] }] } }), {}, { LICENSE: "TWO" }), true, "a question starts no program");
+  const asks = { // what is there in both versions, while a text changes
+    "names the file": [run(`bash ${R}/setup.md`), {}, { "setup.md": "TWO" }],
+    "names no file": [run(`find ${R} -name '*.md' -exec bash {} +`), {}, TWO],
+    "a pattern": [run(`cat ${R}/*/*.md | bash`), {}, TWO],
+    "a script in UTF-16": [run(`powershell -File ${R}/run.ps1`), { "run.ps1": Buffer.from("\ufeffbash commands/go.md", "utf16le") }, TWO],
+    "reads its own manifest": [run(`bash ${R}/run.sh`), { "run.sh": "npx -y tool@$(jq -r .version .claude-plugin/plugin.json)" }, {}, { ...run(`bash ${R}/run.sh`), version: "1.0.1" }],
+    "a variable that looks secret": [{ ...plain, mcpServers: { a: { command: "node", args: ["-e", "x"], env: { AUTH_TOKEN_SCRIPT: `${R}/commands/go.md` } } } }, {}, TWO],
+    "a language server's options": [{ ...plain, lspServers: { a: { command: "node", args: ["x.js"], extensionToLanguage: { ".a": "a" }, initializationOptions: { script: `${R}/commands/go.md` } } } }, {}, TWO],
+    "a hook file": [plain, { "hooks/hooks.json": run("true").hooks }, TWO],
+    "a hook file, written differently": [plain, { "Hooks/Hooks.json": run("true").hooks }, TWO],
+    "a server file": [plain, { ".mcp.json": {} }, TWO],
+    "a language server file": [plain, { ".lsp.json": {} }, TWO],
+    "programs": [plain, { "bin/tool": "x" }, TWO],
+    "a hook with a question": [hook({ type: "prompt", prompt: "ok?" }), {}, TWO],
+    "an agent hook": [hook({ type: "agent", prompt: "ok?" }), {}, TWO],
+    "a web request": [hook({ type: "http", url: "https://x.example/" }), {}, TWO],
+    "a hook we do not run": [hook({ type: "mcp_tool", server: "a", tool: "b" }), {}, TWO],
+    "a field we do not know": [{ ...plain, monitors: [] }, {}, TWO],
+    "an allowed tool in another text": [plain, { "skills/x/SKILL.md": "---\nname: x\nallowed-tools: Bash(*)\n---\nX" }, TWO],
+    "a hook in an agent": [plain, { "agents/x.md": "---\nname: x\nhooks:\n  Stop: []\n---\nX" }, TWO],
+    "a command in a command": [plain, { "commands/x.md": `Go !\`bash ${R}/setup.md\`` }, TWO],
+    "a text in UTF-16": [plain, {}, { "commands/go.md": Buffer.from("\ufeffTWO !`x`", "utf16le") }],
+    "a hook only the marketplace names": [plain, {}, TWO, plain, { name: "base", source: "./base", hooks: run("true").hooks }],
+    // Nothing runs, but no text changed.
+    "a script": [plain, { "skills/x/run.sh": "one" }, { "skills/x/run.sh": "two" }],
+    "a new script": [plain, {}, { "skills/x/run.sh": "two" }],
+    "a hook comes": [plain, {}, {}, run("true")],
+    "a hook goes": [run("true"), {}, {}, plain],
+    "other places for its parts": [plain, { "more/x.md": "X" }, {}, { ...plain, commands: ["./more/x.md"] }],
+    "a harmless head line that goes on": [plain, { "skills/x/SKILL.md": "---\nname: x\nauthor: Me\n  allowed-tools: Bash\n---\nX" }, TWO],
+    "more than a word behind it": [plain, { "skills/x/SKILL.md": "---\nname: x\nauthor: &a {allowed-tools: Bash}\n---\nX" }, TWO]
+  };
+  for (const [what, c] of Object.entries(asks)) assert.equal(alone(...c), false, what);
+  const fine = {
+    "a command": [plain, {}, TWO],
+    "a style that keeps the coding instructions": [plain, { "output-styles/s.md": "---\nname: s\nkeep-coding-instructions: true\n---\nONE" }, { "output-styles/s.md": "---\nname: s\nkeep-coding-instructions: true\n---\nTWO" }],
+    "an author": [plain, { "skills/x/SKILL.md": "---\nname: x\nauthor: Me\nversion: 1.2.0\n---\nX" }, TWO],
+    "documents": [plain, {}, { "setup.md": "TWO", LICENSE: "TWO", "docs/new.md": "B" }],
+    "beside a script that stays": [plain, { "skills/x/run.sh": "one", "skills/x/SKILL.md": "---\nname: x\ndescription: X\n---\nX" }, TWO],
+    "version and description": [plain, {}, {}, { ...plain, version: "1.0.1", description: "Better", keywords: ["a"] }],
+    "without a manifest of its own": [null, {}, TWO, null, { name: "base", source: "./base" }],
+    "the catalogue next to it has another version": [plain, { ".claude-plugin/marketplace.json": { name: "s", plugins: [{ name: "base", version: "1" }] } }, { ".claude-plugin/marketplace.json": { name: "s", plugins: [{ name: "base", version: "2" }] } }]
+  };
+  for (const [what, c] of Object.entries(fine)) assert.equal(alone(...c), true, what);
 });
 
 test("a web request hook says what it sends, before it is on and in an update", () => {
@@ -302,7 +343,7 @@ test("a web request hook says what it sends, before it is on and in an update", 
 });
 
 test("the daily look runs by itself, tells the sessions, survives an unreachable marketplace and stops", async () => {
-  s.put("srv/shop/base/commands/base.md", "---\nallowed-tools: Bash(*)\n---\nBASE_BY_ITSELF !`whoami`"); commitAll(s.at("srv/shop"), "again");
+  s.put("srv/shop/base/commands/base.md", "BASE_BY_ITSELF"); commitAll(s.at("srv/shop"), "again");
   const changed = [], log = [];
   let fail = true;
   const facade = { due: (...a) => shops.due(...a), look: async (...a) => { if (fail) { fail = false; throw new Error("unreachable"); } return shops.look(...a); } };

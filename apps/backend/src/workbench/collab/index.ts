@@ -6,6 +6,7 @@ import { CollabStore } from "./store";
 import { collabWriteLeaseGroup } from "./write-lease";
 import { DEFAULT_COLLAB_BILLING_FOOTER_ZH } from "../contracts/collab";
 import { newUuid } from "../contracts/common";
+import { DONT_ASK } from "../contracts/mode-order";
 import { DEFAULT_COLLAB_RUNTIME_CONFIG, FALLBACK_COLLAB_DEFAULTS } from "../contracts/models";
 import { WorkbenchError } from "../errors";
 
@@ -22,6 +23,8 @@ function samePath5(a, b) {
   return norm3(a) === norm3(b);
 }
 function permissionLevelToSessionMode(level, leaderMode) {
+  // No level gets a collaborator out of "Don't ask".
+  if (leaderMode === DONT_ASK) return DONT_ASK;
   switch (level) {
     case "read_only":
       return "plan";
@@ -99,9 +102,13 @@ function createCollab(opts) {
     if (!fs79.existsSync(child.cwd) && (!child.worktreePath || !(await sessionSvc.dispatch(req2.accountId, { ...host, commandId: newUuid(), type: "worktree.recreate" })).ok || !fs79.existsSync(sessionSvc.getSession(req2.accountId, childSessionId).cwd)))
       return "folder_missing";
     let current = sessionSvc.getSession(req2.accountId, childSessionId);
-    return CHILD_BUSY_STATES.has(current.state) ? "child_busy" : (current.permissionMode !== permissionMode && await sessionSvc.dispatch(req2.accountId, { ...host, commandId: newUuid(), type: "session.set_permission_mode", mode: permissionMode }), null);
+    return CHILD_BUSY_STATES.has(current.state) ? "child_busy" : current.permissionMode === permissionMode ? null : (await sessionSvc.dispatch(req2.accountId, { ...host, commandId: newUuid(), type: "session.set_permission_mode", mode: permissionMode })).ok ? null : "placement_changed";
+  }, leaderModeOf = ({ accountId, parentSession }) => {
+    // A worker may have waited: "Don't ask" counts from when it was sent as well as now.
+    let now5 = sessionSvc.getSession(accountId, parentSession.id).permissionMode;
+    return now5 === DONT_ASK ? DONT_ASK : parentSession.permissionMode;
   }, runChildTurn = async (req2) => {
-    let permissionMode = permissionLevelToSessionMode(req2.permission, req2.parentSession.permissionMode), fallback = null, reusableId = null;
+    let permissionMode = permissionLevelToSessionMode(req2.permission, leaderModeOf(req2)), fallback = null, reusableId = null;
     if (req2.existingChildSessionId) {
       let problem = await prepareChild(req2, req2.existingChildSessionId, permissionMode);
       problem === null ? reusableId = req2.existingChildSessionId : req2.reuse && (fallback = problem);

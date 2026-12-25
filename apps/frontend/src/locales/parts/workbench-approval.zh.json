@@ -37,6 +37,7 @@
       "allowOnceLabel": "允许这一次并重试：{what}",
       "allowFailed": "没有成功，请重试。",
       "allowRedacted": "这个调用里有类似密钥的内容，应用已没有原文。请让 Claude 重试，再允许那一次。",
+      "allowFolderGone": "执行这个调用的文件夹已经不在了，没法再允许它。请让 Claude 在项目文件夹里重新做。",
       "retryMessage": "我允许这一次操作，请原样再执行一次（{tool}）：{what}",
       "userAllowed": "安全检查没有允许这项操作，之后你允许了一次，Claude 可以重试。",
       "userDenied": "安全检查没有响应，你拒绝了这项操作。"

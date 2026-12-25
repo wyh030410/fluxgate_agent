@@ -11,6 +11,7 @@ import { QUESTION_DECLINED_MESSAGE, checkAnswers, parseQuestions } from "./appro
 import { copyEngineTranscript, relocateEngineTranscript } from "./auth";
 import { AUTH_MODES } from "./contracts/auth";
 import { COLLAB_COMMAND_TYPES, COLLAB_EVENT_META, DEFAULT_AUTO_GRANT_CEILING, validateCollabMembers } from "./contracts/collab";
+import { DONT_ASK } from "./contracts/mode-order";
 import { ADDITIONAL_DIRECTORIES_MAX, MARKETPLACE_COMMAND_TYPES, commandHttpStatus, parseCommand } from "./contracts/commands";
 import { isAccountId, isIsoTime, newUuid, nowIso } from "./contracts/common";
 import { makeErrorBody } from "./contracts/errors";
@@ -32,7 +33,7 @@ import { normalizeWorkspacePath } from "./contracts/workspace";
 import { TOKEN_PATTERNS, WorkbenchError, toErrorBody } from "./errors";
 import { buildPromptAppend } from "./prompt-additions";
 import { modelSupportsAutoMode } from "./runners/capabilities";
-import { DONT_ASK_MESSAGE, USER_ALLOWED, allowedElsewhere, callKey } from "./runners/one-time-passes";
+import { DONT_ASK_MESSAGE, USER_ALLOWED, allowedInFolderNote, callKey } from "./runners/one-time-passes";
 import { inspectScratchDir, removeScratchDir, resolveScratchDir, resolveScratchProjectRoot } from "./scratch";
 import { shellDeliveryText } from "./shell-delivery";
 import { GitClient, gitLfsAvailable } from "./worktree/git";
@@ -1137,7 +1138,9 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         ), efforts2 = this.allowedEfforts(caps, entry2), effort, permissionMode;
         if (cmd.permissionMode !== void 0) {
           let problem = this.permissionModeProblem(accountId, caps, cmd.permissionMode, policy, model ?? entry2?.id);
-          if (problem) throw problem;
+          // What a "Don't ask" session starts stays in it, also when nobody can pick the mode any more.
+          let stays = problem?.hint === "mode_dontAsk_unavailable" && caps.permissionModes.includes(DONT_ASK) && cmd.startedBySessionId && this.getSession(accountId, cmd.startedBySessionId).permissionMode === DONT_ASK;
+          if (problem && !stays) throw problem;
           permissionMode = cmd.permissionMode;
         } else
           permissionMode = this.defaultPermissionMode(accountId, project2, caps, policy, model ?? entry2?.id).permissionMode;
@@ -1875,15 +1878,18 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         if (denied?.reasonType !== "classifier" || !call) throw new WorkbenchError("INVALID_COMMAND", "auto mode did not refuse this call", { hint: "denied_call_not_found" });
         if (denied.reasonCode === USER_ALLOWED || live.allowingOnce?.has(cmd.toolUseId)) throw new WorkbenchError("INVALID_COMMAND", "this call was already allowed once", { hint: "denied_call_allowed" });
         // The log has "***" where a secret was; the pass has to be for the call as it was made.
-        let key = live.redactedCalls?.get(cmd.toolUseId), elsewhere = denied.cwd && path25.relative(denied.cwd, live.record.cwd) !== "";
+        let key = live.redactedCalls?.get(cmd.toolUseId);
         if (!key && JSON.stringify(call.input).includes("***")) throw new WorkbenchError("INVALID_COMMAND", "the original of this call is gone", { hint: "denied_call_redacted" });
+        // The worktree of a subagent goes with it; the allowance would hold nowhere. Folders of WSL and SSH cannot be looked up here.
+        if (live.record.runnerKind === "local-claude" && denied.cwd && !fs22.existsSync(denied.cwd)) throw new WorkbenchError("INVALID_COMMAND", "the folder of this call is gone", { hint: "denied_call_folder_gone" });
         (live.allowingOnce ??= /* @__PURE__ */ new Set()).add(cmd.toolUseId);
         let takeBack = null;
         try {
           let rs = await this.ensureRunner(live);
           if (!rs.allowOnce) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "this engine cannot take a single allowance", { hint: "allow_once_unsupported" });
           takeBack = rs.allowOnce({ toolName: call.name, input: call.input, cwd: denied.cwd, agentId: denied.agentId, ...key ? { key } : {} });
-          let sent = await this.sendMessage(accountId, live.id, cmd.text, [], [], client, "next", null, {}, "steer", void 0, elsewhere ? allowedElsewhere(denied.cwd) : null);
+          // The allowance holds in the folder of the refused call, and the engine may be in another one by then: a new one starts in the folder of the session.
+          let sent = await this.sendMessage(accountId, live.id, cmd.text, [], [], client, "next", null, {}, "steer", void 0, allowedInFolderNote(call.name, denied.cwd));
           return this.emit(live, "tool.denied", { ...denied, reasonCode: USER_ALLOWED, allowedBy: sent.messageId }), sent;
         } catch (err) {
           throw takeBack?.(), err;
@@ -2549,7 +2555,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           if (err.hint !== "model_unknown" || !this.engineChoseModel(record4)) throw err;
         });
         let modelMs = performance2.now() - tModel;
-        policy?.allowManagedPermissionRulesOnly && (spec.allowRules = []), this.automation.get(live.id)?.ready && (spec.automation = { maxPermissionMode: "acceptEdits", allowPush: !1 }, spec.permissionMode = record4.permissionMode === "plan" ? "plan" : record4.permissionMode === "default" ? "default" : "acceptEdits", spec.allowBypassPermissions = !1, spec.allowRules = [], spec.engineSession = { mode: "new", engineSessionId: newUuid() }, spec.goal = null, spec.tasks = [], spec.promptAppend = null);
+        policy?.allowManagedPermissionRulesOnly && (spec.allowRules = []), this.automation.get(live.id)?.ready && (spec.automation = { maxPermissionMode: "acceptEdits", allowPush: !1 }, spec.permissionMode = ["plan", "default", DONT_ASK].includes(record4.permissionMode) ? record4.permissionMode : "acceptEdits", spec.allowBypassPermissions = !1, spec.allowRules = [], spec.engineSession = { mode: "new", engineSessionId: newUuid() }, spec.goal = null, spec.tasks = [], spec.promptAppend = null);
         // null: an automation engine, which refuses the mode itself.
         live.engineBypass = spec.automation ? null : spec.allowBypassPermissions || spec.permissionMode === "bypassPermissions";
         // The copy of a conversation has no task list of its own yet. Where the files are out of reach the panel is empty too.

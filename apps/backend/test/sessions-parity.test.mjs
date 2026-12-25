@@ -175,6 +175,17 @@ test("a turn cut off by quitting goes on when the session is opened again", asyn
   await again.service.shutdown();
 });
 
+test("the repair of a pull request keeps the mode of a session that never asks", async () => {
+  for (const [mode, want] of [["dontAsk", "dontAsk"], ["plan", "plan"], ["default", "default"], ["acceptEdits", "acceptEdits"]]) {
+    const w = workbench(), id = await w.session();
+    w.store.updateSession(A, id, { permissionMode: mode });
+    const again = workbench({ db: w.db });
+    await again.service.triggerAutomation(A, id, "repair");
+    assert.equal(again.runner.specs.at(-1).permissionMode, want);
+    await again.service.shutdown();
+  }
+});
+
 test("a crash closes the turn as an error and starts nothing by itself", async () => {
   const w = workbench(), id = await w.session();
   await w.say(id, "slow work");
@@ -444,4 +455,16 @@ test("the model can list, create, change, pause and run tasks; only looking is a
   assert.equal((await call("list_scheduled_tasks", {})).value.length, 1);
   assert.ok((await call("create_scheduled_task", { name: "x", prompt: "y", kind: "daily" })).error);
   assert.ok((await call("create_scheduled_task", { name: "x", prompt: "y", kind: "manual", permission_mode: "bypassPermissions" })).error, "unattended runs without questions are the user's choice");
+
+  // From a "Don't ask" session: only tasks that run like it.
+  caller.permissionMode = () => "dontAsk";
+  for (const permission_mode of [undefined, "plan", "acceptEdits"]) assert.equal((await call("create_scheduled_task", { name: "x", prompt: "y", kind: "manual", permission_mode })).value.permission_mode, "dontAsk");
+  const own = (await call("create_scheduled_task", { name: "own", prompt: "y", kind: "daily", schedule: "0 9" })).value;
+  assert.deepEqual(Object.values((await call("update_scheduled_task", { id: own.id, prompt: "z", permission_mode: "plan" })).value).filter((v) => ["z", "plan", "dontAsk"].includes(v)), ["z", "dontAsk"]);
+  assert.equal((await call("run_scheduled_task", { id: own.id })).value.status, "running");
+  assert.equal(started.at(-1).permissionMode, "dontAsk");
+  await call("pause_scheduled_task", { id: made.value.id, paused: true });
+  const count = started.length;
+  for (const [name, args] of [["update_scheduled_task", { prompt: "mine now" }], ["update_scheduled_task", { permission_mode: "plan" }], ["pause_scheduled_task", { paused: false }], ["run_scheduled_task", {}]]) assert.match((await call(name, { id: made.value.id, ...args })).value, /only the user/, name);
+  assert.deepEqual([started.length, s.getSchedule(A, made.value.id).task, s.getSchedule(A, made.value.id).status], [count, "run them all", "paused"]);
 });

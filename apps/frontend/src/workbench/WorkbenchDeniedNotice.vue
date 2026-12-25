@@ -36,7 +36,7 @@ async function allowOnce(call) {
       toolUseId: call.id,
       text: t('workbenchApproval.denied.retryMessage', { tool: call.tool, what })
     });
-    failed.value = result.ok ? null : result.error?.hint === 'denied_call_redacted' ? 'allowRedacted' : 'allowFailed';
+    failed.value = result.ok ? null : ({ denied_call_redacted: 'allowRedacted', denied_call_folder_gone: 'allowFolderGone' })[result.error?.hint] ?? 'allowFailed';
   } catch {
     failed.value = 'allowFailed';
   } finally {

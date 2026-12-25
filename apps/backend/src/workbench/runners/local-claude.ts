@@ -581,6 +581,8 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
       dontAskCheck({ tool_name: tool, tool_input: input2, permission_mode: mode }) {
         if (this.permissionMode !== "dontAsk" || this.switchingTo) return null;
         if (tool === "EnterPlanMode") return DONT_ASK_STAYS;
+        // An agent that runs in the cloud is out of reach of this check.
+        if ((tool === "Agent" || tool === "Task") && input2?.isolation === "remote") return DONT_ASK_MESSAGE;
         return beyondDontAsk(mode, tool, input2, [...this.flagPermissions.allow ?? [], ...this.startTools]) ? DONT_ASK_MESSAGE : null;
       }
       /** Nothing of the workbench stops the call: only now a call the user allowed once passes auto mode's check. */
