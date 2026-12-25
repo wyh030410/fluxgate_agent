@@ -80,7 +80,7 @@ function fn(arg, arg2) {
   if (value.collabVerb) return value.primary ? t(`workbenchChat.tool.collab.${value.collabVerb}With`, {
     detail: value.primary
   }) : t(`workbenchChat.tool.collab.${value.collabVerb}`);
-  const value2 = value.kind === 'mcp' || value.kind === 'other' ? value.name : t(`workbenchChat.tool.verb.${value.kind}.${arg2 ? 'active' : 'done'}`);
+  const value2 = value.pageVerb ? t(`workbenchChat.tool.page.${value.pageVerb}.${arg2 ? 'active' : 'done'}`) : value.kind === 'mcp' || value.kind === 'other' ? value.name : t(`workbenchChat.tool.verb.${value.kind}.${arg2 ? 'active' : 'done'}`);
   return value.primary ? `${value2} ${value.primary}` : value2;
 }
 const computedValue8 = computed(() => {

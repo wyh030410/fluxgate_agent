@@ -5,9 +5,13 @@ import { useI18n } from "vue-i18n";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import { ELEMENT_PICKING } from "@/workbench/lib/previewServers.js";
 
-defineProps({
+const props = defineProps({
   disabled: {
     type: Boolean
+  },
+  /** Why it is disabled. */
+  reason: {
+    default: ''
   }
 });
 const value = inject(ELEMENT_PICKING, null);
@@ -15,17 +19,18 @@ const {
   t
 } = useI18n();
 const ariaLabel = computed(() => t(`workbench.previewServers.elementRef.${value?.picking.value ? 'cancelPick' : 'pick'}`));
+const label = computed(() => props.disabled && props.reason && !value?.picking.value ? `${ariaLabel.value} · ${props.reason}` : ariaLabel.value);
 </script>
 
 <template>
-  <WbTooltip v-if="value" :text="ariaLabel">
+  <WbTooltip v-if="value" :text="label">
     <span class="wb-element-pick-wrap">
       <button
         type="button"
         class="wb-element-pick"
         :disabled="disabled &amp;&amp; !value?.picking.value"
         :aria-pressed="value?.picking.value"
-        :aria-label="ariaLabel"
+        :aria-label="label"
         data-testid="workbench-element-pick"
         @click="value?.picking.value ? value?.cancel() : value?.pick()"
       >

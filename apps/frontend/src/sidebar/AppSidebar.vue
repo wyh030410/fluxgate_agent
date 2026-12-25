@@ -940,7 +940,7 @@ onBeforeUnmount(() => {
 <template>
   <aside
     class="sh-sidebar sh-no-lite-anim"
-    :class="{ 'is-collapsed': isRailCollapsed, 'is-overlay-mode': isOverlayMode, 'is-resizing': isResizing, 'is-will-collapse': isWillCollapse }"
+    :class="{ 'is-collapsed': isRailCollapsed, 'is-overlay-mode': isOverlayMode, 'is-drawer-open': isOverlayMode && isExpandedVisible, 'is-resizing': isResizing, 'is-will-collapse': isWillCollapse }"
     :style="computedValue2"
     data-testid="app-sidebar"
   >

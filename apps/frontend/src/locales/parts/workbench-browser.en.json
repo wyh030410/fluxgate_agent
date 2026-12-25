@@ -64,6 +64,7 @@
         "keepCookiesOff": "Keep cookies is off: cookies are cleared when the app quits",
         "builtinLinks": "Open links in built-in browser",
         "openExternal": "Open in system browser",
+        "openExternalNoPage": "Open a website first",
         "openedExternal": "Opened in the system browser",
         "clearData": "Clear browsing data",
         "sites": "Allowed sites…"

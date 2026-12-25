@@ -67,7 +67,11 @@ function fn(arg) {
         <WbMenuSeparator />
         <WbMenuItem :disabled="!canOpenExternally" @select="fn('open-external')"><template #icon>
             <ExternalLinkIcon :size="14" :stroke-width="1.75" />
-          </template> {{ t('workbench.browser.menu.openExternal') }}</WbMenuItem>
+          </template>
+          <span class="wb-browser-menu__item-copy">
+            <span>{{ t('workbench.browser.menu.openExternal') }}</span>
+            <span v-if="!canOpenExternally" class="wb-browser-menu__hint">{{ t('workbench.browser.menu.openExternalNoPage') }}</span>
+          </span></WbMenuItem>
         <WbMenuItem @select="fn('sites')"><template #icon>
             <ShieldCheckIcon :size="14" :stroke-width="1.75" />
           </template> {{ t('workbench.browser.menu.sites') }}</WbMenuItem>

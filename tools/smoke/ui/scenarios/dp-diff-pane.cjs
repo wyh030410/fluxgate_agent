@@ -54,10 +54,16 @@ module.exports = async (ui) => {
     await ui.sleep(1500);
     return longest();
   };
-  const plain = await open("big.txt");
-  await pick("a.ts");
-  await ui.sleep(500);
-  const coloured = await open("big.ts");
+  // By turns, and the quicker one of each counts: a busy computer slows down single openings.
+  const all = { plain: [], coloured: [] };
+  for (const [kind, name] of [["plain", "big.txt"], ["coloured", "big.ts"], ["plain", "big.txt"], ["coloured", "big.ts"]]) {
+    all[kind].push(await open(name));
+    if (all.coloured.length < 2) { await pick("a.ts"); await ui.sleep(500); }
+  }
+  const plain = Math.min(...all.plain), coloured = Math.min(...all.coloured);
+  // Whatever is added anywhere (a reply, a menu, colours) must not style the whole page anew, as `body:has(...) .x` makes it.
+  const added = await ui.js(`(() => { const e = document.createElement("span"); e.textContent = "x"; const t = performance.now(); document.querySelector('${T("diff-active-file-path")}').parentElement.append(e); document.querySelector(".wb-diff-hunk").getBoundingClientRect(); const ms = Math.round(performance.now() - t); e.remove(); return ms; })()`);
+  ui.check("something added to a page with a long diff costs little", added < 200, added);
   await watch();
   const box = await ui.rect(T("diff-hunks-container"));
   const wheel = async (deltaY, times) => { for (let i = 0; i < times; i++) { ui.win().webContents.sendInputEvent({ type: "mouseWheel", x: Math.round(box.x + 80), y: Math.round(box.y + 200), deltaX: 0, deltaY }); await ui.sleep(100); } };
@@ -66,7 +72,7 @@ module.exports = async (ui) => {
   await ui.sleep(400);
   await shot("dp-big.png");
   const visible = await ui.js(`(() => { const v = document.querySelector('${T("diff-hunks-container")}').getBoundingClientRect(); const lines = [...document.querySelectorAll(".wb-diff-line-code")].filter((c) => { const r = c.getBoundingClientRect(); return r.bottom > v.top && r.top < v.bottom; }); return { font: getComputedStyle(document.querySelector(".wb-diff-line-code")).fontFamily === getComputedStyle(document.querySelector(".wb-diff-line")).fontFamily, shown: lines.length, coloured: lines.filter((c) => c.querySelector(".tok-keyword")).length, scrolled: document.querySelector('${T("diff-hunks-container")}').scrollTop }; })()`);
-  const times = { plain, coloured, scrolling, visible };
+  const times = { ...all, scrolling, visible };
   ui.check("5000 changed lines: the lines in view have colours after scrolling, without long pauses", visible.scrolled > 1000 && visible.shown > 10 && visible.coloured === visible.shown && scrolling < 250, times);
-  ui.check("5000 changed lines open in a time near to that without colours, and in the font of the pane", coloured < plain + 1500 && visible.font, times);
+  ui.check("5000 changed lines open in a time near to that without colours, and in the font of the pane", coloured < plain + 500 && visible.font, times);
 };

@@ -80,7 +80,7 @@ module.exports = async (ui) => {
     await ui.press("Enter");
     await ui.waitFor(seen('[data-testid="workbench-conversation-reset"][data-action="clear"]'), { timeout: 20000 });
     await ui.sleep(800);
-    ui.check("nothing of the conversation is left, refused tools included", !/已拒绝|preview_list/.test(await text(T("workbench-transcript"))), await text(T("workbench-transcript")));
+    ui.check("nothing of the conversation is left, refused tools included", !/已拒绝|preview_list|查看开发服务器/.test(await text(T("workbench-transcript"))), await text(T("workbench-transcript")));
     const cleared = await find("list them");
     ui.check("cleared, it is not found any more", !/Order cards/.test(cleared), cleared);
     return;
