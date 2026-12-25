@@ -29,8 +29,8 @@ const ariaLabel = computed(() => t(`workbench.previewServers.elementRef.${value?
         data-testid="workbench-element-pick"
         @click="value?.picking.value ? value?.cancel() : value?.pick()"
       >
-        <XIcon v-if="value?.picking.value" :size="16" :stroke-width="1.75" aria-hidden="true" />
-        <MousePointerClickIcon v-else :size="16" :stroke-width="1.75" aria-hidden="true" />
+        <XIcon v-if="value?.picking.value" :size="18" :stroke-width="1.75" aria-hidden="true" />
+        <MousePointerClickIcon v-else :size="18" :stroke-width="1.75" aria-hidden="true" />
       </button>
     </span>
   </WbTooltip>
@@ -51,18 +51,22 @@ const ariaLabel = computed(() => t(`workbench.previewServers.elementRef.${value?
   cursor: pointer;
   display: inline-grid;
   flex: none;
-  height: 28px;
+  height: 32px;
   outline: none;
   padding: 0;
   place-items: center;
   transition: background-color var(--wb-dur-fast,.12s) var(--wb-ease-out),color var(--wb-dur-fast,.12s) var(--wb-ease-out);
-  width: 28px;
+  width: 32px;
 }
 
 .wb-element-pick:hover:not(:disabled),
 .wb-element-pick[aria-pressed=true] {
   background: var(--wb-bg-hover);
   color: var(--wb-fg-0);
+}
+
+.wb-element-pick:active:not(:disabled) {
+  background: var(--wb-bg-active);
 }
 
 .wb-element-pick:focus-visible {

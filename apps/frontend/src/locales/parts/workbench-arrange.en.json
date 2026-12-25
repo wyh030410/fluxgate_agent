@@ -51,6 +51,7 @@
     "expandPane": "Expand {pane}",
     "group": "Panels {n} of {total}",
     "columnResize": "Resize the panels side by side",
+    "resizeHint": "Drag to change the size, double-click to share evenly",
     "move": {
       "left": "Move left",
       "right": "Move right",

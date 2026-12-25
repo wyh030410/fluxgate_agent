@@ -206,3 +206,20 @@ test("a width squeezed by the details of an earlier version is not taken over", 
   store.set("fluxgate-agent:workbench-pane-width", "450");
   assert.equal(r.loadPaneWidth(1, 4), 450);
 });
+
+test("the tools get a row of their own before anything is squeezed", async () => {
+  const r = await lib("paneRoom");
+  assert.equal(r.barRows("terminal", 1000, 7, 3), 1);
+  assert.equal(r.barRows("terminal", 560, 7, 3), 2);
+  for (const panel of ["browser", "plan", "tasks"]) assert.equal(r.barRows(panel, 280, 7, 3), 1, "no empty row for a panel without tools");
+  for (const panel of ["terminal", "diff", "files", "preview"]) for (let w = 280, rows = 2; w < 1400; w += 10) { const now = r.barRows(panel, w, 5, 3); assert.ok(now <= rows, "more room never needs more rows"); rows = now; }
+});
+
+test("the strip to drag is at least 12 px wide everywhere, a drawer has none", async () => {
+  const r = await lib("paneRoom"), left = { left: 0, top: 0, width: 0.5, height: 0.5 }, right = { left: 0.5, top: 0.5, width: 0.5, height: 0.5 };
+  assert.equal(r.insetOf(left, false).l, r.GUTTER);
+  assert.ok(r.GUTTER >= 12);
+  assert.ok(r.insetOf(left, false).r + r.insetOf(right, false).l >= 12);
+  assert.ok(r.insetOf(left, false).b + r.insetOf(right, false).t >= 12);
+  assert.equal(r.insetOf(left, true).l, r.insetOf(right, true).r);
+});

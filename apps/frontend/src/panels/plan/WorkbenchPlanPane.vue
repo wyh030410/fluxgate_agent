@@ -192,7 +192,7 @@ function handleClick(event) {
         @mousedown.prevent=""
         @click="startComment"
       >
-        <MessageSquarePlusIcon :size="14" :stroke-width="1.75" aria-hidden="true" /> {{ t('workbench.plan.pane.comment') }}
+        <MessageSquarePlusIcon :size="16" :stroke-width="1.75" aria-hidden="true" /> {{ t('workbench.plan.pane.comment') }}
       </button>
       <footer v-if="comments.length || quote" class="wb-plan-pane__foot">
         <ul v-if="comments.length" ref="list" class="wb-plan-pane__list" :aria-label="t('workbench.plan.pane.comments')">
@@ -263,8 +263,9 @@ function handleClick(event) {
   display: flex;
   flex-shrink: 0;
   gap: 10px;
-  min-height: 36px;
-  padding: 6px 16px;
+  min-height: 40px;
+  padding: 4px 16px;
+  box-sizing: border-box;
 }
 
 .wb-plan-pane__hint {
@@ -396,7 +397,7 @@ function handleClick(event) {
   font: inherit;
   font-size: var(--wb-text-xs,12px);
   gap: 6px;
-  height: 28px;
+  height: 32px;
   outline: none;
   padding: 0 10px;
   position: absolute;
@@ -480,16 +481,21 @@ function handleClick(event) {
   cursor: pointer;
   display: inline-flex;
   flex-shrink: 0;
-  height: 24px;
+  height: 32px;
   justify-content: center;
   outline: none;
   padding: 0;
-  width: 24px;
+  width: 32px;
 }
 
 .wb-plan-pane__remove:hover {
   background: var(--wb-bg-hover);
   color: var(--wb-fg-0);
+}
+
+.wb-plan-pane__pick:active,
+.wb-plan-pane__remove:active {
+  background: var(--wb-bg-active);
 }
 
 .wb-plan-pane__actions {

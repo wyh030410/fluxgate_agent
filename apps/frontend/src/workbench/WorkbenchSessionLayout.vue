@@ -13,9 +13,10 @@ import { readPaneStatus } from "@/workbench/lib/paneStatus.js";
 import { usePaneTabDrag } from "@/workbench/lib/usePaneTabDrag.js";
 import PaneCard from "@/workbench/PaneCard.vue";
 import PaneDropZone from "@/workbench/PaneDropZone.vue";
+import PaneGrip from "@/workbench/PaneGrip.vue";
 import PaneTabBar from "@/workbench/PaneTabBar.vue";
 import { loadPanes, savePanes } from "@/workbench/lib/paneLayoutStore.js";
-import { CHAT_MIN, PANE_MAX, RAIL, drawerWidth, forgetOldPaneWidth, insetOf, isNarrow, loadPaneWidth, needOf, paneMax, paneMin, paneWidth, paneWidthKey, railFits, widthClass } from "@/workbench/lib/paneRoom.js";
+import { BAR_ROW, CHAT_MIN, GUTTER, PANE_MAX, RAIL, barRows, drawerWidth, forgetOldPaneWidth, insetOf, isNarrow, loadPaneWidth, needOf, paneMax, paneMin, paneWidth, paneWidthKey, railFits, widthClass } from "@/workbench/lib/paneRoom.js";
 import { offerNoticeDock, reserveToastPlace } from "@/workbench/lib/toastPlace.js";
 import PixelPanelIcon from "@/workbench/PixelPanelIcon.vue";
 import PaneEmpty from "@/workbench/PaneEmpty.vue";
@@ -332,11 +333,18 @@ const groups = computed(() => rects(grid.value, computedValue2.value.narrow ? 0 
 })));
 const groupOf = panel => groups.value.find(group => group.panels.includes(panel));
 const isShown = panel => groupOf(panel)?.shown === panel;
-const BAR = 40;
+// The groups whose open panel has tools for the bar.
+const filled = shallowReactive({});
+const cardWidth = ({ left, width: share }) => {
+  const { l, r } = insetOf({ left, top: 0, width: share, height: 1 }, computedValue2.value.narrow);
+  return share * (computedValue2.value.narrow ? drawerWidth(state2.value) : ariaValuenow2.value) - l - r;
+};
+const hides = group => group.r === 0 && group.c === columns.value - 1;
+const rowsOf = group => filled[group.key] ? barRows(group.shown, cardWidth(group), group.panels.length, hides(group) ? wide.value === null ? 2 : 3 : 1) : 1;
 const percent = share => `${(share * 100).toFixed(4)}%`;
 /** The place of a card, of its bar or of the panel in it. */
 const boxOf = (share, part) => {
-  const { l, r, t: t2, b } = insetOf(share, computedValue2.value.narrow), bar = part === 'body' ? BAR : 0;
+  const { l, r, t: t2, b } = insetOf(share, computedValue2.value.narrow), bar = part === 'body' ? BAR_ROW * rowsOf(share) : 0;
   return {
     left: `calc(${percent(share.left)} + ${l}px)`,
     width: `calc(${percent(share.width)} - ${l + r}px)`,
@@ -367,14 +375,26 @@ function fn4(arg) {
 }
 // The width is remembered for each number of columns.
 const widths = reactive(Array.from({ length: MAX_COLUMNS + 1 }, (_, count) => count ? loadPaneWidth(count, MAX_COLUMNS) : null));
+// As wide as the window allows until the user goes back; the width he chose is kept.
+const enlarged = ref(false);
 const widthRef = computed({
-  get: () => widths[columns.value],
+  get: () => enlarged.value ? Infinity : widths[columns.value],
   set: value9 => {
-    widths[columns.value] = value9;
+    enlarged.value = value9 === Infinity;
+    if (!enlarged.value) widths[columns.value] = value9;
   }
 });
 const widthRef2 = ref(fn2(fluxgateAgentWorkbenchAsideWidthKey, fn_dw));
 const target = ref(null);
+// What a line can do is told while the pointer rests on it, never while it is dragged.
+const hint = ref(null);
+function setHint(key, open) {
+  if (open && !target.value) hint.value = key;
+  else if (hint.value === key) hint.value = null;
+}
+watch(target, now => {
+  if (now) hint.value = null;
+});
 const resizing = computed(() => target.value !== null);
 const floating = computed(() => computedValue2.value.aside && computedValue2.value.asideFloating);
 const computedValue4 = computed(() => computedValue2.value.aside && !computedValue2.value.asideFloating);
@@ -388,6 +408,18 @@ const computedValue7 = computed(() => computedValue4.value ? const_xt.asideCente
 const computedValue8 = computed(() => (computedValue2.value.details && !computedValue2.value.narrow ? const_xt.rail : 0) + (computedValue4.value ? ariaValuenow.value : 0));
 const ariaValuenow2 = computed(() => computedValue2.value.narrow ? drawerWidth(state2.value) : paneWidth(widthRef.value, state2.value, columns.value, computedValue8.value, computedValue7.value));
 const ariaValuemax2 = computed(() => paneWidth(Infinity, state2.value, columns.value, computedValue8.value, computedValue7.value));
+/** What the button for the width does now: false enlarges, true goes back, null is no button where it would change nothing. */
+const wide = computed(() => {
+  if (computedValue2.value.narrow) return null;
+  const now = ariaValuenow2.value, most = ariaValuemax2.value,
+    widthFor = chosen => paneWidth(chosen, state2.value, columns.value, computedValue8.value, computedValue7.value),
+    worth = pixels => pixels >= 40;
+  if (enlarged.value) return worth(now - widthFor(widths[columns.value])) || null;
+  return worth(most - now) ? false : worth(now - widthFor(null)) || null;
+});
+function toggleWide() {
+  if (wide.value && !enlarged.value) value3.reset();else enlarged.value = !wide.value;
+}
 // The widest the panels can get now, for any number of columns.
 const ariaValuemaxAll = computed(() => widest(computedValue8.value));
 const width = computed(() => computedValue2.value.panels ? `min(${ariaValuenow2.value}px, calc(100% - 24px))` : `min(${const_xt.rail}px, calc(100% - 24px))`);
@@ -439,7 +471,7 @@ function arrange(id, panel) {
 const { drag, start: startTabDrag } = usePaneTabDrag({
   groups() {
     const box = paneEl.value.getBoundingClientRect();
-    return groups.value.map(({ c, r, ...group }) => ({ c, r, bar: BAR, rect: onScreen(group, box) }));
+    return groups.value.map(group => ({ c: group.c, r: group.r, bar: BAR_ROW * rowsOf(group), rect: onScreen(group, box) }));
   },
   target: (panel, target2) => !!place(grid.value, panel, target2, room.value),
   preview(panel, target2) {
@@ -471,10 +503,14 @@ function usePanel(panel) {
     }, false);
   }
 }
+const insetLine = group => {
+  const { l, r } = insetOf(group, computedValue2.value.narrow);
+  return { left: `calc(${percent(group.left)} + ${l}px)`, width: `calc(${percent(group.width)} - ${l + r}px)` };
+};
 // The lines between groups: { c } between two columns, { c, r } between two groups of a column.
 const dividers = computed(() => groups.value.flatMap(group => [
   ...(group.r === 0 && group.c + 1 < grid.value.length ? [{ key: `c${group.c}`, c: group.c, at: group.left + group.width, style: { left: percent(group.left + group.width), top: 0, height: '100%' } }] : []),
-  ...(group.r + 1 < grid.value[group.c].groups.length ? [{ key: `r${group.key}`, c: group.c, r: group.r, at: group.top + group.height, style: { left: percent(group.left), width: percent(group.width), top: percent(group.top + group.height) } }] : [])
+  ...(group.r + 1 < grid.value[group.c].groups.length ? [{ key: `r${group.key}`, c: group.c, r: group.r, at: group.top + group.height, style: { ...insetLine(group), top: percent(group.top + group.height) } }] : [])
 ]));
 const sharesAt = ({ c, r }) => groups.value.filter(group => r === undefined ? group.r === 0 : group.c === c).map(group => r === undefined ? group.width : group.height);
 const lengthAt = ({ r }) => Math.max(1, r === undefined ? paneEl.value.clientWidth : paneEl.value.clientHeight);
@@ -502,6 +538,8 @@ function startDivider(event, line) {
 }
 function moveDivider(event) {
   if (dividerDrag?.pointerId !== event.pointerId) return;
+  // The button was let go where nobody told us.
+  if (event.buttons === 0) return endDivider(event);
   const { line, from, shares } = dividerDrag;
   setSizes(line, resized(line, shares, (line.r === undefined ? event.clientX : event.clientY) - from));
 }
@@ -526,6 +564,20 @@ function evenDivider(line) {
 }
 function fn5(arg) {
   let value9 = null;
+  function finish(arg2) {
+    if (!(!value9 || arg2.pointerId !== value9.pointerId)) {
+      try {
+        arg2.currentTarget?.releasePointerCapture?.(arg2.pointerId);
+      } catch {}
+      const { moved: dragged } = value9;
+      value9 = null;
+      target.value = null;
+      // A click alone chooses no width.
+      if (!dragged) return;
+      arg.widthRef.value = arg.shown();
+      fn3(arg.key(), arg.widthRef.value);
+    }
+  }
   return {
     start(arg2) {
       if (!(arg2.button !== 0 || arg.disabled())) {
@@ -543,19 +595,14 @@ function fn5(arg) {
       }
     },
     move(arg2) {
-      !value9 || arg2.pointerId !== value9.pointerId || (arg.widthRef.value = arg.clamp(value9.startWidth + (value9.startX - arg2.clientX)));
+      if (!value9 || arg2.pointerId !== value9.pointerId) return;
+      // The button was let go where nobody told us.
+      if (arg2.buttons === 0) return finish(arg2);
+      if (!value9.moved && arg2.clientX === value9.startX) return;
+      value9.moved = true;
+      arg.widthRef.value = arg.clamp(value9.startWidth + (value9.startX - arg2.clientX));
     },
-    end(arg2) {
-      if (!(!value9 || arg2.pointerId !== value9.pointerId)) {
-        try {
-          arg2.currentTarget?.releasePointerCapture?.(arg2.pointerId);
-        } catch {}
-        value9 = null;
-        target.value = null;
-        arg.widthRef.value = arg.shown();
-        fn3(arg.key(), arg.widthRef.value);
-      }
-    },
+    end: finish,
     cancel(arg2) {
       !value9 || arg2.pointerId !== value9.pointerId || (arg.widthRef.value = value9.stored, value9 = null, target.value = null);
     },
@@ -893,7 +940,10 @@ const fn14 = (arg, arg2) => arg === props.session.id && computedValue2.value.pan
 const minimized = computed(() => (state3[props.session.id]?.minimized ?? []).filter(panel => available.value.includes(panel)));
 const cards = computed(() => minimized.value.map(panel => ({ panel, icon: panel === 'browser' ? GlobeIcon : TerminalIcon, read: () => readPaneStatus(props.session.id, panel) })));
 const setTools = (key, el) => {
-  if (el) toolsEls[key] = el;else delete toolsEls[key];
+  if (el) toolsEls[key] = el;else {
+    delete toolsEls[key];
+    delete filled[key];
+  }
 };
 defineExpose({
   openPanel: handleOpen,
@@ -915,7 +965,7 @@ defineExpose({
     ref_key="root"
     ref="root"
     class="wb-layout"
-    :style="{ '--composer-height': `${height}px`, '--wb-panel-w': `${ariaValuenow2}px`, '--wb-rail-w': `${const_xt.rail}px`, '--wb-aside-w': `${ariaValuenow}px` }"
+    :style="{ '--composer-height': `${height}px`, '--wb-panel-w': `${ariaValuenow2}px`, '--wb-rail-w': `${const_xt.rail}px`, '--wb-aside-w': `${ariaValuenow}px`, '--wb-gutter': `${GUTTER}px` }"
     :data-layout-width="Math.round(state2)"
     @keydown="handleKeydown"
   >
@@ -987,7 +1037,13 @@ defineExpose({
       >
         <div ref_key="sheetBodyEl" ref="sheetBodyEl" class="wb-sheet-drawer-host" />
       </WbSheet>
-      <WbTooltip v-if="computedValue2.aside" :text="t('workbenchPanels.resizeAside')" side="left">
+      <WbTooltip
+        v-if="computedValue2.aside"
+        :text="t('workbenchPanels.resizeHint')"
+        side="left"
+        :open="hint === 'aside' &amp;&amp; !target"
+        @update:open="setHint('aside', $event)"
+      >
         <div
           class="wb-resizer"
           :class="{ 'wb-resizer--floating': floating, 'is-resizing': target === 'aside' }"
@@ -1007,8 +1063,7 @@ defineExpose({
           @dblclick.prevent="value4.reset"
           @keydown="value4.key"
         >
-          <span class="wb-resizer-line" aria-hidden="true" />
-          <span class="wb-resizer-grip" aria-hidden="true" />
+          <PaneGrip />
         </div>
       </WbTooltip>
       <aside
@@ -1023,8 +1078,10 @@ defineExpose({
       </aside>
       <WbTooltip
         v-if="computedValue2.panels &amp;&amp; !computedValue2.narrow"
-        :text="t('workbenchPanels.resize')"
+        :text="t('workbenchPanels.resizeHint')"
         side="left"
+        :open="hint === 'panel' &amp;&amp; !target"
+        @update:open="setHint('panel', $event)"
       >
         <div
           class="wb-resizer"
@@ -1045,8 +1102,7 @@ defineExpose({
           @dblclick.prevent="value3.reset"
           @keydown="value3.key"
         >
-          <span class="wb-resizer-line" aria-hidden="true" />
-          <span class="wb-resizer-grip" aria-hidden="true" />
+          <PaneGrip />
         </div>
       </WbTooltip>
       <Teleport
@@ -1080,13 +1136,16 @@ defineExpose({
             :tabs="tabsOf(group)"
             :label="groups.length > 1 ? t('wbArrange.group', { n: i + 1, total: groups.length }) : t('workbenchPanels.panels')"
             :entries="entriesOf"
-            :minimizable="MINIMIZABLE.includes(group.shown)"
-            :hides="group.r === 0 &amp;&amp; group.c === columns - 1"
+            :rows="rowsOf(group)"
+            :hides="hides(group)"
+            :wide="hides(group) ? wide : null"
             :drawer="computedValue2.narrow"
             :data-panel-group="group.key"
             @pointerdown="startTabDrag"
             @keydown.capture="handleTabKey"
             @tools="setTools(group.key, $event)"
+            @filled="filled[group.key] = $event"
+            @wide="toggleWide"
             @open="fn12({ type: 'open', panel: $event }, false)"
             @close="fn12({ type: 'close', panel: $event })"
             @arrange="arrange"
@@ -1139,29 +1198,38 @@ defineExpose({
               </template>
             </WbEmpty>
           </div>
-          <div
+          <WbTooltip
             v-for="line in dividers"
             :key="line.key"
-            class="wb-split"
-            :class="{ 'is-column': line.r === undefined, 'is-resizing': target === line.key }"
-            :style="line.style"
-            role="separator"
-            :aria-orientation="line.r === undefined ? 'vertical' : 'horizontal'"
-            tabindex="0"
-            :aria-label="t(line.r === undefined ? 'wbArrange.columnResize' : 'wbArrange.splitResize')"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            :aria-valuenow="dividerValue(line)"
-            :data-panel-split="line.r === undefined ? undefined : ''"
-            :data-panel-column-split="line.r === undefined ? '' : undefined"
-            @pointerdown="startDivider($event, line)"
-            @pointermove="moveDivider"
-            @pointerup="endDivider"
-            @pointercancel="endDivider"
-            @lostpointercapture="endDivider"
-            @dblclick.prevent="evenDivider(line)"
-            @keydown="keyDivider($event, line)"
-          />
+            :text="t('wbArrange.resizeHint')"
+            :side="line.r === undefined ? 'top' : 'left'"
+            :open="hint === line.key &amp;&amp; !target"
+            @update:open="setHint(line.key, $event)"
+          >
+            <div
+              class="wb-split"
+              :class="{ 'is-column': line.r === undefined, 'is-resizing': target === line.key }"
+              :style="line.style"
+              role="separator"
+              :aria-orientation="line.r === undefined ? 'vertical' : 'horizontal'"
+              tabindex="0"
+              :aria-label="t(line.r === undefined ? 'wbArrange.columnResize' : 'wbArrange.splitResize')"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              :aria-valuenow="dividerValue(line)"
+              :data-panel-split="line.r === undefined ? undefined : ''"
+              :data-panel-column-split="line.r === undefined ? '' : undefined"
+              @pointerdown="startDivider($event, line)"
+              @pointermove="moveDivider"
+              @pointerup="endDivider"
+              @pointercancel="endDivider"
+              @lostpointercapture="endDivider"
+              @dblclick.prevent="evenDivider(line)"
+              @keydown="keyDivider($event, line)"
+            >
+              <PaneGrip :lying="line.r !== undefined" />
+            </div>
+          </WbTooltip>
           <PaneDropZone :drag="drag" :label="drag ? t(`workbenchPanels.${drag.panel}`) : ''" />
         </section>
       </Teleport>
@@ -1363,79 +1431,17 @@ html[data-panes-open]:has([data-testid=workbench-side-panel]) {
   background: var(--wb-bg-canvas);
 }
 
+/* It lies in the strip that the panels leave free at their left: beside the scrollbar of the conversation, not on it, and
+   never on a web page, which is a view of its own above the app. */
 .wb-resizer {
   cursor: col-resize;
-  flex: 0 0 0;
+  flex: 0 0 auto;
+  margin-right: calc(-1 * var(--wb-gutter));
   outline: none;
   position: relative;
   touch-action: none;
-  width: 0;
+  width: var(--wb-gutter);
   z-index: 3;
-}
-
-.wb-resizer:before {
-  bottom: 0;
-  content: "";
-  left: -4px;
-  position: absolute;
-  top: 0;
-  width: 8px;
-}
-
-.wb-resizer-line {
-  background: transparent;
-  bottom: 0;
-  left: 0;
-  top: 0;
-  transition: background-color var(--wb-dur-fast) var(--wb-ease-out),width var(--wb-dur-fast) var(--wb-ease-out),left var(--wb-dur-fast) var(--wb-ease-out);
-  width: 1px;
-}
-
-.wb-resizer-grip,
-.wb-resizer-line {
-  pointer-events: none;
-  position: absolute;
-}
-
-.wb-resizer-grip {
-  background: var(--wb-border-hover);
-  border-radius: var(--wb-radius-pill);
-  height: 24px;
-  left: -1.5px;
-  opacity: 0;
-  top: 50%;
-  transform: translateY(-50%) scaleY(.75);
-  transition: opacity var(--wb-dur-fast) var(--wb-ease-out),transform var(--wb-dur-fast) var(--wb-ease-out),background-color var(--wb-dur-fast) var(--wb-ease-out);
-  width: 3px;
-}
-
-.wb-resizer:focus-visible .wb-resizer-line,
-.wb-resizer:hover .wb-resizer-line {
-  background: var(--wb-border-hover);
-  left: -.5px;
-  width: 2px;
-}
-
-.wb-resizer:focus-visible .wb-resizer-grip,
-.wb-resizer:hover .wb-resizer-grip {
-  opacity: 1;
-  transform: translateY(-50%) scaleY(1);
-}
-
-.wb-resizer.is-resizing .wb-resizer-line {
-  background: var(--wb-primary);
-  left: -.5px;
-  width: 2px;
-}
-
-.wb-resizer.is-resizing .wb-resizer-grip {
-  background: var(--wb-primary);
-  opacity: 1;
-  transform: translateY(-50%) scaleY(1);
-}
-
-.wb-resizer:focus-visible .wb-resizer-grip {
-  box-shadow: var(--wb-ring);
 }
 
 .resizing,
@@ -1487,7 +1493,8 @@ html[data-panes-open]:has([data-testid=workbench-side-panel]) {
 
 .wb-split {
   cursor: row-resize;
-  height: 0;
+  height: 12px;
+  margin-top: -6px;
   outline: none;
   position: absolute;
   touch-action: none;
@@ -1496,51 +1503,8 @@ html[data-panes-open]:has([data-testid=workbench-side-panel]) {
 
 .wb-split.is-column {
   cursor: col-resize;
-  width: 0;
-}
-
-.wb-split:before {
-  content: "";
-  height: 8px;
-  left: 0;
-  position: absolute;
-  right: 0;
-  top: -4px;
-}
-
-.wb-split.is-column:before {
-  height: auto;
-  inset: 0 -4px;
-}
-
-.wb-split:after {
-  background: transparent;
-  content: "";
-  height: 1px;
-  left: 0;
-  pointer-events: none;
-  position: absolute;
-  right: 0;
-  top: 0;
-  transition: background-color var(--wb-dur-fast) var(--wb-ease-out);
-}
-
-.wb-split.is-column:after {
-  bottom: 0;
-  height: auto;
-  right: auto;
-  width: 1px;
-}
-
-.wb-split:focus-visible:after,
-.wb-split:hover:after {
-  background: var(--wb-border-hover);
-  box-shadow: 0 0 0 .5px var(--wb-border-hover);
-}
-
-.wb-split.is-resizing:after {
-  background: var(--wb-primary);
-  box-shadow: 0 0 0 .5px var(--wb-primary);
+  margin: 0 0 0 -6px;
+  width: 12px;
 }
 
 .wb-pane-cards {
@@ -1600,12 +1564,14 @@ html[data-panes-open]:has([data-testid=workbench-side-panel]) {
   animation: wb-pane-in var(--wb-dur-normal) var(--wb-ease-out);
   background: var(--wb-bg-sidebar);
   border-left: 1px solid var(--wb-border);
+  box-sizing: border-box;
   display: flex;
   flex: 0 0 var(--wb-aside-w);
   flex-direction: column;
   min-height: 0;
   min-width: 0;
   overflow: hidden;
+  padding-left: var(--wb-gutter);
   width: var(--wb-aside-w);
 }
 
@@ -1690,9 +1656,7 @@ html.lite .wb-panel-body {
   animation: none !important;
 }
 
-html.lite .wb-card,
-html.lite .wb-resizer-grip,
-html.lite .wb-resizer-line {
+html.lite .wb-card {
   transition: none !important;
 }
 
@@ -1705,9 +1669,7 @@ html.lite .wb-resizer-line {
   .wb-panel-body {
     animation: none !important;
   }
-  .wb-card,
-  .wb-resizer-grip,
-  .wb-resizer-line {
+  .wb-card {
     transition: none !important;
   }
 }

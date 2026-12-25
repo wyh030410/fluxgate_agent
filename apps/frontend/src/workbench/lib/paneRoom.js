@@ -56,12 +56,26 @@ export function forgetOldPaneWidth(columns) {
   } catch {}
 }
 
-/** The space between the cards; half of it belongs to each. */
-const HALF = 4;
+/** The strip between the conversation and the panels that the width is dragged with; it belongs to the panels. */
+export const GUTTER = 16;
+/** The space between the cards is the strip to drag there; half of it belongs to each. */
+const HALF = 6;
 /** What a card leaves free on each side of its place. */
 export const insetOf = ({ left, top, width, height }, drawer) => ({
-  l: left < 0.001 && drawer ? 8 : HALF,
+  l: left < 0.001 ? drawer ? 8 : GUTTER : HALF,
   r: left + width > 0.999 ? 8 : HALF,
   t: top < 0.001 ? drawer ? 8 : 0 : HALF,
   b: top + height > 0.999 ? 8 : HALF
 });
+
+/** The height of a row of buttons: 32 px and a margin of 4 on both sides. */
+export const BAR_ROW = 40;
+/** What the tools of a panel need to stand beside the tabs. The browser keeps its own with the tabs of its pages. */
+const TOOLS_ROOM = { terminal: 250, diff: 260, files: 240, preview: 260, decisions: 110 };
+const BUTTON = 34, OPEN_TAB = 136, OTHER_TAB = 38;
+/** One row when tabs and tools fit beside each other without being squeezed, else the tools get a row of their own. */
+export function barRows(panel, width, tabs, buttons) {
+  const need = TOOLS_ROOM[panel] ?? 0, free = width - 22 - buttons * BUTTON - OPEN_TAB - Math.max(0, tabs - 1) * OTHER_TAB;
+  return need && need > free ? 2 : 1;
+}
+export const toolsRoom = panel => TOOLS_ROOM[panel] ?? 0;

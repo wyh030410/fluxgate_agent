@@ -27,8 +27,9 @@ const item = computed(() => {
 </template>
 
 <style>
+/* Two pixels for each cell of the 9 x 9 drawing. */
 .wb-pixel-item.wb-panel-pixel {
-  height: 14px;
-  width: 14px;
+  height: 18px;
+  width: 18px;
 }
 </style>

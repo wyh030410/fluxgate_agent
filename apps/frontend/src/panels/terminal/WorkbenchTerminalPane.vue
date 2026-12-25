@@ -453,7 +453,7 @@ onBeforeUnmount(() => {
                 :disabled="value.has(item.info.terminalId)"
                 @click="fn7(item.info.terminalId)"
               >
-                <XIcon :size="12" :stroke-width="2" aria-hidden="true" />
+                <XIcon :size="14" :stroke-width="1.75" aria-hidden="true" />
               </button>
             </WbTooltip>
           </div>
@@ -472,7 +472,7 @@ onBeforeUnmount(() => {
               :disabled="computedValue2 || loading || !!title"
               @click="handleClick2"
             >
-              <PlusIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
+              <PlusIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
             </button>
           </span>
         </WbTooltip>
@@ -522,7 +522,7 @@ onBeforeUnmount(() => {
                     :aria-label="t('workbench.terminal.protected.title')"
                     :aria-expanded="ariaExpanded"
                   >
-                    <ShieldCheckIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
+                    <ShieldCheckIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
                   </button>
                 </WbTooltip>
               </span>
@@ -536,7 +536,7 @@ onBeforeUnmount(() => {
                 :aria-label="t('workbench.terminal.clear')"
                 @click="fn4()?.clear()"
               >
-                <EraserIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
+                <EraserIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
               </button>
             </WbTooltip>
             <WbTooltip
@@ -551,8 +551,8 @@ onBeforeUnmount(() => {
                 :aria-label="t('workbench.terminal.copy')"
                 @click="handleClick4"
               >
-                <CheckIcon v-if="state4" :size="16" :stroke-width="1.75" aria-hidden="true" />
-                <CopyIcon v-else :size="16" :stroke-width="1.75" aria-hidden="true" />
+                <CheckIcon v-if="state4" :size="18" :stroke-width="1.75" aria-hidden="true" />
+                <CopyIcon v-else :size="18" :stroke-width="1.75" aria-hidden="true" />
               </button>
             </WbTooltip>
             <WbTooltip :text="t('workbench.terminal.scrollLock')" side="bottom">
@@ -564,8 +564,8 @@ onBeforeUnmount(() => {
                 :aria-label="t('workbench.terminal.scrollLock')"
                 @click="handleUpdateModelValue"
               >
-                <LockIcon v-if="ariaPressed" :size="16" :stroke-width="1.75" aria-hidden="true" />
-                <UnlockIcon v-else :size="16" :stroke-width="1.75" aria-hidden="true" />
+                <LockIcon v-if="ariaPressed" :size="18" :stroke-width="1.75" aria-hidden="true" />
+                <UnlockIcon v-else :size="18" :stroke-width="1.75" aria-hidden="true" />
               </button>
             </WbTooltip>
           </template>
@@ -602,7 +602,7 @@ onBeforeUnmount(() => {
                       :aria-label="t('workbench.terminal.more')"
                       data-testid="workbench-terminal-overflow-trigger"
                     >
-                      <EllipsisVerticalIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
+                      <EllipsisVerticalIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
                     </button>
                   </template>
                 </WbMenu>
@@ -684,21 +684,20 @@ onBeforeUnmount(() => {
   color: var(--wb-fg-1);
   display: flex;
   gap: 6px;
-  height: 36px;
-  min-height: 36px;
+  height: 40px;
+  min-height: 40px;
   padding: 0 8px;
+  box-sizing: border-box;
 }
 
 .wbt-head.is-embedded {
   background: transparent;
   border: 0;
-  border-left: 1px solid var(--wb-border);
   flex: 1 1 auto;
-  height: var(--wb-h-sm);
-  margin-left: 4px;
+  height: 40px;
   min-height: 0;
   min-width: 0;
-  padding: 0 0 0 6px;
+  padding: 0;
 }
 
 .wbt-tabs {
@@ -721,7 +720,7 @@ onBeforeUnmount(() => {
   color: var(--wb-fg-3);
   display: flex;
   flex: 0 0 auto;
-  height: 26px;
+  height: 32px;
   max-width: 180px;
   transition: background-color var(--wb-dur-fast) var(--wb-ease-out),color var(--wb-dur-fast) var(--wb-ease-out);
 }
@@ -746,11 +745,11 @@ onBeforeUnmount(() => {
   font: inherit;
   font-size: var(--wb-text-xs);
   font-weight: 500;
-  gap: 6px;
+  gap: 7px;
   height: 100%;
   min-width: 0;
   outline: none;
-  padding: 0 4px 0 8px;
+  padding: 0 4px 0 10px;
 }
 
 .wbt-tab-label {
@@ -760,12 +759,13 @@ onBeforeUnmount(() => {
 }
 
 .wbt-tab-close {
-  height: 20px;
-  margin-right: 2px;
+  height: 24px;
+  margin-right: 4px;
   opacity: 0;
-  width: 20px;
+  width: 24px;
 }
 
+.wbt-tab.is-active .wbt-tab-close,
 .wbt-tab:focus-within .wbt-tab-close,
 .wbt-tab:hover .wbt-tab-close {
   opacity: 1;
@@ -785,7 +785,7 @@ onBeforeUnmount(() => {
   color: var(--wb-fg-0);
   font: inherit;
   font-size: var(--wb-text-xs);
-  height: 22px;
+  height: 26px;
   margin: 0 4px;
   outline: none;
   padding: 0 6px;
@@ -815,7 +815,7 @@ onBeforeUnmount(() => {
   cursor: copy;
   font-family: var(--font-mono,ui-monospace,monospace);
   font-size: var(--wb-text-xs);
-  height: 24px;
+  height: 32px;
   max-width: 180px;
   outline: none;
   overflow: hidden;
@@ -839,17 +839,28 @@ onBeforeUnmount(() => {
   cursor: pointer;
   display: inline-flex;
   flex: 0 0 auto;
-  height: var(--wb-h-sm);
+  height: var(--wb-h-md);
   justify-content: center;
   outline: none;
   padding: 0;
   transition: background-color var(--wb-dur-fast) var(--wb-ease-out),color var(--wb-dur-fast) var(--wb-ease-out),opacity var(--wb-dur-fast) var(--wb-ease-out);
-  width: var(--wb-h-sm);
+  width: var(--wb-h-md);
 }
 
 .wbt-icon:hover:not(:disabled) {
   background: var(--wb-bg-hover);
   color: var(--wb-fg-0);
+}
+
+.wbt-cwd:active,
+.wbt-icon:active:not(:disabled) {
+  background: var(--wb-bg-active);
+}
+
+.wbt-icon.wbt-tab-close {
+  border-radius: 6px;
+  height: 24px;
+  width: 24px;
 }
 
 .wbt-icon:disabled {
@@ -896,12 +907,12 @@ onBeforeUnmount(() => {
   display: none;
 }
 
-@container wb-tabbar (max-width: 560px) {
+@container wb-tools (max-width: 480px) {
   .wbt-head.is-embedded .wbt-wide-only {
     display: none;
   }
   .wbt-head.is-embedded .wbt-protected-anchor {
-    height: var(--wb-h-sm);
+    height: var(--wb-h-md);
     overflow: hidden;
     pointer-events: none;
     visibility: hidden;
@@ -913,11 +924,9 @@ onBeforeUnmount(() => {
 }
 
 /* The menu of a tab closes it too. */
-@container wb-tabbar (max-width: 440px) {
+@container wb-tools (max-width: 200px) {
   .wbt-head.is-embedded {
     gap: 2px;
-    margin-left: 2px;
-    padding-left: 4px;
   }
   .wbt-head.is-embedded .wbt-tab-close {
     display: none;

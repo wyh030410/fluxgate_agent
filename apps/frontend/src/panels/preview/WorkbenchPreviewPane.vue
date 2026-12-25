@@ -315,11 +315,11 @@ defineExpose({
       <header class="wb-preview-header" :class="{ 'is-embedded': embedded }" data-pane-tools-of="preview">
         <div v-if="!embedded || computedValue || state.target" class="wb-preview-title-group">
           <span class="wb-preview-kind-icon" aria-hidden="true">
-            <FileCodeIcon v-if="computedValue?.kind === 'html'" :size="15" :stroke-width="1.75" />
-            <FileTextIcon v-else-if="computedValue?.kind === 'pdf'" :size="15" :stroke-width="1.75" />
-            <ImageIcon v-else-if="computedValue?.kind === 'image'" :size="15" :stroke-width="1.75" />
-            <FilmIcon v-else-if="computedValue?.kind === 'video'" :size="15" :stroke-width="1.75" />
-            <FileTextIcon v-else :size="15" :stroke-width="1.75" />
+            <FileCodeIcon v-if="computedValue?.kind === 'html'" :size="18" :stroke-width="1.75" />
+            <FileTextIcon v-else-if="computedValue?.kind === 'pdf'" :size="18" :stroke-width="1.75" />
+            <ImageIcon v-else-if="computedValue?.kind === 'image'" :size="18" :stroke-width="1.75" />
+            <FilmIcon v-else-if="computedValue?.kind === 'video'" :size="18" :stroke-width="1.75" />
+            <FileTextIcon v-else :size="18" :stroke-width="1.75" />
           </span>
           <WbTooltip :text="computedValue?.relativePath || state.target?.path || t('workbench.preview.title')">
             <span class="wb-preview-filename">{{ computedValue?.fileName || state.target?.path || t('workbench.preview.title') }}</span>
@@ -337,8 +337,8 @@ defineExpose({
               :aria-label="value.copied.value ? t('workbench.preview.copied') : t('workbench.preview.copyPath')"
               @click="handleClick"
             >
-              <CheckIcon v-if="value.copied.value" :size="14" :stroke-width="1.75" aria-hidden="true" />
-              <CopyIcon v-else :size="14" :stroke-width="1.75" aria-hidden="true" />
+              <CheckIcon v-if="value.copied.value" :size="18" :stroke-width="1.75" aria-hidden="true" />
+              <CopyIcon v-else :size="18" :stroke-width="1.75" aria-hidden="true" />
             </button>
           </WbTooltip>
         </div>
@@ -355,7 +355,7 @@ defineExpose({
               :aria-label="t('workbench.preview.reload')"
               @click="value.retry()"
             >
-              <RefreshCwIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+              <RefreshCwIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
             </button>
           </WbTooltip>
           <WbTooltip v-if="!embedded" :text="t('workbench.preview.close')">
@@ -367,7 +367,7 @@ defineExpose({
               :aria-label="t('workbench.preview.close')"
               @click="close"
             >
-              <XIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
+              <XIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
             </button>
           </WbTooltip>
         </div>
@@ -509,7 +509,7 @@ defineExpose({
                     :aria-label="t('workbench.preview.pdf.prevPage')"
                     @click="value.prevPage()"
                   >
-                    <ChevronLeftIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+                    <ChevronLeftIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
                   </button>
                 </span>
               </WbTooltip>
@@ -524,7 +524,7 @@ defineExpose({
                     :aria-label="t('workbench.preview.pdf.nextPage')"
                     @click="value.nextPage()"
                   >
-                    <ChevronRightIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+                    <ChevronRightIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
                   </button>
                 </span>
               </WbTooltip>
@@ -539,7 +539,7 @@ defineExpose({
                   :aria-label="t('workbench.preview.pdf.zoomOut')"
                   @click="value.zoomOutPdf()"
                 >
-                  <ZoomOutIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+                  <ZoomOutIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
                 </button>
               </WbTooltip>
               <WbTooltip :text="t('workbench.preview.pdf.zoomReset')">
@@ -559,7 +559,7 @@ defineExpose({
                   :aria-label="t('workbench.preview.pdf.zoomIn')"
                   @click="value.zoomInPdf()"
                 >
-                  <ZoomInIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+                  <ZoomInIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
                 </button>
               </WbTooltip>
               <WbTooltip :text="t('workbench.preview.pdf.fitWidth')">
@@ -572,7 +572,7 @@ defineExpose({
                   :aria-label="t('workbench.preview.pdf.fitWidth')"
                   @click="handleClick2"
                 >
-                  <Maximize2Icon :size="14" :stroke-width="1.75" aria-hidden="true" />
+                  <Maximize2Icon :size="18" :stroke-width="1.75" aria-hidden="true" />
                 </button>
               </WbTooltip>
             </WbGroup>
@@ -597,7 +597,7 @@ defineExpose({
                   :aria-label="t('workbench.preview.image.zoomOut')"
                   @click="value.zoomOutImage()"
                 >
-                  <ZoomOutIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+                  <ZoomOutIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
                 </button>
               </WbTooltip>
               <WbTooltip :text="t('workbench.preview.image.zoomReset')">
@@ -617,7 +617,7 @@ defineExpose({
                   :aria-label="t('workbench.preview.image.zoomIn')"
                   @click="value.zoomInImage()"
                 >
-                  <ZoomInIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+                  <ZoomInIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
                 </button>
               </WbTooltip>
               <WbTooltip :text="t('workbench.preview.image.fitContain')">
@@ -630,7 +630,7 @@ defineExpose({
                   :aria-label="t('workbench.preview.image.fitContain')"
                   @click="value.toggleImageFitMode()"
                 >
-                  <Maximize2Icon :size="14" :stroke-width="1.75" aria-hidden="true" />
+                  <Maximize2Icon :size="18" :stroke-width="1.75" aria-hidden="true" />
                 </button>
               </WbTooltip>
             </WbGroup>
@@ -679,9 +679,10 @@ defineExpose({
   background: transparent;
   border: 0;
   flex: 1 1 auto;
-  height: auto;
+  height: 40px;
   min-width: 0;
-  padding: 0;
+  padding: 0 0 0 8px;
+  gap: 2px;
 }
 
 .wb-preview-title-group {
@@ -710,7 +711,7 @@ defineExpose({
 }
 
 /* The name of the file says it, too. */
-@container wb-tabbar (max-width: 640px) {
+@container wb-tools (max-width: 420px) {
   .wb-preview-header.is-embedded .wb-preview-kind-badge {
     display: none;
   }
@@ -735,21 +736,28 @@ defineExpose({
 
 .wb-preview-icon-btn {
   background: transparent;
-  border: 1px solid transparent;
   border-radius: var(--wb-radius-sm,6px);
+  border: 1px solid transparent;
+  box-sizing: border-box;
   color: var(--wb-fg-2);
   cursor: pointer;
-  height: 28px;
+  flex: none;
+  height: 32px;
   justify-content: center;
   outline: none;
   padding: 0;
   transition: background-color var(--wb-dur-fast,.12s) var(--wb-ease-out),color var(--wb-dur-fast,.12s) var(--wb-ease-out);
-  width: 28px;
+  width: 32px;
 }
 
 .wb-preview-icon-btn:hover:not(:disabled) {
   background: var(--wb-bg-hover);
   color: var(--wb-fg-0);
+}
+
+.wb-preview-icon-btn:active:not(:disabled),
+.wb-preview-zoom-label:active {
+  background: var(--wb-bg-active);
 }
 
 .wb-preview-icon-btn.is-active {
@@ -774,7 +782,7 @@ defineExpose({
   cursor: pointer;
   font-size: var(--wb-text-xs,12px);
   font-variant-numeric: tabular-nums;
-  height: 26px;
+  height: 32px;
   min-width: 48px;
   outline: none;
   padding: 0 8px;

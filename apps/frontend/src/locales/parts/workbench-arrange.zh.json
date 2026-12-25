@@ -51,6 +51,7 @@
     "expandPane": "展开{pane}",
     "group": "面板 {n}/{total}",
     "columnResize": "调整左右面板宽度",
+    "resizeHint": "拖动调整大小，双击平分",
     "move": {
       "left": "移到左边",
       "right": "移到右边",

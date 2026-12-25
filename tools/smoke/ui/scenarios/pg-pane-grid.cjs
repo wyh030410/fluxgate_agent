@@ -101,7 +101,7 @@ module.exports = async (ui) => {
     ui.check("the menu offers four sides and minimising", JSON.stringify(await entries("terminal")) === '["left","right","up","down","minimize","close"]', await entries("terminal"));
     await menu("terminal", "right");
     let p = await places("diff", "terminal");
-    ui.check("the menu puts the terminal beside the changes", p.diff && p.terminal && p.diff.right <= p.terminal.left + 1 && Math.abs(p.diff.height - p.terminal.height) < 2 && p.diff.width >= 279, p);
+    ui.check("the menu puts the terminal beside the changes", p.diff && p.terminal && p.diff.right <= p.terminal.left + 1 && Math.abs(p.diff.height - p.terminal.height) < 2 && p.diff.width >= 269, p);
     ui.check("the details made room", !!details && !(await box(".wb-rail")), details);
     ui.check("the conversation keeps its least width", (await box(".wb-main")).width >= 359, await box(".wb-main"));
     await ui.sleep(700);
@@ -137,7 +137,7 @@ module.exports = async (ui) => {
     await drag({ x: col.left, y: area.top + 200 }, { x: col.left - 60, y: area.top + 200 });
     let after = await places("diff", "terminal");
     const rail = after.diff.width;
-    ui.check("the line between the columns moves, no panel gets too small", after.diff.width >= 279 && after.diff.width < before.diff.width + 1 && Math.abs(before.diff.width + before.terminal.width - after.diff.width - after.terminal.width) < 2, { before, after });
+    ui.check("the line between the columns moves, no panel gets too small", after.diff.width >= 269 && after.diff.width < before.diff.width + 1 && Math.abs(before.diff.width + before.terminal.width - after.diff.width - after.terminal.width) < 2, { before, after });
     await ui.js(`document.querySelector("[data-panel-split]").focus()`);
     await ui.press("Up");
     const lower = await places("terminal");
@@ -155,7 +155,7 @@ module.exports = async (ui) => {
     p = await places("diff");
     await ui.sleep(500);
     await shot("pg-4-cards.png");
-    ui.check("a hidden page lies over nothing", !(await box(body("browser"))) && p.diff.height > area.height - 60, p);
+    ui.check("a hidden page lies over nothing", !(await box(body("browser"))) && p.diff.height > area.height - 100, p);
     await ui.click('[data-pane-card="terminal"] [data-pane-card-expand]');
     await ui.sleep(900);
     ui.check("the terminal comes back as it was", (await ui.js(`document.querySelector('${body("terminal")} ${T("workbench-terminal-pane")}').__mark`)) === "same" && (await terminalText()).includes("kept-by-the-terminal"), await terminalText());
@@ -216,7 +216,7 @@ module.exports = async (ui) => {
         for (let i = 0; i < 12 && await ui.js(seen(".wb-notice[data-notice]")); i++) { await ui.click(".wb-notice[data-notice] .wb-notice__head .icon"); await ui.sleep(250); }
         await ui.sleep(400);
         const low = Object.fromEntries(Object.entries(await places("diff", "files", "terminal")).map(([k, b]) => [k, Math.round(b?.height)]));
-        ui.check("900 px: three panels below each other are high enough to read", Object.values(low).every((h) => h >= 159), low);
+        ui.check("900 px: three panels below each other are high enough to read", Object.values(low).every((h) => h >= 155), low);
         await terminalFits("900 px");
         const at = await box(body("diff")), image = await wc.capturePage({ x: Math.floor(at.right) - 4, y: Math.floor(at.bottom) - 4, width: 2, height: 2 }), corner = [...image.toBitmap().subarray(0, 3)];
         ui.check("no white corner between the scrollbars", corner.every((c) => c < 90), corner);
