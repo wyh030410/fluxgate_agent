@@ -141,18 +141,30 @@ const CHUNK = 30_000, TOTAL = 400_000;
  * highlighter leaves longer ones plain. `highlight(text, language)` returns escaped HTML.
  */
 export function highlightLines(lines, language, highlight) {
-  if (!language || lines.reduce((n, line) => n + line.length + 1, 0) > TOTAL) return null;
   const out = [];
+  for (const html of highlightPieces(lines, language, highlight)) {
+    if (!html) return null;
+    out.push(...html);
+  }
+  return out;
+}
+
+/** The same, one piece at a time: the HTML of the next lines, or null when the rest has to stay plain. */
+function* highlightPieces(lines, language, highlight) {
+  if (!language || lines.reduce((n, line) => n + line.length + 1, 0) > TOTAL) return yield null;
   for (let i = 0; i < lines.length;) {
     let end = i, size = 0;
     while (end < lines.length && (end === i || size + lines[end].length < CHUNK)) size += lines[end++].length + 1;
     const html = splitHighlightedLines(highlight(lines.slice(i, end).join("\n"), language));
-    if (html.length !== end - i) return null;
-    out.push(...html);
+    if (html.length !== end - i) return yield null;
+    yield html;
     i = end;
   }
-  return out;
 }
+
+/** The lines of one side of a hunk: the changed ones of that side and the context. */
+const sideOf = (lines, side, kind) => lines.filter((line) => { const k = kind(line); return k === side || (k !== "add" && k !== "remove"); });
+const oneLine = (text) => text.replace(/[\r\n]/g, " ");
 
 /**
  * The lines of a diff hunk as HTML. Both sides are read as a whole, so that a comment over several lines keeps its
@@ -160,10 +172,23 @@ export function highlightLines(lines, language, highlight) {
  */
 export function highlightHunk(lines, { text, kind, language, highlight }) {
   const sides = ["remove", "add"].map((side) => {
-    const own = lines.filter((line) => { const k = kind(line); return k === side || (k !== "add" && k !== "remove"); });
-    const html = highlightLines(own.map((line) => text(line).replace(/[\r\n]/g, " ")), language, highlight);
+    const own = sideOf(lines, side, kind);
+    const html = highlightLines(own.map((line) => oneLine(text(line))), language, highlight);
     return html && new Map(own.map((line, i) => [line, html[i]]));
   });
   if (!sides[0] || !sides[1]) return null;
   return lines.map((line) => (kind(line) === "remove" ? sides[0] : sides[1]).get(line));
+}
+
+/** highlightHunk for a long hunk, one piece at a time: puts the HTML of the lines into `out` (a Map) and yields after each. */
+export function* highlightHunkPieces(lines, { text, kind, language, highlight }, out) {
+  for (const side of ["remove", "add"]) {
+    const own = sideOf(lines, side, kind);
+    let at = 0;
+    for (const html of highlightPieces(own.map((line) => oneLine(text(line))), language, highlight)) {
+      // The context gets its colours from the new text.
+      for (const part of html ?? []) { const line = own[at++]; if (side === "add" || kind(line) === "remove") out.set(line, part); }
+      yield;
+    }
+  }
 }

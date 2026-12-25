@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CopyIcon, FoldVerticalIcon, PlusIcon, RefreshCwIcon, UnfoldVerticalIcon, XIcon } from "lucide-vue-next";
-import { computed, nextTick, reactive, ref, unref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, reactive, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAnchoredToast } from "@/shared/lib/anchoredToast.js";
 import WbButton from "@/shared/WbButton.vue";
@@ -12,7 +12,7 @@ import { fn_Yx, fn__4, fn_ia, fn_y4 } from "@/workbench/lib/usagePopover.js";
 import DiffFileList from "@/panels/diff/DiffFileList.vue";
 import DiffLineComment from "@/panels/diff/DiffLineComment.vue";
 import { const_Jr as highlighterVersion, highlightCode } from "@/vendor/codemirror.js";
-import { highlightHunk, languageOfFile } from "@/workbench/lib/highlight.js";
+import { highlightHunkPieces, languageOfFile } from "@/workbench/lib/highlight.js";
 
 const ariaValuemin = 140;
 const const_ve = 220;
@@ -73,16 +73,66 @@ watch(() => props.archived, arg => {
   controller.state.archived = !!arg;
 });
 const computedValue = computed(() => controller.selectedFile());
-// Only the open file: line -> its text as escaped HTML with colours. A line that is not in it is shown as plain text.
-const highlighted = computed(() => {
-  highlighterVersion.value;
-  const file = computedValue.value, out = new Map(), language = languageOfFile(file?.path);
-  if (!file?.hunks || file.isBinary || !language || file.hunks.reduce((n, hunk) => n + hunk.lines.length, 0) > 8000) return out;
-  for (const hunk of file.hunks) {
-    const html = highlightHunk(hunk.lines, { text: line => line.content, kind: line => line.type === 'del' ? 'remove' : line.type, language, highlight: highlightCode });
-    if (html) hunk.lines.forEach((line, i) => out.set(line, html[i]));
+// Colours of the open file. A long file would hold up the page with them, so the text comes first; the colours are
+// worked out in pieces, and only the lines near the view get them.
+const hunksEl = ref(null);
+const PIECE_MS = 12;
+let coloured = new Map(), working = null, painting = null;
+function colourFile() {
+  clearTimeout(working);
+  coloured = new Map();
+  const file = computedValue.value, language = languageOfFile(file?.path);
+  if (!file?.hunks || file.isBinary || !language || file.hunks.reduce((n, hunk) => n + hunk.lines.length, 0) > 8000) return;
+  const options = { text: line => line.content, kind: line => line.type === 'del' ? 'remove' : line.type, language, highlight: highlightCode },
+    pieces = file.hunks.map(hunk => highlightHunkPieces(hunk.lines, options, coloured));
+  const work = () => {
+    const end = performance.now() + PIECE_MS;
+    while (pieces.length && performance.now() < end) if (pieces[0].next().done) pieces.shift();
+    paintColours();
+    if (pieces.length) working = setTimeout(work);
+  };
+  work();
+}
+/** Puts the colours into the lines from one screen above the view to one below. */
+function paintColours() {
+  const view = hunksEl.value;
+  if (!view || !coloured.size) return;
+  const { top, height } = view.getBoundingClientRect(), rows = view.querySelectorAll('.wb-diff-line');
+  let from = 0, to = rows.length;
+  while (from < to) {
+    const middle = (from + to) >> 1;
+    if (rows[middle].getBoundingClientRect().bottom < top - height) from = middle + 1; else to = middle;
   }
-  return out;
+  const lines = computedValue.value?.hunks.flatMap(hunk => fn3(hunk.lines)) ?? [], due = [];
+  for (let i = from; i < rows.length && rows[i].getBoundingClientRect().top <= top + 2 * height; i++) due.push(i);
+  for (const i of due) {
+    const html = coloured.get(lines[i]), code = rows[i].querySelector('.wb-diff-line-code');
+    if (html === undefined || code.coloured === html && (code.firstElementChild || !html.includes('<'))) continue;
+    code.innerHTML = html;
+    code.coloured = html;
+  }
+}
+function handleHunksScroll() {
+  painting ??= requestAnimationFrame(() => {
+    painting = null;
+    paintColours();
+  });
+}
+const viewSize = new ResizeObserver(handleHunksScroll);
+watch(hunksEl, (now, before) => {
+  if (before) viewSize.unobserve(before);
+  if (now) viewSize.observe(now);
+});
+onMounted(() => watch([() => computedValue.value?.hunks, () => computedValue.value?.path, highlighterVersion], colourFile, {
+  immediate: true,
+  flush: 'post'
+}));
+// The lines were drawn anew.
+onUpdated(handleHunksScroll);
+onBeforeUnmount(() => {
+  clearTimeout(working);
+  cancelAnimationFrame(painting);
+  viewSize.disconnect();
 });
 const computedValue2 = computed(() => controller.pendingComments().length);
 const computedValue3 = computed(() => controller.staleComments().length);
@@ -454,7 +504,7 @@ defineExpose({
             data-testid="diff-invalid-notice"
           />
         </div>
-        <div v-else class="wb-diff-hunks wb-hl" data-testid="diff-hunks-container">
+        <div v-else ref="hunksEl" class="wb-diff-hunks wb-hl" data-testid="diff-hunks-container" @scroll.passive="handleHunksScroll">
           <div
             v-for="(hunk, index) in computedValue.hunks"
             :key="`${computedValue.key}-hunk-${index}`"
@@ -494,8 +544,7 @@ defineExpose({
                   </button>
                 </span>
                 <span class="wb-diff-line-sign">{{ item.type === 'add' ? '+' : item.type === 'del' ? '−' : ' ' }}</span>
-                <code v-if="highlighted.has(item)" class="wb-diff-line-code" v-html="highlighted.get(item)" />
-                <code v-else class="wb-diff-line-code">{{ item.content }}</code>
+                <code class="wb-diff-line-code">{{ item.content }}</code>
               </div>
               <DiffLineComment
                 v-if="fn12(computedValue.path, item.commentSide, item.commentLineNumber)"

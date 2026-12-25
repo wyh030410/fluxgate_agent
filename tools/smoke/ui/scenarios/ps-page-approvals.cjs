@@ -2,7 +2,7 @@
 // session) and each click on it again, also when permissions are skipped. The website is answered inside the app.
 const path = require("node:path");
 const { webContents } = require("electron");
-const { gw, loginFromWelcome, seen, send } = require("./lib.cjs");
+const { gw, loginFromWelcome, openPanel, seen, send } = require("./lib.cjs");
 const { PREVIEW, command, projectSession, toolMode } = require("./project.cjs");
 
 const PAGE = `<!doctype html><meta charset="utf-8"><title>Shop</title><style>body{font:16px sans-serif;margin:32px}</style><h1>Orders</h1><button onclick="document.title='Clicked'">Next page</button>
@@ -45,6 +45,18 @@ module.exports = async (ui) => {
     await ui.sleep(700);
   };
 
+  // Before there is a page: what cannot be used says why.
+  await openPanel(ui, "browser");
+  await ui.waitFor(seen('[data-testid="browser-more-menu"]'));
+  const picker = await ui.js(`(() => { const b = document.querySelector('[data-testid="workbench-element-pick"]'); return b && { off: b.disabled, says: b.getAttribute("aria-label") }; })()`);
+  ui.check("picking an element is off without a page and says why", picker?.off && picker.says === "选择网页元素 · 浏览器里没有打开的页面", picker);
+  await ui.click('[data-testid="browser-more-menu"]');
+  const outside = await ui.waitFor(`(() => { const i = [...document.querySelectorAll('[role="menuitem"]')].find((e) => e.innerText.includes("在系统浏览器打开")); return i && { off: i.hasAttribute("data-disabled") || i.getAttribute("aria-disabled") === "true", says: i.innerText.replace(/\\s+/g, " ").trim() }; })()`);
+  ui.check("so is opening it in the system browser", outside.off && outside.says.includes("先打开一个网站"), outside);
+  await shot("ps-0-no-page.png");
+  await ui.press("Escape");
+  await ui.sleep(300);
+
   ui.check("a project page opens without a question", (await use("preview_navigate", { url: "index.html" })) === "done");
   const local = panes().find((w) => w.getTitle() === "My shop");
   ui.check("from this computer, with its style", !!local && /^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{48}\/index\.html$/.test(local.getURL()) && (await local.executeJavaScript("getComputedStyle(document.body).backgroundColor")) === "rgb(17, 51, 68)", panes().map((w) => [w.getTitle(), w.getURL()]));
@@ -70,6 +82,8 @@ module.exports = async (ui) => {
   ui.check("a click is asked for, also on an allowed site", (await use("preview_click", { selector: "button" })) === "asked" && await ui.js(`!${card("always")} && !${card("session")}`) && site().getTitle() === "Shop");
   const words = await ui.js(`document.querySelector('.wb-site-card__body')?.innerText`);
   ui.check("the card names the button", /Next page/.test(words ?? "") && /shop\.example/.test(words), words);
+  const tool = await ui.js(`document.querySelector('[data-testid="workbench-transcript"]').innerText`);
+  ui.check("no name of a tool as the program has it, in the card and the conversation", !/preview_|fluxgate_preview/.test(words + tool.replace(/^preview_\w+$/gm, "")) && /打开网页/.test(tool) && /读取网页/.test(tool), tool.slice(-1200));
   await shot("ps-4-click.png");
   await answer("deny");
   ui.check("denied: nothing was clicked", site().getTitle() === "Shop");

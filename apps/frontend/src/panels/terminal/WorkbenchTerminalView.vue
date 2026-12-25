@@ -31,6 +31,9 @@ let value3 = null;
 let resizeObserver = null;
 let mutationObserver = null;
 let value4 = null;
+// The terminal keeps its text from the start; it is drawn from the moment its tab is first seen.
+let drawn = false;
+let wantsFocus = false;
 const variant = computed(() => state.value === 'failed' ? 'danger' : state.value === 'reconnecting' ? 'warning' : 'info');
 const description = computed(() => {
   switch (state.value) {
@@ -137,6 +140,11 @@ function fn6() {
   value4 = null;
   const value7 = hostRef.value;
   if (!(!value || !value2 || !props.active || !value7 || value7.clientWidth === 0 || value7.clientHeight === 0)) {
+    if (!drawn) {
+      drawn = true;
+      value.open(value7);
+      if (wantsFocus) value.focus();
+    }
     try {
       value2.fit();
     } catch {
@@ -144,6 +152,11 @@ function fn6() {
     }
     value3?.resize(value.cols, value.rows);
   }
+}
+function focus() {
+  fn6();
+  wantsFocus = !drawn;
+  if (drawn) value?.focus();
 }
 function output(arg) {
   if (!value) return;
@@ -171,7 +184,6 @@ onMounted(() => {
   });
   value2 = new Class_yh();
   value.loadAddon(value2);
-  value.open(value7);
   document.documentElement.addEventListener('workbench:code-appearance-changed', fn7);
   value.attachCustomKeyEventHandler(arg => arg.type !== 'keydown' ? true : (arg.ctrlKey || arg.metaKey) && arg.key.toLowerCase() === 'c' && (arg.shiftKey || value.hasSelection()) ? (navigator.clipboard?.writeText(value.getSelection()).catch(() => {}), false) : true);
   value.onData(arg => value3?.input(arg));
@@ -226,8 +238,13 @@ onMounted(() => {
 watch(() => props.active, arg => {
   if (arg) {
     fn5();
-    value?.focus();
+    focus();
+  } else {
+    wantsFocus = false;
   }
+}, {
+  // Its tab is in sight by then.
+  flush: 'post'
 });
 onBeforeUnmount(() => {
   if (typeof document < 'u') {
@@ -257,7 +274,7 @@ function fn7(arg) {
   fn6();
 }
 defineExpose({
-  focus: () => value?.focus(),
+  focus,
   clear: () => value?.clear(),
   text: () => {
     if (!value) return '';

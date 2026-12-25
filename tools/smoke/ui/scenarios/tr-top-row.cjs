@@ -90,6 +90,10 @@ module.exports = async (ui) => {
     }
     const ids = await pages();
     ui.check("all pages are open", ids.length === TITLES.length, ids);
+    // The cross of a page and of a terminal: 24 x 24 px to hit, and beside it the click is for the tab.
+    const cross = (selector) => ui.js(`(() => { const x = document.querySelector('${selector}'); if (!x) return null; const r = x.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, on = (dx, dy) => x.contains(document.elementFromPoint(cx + dx, cy + dy)); return { size: [r.width, r.height], hit: [[-11.5, 0], [11.5, 0], [0, -11.5], [0, 11.5], [-11, -11], [11, 11]].map(([a, b]) => on(a, b)), tab: !on(-14, 0) && !!document.elementFromPoint(cx - 14, cy)?.closest('[role="tab"], .wbt-tab') }; })()`);
+    const page = await cross(".wb-pane-tabs .wb-tabs__tab-wrap.is-active .wb-tabs__close");
+    ui.check("the cross of a page is large enough to hit and leaves the tab its own clicks", !!page && page.hit.filter(Boolean).length >= 5 && page.hit.slice(0, 4).every(Boolean) && page.tab, page);
 
     const each = async (where) => {
       const widths = {};

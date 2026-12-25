@@ -122,13 +122,15 @@ const state3 = ref(false);
 const state4 = ref(null);
 let value4 = null;
 const computedValue = computed(() => fn_L2e(props.item));
-const computedValue2 = computed(() => value[computedValue.value.kind]);
+const computedValue2 = computed(() => computedValue.value.pageVerb ? GlobeIcon : value[computedValue.value.kind]);
 const computedValue3 = computed(() => fn_D2e(props.item.status));
 const computedValue4 = computed(() => props.item.status === 'running' || props.item.status === 'pending_input');
 const computedValue5 = computed(() => {
   if (computedValue.value.collabVerb) return t(`workbenchChat.tool.collab.${computedValue.value.collabVerb}`);
+  const running = computedValue3.value ? 'active' : 'done';
+  if (computedValue.value.pageVerb) return t(`workbenchChat.tool.page.${computedValue.value.pageVerb}.${running}`);
   const kind = computedValue.value.kind;
-  return kind === 'mcp' || kind === 'other' ? computedValue.value.name : t(`workbenchChat.tool.verb.${kind}.${computedValue3.value ? 'active' : 'done'}`);
+  return kind === 'mcp' || kind === 'other' ? computedValue.value.name : t(`workbenchChat.tool.verb.${kind}.${running}`);
 });
 const computedValue6 = computed(() => computedValue.value.kind === 'command' || computedValue.value.collabVerb ? '' : computedValue.value.secondary);
 const dataStatus = computed(() => {

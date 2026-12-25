@@ -1,6 +1,6 @@
 <script lang="ts">
 import { CornerUpLeftIcon, RotateCcwIcon } from "lucide-vue-next";
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, unref, watch } from "vue";
+import { computed, inject, onBeforeUnmount, onMounted, provide, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbButton from "@/shared/WbButton.vue";
 import WbAlert from "@/shared/WbAlert.vue";
@@ -75,84 +75,17 @@ function fn_rE(arg) {
     };
   });
 }
-const const_TE = 80;
 </script>
 
 <script setup lang="ts">
 const root = ref(null);
-const transcriptWrap = ref(null);
-const dockEl = ref(null);
 const transcriptRef = ref(null);
 const compactControls = ref(true);
 let resizeObserver;
-let resizeObserver2;
-let value = null;
-let value2 = true;
-let scrollTop = 0;
-let count = 0;
-let value3 = null;
-function fn(arg) {
-  return arg.scrollHeight - arg.scrollTop - arg.clientHeight <= const_TE;
-}
-function fn2() {
-  if (!value) return;
-  const scrollTop2 = value.scrollTop;
-  if (scrollTop2 < scrollTop - 1) {
-    value2 = fn(value);
-  } else {
-    if (fn(value)) {
-      value2 = true;
-    }
-  }
-  scrollTop = scrollTop2;
-}
-function fn3(arg) {
-  const target = arg.target;
-  if (target?.tagName === 'DETAILS' && target.open) {
-    count = Date.now() + 120;
-  }
-}
-function fn4() {
-  if (!value2 || !value || Date.now() < count || value3 !== null) return;
-  const fn12 = () => {
-      value3 = null;
-      !(!value2 || !value) && (transcriptRef.value?.jumpToLatest?.(), value.scrollTop = value.scrollHeight, scrollTop = value.scrollTop);
-    },
-    requestAnimationFrame2 = globalThis.requestAnimationFrame;
-  value3 = typeof requestAnimationFrame2 == 'function' ? requestAnimationFrame2(fn12) : setTimeout(fn12, 0);
-}
-function fn5() {
-  if (value3 === null) return;
-  const cancelAnimationFrame2 = globalThis.cancelAnimationFrame;
-  if (typeof cancelAnimationFrame2 == 'function' && typeof value3 == 'number') {
-    cancelAnimationFrame2(value3);
-  } else {
-    clearTimeout(value3);
-  }
-  value3 = null;
-}
 onMounted(() => {
   if (!root.value) return;
   compactControls.value = root.value.getBoundingClientRect().width < 420;
-  value = transcriptWrap.value?.querySelector('[data-testid="workbench-transcript"]') ?? null;
-  const value8 = value?.querySelector('.wb-transcript__column') ?? null;
-  value?.addEventListener('scroll', fn2, {
-    passive: true
-  });
-  transcriptWrap.value?.addEventListener('toggle', fn3, true);
   if (typeof ResizeObserver == 'function') {
-    resizeObserver2 = new ResizeObserver(() => {
-      fn4();
-    });
-    if (value) {
-      resizeObserver2.observe(value);
-    }
-    if (value8) {
-      resizeObserver2.observe(value8);
-    }
-    if (dockEl.value) {
-      resizeObserver2.observe(dockEl.value);
-    }
     resizeObserver = new ResizeObserver(arg => {
       for (const item of arg) {
         if (item.target === root.value) {
@@ -162,18 +95,8 @@ onMounted(() => {
     });
     resizeObserver.observe(root.value);
   }
-  nextTick(() => {
-    if (value && value2) {
-      value.scrollTop = value.scrollHeight;
-      scrollTop = value.scrollTop;
-    }
-  });
 });
 onBeforeUnmount(() => {
-  fn5();
-  value?.removeEventListener('scroll', fn2);
-  transcriptWrap.value?.removeEventListener('toggle', fn3, true);
-  resizeObserver2?.disconnect();
   resizeObserver?.disconnect();
 });
 const props = defineProps({
@@ -383,8 +306,7 @@ async function handleQueueSend(arg) {
 }
 /** The user's own message has gone out: show it, wherever he was reading. */
 function showLatest() {
-  value2 = true;
-  fn4();
+  transcriptRef.value?.jumpToLatest();
 }
 async function fn10(arg) {
   const value8 = map2.get(arg);
@@ -582,7 +504,7 @@ defineExpose({
     <WbAlert v-if="value5.status === 'error'" variant="danger" class="wb-side-state">
       <span>{{ t('workbenchLead.view.loadFailed') }}</span>
     </WbAlert>
-    <div ref_key="transcriptWrap" ref="transcriptWrap" class="wb-side-transcript">
+    <div class="wb-side-transcript">
       <WorkbenchTranscript
         ref_key="transcriptRef"
         ref="transcriptRef"
@@ -626,7 +548,7 @@ defineExpose({
         </template>
       </WorkbenchTranscript>
     </div>
-    <div ref_key="dockEl" ref="dockEl" class="wb-side-dock">
+    <div class="wb-side-dock">
       <div v-if="resolved" class="wb-side-resolved" role="status" data-side-resolved="">
         <span class="wb-side-resolved-mark" aria-hidden="true" />
         <span class="wb-side-resolved-text"><strong>{{ t('workbenchLead.view.resolved') }}</strong> · {{ computedValue4 }}</span>

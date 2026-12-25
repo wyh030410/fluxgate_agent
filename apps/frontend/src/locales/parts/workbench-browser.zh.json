@@ -64,6 +64,7 @@
         "keepCookiesOff": "已关闭保留 Cookie：退出应用时清除",
         "builtinLinks": "在内置浏览器打开链接",
         "openExternal": "在系统浏览器打开",
+        "openExternalNoPage": "先打开一个网站",
         "openedExternal": "已在系统浏览器打开",
         "clearData": "清除浏览数据",
         "sites": "允许的网站…"

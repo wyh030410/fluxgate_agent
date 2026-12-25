@@ -1,3 +1,4 @@
+import { pageTool } from "@/workbench/lib/pageTools.ts";
 import { const_a1, fn_uF } from "@/shared/lib/orchestratorState.js";
 
 export function fn_E2e(arg) {
@@ -452,6 +453,14 @@ export function fn_L2e(arg) {
             };
           }
         }
+        const page = pageTool(arg.name, input);
+        if (page) return {
+          ...value,
+          name,
+          primary: fn_Bo(fn_Aa2(page.detail), 200),
+          title: fn_Bo(page.detail, const_yr),
+          pageVerb: page.verb
+        };
         return {
           ...value,
           name: name || arg.name,

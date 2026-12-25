@@ -19,6 +19,7 @@ import { APPROVAL_DOCK, const_ad, fn_ca2 } from "@/workbench/lib/approvalDock.js
 import WbActionCard from "@/workbench/WbActionCard.vue";
 import WbInput from "@/shared/WbInput.vue";
 import { guardReason } from "@/workbench/lib/guardReasons.js";
+import { pageToolLabel } from "@/workbench/lib/pageTools.ts";
 import { permissionHeadline, permissionKind, requestArguments, riskMark, shortToolName } from "@/workbench/lib/permissionLook.ts";
 import WorkbenchApprovalDiff from "@/workbench/WorkbenchApprovalDiff.vue";
 import WorkbenchPlanCard from "@/workbench/WorkbenchPlanCard.vue";
@@ -299,6 +300,7 @@ const resolved = computed(() => {
   const value4 = item2.value;
   return value4.status === 'allowed' ? value4.scope ?? 'once' : value4.status === 'denied' || value4.status === 'cancelled' ? 'deny' : null;
 });
+const toolLabel = computed(() => pageToolLabel(props.item.toolName, t, props.item.input));
 const computedValue17 = computed(() => {
   if (computedValue5.value) {
     const name = computedValue5.value.name ?? '';
@@ -314,7 +316,7 @@ const computedValue17 = computed(() => {
     assistant: assistant.value
   }) : props.item.toolName ? te('workbenchPerm.allowAiTool') ? t('workbenchPerm.allowAiTool', {
     assistant: assistant.value,
-    tool: shortToolName(props.item.toolName)
+    tool: toolLabel.value ?? shortToolName(props.item.toolName)
   }) : props.item.toolName : t('workbenchPerm.permissionRequest');
 });
 const dataStatus = computed(() => props.expired && props.item.status === 'pending' ? 'expired' : props.item.status);
@@ -575,7 +577,8 @@ watch(needsInput, arg => {
         <div class="px-head__copy">
           <h3 :id="ariaLabelledby" class="wb-approval-title">{{ computedValue17 }}</h3>
           <div v-if="item.toolName || mark" class="px-chips">
-            <code v-if="item.toolName" class="px-chip">{{ item.toolName }}</code>
+            <span v-if="toolLabel" class="px-chip" :title="item.toolName">{{ toolLabel }}</span>
+            <code v-else-if="item.toolName" class="px-chip">{{ item.toolName }}</code>
             <span v-if="item.mcpServer?.name" class="px-chip">{{ t('workbenchApproval.fromServer', { name: item.mcpServer.name }) }}</span>
             <span
               v-if="mark"

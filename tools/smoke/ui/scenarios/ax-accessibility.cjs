@@ -73,6 +73,8 @@ module.exports = async (ui) => {
   ui.check("a waiting approval is announced", (await said()).some((t) => /等待审批/.test(t)), await said());
   await audit("approval card");
   const colours = () => ui.js(`(() => { const pick = (s) => { const e = [...document.querySelectorAll(s)].find((x) => x.getClientRects().length); return e ? getComputedStyle(e) : null; }; return { add: pick(".wb-diff-line.is-add, .wb-line-diff__row.is-add")?.backgroundColor, remove: pick(".wb-diff-line.is-remove, .wb-line-diff__row.is-remove")?.backgroundColor, plus: pick(".wb-badge.is-diff-add")?.color, marks: [...document.querySelectorAll(".wb-diff-line__mark, .wb-line-diff__mark")].map((e) => e.innerText.trim()).filter(Boolean).slice(0, 2) }; })()`);
+  // The card reads the change from the file after it has opened.
+  await ui.waitFor(`document.querySelectorAll(".wb-diff-line__mark, .wb-line-diff__mark").length > 1`, { timeout: 10000 }).catch(() => {});
   const before = await colours();
   ui.check("changes are green and red, with their signs", before.add === "rgba(34, 197, 94, 0.16)" && before.remove === "rgba(239, 68, 68, 0.16)" && before.marks.length === 2, before);
   await shot("1-green-red");
@@ -93,6 +95,7 @@ module.exports = async (ui) => {
   const close = async () => { await ui.click(T("settings-dialog-close")); await ui.sleep(700); };
   await settings("wb-appearance");
   await audit("settings, appearance");
+  await ui.waitFor(seen(T("wb-appearance-diff-colors-row")), { timeout: 10000 });
   await ui.js(`document.querySelector('${T("wb-appearance-diff-colors-row")}').scrollIntoView({ block: "center" })`);
   await ui.click(T("wb-appearance-diff-blue-orange"));
   await ui.sleep(700);
@@ -163,6 +166,7 @@ module.exports = async (ui) => {
   await close();
   await settings("wb-appearance");
   await wide(900);
+  await ui.waitFor(seen(T("wb-appearance-diff-colors-row")), { timeout: 10000 });
   await ui.js(`document.querySelector('${T("wb-appearance-diff-colors-row")}').scrollIntoView({ block: "center" })`);
   ui.check("in English the setting fits as well", await ui.js(`(() => { const e = document.querySelector('${T("wb-appearance-diff-colors-row")}'), r = e.getBoundingClientRect(); return /Blue and orange/.test(e.innerText) && [...e.querySelectorAll("*")].every((x) => x.getBoundingClientRect().right <= r.right + 1); })()`));
   await shot("6-setting-en-900");

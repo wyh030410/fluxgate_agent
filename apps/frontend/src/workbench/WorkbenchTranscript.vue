@@ -113,11 +113,17 @@ const const_yg = 56;
 function fn__g(arg) {
   const stick = ref(true),
     hasNewContent = ref(false);
-  // Until then only the user's wheel leaves the end: after a jump from far up the last rows are drawn and find their
-  // height, which moves the text by itself.
-  let settling = 0;
+  // The browser moves the text by itself too: rows that are left out or drawn anew get another height, a card below comes
+  // or goes. Only what the user does leaves the end: the wheel, a key, the scrollbar or a selection drawn upwards.
+  let userUntil = 0,
+    held = false,
+    toggledUntil = 0,
+    // After a jump from far up the last rows are drawn and find their height.
+    settling = 0;
   let scrollTop = 0,
     clientHeight = 0,
+    scrollHeight = 0,
+    wheelTimer = null,
     value = null,
     value2 = null;
   function fn(arg2) {
@@ -145,6 +151,8 @@ function fn__g(arg) {
   function fn2(arg2) {
     arg2.scrollTop = arg2.scrollHeight;
     scrollTop = arg2.scrollTop;
+    clientHeight = arg2.clientHeight;
+    scrollHeight = arg2.scrollHeight;
   }
   function scheduleStick() {
     if (!stick.value) {
@@ -174,41 +182,80 @@ function fn__g(arg) {
   function handleScroll() {
     const value3 = arg.value;
     if (!value3) return;
-    const scrollTop2 = value3.scrollTop;
-    // A card below the transcript that comes or goes moves the text too; only the user leaves the end.
-    const resized = value3.clientHeight !== clientHeight;
+    const scrollTop2 = value3.scrollTop,
+      byUser = held || Date.now() < userUntil,
+      byLayout = value3.clientHeight !== clientHeight || value3.scrollHeight !== scrollHeight || Date.now() < settling;
     clientHeight = value3.clientHeight;
-    if ((resized || Date.now() < settling) && stick.value) {
+    scrollHeight = value3.scrollHeight;
+    if (scrollTop2 < scrollTop - 1 && (byUser || !byLayout)) {
+      stick.value &&= isNearBottom(value3) && (byLayout || !byUser);
+      if (!stick.value) cancelFrame();
+    } else if (isNearBottom(value3) && scrollTop2 >= scrollTop) {
+      stick.value = true;
+    } else if (stick.value) {
       scheduleStick();
-    } else if (scrollTop2 < scrollTop - 1) {
-      stick.value = isNearBottom(value3);
-    } else {
-      if (isNearBottom(value3)) {
-        stick.value = true;
-      }
     }
     if (stick.value) {
       hasNewContent.value = false;
     }
     scrollTop = scrollTop2;
   }
+  /** The conversation or the room for it has another height: who is at the end stays there. */
+  function handleResize() {
+    const value3 = arg.value;
+    // Who has just opened a card reads it from its top.
+    if (!value3 || held || Date.now() < toggledUntil) return;
+    const atEnd = value3.scrollHeight - value3.scrollTop - value3.clientHeight <= 1;
+    if (atEnd && Date.now() >= userUntil) stick.value = true;
+    else if (!atEnd && stick.value) fn2(value3);
+  }
   function handleWheel(arg2) {
-    if (arg2.deltaY < 0) {
+    const value3 = arg.value;
+    if (arg2.deltaY >= 0 || !value3 || value3.scrollTop <= 0) return;
+    const before = value3.scrollTop, following = stick.value;
+    settling = 0;
+    userUntil = Date.now() + 600;
+    stick.value = false;
+    cancelFrame();
+    clearTimeout(wheelTimer);
+    // The wheel turned something inside a card, not the conversation.
+    if (!following) return;
+    const look = () => {
+      if (stick.value || value3.scrollTop < before) return;
+      userUntil = 0;
+      stick.value = true;
+      scheduleStick();
+    };
+    // The conversation moves with the next frames, which can be late when the computer is busy.
+    wheelTimer = setTimeout(() => fn(() => fn(() => { wheelTimer = setTimeout(look, 50); })), 250);
+  }
+  function handleKeydown(arg2) {
+    if (['PageUp', 'Home', 'ArrowUp', ' ', 'Tab'].includes(arg2.key)) {
       settling = 0;
-      stick.value = false;
-      cancelFrame();
+      userUntil = Date.now() + 600;
     }
+  }
+  function handlePointer(arg2) {
+    // On the scrollbar, or with text being selected.
+    held = arg2.type === 'pointerdown' ? arg2.target === arg.value : arg2.buttons === 1;
+    if (held) window.addEventListener('pointerup', letGo, { once: true, capture: true });
+  }
+  function letGo() {
+    held = false;
   }
   function handleDisclosureToggle(arg2) {
     const target = arg2.target;
     if (!target || typeof target.closest != 'function' || !target.closest('button[aria-expanded], summary')) return;
     const value3 = arg.value;
+    toggledUntil = Date.now() + 1000;
     if (value3 && (!isNearBottom(value3) || value3.scrollHeight - value3.scrollTop - value3.clientHeight > 8)) {
       stick.value = false;
       cancelFrame();
     }
   }
   function jumpToLatest() {
+    clearTimeout(wheelTimer);
+    toggledUntil = userUntil = 0;
     settling = Date.now() + 500;
     stick.value = true;
     hasNewContent.value = false;
@@ -225,8 +272,14 @@ function fn__g(arg) {
     scrollTop = 0;
   }
   function releaseStick() {
+    clearTimeout(wheelTimer);
     settling = 0;
     stick.value = false;
+    cancelFrame();
+  }
+  function stop() {
+    clearTimeout(wheelTimer);
+    window.removeEventListener('pointerup', letGo, true);
     cancelFrame();
   }
   return {
@@ -236,11 +289,14 @@ function fn__g(arg) {
     scheduleStick,
     onScroll: handleScroll,
     onWheel: handleWheel,
+    onKeydown: handleKeydown,
+    onPointer: handlePointer,
+    onResize: handleResize,
     onDisclosureToggle: handleDisclosureToggle,
     jumpToLatest,
     resetPinned,
     releaseStick,
-    cancelFrame
+    stop
   };
 }
 const const_Sg2 = 80;
@@ -556,11 +612,14 @@ const {
   scheduleStick,
   onScroll,
   onWheel,
+  onKeydown,
+  onPointer,
+  onResize,
   onDisclosureToggle,
   jumpToLatest,
   resetPinned,
   releaseStick,
-  cancelFrame
+  stop
 } = fn__g(scroller);
 function fn2(arg = false) {
   const value7 = scroller.value;
@@ -804,23 +863,27 @@ onMounted(() => {
   fn3();
   scheduleStick();
   fn2(true);
-  if (typeof ResizeObserver == 'function' && listRef.value) {
-    let width = listRef.value.clientWidth;
+  // The list may come later than this: the column around it is there from the start.
+  const column = scroller.value?.querySelector('.wb-transcript__column');
+  if (typeof ResizeObserver == 'function' && column) {
+    let width = column.clientWidth;
     resizeObserver = new ResizeObserver(() => {
+      onResize();
       // A panel beside the conversation makes the lines wrap anew; who was at the end stays at the end.
-      const wrapped = listRef.value && listRef.value.clientWidth !== width;
-      width = listRef.value?.clientWidth ?? width;
+      const wrapped = column.clientWidth !== width;
+      width = column.clientWidth;
       if (wrapped && stick.value) {
         jumpToLatest();
       }
       fn2();
       fn4(180);
     });
-    resizeObserver.observe(listRef.value);
+    resizeObserver.observe(scroller.value);
+    resizeObserver.observe(column);
   }
 });
 onBeforeUnmount(() => {
-  cancelFrame();
+  stop();
   if (value2 !== null && typeof cancelAnimationFrame == 'function') {
     cancelAnimationFrame(value2);
     value2 = null;
@@ -868,7 +931,10 @@ const computedValue14 = computed(() => computedValue.value.length === 0 && !prop
       :aria-label="t('workbenchChat.transcript.label')"
       data-testid="workbench-transcript"
       @scroll="handleScroll"
-      @wheel="onWheel"
+      @wheel.passive="onWheel"
+      @keydown="onKeydown"
+      @pointerdown="onPointer"
+      @pointermove="onPointer"
     >
       <div class="wb-transcript__column">
         <slot v-if="computedValue14" name="empty" />

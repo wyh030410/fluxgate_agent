@@ -526,6 +526,17 @@ const computedValue2 = computed(() => {
   width: 18px;
 }
 
+/* Small to look at, large enough to hit: 24 px in each direction. */
+.wb-tabs__close:before {
+  content: "";
+  height: 24px;
+  left: 50%;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%,-50%);
+  width: 24px;
+}
+
 .wb-tabs__tab-wrap.is-active .wb-tabs__close,
 .wb-tabs__tab-wrap:focus-within .wb-tabs__close,
 .wb-tabs__tab-wrap:hover .wb-tabs__close {

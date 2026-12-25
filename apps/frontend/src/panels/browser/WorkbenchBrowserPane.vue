@@ -76,6 +76,8 @@ const problem = computed(() => !!computedValue2.value && !!(computedValue2.value
 const starting = computed(() => !computedValue3.value && !problem.value);
 // The start page has an address field of its own; the bar is there only for the way back.
 const barShown = computed(() => !starting.value || !!computedValue2.value?.canGoBack || !!computedValue2.value?.canGoForward);
+/** Why no element can be chosen now. */
+const pickBlocked = computed(() => computedValue2.value?.loading ? t('workbench.browser.loading') : computedValue3.value ? '' : t(`workbench.previewServers.elementRef.${problem.value ? 'badPage' : 'noPage'}`));
 const startRef = ref(null);
 const copied = ref(false);
 let copiedTimer = null;
@@ -482,6 +484,7 @@ onBeforeUnmount(() => {
             </span>
           </WbTooltip>
           <WorkbenchElementPicker
+            :reason="pickBlocked"
             :disabled="!active || !computedValue2 || computedValue2.loading || !!computedValue2.error || computedValue2.crashed || computedValue2.url === 'about:blank'"
           />
           <WorkbenchDevServersMenu :session-id="sessionId" :server-events="serverEvents" @open="handleOpen" />

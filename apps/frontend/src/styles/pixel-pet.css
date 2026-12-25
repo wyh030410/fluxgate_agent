@@ -11,9 +11,12 @@
   width: 80px;
 }
 
-/* Never two of her at once: the one beside the chat box steps aside, and the one in Settings for the contact dialog. */
-body:has(.wb-pixel-pet) .wb-pet,
-body:has(.fx-contact-dialog) .px-banner__pet {
+/* Never two of her at once: the one beside the chat box steps aside, and the one in Settings for the contact dialog.
+   The classes on the body come from PixelPet.vue and contact-developer.js. No `body:has(...) .x` here: with a rule like that
+   the browser styles every element of the page anew whenever one is added anywhere. */
+.has-page-pet .wb-pet,
+.has-contact-pet .wb-pet,
+.has-contact-pet .px-banner__pet {
   visibility: hidden;
 }
 

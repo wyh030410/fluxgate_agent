@@ -1,5 +1,5 @@
 // A stand-in for node-pty, which a checkout without the packaged app's native parts does not have: a prompt that knows
-// `echo <text>` and `count <n>` (one line each 200 ms). It starts no program.
+// `echo <text>`, `count <n>` (one line each 200 ms) and `fill <n>` (that many lines at once, with colours). It starts no program.
 import fs from "node:fs";
 import path from "node:path";
 
@@ -12,6 +12,7 @@ exports.spawn = (file, args, options) => {
   const run = (command) => {
     const [name, ...rest] = command.trim().split(" ");
     if (name === "echo") say(rest.join(" ") + "\\r\\n");
+    if (name === "fill") say(Array.from({ length: Number(rest[0]) }, (_, i) => "\\x1b[3" + (i % 7 + 1) + "mline " + (i + 1) + "\\x1b[0m of the output of this terminal\\r\\n").join(""));
     if (name !== "count") return say(prompt);
     let n = 0;
     timer = setInterval(() => { say("line " + ++n + "\\r\\n"); if (n >= Number(rest[0])) { clearInterval(timer); say(prompt); } }, 200);

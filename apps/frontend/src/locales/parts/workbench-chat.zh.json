@@ -156,6 +156,124 @@
           "active": "正在提交计划"
         }
       },
+      "page": {
+        "open": {
+          "done": "打开网页",
+          "active": "正在打开网页"
+        },
+        "back": {
+          "done": "返回上一页",
+          "active": "正在返回上一页"
+        },
+        "forward": {
+          "done": "前进到下一页",
+          "active": "正在前进到下一页"
+        },
+        "reload": {
+          "done": "重新加载网页",
+          "active": "正在重新加载网页"
+        },
+        "read": {
+          "done": "读取网页",
+          "active": "正在读取网页"
+        },
+        "screenshot": {
+          "done": "截取网页画面",
+          "active": "正在截取网页画面"
+        },
+        "zoom": {
+          "done": "放大查看网页",
+          "active": "正在放大查看网页"
+        },
+        "find": {
+          "done": "在网页中查找",
+          "active": "正在网页中查找"
+        },
+        "click": {
+          "done": "点击网页",
+          "active": "正在点击网页"
+        },
+        "fill": {
+          "done": "填写网页",
+          "active": "正在填写网页"
+        },
+        "key": {
+          "done": "在网页中按键",
+          "active": "正在网页中按键"
+        },
+        "scroll": {
+          "done": "滚动网页",
+          "active": "正在滚动网页"
+        },
+        "hover": {
+          "done": "指向网页元素",
+          "active": "正在指向网页元素"
+        },
+        "drag": {
+          "done": "拖动网页元素",
+          "active": "正在拖动网页元素"
+        },
+        "upload": {
+          "done": "向网页上传文件",
+          "active": "正在向网页上传文件"
+        },
+        "script": {
+          "done": "在网页中运行脚本",
+          "active": "正在网页中运行脚本"
+        },
+        "resize": {
+          "done": "调整网页大小",
+          "active": "正在调整网页大小"
+        },
+        "wait": {
+          "done": "等待网页",
+          "active": "正在等待网页"
+        },
+        "console": {
+          "done": "查看网页控制台",
+          "active": "正在查看网页控制台"
+        },
+        "network": {
+          "done": "查看网页请求",
+          "active": "正在查看网页请求"
+        },
+        "tabs": {
+          "done": "查看标签页",
+          "active": "正在查看标签页"
+        },
+        "tabNew": {
+          "done": "打开新标签页",
+          "active": "正在打开新标签页"
+        },
+        "tabSelect": {
+          "done": "切换标签页",
+          "active": "正在切换标签页"
+        },
+        "tabClose": {
+          "done": "关闭标签页",
+          "active": "正在关闭标签页"
+        },
+        "start": {
+          "done": "启动开发服务器",
+          "active": "正在启动开发服务器"
+        },
+        "stop": {
+          "done": "停止开发服务器",
+          "active": "正在停止开发服务器"
+        },
+        "list": {
+          "done": "查看开发服务器",
+          "active": "正在查看开发服务器"
+        },
+        "logs": {
+          "done": "查看服务器日志",
+          "active": "正在查看服务器日志"
+        },
+        "request": {
+          "done": "请求开发服务器",
+          "active": "正在请求开发服务器"
+        }
+      },
       "parameters": "参数",
       "command": "命令",
       "changes": "改动",

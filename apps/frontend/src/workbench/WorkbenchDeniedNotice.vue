@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import WbAlert from "@/shared/WbAlert.vue";
 import WbButton from "@/shared/WbButton.vue";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
+import { pageToolLabel } from "@/workbench/lib/pageTools.ts";
 import { deniedCall, deniedReason, turnDenials } from "@/workbench/lib/denials.js";
 
 /* Auto mode refused something in this turn: one notice however often it happened, gone once the mode changes. Each
@@ -20,10 +21,12 @@ const { t } = useI18n();
 const host = useWorkbenchHost();
 const sending = ref(null);
 const failed = ref(null);
+/** For the user; the message to Claude names the tool itself. */
+const labelOf = item => item && (pageToolLabel(item.name, t, item.input) ?? item.name);
 const denials = computed(() => props.permissionMode === 'auto' ? turnDenials(props.transcript ?? []) : []);
 const last = computed(() => denials.value.at(-1) ?? null);
-const title = computed(() => denials.value.length > 1 ? t('workbenchApproval.denied.titleMore', { n: denials.value.length }) : t('workbenchApproval.denied.title', { tool: last.value?.name }));
-const calls = computed(() => denials.value.slice(-SHOWN).map(item => ({ id: item.id, tool: item.name, what: deniedCall(item) })));
+const title = computed(() => denials.value.length > 1 ? t('workbenchApproval.denied.titleMore', { n: denials.value.length }) : t('workbenchApproval.denied.title', { tool: labelOf(last.value) }));
+const calls = computed(() => denials.value.slice(-SHOWN).map(item => ({ id: item.id, tool: item.name, label: labelOf(item), what: deniedCall(item) })));
 async function allowOnce(call) {
   if (sending.value) return;
   sending.value = call.id;
@@ -50,13 +53,13 @@ async function allowOnce(call) {
     <span>{{ deniedReason(last.denial, t) }}</span>
     <ul class="wb-denied__calls">
       <li v-for="call in calls" :key="call.id" class="wb-denied__call">
-        <code>{{ call.what || call.tool }}</code>
+        <code>{{ call.what || call.label }}</code>
         <WbButton
           variant="outline"
           size="xs"
           :loading="sending === call.id"
           :disabled="busy || !!sending"
-          :aria-label="t('workbenchApproval.denied.allowOnceLabel', { what: call.what || call.tool })"
+          :aria-label="t('workbenchApproval.denied.allowOnceLabel', { what: call.what || call.label })"
           data-testid="workbench-denied-allow-once"
           @click="allowOnce(call)"
         >{{ t('workbenchApproval.denied.allowOnce') }}</WbButton>

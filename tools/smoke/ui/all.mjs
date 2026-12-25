@@ -234,6 +234,9 @@ const plan = [
   // The terminal sessions of a scratch home folder, never the real one.
   ["se", () => run("se", "se-sessions.cjs", { extra: E, env: { CLAUDE_CONFIG_DIR: path.join(work, "profiles", "se-cli") } })],
   ["sc", () => run("sc", "sc-schedules.cjs", { extra: E })],
+  // The conversation at its end after many turns; many terminals with much output.
+  ["ec", () => run("ec", "ec-end-of-conversation.cjs", { extra: E })],
+  ["mt", () => run("mt", "mt-many-terminals.cjs", { extra: E, env: fakePty(path.join(work, "pty-mt")) })],
   // What the user sees at 1400, 1100 and 900 px in both languages.
   ["lk", () => run("lk", "lk-look.cjs", { extra: E })],
   // Everything that asks for a permission, at 1440, 1100 and 900 px in both languages.

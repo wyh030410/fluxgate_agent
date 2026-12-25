@@ -156,6 +156,124 @@
           "active": "Proposing plan"
         }
       },
+      "page": {
+        "open": {
+          "done": "Opened page",
+          "active": "Opening page"
+        },
+        "back": {
+          "done": "Went back",
+          "active": "Going back"
+        },
+        "forward": {
+          "done": "Went forward",
+          "active": "Going forward"
+        },
+        "reload": {
+          "done": "Reloaded page",
+          "active": "Reloading page"
+        },
+        "read": {
+          "done": "Read page",
+          "active": "Reading page"
+        },
+        "screenshot": {
+          "done": "Took a screenshot of the page",
+          "active": "Taking a screenshot of the page"
+        },
+        "zoom": {
+          "done": "Zoomed into page",
+          "active": "Zooming into page"
+        },
+        "find": {
+          "done": "Searched page",
+          "active": "Searching page"
+        },
+        "click": {
+          "done": "Clicked in page",
+          "active": "Clicking in page"
+        },
+        "fill": {
+          "done": "Filled in page",
+          "active": "Filling in page"
+        },
+        "key": {
+          "done": "Pressed key in page",
+          "active": "Pressing key in page"
+        },
+        "scroll": {
+          "done": "Scrolled page",
+          "active": "Scrolling page"
+        },
+        "hover": {
+          "done": "Pointed at element",
+          "active": "Pointing at element"
+        },
+        "drag": {
+          "done": "Dragged element",
+          "active": "Dragging element"
+        },
+        "upload": {
+          "done": "Uploaded files to page",
+          "active": "Uploading files to page"
+        },
+        "script": {
+          "done": "Ran script in page",
+          "active": "Running script in page"
+        },
+        "resize": {
+          "done": "Resized page",
+          "active": "Resizing page"
+        },
+        "wait": {
+          "done": "Waited for page",
+          "active": "Waiting for page"
+        },
+        "console": {
+          "done": "Read page console",
+          "active": "Reading page console"
+        },
+        "network": {
+          "done": "Read page requests",
+          "active": "Reading page requests"
+        },
+        "tabs": {
+          "done": "Listed tabs",
+          "active": "Listing tabs"
+        },
+        "tabNew": {
+          "done": "Opened new tab",
+          "active": "Opening new tab"
+        },
+        "tabSelect": {
+          "done": "Switched tab",
+          "active": "Switching tab"
+        },
+        "tabClose": {
+          "done": "Closed tab",
+          "active": "Closing tab"
+        },
+        "start": {
+          "done": "Started dev server",
+          "active": "Starting dev server"
+        },
+        "stop": {
+          "done": "Stopped dev server",
+          "active": "Stopping dev server"
+        },
+        "list": {
+          "done": "Listed dev servers",
+          "active": "Listing dev servers"
+        },
+        "logs": {
+          "done": "Read server logs",
+          "active": "Reading server logs"
+        },
+        "request": {
+          "done": "Sent request to dev server",
+          "active": "Sending request to dev server"
+        }
+      },
       "parameters": "Parameters",
       "command": "Command",
       "changes": "Changes",

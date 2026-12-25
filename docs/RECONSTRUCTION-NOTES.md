@@ -511,6 +511,20 @@ Measured in the hidden harness on one Windows 11 PC, medians, milliseconds after
   these settings. UI scenario `tc`.
 - Tests: `company-network.test.mjs`, `engine-restart.test.mjs`, `global-shortcut.test.mjs`, `updater-state.test.mjs`; UI scenario `ds`.
 
+## End of the conversation, many terminals, long diffs (Claude Code)
+
+- Never write `X:has(...) Y` with X = `body`, `.sh-shell` or another ancestor of the whole page: the browser then styles every element below X
+  anew whenever one is added anywhere (1.2 s with a diff of 5000 lines open, 25 ms without). Set a class instead, as `has-page-pet` and
+  `is-drawer-open` do. UI scenario `dp` measures it.
+- The conversation follows its end until the user leaves it with the wheel, a key, the scrollbar or a selection. A change of `scrollTop` alone
+  says nothing: the browser moves the text itself when rows are left out from the 80th on. UI scenario `ec`.
+- A terminal keeps its text from the start and is drawn when its tab is first seen. `vendor/xterm.js` has two changes against the original, both
+  marked there: no selection is drawn out of sight, and the scroll area is measured when a terminal that has text is drawn. UI scenario `mt`.
+- The diff pane shows the text first; colours are worked out in pieces and set only near the view.
+- `workbench/lib/pageTools.ts` names the app's own browser tools; `page-tool-names.test.mjs` fails for a new tool without a name.
+- The hidden UI harness draws about one frame a second. Scrolling and size changes are seen after `capturePage()`; for a terminal the wheel event
+  needs `wheelTicksY`.
+
 ## Parity: what still differs (Claude Code)
 
 Owner decisions:

@@ -92,6 +92,7 @@
         "staleClosed": "The tab was closed; select the element again",
         "pick": "Select an element in the page",
         "noPage": "No page is open in the browser",
+        "badPage": "This page did not open",
         "limit": "Up to 5 elements",
         "cancelPick": "Cancel selection",
         "picking": "Hover over an element and click to select. Press Esc to cancel.",

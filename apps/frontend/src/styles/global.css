@@ -1502,8 +1502,9 @@ dialog,
 }
 
 /* The areas count in the order of the document. The sidebar as a drawer comes before the header it covers, so its own
-   buttons would lose: while it is open the header behind it does not move the window. */
-.sh-shell:has(.sh-sidebar-panel.is-floating) .sh-main .app-drag {
+   buttons would lose: while it is open the header behind it does not move the window. (No `:has` on the shell, see
+   pixel-pet.css.) */
+.sh-sidebar.is-drawer-open ~ .sh-main .app-drag {
   -webkit-app-region: no-drag;
 }
 
