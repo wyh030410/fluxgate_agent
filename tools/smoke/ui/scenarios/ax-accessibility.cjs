@@ -154,5 +154,18 @@ module.exports = async (ui) => {
   await shot("5-side");
   await settings(null);
   await audit("settings, first page");
+  // The longer English texts in the narrowest window.
+  await ui.click(T("settings-tab-general"));
+  await ui.sleep(500);
+  await ui.js(`document.querySelector('${T("settings-ui-lang-en")}').scrollIntoView({ block: "center" })`);
+  await ui.click(T("settings-ui-lang-en"));
+  await ui.sleep(700);
   await close();
+  await settings("wb-appearance");
+  await wide(900);
+  await ui.js(`document.querySelector('${T("wb-appearance-diff-colors-row")}').scrollIntoView({ block: "center" })`);
+  ui.check("in English the setting fits as well", await ui.js(`(() => { const e = document.querySelector('${T("wb-appearance-diff-colors-row")}'), r = e.getBoundingClientRect(); return /Blue and orange/.test(e.innerText) && [...e.querySelectorAll("*")].every((x) => x.getBoundingClientRect().right <= r.right + 1); })()`));
+  await shot("6-setting-en-900");
+  await close();
+  ui.check("speakers in English", JSON.stringify([...new Set(await headings())]) === '["Your message","Claude\'s reply"]', await headings());
 };
