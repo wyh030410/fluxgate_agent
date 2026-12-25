@@ -155,6 +155,8 @@ const plan = [
   }],
   // Every panel at four window sizes: wide enough, nothing cut or covered.
   ["pw", () => run("pw", "pw-pane-room.cjs", { extra: E, env: fakePty(path.join(work, "pty-pw")) })],
+  // The tabs in the top row with many web pages.
+  ["tr", () => run("tr", "tr-top-row.cjs", { extra: E, env: fakePty(path.join(work, "pty-tr")) })],
   ["tp", () => {
     const bash = gitBash();
     process.env.FLUXGATE_WORKBENCH_GIT_BASH_PATH = bash;

@@ -18,6 +18,7 @@ import { fn_hd } from "@/ssh/lib/sessionSidebarState.js";
 import { const_Td2, fn_Kd2, fn_Rd2, fn_workbenchSchedules } from "@/ssh/lib/sessionsStore.js";
 import { fn_Dd2 } from "@/ssh/lib/sessionFilters.js";
 import WbCommandShell from "@/ui/command-shell/WbCommandShell.vue";
+import { panelOpener } from "@/workbench/lib/panelOpener.js";
 import { openResume, showMessage } from "@/workbench/lib/sessionJumps.js";
 import { fn_collabSessions } from "@/sidebar/lib/collabSessions.js";
 
@@ -157,7 +158,8 @@ function fn3(entry) {
 }
 const items = computed(() => {
   const localeLowerCase = query.value.normalize('NFKC').trim().toLocaleLowerCase();
-  return list.filter(item => localeLowerCase ? t(item.labelKey).normalize('NFKC').toLocaleLowerCase().includes(localeLowerCase) || item.keywords.some(keyword => keyword.toLocaleLowerCase().includes(localeLowerCase)) : true).map(item => ({
+  // Panels belong to an open session.
+  return list.filter(item => panelOpener.value || !item.id.startsWith('toggle-')).filter(item => localeLowerCase ? t(item.labelKey).normalize('NFKC').toLocaleLowerCase().includes(localeLowerCase) || item.keywords.some(keyword => keyword.toLocaleLowerCase().includes(localeLowerCase)) : true).map(item => ({
     id: `action:${item.id}`,
     label: t(item.labelKey),
     icon: item.icon,
@@ -334,10 +336,7 @@ function fn9(arg) {
   router.push(`/workbench/${arg.id}`);
 }
 function fn10(arg) {
-  const element = document.querySelector(`[data-panel-open="${arg}"]`);
-  if (element && !element.disabled) {
-    element.click();
-  }
+  panelOpener.value?.(arg);
 }
 function fn11(arg) {
   fn8(false);

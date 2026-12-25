@@ -9,6 +9,7 @@ import WbTooltip from "@/shared/WbTooltip.vue";
 import WbContextMenu from "@/ui/context-menu/WbContextMenu.vue";
 import PanelMenu from "@/workbench/PanelMenu.vue";
 import { toolsRoom } from "@/workbench/lib/paneRoom.js";
+import { GAP, fitTabs } from "@/workbench/lib/tabFit.js";
 
 const props = defineProps({
   /** The panel that is open in this group, or null when there is none at all. */
@@ -41,27 +42,36 @@ const toolsEl = shallowRef(null);
 const menuRef = shallowRef(null);
 const asked = ref({ panel: null, items: [] });
 const barEl = shallowRef(null);
-/** All names when there is room, else only that of the open tab, in the narrowest one without its cross. What then still
-    has no room is in the list of all tabs. */
-function fitNames() {
+// The first tab in sight when not all of them are.
+let first = 0;
+/** Shares the row out: see lib/tabFit.js. `turn`: tabs to move on, for the wheel. */
+function fitNames(turn = 0) {
   const bar = barEl.value, el = bar?.querySelector('.wb-pane-tabs'), list = el?.querySelector('[role="tablist"]');
-  if (!list) return;
-  delete bar.dataset.more;
-  list.style.maxWidth = '';
-  const fits = () => list.scrollWidth <= list.clientWidth + 1;
-  for (const state of ['all', 'open']) {
-    el.dataset.names = state;
-    if (fits()) return;
+  if (!list || !bar.offsetWidth) return;
+  const wraps = [...list.querySelectorAll('.wb-tabs__tab-wrap')], width = part => bar.querySelector(part)?.offsetWidth ?? 0;
+  for (const wrap of wraps) {
+    wrap.style.width = '';
+    delete wrap.dataset.bare;
   }
+  delete el.dataset.tight;
+  const tabs = wraps.map(wrap => ({ named: Math.ceil(wrap.getBoundingClientRect().width), page: !!wrap.querySelector('[data-page-tab]') }));
   bar.dataset.more = '';
-  if (list.querySelector('.wb-tabs__tab-wrap.is-active')?.offsetWidth > list.clientWidth) el.dataset.names = 'tight';
-  // Whole tabs only, the open one among them.
-  const wraps = [...list.querySelectorAll('.wb-tabs__tab-wrap')], own = Math.max(0, wraps.findIndex(tab => tab.classList.contains('is-active')));
-  const room = list.clientWidth, start = tab => tab.offsetLeft - wraps[0].offsetLeft, end = tab => start(tab) + tab.offsetWidth;
-  const first = wraps.find(tab => end(wraps[own]) - start(tab) <= room) ?? wraps[own];
-  const last = wraps.findLast(tab => end(tab) - start(first) <= room) ?? first;
-  if (last !== first || end(last) - start(first) <= room) list.style.maxWidth = `${end(last) - start(first)}px`;
-  list.scrollLeft = start(first);
+  const withList = width('.wb-pane-new');
+  delete bar.dataset.more;
+  const fresh = width('.wb-pane-new'), css = getComputedStyle(bar),
+    taken = ['padding-left', 'padding-right', '--wb-tools-min'].reduce((all, name) => all + (Number.parseFloat(css.getPropertyValue(name)) || 0), 3 * Number.parseFloat(css.columnGap)),
+    own = wraps.findIndex(wrap => wrap.classList.contains('is-active')),
+    fit = fitTabs(tabs, own, Math.floor(bar.clientWidth - taken - fresh - width('.wb-pane-actions')), withList - fresh, first + turn, !turn);
+  first = fit.first;
+  if (fit.list) bar.dataset.more = '';
+  wraps.forEach((wrap, i) => {
+    wrap.style.width = `${fit.widths[i]}px`;
+    if (fit.bare && i !== own && !tabs[i].page) wrap.dataset.bare = '';
+  });
+  // No room for a letter and the cross.
+  if (own >= 0 && fit.widths[own] < 80) el.dataset.tight = '';
+  list.style.maxWidth = `${fit.widths.slice(first, fit.last + 1).reduce((all, one) => all + one + GAP, -GAP)}px`;
+  list.scrollLeft = wraps[first].offsetLeft - wraps[0].offsetLeft;
 }
 const allTabs = computed(() => props.tabs.map(({ id, label }) => ({ id, label, checked: id === props.current })));
 const one = computed(() => [
@@ -76,20 +86,28 @@ function choose(id) {
   else emit('arrange', id, props.shown);
 }
 function handleWheel(event) {
-  const list = event.currentTarget.querySelector('[role="tablist"]');
-  if (!event.deltaX) list.scrollLeft += event.deltaY;
+  const way = Math.sign(event.deltaX || event.deltaY);
+  if (way && barEl.value.dataset.more !== undefined) fitNames(way);
 }
 let resizeObserver, mutationObserver;
 onMounted(() => {
   emit('tools', toolsEl.value);
   // A panel without tools gets no empty row.
-  mutationObserver = new MutationObserver(() => emit('filled', !!toolsEl.value?.querySelector('button, .wb-badge')));
+  mutationObserver = new MutationObserver(() => {
+    emit('filled', !!toolsEl.value?.querySelector('button, .wb-badge'));
+    fitNames();
+  });
   mutationObserver.observe(toolsEl.value, { childList: true, subtree: true });
-  resizeObserver = new ResizeObserver(fitNames);
+  resizeObserver = new ResizeObserver(() => fitNames());
   resizeObserver.observe(barEl.value);
   fitNames();
 });
-watch(() => [props.tabs, props.shown, props.rows, props.wide, props.current, props.reserve, props.tight], () => nextTick(fitNames), { flush: 'post' });
+watch(() => [props.tabs, props.shown, props.rows, props.wide, props.current, props.reserve, props.tight], () => nextTick(() => fitNames()), { flush: 'post' });
+// Another page with a key of the browser: the focus goes with it.
+watch(() => props.current, (now, before) => {
+  const focused = document.activeElement;
+  if (focused?.matches?.('[role="tab"]') && focused.dataset.value === before && barEl.value?.contains(focused)) barEl.value.querySelector('.wb-pane-tabs [aria-selected="true"]')?.focus({ preventScroll: true });
+}, { flush: 'post' });
 onBeforeUnmount(() => {
   mutationObserver?.disconnect();
   resizeObserver?.disconnect();
@@ -283,22 +301,15 @@ function handleContextMenu(event) {
   max-width: 180px;
 }
 
-.wb-pane-tabs :deep(.wb-tabs__tab-wrap:not(.is-active):has([data-page-tab])) {
-  flex: 0 1 auto;
-  min-width: 88px;
-}
-
-.wb-pane-tabs:not([data-names=all]) :deep(.wb-tabs__tab-wrap:not(.is-active):has([data-page-tab])) {
-  flex-shrink: 0;
-  min-width: 36px;
-}
-
-.wb-pane-tabs :deep([data-page-tab]) {
+/* fitNames gives each its width. */
+.wb-pane-tabs :deep(.wb-tabs__tab) {
   justify-content: flex-start;
   width: 100%;
 }
 
 .wb-pane-tabs :deep(.wb-tabs__label) {
+  /* Room for g, p and y, which hang below the line. */
+  line-height: 1.5;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -319,23 +330,24 @@ function handleContextMenu(event) {
   display: none;
 }
 
-/* The others are named in the tooltip. */
-.wb-pane-tabs:not([data-names=all]) :deep(.wb-tabs__tab-wrap:not(.is-active) .wb-tabs__label) {
+/* Without its name, which is in the tooltip and in the list of all tabs. */
+.wb-pane-tabs :deep(.wb-tabs__tab-wrap[data-bare] .wb-tabs__label) {
   clip-path: inset(50%);
   overflow: hidden;
   position: absolute;
   width: 1px;
 }
 
-.wb-pane-tabs:not([data-names=all]) :deep(.wb-tabs__tab-wrap:not(.is-active) .wb-tabs__tab) {
+.wb-pane-tabs :deep(.wb-tabs__tab-wrap[data-bare] .wb-tabs__tab) {
+  justify-content: center;
   padding: 0 8px;
 }
 
-.wb-pane-tabs[data-names=tight] :deep(.wb-tabs__close) {
+.wb-pane-tabs[data-tight] :deep(.wb-tabs__close) {
   display: none;
 }
 
-.wb-pane-tabs[data-names=tight] :deep(.wb-tabs__tab.is-active) {
+.wb-pane-tabs[data-tight] :deep(.wb-tabs__tab.is-active) {
   padding-right: 10px;
 }
 

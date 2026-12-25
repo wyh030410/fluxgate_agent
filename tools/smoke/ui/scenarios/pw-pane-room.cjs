@@ -262,7 +262,7 @@ module.exports = async (ui) => {
     ui.check("the tab shows the icon and the title of the page", await wait(`!!document.querySelector('${T("browser-tab-icon")}')?.naturalWidth && document.querySelector('[data-page-tab][data-pane-heading]')?.textContent.includes("Little shop")`));
 
     // The strip between conversation and panels, with real input events: also from its outer pixels and over the web page.
-    const strip = () => ui.js(`(() => { const r = document.querySelector("[data-panel-resizer]").getBoundingClientRect(), p = document.querySelector("[data-panel-area]").getBoundingClientRect(), e = document.querySelector("[data-panel-resizer]"); return { left: r.left, right: r.right, y: r.top + r.height / 2, pane: Math.round(p.width), now: Number(e.getAttribute("aria-valuenow")), most: Number(e.getAttribute("aria-valuemax")), saved: localStorage.getItem("fluxgate-agent:workbench-pane-width") }; })()`);
+    const strip = () => ui.js(`(() => { const r = document.querySelector("[data-panel-resizer]").getBoundingClientRect(), p = document.querySelector("[data-panel-area]").getBoundingClientRect(), e = document.querySelector("[data-panel-resizer]"); return { left: r.left, right: r.right, y: r.top + r.height / 2, pane: Math.round(p.width), now: Number(e.getAttribute("aria-valuenow")), most: Number(e.getAttribute("aria-valuemax")), saved: localStorage.getItem("fluxgate-agent:workbench-panes-width") }; })()`);
     const mouse = (type, x, y, more = {}) => wc.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button: "left", clickCount: 1, ...more });
     const pull = async (x, y, by) => {
       mouse("mouseMove", x, y); mouse("mouseDown", x, y);

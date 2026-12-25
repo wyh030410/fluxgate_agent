@@ -12,7 +12,7 @@ import WbMenuItem from "@/shared/WbMenuItem.vue";
 import WbMenuLabel from "@/shared/WbMenuLabel.vue";
 import WbMenu from "@/shared/WbMenu.vue";
 import { fn_Xxe2, fn_Yxe2, useSessionMarks } from "@/shared/lib/workbenchSettings.js";
-import { topbarOpenId, wbTopbarPanelsText } from "@/ui/topbar-slot/lib/topbarPanels.js";
+import { topbarBellId, topbarOpenId, wbTopbarPanelsText } from "@/ui/topbar-slot/lib/topbarPanels.js";
 import { availableViewModes, effectiveViewMode, useTranscriptViewMode } from "@/ssh/lib/workbenchUiState.js";
 import ProjectSettingsDialog from "@/ssh/ProjectSettingsDialog.vue";
 import WbKbd from "@/ui/kbd/WbKbd.vue";
@@ -346,6 +346,7 @@ watch(computedValue, () => {
     <span class="wb-topbar__spacer" />
     <WbToolbar class="wb-topbar__toolbar app-no-drag" :aria-label="t('workbenchPanels.toolbar')">
       <div :id="wbTopbarPanelsText" class="wb-topbar__panels" data-testid="workbench-topbar-panels" />
+      <div :id="topbarBellId" class="wb-topbar__panels" />
       <div :id="topbarOpenId" class="wb-topbar__panels" />
     </WbToolbar>
   </div>

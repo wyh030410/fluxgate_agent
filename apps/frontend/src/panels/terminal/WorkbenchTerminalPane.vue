@@ -369,7 +369,10 @@ watch(() => props.sessionId, () => {
   withdrawStatus?.();
   withdrawNew?.();
   // "New terminal" in the row of the panels; the terminals themselves are tabs of this panel.
-  withdrawNew = offerPaneTabs(props.sessionId, 'terminal', { create: handleClick2 });
+  withdrawNew = offerPaneTabs(props.sessionId, 'terminal', {
+    create: handleClick2,
+    blocked: () => computedValue3.value ? t('workbench.terminal.archived') : computedValue2.value ? t('workbench.terminal.limit', { n: maxTerminals.value }) : null
+  });
   withdrawStatus = offerPaneStatus(props.sessionId, 'terminal', () => fn4()?.lastLine() ?? '');
   state.value = [];
   terminalId.value = null;

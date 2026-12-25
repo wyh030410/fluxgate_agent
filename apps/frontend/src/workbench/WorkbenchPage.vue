@@ -19,7 +19,7 @@ import { const_YS, fn_Axe, fn_Ixe2, fn_aie, fn_hie, fn_nh } from "@/shared/lib/s
 import { useComputerUse } from "@/shared/lib/computerUseApi.js";
 import { fn_Wxe, fn_browserEnabled2, useSessionMarks } from "@/shared/lib/workbenchSettings.js";
 import WbPopover from "@/shared/WbPopover.vue";
-import { const_a } from "@/ui/topbar-slot/lib/topbarPanels.js";
+import { topbarBellId } from "@/ui/topbar-slot/lib/topbarPanels.js";
 import { createWorkbenchFetch, fn_sshClient } from "@/ssh/lib/sshApi.js";
 import { fn_vn } from "@/ssh/lib/provisionApi.js";
 import { useTranscriptViewMode } from "@/ssh/lib/workbenchUiState.js";
@@ -2228,7 +2228,7 @@ onBeforeUnmount(() => {
       :reconnecting="reconnecting"
       @retry="handleRetry"
     />
-    <Teleport v-if="projectId" defer="" :to="const_a">
+    <Teleport v-if="projectId" defer="" :to="`#${topbarBellId}`">
       <WbTooltip
         :text="computedValue5 > 0 ? `${t('workbenchSplit.notifications')} (${computedValue5})` : t('workbenchSplit.notifications')"
       >

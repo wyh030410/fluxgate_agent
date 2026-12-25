@@ -297,7 +297,8 @@ watch(() => props.sessionId, sessionId2 => {
     active: () => computerUse.view(sessionId2).activeTabId,
     open: fn7,
     close: fn8,
-    create: handleClick
+    create: handleClick,
+    key: handleKeydown2
   });
   withdrawStatus?.();
   withdrawStatus = offerPaneStatus(sessionId2, 'browser', () => computedValue2.value ? fn_Nxe2(computedValue2.value, t('workbench.browser.newTab')) : '');

@@ -36,28 +36,17 @@ export function paneWidth(chosen, width, columns = 1, taken = 0, chatMin = CHAT_
 /** In a narrow window the panels lie over the conversation and leave an edge of it. */
 export const drawerWidth = width => Math.max(0, Math.round(Math.min(width - 24, Math.max(PANE_ROOM, width * 0.62))));
 
-const KEY = 'fluxgate-agent:workbench-pane-width', OLD_KEY = 'fluxgate-agent:workbench-panel-width';
-const named = (key, columns) => key + (columns > 1 ? `-${columns}` : '');
-/** Earlier versions squeezed the panels beside the details; a width from then counts only when it is enough. */
+/** Widths from before the panels had two thirds of the space (`workbench-pane-width`, `workbench-panel-width`) were chosen
+    for another layout and count no more. */
+const KEY = 'fluxgate-agent:workbench-panes-width';
+export const paneWidthKey = columns => KEY + (columns > 1 ? `-${columns}` : '');
 export function loadPaneWidth(columns) {
-  const read = key => {
-    try {
-      const text = globalThis.localStorage?.getItem(named(key, columns)), value = text ? Number(text) : Number.NaN;
-      return Number.isFinite(value) ? Math.round(value) : null;
-    } catch {
-      return null;
-    }
-  };
-  const own = read(KEY), old = read(OLD_KEY);
-  if (own !== null) return Math.max(paneMin(columns, 0), own);
-  return old !== null && old >= needOf(columns) ? old : null;
-}
-export const paneWidthKey = columns => named(KEY, columns);
-/** Without this the width of an earlier version would come back after a reset. */
-export function forgetOldPaneWidth(columns) {
   try {
-    globalThis.localStorage?.removeItem(named(OLD_KEY, columns));
-  } catch {}
+    const text = globalThis.localStorage?.getItem(paneWidthKey(columns)), value = text ? Number(text) : Number.NaN;
+    return Number.isFinite(value) ? Math.max(paneMin(columns, 0), Math.round(value)) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The strip between the conversation and the panels that the width is dragged with; it belongs to the panels. */

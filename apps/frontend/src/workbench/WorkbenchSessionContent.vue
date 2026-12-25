@@ -20,6 +20,7 @@ import { fn_usage } from "@/shared/lib/usageApi.js";
 import WbEmpty from "@/shared/WbEmpty.vue";
 import { fn_commands as fn_commands2 } from "@/shared/lib/guideAndTour.js";
 import { const_a } from "@/ui/topbar-slot/lib/topbarPanels.js";
+import { offerPanelOpener } from "@/workbench/lib/panelOpener.js";
 import { const_ce, fn_ed as fn_ed2 } from "@/ssh/lib/sshRemoteApi.js";
 import SshRemoteHost from "@/ssh/SshRemoteHost.vue";
 import { RESEND_KEY, const_ad as const_ad2, const_nd, const_sd, fn_od, useTranscriptViewMode } from "@/ssh/lib/workbenchUiState.js";
@@ -1873,9 +1874,8 @@ function handleLayoutChange({
   }
 }
 function togglePanel(arg) {
-  const value24 = state18[props.sessionId];
-  if (value24?.active === arg && value24.opened.includes(arg)) {
-    layoutRef.value?.closeActivePanel();
+  if (layoutRef.value?.inUse(arg)) {
+    layoutRef.value.closeActivePanel();
   } else {
     layoutRef.value?.openPanel(arg);
   }
@@ -1891,6 +1891,14 @@ function readSide() {
   if (side.busy || sideView?.state === 'running') return t('workbenchSide.sideRunning');
   return sideView?.messages.findLast(message => message.role === 'assistant')?.text.trim().split('\n')[0] || sideView?.title || t('workbenchSide.sideIdle');
 }
+let withdrawOpener = () => {};
+watch(enableGlobalShortcut, inUse => {
+  withdrawOpener();
+  withdrawOpener = inUse ? offerPanelOpener(togglePanel) : () => {};
+}, {
+  immediate: true
+});
+onBeforeUnmount(() => withdrawOpener());
 let fn22 = () => {};
 watch(() => props.sessionId, sessionId2 => {
   fn22();

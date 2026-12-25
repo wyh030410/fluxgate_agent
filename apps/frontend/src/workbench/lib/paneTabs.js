@@ -4,7 +4,8 @@ import { shallowReactive } from "vue";
 
 const offers = shallowReactive(new Map());
 
-/** `offer`: { tabs: () => [{ id, label, title, icon }], active: () => id, open(id), close(id), create() }. */
+/** `offer`: { tabs: () => [{ id, label, title, icon }], active: () => id, open(id), close(id), create(),
+    key(event): keys pressed on such a tab, blocked(): why nothing new can be made now, or null }. */
 export function offerPaneTabs(sessionId, panel, offer) {
   const key = `${sessionId}:${panel}`;
   offers.set(key, offer);

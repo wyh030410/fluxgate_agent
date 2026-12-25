@@ -21,7 +21,7 @@ import PaneGrip from "@/workbench/PaneGrip.vue";
 import PaneTabBar from "@/workbench/PaneTabBar.vue";
 import PanelsOpenButton from "@/workbench/PanelsOpenButton.vue";
 import { loadPanes, savePanes } from "@/workbench/lib/paneLayoutStore.js";
-import { BAR_ROW, CHAT_MIN, GUTTER, RAIL, TITLE_ROW, TOP_BAR, barRows, drawerWidth, forgetOldPaneWidth, insetOf, isNarrow, isTight, loadPaneWidth, needOf, paneMin, paneWidth, paneWidthKey, railFits, topRowNeeds, widthClass } from "@/workbench/lib/paneRoom.js";
+import { BAR_ROW, CHAT_MIN, GUTTER, RAIL, TITLE_ROW, TOP_BAR, barRows, drawerWidth, insetOf, isNarrow, isTight, loadPaneWidth, needOf, paneMin, paneWidth, paneWidthKey, railFits, topRowNeeds, widthClass } from "@/workbench/lib/paneRoom.js";
 import { offerNoticeDock, reserveToastPlace } from "@/workbench/lib/toastPlace.js";
 import PixelPanelIcon from "@/workbench/PixelPanelIcon.vue";
 import PaneEmpty from "@/workbench/PaneEmpty.vue";
@@ -533,9 +533,14 @@ const panelEntries = computed(() => available.value.map(id => ({
   label: t(`workbenchPanels.${id}`),
   counts: id === 'diff' ? props.diffBadge : null
 })));
+/** "New terminal", or why there can be none now. */
+function newTerminal() {
+  const blocked = paneOffer(props.session.id, 'terminal').blocked?.();
+  return { id: 'new:terminal', icon: 'terminal', label: [t('workbenchPanels.newTerminal'), blocked].filter(Boolean).join(' · '), disabled: !!blocked };
+}
 const makes = computed(() => [
   ...(pagesOf('browser').length ? [{ id: 'new:browser', icon: 'browser', label: t('workbenchPanels.newPage') }] : []),
-  ...(computedValue.value.opened.includes('terminal') && paneOffer(props.session.id, 'terminal') ? [{ id: 'new:terminal', icon: 'terminal', label: t('workbenchPanels.newTerminal') }] : [])
+  ...(computedValue.value.opened.includes('terminal') && paneOffer(props.session.id, 'terminal') ? [newTerminal()] : [])
 ]);
 const addEntries = computed(() => [...makes.value, ...(makes.value.length ? [{ id: 'panels', separator: true }] : []), ...panelEntries.value]);
 const openEntries = computed(() => [
@@ -585,7 +590,12 @@ const onScreen = (share, box) => {
 function handleTabKey(event) {
   const direction = event.altKey && { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[event.key],
     panel = direction && event.target.closest?.('[data-panel-tab]')?.dataset.panelTab;
-  if (!panel) return;
+  if (!panel) {
+    // The tab of a web page also has the keys of the browser: the next page, load again, the address.
+    const page = event.target.closest?.('[data-page-tab]');
+    if (page) paneOffer(props.session.id, page.dataset.panelTab)?.key?.(event);
+    return;
+  }
   event.preventDefault();
   event.stopPropagation();
   moveTab(panel, stepTarget(grid.value, panel, direction));
@@ -732,14 +742,12 @@ function fn5(arg) {
     reset() {
       arg.widthRef.value = null;
       fn4(arg.key());
-      arg.forget?.();
     }
   };
 }
 const value3 = fn5({
   target: 'panel',
   key: () => paneWidthKey(columns.value),
-  forget: () => forgetOldPaneWidth(columns.value),
   widthRef,
   shown: () => ariaValuenow2.value,
   min: () => leastWidth.value,
@@ -813,7 +821,8 @@ watch(() => props.session.id, arg => {
       layout = saved && settle({
         ...fn_yo(),
         ...saved,
-        detailsVisible: saved.details !== false
+        detailsVisible: saved.details !== false,
+        detailsBeside: saved.beside === true
       });
     state3[arg] = layout ? { ...layout, panelsVisible: saved.panelsVisible && !!layout.active } : fn_yo();
     restored[arg] = saved?.opened ?? [];
@@ -953,7 +962,8 @@ async function fn12(arg, arg2 = true) {
     grid: value10.grid,
     recent: value10.recent,
     minimized: value10.minimized,
-    details: value10.detailsVisible
+    details: value10.detailsVisible,
+    beside: value10.detailsBeside
   });
   emit('layoutChange', {
     sessionId,
@@ -1065,6 +1075,8 @@ defineExpose({
   showAside,
   asideShown: () => computedValue2.value.aside,
   closeActivePanel,
+  /** Whether this panel is the one in use, and in sight. */
+  inUse: panel => computedValue2.value.panels && computedValue.value.active === panel,
   focusPane,
   removeSession,
   hostId
@@ -1543,7 +1555,8 @@ html[data-panes-open]:has([data-testid=workbench-side-panel]) {
   background: var(--wb-bg-surface);
   border-left: 1px solid var(--wb-border-control);
   box-sizing: border-box;
-  inset: 0 0 0 var(--wb-gutter);
+  /* Its line lies beside the panels, not under them. */
+  inset: 0 0 0 calc(var(--wb-gutter) - 1px);
   pointer-events: none;
   position: absolute;
 }
@@ -1556,7 +1569,8 @@ html[data-panes-open]:has([data-testid=workbench-side-panel]) {
   background: var(--wb-bg-canvas);
   border-bottom: 1px solid var(--wb-border);
   content: "";
-  height: 48px;
+  /* With its line, which goes on from that under the title. */
+  height: 49px;
   inset: 0 0 auto;
   position: absolute;
 }
