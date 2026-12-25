@@ -84,6 +84,7 @@ module.exports = async (ui) => {
   ui.check("after a restart the summary still stands there", (await texts()) === "BRAVO two|CHARLIE three|DELTA four", await texts());
   let sent = await ask("ECHO five");
   ui.check("and Claude still has it", /ZULU[^]*BRAVO two/.test(sent) && !sent.includes("ALPHA one"), sent);
+  await ui.sleep(1500); // the conversation follows the end of the answer for a moment
   await ui.js(`document.querySelector('${T("conversation-restore")}').scrollIntoView({ block: "center" })`), await ui.sleep(500);
   await ui.click(T("conversation-restore"));
   await ui.waitFor(`document.querySelectorAll('${T("message-user")}').length === 3`, { timeout: 20000 });
