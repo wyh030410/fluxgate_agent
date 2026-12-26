@@ -1036,6 +1036,7 @@ function fn8(arg) {
   font-family: inherit;
   font-size: var(--wb-text-xs,12px);
   gap: 5px;
+  min-height: 24px;
   padding: 2px 0;
 }
 

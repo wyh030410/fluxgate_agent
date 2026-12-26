@@ -2101,6 +2101,14 @@ watch(() => controller.value?.focused.value ?? computedValue3.value, value13 => 
 }, {
   immediate: true
 });
+// When the account is known only after the page is there, the host starts over and forgets which session is open: the
+// settings then showed no project. It is told again as soon as its list has that session.
+watch(() => {
+  const id = controller.value?.focused.value ?? computedValue3.value;
+  return id && !workbenchHost.activeSessionId.value && workbenchHost.sessions.value.some(session => session.id === id) ? id : null;
+}, id => {
+  if (id) workbenchHost.activeSessionId.value = id;
+});
 watch(transcriptViewMode.wizardTick, () => fn14());
 watch(transcriptViewMode.newProjectTick, () => fn20());
 watch(() => route.query.new, arg => {

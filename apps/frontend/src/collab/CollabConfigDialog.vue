@@ -413,17 +413,19 @@ function handleUpdateModelValue3(arg) {
   margin: 0;
 }
 
+/* The whole window, below the title bar: the buttons of the window lie over the page there, and its cross under them would
+   close the app. */
 @media (max-width:760px) {
   :global(.wb-collab-dialog) {
     border-radius: 0 !important;
-    height: 100vh !important;
+    height: calc(100vh - var(--titlebar-h, 48px)) !important;
     margin: 0 !important;
-    max-height: 100vh !important;
+    max-height: calc(100vh - var(--titlebar-h, 48px)) !important;
     max-width: 100vw !important;
     width: 100vw !important;
   }
   :global(.wb-dialog-viewport:has(>.wb-collab-dialog)) {
-    padding: 0 !important;
+    padding: var(--titlebar-h, 48px) 0 0 !important;
   }
 }
 

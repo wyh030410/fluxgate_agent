@@ -227,11 +227,11 @@ const items = computed(() => {
     testId: 'workbench-approval-scope-server',
     onSelect: () => fn3('mcp_server')
   }), list) : (computedValue6.value.forEach((label, index) => {
+    // What is saved, to read: as an entry that cannot be chosen it looked like a dead button.
     list.push({
-      kind: 'item',
+      kind: 'group-label',
       id: `rule-${index}`,
-      label,
-      disabled: true
+      label
     });
   }), list.push({
     kind: 'separator',

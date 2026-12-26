@@ -7,6 +7,7 @@ import "@/vendor/nuxt.js";
 import "@/vendor/reka-ui.js";
 import "@/shared/lib/theme.js";
 import "@/shared/lib/uiMode.js";
+import "@/shared/lib/dragAreas.ts";
 import "@/shared/lib/settingsDialogState.js";
 import "@/shared/lib/desktopStatus.js";
 import "@/shared/lib/mcpApi.js";

@@ -201,7 +201,7 @@ onBeforeUnmount(fn2);
     </section>
     <Teleport to="body">
       <div v-if="state4" class="overlay" @click.self="$event => !disabled &amp;&amp; (state4 = false)">
-        <form class="dialog" @submit.prevent="fn4">
+        <form class="dialog" role="dialog" aria-modal="true" :aria-label="t('settings.migrate.title')" @submit.prevent="fn4">
           <div class="dialog-head">
             <span class="dialog-title">{{ t('settings.migrate.title') }}</span>
           </div>

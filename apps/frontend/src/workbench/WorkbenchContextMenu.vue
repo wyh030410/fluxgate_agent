@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, unref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, unref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbMenuSeparator from "@/shared/WbMenuSeparator.vue";
 import WbMenuSub from "@/shared/WbMenuSub.vue";
@@ -44,6 +44,8 @@ const position = ref({
 const open = ref(false);
 const open2 = ref(false);
 const state3 = ref('');
+/** The line below "Open in" that says why it cannot be used. */
+const noteId = useId();
 let value2 = null;
 const computedValue = computed(() => props.target.kind === 'branch' ? state2.branch ?? props.target.branch : '');
 const computedValue2 = computed(() => props.target.kind === 'file' ? props.target.path : props.target.kind === 'branch' ? computedValue.value : t('workbenchContextMenu.sessionFolder'));
@@ -157,6 +159,7 @@ defineExpose({
         v-model:open="open"
         :label="t('workbenchContextMenu.openIn')"
         :disabled="state2.loading || state2.busy || !state2.editors.length"
+        :aria-describedby="state2.loading || !state2.editors.length ? noteId : undefined"
         :align-offset="-5"
       >
         <WbMenuItem
@@ -166,8 +169,8 @@ defineExpose({
           @select.prevent="fn(`open:${editor.id}`)"
         >{{ editor.name }}</WbMenuItem>
       </WbMenuSub>
-      <p v-if="state2.loading" class="wb-context-note" role="status">{{ t('workbenchContextMenu.detecting') }}</p>
-      <p v-else-if="!state2.editors.length &amp;&amp; !state2.error" class="wb-context-note">{{ t('workbenchContextMenu.noEditors') }}</p>
+      <p v-if="state2.loading" :id="noteId" class="wb-context-note" role="status">{{ t('workbenchContextMenu.detecting') }}</p>
+      <p v-else-if="!state2.editors.length &amp;&amp; !state2.error" :id="noteId" class="wb-context-note">{{ t('workbenchContextMenu.noEditors') }}</p>
       <WbMenuItem :disabled="state2.busy" @select.prevent="fn('reveal')">{{ t('workbenchContextMenu.reveal') }}</WbMenuItem>
     </template>
     <WbMenuSub
@@ -188,7 +191,7 @@ defineExpose({
     </template>
     <template v-if="state2.error">
       <WbMenuSeparator />
-      <p class="wb-context-error" role="alert">{{ t(`workbenchContextMenu.errors.${state2.error}`) }}</p>
+      <p :id="noteId" class="wb-context-error" role="alert">{{ t(`workbenchContextMenu.errors.${state2.error}`) }}</p>
       <WbMenuItem :disabled="state2.busy" @select.prevent="fn2">{{ t('workbenchContextMenu.retry') }}</WbMenuItem>
     </template>
   </WbContextMenu>

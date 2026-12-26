@@ -9,6 +9,7 @@ import path from "node:path";
 import { MOCK_KEYS } from "../../mock-gateway/server.mjs";
 import { containsKey, searchKey } from "../find-key.mjs";
 import { fakeGh } from "./fake-gh.mjs";
+import EVERY_BUTTON from "./every-button-parts.cjs";
 import { fakePty } from "./fake-pty.mjs";
 import { assertScratchPath } from "./paths.mjs";
 
@@ -256,13 +257,13 @@ const plan = [
   // Text typed into dialogs, requests that fail, names and dates.
   ["dl", () => run("dl", "dl-dialogs.cjs", { extra: E })],
   // Every button of the main screens is clicked (every-button.cjs); long, one run per part and window size.
-  ...["welcome", "start1", "start2", "session1", "session2", "session3", "session4", "cards1", "cards2", "panels1", "panels2", "panels3", "settings1", "settings2", "settings3", "narrow"].flatMap((part) => (part === "narrow" ? ["760x700"] : ["1440x900", "900x640"]).map((size) => [`eb-${part}-${size.split("x")[0]}`, () => {
+  ...Object.entries(EVERY_BUTTON).flatMap(([part, n]) => Array.from({ length: n }, (_, i) => `${part}${i + 1}`)).flatMap((part) => (part.startsWith("narrow") ? ["760x700"] : ["1440x900", "900x640"]).map((size) => [`eb-${part}-${size.split("x")[0]}`, () => {
     const name = `eb-${part}-${size.split("x")[0]}`, home = path.join(work, "claude-home-eb");
     fs.mkdirSync(home, { recursive: true });
-    return run(name, "bt-every-button.cjs", { phase: `${part}-${size}`, extra: ["--timeout", "850", ...(part === "welcome" ? G : E)], env: { ...fakePty(path.join(work, "pty-eb")), ...fakeGh(path.join(work, "gh-eb")), CLAUDE_CONFIG_DIR: home, FLUXGATE_WORKBENCH_GIT_BASH_PATH: gitBash() } });
+    return run(name, "bt-every-button.cjs", { phase: `${part}-${size}`, extra: ["--timeout", "850", ...(part.startsWith("welcome") ? G : E)], env: { FLUXGATE_UI_SERVE_HTTPS: "1", ...fakePty(path.join(work, "pty-eb")), ...fakeGh(path.join(work, "gh-eb")), CLAUDE_CONFIG_DIR: home, FLUXGATE_WORKBENCH_GIT_BASH_PATH: gitBash() } });
   }])),
   // The same for everything outside the session; only when named (PARTS in the scenario).
-  ...["set1", "set2", "set3", "set4", "set5", "set6", "mcp", "skills", "plugins", "menu", "frame", "sched", "proj", "lead", "side", "archive", "keys", "nokey", "empty", "nonet", "refused"].flatMap((part) => ["1440x900", "900x640"].map((size) => [`bs-${part}-${size.split("x")[0]}`, () => {
+  ...["set1", "set2", "set3", "set4", "set5", "set6", "set7", "mcp", "skills", "plugins", "menu", "frame", "sched", "sched2", "proj", "lead", "side", "side2", "archive", "keys", "nokey", "empty", "nonet", "refused"].flatMap((part) => ["1440x900", "900x640"].map((size) => [`bs-${part}-${size.split("x")[0]}`, () => {
     const name = `bs-${part}-${size.split("x")[0]}`, home = path.join(work, "claude-home-bs"), appData = path.join(work, "appdata-bs");
     for (const d of [home, appData]) { fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); }
     return run(name, "bs-settings-buttons.cjs", { phase: `${part}-${size}`, extra: ["--timeout", "880", ...(["keys", "nokey", "empty"].includes(part) ? G : E)], env: { ...fakePty(path.join(work, "pty-bs")), ...fakeGh(path.join(work, "gh-bs")), CLAUDE_CONFIG_DIR: home, APPDATA: appData, FLUXGATE_WORKBENCH_GIT_BASH_PATH: gitBash() } });

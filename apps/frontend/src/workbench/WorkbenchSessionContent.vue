@@ -54,6 +54,7 @@ import WorkbenchFileMenu from "@/workbench/WorkbenchFileMenu.vue";
 import WorkbenchContentHost from "@/workbench/WorkbenchContentHost.vue";
 import { loadPanes, savePanes } from "@/workbench/lib/paneLayoutStore.js";
 import { latestPlan } from "@/workbench/lib/planComments.js";
+import ContextCompactDialog from "@/workbench/ContextCompactDialog.vue";
 import ContextUsagePopover from "@/workbench/ContextUsagePopover.vue";
 import ContextReportCard from "@/workbench/ContextReportCard.vue";
 import { fn_W2, fn_contextUsage } from "@/workbench/lib/contextUsage.js";
@@ -547,6 +548,7 @@ const value3 = value2.subscribe((arg, arg2) => {
   state2[arg] = arg2;
 });
 const expanded = ref(false);
+const compactAsked = ref(false);
 const {
   showSessionExpiredDialog,
   closeSessionExpired
@@ -613,10 +615,15 @@ watch(() => props.sessionId, (arg, arg2) => {
     hooks
   }));
   expanded.value = false;
+  compactAsked.value = false;
 }, {
   immediate: true
 });
 const computedValue = computed(() => state5.value);
+function handleCompact() {
+  compactAsked.value = false;
+  computedValue.value.deliver('message.send', { text: '/compact', attachmentIds: [], mentions: [] });
+}
 // The servers of .mcp.json and their resources belong to sessions of this computer.
 const isLocalSession = computed(() => !!computedValue.value?.view && !['wsl', 'ssh'].includes(computedValue.value.view.runnerKind));
 const mcpProject = computed(() => isLocalSession.value ? computedValue.value.view.projectId ?? null : null);
@@ -2616,7 +2623,7 @@ defineExpose({
                   :request-error="state2[sessionId]?.error === 'engine_not_running' ? t('workbenchW3.context.noAnswer') : state2[sessionId]?.error ?? null"
                   data-testid="workbench-context-ring"
                   @request-context="handleRequestContext"
-                  @compact="computedValue.deliver('message.send', { text: '/compact', attachmentIds: [], mentions: [] })"
+                  @ask-compact="compactAsked = true"
                 />
               </template>
             </UsageRing>
@@ -2629,7 +2636,12 @@ defineExpose({
               :context="computedValue.view?.context ?? null"
               :readonly="computedValue.archived"
               @request-context="handleRequestContext"
-              @compact="computedValue.deliver('message.send', { text: '/compact', attachmentIds: [], mentions: [] })"
+              @compact="handleCompact"
+            />
+            <ContextCompactDialog
+              v-model:open="compactAsked"
+              :disabled="computedValue.archived || computedValue.view?.context?.compaction === 'running'"
+              @confirm="handleCompact"
             />
           </template>
           <template v-if="computedValue.view" #collab-bar>

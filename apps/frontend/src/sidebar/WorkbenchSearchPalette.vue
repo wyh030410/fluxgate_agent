@@ -341,6 +341,7 @@ function fn9(arg) {
   workbenchHost.activeSessionId.value = arg.id;
   router.push(`/workbench/${arg.id}`);
 }
+const emit = defineEmits(['navigated']);
 function fn10(arg) {
   panelOpener.value?.(arg);
 }
@@ -383,6 +384,8 @@ function fn11(arg) {
 function handleSelect(arg) {
   const data = arg.data;
   if (data) {
+    // In a narrow window the sidebar is a drawer: what is chosen would open under it.
+    emit('navigated');
     if (data.type === 'message') {
       const { sessionId, messageId, blockIndex } = data.hit;
       fn8(false);

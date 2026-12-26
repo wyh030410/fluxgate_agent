@@ -3,6 +3,7 @@
 // "recorder-loaded" marker with its process type, entry and pid) and the Electron-ABI better-sqlite3
 // binary redirect.
 import "../outbound-recorder.mjs";
+import "./no-real-sign-in.mjs";
 import "./sqlite-redirect.mjs";
 import Module from "node:module";
 

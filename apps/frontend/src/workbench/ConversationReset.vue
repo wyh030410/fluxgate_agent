@@ -33,7 +33,7 @@ const label = computed(() => [t(props.reset.action === 'summarize' ? `workbenchR
       v-if="rewind &amp;&amp; !reset.copied"
       variant="ghost"
       size="xs"
-      :title="reset.files ? t('workbenchRewind.divider.filesStay') : undefined"
+      :title="rewind.running ? t('workbenchRewind.errors.busy') : reset.files ? t('workbenchRewind.divider.filesStay') : undefined"
       :disabled="rewind.running || rewind.state.busy"
       data-testid="workbench-conversation-restore"
       @click="rewind.restore(reset.resetId)"

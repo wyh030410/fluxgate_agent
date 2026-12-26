@@ -328,7 +328,7 @@ onBeforeUnmount(() => {
     </section>
     <Teleport to="body">
       <div v-if="state5" class="overlay" @click.self="state5 = false">
-        <form class="dialog config-dialog" @submit.prevent="fn8">
+        <form class="dialog config-dialog" role="dialog" aria-modal="true" :aria-label="id ? t('settings.styleDialog.editTitle') : t('settings.styleDialog.addTitle')" @submit.prevent="fn8">
           <div class="dialog-head">
             <div>
               <div class="dialog-title">{{ id ? t('settings.styleDialog.editTitle') : t('settings.styleDialog.addTitle') }}</div>
