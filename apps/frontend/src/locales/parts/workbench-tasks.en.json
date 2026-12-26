@@ -32,7 +32,7 @@
         "stopped": "Stopped",
         "unknown": "Status: {status}"
       },
-      "contextTitle": "Context usage",
+      "contextTitle": "Context",
       "contextUsed": "Used / limit",
       "contextUnknown": "Usage unknown",
       "contextNearLimit": "Context is close to its limit",
@@ -57,7 +57,36 @@
       "contextCompactKeepFiles": "Files changed and key code locations",
       "contextCompactKeepTodo": "Open items and current progress",
       "contextCompactDrops": "A summary replaces the conversation so far; verbatim text and older tool output leave the context. The summary keeps:",
-      "confirmCompact": "Compact"
+      "confirmCompact": "Compact",
+      "contextUsedPercent": "{percent} used",
+      "compactAt": "Auto-compact threshold",
+      "compactAuto": "Auto",
+      "compactAutoAt": "Auto ({size})",
+      "compactOff": "Off",
+      "compactAtHint": "A lower setting uses less of your balance: Claude summarizes earlier messages sooner. Applies to all sessions.",
+      "compactSaveFailed": "Not saved. Please try again.",
+      "compactAfterTurn": "Takes effect after this turn.",
+      "compactNotYet": "This session does not use the chosen threshold yet: it changes once its background tasks have ended, or this folder has a setting of its own.",
+      "compactSoon": "Compacts automatically soon",
+      "compactNow": "Compact session",
+      "compactedNow": "Compacted just now",
+      "compactedAgo": "Compacted {ago}",
+      "contextTools": "{n} tools",
+      "contextRow": {
+        "messages": "Messages",
+        "system_tools": "System tools",
+        "mcp_tools": "MCP tools",
+        "system_prompt": "System prompt",
+        "skills": "Skills",
+        "mcp_instructions": "MCP server instructions",
+        "memory_files": "Memory files",
+        "custom_agents": "Custom agents",
+        "autocompact_buffer": "Auto-compact buffer",
+        "compact_buffer": "Compact buffer",
+        "free_space": "Free space",
+        "mcp_tools_deferred": "MCP tools (deferred)",
+        "system_tools_deferred": "System tools (deferred)"
+      }
     }
   }
 }

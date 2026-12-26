@@ -372,14 +372,20 @@ function handleSetPermissionMode(arg) {
 const open = ref(false);
 const requestStatus = ref('idle');
 const requestError = ref(null);
-async function handleRequestContext() {
-  if (requestStatus.value !== 'loading') {
+let askAgain = null;
+async function handleRequestContext(arg) {
+  if (requestStatus.value === 'loading') {
+    // A new threshold waits for the request that runs.
+    if (arg?.destination === 'threshold') askAgain = arg;
+  } else {
     requestStatus.value = 'loading';
     requestError.value = null;
     try {
       const value8 = await value4.command({
         type: 'context.request',
-        sessionId: props.sessionId
+        sessionId: props.sessionId,
+        // A new threshold ended the engine.
+        start: arg?.destination === 'threshold'
       });
       if (!value8.ok) {
         requestStatus.value = 'error';
@@ -390,6 +396,10 @@ async function handleRequestContext() {
     } catch (error2) {
       requestStatus.value = 'error';
       requestError.value = error2 instanceof Error ? error2.message : 'REQUEST_FAILED';
+    } finally {
+      const next = askAgain;
+      askAgain = null;
+      if (next) handleRequestContext(next);
     }
   }
 }

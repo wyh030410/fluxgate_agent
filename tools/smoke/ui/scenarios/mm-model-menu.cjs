@@ -44,7 +44,7 @@ module.exports = async (ui) => {
   await ui.waitFor(seen(id("usage-popover")), { timeout: 5000 });
   await ui.sleep(1500);
   await shot("mm-usage.png");
-  ui.check("the usage popover shows the balance", await ui.waitFor(seen(id("usage-balance")), { timeout: 8000 }).catch(() => false), await ui.js(`[document.querySelector('${id("usage-popover")}')?.innerText, document.querySelector('${id("usage-ring")}')?.getAttribute("aria-expanded")]`));
+  ui.check("the usage popover shows the balance", await ui.waitFor(seen(id("usage-account-balance")), { timeout: 8000 }).catch(() => false), await ui.js(`[document.querySelector('${id("usage-popover")}')?.innerText, document.querySelector('${id("usage-ring")}')?.getAttribute("aria-expanded")]`));
 
   // The question about /compact stands alone: the popover it is asked from lay over its buttons once.
   const question = '[data-context-action="confirm-compact"]', there = () => ui.js(`({ question: ${seen(question)}, popover: ${seen(".wb-popover-popup")}, focus: document.activeElement?.dataset.testid ?? null })`);

@@ -10,8 +10,8 @@ Agent SDK engine). He lost the source. We reconstruct readable, buildable source
 **fluxgate_agent** everywhere (package, product "Fluxgate Agent", identifiers, strings, file names, headers, docs), with the
 SAME behavior.
 
-**Core feature (top priority, must keep working):** the user connects their Fluxgate account with a personal API key and
-every feature works with it. The gateway is an unpatched sub2api. Full contract in `docs/LOGIN-FLOW.md`. Summary: one dialog
+**Core feature (top priority, must keep working):** the user signs in through the website (since 0.9.0; pasting a personal API
+key still works) and every feature works with the key of that account. The gateway is an unpatched sub2api. Full contract in `docs/LOGIN-FLOW.md`. Summary: one dialog
 (`apps/frontend/prebuilt/personal-key.js`) leads to `<site>/keys` and takes the pasted key; `GET /v1/usage` checks it before
 it is stored (encrypted in `appSettings` with a safeStorage-protected secret, `userData/secret.bin`); `GET /v1/models` fills the
 "platform" rows in SQLite `aiServiceConfigs` (Anthropic text only, without the key). A key the gateway refuses is forgotten and
@@ -82,6 +82,10 @@ id made on this computer (`docs/LOGIN-RECOVERY.md`). The key must never reach lo
   docs/RECONSTRUCTION-NOTES.md. All deny/ask rules live in `workbench/approvals/restrictions.ts`; project setup takes effect
   only after the folder is trusted (`workbench/folder-setup/`). After a change of sdk-mapping, engine-notices or host-hooks
   run `node tools/remote-host/sync-engine-messages.mjs`. Never use `git stash` with several worktrees: the list is shared.
+
+- Pass 14 (Claude Code): 0.9.0 — signing in through the website (`integration/web-login.ts`, `/connect.html` of the site,
+  docs/LOGIN-FLOW.md); the context panel of the official app with the threshold of automatic compaction
+  (`workbench/ContextUsageBody.vue`, `lib/contextRows.js`). Details: docs/RECONSTRUCTION-NOTES.md "Pass 14".
 
 ## Current status
 - `npm run build` ✅  `npm test` ✅ (login flow vs mock gateway)  `npm run typecheck` ✅ (tsc + free-identifier scan).

@@ -9,6 +9,8 @@ function fn_Sw(arg, arg2) {
 </script>
 
 <script setup lang="ts">
+import { rowLabel } from "@/workbench/lib/contextRows.js";
+
 const props = defineProps({
   sessionId: {},
   context: {},
@@ -58,7 +60,7 @@ function fn2(arg) {
         </thead>
         <tbody>
           <tr v-for="category in context.categories" :key="category.name">
-            <th scope="row">{{ category.name }}</th>
+            <th scope="row">{{ rowLabel(category, t) }}</th>
             <td>{{ category.tokens.toLocaleString(locale) }}</td>
             <td>{{ fn2(category.tokens) }}</td>
           </tr>

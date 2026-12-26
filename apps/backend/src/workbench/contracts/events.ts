@@ -364,8 +364,12 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
         usedTokens: c3.nullable(c3.number({ min: 0 })),
         contextWindow: c3.nullable(c3.number({ min: 0 })),
         percent: c3.nullable(c3.number({ min: 0 })),
-        categories: c3.array(c3.object({ name: str6, tokens: c3.number({ min: 0 }) })),
-        source: c3.literal("turn", "engine_report")
+        categories: c3.array(c3.object({ name: str6, tokens: c3.number({ min: 0 }), id: c3.optional(str6), kind: c3.optional(str6) })),
+        source: c3.literal("turn", "engine_report"),
+        // Only in a report of an engine that knows them: whether and from how many tokens it compacts by itself, and what the rows hold.
+        autoCompact: c3.optional(c3.boolean()),
+        compactAt: c3.optional(c3.nullable(c3.number({ min: 0 }))),
+        groups: c3.optional(c3.array(c3.object({ id: str6, count: c3.number({ min: 0 }), items: c3.array(c3.object({ name: str6, tokens: c3.number({ min: 0 }), count: c3.optional(c3.number({ min: 0 })) })) })))
       }),
       "context.compaction": c3.object({
         phase: c3.literal("started", "completed", "failed"),

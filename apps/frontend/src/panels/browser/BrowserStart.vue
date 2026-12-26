@@ -1,7 +1,7 @@
 <script setup>
 // The page of a new tab: an address field, the dev servers of the session and the pages that were open before.
 import { ArrowRightIcon, GlobeIcon } from "lucide-vue-next";
-import { onMounted, ref } from "vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import PixelArt from "@/shared/PixelArt.vue";
 import WbButton from "@/shared/WbButton.vue";
@@ -34,10 +34,23 @@ function siteOf(url) {
     return url;
   }
 }
-onMounted(() => setTimeout(() => {
-  // Only when the user just opened the browser: what he does elsewhere goes on.
-  if (document.activeElement?.matches('[data-pane-heading][data-panel-tab="browser"]')) focus();
-}, 60));
+/** Only when the user just opened the browser, whose tab then gets the focus, on a slow computer a while later. What the user does meanwhile goes on. */
+let waiting = null;
+function stopWaiting() {
+  clearInterval(waiting);
+  for (const type of ['pointerdown', 'keydown']) removeEventListener(type, stopWaiting, true);
+}
+onMounted(() => {
+  const until = Date.now() + 1500;
+  for (const type of ['pointerdown', 'keydown']) addEventListener(type, stopWaiting, true);
+  waiting = setInterval(() => {
+    const there = document.activeElement?.matches('[data-pane-heading][data-panel-tab="browser"]');
+    if (!there && Date.now() < until) return;
+    stopWaiting();
+    if (there) focus();
+  }, 60);
+});
+onBeforeUnmount(stopWaiting);
 defineExpose({
   focus
 });

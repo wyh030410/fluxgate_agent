@@ -213,6 +213,8 @@ const plan = [
   // What an approval of an extension shows: variables, a taken name, what changed; a sign-in cancelled while it starts.
   ["ea", () => run("ea", "ea-extension-approvals.cjs", { extra: E })],
   ["mm", () => run("mm", "mm-model-menu.cjs", { extra: [...E, "--gateway-mode", "models=many"] })],
+  // The context panel: what fills it, the threshold, and the engine compacting by itself once that is reached.
+  ["cx", () => run("cx", "cx-context-panel.cjs", { extra: [...E, "--gateway-mode", "models=many"] })],
   // Panels of a project session, with a fake gh; the second start finds them again.
   ["pn", () => {
     const opts = { extra: [...E, "--gateway-port", "47993"], env: fakeGh(path.join(work, "gh-pn")) };

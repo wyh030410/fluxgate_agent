@@ -726,7 +726,7 @@ function getWorkbenchService() {
     wsl: { kind: "wsl", capabilities: () => wslRunner.capabilities(), async start(spec) {
       wslStarting.set(spec.sessionId, spec.accountId);
       try {
-        return await wslRunner.start(spec);
+        return await wslRunner.start({ ...spec, advancedSettings: getWorkbenchService().getSettings(spec.accountId).account["engine.advanced"] ?? {} });
       } finally {
         wslStarting.delete(spec.sessionId);
       }

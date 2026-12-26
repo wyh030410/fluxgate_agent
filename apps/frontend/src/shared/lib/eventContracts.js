@@ -925,9 +925,18 @@ export const const_sessionCreated2 = {
       name: cwd,
       tokens: schema.number({
         min: 0
-      })
+      }),
+      id: schema.optional(cwd),
+      kind: schema.optional(cwd)
     })),
-    source: schema.literal('turn', 'engine_report')
+    source: schema.literal('turn', 'engine_report'),
+    autoCompact: schema.optional(schema.boolean()),
+    compactAt: schema.optional(schema.nullable(schema.number({ min: 0 }))),
+    groups: schema.optional(schema.array(schema.object({
+      id: cwd,
+      count: schema.number({ min: 0 }),
+      items: schema.array(schema.object({ name: cwd, tokens: schema.number({ min: 0 }), count: schema.optional(schema.number({ min: 0 })) }))
+    })))
   }),
   'context.compaction': schema.object({
     phase: schema.literal('started', 'completed', 'failed'),

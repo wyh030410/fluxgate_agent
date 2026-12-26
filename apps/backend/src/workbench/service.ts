@@ -2129,12 +2129,15 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
        * conversation whose engine has ended (after a restart of the app, say) gets it back first, as with the next message.
        */
       async requestContext(accountId, sessionId2, start = !1) {
-        let live = this.liveFor(accountId, sessionId2), rs = live.runner;
+        let live = this.liveFor(accountId, sessionId2);
+        // What held back a new threshold is over: the report comes from an engine that has it.
+        if (live.runner && live.compactBehind && this.canReportAfterStart(live)) await this.restartForCompact(live), start ||= !live.runner;
+        let rs = live.runner;
         if (!rs && start && this.canReportAfterStart(live))
           try {
             rs = await (live.quietStart ??= this.ensureRunner(live, live.busy ? void 0 : "idle", { quiet: !0 }).finally(() => { live.quietStart = null; }));
             // A setting changed meanwhile: this engine still has the old one, so it is not kept for the next message.
-            if (live.refreshAfterTurn && !live.busy && live.runner === rs) live.refreshAfterTurn = !1, await this.closeRunner(live), rs = null;
+            if ((live.refreshAfterTurn || live.compactBehind) && !live.busy && live.runner === rs) live.refreshAfterTurn = live.compactBehind = !1, await this.closeRunner(live), rs = null;
           } catch (err) {
             rs = null, this.logger.warn("[workbench] engine not started for a context report", err);
           }
@@ -2380,6 +2383,16 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       /** A setting the engine reads only at its start changed: idle engines end now, busy ones after their turn. */
       setAdvancedSettings(accountId, value) {
         this.store.setSetting("account", accountId, "engine.advanced", value), this.refreshEngines(accountId);
+      }
+      /** The threshold of automatic compaction: read at the start of an engine, but no reason to end what runs in the background. */
+      setAutoCompact(accountId, value) {
+        this.store.setSetting("account", accountId, "engine.advanced", value);
+        for (let live of this.live.values()) live.accountId === accountId && (live.runner || live.starting) && this.restartForCompact(live);
+      }
+      async restartForCompact(live) {
+        live.compactBehind = !1;
+        if (live.busy || BUSY_STATES.has(live.state) || live.starting || live.runner?.turnAhead?.() || live.runner?.backgroundCount?.() > 0) live.compactBehind = !0;
+        else if (live.runner) await this.closeRunner(live).catch((err) => this.logger.warn("[workbench] ending the engine after a new threshold failed", err));
       }
       refreshEngines(accountId) {
         for (let live of this.live.values())
@@ -2644,7 +2657,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
               })();
             live.busy = !1, this.cancelHostRequests(live, "interrupted");
             for (let requestId of [...live.pending.keys()]) this.markResolved(live, requestId);
-            live.refreshAfterTurn && setTimeout(() => this.refreshEngine(live), 0), live.oldInstructions && setTimeout(() => this.applyInstructions(live), 0), live.mcpSync && setTimeout(() => this.applyMcpSync(live), 0);
+            live.refreshAfterTurn && setTimeout(() => this.refreshEngine(live), 0), live.compactBehind && setTimeout(() => this.restartForCompact(live), 0), live.oldInstructions && setTimeout(() => this.applyInstructions(live), 0), live.mcpSync && setTimeout(() => this.applyMcpSync(live), 0);
             let failed = event.payload.stopReason === "error";
             this.updateRecord(live, { lastErrorCode: failed ? event.payload.errorCode ?? "TURN_FAILED" : null }), live.state !== "archived" && this.setState(live, failed ? "error" : "idle", event.payload.stopReason), !failed && event.payload.stopReason !== "interrupted" && live.queue.length > 0 && !live.thinkingBehind && setTimeout(() => {
               this.drainQueue(live);

@@ -28,5 +28,26 @@ export function advancedSettingsRoutes(deps: Deps) {
       return errorResponse(c, err);
     }
   });
+  // The threshold in the context panel: the same two keys as in the text above.
+  const compact = (settings: any) => ({ enabled: settings.autoCompactEnabled !== false, window: settings.autoCompactWindow ?? null });
+  app.get("/settings-behaviors/auto-compact", (c) => {
+    try {
+      return c.json({ ok: true, data: compact(stored(deps.accountId())) });
+    } catch (err) {
+      return errorResponse(c, err);
+    }
+  });
+  app.post("/settings-behaviors/auto-compact", async (c) => {
+    try {
+      const accountId = deps.accountId(), body = await c.req.json().catch(() => null), window = body?.window ?? null;
+      if (typeof body?.enabled !== "boolean" || window !== null && !ADVANCED_KEYS.autoCompactWindow.check(window)) throw new WorkbenchError("INVALID_COMMAND", "enabled and window are required");
+      const { autoCompactEnabled: _enabled, autoCompactWindow: _window, ...rest } = stored(accountId);
+      const settings = { ...rest, ...body.enabled ? {} : { autoCompactEnabled: false }, ...window === null ? {} : { autoCompactWindow: window } };
+      if (JSON.stringify(compact(settings)) !== JSON.stringify(compact(stored(accountId)))) deps.service().setAutoCompact(accountId, settings);
+      return c.json({ ok: true, data: compact(settings) });
+    } catch (err) {
+      return errorResponse(c, err);
+    }
+  });
   return app;
 }

@@ -528,8 +528,8 @@ const value2 = fn_contextUsage({
     const value24 = await workbenchHost.command({
       type: 'context.request',
       sessionId: sessionId2,
-      // /context starts an engine that has ended (after a restart, say); a look at the ring does not.
-      start: destination2 === 'transcript'
+      // /context and a new threshold start an engine that has ended (after a restart, say); a look at the ring does not.
+      start: destination2 !== 'popover'
     });
     if (!value24.ok) throw new Error(value24.error.code);
     return {
@@ -1156,9 +1156,9 @@ function handleRequestContext(arg) {
   }
   value2.request({
     sessionId: arg.sessionId,
-    destination: 'popover',
+    destination: arg.destination,
     afterSeq: computedValue.value.view?.lastSeq ?? 0
-  });
+  }).catch(() => {});
 }
 function handleOpenContext(arg) {
   if (arg === props.sessionId) {

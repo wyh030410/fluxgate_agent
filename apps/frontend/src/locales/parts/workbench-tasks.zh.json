@@ -32,7 +32,7 @@
         "stopped": "已中止",
         "unknown": "状态：{status}"
       },
-      "contextTitle": "上下文用量",
+      "contextTitle": "上下文",
       "contextUsed": "已用 / 上限",
       "contextUnknown": "用量未知",
       "contextNearLimit": "上下文接近上限",
@@ -57,7 +57,36 @@
       "contextCompactKeepFiles": "改动过的文件和关键代码位置",
       "contextCompactKeepTodo": "未完成的事项和当前进度",
       "contextCompactDrops": "目前的对话会换成一段摘要，逐字原文和较早的工具输出不再留在上下文里。摘要会保留：",
-      "confirmCompact": "确认压缩"
+      "confirmCompact": "确认压缩",
+      "contextUsedPercent": "已使用 {percent}",
+      "compactAt": "自动压缩阈值",
+      "compactAuto": "自动",
+      "compactAutoAt": "自动（{size}）",
+      "compactOff": "关闭",
+      "compactAtHint": "设置越低，消耗的额度越少，Claude 会更早地总结较早的消息。对所有会话生效。",
+      "compactSaveFailed": "没有保存成功，请再试一次。",
+      "compactAfterTurn": "这一轮结束后生效。",
+      "compactNotYet": "这个会话还没用上所选的阈值：要等后台任务结束，或者这个文件夹自己的设置优先。",
+      "compactSoon": "即将自动压缩",
+      "compactNow": "压缩会话",
+      "compactedNow": "刚刚已压缩",
+      "compactedAgo": "{ago}已压缩",
+      "contextTools": "{n} 个工具",
+      "contextRow": {
+        "messages": "消息",
+        "system_tools": "系统工具",
+        "mcp_tools": "MCP 工具",
+        "system_prompt": "系统提示词",
+        "skills": "Skills",
+        "mcp_instructions": "MCP 服务器指令",
+        "memory_files": "记忆文件",
+        "custom_agents": "自定义代理",
+        "autocompact_buffer": "自动压缩缓冲区",
+        "compact_buffer": "压缩缓冲区",
+        "free_space": "可用空间",
+        "mcp_tools_deferred": "MCP 工具（延迟加载）",
+        "system_tools_deferred": "系统工具（延迟加载）"
+      }
     }
   }
 }

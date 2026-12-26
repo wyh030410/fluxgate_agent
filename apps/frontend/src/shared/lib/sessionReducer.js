@@ -174,6 +174,8 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
           }
           if (payload.field === 'model') {
             arg.model = payload.value;
+            // Another model has another limit.
+            if (arg.context) arg.context = { ...arg.context, limit: null, modelWindow: null, compactAt: null };
           }
           if (payload.field === 'effort' && (payload.value === null || EFFORT_LEVELS.includes(payload.value))) {
             arg.effort = payload.value;
@@ -737,17 +739,24 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
       }
     case 'context.usage':
       {
-        const payload = arg2.payload;
+        const payload = arg2.payload, before = arg.context, turn = payload.source === 'turn';
+        // A turn reports its total against all the model can hold; what counts is the limit the engine compacts for.
+        const limit = turn && before?.limit ? Math.min(before.limit, payload.contextWindow ?? Infinity) : payload.contextWindow;
         arg.context = {
           usedTokens: payload.usedTokens,
-          contextWindow: payload.contextWindow,
-          percent: payload.percent,
-          categories: payload.categories.map(category => ({
-            name: category.name,
-            tokens: category.tokens
-          })),
+          contextWindow: limit,
+          percent: limit === payload.contextWindow || !limit || payload.usedTokens === null ? payload.percent : Math.round(payload.usedTokens / limit * 1000) / 10,
+          categories: turn && !payload.categories.length ? before?.categories ?? [] : payload.categories.map(category => ({ ...category })),
           source: payload.source,
-          compaction: arg.context?.compaction ?? 'idle'
+          compaction: arg.context?.compaction ?? 'idle',
+          compactedAt: arg.context?.compactedAt ?? null,
+          modelWindow: (turn ? payload.contextWindow : null) ?? before?.modelWindow ?? null,
+          // These stay as the last report said.
+          limit: turn ? before?.limit ?? null : payload.contextWindow,
+          reportId: turn ? before?.reportId ?? null : arg2.id,
+          autoCompact: turn ? before?.autoCompact ?? null : payload.autoCompact ?? null,
+          compactAt: turn ? before?.compactAt ?? null : payload.compactAt ?? null,
+          groups: turn ? before?.groups ?? [] : payload.groups ?? []
         };
         break;
       }
@@ -762,6 +771,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
           compaction: 'idle'
         };
         arg.context.compaction = arg2.payload.phase === 'started' ? 'running' : arg2.payload.phase === 'failed' ? 'failed' : 'idle';
+        if (arg2.payload.phase === 'completed') arg.context.compactedAt = arg2.ts;
         if (arg2.payload.phase !== 'started') {
           fn_compactionNotice(arg, arg2);
         }
