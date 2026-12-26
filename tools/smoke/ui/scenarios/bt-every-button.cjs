@@ -24,6 +24,8 @@ const NEVER = [
 ];
 /** There only while an answer runs: pressed in sz-summarize, cm-composer-send, cm-composer-restart, tp-tasks-pane. */
 const BRIEF = /workbench-(summarize-stop|composer-(steer|stop)|tool-background)\|/;
+/** Opens the settings of the project, which have a run of their own: "project settings" in the part proj of bs-settings-buttons.cjs. */
+const MEMORY = /^workbench-session\|button\|记忆$/;
 const never = new RegExp(NEVER.map(([r]) => r.source).join("|"), "i"), why = (key) => NEVER.find(([r]) => r.test(key))?.[1];
 
 module.exports = async (ui) => {
@@ -144,6 +146,9 @@ module.exports = async (ui) => {
       };
       const mend = async (again = false) => {
         await gw({ messages: "ok" });
+        // The row "memory" of the details opens the dialog of the project, with its buttons to pause and archive it.
+        for (const type of ["project.unarchive", "project.resume"]) await command(ui, type, { projectId }).catch(() => {});
+        await command(ui, "project.rename", { projectId, title: "shop" }).catch(() => {});
         // What was chosen in one session is what the next one starts with.
         await command(ui, "collab.defaults.reset", {}).catch(() => {});
         await command(ui, "folders.pin", { path: dir, pinned: false }).catch(() => {});
@@ -171,12 +176,12 @@ module.exports = async (ui) => {
         if (id === sessionId && (await ui.js(`!!document.querySelector('${T("workbench-conversation-reset")}')`))) { await mend(true); await fresh(`/workbench/${sessionId}`); await wait(composer, 10000); await wait(`!!document.querySelector(".wb-md")`, 6000); }
         await ui.sleep(500);
       };
-      if (part === "session") await go("session", () => open(), { share });
+      if (part === "session") await go("session", () => open(), { share, leaf: MEMORY });
       // Below 900 px the sidebar is a drawer over the page, header included.
       if (part === "narrow") {
         const drawer = 4;
-        if (run < drawer) await go("drawer", async () => { await open(); await ui.click(T("sidebar-expand-btn")); await ui.sleep(500); }, { share: [run, drawer], apart: "main" });
-        else await go("narrow session", () => open(), { share: [run - drawer, RUNS.narrow - drawer] });
+        if (run < drawer) await go("drawer", async () => { await open(); await ui.click(T("sidebar-expand-btn")); await ui.sleep(500); }, { share: [run, drawer], apart: "main", leaf: MEMORY });
+        else await go("narrow session", () => open(), { share: [run - drawer, RUNS.narrow - drawer], leaf: MEMORY });
       }
       if (part === "settings") {
         await go("settings", async () => {

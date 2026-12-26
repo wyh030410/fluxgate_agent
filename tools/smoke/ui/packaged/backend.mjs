@@ -5,6 +5,7 @@
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
 import "../../outbound-recorder.mjs";
+import "../no-real-sign-in.mjs";
 
 const original = process.dlopen;
 Object.defineProperty(process, "dlopen", {
