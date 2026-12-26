@@ -10,7 +10,7 @@ import http from "node:http";
 import { describeError } from "../utils/error-summary";
 import { logTaskProgress, logTaskWarn } from "../utils/task-logger";
 import { FLUXGATE_SITE_ORIGIN } from "../workbench/contracts/site-urls";
-import { connectWithKey, type ConnectResult } from "./fluxgate";
+import { connectWithKey, type ConnectOptions, type ConnectResult } from "./fluxgate";
 
 const LOG = "FluxgateIntegration";
 const LIFETIME_MS = 10 * 60 * 1000;
@@ -28,6 +28,8 @@ interface Attempt {
   server: http.Server;
   timer: NodeJS.Timeout;
   status: WebLoginState;
+  /** Ask whose local data to use, although the website says who it is: corrects an earlier answer. */
+  choose: boolean;
   /** What the website handed over, kept only while the user still has to say whose local data to use. */
   granted: Granted | null;
 }
@@ -69,7 +71,9 @@ async function finish(attempt: Attempt, account?: string): Promise<ConnectResult
   attempt.status = { state: "checking" };
   let result: ConnectResult;
   try {
-    result = await connectWithKey(key, { account, user });
+    // Cancelled, or replaced by a later attempt, while the gateway checks the key: then nothing is stored.
+    const options: ConnectOptions = { account, user, choose: attempt.choose, wanted: () => current === attempt };
+    result = await connectWithKey(key, options);
   } catch (err) {
     logTaskWarn(LOG, "web-login-failed", { error: describeError(err) });
     result = { ok: false, code: "UNCONFIRMED" };
@@ -105,12 +109,14 @@ async function receive(attempt: Attempt, req: http.IncomingMessage, res: http.Se
 }
 
 /** Start an attempt; an earlier one ends. `url` is for the browser. */
-async function startWebLogin(): Promise<{ id: string; url: string }> {
+async function startWebLogin({ choose = false, locale }: { choose?: boolean; locale?: unknown } = {}): Promise<{ id: string; url: string }> {
   if (current) end(current);
   const pair = await webcrypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]);
   const publicKey = b64(await webcrypto.subtle.exportKey("raw", pair.publicKey));
-  const server = http.createServer({ maxHeaderSize: 8192 });
+  // Every program on 127.0.0.1 shares its cookies, so the headers of the browser can be large.
+  const server = http.createServer({ maxHeaderSize: 64 * 1024 });
   await new Promise<void>((resolve, reject) => server.once("error", reject).listen(0, "127.0.0.1", resolve));
+  const expires = Math.floor((Date.now() + LIFETIME_MS) / 1000); // the page does not hand over a key to nobody
   const attempt: Attempt = {
     id: randomBytes(16).toString("hex"),
     secret: webcrypto.getRandomValues(new Uint8Array(16)),
@@ -122,6 +128,7 @@ async function startWebLogin(): Promise<{ id: string; url: string }> {
       if (attempt.status.state === "waiting" || (attempt.status.state === "finished" && !attempt.status.result.ok)) attempt.status = { state: "expired" };
     }, LIFETIME_MS),
     status: { state: "waiting" },
+    choose,
     granted: null
   };
   attempt.timer.unref();
@@ -131,11 +138,12 @@ async function startWebLogin(): Promise<{ id: string; url: string }> {
     res.destroy();
   }));
   // Two starts at the same time: the later one counts.
+  server.unref();
   if (current) end(current);
   current = attempt;
   logTaskProgress(LOG, "web-login-started", {});
   const { port } = server.address() as { port: number };
-  return { id: attempt.id, url: `${PAGE}#p=${port}&k=${publicKey}&s=${b64(attempt.secret)}` };
+  return { id: attempt.id, url: `${PAGE}#p=${port}&k=${publicKey}&s=${b64(attempt.secret)}&x=${expires}${locale === "en" ? "&l=en" : ""}` };
 }
 
 const webLoginState = (id: string): WebLoginState => (current?.id === id ? current.status : { state: "expired" });

@@ -13,11 +13,12 @@ Every sign-in entry opens one dialog (`apps/frontend/public/personal-key.js`, wh
 Chinese and English). Its first screen has one button:
 
 1. The app listens on a random port of 127.0.0.1 and makes a P-256 key pair and a random state for this one attempt
-   (`integration/web-login.ts`). The browser opens `<site>/connect.html#p=<port>&k=<public key>&s=<state>`; what is behind
+   (`integration/web-login.ts`). The browser opens `<site>/connect.html#p=<port>&k=<public key>&s=<state>&x=<expiry, seconds>`
+   (`&l=en` for English); what is behind
    the `#` is never sent to a server.
 2. The page (fluxgate-server, `site/src/pages/connect.tsx`) uses the session of the website; a signed-out visitor signs
    in or registers first and comes back by itself. It shows the account and its balance and asks. After "允许" it takes
-   the user's active key named `Fluxgate Agent`, or creates it in the Claude group.
+   the user's active key named `Fluxgate Agent` if its group is still open to them, or creates one in the Claude group.
 3. The page encrypts `{ key, user }` for the public key (ECDH, HKDF-SHA256 with the state as salt, AES-256-GCM with the
    state as additional data) and opens `http://127.0.0.1:<port>/login?s=&e=&d=`. History and logs hold ciphertext only,
    and the private key is gone when the attempt ends. A login is never handed to `fluxgate://`: any program can register it.
@@ -26,7 +27,9 @@ Chinese and English). Its first screen has one button:
 
 An attempt ends after one answer, after 10 minutes, when it is cancelled or when another one starts. `user` is the id on
 the website. A salted digest of it is kept with the local account, so the same person finds their sessions with a new
-key and another person starts empty. The question below is only asked when an account here has never signed in this way.
+key and another person starts empty. The question below is only asked when an account here has never signed in this way,
+or when the user ticks "重新选择本机会话的使用者" to correct an earlier answer. It never offers, and the backend never
+accepts, an account of another website user. A cancelled or replaced attempt stores nothing, also while its key is checked.
 
 ## Pasting a key
 

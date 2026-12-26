@@ -17,7 +17,10 @@ app.post("/connect", async (c) => {
   return success(c, await connectWithKey(body?.key, { account: typeof body?.account === "string" ? body.account : undefined, choose: body?.choose === true }));
 });
 /** Signing in through the website; the key stays in the backend (integration/web-login.ts). */
-app.post("/login", async (c) => success(c, await startWebLogin()));
+app.post("/login", async (c) => {
+  const body = await c.req.json().catch(() => null);
+  return success(c, await startWebLogin({ choose: body?.choose === true, locale: body?.locale }));
+});
 app.get("/login/:id", (c) => success(c, webLoginState(c.req.param("id"))));
 app.post("/login/:id/account", async (c) => {
   const body = await c.req.json().catch(() => null);

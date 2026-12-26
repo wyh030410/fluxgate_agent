@@ -150,6 +150,14 @@ export type ConnectResult =
   /** The key works, but whose local data to use is the user's choice (personal-key.ts). Nothing was stored. */
   | { ok: false; code: "CHOOSE_ACCOUNT"; accounts: { owner: string; hint: string | null; last_used_at: string; has_key: boolean }[] };
 
+export interface ConnectOptions {
+  account?: string;
+  choose?: boolean;
+  user?: string;
+  /** Asked before anything is stored: false when the user cancelled meanwhile. */
+  wanted?: () => boolean;
+}
+
 /** `account` in connectWithKey: start with empty local data. */
 const NEW_ACCOUNT = "new";
 
@@ -158,9 +166,9 @@ const NEW_ACCOUNT = "new";
  * no answer or log line repeats it. `account` is the user's answer to CHOOSE_ACCOUNT and always counts, also
  * for a key that belongs to another account here; `choose` asks that question again for a known key. `user` is the id on
  * the website when the key came from there: then the website says who it is, and the question is only asked when one of
- * the accounts here has never signed in that way.
+ * the accounts here has never signed in that way. An account of another website user is neither offered nor accepted.
  */
-async function connectWithKey(raw: unknown, { account, choose = false, user }: { account?: string; choose?: boolean; user?: string } = {}): Promise<ConnectResult> {
+async function connectWithKey(raw: unknown, { account, choose = false, user, wanted = () => true }: ConnectOptions = {}): Promise<ConnectResult> {
   const key = typeof raw === "string" ? raw.trim() : "";
   if (!isApiKey(key)) return { ok: false, code: "FORMAT" };
   const before = epoch;
@@ -177,14 +185,13 @@ async function connectWithKey(raw: unknown, { account, choose = false, user }: {
     return { ok: false, code: "UNCONFIRMED" };
   }
   const superseded: ConnectResult = { ok: false, code: "SUPERSEDED" };
-  if (before !== epoch) return superseded;
+  if (before !== epoch || !wanted()) return superseded;
 
-  const accounts = localAccounts();
   const byKey = ownerOfKey(key);
   const byUser = user ? ownerOfUser(user) : null;
+  const accounts = localAccounts().filter((a) => !user || !a.user || a.owner === byUser);
   // The key of an account that signed in as somebody else on the website does not say that it is the same person.
-  const known = byUser ?? (user && accounts.find((a) => a.owner === byKey)?.user ? null : byKey);
-  if (user && !known && account === undefined && accounts.every((a) => a.user)) account = NEW_ACCOUNT;
+  const known = byUser ?? accounts.find((a) => a.owner === byKey)?.owner ?? null;
   const chosen = accounts.find((a) => a.owner === account)?.owner ?? null;
   if (accounts.length > 0 && !chosen && account !== NEW_ACCOUNT && (!known || choose || account !== undefined))
     return {

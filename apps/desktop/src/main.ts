@@ -1144,7 +1144,7 @@ import_electron2.ipcMain.handle("studio:open-external", async (_event, url) => {
     const u = new URL(url);
     const allowed = u.protocol === "https:" && u.username === "" && u.password === "" && (u.hostname === FLUXGATE_SITE_HOST || u.hostname.endsWith(`.${FLUXGATE_SITE_HOST}`));
     if (!allowed) {
-      startupLog.write(`open-external rejected: ${url}`);
+      startupLog.write(`open-external rejected: ${String(url).split("#")[0]}`);
       return { ok: false, error: "URL not allowed" };
     }
     await import_electron2.shell.openExternal(url);

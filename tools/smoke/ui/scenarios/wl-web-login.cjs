@@ -3,6 +3,7 @@
 // The page itself is tested in fluxgate-server; here its answer is made the same way. No browser is started.
 const { webcrypto } = require("node:crypto");
 const path = require("node:path");
+const { ipcMain } = require("electron");
 const { D, dialogOpen, goTo, logoutFromMenu, mockKeys, openLoginDialog, seen, splashGone, status, submitKey } = require("./lib.cjs");
 
 const T = (id) => `[data-testid="${id}"]`;
@@ -25,8 +26,9 @@ module.exports = async (ui) => {
   const wait = (expression, timeout = 10000) => ui.waitFor(expression, { timeout, every: 200 }).then(() => true, () => false);
   const text = (selector) => ui.js(`document.querySelector(${JSON.stringify(selector)})?.innerText ?? null`);
   const closed = () => wait(`!document.querySelector('${D("dialog")}')`, 25000);
+  const asked = [];
   /** Press the button; the address the browser was asked to open. */
-  const start = async () => { const n = ui.opened.length; await ui.click(T("web-login-start")); for (let i = 0; i < 40 && ui.opened.length === n; i++) await ui.sleep(150); return ui.opened[n]; };
+  const start = async () => { const n = asked.length; await ui.click(T("web-login-start")); for (let i = 0; i < 40 && asked.length === n; i++) await ui.sleep(150); return asked[n]; };
 
   await ui.waitFor(seen('.splash-actions-slot.is-visible [data-testid="splash-login-btn"]'), { timeout: 30000 });
   await ui.click(T("splash-login-btn"));
@@ -38,8 +40,15 @@ module.exports = async (ui) => {
   await ui.click(D("other-way"));
   ui.check("and back", await wait(seen(T("web-login-start"))));
 
+  // The app opens https addresses of the site only, and the site of this run is a loopback mock: so the first time the
+  // window shows the address. From then on this stands in for the browser.
+  await ui.click(T("web-login-start"));
+  ui.check("when the browser does not open, the address is shown", await wait(`/connect\\.html#p=/.test(document.querySelector('${T("web-login-url")}').innerText)`) && await ui.js(seen(T("web-login-url"))));
+  await shot("wl-3-address.png");
+  ipcMain.removeHandler("studio:open-external");
+  ipcMain.handle("studio:open-external", (_event, url) => { asked.push(url); return { ok: true }; });
   let link = await start();
-  ui.check("the browser is asked for the page of the site, with the request behind the #", /^http:\/\/127\.0\.0\.1:\d+\/connect\.html#p=\d+&k=[\w-]{87}&s=[\w-]{22}$/.test(link ?? ""), link);
+  ui.check("the browser is asked for the page of the site, with the request behind the #", /^http:\/\/127\.0\.0\.1:\d+\/connect\.html#p=\d+&k=[\w-]{87}&s=[\w-]{22}&x=\d{10}$/.test(link ?? ""), link);
   ui.check("the window says that it waits", await wait(`/允许/.test(document.querySelector('${T("web-login-note")}').innerText)`));
   await shot("wl-3-waiting.png");
   await answer(link, { key: "sk-unknown-key-000000000000", user: 7 });
@@ -91,6 +100,19 @@ module.exports = async (ui) => {
   await wait(seen(D("confirm")));
   await ui.click(D("submit"));
   ui.check("the answer counts", await closed() && (await status(ui)).account?.id === pasted);
+  await logoutFromMenu(ui);
+  await openLoginDialog(ui);
+  await ui.click(T("web-login-choose-again"));
+  await answer(await start(), { key: keys.A2, user: 9 });
+  ui.check("asked again on request; only this person's entry and a new one are offered", await wait(seen(D("accounts"))) && (await ui.js(`[...document.querySelectorAll('${D("account")}')].map((e) => e.value).join()`)) === `${pasted},new`);
+  await ui.click(`${D("account")}[value="new"]`);
+  await ui.click(D("submit"));
+  await wait(seen(D("confirm")));
+  await ui.click(D("cancel"));
+  await ui.click(D("cancel"));
+  ui.check("back twice: signed out, nothing changed", await wait(seen(T("web-login-start"))) && !(await status(ui)).logged_in);
+  await ui.click(D("cancel"));
+  await closed();
   const page = await ui.js("document.documentElement.outerHTML");
   ui.check("no key in the page", Object.values(keys).every((k) => !page.includes(k)));
 };

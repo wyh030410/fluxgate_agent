@@ -25,14 +25,14 @@ async function setup(t) {
   const gateway = await startMockGateway();
   t.after(() => gateway.close());
   const loaded = await loadIntegration(t, gateway);
-  const signIn = async (user, key) => { const { id, url } = await loaded.m.startWebLogin(); return { id, answer: await visit(await seal(url, { key, user })) }; };
+  const signIn = async (user, key, options) => { const { id, url } = await loaded.m.startWebLogin(options); return { id, answer: await visit(await seal(url, { key, user })) }; };
   return { gateway, signIn, ...loaded };
 }
 
 test("the page hands over the key; no address and no answer to the interface shows it", async (t) => {
   const { gateway, m } = await setup(t);
   const { id, url } = await m.startWebLogin();
-  assert.match(url, new RegExp(`^${gateway.base}/connect\\.html#p=\\d+&k=[\\w-]{87}&s=[\\w-]{22}$`));
+  assert.match(url, new RegExp(`^${gateway.base}/connect\\.html#p=\\d+&k=[\\w-]{87}&s=[\\w-]{22}&x=\\d{10}$`));
   assert.deepEqual(m.webLoginState(id), { state: "waiting" });
   const back = await seal(url, { key: MOCK_KEYS.A, user: 7 });
   assert.equal(back.includes(MOCK_KEYS.A), false);
@@ -113,4 +113,66 @@ test("the pasted key itself needs no question when it comes back through the web
   await m.logout();
   assert.deepEqual(m.webLoginState((await signIn(7, MOCK_KEYS.A)).id).result, { ok: true });
   assert.equal(m.currentOwner(), mine);
+});
+
+test("cancelled or replaced while the gateway checks the key: nothing is stored", async (t) => {
+  for (const stop of ["cancelWebLogin", "startWebLogin"]) {
+    const { gateway, m } = await setup(t);
+    const { id, url } = await m.startWebLogin();
+    const real = globalThis.fetch;
+    let asked, go;
+    const reached = new Promise((r) => (asked = r)), released = new Promise((r) => (go = r));
+    globalThis.fetch = async (input, init) => {
+      if (String(input?.url ?? input).startsWith(`${gateway.base}/v1/usage`)) { asked(); await released; }
+      return real(input, init);
+    };
+    t.after(() => { globalThis.fetch = real; });
+    const answer = visit(await seal(url, { key: MOCK_KEYS.A, user: 7 })).catch(() => null);
+    await reached;
+    assert.deepEqual(m.webLoginState(id), { state: "checking" });
+    await m[stop](id);
+    go();
+    await answer;
+    globalThis.fetch = real;
+    assert.equal(m.currentKey(), null, stop);
+    assert.equal(m.localAccounts().length, 0, stop);
+  }
+});
+
+test("a wrong answer can be corrected with the next sign-in, and stays corrected", async (t) => {
+  const { m, signIn } = await setup(t);
+  await m.connectWithKey(MOCK_KEYS.A);
+  const mine = m.currentOwner();
+  await m.logout();
+  const first = await signIn(7, MOCK_KEYS.B);
+  await m.chooseWebLoginAccount(first.id, "new");
+  assert.notEqual(m.currentOwner(), mine);
+  await m.logout();
+  const second = await signIn(7, MOCK_KEYS.B, { choose: true });
+  assert.equal(m.webLoginState(second.id).result.code, "CHOOSE_ACCOUNT");
+  await m.chooseWebLoginAccount(second.id, mine);
+  assert.equal(m.currentOwner(), mine);
+  await m.logout();
+  await signIn(7, MOCK_KEYS.B);
+  assert.equal(m.currentOwner(), mine);
+});
+
+test("the sessions of another website user are neither offered nor given", async (t) => {
+  const { m, signIn } = await setup(t);
+  await signIn(7, MOCK_KEYS.A);
+  const theirs = m.currentOwner();
+  await m.logout();
+  await m.connectWithKey(MOCK_KEYS.B, { account: "new" });
+  const pasted = m.currentOwner();
+  await m.logout();
+  const { id } = await signIn(8, MOCK_KEYS.A2);
+  assert.deepEqual(m.webLoginState(id).result.accounts.map((a) => a.owner), [pasted]);
+  await m.chooseWebLoginAccount(id, theirs);
+  assert.equal(m.webLoginState(id).result.code, "CHOOSE_ACCOUNT", "asked again");
+  assert.equal(m.currentKey(), null);
+  // Also with a key that the first person used here.
+  await m.chooseWebLoginAccount(id, "new");
+  await m.logout();
+  await signIn(7, MOCK_KEYS.A);
+  assert.equal(m.currentOwner(), theirs, "still the first person's");
 });

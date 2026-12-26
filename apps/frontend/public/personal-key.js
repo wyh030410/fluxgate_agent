@@ -28,6 +28,8 @@
         expired: "这次登录已过期，请重新点「在浏览器中登录」。",
         reconnect: "需要重新登录一次。本机的会话都还在。",
         session: "这台电脑的系统不能安全保存登录信息，下次启动时需要重新登录。本机的会话不受影响。",
+        choose: "重新选择本机会话的使用者",
+        confirmNote: "选错了可以改：退出登录，再登录时勾选「重新选择本机会话的使用者」。",
         whose: "这是哪位使用者？",
         whoseHelp: "这台电脑上已有用 API 密钥连接过的使用者。如果是你本人，请选原来的那一项，接着用原来的本机会话；如果不是，请选「新的使用者」。",
         errors: { INVALID_KEY: "网站给出的密钥不能用，请重新登录。", UNREACHABLE: "连不上 Fluxgate，请检查网络后重新登录。", FAILED: "登录没有完成，请重试。" }
@@ -92,6 +94,8 @@
         expired: "This sign-in has expired. Click “Sign in with the browser” again.",
         reconnect: "Please sign in again. The sessions on this computer are still here.",
         session: "This computer cannot store the sign-in safely, so you sign in again the next time you start the app. The sessions on this computer are not affected.",
+        choose: "Choose again whose local sessions to use",
+        confirmNote: "A wrong choice can be changed: sign out, then tick “Choose again whose local sessions to use” when you sign in.",
         whose: "Which user is this?",
         whoseHelp: "Someone has already connected on this computer with an API key. If that was you, pick the earlier entry to go on with those local sessions. If not, pick “A new user”.",
         errors: { INVALID_KEY: "The key from the website does not work. Sign in again.", UNREACHABLE: "Fluxgate cannot be reached. Check your network and sign in again.", FAILED: "Signing in was not completed. Please try again." }
@@ -162,6 +166,7 @@
     ".fx-key .fx-key-web{text-align:center;padding:10px 0 4px}.fx-key .fx-key-web p{margin:0 auto 16px;max-width:42ch}" +
     ".fx-key .fx-key-web button.fx-key-primary{padding:11px 26px;font-size:15px;font-weight:600}" +
     ".fx-key .fx-key-web code{display:block;margin:0 0 12px;word-break:break-all;text-align:left}" +
+    ".fx-key .fx-key-web .fx-key-choice{justify-content:center;margin-top:10px;color:var(--text-2,#6b6b6b);font-size:13px}" +
     ".fx-key .fx-key-web [role=status]{margin:14px auto 0}" +
     ".fx-key button.fx-key-link{margin-right:auto;border-color:transparent;background:none;padding-left:0;color:var(--text-2,#8a8a8a);text-decoration:underline;text-underline-offset:3px}" +
     ".fx-key button:disabled{opacity:.55;cursor:default}" +
@@ -229,19 +234,23 @@
     var webUrl = el("code", { "data-testid": "web-login-url" });
     var webCopy = el("div", { hidden: "" }, [webFailed, webUrl]);
     var web = el("div", { class: "fx-key-web", "data-testid": "web-login" }, [el("p", { text: t.web.intro }), webStart, webNote, webCopy]);
+    var webAgain = el("input", { type: "checkbox", "data-testid": "web-login-choose-again" });
+    if (status.local_accounts > 0) web.appendChild(el("label", { class: "fx-key-choice" }, [webAgain, el("span", { text: t.web.choose })]));
     if (status.key_storage === "session") web.appendChild(el("p", { class: "fx-key-muted", text: t.web.session, "data-testid": "web-login-session" }));
     if (status.reconnect_reason) web.insertBefore(el("p", { class: "fx-key-notice", text: t.web.reconnect, "data-testid": "web-login-reconnect" }), web.firstChild);
     var other = el("button", { type: "button", class: "fx-key-link", "data-testid": "personal-key-other-way", onclick: function () { stopWeb(); show(web.hidden ? web : guide); } });
     var fromWeb = false; // the question whose data to use was asked for the browser sign-in
 
+    /** Resolves once the backend has given up the attempt. */
     function stopWeb() {
       clearTimeout(timer);
-      if (attempt) options.post("/integration/login/" + attempt + "/cancel").catch(function () {});
+      var gone = attempt ? options.post("/integration/login/" + attempt + "/cancel").catch(function () {}) : Promise.resolve();
       attempt = null;
       webCopy.hidden = true;
       webNote.textContent = "";
       webStart.disabled = false;
       webStart.textContent = t.web.start;
+      return gone;
     }
     function webError(code) {
       attempt = null;
@@ -253,7 +262,7 @@
       stopWeb();
       error.textContent = "";
       webStart.disabled = true;
-      options.post("/integration/login").then(function (r) {
+      options.post("/integration/login", { choose: webAgain.checked, locale: locale }).then(function (r) {
         if (current !== self || web.hidden) { options.post("/integration/login/" + r.id + "/cancel").catch(function () {}); return; }
         attempt = r.id;
         webStart.disabled = false;
@@ -300,12 +309,12 @@
 
     function close(connected) {
       input.value = "";
-      stopWeb();
+      var gone = stopWeb();
       current = null;
       dialog.close();
       dialog.remove();
       if (restore && document.contains(restore) && restore.focus) restore.focus();
-      finish(connected);
+      gone.then(function () { finish(connected); });
     }
     /** One of the steps: web or guide, then choices, confirm. */
     function show(step) {
@@ -325,7 +334,7 @@
     }
     function showConfirm(picked) {
       var who = picked.parentNode.querySelector("span").textContent;
-      confirm.replaceChildren(el("p", { text: picked.value === "new" ? t.confirmFresh : t.confirmKnown.replace("{who}", who) }), el("p", { class: "fx-key-muted", text: t.confirmNote }));
+      confirm.replaceChildren(el("p", { text: picked.value === "new" ? t.confirmFresh : t.confirmKnown.replace("{who}", who) }), el("p", { class: "fx-key-muted", text: fromWeb ? t.web.confirmNote : t.confirmNote }));
       show(confirm);
     }
     function showChoices(accounts) {
