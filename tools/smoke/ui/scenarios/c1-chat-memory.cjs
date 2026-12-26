@@ -18,7 +18,9 @@ module.exports = async (ui) => {
   await ui.sleep(600);
   ui.check("记忆 in the details goes to the memory of the chats", await ui.js(`(() => { const r = document.querySelector('${frame}').getBoundingClientRect(); return document.querySelector('${frame}').contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })()`));
   await ui.press("Escape");
-  await ui.sleep(600);
+  const pressed = Date.now();
+  await ui.waitFor(`!document.querySelector('[data-testid="settings-tab-wb-assistant"]')`, { timeout: 8000 });
+  console.log(`settings closed after ${Date.now() - pressed} ms`);
   for (let i = 0; i < 3 && !(await ui.js(seen('[data-testid="settings-tab-wb-assistant"]'))); i++) {
     await ui.click('[data-testid="sidebar-account-btn"]');
     await ui.click('[data-testid="account-menu-settings"]').catch(() => {});
