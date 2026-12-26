@@ -126,6 +126,19 @@ async function handleConfirm() {
 </script>
 
 <template>
+  <!-- First, so that it is seen: below the lists nobody would find it. -->
+  <div v-if="home?.available && !home.recordId" class="wb-skills-home" data-testid="wb-skills-home">
+    <div class="wb-skills-head-text">
+      <div class="wb-mcp-name">{{ t('workbench.ext.skills.home.title') }}</div>
+      <p class="wb-mcp-note">{{ t('workbench.ext.skills.home.found', { dir: home.dir }) }}</p>
+    </div>
+    <WbButton
+      variant="outline"
+      size="sm"
+      data-testid="wb-skills-home-use"
+      @click="openImport({ source: { home: true }, dir: home.dir, record: null })"
+    >{{ t('workbench.ext.skills.home.use') }}</WbButton>
+  </div>
   <LibrarySection
     :key="records.length"
     class="wb-skills-library"
@@ -146,18 +159,6 @@ async function handleConfirm() {
         </WbButton>
       </div>
     </header>
-    <div v-if="home?.available && !home.recordId" class="wb-skills-home" data-testid="wb-skills-home">
-      <div class="wb-skills-head-text">
-        <div class="wb-mcp-name">{{ t('workbench.ext.skills.home.title') }}</div>
-        <p class="wb-mcp-note">{{ t('workbench.ext.skills.home.found', { dir: home.dir }) }}</p>
-      </div>
-      <WbButton
-        variant="outline"
-        size="sm"
-        data-testid="wb-skills-home-use"
-        @click="openImport({ source: { home: true }, dir: home.dir, record: null })"
-      >{{ t('workbench.ext.skills.home.use') }}</WbButton>
-    </div>
     <WbAlert v-if="removeFailed" variant="danger" :description="t('wbLibrary.actionFailed')" />
     <div v-if="loading && !records.length" class="wb-skills-skeleton-list" aria-busy="true">
       <WbSkeleton height="56px" />
@@ -280,6 +281,7 @@ async function handleConfirm() {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 16px;
+  margin-bottom: 24px;
   padding: 12px 16px;
 }
 

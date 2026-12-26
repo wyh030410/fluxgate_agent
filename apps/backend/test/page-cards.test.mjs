@@ -193,10 +193,16 @@ test("in a conversation: the model and the export get nothing of the card; delet
   svc.emitHostEvent(A, sessionId, "page.opened", { toolUseId: "toolu_2", url: "https://late.example/", title: null, image });
   const answers = svc.listEvents(A, sessionId, 0, 5000).filter((e) => e.kind === "assistant.message"), cardsOf = (id) => svc.listEvents(A, id, 0, 5000).filter((e) => e.kind === "page.opened").map((e) => [e.payload.toolUseId, e.payload.image.attachmentId]);
   const early = await run("session.fork", { sessionId, fromMessageId: answers[0].payload.messageId }), late = await run("session.fork", { sessionId, fromMessageId: answers.at(-1).payload.messageId });
-  assert.deepEqual([cardsOf(early.sessionId), cardsOf(late.sessionId)], [[], [["toolu_1", image.attachmentId], ["toolu_2", image.attachmentId]]]);
-  await run("session.delete", { sessionId: late.sessionId });
-  assert.equal(fs.readdirSync(folder).length, 2, "the picture belongs to the first session");
+  const cards = cardsOf(late.sessionId), again = await run("session.fork", { sessionId, fromMessageId: answers.at(-1).payload.messageId });
+  assert.deepEqual([cardsOf(early.sessionId), cards.map(([id]) => id)], [[], ["toolu_1", "toolu_2"]]);
+  // Each conversation has its own pictures, so that deleting one takes nothing from another.
+  const original = (await attachments.readImage(A, image.attachmentId)).data;
+  for (const [, id] of cards) assert.ok(id !== image.attachmentId && original.equals((await attachments.readImage(A, id)).data));
+  await run("session.delete", { sessionId: again.sessionId });
+  assert.equal(fs.readdirSync(folder).length, 6, "one picture of the first session, two of the fork");
   await run("session.delete", { sessionId });
+  for (const [, id] of cards) assert.ok(await attachments.readImage(A, id), "the fork still shows them");
+  await run("session.delete", { sessionId: late.sessionId });
   assert.deepEqual(fs.readdirSync(folder), []);
 });
 
