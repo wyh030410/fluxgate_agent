@@ -47,7 +47,7 @@ import { createSkillsService } from "./extensions/skills/index";
 import { FolderSetupService, restrictionsOnly } from "./folder-setup/service";
 import { BuiltinSkills } from "./extensions/skills/library";
 import { createPermissionGuard } from "./guards";
-import { createDomainCommandHandler, engineHookCommands, environmentHook, sessionOf, thinkingCheck, thinkingEnvFor, withSessionExtras } from "./integration-w4";
+import { createDomainCommandHandler, engineHookCommands, environmentHook, sessionOf, thinkingCheck, withSessionExtras } from "./integration-w4";
 import { createWave5CommandHandler } from "./integration-w5";
 import { createWave6CommandHandler, remoteArchiveCheck, remoteRecoveryDecision, wslAwarePermissionGuard } from "./integration-w6";
 import { IdleEngines, idleEngineMsOf } from "./idle-engines";
@@ -676,10 +676,7 @@ function getWorkbenchService() {
     }
     let record4 = sessionOf(getWorkbenchService, spec.accountId, spec.sessionId);
     if (!record4) return out2;
-    if (thinking) {
-      let env2 = await thinkingEnvFor(thinking, record4, log("workbench-thinking")).catch(() => null);
-      env2 && (out2.engineEnv = env2);
-    }
+    // A thinking choice stored by an earlier version is not used: nothing in the interface could undo it.
     let selected = workbenchStore().sessionOptions(spec.accountId, spec.sessionId)?.pluginIds, sideRole = db.$client.prepare("SELECT 1 FROM workbench_orchestrator_roles WHERE account_id=? AND session_id=? AND role='side'").get(spec.accountId, spec.sessionId), pluginEntries = (() => {
       try {
         return getPluginsService().engineEntries(spec.accountId, record4.projectId).filter((e10) => !sideRole || !selected || selected.includes(e10.pluginId));
