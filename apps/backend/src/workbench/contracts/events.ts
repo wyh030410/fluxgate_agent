@@ -417,7 +417,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
         toolUseId: c3.optional(nstr3)
       }),
       // A document the user changed in the app, and when Claude has read it again (files/documents.ts).
-      "file.edited": c3.object({ path: c3.string({ min: 1, max: 4e3 }), seen: c3.boolean() }),
+      "file.edited": c3.object({ path: c3.string({ min: 1, max: 4e3 }), seen: c3.boolean(), toolUseId: c3.optional(nstr3) }),
       // The next piece of a text that is being written; `offset` tells a reader that came late.
       "tool.writing": c3.object({ toolUseId: c3.string({ min: 1, max: 200 }), path: c3.string({ min: 1, max: 4e3 }), offset: c3.number({ int: !0, min: 0 }), text: c3.string() }),
       // Files Claude put in front of the user (files/mcp.ts); the bytes of a picture are in the attachment store only.

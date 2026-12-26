@@ -15,6 +15,7 @@ import WbTooltip from "@/shared/WbTooltip.vue";
 import { fn_xs } from "@/panels/files/lib/fileEditorState.js";
 import { absolutePath, pathInside } from "@/workbench/lib/fileLinks.js";
 import DocumentEditor from "@/panels/document/DocumentEditor.vue";
+import { openCell, takeCell } from "@/panels/document/lib/livePreview.js";
 import { mergeText } from "@/panels/document/lib/textChange.js";
 import PaneEmpty from "@/workbench/PaneEmpty.vue";
 
@@ -65,11 +66,16 @@ async function open(path: string | null) {
     if (turn === opening) failed.value = true, place.value = null, doc.close();
     return;
   }
-  await doc.open(place.value.path, { root: place.value.root });
+  // Typed while the folders were asked for.
+  await leave();
+  if (turn === opening && place.value) await doc.open(place.value.path, { root: place.value.root });
 }
 /** Before another file or the end of the panel: saved, or kept as a draft. */
 async function leave() {
-  if (doc.hasUnsavedChanges() && !(await doc.flush())) doc.stashDraft();
+  takeCell(pane.value);
+  // The user may go on typing while it is saved.
+  for (let i = 0; i < 3 && doc.hasUnsavedChanges(); i++) if (!(await doc.flush())) break;
+  doc.stashDraft();
 }
 const load = () => place.value ? state.error?.kind === "read" || !state.path ? doc.open(place.value.path, { root: place.value.root }) : doc.checkExternalChange({ force: true }) : open(props.path);
 watch(() => props.path, open, { immediate: true });
@@ -82,6 +88,7 @@ function showComing() {
 }
 watch(mine, async (now, before) => {
   if (now?.state === "writing") {
+    takeCell(pane.value);
     // What the user has typed is saved first; the backend then has Claude read it before it writes.
     if (!coming.value && doc.hasUnsavedChanges()) doc.flush();
     if (now.partial) return;
@@ -98,6 +105,13 @@ watch(mine, async (now, before) => {
 async function keepText() {
   const text = unsaved.value;
   if (!text || !place.value) return;
+  // There is a text already: a step the user can take back, saved like anything typed.
+  if (!nothingYet.value) {
+    if (!editor.value || state.readOnly) return;
+    editor.value.replace(text.text.replace(/\r\n/g, "\n"));
+    emit("dismissWriting", text.toolUseId);
+    return;
+  }
   const { root, path } = place.value;
   try {
     await client.write(path, text.text.replace(/\r\n/g, "\n"), state.sha256 || null, { root });
@@ -127,9 +141,17 @@ async function picture(src: string) {
   return got.kind === "image" ? got.url : null;
 }
 
-const look = () => { if (props.active !== false && document.visibilityState !== "hidden" && !coming.value && place.value) nothingYet.value ? load() : doc.checkExternalChange(); };
+function look() {
+  if (props.active === false || document.visibilityState === "hidden" || coming.value || !place.value) return;
+  const { path, root } = place.value;
+  // Loading it again would clear what is shown, so first a look whether it is there.
+  if (nothingYet.value) client.probe(path, { root }).then((file: any) => { if (file.exists && nothingYet.value && place.value?.path === path) load(); }, () => {});
+  // A table drawn anew would take the cell away under the user's hands.
+  else if (!openCell(pane.value)) doc.checkExternalChange();
+}
 let clock: any;
 function closing(event: BeforeUnloadEvent) {
+  takeCell(pane.value);
   if (!doc.hasUnsavedChanges()) return;
   doc.stashDraft();
   if (state.state !== "conflict" && state.state !== "deleted") doc.flush();
@@ -145,7 +167,7 @@ onBeforeUnmount(() => {
 });
 defineExpose({
   /** Everything typed is on disk; false when it could not be saved. */
-  flush: () => doc.hasUnsavedChanges() ? doc.flush() : Promise.resolve(true),
+  flush: () => (takeCell(pane.value), doc.hasUnsavedChanges()) ? doc.flush() : Promise.resolve(true),
   look,
   // Nothing is lost by closing: what cannot be saved stays as a draft and is there again.
   canClose: async () => (await leave(), true)
@@ -187,7 +209,7 @@ const TOOLS = [["heading", HeadingIcon], ["bold", BoldIcon], ["italic", ItalicIc
 
       <WbAlert v-if="unsaved && !coming" class="wb-docpane__bar" variant="warning" :description="t('workbenchDocument.unsaved')" data-testid="document-unsaved">
         <template #action>
-          <WbButton size="sm" variant="default" data-testid="document-keep-text" @click="keepText">{{ t('workbenchDocument.saveIt') }}</WbButton>
+          <WbButton v-if="nothingYet || !state.readOnly" size="sm" variant="default" data-testid="document-keep-text" @click="keepText">{{ t(nothingYet ? 'workbenchDocument.saveIt' : 'workbenchDocument.replaceIt') }}</WbButton>
           <WbButton size="sm" variant="outline" @click="copy(unsaved.text, $event)">{{ t('workbenchDocument.copyText') }}</WbButton>
           <WbButton size="sm" variant="ghost" @click="emit('dismissWriting', unsaved.toolUseId)">{{ t('workbenchDocument.dropIt') }}</WbButton>
         </template>
@@ -206,8 +228,8 @@ const TOOLS = [["heading", HeadingIcon], ["bold", BoldIcon], ["italic", ItalicIc
         <template #action><WbButton size="sm" variant="default" @click="doc.save()">{{ t('workbenchFiles.retry') }}</WbButton></template>
       </WbAlert>
 
-      <DocumentEditor v-if="coming" key="coming" :model-value="coming.text" :label="title" read-only follow data-testid="document-coming" />
-      <div v-else-if="unsaved && nothingYet" class="wb-docpane__rest"><DocumentEditor key="unsaved" :model-value="unsaved.text" :label="title" read-only /></div>
+      <DocumentEditor v-if="coming" key="coming" :model-value="coming.text" :label="title" read-only follow data-testid="document-coming" @open-link="emit('openLink', $event)" />
+      <div v-else-if="unsaved && nothingYet" class="wb-docpane__rest"><DocumentEditor key="unsaved" :model-value="unsaved.text" :label="title" read-only @open-link="emit('openLink', $event)" /></div>
       <PaneEmpty v-else-if="nothingYet" art="files" :title="t('workbenchDocument.empty')" data-testid="document-empty" />
       <PaneEmpty v-else-if="failed || state.error?.kind === 'read'" art="files" :title="t('workbenchDocument.unreadable')">
         <template #action><WbButton size="sm" variant="outline" @click="load()">{{ t('workbenchFiles.retry') }}</WbButton></template>

@@ -67,3 +67,38 @@ test("a file keeps its line ends and its first mark, and a change on disk is mer
   assert.deepEqual([doc.state.state, disk.content], ["conflict", "other\r\ntwo\r\nTHREE\r\n"]);
   doc.dispose();
 });
+
+test("a text put aside comes back once, also when its file is gone", async () => {
+  const disk = { text: "one\ntwo\nthree\n", n: 1, broken: false }, kept = new Map();
+  const drafts = { get: (k) => kept.get(k), set: (k, v) => void kept.set(k, v), delete: (k) => void kept.delete(k) };
+  const read = async () => { if (disk.text === null) throw Object.assign(new Error("gone"), { status: 404, hint: "not_found" }); return { path: "a.md", content: disk.text, sha256: `h${disk.n}`, mtimeMs: disk.n, size: 1, readOnly: false }; };
+  const write = async (path, content, expected) => {
+    if (disk.broken) throw new Error("disk full");
+    if (expected !== (disk.text === null ? null : `h${disk.n}`)) throw Object.assign(new Error("changed"), { status: 409, hint: "conflict" });
+    Object.assign(disk, { text: content, n: disk.n + 1 });
+    return { sha256: `h${disk.n}`, mtimeMs: disk.n, size: 1 };
+  };
+  const open = async () => { const doc = lib.fn_xs({ read, write }, { merge: lib.mergeText, debounceMs: 60_000, scope: "s", drafts }); await doc.open("a.md"); return doc; };
+  let doc = await open();
+  disk.broken = true;
+  doc.edit("one\ntwo\nthree\nMINE\n");
+  assert.equal(await doc.flush(), false);
+  assert.ok(doc.stashDraft());
+  Object.assign(disk, { broken: false, text: "ONE\ntwo\nthree\n", n: 5 });
+  doc = await open();
+  assert.equal(await doc.flush(), true);
+  assert.equal(disk.text, "ONE\ntwo\nthree\nMINE\n");
+  doc.edit("ONE\ntwo\nthree\n");
+  await doc.flush();
+  doc = await open();
+  assert.deepEqual([doc.state.content, doc.state.state, kept.size], ["ONE\ntwo\nthree\n", "clean", 0], "a line the user took out stays out");
+  disk.text = null;
+  doc.edit("still mine\n");
+  assert.equal(await doc.flush(), false);
+  assert.equal(doc.state.state, "deleted");
+  assert.ok(doc.stashDraft());
+  doc = await open();
+  assert.deepEqual([doc.state.content, doc.state.state, doc.state.readOnly, doc.state.error], ["still mine\n", "deleted", false, null]);
+  assert.equal(await doc.resolveConflict("recreate"), true);
+  assert.equal(disk.text, "still mine\n");
+});

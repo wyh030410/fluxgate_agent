@@ -131,6 +131,8 @@ export function fn_xs(arg, arg2 = {}) {
         return;
       }
       state.content = value7.content;
+      // Once it is in the text it must not come back: whoever leaves it unsaved puts it aside again.
+      arg2.drafts.delete(value6);
       if (value7.baseSha256 === external.sha256) {
         state.state = 'dirty';
         if (state.autoSave) {
@@ -163,7 +165,16 @@ export function fn_xs(arg, arg2 = {}) {
       });
       return value6 !== gen || value5 ? false : (fn8(value7, root2), fn9(value7), fn(), true);
     } catch (error) {
-      return value6 !== gen || value5 || isAbort(error) || (Object.assign(state, {
+      if (value6 !== gen || value5 || isAbort(error)) return false;
+      const key = fn4(root2, path), draft = key && fn_Ye(error) && !arg2.readOnlyReason ? arg2.drafts.get(key) : null;
+      if (draft) {
+        // The file is gone, what the user wrote in it is not.
+        arg2.drafts.delete(key);
+        Object.assign(state, { content: draft.content, savedContent: draft.savedContent, sha256: draft.baseSha256, readOnly: false, loading: false, error: null, state: 'deleted' });
+        fn();
+        return true;
+      }
+      return (Object.assign(state, {
         loading: false,
         readOnly: true,
         state: 'error',

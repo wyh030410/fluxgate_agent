@@ -9,6 +9,7 @@ import { WorkbenchError } from "../errors";
 import { visibleHistory } from "../history";
 import { storedEvents } from "../rewind";
 import { canonicalizeLocalPath } from "../canonical-path";
+import { restrictionsOnly } from "../folder-setup/service";
 
 const keyOf = (file: string) => path.resolve(file).toLowerCase();
 const WRITES = new Set(["Write", "Edit", "MultiEdit"]);
@@ -38,9 +39,13 @@ export class SessionDocuments {
     let docs = this.sessions.get(sessionId);
     if (docs) return docs;
     docs = new Map();
-    if (this.svc.store.lastEvent(accountId, sessionId, ["file.shown"])) for (const { kind, payload } of visibleHistory(storedEvents(this.svc.store, accountId, sessionId))) {
-      if (kind === "file.shown" && payload.as === "document") docs.set(keyOf(payload.files[0].path), { path: payload.files[0].path, unseen: false, told: false });
-      else if (kind === "file.edited") { const doc = docs.get(keyOf(payload.path)); if (doc) doc.unseen = !payload.seen; }
+    if (this.svc.store.lastEvent(accountId, sessionId, ["file.shown"])) {
+      const history = visibleHistory(storedEvents(this.svc.store, accountId, sessionId)), results = new Set(history.filter((e: any) => e.kind === "tool.result").map((e: any) => e.payload.toolUseId));
+      for (const { kind, payload } of history) {
+        if (kind === "file.shown" && payload.as === "document") docs.set(keyOf(payload.files[0].path), { path: payload.files[0].path, unseen: false, told: false });
+        // After a rewind Claude no longer knows what it read behind that place.
+        else if (kind === "file.edited" && !(payload.seen && payload.toolUseId && !results.has(payload.toolUseId))) { const doc = docs.get(keyOf(payload.path)); if (doc) doc.unseen = !payload.seen; }
+      }
     }
     this.sessions.set(sessionId, docs);
     return docs;
@@ -82,7 +87,7 @@ export class SessionDocuments {
       const call = this.calls.get(p.toolUseId);
       if (!this.calls.delete(p.toolUseId) || !call?.whole || p.isError) return;
       const doc = this.of(live.accountId, live.id).get(keyOf(call.path));
-      if (doc?.unseen) doc.unseen = doc.told = false, this.svc.emitHostEvent(live.accountId, live.id, "file.edited", { path: doc.path, seen: true });
+      if (doc?.unseen) doc.unseen = doc.told = false, this.svc.emitHostEvent(live.accountId, live.id, "file.edited", { path: doc.path, seen: true, toolUseId: p.toolUseId });
     }
   }
   /** For the next message to Claude; `sent` is called when the engine has it. */
@@ -97,9 +102,13 @@ export class SessionDocuments {
   /** Before Write and Edit. Writing to a document needs no question; a whole new text over changes Claude has not seen is refused. */
   decide(spec: any, tool: string, input: any, mode: string): { deny?: string; allow?: string } | null {
     if (!WRITES.has(tool) || !this.has(spec.accountId, spec.sessionId, input?.file_path)) return null;
-    if (tool === "Write" && this.of(spec.accountId, spec.sessionId).get(keyOf(input.file_path))!.unseen) return { deny: "The user changed this document in the meantime. Read it first, then change it with Edit so that their changes stay." };
+    const doc = this.of(spec.accountId, spec.sessionId).get(keyOf(input.file_path))!;
+    // A file that is gone can only be written anew.
+    if (tool === "Write" && doc.unseen && fs.existsSync(doc.path)) return { deny: "The user changed this document in the meantime. Read it first, then change it with Edit so that their changes stay." };
     // The engine puts deny and ask rules before this answer, but reads "Edit" as that one tool only: with any rule on writing the user is asked as ever.
-    if ([...spec.denyRules ?? [], ...spec.askRules ?? []].some((rule: string) => /^(Edit|Write|MultiEdit)\b/.test(rule))) return null;
+    // Those of the project folder are not in the spec: the engine reads them itself.
+    const folder = spec.cwd ? restrictionsOnly(spec.cwd).restrict : { deny: [], ask: [] };
+    if ([...spec.denyRules ?? [], ...spec.askRules ?? [], ...folder.deny, ...folder.ask].some((rule: string) => /^(Edit|Write|MultiEdit)\b/.test(rule))) return null;
     return mode === "plan" || mode === "dontAsk" ? null : { allow: "A document Claude opened for the user in this session." };
   }
 }

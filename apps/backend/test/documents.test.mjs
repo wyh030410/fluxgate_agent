@@ -74,6 +74,10 @@ test("the text of a Write, cut at every place", () => {
       assert.ok(parts.some((p) => p.text.includes("sk-ant-secret_0123.x")), "a key is never in two pieces");
     }
   }
+  // Blanked as in the event: the next piece goes on where the shown text ends.
+  const key = "sk-ant-abcdefghijklmnopqrstuvwxyz", w = new lib.PartialWrite("t", want, (t) => t.replaceAll(key, "***")), json = JSON.stringify({ file_path: "a.md", content: `one ${key} two three four` });
+  const parts = [...json].map((c) => w.push(c)).concat(w.end()).filter(Boolean);
+  assert.equal(parts.reduce((shown, p) => (assert.equal(p.offset, shown.length), shown + p.text), ""), "one *** two three four");
   const other = new lib.PartialWrite("t", want);
   assert.deepEqual([other.push(JSON.stringify({ file_path: "a.ts", content: "x y" })), other.end()], [null, null]);
 });
@@ -104,6 +108,33 @@ test("a deny rule and an ask rule of the user win", real, async () => {
     const r = await w.say("write", [CREATE, { title: "Plan" }], ["Write", { file_path: doc, content: "x" }]);
     assert.deepEqual([r.asked, r.results[1]?.[0], fs.existsSync(doc)], [asked, true, false], JSON.stringify([rules, r.results]));
   }
+});
+
+test("a rule of the project folder counts as well", real, async () => {
+  for (const kind of ["ask", "deny"]) {
+    const w = await workbench(), doc = path.join(w.folder, "Plan.md");
+    fs.mkdirSync(path.join(w.folder, ".claude"));
+    fs.writeFileSync(path.join(w.folder, ".claude", "settings.json"), JSON.stringify({ permissions: { [kind]: ["Edit"] } }));
+    const r = await w.say("write", [CREATE, { title: "Plan" }], ["Write", { file_path: doc, content: "x" }]);
+    assert.deepEqual([r.asked, fs.existsSync(doc)], [1, false], JSON.stringify([kind, r.results]));
+  }
+});
+
+test("a rewind and a fork: what Claude no longer knows it is told again; a file that is gone can be written anew", real, async () => {
+  const w = await workbench(), doc = path.join(w.folder, "Plan.md"), at = (id) => w.service.documents.of(A, id).get(doc.toLowerCase());
+  await w.say("write", [CREATE, { title: "Plan" }], ["Write", { file_path: doc, content: "One.\n" }]);
+  await w.save(doc, "Mine.\n");
+  await w.say("read", ["Read", { file_path: doc }]);
+  assert.deepEqual([w.edited(), at(w.id).unseen], [[false, true], false]);
+  const [first, second] = w.events("message.user").map((e) => e.payload.messageId), reply = w.events("assistant.message").filter((e) => e.seq < w.events("message.user")[1].seq).at(-1).payload.messageId;
+  const fork = (await w.command("session.fork", { sessionId: w.id, fromMessageId: reply })).sessionId;
+  assert.equal(at(fork).unseen, true, "the fork ends before the user's change");
+  await w.command("session.rewind", { sessionId: w.id, messageId: second, scope: "conversation" });
+  assert.equal(at(w.id).unseen, true, "the Read is no longer in the conversation");
+  assert.ok(first && w.service.documents.note(A, w.id));
+  fs.rmSync(doc);
+  const r = await w.say("anew", ["Write", { file_path: doc, content: "New.\n" }]);
+  assert.deepEqual([r.results[0][0], fs.readFileSync(doc, "utf8"), at(w.id).unseen], [false, "New.\n", false], JSON.stringify(r.results));
 });
 
 test("Claude hears once that the user changed the document, must read it before a new text, also after a restart", real, async () => {

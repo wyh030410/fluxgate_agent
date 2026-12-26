@@ -18,7 +18,9 @@ export class PartialWrite {
   private path = "";
   private text = "";
   private sent = 0;
-  constructor(readonly toolUseId: string, private readonly wanted: (file: string) => boolean) {}
+  /** Length of what went out: tokens are blanked there as in every event (service.ts), so it is not `sent`. */
+  private out = 0;
+  constructor(readonly toolUseId: string, private readonly wanted: (file: string) => boolean, private readonly blank: (text: string) => string = (text) => text) {}
 
   private char(c: string) {
     if (this.isKey) this.token += c;
@@ -60,8 +62,9 @@ export class PartialWrite {
     if (!this.pathDone || !this.wanted(this.path)) return null;
     const until = all ? this.text.length : this.text.length - (OPEN_END.exec(this.text.slice(-512))?.[0].length ?? 0);
     if (until <= this.sent) return null;
-    const part = { toolUseId: this.toolUseId, path: this.path, offset: this.sent, text: this.text.slice(this.sent, until) };
+    const part = { toolUseId: this.toolUseId, path: this.path, offset: this.out, text: this.blank(this.text.slice(this.sent, until)) };
     this.sent = until;
+    this.out += part.text.length;
     return part;
   }
 }

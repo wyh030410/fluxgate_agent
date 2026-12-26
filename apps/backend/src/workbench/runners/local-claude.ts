@@ -5,7 +5,7 @@ import { newUuid } from "../contracts/common";
 import { EFFORT_LEVELS, parsePermissionRule } from "../contracts/permissions";
 import { ENGINE_ENV_OVERRIDE_KEYS, engineDirectories } from "../contracts/runner";
 import { buildEngineEnv, checkProjectLocalSettings, engineEnvPins, sanitizeEngineConfigDir } from "../env";
-import { WorkbenchError, redactSecrets } from "../errors";
+import { TOKEN_PATTERNS, WorkbenchError, redactSecrets } from "../errors";
 import { NO_FOLDER_SETUP, UNREAD_FOLDER_SETUP, restrictionsOnly } from "../folder-setup/service";
 import { repositoryOf, skillDirsAbove } from "../folder-setup/scan";
 import { ensureShellPrefix } from "../folder-setup/shell-prefix";
@@ -363,7 +363,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         } catch (err) {
           throw lease?.revoke("boot_failed"), err;
         }
-        let input2 = new AsyncChannel(), mapper = new SdkEventMapper({ writes: this.opts.documents ? (file) => this.opts.documents.has(this.spec.accountId, this.spec.sessionId, file) : null, authMode: this.spec.auth.mode, engineSessionId: this.engineSessionId, goal: this.lastMapper ? this.lastMapper.goal : this.spec.goal, tasks: this.lastMapper ? this.lastMapper.currentTaskItems() : this.spec.tasks, log: (m) => this.log(m) }), engine = {
+        let input2 = new AsyncChannel(), mapper = new SdkEventMapper({ writes: this.opts.documents ? (file) => this.opts.documents.has(this.spec.accountId, this.spec.sessionId, file) : null, blank: (text) => TOKEN_PATTERNS.reduce((out2, one) => out2.replace(one, "***"), text), authMode: this.spec.auth.mode, engineSessionId: this.engineSessionId, goal: this.lastMapper ? this.lastMapper.goal : this.spec.goal, tasks: this.lastMapper ? this.lastMapper.currentTaskItems() : this.spec.tasks, log: (m) => this.log(m) }), engine = {
           query: null,
           input: input2,
           mapper,

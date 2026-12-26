@@ -26,7 +26,7 @@ function start(doc: string) {
     doc,
     extensions: [
       const_Yh.of([{ key: "Mod-b", ...bind("bold") }, { key: "Mod-i", ...bind("italic") }, { key: "Mod-k", ...bind("link") }, { key: "Mod-s", run: () => (emit("save"), true), preventDefault: true }]),
-      fn_to(), fn_kr({ base: const_Q2 }), const_Yh.of([...const_as, ...const_uo]), const_selectPointer2.lineWrapping, livePreview({ picture: props.picture }),
+      fn_to(), fn_kr({ base: const_Q2 }), const_Yh.of([...const_as, ...const_uo]), const_selectPointer2.lineWrapping, livePreview({ picture: props.picture, openLink: (href: string) => emit("openLink", href), save: () => emit("save") }),
       Class_P.readOnly.of(!!props.readOnly), const_selectPointer2.editable.of(!props.readOnly),
       Class_P.phrases.of({ Cell: t("workbenchDocument.cell"), Task: t("workbenchDocument.task") }),
       const_selectPointer2.contentAttributes.of({ "aria-label": props.label, spellcheck: "false", ...(props.readOnly ? { tabindex: "0", "aria-readonly": "true" } : {}) }),
@@ -62,6 +62,11 @@ watch(() => props.modelValue, (text) => {
 watch(() => props.readOnly, () => { const { scrollTop } = view.scrollDOM; view.setState(start(view.state.doc.toString())); view.scrollDOM.scrollTop = scrollTop; });
 onBeforeUnmount(() => view?.destroy());
 defineExpose({
+  /** Another text as one step that Ctrl+Z takes back. */
+  replace: (text: string) => {
+    const changes = view && minimalChange(view.state.doc.toString(), text);
+    if (changes) view.dispatch({ changes, userEvent: "input" });
+  },
   format: (kind: string) => format(view, kind),
   focus: (end?: boolean) => { if (end) view?.dispatch({ selection: Class_w.cursor(view.state.doc.length) }); view?.focus(); }
 });

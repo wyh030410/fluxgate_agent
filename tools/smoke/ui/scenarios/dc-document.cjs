@@ -81,6 +81,16 @@ module.exports = async (ui) => {
   ui.check("no marks are in sight", JSON.stringify(look) === JSON.stringify({ h1: "第三季度总结", strong: "增长 18%", em: "新客户", link: "报告", rows: 4, checks: "false,true", quote: "数据到 9 月 30 日。" }), look);
   await shot("dc-2-document.png");
 
+  // Closed by the user, right after Claude opened it: it stays closed.
+  const closeTab = `[...document.querySelectorAll('.wb-pane-tabs [role="tab"], .wb-pane-tabs .wb-tabs__tab')].find((e) => /文档/.test(e.textContent))?.parentElement.querySelector(".wb-tabs__close")`;
+  await ui.js(`(${closeTab})?.setAttribute("data-dc-close", "1")`);
+  await ui.click("[data-dc-close]");
+  ui.check("the panel closes", await until(`!(${seen(T("workbench-document-pane"))})`, 4000));
+  await ended(await start([{ tool: { name: "Read", input: { file_path: path.join(dir, "README.md") } } }]));
+  ui.check("and does not come back by itself", !(await ui.js(seen(T("workbench-document-pane")))));
+  await ui.click(T("shown-file-open"));
+  ui.check("the card opens it again", await until(`(${shown}).includes("结尾一句")`, 6000));
+
   // The user writes in it.
   await into("结尾一句");
   await type("我加的一句。");
@@ -109,6 +119,15 @@ module.exports = async (ui) => {
   await type("空格也能写");
   await ui.press("Enter");
   ui.check("an empty cell can be filled", await onDisk((t) => /\| 七月 \| 120 \|\s+空格也能写\s+\|/.test(t)), disk());
+  // A change on disk while a cell is open does not take the cell away; Ctrl+S in it saves both.
+  await ui.js(`document.querySelector('${E} .wb-doc-table [data-at="3:2"]').setAttribute("data-cell", "c")`);
+  await ui.click('[data-cell="c"]');
+  await type("老客户");
+  fs.writeFileSync(file, disk().replace("核对发票", "核对所有发票"));
+  await ui.sleep(4500);
+  ui.check("the open cell stays", await ui.js(`document.activeElement?.classList.contains("wb-doc-cell") && document.activeElement.value === "老客户"`));
+  await ui.press("S", { modifiers: ["control"] });
+  ui.check("Ctrl+S in a cell saves it, and the other change is kept", await onDisk((t) => t.includes("| 九月 | 160 | 老客户 |") && t.includes("核对所有发票")), disk());
   await into("先看");
   await ui.click('[data-tool="heading"]');
   ui.check("a button formats the line", await onDisk((t) => /^# 1\. 先看/m.test(t)), disk());
@@ -146,6 +165,11 @@ module.exports = async (ui) => {
   await shot("dc-6-unsaved.png");
   await ui.click(T("document-keep-text"));
   ui.check("and saved on request", await onDisk((t) => t === "# 全新\n\n别的内容。\n") && await until(`(${shown}).includes("别的内容")`), disk());
+  await into("别的内容");
+  for (const type of ["keyDown", "keyUp"]) ui.win().webContents.sendInputEvent({ type, keyCode: "Z", modifiers: ["control"] });
+  ui.check("Ctrl+Z brings back what was there before", await onDisk((t) => t === kept), disk());
+  for (const type of ["keyDown", "keyUp"]) ui.win().webContents.sendInputEvent({ type, keyCode: "Y", modifiers: ["control"] });
+  await onDisk((t) => t.startsWith("# 全新"));
   ui.check("the offer is gone", await until(`!document.querySelector('${T("document-unsaved")}')`, 4000));
 
   // A message goes only after the text is on disk.

@@ -1001,8 +1001,13 @@ function openDocument(path) {
   layoutRef.value?.openPanel('document');
 }
 // Claude opened a document: it comes up beside the conversation, but not for a history that is only shown again.
-watch(() => computedValue.value?.view?.shownFiles?.findLast(call => call.as === 'document'), call => {
-  if (!call || Date.now() - Date.parse(call.ts) > 15000) return;
+// Once for each: the view is a new object with every event, and the user may have closed the panel since.
+const newestDocument = () => computedValue.value?.view?.shownFiles?.findLast(call => call.as === 'document'), broughtUp = new Set();
+watch(() => newestDocument()?.files[0].path, () => {
+  const call = newestDocument(), key = `${props.sessionId}\0${call?.files[0].path}`;
+  if (!call || broughtUp.has(key)) return;
+  broughtUp.add(key);
+  if (Date.now() - Date.parse(call.ts) > 15000) return;
   documentPaths[props.sessionId] = call.files[0].path;
   savePanes(props.sessionId, { document: call.files[0].path });
   layoutRef.value?.revealPanel('document');

@@ -95,6 +95,16 @@ let import_mammoth, WorkbenchAttachmentService, DOCX_MIME, ALLOWED_IMAGE_READ_MI
         }
         return { attachmentId: id, name: info2.name, mimeType: info2.mimeType, size: info2.size };
       }
+      /** A fork shows the same pictures and keeps them when the first conversation is deleted. The old one if it is gone. */
+      copyPicture(accountId, image, sessionId2) {
+        if (!image?.attachmentId) return image;
+        try {
+          let { purpose } = JSON.parse(syncFs.readFileSync(this.metaPath(accountId, image.attachmentId), "utf8"));
+          return { ...image, attachmentId: this.storeToolImage(accountId, sessionId2, syncFs.readFileSync(this.filePath(accountId, image.attachmentId)), purpose).attachmentId };
+        } catch {
+          return image;
+        }
+      }
       /** The sessions are deleted: the pictures of the websites and files they showed go too. */
       removePagePictures(accountId, ...sessionIds) {
         let dir = path56.dirname(this.filePath(accountId, "x")), names = [];

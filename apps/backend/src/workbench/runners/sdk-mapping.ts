@@ -148,7 +148,7 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper: any;
       conversationSessionId = null;
       pendingReset = null;
       constructor(opts = {}) {
-        this.writes = opts.writes ?? null, this.authMode = opts.authMode ?? null, this.newId = opts.newId ?? newUuid, this.log = opts.log ?? null, this.conversationSessionId = opts.engineSessionId ?? null, this.goal = opts.goal ?? null;
+        this.writes = opts.writes ?? null, this.blank = opts.blank, this.authMode = opts.authMode ?? null, this.newId = opts.newId ?? newUuid, this.log = opts.log ?? null, this.conversationSessionId = opts.engineSessionId ?? null, this.goal = opts.goal ?? null;
         for (let item of opts.tasks ?? []) this.todoOrder.push(item.id), this.todoItems.set(item.id, { ...item }), this.nextTaskSeq = Math.max(this.nextTaskSeq, Number(item.id) || 0);
         this.turnEndedSinceTask = this.todoOrder.length > 0;
       }
@@ -519,7 +519,7 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper: any;
           case "content_block_start": {
             let block = e10.content_block ?? {};
             block.type === "tool_use" && typeof block.id == "string" && !this.startedTools.has(block.id) && (this.startedTools.add(block.id), block.name === "WebSearch" && this.webSearches.add(block.id), out2.push(ev2("tool.started", { toolUseId: block.id, name: String(block.name ?? ""), messageId: this.messageIdFor(this.currentApiId ?? void 0), parentToolUseId: null })));
-            this.writes && block.type === "tool_use" && block.name === "Write" && this.writing.set(e10.index, new PartialWrite(String(block.id), this.writes));
+            this.writes && block.type === "tool_use" && block.name === "Write" && this.writing.set(e10.index, new PartialWrite(String(block.id), this.writes, this.blank));
             break;
           }
           case "content_block_stop": {
@@ -544,6 +544,7 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper: any;
       currentApiId = null;
       /** Which files are shown while they are written; null = none. */
       writes;
+      blank;
       /** Write calls whose input is still coming, by block. */
       writing = /* @__PURE__ */ new Map();
       mapAssistant(m, mainThread, out2) {

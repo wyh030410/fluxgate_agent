@@ -1052,7 +1052,7 @@ export const const_sessionCreated2 = {
     attached: schema.optional(schema.boolean()),
     toolUseId: schema.optional(parentToolUseId)
   }),
-  'file.edited': schema.object({ path: schema.string({ min: 1, max: 4000 }), seen: schema.boolean() }),
+  'file.edited': schema.object({ path: schema.string({ min: 1, max: 4000 }), seen: schema.boolean(), toolUseId: schema.optional(parentToolUseId) }),
   'tool.writing': schema.object({
     toolUseId: schema.string({ min: 1, max: 200 }),
     path: schema.string({ min: 1, max: 4000 }),

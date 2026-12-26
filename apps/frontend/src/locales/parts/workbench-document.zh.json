@@ -27,6 +27,7 @@
     },
     "unsaved": "Claude 写的这份内容没有存进文件。",
     "saveIt": "保存这份",
+    "replaceIt": "换成这份",
     "copyText": "复制",
     "dropIt": "不要了",
     "conflict": "你和 Claude 同时改了同一处。选一个版本留下，另一个不会自动保存。",

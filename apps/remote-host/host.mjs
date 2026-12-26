@@ -2527,12 +2527,14 @@ var engineMessages = (() => {
   var ESCAPES = { n: "\n", t: "	", r: "\r", b: "\b", f: "\f", '"': '"', "\\": "\\", "/": "/" };
   var OPEN_END = /[A-Za-z0-9_.-]{1,512}$/;
   var PartialWrite = class {
-    constructor(toolUseId, wanted) {
+    constructor(toolUseId, wanted, blank = (text) => text) {
       this.toolUseId = toolUseId;
       this.wanted = wanted;
+      this.blank = blank;
     }
     toolUseId;
     wanted;
+    blank;
     depth = 0;
     inString = false;
     escape = null;
@@ -2544,6 +2546,8 @@ var engineMessages = (() => {
     path = "";
     text = "";
     sent = 0;
+    /** Length of what went out: tokens are blanked there as in every event (service.ts), so it is not `sent`. */
+    out = 0;
     char(c) {
       if (this.isKey) this.token += c;
       else if (this.depth === 1 && this.key === "content") this.text += c;
@@ -2587,8 +2591,9 @@ var engineMessages = (() => {
       if (!this.pathDone || !this.wanted(this.path)) return null;
       const until = all ? this.text.length : this.text.length - (OPEN_END.exec(this.text.slice(-512))?.[0].length ?? 0);
       if (until <= this.sent) return null;
-      const part = { toolUseId: this.toolUseId, path: this.path, offset: this.sent, text: this.text.slice(this.sent, until) };
+      const part = { toolUseId: this.toolUseId, path: this.path, offset: this.out, text: this.blank(this.text.slice(this.sent, until)) };
       this.sent = until;
+      this.out += part.text.length;
       return part;
     }
   };
@@ -2892,7 +2897,7 @@ var engineMessages = (() => {
     conversationSessionId = null;
     pendingReset = null;
     constructor(opts = {}) {
-      this.writes = opts.writes ?? null, this.authMode = opts.authMode ?? null, this.newId = opts.newId ?? newUuid, this.log = opts.log ?? null, this.conversationSessionId = opts.engineSessionId ?? null, this.goal = opts.goal ?? null;
+      this.writes = opts.writes ?? null, this.blank = opts.blank, this.authMode = opts.authMode ?? null, this.newId = opts.newId ?? newUuid, this.log = opts.log ?? null, this.conversationSessionId = opts.engineSessionId ?? null, this.goal = opts.goal ?? null;
       for (let item of opts.tasks ?? []) this.todoOrder.push(item.id), this.todoItems.set(item.id, { ...item }), this.nextTaskSeq = Math.max(this.nextTaskSeq, Number(item.id) || 0);
       this.turnEndedSinceTask = this.todoOrder.length > 0;
     }
@@ -3257,7 +3262,7 @@ var engineMessages = (() => {
         case "content_block_start": {
           let block = e10.content_block ?? {};
           block.type === "tool_use" && typeof block.id == "string" && !this.startedTools.has(block.id) && (this.startedTools.add(block.id), block.name === "WebSearch" && this.webSearches.add(block.id), out2.push(ev2("tool.started", { toolUseId: block.id, name: String(block.name ?? ""), messageId: this.messageIdFor(this.currentApiId ?? void 0), parentToolUseId: null })));
-          this.writes && block.type === "tool_use" && block.name === "Write" && this.writing.set(e10.index, new PartialWrite(String(block.id), this.writes));
+          this.writes && block.type === "tool_use" && block.name === "Write" && this.writing.set(e10.index, new PartialWrite(String(block.id), this.writes, this.blank));
           break;
         }
         case "content_block_stop": {
@@ -3282,6 +3287,7 @@ var engineMessages = (() => {
     currentApiId = null;
     /** Which files are shown while they are written; null = none. */
     writes;
+    blank;
     /** Write calls whose input is still coming, by block. */
     writing = /* @__PURE__ */ new Map();
     mapAssistant(m, mainThread, out2) {

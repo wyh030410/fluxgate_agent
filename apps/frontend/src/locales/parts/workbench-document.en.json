@@ -27,6 +27,7 @@
     },
     "unsaved": "This text by Claude did not get into the file.",
     "saveIt": "Save it",
+    "replaceIt": "Use this one",
     "copyText": "Copy",
     "dropIt": "Discard",
     "conflict": "You and Claude changed the same place. Choose the version to keep; the other one is not saved.",

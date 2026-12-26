@@ -69,10 +69,15 @@ class Picture extends Class_xi {
   ignoreEvent() { return false; }
 }
 
+const COMMIT = 'wb-doc-commit';
+/** The cell the user is typing in; its text is part of the document only once it is taken over. */
+export const openCell = root => root?.querySelector('.wb-doc-cell') ?? null;
+export const takeCell = root => openCell(root)?.dispatchEvent(new Event(COMMIT));
+
 const cellText = text => text.replace(/\\\|/g, '|');
 /** A table drawn as one; a click on a cell edits that cell only. */
 class Table extends Class_xi {
-  constructor(source, rows, align) { super(); this.source = source; this.rows = rows; this.align = align; }
+  constructor(source, rows, align, options) { super(); this.source = source; this.rows = rows; this.align = align; this.options = options; }
   eq(other) { return other.source === this.source; }
   toDOM(view) {
     const box = document.createElement('div'), table = document.createElement('table');
@@ -90,9 +95,17 @@ class Table extends Class_xi {
     box.append(table);
     box.addEventListener('mousedown', event => {
       if (event.target.closest?.('input')) return;
+      if ((event.ctrlKey || event.metaKey) && event.target.closest?.('a')) return;
       event.preventDefault();
       const cell = event.target.closest?.('[data-at]');
       if (cell && !view.state.readOnly) this.edit(view, box, cell);
+    });
+    // Never where the address leads: that would be another page in the window of the app.
+    for (const kind of ['click', 'auxclick']) box.addEventListener(kind, event => {
+      const link = event.target.closest?.('a');
+      if (!link) return;
+      event.preventDefault();
+      if (view.state.readOnly || event.ctrlKey || event.metaKey) this.options.openLink?.(link.getAttribute('href'));
     });
     return box;
   }
@@ -117,10 +130,12 @@ class Table extends Class_xi {
       } else this.draw(cell, part.text ? part : null);
     };
     input.addEventListener('blur', () => end(true));
+    input.addEventListener(COMMIT, () => end(true));
     input.addEventListener('keydown', event => {
       event.stopPropagation();
       if (event.isComposing) return;
       if (event.key === 'Enter') event.preventDefault(), end(true), view.focus();
+      else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') event.preventDefault(), end(true), view.focus(), this.options.save?.();
       else if (event.key === 'Escape') event.preventDefault(), end(false), view.focus();
       else if (event.key === 'Tab') {
         const width = this.rows[0].length, next = y * width + x + (event.shiftKey ? -1 : 1);
@@ -141,7 +156,7 @@ class Table extends Class_xi {
   get estimatedHeight() { return this.rows.length * 38; }
 }
 
-function tableOf(node, doc) {
+function tableOf(node, doc, options) {
   const rows = [];
   let align = [];
   for (let row = node.firstChild; row; row = row.nextSibling) {
@@ -159,7 +174,7 @@ function tableOf(node, doc) {
     if (!rows.length) list.length = Math.max(list.length, align.length);
     rows.push(list);
   }
-  return new Table(doc.sliceString(node.from, node.to), rows, align);
+  return new Table(doc.sliceString(node.from, node.to), rows, align, options);
 }
 
 function build(state, focused, options) {
@@ -249,7 +264,7 @@ function build(state, focused, options) {
         }
         case 'Table':
           if (doc.lineAt(from).from !== from || doc.lineAt(to).to !== to || touched(from, to)) { lines(from, to, 'wb-doc-raw'); return; }
-          found.push(Class_W2.replace({ widget: tableOf(ref.node, doc), block: true }).range(from, to));
+          found.push(Class_W2.replace({ widget: tableOf(ref.node, doc, options), block: true }).range(from, to));
           return false;
         case 'HTMLBlock':
         case 'CommentBlock':

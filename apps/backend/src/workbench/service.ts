@@ -2208,10 +2208,13 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let COPY = /* @__PURE__ */ new Set(["turn.started", "turn.completed", "message.user", "assistant.message", "thinking.message", "tool.denied", "tool.started", "tool.input", "tool.result", "tasks.updated", "subagent.started", "subagent.ended", "background.task", "context.usage", "context.compaction", "error", "notification", "message.retracted", "page.opened", "file.shown", "file.edited"]), copied = [];
         // A summary comes along as a line of the conversation, without the way back: that belongs to the parent.
         let position = { engineSessionId: record4.engineSessionId, engineVersion: null, source: { engineSessionId: from, atEngineRef: engineRef ?? null } }, isSummary = (e10) => e10.kind === "conversation.reset" && e10.payload.action === "summarize";
+        let picture = (image) => this.attachments?.copyPicture?.(accountId, image, id) ?? image;
+        let withPictures = (e10) => e10.kind === "page.opened" && e10.payload.image ? { payload: { ...e10.payload, image: picture(e10.payload.image) } } : e10.kind === "file.shown" ? { payload: { ...e10.payload, files: e10.payload.files.map((file4) => ({ ...file4, image: picture(file4.image) })) } } : {};
+        // What the user changed in a document later counts too: the file is the same one, and this Claude has not read it.
         // The card of a website comes a moment after its tool call, so it may stand behind the chosen message.
         let upTo = afterSummary ? history.length : cutIndex + 1, calls = new Set(history.slice(0, upTo).filter((e10) => e10.kind.startsWith("tool.")).map((e10) => e10.payload.toolUseId));
-        for (let e10 of history.filter((e11, i) => i < upTo || (e11.kind === "page.opened" || e11.kind === "file.shown") && calls.has(e11.payload.toolUseId)))
-          (COPY.has(e10.kind) || isSummary(e10)) && (live.seq += 1, copied.push({ ...e10, id: newUuid(), sessionId: id, seq: live.seq, ...isSummary(e10) ? { payload: { ...e10.payload, messageId: null, engine: position, previous: position, previousTitle: null } } : {} }));
+        for (let e10 of history.filter((e11, i) => i < upTo || (e11.kind === "page.opened" || e11.kind === "file.shown") && calls.has(e11.payload.toolUseId) || e11.kind === "file.edited"))
+          (COPY.has(e10.kind) || isSummary(e10)) && (live.seq += 1, copied.push({ ...e10, id: newUuid(), sessionId: id, seq: live.seq, ...withPictures(e10), ...isSummary(e10) ? { payload: { ...e10.payload, messageId: null, engine: position, previous: position, previousTitle: null } } : {} }));
         return copied.length > 0 && (this.store.insertEvents(copied), this.updateRecord(live, { lastSeq: live.seq }), live.ring.push(...copied)), this.engineChoseModel(parent.record) && this.emit(live, "session.config", { field: "model", value: record4.model, previous: null, phase: "applied", commandId: null, error: null }), afterSummary && this.emit(live, "goal.updated", { goal: null }), this.emit(live, "session.state", { state: "idle", previous: null, reason: "forked" }), { sessionId: id };
       }
       conversationText(accountId, sessionId2) {
