@@ -52,11 +52,11 @@
       "contextEngineReport": "引擎报告",
       "contextStale": "上次的数据，Claude Code 这次没有回应",
       "contextTurn": "最近一轮",
-      "contextCompactConfirm": "压缩会让引擎把目前的对话换成一段摘要，摘要保留：",
+      "contextCompactConfirm": "压缩这段对话？",
       "contextCompactKeepGoal": "你的目标和已做的决定",
       "contextCompactKeepFiles": "改动过的文件和关键代码位置",
       "contextCompactKeepTodo": "未完成的事项和当前进度",
-      "contextCompactDrops": "逐字原文和较早的工具输出不再留在上下文里。",
+      "contextCompactDrops": "目前的对话会换成一段摘要，逐字原文和较早的工具输出不再留在上下文里。摘要会保留：",
       "confirmCompact": "确认压缩"
     }
   }
