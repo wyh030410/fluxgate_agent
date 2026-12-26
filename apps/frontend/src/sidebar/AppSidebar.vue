@@ -1656,7 +1656,7 @@ onBeforeUnmount(() => {
       :rail-collapsed="isRailCollapsed"
       @navigated="closeOverlay"
     />
-    <WorkbenchSearchPalette v-if="computedValue" />
+    <WorkbenchSearchPalette v-if="computedValue" @navigated="closeOverlay" />
     <WorkbenchResumeDialog v-if="computedValue" />
     <ConfirmDialog
       :open="!!state11"

@@ -17,14 +17,15 @@ const SETTINGS = {
   set3: ["wb-code"],
   set4: ["wb-desktop", "general", "storage", "account", "about", "usage"],
   set5: ["workbench"],
-  set6: ["styles"]
+  set6: ["styles"],
+  set7: ["wb-code"] // the other half of set3
 };
 const LATER = ["general", "styles", "storage", "usage", "account"];
 const EXTENSIONS = { mcp: ["MCP"], skills: ["技能", "代理", "钩子"], plugins: ["插件"] };
 /** Not clicked, and why. Everything else is. */
 const NEVER = [
   [/quit|relaunch|restart-app|退出程序|重新启动/i, "would end the app"],
-  [/logout|退出登录/i, "signs out: pressed at the end of the part keys"],
+  [/logout|signout|退出登录/i, "signs out: pressed at the end of the part keys"],
   [/editor-|open-editor|vscode|explorer|external-terminal|用.*打开方式/i, "starts another program"],
   [/wb-privacy-clear-run/i, "deletes the data of the app (scenario ds)"]
 ];
@@ -87,7 +88,10 @@ module.exports = async (ui) => {
     await load(url);
   };
   const until = Date.now() + (Number(process.env.FLUXGATE_UI_SECONDS) || 780) * 1000;
-  const go = (where, home, more = {}) => c.crawl({ where, home, never, why, shot, alike: 3, leaf: /account-menu-settings|打开设置/, done: new Set(), clicked: new Map(), ...more, seconds: Math.max(1, (until - Date.now()) / 1000) });
+  // What has a walk of its own, here or in bt-every-button.cjs, is not gone through again where a button opens it.
+  const DIALOG = T("settings-dialog"), TASKS = "[data-schedules-dialog]", FORM = T("sched-form"), PROJECT = T("workbench-new-project"), PANELS = `[data-panel-area], ${T("usage-popover")}`;
+  const other = SETTINGS[part] || EXTENSIONS[part] || /^(frame|menu|nonet)$/.test(part) ? null : [DIALOG, !/^sched/.test(part) && TASKS, part !== "lead" && PROJECT, part !== "proj" && "[data-project-settings]", PANELS].filter(Boolean).join();
+  const go = (where, home, more = {}) => c.crawl({ other, apart: SETTINGS[part] || EXTENSIONS[part] ? T("settings-nav") : /^(side|archive)/.test(part) ? "main" : null, pages: /^\/workbench(\/[^/]*)?$/, ...(more.depth ? { deeper: "deeper than this walk goes: another one starts there" } : {}), where, home, never, why, shot, alike: 3, leaf: /account-menu-settings|打开设置/, same: /\|(button|radio|menuitem(radio)?)\|English$/, done: new Set(), clicked: new Map(), ...more, seconds: Math.max(1, (until - Date.now()) / 1000) });
   const clickText = async (within, text) => {
     await ui.js(`(() => { document.querySelectorAll("[data-bs]").forEach((e) => e.removeAttribute("data-bs")); const e = [...document.querySelectorAll(${JSON.stringify(within)})].find((x) => x.getClientRects().length && x.innerText.trim().startsWith(${JSON.stringify(text)})); if (!e) throw new Error("no ${text}"); e.setAttribute("data-bs", ""); e.scrollIntoView({ block: "center" }); return true; })()`);
     await ui.sleep(150);
@@ -119,10 +123,12 @@ module.exports = async (ui) => {
       await gw({ messages: "say hello back" });
       await send(ui, "hello");
       await wait(`document.querySelector(".wb-md")?.innerText.includes("hello back") && !${seen(T("workbench-composer-stop"))}`, 40000);
-      const at = `/workbench/${sessionId}`, api = async (p, body) => (await ui.api(`/api/v1/workbench/${p}`, body ? { method: "POST", body: JSON.stringify(body) } : undefined)).body?.data;
+      let at = `/workbench/${sessionId}`;
+      const api = async (p, body) => (await ui.api(`/api/v1/workbench/${p}`, body ? { method: "POST", body: JSON.stringify(body) } : undefined)).body?.data;
       const listOf = (d) => Array.isArray(d) ? d : Object.values(d ?? {}).find(Array.isArray) ?? [];
 
       if (SETTINGS[part]) {
+        if (SETTINGS[part][0] === "wb-code") seed = () => command(ui, "folders.pin", { path: dir, pinned: false }).catch((e) => { (log.stuck ??= []).push(String(e)); });
         if (part === "set5") {
           const RULES = [["Bash(npm test:*)", "allow"], ["Bash(git push:*)", "ask"], ["Read(./secrets/**)", "deny"]];
           let extension = null;
@@ -130,6 +136,7 @@ module.exports = async (ui) => {
             const have = (await api("approvals"))?.rules?.map((r) => r.rule) ?? [];
             for (const [rule, behavior] of RULES) if (!have.includes(rule)) await command(ui, "approval.add", { rule, behavior, projectId: null });
             putSites(["docs.example.org", "shop.example.org"]);
+            for (const a of (await api("computer-use"))?.apps ?? []) await ui.api(`/api/v1/workbench/computer-use/apps/${encodeURIComponent(a.appId ?? a.id)}`, { method: "DELETE" });
           };
           const { DatabaseSync } = require("node:sqlite");
           const file = fs.readdirSync(profile, { recursive: true }).map(String).find((f) => /\.sqlite3$/.test(f) && hasSites(path.join(profile, f)));
@@ -144,7 +151,7 @@ module.exports = async (ui) => {
           await ui.sleep(500);
           log.extension = !!extension;
         }
-        for (const tab of SETTINGS[part]) await go(`settings/${tab}`, async () => { await base(at); await openSettings(tab); }, { within: MAIN, ...(tab === "styles" ? { alike: 5 } : {}) });
+        for (const tab of SETTINGS[part]) await go(`settings/${tab}`, async () => { await base(at); await openSettings(tab); }, { within: MAIN, ...(tab === "styles" ? { alike: 5 } : {}), ...(tab === "wb-code" ? { share: [part === "set3" ? 0 : 1, 2] } : {}) });
       }
       if (part === "set6") {
         // The cross of a short message over the settings closes the message, not the settings.
@@ -175,6 +182,7 @@ module.exports = async (ui) => {
           };
         }
         if (part === "skills") seed = async () => {
+          for (const r of listOf(await api("skills/imported"))) if (r.id) await command(ui, "skill.remove", { recordId: r.id });
           const have = listOf(await api("library/list", { sessionId })).map((i) => `${i.kind}:${i.id}`);
           for (const [kind, name] of [["skill", "tidy-notes"], ["agent", "note-reader"]]) if (!have.includes(`${kind}:${name}`)) await api("library/save", { sessionId, kind, scope: "personal", editing: false, name, description: "For notes", body: "Do it." });
         };
@@ -213,13 +221,31 @@ module.exports = async (ui) => {
             await ui.sleep(400);
           };
         }
+        if (part === "skills") {
+          // The account may be known only after the page is there: the open session, and with it its project, must not get lost.
+          await base(at);
+          const cdp = ui.win().webContents.debugger, own = !cdp.isAttached();
+          if (own) cdp.attach("1.3");
+          await cdp.sendCommand("Page.enable");
+          const { identifier } = await cdp.sendCommand("Page.addScriptToEvaluateOnNewDocument", { source: `{ const f = window.fetch; window.fetch = async (u, ...a) => { if (/integration\\/status/.test(String(u?.url ?? u))) { window.__late = (window.__late ?? 0) + 1; await new Promise((r) => setTimeout(r, 2500)); } return f(u, ...a); }; }` });
+          await load(at);
+          await ui.sleep(5000);
+          await openSettings("wb-plugins");
+          await clickText(`${T("settings-pane-wb-plugins")} [role="tab"]`, "技能");
+          await ui.sleep(1000);
+          await ui.click(T("wb-library-new"));
+          ui.check("the settings know the project when the account arrives late", await wait(seen(T("wb-library-scope")), 5000), await ui.js("window.__late ?? 0"));
+          await cdp.sendCommand("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+          if (own) cdp.detach();
+          await load(at);
+        }
         const TABS = /^settings-pane-wb-plugins\|tab\|/;
         for (const tab of EXTENSIONS[part]) await go(`extensions/${tab}`, async () => {
           await base(at);
           await openSettings("wb-plugins");
           await clickText(`${T("settings-pane-wb-plugins")} [role="tab"]`, tab);
           await ui.sleep(800);
-        }, { within: MAIN, alike: 2, leaf: TABS });
+        }, { within: MAIN, alike: 2, leaf: TABS, kin: /(?<=谁可以使用) [^|]+/ });
       }
       if (part === "menu") {
         await go("account menu", async () => { await base(at); await accountMenu(); }, { within: T("account-menu"), leaf: /settings-tab|account-menu-settings|打开设置/ });
@@ -229,7 +255,7 @@ module.exports = async (ui) => {
         await go("settings search", async () => { await base(at); await openSettings(); await ui.click(T("settings-search-input")); await ui.type("通知"); await ui.sleep(300); }, { within: T("settings-nav"), depth: 1 });
         await go("shortcuts", async () => { await base(at); await ui.js(`window.dispatchEvent(new Event("workbench:open-shortcuts"))`); await wait(seen(T("shortcut-dialog")), 5000); await ui.sleep(300); }, { within: '[role="dialog"]' });
       }
-      if (part === "sched") {
+      if (/^sched/.test(part)) {
         const input = (name, more) => ({ input: { name, description: "", task: "look", projectId, timezone: "Asia/Shanghai", permissionMode: "default", worktree: false, model: null, effort: null, kind: "cron", scheduleSpec: "0 9 * * *", ...more } });
         seed = async () => {
           const all = listOf(await api("schedules")).filter((s) => s.status !== "deleted"), have = all.map((s) => s.name);
@@ -243,26 +269,34 @@ module.exports = async (ui) => {
         };
         const list = async () => { await base(at); await ui.click(T("workbench-sidebar-schedules")); await wait(seen("[data-schedules-dialog]"), 8000); await ui.sleep(700); };
         const inside = "[data-schedules-dialog]";
-        await go("schedules", list, { within: inside, depth: 1 });
-        await go("schedule detail", async () => { await list(); await clickText(`${inside} button`, "Morning check"); await ui.sleep(900); }, { within: inside });
-        await go("new schedule", async () => { await list(); await clickText(`${inside} button`, "新建任务"); await wait(seen(T("sched-form")), 5000); await ui.sleep(400); }, { within: inside });
-        await go("edit schedule", async () => { await list(); await ui.click(`${inside} [aria-label="编辑"]`); await wait(seen(T("sched-form")), 5000); await ui.sleep(400); }, { within: inside });
+        if (part === "sched") await go("schedules", list, { within: inside, depth: 1, other: FORM });
+        if (part === "sched") await go("schedule detail", async () => { await list(); await clickText(`${inside} button`, "Morning check"); await ui.sleep(900); }, { within: inside, other: FORM });
+        const list2 = `${TASKS}:not(:has(${FORM}))`;
+        if (part === "sched2") await go("new schedule", async () => { await list(); await clickText(`${inside} button`, "新建任务"); await wait(seen(T("sched-form")), 5000); await ui.sleep(400); }, { within: inside, other: list2 });
+        if (part === "sched2") await go("edit schedule", async () => { await list(); await ui.click(`${inside} [aria-label="编辑"]`); await wait(seen(T("sched-form")), 5000); await ui.sleep(400); }, { within: inside, other: list2 });
       }
-      if (["proj", "lead", "side", "archive"].includes(part)) {
-        const other = await command(ui, "session.create", { projectId, permissionMode: "default", title: "Animals", worktree: { mode: "project_dir" } });
-        const old = await command(ui, "session.create", { projectId, permissionMode: "default", title: "Old talk", worktree: { mode: "project_dir" } });
+      if (["proj", "lead", "side", "side2", "archive"].includes(part)) {
+        const idOf = (s) => s.sessionId ?? s.session?.id ?? s.id;
+        const create = (title) => command(ui, "session.create", { projectId, permissionMode: "default", title, worktree: { mode: "project_dir" } }).then(idOf);
+        const ids = { "Order cards": sessionId, Animals: await create("Animals"), "Old talk": await create("Old talk") };
         const defaults = { permissionMode: "default", lead: { model: null, effort: null }, side: { model: null, effort: null } };
         await command(ui, "project.initialize", { projectId, goal: "Sell orders", defaults }).catch((e) => log.left.push({ where: "project", why: String(e) }));
         await command(ui, "project.memory.write", { projectId, name: "build.md", text: "Build with pnpm." });
-        const idOf = (s) => s.sessionId ?? s.session?.id ?? s.id;
-        await command(ui, "session.archive", { sessionId: idOf(old) }).catch((e) => log.left.push({ where: "archive", why: String(e) }));
         seed = async () => {
-          const now = listOf(await api("sessions"));
-          for (const s of [sessionId, idOf(other)]) if (!now.some((x) => x.id === s && !x.archivedAt && x.status !== "archived")) await command(ui, "session.restore", { sessionId: s }).catch(() => {});
+          // A click may have deleted, archived or renamed one of them, or made another.
+          for (const title of Object.keys(ids)) {
+            const s = await api(`sessions/${ids[title]}`).catch(() => null), away = title === "Old talk";
+            if (!s) ids[title] = await create(title);
+            else if (s.title !== title) await command(ui, "session.rename", { sessionId: s.id, title });
+            if (!!s?.archivedAt !== away) await command(ui, away ? "session.archive" : "session.restore", { sessionId: ids[title] });
+          }
+          for (const s of listOf(await api("sessions"))) if (!Object.values(ids).includes(s.id)) await command(ui, "session.delete", { sessionId: s.id });
+          at = `/workbench/${ids["Order cards"]}`;
           const p = listOf(await api("projects")).find((x) => x.id === projectId);
           if (!p || p.archived || p.archivedAt) await command(ui, "project.unarchive", { projectId }).catch(() => {});
           await command(ui, "project.resume", { projectId }).catch(() => {});
           await command(ui, "project.rename", { projectId, title: "shop" }).catch(() => {});
+          await command(ui, "project.update_defaults", { projectId, defaults }).catch((e) => { (log.stuck ??= []).push(String(e)); });
         };
         if (part === "archive") {
           await go("archived", async () => {
@@ -273,8 +307,8 @@ module.exports = async (ui) => {
             await ui.sleep(900);
           }, { within: T("workbench-sidebar"), depth: 1 });
         }
-        if (part === "side") {
-          await go("sidebar", () => base(at), { within: T("app-sidebar"), leaf: /schedules|account-btn|打开设置|toggle-(terminal|files|diff)/ });
+        if (/^side/.test(part)) {
+          await go("sidebar", async () => { await seed(); await base(at); }, { share: [part === "side" ? 0 : 1, 2, (key) => (/^workbench-(session|project|sidebar-(list|organize|projects))/.test(key) ? 1 : 0)], within: T("app-sidebar"), leaf: /schedules|account-btn|打开设置|toggle-(terminal|files|diff)/ });
         }
         if (part === "proj") {
           const row = T(`workbench-project-${projectId}`);
@@ -283,9 +317,9 @@ module.exports = async (ui) => {
           await go("project settings", async () => { await rowMenu(); await ui.click(T("workbench-project-menu-settings")); await wait(seen('[role="dialog"]'), 5000); await ui.sleep(700); }, { within: '[role="dialog"]' });
         }
         if (part === "lead") {
-          const first = idOf(await command(ui, "session.create", { projectId, permissionMode: "default", title: "Lead", worktree: { mode: "project_dir" } }));
+          const first = ids.Lead = await create("Lead");
           await command(ui, "session.set_role", { sessionId: first, role: "lead" }).catch((e) => log.left.push({ where: "lead", why: String(e) }));
-          await go("project rail", async () => { await base(`/workbench/${first}`); await wait(seen(".wb-lead-rail"), 8000); await ui.sleep(900); }, { within: ".wb-lead-rail" });
+          await go("project rail", async () => { await base(`/workbench/${first}`); await wait(seen(".wb-lead-rail"), 8000); await ui.sleep(900); }, { within: ".wb-lead-rail", other: [other, PROJECT].join() });
           await go("new project", async () => { await base(at); await ui.click(T("workbench-sidebar-projects-new")); await wait(seen('[role="dialog"]'), 5000); await ui.sleep(500); }, { within: '[role="dialog"]' });
         }
       }
@@ -346,6 +380,10 @@ module.exports = async (ui) => {
   }
   const of = (kind) => log.faults.filter((f) => f.fault === kind).map((f) => `${f.where}: ${f.key} ${JSON.stringify(f.detail)}`);
   ui.check(`${phase}: something was clicked`, (log.summary.works ?? 0) > 5, log.summary);
-  for (const [kind, text] of Object.entries({ covered: "nothing is covered", cut: "nothing is cut off", drag: "no click moves the window instead", window: "nothing lies under the window's own buttons or edge", native: "nothing lies under a web page", unreachable: "everything can be hit", dead: "every click does something", silent: "whatever is disabled says why", small: "nothing is smaller than 24 px", disagree: "the styles explain what Windows says" }))
+  const gone = log.clicks.filter((x) => ["no time left", "gone"].includes(x.outcome)).map((x) => ({ where: x.where, key: x.key, why: x.outcome }));
+  log.left.push(...gone);
+  log.save();
+  ui.check(`${phase}: nothing was left out`, !log.left.length, log.left.map((x) => `${x.where}${x.key ? `: ${x.key}` : ""} (${x.why})`));
+  for (const [kind, text] of Object.entries({ covered: "nothing is covered", cut: "nothing is cut off", drag: "no click moves the window instead", window: "nothing lies under the window's own buttons or edge", native: "nothing lies under a web page", unreachable: "everything can be hit", missed: "every click lands on what it was aimed at", dead: "every click does something", silent: "whatever is disabled says why", small: "nothing is smaller than 24 px", disagree: "the styles explain what Windows says" }))
     ui.check(`${phase}: ${text}`, !of(kind).length, of(kind));
 };

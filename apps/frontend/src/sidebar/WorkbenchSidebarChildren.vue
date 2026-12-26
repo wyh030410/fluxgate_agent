@@ -600,10 +600,10 @@ html.lite .wb-side__stack-run {
   display: grid;
   flex-shrink: 0;
   height: 24px;
-  margin-left: 2px;
+  margin-right: -2px;
   padding: 0;
   place-items: center;
-  width: 20px;
+  width: 24px;
 }
 
 .wb-side__tree-toggle:hover {

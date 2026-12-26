@@ -5,9 +5,9 @@ import { useI18n } from "vue-i18n";
 import WbSpinner from "@/shared/WbSpinner.vue";
 import WbButton from "@/shared/WbButton.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
-import WbAlertDialog from "@/shared/WbAlertDialog.vue";
 import WbMeter from "@/shared/WbMeter.vue";
 import WbPopover from "@/shared/WbPopover.vue";
+import ContextCompactDialog from "@/workbench/ContextCompactDialog.vue";
 import WbContextRing from "@/workbench/WbContextRing.vue";
 import { fn_Gr, fn_Kr, fn_Qr, fn_Yr } from "@/workbench/lib/newSessionDraft.js";
 import { const_rd } from "@/workbench/lib/usagePopover.js";
@@ -41,7 +41,7 @@ const props = defineProps({
     default: false
   }
 });
-const emit = defineEmits(['update:open', 'request-context', 'compact']);
+const emit = defineEmits(['update:open', 'request-context', 'compact', 'ask-compact']);
 const {
   t
 } = useI18n();
@@ -105,6 +105,16 @@ function handleClick() {
   fn2('transcript');
   fn3(true);
 }
+// The popover lies over every dialog: it goes away first, or it would hide the question and its buttons.
+function askCompact() {
+  fn3(true);
+  if (props.embedded) {
+    // This goes away together with the popover it is in, so its owner asks.
+    emit('ask-compact');
+  } else {
+    open2.value = true;
+  }
+}
 function handleConfirm() {
   if (!disabled.value) {
     state3.value = true;
@@ -112,7 +122,6 @@ function handleConfirm() {
     emit('compact', {
       sessionId: props.sessionId
     });
-    fn3(true);
   }
 }
 function handleOpenAutoFocus(arg) {
@@ -121,7 +130,10 @@ function handleOpenAutoFocus(arg) {
 }
 function handleCloseAutoFocus(arg) {
   arg.preventDefault();
-  ringRef.value?.focus?.();
+  // The question about /compact may already have the focus.
+  if (!document.activeElement?.closest('[role="alertdialog"]')) {
+    ringRef.value?.focus?.();
+  }
 }
 function handleKeydown(arg) {
   arg.key !== 'Escape' || arg.defaultPrevented || arg.isComposing || arg.keyCode === 229 || (arg.preventDefault(), arg.stopPropagation(), arg.repeat || fn3(true));
@@ -231,7 +243,7 @@ watch(() => props.sessionId, () => {
           :class="{ 'is-primary': computedValue === 'over' }"
           data-context-action="compact"
           :disabled="disabled"
-          @click="open2 = true"
+          @click="askCompact"
         >/compact</WbButton>
       </div>
     </div>
@@ -323,7 +335,7 @@ watch(() => props.sessionId, () => {
             :class="{ 'is-primary': computedValue === 'over' }"
             data-context-action="compact"
             :disabled="disabled"
-            @click="open2 = true"
+            @click="askCompact"
           >/compact</WbButton>
         </div>
       </div>
@@ -343,33 +355,7 @@ watch(() => props.sessionId, () => {
         />
       </template>
     </WbPopover>
-    <WbAlertDialog
-      v-model:open="open2"
-      :title="t('workbench.tasks.contextCompactConfirm')"
-      :description="t('workbench.tasks.contextCompactDrops')"
-      :cancel-label="t('workbench.tasks.cancel')"
-      :confirm-label="t('workbench.tasks.confirmCompact')"
-      variant="default"
-      data-context-confirm=""
-      confirm-test-id="workbench-context-confirm-compact"
-      @confirm="handleConfirm"
-      @cancel="open2 = false"
-    >
-      <ul class="wb-context-confirm-list">
-        <li>{{ t('workbench.tasks.contextCompactKeepGoal') }}</li>
-        <li>{{ t('workbench.tasks.contextCompactKeepFiles') }}</li>
-        <li>{{ t('workbench.tasks.contextCompactKeepTodo') }}</li>
-      </ul>
-      <template #action="{ loading }">
-        <WbButton
-          size="md"
-          variant="default"
-          data-context-action="confirm-compact"
-          :disabled="disabled || loading"
-          @click="handleConfirm"
-        >{{ t('workbench.tasks.confirmCompact') }}</WbButton>
-      </template>
-    </WbAlertDialog>
+    <ContextCompactDialog v-if="!embedded" v-model:open="open2" :disabled="disabled" @confirm="handleConfirm" />
   </div>
 </template>
 
@@ -538,16 +524,6 @@ watch(() => props.sessionId, () => {
 .wb-context-actions .wb-btn {
   font-family: var(--font-mono,ui-monospace,monospace);
   font-size: var(--wb-text-xs);
-}
-
-.wb-context-confirm-list {
-  color: var(--wb-fg-2);
-  display: grid;
-  font-size: var(--wb-text-sm);
-  gap: 4px;
-  line-height: 1.5;
-  margin: 0;
-  padding-left: 18px;
 }
 
 html.lite .wb-context-close {

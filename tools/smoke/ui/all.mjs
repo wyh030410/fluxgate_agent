@@ -264,7 +264,7 @@ const plan = [
     return run(name, "bt-every-button.cjs", { phase: `${part}-${size}`, extra: ["--timeout", "850", ...(part.startsWith("welcome") ? G : E)], env: { FLUXGATE_UI_SERVE_HTTPS: "1", ...fakePty(path.join(work, "pty-eb")), ...fakeGh(path.join(work, "gh-eb")), CLAUDE_CONFIG_DIR: home, FLUXGATE_WORKBENCH_GIT_BASH_PATH: gitBash() } });
   }])),
   // The same for everything outside the session; only when named (PARTS in the scenario).
-  ...["set1", "set2", "set3", "set4", "set5", "set6", "mcp", "skills", "plugins", "menu", "frame", "sched", "proj", "lead", "side", "archive", "keys", "nokey", "empty", "nonet", "refused"].flatMap((part) => ["1440x900", "900x640"].map((size) => [`bs-${part}-${size.split("x")[0]}`, () => {
+  ...["set1", "set2", "set3", "set4", "set5", "set6", "set7", "mcp", "skills", "plugins", "menu", "frame", "sched", "sched2", "proj", "lead", "side", "side2", "archive", "keys", "nokey", "empty", "nonet", "refused"].flatMap((part) => ["1440x900", "900x640"].map((size) => [`bs-${part}-${size.split("x")[0]}`, () => {
     const name = `bs-${part}-${size.split("x")[0]}`, home = path.join(work, "claude-home-bs"), appData = path.join(work, "appdata-bs");
     for (const d of [home, appData]) { fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); }
     return run(name, "bs-settings-buttons.cjs", { phase: `${part}-${size}`, extra: ["--timeout", "880", ...(["keys", "nokey", "empty"].includes(part) ? G : E)], env: { ...fakePty(path.join(work, "pty-bs")), ...fakeGh(path.join(work, "gh-bs")), CLAUDE_CONFIG_DIR: home, APPDATA: appData, FLUXGATE_WORKBENCH_GIT_BASH_PATH: gitBash() } });

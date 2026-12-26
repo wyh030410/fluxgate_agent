@@ -1,12 +1,13 @@
 // Tries every button of a screen, and of whatever opens when one is clicked (used by scenarios/bt-every-button.cjs).
 // A screen is a list of clicks from a known start ("home"). On each screen everything clickable is listed and checked:
-//   covered   something else lies over its centre or its corners
+//   covered   something else lies over its centre or its corners, or is painted over them without taking the click
 //   drag      a click there moves the window: Windows itself is asked (WM_NCHITTEST), as in scenario w1, because the clicks
 //             of these tests go straight into the page; `why` names the area, worked out from the styles as Chromium does
 //   window    it lies under the minimise / maximise / close buttons, or on the resize edge of the window
 //   native    it, or an open menu, dialog or notice, lies under the web page of the browser panel
 //   small     under 24 px in one direction
 //   dead      a real click changes nothing at all
+//   missed    a click aimed at it lands on something else, twice: it moves away under the pointer
 //   silent    disabled, and nothing says why
 // Every click and what it did is kept in `log`.
 "use strict";
@@ -31,10 +32,15 @@ const PAGE = `(() => {
   const handlers = (e) => { const s = Object.getOwnPropertySymbols(e).find((x) => x.description === "_vei"); return (s ? e[s] : e._vei) ?? {}; };
   const own = (e) => e.matches(WHAT) || (!!handlers(e).onClick && getComputedStyle(e).cursor === "pointer" && e.getAttribute("aria-hidden") !== "true" && !e.parentElement?.closest("button,a[href]"));
   const box = (e) => e.getBoundingClientRect(), r1 = (n) => Math.round(n * 10) / 10;
-  const plain = (s) => String(s ?? "").replace(/\\s+/g, " ").trim().replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/gi, "@").replace(/\\d+/g, "#");
+  const plain = (s) => String(s ?? "").replace(/\\s+/g, " ").trim().replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/gi, "@").replace(/刚刚|\\d+ ?分钟前/g, "@ago").replace(/\\d+(\\.\\d+)?%/g, "#%").replace(/\\d+/g, "#");
   const name = (e) => e.getAttribute("aria-label") || e.innerText?.trim().slice(0, 50) || e.title || e.placeholder || e.getAttribute("name") || "";
   const word = (e) => e ? (e.dataset?.testid ? "[" + e.dataset.testid + "]" : e.tagName.toLowerCase() + "." + String(e.className?.baseVal ?? e.className).trim().split(/\\s+/).slice(0, 2).join(".")) : "nothing";
-  const near = (e) => { for (let p = e; p; p = p.parentElement) if (p.dataset?.testid) return p.dataset.testid; return ""; };
+  /** The button a list of choices belongs to; the list itself stands at the end of the page. */
+  const chooser = (e) => { const id = e.matches('[role="option"]') && e.closest('[role="listbox"]')?.id; return id ? document.querySelector('button[role="combobox"][aria-controls="' + CSS.escape(id) + '"]') : null; };
+  /** Stands at the end of the page, outside the dialog it was opened from. */
+  const FLOAT = '[data-reka-popper-content-wrapper] > *,[role="menu"],[role="listbox"],.wb-popover-popup,.app-menu,[data-wb-legacy-menu]';
+  const near = (e) => { if (!e.dataset?.testid && chooser(e)) return near(chooser(e)) + " " + plain(chooser(e).getAttribute("aria-label")); return nearest(e); };
+  const nearest = (e) => { for (let p = e; p; p = p.parentElement) if (p.dataset?.testid) return p.dataset.testid; return ""; };
   const shown = (e) => { const r = box(e); return r.width > 0 && r.height > 0 && !e.closest('[inert],[class*="-leave-active"]') && e.checkVisibility({ checkVisibilityCSS: true }); };
   const clear = (e) => { for (let p = e; p; p = p.parentElement) if (Number(getComputedStyle(p).opacity) < .05) return false; return true; };
   const label = (e) => e.matches('input,select,textarea,[role="checkbox"],[role="switch"],[role="radio"]') ? e.closest("label") ?? e.labels?.[0] ?? null : null;
@@ -83,16 +89,18 @@ const PAGE = `(() => {
     }
     return bases;
   };
-  const list = (inside) => {
+  const list = (inside, apart) => {
     const areas = regions(), out = [], drawer = drawerClosable();
     for (const [key, base] of collect()) {
-      const e = els.get(key), lab = label(e), p = part(e), b = box(lab && !e.matches('textarea,input:not([type="checkbox"]):not([type="radio"]):not([type="file"])') && box(e).width < 23.5 ? lab : e), pts = points(e);
+      const e = els.get(key), float = e.closest(FLOAT), lab = label(e), p = part(e), b = box(lab && !e.matches('textarea,input:not([type="checkbox"]):not([type="radio"]):not([type="file"])') && box(e).width < 23.5 ? lab : e), pts = points(e);
       const over = p.w < 2 || p.h < 2 ? [] : pts.map((q) => document.elementFromPoint(q.x, q.y));
       // A corner that shows the ground below belongs to nobody; the arrow of a combobox is part of it.
       const off = e.disabled || e.getAttribute('aria-disabled') === 'true';
-      const free = (at, i) => mine(e, at) || (off && at?.contains(e)) ||
+      const free = (at, i) => mine(e, at) ||
+        // The list an entry has unfolded beside itself may reach over its end.
+        (i && !!at && e.getAttribute("aria-expanded") === "true" && !!document.getElementById(e.getAttribute("aria-controls"))?.contains(at)) || (off && at?.contains(e)) ||
         // A short message lies there for a few seconds and has its own cross.
-        !!at?.closest("[data-sonner-toast]") ||
+        !!at?.closest('[data-sonner-toaster],[data-testid^="site-open-"]') ||
         // An open popover lies over what is behind it; one click beside it closes it.
         (!!at?.closest('.wb-popover-popup,[role="menu"]') && !e.closest('.wb-popover-popup,[role="menu"]')) || (drawer && !!inDrawer(at) && !inDrawer(e)) || (i && !!at && (
           // The cross of a tab stands in the end of the tab, as in every browser.
@@ -109,10 +117,18 @@ const PAGE = `(() => {
         asleep: p.w >= 2 && p.h >= 2 && asleep(e), seen: p.w >= 2 && p.h >= 2, scroll: p.scroll, cut: !p.scroll && (p.w < box(e).width / 2 || p.h < box(e).height / 2), hidden: !clear(e) && !lab, disabled: dis, told,
         chosen: ["aria-selected", "aria-checked", "aria-current", "aria-pressed"].some((a) => e.getAttribute(a) && e.getAttribute(a) !== "false") || (e.type === "radio" && e.checked) || e.dataset.state === "checked" || !!e.closest('[aria-selected="true"]'),
         covered: bad, small: !inline && tight, points: pts, drag: pts.map((q) => dragAt(areas, q)),
-        overlay: word(e.closest(OVERLAY)), inside: !inside || !!e.closest(inside), modal: !!e.closest('[aria-modal="true"],.wb-dialog-viewport,.wb-alert-viewport')
+        overlay: word(e.closest(OVERLAY)), inside: !inside || !!e.closest(inside), apart: !!apart && !!e.closest(apart), pick: !!chooser(e),
+        modal: !!e.closest('[aria-modal="true"],.wb-dialog-viewport,.wb-alert-viewport'), 
+        // An open list takes the clicks of the whole dialog below it, as a menu does: a click beside it closes it.
+        inert: getComputedStyle(e.closest('[role="dialog"],[role="alertdialog"]') ?? document.documentElement).pointerEvents === "none", above: float ? getComputedStyle(float).pointerEvents !== "none" : over.some((at) => mine(e, at))
       });
     }
+    // Of two dialogs only the upper one takes clicks. One that was opened later and lies below stays in play: that is a fault.
+    const dialogs = [...document.querySelectorAll('[aria-modal="true"]')].filter(shown), top = dialogs.filter((d) => { const b = box(d); return d.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); }).at(-1);
+    if (top) for (const o of out) { const d = els.get(o.key).closest('[aria-modal="true"]'); if (d && d !== top && !top.contains(d) && d.compareDocumentPosition(top) & Node.DOCUMENT_POSITION_FOLLOWING) o.modal = o.above = false; }
     const modal = out.some((o) => o.modal);
+    // What a dialog opens (the list of a choice, a menu, a short message) lies outside of it and above it.
+    if (modal) for (const o of out) o.modal = (o.modal && !o.inert) || o.above;
     return { items: out, modal, overlays: [...document.querySelectorAll(OVERLAY)].filter((e) => shown(e) && clear(e) && !e.querySelector(".wb-browser-surface")).map((e) => { const b = box(e); return { what: word(e), role: e.getAttribute("role"), box: [b.left, b.top, b.right, b.bottom].map(r1) }; }), url: location.pathname };
   };
   // ── what a click does
@@ -142,8 +158,15 @@ const PAGE = `(() => {
   addEventListener("focusin", (e) => { if (e.target.matches?.('input:not([type="checkbox"]):not([type="radio"]):not([type="button"]),textarea,[contenteditable="true"]')) act("focus in " + word(e.target)); }, true);
   addEventListener("input", (e) => act("input " + word(e.target)), true);
   addEventListener("change", (e) => act("change " + word(e.target)), true);
-  let aimed = null;
-  addEventListener("click", (e) => { window.__ebClick = word(e.target); window.__ebHit = !!aimed && (aimed.contains(e.target) || e.target.contains(aimed)); }, true);
+  // Whether the mouse met what it was aimed at. A click that the page itself passes on (to a file field) is not the mouse's.
+  let aimed = null, down = null, before = 0;
+  addEventListener("pointerdown", (e) => { if (e.isTrusted && down === null && aimed) { down = mine(aimed, e.target); before = acts.length; } }, true);
+  addEventListener("click", (e) => {
+    if (!e.isTrusted || window.__ebHit !== null) return;
+    window.__ebClick = word(e.target);
+    // Pressing alone may already have opened or replaced something: then the click comes to what is there now.
+    window.__ebHit = down !== false && (!aimed || mine(aimed, e.target) || acts.length > before);
+  }, true);
   const wrap = (o, k, what) => { const f = o?.[k]; if (typeof f === "function") try { o[k] = function (...a) { act(what(a), what(a)); return f.apply(this, a); }; } catch {} };
   wrap(window, "fetch", (a) => "request " + plain(String(a[0]?.url ?? a[0]).replace(location.origin, "").split("?")[0]));
   wrap(XMLHttpRequest.prototype, "open", (a) => "request " + plain(a[1]));
@@ -155,9 +178,26 @@ const PAGE = `(() => {
   window.__eb = {
     list,
     sign: () => location.pathname + "\\n" + [...collect().keys()].sort().join("\\n"),
-    listen: () => { acts = []; noise = new Set(); window.__ebClick = null; window.__ebHit = null; },
+    listen: () => { acts = []; noise = new Set(); window.__ebClick = null; window.__ebHit = null; down = null; },
     hush: () => { noise = new Set(acts.map((a) => a.id)); acts = []; return noise.size; },
-    acts: () => ({ acts: [...new Set(acts.map((a) => a.what))].slice(0, 12), n: acts.length, click: window.__ebClick, hit: window.__ebHit, url: location.pathname }),
+    acts: () => ({ acts: [...new Set(acts.map((a) => a.what))].slice(0, 12), n: acts.length, click: window.__ebClick, hit: window.__ebHit ?? down, url: location.pathname }),
+    /** What is painted over these things but lets clicks through, so that a click arrives and nobody sees where: { key: [what] }. */
+    painted: (keys) => {
+      const css = document.createElement("style"), out = {};
+      css.textContent = "*,*::before,*::after{pointer-events:auto !important}";
+      document.head.append(css);
+      const stacks = keys.map((k) => els.get(k)).map((e) => e?.isConnected ? points(e).map((q) => { const all = document.elementsFromPoint(q.x, q.y); return all.slice(0, Math.max(0, all.findIndex((at) => mine(e, at)))); }) : []);
+      css.remove();
+      const solid = (at) => {
+        const s = getComputedStyle(at), c = s.backgroundColor.match(/[\\d.]+%?/g) ?? [];
+        let seen = c.length > 3 ? parseFloat(c.at(-1)) / (c.at(-1).endsWith("%") ? 100 : 1) : c.length ? 1 : 0;
+        if (s.pointerEvents !== "none" || at.closest('[role="tooltip"],[data-sonner-toaster],[data-testid^="site-open-"]')) return false;
+        for (let p = at; p; p = p.parentElement) seen *= Number(getComputedStyle(p).opacity);
+        return seen > .5;
+      };
+      keys.forEach((k, n) => { const e = els.get(k), bad = stacks[n].flatMap((s, i) => { const at = s.find((x) => !x.contains(e) && solid(x)); return at ? [(i ? "corner" : "centre") + " painted over by " + word(at)] : []; }); if (bad.length) out[k] = bad; });
+      return out;
+    },
     /** What the app says has gone wrong. */
     alerts: () => [...document.querySelectorAll('[role="alert"],.toast-error')].filter(shown).map((e) => plain(e.innerText).slice(0, 200)).filter(Boolean),
     /** Where to click it: a point that is its own and not that of a button inside it. */
@@ -176,7 +216,7 @@ const PAGE = `(() => {
         if (!c || c === e || !e.contains(c)) return { ...q, own: true, asleep: asleep(e), has: document.activeElement === e };
       }
       const at = document.elementFromPoint(pts[0].x, pts[0].y);
-      return { ...pts[0], own: false, asleep: asleep(e), by: word(at), toast: !!at?.closest("[data-sonner-toast]"), popup: !!at?.closest('.wb-popover-popup,[role="menu"]') && !e.closest('.wb-popover-popup,[role="menu"]'), behind: (!e.closest('.wb-popover-popup') && !!at?.closest('.wb-popover-popup')) || (drawerClosable() && !!inDrawer(at) && !inDrawer(e)) };
+      return { ...pts[0], own: false, asleep: asleep(e), by: word(at), toast: !!at?.closest('[data-sonner-toaster],[data-testid^="site-open-"]'), popup: !!at?.closest('.wb-popover-popup,[role="menu"]') && !e.closest('.wb-popover-popup,[role="menu"]'), behind: (!e.closest('.wb-popover-popup') && !!at?.closest('.wb-popover-popup')) || (drawerClosable() && !!inDrawer(at) && !inDrawer(e)) };
     }
   };
   return true;
@@ -194,11 +234,13 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
     [int]$r }
   [Console]::Out.WriteLine(($o -join ' ')); [Console]::Out.Flush() }`;
 
-const BEHIND = "behind an open popover or drawer";
+const BEHIND = "behind an open popover or drawer", MISSED = "the click hit something else";
+/** So many choices of one list are clicked; all that are in sight are looked at. */
+const CHOICES = 8;
 
 /** Disabled for a reason that is plain to see: nothing typed yet, no page to go back to, a heading. */
 // Disabled, and what is missing stands in the row itself or is the empty field, the unmade choice right beside it.
-const PLAIN = /composer-send|title-trigger\|button\|(新会话|新聊天|New)|browser-start-go|没有可以总结|没有改过文件|gh auth login|所选模型不支持|remote-(new-session|allow)-row|plan-feedback-send|custom-instructions-save|button\|已安装$|advanced-save|apikey-save|rule-add|create-draft-toggle|cloud-new|导入所选|diff-comment-save-btn|approval-@\|button\|提交|\|(后退|前进|上一步|Back|Forward)$/;
+const PLAIN = /collab-member-effort-|先打开一个网站|composer-send|title-trigger\|button\|(新会话|新聊天|New)|browser-start-go|没有可以总结|没有改过文件|gh auth login|所选模型不支持|需先在设置中开启|remote-(new-session|allow)-row|plan-feedback-send|custom-instructions-save|button\|已安装$|advanced-save|apikey-save|rule-add|create-draft-toggle|cloud-new|导入所选|diff-comment-save-btn|approval-@\|button\|提交|\|(后退|前进|上一步|Back|Forward)$/;
 
 /** Asks Windows what a click at these points of the page would hit: 1 the page, 2 moves the window, 8/9/20 its buttons, 10-17 its edge. */
 function windowsHits(ui) {
@@ -246,7 +288,17 @@ function watchIpc() {
  * options: home() brings the app to the known start; never: RegExp of keys that are not clicked (the reason is in `why(key)`);
  * within: selector of the part of the first screen that matters; share [n, of]: several runs divide the first screen by the
  * names of its things, so that none falls between two runs when the screens differ a little;
- * leaf: RegExp of keys whose result is not entered; skip: keys left to another run; other: a dialog that has runs of its own; alike: how many of several buttons with the same name are clicked; depth, max clicks; where: name in the log.
+ * leaf: RegExp of keys whose result is not entered; skip: keys left to another run; other: a dialog that has runs of its own;
+ * same: a choice that shows the same buttons once more (another language): the new screen is looked at, not pressed through;
+ * deeper: why what lies deeper than `depth` is not a gap;
+ * brief: buttons that are there only while an answer runs, which scenarios of their own press: one that has gone, or a
+ *   screen behind it, is noted as looked at elsewhere;
+ * later: what has runs of its own but is looked at here as well, without what its buttons open;
+ * pages: RegExp of the pages that have runs of their own; alike: how many of several buttons with the same name are clicked;
+ * apart: selector of a part of the window that has runs of its own: what is new there after a click is only looked at;
+ * kin: RegExp of the part of a name that says whose button it is, in a list with the same button for every entry;
+ * depth: how many clicks deep, max clicks; where: name in the log.
+ * What opens and is not entered is in log.elsewhere when another run has it, otherwise in log.left.
  */
 function crawler(ui, log) {
   const hits = windowsHits(ui), wc = () => ui.win().webContents;
@@ -269,11 +321,11 @@ function crawler(ui, log) {
     await ui.cdp("Page.setInterceptFileChooserDialog", { enabled: true });
     await ui.js(PAGE);
   };
-  let inside = null;
+  let inside = null, set = null;
   const list = async () => {
     await arm();
     for (let i = 0; ; i++) {
-      const l = await ui.js(`window.__eb.list(${JSON.stringify(inside)})`);
+      const l = await ui.js(`window.__eb.list(${JSON.stringify(inside)}, ${JSON.stringify(set)})`);
       if (i >= 12 || !l.items.some((x) => x.asleep)) return l;
       await wc().capturePage(); // draws a frame
       await ui.sleep(120);
@@ -294,11 +346,15 @@ function crawler(ui, log) {
   const shareOf = (key, n) => { let h = 2166136261; for (const c of key) h = Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0; return (h ^ (h >>> 15)) % n; };
   const sign = async () => { await arm(); return ui.js("window.__eb.sign()"); };
   const outside = () => ({ opened: ui.opened.length, revealed: ui.revealed.length, dialogs: ui.dialogs.length, menus: ui.menus.length, windows: ui.windows().length, ipc: ipc.n, files: chooser.n, views: JSON.stringify(views()), clip: 0 });
+  /** The mouse counts in points of the window, the page in its own, which the size chosen in the settings changes. */
+  const mouse = ({ x, y }) => { const zoom = wc().getZoomFactor(); return { x: Math.round(x * zoom), y: Math.round(y * zoom) }; };
+  const point = (at) => wc().sendInputEvent({ type: "mouseMove", ...mouse(at) });
+  const click = (at) => { const { x, y } = mouse(at); return ui.clickAt(x, y); };
   const away = async () => { wc().sendInputEvent({ type: "mouseMove", x: 2, y: ui.win().getContentSize()[1] - 2 }); await ui.sleep(60); };
 
   /** What the tooltip at a point says. */
-  async function tip({ x, y }) {
-    wc().sendInputEvent({ type: "mouseMove", x: Math.round(x), y: Math.round(y) });
+  async function tip(at) {
+    point(at);
     let said = null;
     for (let t = 0; t < 16 && !said; t++) { await ui.sleep(130); said = await ui.js(`[...document.querySelectorAll('[role="tooltip"]')].map((e) => e.textContent.trim()).find(Boolean) ?? null`); }
     await away();
@@ -310,11 +366,13 @@ function crawler(ui, log) {
     await ui.sleep(450); // the drag area reaches the window a moment after the page changes
     const items = l.items.filter((i) => i.seen && !i.scroll && (!l.modal || i.modal) && (!scope || scope(i)));
     const got = await hits.ask(items.flatMap((i) => i.points));
-    const native = views(), faults = [], quiet = [];
+    const zoom = wc().getZoomFactor(), native = views().map((v) => ({ ...v, x: v.x / zoom, y: v.y / zoom, width: v.width / zoom, height: v.height / zoom })), faults = [], quiet = [];
+    const painted = await ui.js(`window.__eb.painted(${JSON.stringify(items.filter((i) => !i.hidden).map((i) => i.key))})`);
     const add = (i, fault, detail) => faults.push({ where, fault, key: i.key, name: i.name, cls: i.cls, box: i.box, detail });
     items.forEach((i, n) => {
       const h = got.slice(n * 5, n * 5 + 5);
       if (i.covered.length && !i.hidden) add(i, "covered", i.covered);
+      else if (painted[i.key]) add(i, "covered", painted[i.key]);
       if (h.includes(2)) add(i, "drag", { windows: h, why: i.drag });
       else if (h.some((x) => x !== 1)) add(i, "window", h);
       if (i.points.some(({ x, y }) => native.some((v) => x > v.x && x < v.x + v.width && y > v.y && y < v.y + v.height))) add(i, "native", native);
@@ -343,15 +401,22 @@ function crawler(ui, log) {
     // Behind an open menu (a notice that came later, say): the menu is closed first, as a person does.
     if (at && !at.own && at.popup) { await ui.press("Escape"); await ui.sleep(350); await arm(); at = await aim(item.key); }
     if (!at) return { outcome: "gone" };
-    if (!at.own) return { outcome: at.behind ? BEHIND : "unreachable", by: at.by };
-    wc().sendInputEvent({ type: "mouseMove", x: Math.round(at.x), y: Math.round(at.y) });
     await ui.js("window.__eb.listen()");
-    await ui.sleep(200);
+    // The pointer follows what still moves, as a hand does; pointing at a thing may move or cover it too.
+    for (let i = 0; i < 6 && at?.own; i++) {
+      point(at);
+      await ui.sleep(i ? 120 : 200);
+      const now = await aim(item.key), still = now?.own && Math.abs(now.x - at.x) <= 2 && Math.abs(now.y - at.y) <= 2;
+      at = now;
+      if (still) break;
+    }
+    if (!at) return { outcome: "gone" };
+    if (!at.own) return { outcome: at.behind ? BEHIND : "unreachable", by: at.by };
     await ui.js("window.__eb.hush()");
     const before = outside(), alarms = await ui.js("window.__eb.alerts()");
     ipc.names.length = 0;
     const unfolded = await ui.js(`!!document.elementFromPoint(${at.x}, ${at.y})?.closest('[aria-haspopup="menu"][aria-expanded="true"][role^="menuitem"]')`);
-    await ui.clickAt(at.x, at.y);
+    await click(at);
     let did = null, said = [];
     for (let t = 0; t < 8 && !said.length; t++) {
       await ui.sleep(t ? 180 : 130);
@@ -362,14 +427,18 @@ function crawler(ui, log) {
     // What is still loading may push the thing away between looking and clicking.
     if (!said.length && again < 2 && (did?.hit === false || (await ui.js(`(() => { const a = window.__eb.aim(${JSON.stringify(item.key)}); return a && (Math.abs(a.x - ${at.x}) > 2 || Math.abs(a.y - ${at.y}) > 2); })()`)))) return press(item, again + 1);
     const alert = (await ui.js("window.__eb?.alerts() ?? []").catch(() => [])).filter((a) => !alarms.includes(a));
-    return { ...(alert.length ? { alert } : {}), outcome: said.length ? "works" : unfolded ? "opened by pointing at it" : at.has ? "already has the cursor" : item.chosen ? "already chosen" : "dead", did: said, click: did?.click ?? null, ...(did?.hit === false ? { elsewhere: true } : {}) };
+    return { ...(alert.length ? { alert } : {}), outcome: did?.hit === false ? MISSED : said.length ? "works" : unfolded ? "opened by pointing at it" : at.has ? "already has the cursor" : item.chosen ? "already chosen" : "dead", did: said, click: did?.click ?? null };
   }
 
-  async function crawl({ where, home, never = /$^/, why = () => "not clicked", leaf = /$^/, depth = 2, max = 400, seconds = 900, share = null, only = null, within = null, shot = null, skip = null, other = null, done = new Set(), clicked = new Map(), alike = 2, start = [] }) {
+  async function crawl({ where, home, never = /$^/, why = () => "not clicked", leaf = /$^/, same = /$^/, depth = 8, max = 400, seconds = 900, share = null, only = null, within = null, shot = null, skip = null, other = null, later = null, brief = /$^/, deeper = null, apart = null, kin = /$^/, pages = null, done = new Set(), clicked = new Map(), alike = 2, start = [] }) {
     const known = new Set(), until = Date.now() + seconds * 1000, queue = [{ path: start, title: where }];
-    let clicks = 0;
+    // The page of the screen and what is on it. A home may bring another session of the same kind: only the address changes then.
+    let clicks = 0, here = null, state = null;
+    // Everything on the first screen: the runs of a part press it between them, so it is not pressed once more where it comes back.
+    let first = null;
     const started = Date.now();
     inside = within;
+    set = apart;
     const save = () => log.save?.();
     const closeWindows = () => { const main = ui.win(); for (const w of ui.windows()) if (w !== main && !w.isDestroyed()) w.destroy(); };
     const settle = async () => { let last = ""; for (let i = 0; i < 12; i++) { const s = await sign(); if (s === last) return s; last = s; await ui.sleep(120); } return last; };
@@ -377,6 +446,9 @@ function crawler(ui, log) {
       closeWindows();
       const t0 = Date.now();
       await home();
+      const url = await ui.js("location.pathname");
+      if (state) state = url + state.slice(here.length);
+      here = url;
       (log.homes ??= []).push(Date.now() - t0);
       await away();
       for (const key of path) {
@@ -385,9 +457,9 @@ function crawler(ui, log) {
         let at = await aim(key);
         for (let i = 0; i < 8 && at && !at.own; i++) { await ui.sleep(400); at = await aim(key); }
         if (!at?.own) return false;
-        wc().sendInputEvent({ type: "mouseMove", x: Math.round(at.x), y: Math.round(at.y) });
+        point(at);
         await ui.sleep(120);
-        await ui.clickAt(at.x, at.y);
+        await click(at);
         await ui.sleep(350);
         await settle();
       }
@@ -398,20 +470,28 @@ function crawler(ui, log) {
       if (Date.now() > until || clicks >= max) { log.left.push({ where: screen.title, why: "no time left" }); continue; }
       if (!(await go(screen.path)) && !(await go(screen.path))) {
         const l = await list();
+        if (screen.path.some((k) => brief.test(k))) { (log.elsewhere ??= []).push({ where: screen.title, why: "there only while an answer runs" }); continue; }
         log.left.push({ where: screen.title, why: "could not be opened again", there: l.items.map((i) => i.key), modal: l.modal });
         if (shot) await shot(`${screen.title}: could not be opened again`, []);
         continue;
       }
-      const state = await settle();
+      state = await settle();
       // Such a screen is gone through in runs of its own.
-      if (screen.path.length > start.length && other && await ui.js(`!!document.querySelector(${JSON.stringify(other)})`)) { (log.elsewhere ??= []).push(screen.title); continue; }
+      const deep = screen.path.length - start.length, own = [deep > 0 && other, deep > 2 && later].filter(Boolean).join();
+      if (own && await ui.js(`[...document.querySelectorAll(${JSON.stringify(own)})].some((e) => e.getClientRects().length)`)) { (log.elsewhere ??= []).push({ where: screen.title, why: "has runs of its own" }); continue; }
       const l = await list();
       const fresh = (i) => (screen.path.length === start.length ? i.inside : !screen.before.has(i.key)) && (!only || only.test(i.key)) && !skip?.has(i.key);
       const faults = await look(screen.title, l, fresh);
       if (shot) await shot(screen.title, faults);
       for (const i of l.items) known.add(i.key);
+      if (screen.path.length > start.length && same.test(screen.path.at(-1))) { (log.elsewhere ??= []).push({ where: screen.title, why: "looked at only: the same buttons once more" }); continue; }
       if (screen.path.length === start.length) log.there = l.items.filter(fresh).length;
-      const todo = l.items.filter((i) => fresh(i) && (!l.modal || i.modal) && !done.has(i.key));
+      const todo = l.items.filter((i) => fresh(i) && (!l.modal || i.modal) && !done.has(i.key) && !(share && first?.has(i.key)));
+      if (!first) { first = new Set(l.items.filter(fresh).map((i) => i.key)); log.first = [...first]; }
+      if (apart && screen.path.length > start.length && todo.some((i) => i.apart)) {
+        (log.elsewhere ??= []).push({ where: screen.title, why: "a part of the window with runs of its own", keys: todo.filter((i) => i.apart).map((i) => i.key) });
+        todo.splice(0, todo.length, ...todo.filter((i) => !i.apart));
+      }
       if (share && screen.path.length === start.length) todo.splice(0, todo.length, ...todo.filter((i) => (share[2] ? share[2](i.key) : shareOf(i.key, share[1])) === share[0]));
       if (screen.path.length === start.length) log.mine = todo.length;
       for (const item of todo) {
@@ -427,13 +507,13 @@ function crawler(ui, log) {
         if (item.disabled) { note("disabled", { told: item.told || null }); continue; }
         if (never.test(item.key)) { note("not clicked", { why: why(item.key) }); continue; }
         if (item.tag === "select" || /^(date|color|time|datetime-local)$/.test(item.type ?? "")) { note("not clicked", { why: "its list is a window of Windows itself" }); continue; }
-        const kind = `${item.base}`, n = clicked.get(kind) ?? 0;
-        if (n >= alike - 1 && /\|\d+$/.test(item.key) || n >= alike) { note("like the ones before"); continue; }
+        const kind = (item.pick ? `${item.key.split("|")[0]}|option` : item.base).replace(kin, ""), most = item.pick ? CHOICES : alike, n = clicked.get(kind) ?? 0;
+        if (!item.pick && n >= most - 1 && /\|\d+$/.test(item.key) || n >= most) { note("like the ones before"); continue; }
         clicked.set(kind, n + 1);
         clicks++;
         await arm();
         let l2 = await list(), r = await press(item);
-        if (r.outcome === "gone" || r.outcome === "dead" || r.outcome === "unreachable") {
+        if (["gone", "dead", "unreachable", MISSED].includes(r.outcome)) {
           // Once more from the very start: only then it is dead. The screen itself may need a second try.
           let again = null;
           for (let n = 0; n < 2 && !again; n++) {
@@ -444,19 +524,27 @@ function crawler(ui, log) {
           }
           r = again ? again.disabled ? { outcome: "disabled" } : { ...(await press(again)), second: true } : { outcome: "gone" };
         }
+        if (r.outcome === "gone" && brief.test(item.key)) { (log.elsewhere ??= []).push({ where: screen.title, key: item.key, why: "there only while an answer runs" }); note("gone with the answer"); continue; }
         // Pressed on another screen, where it is free.
         if (r.outcome === BEHIND) { done.delete(item.key); clicked.set(kind, n); }
-        note(r.outcome, { did: r.did, click: r.click, ...(r.elsewhere ? { elsewhere: true } : {}), ...(r.by ? { by: r.by } : {}), ...(r.alert ? { alert: r.alert } : {}), ...(r.second ? { second: true } : {}) });
-        if (r.outcome === "dead" || r.outcome === "unreachable") log.faults.push({ where: screen.title, fault: r.outcome, key: item.key, name: item.name, cls: item.cls, box: item.box, detail: { click: r.click, by: r.by } });
+        note(r.outcome, { did: r.did, click: r.click, ...(r.by ? { by: r.by } : {}), ...(r.alert ? { alert: r.alert } : {}), ...(r.second ? { second: true } : {}) });
+        if (["dead", "unreachable", MISSED].includes(r.outcome)) log.faults.push({ where: screen.title, fault: r.outcome === MISSED ? "missed" : r.outcome, key: item.key, name: item.name, cls: item.cls, box: item.box, detail: { click: r.click, by: r.by } });
         save();
         closeWindows();
         // What has opened is a screen of its own.
         if (await sign() !== state) await settle();
         const now = await list();
         const news = now.items.filter((i) => !known.has(i.key) && (!now.modal || i.modal));
-        if (news.length && now.url === l.url && screen.path.length - start.length < depth && !leaf.test(item.key)) {
-          for (const i of news) known.add(i.key);
-          queue.push({ path: [...screen.path, item.key], before: new Set(l2.items.map((i) => i.key)), title: `${screen.title} > ${item.name || item.cls}` });
+        if (news.length) {
+          const title = `${screen.title} > ${item.name || item.cls}`, holds = news.map((i) => i.key);
+          if (leaf.test(item.key)) (log.elsewhere ??= []).push({ where: title, why: "left to another run", holds });
+          else if (now.url !== here) (pages?.test(now.url) ? log.elsewhere ??= [] : log.left).push({ where: title, why: `leads to the page ${now.url}`, holds });
+          else if (screen.path.length - start.length >= depth && deeper) (log.elsewhere ??= []).push({ where: title, why: deeper, holds });
+          else if (screen.path.length - start.length >= depth) log.left.push({ where: title, why: `more than ${depth} clicks deep`, holds });
+          else {
+            for (const i of news) known.add(i.key);
+            queue.push({ path: [...screen.path, item.key], before: new Set(l2.items.map((i) => i.key)), title });
+          }
         }
         await away();
         if (await sign() === state) continue;

@@ -79,8 +79,9 @@ intercepted and recorded, like native dialogs. Computer use always gets the fake
 ## Every button
 
 `every-button.cjs` lists every visible thing one can click and presses each one the way a mouse does. It reports what is
-covered, what lies in an area that moves the window (asked of Windows itself with WM_NCHITTEST), what lies under the web
-page of the browser panel, what is smaller than 24 px, what is disabled without telling why and what does nothing.
+covered (also by something that lets the click through, so that nobody sees the button), what lies in an area that moves
+the window (asked of Windows itself with WM_NCHITTEST), what lies under the web page of the browser panel, what is smaller
+than 24 px, what is disabled without telling why and what does nothing.
 `scenarios/bt-every-button.cjs` takes it through the app, one part per run, at 1440x900 and at 900x640:
 
 ```
@@ -93,12 +94,18 @@ They take up to twelve minutes each, so they run only when they are named. Every
 click and its outcome, and a picture of every screen. Never pressed: signing out, quitting, what opens another program or
 drives the computer (the list `NEVER` in the scenario).
 
-A run fails when it leaves something out: because the time is over (then the part needs more runs), because a screen could not
-be opened again, or because a button was only ever behind an open drawer. Before each screen the sessions are put back to what
-they were. Pages behind `https` links are made by the harness (`FLUXGATE_UI_SERVE_HTTPS`), so a click on a link never leaves
-the computer; a name that is looked up all the same fails the run, as everywhere.
+What a click opens is gone through in the same way, up to eight clicks deep, lists and menus opened from a dialog included.
+Of several buttons with the same name two are pressed, of the choices of one list eight.
 
-`scenarios/bs-settings-buttons.cjs` does the same for everything outside the session. Parts: `set1-6` (the pages of the
-settings), `mcp`, `skills`, `plugins`, `sched`, `proj`, `lead` (the side sessions of a project), `side` (sidebar and
-search), `archive`, `menu` (account menu, help), `frame` (settings list and its search, shortcuts), `keys` (first start and the key dialog), `nokey`, `empty`, `nonet` and `refused`
+A run fails when it leaves something out: because the time is over (then the part needs more runs), because a screen could
+not be opened again, lies deeper or on a page that no part has, or because a button was only ever behind an open drawer.
+What is left to another part (the settings or, further in, a panel from a session, another session) and what is there only
+while an answer runs is in `elsewhere` of the json. A click that lands on something else than the button it was aimed at
+fails the run as well. Before each screen the sessions are put back to what they were. Pages behind `https` links are made
+by the harness (`FLUXGATE_UI_SERVE_HTTPS`), so a click on a link never leaves the computer; a name that is looked up all the
+same fails the run, as everywhere.
+
+`scenarios/bs-settings-buttons.cjs` does the same for everything outside the session. Parts: `set1-7` (the pages of the
+settings), `mcp`, `skills`, `plugins`, `sched`, `sched2` (new and edit), `proj`, `lead` (the side sessions of a project), `side` and `side2` (sidebar
+and search), `archive`, `menu` (account menu, help), `frame` (settings list and its search, shortcuts), `keys` (first start and the key dialog), `nokey`, `empty`, `nonet` and `refused`
 (menu and page without a key, no network, a key the gateway refuses), for example `--only bs-set1-900,bs-keys-1440`.

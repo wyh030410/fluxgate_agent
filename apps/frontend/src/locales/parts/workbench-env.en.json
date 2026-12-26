@@ -31,6 +31,7 @@
       "restart": "New sessions use these values immediately. Restart the host to apply them to development servers.",
       "create": "Create",
       "save": "Save",
+      "blocked": "Enter a name and add at least one folder",
       "cancel": "Cancel",
       "delete": "Delete environment",
       "duplicate_folder": "This folder is already included.",

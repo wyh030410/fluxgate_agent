@@ -370,6 +370,8 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let live = this.live.get(record4.id), rec = live?.record ?? record4, noFolder = this.isNoFolderSession(rec.accountId, rec);
         return {
           ...rec,
+          // The collaboration writes its settings to the store itself: a session that is open does not hear of it.
+          ...record4.collabConfig ? { collabConfig: record4.collabConfig } : {},
           ...noFolder ? { noFolder: !0 } : {},
           live: {
             state: live?.state ?? rec.state,

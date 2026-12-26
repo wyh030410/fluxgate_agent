@@ -22,6 +22,8 @@ const NEVER = [
   [/computer-use-(start|test|grant)/i, "operates the computer"],
   [/storage-(clear|move|migrate)|clear-data|删除全部|清除所有/i, "deletes or moves the data of the app"]
 ];
+/** There only while an answer runs: pressed in sz-summarize, cm-composer-send, cm-composer-restart, tp-tasks-pane. */
+const BRIEF = /workbench-(summarize-stop|composer-(steer|stop)|tool-background)\|/;
 const never = new RegExp(NEVER.map(([r]) => r.source).join("|"), "i"), why = (key) => NEVER.find(([r]) => r.test(key))?.[1];
 
 module.exports = async (ui) => {
@@ -68,7 +70,11 @@ module.exports = async (ui) => {
       await ui.sleep(500);
     };
     const until = Date.now() + (Number(process.env.FLUXGATE_UI_SECONDS) || 690) * 1000, run = Number(sub || 1) - 1, share = [run, RUNS[part]];
-    const go = (where, home, more = {}) => c.crawl({ where, home, never, why, shot, done, clicked, other: ["session", "cards", "panels"].includes(part) ? T("settings-dialog") : null, ...more, seconds: Math.max(1, Math.min(more.seconds ?? 690, (until - Date.now()) / 1000)) });
+    // Settings and panels have runs of their own, at 900 px in the layout of 760 too: what their buttons open is pressed there.
+    // The scheduled tasks have theirs in bs-settings-buttons.cjs. The usage and the way back open from the first screen as well.
+    const SETTINGS = T("settings-dialog"), PANELS = `[data-panel-area], ${T("usage-popover")}, ${T("workbench-rewind-dialog")}:not(:has(${T("workbench-summarize-stop")}))`;
+    const other = part === "settings" ? null : `${SETTINGS}, [data-schedules-dialog]`, later = ["panels", "settings"].includes(part) ? null : PANELS;
+    const go = (where, home, more = {}) => c.crawl({ where, home, never, why, shot, done, clicked, pages: /^\/workbench(\/[^/]*)?$/, other, later, brief: BRIEF, same: /\|menuitem(radio)?\|English$/, ...more, seconds: Math.max(1, Math.min(more.seconds ?? 690, (until - Date.now()) / 1000)) });
     const done = new Set(), clicked = new Map();
     const composer = seen(T("workbench-composer-input"));
 
@@ -81,18 +87,19 @@ module.exports = async (ui) => {
       await go("signed out", () => fresh("/workbench"), { share });
     }
     if (part === "start") {
-      for (const mode of [run < 2 ? "code" : "chat"]) {
+      const half = RUNS.start / 2;
+      for (const mode of [run < half ? "code" : "chat"]) {
         await ui.click(T(`shell-mode-${mode}`)).catch(() => {});
         await ui.sleep(800);
         store = null;
         const url = await ui.js("location.pathname");
-        await go(`start, ${mode}`, async () => { await fresh(url); await wait(composer, 8000); }, { share: [run % 2, 2] });
+        await go(`start, ${mode}`, async () => { await fresh(url); await wait(composer, 8000); }, { share: [run % half, half] });
       }
     }
     if (["session", "narrow", "cards", "panels", "settings"].includes(part)) {
       // Right after signing in the permission for a chosen folder can still belong to the state before.
       const made = () => projectSession(ui, dir, { "orders.js": "export const orders = [];\n", "index.html": "<h1>Shop</h1>\n", "src/cards.js": "export const a = 1;\n" });
-      let { projectId, sessionId } = await made().catch(() => ui.sleep(2500).then(made)), other = null;
+      let { projectId, sessionId } = await made().catch(() => ui.sleep(2500).then(made)).catch(() => ui.sleep(5000).then(made)), other = null;
       const say = async (text, mode, end = "done-" + text.length) => {
         await gw({ ...mode, then: `say ${end}` });
         await send(ui, text);
@@ -130,11 +137,16 @@ module.exports = async (ui) => {
           await command(ui, "session.set_permission_mode", { sessionId: id, mode: then.s.permissionMode }).catch(() => {});
           now = await about(id);
         }
+        const team = then.s.collabConfig;
+        if (team && JSON.stringify(now.s.collabConfig) !== JSON.stringify(team)) await command(ui, "session.set_collab_config", { sessionId: id, updateDefaults: false, config: { enabled: team.enabled, members: team.members, autoGrantCeiling: team.autoGrantCeiling, discussionRounds: team.discussionRounds, leader: { name: team.leader.name, identity: team.leader.identity } } }).then(() => about(id)).then((x) => { now = x; }).catch((e) => { (log.stuck ??= []).push(String(e)); });
         await ui.api("/api/v1/workbench/orchestrator/commands", { method: "POST", body: JSON.stringify({ clientId: "ui-scenario", clientKind: "desktop", type: "inbound.set", sessionId: id, policy: null }) });
         return now.set === then.set && now.rest === then.rest;
       };
       const mend = async (again = false) => {
         await gw({ messages: "ok" });
+        // What was chosen in one session is what the next one starts with.
+        await command(ui, "collab.defaults.reset", {}).catch(() => {});
+        await command(ui, "folders.pin", { path: dir, pinned: false }).catch(() => {});
         for (const s of (await api("/sessions")) ?? []) if (![sessionId, other].includes(s.id)) await command(ui, "session.delete", { sessionId: s.id, confirmDeleteFiles: true }).catch(() => {});
         if (!(await mended(other, was.other))) { await command(ui, "session.delete", { sessionId: other }).catch(() => {}); other = await create("Animals", "default"); was.other = await about(other); }
         if (again || !(await mended(sessionId, was.main))) {
@@ -162,8 +174,9 @@ module.exports = async (ui) => {
       if (part === "session") await go("session", () => open(), { share });
       // Below 900 px the sidebar is a drawer over the page, header included.
       if (part === "narrow") {
-        if (run < 2) await go("drawer", async () => { await open(); await ui.click(T("sidebar-expand-btn")); await ui.sleep(500); }, { share: [run, 2] });
-        else await go("narrow session", () => open(), { share: [run - 2, RUNS.narrow - 2] });
+        const drawer = 4;
+        if (run < drawer) await go("drawer", async () => { await open(); await ui.click(T("sidebar-expand-btn")); await ui.sleep(500); }, { share: [run, drawer], apart: "main" });
+        else await go("narrow session", () => open(), { share: [run - drawer, RUNS.narrow - drawer] });
       }
       if (part === "settings") {
         await go("settings", async () => {
@@ -176,7 +189,8 @@ module.exports = async (ui) => {
             await shot("settings did not open", []);
           }
           await ui.sleep(500);
-        }, { share });
+          // Each page of the settings has runs of its own in bs-settings-buttons.cjs.
+        }, { share, leaf: /^settings-tab-/ });
       }
       if (part === "panels") {
         // The menu of the panels is asked, so that a new panel is not left out.
@@ -188,7 +202,8 @@ module.exports = async (ui) => {
         const panels = await ui.js(`[...document.querySelectorAll("[data-menu-entry]")].map((e) => e.dataset.menuEntry)`);
         ui.check(`${phase}: every panel of the menu has a run`, panels.length + 1 === RUNS.panels, panels);
         log.panels = panels;
-        // The browser has the most buttons: two runs, one for those that lead to the other panels.
+        // The browser has the most buttons: two runs, one for those that lead to the other panels. Each run leaves
+        // the other panels to theirs.
         const twice = panels.indexOf("browser"), panel = panels[run] ?? "browser", half = panel === "browser" ? [run === twice ? 0 : 1, 2, (key) => (/\|(打开面板或网页|关闭标签页|隐藏面板)$/.test(key) ? 0 : 1)] : null;
         await go(`panel ${panel}`, async () => {
           await open();
@@ -196,13 +211,16 @@ module.exports = async (ui) => {
           if (!(await wait(`${seen("[data-panel-area]")} && document.querySelector("[data-pane-heading][data-panel-tab]")?.dataset.panelTab === ${JSON.stringify(panel)}`, 8000))) throw new Error(`the panel ${panel} did not open`);
           await ui.sleep(700);
           if (panel === "browser") {
+            // The pages opened by the clicks before stay with the session.
+            const CLOSE = `[...document.querySelectorAll("[data-panel-area] .wb-tabs__close")]`;
+            for (let i = 0; i < 30 && await ui.js(`${CLOSE}.length > 1 && (${CLOSE}.at(-1).click(), true)`); i++) await ui.sleep(150);
             await ui.click(".wb-browser__address");
             await ui.type(`http://127.0.0.1:${server.address().port}/`, { gap: 1 });
             await ui.press("Enter");
             await wait(seen(".wb-browser-surface"), 8000);
             await ui.sleep(900);
           }
-        }, { within: "[data-panel-area]", skip, share: half });
+        }, { within: "[data-panel-area]", skip, share: half, other: `${SETTINGS}, [data-pane-heading][data-panel-tab]:not([data-panel-tab="${panel}"])` });
       }
       if (part === "cards") {
         const cards = {
@@ -215,13 +233,21 @@ module.exports = async (ui) => {
         // What an answered card leaves is the plain session again, which the parts "session" go through.
         await open();
         const plain = new Set((await c.list()).items.filter((i) => i.inside).map((i) => i.key));
-        const skip = { has: (key) => plain.has(key) || /^(workbench-tool-summary|usage-ring)\|/.test(key) };
+        // So is the row of its session in the sidebar.
+        const skip = { has: (key) => plain.has(key) || /^(workbench-tool-summary|usage-ring)\||^workbench-(session-@|sidebar-list)\|button\|Card /.test(key) };
         for (const [name, call] of [Object.entries(cards)[run]]) {
           const card = '.wb-approval:has([data-testid="workbench-approval-deny"]), .wb-plan-card:has(.wb-prompt-card__actions), .wb-approval-host[data-kind="question"] .wb-action-card:has([role="radio"])';
           let id = null;
           await go(`card ${name}`, async () => {
             // An answered question is asked again in a new session.
             if (id) { await open(id); if (await wait(seen(card), 2500)) { await ui.sleep(1200); if (await ui.js(seen(card))) return; } await command(ui, "turn.interrupt", { sessionId: id }).catch(() => {}); }
+            // Hundreds of sessions waiting for an answer would push the one that is looked at out of sight.
+            for (const s of (await api("/sessions")) ?? []) if (![sessionId, other].includes(s.id)) {
+              await command(ui, "turn.interrupt", { sessionId: s.id }).catch(() => {});
+              await command(ui, "session.delete", { sessionId: s.id, confirmDeleteFiles: true }).catch(() => {});
+            }
+            // With a rule that was saved on the card before, it would not be asked again.
+            for (const r of (await api(`/approvals?projectId=${projectId}`))?.rules ?? []) await command(ui, "approval.revoke", { kind: "rule", ruleId: r.id, ...(r.projectId ? { projectId } : {}) }).catch(() => {});
             id = await create(`Card ${name}`, name === "plan" ? "plan" : "default");
             await fresh(`/workbench/${id}`);
             await wait(composer, 10000);
@@ -239,15 +265,16 @@ module.exports = async (ui) => {
     server.close();
     const count = (o) => log.clicks.filter((x) => x.outcome === o).length;
     for (const x of log.clicks) if (["no time left", "gone"].includes(x.outcome)) log.left.push({ where: x.where, key: x.key, why: x.outcome });
-    // Behind an open drawer or popover is fine as long as it was pressed where nothing lies over it.
-    const pressed = new Set(log.clicks.filter((x) => !/^behind/.test(x.outcome)).map((x) => x.key));
-    for (const x of log.clicks) if (/^behind/.test(x.outcome) && !pressed.has(x.key)) { pressed.add(x.key); log.left.push({ where: x.where, key: x.key, why: x.outcome }); }
+    // Behind an open drawer or popover is fine as long as one of its kind was pressed where nothing lies over it, by this run
+    // or, on the first screen, by another one of the part.
+    const kind = (key) => key.replace(/\|\d+$/, ""), pressed = new Set([...log.clicks.filter((x) => !/^behind/.test(x.outcome)).map((x) => x.key), ...(log.first ?? [])].map(kind));
+    for (const x of log.clicks) if (/^behind/.test(x.outcome) && !pressed.has(kind(x.key))) { pressed.add(kind(x.key)); log.left.push({ where: x.where, key: x.key, why: x.outcome }); }
     log.summary = Object.fromEntries([...new Set(log.clicks.map((x) => x.outcome))].map((o) => [o, count(o)]));
     log.save();
   }
   const of = (kind) => log.faults.filter((f) => f.fault === kind).map((f) => `${f.where}: ${f.key} ${JSON.stringify(f.detail)}`);
   ui.check(`${phase}: something was clicked`, (log.clicks.length > 0 || log.mine === 0) && (log.there ?? 0) > ({ cards: 1, panels: 2 }[part] ?? 5), { ...log.summary, there: log.there, mine: log.mine }); // a share can be small
   ui.check(`${phase}: nothing was left out`, !log.left.length, log.left.map((x) => `${x.where}${x.key ? `: ${x.key}` : ""} (${x.why})`));
-  for (const [kind, text] of Object.entries({ covered: "nothing is covered", cut: "nothing is cut off", drag: "no click moves the window instead", window: "nothing lies under the window's own buttons or edge", native: "nothing lies under a web page", unreachable: "everything can be hit", dead: "every click does something", silent: "whatever is disabled says why", small: "nothing is smaller than 24 px", disagree: "the styles explain what Windows says" }))
+  for (const [kind, text] of Object.entries({ covered: "nothing is covered", cut: "nothing is cut off", drag: "no click moves the window instead", window: "nothing lies under the window's own buttons or edge", native: "nothing lies under a web page", unreachable: "everything can be hit", missed: "every click lands on what it was aimed at", dead: "every click does something", silent: "whatever is disabled says why", small: "nothing is smaller than 24 px", disagree: "the styles explain what Windows says" }))
     ui.check(`${phase}: ${text}`, !of(kind).length, of(kind));
 };

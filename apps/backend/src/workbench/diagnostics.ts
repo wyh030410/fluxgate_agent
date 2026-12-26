@@ -59,6 +59,8 @@ function createWorkbenchDiagnostics(options4 = {}) {
     };
   };
 }
+/** The desktop process signs the handle; its clock and this one can be some milliseconds apart for the whole run. */
+const CLOCK_SLACK_MS = 1e3;
 function createFolderHandleResolver(publicKeyPem, options4 = {}) {
   let publicKey = createPublicKey(publicKeyPem);
   if (publicKey.asymmetricKeyType !== "ed25519") throw new Error("Folder authorization requires an Ed25519 public key");
@@ -76,7 +78,7 @@ function createFolderHandleResolver(publicKeyPem, options4 = {}) {
     }
     if (!isPlainObject5(data)) throw deny2();
     let { rootPath, issuedAt, expiresAt } = data;
-    if (data.v !== 1 || data.purpose !== "workbench.project.create" || data.accountId !== accountId || typeof rootPath != "string" || !path58.isAbsolute(rootPath) || process.platform === "win32" && !/^[a-z]:[\\/]/i.test(rootPath) || /[\x00-\x1f]/.test(rootPath) || /^(?:\\\\|\/\/)/.test(rootPath) || typeof data.dev != "string" || typeof data.ino != "string" || typeof data.nonce != "string" || !/^[A-Za-z0-9_-]{43}$/.test(data.nonce) || !Number.isSafeInteger(issuedAt) || !Number.isSafeInteger(expiresAt) || issuedAt > now5() || expiresAt <= now5() || expiresAt - issuedAt <= 0 || expiresAt - issuedAt > 6e5) throw deny2();
+    if (data.v !== 1 || data.purpose !== "workbench.project.create" || data.accountId !== accountId || typeof rootPath != "string" || !path58.isAbsolute(rootPath) || process.platform === "win32" && !/^[a-z]:[\\/]/i.test(rootPath) || /[\x00-\x1f]/.test(rootPath) || /^(?:\\\\|\/\/)/.test(rootPath) || typeof data.dev != "string" || typeof data.ino != "string" || typeof data.nonce != "string" || !/^[A-Za-z0-9_-]{43}$/.test(data.nonce) || !Number.isSafeInteger(issuedAt) || !Number.isSafeInteger(expiresAt) || issuedAt > now5() + CLOCK_SLACK_MS || expiresAt <= now5() || expiresAt - issuedAt <= 0 || expiresAt - issuedAt > 6e5) throw deny2();
     try {
       let canonical = await realpath2(rootPath), equal = process.platform === "win32" ? canonical.toLowerCase() === rootPath.toLowerCase() : canonical === rootPath, info2 = await stat2(canonical, { bigint: !0 });
       if (!equal || !info2.isDirectory() || String(info2.dev) !== data.dev || String(info2.ino) !== data.ino || now5() >= expiresAt) throw deny2();
