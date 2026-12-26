@@ -29,11 +29,11 @@ Status values: `building` → `out` → `verified` (or `rolled back`). The newes
 
 ## 2026-12-26 agent 0.9.0
 
-- Status: building
-- Agent commit: a2b3639 (the installer was built from it; this entry came after)
+- Status: out
+- Agent commit: a2b3639, merged with cdbc189 (pull request 52; after a2b3639 only this file and one test changed)
 - Agent version: 0.9.0
 - Contract: contracts/gateway-api.json as of this commit (written for sub2api v0.2.26)
-- Installer: Fluxgate-Setup-0.9.0-x64.exe, sha256 66b106096a21b66666ff0ee22bd8dc6544a6c46fa6cd6c1c3b899123e9a19827, 264913225 bytes
+- Installer: Fluxgate-Setup-0.9.0-x64.exe, sha256 66b106096a21b66666ff0ee22bd8dc6544a6c46fa6cd6c1c3b899123e9a19827, 264913225 bytes, on the site; 0.8.0 is kept for a rollback
 - Gateway: sub2api 0.2.31; the sign-in page of the site (/connect.html) is needed and in place
 - Verification (§2): unit tests ok (852), smoke:backend ok, all 97 UI scenarios ok against the mock. The owner signed in and had a conversation with an earlier build of this version. Not checked: send_file, documents and the shipped skills with a real model.
 - Update feed: none (users download the installer again; it installs over 0.8.0)
