@@ -1,4 +1,6 @@
 import { fileLinkHref } from "@/workbench/lib/fileLinks.js";
+import { highlightLight, lightLanguage } from "@/workbench/lib/highlight.js";
+import { mathExtensions } from "@/workbench/lib/math.js";
 import { ref } from "vue";
 
 function fn_wt() {
@@ -2495,7 +2497,10 @@ async function fn_ts(arg) {
 function fn_ns(arg, arg2, arg3) {
   if (!arg || arg.length > const_Kr) return arg3(arg);
   const value = fn_es(arg2);
-  if (!value) return arg3(arg);
+  if (!value) {
+    const light = lightLanguage(arg2);
+    return light ? highlightLight(arg, light, arg3) : arg3(arg);
+  }
   if (!map.has(value)) return fn_ts(value), arg3(arg);
   const value2 = map.get(value);
   if (!value2 || !const__e) return arg3(arg);
@@ -2528,6 +2533,11 @@ function fn_z2(arg) {
   return arg.replace(/[&<>"']/g, arg2 => const_rs[arg2]);
 }
 
+/** `text` as escaped HTML with colours; plain until the parser of `language` has loaded (const_Jr then changes). */
+export function highlightCode(text, language) {
+  return fn_ns(text, language, fn_z2);
+}
+
 function fn_ss(arg) {
   const value = new Class_Sn({
     gfm: !0,
@@ -2535,6 +2545,7 @@ function fn_ss(arg) {
     async: !1
   });
   return value.use({
+    extensions: mathExtensions,
     renderer: {
       html(arg2) {
         return fn_z2(arg2.text);
@@ -2572,6 +2583,10 @@ function fn_On() {
 export function fn_os(arg, arg2 = {}) {
   const value = arg ?? "";
   if (!fn_On()) return `<p>${fn_z2(value).replace(/\n/g, "<br>")}</p>`;
+  return fn_as(markdownToHtml(value, arg2));
+}
+
+function parserFor(arg2) {
   const value2 = {
       copyLabel: arg2.copyLabel ?? "Copy",
       wrapLabel: arg2.wrapLabel ?? "Wrap",
@@ -2580,14 +2595,40 @@ export function fn_os(arg, arg2 = {}) {
     value3 = `${value2.copyLabel}\0${value2.wrapLabel}\0${value2.foldLabel}`;
   let value4 = map2.get(value3);
   value4 || (value4 = fn_ss(value2), map2.set(value3, value4));
-  const value5 = value4.parse(value);
-  return fn_as(value5);
+  return value4;
+}
+
+/** HTML before it is sanitized; the interface uses fn_os. */
+export function markdownToHtml(source, labels = {}) {
+  return parserFor(labels).parse(source);
+}
+
+const entities = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", nbsp: "\xA0" };
+
+/** The words of a Markdown text as its rendering shows them; "\0" stands between blocks. */
+export function markdownToText(source) {
+  const inline = tokens => tokens.map(token => {
+    if (token.type === "wbMath") return "";
+    if (token.type === "br") return "\n";
+    if (token.type === "image") return /^(?:data:image|blob:|fluxgate-preview:)/i.test(token.href.trim()) ? "" : token.text || token.href;
+    if (token.tokens) return inline(token.tokens);
+    return token.type === "text" ? token.text.replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, name) => entities[name]) : token.text ?? "";
+  }).join("");
+  const blocks = tokens => tokens.flatMap(token => {
+    if (token.type === "list") return token.items.flatMap(item => blocks(item.tokens));
+    if (token.type === "blockquote") return blocks(token.tokens);
+    if (token.type === "table") return [token.header, ...token.rows].flat().map(cell => inline(cell.tokens));
+    if (token.type === "space" || token.type === "hr" || token.type === "def" || token.type === "wbMathBlock") return [];
+    return [token.tokens ? inline(token.tokens) : token.text ?? ""];
+  });
+  return blocks(parserFor({}).lexer(source)).join("\0");
 }
 
 export function fn_as(arg) {
   return fn_On() ? const_xt.sanitize(arg, {
     USE_PROFILES: {
-      html: !0
+      html: !0,
+      mathMl: !0
     },
     FORBID_TAGS: ["style", "form", "input", "textarea", "select", "iframe", "object", "embed"],
     FORBID_ATTR: ["style"],

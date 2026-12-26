@@ -217,7 +217,9 @@ html[data-wb-mode=code] [data-sonner-toast][data-styled=true] [data-close-button
   background: var(--wb-bg-popover);
   border: 1px solid var(--wb-border-control);
   color: var(--wb-fg-3);
+  height: 24px;
   transition: background-color var(--wb-dur-fast) var(--wb-ease-out),color var(--wb-dur-fast) var(--wb-ease-out);
+  width: 24px;
 }
 
 html[data-wb-mode=code] [data-sonner-toast][data-styled=true] [data-close-button]:hover {

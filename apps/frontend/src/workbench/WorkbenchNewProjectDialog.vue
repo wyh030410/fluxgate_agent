@@ -12,8 +12,6 @@ import WbTextarea from "@/shared/WbTextarea.vue";
 import ProjectDefaultsForm from "@/ssh/ProjectDefaultsForm.vue";
 import EnvironmentPicker from "@/workbench/EnvironmentPicker.vue";
 import { fn_Al, maxlength } from "@/workbench/lib/sessionCreate.js";
-import ThinkingSettings from "@/workbench/ThinkingSettings.vue";
-import ModelCapabilities from "@/workbench/ModelCapabilities.vue";
 import RunnerPicker from "@/workbench/RunnerPicker.vue";
 
 function fn_Fr(arg, arg2) {
@@ -96,6 +94,8 @@ const computedValue3 = computed(() => computedValue2.value === null && !disabled
 const computedValue4 = computed(() => state2.value === 0 ? computedValue.value && !!props.draft.folder : props.permissionModes.includes(props.draft.permissionMode));
 const models = computed(() => props.catalog?.models ?? []);
 const fallbackEfforts = computed(() => props.catalog ? fn_Fr(props.draft.model, props.catalog) : []);
+/** Why "Next" cannot be pressed yet. */
+const nextBlocked = computed(() => computedValue4.value ? '' : t(`workbenchShell.wizard.blocked.${state2.value > 0 ? 'permission' : computedValue.value ? 'folder' : 'projectName'}`));
 const computedValue5 = computed(() => !!props.catalog?.models && props.catalog.models.filter(model2 => model2.available).length === 0);
 const computedValue6 = computed(() => t('workbenchSession.wizardStepAnnouncement', {
   current: state2.value + 1,
@@ -121,14 +121,6 @@ function fn(arg, arg2 = {}) {
     }
   });
 }
-const model = computed(() => {
-  const value = models.value.find(model2 => model2.id === props.draft.model);
-  return value?.capabilities ? {
-    ...value,
-    capabilities: value.capabilities,
-    review: value.review ?? null
-  } : null;
-});
 function handleSelect(arg) {
   fn({
     environmentId: arg?.id ?? null,
@@ -148,8 +140,7 @@ function handleSetPermissionMode(arg) {
 function handleSetModel(arg) {
   fn({
     model: arg.model,
-    effort: arg.effort,
-    thinking: undefined
+    effort: arg.effort
   }, {
     model: true,
     effort: true
@@ -385,12 +376,6 @@ function handleClick2() {
                 @set-effort="handleSetEffort"
               />
             </div>
-            <ModelCapabilities :model="model" />
-            <ThinkingSettings
-              :model="model"
-              :selection="draft.thinking ?? { mode: 'default' }"
-              @request-change="fn({ thinking: $event })"
-            />
             <label class="wb-wizard__text">
               <span class="wb-wizard__label">{{ t('workbenchSession.firstMessage') }}</span>
               <WbTextarea
@@ -439,14 +424,17 @@ function handleClick2() {
         <WbButton variant="ghost" size="sm" :disabled="disabled" @click="emit('cancel')">{{ t('workbenchSession.cancel') }}</WbButton>
         <span class="wb-wizard__grow" />
         <WbButton v-if="state2 > 0" variant="outline" size="sm" :disabled="disabled" @click="fn2(state2 - 1)">{{ t('workbenchSession.back') }}</WbButton>
-        <WbButton
-          v-if="state2 < 2"
-          variant="default"
-          size="sm"
-          :disabled="disabled || !computedValue4"
-          data-testid="workbench-wizard-next"
-          @click="handleClick"
-        >{{ t('workbenchSession.next') }}</WbButton>
+        <WbTooltip v-if="state2 < 2" :text="nextBlocked" :disabled="!nextBlocked" side="top">
+          <span class="wb-wizard__start-wrap">
+            <WbButton
+              variant="default"
+              size="sm"
+              :disabled="disabled || !computedValue4"
+              data-testid="workbench-wizard-next"
+              @click="handleClick"
+            >{{ t('workbenchSession.next') }}</WbButton>
+          </span>
+        </WbTooltip>
         <WbTooltip
           v-else
           :text="computedValue2 ? t(`workbenchShell.wizard.blocked.${computedValue2}`) : ''"

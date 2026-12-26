@@ -1,5 +1,14 @@
 {
   "workbenchChat": {
+    "find": {
+      "label": "Find in the conversation",
+      "placeholder": "Find",
+      "count": "{index} of {total}",
+      "none": "No results",
+      "next": "Next match",
+      "previous": "Previous match",
+      "close": "Close find"
+    },
     "transcript": {
       "label": "Conversation transcript",
       "archived": "Archived · read-only",
@@ -29,8 +38,18 @@
       "mentions": "Mentioned files",
       "notDelivered": "Not delivered",
       "openImage": "View image {name}",
+      "copyImage": "Copy image",
+      "saveImage": "Save image",
+      "imageCopied": "Image copied",
+      "imageCopyFailed": "Could not copy the image. Try again.",
+      "toolImage": "Image {n}",
       "closePreview": "Close preview",
-      "imagePreview": "Image preview"
+      "imagePreview": "Image preview",
+      "speaker": {
+        "user": "Your message",
+        "assistant": "Claude's reply",
+        "nested": "Reply of a subtask"
+      }
     },
     "time": {
       "justNow": "Just now",
@@ -137,6 +156,124 @@
           "active": "Proposing plan"
         }
       },
+      "page": {
+        "open": {
+          "done": "Opened page",
+          "active": "Opening page"
+        },
+        "back": {
+          "done": "Went back",
+          "active": "Going back"
+        },
+        "forward": {
+          "done": "Went forward",
+          "active": "Going forward"
+        },
+        "reload": {
+          "done": "Reloaded page",
+          "active": "Reloading page"
+        },
+        "read": {
+          "done": "Read page",
+          "active": "Reading page"
+        },
+        "screenshot": {
+          "done": "Took a screenshot of the page",
+          "active": "Taking a screenshot of the page"
+        },
+        "zoom": {
+          "done": "Zoomed into page",
+          "active": "Zooming into page"
+        },
+        "find": {
+          "done": "Searched page",
+          "active": "Searching page"
+        },
+        "click": {
+          "done": "Clicked in page",
+          "active": "Clicking in page"
+        },
+        "fill": {
+          "done": "Filled in page",
+          "active": "Filling in page"
+        },
+        "key": {
+          "done": "Pressed key in page",
+          "active": "Pressing key in page"
+        },
+        "scroll": {
+          "done": "Scrolled page",
+          "active": "Scrolling page"
+        },
+        "hover": {
+          "done": "Pointed at element",
+          "active": "Pointing at element"
+        },
+        "drag": {
+          "done": "Dragged element",
+          "active": "Dragging element"
+        },
+        "upload": {
+          "done": "Uploaded files to page",
+          "active": "Uploading files to page"
+        },
+        "script": {
+          "done": "Ran script in page",
+          "active": "Running script in page"
+        },
+        "resize": {
+          "done": "Resized page",
+          "active": "Resizing page"
+        },
+        "wait": {
+          "done": "Waited for page",
+          "active": "Waiting for page"
+        },
+        "console": {
+          "done": "Read page console",
+          "active": "Reading page console"
+        },
+        "network": {
+          "done": "Read page requests",
+          "active": "Reading page requests"
+        },
+        "tabs": {
+          "done": "Listed tabs",
+          "active": "Listing tabs"
+        },
+        "tabNew": {
+          "done": "Opened new tab",
+          "active": "Opening new tab"
+        },
+        "tabSelect": {
+          "done": "Switched tab",
+          "active": "Switching tab"
+        },
+        "tabClose": {
+          "done": "Closed tab",
+          "active": "Closing tab"
+        },
+        "start": {
+          "done": "Started dev server",
+          "active": "Starting dev server"
+        },
+        "stop": {
+          "done": "Stopped dev server",
+          "active": "Stopping dev server"
+        },
+        "list": {
+          "done": "Listed dev servers",
+          "active": "Listing dev servers"
+        },
+        "logs": {
+          "done": "Read server logs",
+          "active": "Reading server logs"
+        },
+        "request": {
+          "done": "Sent request to dev server",
+          "active": "Sending request to dev server"
+        }
+      },
       "parameters": "Parameters",
       "command": "Command",
       "changes": "Changes",
@@ -179,6 +316,7 @@
       "search": "Searched {n} time | Searched {n} times",
       "web": "Looked up the web {n} time | Looked up the web {n} times",
       "tools": "Used {n} tool | Used {n} tools",
+      "more": "and {n} more action | and {n} more actions",
       "separator": " · ",
       "background": "({n} background)",
       "failed": "({n} failed)",
@@ -227,6 +365,22 @@
         "pending": "To do",
         "in_progress": "In progress",
         "completed": "Completed"
+      }
+    },
+    "webPage": {
+      "label": "Web page Claude opened: {title}",
+      "open": "Open",
+      "more": "More actions",
+      "external": "Open in system browser",
+      "copy": "Copy link",
+      "copied": "Copied",
+      "copyFailed": "Could not copy, try again",
+      "failed": "Could not open the page, try again",
+      "tooManyTabs": "Too many tabs, close one first",
+      "browserOff": "The built-in browser is off in Settings",
+      "state": {
+        "open": "{host}, open in browser",
+        "closed": "{host}, closed in browser"
       }
     },
     "preview": {
@@ -606,6 +760,9 @@
       "model_no_images": "the current model cannot read images",
       "model_no_pdf": "the current model cannot read PDFs",
       "group_dispatch_disabled": "dispatch is paused for this account group",
+      "proxy_unreachable": "the proxy does not answer; check it or change it in Settings > Desktop > Network",
+      "proxy_auth_required": "the proxy asks for a user name and password, which is not supported",
+      "proxy_refused": "the proxy refused the connection; check it or change it in Settings > Desktop > Network",
       "official_network": "the official service could not be reached",
       "official_login_required": "official sign-in is required",
       "queue_full": "the message queue is full",
@@ -625,7 +782,9 @@
       "not_git_repository": "this folder is not a Git repository",
       "diff_comment_stale": "a comment points at a line that changed; relocate it first",
       "diff_comment_not_found": "the comment does not exist or was already submitted",
-      "terminal_limit": "this session has reached its terminal limit"
+      "terminal_limit": "this session has reached its terminal limit",
+      "server_certificate_unknown": "this network uses the company's own certificate; choose it in Settings > Desktop > Network",
+      "client_certificate_refused": "the network did not accept the client certificate; check it in Settings > Desktop > Network"
     }
   }
 }

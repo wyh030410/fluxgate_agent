@@ -11,6 +11,8 @@
     "sideQuestion": "Side question",
     "preview": "Desktop preview",
     "drop": "Drop tab here",
+    "splitHint": "Drag to another panel or an edge to rearrange; Alt+arrow keys move it",
+    "splitResize": "Resize the upper and lower panels",
     "moveHint": "Drag to move; Alt+Left/Right moves between groups",
     "position": "Floating panel position",
     "tl": "Top left",
@@ -42,6 +44,19 @@
     "deleteError": "Could not delete this session.",
     "cancel": "Cancel",
     "rename": "Environment name",
-    "remove": "Remove"
+    "remove": "Remove",
+    "arrange": "Arrange panel",
+    "minimizePane": "Minimize {pane}",
+    "minimized": "Minimized: {pane}",
+    "expandPane": "Expand {pane}",
+    "group": "Panels {n} of {total}",
+    "columnResize": "Resize the panels side by side",
+    "resizeHint": "Drag to change the size, double-click to share evenly",
+    "move": {
+      "left": "Move left",
+      "right": "Move right",
+      "up": "Move up",
+      "down": "Move down"
+    }
   }
 }

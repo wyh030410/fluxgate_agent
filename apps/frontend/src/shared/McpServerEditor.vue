@@ -10,6 +10,8 @@ import WbTextarea from "@/shared/WbTextarea.vue";
 import WbSegmentedControl from "@/shared/WbSegmentedControl.vue";
 import { const_mcpAdd, fn_Ci, fn_Li2, fn_hC2 } from "@/shared/lib/mcpApi.js";
 import McpPairEditor from "@/shared/McpPairEditor.vue";
+import UnsavedQuestion from "@/shared/UnsavedQuestion.vue";
+import { useUnsaved } from "@/shared/lib/unsaved.js";
 
 const const_cbe = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const const_dbe = /^fluxgate[_-]/i;
@@ -230,8 +232,14 @@ const props = defineProps({
     type: Boolean
   },
   server: {},
+  /** A known server to start a new one from. */
+  preset: {},
   projectId: {},
-  defaultScope: {}
+  defaultScope: {},
+  /** The project is the one that chats without a folder share. */
+  withoutFolder: {
+    type: Boolean
+  }
 });
 const emit = defineEmits(['close', 'saved']);
 const {
@@ -247,7 +255,7 @@ const options4 = computed(() => [{
   label: t('workbench.ext.mcp.editor.scopeUser')
 }, {
   value: 'project',
-  label: t('workbench.ext.mcp.editor.scopeProject')
+  label: t(props.withoutFolder ? 'workbench.ext.withoutFolder' : 'workbench.ext.mcp.editor.scopeProject')
 }]);
 const state4 = reactive(fn_Ky());
 const fields = ref([]);
@@ -255,6 +263,7 @@ const description = ref('');
 const disabled = ref(false);
 const state5 = ref(false);
 const modelValue2 = ref('');
+const { asking, remember, close, keep, discard } = useUnsaved(() => [state4, modelValue2.value], () => emit('close'));
 const title = computed(() => t(props.server ? 'workbench.ext.mcp.editor.titleEdit' : 'workbench.ext.mcp.editor.titleAdd'));
 const errors = computed(() => fn_ybe(fields.value));
 const computedValue = computed(() => Object.entries(errors.value).find(([arg]) => arg === 'args' || arg.startsWith('args['))?.[1] ?? null);
@@ -262,6 +271,10 @@ const computedValue2 = computed(() => /(^|[\\/])npx(\.cmd|\.exe)?$/i.test(state4
 watch(() => props.open, arg => {
   if (arg) {
     Object.assign(state4, props.server ? fn_hbe(props.server) : fn_Ky('stdio', props.defaultScope ?? 'user', props.projectId));
+    if (!props.server && props.preset) {
+      const { name, transport, command, argsText, url } = fn_hbe(props.preset);
+      Object.assign(state4, { name, transport, command, argsText, url });
+    }
     if (!props.server && state4.scope === 'project') {
       state4.projectId = props.projectId;
     }
@@ -269,6 +282,7 @@ watch(() => props.open, arg => {
     description.value = '';
     state5.value = false;
     modelValue2.value = '';
+    remember();
   }
 }, {
   immediate: true
@@ -319,7 +333,8 @@ async function handleClick2() {
     size="lg"
     :title="title"
     :close-label="t('workbench.ext.mcp.close')"
-    @update:open="$event || emit('close');"
+    :close-disabled="disabled"
+    @update:open="$event || disabled || close()"
   >
     <form class="wb-mcp-form" @submit.prevent="handleClick2">
       <WbField
@@ -452,6 +467,7 @@ async function handleClick2() {
       <WbAlert v-if="description" variant="danger" :description="description" />
       <button type="submit" hidden="" />
     </form>
+    <UnsavedQuestion :open="asking" @keep="keep" @discard="discard" />
     <template #footer>
       <span class="wb-mcp-note wb-mcp-foot-note">{{ t('workbench.ext.mcp.editor.restartNote') }}</span>
       <WbButton variant="outline" :disabled="disabled" @click="emit('close')">{{ t('workbench.ext.mcp.editor.cancel') }}</WbButton>

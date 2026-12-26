@@ -156,6 +156,7 @@ function filesRoutes(deps) {
         if (err instanceof WorkbenchError && err.hint === "conflict") return c10.json({ ok: !1, error: err.toBody() }, 409);
         throw err;
       }
+      await deps.saved?.(deps.accountId(), path105.join(root2.path, filePath));
       return c10.json({ ok: !0, data: { root: root2.id, path: filePath, sha256: result2.sha256, mtimeMs: result2.mtimeMs, size: result2.size } });
     } catch (err) {
       return errorResponse(c10, err);

@@ -28,6 +28,8 @@ function rowToSchedule(row) {
     lastRunId: row.last_run_id,
     nextRunAt: row.next_run_at,
     firedOnce: row.fired_once !== 0,
+    description: row.description,
+    worktree: row.worktree !== 0,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };
@@ -74,8 +76,9 @@ let SchedulerStore;
       INSERT INTO workbench_scheduler_schedules
         (id, account_id, name, task, kind, cron_expr, timezone, permission_mode,
          model, effort, project_id, additional_dirs, catch_up, status,
-         last_run_at, last_run_id, next_run_at, fired_once, created_at, updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+         last_run_at, last_run_id, next_run_at, fired_once, created_at, updated_at,
+         description, worktree)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     `).run(
           rec.id,
           rec.accountId,
@@ -96,7 +99,9 @@ let SchedulerStore;
           rec.nextRunAt,
           rec.firedOnce ? 1 : 0,
           rec.createdAt,
-          rec.updatedAt
+          rec.updatedAt,
+          rec.description ?? "",
+          rec.worktree ? 1 : 0
         ), rec;
       }
       getSchedule(accountId, id) {
@@ -135,7 +140,7 @@ let SchedulerStore;
       UPDATE workbench_scheduler_schedules SET
         name=?, task=?, kind=?, cron_expr=?, timezone=?, permission_mode=?,
         model=?, effort=?, project_id=?, additional_dirs=?, catch_up=?,
-        status=?, last_run_at=?, last_run_id=?, next_run_at=?, fired_once=?, updated_at=?
+        status=?, last_run_at=?, last_run_id=?, next_run_at=?, fired_once=?, updated_at=?, description=?, worktree=?
       WHERE id=? AND account_id=?
     `).run(
           merged.name,
@@ -155,6 +160,8 @@ let SchedulerStore;
           merged.nextRunAt,
           merged.firedOnce ? 1 : 0,
           merged.updatedAt,
+          merged.description ?? "",
+          merged.worktree ? 1 : 0,
           merged.id,
           merged.accountId
         ), merged;

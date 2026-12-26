@@ -10,6 +10,7 @@ import WbAlert from "@/shared/WbAlert.vue";
 import WbBadge from "@/shared/WbBadge.vue";
 import WbInput from "@/shared/WbInput.vue";
 import WbSwitch from "@/shared/WbSwitch.vue";
+import PrChecks from "@/workbench/PrChecks.vue";
 
 const const_jA = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
 const const_VA2 = 20;
@@ -46,9 +47,10 @@ const props = defineProps({
     type: Boolean
   }
 });
-const emit = defineEmits(['set-auto-fix', 'set-allowed-reviewers', 'set-auto-archive', 'enable-merge-when-ready', 'refresh-ci']);
+const emit = defineEmits(['set-auto-fix', 'set-allowed-reviewers', 'set-auto-archive', 'enable-merge-when-ready', 'disable-merge-when-ready', 'refresh-ci']);
 const {
-  t
+  t,
+  locale
 } = useI18n();
 const set21 = new Set(['open', 'merged', 'closed']);
 const set22 = new Set(['pending', 'failed', 'success', 'unknown']);
@@ -89,17 +91,17 @@ function fn() {
   }
 }
 watch([() => props.record.mergeWhenReady, () => props.toggleDisabled], ([arg, arg2], [arg3, arg4]) => {
-  if (arg || arg4 && !arg2) {
+  if (arg !== arg3 || arg4 && !arg2) {
     state2.value = false;
     fn();
   }
 });
 onBeforeUnmount(fn);
 function handleUpdateModelValue(arg) {
-  !arg || props.record.mergeWhenReady || state2.value || (state2.value = true, fn(), value = setTimeout(() => {
+  arg === props.record.mergeWhenReady || state2.value || (state2.value = true, fn(), value = setTimeout(() => {
     state2.value = false;
     value = null;
-  }, 15000), emit('enable-merge-when-ready', props.record.mergeStrategy));
+  }, 15000), arg ? emit('enable-merge-when-ready', props.record.mergeStrategy) : emit('disable-merge-when-ready'));
 }
 function fn2(arg) {
   return arg ? arg.charAt(0).toUpperCase() + arg.slice(1) : '';
@@ -110,7 +112,7 @@ function fn3(arg) {
       value2 = Date.now() - date.getTime();
     return Number.isNaN(value2) ? arg : value2 < 60000 ? t('workbench.pr.justNow') : value2 < 3600000 ? t('workbench.pr.minutesAgo', {
       n: Math.floor(value2 / 60000)
-    }) : date.toLocaleString();
+    }) : date.toLocaleString(locale.value);
   } catch {
     return arg;
   }
@@ -170,6 +172,7 @@ function fn3(arg) {
       </WbTooltip>
       <span v-if="record.lastCiCheck" class="pr-ci-last-check">{{ t('workbench.pr.lastChecked', { time: fn3(record.lastCiCheck) }) }}</span>
     </div>
+    <PrChecks :checks="record.checks ?? []" :safe-link="fn_UA" />
     <div v-if="record.prState === 'open'" class="pr-card-toggle-row">
       <WbTooltip :text="t('workbench.pr.autoFixTip')">
         <span class="pr-toggle-trigger">
@@ -210,20 +213,20 @@ function fn3(arg) {
       <span v-if="invalid" class="pr-reviewers-error" role="alert">{{ t('workbench.pr.allowedReviewersInvalid') }}</span>
       <span v-else class="pr-reviewers-hint">{{ computedValue4.length ? t('workbench.pr.allowedReviewersHint') : t('workbench.pr.allowedReviewersNone') }}</span>
     </div>
-    <div v-if="record.prState === 'open' &amp;&amp; record.runnerKind !== 'ssh'" class="pr-card-toggle-row">
+    <div v-if="record.prState === 'open'" class="pr-card-toggle-row">
       <WbTooltip :text="t('workbench.pr.mergeWhenReadyTip')">
         <span class="pr-toggle-trigger">
           <WbSwitch
             :id="id3"
             :model-value="record.mergeWhenReady"
-            :disabled="toggleDisabled || state2 || record.mergeWhenReady"
+            :disabled="toggleDisabled || state2"
             :aria-label="t('workbench.pr.mergeWhenReady')"
             @update:modelValue="handleUpdateModelValue"
           />
           <label :for="id3" class="pr-toggle-text">{{ t('workbench.pr.mergeWhenReady') }}</label>
         </span>
       </WbTooltip>
-      <span v-if="state2" class="pr-toggle-status pr-toggle-status--loading"><WbSpinner size="xs" aria-hidden="true" /> {{ t('workbench.pr.mergingWhenReady') }}</span>
+      <span v-if="state2" class="pr-toggle-status pr-toggle-status--loading"><WbSpinner size="xs" aria-hidden="true" /> {{ t(record.mergeWhenReady ? 'workbench.pr.mergeWhenReadyStopping' : 'workbench.pr.mergingWhenReady') }}</span>
       <span v-else-if="record.mergeWhenReady" class="pr-toggle-status">{{ t('workbench.pr.mergeWhenReadyOn') }}</span>
     </div>
     <div class="pr-card-toggle-row">
@@ -231,15 +234,15 @@ function fn3(arg) {
         <span class="pr-toggle-trigger">
           <WbSwitch
             :id="id4"
-            :model-value="record.autoArchive"
-            :disabled="toggleDisabled"
+            :model-value="record.autoArchive || record.autoArchiveDefault === true"
+            :disabled="toggleDisabled || record.autoArchiveDefault === true"
             :aria-label="t('workbench.pr.autoArchive')"
             @update:modelValue="$emit('set-auto-archive', $event)"
           />
           <label :for="id4" class="pr-toggle-text">{{ t('workbench.pr.autoArchive') }}</label>
         </span>
       </WbTooltip>
-      <span class="pr-toggle-status">{{ record.autoArchive ? t('workbench.pr.autoArchiveEnabled') : t('workbench.pr.autoArchiveDisabled') }}</span>
+      <span class="pr-toggle-status">{{ t(record.autoArchiveDefault ? 'workbench.pr.autoArchiveByDefault' : record.autoArchive ? 'workbench.pr.autoArchiveEnabled' : 'workbench.pr.autoArchiveDisabled') }}</span>
     </div>
   </WbFrame>
 </template>
@@ -252,6 +255,12 @@ function fn3(arg) {
   gap: 8px;
   line-height: 1.5;
   transition: border-color var(--wb-dur-fast) var(--wb-ease-out);
+}
+
+.pr-card :deep(.wb-frame__panel) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .pr-card--ci-failed {

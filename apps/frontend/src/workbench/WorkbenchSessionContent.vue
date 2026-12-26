@@ -1,5 +1,5 @@
 <script lang="ts">
-import { AppWindowIcon, GitBranchPlusIcon, RefreshCwIcon, Undo2Icon, XIcon } from "lucide-vue-next";
+import { AppWindowIcon, GitBranchPlusIcon, MessagesSquareIcon, RefreshCwIcon, Undo2Icon, XIcon } from "lucide-vue-next";
 import { computed, effectScope, inject, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, shallowRef, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { apiHeaders, request } from "@/shared/lib/api.js";
@@ -14,14 +14,16 @@ import { useDesktopStatus } from "@/shared/lib/desktopStatus.js";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import { fn_hie } from "@/shared/lib/settingsText.js";
 import { useComputerUse } from "@/shared/lib/computerUseApi.js";
-import { fn_Jxe2, fn_Qxe2, useSessionMarks } from "@/shared/lib/workbenchSettings.js";
+import { openResume, sessionJumps } from "@/workbench/lib/sessionJumps.js";
+import { fn_projects, fn_Jxe2, fn_Qxe2, useSessionMarks } from "@/shared/lib/workbenchSettings.js";
 import { fn_usage } from "@/shared/lib/usageApi.js";
 import WbEmpty from "@/shared/WbEmpty.vue";
 import { fn_commands as fn_commands2 } from "@/shared/lib/guideAndTour.js";
 import { const_a } from "@/ui/topbar-slot/lib/topbarPanels.js";
+import { offerPanelOpener } from "@/workbench/lib/panelOpener.js";
 import { const_ce, fn_ed as fn_ed2 } from "@/ssh/lib/sshRemoteApi.js";
 import SshRemoteHost from "@/ssh/SshRemoteHost.vue";
-import { const_ad as const_ad2, const_nd, const_sd, fn_od, useTranscriptViewMode } from "@/ssh/lib/workbenchUiState.js";
+import { RESEND_KEY, const_ad as const_ad2, const_nd, const_sd, fn_od, useTranscriptViewMode } from "@/ssh/lib/workbenchUiState.js";
 import { fn_taskStart } from "@/ssh/lib/orchestratorApi.js";
 import CollabEntryBar from "@/collab/CollabEntryBar.vue";
 import CollabConfigDialog from "@/collab/CollabConfigDialog.vue";
@@ -36,6 +38,7 @@ import WorkbenchSessionLayout from "@/workbench/WorkbenchSessionLayout.vue";
 import { const_td } from "@/workbench/lib/fileMenu.js";
 import WorkbenchApprovalDock from "@/workbench/WorkbenchApprovalDock.vue";
 import WorkbenchTranscript from "@/workbench/WorkbenchTranscript.vue";
+import WorkbenchFindBar from "@/workbench/WorkbenchFindBar.vue";
 import WorkbenchTaskList from "@/workbench/WorkbenchTaskList.vue";
 import WorkbenchApprovalCard from "@/workbench/WorkbenchApprovalCard.vue";
 import UsageRing from "@/workbench/UsageRing.vue";
@@ -43,10 +46,15 @@ import WorkbenchDecisionCard from "@/workbench/WorkbenchDecisionCard.vue";
 import WorkbenchOfferedTaskCard from "@/workbench/WorkbenchOfferedTaskCard.vue";
 import WorkbenchHostEvents from "@/workbench/WorkbenchHostEvents.vue";
 import WorkbenchPreviewCard from "@/workbench/WorkbenchPreviewCard.vue";
+import WebPageCard from "@/workbench/WebPageCard.vue";
+import { pageCardEntries, tabOfPage } from "@/workbench/lib/pageCards.js";
 import { createWorkbenchToolsApi } from "@/workbench/lib/sessionFolders.js";
 import WorkbenchSessionOptions from "@/workbench/WorkbenchSessionOptions.vue";
 import WorkbenchFileMenu from "@/workbench/WorkbenchFileMenu.vue";
 import WorkbenchContentHost from "@/workbench/WorkbenchContentHost.vue";
+import { loadPanes, savePanes } from "@/workbench/lib/paneLayoutStore.js";
+import { latestPlan } from "@/workbench/lib/planComments.js";
+import ContextCompactDialog from "@/workbench/ContextCompactDialog.vue";
 import ContextUsagePopover from "@/workbench/ContextUsagePopover.vue";
 import ContextReportCard from "@/workbench/ContextReportCard.vue";
 import { fn_W2, fn_contextUsage } from "@/workbench/lib/contextUsage.js";
@@ -54,8 +62,25 @@ import SshRemoteFiles from "@/workbench/SshRemoteFiles.vue";
 import { fn_Sd, fn_compact } from "@/workbench/lib/sideSession.js";
 import { fn_Sd2 } from "@/workbench/lib/panelComponents.js";
 import BackgroundTasksHost from "@/workbench/BackgroundTasksHost.vue";
+import GoalChip from "@/workbench/GoalChip.vue";
+import LoopChip from "@/workbench/LoopChip.vue";
+import LoopDialog from "@/workbench/LoopDialog.vue";
+import SubagentConversation from "@/workbench/SubagentConversation.vue";
+import { RUN_IN_BACKGROUND, SUBAGENTS } from "@/workbench/lib/engineMessages.js";
+import PaneCard from "@/workbench/PaneCard.vue";
 import SideQuestionPanel from "@/workbench/SideQuestionPanel.vue";
 import ForkDialog from "@/workbench/ForkDialog.vue";
+import WorkbenchProjectMcpCard from "@/workbench/WorkbenchProjectMcpCard.vue";
+import WorkbenchFolderTrustCard from "@/workbench/WorkbenchFolderTrustCard.vue";
+import RewindDialog from "@/workbench/RewindDialog.vue";
+import ExportDialog from "@/workbench/ExportDialog.vue";
+import { rewindKey } from "@/workbench/lib/rewind.js";
+import SlashInfoDialog from "@/workbench/SlashInfoDialog.vue";
+import ProjectSettingsDialog from "@/ssh/ProjectSettingsDialog.vue";
+import { requestedSection } from "@/settings/library/libraryApi.js";
+import MemoryFiles from "@/workbench/MemoryFiles.vue";
+import { const_workbenchSplitCopyDiagnostics as toast } from "@/shared/lib/diagnostics.js";
+import { useFileDrop } from "@/workbench/lib/fileDrop.js";
 import WorkbenchRepoTrustCard from "@/workbench/WorkbenchRepoTrustCard.vue";
 import { const_Ad2 } from "@/workbench/lib/shortcuts.js";
 import { fileOfLink, opensInFolder } from "@/workbench/lib/fileLinks.js";
@@ -66,6 +91,11 @@ import ComputerUseAccessPrompt from "@/workbench/ComputerUseAccessPrompt.vue";
 import ComputerUseIndicator from "@/workbench/ComputerUseIndicator.vue";
 import OrchTail from "@/workbench/OrchTail.vue";
 import SessionW5Details from "@/workbench/SessionW5Details.vue";
+import { useModeLimits } from "@/workbench/lib/modeLimits.js";
+import WorkbenchDeniedNotice from "@/workbench/WorkbenchDeniedNotice.vue";
+import { MEMORY_READER } from "@/workbench/lib/memoryRecall.js";
+import { modesOfRunner } from "@/workbench/lib/runnerModes.js";
+import WorkbenchOutsideWriteNotice from "@/workbench/WorkbenchOutsideWriteNotice.vue";
 import SessionExpiredStatusBar from "@/workbench/SessionExpiredStatusBar.vue";
 import { const_Bd, fn_Vd2, fn_al2, fn_jd } from "@/workbench/lib/splitWindow.js";
 
@@ -132,7 +162,7 @@ function fn_m8(arg) {
     list = [focus.commands.register('diff', () => (arg.togglePanel('diff'), true), value), focus.commands.register('browser', () => (arg.togglePanel('browser'), true), value), focus.commands.register('terminal', () => (arg.togglePanel('terminal'), true), value), focus.commands.register('closePane', () => (arg.closePanel(), true), value), focus.commands.register('sideChat', () => (arg.openSide(), true), value), focus.commands.register('permissions', () => (arg.openMenu('permission'), true), value), focus.commands.register('model', () => (arg.openMenu('model'), true), value), focus.commands.register('effort', () => (arg.openMenu('effort'), true), value), focus.commands.register('element', () => (arg.pickElement(), true), {
       ...value,
       available: arg.elementAvailable
-    }), focus.commands.declare('escape'), focus.commands.declare('transcript'), focus.commands.declare('suggestion')];
+    }), focus.commands.declare('escape'), focus.commands.declare('transcript'), focus.commands.declare('suggestion'), focus.commands.declare('find')];
   return () => {
     for (const item of list) {
       item();
@@ -494,15 +524,18 @@ const value = {
   ...inject(const_MP3, {})
 };
 const value2 = fn_contextUsage({
-  send: async sessionId2 => {
+  send: async (sessionId2, destination2) => {
     const value24 = await workbenchHost.command({
       type: 'context.request',
-      sessionId: sessionId2
+      sessionId: sessionId2,
+      // /context starts an engine that has ended (after a restart, say); a look at the ring does not.
+      start: destination2 === 'transcript'
     });
     if (!value24.ok) throw new Error(value24.error.code);
-    if (typeof value24.seq != 'number') throw new Error(t('workbenchShell.context.notReported'));
     return {
-      seq: value24.seq
+      seq: value24.seq ?? null,
+      // No engine answered: the last report it gave is all there is.
+      stored: fn(sessionId2)
     };
   }
 });
@@ -515,6 +548,7 @@ const value3 = value2.subscribe((arg, arg2) => {
   state2[arg] = arg2;
 });
 const expanded = ref(false);
+const compactAsked = ref(false);
 const {
   showSessionExpiredDialog,
   closeSessionExpired
@@ -524,7 +558,7 @@ const state3 = reactive({});
 const state4 = reactive({});
 const hooks = {
   openLink: arg => emit('openLink', arg),
-  openSettings: arg => emit('openSettings', arg),
+  openSettings: (arg, target) => emit('openSettings', arg, target),
   rebuild: arg => emit('rebuild', arg),
   reviewChanges: arg => transcriptViewMode.openArchiveReview(arg),
   chooseWorktreeMode: arg => transcriptViewMode.openInitRepo(arg),
@@ -535,10 +569,33 @@ const hooks = {
     afterSeq
   }).then(result => result.context, result => {
     const value24 = fn(sessionId2);
-    if (value24) return value24;
+    if (value24) return { ...value24, stale: true };
     throw result;
   }),
   openSession: arg => emit('openSession', arg),
+  notify: arg => toast.success(arg),
+  // The user's own message has gone out: show it, wherever he was reading.
+  showLatest: () => nextTick(() => transcriptRef.value?.atEnd() || transcriptRef.value?.jumpToLatest()),
+  // What the page does for a typed command (table: lib/slashCommands.js).
+  slash: {
+    startRename: () => transcriptViewMode.startRename(),
+    resume: arg => openResume(arg),
+    help: () => slashInfo.value = 'help',
+    status: () => slashInfo.value = 'status',
+    memory: () => openMemory(),
+    tasks: () => openTasks(),
+    diff: () => layoutRef.value?.openPanel('diff'),
+    model: arg => pickModel(arg),
+    effort: arg => pickEffort(arg),
+    permissions: () => emit('openSettings', 'workbench', 'workbench-approval-rules'),
+    outputStyles: () => emit('openSettings', 'workbench'),
+    plugins: (_arg, name) => {
+      requestedSection.value = { skills: 'skills', agents: 'agents', hooks: 'hooks', plugin: 'plugins' }[name] ?? 'mcp';
+      emit('openSettings', 'wb-plugins');
+    },
+    account: () => emit('openSettings', 'wb-account'),
+    appearance: () => emit('openSettings', 'wb-appearance')
+  },
   suggestionsEnabled: () => workbenchHost.settings.value?.account?.['suggestions.enabled'] === true && workbenchHost.settings.value?.account?.['summaries.enabled'] === false
 };
 const state5 = shallowRef(null);
@@ -558,10 +615,18 @@ watch(() => props.sessionId, (arg, arg2) => {
     hooks
   }));
   expanded.value = false;
+  compactAsked.value = false;
 }, {
   immediate: true
 });
 const computedValue = computed(() => state5.value);
+function handleCompact() {
+  compactAsked.value = false;
+  computedValue.value.deliver('message.send', { text: '/compact', attachmentIds: [], mentions: [] });
+}
+// The servers of .mcp.json and their resources belong to sessions of this computer.
+const isLocalSession = computed(() => !!computedValue.value?.view && !['wsl', 'ssh'].includes(computedValue.value.view.runnerKind));
+const mcpProject = computed(() => isLocalSession.value ? computedValue.value.view.projectId ?? null : null);
 const open = ref(false);
 const error = ref(null);
 const busyItemId = ref(null);
@@ -642,6 +707,9 @@ const computedValue5 = computed(() => {
   const view = computedValue.value?.view;
   return view?.noFolder || computedValue.value?.row?.noFolder ? true : view?.cwd ? fn_la(view.cwd) : false;
 });
+const projectFiles = fn_projects({ request: (method, path, body) => request(method, path, body), clientId: `win-${globalThis.crypto.randomUUID()}` });
+provide(MEMORY_READER, async name => (await projectFiles.memoryFile(computedValue.value.view.projectId, name)).text);
+const sessionModes = computed(() => modesOfRunner(workbenchHost.runnerInfo.value, computedValue.value?.view?.runnerKind, props.availableModes));
 const nativeFolderPicker = computed(() => typeof window < 'u' && typeof window.studioDesktop?.workbench?.pickFolder == 'function');
 const githubIssuesStatus = ref({
   available: false,
@@ -742,12 +810,103 @@ onBeforeUnmount(() => {
 const value8 = fn_Sd();
 const value9 = fn_S8(workbenchHost, () => computedValue.value.view?.projectId ?? null);
 provide(const_ad2, computed(() => computedValue.value.canFork ? computedValue.value.openFork : null));
+provide(rewindKey, computed(() => computedValue.value.rewind));
 provide(const_nd, arg => {
   const value24 = workbenchHost.sessions.value.find(session2 => session2.id === arg);
   return value24?.title ? value24.title : arg === props.sessionId && computedValue.value?.view?.title ? computedValue.value.view.title : null;
 });
 const layoutRef = shallowRef(null);
 const transcriptRef = shallowRef(null);
+provide(RESEND_KEY, computed(() => computedValue.value.archived || computedValue.value.running || computedValue.value.sending ? null : computedValue.value.resend));
+const slashInfo = ref(null);
+const memoryOpen = ref(false);
+const statusRows = computed(() => {
+  const view = computedValue.value?.view,
+    engine = view?.engine,
+    row = (key, text) => ({
+      label: t(`wbCompose.status.${key}`),
+      value: text || t('wbCompose.status.unknown')
+    });
+  return [row('version', engine?.version), row('model', view?.model ?? computedValue4.value.model), row('effort', view?.effort ?? computedValue4.value.effort), row('mode', view?.permissionMode ? t(`workbenchPerm.permissionModes.${view.permissionMode}`) : null), row('folder', computedValue5.value ? t('workbenchChat.noFolder.environment') : view?.cwd), row('session', engine?.sessionId ?? props.sessionId), row('mcp', (engine?.mcpServers ?? []).map(server => `${server.name} (${server.status})`).join(', ') || t('wbCompose.status.none'))];
+});
+function openShortcuts() {
+  slashInfo.value = null;
+  nextTick(() => focus?.commands.dispatch({
+    id: 'help'
+  }));
+}
+function openMemory() {
+  const view = computedValue.value.view;
+  // Chats without a folder share one memory; it is in the settings.
+  if (computedValue5.value) {
+    emit('openSettings', 'wb-assistant', 'wb-chat-memory');
+    return;
+  }
+  if (view?.projectId) {
+    memoryOpen.value = true;
+    return;
+  }
+  if (!view?.engine?.memoryFiles?.length) {
+    computedValue.value.sendError = t('wbCompose.memory.noProject');
+    return;
+  }
+  // No project, but instruction files: they are listed in the details of the session.
+  if (!layoutRef.value?.focusPane('details')) layoutRef.value?.toggleDetails();
+  nextTick(() => {
+    const toggle = document.querySelector('[data-detail-toggle="instructions"]');
+    if (toggle?.getAttribute('aria-expanded') === 'false') toggle.click();
+  });
+}
+/** An instruction file, in the editor of the files panel (a preview could not change it). */
+function openMemoryFile(path) {
+  memoryOpen.value = false;
+  openInFiles(props.sessionId, path);
+}
+function initMemory() {
+  memoryOpen.value = false;
+  computedValue.value.sendRaw('/init');
+}
+function openTasks() {
+  const view = computedValue.value.view;
+  if (!view?.subagents.length && !view?.backgroundTasks.length) {
+    toast.info(t('wbCompose.tasks.none'));
+    return;
+  }
+  layoutRef.value?.openPanel('tasks');
+}
+/** `/model name`: that model when the name fits exactly one; otherwise the list opens. */
+function pickModel(arg) {
+  const wanted = arg.toLowerCase(),
+    models = props.models ?? [],
+    exact = models.filter(item => item.id?.toLowerCase() === wanted),
+    close = exact.length ? exact : models.filter(item => `${item.id} ${item.label ?? ''}`.toLowerCase().includes(wanted));
+  if (wanted && close.length === 1) handleSetModel({
+    model: close[0].id,
+    effort: null
+  });else computedValue.value.composer?.openMenu?.('model');
+}
+/** Offered on this computer while dynamic workflows are on; the menu adds: for models with the level xhigh. */
+const ultracode = computed(() => computedValue.value.view?.runnerKind === 'local-claude' && workbenchHost.settings.value?.account?.['workflows.dynamic'] !== false ? computedValue.value.view.ultracode === true : null);
+function setUltracode(on) {
+  return computedValue.value.simple('session.set_ultracode', { on });
+}
+function pickEffort(arg) {
+  const wanted = arg.toLowerCase(),
+    model = (props.models ?? []).find(item => item.id === computedValue4.value.model),
+    levels = model?.efforts?.length ? model.efforts : props.fallbackEfforts ?? [];
+  if (wanted === 'ultracode' && ultracode.value !== null && levels.some(level => (level?.id ?? level) === 'xhigh')) setUltracode(true);else if (wanted && levels.some(level => (level?.id ?? level) === wanted)) handleSetEffort({
+    effort: wanted
+  });else computedValue.value.composer?.openMenu?.('effort');
+}
+const dockEl = ref(null);
+const paneEl = computed(() => dockEl.value?.closest?.('.wb-main') ?? null);
+const dropping = useFileDrop(() => paneEl.value, {
+  enabled: () => !computedValue.value?.archived && computedValue.value?.state.status === 'ready',
+  onFiles: files => {
+    computedValue.value.addFiles(files);
+    computedValue.value.composer?.focus?.();
+  }
+});
 function fn4(id) {
   const value24 = workbenchHost.sessions.value.find(session2 => session2.id === id);
   return {
@@ -814,6 +973,7 @@ const changes = computed(() => {
     files: diff.files,
     additions: diff.additions,
     deletions: diff.deletions,
+    branch: diff.branch,
     status: 'ready'
   } : null;
 });
@@ -825,7 +985,18 @@ const diffBadge = computed(() => {
     deletions: diff.deletions
   } : null;
 });
-const availablePanels = [...const_Ko];
+// The plan panel is offered once there is a plan.
+const hasPlan = computed(() => !!latestPlan(session.value));
+const availablePanels = computed(() => const_Ko.filter(panel => panel !== 'plan' || hasPlan.value));
+watch(() => props.sessionId, id => {
+  const preview = state4[id] ? null : loadPanes(id)?.preview;
+  if (preview) state4[id] = { path: preview, source: 'tool' };
+}, {
+  immediate: true
+});
+function sendPlanComments(text) {
+  return fn_commands2(workbenchHost, session.value.turnId ? 'queue.add' : 'message.send', { sessionId: props.sessionId, text });
+}
 const environmentName = computed(() => computedValue5.value ? t('workbenchChat.noFolder.environment') : workbenchHost.projects.value.find(project => project.id === session.value.projectId)?.title || null);
 const retainSessionIds = computed(() => workbenchHost.sessions.value.filter(session2 => !session2.archivedAt && session2.state !== 'archived').map(item => item.id));
 const fn5 = arg => arg?.state === 'archived' || !!workbenchHost.sessions.value.find(session2 => session2.id === arg?.id)?.archivedAt;
@@ -869,6 +1040,7 @@ function openPath(path) {
       path,
       source: 'tool'
     };
+    savePanes(sessionId2, { preview: path });
     layoutRef.value?.openPanel('preview');
     return;
   }
@@ -906,6 +1078,57 @@ function fn8(arg) {
 function locate(arg) {
   transcriptRef.value?.locate(arg);
 }
+// The cards on top of the conversation make room for it.
+const talking = computed(() => !!computedValue.value.view?.transcript.length || items.value.length > 0);
+const openAgentId = ref(null);
+provide(SUBAGENTS, {
+  byToolUseId: computed(() => new Map((computedValue.value.view?.subagents ?? []).filter(item => item.toolUseId).map(item => [item.toolUseId, item]))),
+  canOpen: toolUseId => !!toolUseId && !!computedValue.value.view?.transcript.some(item => item.type === 'tool' && item.id === toolUseId),
+  open: toolUseId => {
+    openAgentId.value = toolUseId;
+  }
+});
+watch(() => props.sessionId, () => {
+  openAgentId.value = null;
+});
+provide(RUN_IN_BACKGROUND, {
+  canMove: item => {
+    const view = computedValue.value.view;
+    if (view?.runnerKind !== 'local-claude' || item.status !== 'running' || item.parentToolUseId || item.input?.run_in_background === true) return false;
+    return item.name === 'Agent' || item.name === 'Task' ? view.subagents.some(agent => agent.toolUseId === item.id && agent.status === 'running' && !agent.background) : ['Bash', 'PowerShell'].includes(item.name);
+  },
+  move: async item => {
+    const result = await workbenchHost.command({
+      type: 'task.background',
+      sessionId: props.sessionId,
+      toolUseId: item.id
+    });
+    if (!result.ok) computedValue.value.sendError = computedValue.value.errorText(result.error);else if (!result.moved && computedValue.value.view?.transcript.some(entry => entry.id === item.id && entry.status === 'running')) toast.info(t('workbenchMsg.background.failed'));
+  }
+});
+// A message found by the search: shown once this session's transcript has it.
+watch(() => {
+  const wanted = sessionJumps.message;
+  return wanted?.sessionId === props.sessionId && computedValue.value.view?.transcript.some(item => item.id === wanted.id) ? wanted : null;
+}, wanted => {
+  if (!wanted) return;
+  sessionJumps.message = null;
+  // After the transcript has laid itself out and pinned itself to its end.
+  setTimeout(() => {
+    // What was kept of the session may still have had it; the events since then can have removed it.
+    if (computedValue.value.view?.transcript.some(item => item.id === wanted.id)) transcriptRef.value?.locate(wanted.id);else toast.info(t('workbenchSession.messageGone'));
+  }, 300);
+}, { immediate: true, flush: 'post' });
+// Cleared or rewound since the search: say so instead of waiting for it. The rest of the events gets a moment to arrive.
+watch(() => computedValue.value.state.status === 'ready' && sessionJumps.message?.sessionId === props.sessionId ? sessionJumps.message : null, (wanted, _old, onCleanup) => {
+  if (!wanted) return;
+  const timer = setTimeout(() => {
+    if (sessionJumps.message !== wanted) return;
+    sessionJumps.message = null;
+    toast.info(t('workbenchSession.messageGone'));
+  }, 1000);
+  onCleanup(() => clearTimeout(timer));
+}, { immediate: true });
 watch(() => computedValue.value.contextCards.length, (arg, arg2) => {
   if (arg > (arg2 ?? 0)) {
     nextTick(() => transcriptRef.value?.jumpToLatest());
@@ -1006,6 +1229,19 @@ async function handleSelect(childDir) {
 function fn9(composer) {
   computedValue.value.composer = composer;
 }
+async function closeSideCard() {
+  // The card goes at once; the keyboard does not wait for the engine of the side question to end.
+  const closed = computedValue.value.closeSide();
+  await nextTick();
+  const next = document.querySelector('[data-pane-card] button');
+  if (next) next.focus(); else computedValue.value.composer?.focus();
+  await closed;
+}
+// Its button goes with the loop.
+async function endLoop() {
+  const session = computedValue.value;
+  if (await session.stopLoop()) session.composer?.focus();
+}
 // A link to a file of this session opens like any of its files.
 function openFileLink(arg, relative = true) {
   const file = fileOfLink(arg);
@@ -1031,6 +1267,7 @@ function handleOpenLink(arg, arg2) {
 }
 const computedValue8 = computed(() => fn_Qxe2(computedValue2.value));
 const railRef = shallowRef(null);
+const railBanner = ref(false);
 const busy2 = ref(false);
 let value12 = null;
 let set23 = new Set();
@@ -1325,6 +1562,20 @@ async function openServer(arg) {
     reuse: true
   });
 }
+// The websites Claude opened: which of them the browser panel still has.
+const tabsKnown = ref(null);
+watch(() => [props.sessionId, !!computedValue.value.view?.openedPages?.length], async ([sessionId2, any]) => {
+  if (any && computerUse.available && tabsKnown.value !== sessionId2 && (await computerUse.refresh(sessionId2)).ok) tabsKnown.value = sessionId2;
+}, {
+  immediate: true
+});
+const pageState = page => tabsKnown.value !== props.sessionId ? null : tabOfPage(computerUse.view(props.sessionId).tabs, page.url) ? 'open' : 'closed';
+async function showPage(page) {
+  const tab = tabOfPage(computerUse.view(props.sessionId).tabs, page.url);
+  layoutRef.value?.openPanel('browser');
+  if (tab && (await computerUse.tab('activate', props.sessionId, tab.tabId)).ok) return { ok: true };
+  return computerUse.open(props.sessionId, page.url);
+}
 async function stopServer(arg) {
   await workbenchToolsApi.stop(props.sessionId, arg);
 }
@@ -1405,6 +1656,7 @@ const anchoredEntries = computed(() => {
       }
     });
   }
+  value24.push(...pageCardEntries(view));
   for (const call of view?.collabCalls ?? []) {
     const createdAt2 = (call.toolUseId ? map3.get(call.toolUseId) : undefined) ?? call.createdAt ?? call.startedAt ?? createdAt;
     value24.push({
@@ -1480,8 +1732,13 @@ const computedValue16 = computed(() => {
   const activeDecision = computedValue15.value.activeDecision;
   return !activeDecision || !value18.value || state15.value === value18.value ? null : activeDecision;
 });
+const modeLimits = useModeLimits(() => props.models, () => computedValue.value.view?.model ?? null);
 const composerHasDraft = computed(() => computedValue.value.draft.text.trim().length > 0 || computedValue.value.draft.attachments.length > 0 || (computedValue.value.elementRefs?.length ?? 0) > 0);
+// Beside another session only the one in use has its buttons in the top row; the focus itself is not reactive.
+const focusChanges = ref(0);
+onBeforeUnmount(inject(const_Ad2, null)?.subscribe(() => focusChanges.value++) ?? (() => {}));
 const enableGlobalShortcut = computed(() => {
+  void focusChanges.value;
   const activeSessionId = focus?.snapshot().activeSessionId;
   return !activeSessionId || activeSessionId === props.sessionId;
 });
@@ -1505,8 +1762,28 @@ function handleDismiss() {
   }
 }
 const detailsRef = shallowRef(null);
+// A page that Claude opened is shown beside the conversation; pages opened long ago (a replayed history) are not.
+const openingPages = new Set();
+function showOpenedPage(events) {
+  for (const event of events) {
+    const { toolUseId, name, input, isError } = event.payload ?? {};
+    if (event.kind === 'tool.input' && (/^mcp__fluxgate_preview__preview_(navigate|start)$/.test(name) || name === 'mcp__fluxgate_preview__preview_tabs' && input?.op === 'new')) {
+      openingPages.add(toolUseId);
+    } else if (event.kind === 'tool.result' && openingPages.delete(toolUseId) && !isError && Date.now() - Date.parse(event.ts) < 15000) {
+      layoutRef.value?.revealPanel('browser');
+    }
+  }
+}
+// Already while the page loads: the panel comes up when a tab goes to another page during such a call.
+watch(() => computerUse.view(props.sessionId).tabs.filter(tab => tab.loading && /^https?:/.test(tab.url)).map(tab => `${tab.tabId} ${tab.url}`), (now, before) => {
+  if (openingPages.size && now.some(tab => !before.includes(tab))) {
+    openingPages.clear();
+    layoutRef.value?.revealPanel('browser');
+  }
+});
 const value19 = workbenchHost.onEvents((arg, arg2) => {
   if (arg !== props.sessionId) return;
+  showOpenedPage(arg2);
   const value24 = arg2,
     {
       messages,
@@ -1610,13 +1887,31 @@ function handleLayoutChange({
   }
 }
 function togglePanel(arg) {
-  const value24 = state18[props.sessionId];
-  if (value24?.active === arg && value24.opened.includes(arg)) {
-    layoutRef.value?.closeActivePanel();
+  if (layoutRef.value?.inUse(arg)) {
+    layoutRef.value.closeActivePanel();
   } else {
     layoutRef.value?.openPanel(arg);
   }
 }
+function minimizeSide() {
+  computedValue.value.side.minimized = true;
+  computedValue.value.composer?.focus?.();
+}
+/** The line on the card of a minimised side chat. */
+function readSide() {
+  const { side, sideView } = computedValue.value;
+  if (side.error) return side.error;
+  if (side.busy || sideView?.state === 'running') return t('workbenchSide.sideRunning');
+  return sideView?.messages.findLast(message => message.role === 'assistant')?.text.trim().split('\n')[0] || sideView?.title || t('workbenchSide.sideIdle');
+}
+let withdrawOpener = () => {};
+watch(enableGlobalShortcut, inUse => {
+  withdrawOpener();
+  withdrawOpener = inUse ? offerPanelOpener(togglePanel) : () => {};
+}, {
+  immediate: true
+});
+onBeforeUnmount(() => withdrawOpener());
 let fn22 = () => {};
 watch(() => props.sessionId, sessionId2 => {
   fn22();
@@ -1637,8 +1932,34 @@ watch(() => props.sessionId, sessionId2 => {
 }, {
   immediate: true
 });
-function handleFeedback() {
+// Ctrl+F: the find bar of this conversation. Editors and terminals have their own.
+const findOpen = ref(false);
+const findBarRef = shallowRef(null);
+watch(() => props.sessionId, () => {
+  findOpen.value = false;
+});
+async function openFind() {
+  const text = String(document.getSelection() ?? '').trim();
+  findOpen.value = true;
+  await nextTick();
+  findBarRef.value?.focus(text && text.length <= 100 && !text.includes('\n') ? text : '');
+}
+function closeFind() {
+  findOpen.value = false;
   computedValue.value.composer?.focus?.();
+}
+function handleFindKey(arg, modal) {
+  if (modal || arg.target?.closest?.('[data-file-editor="true"], .cm-editor, .xterm')) return false;
+  const key = arg.key.toLowerCase(),
+    command = /Mac/i.test(navigator.platform) ? arg.metaKey && !arg.ctrlKey : arg.ctrlKey && !arg.metaKey;
+  if (key === 'f' && command && !arg.shiftKey && !arg.altKey) {
+    if (!transcriptRef.value) return false;
+    openFind();
+  } else if (findOpen.value && (key === 'f3' && !command || key === 'g' && command) && !arg.altKey) {
+    findBarRef.value?.step(arg.shiftKey ? -1 : 1);
+  } else return false;
+  arg.preventDefault();
+  return true;
 }
 function fn23(arg) {
   if (arg.defaultPrevented || arg.isComposing || arg.keyCode === 229) return;
@@ -1646,6 +1967,11 @@ function fn23(arg) {
   if (value24 && value24 !== props.sessionId) return;
   const value25 = computedValue.value,
     value26 = typeof document < 'u' && !!document.querySelector?.('[aria-modal="true"]');
+  if (handleFindKey(arg, value26)) return;
+  if (arg.key === 'Escape' && !arg.repeat && !value25.running && !value26 && value25.rewind.escape()) {
+    arg.preventDefault();
+    return;
+  }
   if (arg.key === 'Escape' && value25.running && !value25.archived && !value26) {
     arg.preventDefault();
     value25.simple('turn.interrupt');
@@ -1775,9 +2101,24 @@ defineExpose({
     data-testid="workbench-session"
     @open-context="handleOpenContext"
     @open-path="openPath"
+    @open-memory="openMemoryFile"
+    @init-memory="initMemory"
+    @memory="openMemory"
     @release="handleRelease"
     @layout-change="handleLayoutChange"
   >
+    <template #cards>
+      <PaneCard
+        v-if="computedValue.side.open && computedValue.side.minimized"
+        :key="sessionId"
+        kind="side"
+        :icon="MessagesSquareIcon"
+        :name="t('workbenchSide.sidePanelTitle')"
+        :read="readSide"
+        @expand="computedValue.side.minimized = false"
+        @close="closeSideCard"
+      />
+    </template>
     <template #conversation>
       <section
         :key="sessionId"
@@ -1785,7 +2126,7 @@ defineExpose({
         :aria-label="computedValue.row?.title || t('workbenchSession.session')"
         :data-wb-session="sessionId"
       >
-        <WorkbenchContentHost v-if="computedValue.view" :session="computedValue.view" />
+        <WorkbenchContentHost v-if="computedValue.view" :session="computedValue.view" @open-plan="layoutRef?.openPanel('plan')" />
         <WorkbenchFileMenu
           ref_key="fileMenuRef"
           ref="fileMenuRef"
@@ -1801,14 +2142,33 @@ defineExpose({
           @trust="value9.trust"
           @dismiss="value9.dismiss"
         />
+        <WorkbenchFolderTrustCard
+          v-if="computedValue.folderSetup.visible && !computedValue.archived"
+          class="wb-session__folder-trust"
+          :compact="talking"
+          :setup="computedValue.folderSetup.state.setup"
+          :busy="computedValue.folderSetup.state.busy"
+          :error="computedValue.folderSetup.state.error"
+          @decide="computedValue.folderSetup.decide"
+        />
+        <WorkbenchProjectMcpCard
+          v-if="mcpProject && !computedValue.archived"
+          class="wb-session__folder-trust"
+          :compact="talking"
+          :project-id="mcpProject"
+          :revision="computedValue.running"
+        />
         <SideQuestionPanel
           v-if="computedValue.side.open"
+          v-show="!computedValue.side.minimized"
+          :minimized="computedValue.side.minimized"
           class="wb-session__side"
           :side="computedValue.sideView"
           :busy="computedValue.side.busy"
           :error="computedValue.side.error"
           @send="computedValue.askSide"
           @close="computedValue.closeSide"
+          @minimize="minimizeSide"
           @open-link="handleCardLink"
         />
         <SshRemoteHost
@@ -1822,6 +2182,7 @@ defineExpose({
         <p v-if="state12" class="wb-session__banner is-error" role="alert">{{ t('workbenchSession.requestFailed') }}</p>
         <p v-if="computedValue.view?.preparingWsl" class="wb-session__notice" role="status">{{ t('wbWave6.wslPreparing') }}</p>
         <ProjectPauseBanner
+          v-if="!(computedValue8 && railBanner)"
           :paused="!!computedValue2?.projectPaused &amp;&amp; (computedValue2?.role === 'lead' || computedValue2?.role === 'side')"
           :busy="busy2"
           @resume="handleResume"
@@ -1880,6 +2241,7 @@ defineExpose({
               >{{ t('workbenchSession.rebuild') }}</button>
             </template>
           </div>
+          <p v-if="computedValue.styleNotice" class="wb-session__notice" role="status" data-testid="workbench-style-notice">{{ computedValue.styleNotice }}</p>
           <div
             v-if="computedValue6"
             class="wb-session__notice"
@@ -1921,13 +2283,16 @@ defineExpose({
             @select="handleSelect"
             @cancel="state8 = false"
           />
+          <WorkbenchFindBar v-if="findOpen &amp;&amp; transcriptRef" ref="findBarRef" :transcript="transcriptRef" @close="closeFind" />
           <WorkbenchTranscript
             ref_key="transcriptRef"
             ref="transcriptRef"
             :items="(computedValue.view?.transcript ?? []).filter(item => !computedValue10.hiddenRows.has(item.id))"
             :mode="transcriptViewMode.transcriptMode.value"
             :running="computedValue.running"
-            :rate-limit-label="computedValue.view?.rateLimitQueued ? workbenchConfig?.strings?.rateLimitQueued?.trim() || t('workbenchChat.transcript.rateLimitQueued') : null"
+            :rate-limit-label="computedValue.view?.rateLimitQueued ? workbenchConfig?.strings?.rateLimitQueued?.trim() || null : null"
+            :retry="computedValue.view?.retry ?? null"
+            :running-label="computedValue.view?.context?.compaction === 'running' ? t('workbenchMsg.compacting') : null"
             :loading="computedValue.state.status === 'loading'"
             :archived="computedValue.archived"
             :override-ids="new Set([...inline, ...computedValue12.keys()])"
@@ -1973,7 +2338,7 @@ defineExpose({
                 :view="computedValue.view"
                 :models="models"
                 :fallback-efforts="fallbackEfforts"
-                :available-modes="availableModes"
+                :available-modes="sessionModes"
                 :allow-bypass="allowBypass"
                 :inline="inline"
                 @open-session="handleOpenSession"
@@ -2005,6 +2370,14 @@ defineExpose({
                 :stop-server="stopServer"
                 :fetch-logs="fetchLogs"
               />
+              <WebPageCard
+                v-else-if="entry.data.kind === 'web_page'"
+                :page="entry.data.page"
+                :state="pageState(entry.data.page)"
+                :available="computerUse.available"
+                :show="showPage"
+                :open-external="computerUse.openExternal"
+              />
               <CollabCallCard
                 v-else-if="entry.data.kind === 'collab_call'"
                 :call="entry.data.call"
@@ -2035,10 +2408,11 @@ defineExpose({
                 :expired="computedValue.expired(item)"
                 :error="computedValue.approvalErrors[item.id] ?? null"
                 :allow-bypass="allowBypass"
-                :available-modes="availableModes"
+                :available-modes="sessionModes"
+                :disabled-modes="modeLimits.disabledModes.value"
+                :composer-draft="computedValue.draft.text"
                 @respond="computedValue.respond"
                 @open-link="handleCardLink"
-                @feedback="handleFeedback"
               />
             </template>
             <template #empty>
@@ -2078,11 +2452,28 @@ defineExpose({
       <div
         v-if="computedValue.state.status !== 'error'"
         :key="sessionId"
+        ref="dockEl"
         class="wb-session__dock"
         data-wb-area="composer"
         :data-wb-session="sessionId"
       >
         <SessionExpiredStatusBar :open="showSessionExpiredDialog" @close="closeSessionExpired" />
+        <WorkbenchDeniedNotice
+          v-if="!items.length &amp;&amp; !computedValue.archived"
+          class="wb-session__denied"
+          :session-id="sessionId"
+          :transcript="computedValue.view?.transcript"
+          :permission-mode="computedValue.view?.permissionMode"
+          :busy="!!computedValue.pending.permissionMode"
+          @set-permission-mode="computedValue.setPermissionMode($event)"
+        />
+        <WorkbenchOutsideWriteNotice
+          v-if="!items.length &amp;&amp; !computedValue.archived &amp;&amp; !computedValue5"
+          class="wb-session__denied"
+          :session-id="sessionId"
+          :transcript="computedValue.view?.transcript"
+          :folders="computedValue.view?.additionalDirectories"
+        />
         <ComputerUseIndicator v-if="computedValue20" :session-id="sessionId" class="wb-session__cu" />
         <WorkbenchApprovalDock
           v-if="items.length"
@@ -2102,12 +2493,13 @@ defineExpose({
             :expired="computedValue.expired(item)"
             :error="computedValue.approvalErrors[item.id] ?? null"
             :allow-bypass="allowBypass"
-            :available-modes="availableModes"
+            :available-modes="sessionModes"
+            :disabled-modes="modeLimits.disabledModes.value"
+            :composer-draft="computedValue.draft.text"
             :composer-has-draft="composerHasDraft"
             :enable-global-shortcut="enableGlobalShortcut"
             @respond="computedValue.respond"
             @open-link="handleCardLink"
-            @feedback="handleFeedback"
           />
         </WorkbenchApprovalDock>
         <WorkbenchDecisionCard
@@ -2124,6 +2516,20 @@ defineExpose({
           @choose="handleChoose"
           @dismiss="handleDismiss"
         />
+        <LoopChip
+          v-if="computedValue.view?.loop"
+          :loop="computedValue.view.loop"
+          :held="!computedValue.running &amp;&amp; !!computedValue.view.queue?.length"
+          :readonly="computedValue.archived"
+          @stop="endLoop"
+        />
+        <GoalChip
+          v-if="computedValue.view?.goal"
+          :goal="computedValue.view.goal"
+          :running="computedValue.running"
+          :readonly="computedValue.archived"
+          @clear="computedValue.deliver('message.send', { text: '/goal clear', attachmentIds: [], mentions: [] })"
+        />
         <WorkbenchComposer
           :ref="fn9"
           v-model="computedValue.draft.text"
@@ -2133,7 +2539,13 @@ defineExpose({
           :disabled="computedValue.state.status !== 'ready'"
           :archived="computedValue.archived"
           :queue="computedValue.view?.queue ?? []"
+          :resource-project="isLocalSession ? mcpProject : undefined"
           :mention-candidates="computedValue.mentionCandidates"
+          :mention-results="computedValue.mentionResults"
+          :mention-loading="computedValue.mentionLoading"
+          :agents="computedValue.agents"
+          :session-agent="computedValue.view?.agent"
+          :history="computedValue.history"
           :slash-commands="computedValue.slashCommands"
           :slash-items="computedValue.slashItems"
           :suggestion="computedValue.suggestion"
@@ -2149,7 +2561,7 @@ defineExpose({
           :pending-model="computedValue.pending.model"
           :pending-effort="computedValue.pending.effort"
           :permission-mode="computedValue.view?.permissionMode ?? 'default'"
-          :available-modes="availableModes"
+          :available-modes="sessionModes"
           :allow-bypass="allowBypass"
           :pending-permission="computedValue.pending.permissionMode"
           :attention-required="attentionRequired"
@@ -2170,9 +2582,13 @@ defineExpose({
           @queue-update="computedValue.simple('queue.update', $event)"
           @queue-remove="computedValue.simple('queue.remove', $event)"
           @queue-send="computedValue.sendQueued"
+          @queue-reorder="computedValue.simple('queue.reorder', { itemIds: $event })"
+          @queue-take-back="computedValue.takeBackQueued"
           @interrupt="computedValue.simple('turn.interrupt')"
           @set-model="handleSetModel"
+          :ultracode="ultracode"
           @set-effort="handleSetEffort"
+          @set-ultracode="setUltracode"
           @set-permission-mode="computedValue.setPermissionMode"
           @open-bypass-settings="emit('openSettings', 'workbench')"
           @add-folder="handleAddFolder"
@@ -2204,10 +2620,10 @@ defineExpose({
                   :context="computedValue.view?.context ?? null"
                   :readonly="computedValue.archived"
                   :request-status="state2[sessionId]?.status ?? 'idle'"
-                  :request-error="state2[sessionId]?.error ?? null"
+                  :request-error="state2[sessionId]?.error === 'engine_not_running' ? t('workbenchW3.context.noAnswer') : state2[sessionId]?.error ?? null"
                   data-testid="workbench-context-ring"
                   @request-context="handleRequestContext"
-                  @compact="computedValue.deliver('message.send', { text: '/compact', attachmentIds: [], mentions: [] })"
+                  @ask-compact="compactAsked = true"
                 />
               </template>
             </UsageRing>
@@ -2220,7 +2636,12 @@ defineExpose({
               :context="computedValue.view?.context ?? null"
               :readonly="computedValue.archived"
               @request-context="handleRequestContext"
-              @compact="computedValue.deliver('message.send', { text: '/compact', attachmentIds: [], mentions: [] })"
+              @compact="handleCompact"
+            />
+            <ContextCompactDialog
+              v-model:open="compactAsked"
+              :disabled="computedValue.archived || computedValue.view?.context?.compaction === 'running'"
+              @confirm="handleCompact"
             />
           </template>
           <template v-if="computedValue.view" #collab-bar>
@@ -2234,6 +2655,26 @@ defineExpose({
             />
           </template>
         </WorkbenchComposer>
+        <SubagentConversation
+          :tool-use-id="openAgentId"
+          :view="computedValue.view"
+          :mode="transcriptViewMode.transcriptMode.value"
+          @open-link="handleOpenLink"
+          @close="openAgentId = null"
+        />
+        <RewindDialog :rewind="computedValue.rewind" />
+        <LoopDialog
+          :state="computedValue.loop"
+          :self-paced="computedValue.view?.runnerKind === 'local-claude'"
+          @start="(prompt, minutes) => computedValue.submitLoop(prompt, minutes)"
+          @close="computedValue.loop.open = false"
+        />
+        <ExportDialog
+          :open="computedValue.exporting"
+          :session-id="sessionId"
+          :api="workbenchHost.api"
+          @close="computedValue.exporting = false"
+        />
         <ForkDialog
           :open="!!computedValue.fork.messageId"
           :session-id="sessionId"
@@ -2244,6 +2685,32 @@ defineExpose({
           @confirm="computedValue.confirmFork"
           @cancel="computedValue.cancelFork"
         />
+        <SlashInfoDialog
+          :open="!!slashInfo"
+          :mode="slashInfo ?? 'help'"
+          :commands="computedValue.slashItems"
+          :status="statusRows"
+          @close="slashInfo = null"
+          @shortcuts="openShortcuts"
+        />
+        <ProjectSettingsDialog
+          v-if="memoryOpen"
+          :open="memoryOpen"
+          :project-id="computedValue.view?.projectId"
+          :models="models"
+          :runner-efforts="fallbackEfforts"
+          initial-pane="memory"
+          @close="memoryOpen = false"
+        >
+          <template v-if="computedValue.view?.engine?.memoryFiles" #instructions>
+            <MemoryFiles :session="computedValue.view" @open="openMemoryFile" @init="initMemory" />
+          </template>
+        </ProjectSettingsDialog>
+        <Teleport v-if="dropping &amp;&amp; paneEl" :to="paneEl">
+          <div class="wb-session__drop" data-testid="workbench-drop-overlay">
+            <p>{{ t('wbCompose.drop') }}</p>
+          </div>
+        </Teleport>
         <CollabConfigDialog
           v-if="config"
           :open="open"
@@ -2262,7 +2729,7 @@ defineExpose({
         />
       </div>
     </template>
-    <template #terminal="{ sessionId: sessionId2, session: session2, active, toolsTarget }">
+    <template #terminal="{ sessionId: sessionId2, session: session2, active, toolsTarget, restored }">
       <p v-if="session2?.runnerKind === 'wsl'" class="wb-session__notice">{{ t('wbWave6.wslTerminal') }}</p>
       <div v-else-if="fn21(sessionId2, 'terminal')" class="wb-session__docked" data-panel-detached="terminal">
         <AppWindowIcon :size="18" :stroke-width="1.5" aria-hidden="true" />
@@ -2280,6 +2747,7 @@ defineExpose({
         :session-id="sessionId2"
         :archived="fn5(session2)"
         :visible="active"
+        :auto-create="!restored"
         embedded=""
         :tools-target="toolsTarget"
       />
@@ -2295,7 +2763,7 @@ defineExpose({
           data-panel-detach="terminal"
           @click="fn19(sessionId2, 'terminal')"
         >
-          <AppWindowIcon :size="15" :stroke-width="1.75" />
+          <AppWindowIcon :size="18" :stroke-width="1.75" />
         </button>
       </Teleport>
     </template>
@@ -2370,7 +2838,7 @@ defineExpose({
           data-panel-detach="diff"
           @click="fn19(sessionId2, 'diff')"
         >
-          <AppWindowIcon :size="15" :stroke-width="1.75" />
+          <AppWindowIcon :size="18" :stroke-width="1.75" />
         </button>
       </Teleport>
     </template>
@@ -2406,6 +2874,17 @@ defineExpose({
         @close="handleClose"
       />
     </template>
+    <template #plan="{ sessionId: sessionId2, session: session2 }">
+      <component
+        :is="value.plan"
+        :session-id="sessionId2"
+        :session="session2 ?? null"
+        :archived="fn5(session2)"
+        :submit="computedValue.submitApproval"
+        :send="sendPlanComments"
+        @open-link="handleCardLink"
+      />
+    </template>
     <template #decisions="{ sessionId: sessionId2, session: session2, active, toolsTarget }">
       <component
         :is="value.decisions"
@@ -2415,6 +2894,18 @@ defineExpose({
         embedded=""
         :tools-target="toolsTarget"
         @close="handleClose"
+      />
+    </template>
+    <template #tasks="{ sessionId: sessionId2, session: session2, active }">
+      <component
+        :is="value.tasks"
+        :session-id="sessionId2"
+        :session="session2 ?? null"
+        :active="active"
+        :archived="fn5(session2)"
+        :mode="transcriptViewMode.transcriptMode.value"
+        @locate="locate"
+        @open-link="handleOpenLink"
       />
     </template>
     <template #details-environment="{ session: session2 }">
@@ -2429,7 +2920,7 @@ defineExpose({
       />
     </template>
     <template #details-tasks="{ session: session2 }">
-      <BackgroundTasksHost :session-id="session2.id" :session="session2" @locate="locate" />
+      <BackgroundTasksHost :session-id="session2.id" :session="session2" @locate="locate" @open-panel="layoutRef?.openPanel($event)" />
     </template>
     <template #details-extra="{ session: session2 }">
       <SessionW5Details
@@ -2441,7 +2932,7 @@ defineExpose({
         :orch="orch"
       />
     </template>
-    <template v-if="computedValue8" #aside="{ toggle }">
+    <template v-if="computedValue8" #aside="{ toggle, floating }">
       <ProjectLeadRail
         ref_key="railRef"
         ref="railRef"
@@ -2449,11 +2940,12 @@ defineExpose({
         :models="models"
         :channels="props.channels ?? []"
         :fallback-efforts="fallbackEfforts"
-        :available-modes="availableModes"
+        :available-modes="sessionModes"
         :allow-bypass="allowBypass"
         :refresh-catalog="props.refreshCatalog ?? (() => workbenchHost.refreshModels({ refresh: true }))"
         :plugin-menu-items="props.pluginMenuItems ?? []"
-        :pause-banner="false"
+        :pause-banner="floating"
+        @pause-banner="railBanner = $event"
         @open-session="emit('openSession', $event)"
         @open-split="fn13($event, 'split')"
         @open-window="fn13($event, 'window')"
@@ -2469,6 +2961,33 @@ defineExpose({
     </template>
   </WorkbenchSessionLayout>
 </template>
+
+<style>
+.wb-main:has(> .wb-session__drop) {
+  position: relative;
+}
+
+.wb-session__drop {
+  background: color-mix(in srgb,var(--wb-bg-canvas) 82%,transparent);
+  display: grid;
+  inset: 0;
+  padding: 12px;
+  pointer-events: none;
+  position: absolute;
+  z-index: var(--wb-z-menu);
+}
+
+.wb-session__drop p {
+  align-items: center;
+  border: 1px dashed var(--wb-ring-border);
+  border-radius: var(--wb-radius-xl);
+  color: var(--wb-fg-0);
+  display: flex;
+  font-size: var(--wb-text-sm);
+  justify-content: center;
+  margin: 0;
+}
+</style>
 
 <style scoped>
 .wb-session {
@@ -2543,6 +3062,11 @@ defineExpose({
 
 .wb-session__banner.is-error {
   color: var(--wb-danger-fg);
+}
+
+.wb-session__folder-trust {
+  margin: 10px auto 0;
+  width: min(880px,calc(100% - 32px));
 }
 
 .wb-session__notice {
@@ -2681,6 +3205,12 @@ defineExpose({
   outline: none;
 }
 
+.wb-session__denied {
+  margin-bottom: 8px;
+  max-width: 100%;
+  width: fit-content;
+}
+
 .wb-session__cu {
   margin-bottom: 6px;
 }
@@ -2710,16 +3240,26 @@ defineExpose({
   cursor: pointer;
   display: inline-grid;
   flex-shrink: 0;
-  height: 26px;
+  height: var(--wb-h-md);
   padding: 0;
   place-items: center;
   transition: background var(--wb-dur-fast,.15s) var(--wb-ease-out);
-  width: 26px;
+  width: var(--wb-h-md);
+  order: 1;
 }
 
 .wb-session__detach:hover {
   background: var(--wb-bg-hover);
   color: var(--wb-fg-0);
+}
+
+.wb-session__detach:active {
+  background: var(--wb-bg-active);
+}
+
+.wb-session__detach:focus-visible {
+  box-shadow: var(--wb-ring);
+  outline: none;
 }
 
 .wb-session__voice {

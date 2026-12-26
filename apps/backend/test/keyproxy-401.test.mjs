@@ -20,7 +20,7 @@ test.before(async () => {
   dir = await mkdtemp(path.resolve("test/.generated/keyproxy-"));
   mod = await import(pathToFileURL(await bundle("test/keyproxy-401-entry.ts", dir)).href);
 });
-test.after(() => rm(dir, { recursive: true, force: true }));
+test.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const entry = (code) => JSON.stringify({ code, message: "refused" });
 const RELAY_401 = JSON.stringify({ type: "error", error: { type: "authentication_error", message: "upstream: invalid x-api-key" } });

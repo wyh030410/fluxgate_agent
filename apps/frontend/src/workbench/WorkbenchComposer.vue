@@ -1,5 +1,6 @@
 <script lang="ts">
-import { ArrowUpIcon, CheckIcon, ChevronLeftIcon, CircleAlertIcon, CircleDotIcon, CornerDownRightIcon, FolderIcon, FolderPlusIcon, PaperclipIcon, PencilIcon, PlusIcon, PuzzleIcon, RotateCwIcon, SearchIcon, SlashIcon, XIcon } from "lucide-vue-next";
+import { AlignLeftIcon, ArrowUpIcon, BotIcon, CheckIcon, ChevronLeftIcon, CircleAlertIcon, CircleDotIcon, CornerDownRightIcon, FolderIcon, FolderPlusIcon, GripVerticalIcon, PaperclipIcon, PencilIcon, PlusIcon, PuzzleIcon, RotateCwIcon, SearchIcon, SlashIcon, XIcon } from "lucide-vue-next";
+import { requestPlugins } from "@/settings/plugins/lib/pluginBrowser.js";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, unref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbSpinner from "@/shared/WbSpinner.vue";
@@ -18,12 +19,17 @@ import PermissionModeMenu from "@/shared/PermissionModeMenu.vue";
 import WbEmpty from "@/shared/WbEmpty.vue";
 import WbPopover from "@/shared/WbPopover.vue";
 import { fn_ld, fn_rd } from "@/ssh/lib/workbenchUiState.js";
-import { buildSlashCommands } from "@/workbench/lib/slashCommands.js";
+import { buildSlashCommands, commandRank, isAppCommand } from "@/workbench/lib/slashCommands.js";
+import { hasFiles } from "@/workbench/lib/fileDrop.js";
+import { PASTE_AS_FILE_OVER, forgetPastedText, pastedFile, pastedText } from "@/workbench/lib/pastedText.js";
+import { caretOnEdge, createPromptHistory } from "@/workbench/lib/promptHistory.js";
+import { loadResources, matchingResources } from "@/workbench/lib/mcpResources.js";
 import WorkbenchSlashMenu from "@/workbench/WorkbenchSlashMenu.vue";
 import WorkbenchSuggestion from "@/workbench/WorkbenchSuggestion.vue";
 import WorkbenchElementRefChips from "@/workbench/WorkbenchElementRefChips.vue";
 import WbContextRing from "@/workbench/WbContextRing.vue";
 import ComposerPet from "@/workbench/ComposerPet.vue";
+import { useModeLimits } from "@/workbench/lib/modeLimits.js";
 import { petEnabled } from "@/workbench/lib/composerPet.js";
 import { errorCode, fn_Js, fn_jr, isImageFile } from "@/workbench/lib/attachments.js";
 
@@ -92,6 +98,10 @@ const props = defineProps({
     default: () => []
   },
   model: {
+    default: null
+  },
+  ultracode: {
+    type: [Boolean, null],
     default: null
   },
   effort: {
@@ -198,6 +208,30 @@ const props = defineProps({
   approvalHint: {
     default: null
   },
+  // Matches of the file search for the current `@` text; null: filter mentionCandidates here.
+  // Whose MCP resources the `@` menu offers: a project, null (the user's own servers only), or undefined for none.
+  resourceProject: {
+    default: undefined
+  },
+  mentionResults: {
+    default: null
+  },
+  // Subagents that can be asked with `@`.
+  agents: {
+    default: () => []
+  },
+  // The subagent that runs the whole session. A new session takes the one chosen with `@` (agentForSession).
+  sessionAgent: {
+    default: null
+  },
+  agentForSession: {
+    type: Boolean,
+    default: false
+  },
+  // Earlier messages of the session, newest first, for Up / Down.
+  history: {
+    default: () => []
+  },
   compactControls: {
     type: Boolean,
     default: false
@@ -207,11 +241,15 @@ const props = defineProps({
     default: null
   }
 });
-const emit = defineEmits(['update:modelValue', 'send', 'steer', 'queueAdd', 'queueUpdate', 'queueRemove', 'queueSend', 'interrupt', 'setModel', 'setEffort', 'setPermissionMode', 'openBypassSettings', 'contextDetails', 'filesSelected', 'removeAttachment', 'retryAttachment', 'addFolder', 'removeAdditionalFolder', 'openPluginsSettings', 'issueImported', 'mentionQuery', 'extensionSelected', 'slashSelected', 'removeElementRef']);
+const emit = defineEmits(['update:modelValue', 'send', 'steer', 'queueAdd', 'queueUpdate', 'queueRemove', 'queueSend', 'queueReorder', 'queueTakeBack', 'interrupt', 'setModel', 'setEffort', 'setUltracode', 'setPermissionMode', 'openBypassSettings', 'contextDetails', 'filesSelected', 'removeAttachment', 'retryAttachment', 'addFolder', 'removeAdditionalFolder', 'openPluginsSettings', 'issueImported', 'mentionQuery', 'extensionSelected', 'slashSelected', 'removeElementRef', 'setAgent']);
 const {
   t,
   te
 } = useI18n();
+const {
+  policyDisabledModes,
+  unavailableReasons
+} = useModeLimits(() => props.models, () => props.model);
 const ariaControls = `wb-issue-list-${useId()}`;
 const root = ref(null);
 const textarea = ref(null);
@@ -236,6 +274,8 @@ const state4 = ref(0);
 const map2 = new Map();
 const state5 = ref(false);
 const state6 = ref(null);
+// What was chosen from the `@` menu for the text in the box: such a mention is finished, what follows it is text.
+const chosenMentions = new Set();
 const state7 = ref(false);
 const state8 = ref(false);
 let value = -1 / 0;
@@ -255,9 +295,23 @@ const computedValue = computed(() => fn_Bh2(props.attachments));
 const computedValue2 = computed(() => fn_jh(props.attachments));
 const computedValue3 = computed(() => props.modelValue.trim().length > 0 || computedValue.value.length > 0 || props.elementRefs.length > 0);
 const isReady = computed(() => !disabled3.value && !props.sending && !computedValue2.value && computedValue3.value);
+const resources = ref([]);
+watch(() => state6.value !== null, async open => {
+  if (open) resources.value = await loadResources(props.resourceProject);
+});
 const mentions = computed(() => {
   if (state7.value || state6.value === null) return [];
   const localeLowerCase = state6.value.toLocaleLowerCase();
+  if (props.mentionResults) {
+    const wanted = localeLowerCase.trim().replace(/^agent-/, ''),
+      agents = props.agents.filter(name => name.toLowerCase().includes(wanted)).slice(0, 8).map(name => ({
+        path: `agent-${name}`,
+        type: 'agent'
+      }));
+    // Until the search has answered, the results belong to an earlier text: only what still fits can be chosen.
+    const results = props.mentionLoading ? props.mentionResults.filter(item => item.path.toLocaleLowerCase().includes(localeLowerCase.trim())) : props.mentionResults;
+    return [...results, ...matchingResources(resources.value, state6.value), ...agents];
+  }
   return props.mentionCandidates.filter(mentionCandidate => mentionCandidate.toLocaleLowerCase().includes(localeLowerCase)).slice(0, 12);
 });
 const computedValue4 = computed(() => {
@@ -266,9 +320,22 @@ const computedValue4 = computed(() => {
   const value5 = value4.slice(1);
   return /^[\s]/.test(value5) || /\n/.test(value5) ? null : value5;
 });
-const commands = computed(() => props.slashItems ?? buildSlashCommands(props.slashCommands));
-const computedValue5 = computed(() => state6.value !== null && (mentions.value.length > 0 || props.mentionLoading));
-const computedValue6 = computed(() => !computedValue5.value && (state5.value || computedValue4.value !== null));
+const commands = computed(() => props.slashItems ?? buildSlashCommands({
+  names: props.slashCommands,
+  app: false
+}));
+// A `/` word later in the text: only what the engine understands inside a message (skills and commands).
+const slashWord = ref(null);
+const wordCommands = computed(() => {
+  const word = slashWord.value;
+  if (!word || state7.value || disabled3.value || computedValue4.value !== null) return [];
+  return commands.value.filter(item => !isAppCommand(item.name) && commandRank({
+    ...item,
+    description: ''
+  }, word.query) !== null);
+});
+const computedValue5 = computed(() => state6.value !== null && !state7.value && (mentions.value.length > 0 || props.mentionLoading && state6.value.trim().length > 0));
+const computedValue6 = computed(() => !computedValue5.value && (state5.value || computedValue4.value !== null || wordCommands.value.length > 0));
 const mode = computed(() => computedValue5.value ? 'mention' : 'slash');
 const open3 = computed(() => computedValue5.value || computedValue6.value);
 const computedValue7 = computed(() => (completionMenu.value?.count() ?? 0) > 0);
@@ -364,7 +431,8 @@ watch(() => props.attachments.map(attachment => `${attachment.localId}:${attachm
 }, {
   immediate: true
 });
-watch(() => props.modelValue, () => nextTick(() => {
+watch(() => props.modelValue, text2 => nextTick(() => {
+  if (!text2) chosenMentions.clear();
   fn5();
   handleClick();
 }));
@@ -378,7 +446,7 @@ watch(disabled3, arg => {
   }
 });
 watch(state6, arg => {
-  if (arg !== null && arg.trim().length > 0) {
+  if (arg !== null && (props.mentionResults || arg.trim().length > 0)) {
     emit('mentionQuery', arg.trim());
   }
 });
@@ -410,25 +478,46 @@ function handleClick() {
   const value4 = textarea.value;
   if (!value4) {
     state6.value = null;
+    slashWord.value = null;
     return;
   }
   const value5 = props.modelValue.slice(0, value4.selectionStart ?? props.modelValue.length),
-    value6 = /(?:^|\s)@([^@\n]*)$/.exec(value5);
+    word = /\s\/([^\s/]+)$/.exec(value5);
+  slashWord.value = word && value5.trim() !== `/${word[1]}` ? {
+    start: value5.length - word[1].length - 1,
+    query: word[1]
+  } : null;
+  const value6 = /(?:^|\s)@([^@\n]*)$/.exec(value5);
   if (!value6) {
     state6.value = null;
     return;
   }
   const value7 = value6[1];
-  if (/^\s/.test(value7)) {
+  if (/^\s/.test(value7) || [...chosenMentions].some(mention => value7.startsWith(mention))) {
     state6.value = null;
     return;
   }
   state6.value = value7;
 }
-function handleSelectMention(arg) {
+function handleSelectMention(path, type) {
+  if (type === 'agent' && props.agentForSession) {
+    const end = textarea.value?.selectionStart ?? props.modelValue.length,
+      at = props.modelValue.slice(0, end).lastIndexOf('@');
+    emit('setAgent', path.replace(/^agent-/, ''));
+    emit('update:modelValue', props.modelValue.slice(0, at) + props.modelValue.slice(end).trimStart());
+    state6.value = null;
+    nextTick(() => {
+      textarea.value?.focus();
+      textarea.value?.setSelectionRange(at, at);
+    });
+    return;
+  }
+  // A path with spaces has to be quoted, or the engine reads only its first word.
+  const arg = type !== 'agent' && /\s/.test(path) ? `"${path}"` : path;
   const selectionStart = textarea.value?.selectionStart ?? props.modelValue.length,
     value4 = props.modelValue.slice(0, selectionStart).lastIndexOf('@'),
     value5 = `${props.modelValue.slice(0, value4)}@${arg} ${props.modelValue.slice(selectionStart)}`;
+  chosenMentions.add(`${arg} `);
   emit('update:modelValue', value5);
   state6.value = null;
   nextTick(() => {
@@ -450,6 +539,19 @@ function fn6(arg) {
   });
 }
 function handleSelect(arg) {
+  const word = computedValue4.value === null && !state5.value ? slashWord.value : null;
+  if (word) {
+    const text2 = props.modelValue,
+      end = word.start + 1 + word.query.length,
+      caret = word.start + arg.name.length + 2;
+    emit('update:modelValue', `${text2.slice(0, word.start)}/${arg.name} ${text2.slice(end).replace(/^ /, '')}`);
+    slashWord.value = null;
+    nextTick(() => {
+      textarea.value?.focus();
+      textarea.value?.setSelectionRange(caret, caret);
+    });
+    return;
+  }
   fn6(`/${arg.name}`);
   emit('slashSelected', arg);
 }
@@ -477,9 +579,52 @@ function fn8(arg) {
       emit(arg === 'queue' ? 'queueAdd' : 'send', value4);
     }
     state6.value = null;
+    promptHistory.reset();
   }
 }
+const promptHistory = createPromptHistory();
+/** Lines on screen. The box is taller than a short text, so its height is measured without the minimum. */
+function visibleLines(input) {
+  const style = getComputedStyle(input),
+    lineHeight = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.5,
+    padding = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom),
+    {
+      height,
+      minHeight
+    } = input.style;
+  input.style.height = '0';
+  input.style.minHeight = '0';
+  const lines = Math.round((input.scrollHeight - padding) / lineHeight);
+  input.style.height = height;
+  input.style.minHeight = minHeight;
+  return lines;
+}
+/** Up / Down: queued message back into the empty box first, then the earlier messages of the session. */
+function recall(direction) {
+  const input = textarea.value,
+    text2 = props.modelValue;
+  if (!input || !caretOnEdge(text2, input.selectionStart, input.selectionEnd, direction)) return false;
+  // In a line that wraps, the arrow first walks through the visible lines.
+  const wrapped = visibleLines(input) > text2.split('\n').length;
+  if (wrapped && (direction < 0 ? input.selectionStart > 0 : input.selectionEnd < text2.length)) return false;
+  const last = props.queue[props.queue.length - 1];
+  if (direction < 0 && !text2 && !promptHistory.active && last && !last.attachments?.length && !props.attachments.length) {
+    emit('queueTakeBack', last);
+    return true;
+  }
+  const next = promptHistory.move(direction, props.history, text2);
+  if (next === null) return false;
+  state7.value = true;
+  emit('update:modelValue', next);
+  nextTick(() => {
+    const caret = direction < 0 && next.includes('\n') ? 0 : next.length;
+    input.setSelectionRange(caret, caret);
+    input.scrollTop = direction < 0 ? 0 : input.scrollHeight;
+  });
+  return true;
+}
 function handleInput(arg) {
+  promptHistory.reset();
   state7.value = false;
   state5.value = false;
   emit('update:modelValue', arg.target.value);
@@ -501,7 +646,7 @@ function handleKeydown(arg) {
       completionMenu.value?.move(arg.key === 'ArrowDown' ? 1 : -1);
       return;
     }
-    if (!(mode.value === 'slash' && arg.key === 'Enter' && commands.value.some(command => command.name.toLowerCase() === (computedValue4.value ?? '').toLowerCase())) && (arg.key === 'Tab' || arg.key === 'Enter' && !arg.shiftKey && !arg.ctrlKey && !arg.metaKey)) {
+    if (!(mode.value === 'slash' && arg.key === 'Enter' && (computedValue4.value === null && !state5.value || fn21((computedValue4.value ?? '').toLowerCase()))) && (arg.key === 'Tab' || arg.key === 'Enter' && !arg.shiftKey && !arg.ctrlKey && !arg.metaKey)) {
       arg.preventDefault();
       completionMenu.value?.confirm();
       return;
@@ -516,6 +661,10 @@ function handleKeydown(arg) {
     });
     return;
   }
+  if ((arg.key === 'ArrowUp' || arg.key === 'ArrowDown') && !arg.shiftKey && !arg.ctrlKey && !arg.metaKey && !arg.altKey && recall(arg.key === 'ArrowUp' ? -1 : 1)) {
+    arg.preventDefault();
+    return;
+  }
   const value4 = fn_rd({
     key: arg.key,
     shiftKey: arg.shiftKey,
@@ -528,6 +677,11 @@ function handleKeydown(arg) {
     hasAttachments: computedValue.value.length > 0
   });
   value4 === 'ignore' || value4 === 'newline' || (arg.preventDefault(), fn8(value4));
+}
+/** The whole name of a command stands in the box: Enter sends it instead of completing it. */
+function fn21(name) {
+  const known = name.split(/\s/)[0];
+  return !!known && (isAppCommand(known) || commands.value.some(command => command.name.toLowerCase() === known || command.aliases?.some(alias => alias.toLowerCase() === known)));
 }
 function fn9(arg = false) {
   disabled2.value = false;
@@ -729,8 +883,9 @@ function fn16(arg) {
     kind: arg.kind
   });
 }
-function handleSelect6() {
+function handleSelect6(browse) {
   disabled2.value = false;
+  requestPlugins(browse);
   emit('openPluginsSettings');
 }
 function fn17(arg) {
@@ -751,13 +906,13 @@ function handleChange(arg) {
   target2.value = '';
 }
 function handleDragenter(arg) {
-  if (!disabled3.value) {
+  if (!disabled3.value && hasFiles(arg)) {
     arg.preventDefault();
     state9.value += 1;
   }
 }
 function handleDragover(arg) {
-  if (!disabled3.value) {
+  if (!disabled3.value && hasFiles(arg)) {
     arg.preventDefault();
     if (state9.value === 0) {
       state9.value = 1;
@@ -779,8 +934,89 @@ function handlePaste(arg) {
   if (!value4.length && arg.clipboardData?.items) {
     value4 = Array.from(arg.clipboardData.items).filter(item => item.kind === 'file').map(item => item.getAsFile()).filter(item => item !== null);
   }
+  if (!value4.length) {
+    const pasted = arg.clipboardData?.getData('text/plain') ?? '';
+    if (pasted.length > PASTE_AS_FILE_OVER) value4 = [pastedFile(pasted)];
+  }
   !(disabled3.value || !value4.length) && (arg.preventDefault(), fn2(value4), emit('filesSelected', value4));
 }
+/** A long paste that became a file goes into the message after all. */
+function insertPasted(attachment) {
+  const pasted = pastedText(attachment.name);
+  if (pasted === null) return;
+  const input = textarea.value,
+    at = input?.selectionStart ?? props.modelValue.length,
+    end = input?.selectionEnd ?? at;
+  emit('removeAttachment', attachment.localId);
+  emit('update:modelValue', `${props.modelValue.slice(0, at)}${pasted}${props.modelValue.slice(end)}`);
+  forgetPastedText(attachment.name);
+  nextTick(() => {
+    input?.focus();
+    input?.setSelectionRange(at + pasted.length, at + pasted.length);
+  });
+}
+// Queued messages that wait for the user (after Stop or a failed send). A queue that the end of a turn
+// is just about to send on is not reported.
+const held = ref(false);
+let heldTimer = null;
+watch(() => props.queue.length > 0 && !props.running && !props.sending && !props.archived, waits => {
+  clearTimeout(heldTimer);
+  if (waits) heldTimer = setTimeout(() => {
+    held.value = true;
+  }, 900);else held.value = false;
+}, {
+  immediate: true
+});
+// Order of the queue: drag a row by its handle, or move it with the arrow keys on the handle.
+const dragOrder = ref(null);
+const dragId = ref(null);
+const queueRows = computed(() => dragOrder.value ? dragOrder.value.map(id => props.queue.find(item => item.itemId === id)).filter(Boolean) : props.queue);
+function moved(ids, id, to) {
+  const rest = ids.filter(item => item !== id);
+  rest.splice(Math.max(0, Math.min(rest.length, to)), 0, id);
+  return rest;
+}
+function handleGripKeydown(event, id) {
+  const step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+  if (!step) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const ids = props.queue.map(item => item.itemId),
+    to = ids.indexOf(id) + step;
+  if (to < 0 || to >= ids.length) return;
+  emit('queueReorder', moved(ids, id, to));
+  // The row element moves with its key and loses the focus on the way.
+  const grip = event.currentTarget;
+  setTimeout(() => grip?.focus?.(), 150);
+}
+function handleGripDown(event, id) {
+  if (event.button !== 0 || disabled3.value) return;
+  event.preventDefault();
+  event.currentTarget.setPointerCapture?.(event.pointerId);
+  dragId.value = id;
+  dragOrder.value = props.queue.map(item => item.itemId);
+}
+function handleGripMove(event) {
+  if (!dragId.value) return;
+  const rows = [...(root.value?.querySelectorAll('[data-queue-row]') ?? [])],
+    others = rows.filter(row => row.dataset.queueRow !== dragId.value),
+    to = others.filter(row => {
+      const box = row.getBoundingClientRect();
+      return event.clientY > box.top + box.height / 2;
+    }).length,
+    next = moved(dragOrder.value, dragId.value, to);
+  if (next.join() !== dragOrder.value.join()) dragOrder.value = next;
+}
+function handleGripUp() {
+  if (!dragId.value) return;
+  const next = dragOrder.value;
+  dragId.value = null;
+  if (next.join() === props.queue.map(item => item.itemId).join()) dragOrder.value = null;else emit('queueReorder', next);
+}
+// The new order is shown until the session reports it.
+watch(() => props.queue, () => {
+  if (!dragId.value) dragOrder.value = null;
+});
 function fn18(arg) {
   itemId.value = arg.itemId;
   target.value = arg.text;
@@ -823,6 +1059,7 @@ onMounted(() => {
 // The pet takes width from the text, which may then wrap differently.
 watch(petEnabled, () => nextTick(fn5));
 onBeforeUnmount(() => {
+  clearTimeout(heldTimer);
   if (value2) {
     clearTimeout(value2);
   }
@@ -867,8 +1104,31 @@ onBeforeUnmount(() => {
       :aria-label="t('workbenchComposer.queueTitle')"
       data-testid="workbench-queue"
     >
-      <div v-for="item in queue" :key="item.itemId" class="wb-composer__queue-row">
-        <CornerDownRightIcon :size="14" :stroke-width="1.75" class="wb-composer__queue-mark" aria-hidden="true" />
+      <p v-if="held" key="held" class="wb-composer__queue-held" role="status" data-testid="workbench-queue-held">{{ t('wbCompose.queue.held') }}</p>
+      <div
+        v-for="item in queueRows"
+        :key="item.itemId"
+        class="wb-composer__queue-row"
+        :class="{ 'is-dragged': dragId === item.itemId }"
+        :data-queue-row="item.itemId"
+      >
+        <button
+          v-if="queue.length > 1"
+          type="button"
+          class="wb-composer__queue-grip"
+          :disabled="disabled3"
+          :aria-label="t('wbCompose.queue.move')"
+          :title="t('wbCompose.queue.move')"
+          data-testid="workbench-queue-grip"
+          @keydown="handleGripKeydown($event, item.itemId)"
+          @pointerdown="handleGripDown($event, item.itemId)"
+          @pointermove="handleGripMove"
+          @pointerup="handleGripUp"
+          @pointercancel="handleGripUp"
+        >
+          <GripVerticalIcon :size="13" :stroke-width="1.75" aria-hidden="true" />
+        </button>
+        <CornerDownRightIcon v-else :size="14" :stroke-width="1.75" class="wb-composer__queue-mark" aria-hidden="true" />
         <span
           v-if="waitingApproval"
           class="wb-composer__queue-badge"
@@ -902,14 +1162,14 @@ onBeforeUnmount(() => {
           </button>
         </WbTooltip>
         <template v-else>
-          <WbTooltip v-if="!running" :text="t('workbenchComposer.sendQueued')" side="top">
+          <WbTooltip :text="t('workbenchComposer.sendQueued')" side="top">
             <button
               type="button"
               class="wb-composer__mini"
               :disabled="disabled3 || sending"
               :aria-label="t('workbenchComposer.sendQueued')"
               data-testid="workbench-queue-send"
-              @click="emit('queueSend', { itemId: item.itemId, text: item.text })"
+              @click="emit('queueSend', item)"
             >
               <ArrowUpIcon :size="14" :stroke-width="1.75" />
             </button>
@@ -1027,7 +1287,8 @@ onBeforeUnmount(() => {
               </span>
             </WbMenuCheckboxItem>
             <WbMenuSeparator v-if="pluginMenuItems.length" />
-            <WbMenuItem data-plugin-item="" data-testid="workbench-manage-plugins" @select="handleSelect6">{{ t('workbenchComposer.managePlugins') }}</WbMenuItem>
+            <WbMenuItem data-plugin-item="" data-testid="workbench-browse-plugins" @select="handleSelect6(true)">{{ t('workbenchPlugins.addPlugins') }}</WbMenuItem>
+            <WbMenuItem data-plugin-item="" data-testid="workbench-manage-plugins" @select="handleSelect6(false)">{{ t('workbenchComposer.managePlugins') }}</WbMenuItem>
             <template #icon>
               <PuzzleIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
             </template>
@@ -1193,6 +1454,25 @@ onBeforeUnmount(() => {
           data-testid="workbench-element-refs"
           @remove="emit('removeElementRef', $event)"
         />
+        <div v-if="sessionAgent" class="wb-composer__folders" data-testid="workbench-session-agent">
+          <WbTooltip :text="t('workbenchAgentSession.hint', { name: sessionAgent })" side="top">
+            <span class="wb-composer__folder-chip" :class="{ 'is-fixed': !agentForSession }" tabindex="0">
+              <BotIcon :size="13" :stroke-width="1.75" aria-hidden="true" />
+              <span class="wb-composer__chip-name">{{ t('workbenchAgentSession.chip', { name: sessionAgent }) }}</span>
+              <button
+                v-if="agentForSession"
+                type="button"
+                class="wb-composer__mini"
+                :disabled="disabled3"
+                :aria-label="t('workbenchAgentSession.remove')"
+                data-testid="workbench-session-agent-remove"
+                @click="emit('setAgent', null)"
+              >
+                <XIcon :size="12" :stroke-width="1.75" />
+              </button>
+            </span>
+          </WbTooltip>
+        </div>
         <TransitionGroup
           v-if="additionalFolders.length"
           tag="div"
@@ -1324,6 +1604,18 @@ onBeforeUnmount(() => {
                   <RotateCwIcon :size="12" :stroke-width="1.75" />
                 </button>
               </WbTooltip>
+              <WbTooltip v-if="pastedText(attachment.name) !== null" :text="t('wbCompose.paste.insert')" side="top">
+                <button
+                  type="button"
+                  class="wb-composer__mini"
+                  :disabled="disabled3"
+                  :aria-label="t('wbCompose.paste.insert')"
+                  data-testid="workbench-paste-insert"
+                  @click="insertPasted(attachment)"
+                >
+                  <AlignLeftIcon :size="12" :stroke-width="1.75" />
+                </button>
+              </WbTooltip>
               <WbTooltip :text="t('workbenchComposer.removeAttachment', { name: attachment.name })" side="top">
                 <button
                   type="button"
@@ -1372,9 +1664,9 @@ onBeforeUnmount(() => {
           ref="completionMenu"
           :open="open3"
           :mode="mode"
-          :commands="commands"
+          :commands="wordCommands.length ? wordCommands : commands"
           :mentions="mentions"
-          :query="mode === 'mention' ? state6 ?? '' : computedValue4 ?? ''"
+          :query="mode === 'mention' ? state6 ?? '' : computedValue4 ?? slashWord?.query ?? ''"
           :loading="mode === 'mention' &amp;&amp; mentionLoading"
           @select="handleSelect"
           @select-mention="handleSelectMention"
@@ -1385,6 +1677,20 @@ onBeforeUnmount(() => {
         <div v-if="$slots.voice" class="wb-composer__voice-slot">
           <slot name="voice" :input="textarea" :disabled="disabled3" />
         </div>
+        <WbTooltip v-if="running && computedValue3" :text="t('wbCompose.steer')" shortcut="Enter" side="top">
+          <button
+            type="button"
+            class="wb-composer__send"
+            :class="{ 'is-ready': isReady, 'is-sending': sending }"
+            :aria-label="t('wbCompose.steer')"
+            :disabled="!isReady"
+            data-testid="workbench-composer-steer"
+            @click="fn8('steer')"
+          >
+            <WbSpinner v-if="sending" :size="15" />
+            <ArrowUpIcon v-else :size="17" :stroke-width="2" />
+          </button>
+        </WbTooltip>
         <div class="wb-composer__action-slot">
           <Transition name="wb-send-swap" mode="out-in">
             <span v-if="running" key="stop" class="wb-composer__swap-wrap">
@@ -1445,7 +1751,9 @@ onBeforeUnmount(() => {
           :error="modelError"
           :compact="compactControls"
           @set-model="emit('setModel', $event)"
+          :ultracode="ultracode"
           @set-effort="emit('setEffort', $event)"
+          @set-ultracode="emit('setUltracode', $event)"
         />
         <PermissionModeMenu
           ref_key="permissionMenu"
@@ -1453,6 +1761,8 @@ onBeforeUnmount(() => {
           :model-value="permissionMode"
           :available-modes="availableModes"
           :allow-bypass="allowBypass"
+          :policy-disabled-modes="policyDisabledModes"
+          :unavailable-reasons="unavailableReasons"
           :pending="pendingPermission"
           :disabled="disabled3"
           :attention-required="attentionRequired"
@@ -1543,6 +1853,48 @@ onBeforeUnmount(() => {
 .wb-composer__queue-mark {
   color: var(--wb-fg-3);
   flex-shrink: 0;
+}
+
+.wb-composer__queue-held {
+  color: var(--wb-fg-2);
+  font-size: var(--wb-text-xs);
+  line-height: 1.4;
+  margin: 0;
+  padding: 0 2px;
+}
+
+.wb-composer__queue-grip {
+  background: transparent;
+  border: 0;
+  border-radius: var(--wb-radius-sm);
+  color: var(--wb-fg-3);
+  cursor: grab;
+  display: grid;
+  flex-shrink: 0;
+  height: var(--wb-h-xs);
+  margin: 0 -2px 0 -4px;
+  outline: none;
+  padding: 0;
+  place-items: center;
+  touch-action: none;
+  width: 18px;
+}
+
+.wb-composer__queue-grip:hover:not(:disabled) {
+  color: var(--wb-fg-0);
+}
+
+.wb-composer__queue-grip:focus-visible {
+  box-shadow: var(--wb-ring);
+}
+
+.wb-composer__queue-row.is-dragged {
+  border-color: var(--wb-border-hover);
+  color: var(--wb-fg-0);
+}
+
+.wb-composer__queue-row.is-dragged .wb-composer__queue-grip {
+  cursor: grabbing;
 }
 
 .wb-composer__queue-text {
@@ -2235,6 +2587,10 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
+.wb-composer__folder-chip.is-fixed {
+  padding-right: 8px;
+}
+
 .wb-composer__error {
   color: var(--wb-danger-fg);
   font-size: var(--wb-text-xs);
@@ -2244,7 +2600,8 @@ onBeforeUnmount(() => {
 .wb-composer__row {
   align-items: center;
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   justify-content: flex-end;
   min-height: var(--wb-h-sm);
   padding: 0 10px 0 8px;
@@ -2288,10 +2645,13 @@ onBeforeUnmount(() => {
     max-width: 150px;
     padding: 0 4px;
   }
+  .wb-composer__pickers .wb-mp .wb-inline-choice {
+    max-width: 100%;
+  }
 }
 
 @container (max-width: 340px) {
-  .wb-composer__pickers .wb-inline-choice {
+  .wb-composer__pickers > .wb-inline-choice {
     max-width: 118px;
   }
 }

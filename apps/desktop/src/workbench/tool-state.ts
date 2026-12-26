@@ -26,6 +26,12 @@ function envFromToolsState(state2) {
     const p = state2.git.primaryExe;
     if (/git\.exe$/i.test(p)) {
       env.FLUXGATE_WORKBENCH_GIT_EXE = p;
+      // Hooks and the engine's Bash tool need Git Bash itself, not only git.exe.
+      const bash = state2.git.secondaryExe;
+      if (bash && /bash\.exe$/i.test(bash) && exists(bash)) {
+        env.FLUXGATE_WORKBENCH_GIT_BASH_PATH = bash;
+        env.FLUXGATE_WORKBENCH_SHELL = "bash:system";
+      }
     } else if (/bash\.exe$/i.test(p) && state2.git.secondaryExe && /git\.exe$/i.test(state2.git.secondaryExe)) {
       env.FLUXGATE_WORKBENCH_GIT_BASH_PATH = p;
       env.FLUXGATE_WORKBENCH_GIT_EXE = state2.git.secondaryExe;
@@ -87,8 +93,7 @@ function detectSystemGit() {
     const gitExe = import_node_path18.default.win32.join(dir, "git.exe");
     if (exists(gitExe)) {
       const version = probeGitVersion(gitExe);
-      const bash = import_node_path18.default.win32.join(gitExe, "..", "..", "bin", "bash.exe");
-      return { found: true, gitExe, bashExe: exists(bash) ? bash : null, version, source: "path" };
+      return { found: true, gitExe, bashExe: bashBeside(gitExe), version, source: "path" };
     }
   }
   const knownDirs = [
@@ -121,6 +126,45 @@ function gitVersionOk(version) {
   const [, maj, min] = m;
   return Number(maj) > 2 || Number(maj) === 2 && Number(min) >= 30;
 }
+/** bash.exe of the installation git.exe belongs to: <root>\cmd, <root>\bin or <root>\mingw64\bin. */
+function bashBeside(gitExe) {
+  const dir = import_node_path18.default.win32.dirname(gitExe);
+  for (const up of [[".."], ["..", ".."]]) {
+    const bash = import_node_path18.default.win32.join(dir, ...up, "bin", "bash.exe");
+    if (exists(bash)) return bash;
+  }
+  return null;
+}
+/**
+ * The Git record needs a new look at the computer: there is none yet, the Git it names was removed or moved,
+ * or it is a system Git whose Git Bash is missing from the record (older records, a repaired installation).
+ * A downloaded Git that is still there is never replaced.
+ */
+function gitRecordStale(state2) {
+  const git = state2.git;
+  if (!git?.primaryExe || !exists(git.primaryExe)) return true;
+  return git.source === "system" && !(git.secondaryExe && exists(git.secondaryExe));
+}
+/** Looks for Git again and updates the record. Returns { changed, found } (found: what detection said). */
+function refreshGitRecord(state2, detect = detectSystemGit) {
+  const before = JSON.stringify(state2.git ?? null);
+  const found = detect();
+  const usable = found.found && found.gitExe && gitVersionOk(found.version);
+  if (usable) state2.git = { source: "system", primaryExe: found.gitExe, secondaryExe: found.bashExe ?? void 0, version: found.version ?? void 0 };
+  else if (!state2.git?.primaryExe || !exists(state2.git.primaryExe)) state2.git = void 0;
+  return { changed: JSON.stringify(state2.git ?? null) !== before, found, usable: Boolean(usable) };
+}
+/** Puts the Git of the record into the backend's environment; what an earlier record left there goes away. */
+function applyToolsEnv(env, state2) {
+  if (env.FLUXGATE_WORKBENCH_SHELL !== "bash:bundled") {
+    delete env.FLUXGATE_WORKBENCH_GIT_EXE;
+    delete env.FLUXGATE_WORKBENCH_GIT_BASH_PATH;
+  }
+  Object.assign(env, envFromToolsState(state2));
+  // The label must say what the engine really gets: without a Git Bash path it has PowerShell only.
+  if (env.FLUXGATE_WORKBENCH_SHELL && !env.FLUXGATE_WORKBENCH_GIT_BASH_PATH) env.FLUXGATE_WORKBENCH_SHELL = "powershell";
+  return env;
+}
 function currentGitStatus(toolsState2) {
   if (toolsState2.git?.primaryExe && import_node_fs11.default.existsSync(toolsState2.git.primaryExe)) {
     const { version, source } = toolsState2.git;
@@ -134,4 +178,4 @@ function currentGitStatus(toolsState2) {
   return { source: "none", version: null, path: null, ok: false };
 }
 
-export { TOOLS_STATE_FILE, currentGitStatus, detectSystemGit, envFromToolsState, exists, gitVersionOk, loadToolsState, probeGitVersion, readGitRegistryPath, saveToolsState, toolsStatePath };
+export { TOOLS_STATE_FILE, applyToolsEnv, bashBeside, currentGitStatus, gitRecordStale, refreshGitRecord, detectSystemGit, envFromToolsState, exists, gitVersionOk, loadToolsState, probeGitVersion, readGitRegistryPath, saveToolsState, toolsStatePath };

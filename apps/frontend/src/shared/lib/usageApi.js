@@ -1,4 +1,5 @@
 import { computed, inject, ref, watch } from "vue";
+import { fn_bo2 } from "@/shared/lib/providerIcons.js";
 import { const_promptAdditionsEnabled2, const_sessionStatusEnabled } from "@/shared/lib/workbenchSettings.js";
 
 export const const_Nm = Symbol('wb-setting-dispatch');
@@ -70,7 +71,9 @@ function fn_ah(arg) {
 }
 
 export function fn_ih2(arg) {
-  return fn_ah(arg) ? `${arg.currency} ${arg.amount}` : '--';
+  if (!fn_ah(arg)) return '--';
+  // As in the account menu.
+  return arg.currency === 'USD' ? fn_bo2(arg.amount) : `${arg.currency} ${arg.amount}`;
 }
 
 export function fn_uc(arg, arg2 = 'en') {
@@ -78,26 +81,6 @@ export function fn_uc(arg, arg2 = 'en') {
     dateStyle: 'medium',
     timeStyle: 'short'
   }).format(new Date(arg)) : '--';
-}
-
-export function fn_ype(arg, arg2 = Date.now()) {
-  return !!arg?.review && Date.parse(arg.review.reviewedAt) <= arg2 && Date.parse(arg.review.expiresAt) > arg2;
-}
-
-export function fn__pe(arg, arg2 = Date.now()) {
-  if (!arg || arg.available === false || !fn_ype(arg, arg2)) return ['default'];
-  const thinking2 = arg.capabilities.thinking,
-    list = ['default'];
-  return (thinking2.kind === 'fixed' || thinking2.kind === 'adaptive') && (thinking2.canDisable === true && list.push('off'), list.push(thinking2.kind === 'fixed' ? 'budget' : 'adaptive')), list;
-}
-
-export function fn_eEe(arg, arg2, arg3 = Date.now()) {
-  if (!fn__pe(arg, arg3).includes(arg2.mode)) return 'optionUnavailable';
-  if (arg2.mode === 'budget') {
-    const thinking2 = arg?.capabilities.thinking;
-    if (thinking2?.kind !== 'fixed' || !Number.isSafeInteger(arg2.budgetTokens) || arg2.budgetTokens < thinking2.minBudget || arg2.budgetTokens > thinking2.maxBudget) return 'budgetInvalid';
-  }
-  return null;
 }
 
 export function fn_lC2(arg) {

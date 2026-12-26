@@ -8,16 +8,26 @@ import { useAnchoredToast } from "@/shared/lib/anchoredToast.js";
 import WbButton from "@/shared/WbButton.vue";
 import { fn_SW } from "@/shared/lib/desktopStatus.js";
 import WbTooltip from "@/shared/WbTooltip.vue";
-import { const_ad as const_ad2, const_nd, const_td as const_td2 } from "@/ssh/lib/workbenchUiState.js";
+import { RESEND_KEY, const_ad as const_ad2, const_nd, const_td as const_td2 } from "@/ssh/lib/workbenchUiState.js";
 import { const_Jr, fn_cs, fn_os } from "@/vendor/codemirror.js";
 import { fn_Js, fn_jr, isImageFile } from "@/workbench/lib/attachments.js";
+import { fn_Tr } from "@/shared/lib/collabTree.js";
+import MemoryRecall from "@/workbench/MemoryRecall.vue";
+import { noticeParams } from "@/workbench/lib/engineMessages.js";
+import { requestedSection } from "@/settings/library/libraryApi.js";
+import { openSettings } from "@/shared/lib/settingsDialogState.js";
+import { installFormulaCopy } from "@/workbench/lib/math.js";
 import { fn_Ol } from "@/workbench/lib/newSessionDraft.js";
 import WorkbenchMessageDisclosure from "@/workbench/WorkbenchMessageDisclosure.vue";
 import WorkbenchImageLightbox from "@/workbench/WorkbenchImageLightbox.vue";
 import WbCodeBlockActions from "@/workbench/WbCodeBlockActions.vue";
 import ForkSessionButton from "@/workbench/ForkSessionButton.vue";
+import RewindButton from "@/workbench/RewindButton.vue";
+import ConversationReset from "@/workbench/ConversationReset.vue";
+import AutoFixMessage from "@/workbench/AutoFixMessage.vue";
 import CollabHostNotice from "@/workbench/CollabHostNotice.vue";
 
+installFormulaCopy();
 const const_Eg2 = 65;
 function fn_Rg(arg) {
   const intervalMs = arg.intervalMs ?? const_Eg2,
@@ -162,6 +172,7 @@ const title = computed(() => props.item.type === 'user' || props.item.type === '
 const value2 = inject(const_td2, null);
 const computedValue2 = computed(() => props.item.type === 'user' && !props.item.delivered && !!value2?.value.has(props.item.id));
 const value3 = inject(const_ad2, null);
+const resend = inject(RESEND_KEY, null);
 const computedValue3 = computed(() => props.item.type === 'user' && props.item.delivered && !props.nested && typeof value3?.value == 'function');
 function fn(arg) {
   value3?.value?.(arg);
@@ -172,16 +183,25 @@ const notice = computed(() => props.item.type === 'user' && props.item.fromColla
 const mdContainerRef = ref(null);
 const state2 = ref(false);
 let value5 = null;
-const set21 = new Set(['workbench.runtime.retry', 'workbench.runtime.suggestion']);
+const set21 = new Set(['workbench.runtime.retry', 'workbench.runtime.suggestion', 'workbench.notify.compaction_failed', 'workbench.notify.refusal_no_fallback']);
 const computedValue5 = computed(() => {
   if (props.item.type !== 'notice') return '';
   const value7 = props.item.key;
   if (!value7) return props.item.text;
   const value8 = value7.startsWith('workbench.') ? value7 : `workbench.notify.${value7}`;
+  if (props.item.compaction && te(value8)) return t(value8, {
+    before: fn_Tr(props.item.compaction.before),
+    after: fn_Tr(props.item.compaction.after)
+  });
+  if (props.item.params && te(value8)) return [t(value8, noticeParams(props.item.params)), props.item.text].filter(Boolean).join('\n');
   return te(value8) ? value8 === 'workbench.notify.channel_switched' ? t(value8, {
     channel: props.item.text
   }) : set21.has(value8) && props.item.text ? `${t(value8)} ${props.item.text}` : t(value8) : props.item.text;
 });
+function openSkills() {
+  requestedSection.value = 'skills';
+  openSettings('wb-plugins');
+}
 const foldable = computed(() => {
   const item2 = props.item;
   return item2.type !== 'user' ? false : item2.text.length > 2400 || item2.text.split(`
@@ -343,12 +363,16 @@ function handleAuxclick(arg) {
 
 <template>
   <CollabHostNotice v-if="notice" :notice="notice" />
+  <AutoFixMessage v-else-if="item.type === 'user' && item.autoFix" :item="item" />
   <article
     v-else-if="item.type === 'user'"
     class="wb-msg is-user"
     :class="{ 'is-pending': !item.delivered }"
+    :data-find-id="item.id"
     data-testid="workbench-message-user"
   >
+    <!-- For screen readers: a heading to jump to. Its words are only its name, so copying a message does not take them along. -->
+    <h3 class="sr-only" :aria-label="t('workbenchChat.message.speaker.user')" />
     <div class="wb-msg__user-col">
       <div
         v-if="computedValue8.length"
@@ -373,6 +397,13 @@ function handleAuxclick(arg) {
           <p v-if="item.delivery === 'steer' || !item.delivered" class="wb-msg__tags">
             <span v-if="item.delivery === 'steer'">{{ t('workbenchChat.message.interjection') }}</span>
             <span v-if="!item.delivered">{{ t(computedValue2 ? 'workbenchChat.message.notDelivered' : 'workbenchChat.message.sending') }}</span>
+            <button
+              v-if="computedValue2 && !nested && typeof resend === 'function'"
+              type="button"
+              class="wb-msg__resend"
+              data-testid="workbench-message-resend"
+              @click="resend(item)"
+            >{{ t('wbCompose.resend') }}</button>
           </p>
           <Translation
             v-if="item.brief"
@@ -390,7 +421,7 @@ function handleAuxclick(arg) {
             </template>
           </Translation>
           <WorkbenchMessageDisclosure v-if="item.text" :key="item.id" :foldable="foldable" :text="item.text">
-            <div class="wb-msg__text">{{ item.text }}</div>
+            <div class="wb-msg__text" data-find="">{{ item.text }}</div>
           </WorkbenchMessageDisclosure>
           <ul
             v-if="computedValue9.length"
@@ -421,6 +452,7 @@ function handleAuxclick(arg) {
               <CopyIcon v-else :size="14" :stroke-width="1.75" aria-hidden="true" />
             </WbButton>
           </WbTooltip>
+          <RewindButton v-if="item.delivered &amp;&amp; !nested" class="wb-msg__fork" :message-id="item.id" />
           <ForkSessionButton
             v-if="computedValue3"
             class="wb-msg__fork"
@@ -450,13 +482,16 @@ function handleAuxclick(arg) {
     class="wb-msg is-assistant"
     :class="{ 'is-nested': nested, 'is-streaming': item.streaming }"
     :aria-busy="item.streaming ? 'true' : undefined"
+    :data-find-id="item.id"
     data-testid="workbench-message-assistant"
   >
+    <h3 class="sr-only" :aria-label="t(`workbenchChat.message.speaker.${nested ? 'nested' : 'assistant'}`)" />
     <div class="wb-msg__assistant-flow">
       <div
         ref_key="mdContainerRef"
         ref="mdContainerRef"
         class="wb-md"
+        data-find=""
         @click="handleAuxclick"
         @auxclick="handleAuxclick"
         v-html="innerHTML"
@@ -486,7 +521,16 @@ function handleAuxclick(arg) {
       >{{ computedValue }}</time>
     </div>
   </article>
-  <p v-else class="wb-msg is-notice" :class="`is-${item.level}`" data-testid="workbench-message-notice">{{ computedValue5 }}</p>
+  <ConversationReset v-else-if="item.reset" :reset="item.reset" />
+  <MemoryRecall v-else-if="item.memories" :item="item" @open-link="emit('openLink', $event)" />
+  <p v-else class="wb-msg is-notice" :class="`is-${item.level}`" :data-find-id="item.id" data-testid="workbench-message-notice"><span data-find="">{{ computedValue5 }}</span><WbButton
+    v-if="item.key === 'skill_off'"
+    class="wb-msg__notice-action"
+    variant="outline"
+    size="xs"
+    data-testid="workbench-open-skills"
+    @click="openSkills"
+  >{{ t('workbench.openSkills') }}</WbButton></p>
 </template>
 
 <style scoped>
@@ -613,6 +657,23 @@ function handleAuxclick(arg) {
   margin: 0 0 4px;
 }
 
+.wb-msg__resend {
+  background: none;
+  border: 0;
+  border-radius: var(--wb-radius-sm);
+  color: var(--wb-fg-0);
+  cursor: pointer;
+  font: inherit;
+  outline: none;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.wb-msg__resend:focus-visible {
+  box-shadow: var(--wb-ring);
+}
+
 .wb-msg.is-pending .wb-msg__tags {
   color: var(--wb-fg-3);
 }
@@ -699,6 +760,12 @@ function handleAuxclick(arg) {
   color: var(--wb-fg-3);
   font-size: 13.5px;
   margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.wb-msg__notice-action {
+  margin-inline-start: 8px;
 }
 
 .wb-msg.is-notice.is-warning {

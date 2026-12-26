@@ -23,7 +23,7 @@ test("the checker rejects an unlisted path and a route of the retired gateway", 
     assert.match(run.stderr, /calls \/v1\/messages\/batches .*does not list it/);
     assert.match(run.stderr, /\/api\/v1\/desktop\/token .*retired gateway/);
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -42,6 +42,6 @@ test("the mock gateway passes the same live check as a real one", async () => {
     assert.deepEqual(Object.keys(await refused.json()).sort(), ["code", "message"]);
   } finally {
     await gateway.close();
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

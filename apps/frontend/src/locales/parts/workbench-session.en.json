@@ -1,5 +1,6 @@
 {
   "workbenchSession": {
+    "messageGone": "This message is no longer part of this conversation: it was cleared or rewound.",
     "codingProject": "Coding project",
     "sessions": "Coding sessions",
     "session": "Session",
@@ -91,7 +92,7 @@
       "acceptEdits": "File edits are accepted automatically; commands still ask.",
       "plan": "Read and plan first; changes start after you approve the plan.",
       "auto": "The engine decides which actions need approval.",
-      "bypassPermissions": "Nothing asks for approval; use at your own risk."
+      "bypassPermissions": "Almost nothing asks for approval; use at your own risk."
     },
     "manual": "Custom order",
     "orderFailed": "The order could not be saved on this device. Retry or undo the change.",
@@ -135,6 +136,8 @@
     "markUnread": "Mark as unread",
     "markRead": "Mark as read",
     "fork": "Fork",
+    "forkName": "{title} (fork)",
+    "export": "Export…",
     "forkFailed": "Could not fork this session",
     "openIn": "Open in",
     "moveUp": "Move up",
@@ -173,7 +176,8 @@
         "sessions": "Sessions",
         "projects": "Projects",
         "collab": "Collaboration",
-        "schedules": "Scheduled tasks"
+        "schedules": "Scheduled tasks",
+        "messages": "Messages"
       },
       "recent": "Recently used",
       "actions": "Actions",
@@ -193,6 +197,19 @@
       "relMinutes": "{n}m ago",
       "relHours": "{n}h ago",
       "relDays": "{n}d ago"
+    },
+    "filter": {
+      "status": "Status",
+      "all": "All",
+      "running": "Running",
+      "waiting": "Waiting for you",
+      "done": "Done",
+      "local": "This computer",
+      "wsl": "WSL",
+      "ssh": "SSH",
+      "active": "Only sessions that fit the filter are shown.",
+      "none": "No session fits the filter.",
+      "clear": "Show all"
     }
   }
 }

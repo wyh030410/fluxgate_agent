@@ -98,7 +98,7 @@ let DAY, ProjectOperations;
       }
       erase(account2, id) {
         this.store.files.clear(id);
-        let db3 = this.store.connection;
+        let db3 = this.store.connection, erased = this.members(account2, id).map((s) => s.id);
         db3.transaction(() => {
           let sessionIds = "SELECT id FROM workbench_sessions WHERE account_id=@account AND project_id=@id", where2 = { account: account2, id };
           for (let [table, fields] of Object.entries({
@@ -110,10 +110,10 @@ let DAY, ProjectOperations;
             workbench_orchestrator_lead_log: ["session_id"],
             workbench_orchestrator_reports: ["side_session_id", "lead_session_id"]
           })) db3.prepare("DELETE FROM " + table + " WHERE account_id=@account AND (" + fields.map((f) => f + " IN (" + sessionIds + ")").join(" OR ") + ")").run(where2);
-          for (let table of ["workbench_project_session_options", "workbench_orchestrator_roles", "workbench_projects_defaults", "workbench_approvals", "workbench_sessions"])
+          for (let table of ["workbench_project_session_options", "workbench_orchestrator_roles", "workbench_projects_defaults", "workbench_approvals", "workbench_permission_rules", "workbench_scheduler_rules", "workbench_sessions"])
             db3.prepare("DELETE FROM " + table + " WHERE account_id=@account AND project_id=@id").run(where2);
           db3.prepare("DELETE FROM workbench_projects WHERE account_id=@account AND id=@id").run(where2);
-        })();
+        })(), this.sessions.attachments?.removePagePictures?.(account2, ...erased);
       }
       inactive(account2, id, days, now5 = Date.now()) {
         return days ? this.store.connection.prepare(`SELECT s.id FROM workbench_sessions s JOIN workbench_orchestrator_roles r ON r.session_id=s.id AND r.account_id=s.account_id

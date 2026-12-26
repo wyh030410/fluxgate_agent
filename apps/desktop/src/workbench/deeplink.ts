@@ -1,7 +1,8 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { isWorkbenchSender } from "./folders";
-import { DEEPLINK_CONSUME_CHANNEL, DEEPLINK_PEEK_CHANNEL, DEEPLINK_PUSH_CHANNEL } from "./preload-deeplink";
+import { evaluateLocalDeepLink } from "./deeplink-local";
+import { DEEPLINK_CONFIRM_LOCAL_CHANNEL, DEEPLINK_CONSUME_CHANNEL, DEEPLINK_PEEK_CHANNEL, DEEPLINK_PUSH_CHANNEL } from "./preload-deeplink";
 
 var WORKBENCH_DEEPLINK_SCHEME = "fluxgate";
 var WORKBENCH_DEEPLINK_HOST = "code";
@@ -274,6 +275,8 @@ function isGateInput(v) {
 function registerDeepLinks(ctx) {
   let disposed = false;
   let pending = null;
+  // The local link the renderer shows now; only this one can be confirmed, once.
+  let localLink = null;
   const registrar = ctx.registerProtocolClient ?? (() => false);
   const protocolRegistered = Boolean(registrar(WORKBENCH_DEEPLINK_SCHEME));
   async function evaluateUrl(rawUrl) {
@@ -286,8 +289,9 @@ function registerDeepLinks(ctx) {
         gate = null;
       }
     }
-    const evaluation = gate ? evaluateSshDeepLink(rawUrl, gate) : unavailableEvaluation();
+    const evaluation = evaluateLocalDeepLink(rawUrl, gate) ?? (gate ? evaluateSshDeepLink(rawUrl, gate) : unavailableEvaluation());
     pending = evaluation;
+    if (evaluation.status === "confirm_local") localLink = { id: evaluation.linkId, folder: evaluation.folder };
     ctx.onDeepLink?.(evaluation, rawUrl);
     try {
       const win = ctx.getWindow();
@@ -310,6 +314,19 @@ function registerDeepLinks(ctx) {
     pending = null;
     return { ok: true, data: item };
   });
+  ctx.ipcMain.handle(DEEPLINK_CONFIRM_LOCAL_CHANNEL, async (event, ...args) => {
+    if (disposed || !isWorkbenchSender(event, ctx)) return { ok: false, error: "FORBIDDEN" };
+    const link = localLink;
+    if (args.length !== 1 || !link || args[0] !== link.id) return { ok: false, error: "LINK_EXPIRED" };
+    localLink = null;
+    if (link.folder === null) return { ok: true, folderHandle: null, displayPath: null };
+    if (!ctx.issueFolder) return { ok: false, error: "FOLDER_UNAVAILABLE" };
+    try {
+      return await ctx.issueFolder(link.folder);
+    } catch {
+      return { ok: false, error: "FOLDER_UNAVAILABLE" };
+    }
+  });
   return {
     protocolRegistered,
     async handleUrl(rawUrl) {
@@ -330,6 +347,7 @@ function registerDeepLinks(ctx) {
       pending = null;
       ctx.ipcMain.removeHandler(DEEPLINK_PEEK_CHANNEL);
       ctx.ipcMain.removeHandler(DEEPLINK_CONSUME_CHANNEL);
+      ctx.ipcMain.removeHandler(DEEPLINK_CONFIRM_LOCAL_CHANNEL);
     }
   };
 }

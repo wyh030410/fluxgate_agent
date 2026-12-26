@@ -2,6 +2,7 @@
 import { BookOpenIcon, CodeIcon, FolderIcon, Layers3Icon, StarIcon } from "lucide-vue-next";
 import { computed, inject, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import WbBlocked from "@/shared/WbBlocked.vue";
 import WbButton from "@/shared/WbButton.vue";
 import WbFrame from "@/shared/WbFrame.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
@@ -13,6 +14,8 @@ import WbInput from "@/shared/WbInput.vue";
 import WbSkeleton from "@/shared/WbSkeleton.vue";
 import WbScrollArea from "@/shared/WbScrollArea.vue";
 import WbTextarea from "@/shared/WbTextarea.vue";
+import UnsavedQuestion from "@/shared/UnsavedQuestion.vue";
+import { useUnsaved } from "@/shared/lib/unsaved.js";
 import { fn_Gxe, fn_Wxe } from "@/shared/lib/workbenchSettings.js";
 import WbTabs from "@/shared/WbTabs.vue";
 import SshEnvironmentFlow from "@/ssh/SshEnvironmentFlow.vue";
@@ -32,11 +35,16 @@ const props = defineProps({
   models: {},
   runnerEfforts: {
     default: () => []
+  },
+  // The page to start on, e.g. 'memory' for the /memory command.
+  initialPane: {
+    default: 'general'
   }
 });
 const emit = defineEmits(['close', 'saved', 'changed']);
 const {
-  t
+  t,
+  locale
 } = useI18n();
 const fn = arg => t(`workbenchLead.project.${arg}`);
 const value = inject(const_Qr, null) ?? fn_qr();
@@ -75,6 +83,7 @@ const tabs = computed(() => list.map(dataProjectTab => ({
 })));
 const computedValue = computed(() => Object.fromEntries(Object.entries(state.value).filter(([arg, arg2]) => arg2 !== settingsResult.value?.[arg])));
 const computedValue2 = computed(() => Object.keys(computedValue.value).length > 0);
+const { asking, close, keep, discard } = useUnsaved(() => !!settingsResult.value && computedValue2.value || !!label.value && text.value !== text2.value, () => emit('close'));
 const computedValue3 = computed(() => {
   const currency = usageResult.value?.currency;
   return currency && currency.trim() ? currency.trim() : fn('cost');
@@ -126,6 +135,10 @@ watch(() => props.projectId, async (arg, arg2, arg3) => {
     settingsResult.value = value4;
     modelValue.value = fn_Wxe(value5);
     handleClick();
+    if (props.initialPane !== 'general') {
+      disabled.value = false;
+      handleUpdateModelValue(props.initialPane);
+    }
   } catch (error) {
     if (value3) {
       description.value = String(error);
@@ -245,9 +258,10 @@ function handleClick2() {
     :description="settingsResult?.title || projectTitle"
     :close-label="t('workbenchLead.defaults.close')"
     data-project-settings=""
-    @update:open="$event || emit('close');"
+    @update:open="$event || close()"
   >
     <div class="wb-psd-body">
+      <UnsavedQuestion :open="asking" @keep="keep" @discard="discard" />
       <WbTabs
         :model-value="dataProjectPane"
         :tabs="tabs"
@@ -331,12 +345,14 @@ function handleClick2() {
             />
           </WbFrame>
           <div class="project-buttons">
-            <WbButton
-              variant="outline"
-              size="sm"
-              :disabled="!item.leadSessionId || item.paused || item.archived"
-              @click="fn6('session.lead.restart')"
-            >{{ fn('restart') }}</WbButton>
+            <WbBlocked :reason="item.archived || item.paused ? fn('restartNotNow') : item.leadSessionId ? '' : fn('restartNoLead')">
+              <WbButton
+                variant="outline"
+                size="sm"
+                :disabled="!item.leadSessionId || item.paused || item.archived"
+                @click="fn6('session.lead.restart')"
+              >{{ fn('restart') }}</WbButton>
+            </WbBlocked>
             <WbButton variant="outline" size="sm" @click="fn6(item.paused ? 'project.resume' : 'project.pause')">{{ fn(item.paused ? 'resume' : 'pause') }}</WbButton>
             <WbButton
               variant="outline"
@@ -358,6 +374,10 @@ function handleClick2() {
           </WbAlertDialog>
         </template>
         <template v-else-if="dataProjectPane === 'memory'">
+          <div v-if="$slots.instructions" class="wb-psd-section">
+            <h3 class="wb-psd-subhead">{{ t('wbMemoryFiles.loaded') }}</h3>
+            <slot name="instructions" />
+          </div>
           <WbField :label="fn('instructions')">
             <WbTextarea
               :model-value="state.instructions"
@@ -397,7 +417,9 @@ function handleClick2() {
               />
             </WbField>
             <div class="project-buttons">
-              <WbButton variant="default" size="sm" :disabled="text === text2" @click="fn8()">{{ fn('save') }}</WbButton>
+              <WbBlocked :reason="text === text2 ? fn('noChanges') : ''">
+                <WbButton variant="default" size="sm" :disabled="text === text2" @click="fn8()">{{ fn('save') }}</WbButton>
+              </WbBlocked>
               <WbButton variant="outline" size="sm" @click="text = text2">{{ fn('discard') }}</WbButton>
               <WbButton variant="destructive-outline" size="sm" @click="fn8(true)">{{ fn('remove') }}</WbButton>
             </div>
@@ -498,7 +520,7 @@ function handleClick2() {
                     <tbody>
                       <tr v-for="session in item2.sessions" :key="session.id">
                         <td>{{ session.lead ? fn('lead') + ' · ' : '' }}{{ session.title || session.id }}</td>
-                        <td class="is-num">{{ session.tokens?.toLocaleString() ?? '—' }}</td>
+                        <td class="is-num">{{ session.tokens?.toLocaleString(locale) ?? '—' }}</td>
                         <td class="is-num">{{ session.costUsd ?? '—' }}</td>
                       </tr>
                     </tbody>
@@ -519,7 +541,7 @@ function handleClick2() {
                     <tbody>
                       <tr v-for="model in item2.models" :key="model.model || ''">
                         <td>{{ model.model || fn('unknown') }}</td>
-                        <td class="is-num">{{ model.tokens?.toLocaleString() ?? '—' }}</td>
+                        <td class="is-num">{{ model.tokens?.toLocaleString(locale) ?? '—' }}</td>
                         <td class="is-num">{{ model.costUsd ?? '—' }}</td>
                       </tr>
                     </tbody>
@@ -534,14 +556,18 @@ function handleClick2() {
     <template #footer>
       <span class="wb-psd-future">{{ fn('future') }}</span>
       <div v-if="dataProjectPane === 'general' || dataProjectPane === 'memory'" class="project-buttons">
-        <WbButton variant="outline" size="sm" :disabled="disabled || !computedValue2" @click="handleClick">{{ fn('discard') }}</WbButton>
-        <WbButton
-          variant="default"
-          size="sm"
-          data-defaults-save=""
-          :disabled="disabled || !computedValue2 || !state.title.trim()"
-          @click="fn4(computedValue)"
-        >{{ fn('save') }}</WbButton>
+        <WbBlocked :reason="computedValue2 ? '' : fn('noChanges')">
+          <WbButton variant="outline" size="sm" :disabled="disabled || !computedValue2" @click="handleClick">{{ fn('discard') }}</WbButton>
+        </WbBlocked>
+        <WbBlocked :reason="!computedValue2 ? fn('noChanges') : state.title.trim() ? '' : fn('noTitle')">
+          <WbButton
+            variant="default"
+            size="sm"
+            data-defaults-save=""
+            :disabled="disabled || !computedValue2 || !state.title.trim()"
+            @click="fn4(computedValue)"
+          >{{ fn('save') }}</WbButton>
+        </WbBlocked>
       </div>
     </template>
   </WbDialog>

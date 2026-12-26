@@ -8,7 +8,8 @@ import { showError } from "@/shared/lib/diagnostics.js";
 import ConfirmDialog from "@/shared/ConfirmDialog.vue";
 
 const {
-  t
+  t,
+  locale
 } = useI18n();
 const state4 = ref([]);
 const state5 = ref(false);
@@ -103,7 +104,7 @@ function fn5(arg) {
     level
   });
   return arg.heat_note && (value += ` \xB7 ${arg.heat_note}`), arg.heat_updated_at && (value += ` \xB7 ${t('settings.styles.heat.updated', {
-    time: new Date(arg.heat_updated_at).toLocaleDateString()
+    time: new Date(arg.heat_updated_at).toLocaleDateString(locale.value)
   })}`), value;
 }
 async function fn6(arg) {
@@ -256,7 +257,7 @@ onBeforeUnmount(() => {
         </template>
         <template v-else>
           <label class="config-switch">
-            <input type="checkbox" class="sr-only" :checked="value.is_active" @change="fn6(value)">
+            <input type="checkbox" class="sr-only" :aria-label="value.name" :checked="value.is_active" @change="fn6(value)">
             <span class="switch" :class="{ on: value.is_active }" />
           </label>
           <button
@@ -327,7 +328,7 @@ onBeforeUnmount(() => {
     </section>
     <Teleport to="body">
       <div v-if="state5" class="overlay" @click.self="state5 = false">
-        <form class="dialog config-dialog" @submit.prevent="fn8">
+        <form class="dialog config-dialog" role="dialog" aria-modal="true" :aria-label="id ? t('settings.styleDialog.editTitle') : t('settings.styleDialog.addTitle')" @submit.prevent="fn8">
           <div class="dialog-head">
             <div>
               <div class="dialog-title">{{ id ? t('settings.styleDialog.editTitle') : t('settings.styleDialog.addTitle') }}</div>

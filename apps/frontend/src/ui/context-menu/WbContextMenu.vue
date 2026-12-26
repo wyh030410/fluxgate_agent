@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, provide, ref, unref, useSlots } from "vue";
 import { DropdownMenuContent, DropdownMenuGroup, DropdownMenuPortal, DropdownMenuRoot } from "@/vendor/reka-ui.js";
+import { overlayPadding } from "@/shared/lib/overlayPlace.js";
 import { createDialogStack } from "@/shared/lib/dialogStack.js";
 import WbMenuRadioGroup from "@/shared/WbMenuRadioGroup.vue";
 import WbMenuRadioItem from "@/shared/WbMenuRadioItem.vue";
@@ -31,7 +32,7 @@ const props = defineProps({
     default: false
   },
   collisionPadding: {
-    default: 10
+    default: () => overlayPadding
   },
   portalTo: {
     default: 'body'

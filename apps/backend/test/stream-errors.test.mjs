@@ -16,7 +16,7 @@ test.before(async () => {
   dir = await mkdtemp(path.resolve("test/.generated/stream-errors-"));
   mod = await import(pathToFileURL(await bundle("test/stream-errors-entry.ts", dir)).href);
 });
-test.after(() => rm(dir, { recursive: true, force: true }));
+test.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const frame = (type, message = "m") => ({ type: "error", error: { type, message } });
 

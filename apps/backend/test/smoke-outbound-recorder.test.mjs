@@ -61,6 +61,6 @@ test("the smoke outbound recorder captures fetch, http and tcp targets without s
   } finally {
     server.close();
     udp.close();
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

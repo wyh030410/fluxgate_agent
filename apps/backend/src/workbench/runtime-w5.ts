@@ -18,6 +18,7 @@ import { SessionPrs } from "./pull-requests/session-prs";
 import { getSshProvision, proxyCommandEnv } from "./runtime-w6";
 import { getProjectStore, getWorkbenchAuth, getWorkbenchService, getWorktreeService } from "./runtime";
 import { registerScheduler } from "./scheduler/index";
+import { BUSY_STATES } from "./service";
 import { createSshService } from "./ssh/service";
 import { VoiceRecognitionError, createVoiceRecognitionService } from "./voice/index";
 
@@ -41,46 +42,61 @@ function publishWave5(accountId, kind, payload, sessionIds = []) {
     } catch {
     }
 }
+async function archiveKeepingChanges(account2, id, clientId) {
+  // Without a worktree there is nothing to decide about.
+  if (getWorkbenchService().getSession(account2, id).worktreePath) await getWorktreeService().recordArchiveDecision(account2, id, { decision: "keep" });
+  let result2 = await getWorkbenchService().dispatch(account2, { v: 1, type: "session.archive", commandId: newUuid(), clientId, clientKind: "desktop", sessionId: id });
+  if (!result2.ok) throw new WorkbenchError(result2.error.code, result2.error.message);
+}
 function getScheduler() {
   return scheduler ??= registerScheduler({
     db: db.$client,
     activeAccountId: currentAccountId,
     catchUp: () => getWorkbenchService().getSettings(currentAccountId()).machine["schedules.catchUp"] !== !1,
     maxConcurrentRuns: 2,
+    rulesTakenBack: (accountId, scheduleId) => getWorkbenchService().refreshApprovalRules({ accountId, projectId: null, scheduleId }),
     validateConfig: (account2, cfg) => scheduledSessionProblem(getWorkbenchService(), account2, cfg),
     createSession: (input2) => createScheduledSession(getWorkbenchService(), input2, (id) => {
       scheduler?.onSessionFinished(id, "failed", "message_start_failed");
     }, currentAccountId),
-    onEvent: (accountId, kind, payload) => publishWave5(accountId, kind, payload)
+    archiveSession: async (accountId, id) => {
+      let s = getWorkbenchService().getSession(accountId, id);
+      s.archivedAt || BUSY_STATES.has(s.live.state) || await archiveKeepingChanges(accountId, id, "schedule-delete");
+    },
+    // A caught-up run says so in its session, which is also where the desktop notification comes from.
+    onEvent: (accountId, kind, payload) => publishWave5(accountId, kind, payload, payload.catchUp ? [payload.sessionId] : [])
   });
 }
 function getPullRequests() {
-  return pr2 ??= createPrService({
+  if (pr2) return pr2;
+  pr2 = createPrService({
     db: db.$client,
     gh: new ProcessGhClient(),
+    activeAccountId: currentAccountId,
+    autoArchiveDefault: (account2) => getWorkbenchService().getSettings(account2).account["pr.autoArchive"] === !0,
     sessions: { getSession(account2, id) {
       let s = getWorkbenchService().getSession(account2, id);
       return { ...s, state: s.live.state };
     } },
     triggerAutoFix(account2, id, message) {
-      getWorkbenchService().triggerAutomation(account2, id, message).catch((error48) => console.warn("[workbench-pr] repair refused", error48 instanceof WorkbenchError ? error48.code : "INTERNAL"));
+      return getWorkbenchService().triggerAutomation(account2, id, message).catch((error48) => {
+        // Busy is normal: the repair waits for the next round.
+        let code = error48 instanceof WorkbenchError ? error48.code : "INTERNAL";
+        throw code !== "SESSION_BUSY" && console.warn("[workbench-pr] repair refused", code), error48;
+      });
     },
-    async autoArchive(account2, id) {
-      let { getWorktreeService: getWorktreeService2 } = await import("./runtime");
-      await getWorktreeService2().recordArchiveDecision(account2, id, { decision: "keep" });
-      let result2 = await getWorkbenchService().dispatch(account2, { v: 1, type: "session.archive", commandId: newUuid(), clientId: "pr-archive", clientKind: "desktop", sessionId: id });
-      if (!result2.ok) throw new WorkbenchError(result2.error.code, result2.error.message);
-    },
+    autoArchive: (account2, id) => archiveKeepingChanges(account2, id, "pr-archive"),
     onPrEvent(account2, payload) {
       payload.kind === "pr.created" ? getSessionPrs().record(account2, payload.sessionId, payload.prUrl, payload.title) : payload.kind === "pr.closed" && getSessionPrs().setState(account2, payload.sessionId, payload.prUrl, payload.state);
       publishWave5(account2, payload.kind, payload, [payload.sessionId]);
     }
   });
+  return pr2.startResuming(), pr2;
 }
 function getSessionPrs() {
   if (sessionPrs) return sessionPrs;
   let gh = new ProcessGhClient();
-  return sessionPrs = new SessionPrs({ db: db.$client, getPr: (url2) => gh.getPr(url2), accountId: currentAccountId });
+  return sessionPrs = new SessionPrs({ db: db.$client, getPr: (url2) => gh.getPr(url2), accountId: currentAccountId, onOpen: (account2, id, url2) => getPullRequests().adopt(account2, id, url2) });
 }
 function sshOptions() {
   return {
@@ -109,7 +125,8 @@ function getComputerUse() {
   };
   computer = createComputerUse({
     sqlite: db.$client,
-    packaged: isPackagedRelease(),
+    // The desktop app always sets this: the real desktop. Only the hidden UI checks clear it to get the fake one.
+    packaged: process.env.FLUXGATE_STUDIO_PACKAGED === "1",
     helperPath: process.env.FLUXGATE_WORKBENCH_CU_HELPER_PATH,
     classify: { selfPids: [process.pid, process.ppid], selfExePaths: [process.execPath] },
     store: {

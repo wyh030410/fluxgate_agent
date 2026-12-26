@@ -18,8 +18,6 @@
     "proposedChanges": "Proposed changes",
     "editPair": "Change {n}",
     "replaceAll": "Replaces every match",
-    "before": "Before",
-    "after": "After",
     "writeContent": "Content to write",
     "notebookContent": "Cell source",
     "fullDetails": "View full input",
@@ -33,7 +31,7 @@
     "riskConfirmTitle": "Confirm this high-risk action",
     "riskConfirmBody": "This allows it once. Confirm the command, target, and scope.",
     "bypassTitle": "Enable bypass permissions",
-    "bypassWarning": "With bypass permissions, tools run without asking first. Enable it only if you understand and accept the risk.",
+    "bypassWarning": "Claude acts right away, also when it is wrong or misled by a web page. Use it only when everything important is backed up.",
     "bypassSettingWarning": "This adds Bypass permissions to the permission menu. Choosing it still asks for confirmation, and approvals enforced by your organization still apply.",
     "confirmRisk": "I understand the risk",
     "cancel": "Cancel",
@@ -81,21 +79,24 @@
       "acceptEdits": "Accept edits",
       "plan": "Plan",
       "auto": "Auto",
-      "bypassPermissions": "Bypass permissions"
+      "bypassPermissions": "Bypass permissions",
+      "dontAsk": "Don't ask"
     },
     "permissionModesShort": {
       "default": "Manual",
       "acceptEdits": "Accept edits",
       "plan": "Plan",
       "auto": "Auto",
-      "bypassPermissions": "Bypass permissions"
+      "bypassPermissions": "Bypass permissions",
+      "dontAsk": "Don't ask"
     },
     "permissionModeDescriptions": {
-      "auto": "Let AI handle permission decisions",
+      "auto": "Let AI handle permission decisions. Each check is an extra billed request",
       "default": "Always ask before making changes",
       "acceptEdits": "Automatically accept all file edits",
       "plan": "Create a plan before making changes",
-      "bypassPermissions": "AI can edit or delete files without asking"
+      "bypassPermissions": "AI can change files, run dangerous commands and act on websites without asking",
+      "dontAsk": "Only runs what was allowed beforehand and refuses everything else"
     },
     "modeReasons": {
       "autoUnsupported": "Not supported by current access mode",
@@ -109,6 +110,8 @@
     "effortHint": "Higher effort gives more thorough replies, but takes longer and uses your balance faster.",
     "effortRecommended": "Recommended",
     "effortCostly": "Uses the most",
+    "ultracode": "Ultracode",
+    "ultracodeHint": "Larger tasks run as dynamic workflows with several subagents. Uses noticeably more tokens.",
     "moreModels": "More models",
     "effortLevels": {
       "low": "Low",
@@ -175,8 +178,10 @@
     "defaultModelHint": "You can switch inside a session at any time; it affects later messages only.",
     "permissionSection": "Permissions",
     "permissionSettingsTitle": "Permission settings",
-    "newSessionPermission": "Default permission mode for new projects",
-    "newSessionPermissionHint": "Used when you create a coding project.",
+    "newSessionPermission": "Default permission mode for new sessions",
+    "newSessionPermissionHint": "Only for sessions you start from now on. Open sessions keep their mode.",
+    "openSessionPermission": "Permission mode of this session",
+    "openSessionPermissionHint": "Takes effect at once in the session you have open.",
     "allowBypassSetting": "Allow bypass permissions mode",
     "allowBypassHint": "The permission menu still asks you to confirm the risk.",
     "savedRulesTitle": "Always-allow rules",
@@ -199,6 +204,7 @@
     "customInstructions": "Custom instructions",
     "customInstructionsPlaceholder": "Add your own instructions (empty by default)",
     "close": "Close",
-    "settingsError": "Settings action failed. Try again."
+    "settingsError": "Settings action failed. Try again.",
+    "autoCost": "Auto mode: each check is an extra billed request."
   }
 }

@@ -311,12 +311,6 @@ function handleClick8() {
             </dl>
           </WbFrame>
           <p>{{ t('workbench.help.network.strictTls') }}</p>
-          <WbAlert
-            v-if="!state6.engineParity"
-            variant="warning"
-            :description="t('workbench.help.network.parityWarning')"
-            class="wb-help-alert"
-          />
           <p v-if="state6.needsOverseasNetwork">{{ t('workbench.help.network.overseas') }}</p>
           <ul class="wb-help-targets">
             <li v-for="target in state6.targets" :key="target.host">
@@ -388,11 +382,13 @@ function handleClick8() {
             <input v-model="state10" type="checkbox" data-testid="help-reviewed">
             <span>{{ t('workbench.help.support.reviewed') }}</span>
           </label>
+          <p v-if="!state10" id="wb-help-first">{{ t('workbench.help.support.reviewFirst') }}</p>
           <div class="wb-help-actions">
             <WbButton
               variant="default"
               size="sm"
               :disabled="!state10 || state11 || state12"
+              :aria-describedby="state10 ? undefined : 'wb-help-first'"
               data-testid="help-export"
               @click="handleClick6"
             >{{ t('workbench.help.logs.export') }}</WbButton>
@@ -400,6 +396,7 @@ function handleClick8() {
               variant="outline"
               size="sm"
               :disabled="!state10 || state11 || state12"
+              :aria-describedby="state10 ? undefined : 'wb-help-first'"
               data-testid="help-copy-report"
               @click="handleClick7"
             >{{ t('workbench.help.support.copy') }}</WbButton>
@@ -408,6 +405,7 @@ function handleClick8() {
               variant="outline"
               size="sm"
               :disabled="!state10 || state11 || state12"
+              :aria-describedby="state10 ? undefined : 'wb-help-first'"
               data-testid="help-open-support"
               @click="handleClick8"
             >{{ t('workbench.help.support.open') }}</WbButton>

@@ -90,7 +90,10 @@ function handleOpenAutoFocus(arg) {
 }
 function handleCloseAutoFocus(arg) {
   arg.preventDefault();
-  triggerRef.value?.focus?.();
+  // A question asked from here (/compact) may already have the focus.
+  if (!document.activeElement?.closest('[role="alertdialog"]')) {
+    triggerRef.value?.focus?.();
+  }
 }
 function fn2(arg) {
   !expanded2.value || arg.defaultPrevented || arg.isComposing || (arg.preventDefault(), arg.stopPropagation(), close(true));

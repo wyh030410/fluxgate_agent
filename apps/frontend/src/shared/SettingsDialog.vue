@@ -483,6 +483,7 @@ onBeforeUnmount(() => {
               type="button"
               class="wb-sd-nav-item"
               :class="{ 'is-active': activeSection === item2.id }"
+              :aria-current="activeSection === item2.id ? 'page' : undefined"
               :data-testid="`settings-tab-${item2.id}`"
               @click="handleNavigate(item2.id)"
             >
@@ -646,6 +647,7 @@ onBeforeUnmount(() => {
                     type="button"
                     class="sd-nav-item"
                     :class="{ 'is-active': activeSection === item2.id }"
+                    :aria-current="activeSection === item2.id ? 'page' : undefined"
                     :data-testid="`settings-tab-${item2.id}`"
                     @click="handleNavigate(item2.id)"
                   >
@@ -848,6 +850,7 @@ onBeforeUnmount(() => {
 
 .wb-sd-nav-label {
   flex: 1;
+  line-height: 1.4;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -925,8 +928,8 @@ onBeforeUnmount(() => {
 
 @media (max-width:899px) {
   .wb-dialog-popup.wb-sd-popup {
-    height: 92vh;
-    max-height: 92vh;
+    height: min(92vh,calc(100vh - 2 * var(--titlebar-h, 48px)));
+    max-height: min(92vh,calc(100vh - 2 * var(--titlebar-h, 48px)));
     max-width: 96vw;
     width: 96vw;
   }
@@ -1306,7 +1309,7 @@ html.lite .wb-sd-section-fade {
     padding: 10px;
   }
   .sd-dialog {
-    height: 92vh;
+    height: min(92vh,calc(100vh - 2 * var(--titlebar-h, 48px)));
     width: 96vw;
   }
   .sd-main:not(.is-full-bleed) {

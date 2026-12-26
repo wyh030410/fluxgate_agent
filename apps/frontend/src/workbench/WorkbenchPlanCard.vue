@@ -2,10 +2,13 @@
 import { computed, inject, nextTick, onBeforeUnmount, ref, unref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAnchoredToast } from "@/shared/lib/anchoredToast.js";
+import PermissionMark from "@/shared/PermissionMark.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import WbScrollArea from "@/shared/WbScrollArea.vue";
 import { fn_planErrorAlreadyResolved } from "@/shared/lib/planErrors.js";
+import WbButton from "@/shared/WbButton.vue";
 import WbCheckbox from "@/shared/WbCheckbox.vue";
+import WbTextarea from "@/shared/WbTextarea.vue";
 import WbPromptCard from "@/ui/groups/WbPromptCard.vue";
 import WbRadioGroup from "@/ui/groups/WbRadioGroup.vue";
 import { const_xt as const_xt2, fn_cs, fn_os } from "@/vendor/codemirror.js";
@@ -131,12 +134,15 @@ const props = defineProps({
     type: Boolean,
     default: false
   },
+  composerDraft: {
+    default: ''
+  },
   enableGlobalShortcut: {
     type: Boolean,
     default: false
   }
 });
-const emit = defineEmits(['approve', 'keepPlanning', 'feedback', 'openLink']);
+const emit = defineEmits(['approve', 'keepPlanning', 'openLink']);
 const {
   t,
   te
@@ -224,9 +230,10 @@ const question = computed(() => {
       return t('workbench.plan.card.title');
   }
 });
+const sentFeedback = computed(() => /User feedback: ([\s\S]+)$/.exec(props.item.message ?? '')?.[1].trim() ?? '');
 const computedValue14 = computed(() => {
   if (computedValue11.value === 'cancelled') return t('workbench.plan.card.cancelled');
-  if (computedValue11.value === 'kept_planning' || state2.value && state2.value.mode === null) return t('workbench.plan.card.kept');
+  if (computedValue11.value === 'kept_planning' || state2.value && state2.value.mode === null) return sentFeedback.value ? t('workbenchApproval.plan.kept', { text: sentFeedback.value }) : t('workbench.plan.card.kept');
   const mode = state2.value?.mode ?? null;
   return mode ? t('workbench.plan.card.approvedAs', {
     mode: t(`workbench.plan.mode.${mode}`)
@@ -305,22 +312,45 @@ async function handlePrimary() {
     bypassConfirmed
   }), mode);
 }
-async function handleSecondary() {
+const feedbackOpen = ref(false);
+const feedbackText = ref('');
+const feedbackInput = ref(null);
+const draftOffered = computed(() => props.composerDraft.trim() !== '' && props.composerDraft.trim() !== feedbackText.value.trim());
+function handleSecondary() {
   if (computedValue11.value !== 'submitting') {
-    emit('keepPlanning', {
-      requestId: props.item.id
-    });
-    emit('feedback', {
-      requestId: props.item.id
-    });
-    await fn2(fn_permissionRespond2({
-      sessionId: props.sessionId,
-      requestId: props.item.id
-    }), null);
+    feedbackOpen.value = true;
+    nextTick(() => feedbackInput.value?.focus());
+  }
+}
+function useDraft() {
+  feedbackText.value = props.composerDraft.trim();
+  nextTick(() => feedbackInput.value?.focus());
+}
+async function keepPlanning(feedback) {
+  if (computedValue11.value === 'submitting') return;
+  emit('keepPlanning', {
+    requestId: props.item.id
+  });
+  await fn2(fn_permissionRespond2({
+    sessionId: props.sessionId,
+    requestId: props.item.id,
+    feedback
+  }), null);
+}
+function handleFeedbackKeydown(arg) {
+  if (arg.isComposing || arg.keyCode === 229) return;
+  if (arg.key === 'Escape') {
+    arg.preventDefault();
+    arg.stopPropagation();
+    feedbackOpen.value = false;
+  } else if (arg.key === 'Enter' && !arg.shiftKey && !arg.altKey) {
+    arg.preventDefault();
+    arg.stopPropagation();
+    if (feedbackText.value.trim()) keepPlanning(feedbackText.value);
   }
 }
 fn_ca2({
-  enabled: () => props.enableGlobalShortcut && showActions.value,
+  enabled: () => props.enableGlobalShortcut && showActions.value && !feedbackOpen.value,
   sessionId: () => props.sessionId,
   risk: () => computedValue10.value?.requiresConfirmation ? 'high' : 'low',
   disabled: () => !computedValue12.value,
@@ -336,7 +366,8 @@ fn_ca2({
   <WbPromptCard
     class="wb-plan-card"
     :class="`is-${computedValue11}`"
-    :tone="showActions ? 'warning' : 'default'"
+    icon="plan"
+    :tone="showActions ? 'default' : computedValue11 === 'approved' ? 'done' : 'off'"
     :risk="computedValue10?.requiresConfirmation ? 'high' : 'low'"
     :pager="showActions &amp;&amp; value ? value.pager.value : null"
     prev-test-id="workbench-approval-dock-prev"
@@ -351,7 +382,7 @@ fn_ca2({
     :secondary-label="t('workbench.plan.card.keepPlanning')"
     secondary-action="keepPlanning"
     :secondary-disabled="computedValue11 === 'submitting'"
-    :show-actions="showActions"
+    :show-actions="showActions &amp;&amp; !feedbackOpen"
     role="group"
     :aria-labelledby="ariaLabelledby"
     :aria-busy="computedValue11 === 'submitting'"
@@ -363,7 +394,6 @@ fn_ca2({
   >
     <template #question>
       <span class="wb-plan-card__head">
-        <span class="wb-plan-card__dot" aria-hidden="true" />
         <span :id="ariaLabelledby" class="wb-plan-card__title">{{ question }}</span>
         <span v-if="computedValue8" class="wb-plan-card__meta">{{ t('workbench.plan.card.lines', { n: computedValue8 }) }}</span>
         <WbTooltip v-if="computedValue7" :text="computedValue5.filePath ?? ''">
@@ -389,7 +419,28 @@ fn_ca2({
             <p v-else class="wb-plan-card__empty">{{ t('workbench.plan.card.noText') }}</p>
           </div>
         </WbScrollArea>
-        <template v-if="showActions">
+        <div v-if="showActions &amp;&amp; feedbackOpen" class="wb-plan-card__feedback" data-testid="workbench-plan-feedback">
+          <span class="wb-plan-card__label">{{ t('workbenchApproval.plan.feedbackTitle') }}</span>
+          <WbTextarea
+            ref="feedbackInput"
+            v-model="feedbackText"
+            rows="3"
+            maxlength="2000"
+            :placeholder="t('workbenchPerm.feedbackPlaceholder')"
+            :aria-label="t('workbenchPerm.feedbackLabel')"
+            :disabled="computedValue11 === 'submitting'"
+            data-testid="workbench-plan-feedback-input"
+            @keydown="handleFeedbackKeydown"
+          />
+          <p v-if="computedValue13" class="wb-plan-card__error" role="alert">{{ t(computedValue13) }}</p>
+          <div class="wb-plan-card__feedback-actions">
+            <WbButton v-if="draftOffered" variant="ghost" size="md" class="wb-plan-card__use-draft" data-testid="workbench-plan-feedback-draft" @click="useDraft">{{ t('workbenchApproval.plan.useDraft') }}</WbButton>
+            <WbButton variant="ghost" size="md" :disabled="computedValue11 === 'submitting'" data-testid="workbench-plan-feedback-back" @click="feedbackOpen = false">{{ t('workbenchApproval.back') }}</WbButton>
+            <WbButton variant="secondary" size="md" :disabled="computedValue11 === 'submitting'" data-testid="workbench-plan-feedback-skip" @click="keepPlanning('')">{{ t('workbenchApproval.plan.skip') }}</WbButton>
+            <WbButton variant="default" size="md" :disabled="!feedbackText.trim()" :loading="computedValue11 === 'submitting'" data-testid="workbench-plan-feedback-send" @click="keepPlanning(feedbackText)">{{ t('workbenchApproval.plan.send') }}</WbButton>
+          </div>
+        </div>
+        <template v-else-if="showActions">
           <div class="wb-plan-card__mode-section" @keydown="handleKeydown">
             <span class="wb-plan-card__label">{{ t('workbench.plan.card.modeLabel') }}</span>
             <WbRadioGroup
@@ -408,10 +459,11 @@ fn_ca2({
                 :data-mode="item2.mode"
                 :aria-keyshortcuts="String(index + 1)"
                 :key-hint="index + 1"
-                :label="t(item2.labelKey)"
-                :description="t(item2.hintKey)"
                 :disabled="computedValue11 === 'submitting'"
-              />
+              >
+                <span class="wb-radio-label wb-plan-card__mode-name"><PermissionMark :name="item2.mode" size="bare" />{{ t(item2.labelKey) }}</span>
+                <span class="wb-radio-desc">{{ t(item2.hintKey) }}</span>
+              </WbRadioItem>
             </WbRadioGroup>
           </div>
           <label
@@ -440,25 +492,15 @@ fn_ca2({
   min-width: 0;
 }
 
-.wb-plan-card__dot {
-  background: var(--wb-warning);
-  border-radius: var(--wb-radius-pill,9999px);
-  flex: none;
-  height: 8px;
-  width: 8px;
-}
-
-.is-approved .wb-plan-card__dot {
-  background: var(--wb-success);
-}
-
-.is-cancelled .wb-plan-card__dot,
-.is-kept_planning .wb-plan-card__dot {
-  background: var(--wb-fg-3);
+.wb-plan-card__mode-name {
+  align-items: center;
+  display: flex;
+  gap: 8px;
 }
 
 .wb-plan-card__title {
   color: var(--wb-fg-0);
+  flex: none;
   font-size: var(--wb-text-base,14px);
   font-weight: 600;
 }
@@ -483,6 +525,23 @@ fn_ca2({
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.wb-plan-card__feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wb-plan-card__feedback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.wb-plan-card__use-draft {
+  margin-right: auto;
 }
 
 .wb-plan-card__scroll {

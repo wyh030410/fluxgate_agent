@@ -1,0 +1,12 @@
+{
+  "workbench": {
+    "notify": {
+      "agent_missing": "The subagent \"{name}\" was not found. Claude answers in this session without it."
+    }
+  },
+  "workbenchAgentSession": {
+    "chip": "Runs as {name}",
+    "hint": "The subagent {name} runs the whole session: its instructions, its tools, and its model if you chose none. Permissions stay as set here.",
+    "remove": "Run the session without this subagent"
+  }
+}

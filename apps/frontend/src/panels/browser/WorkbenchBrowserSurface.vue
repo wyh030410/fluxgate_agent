@@ -64,9 +64,13 @@ function fn(arg) {
   };
 }
 function fn2(arg) {
-  const list2 = [];
+  const list2 = [],
+    // In a narrow window the page stands in a drawer; what darkens the app behind that drawer does not cover it.
+    behind = arg.closest('[data-slot="sheet-viewport"]')?.previousElementSibling;
   for (const item of Array.from(document.querySelectorAll(const_Ut))) {
-    if (item === arg || item.contains(arg) || fn_Ee(item)) continue;
+    if (item === arg || item.contains(arg) || fn_Ee(item) || item === behind && item.matches('[data-slot="sheet-backdrop"]')) continue;
+    // A closed dialog leaves its empty frame over the whole window; that must not hide the page.
+    if (item.matches('[data-slot$="viewport"]:not(:has(*))')) continue;
     const value3 = fn(item);
     if (value3) {
       list2.push(value3);

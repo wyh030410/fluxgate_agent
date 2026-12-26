@@ -45,4 +45,22 @@ module.exports = async (ui) => {
   await ui.sleep(1500);
   await shot("mm-usage.png");
   ui.check("the usage popover shows the balance", await ui.waitFor(seen(id("usage-balance")), { timeout: 8000 }).catch(() => false), await ui.js(`[document.querySelector('${id("usage-popover")}')?.innerText, document.querySelector('${id("usage-ring")}')?.getAttribute("aria-expanded")]`));
+
+  // The question about /compact stands alone: the popover it is asked from lay over its buttons once.
+  const question = '[data-context-action="confirm-compact"]', there = () => ui.js(`({ question: ${seen(question)}, popover: ${seen(".wb-popover-popup")}, focus: document.activeElement?.dataset.testid ?? null })`);
+  for (const [w, h] of [[1440, 900], [900, 640], [760, 700]]) {
+    ui.win().setContentSize(w, h);
+    await ui.sleep(700);
+    if (!(await ui.js(seen(id("usage-popover"))))) await ui.click(id("usage-ring"));
+    await ui.waitFor(seen(id("usage-popover")), { timeout: 5000 });
+    // A hidden window moves the popover to where its new height belongs only when a frame is drawn.
+    for (let i = 0; i < 4; i++) { await ui.win().webContents.capturePage(); await ui.sleep(250); }
+    await ui.click('[data-context-action="compact"]');
+    const alone = await ui.waitFor(`${seen(question)} && !${seen(".wb-popover-popup")}`, { timeout: 5000 }).catch(() => false);
+    await shot(`mm-compact-${w}.png`);
+    ui.check(`${w}: nothing lies over the question about /compact`, alone, await there());
+    await ui.click(".wb-alert-footer button");
+    const closed = await ui.waitFor(`!${seen(question)}`, { timeout: 5000 }).catch(() => false);
+    ui.check(`${w}: cancelling it leads back to the ring`, closed && (await there()).focus === "usage-ring", await there());
+  }
 };

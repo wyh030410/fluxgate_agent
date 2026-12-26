@@ -18,13 +18,18 @@ import { filesRoutes } from "./files";
 import { localDataRoutes } from "./local-data";
 import { mcpRoutes } from "./mcp";
 import { orchestratorRoutes } from "./orchestrator";
+import { pluginMarketplaceRoutes } from "./plugin-marketplaces";
 import { pluginsRoutes } from "./plugins";
 import { policyRoutes } from "./policies";
 import { previewServerRoutes } from "./preview-servers";
+import { folderSetupRoutes } from "./folder-setup";
+import { companyNetworkRoutes } from "./company-network";
+import { libraryRoutes } from "./library";
 import { githubIssuesRoutes, pullRequestRoutes } from "./pull-requests";
 import { queryRoutes } from "./queries";
 import { reviewRoutes } from "./review";
 import { schedulerRoutes } from "./scheduler";
+import { advancedSettingsRoutes } from "./advanced-settings";
 import { settingsBehaviorRoutes } from "./settings-behaviors";
 import { skillsRoutes } from "./skills";
 import { sshNetworkRoutes } from "./ssh-network";
@@ -57,7 +62,7 @@ function createWorkbenchRoutes(deps) {
     auth: deps.authManager,
     localAccountId: deps.localAccountId,
     migrator: deps.migrator
-  })), deps.attachments && app36.route("/attachments", attachmentRoutes({ ...deps, attachments: deps.attachments })), deps.localData && app36.route("/local-data", localDataRoutes({ localData: deps.localData })), deps.diagnostics && app36.route("/", diagnosticsRoutes({ accountId: deps.accountId, collect: () => deps.diagnostics()() })), deps.sessionFiles && app36.route("/files", filesRoutes({ accountId: deps.accountId, sessionFiles: deps.sessionFiles })), deps.workspace && app36.route("/", filesQueryRoutes({ ...deps, workspace: deps.workspace })), deps.worktrees && app36.route("/", worktreeRoutes({ ...deps, worktrees: deps.worktrees })), deps.terminals && app36.route("/terminal", terminalRoutes({ accountId: deps.accountId, terminals: deps.terminals })), deps.diff && app36.route("/", diffRoutes({ ...deps, diff: deps.diff })), deps.approvals && app36.route("/", approvalsRoutes({ accountId: deps.accountId, approvals: deps.approvals, sites: deps.browserSites })), deps.browserSites && app36.route("/", browserRoutes({ accountId: deps.accountId, sites: deps.browserSites })), deps.previewServers && app36.route("/", previewServerRoutes({ service: deps.service, accountId: deps.accountId, preview: deps.previewServers })), app36.route("/", w4CompatRoutes(deps)), deps.environments && app36.route("/environments", environmentsRoutes({
+  })), deps.attachments && app36.route("/attachments", attachmentRoutes({ ...deps, attachments: deps.attachments })), deps.localData && app36.route("/local-data", localDataRoutes({ localData: deps.localData })), deps.diagnostics && app36.route("/", diagnosticsRoutes({ accountId: deps.accountId, collect: () => deps.diagnostics()() })), deps.sessionFiles && app36.route("/files", filesRoutes({ accountId: deps.accountId, sessionFiles: deps.sessionFiles, saved: (accountId, file) => deps.service().instructionsSaved(accountId, file) })), deps.workspace && app36.route("/", filesQueryRoutes({ ...deps, workspace: deps.workspace })), deps.worktrees && app36.route("/", worktreeRoutes({ ...deps, worktrees: deps.worktrees })), deps.terminals && app36.route("/terminal", terminalRoutes({ accountId: deps.accountId, terminals: deps.terminals })), deps.diff && app36.route("/", diffRoutes({ ...deps, diff: deps.diff })), deps.approvals && app36.route("/", approvalsRoutes({ accountId: deps.accountId, approvals: deps.approvals, sites: deps.browserSites })), deps.browserSites && app36.route("/", browserRoutes({ accountId: deps.accountId, sites: deps.browserSites })), deps.previewServers && app36.route("/", previewServerRoutes({ service: deps.service, accountId: deps.accountId, preview: deps.previewServers })), app36.route("/", w4CompatRoutes(deps)), deps.environments && app36.route("/environments", environmentsRoutes({
     accountId: deps.accountId,
     environments: deps.environments,
     assertSession: (accountId, sessionId2) => {
@@ -68,7 +73,7 @@ function createWorkbenchRoutes(deps) {
     accountId: deps.accountId,
     session: deps.mcpSession,
     processTree: deps.processTree
-  })), deps.skills && app36.route("/", skillsRoutes({ manager: deps.skills, accountId: deps.accountId })), deps.plugins && app36.route("/", pluginsRoutes({ manager: deps.plugins, accountId: deps.accountId })), deps.cliImport && app36.route("/", cliImportRoutes({ ...deps, cliImport: deps.cliImport })), deps.review && app36.route("/", reviewRoutes({ ...deps, review: deps.review })), deps.behaviors && app36.route("/", settingsBehaviorRoutes({ accountId: deps.accountId, service: deps.service, behaviors: deps.behaviors })), deps.support && app36.route("/support", supportRoutes({ service: deps.support(), accountId: () => deps.accountId() }));
+  })), deps.skills && app36.route("/", skillsRoutes({ manager: deps.skills, accountId: deps.accountId, claudeHome: deps.claudeHome })), deps.library && app36.route("/", libraryRoutes(deps)), deps.companyNetwork && app36.route("/", companyNetworkRoutes(deps.companyNetwork)), deps.folderSetup && app36.route("/", folderSetupRoutes({ ...deps, folderSetup: deps.folderSetup })), deps.marketplaces && app36.route("/", pluginMarketplaceRoutes({ marketplaces: deps.marketplaces, accountId: deps.accountId })), deps.plugins && app36.route("/", pluginsRoutes({ manager: deps.plugins, accountId: deps.accountId })), deps.cliImport && app36.route("/", cliImportRoutes({ ...deps, cliImport: deps.cliImport })), deps.review && app36.route("/", reviewRoutes({ ...deps, review: deps.review })), deps.behaviors && app36.route("/", settingsBehaviorRoutes({ accountId: deps.accountId, service: deps.service, behaviors: deps.behaviors, outputStyleFiles: deps.outputStyleFiles })), app36.route("/", advancedSettingsRoutes(deps)), deps.support && app36.route("/support", supportRoutes({ service: deps.support(), accountId: () => deps.accountId() }));
   for (let route of ["/orchestrator/commands", "/lead/commands"]) app36.post(route, async (c10) => {
     try {
       let raw2 = await c10.req.json();

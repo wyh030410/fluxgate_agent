@@ -6,7 +6,7 @@ import { BEHAVIOR_EVENT_CHECKS } from "./behaviors";
 import { COLLAB_EVENT_CHECKS, COLLAB_EVENT_META, SESSION_COLLAB_CONFIG_CHECK } from "./collab";
 import { c3 } from "./common";
 import { WORKBENCH_ERROR_CODES } from "./errors";
-import { EFFORT_LEVELS, PERMISSION_MODES, PERMISSION_REQUEST_KINDS, PERMISSION_RISKS, STEER_PRIORITIES } from "./permissions";
+import { EFFORT_LEVELS, PERMISSION_MODES, PERMISSION_REQUEST_KINDS, PERMISSION_RISKS, PERMISSION_SCOPES, STEER_PRIORITIES } from "./permissions";
 import { REVIEW_UPDATED_PAYLOAD_CHECK } from "./review";
 import { C5_EVENT_CHECKS, C5_EVENT_META } from "./wave5";
 import { C6_EVENT_CHECKS, C6_EVENT_META } from "./wave6";
@@ -14,7 +14,7 @@ import { C6_EVENT_CHECKS, C6_EVENT_META } from "./wave6";
 function checkEventPayload(kind, payload) {
   return EVENT_PAYLOAD_CHECKS[kind](payload, `${kind}.payload`);
 }
-let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORKSPACE_CHANGE_KINDS, DIFF_FILE_STATUSES, PREVIEW_SERVER_STATUSES, WORKTREE_NOTICES, SITE_REASONS, SIDE_STATES, SIDE_CLOSE_REASONS, SIDE_OUTPUT_KINDS, TURN_STOP_REASONS, SESSION_CONFIG_FIELDS, EVENT_KINDS, EVENT_KIND_LIST, str6, nstr3, nnum2, nint, strArr, clientRef, usageCheck, DIFF_COMMENT_CHECK, diffCommentCheck, taskUsage, errorBody, attachmentRef, fileMention, sessionStates, EVENT_PAYLOAD_CHECKS, envelopeCheck;
+let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORKSPACE_CHANGE_KINDS, DIFF_FILE_STATUSES, PREVIEW_SERVER_STATUSES, WORKTREE_NOTICES, SITE_REASONS, SIDE_STATES, SIDE_CLOSE_REASONS, SIDE_OUTPUT_KINDS, TURN_STOP_REASONS, SESSION_CONFIG_FIELDS, EVENT_KINDS, EVENT_KIND_LIST, str6, nstr3, nnum2, nint, strArr, clientRef, usageCheck, DIFF_COMMENT_CHECK, diffCommentCheck, taskUsage, engineSourceCheck, enginePositionCheck, errorBody, attachmentRef, fileMention, sessionStates, EVENT_PAYLOAD_CHECKS, envelopeCheck;
 
 
 
@@ -25,7 +25,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
 
 
 
-    SESSION_STATES = ["idle", "starting", "running", "waiting_approval", "stopping", "error", "archived"], CLIENT_KINDS = ["desktop", "web", "remote", "automation", "system"], DIFF_COMMENTS_MAX = 100, WORKSPACE_CHANGES_MAX = 500, WORKSPACE_CHANGE_KINDS = ["added", "modified", "deleted", "renamed"], DIFF_FILE_STATUSES = ["added", "modified", "deleted", "renamed", "binary"], PREVIEW_SERVER_STATUSES = ["starting", "running", "stopped", "failed"], WORKTREE_NOTICES = ["not_git_repository", "repo_has_no_commits", "repo_untrusted"], SITE_REASONS = ["unapproved_site", "classifier_fallback"], SIDE_STATES = ["idle", "running", "closed"], SIDE_CLOSE_REASONS = ["user", "app_exit", "main_archived", "engine_failed"], SIDE_OUTPUT_KINDS = [
+    SESSION_STATES = ["idle", "starting", "running", "waiting_approval", "stopping", "error", "archived"], CLIENT_KINDS = ["desktop", "web", "remote", "automation", "system"], DIFF_COMMENTS_MAX = 100, WORKSPACE_CHANGES_MAX = 500, WORKSPACE_CHANGE_KINDS = ["added", "modified", "deleted", "renamed"], DIFF_FILE_STATUSES = ["added", "modified", "deleted", "renamed", "binary"], PREVIEW_SERVER_STATUSES = ["starting", "running", "stopped", "failed"], WORKTREE_NOTICES = ["not_git_repository", "repo_has_no_commits", "repo_untrusted", "git_unavailable"], SITE_REASONS = ["unapproved_site", "classifier_fallback", "external_write"], SIDE_STATES = ["idle", "running", "closed"], SIDE_CLOSE_REASONS = ["user", "app_exit", "main_archived", "engine_failed"], SIDE_OUTPUT_KINDS = [
       "turn.started",
       "turn.completed",
       "assistant.delta",
@@ -35,10 +35,11 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       "tool.started",
       "tool.input",
       "tool.result",
+      "message.retracted",
       "error",
       "notification",
       "engine.retry"
-    ], TURN_STOP_REASONS = ["end_turn", "interrupted", "error", "max_turns", "max_budget", "max_tokens", "refusal", "other"], SESSION_CONFIG_FIELDS = ["model", "effort", "permissionMode", "authMode", "thinking", "additionalDirectories", "collabConfig"], EVENT_KINDS = {
+    ], TURN_STOP_REASONS = ["end_turn", "interrupted", "error", "max_turns", "max_budget", "max_tokens", "refusal", "other"], SESSION_CONFIG_FIELDS = ["model", "effort", "permissionMode", "authMode", "thinking", "ultracode", "additionalDirectories", "collabConfig"], EVENT_KINDS = {
       ...C5_EVENT_META,
       ...C6_EVENT_META,
       ...COLLAB_EVENT_META,
@@ -46,9 +47,16 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       "session.state": { durable: !0, fromRunner: !1 },
       "session.renamed": { durable: !0, fromRunner: !1 },
       "session.config": { durable: !0, fromRunner: !1 },
+      // /clear, a rewind and their undo: which stored events are the conversation now (see ../history.ts).
+      "conversation.reset": { durable: !0, fromRunner: !1 },
       "engine.ready": { durable: !0, fromRunner: !0 },
+      "engine.commands": { durable: !0, fromRunner: !0 },
+      "mcp.status": { durable: !1, fromRunner: !0 },
       "engine.retry": { durable: !1, fromRunner: !0 },
       "engine.exited": { durable: !0, fromRunner: !0 },
+      "message.retracted": { durable: !0, fromRunner: !0 },
+      "goal.updated": { durable: !0, fromRunner: !0 },
+      "loop.updated": { durable: !0, fromRunner: !1 },
       "turn.started": { durable: !0, fromRunner: !0 },
       "turn.completed": { durable: !0, fromRunner: !0 },
       "message.user": { durable: !0, fromRunner: !1 },
@@ -62,6 +70,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       "tool.input": { durable: !0, fromRunner: !0 },
       "tool.progress": { durable: !1, fromRunner: !0 },
       "tool.result": { durable: !0, fromRunner: !0 },
+      "tool.denied": { durable: !0, fromRunner: !0 },
       "permission.requested": { durable: !0, fromRunner: !0 },
       "permission.resolved": { durable: !0, fromRunner: !0 },
       "tasks.updated": { durable: !0, fromRunner: !0 },
@@ -75,6 +84,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       "workspace.changed": { durable: !1, fromRunner: !1 },
       "diff.stats": { durable: !0, fromRunner: !1 },
       "preview.server": { durable: !0, fromRunner: !1 },
+      "page.opened": { durable: !0, fromRunner: !1 },
       "side.created": { durable: !1, fromRunner: !1 },
       "side.state": { durable: !1, fromRunner: !1 },
       "side.message": { durable: !1, fromRunner: !1 },
@@ -99,7 +109,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       side: c3.literal("old", "new"),
       text: c3.string({ min: 1, max: 1e4 }),
       version: c3.nullable(c3.string({ max: 200 }))
-    }), diffCommentCheck = DIFF_COMMENT_CHECK, taskUsage = c3.nullable(c3.object({ totalTokens: c3.number({ min: 0 }), toolUses: c3.number({ min: 0 }), durationMs: c3.number({ min: 0 }) })), errorBody = {
+    }), diffCommentCheck = DIFF_COMMENT_CHECK, taskUsage = c3.nullable(c3.object({ totalTokens: c3.number({ min: 0 }), toolUses: c3.number({ min: 0 }), durationMs: c3.number({ min: 0 }) })), engineSourceCheck = c3.object({ engineSessionId: c3.uuid(), atEngineRef: nstr3 }), enginePositionCheck = c3.object({ engineSessionId: c3.uuid(), engineVersion: nstr3, source: c3.nullable(engineSourceCheck) }), errorBody = {
       code: c3.oneOf(WORKBENCH_ERROR_CODES),
       message: str6,
       detail: nstr3,
@@ -128,16 +138,30 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
         runnerKind: c3.string({ min: 1 }),
         promptAdditions: c3.object({ enabled: c3.boolean(), version: nint }),
         forkedFrom: c3.nullable(c3.object({ sessionId: c3.uuid(), messageId: c3.uuid() })),
+        engineSource: c3.optional(c3.nullable(engineSourceCheck)),
         additionalDirectories: c3.optional(c3.array(c3.string({ min: 1 }), { max: 64 })),
         worktreePath: c3.optional(nstr3),
         branch: c3.optional(nstr3),
         baseRef: c3.optional(nstr3),
         worktreeNotice: c3.optional(c3.nullable(c3.oneOf(WORKTREE_NOTICES))),
         noFolder: c3.optional(c3.boolean()),
+        agent: c3.optional(nstr3),
         collabConfig: c3.optional(c3.nullable(SESSION_COLLAB_CONFIG_CHECK))
       }),
       "session.state": c3.object({ state: sessionStates, previous: c3.nullable(sessionStates), reason: nstr3 }),
       "session.renamed": c3.object({ title: str6, source: c3.literal("user", "auto") }),
+      "conversation.reset": c3.object({
+        resetId: c3.uuid(),
+        action: c3.literal("clear", "rewind", "summarize", "undo", "redo"),
+        messageId: c3.nullable(c3.uuid()),
+        direction: c3.optional(c3.literal("from", "up_to")),
+        summary: c3.optional(str6),
+        trigger: nstr3,
+        files: c3.nullable(c3.object({ changed: c3.number({ int: !0, min: 0 }), insertions: c3.number({ int: !0, min: 0 }), deletions: c3.number({ int: !0, min: 0 }), skipped: c3.number({ int: !0, min: 0 }) })),
+        engine: enginePositionCheck,
+        previous: enginePositionCheck,
+        previousTitle: nstr3
+      }),
       "session.config": c3.object({
         field: c3.oneOf(SESSION_CONFIG_FIELDS),
         value: nstr3,
@@ -160,12 +184,41 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
         capabilities: strArr,
         memoryFiles: c3.optional(c3.array(c3.object({ path: str6, memoryType: str6, loadReason: str6 })))
       }),
+      "engine.commands": c3.object({
+        commands: c3.array(c3.object({
+          name: c3.string({ min: 1, max: 200 }),
+          description: c3.string({ max: 400 }),
+          argumentHint: c3.string({ max: 200 }),
+          aliases: c3.array(c3.string({ max: 200 }), { max: 20 }),
+          builtin: c3.boolean()
+        }), { max: 500 })
+      }),
+      "mcp.status": c3.object({
+        servers: c3.array(c3.object({
+          name: str6,
+          status: str6,
+          error: nstr3,
+          tools: c3.array(c3.object({ name: str6, description: nstr3, readOnly: c3.optional(c3.boolean()), destructive: c3.optional(c3.boolean()) }), { max: 500 })
+        }), { max: 200 })
+      }),
       "engine.retry": c3.object({
         attempt: c3.number({ int: !0, min: 0 }),
         maxRetries: c3.number({ int: !0, min: 0 }),
         delayMs: c3.number({ min: 0 }),
         httpStatus: nint,
-        code: c3.oneOf(WORKBENCH_ERROR_CODES)
+        code: c3.oneOf(WORKBENCH_ERROR_CODES),
+        noResponse: c3.optional(c3.boolean())
+      }),
+      "message.retracted": c3.object({
+        blocks: c3.array(c3.object({ messageId: c3.uuid(), blockIndex: c3.number({ int: !0, min: 0 }) }), { max: 5e3 }),
+        toolUseIds: c3.array(c3.string({ min: 1 }), { max: 5e3 })
+      }),
+      "loop.updated": c3.object({
+        loop: c3.nullable(c3.object({ prompt: str6, everyMinutes: nint, rounds: c3.number({ int: !0, min: 0 }), nextAt: c3.nullable(c3.iso()), note: nstr3 })),
+        reason: c3.string({ min: 1, max: 40 })
+      }),
+      "goal.updated": c3.object({
+        goal: c3.nullable(c3.object({ condition: c3.string({ min: 1, max: 2e3 }), iterations: c3.number({ int: !0, min: 0 }), lastReason: c3.nullable(c3.string({ max: 2e3 })) }))
       }),
       "engine.exited": c3.object({ reason: c3.literal("closed", "crashed", "killed"), exitCode: c3.nullable(c3.number({ int: !0 })), signal: nstr3 }),
       "turn.started": c3.object({ trigger: c3.literal("user", "steer", "engine"), userMessageId: c3.nullable(c3.uuid()) }),
@@ -216,7 +269,25 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       "tool.started": c3.object({ toolUseId: c3.string({ min: 1 }), name: c3.string({ min: 1 }), messageId: c3.nullable(c3.uuid()), parentToolUseId: nstr3 }),
       "tool.input": c3.object({ toolUseId: c3.string({ min: 1 }), name: c3.string({ min: 1 }), input: c3.json(), parentToolUseId: nstr3 }),
       "tool.progress": c3.object({ toolUseId: c3.string({ min: 1 }), elapsedSeconds: c3.number({ min: 0 }) }),
-      "tool.result": c3.object({ toolUseId: c3.string({ min: 1 }), isError: c3.boolean(), content: str6, truncated: c3.boolean(), parentToolUseId: nstr3 }),
+      "tool.result": c3.object({ toolUseId: c3.string({ min: 1 }), isError: c3.boolean(), content: str6, truncated: c3.boolean(), parentToolUseId: nstr3,
+        // What an edit changed in the file, with its line numbers; images are in the attachment store.
+        diff: c3.optional(c3.array(c3.object({ oldStart: c3.number({ min: 0 }), newStart: c3.number({ min: 0 }), lines: strArr }))),
+        images: c3.optional(c3.array(c3.object({ attachmentId: c3.uuid(), name: str6, mimeType: str6, size: c3.number({ min: 0 }) })))
+      }),
+      // An action refused without a card (auto mode's check, a deny rule): the reason belongs to that tool call.
+      "tool.denied": c3.object({
+        toolUseId: c3.string({ min: 1 }),
+        toolName: str6,
+        reasonType: nstr3,
+        reasonCode: nstr3,
+        reason: c3.nullable(c3.string({ max: 2e3 })),
+        message: c3.string({ max: 4e3 }),
+        agentId: nstr3,
+        /** The folder the call was made in: an allowance holds only there. */
+        cwd: c3.optional(str6),
+        /** Allowed once after the refusal: the message of the user that says so. */
+        allowedBy: c3.optional(c3.uuid())
+      }),
       "permission.requested": c3.object({
         requestId: c3.uuid(),
         kind: c3.oneOf(PERMISSION_REQUEST_KINDS),
@@ -232,18 +303,32 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
         riskReason: c3.optional(c3.string({ max: 2e3 })),
         site: c3.optional(c3.string({ min: 1, max: 255 })),
         siteReason: c3.optional(c3.oneOf(SITE_REASONS)),
-        alwaysRules: c3.optional(c3.nullable(strArr))
+        // The allow options of the site card, at most two.
+        siteScopes: c3.optional(c3.array(c3.oneOf(PERMISSION_SCOPES), { max: 2 })),
+        alwaysRules: c3.optional(c3.nullable(strArr)),
+        // Mode the "allow all edits this session" answer switches to; absent or null = not offered.
+        sessionGrant: c3.optional(c3.nullable(c3.oneOf(["acceptEdits"]))),
+        // Folder the "allow this folder for this session" answer adds to the session; absent = not offered.
+        folderGrant: c3.optional(nstr3),
+        sessionMode: c3.optional(c3.nullable(c3.oneOf(["acceptEdits"]))),
+        suppressAlways: c3.optional(c3.boolean()),
+        defaultToNo: c3.optional(c3.boolean()),
+        askRule: c3.optional(nstr3),
+        decisionReasonType: c3.optional(nstr3),
+        agentId: c3.optional(nstr3),
+        mcpServer: c3.optional(c3.nullable(c3.object({ name: str6, source: str6 })))
       }),
       "permission.resolved": c3.object({
         requestId: c3.uuid(),
         decision: c3.literal("allow", "deny", "cancelled"),
-        scope: c3.literal("once", "always", null),
+        scope: c3.literal("once", "session", "always", null),
         resolvedBy: clientRef,
         resolvedAt: c3.iso(),
-        reason: c3.literal("answered", "rule", "interrupted", "session_closed", "engine_cancelled"),
+        reason: c3.literal("answered", "rule", "mode", "interrupted", "session_closed", "engine_cancelled"),
         rules: strArr,
         message: nstr3,
-        answers: c3.optional(c3.record(c3.string({ max: 1e4 })))
+        answers: c3.optional(c3.record(c3.string({ max: 1e4 }))),
+        response: c3.optional(c3.string({ max: 1e4 }))
       }),
       "tasks.updated": c3.object({
         items: c3.array(c3.object({ id: str6, content: str6, activeForm: nstr3, status: c3.literal("pending", "in_progress", "completed") }), { max: 500 }),
@@ -297,6 +382,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       }),
       "diff.stats": c3.object({
         baseRef: nstr3,
+        branch: c3.optional(nstr3),
         files: c3.array(c3.object({
           path: c3.string({ min: 1 }),
           oldPath: nstr3,
@@ -323,6 +409,12 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
         attached: c3.optional(c3.boolean()),
         toolUseId: c3.optional(nstr3)
       }),
+      "page.opened": c3.object({
+        toolUseId: nstr3,
+        url: c3.string({ min: 1, max: 4e3 }),
+        title: c3.nullable(c3.string({ max: 300 })),
+        image: c3.nullable(c3.object({ attachmentId: c3.uuid(), name: c3.string({ max: 200 }), mimeType: c3.string({ max: 100 }), size: c3.number({ int: !0, min: 0 }) }))
+      }),
       "side.created": c3.object({ sideId: c3.uuid(), atMessageId: c3.uuid(), title: c3.string({ min: 1, max: 200 }) }),
       "side.state": c3.object({ sideId: c3.uuid(), state: c3.oneOf(SIDE_STATES), previous: c3.nullable(c3.oneOf(SIDE_STATES)) }),
       "side.message": c3.object({ sideId: c3.uuid(), messageId: c3.uuid(), text: c3.string({ max: 2e5 }) }),
@@ -334,7 +426,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       },
       "side.closed": c3.object({ sideId: c3.uuid(), reason: c3.oneOf(SIDE_CLOSE_REASONS) }),
       error: c3.object({ ...errorBody, scope: c3.literal("turn", "session", "engine") }),
-      notification: c3.object({ level: c3.literal("info", "warning", "error"), key: str6, text: str6, source: c3.literal("engine", "host") }),
+      notification: c3.object({ level: c3.literal("info", "warning", "error"), key: str6, text: str6, source: c3.literal("engine", "host"), params: c3.optional(c3.record(c3.string({ max: 200 }))), memories: c3.optional(c3.array(c3.object({ path: c3.nullable(c3.string({ max: 1e3 })), scope: c3.literal("personal", "team", "organization"), text: c3.optional(c3.string({ max: 2e3 })) }), { max: 20 })) }),
       "shell.command": c3.object({
         sessionId: c3.uuid(),
         commandId: c3.uuid(),

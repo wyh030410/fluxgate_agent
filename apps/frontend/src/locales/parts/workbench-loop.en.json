@@ -1,0 +1,47 @@
+{
+  "workbench": {
+    "notify": {
+      "loop_closed": "The loop ended when the app was closed.",
+      "loop_signed_out": "The loop ended because the sign-in changed.",
+      "loop_interrupted": "The loop ended because you stopped the round.",
+      "loop_failed": "The loop ended because its rounds kept failing.",
+      "loop_expired": "The loop ended after 24 hours. Start it again if you still need it.",
+      "loop_reset": "The loop ended because the conversation was cleared, rewound or summarized.",
+      "loop_finished": "The loop is done: Claude found nothing left to do.",
+      "loop_no_pace": "The loop ended: Claude did not ask for another round.",
+      "loop_needs_interval": "The loop ended: in this session it needs an interval, for example /loop 10m …"
+    }
+  },
+  "workbenchLoop": {
+    "every": "every minute | every {n} minutes",
+    "everyHours": "every hour | every {n} hours",
+    "self": "Claude decides when",
+    "costShort": "uses balance each round",
+    "cost": "Every round is a new request and uses your balance.",
+    "chip": {
+      "label": "Loop",
+      "running": "round {n} is running",
+      "waiting": "next round as soon as the session is free",
+      "held": "next round once you send or remove the queued message",
+      "seconds": "next round in {n} s",
+      "minutes": "next round in {n} min",
+      "stop": "Stop"
+    },
+    "dialog": {
+      "title": "Repeat a prompt",
+      "description": "Claude gets the same prompt again and again in this session, always when it has nothing else to do.",
+      "prompt": "What should be repeated?",
+      "promptHint": "For example: check whether the build is finished and tell me the result",
+      "interval": "How often?",
+      "note": "Every round is a new request and uses your balance. The loop ends when you stop it, when the app is closed, and after 24 hours at the latest.",
+      "cancel": "Cancel",
+      "start": "Start loop"
+    },
+    "errors": {
+      "command": "This command cannot be repeated. Write what Claude should do instead.",
+      "needsInterval": "In this session a loop needs an interval, for example /loop 10m …",
+      "needsSession": "Send a first message, then start the loop with /loop.",
+      "none": "No loop is running here."
+    }
+  }
+}

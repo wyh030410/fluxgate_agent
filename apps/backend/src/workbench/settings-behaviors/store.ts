@@ -87,6 +87,10 @@ let SettingsBehaviorsStore;
       snapshotOutputStyle(accountId, sessionId2, style) {
         return assertAccount3(accountId), this.db.prepare("INSERT OR IGNORE INTO workbench_settings_behaviors_snapshots (session_id, account_id, output_style, custom_text, created_at) VALUES (?, ?, ?, ?, ?)").run(sessionId2, accountId, style.choice, style.customText, nowIso()), this.getOutputStyle(accountId, sessionId2) ?? style;
       }
+      /** The user chose another style for a running session. */
+      setOutputStyle(accountId, sessionId2, style) {
+        this.snapshotOutputStyle(accountId, sessionId2, style), this.db.prepare("UPDATE workbench_settings_behaviors_snapshots SET output_style = ?, custom_text = ? WHERE account_id = ? AND session_id = ?").run(style.choice, style.customText, accountId, sessionId2);
+      }
       getOutputStyle(accountId, sessionId2) {
         let row = this.db.prepare("SELECT output_style, custom_text FROM workbench_settings_behaviors_snapshots WHERE account_id = ? AND session_id = ?").get(accountId, sessionId2);
         return row ? { choice: isOutputStyleChoice(row.output_style) ? row.output_style : "default", customText: row.custom_text } : null;

@@ -6,8 +6,10 @@ import { useI18n } from "vue-i18n";
 import { fn_C2e } from "@/shared/lib/collabConfig.js";
 import WbSkeleton from "@/shared/WbSkeleton.vue";
 import { const_td as const_td2, effectiveViewMode } from "@/ssh/lib/workbenchUiState.js";
+import { retryCause } from "@/workbench/lib/engineMessages.js";
 import { fn_ao, fn_gg } from "@/workbench/lib/newSessionDraft.js";
 import WorkbenchTranscriptRow from "@/workbench/WorkbenchTranscriptRow.vue";
+import { FIND_TARGET } from "@/workbench/lib/findInTranscript.js";
 import WorkbenchApprovalDock from "@/workbench/WorkbenchApprovalDock.vue";
 
 function fn_fg(arg, arg2) {
@@ -51,7 +53,12 @@ function fn_pg(arg, arg2) {
   }
   const before = [];
   for (const item of fallback) {
-    const value = item.toolUseId ? map2.get(item.toolUseId) : undefined;
+    const above = item.aboveToolId ? arg.findIndex(row => row.key === map2.get(item.aboveToolId)) : -1;
+    if (above === 0) {
+      before.push(item);
+      continue;
+    }
+    const value = above > 0 ? arg[above - 1].key : item.toolUseId ? map2.get(item.toolUseId) : undefined;
     if (value) {
       const value3 = after.get(value) ?? [];
       value3.push(item);
@@ -106,7 +113,17 @@ const const_yg = 56;
 function fn__g(arg) {
   const stick = ref(true),
     hasNewContent = ref(false);
+  // The browser moves the text by itself too: rows that are left out or drawn anew get another height, a card below comes
+  // or goes. Only what the user does leaves the end: the wheel, a key, the scrollbar or a selection drawn upwards.
+  let userUntil = 0,
+    held = false,
+    toggledUntil = 0,
+    // After a jump from far up the last rows are drawn and find their height.
+    settling = 0;
   let scrollTop = 0,
+    clientHeight = 0,
+    scrollHeight = 0,
+    wheelTimer = null,
     value = null,
     value2 = null;
   function fn(arg2) {
@@ -134,6 +151,8 @@ function fn__g(arg) {
   function fn2(arg2) {
     arg2.scrollTop = arg2.scrollHeight;
     scrollTop = arg2.scrollTop;
+    clientHeight = arg2.clientHeight;
+    scrollHeight = arg2.scrollHeight;
   }
   function scheduleStick() {
     if (!stick.value) {
@@ -163,41 +182,88 @@ function fn__g(arg) {
   function handleScroll() {
     const value3 = arg.value;
     if (!value3) return;
-    const scrollTop2 = value3.scrollTop;
-    if (scrollTop2 < scrollTop - 1) {
-      stick.value = isNearBottom(value3);
-    } else {
-      if (isNearBottom(value3)) {
-        stick.value = true;
-      }
+    const scrollTop2 = value3.scrollTop,
+      byUser = held || Date.now() < userUntil,
+      byLayout = value3.clientHeight !== clientHeight || value3.scrollHeight !== scrollHeight || Date.now() < settling;
+    clientHeight = value3.clientHeight;
+    scrollHeight = value3.scrollHeight;
+    if (scrollTop2 < scrollTop - 1 && (byUser || !byLayout)) {
+      stick.value &&= isNearBottom(value3) && (byLayout || !byUser);
+      if (!stick.value) cancelFrame();
+    } else if (isNearBottom(value3) && scrollTop2 >= scrollTop) {
+      stick.value = true;
+    } else if (stick.value) {
+      scheduleStick();
     }
     if (stick.value) {
       hasNewContent.value = false;
     }
     scrollTop = scrollTop2;
   }
+  /** The conversation or the room for it has another height: who is at the end stays there. */
+  function handleResize() {
+    const value3 = arg.value;
+    // Who has just opened a card reads it from its top.
+    if (!value3 || held || Date.now() < toggledUntil) return;
+    const atEnd = value3.scrollHeight - value3.scrollTop - value3.clientHeight <= 1;
+    if (atEnd && Date.now() >= userUntil) stick.value = true;
+    else if (!atEnd && stick.value) fn2(value3);
+  }
   function handleWheel(arg2) {
-    if (arg2.deltaY < 0) {
-      stick.value = false;
-      cancelFrame();
+    const value3 = arg.value;
+    if (arg2.deltaY >= 0 || !value3 || value3.scrollTop <= 0) return;
+    const before = value3.scrollTop, following = stick.value;
+    settling = 0;
+    userUntil = Date.now() + 600;
+    stick.value = false;
+    cancelFrame();
+    clearTimeout(wheelTimer);
+    // The wheel turned something inside a card, not the conversation.
+    if (!following) return;
+    const look = () => {
+      if (stick.value || value3.scrollTop < before) return;
+      userUntil = 0;
+      stick.value = true;
+      scheduleStick();
+    };
+    // The conversation moves with the next frames, which can be late when the computer is busy.
+    wheelTimer = setTimeout(() => fn(() => fn(() => { wheelTimer = setTimeout(look, 50); })), 250);
+  }
+  function handleKeydown(arg2) {
+    if (['PageUp', 'Home', 'ArrowUp', ' ', 'Tab'].includes(arg2.key)) {
+      settling = 0;
+      userUntil = Date.now() + 600;
     }
+  }
+  function handlePointer(arg2) {
+    // On the scrollbar, or with text being selected.
+    held = arg2.type === 'pointerdown' ? arg2.target === arg.value : arg2.buttons === 1;
+    if (held) window.addEventListener('pointerup', letGo, { once: true, capture: true });
+  }
+  function letGo() {
+    held = false;
   }
   function handleDisclosureToggle(arg2) {
     const target = arg2.target;
     if (!target || typeof target.closest != 'function' || !target.closest('button[aria-expanded], summary')) return;
     const value3 = arg.value;
+    toggledUntil = Date.now() + 1000;
     if (value3 && (!isNearBottom(value3) || value3.scrollHeight - value3.scrollTop - value3.clientHeight > 8)) {
       stick.value = false;
       cancelFrame();
     }
   }
   function jumpToLatest() {
+    clearTimeout(wheelTimer);
+    toggledUntil = userUntil = 0;
+    settling = Date.now() + 500;
     stick.value = true;
     hasNewContent.value = false;
     cancelFrame();
     const value3 = arg.value;
     if (value3) {
       fn2(value3);
+      scheduleStick();
     }
   }
   function resetPinned() {
@@ -206,7 +272,14 @@ function fn__g(arg) {
     scrollTop = 0;
   }
   function releaseStick() {
+    clearTimeout(wheelTimer);
+    settling = 0;
     stick.value = false;
+    cancelFrame();
+  }
+  function stop() {
+    clearTimeout(wheelTimer);
+    window.removeEventListener('pointerup', letGo, true);
     cancelFrame();
   }
   return {
@@ -216,11 +289,14 @@ function fn__g(arg) {
     scheduleStick,
     onScroll: handleScroll,
     onWheel: handleWheel,
+    onKeydown: handleKeydown,
+    onPointer: handlePointer,
+    onResize: handleResize,
     onDisclosureToggle: handleDisclosureToggle,
     jumpToLatest,
     resetPinned,
     releaseStick,
-    cancelFrame
+    stop
   };
 }
 const const_Sg2 = 80;
@@ -321,6 +397,14 @@ const props = defineProps({
     default: false
   },
   rateLimitLabel: {},
+  // The failed request being tried again: { attempt, maxRetries, until, code, httpStatus, noResponse }.
+  retry: {
+    default: null
+  },
+  // What the engine is doing when it is not simply answering.
+  runningLabel: {
+    default: null
+  },
   loading: {
     type: Boolean,
     default: false
@@ -364,6 +448,8 @@ const state3 = ref(false);
 const state4 = ref('');
 const computedValue2 = computed(() => computedValue.value.findLast(item => item.type === 'assistant' && !item.parentToolUseId));
 const computedValue3 = computed(() => computedValue2.value?.type === 'assistant' && computedValue2.value.streaming);
+// Said once a run: an answer in twenty pieces would talk over itself.
+let replied = false;
 watch([state3, () => props.loading, () => props.running, () => computedValue2.value?.id, computedValue3], ([arg, arg2, arg3, arg4, arg5], [, arg6, arg7, arg8, arg9]) => {
   if (!arg) return;
   const value7 = computedValue.value.at(-1);
@@ -373,7 +459,10 @@ watch([state3, () => props.loading, () => props.running, () => computedValue2.va
     if (!arg6 && arg7 && !arg3 && (value7?.type === 'error' || value7?.type === 'turn' && value7.stopReason === 'error')) {
       state4.value = '';
     } else {
-      if (!arg6 && arg4 === arg8 && arg9 && !arg5) {
+      if (arg3 && !arg7) replied = false;
+      if (!arg6 && arg4 === arg8 && arg9 && !arg5) replied = true;
+      if (!arg3 && !arg6 && replied) {
+        replied = false;
         state4.value = 'workbenchChat.transcript.replyReady';
       } else {
         if (arg3) {
@@ -523,11 +612,14 @@ const {
   scheduleStick,
   onScroll,
   onWheel,
+  onKeydown,
+  onPointer,
+  onResize,
   onDisclosureToggle,
   jumpToLatest,
   resetPinned,
   releaseStick,
-  cancelFrame
+  stop
 } = fn__g(scroller);
 function fn2(arg = false) {
   const value7 = scroller.value;
@@ -635,7 +727,7 @@ const computedValue11 = computed(() => {
   const map4 = new Map(computedValue.value.map(item => [item.id, item]));
   for (const item of computedValue.value) {
     if (map3.has(item.id)) continue;
-    let value7 = item.type === 'tool' || item.type === 'assistant' ? item.parentToolUseId : null;
+    let value7 = item.type === 'tool' || item.type === 'assistant' || item.type === 'thinking' ? item.parentToolUseId : null;
     for (let count = 0; value7 && !map3.has(value7) && count < 8; count++) {
       const value8 = map4.get(value7);
       value7 = value8 && (value8.type === 'tool' || value8.type === 'assistant') ? value8.parentToolUseId : null;
@@ -695,9 +787,47 @@ function locate(arg) {
     }, 1600);
   }), true;
 }
+// For the find bar: the card that has to be open, and a jump without the ring and the animation of locate().
+const findTarget = ref(null);
+provide(FIND_TARGET, findTarget);
+const rowOf = arg => computedValue6.value.findIndex(item => item.key === computedValue11.value.get(arg));
+function reveal(arg) {
+  const index = rowOf(arg),
+    value7 = scroller.value;
+  if (index < 0 || !value7) return;
+  releaseStick();
+  if (value7.querySelector(`[data-row-key="${CSS.escape(computedValue6.value[index].key)}"]`)) return;
+  forcedIndex.value = index;
+  clearTimeout(value);
+  value = setTimeout(() => {
+    forcedIndex.value = null;
+    value = null;
+  }, 2000);
+  const estimate = fn_Ig({
+    heights: map2
+  });
+  value7.scrollTop = Math.max(0, computedValue6.value.slice(0, index).reduce((sum, item) => sum + (map2.get(item.key) ?? estimate), 0) - value7.clientHeight / 3);
+  fn2(true);
+}
+/** Index of the first row in the view. */
+function firstVisibleRow() {
+  const value7 = scroller.value?.getBoundingClientRect().top ?? 0;
+  const row = [...listRef.value?.children ?? []].find(item => item.dataset.rowKey && item.getBoundingClientRect().bottom > value7 + 8);
+  return row ? computedValue6.value.findIndex(item => item.key === row.dataset.rowKey) : 0;
+}
 defineExpose({
   locate,
-  jumpToLatest: jumpToLatest2
+  jumpToLatest: jumpToLatest2,
+  // Following the conversation: what comes is shown without a jump.
+  atEnd: () => stick.value,
+  rows: () => computedValue4.value.filter(row => !(row.kind === 'item' && props.overrideIds?.has(row.item.id))),
+  scroller: () => scroller.value,
+  setFindTarget: arg => {
+    findTarget.value = arg;
+  },
+  rowOf,
+  reveal,
+  firstVisibleRow
 });
 const computedValue12 = computed(() => {
   const value7 = computedValue.value,
@@ -733,16 +863,27 @@ onMounted(() => {
   fn3();
   scheduleStick();
   fn2(true);
-  if (typeof ResizeObserver == 'function' && listRef.value) {
+  // The list may come later than this: the column around it is there from the start.
+  const column = scroller.value?.querySelector('.wb-transcript__column');
+  if (typeof ResizeObserver == 'function' && column) {
+    let width = column.clientWidth;
     resizeObserver = new ResizeObserver(() => {
+      onResize();
+      // A panel beside the conversation makes the lines wrap anew; who was at the end stays at the end.
+      const wrapped = column.clientWidth !== width;
+      width = column.clientWidth;
+      if (wrapped && stick.value) {
+        jumpToLatest();
+      }
       fn2();
       fn4(180);
     });
-    resizeObserver.observe(listRef.value);
+    resizeObserver.observe(scroller.value);
+    resizeObserver.observe(column);
   }
 });
 onBeforeUnmount(() => {
-  cancelFrame();
+  stop();
   if (value2 !== null && typeof cancelAnimationFrame == 'function') {
     cancelAnimationFrame(value2);
     value2 = null;
@@ -766,6 +907,16 @@ onBeforeUnmount(() => {
 const computedValue13 = computed(() => !stick.value && computedValue.value.length > 0);
 const askedAt = computed(() => props.items.findLast(item => item.type === 'user')?.ts ?? null);
 const awaitsApproval = computed(() => props.items.some(item => item.type === 'permission' && item.status === 'pending' && !props.expiredPermissionIds?.has(item.id)));
+const runningNote = computed(() => {
+  const retry = props.retry;
+  if (!retry) return props.rateLimitLabel || props.runningLabel;
+  const cause = props.rateLimitLabel || t(`workbenchMsg.retry.${retryCause(retry)}`);
+  return t('workbenchMsg.retry.line', {
+    cause: cause.replace(/[.。…]+$/, ''),
+    n: retry.attempt,
+    max: retry.maxRetries
+  });
+});
 const isPill = computed(() => (hasNewContent.value || props.running) && te('workbenchChat.transcript.newContent'));
 const computedValue14 = computed(() => computedValue.value.length === 0 && !props.loading && computedValue5.value.fallback.length === 0);
 </script>
@@ -780,7 +931,10 @@ const computedValue14 = computed(() => computedValue.value.length === 0 && !prop
       :aria-label="t('workbenchChat.transcript.label')"
       data-testid="workbench-transcript"
       @scroll="handleScroll"
-      @wheel="onWheel"
+      @wheel.passive="onWheel"
+      @keydown="onKeydown"
+      @pointerdown="onPointer"
+      @pointermove="onPointer"
     >
       <div class="wb-transcript__column">
         <slot v-if="computedValue14" name="empty" />
@@ -888,9 +1042,9 @@ const computedValue14 = computed(() => computedValue.value.length === 0 && !prop
           class="wb-transcript__running"
           aria-hidden="true"
           data-testid="workbench-transcript-running"
-        ><ThinkingSpark :label="rateLimitLabel || (awaitsApproval ? t('workbenchChat.transcript.permissionPending') : null)" :since="askedAt" /></div>
+        ><ThinkingSpark :label="runningNote || (awaitsApproval ? t('workbenchChat.transcript.permissionPending') : null)" :since="askedAt" :until="retry ? retry.until : null" /></div>
       </div>
-      <div role="status" aria-atomic="true" class="sr-only">{{ running && !loading && rateLimitLabel ? rateLimitLabel : state4 ? t(state4) : '' }}</div>
+      <div role="status" aria-atomic="true" class="sr-only">{{ !loading && awaitsApproval ? t('workbenchChat.transcript.permissionPending') : running && !loading && runningNote ? runningNote : state4 ? t(state4) : '' }}</div>
       <div class="wb-transcript__jump-wrap">
         <button
           v-if="computedValue13"

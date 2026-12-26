@@ -46,6 +46,8 @@ version is not newer than the installed one. Every other outcome is an error wit
 如有新版本，下载安装包覆盖安装即可，会话、项目和素材都会保留。"
 - account menu: info toast (30 s) with the button "打开官网";
 - Settings > 关于: heading "未启用自动更新", the text above, buttons "打开官网" and "重试";
+- Settings > 桌面应用 > 更新: one line "手动更新" with the version and "打开官网" (`WbSettingsUpdateFrame.vue`). No switch and no
+  "check now": there is nothing they could do;
 - workbench help: "此安装包未启用自动更新，无法在本机自动判断是否有新版本。请到官网 https://fluxgate.tech/ …".
 
 "打开官网" calls `studio:update-open-download-page`, which takes no argument: the main process checks and
@@ -53,7 +55,8 @@ opens the fixed `https://fluxgate.tech/` in the system browser (not `FLUXGATE_SI
 shows the current release in its download section (`<p id="download">`, "Windows 0.6.3 r3" today); the
 release updates it to the new version.
 
-**Channel `enabled`:** available (version + "下载更新"), up to date, device offline, timeout,
+**Channel `enabled`:** Settings > 桌面应用 has the switch "自动更新" (`desktop.autoUpdate`). It decides only whether the app looks by
+itself (20 s after the start, then every 6 hours); downloading and installing are always the user's choice. Outcomes of a check: available (version + "下载更新"), up to date, device offline, timeout,
 DNS / connection refused, TLS error, feed missing (HTTP 404, a release-side problem), server 5xx, feed
 signature refused, feed format invalid, newer version without an installer for this platform, installer
 sha256 / size mismatch ("更新包校验失败（sha256 或大小与清单不一致），已停止更新…"). Each message ends with the

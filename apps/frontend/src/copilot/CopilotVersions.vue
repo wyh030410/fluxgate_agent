@@ -25,7 +25,8 @@ const props = defineProps({
   }
 });
 const {
-  t
+  t,
+  locale
 } = useI18n();
 const state = ref([]);
 const state2 = ref('');
@@ -40,7 +41,7 @@ const computedValue2 = computed(() => state4.value?.content === undefined ? [] :
 const fn = arg => `type=${encodeURIComponent(arg.type)}&id=${arg.id}${arg.field ? `&field=${encodeURIComponent(arg.field)}` : ''}`;
 function fn2(arg) {
   const date = new Date(arg);
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString(undefined, {
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString(locale.value, {
     month: 'numeric',
     day: 'numeric',
     hour: '2-digit',

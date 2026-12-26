@@ -12,7 +12,7 @@ import WbMenuItem from "@/shared/WbMenuItem.vue";
 import WbMenuLabel from "@/shared/WbMenuLabel.vue";
 import WbMenu from "@/shared/WbMenu.vue";
 import { fn_Xxe2, fn_Yxe2, useSessionMarks } from "@/shared/lib/workbenchSettings.js";
-import { wbTopbarPanelsText } from "@/ui/topbar-slot/lib/topbarPanels.js";
+import { topbarBellId, topbarOpenId, wbTopbarPanelsText } from "@/ui/topbar-slot/lib/topbarPanels.js";
 import { availableViewModes, effectiveViewMode, useTranscriptViewMode } from "@/ssh/lib/workbenchUiState.js";
 import ProjectSettingsDialog from "@/ssh/ProjectSettingsDialog.vue";
 import WbKbd from "@/ui/kbd/WbKbd.vue";
@@ -236,6 +236,14 @@ watch(computedValue, () => {
         >
       </form>
       <div v-else class="wb-topbar__anchor app-no-drag">
+        <button
+          v-if="computedValue2 &amp;&amp; !computedValue3"
+          type="button"
+          class="wb-topbar__trigger wb-topbar__name"
+          :title="t('workbenchShell.title.rename')"
+          data-testid="workbench-title-name"
+          @click="handleSelect"
+        ><span class="wb-topbar__text">{{ computedValue2.title }}</span></button>
         <WbMenu
           v-model:open="open"
           side="bottom"
@@ -284,11 +292,13 @@ watch(computedValue, () => {
               ref="trigger"
               type="button"
               class="wb-topbar__trigger"
+              :class="{ 'is-chev': computedValue2 &amp;&amp; !computedValue3 }"
               :disabled="!computedValue2"
+              :aria-label="computedValue2 ? `${computedValue2.title} - ${t('workbenchShell.title.menu')}` : undefined"
               data-testid="workbench-title-trigger"
               @keydown.down.prevent="fn2"
             >
-              <span class="wb-topbar__text">{{ computedValue2?.title || t('workbenchShell.title.empty') }}</span>
+              <span v-if="!computedValue2 || computedValue3" class="wb-topbar__text">{{ computedValue2?.title || t('workbenchShell.title.empty') }}</span>
               <ChevronDownIcon
                 v-if="computedValue2"
                 :size="14"
@@ -336,6 +346,8 @@ watch(computedValue, () => {
     <span class="wb-topbar__spacer" />
     <WbToolbar class="wb-topbar__toolbar app-no-drag" :aria-label="t('workbenchPanels.toolbar')">
       <div :id="wbTopbarPanelsText" class="wb-topbar__panels" data-testid="workbench-topbar-panels" />
+      <div :id="topbarBellId" class="wb-topbar__panels" />
+      <div :id="topbarOpenId" class="wb-topbar__panels" />
     </WbToolbar>
   </div>
 </template>
@@ -360,6 +372,8 @@ watch(computedValue, () => {
 }
 
 .wb-topbar__anchor {
+  align-items: center;
+  display: flex;
   min-width: 0;
   position: relative;
 }
@@ -374,10 +388,23 @@ watch(computedValue, () => {
   display: inline-flex;
   font: 500 var(--wb-text-sm)/1.3 var(--font-body,system-ui,sans-serif);
   gap: 4px;
-  height: var(--wb-h-sm);
+  height: var(--wb-h-md);
   max-width: min(520px,50vw);
+  min-width: 0;
   padding: 0 8px;
   transition: background-color var(--wb-dur-fast) var(--wb-ease-out),color var(--wb-dur-fast) var(--wb-ease-out);
+}
+
+.wb-topbar__trigger.is-chev {
+  flex-shrink: 0;
+  justify-content: center;
+  min-width: var(--wb-h-md);
+  padding: 0 4px;
+}
+
+.wb-topbar__name {
+  cursor: text;
+  padding-right: 6px;
 }
 
 .wb-topbar__trigger:hover:not(:disabled) {
@@ -415,6 +442,11 @@ watch(computedValue, () => {
   margin-left: auto;
 }
 
+.wb-topbar__rename {
+  flex: 0 1 min(420px,45vw);
+  min-width: 0;
+}
+
 .wb-topbar__rename-input {
   background: var(--wb-bg-surface);
   border: 1px solid var(--wb-ring-border);
@@ -425,7 +457,8 @@ watch(computedValue, () => {
   height: var(--wb-h-sm);
   outline: none;
   padding: 0 8px;
-  width: min(420px,45vw);
+  box-sizing: border-box;
+  width: 100%;
 }
 
 .wb-topbar__spacer {
@@ -457,6 +490,7 @@ watch(computedValue, () => {
   border: 0;
   border-radius: 0;
   box-shadow: none;
+  flex-shrink: 0;
   padding: 0;
 }
 
@@ -475,10 +509,6 @@ watch(computedValue, () => {
 .wb-topbar__panels :deep(button[aria-pressed=true]) {
   background: var(--wb-bg-active);
   color: var(--wb-fg-0);
-}
-
-.wb-topbar__panels :deep(.wb-diff-badge) {
-  font-size: var(--wb-text-xs);
 }
 
 html.lite .wb-topbar__trigger {

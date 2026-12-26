@@ -12,16 +12,14 @@
       "stop": "Stop loading",
       "address": "Address",
       "addressPlaceholder": "Enter an address, e.g. localhost:5173",
-      "loading": "Loading",
+      "viewport": "The page is {size}. Click to fit the panel again",
+      "loading": "Opening the page",
       "cleanProfile": "Clean profile",
       "cleanProfileHint": "Separate browsing data. Your personal browser is never read, and the data is cleared when the app quits. Pages cannot reach local files, Fluxgate's local service or sign-in credentials.",
-      "empty": "Enter an address to open a page",
       "servers": "Dev servers in this session",
       "unavailable": "The browser pane is only available in the desktop app",
-      "retry": "Retry",
+      "retry": "Try again",
       "dismiss": "Dismiss",
-      "pageError": "This page could not be opened: {reason}. Check the address or the server and retry.",
-      "pageCrashed": "The page crashed. Retry to load it again.",
       "blocked": "Blocked: {reason}",
       "errors": {
         "invalid": "Not a valid address",
@@ -66,8 +64,10 @@
         "keepCookiesOff": "Keep cookies is off: cookies are cleared when the app quits",
         "builtinLinks": "Open links in built-in browser",
         "openExternal": "Open in system browser",
+        "openExternalNoPage": "Open a website first",
         "openedExternal": "Opened in the system browser",
-        "clearData": "Clear browsing data"
+        "clearData": "Clear browsing data",
+        "sites": "Allowed sites…"
       },
       "clear": {
         "confirm": "Clear cookies, site data and cache? Sites will ask you to sign in again; session history is not affected.",
@@ -100,15 +100,58 @@
       "approval": {
         "title": "Allow the AI to use {site}?",
         "fallbackTitle": "The safety check blocked several actions on {site}; you decide this one",
+        "step": {
+          "open": "Open this page",
+          "reload": "Reload the page",
+          "back": "Go back to the previous page",
+          "forward": "Go forward to the next page",
+          "read": "Read the page",
+          "screenshot": "Take a screenshot of the page",
+          "console": "Read the console of the page",
+          "click": "Click {target}",
+          "type": "Type “{text}” into {target}",
+          "type_enter": "Type “{text}” into {target} and press Enter",
+          "double_click": "Double-click {target}",
+          "right_click": "Right-click {target}",
+          "middle_click": "Middle-click {target}",
+          "key": "Press {text} on {target}",
+          "key_page": "Press {text} on the page",
+          "scroll": "Scroll the page",
+          "hover": "Move the mouse over an element of the page",
+          "drag": "Drag {target} to {text}",
+          "resize": "Change the size the page is shown in",
+          "wait": "Wait for the page to change",
+          "network": "Read the network requests of the page",
+          "close_tab": "Close this tab",
+          "script": "Run this script in the page",
+          "find": "Find “{text}” on the page",
+          "zoom": "Look at a part of the page from close up",
+          "upload": "Give the files below to the page ({target})"
+        },
+        "writeTitle": "Allow this action on {site}?",
         "once": "Allow once",
+        "session": "Allow for this session",
         "always": "Always allow",
         "deny": "Deny",
         "note": "Local dev servers and project files never need approval.",
+        "writeNote": "Only this one action is allowed. Claude asks before each click or entry on an external site.",
+        "scopeNote": {
+          "once": "\"Allow once\" lasts until the page reloads or changes. Local dev servers and project files never need approval.",
+          "session": "\"Allow for this session\" lasts up to 24 hours. Local dev servers and project files never need approval."
+        },
+        "extensionNote": {
+          "once": "\"Allow once\" covers only this page load.",
+          "session": "\"Allow for this session\" lasts up to 24 hours and only covers opening pages on this site. Claude still asks before each click or entry."
+        },
         "resolved": {
           "once": "Allowed once",
+          "action": "Allowed this action",
+          "session": "Allowed {site} for this session",
           "always": "Always allowed {site}; you can revoke it in Settings",
-          "deny": "Denied; nothing was opened"
-        }
+          "deny": "Denied; nothing was done"
+        },
+        "uploadTitle": "Allow these files to go to {site}?",
+        "uploadNote": "Only these files, only this once. The page may send them on as soon as it has them."
       },
       "settings": {
         "title": "Browser",
@@ -125,8 +168,38 @@
         "manageSites": "Manage sites",
         "limits": "What the AI can do on web pages",
         "limitLocal": "Local dev servers and project files never need approval.",
-        "limitWrites": "Typing, clicking and scripts on external sites are turned off: this app cannot reach the engine's safety check for external pages, so these actions are not allowed. The AI can still read pages.",
+        "limitWrites": "Each click, entry and script on an external site needs your approval, one by one, in every permission mode.",
         "limitSensitive": "Purchases, payment details, creating accounts and CAPTCHAs are always left to you, in every permission mode."
+      },
+      "copyAddress": "Copy address",
+      "copied": "Copied",
+      "start": {
+        "title": "Which page would you like to see?",
+        "go": "Open",
+        "recent": "Recently opened",
+        "hint": "You can also ask Claude to start a dev server. It will show up here."
+      },
+      "size": {
+        "label": "Page width",
+        "fit": "Fit the panel",
+        "phone": "Phone",
+        "tablet": "Tablet",
+        "desktop": "Desktop",
+        "shrunk": "Shown at {percent} to fit"
+      },
+      "problem": {
+        "crashed": {
+          "title": "The page stopped working",
+          "body": "Open it again; the tab is still here."
+        },
+        "noServer": {
+          "title": "No server at {site} yet",
+          "body": "Start the dev server, then try again."
+        },
+        "failed": {
+          "title": "{site} cannot be opened",
+          "body": "Check the address and your connection. {reason}"
+        }
       }
     }
   }

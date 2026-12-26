@@ -1,25 +1,32 @@
 <script setup lang="ts">
 import { computed, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import WbBlocked from "@/shared/WbBlocked.vue";
 import WbButton from "@/shared/WbButton.vue";
 import WbAlert from "@/shared/WbAlert.vue";
 import WbDialog from "@/shared/WbDialog.vue";
-import WbBadge from "@/shared/WbBadge.vue";
 import WbField from "@/shared/WbField.vue";
 import WbInput from "@/shared/WbInput.vue";
 import WbSelect from "@/shared/WbSelect.vue";
 import { const_sessionAddDirectory } from "@/workbench-api/lib/workbenchApi.js";
+import { pluginError } from "@/settings/plugins/lib/pluginBrowser.js";
 import { const_pluginAdoptMcp } from "@/settings/plugins/lib/pluginsApi.js";
+import PluginPreview from "@/settings/plugins/PluginPreview.vue";
 
 const props = defineProps({
   open: {
     type: Boolean
   },
-  projectId: {}
+  projectId: {},
+  /** The project is the one that chats without a folder share. */
+  withoutFolder: {
+    type: Boolean
+  }
 });
 const emit = defineEmits(['close', 'installed']);
 const {
-  t
+  t,
+  te
 } = useI18n();
 const state = ref('source');
 const modelValue = ref('');
@@ -48,7 +55,7 @@ const options = computed(() => [{
   label: t('workbench.ext.plugins.scopeUser')
 }, {
   value: 'project',
-  label: t('workbench.ext.plugins.scopeProject')
+  label: t(props.withoutFolder ? 'workbench.ext.withoutFolder' : 'workbench.ext.plugins.scopeProject')
 }, {
   value: 'machine',
   label: t('workbench.ext.plugins.scopeMachine')
@@ -63,7 +70,7 @@ watch(() => props.open, arg => {
     state.value = 'source';
     modelValue.value = '';
     folderHandle.value = null;
-    modelValue2.value = props.projectId ? 'project' : 'user';
+    modelValue2.value = props.projectId && !props.withoutFolder ? 'project' : 'user';
     preview.value = null;
     description.value = null;
     description2.value = null;
@@ -77,8 +84,8 @@ async function handleClick2() {
       const previewResult = await const_pluginAdoptMcp.preview(fn());
       preview.value = previewResult.preview;
       state.value = 'preview';
-    } catch {
-      description.value = t('workbench.ext.plugins.install.previewFailed');
+    } catch (err) {
+      description.value = pluginError(err, t, te);
     } finally {
       loading.value = false;
     }
@@ -93,8 +100,8 @@ async function handleClick3() {
       const value = await const_pluginAdoptMcp.install(fn(), preview.value.version, modelValue2.value, props.projectId, preview.value.contentHash);
       emit('installed', value.plugin);
       emit('close');
-    } catch {
-      description2.value = t('workbench.ext.plugins.install.failed');
+    } catch (err) {
+      description2.value = pluginError(err, t, te);
     } finally {
       disabled.value = false;
     }
@@ -132,52 +139,20 @@ function handleClick4() {
       <WbAlert v-if="description" variant="danger" :description="description" />
     </div>
     <div v-else-if="state === 'preview' &amp;&amp; preview" class="wb-plugin-dialog-body">
-      <div class="wb-plugin-preview-meta">
-        <span class="wb-mcp-name">{{ preview.name }}</span>
-        <WbBadge variant="outline" size="sm">v{{ preview.version }}</WbBadge>
-        <span v-if="preview.author" class="wb-mcp-note">{{ preview.author }}</span>
-        <span v-if="preview.license" class="wb-mcp-note">({{ preview.license }})</span>
-      </div>
-      <p v-if="preview.description" class="wb-mcp-note">{{ preview.description }}</p>
-      <div v-if="preview.warnings.length" class="wb-plugin-warnings">
-        <WbAlert
-          v-for="warning in preview.warnings"
-          :key="warning"
-          variant="warning"
-          :description="t(`workbench.ext.plugins.install.warning.${warning}`)"
-        />
-      </div>
-      <div v-if="preview.components.length" class="wb-skill-group">
-        <div class="wb-skill-group-label">{{ t('workbench.ext.plugins.install.components') }}</div>
-        <ul class="wb-mcp-list">
-          <li v-for="(component, index) in preview.components" :key="index" class="wb-mcp-row">
-            <WbBadge variant="secondary" size="sm">{{ component.kind }}</WbBadge>
-            <div class="wb-mcp-row-main">
-              <span class="wb-mcp-name">{{ component.kind === 'hook' ? `${component.event}${component.matcher ? ` \xB7 ${component.matcher}` : ''}` : component.name }}</span>
-              <span v-if="component.kind === 'hook'" class="wb-mcp-mono wb-mcp-note">{{ component.command }}</span>
-              <span v-if="component.kind === 'mcp'" class="wb-mcp-mono wb-mcp-note">{{ component.command || component.url }}</span>
-              <span v-if="!component.supported" class="wb-mcp-err">{{ t('workbench.ext.plugins.install.unsupported') }}</span>
-            </div>
-          </li>
-        </ul>
-      </div>
-      <div v-if="preview.permissions.length" class="wb-skill-group">
-        <div class="wb-skill-group-label">{{ t('workbench.ext.plugins.install.permissions') }}</div>
-        <ul class="wb-plugin-perm-list">
-          <li v-for="permission in preview.permissions" :key="permission" class="wb-mcp-note">{{ permission }}</li>
-        </ul>
-      </div>
+      <PluginPreview :preview="preview" />
       <WbAlert v-if="description2" variant="danger" :description="description2" />
     </div>
     <template #footer>
       <template v-if="state === 'source'">
         <WbButton variant="outline" @click="handleClick4">{{ t('workbench.ext.mcp.editor.cancel') }}</WbButton>
-        <WbButton
-          variant="default"
-          :loading="loading"
-          :disabled="!modelValue.trim() || loading"
-          @click="handleClick2"
-        >{{ t('workbench.ext.plugins.install.preview') }}</WbButton>
+        <WbBlocked :reason="modelValue.trim() ? '' : t('workbench.ext.plugins.install.previewBlocked')">
+          <WbButton
+            variant="default"
+            :loading="loading"
+            :disabled="!modelValue.trim() || loading"
+            @click="handleClick2"
+          >{{ t('workbench.ext.plugins.install.preview') }}</WbButton>
+        </WbBlocked>
       </template>
       <template v-else>
         <WbButton variant="outline" :disabled="disabled" @click="state = 'source'">{{ t('workbench.ext.skills.import.back') }}</WbButton>
@@ -202,44 +177,10 @@ function handleClick4() {
   align-items: center;
   display: flex;
   gap: 8px;
+  width: 100%;
 }
 
 .wb-plugin-source-row :deep(.wb-input) {
   flex: 1 1 auto;
-}
-
-.wb-plugin-preview-meta {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.wb-plugin-warnings {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.wb-plugin-perm-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  list-style: disc;
-  margin: 0;
-  padding-inline-start: 20px;
-}
-
-.wb-skill-group {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.wb-skill-group-label {
-  color: var(--wb-fg-3);
-  font-size: var(--wb-text-xs);
-  font-weight: 500;
-  line-height: 1.4;
 }
 </style>

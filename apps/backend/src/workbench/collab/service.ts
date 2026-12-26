@@ -307,7 +307,7 @@ let TRANSIENT_ERROR_CODES, NON_RETRYABLE_ERROR_CODES, CollabService;
         let recovered = 0, activeCalls = this.store.listCallsInStatuses(["queued", "waiting_confirm", "running", "retrying"]);
         for (let call of activeCalls) {
           if ((call.kind === "dispatch" || call.kind === "review") && call.childSessionId) {
-            let since = Date.parse(call.startedAt ?? call.createdAt), after2 = (e10) => e10 !== null && !(Date.parse(e10.ts) < since), lastCompleted = this.workbenchStore.lastEvent(call.accountId, call.childSessionId, ["turn.completed"]), lastAssistant = this.workbenchStore.lastEvent(call.accountId, call.childSessionId, ["assistant.message"]);
+            let since = Date.parse(call.startedAt ?? call.createdAt), after2 = (e10) => e10 !== null && !(Date.parse(e10.ts) < since), lastCompleted = this.workbenchStore.lastEvent(call.accountId, call.childSessionId, ["turn.completed"]), lastAssistant = this.workbenchStore.lastEvent(call.accountId, call.childSessionId, ["assistant.message"], { mainThread: !0 });
             if (lastCompleted && lastCompleted.kind === "turn.completed" && after2(lastCompleted) && lastCompleted.payload.stopReason === "end_turn" && lastAssistant && lastAssistant.kind === "assistant.message" && after2(lastAssistant)) {
               let text9 = lastAssistant.payload.text, childSession = this.workbenchStore.getSession(call.accountId, call.childSessionId), updated2 = {
                 ...call,

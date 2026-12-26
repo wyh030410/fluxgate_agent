@@ -2,6 +2,7 @@
 import { ChevronRightIcon } from "lucide-vue-next";
 import { computed, inject, onBeforeUnmount, ref, watch } from "vue";
 import { DropdownMenuPortal, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "@/vendor/reka-ui.js";
+import { overlayPadding } from "@/shared/lib/overlayPlace.js";
 import { createDialogStack } from "@/shared/lib/dialogStack.js";
 import { const_JS2 } from "@/shared/lib/menuContext.js";
 
@@ -31,7 +32,7 @@ const props = defineProps({
     default: -5
   },
   collisionPadding: {
-    default: 10
+    default: () => overlayPadding
   },
   portalTo: {
     default: undefined

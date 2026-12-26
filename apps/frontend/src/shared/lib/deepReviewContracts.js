@@ -272,7 +272,7 @@ export const const_deepReviewUpdated2 = {
   }
 };
 
-export const PERMISSION_MODES = ['default', 'acceptEdits', 'plan', 'bypassPermissions', 'auto'];
+export const PERMISSION_MODES = ['default', 'acceptEdits', 'plan', 'bypassPermissions', 'auto', 'dontAsk'];
 
 export const const_Mk = ['default', 'acceptEdits', 'plan', 'bypassPermissions'];
 
@@ -280,14 +280,14 @@ export const EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'];
 
 export const const_Nk = ['next', 'now'];
 
-export const const_DN2 = ['tool', 'question', 'plan'];
+export const const_DN2 = ['tool', 'question', 'plan', 'elicitation'];
 
 export const const_LN = ['normal', 'dangerous', 'outside_workspace'];
 
 export const const_MN = ['allow', 'deny'];
 
-export const const_NN = ['once', 'always'];
+export const const_NN = ['once', 'session', 'always'];
 
-export const const_Fk = ['once', 'hourly', 'daily', 'weekly', 'cron'];
+export const const_Fk = ['once', 'hourly', 'daily', 'weekly', 'cron', 'manual'];
 
 export const const_FN = ['pending', 'running', 'completed', 'failed', 'skipped', 'missed', 'approval_pending'];

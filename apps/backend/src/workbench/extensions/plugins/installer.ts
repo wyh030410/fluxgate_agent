@@ -2,6 +2,12 @@
 // @ts-nocheck
 import { PLUGIN_COMPONENT_NAME_RE } from "../../contracts/plugins";
 import { WorkbenchError } from "../../errors";
+import { frontmatterHas } from "../../folder-setup/frontmatter";
+import { parseItem } from "../../folder-setup/scan";
+import { shownPairs } from "../mcp/config-file";
+import { collectCustomPaths } from "./custom-paths";
+import { sentWith } from "../../runners/http-hook";
+import { hookSpecId, parseDependencies, parseHookSpec, parseLspServers, parseOptions } from "./extras";
 import { isInside2, readRegularFileNoFollow } from "./snapshot";
 
 import crypto11 from "node:crypto";
@@ -66,12 +72,9 @@ function markdownProblem(full) {
   } catch {
     return { problem: "unreadable" };
   }
-  if (!text9.startsWith("---")) return {};
-  let end = text9.indexOf(`
----`, 3), fm2 = end === -1 ? text9 : text9.slice(0, end);
-  if (/^\s*(hooks|mcpServers|mcp_servers)\s*:/m.test(fm2)) return { problem: "frontmatter_hooks" };
-  let d = /^description\s*:\s*(.+)$/m.exec(fm2);
-  return d ? { description: d[1].trim().replace(/^["']|["']$/g, "").slice(0, 300) } : {};
+  if (frontmatterHas(text9, ["hooks", "mcpServers", "mcp_servers"])) return { problem: "frontmatter_hooks" };
+  let { description } = parseItem(text9);
+  return description ? { description: description.slice(0, 300) } : {};
 }
 function addUnknown(c10, name40, reason) {
   let list = c10.components.unknown ??= [];
@@ -100,6 +103,11 @@ function parseHooksObject(c10, obj2, origin) {
         for (let h of list) {
           if (!isObject5(h)) continue;
           let type = typeof h.type == "string" ? h.type : "command";
+          let timeout = typeof h.timeout == "number" && Number.isFinite(h.timeout) ? Math.min(600, Math.max(1, Math.round(h.timeout))) : void 0, own = parseHookSpec(event, h);
+          if (own) {
+            pushHook(c10, { event, ...matcher2 ? { matcher: matcher2 } : {}, command: own.text.slice(0, MAX_COMMAND_CHARS), spec: own.spec, ...timeout ? { timeoutSec: timeout } : {}, ...own.problem ?? (/\$\{user_config\./.test(JSON.stringify(own.spec)) ? "user_config" : null) ? { problem: own.problem ?? "user_config" } : {} });
+            continue;
+          }
           if (type !== "command" || typeof h.command != "string" || !h.command.trim()) {
             addUnknown(c10, `${origin}:${event}:${type}`, "hook_type_not_supported");
             continue;
@@ -108,8 +116,9 @@ function parseHooksObject(c10, obj2, origin) {
             addUnknown(c10, `${origin}:${event}`, "hook_command_too_long");
             continue;
           }
-          let timeout = typeof h.timeout == "number" && Number.isFinite(h.timeout) ? Math.min(600, Math.max(1, Math.round(h.timeout))) : void 0;
-          pushHook(c10, { event, ...matcher2 ? { matcher: matcher2 } : {}, command: h.command, ...timeout ? { timeoutSec: timeout } : {} });
+          // Forms of a command we do not start. An option in the text would be read by the shell as code; the hook gets it as a variable.
+          let problem = Array.isArray(h.args) ? "args" : h.shell === "powershell" ? "powershell" : typeof h.if == "string" ? "if" : /\$\{user_config\./.test(h.command) ? "user_config" : null;
+          pushHook(c10, { event, ...matcher2 ? { matcher: matcher2 } : {}, command: h.command, ...timeout ? { timeoutSec: timeout } : {}, ...problem ? { problem } : {} });
         }
       }
     }
@@ -148,8 +157,11 @@ function mergeMcpServers2(c10, obj2, origin) {
     (c10.components.mcp ??= []).push({
       name: name40.slice(0, 64),
       transport,
-      ...transport === "stdio" && typeof entry2.command == "string" ? { command: entry2.command.slice(0, 500) } : {},
-      ...transport !== "stdio" && typeof entry2.url == "string" ? { url: entry2.url.slice(0, 500) } : {}
+      ...transport === "stdio" && typeof entry2.command == "string" ? { command: entry2.command.slice(0, 500), args: (Array.isArray(entry2.args) ? entry2.args : []).filter((a) => typeof a == "string").map((a) => a.slice(0, 500)).slice(0, 50) } : {},
+      ...transport !== "stdio" && typeof entry2.url == "string" ? { url: entry2.url.slice(0, 500) } : {},
+      env: shownPairs(transport === "stdio" ? entry2.env : entry2.headers),
+      // What an update is compared by: arguments, variables and headers count, too.
+      digest: crypto11.createHash("sha256").update(JSON.stringify(entry2)).digest("hex").slice(0, 16)
     });
   }
 }
@@ -163,32 +175,37 @@ function readMcpFile(c10, full) {
     mergeMcpServers2(c10, readJson3(full, MAX_CONFIG_BYTES), rel);
   }
 }
-function collectCommon(c10) {
-  isFile3(path80.join(c10.root, "hooks", "hooks.json")) && readHooksFile(c10, path80.join(c10.root, "hooks", "hooks.json")), isFile3(path80.join(c10.root, ".mcp.json")) && readMcpFile(c10, path80.join(c10.root, ".mcp.json"));
+/** commands/**.md; a command in a subfolder is called folder:name, as in Claude Code. */
+function collectCommands(c10, dir, at) {
+  for (let f of fs63.readdirSync(dir).sort().slice(0, MAX_LISTED)) {
+    let full = path80.join(dir, f), file = isFile3(full) && f.endsWith(".md"), parts = [...at, file ? f.slice(0, -3) : f];
+    if (!file && !(isDir(full) && at.length < 4)) continue;
+    if ((c10.components.commands ?? []).some((c11) => c11.path === relPosix(c10.root, full))) continue;
+    if (!isValidComponentName(parts.at(-1))) addUnknown(c10, relPosix(c10.root, full), "invalid_name");
+    else if (!file) collectCommands(c10, full, parts);
+    else if ((c10.components.commands ?? []).some((c11) => c11.name === parts.join(":"))) addUnknown(c10, relPosix(c10.root, full), "duplicate_name");
+    else if ((c10.components.commands ?? []).length < MAX_LISTED) {
+      let md2 = markdownProblem(full);
+      (c10.components.commands ??= []).push({ name: parts.join(":"), ...md2.description ? { description: md2.description } : {}, path: md2.problem ? null : relPosix(c10.root, full), ...md2.problem ? { problem: md2.problem } : {} });
+    }
+  }
+}
+function collectCommon(c10, defaults = !0) {
+  defaults && isFile3(path80.join(c10.root, "hooks", "hooks.json")) && readHooksFile(c10, path80.join(c10.root, "hooks", "hooks.json")), defaults && isFile3(path80.join(c10.root, ".mcp.json")) && readMcpFile(c10, path80.join(c10.root, ".mcp.json"));
   let lspFile = path80.join(c10.root, ".lsp.json");
-  if (isFile3(lspFile)) {
+  if (defaults && isFile3(lspFile)) {
     let lsp = null;
     try {
       lsp = readJson3(lspFile, MAX_CONFIG_BYTES);
     } catch {
     }
-    if (isObject5(lsp))
-      for (let [name40, entry2] of Object.entries(lsp).slice(0, MAX_LISTED)) {
-        let langs = isObject5(entry2) && isObject5(entry2.extensionToLanguage) ? Object.values(entry2.extensionToLanguage) : [];
-        (c10.components.lsp ??= []).push({ name: name40.slice(0, 64), language: typeof langs[0] == "string" ? langs[0] : "unknown" });
-      }
-    else addUnknown(c10, ".lsp.json", "lsp_not_supported");
+    parseLspServers(c10, lsp, ".lsp.json");
   }
+  let stylesDir = path80.join(c10.root, "output-styles");
+  defaults && !c10.ownStyles && isDir(stylesDir) && collectCustomPaths(c10, "outputStyles", "output-styles", "output-styles");
   let commandsDir = path80.join(c10.root, "commands");
-  if (isDir(commandsDir))
-    for (let f of fs63.readdirSync(commandsDir).sort().slice(0, MAX_LISTED)) {
-      let full = path80.join(commandsDir, f);
-      if (isFile3(full) && f.endsWith(".md")) {
-        let name40 = f.slice(0, -3);
-        isValidComponentName(name40) ? (c10.components.commands ??= []).push({ name: name40 }) : addUnknown(c10, `commands/${f}`, "invalid_name");
-      } else isDir(full) && addUnknown(c10, `commands/${f}`, "commands_not_supported");
-    }
-  for (let entry2 of ["bin", "output-styles", "settings.json", "monitors"])
+  defaults && !c10.ownCommands && isDir(commandsDir) && collectCommands(c10, commandsDir, []);
+  for (let entry2 of defaults ? ["bin", "settings.json", "monitors"] : [])
     lstatOrNull2(path80.join(c10.root, entry2)) && addUnknown(c10, entry2, "not_supported");
 }
 function markdownComponent(c10, name40, rel, description) {
@@ -199,33 +216,53 @@ function markdownComponent(c10, name40, rel, description) {
   let md2 = markdownProblem(full), desc2 = description ?? md2.description;
   return { name: name40, ...desc2 ? { description: desc2 } : {}, path: md2.problem ? null : rel(name40), ...md2.problem ? { problem: md2.problem } : {} };
 }
-function readOfficial(root2) {
-  let raw2 = readJson3(path80.join(root2, ".claude-plugin", "plugin.json"), MAX_MANIFEST_BYTES2);
-  if (!isObject5(raw2)) throw invalid4("plugin.json must be an object");
+function readHooksOrMcp(c10, key, value, origin) {
+  if (Array.isArray(value)) return value.slice(0, 50).forEach((v10) => readHooksOrMcp(c10, key, v10, origin));
+  if (key === "lspServers") {
+    if (typeof value != "string") return parseLspServers(c10, value, `${origin}:lspServers`);
+    let full = resolveInside(c10.root, value), rel = full && relPosix(c10.root, full);
+    if (!full) return addUnknown(c10, `${origin}:lspServers`, "path_outside_plugin");
+    if (c10.readFiles.has(rel)) return;
+    return c10.readFiles.add(rel), isFile3(full) ? parseLspServers(c10, readJson3(full, MAX_CONFIG_BYTES), rel) : addUnknown(c10, rel, "missing_file");
+  }
+  let hooks2 = key === "hooks";
+  if (typeof value == "string") {
+    let full = resolveInside(c10.root, value);
+    full ? hooks2 ? readHooksFile(c10, full) : readMcpFile(c10, full) : addUnknown(c10, `${origin}:${key}`, "path_outside_plugin");
+  } else hooks2 ? parseHooksObject(c10, value, `${origin}:${key}`) : mergeMcpServers2(c10, value, `${origin}:${key}`);
+}
+/**
+ * A plugin in the format of Claude Code. `entry` is its marketplace entry, if it came from one: it adds to plugin.json, or,
+ * with `strict: false`, takes its place (then only the parts it names count, if it names any).
+ */
+function readOfficial(root2, entry) {
+  let manifestPath = path80.join(root2, ".claude-plugin", "plugin.json"), own = isFile3(manifestPath) ? readJson3(manifestPath, MAX_MANIFEST_BYTES2) : null;
+  if (own !== null && !isObject5(own)) throw invalid4("plugin.json must be an object");
+  let parts = (o10) => COMPONENT_KEYS.filter((k2) => o10?.[k2] !== void 0), alone = entry?.strict === !1;
+  if (alone && parts(own).length) throw invalid4("both plugin.json and the marketplace entry name the plugin's parts", "plugin_manifest_conflict");
+  let raw2 = { ...entry ? { name: entry.name, version: entry.version, description: entry.description, author: entry.author, license: entry.license } : {}, ...own ?? {} };
   if (typeof raw2.name != "string" || !raw2.name.trim()) throw invalid4("plugin.json name required");
-  let c10 = { root: root2, components: {}, mcpServers: {}, readFiles: /* @__PURE__ */ new Set() };
-  for (let [key, value] of Object.entries(raw2))
-    if (!OFFICIAL_META.has(key))
-      if (key === "hooks")
-        if (typeof value == "string") {
-          let full = resolveInside(root2, value);
-          full ? readHooksFile(c10, full) : addUnknown(c10, "plugin.json:hooks", "path_outside_plugin");
-        } else parseHooksObject(c10, value, "plugin.json:hooks");
-      else if (key === "mcpServers")
-        if (typeof value == "string") {
-          let full = resolveInside(root2, value);
-          full ? readMcpFile(c10, full) : addUnknown(c10, "plugin.json:mcpServers", "path_outside_plugin");
-        } else mergeMcpServers2(c10, value, "plugin.json:mcpServers");
-      else key === "commands" || key === "agents" || key === "skills" ? addUnknown(c10, `plugin.json:${key}`, "custom_path_not_supported") : key === "lspServers" ? addUnknown(c10, "plugin.json:lspServers", "lsp_not_supported") : addUnknown(c10, `plugin.json:${key}`, "unknown_manifest_field");
+  let c10 = { root: root2, components: {}, mcpServers: {}, readFiles: /* @__PURE__ */ new Set() }, custom = [], defaults = !(alone && parts(entry).length), options = raw2.userConfig === void 0 ? [] : parseOptions(raw2.userConfig), needs = parseDependencies(own?.dependencies ?? entry?.dependencies ?? []);
+  // Without its options or the plugins it needs it would only half work.
+  if (!options) throw invalid4("userConfig is not valid", "plugin_options_invalid");
+  if (!needs) throw invalid4("dependencies are not valid", "plugin_dependencies_invalid");
+  c10.options = options;
+  for (let [origin, from] of [["plugin.json", own ?? {}], ["marketplace.json", Object.fromEntries(parts(entry).map((k2) => [k2, entry[k2]]))]])
+    for (let [key, value] of Object.entries(from))
+      if (!OFFICIAL_META.has(key))
+        if (key === "hooks" || key === "mcpServers" || key === "lspServers") readHooksOrMcp(c10, key, value, origin);
+        else key === "commands" || key === "agents" || key === "skills" || key === "outputStyles" ? custom.push([key, value, `${origin}:${key}`]) : addUnknown(c10, `${origin}:${key}`, "unknown_manifest_field");
+  c10.ownCommands = custom.some(([key]) => key === "commands"), c10.ownStyles = custom.some(([key]) => key === "outputStyles");
   let skillsDir = path80.join(root2, "skills");
-  if (isDir(skillsDir))
+  if (defaults && isDir(skillsDir))
     for (let d of fs63.readdirSync(skillsDir).sort().slice(0, MAX_LISTED))
       isDir(path80.join(skillsDir, d)) && (c10.components.skills ??= []).push(markdownComponent(c10, d, (n) => `skills/${n}/SKILL.md`));
   let agentsDir = path80.join(root2, "agents");
-  if (isDir(agentsDir))
+  if (defaults && !custom.some(([key]) => key === "agents") && isDir(agentsDir))
     for (let f of fs63.readdirSync(agentsDir).sort().slice(0, MAX_LISTED))
       !f.endsWith(".md") || !isFile3(path80.join(agentsDir, f)) || (c10.components.agents ??= []).push(markdownComponent(c10, f.slice(0, -3), (n) => `agents/${n}.md`));
-  collectCommon(c10);
+  for (let [key, value, origin] of custom) collectCustomPaths(c10, key, value, origin);
+  collectCommon(c10, defaults);
   let author = typeof raw2.author == "string" ? raw2.author : isObject5(raw2.author) ? str12(raw2.author.name) : void 0;
   return {
     name: raw2.name.trim().slice(0, 128),
@@ -236,6 +273,8 @@ function readOfficial(root2) {
     format: "claude-code",
     permissions: [],
     components: c10.components,
+    options,
+    dependencies: needs,
     ...Object.keys(c10.mcpServers).length ? { mcpServers: c10.mcpServers } : {}
   };
 }
@@ -253,7 +292,7 @@ function readWorkbench(root2, raw2) {
     typeof m.name != "string" || !m.name || (mcpMap[m.name] = m.transport === "http" || m.transport === "sse" ? { type: m.transport, url: typeof m.url == "string" ? m.url : "" } : { command: typeof m.command == "string" ? m.command : "", ...Array.isArray(m.args) ? { args: m.args.filter((x2) => typeof x2 == "string") } : {} });
   Object.keys(mcpMap).length && mergeMcpServers2(c10, mcpMap, "claude-plugin.json:mcp");
   for (let l2 of listed(comps.lsp))
-    typeof l2.name == "string" && l2.name && typeof l2.language == "string" && l2.language && (c10.components.lsp ??= []).push({ name: l2.name.slice(0, 64), language: l2.language.slice(0, 64) });
+    typeof l2.name == "string" && l2.name && parseLspServers(c10, { [l2.name.slice(0, 64)]: l2 }, "claude-plugin.json:lsp");
   for (let h of listed(comps.hooks)) {
     if (typeof h.event != "string" || !h.event || typeof h.command != "string" || !h.command) continue;
     if (!/^[A-Za-z]{1,64}$/.test(h.event)) {
@@ -279,8 +318,8 @@ function readWorkbench(root2, raw2) {
     ...Object.keys(c10.mcpServers).length ? { mcpServers: c10.mcpServers } : {}
   };
 }
-function readPluginManifest(dir) {
-  if (isFile3(path80.join(dir, ".claude-plugin", "plugin.json"))) return readOfficial(dir);
+function readPluginManifest(dir, entry) {
+  if (entry || isFile3(path80.join(dir, ".claude-plugin", "plugin.json"))) return readOfficial(dir, entry);
   let claudePlugin = path80.join(dir, "claude-plugin.json");
   if (isFile3(claudePlugin)) return readWorkbench(dir, readJson3(claudePlugin, MAX_MANIFEST_BYTES2));
   let pkgPath = path80.join(dir, "package.json");
@@ -304,36 +343,46 @@ function buildComponents(manifest) {
     out2.push({ kind: "agent", name: a.name, description: a.description, supported: ok3, ...ok3 ? {} : { reason: a.problem ?? "not_loadable" } });
   }
   for (let m of c10.mcp ?? [])
-    out2.push({ kind: "mcp", name: m.name, transport: m.transport ?? "stdio", command: m.command, url: m.url, description: m.description, supported: !0 });
+    out2.push({ kind: "mcp", name: m.name, transport: m.transport ?? "stdio", command: m.command, args: m.args ?? [], url: m.url, env: m.env ?? [], digest: m.digest, description: m.description, supported: !0 });
   for (let l2 of c10.lsp ?? [])
-    out2.push({ kind: "lsp", name: l2.name, language: l2.language, supported: !1 });
+    // Records from before language servers were read name only one language and no command.
+    out2.push({ kind: "lsp", id: l2.id, name: l2.name, language: l2.languages?.join(", ") ?? l2.language, command: l2.config?.command, args: l2.config?.args ?? [], env: shownPairs(l2.config?.env), supported: !!l2.config && !l2.problem, ...l2.config && !l2.problem ? {} : { reason: l2.problem ?? "lsp_not_supported" } });
+  for (let s of c10.outputStyles ?? []) {
+    let ok3 = !s.problem && typeof s.path == "string";
+    out2.push({ kind: "style", name: s.name, description: s.description, supported: ok3, ...ok3 ? {} : { reason: s.problem ?? "not_loadable" } });
+  }
   for (let h of c10.hooks ?? [])
     out2.push({
       kind: "hook",
-      id: pluginHookId(h.event, h.matcher, h.command),
+      id: h.spec ? hookSpecId(h.event, h.matcher, h.spec) : pluginHookId(h.event, h.matcher, h.command),
       event: h.event,
+      ...h.spec ? { type: h.spec.type, spec: h.spec, ...sentWith(h.spec.headers, h.spec.allowedEnvVars) } : {},
       ...h.matcher ? { matcher: h.matcher } : {},
       command: h.command,
       ...h.timeoutSec ? { timeoutSec: h.timeoutSec } : {},
-      riskLevel: assessHookRisk(h.command),
-      supported: !0
+      riskLevel: h.spec ? "medium" : assessHookRisk(h.command),
+      supported: !h.problem,
+      ...h.problem ? { reason: h.problem } : {}
     });
-  for (let cmd of c10.commands ?? []) out2.push({ kind: "command", name: cmd.name, supported: !1, reason: "commands_not_supported" });
+  for (let cmd of c10.commands ?? []) {
+    let ok3 = !cmd.problem && typeof cmd.path == "string";
+    out2.push({ kind: "command", name: cmd.name, description: cmd.description, supported: ok3, ...ok3 ? {} : { reason: cmd.problem ?? "not_loadable" } });
+  }
   for (let u2 of c10.unknown ?? []) out2.push({ kind: "unknown", name: u2.name, supported: !1, reason: u2.reason });
   return out2;
 }
 function duplicateHookIds(components) {
   let seen = /* @__PURE__ */ new Set(), dup = /* @__PURE__ */ new Set();
   for (let c10 of components)
-    c10.kind === "hook" && (seen.has(c10.id) && dup.add(c10.id), seen.add(c10.id));
+    c10.kind === "hook" && c10.supported && (seen.has(c10.id) && dup.add(c10.id), seen.add(c10.id));
   return [...dup];
 }
 function previewWarnings(manifest, components) {
   let w = [];
-  return (components.some((c10) => c10.kind === "lsp") || (manifest.components.unknown ?? []).some((u2) => u2.reason === "lsp_not_supported")) && w.push("lsp_not_supported"), components.some((c10) => c10.kind === "hook") && w.push("hooks_require_enablement"), components.some((c10) => c10.kind === "mcp") && w.push("mcp_requires_approval"), components.some((c10) => c10.kind === "command") && w.push("commands_not_supported"), components.some((c10) => (c10.kind === "skill" || c10.kind === "agent" || c10.kind === "unknown") && !c10.supported) && w.push("unsupported_components"), duplicateHookIds(components).length && w.push("duplicate_hook_ids"), w;
+  return components.some((c10) => c10.kind === "lsp" && c10.supported) && w.push("lsp_requires_enablement"), components.some((c10) => c10.kind === "hook" && c10.supported) && w.push("hooks_require_enablement"), components.some((c10) => c10.kind === "mcp") && w.push("mcp_requires_approval"), components.some((c10) => c10.kind !== "mcp" && !c10.supported) && w.push("unsupported_components"), duplicateHookIds(components).length && w.push("duplicate_hook_ids"), w;
 }
-function previewFromSnapshot(snapshotDir, source, contentHash) {
-  let manifest = readPluginManifest(snapshotDir), components = buildComponents(manifest);
+function previewFromSnapshot(snapshotDir, source, contentHash, entry) {
+  let manifest = readPluginManifest(snapshotDir, entry), components = buildComponents(manifest);
   return {
     source,
     version: manifest.version,
@@ -343,17 +392,20 @@ function previewFromSnapshot(snapshotDir, source, contentHash) {
     license: manifest.license,
     permissions: manifest.permissions ?? [],
     components,
+    options: manifest.options ?? [],
+    dependencies: manifest.dependencies ?? [],
     warnings: previewWarnings(manifest, components),
     contentHash
   };
 }
 let MAX_MANIFEST_BYTES2, MAX_CONFIG_BYTES, MAX_MARKDOWN_BYTES, MAX_HOOKS, MAX_MCP_SERVERS, MAX_LISTED, MAX_COMMAND_CHARS, WIN_RESERVED_RE2, CHAIN_RE, HIGH_RE, LOW_RE, OFFICIAL_META;
+const COMPONENT_KEYS = ["commands", "agents", "skills", "hooks", "mcpServers", "outputStyles", "lspServers"];
 
 
 
     MAX_MANIFEST_BYTES2 = 64 * 1024, MAX_CONFIG_BYTES = 256 * 1024, MAX_MARKDOWN_BYTES = 1024 * 1024, MAX_HOOKS = 200, MAX_MCP_SERVERS = 50, MAX_LISTED = 500, MAX_COMMAND_CHARS = 4e3;
     WIN_RESERVED_RE2 = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
     CHAIN_RE = /[&|;<>`\r\n]|\$\(/, HIGH_RE = /\b(curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod|invoke-expression|iex|start-process|bitsadmin|certutil|rm|rmdir|rd|del|erase|remove-item|format|mkfs|dd|shutdown|reboot|sudo|runas|chmod|chown|reg|regedit|schtasks|setx)\b|https?:\/\/|-enc(odedcommand)?\b/i, LOW_RE = /^\s*(echo|printf|true|notify-send|osascript|logger)\b/i;
-    OFFICIAL_META = /* @__PURE__ */ new Set(["$schema", "name", "version", "description", "author", "homepage", "repository", "license", "keywords"]);
+    OFFICIAL_META = /* @__PURE__ */ new Set(["$schema", "name", "version", "description", "author", "homepage", "repository", "license", "keywords", "userConfig", "dependencies"]);
 
-export { CHAIN_RE, HIGH_RE, LOW_RE, MAX_COMMAND_CHARS, MAX_CONFIG_BYTES, MAX_HOOKS, MAX_LISTED, MAX_MANIFEST_BYTES2, MAX_MARKDOWN_BYTES, MAX_MCP_SERVERS, OFFICIAL_META, WIN_RESERVED_RE2, addUnknown, assessHookRisk, buildComponents, collectCommon, duplicateHookIds, invalid4, isDir, isFile3, isObject5, isValidComponentName, lstatOrNull2, markdownComponent, markdownProblem, mergeMcpServers2, parseHooksObject, pluginHookId, previewFromSnapshot, previewWarnings, pushHook, readHooksFile, readJson3, readMcpFile, readOfficial, readPluginManifest, readText, readWorkbench, relPosix, resolveInside, str12 };
+export { CHAIN_RE, HIGH_RE, LOW_RE, MAX_COMMAND_CHARS, MAX_CONFIG_BYTES, MAX_HOOKS, MAX_LISTED, MAX_MANIFEST_BYTES2, MAX_MARKDOWN_BYTES, MAX_MCP_SERVERS, OFFICIAL_META, WIN_RESERVED_RE2, addUnknown, assessHookRisk, buildComponents, collectCommands, collectCommon, duplicateHookIds, invalid4, isDir, isFile3, isObject5, isValidComponentName, lstatOrNull2, markdownComponent, markdownProblem, mergeMcpServers2, parseHooksObject, pluginHookId, previewFromSnapshot, previewWarnings, pushHook, readHooksFile, readJson3, readMcpFile, readOfficial, readPluginManifest, readText, readWorkbench, relPosix, resolveInside, str12 };

@@ -1,3 +1,4 @@
+import { TURN_LINE_MS } from "@/workbench/lib/engineMessages.js";
 import { createVNode, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, onUpdated, render, watch } from "vue";
 import { fn_O2e, fn_OF } from "@/shared/lib/crossSession.js";
 
@@ -11,7 +12,7 @@ export function fn_la(arg) {
   return regExp.test(arg) || regExp2.test(arg);
 }
 
-export const const_Ko = ['terminal', 'diff', 'browser', 'files', 'preview', 'decisions'];
+export const const_Ko = ['terminal', 'diff', 'browser', 'files', 'preview', 'plan', 'decisions', 'tasks'];
 
 const const__w = 90;
 
@@ -171,7 +172,7 @@ export function fn_Xr(arg, arg2) {
 const const_hg = 8;
 
 function fn_Jr2(arg) {
-  return arg.site ? false : !!(arg.kind === 'plan' || arg.kind === 'question' && Array.isArray(arg.input?.questions));
+  return arg.site ? false : !!(arg.kind === 'plan' || arg.kind === 'elicitation' || arg.kind === 'question' && Array.isArray(arg.input?.questions));
 }
 
 export function fn_ao(arg, arg2) {
@@ -179,11 +180,11 @@ export function fn_ao(arg, arg2) {
 }
 
 function fn_mg(arg) {
-  return arg.stopReason === 'end_turn';
+  return arg.stopReason === 'end_turn' && !(arg.durationMs >= TURN_LINE_MS);
 }
 
 function fn_bg(arg, arg2) {
-  if (arg.type !== 'tool' && arg.type !== 'assistant') return null;
+  if (arg.type !== 'tool' && arg.type !== 'assistant' && arg.type !== 'thinking') return null;
   const parentToolUseId = arg.parentToolUseId;
   return parentToolUseId && parentToolUseId !== arg.id && arg2.has(parentToolUseId) ? parentToolUseId : null;
 }
@@ -256,7 +257,9 @@ export function fn_gg(arg, arg2, arg3) {
   }
   const map4 = new Map(),
     list = [];
-  for (const item of value) if (!(item.type === 'tool' && fn_OF(item))) {
+  // Text of a subagent whose call is not here (taken back with a refused reply) belongs to nobody.
+  const orphan = item => (item.type === 'assistant' || item.type === 'thinking') && !!item.parentToolUseId && !map2.has(item.parentToolUseId);
+  for (const item of value) if (!(item.type === 'tool' && fn_OF(item)) && !orphan(item)) {
     if (item.type === 'permission' && !fn_Jr2(item)) {
       const expired = item.status === 'pending' && !!expiredPermissionIds?.has(item.id),
         value3 = {

@@ -31,6 +31,9 @@ let value3 = null;
 let resizeObserver = null;
 let mutationObserver = null;
 let value4 = null;
+// The terminal keeps its text from the start; it is drawn from the moment its tab is first seen.
+let drawn = false;
+let wantsFocus = false;
 const variant = computed(() => state.value === 'failed' ? 'danger' : state.value === 'reconnecting' ? 'warning' : 'info');
 const description = computed(() => {
   switch (state.value) {
@@ -137,6 +140,11 @@ function fn6() {
   value4 = null;
   const value7 = hostRef.value;
   if (!(!value || !value2 || !props.active || !value7 || value7.clientWidth === 0 || value7.clientHeight === 0)) {
+    if (!drawn) {
+      drawn = true;
+      value.open(value7);
+      if (wantsFocus) value.focus();
+    }
     try {
       value2.fit();
     } catch {
@@ -144,6 +152,11 @@ function fn6() {
     }
     value3?.resize(value.cols, value.rows);
   }
+}
+function focus() {
+  fn6();
+  wantsFocus = !drawn;
+  if (drawn) value?.focus();
 }
 function output(arg) {
   if (!value) return;
@@ -171,7 +184,6 @@ onMounted(() => {
   });
   value2 = new Class_yh();
   value.loadAddon(value2);
-  value.open(value7);
   document.documentElement.addEventListener('workbench:code-appearance-changed', fn7);
   value.attachCustomKeyEventHandler(arg => arg.type !== 'keydown' ? true : (arg.ctrlKey || arg.metaKey) && arg.key.toLowerCase() === 'c' && (arg.shiftKey || value.hasSelection()) ? (navigator.clipboard?.writeText(value.getSelection()).catch(() => {}), false) : true);
   value.onData(arg => value3?.input(arg));
@@ -226,8 +238,13 @@ onMounted(() => {
 watch(() => props.active, arg => {
   if (arg) {
     fn5();
-    value?.focus();
+    focus();
+  } else {
+    wantsFocus = false;
   }
+}, {
+  // Its tab is in sight by then.
+  flush: 'post'
 });
 onBeforeUnmount(() => {
   if (typeof document < 'u') {
@@ -257,7 +274,7 @@ function fn7(arg) {
   fn6();
 }
 defineExpose({
-  focus: () => value?.focus(),
+  focus,
   clear: () => value?.clear(),
   text: () => {
     if (!value) return '';
@@ -271,6 +288,14 @@ defineExpose({
     }
     return list.join(`
 `);
+  },
+  lastLine: () => {
+    const active2 = value?.buffer.active;
+    for (let count = (active2?.length ?? 0) - 1; count >= 0; count--) {
+      const line = active2.getLine(count)?.translateToString(true).trim();
+      if (line) return line;
+    }
+    return '';
   },
   setScrollLock: value7 => {
     state2.value = value7;
@@ -303,15 +328,19 @@ defineExpose({
   width: 100%;
 }
 
+/* The number of columns is counted from the computed width: with the padding in it, the last one is under the scrollbar. */
 .wbt-xterm {
+  box-sizing: content-box;
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
   padding: 8px;
 }
 
+/* xterm measures its letters in here: the spacing of the page would make each line wider than its columns. */
 .wbt-xterm :deep(.xterm) {
   height: 100%;
+  letter-spacing: 0;
 }
 
 .wbt-xterm :deep(.xterm-viewport) {

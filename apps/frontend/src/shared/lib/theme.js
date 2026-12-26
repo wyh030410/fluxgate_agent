@@ -1,4 +1,6 @@
 import { computed, readonly, ref, watch } from "vue";
+import { installWindowButtons } from "@/shared/lib/windowButtons.js";
+import { installZoomKeys } from "@/shared/lib/zoomKeys.js";
 import { fn_R0, fn_bn, fn_or, fn_zn } from "@/vendor/nuxt.js";
 import { const_af, const_ea3 } from "@/shared/lib/router.js";
 
@@ -308,8 +310,6 @@ export function fn_MP() {
   };
 }
 
-const const_NP2 = 140;
-
 export const const_FP2 = fn_zn(() => {
   fn_K0();
   const studioDesktop2 = window.studioDesktop;
@@ -317,6 +317,11 @@ export const const_FP2 = fn_zn(() => {
   const documentElement = document.documentElement;
   documentElement.classList.add('is-desktop');
   const platform = studioDesktop2.platform || '';
+  installZoomKeys(window, {
+    isMac: platform === 'darwin',
+    levels: const_PP,
+    zoom: zoomLevel
+  });
   if (platform) {
     documentElement.classList.add(`os-${platform}`);
   }
@@ -327,7 +332,7 @@ export const const_FP2 = fn_zn(() => {
   if (uRLSearchParams.has('workbenchPanel')) {
     documentElement.classList.add('is-panel-window');
   }
-  documentElement.style.setProperty('--titlebar-controls-w', platform === 'darwin' ? '0px' : `${const_NP2}px`);
+  installWindowButtons(platform);
   documentElement.style.setProperty('--titlebar-controls-left', platform === 'darwin' ? '78px' : '0px');
   watch([resolvedTheme, const_Wd], ([arg, arg2]) => {
     try {

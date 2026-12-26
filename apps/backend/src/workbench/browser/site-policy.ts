@@ -6,6 +6,16 @@ function isLoopbackHostname(hostname3) {
   let h = hostname3.toLowerCase().replace(/\.$/, "");
   return h === "localhost" || h.endsWith(".localhost") || h === "[::1]" || h === "[::]" || h === "0.0.0.0" || /^\[::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4}\]$/.test(h) || /^\[::ffff:127\.\d+\.\d+\.\d+\]$/.test(h) ? !0 : /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h);
 }
+/** A server the user builds something on: this computer, an address in the home network, or a ".test" name. An intranet name can be a real shop. */
+function isOwnNetwork(raw2) {
+  let host;
+  try {
+    host = new URL(raw2).hostname.toLowerCase().replace(/\.$/, "");
+  } catch {
+    return !1;
+  }
+  return isLoopbackHostname(host) || /^(?:10\.\d+|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d+\.\d+$/.test(host) || /\.test$/.test(host);
+}
 function siteKeyOf2(raw2) {
   let u2;
   try {
@@ -72,8 +82,6 @@ function denyMessage(reason, site, takeover) {
       return "Browser tools are turned off in Settings. Ask the user to turn them on; do not try other ways to browse.";
     case "sensitive_action":
       return `This step${where2} involves ${TAKEOVER_TEXT[takeover ?? "purchase"]}. That always needs the user: ask them to do it themselves in the Browser pane, then continue.`;
-    case "external_write_unavailable":
-      return `Typing, clicking or running scripts on external sites${where2} is disabled in this app: Claude Code's safety classifier for external pages cannot be reached here, so these actions are not checked and are refused. You can still read the page. Ask the user to do this step in the Browser pane, or work against a local dev server.`;
     case "classifier_blocked":
       return `The safety check blocked this action${where2}. Do not retry it; explain to the user what you wanted to do.`;
     case "host_owned":
@@ -99,7 +107,10 @@ function decideBrowserCall(f) {
   if (f.action === "write") {
     if (f.sensitive) return deny("sensitive_action", t2.site, f.sensitive.kind);
     let c10 = f.classifier ?? { state: "unavailable" };
-    if (c10.state === "unavailable") return deny("external_write_unavailable", t2.site);
+    // Nothing reviews the action here, so the user does: every single one, whatever was approved before. Only a session the
+    // user set to bypass goes on without. What needs the user in person (`sensitive`) stays refused there.
+    if (c10.state === "unavailable" && f.permissionMode === "bypassPermissions") return { verdict: "allow", reason: "mode", site: t2.site };
+    if (c10.state === "unavailable") return { verdict: "ask", reason: "external_write", site: t2.site, url: t2.url };
     if (c10.state === "blocked")
       return c10.fallback ? { verdict: "ask", reason: "classifier_fallback", site: t2.site, url: t2.url } : deny("classifier_blocked", t2.site);
   }
@@ -164,9 +175,9 @@ let SITE_CHECK_EXEMPT_MODES, MAX_URL, MAX_SITE, NAVIGATE, READ, WRITE_GESTURE, T
       check: "click",
       uncheck: "click",
       submit: "submit",
-      drag: "other",
-      left_click_drag: "other",
-      drop: "other",
+      drag: "drag",
+      left_click_drag: "drag",
+      drop: "drag",
       upload: "other",
       upload_file: "other",
       file_upload: "other",
@@ -179,10 +190,10 @@ let SITE_CHECK_EXEMPT_MODES, MAX_URL, MAX_SITE, NAVIGATE, READ, WRITE_GESTURE, T
       run_script: "other"
     };
     TAKEOVER_TEXT = {
-      purchase: "buying something",
+      purchase: "buying something or moving money",
       payment_details: "entering payment details",
       account_creation: "creating an account",
       captcha: "solving a CAPTCHA"
     };
 
-export { MAX_SITE, MAX_URL, NAVIGATE, READ, SITE_CHECK_EXEMPT_MODES, TAKEOVER_TEXT, WRITE_GESTURE, baseActionName, classifyBrowserAction, classifyBrowserTarget, decideBrowserCall, deny, denyMessage, isInside, isLoopbackHostname, isSiteKey, siteKeyOf2 };
+export { MAX_SITE, MAX_URL, NAVIGATE, READ, SITE_CHECK_EXEMPT_MODES, TAKEOVER_TEXT, WRITE_GESTURE, baseActionName, classifyBrowserAction, classifyBrowserTarget, decideBrowserCall, deny, denyMessage, isInside, isLoopbackHostname, isOwnNetwork, isSiteKey, siteKeyOf2 };

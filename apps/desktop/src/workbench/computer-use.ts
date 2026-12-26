@@ -18,6 +18,7 @@ var COPY = {
   zh: {
     controlling: (app3) => `\u6B63\u5728\u64CD\u4F5C\u300C${app3}\u300D`,
     viewing: (app3) => `\u6B63\u5728\u67E5\u770B\u300C${app3}\u300D`,
+    opening: (app3) => `\u6B63\u5728\u6253\u5F00\u300C${app3}\u300D`,
     escHint: "\u6309 Esc \u505C\u6B62",
     stop: "\u505C\u6B62",
     ask: (app3) => `\u5141\u8BB8 Fluxgate \u64CD\u4F5C\u300C${app3}\u300D\u5417\uFF1F`,
@@ -29,6 +30,7 @@ var COPY = {
   en: {
     controlling: (app3) => `Controlling ${app3}`,
     viewing: (app3) => `Viewing ${app3}`,
+    opening: (app3) => `Opening ${app3}`,
     escHint: "Press Esc to stop",
     stop: "Stop",
     ask: (app3) => `Allow Fluxgate to control ${app3}?`,
@@ -54,7 +56,7 @@ function indicatorHtml(snap, nonce, locale) {
   const t = COPY[locale];
   const prompt = snap.pendingAccess[0] ?? null;
   const active = snap.active;
-  const line = active ? active.action === "screenshot" ? t.viewing(clip(active.appName, 40)) : t.controlling(clip(active.appName, 40)) : "";
+  const line = active ? active.action === "screenshot" ? t.viewing(clip(active.appName, 40)) : active.action === "open" ? t.opening(clip(active.appName, 40)) : t.controlling(clip(active.appName, 40)) : "";
   const sub = active ? clip(active.windowTitle, 60) : "";
   const activePath = active?.exePath ? clipStart(active.exePath, 64) : "";
   const link = (action, extra = "") => `fluxgate-cu://${action}/${nonce}${extra ? `/${encodeURIComponent(extra)}` : ""}`;

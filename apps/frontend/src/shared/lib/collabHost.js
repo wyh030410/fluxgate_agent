@@ -200,10 +200,12 @@ export function fn_VF(arg) {
       noFolder: payload.noFolder
     } : {}),
     effort: payload.effort,
+    ultracode: payload.ultracode === true,
     permissionMode: payload.permissionMode,
     authMode: payload.authMode,
     cwd: payload.cwd || null,
     additionalDirectories: payload.additionalDirectories ?? [],
+    agent: payload.agent ?? null,
     promptAdditions: {
       enabled: payload.promptAdditions.enabled,
       version: payload.promptAdditions.version

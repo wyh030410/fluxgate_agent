@@ -14,7 +14,7 @@ async function helper() {
   return import(`${pathToFileURL(output).href}?${Date.now()}`);
 }
 
-test.after(async () => rm(generated, { recursive: true, force: true }));
+test.after(async () => rm(generated, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 test("prunes historical oversized tool results without changing fresh results or other blocks", async () => {
   const { TOOL_RESULT_HISTORY_LIMIT, TOOL_RESULT_HISTORY_PREFIX, pruneToolResults } = await helper();

@@ -1,0 +1,39 @@
+{
+  "workbenchAdvanced": {
+    "title": "Advanced settings",
+    "desc": "For people who know Claude Code's settings.json. Write the keys as JSON; they apply to all conversations, unless a trusted folder says otherwise.",
+    "save": "Save",
+    "undo": "Undo changes",
+    "saved": "Saved. Conversations take it over with their next message.",
+    "failed": "That could not be saved. Try again.",
+    "loadFailed": "The settings could not be loaded.",
+    "syntax": "This is not valid JSON.",
+    "syntaxLine": "This is not valid JSON. See line {n}.",
+    "refused": "Nothing was saved",
+    "keys": "What can be set here",
+    "about": {
+      "language": "The language Claude answers in.",
+      "attribution": "The line about Claude in commits and pull requests. An empty text leaves it out.",
+      "includeCoAuthoredBy": "Older switch for the same line.",
+      "includeGitInstructions": "Whether Claude gets instructions on commits and pull requests.",
+      "claudeMdExcludes": "CLAUDE.md files that are not read.",
+      "bashOutputMaxChars": "How much of a command's output Claude sees, in characters.",
+      "skillListingMaxDescChars": "Longest description per skill, in characters.",
+      "skillListingBudgetFraction": "Share of the context the list of skills may take.",
+      "disableBundledSkills": "Leaves out the skills that come with Claude Code.",
+      "disableSkillShellExecution": "Skills run no commands when they are opened.",
+      "autoCompactEnabled": "Shortens a long conversation by itself.",
+      "autoCompactWindow": "Length in tokens from which it is shortened.",
+      "promptCacheTtl": "How long the gateway keeps the conversation ready. An hour costs more to write."
+    },
+    "reason": {
+      "address": "Not allowed: it changes where requests are sent. That belongs to your account.",
+      "credentials": "Not allowed: it changes the key or sign-in.",
+      "commands": "Not allowed: it makes programs run or changes how they are run. Use Plugins, Hooks or MCP servers.",
+      "permissions": "Not allowed: it changes what Claude may do without asking. Use Permissions.",
+      "elsewhere": "The app has its own setting for this.",
+      "unknown": "Not known here, or without effect in this app.",
+      "value": "This value does not fit. Allowed: {form}"
+    }
+  }
+}

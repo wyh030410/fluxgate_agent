@@ -3,6 +3,7 @@
 import { errorResponse } from "./deps";
 import { SKILLS_COMMAND_TYPES } from "../../workbench/contracts/skills";
 import { WorkbenchError } from "../../workbench/errors";
+import { existsSync } from "node:fs";
 import { Hono } from "hono";
 
 /* ---- */
@@ -27,6 +28,20 @@ function skillsRoutes(deps) {
     try {
       let projectId = c10.req.query("projectId"), records = deps.manager().list(account2(), projectId || null);
       return c10.json({ ok: !0, data: { records } });
+    } catch (err) {
+      return fail12(c10, err);
+    }
+  }), app36.get("/skills/home", (c10) => {
+    // The user's own Claude Code folder: is there one, and what is the state of the copy made from it?
+    try {
+      let account = account2(), dir = deps.claudeHome?.() ?? null, found = !!dir && existsSync(dir), record4 = dir && deps.manager().list(account, null).find((r) => r.scope === "user" && r.sourceDir === dir) || null;
+      return c10.json({ ok: !0, data: { available: found, dir, recordId: record4?.id ?? null, importedAt: record4?.importedAt ?? null, changed: !!record4 && found && deps.manager().sourceState(account, record4.id).changed } });
+    } catch (err) {
+      return fail12(c10, err);
+    }
+  }), app36.get("/skills/imported/:id/source", (c10) => {
+    try {
+      return c10.json({ ok: !0, data: deps.manager().sourceState(account2(), c10.req.param("id")) });
     } catch (err) {
       return fail12(c10, err);
     }

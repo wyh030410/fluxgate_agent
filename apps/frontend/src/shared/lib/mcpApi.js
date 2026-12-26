@@ -38,6 +38,16 @@ fn_fC({
   order: 20,
   component: defineAsyncComponent(() => import('@/settings/skills/SkillsSection.vue'))
 }), fn_fC({
+  id: 'agents',
+  labelKey: 'wbLibrary.agent.title',
+  order: 22,
+  component: defineAsyncComponent(() => import('@/settings/library/AgentsSection.vue'))
+}), fn_fC({
+  id: 'hooks',
+  labelKey: 'workbench.ext.sections.hooks',
+  order: 25,
+  component: defineAsyncComponent(() => import('@/settings/hooks/HooksSection.vue'))
+}), fn_fC({
   id: 'plugins',
   labelKey: 'workbench.ext.sections.plugins',
   order: 30,
@@ -108,6 +118,26 @@ export const const_mcpAdd = {
     text
   }),
   projectFile: arg => request('GET', `${workbenchMcpPath}/projects/${encodeURIComponent(arg)}/file`),
+  resources: arg => request('GET', `${workbenchMcpPath}/resources${arg ? `?projectId=${encodeURIComponent(arg)}` : ''}`),
+  oauthStart: (serverId2, options = {}) => fn_Hs2('mcp.oauth_start', {
+    serverId: serverId2,
+    ...options
+  }),
+  oauthCancel: serverId2 => fn_Hs2('mcp.oauth_cancel', {
+    serverId: serverId2
+  }),
+  oauthSignOut: serverId2 => fn_Hs2('mcp.oauth_sign_out', {
+    serverId: serverId2
+  }),
+  reconnect: (sessionId, name) => fn_Hs2('session.mcp_reconnect', {
+    sessionId,
+    name
+  }),
+  toggle: (sessionId, name, enabled) => fn_Hs2('session.mcp_toggle', {
+    sessionId,
+    name,
+    enabled
+  }),
   sessionStatus: arg => request('GET', `${workbenchMcpPath}/sessions/${encodeURIComponent(arg)}`),
   add: server => fn_Hs2('mcp.add', {
     server

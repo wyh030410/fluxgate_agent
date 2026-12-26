@@ -1,0 +1,50 @@
+{
+  "wbCompose": {
+    "close": "关闭",
+    "drop": "松开即可把文件加入消息",
+    "steer": "发送到正在进行的回合",
+    "resend": "重试",
+    "queue": {
+      "held": "尚未发送，这些消息会等你手动发送。",
+      "move": "移动：拖动，或使用方向键"
+    },
+    "paste": {
+      "insert": "把文字放进消息"
+    },
+    "copy": {
+      "done": "已复制回复",
+      "none": "没有可以复制的回复。",
+      "failed": "未能复制回复。"
+    },
+    "fork": {
+      "none": "还没有可以继续的内容。"
+    },
+    "memory": {
+      "noProject": "当前对话没有项目文件夹，因此没有项目记忆。"
+    },
+    "tasks": {
+      "none": "当前会话没有后台任务"
+    },
+    "export": {
+      "untitled": "会话",
+      "user": "你"
+    },
+    "help": {
+      "title": "命令",
+      "lead": "在消息框中输入 / 即可使用命令。",
+      "shortcuts": "键盘快捷键"
+    },
+    "status": {
+      "title": "会话状态",
+      "version": "Claude Code",
+      "model": "模型",
+      "effort": "思考强度",
+      "mode": "权限模式",
+      "folder": "文件夹",
+      "session": "会话 ID",
+      "mcp": "MCP 服务器",
+      "unknown": "发送第一条消息后可见",
+      "none": "无"
+    }
+  }
+}

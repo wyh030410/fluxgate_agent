@@ -18,8 +18,6 @@
     "proposedChanges": "拟议更改",
     "editPair": "第 {n} 处",
     "replaceAll": "替换全部匹配",
-    "before": "更改前",
-    "after": "更改后",
     "writeContent": "写入内容",
     "notebookContent": "单元格内容",
     "fullDetails": "查看完整参数",
@@ -33,7 +31,7 @@
     "riskConfirmTitle": "再次确认高风险操作",
     "riskConfirmBody": "只允许这一次。请确认命令、目标和影响范围。",
     "bypassTitle": "启用跳过权限",
-    "bypassWarning": "跳过权限后，工具会直接执行，不再逐项询问。仅在你理解并接受风险时启用。",
+    "bypassWarning": "跳过权限后，Claude 直接动手，删错了或被网页内容误导时也不会先问你。请只在重要文件都有备份时使用。",
     "bypassSettingWarning": "开启后，权限菜单里会出现「跳过权限」。每次选择它时仍要再次确认，组织策略强制的审批不受影响。",
     "confirmRisk": "我已了解风险",
     "cancel": "取消",
@@ -81,21 +79,24 @@
       "acceptEdits": "接受编辑",
       "plan": "计划",
       "auto": "自动",
-      "bypassPermissions": "跳过权限确认"
+      "bypassPermissions": "跳过权限确认",
+      "dontAsk": "不询问"
     },
     "permissionModesShort": {
       "default": "手动",
       "acceptEdits": "接受编辑",
       "plan": "计划",
       "auto": "自动",
-      "bypassPermissions": "跳过权限确认"
+      "bypassPermissions": "跳过权限确认",
+      "dontAsk": "不询问"
     },
     "permissionModeDescriptions": {
-      "auto": "由 AI 处理权限决策",
+      "auto": "由 AI 处理权限决策。每次检查都会额外产生一次计费请求",
       "default": "更改前始终询问",
       "acceptEdits": "自动接受所有文件编辑",
       "plan": "在进行更改前制定计划",
-      "bypassPermissions": "AI 可以在不询问的情况下修改或删除文件"
+      "bypassPermissions": "AI 可以不询问就改删文件、运行危险命令、操作网站",
+      "dontAsk": "只执行事先允许的操作，其余一律拒绝"
     },
     "modeReasons": {
       "autoUnsupported": "当前接入暂不支持",
@@ -109,6 +110,8 @@
     "effortHint": "思考强度越高，回复越详尽，但耗时更长，也会更快消耗余额。",
     "effortRecommended": "推荐",
     "effortCostly": "耗用最多",
+    "ultracode": "Ultracode",
+    "ultracodeHint": "较大的任务会自动编排动态工作流，由多个子代理分工完成。会明显增加用量。",
     "moreModels": "更多模型",
     "effortLevels": {
       "low": "低",
@@ -175,8 +178,10 @@
     "defaultModelHint": "会话里可以随时切换，只影响之后的消息。",
     "permissionSection": "权限",
     "permissionSettingsTitle": "权限设置",
-    "newSessionPermission": "新项目默认权限模式",
-    "newSessionPermissionHint": "新建编程项目时使用的权限模式。",
+    "newSessionPermission": "新会话默认权限模式",
+    "newSessionPermissionHint": "只对以后新建的会话生效，已经打开的会话不变。",
+    "openSessionPermission": "当前会话的权限模式",
+    "openSessionPermissionHint": "对你正开着的这个会话马上生效。",
     "allowBypassSetting": "允许跳过权限模式",
     "allowBypassHint": "启用后仍需在权限菜单再次确认风险。",
     "savedRulesTitle": "长期允许规则",
@@ -199,6 +204,7 @@
     "customInstructions": "自定义指令",
     "customInstructionsPlaceholder": "添加你自己的指令（默认空）",
     "close": "关闭",
-    "settingsError": "设置操作失败。请重试。"
+    "settingsError": "设置操作失败。请重试。",
+    "autoCost": "自动模式：每次检查都会额外产生一次计费请求。"
   }
 }

@@ -1,3 +1,8 @@
+/* The browser's own `monospace` is NSimSun, a font with serifs, in Chinese Windows. */
+:where(code, kbd, pre, samp) {
+  font-family: var(--font-mono);
+}
+
 :root {
   --mat-canvas: #f5f5f3;
   --mat-canvas-soft: #f9f9f8;
@@ -1022,6 +1027,15 @@ html.lite .seg-item.on {
   box-shadow: 0 0 0 1px var(--border-strong);
 }
 
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* The connect dialog (personal-key.js) reads it for its error. */
+.fx-key {
+  --danger: var(--wb-danger-fg);
+}
+
 ::-webkit-scrollbar {
   height: 6px;
   width: 6px;
@@ -1167,6 +1181,11 @@ html.lite .seg-item.on {
   position: absolute;
   width: 1px;
   clip: rect(0,0,0,0);
+}
+
+/* The hidden checkbox inside has to scroll with its switch, not with the page behind the list. */
+.config-switch {
+  position: relative;
 }
 
 .overlay {
@@ -1476,7 +1495,21 @@ dialog,
 [role=alertdialog],
 [role=menu],
 [role=listbox],
+[data-sonner-toast],
+.update-card,
 .fx-site-notice {
+  -webkit-app-region: no-drag;
+}
+
+/* Short messages at the top right start under the title bar, not behind minimise, maximise and close. */
+[data-sonner-toaster][data-y-position=top] {
+  top: calc(var(--titlebar-h, 48px) + 8px) !important;
+}
+
+/* The areas count in the order of the document. The sidebar as a drawer comes before the header it covers, so its own
+   buttons would lose: while it is open the header behind it does not move the window. (No `:has` on the shell, see
+   pixel-pet.css.) */
+.sh-sidebar.is-drawer-open ~ .sh-main .app-drag {
   -webkit-app-region: no-drag;
 }
 
@@ -2525,6 +2558,10 @@ html.is-resizing-sidebar * {
   --wb-text: var(--wb-fg-1);
   --wb-diff-add: rgba(22,163,74,.12);
   --wb-diff-remove: rgba(220,38,38,.1);
+  --wb-diff-add-fg: var(--wb-success-fg);
+  --wb-diff-remove-fg: var(--wb-danger-fg);
+  --wb-diff-add-strong: var(--wb-success);
+  --wb-diff-remove-strong: var(--wb-danger);
 }
 
 :root[data-theme=dark],
@@ -2584,6 +2621,10 @@ html.is-resizing-sidebar * {
   --wb-ring-danger: 0 0 0 3px rgba(239,68,68,.28);
   --wb-diff-add: rgba(34,197,94,.16);
   --wb-diff-remove: rgba(239,68,68,.16);
+  --wb-diff-add-fg: var(--wb-success-fg);
+  --wb-diff-remove-fg: var(--wb-danger-fg);
+  --wb-diff-add-strong: var(--wb-success);
+  --wb-diff-remove-strong: var(--wb-danger);
   --wb-info-border: rgba(59,130,246,.36);
   --wb-success-border: rgba(34,197,94,.34);
   --wb-warning-border: rgba(245,158,11,.36);
@@ -2969,6 +3010,7 @@ html.lite .wb-spinner {
   border-color: transparent;
   color: var(--wb-fg-0);
   height: auto;
+  min-height: 24px;
   padding-inline: 2px;
 }
 
@@ -3094,4 +3136,27 @@ html.lite .wb-progress.is-indeterminate .wb-progress__indicator {
     left: 0;
     width: 35%;
   }
+}
+
+/* Added and removed lines in blue and orange (Settings > Appearance), for people who cannot tell green from red. */
+:root[data-wb-diff-colors][data-wb-diff-colors=blue-orange],
+html[data-wb-diff-colors=blue-orange] [data-theme=dark] {
+  --wb-diff-add: rgba(56,139,253,.2);
+  --wb-diff-remove: rgba(240,136,62,.18);
+  --wb-diff-add-fg: #79c0ff;
+  --wb-diff-remove-fg: #ffa657;
+  --wb-diff-add-strong: #388bfd;
+  --wb-diff-remove-strong: #f0883e;
+}
+
+html[data-wb-diff-colors=blue-orange] .wb-badge.is-diff-add {
+  background: var(--wb-diff-add);
+  border-color: transparent;
+  color: var(--wb-diff-add-fg);
+}
+
+html[data-wb-diff-colors=blue-orange] .wb-badge.is-diff-remove {
+  background: var(--wb-diff-remove);
+  border-color: transparent;
+  color: var(--wb-diff-remove-fg);
 }

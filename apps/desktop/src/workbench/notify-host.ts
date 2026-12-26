@@ -11,7 +11,7 @@ var NOTIFY_RETRY_CHANNEL = "studio:workbench:notify-retry";
 var NOTIFY_PENDING_CHANNEL = "studio:workbench:notify-pending";
 var MAX_NOTICE_KEY = 1024;
 var MAX_VISIBLE_SESSIONS = 4;
-var NOTIFY_EVENT_KINDS = ["turn.completed", "session.state", "session.renamed", "permission.requested", "permission.resolved", ...REMOTE_ATTENTION_EVENT_KINDS];
+var NOTIFY_EVENT_KINDS = ["turn.completed", "session.state", "session.renamed", "permission.requested", "permission.resolved", "schedule.run.started", ...REMOTE_ATTENTION_EVENT_KINDS];
 function parseNotificationPrefs(machine) {
   const on = (key) => machine?.[key] !== false;
   return { enabled: on("notifications.enabled"), taskDone: on("notifications.taskDone"), approvalNeeded: on("notifications.approvalNeeded"), scheduledResult: on("notifications.scheduledResult") };
@@ -254,7 +254,7 @@ function createNotifyHost(ctx) {
       const cached = sessions.get(event.sessionId);
       if (cached && typeof payload.state === "string") cached.archived = payload.state === "archived";
     }
-    if (event.kind === "turn.completed" || event.kind === "permission.requested" || event.kind === "remote.attention") {
+    if (event.kind === "turn.completed" || event.kind === "permission.requested" || event.kind === "schedule.run.started" || event.kind === "remote.attention") {
       if (event.kind !== "remote.attention" || !sessions.has(event.sessionId)) await lookupSession(event.sessionId);
       try {
         prefs = ctx.notificationPrefs ? await ctx.notificationPrefs() : { enabled: await ctx.notificationsEnabled(), taskDone: true, approvalNeeded: true, scheduledResult: true };

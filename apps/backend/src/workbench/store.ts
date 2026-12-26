@@ -1,6 +1,8 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { initWorkbenchSchema } from "../db/sqlite-schema";
+import { RestrictiveRules } from "./approvals/user-rules";
+import { ScheduleRules } from "./scheduler/rules";
 import { SESSION_COLLAB_CONFIG_CHECK } from "./contracts/collab";
 import { isAccountId, newUuid, nowIso } from "./contracts/common";
 import { THINKING_SELECTION_CHECK } from "./contracts/models";
@@ -62,6 +64,8 @@ function sessionFromRow(r) {
     cwd: str8(r.cwd),
     additionalDirectories: stringList(r.additional_directories_json),
     thinking: thinkingOf(r.thinking_json),
+    agent: nstr4(r.agent),
+    ultracode: Number(r.ultracode ?? 0) === 1,
     environmentId: nstr4(r.environment_id),
     model: nstr4(r.model),
     effort: nstr4(r.effort),
@@ -137,6 +141,7 @@ let str8, nstr4, nnum3, SESSION_COLUMNS, JSON_SESSION_COLUMNS, SqliteWorkbenchSt
       archivedAt: "archived_at",
       additionalDirectories: "additional_directories_json",
       thinking: "thinking_json",
+      ultracode: "ultracode",
       collabConfig: "collab_config_json",
       promptAdditionsVersion: "prompt_additions_version",
       promptAppend: "prompt_append"
@@ -172,8 +177,8 @@ let str8, nstr4, nnum3, SESSION_COLUMNS, JSON_SESSION_COLUMNS, SqliteWorkbenchSt
         id, account_id, project_id, title, title_source, runner_kind, engine_session_id, engine_version, cwd, model, effort,
         permission_mode, auth_mode, prompt_additions_enabled, prompt_additions_version, prompt_append, worktree_path, branch,
         base_ref, parent_session_id, fork_from_message_id, state, last_seq, created_at, updated_at, additional_directories_json,
-        thinking_json, environment_id, ssh_environment_id, started_by_session_id, schedule_id, schedule_run_id, collab_config_json)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        thinking_json, environment_id, ssh_environment_id, started_by_session_id, schedule_id, schedule_run_id, collab_config_json, agent)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
           input2.id,
           input2.accountId,
           input2.projectId,
@@ -205,7 +210,8 @@ let str8, nstr4, nnum3, SESSION_COLUMNS, JSON_SESSION_COLUMNS, SqliteWorkbenchSt
           input2.startedBySessionId ?? null,
           input2.scheduleTrigger?.scheduleId ?? null,
           input2.scheduleTrigger?.runId ?? null,
-          input2.collabConfig ? JSON.stringify(input2.collabConfig) : null
+          input2.collabConfig ? JSON.stringify(input2.collabConfig) : null,
+          input2.agent ?? null
         ), this.getSession(input2.accountId, input2.id);
       }
       /** Record-only deletion; never touches worktrees or any user files. */
@@ -279,6 +285,10 @@ let str8, nstr4, nnum3, SESSION_COLUMNS, JSON_SESSION_COLUMNS, SqliteWorkbenchSt
         }
         return out2;
       }
+      /** Sessions whose conversation was rewound or cleared, each with the place of the last time. */
+      listResetSessions(accountId) {
+        return this.db.prepare("SELECT session_id, MAX(seq) AS seq FROM workbench_events WHERE account_id = ? AND kind = 'conversation.reset' GROUP BY session_id").all(accountId).map((r) => ({ id: str8(r.session_id), seq: Number(r.seq) }));
+      }
       // ── events ────────────────────────────────────────────────────────────────
       /**
        * The session must belong to the event's account: the last_seq bump doubles as the ownership
@@ -311,9 +321,15 @@ let str8, nstr4, nnum3, SESSION_COLUMNS, JSON_SESSION_COLUMNS, SqliteWorkbenchSt
         return this.db.prepare(`SELECT * FROM workbench_events WHERE account_id = ? AND session_id = ? AND seq > ? ${kindFilter}
       ORDER BY seq ASC LIMIT ${limit}`).all(...values2).map(eventFromRow);
       }
-      lastEvent(accountId, sessionId2, kinds) {
+      /** Newest user and assistant messages that contain every term (a rough match on the stored text; the caller looks closer). */
+      searchMessageEvents(accountId, terms2, limit = 400) {
+        let like = terms2.map(() => "instr(lower(payload_json), ?) > 0").join(" AND ");
+        return this.db.prepare(`SELECT * FROM workbench_events WHERE account_id = ? AND kind IN ('message.user', 'assistant.message') AND ${like}
+      ORDER BY ts DESC LIMIT ${limit}`).all(accountId, ...terms2.map((t2) => JSON.stringify(t2).slice(1, -1).replace(/[A-Z]/g, (c10) => c10.toLowerCase()))).map(eventFromRow);
+      }
+      lastEvent(accountId, sessionId2, kinds, opts = {}) {
         if (kinds.length === 0) return null;
-        let row = this.db.prepare(`SELECT * FROM workbench_events WHERE account_id = ? AND session_id = ? AND kind IN (${kinds.map(() => "?").join(", ")})
+        let row = this.db.prepare(`SELECT * FROM workbench_events WHERE account_id = ? AND session_id = ? AND kind IN (${kinds.map(() => "?").join(", ")})${opts.mainThread ? " AND json_extract(payload_json, '$.parentToolUseId') IS NULL" : ""}
       ORDER BY seq DESC LIMIT 1`).get(accountId, sessionId2, ...kinds);
         return row ? eventFromRow(row) : null;
       }
@@ -322,7 +338,8 @@ let str8, nstr4, nnum3, SESSION_COLUMNS, JSON_SESSION_COLUMNS, SqliteWorkbenchSt
         assertAccountId(input2.accountId);
         let existing = this.db.prepare(`SELECT * FROM workbench_approvals WHERE account_id = ? AND COALESCE(project_id, '') = COALESCE(?, '')
       AND rule = ? AND revoked_at IS NULL`).get(input2.accountId, input2.projectId, input2.rule);
-        if (existing) return approvalFromRow(existing);
+        // Given again: for a server of a .mcp.json only rules count that are newer than its approval (mcp/manager.ts ruleHolds).
+        if (existing) return input2.rule.startsWith("mcp__") && (existing.created_at = nowIso(), this.db.prepare("UPDATE workbench_approvals SET created_at = ? WHERE id = ?").run(existing.created_at, existing.id)), approvalFromRow(existing);
         let id = newUuid();
         return this.db.prepare(`INSERT INTO workbench_approvals (id, account_id, project_id, rule, tool_name, created_by_session_id, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?)`).run(id, input2.accountId, input2.projectId, input2.rule, input2.toolName, input2.createdBySessionId, nowIso()), approvalFromRow(this.db.prepare("SELECT * FROM workbench_approvals WHERE id = ?").get(id));
@@ -333,6 +350,14 @@ let str8, nstr4, nnum3, SESSION_COLUMNS, JSON_SESSION_COLUMNS, SqliteWorkbenchSt
       }
       revokeApprovalRule(accountId, id) {
         return this.db.prepare("UPDATE workbench_approvals SET revoked_at = ? WHERE id = ? AND account_id = ? AND revoked_at IS NULL").run(nowIso(), id, accountId).changes > 0;
+      }
+      /** Ask / deny rules (approvals/user-rules.ts); the allow rules stay in the methods above. */
+      get restrictiveRules() {
+        return new RestrictiveRules(this.db);
+      }
+      /** What a scheduled task's sessions may do without asking (scheduler/rules.ts). */
+      get scheduleRules() {
+        return new ScheduleRules(this.db);
       }
       // ── settings ──────────────────────────────────────────────────────────────
       getSetting(scope, owner, key) {
@@ -374,6 +399,7 @@ let str8, nstr4, nnum3, SESSION_COLUMNS, JSON_SESSION_COLUMNS, SqliteWorkbenchSt
         return this.db.transaction(() => {
           let projects = run3("UPDATE workbench_projects SET account_id = ? WHERE account_id = ?", to2, from), sessions = run3("UPDATE workbench_sessions SET account_id = ? WHERE account_id = ?", to2, from), events2 = run3("UPDATE workbench_events SET account_id = ? WHERE account_id = ?", to2, from), approvals2 = run3("UPDATE OR IGNORE workbench_approvals SET account_id = ? WHERE account_id = ?", to2, from);
           run3("DELETE FROM workbench_approvals WHERE account_id = ?", from);
+          run3("UPDATE OR IGNORE workbench_permission_rules SET account_id = ? WHERE account_id = ?", to2, from), run3("DELETE FROM workbench_permission_rules WHERE account_id = ?", from);
           let settings = run3("UPDATE OR IGNORE workbench_settings SET owner = ? WHERE scope = 'account' AND owner = ?", to2, from);
           run3("DELETE FROM workbench_settings WHERE scope = 'account' AND owner = ?", from), run3("UPDATE OR IGNORE workbench_settings SET owner = ? WHERE scope = 'project' AND owner = ?", to2, from), run3("DELETE FROM workbench_settings WHERE scope = 'project' AND owner = ?", from);
           let commands = run3("UPDATE workbench_commands SET account_id = ? WHERE account_id = ?", to2, from);

@@ -1,15 +1,27 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { collectEvidence, matchesAll, terms } from "./orchestrator/transcript";
 import { alwaysRulesFor, previewAlwaysRules } from "./always-rules";
+import { answeredByMode, askRuleFor, sessionGrantOf } from "./approvals/edit-grants";
+import { coveredBy, folderGrantOf } from "./approvals/folder-grant";
 import { bypassNeedsHostConfirmation } from "./approvals/host-policy";
 import { keepPlanningMessage } from "./approvals/plan";
+import { elicitationContent } from "./runners/elicitation";
 import { QUESTION_DECLINED_MESSAGE, checkAnswers, parseQuestions } from "./approvals/questions";
 import { copyEngineTranscript, relocateEngineTranscript } from "./auth";
 import { AUTH_MODES } from "./contracts/auth";
 import { COLLAB_COMMAND_TYPES, COLLAB_EVENT_META, DEFAULT_AUTO_GRANT_CEILING, validateCollabMembers } from "./contracts/collab";
-import { ADDITIONAL_DIRECTORIES_MAX, commandHttpStatus, parseCommand } from "./contracts/commands";
+import { DONT_ASK } from "./contracts/mode-order";
+import { ADDITIONAL_DIRECTORIES_MAX, MARKETPLACE_COMMAND_TYPES, commandHttpStatus, parseCommand } from "./contracts/commands";
 import { isAccountId, isIsoTime, newUuid, nowIso } from "./contracts/common";
 import { makeErrorBody } from "./contracts/errors";
+import { conversationText, exportConversation } from "./export";
+import { SAID_KINDS, isCopiedSummary, newestOf, visibleHistory } from "./history";
+import { engineSessionChanged, engineSessionIds, engineSourceOf, forkOrigin, openGoal, previewRewind, restoreConversation, rewindSession, storedEvents } from "./rewind";
+import { LOOP_PACE_TOOL, SessionLoops } from "./loop";
+import { SCHED_MCP_SERVER } from "./scheduler/mcp";
+import { lastEntry, summarizeConversation } from "./summarize";
+import { carryTasks, currentTasks } from "./engine-tasks";
 import { EVENT_KINDS, WORKTREE_NOTICES, checkEventPayload } from "./contracts/events";
 import { MODEL_PROVIDERS, modelProviderOf, thinkingValue } from "./contracts/models";
 import { EFFORT_LEVELS, PERMISSION_MODES, PERMISSION_RISKS } from "./contracts/permissions";
@@ -20,7 +32,10 @@ import { C6_COMMAND_TYPES, C6_EVENT_META } from "./contracts/wave6";
 import { normalizeWorkspacePath } from "./contracts/workspace";
 import { TOKEN_PATTERNS, WorkbenchError, toErrorBody } from "./errors";
 import { buildPromptAppend } from "./prompt-additions";
+import { modelSupportsAutoMode } from "./runners/capabilities";
+import { DONT_ASK_MESSAGE, USER_ALLOWED, allowedInFolderNote, callKey } from "./runners/one-time-passes";
 import { inspectScratchDir, removeScratchDir, resolveScratchDir, resolveScratchProjectRoot } from "./scratch";
+import { shellDeliveryText } from "./shell-delivery";
 import { GitClient, gitLfsAvailable } from "./worktree/git";
 
 import { performance as performance2 } from "node:perf_hooks";
@@ -112,7 +127,9 @@ function redactEventSecrets(payload) {
 function thinkingError(reason) {
   return new WorkbenchError(reason === "model_unavailable" ? "MODEL_NOT_AVAILABLE" : "CAPABILITY_UNAVAILABLE", `thinking choice not available: ${reason}`, { hint: `thinking_${reason}` });
 }
-let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGESTION_KEYS, DOMAIN_COMMAND_TYPES, SIDE_EVENT_KINDS, EVENT_SECRET_PATTERNS, probeGit, defaultFolderProbe, isPermissionMode, isRememberableMode, isAuthModeValue, isEffort, optString, HOST_EVENT_KINDS, SessionService;
+const QUIT_MARK = "interrupted_by_quit", RESUMED_MARK = "resumed_after_restart";
+const RESUME_PROMPT = "[Fluxgate automation] The app was closed while you were working and is open again. Fluxgate wrote this message; the user did not type it. Continue the unfinished work from where it stopped. A tool call without a result did not finish: look at the current state first and do not simply run it again.";
+let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGESTION_KEYS, ENGINE_START_KEYS, DOMAIN_COMMAND_TYPES, SIDE_EVENT_KINDS, EVENT_SECRET_PATTERNS, probeGit, defaultFolderProbe, isPermissionMode, isRememberableMode, isAuthModeValue, isEffort, optString, HOST_EVENT_KINDS, SessionService;
 
 
 
@@ -136,7 +153,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
 
 
 
-    SEQ_RESTART_GAP = 1e6, TITLE_MAX = 200, RING_SIZE = 2e3, RESOLVED_MEMORY = 500, BUSY_STATES = /* @__PURE__ */ new Set(["starting", "running", "waiting_approval", "stopping"]), SUGGESTION_KEYS = ["suggestions.enabled", "summaries.enabled"], DOMAIN_COMMAND_TYPES = [
+    SEQ_RESTART_GAP = 1e6, TITLE_MAX = 200, RING_SIZE = 2e3, RESOLVED_MEMORY = 500, BUSY_STATES = /* @__PURE__ */ new Set(["starting", "running", "waiting_approval", "stopping"]), SUGGESTION_KEYS = ["suggestions.enabled", "summaries.enabled"], ENGINE_START_KEYS = ["models.askBeforeSwitch", "engine.advanced", "agents.progressSummaries", "defaults.fallbackModels"], DOMAIN_COMMAND_TYPES = [
       ...C6_COMMAND_TYPES,
       ...Object.keys(C5_COMMAND_CHECKS).filter((k2) => k2 !== "session.delete"),
       "shell.run",
@@ -148,6 +165,9 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       "mcp.install",
       "mcp.import_desktop",
       "mcp.project_decide",
+      "mcp.oauth_start",
+      "mcp.oauth_cancel",
+      "mcp.oauth_sign_out",
       "skill.import",
       "skill.remove",
       "skill.hook_toggle",
@@ -156,6 +176,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       "plugin.uninstall",
       "plugin.set_hook_enabled",
       "plugin.adopt_mcp",
+      ...MARKETPLACE_COMMAND_TYPES,
       "review.run",
       "review.finding.dismiss",
       "review.finding.reopen",
@@ -182,7 +203,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       exists: (p) => fs22.existsSync(p),
       lfsAvailable: () => gitLfsAvailable(probeGit ??= new GitClient())
     };
-    isPermissionMode = (v10) => typeof v10 == "string" && PERMISSION_MODES.includes(v10), isRememberableMode = (v10) => isPermissionMode(v10) && v10 !== "plan" && v10 !== "bypassPermissions", isAuthModeValue = (v10) => typeof v10 == "string" && AUTH_MODES.includes(v10), isEffort = (v10) => typeof v10 == "string" && EFFORT_LEVELS.includes(v10), optString = (v10) => typeof v10 == "string" && v10.trim() ? v10.trim() : null;
+    isPermissionMode = (v10) => typeof v10 == "string" && PERMISSION_MODES.includes(v10), isRememberableMode = (v10) => isPermissionMode(v10) && v10 !== "plan" && v10 !== "bypassPermissions" && v10 !== "dontAsk", isAuthModeValue = (v10) => typeof v10 == "string" && AUTH_MODES.includes(v10), isEffort = (v10) => typeof v10 == "string" && EFFORT_LEVELS.includes(v10), optString = (v10) => typeof v10 == "string" && v10.trim() ? v10.trim() : null;
     HOST_EVENT_KINDS = [
       ...Object.keys(COLLAB_EVENT_META),
       ...Object.keys(C6_EVENT_META),
@@ -190,6 +211,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       "workspace.changed",
       "diff.stats",
       "preview.server",
+      "page.opened",
       "notification",
       // C4 (wave 4): ! commands, local review, status labels, turn summaries, unrelated-task cards
       "shell.command",
@@ -245,6 +267,8 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       }
       store;
       runners;
+      /** Runners for an engine that is no session of its own (a summary, workbench/summarize.ts). */
+      helperRunners;
       defaultRunnerKind;
       auth;
       platform;
@@ -265,13 +289,22 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       globalListeners = /* @__PURE__ */ new Set();
       shuttingDown = !1;
       constructor(opts) {
-        if (this.store = opts.store, this.runners = opts.runners, this.defaultRunnerKind = opts.defaultRunnerKind, this.auth = opts.auth, this.platform = opts.platform ?? process.platform, this.attachments = opts.attachments ?? null, this.hooks = opts.hooks ?? {}, this.permissionGuardTimeoutMs = opts.permissionGuardTimeoutMs ?? 5e3, this.folderProbe = { ...defaultFolderProbe, ...opts.folderProbe }, this.projectFolders = opts.projectFolders ?? { resolveHandle: null, allowRawPaths: !0 }, this.scratchRoot = opts.scratchRoot ? path25.resolve(opts.scratchRoot) : null, this.strictEvents = opts.strictEvents ?? !1, this.logger = opts.logger ?? console, !this.runners[this.defaultRunnerKind]) throw new Error(`default runner ${this.defaultRunnerKind} not registered`);
+        if (this.store = opts.store, this.runners = opts.runners, this.helperRunners = opts.helperRunners ?? opts.runners, this.defaultRunnerKind = opts.defaultRunnerKind, this.auth = opts.auth, this.platform = opts.platform ?? process.platform, this.attachments = opts.attachments ?? null, this.hooks = opts.hooks ?? {}, this.permissionGuardTimeoutMs = opts.permissionGuardTimeoutMs ?? 5e3, this.folderProbe = { ...defaultFolderProbe, ...opts.folderProbe }, this.projectFolders = opts.projectFolders ?? { resolveHandle: null, allowRawPaths: !0 }, this.scratchRoot = opts.scratchRoot ? path25.resolve(opts.scratchRoot) : null, this.strictEvents = opts.strictEvents ?? !1, this.logger = opts.logger ?? console, !this.runners[this.defaultRunnerKind]) throw new Error(`default runner ${this.defaultRunnerKind} not registered`);
+        this.loops = new SessionLoops(this, { toolName: `mcp__${SCHED_MCP_SERVER}__${LOOP_PACE_TOOL}`, ...opts.loopTimes });
       }
       // ── queries ───────────────────────────────────────────────────────────────
       capabilities(kind = this.defaultRunnerKind) {
         let runner = this.runners[kind];
         if (!runner) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", `runner ${kind} not available`);
         return runner.capabilities();
+      }
+      /** Permission modes by kind of session: WSL and SSH sessions take fewer than this computer. */
+      runnerModes(policy = null) {
+        return Object.fromEntries(Object.entries(this.runners).map(([kind, runner]) => [kind, this.offeredModes(runner.capabilities().permissionModes, policy)]));
+      }
+      /** "Don't ask" refuses whatever was not allowed beforehand: nobody picks it, a computer's policy sets it as the default. */
+      offeredModes(modes, policy) {
+        return modes.filter((mode) => mode !== "dontAsk" || policy?.defaultMode === "dontAsk");
       }
       listProjects(accountId) {
         return this.store.listProjects(accountId);
@@ -285,9 +318,48 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       listSessions(accountId, filter9 = {}) {
         return this.store.listSessions(accountId, { archived: !1, ...filter9 }).map((r) => this.view(r));
       }
+      /**
+       * The user's own search over what was said, in every session of the account, archived ones too: one hit per
+       * session with its newest matching message. The same matching as the model's search_sessions tool.
+       */
+      searchMessages(accountId, query, limit = 20) {
+        let ts2 = terms(query);
+        if (!ts2.length || Array.from(query.trim()).length < 2) return [];
+        let bySession = /* @__PURE__ */ new Map();
+        for (let e10 of this.store.searchMessageEvents(accountId, ts2)) bySession.set(e10.sessionId, [...bySession.get(e10.sessionId) ?? [], e10]);
+        let hit = (s, found, event) => ({ sessionId: s.id, title: s.title, archived: s.archivedAt !== null, projectId: s.projectId, ts: event?.ts ?? s.updatedAt, messageId: event?.payload.messageId ?? null, blockIndex: event?.payload.blockIndex ?? null, snippet: found?.snippet ?? "" }), hits = [];
+        for (let [id, events] of bySession) {
+          events = this.stillSaid(accountId, id, events);
+          let s = this.store.getSession(accountId, id), found = s && collectEvidence("", events, query).evidence[0];
+          found && hits.push(hit(s, found, events.find((e10) => e10.seq === found.seq)));
+        }
+        // Titles of open sessions are found by the client; the archive is not in its list.
+        for (let s of this.store.listSessions(accountId, { archived: !0, limit: 2e3 })) bySession.has(s.id) || !matchesAll(s.title, ts2) || hits.push(hit(s, null, null));
+        return hits.sort((a, b) => b.ts.localeCompare(a.ts)).slice(0, limit);
+      }
       /** First user message excerpt per session for sidebar search matching (OB3-B). */
+      firstAfterReset = /* @__PURE__ */ new Map();
       firstUserMessages(accountId) {
-        return this.store.listFirstUserMessages?.(accountId) ?? /* @__PURE__ */ new Map();
+        let first = this.store.listFirstUserMessages?.(accountId) ?? /* @__PURE__ */ new Map();
+        for (let { id, seq } of first.size > 0 ? this.store.listResetSessions?.(accountId) ?? [] : []) {
+          // The first message there is stays the first one until the next reset.
+          let known = this.firstAfterReset.get(id);
+          if (known?.seq !== seq) {
+            let text9 = this.saidNow(accountId, id).find((e10) => e10.kind === "message.user" && e10.payload.text?.trim())?.payload.text.trim().slice(0, 300);
+            known = { seq, text: text9 }, text9 && this.firstAfterReset.set(id, known);
+          }
+          known.text ? first.set(id, known.text) : first.delete(id);
+        }
+        return first;
+      }
+      /** The messages of the conversation as the user sees it: without what was rewound or cleared. */
+      saidNow(accountId, sessionId2) {
+        return visibleHistory(storedEvents(this.store, accountId, sessionId2, SAID_KINDS));
+      }
+      stillSaid(accountId, sessionId2, events) {
+        if (!this.store.lastEvent(accountId, sessionId2, ["conversation.reset", "message.retracted"])) return events;
+        let seen = new Set(this.saidNow(accountId, sessionId2).map((e10) => e10.id));
+        return events.filter((e10) => seen.has(e10.id));
       }
       getSession(accountId, id) {
         let r = this.store.getSession(accountId, id);
@@ -298,6 +370,8 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let live = this.live.get(record4.id), rec = live?.record ?? record4, noFolder = this.isNoFolderSession(rec.accountId, rec);
         return {
           ...rec,
+          // The collaboration writes its settings to the store itself: a session that is open does not hear of it.
+          ...record4.collabConfig ? { collabConfig: record4.collabConfig } : {},
           ...noFolder ? { noFolder: !0 } : {},
           live: {
             state: live?.state ?? rec.state,
@@ -369,6 +443,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         this.store.markSessionOpened(accountId, sessionId2, at2);
         let live = this.live.get(sessionId2);
         live && (live.record = { ...live.record, lastOpenedAt: at2 });
+        this.resumeAfterQuit(accountId, sessionId2).catch((err) => this.logger.warn("[workbench] the turn cut off by quitting could not go on", err));
       }
       /**
        * PANEL-14 (W2): the end of a background task's output from the running engine. null = engine
@@ -434,7 +509,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           }
           this.store.setSetting("account", accountId, key, value, stamp), applied.push(key);
         }
-        return applied.some((k) => SUGGESTION_KEYS.includes(k)) && this.applySuggestionSetting(accountId), { applied, skipped };
+        return applied.some((k) => SUGGESTION_KEYS.includes(k)) && this.applySuggestionSetting(accountId), applied.some((k) => ENGINE_START_KEYS.includes(k)) && this.refreshEngines(accountId), { applied, skipped };
       }
       async policy(accountId) {
         let provider2 = this.hooks.managedPolicy;
@@ -452,6 +527,15 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
        */
       async listModels(accountId, authMode, runnerKind = this.defaultRunnerKind, opts) {
         return (await this.modelsAndPolicy(accountId, authMode, runnerKind, opts)).catalog;
+      }
+      /**
+       * The model for a session the app starts by itself: the wanted one when it is offered, else the first of the
+       * catalog, because the engine's own default may not be offered here. undefined: the account's choice applies.
+       */
+      async startModel(accountId, wanted = null) {
+        let offered = ((await this.listModels(accountId)) ?? []).filter((m) => m.available);
+        if (wanted && offered.some((m) => m.id === wanted)) return wanted;
+        return this.setting(accountId, "defaults.model") ? void 0 : (offered.find((m) => m.isDefault) ?? offered[0])?.id;
       }
       /** Catalog (policy applied) and the policy itself, with one call to each provider. */
       async modelsAndPolicy(accountId, authMode, runnerKind, opts) {
@@ -510,7 +594,9 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         return entry2 ? entry2.efforts.filter((e10) => caps.efforts.includes(e10)) : [...caps.efforts];
       }
       /** Whether a permission mode can be chosen now (runner, bypass setting, managed policy); null = yes. */
-      permissionModeProblem(accountId, caps, mode, policy) {
+      permissionModeProblem(accountId, caps, mode, policy, model = null) {
+        if (mode === "dontAsk" && !this.offeredModes([mode], policy).length) return new WorkbenchError("CAPABILITY_UNAVAILABLE", "permission mode dontAsk is only available when the computer's policy makes it the default", { hint: "mode_dontAsk_unavailable" });
+        if (mode === "auto" && caps.permissionModes.includes(mode) && !modelSupportsAutoMode(model)) return new WorkbenchError("CAPABILITY_UNAVAILABLE", "permission mode auto is not available for this model", { hint: "auto_mode_unavailable", detail: model });
         return caps.permissionModes.includes(mode) ? Array.isArray(policy?.disabledModes) && policy.disabledModes.includes(mode) ? new WorkbenchError("CAPABILITY_UNAVAILABLE", `permission mode ${mode} is disabled by policy`, { hint: "policy_disabled" }) : mode === "bypassPermissions" && this.setting(accountId, "permissions.allowBypass") !== !0 ? new WorkbenchError("CAPABILITY_UNAVAILABLE", "bypassPermissions must be enabled in settings first", { hint: "allow_bypass_setting" }) : null : new WorkbenchError("CAPABILITY_UNAVAILABLE", `permission mode ${mode} is not available`, { hint: `mode_${mode}_unavailable` });
       }
       /** PERM-10: the mode remembered for this project's folder (any project of the account with the same folder). */
@@ -537,21 +623,21 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
        * folder's remembered mode, then the account default, then manual (`default`). A candidate
        * that cannot be used right now (capabilities, bypass setting, policy) is skipped.
        */
-      defaultPermissionMode(accountId, project2, caps, policy) {
+      defaultPermissionMode(accountId, project2, caps, policy, model = null) {
         let candidates = [
           [policy?.defaultMode, "policy"],
           [this.rememberedPermissionMode(accountId, project2), "folder"],
           [this.setting(accountId, "defaults.permissionMode"), "account"]
         ];
         for (let [mode, source] of candidates)
-          if (isPermissionMode(mode) && !this.permissionModeProblem(accountId, caps, mode, policy)) return { permissionMode: mode, permissionModeSource: source };
+          if (isPermissionMode(mode) && !this.permissionModeProblem(accountId, caps, mode, policy, model)) return { permissionMode: mode, permissionModeSource: source };
         return { permissionMode: "default", permissionModeSource: "builtin" };
       }
       /** What `session.create` would pick for this project when the command leaves the fields out. */
       async sessionDefaults(accountId, projectId) {
         let project2 = this.getProject(accountId, projectId), caps = this.capabilities(), policy = await this.policy(accountId), authMode = this.setting(accountId, "auth.mode"), { model, entry: entry2 } = await this.checkModel(accountId, authMode, this.defaultRunnerKind, this.setting(accountId, "defaults.model"), !1), effort = this.setting(accountId, "defaults.effort");
         return {
-          ...this.defaultPermissionMode(accountId, project2, caps, policy),
+          ...this.defaultPermissionMode(accountId, project2, caps, policy, model ?? entry2?.id),
           model,
           effort: effort && this.allowedEfforts(caps, entry2).includes(effort) ? effort : null
         };
@@ -561,7 +647,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       async validateSessionConfiguration(accountId, cfg) {
         let policy = await this.policy(accountId);
         if (policy?.disableDesktopLocalSessions || policy?.disableDesktopCodeMode) throw new WorkbenchError("FORBIDDEN", "sessions disabled by policy");
-        let caps = this.capabilities(), problem = this.permissionModeProblem(accountId, caps, cfg.permissionMode, policy);
+        let caps = this.capabilities(), problem = this.permissionModeProblem(accountId, caps, cfg.permissionMode, policy, cfg.model);
         if (problem) throw problem;
         let authMode = this.setting(accountId, "auth.mode"), { entry: entry2 } = await this.checkModel(accountId, authMode, this.defaultRunnerKind, cfg.model, !0);
         if (cfg.effort && !this.allowedEfforts(caps, entry2).includes(cfg.effort)) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "effort unsupported");
@@ -634,6 +720,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             return this.createSession(accountId, cmd);
           case "session.delete": {
             let live = this.liveFor(accountId, cmd.sessionId);
+            this.loops.stop(live.id, "session_closed"), await live.summarizing?.cancel();
             if (live.closing) throw new WorkbenchError("SESSION_BUSY", "session is already closing");
             if (!this.store.deleteSession) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "session deletion unavailable");
             let noFolder = this.isNoFolderSession(accountId, live.record), hasScratch = !1;
@@ -652,6 +739,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
               let scratchCwd = live.record.cwd;
               this.emit(live, "session.deleted", { sessionId: live.id });
               let deleted = this.store.deleteSession(accountId, live.id);
+              deleted && this.attachments?.removePagePictures?.(accountId, live.id);
               return deleted && noFolder && this.scratchRoot && hasScratch && removeScratchDir(this.scratchRoot, scratchCwd, live.id, this.platform), this.cleanupSidebarOrganization(accountId, live.id), this.hooks.environments?.forget(accountId, live.id), live.listeners.clear(), this.live.delete(live.id), { deleted };
             } finally {
               live.closing = !1;
@@ -672,6 +760,12 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             let live = this.liveFor(accountId, cmd.sessionId), before2 = live.queue.length;
             return live.queue = live.queue.filter((q10) => q10.itemId !== cmd.itemId), live.queue.length !== before2 && this.emit(live, "queue.updated", { items: [...live.queue], reason: "removed" }), {};
           }
+          case "queue.send_now":
+            return this.queueSendNow(accountId, cmd);
+          case "queue.reorder": {
+            let live = this.liveFor(accountId, cmd.sessionId), order = new Map(cmd.itemIds.map((id, i) => [id, i]));
+            return live.queue = [...live.queue].sort((a, b) => (order.get(a.itemId) ?? order.size) - (order.get(b.itemId) ?? order.size)), this.emit(live, "queue.updated", { items: [...live.queue], reason: "updated" }), {};
+          }
           case "turn.interrupt":
             return this.interrupt(accountId, cmd.sessionId);
           case "session.set_permission_mode":
@@ -682,12 +776,28 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             return this.setEffort(accountId, cmd);
           case "permission.respond":
             return this.respondPermission(accountId, cmd, client);
+          case "tool.allow_once":
+            return this.allowDeniedOnce(accountId, cmd, client);
           case "session.resume": {
             let live = this.liveFor(accountId, cmd.sessionId);
             return this.assertNotArchived(live), await this.ensureRunner(live, live.busy ? void 0 : "idle"), {};
           }
           case "session.fork":
             return this.fork(accountId, cmd);
+          case "session.rewind_preview":
+            return previewRewind(this, accountId, cmd);
+          case "session.rewind":
+            return rewindSession(this, accountId, cmd);
+          case "loop.start":
+            return this.loops.start(accountId, cmd.sessionId, cmd.prompt.trim(), cmd.everyMinutes);
+          case "loop.stop":
+            return this.liveFor(accountId, cmd.sessionId), { stopped: this.loops.stop(cmd.sessionId) };
+          case "session.summarize":
+            return summarizeConversation(this, accountId, cmd);
+          case "conversation.restore":
+            return restoreConversation(this, accountId, cmd);
+          case "session.export":
+            return exportConversation(this, accountId, cmd);
           case "session.rename": {
             let live = this.liveFor(accountId, cmd.sessionId);
             return this.rename(live, cmd.title.trim(), "user"), {};
@@ -698,6 +808,10 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             let live = this.liveFor(accountId, cmd.sessionId);
             return live.state !== "archived" ? {} : (this.isNoFolderSession(accountId, live.record) && this.scratchRoot && resolveScratchDir(this.scratchRoot, live.id, this.platform), this.updateRecord(live, { archivedAt: null }), this.setState(live, "idle", "restored"), {});
           }
+          case "task.background":
+            return this.backgroundTool(accountId, cmd.sessionId, cmd.toolUseId);
+          case "session.set_ultracode":
+            return this.setUltracode(accountId, cmd);
           case "background.stop":
             return this.stopBackgroundTask(accountId, cmd.sessionId, cmd.taskId);
           case "diff.comments.submit":
@@ -726,6 +840,11 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             if (!handler) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "approval management is not available", { hint: "approvals_unavailable" });
             return handler.revoke(accountId, cmd);
           }
+          case "approval.add": {
+            let handler = this.hooks.approvals;
+            if (!handler?.add) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "approval management is not available", { hint: "approvals_unavailable" });
+            return handler.add(accountId, cmd);
+          }
           case "side.ask": {
             let live = this.liveFor(accountId, cmd.sessionId);
             return this.assertNotArchived(live), this.sideQuestions().ask(accountId, live.record, cmd);
@@ -735,7 +854,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             return { closed: await this.sideQuestions().close(accountId, live.record, cmd.sideId) };
           }
           case "context.request":
-            return this.requestContext(accountId, cmd.sessionId);
+            return this.requestContext(accountId, cmd.sessionId, cmd.start === !0);
           case "settings.set": {
             if (settingScope(cmd.key) !== cmd.scope) throw new WorkbenchError("INVALID_COMMAND", `setting ${cmd.key} is ${settingScope(cmd.key)}-scoped`);
             let err = checkSettingValue(cmd.key, cmd.value);
@@ -746,16 +865,22 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
               return this.store.setSetting("project", accountId, `${project2.id}:${cmd.key}`, cmd.value), {};
             }
             if (cmd.projectId !== void 0) throw new WorkbenchError("INVALID_COMMAND", "projectId is only for project settings", { hint: "project_not_allowed" });
-            return cmd.key === "sidebar.organization" && this.assertSidebarOrganizationOwnership(accountId, cmd.value), this.store.setSetting(cmd.scope, cmd.scope === "machine" ? "machine" : accountId, cmd.key, cmd.value), SUGGESTION_KEYS.includes(cmd.key) && this.applySuggestionSetting(accountId), await this.hooks.settingChanged?.(cmd.key), {};
+            return cmd.key === "sidebar.organization" && this.assertSidebarOrganizationOwnership(accountId, cmd.value), this.store.setSetting(cmd.scope, cmd.scope === "machine" ? "machine" : accountId, cmd.key, cmd.value), SUGGESTION_KEYS.includes(cmd.key) && this.applySuggestionSetting(accountId), ENGINE_START_KEYS.includes(cmd.key) && this.refreshEngines(accountId), await this.hooks.settingChanged?.(cmd.key), {};
           }
           case "session.add_directory":
             return this.addDirectory(accountId, cmd);
           case "session.restart_engine":
             return this.restartEngine(accountId, cmd.sessionId);
+          case "session.mcp_reconnect":
+            return this.controlMcp(accountId, cmd.sessionId, (rs) => rs.reconnectMcp(cmd.name));
+          case "session.mcp_toggle":
+            return this.controlMcp(accountId, cmd.sessionId, (rs) => rs.toggleMcp(cmd.name, cmd.enabled));
           case "session.set_thinking":
             return this.setThinking(accountId, cmd);
           case "session.import_cli":
             return this.importCli(accountId, cmd);
+          case "session.resume_cli":
+            return this.resumeCli(accountId, cmd);
         }
         throw new WorkbenchError("INVALID_COMMAND", `unhandled command ${cmd.type}`);
       }
@@ -783,6 +908,11 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         if (!resolve10) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "folder authorization is not available", { hint: "folder_authorization_unavailable" });
         let folder = await resolve10(accountId, cmd.folderHandle);
         if (this.isProtectedFolder(folder)) throw new WorkbenchError("FORBIDDEN", "this folder cannot be added to a session", { detail: folder, hint: "folder_not_allowed" });
+        return this.includeFolder(live, folder, cmd.commandId);
+      }
+      /** Second half of `addDirectory`: `folder` was authorized by the picker or by the user's answer to a card. */
+      includeFolder(live, folder, commandId) {
+        let accountId = live.accountId, cmd = { commandId };
         return this.serialConfig(live, async () => {
           this.assertNotArchived(live);
           let record4 = this.store.getSession(accountId, live.id) ?? live.record, before2 = engineDirectories(record4.cwd, record4.additionalDirectories, this.platform).slice(1), next = engineDirectories(record4.cwd, [...before2, folder], this.platform).slice(1);
@@ -809,6 +939,28 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           throw new WorkbenchError("SESSION_BUSY", "a turn is running; stop it first", { hint: "turn_running" });
         return live.runner ? (await this.closeRunner(live), { restarted: !0 }) : { restarted: !1 };
       }
+      /** Reconnects one MCP server of the running engine, or switches it off or on, whatever the turn is doing. */
+      async controlMcp(accountId, sessionId2, run3) {
+        let live = this.liveFor(accountId, sessionId2);
+        if (this.assertNotArchived(live), !live.runner) throw new WorkbenchError("INVALID_COMMAND", "the engine is not running", { hint: "engine_not_running" });
+        if (!live.runner.reconnectMcp) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "MCP servers of this session cannot be changed while it runs", { hint: "mcp_not_live" });
+        return await run3(live.runner), {};
+      }
+      /**
+       * Changed MCP settings reach the running engines: an idle one takes them now, a busy one after its turn. New
+       * tokens for a server it already has do not wait that long, only until no tool runs. Other runners keep the
+       * offer to restart.
+       */
+      syncMcpServers(accountId, reason = "config") {
+        for (let live of [...this.live.values()])
+          live.accountId === accountId && (live.runner?.syncMcpServers || live.starting) && !this.automation.has(live.id) && (live.mcpSync = live.mcpSync === "config" ? "config" : reason, this.applyMcpSync(live));
+      }
+      applyMcpSync(live) {
+        if (!live.mcpSync || !live.runner?.syncMcpServers || (live.busy || BUSY_STATES.has(live.state)) && (live.mcpSync === "config" || live.openTools.size > 0)) return;
+        live.mcpSync = null, live.runner.syncMcpServers().catch((err) => {
+          this.logger.warn("[workbench] MCP servers not updated in a running session", err?.code ?? err?.name ?? "failed");
+        });
+      }
       /** C4 (ENV-13 / ENV-14, MU-01): thinking choice, checked against the reviewed model; no hot change of env-based choices. */
       async setThinking(accountId, cmd) {
         let live = this.liveFor(accountId, cmd.sessionId);
@@ -820,7 +972,10 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             let err = thinkingError(verdict.reason);
             throw this.emit(live, "session.config", { field: "thinking", value, previous, phase: "rejected", commandId: cmd.commandId, error: err.toBody() }), err;
           }
-          return this.updateRecord(live, { thinking: cmd.thinking.mode === "default" ? null : cmd.thinking }), this.emit(live, "session.config", { field: "thinking", value, previous, phase: "applied", commandId: cmd.commandId, error: null }), {};
+          this.updateRecord(live, { thinking: cmd.thinking.mode === "default" ? null : cmd.thinking });
+          // The engine reads it when it starts: an idle one starts again with the next message, a busy one after its turn.
+          value !== previous && (live.busy || BUSY_STATES.has(live.state) || live.starting ? live.refreshAfterTurn = !0 : live.runner && await this.closeRunner(live));
+          return this.emit(live, "session.config", { field: "thinking", value, previous, phase: "applied", commandId: cmd.commandId, error: null }), {};
         });
       }
       async checkThinking(accountId, authMode, runnerKind, model, selection, engineStarted, current) {
@@ -852,6 +1007,55 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           throw new WorkbenchError("INVALID_COMMAND", "this CLI session is already continued in another workbench session", { hint: "cli_session_already_imported", cause: err });
         }
         return { sessionId: live.id, cliSessionId: cmd.cliSessionId, engineSessionId };
+      }
+      /** The session that is, or before a /clear or a rewind was, this engine session. */
+      sessionOfEngine(accountId, engineSessionId) {
+        let sessions = this.store.listSessions(accountId, { limit: 2e3 }), now2 = sessions.find((s) => s.engineSessionId === engineSessionId);
+        if (now2) return now2;
+        let moved = new Set((this.store.listResetSessions?.(accountId) ?? []).map((r) => r.id));
+        return sessions.find((s) => moved.has(s.id) && storedEvents(this.store, accountId, s.id, ["conversation.reset"]).some((e10) => e10.payload.previous.engineSessionId === engineSessionId));
+      }
+      /**
+       * `/resume`: continue a session of the terminal here. The client names only the session; its folder is read
+       * from the file by the server and gets the checks of a picked folder. Chosen again, it opens the session it
+       * became. The earlier messages are written as events, so the conversation is there before the engine starts.
+       */
+      async resumeCli(accountId, cmd) {
+        let known = this.sessionOfEngine(accountId, cmd.cliSessionId);
+        if (known) return { sessionId: known.id, existing: !0 };
+        let handler = this.hooks.domainCommands;
+        if (!handler?.cliDescribe) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "CLI import is not available", { hint: "cli_import_unavailable" });
+        let info2 = handler.cliDescribe(cmd.projectHash, cmd.cliSessionId), missing = () => new WorkbenchError("PROJECT_DIR_INVALID", "the folder of this session does not exist any more", { detail: info2?.cwd ?? null, hint: "cli_folder_missing" }), root2;
+        try {
+          root2 = info2?.cwd && !/^[\\/]{2}/.test(info2.cwd) ? fs22.realpathSync.native(info2.cwd) : null;
+        } catch {
+        }
+        if (!root2 || !fs22.statSync(root2).isDirectory()) throw missing();
+        if (this.isProtectedFolder(root2)) throw new WorkbenchError("FORBIDDEN", "this folder cannot be used for a session", { detail: root2, hint: "folder_not_allowed" });
+        let same2 = (a, b) => this.platform === "win32" ? path25.resolve(a).toLowerCase() === path25.resolve(b).toLowerCase() : path25.resolve(a) === path25.resolve(b), project2 = this.store.listProjects(accountId).find((p) => !p.archivedAt && p.workspaceKind === "local" && same2(p.rootPath, root2)) ?? this.store.createProject({ accountId, title: path25.basename(root2) || root2, rootPath: root2 }), { sessionId: sessionId2 } = await this.createSession(accountId, { type: "session.create", commandId: newUuid(), projectId: project2.id, model: await this.startModel(accountId, info2.model), worktree: { mode: "project_dir" }, title: info2.title?.slice(0, TITLE_MAX) ?? "" }), live = this.liveFor(accountId, sessionId2);
+        try {
+          let { engineSessionId } = await handler.cliImport(accountId, { ...cmd, commandId: newUuid(), sessionId: sessionId2 }, live.record, !0);
+          this.updateRecord(live, { engineSessionId, engineVersion: "cli-import", titleSource: "auto" });
+          let { events, partial: partial2 } = handler.cliHistory(accountId, live.record.authMode, cmd);
+          await this.appendImported(live, events);
+          this.emit(live, "notification", { level: "info", key: partial2 ? "cli_imported_partial" : "cli_imported", text: "Continued from the terminal.", source: "host" });
+        } catch (err) {
+          this.live.delete(sessionId2), this.store.deleteSession?.(accountId, sessionId2);
+          throw err;
+        }
+        return { sessionId: sessionId2, existing: !1 };
+      }
+      /** Old messages, with their own times, straight to the store: nothing about them is news to a listener. */
+      async appendImported(live, events) {
+        for (let from = 0; from < events.length; from += 500) {
+          let batch = events.slice(from, from + 500).map((e10) => ({ ...e10, payload: redactEventSecrets(e10.payload) })).filter((e10) => {
+            let err = checkEventPayload(e10.kind, e10.payload);
+            return err && this.logger.warn("[workbench] dropped an imported event", err), !err;
+          }).map(({ kind, payload, ts: ts2, turnId }) => ({ v: 1, id: newUuid(), sessionId: live.id, accountId: live.accountId, seq: live.seq += 1, ts: ts2, turnId, kind, payload }));
+          this.store.insertEvents(batch), live.ring.push(...batch), live.ring.length > RING_SIZE && live.ring.splice(0, live.ring.length - RING_SIZE);
+          await new Promise((resolve10) => setImmediate(resolve10));
+        }
+        this.updateRecord(live, { lastSeq: live.seq });
       }
       async createProject(accountId, cmd) {
         if (cmd.sshEnvironmentId) {
@@ -929,20 +1133,21 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let caps = this.capabilities(runnerKind), policy = await this.policy(accountId);
         if (!caps.remote && policy?.disableDesktopLocalSessions || policy?.disableDesktopCodeMode)
           throw new WorkbenchError("FORBIDDEN", "sessions disabled by managed policy", { hint: "policy_disabled" });
-        let permissionMode;
-        if (cmd.permissionMode !== void 0) {
-          let problem = this.permissionModeProblem(accountId, caps, cmd.permissionMode, policy);
-          if (problem) throw problem;
-          permissionMode = cmd.permissionMode;
-        } else
-          permissionMode = this.defaultPermissionMode(accountId, project2, caps, policy).permissionMode;
         let authMode = cmd.authMode ?? this.setting(accountId, "auth.mode"), { model, entry: entry2 } = await this.checkModel(
           accountId,
           authMode,
           runnerKind,
           cmd.model !== void 0 ? cmd.model : this.setting(accountId, "defaults.model"),
           cmd.model !== void 0
-        ), efforts2 = this.allowedEfforts(caps, entry2), effort;
+        ), efforts2 = this.allowedEfforts(caps, entry2), effort, permissionMode;
+        if (cmd.permissionMode !== void 0) {
+          let problem = this.permissionModeProblem(accountId, caps, cmd.permissionMode, policy, model ?? entry2?.id);
+          // What a "Don't ask" session starts stays in it, also when nobody can pick the mode any more.
+          let stays = problem?.hint === "mode_dontAsk_unavailable" && caps.permissionModes.includes(DONT_ASK) && cmd.startedBySessionId && this.getSession(accountId, cmd.startedBySessionId).permissionMode === DONT_ASK;
+          if (problem && !stays) throw problem;
+          permissionMode = cmd.permissionMode;
+        } else
+          permissionMode = this.defaultPermissionMode(accountId, project2, caps, policy, model ?? entry2?.id).permissionMode;
         if (cmd.effort !== void 0) {
           if (cmd.effort !== null && !efforts2.includes(cmd.effort))
             throw new WorkbenchError("CAPABILITY_UNAVAILABLE", `effort ${cmd.effort} is not available for this model`, { detail: model, hint: "effort_unsupported" });
@@ -983,6 +1188,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let additionsEnabled = cmd.promptAdditions ?? this.setting(accountId, "promptAdditions.enabled"), append = buildPromptAppend({
           enabled: additionsEnabled,
           platform: this.platform,
+          ...runnerKind === "local-claude" ? {} : { powershellOnly: !1 },
           model,
           customInstructions: this.setting(accountId, "customInstructions"),
           // 0.6.2 (follow-up 2): a collaboration child gets its member's role description.
@@ -1002,6 +1208,8 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let id = newUuid(), title2 = cmd.title?.trim() ?? "", worktreeDefault = environment?.worktree ?? this.setting(accountId, "worktree.enabledByDefault") === !0, worktreeMode = cmd.worktree?.mode ?? (worktreeDefault ? "auto" : "project_dir"), explicitMode = cmd.worktree !== void 0 || environment?.worktree === !1;
         if (caps.remote && (cmd.environmentId || cmd.additionalDirectories?.length || cmd.worktree?.mode === "auto"))
           throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "remote directories and worktrees require the remote transport");
+        // Only the engine on this computer has the subagents of the workbench.
+        if (cmd.agent && (caps.remote || runnerKind === "wsl")) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "a subagent cannot run this session", { hint: "subagent_needs_this_computer" });
         let tPlace = performance2.now(), childPlacement = this.childPlacements.get(childPlacementKey(accountId, cmd.commandId)) ?? null, shared3 = childPlacement?.kind === "share_cwd" ? this.sharedChildFolder(accountId, cmd, childPlacement.fromSessionId, project2.id, caps.remote) : null, placed = shared3 || (noFolder ? { cwd: resolveScratchDir(this.scratchRoot, id, this.platform), worktreePath: null, branch: null, baseRef: null, notice: null } : caps.remote ? { cwd: project2.rootPath, worktreePath: null, branch: null, baseRef: null, notice: null } : await this.placeSession({ accountId, sessionId: id, project: project2, worktreeMode, worktreeModeExplicit: explicitMode, title: title2 })), placeMs = performance2.now() - tPlace, worktreeRoot = childPlacement?.kind === "own_worktree" && placed.worktreePath ? [placed.worktreePath] : [], additionalDirectories = engineDirectories(placed.cwd, [...worktreeRoot, ...extraDirs], this.platform).slice(1);
         this.hooks.environments?.pin(accountId, id, cmd.environmentId ?? null);
         let record4;
@@ -1030,6 +1238,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             parentSessionId: null,
             forkFromMessageId: null,
             thinking: thinking2,
+            agent: cmd.agent ?? null,
             environmentId: cmd.environmentId ?? null,
             sshEnvironmentId,
             startedBySessionId: cmd.startedBySessionId ?? null,
@@ -1064,6 +1273,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           branch: record4.branch,
           baseRef: record4.baseRef,
           worktreeNotice: placed.notice ?? null,
+          agent: record4.agent,
           ...noFolder ? { noFolder: !0 } : {}
         }), this.emit(live, "session.state", { state: "idle", previous: null, reason: "created" }), !noFolder && cmd.permissionMode !== void 0 && cmd.rememberMode !== !1 && this.rememberPermissionMode(accountId, project2.rootPath, permissionMode), this.logTiming(`[workbench-timing] createSession placeSession=${placeMs.toFixed(1)}ms total=${(performance2.now() - tStart).toFixed(1)}ms worktree=${!!placed.worktreePath} noFolder=${noFolder}`), { sessionId: id };
       }
@@ -1212,17 +1422,21 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           }
         return deriveTitle(text9);
       }
-      async sendMessage(accountId, sessionId2, text9, attachmentIds2, mentions2, client, steerPriority, queueItemId = null, extra = {}, onBusy = "steer", automationToken) {
+      async sendMessage(accountId, sessionId2, text9, attachmentIds2, mentions2, client, steerPriority, queueItemId = null, extra = {}, onBusy = "steer", automationToken, note = null) {
         let live = this.liveFor(accountId, sessionId2);
+        // An engine that starts for a context report is not a turn to add something to: the message starts its own.
+        await live.quietStart?.catch(() => {});
         this.assertNotArchived(live);
         let cleanMentions = mentions2.map((m) => ({ path: normalizeWorkspacePath(m.path) })), refs = [], blocks = [];
         if (attachmentIds2.length > 0) {
           if (!this.attachments) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "attachments are not available yet", { hint: "attachments_service_missing" });
           ({ refs, blocks } = await this.attachments.resolve(accountId, sessionId2, attachmentIds2));
         }
+        // `@server:uri` in what the user writes: the engine leaves it as text here, so the resource comes along.
+        this.hooks.mcpResources && text9.includes("@") && !this.automation.has(sessionId2) && !this.hooks.runnerOriginForClient?.(accountId, client) && blocks.push(...await this.hooks.mcpResources(live.record, text9).catch((err) => (this.logger.warn("[workbench] MCP resources of a message not read", err?.code ?? err?.name ?? "failed"), [])));
         let messageId = newUuid();
         if (live.closing || this.automation.has(sessionId2) && this.automation.get(sessionId2) !== automationToken) throw new WorkbenchError("SESSION_BUSY", "session is reserved");
-        let origin = this.automation.get(sessionId2)?.ready ? { kind: "automation" } : this.hooks.runnerOriginForClient?.(accountId, client) ?? void 0, leaderNote = this.collabPrompt?.takeLeaderNote(accountId, sessionId2) ?? null, runnerMessage = { messageId, blocks: [...leaderNote ? [{ type: "text", text: leaderNote }] : [], ...text9 ? [{ type: "text", text: text9 }] : [], ...blocks], ...origin ? { origin } : {} }, steer = live.busy || BUSY_STATES.has(live.state), priority = steerPriority ?? "next";
+        let origin = this.automation.get(sessionId2)?.ready ? { kind: "automation" } : this.hooks.runnerOriginForClient?.(accountId, client) ?? void 0, leaderNote = this.collabPrompt?.takeLeaderNote(accountId, sessionId2) ?? null, runnerMessage = { messageId, blocks: [...leaderNote ? [{ type: "text", text: leaderNote }] : [], ...note ? [{ type: "text", text: note }] : [], ...text9 ? [{ type: "text", text: text9 }] : [], ...blocks], ...origin ? { origin } : {} }, steer = live.busy || BUSY_STATES.has(live.state), priority = steerPriority ?? "next";
         if (steer) {
           if (onBusy === "reject") throw new WorkbenchError("SESSION_BUSY", "target session is busy", { hint: "session_busy" });
           return this.emit(live, "message.user", { messageId, text: text9, attachments: refs, mentions: cleanMentions, delivery: "steer", priority, status: "queued", client, queueItemId, ...extra }), await (await this.ensureRunner(live)).steer(runnerMessage, priority), { messageId, delivery: "steer" };
@@ -1231,16 +1445,25 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           let title2 = this.autoTitle(text9);
           title2 && this.rename(live, title2, "auto");
         }
+        await this.openTurn(live, runnerMessage);
+        return { messageId, delivery: "turn" };
+      }
+      /** Give a message to the engine as a new turn (`live.busy` is set). A stop pressed on the way there is carried out as soon as the engine has it. */
+      async openTurn(live, message) {
+        let opening = live.opening = { stop: !1 }, rs;
         try {
-          let rs = await this.ensureRunner(live, "running");
-          live.state !== "running" && this.setState(live, "running", "message"), await rs.send(runnerMessage);
+          rs = await this.ensureRunner(live, "running");
+          live.state !== "running" && live.state !== "stopping" && this.setState(live, "running", "message"), await rs.send(message);
         } catch (err) {
           throw live.busy = !1, live.state !== "error" && this.setState(live, "error", err instanceof WorkbenchError ? err.code : "INTERNAL"), err;
+        } finally {
+          live.opening = null;
         }
-        return { messageId, delivery: "turn" };
+        opening.stop && await rs.interrupt().catch((err) => this.logger.warn("[workbench] a stop during the start of a turn failed", err));
       }
       async queueAdd(accountId, cmd, client) {
         let live = this.liveFor(accountId, cmd.sessionId);
+        await live.quietStart?.catch(() => {});
         this.assertNotArchived(live);
         let itemId = newUuid(), idle = !live.busy && !BUSY_STATES.has(live.state);
         if (idle && live.queue.length === 0) {
@@ -1265,13 +1488,46 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       /** After a normal turn end, send the first queued message as a new turn (one per turn). */
       async drainQueue(live) {
         if (live.busy || BUSY_STATES.has(live.state) || live.state === "archived" || live.queue.length === 0) return;
-        let item = live.queue.shift();
-        this.emit(live, "queue.updated", { items: [...live.queue], reason: "sent" });
+        let item = live.queue[0];
         try {
-          await this.sendMessage(live.accountId, live.id, item.text, item.attachments.map((a) => a.attachmentId), item.mentions, item.client, null, item.itemId);
+          await this.deliverQueued(live, item);
         } catch (err) {
           this.logger.warn("[workbench] queued message failed to send", err);
+          let code = err instanceof WorkbenchError ? err.code : "INTERNAL";
+          live.queue.includes(item) && this.emit(live, "notification", { level: "warning", key: "queue_send_failed", text: `The queued message was not sent (${code}). It stays in the queue until you send it.`, source: "host" });
         }
+      }
+      /**
+       * Send one queued message with its files and mentions. When it fails before it became a message of
+       * the conversation it goes back to its place, so nothing typed is ever lost; the queue is then held
+       * until the user acts (no automatic retry).
+       */
+      async deliverQueued(live, item, priority = null) {
+        let index = live.queue.indexOf(item);
+        live.queue.splice(index, 1), this.emit(live, "queue.updated", { items: [...live.queue], reason: "sent" });
+        try {
+          return await this.sendMessage(live.accountId, live.id, item.text, item.attachments.map((a) => a.attachmentId), item.mentions, item.client, priority, item.itemId);
+        } catch (err) {
+          throw live.ring.some((e10) => e10.kind === "message.user" && e10.payload.queueItemId === item.itemId) || (live.queue.splice(Math.min(index, live.queue.length), 0, item), this.emit(live, "queue.updated", { items: [...live.queue], reason: "added" })), err;
+        }
+      }
+      /** "Send now" of one queued message: a new turn when idle, otherwise into the running turn. */
+      async queueSendNow(accountId, cmd) {
+        let live = this.liveFor(accountId, cmd.sessionId);
+        this.assertNotArchived(live);
+        let item = live.queue.find((q10) => q10.itemId === cmd.itemId);
+        if (!item) throw new WorkbenchError("INVALID_COMMAND", "the message is no longer in the queue", { hint: "queue_item_not_found" });
+        return this.deliverQueued(live, item, "next");
+      }
+      /** The result of a `!` command, for the engine only: the window already shows it as a card. */
+      async deliverShellResult(accountId, event) {
+        let live = this.liveFor(accountId, event.sessionId);
+        await live.quietStart?.catch(() => {});
+        if (live.state === "archived" || live.closing || this.automation.has(live.id)) return !1;
+        let message = { messageId: newUuid(), blocks: [{ type: "text", text: shellDeliveryText(event) }] };
+        if (live.busy || BUSY_STATES.has(live.state)) return await (await this.ensureRunner(live)).steer(message, "next"), !0;
+        live.busy = !0, await this.openTurn(live, message);
+        return !0;
       }
       /** C2 / PANEL-14: stop one background task; the main turn and other tasks continue. */
       async stopBackgroundTask(accountId, sessionId2, taskId) {
@@ -1279,6 +1535,31 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         if (!rs) return { stopped: !1 };
         if (!rs.stopTask) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "this engine cannot stop single background tasks", { hint: "stop_task_unsupported" });
         return { stopped: await rs.stopTask(taskId) };
+      }
+      /** Move a running foreground command or subagent to the background; the turn goes on. */
+      async backgroundTool(accountId, sessionId2, toolUseId) {
+        let rs = this.liveFor(accountId, sessionId2).runner;
+        if (!rs) return { moved: !1 };
+        if (!rs.backgroundTool) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "this engine cannot move a running task to the background", { hint: "background_tool_unsupported" });
+        return { moved: await rs.backgroundTool(toolUseId) };
+      }
+      /** Ultracode of one session: kept with it, and part of every later engine start. Needs a model with the level xhigh. */
+      async setUltracode(accountId, cmd) {
+        let live = this.liveFor(accountId, cmd.sessionId);
+        this.assertNotArchived(live);
+        if (cmd.on) {
+          if (live.record.runnerKind !== "local-claude") throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "ultracode is available for sessions on this computer only", { hint: "ultracode_unsupported" });
+          let caps = this.capabilities(live.record.runnerKind), catalog = await this.listModels(accountId, live.record.authMode, live.record.runnerKind), model = live.record.model, entry2 = catalog?.find((m) => model === null ? m.isDefault : m.id === model) ?? null;
+          if (!this.allowedEfforts(caps, entry2).includes("xhigh")) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "ultracode is not available for this model", { detail: model, hint: "ultracode_unsupported" });
+        }
+        return await this.serialConfig(live, () => this.applyUltracode(live, cmd.on, cmd.commandId)), {};
+      }
+      async applyUltracode(live, on, commandId) {
+        if (live.record.ultracode === on) return;
+        await this.applyConfig(live, "ultracode", on ? "on" : "off", commandId, (rs) => {
+          if (rs.setUltracode) return rs.setUltracode(on);
+          if (on) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "this engine has no ultracode", { hint: "ultracode_unsupported" });
+        }, () => this.updateRecord(live, { ultracode: on ? 1 : 0 }));
       }
       worktreeCommands() {
         let handlers = this.hooks.worktreeCommands;
@@ -1322,6 +1603,8 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       }
       async interrupt(accountId, sessionId2) {
         let live = this.liveFor(accountId, sessionId2);
+        if (live.summarizing) return live.summarizing.cancel(), { wasRunning: !0 };
+        if (live.opening) return live.opening.stop = !0, live.state !== "stopping" && this.setState(live, "stopping", "interrupt"), { wasRunning: !0 };
         return !(live.busy || BUSY_STATES.has(live.state)) || !live.runner ? { wasRunning: !1 } : (live.state !== "stopping" && this.setState(live, "stopping", "interrupt"), this.cancelHostRequests(live, "interrupted"), await live.runner.interrupt(), { wasRunning: !0 });
       }
       /** Run config changes of one session one at a time (a failure does not block the next one). */
@@ -1336,13 +1619,16 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
        * booting is waited for, so it never keeps the old value while the record says the new one.
        */
       async applyConfig(live, field, value, commandId, apply, persist) {
-        let previous = (field === "model" ? live.record.model : field === "effort" ? live.record.effort : live.record.permissionMode) ?? null;
+        let previous = (field === "model" ? live.record.model : field === "effort" ? live.record.effort : field === "ultracode" ? live.record.ultracode ? "on" : "off" : live.record.permissionMode) ?? null;
         this.emit(live, "session.config", { field, value, previous, phase: "requested", commandId, error: null });
+        field === "permissionMode" && (live.modeChanges = (live.modeChanges ?? 0) + 1);
         try {
           let rs = live.runner ?? (live.starting ? await live.starting.catch(() => null) : null);
           rs && await apply(rs), persist(), this.emit(live, "session.config", { field, value, previous, phase: "applied", commandId, error: null });
         } catch (err) {
           throw this.emit(live, "session.config", { field, value, previous, phase: "rejected", commandId, error: toErrorBody(err) }), err;
+        } finally {
+          field === "permissionMode" && live.modeChanges--;
         }
       }
       /** A runner that cannot change this at run time refuses while its engine is up (the next start would use the new value anyway). */
@@ -1364,13 +1650,15 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       async setPermissionMode(accountId, cmd) {
         let live = this.liveFor(accountId, cmd.sessionId);
         this.assertNotArchived(live);
-        let problem = this.permissionModeProblem(accountId, this.capabilities(live.record.runnerKind), cmd.mode, await this.policy(accountId));
+        let problem = this.permissionModeProblem(accountId, this.capabilities(live.record.runnerKind), cmd.mode, await this.policy(accountId), live.record.model);
         if (problem) throw problem;
-        return await this.serialConfig(live, () => this.applyConfig(live, "permissionMode", cmd.mode, cmd.commandId, (rs) => cmd.mode === "bypassPermissions" && live.engineBypass === !1 ? this.restartForBypass(live, rs) : rs.setPermissionMode(cmd.mode), () => {
+        await this.serialConfig(live, () => this.applyConfig(live, "permissionMode", cmd.mode, cmd.commandId, (rs) => cmd.mode === "bypassPermissions" && live.engineBypass === !1 ? this.restartForBypass(live, rs) : rs.setPermissionMode(cmd.mode), () => {
           this.updateRecord(live, { permissionMode: cmd.mode });
           let project2 = this.store.getProject(accountId, live.record.projectId);
           project2 && this.rememberPermissionMode(accountId, project2.rootPath, cmd.mode);
-        })), {};
+        }));
+        await this.answerEditsByMode(live);
+        return {};
       }
       /**
        * MODEL-01 / MODEL-02: the new model must be offered; an effort sent along must fit it. When it
@@ -1400,6 +1688,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           }
         }
         return await this.serialConfig(live, async () => {
+          await this.leaveAutoMode(live, model ?? entry2?.id, cmd.commandId);
           await this.applyConfig(live, "model", model, cmd.commandId, (rs) => rs.setModel(model), () => this.updateRecord(live, { model })), switchedChannelName && this.emit(live, "notification", {
             level: "info",
             key: "channel_switched",
@@ -1416,7 +1705,34 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             source: "host",
             text: `Thinking effort "${current}" is not supported by ${model ?? "the default model"}; it was reset to the model default.`
           }));
+          efforts2.includes("xhigh") || await this.applyUltracode(live, !1, cmd.commandId);
+          await this.restartForThinking(live);
         }), {};
+      }
+      /** What the engine is started with for the session's thinking choice; the choice may not fit its model. */
+      async thinkingEnv(live) {
+        let { authMode, runnerKind, model, thinking: thinking2 } = live.record, verdict = thinking2 ? await this.checkThinking(live.accountId, authMode, runnerKind, model, thinking2, !1, null) : null;
+        return JSON.stringify(verdict?.ok ? verdict.env : {});
+      }
+      /**
+       * The engine reads the thinking choice when it starts: when the choice means something else for the new model, it starts
+       * again, but not while a turn or work in the background would end with it. Then the end of a later turn looks again.
+       */
+      async restartForThinking(live) {
+        live.thinkingBehind = !1;
+        if (!live.record.thinking || !live.runner || await this.thinkingEnv(live) === live.engineThinking || !live.runner) return;
+        live.busy || BUSY_STATES.has(live.state) || live.starting || live.runner.turnAhead?.() || live.runner.backgroundCount?.() > 0 ? live.thinkingBehind = !0 : await this.closeRunner(live);
+      }
+      /** An engine that was marked during a turn ends now; messages that wait in it for the next turn are answered first. */
+      refreshEngine(live) {
+        if (!live.refreshAfterTurn || live.busy || live.starting || live.runner?.turnAhead?.()) return;
+        live.refreshAfterTurn = !1, this.closeRunner(live).catch((err) => this.logger.warn("[workbench] engine refresh failed", err));
+      }
+      /** Auto mode ends when the model has none: back to Manual, and the session says so. */
+      async leaveAutoMode(live, model, commandId) {
+        if (live.record.permissionMode !== "auto" || modelSupportsAutoMode(model)) return;
+        await this.applyConfig(live, "permissionMode", "default", commandId, (rs) => rs.setPermissionMode("default"), () => this.updateRecord(live, { permissionMode: "default" }));
+        this.emit(live, "notification", { level: "info", key: "auto_mode_reset", source: "host", text: `Auto mode is not available for ${model ?? "the default model"}; permissions are back to Manual.` });
       }
       async setEffort(accountId, cmd) {
         let live = this.liveFor(accountId, cmd.sessionId);
@@ -1436,12 +1752,23 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         if (pending.claimed) throw new WorkbenchError("PERMISSION_ALREADY_RESOLVED", "this request is being answered by another client");
         if (cmd.mode !== void 0 && pending.kind !== "plan")
           throw new WorkbenchError("INVALID_COMMAND", "an execution mode can only be chosen when approving a plan", { hint: "mode_only_for_plan" });
-        let allow = cmd.decision === "allow", message = cmd.message, answers = cmd.answers;
+        let allow = cmd.decision === "allow", message = cmd.message, answers = cmd.answers, response = allow && cmd.response?.trim() ? cmd.response.trim() : null;
+        let content = null;
+        if (pending.kind === "elicitation") {
+          if (cmd.scope && cmd.scope !== "once") throw new WorkbenchError("INVALID_COMMAND", "a form is answered once", { hint: "scope_once_only" });
+          if (allow) {
+            let check3 = elicitationContent(pending.input, cmd.answers);
+            if (!check3.ok) throw new WorkbenchError("INVALID_COMMAND", "the answers do not fit the form", { hint: "elicitation_invalid", detail: check3.field });
+            content = check3.content;
+          } else answers = void 0;
+        }
+        if (response && pending.kind !== "question") throw new WorkbenchError("INVALID_COMMAND", "only a question can be answered in the user's own words", { hint: "response_only_for_question" });
+        if (allow && cmd.scope === "session" && !pending.sessionGrant && !pending.folderGrant && !pending.host?.siteScopes?.includes("session")) throw new WorkbenchError("INVALID_COMMAND", "this request can only be allowed once", { hint: "session_not_offered" });
         if (pending.kind === "question")
           if (allow) {
             if (cmd.scope === "always") throw new WorkbenchError("INVALID_COMMAND", "question cards are answered once", { hint: "scope_once_only" });
-            let check3 = checkAnswers(parseQuestions(pending.input), cmd.answers);
-            if (!check3.ok) throw new WorkbenchError("INVALID_COMMAND", "answers do not match the questions", { hint: check3.hint, detail: check3.detail });
+            let check3 = response ? { ok: !0 } : checkAnswers(parseQuestions(pending.input), cmd.answers);
+            if (response && (answers = {}), !check3.ok) throw new WorkbenchError("INVALID_COMMAND", "answers do not match the questions", { hint: check3.hint, detail: check3.detail });
           } else
             message = cmd.message?.trim() ? cmd.message : QUESTION_DECLINED_MESSAGE, answers = void 0;
         let switchedFrom = null;
@@ -1454,7 +1781,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             pending.claimed = !0;
             try {
               if (mode !== current) {
-                let problem = this.permissionModeProblem(accountId, this.capabilities(live.record.runnerKind), mode, await this.policy(accountId));
+                let problem = this.permissionModeProblem(accountId, this.capabilities(live.record.runnerKind), mode, await this.policy(accountId), live.record.model);
                 if (problem) throw problem;
                 if (mode === "bypassPermissions" && bypassNeedsHostConfirmation() && cmd.bypassConfirmed !== !0)
                   throw new WorkbenchError("INVALID_COMMAND", "switching to bypass permissions needs the confirmation on the plan card", { hint: "bypass_confirmation_required" });
@@ -1467,19 +1794,59 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             }
           }
         let alwaysRules = null;
-        if (allow && cmd.scope === "always" && pending.kind !== "plan" && pending.kind !== "question" && !pending.host && !pending.site) {
-          let always = alwaysRulesFor({ toolName: pending.toolName, input: pending.input, suggestions: pending.suggestions, risk: pending.risk, alwaysScope: cmd.alwaysScope });
-          if (!always.ok) throw new WorkbenchError("INVALID_COMMAND", "this request cannot be allowed permanently; allow it once, or add a rule in Settings", { hint: always.hint });
+        if (allow && cmd.scope === "always" && pending.kind === "tool" && !pending.host && !pending.site) {
+          let always = alwaysRulesFor({ toolName: pending.toolName, input: pending.input, suggestions: pending.suggestions, risk: pending.risk, suppressAlways: pending.suppressAlways, alwaysScope: cmd.alwaysScope });
+          if (!always.ok) throw new WorkbenchError("INVALID_COMMAND", "this request cannot be allowed permanently; allow it once", { hint: always.hint });
           alwaysRules = always.rules;
+        }
+        if (allow && cmd.scope === "session" && pending.folderGrant) {
+          pending.claimed = !0;
+          try {
+            await this.includeFolder(live, pending.folderGrant, cmd.commandId);
+            if (!live.pending.has(cmd.requestId)) throw new WorkbenchError("PERMISSION_ALREADY_RESOLVED", "the request ended before it was answered");
+          } finally {
+            pending.claimed = !1;
+          }
+        } else if (allow && cmd.scope === "session" && !pending.host) {
+          let current = live.record.permissionMode;
+          pending.claimed = !0;
+          try {
+            let problem = this.permissionModeProblem(accountId, this.capabilities(live.record.runnerKind), pending.sessionGrant, await this.policy(accountId));
+            if (problem) throw problem;
+            // This session only: unlike the mode menu it is not remembered for the folder.
+            await this.changeMode(live, pending.sessionGrant, cmd.commandId);
+            if (!live.pending.has(cmd.requestId))
+              throw await this.restoreMode(live, current, cmd.commandId), new WorkbenchError("PERMISSION_ALREADY_RESOLVED", "the request ended before it was answered");
+          } finally {
+            pending.claimed = !1;
+          }
+        }
+        // Words that come with an allowance: next to the result of the call. The host's own calls and remote engines have no
+        // such place; there they wait as a message that Claude reads right after it.
+        let comment = allow && pending.kind === "tool" && cmd.message?.trim() || null;
+        if (comment && (pending.host || this.capabilities(live.record.runnerKind)?.remote)) {
+          pending.claimed = !0;
+          try {
+            await this.sendMessage(accountId, live.id, comment, [], [], client, "next");
+            if (!live.pending.has(cmd.requestId)) throw new WorkbenchError("PERMISSION_ALREADY_RESOLVED", "the request ended before it was answered");
+          } finally {
+            pending.claimed = !1;
+          }
+          comment = null;
         }
         this.markResolved(live, cmd.requestId);
         let scope = allow ? cmd.scope ?? "once" : null;
-        (pending.kind === "plan" || pending.kind === "question" || pending.host && !pending.host.allowAlways) && (scope = allow ? "once" : null);
+        (pending.kind !== "tool" || pending.host && !pending.host.allowAlways) && (scope = allow ? "once" : null);
+        // "For this session" exists only on a site card or an edit card that offers it.
+        scope === "session" && !(pending.host ? pending.host.siteScopes?.includes("session") : pending.sessionGrant || pending.folderGrant) && (scope = "once");
         let rules = [];
         if (allow && scope === "always" && !pending.host && !pending.site) {
           rules = alwaysRules ?? [];
+          let scheduleId = live.record.projectId && live.record.scheduleTrigger?.scheduleId;
           for (let rule of rules)
-            this.store.addApprovalRule({ accountId, projectId: live.record.projectId, rule, toolName: rule.split("(")[0], createdBySessionId: live.id });
+            // Given in a scheduled task's session: for this task only, where its settings can take it back.
+            if (scheduleId) this.store.scheduleRules.add({ accountId, scheduleId, projectId: live.record.projectId, rule, sessionId: live.id });
+            else this.store.addApprovalRule({ accountId, projectId: live.record.projectId, rule, toolName: rule.split("(")[0], createdBySessionId: live.id });
         } else allow && scope === "always" && pending.site && (rules = [`site:${pending.site}`]);
         if (this.emit(live, "permission.resolved", {
           requestId: cmd.requestId,
@@ -1491,20 +1858,57 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           rules,
           message: message ?? null,
           // C4 (W3-INTEG-FE): a reloaded page shows the question card's answers.
-          ...answers && allow ? { answers } : {}
+          ...answers && allow ? { answers } : {},
+          ...response ? { response } : {}
         }), live.state === "waiting_approval" && live.pending.size === 0 && this.setState(live, "running", "approval_answered"), pending.host)
-          return pending.host.resolve(allow ? { decision: "allow", scope: scope === "always" ? "always" : "once" } : { decision: "deny", message: message ?? null }), {};
-        let updatedInput = answers && pending.input && typeof pending.input == "object" ? { ...pending.input, answers } : void 0;
+          return pending.host.resolve(allow ? { decision: "allow", scope: scope === "always" || scope === "session" ? scope : "once" } : { decision: "deny", message: message ?? null }), {};
+        let updatedInput = content ? { content } : answers && pending.input && typeof pending.input == "object" ? { ...pending.input, answers, ...response ? { response } : {} } : void 0;
         if (allow && scope === "always" && !pending.host && !pending.site && rules.length > 0 && live.record.projectId) {
-          let syncPromise2 = this.syncAddedApprovalRules({ accountId, projectId: live.record.projectId, sourceSessionId: live.id, rules });
+          let syncPromise2 = this.syncAddedApprovalRules({ accountId, projectId: live.record.projectId, sourceSessionId: live.id, rules, scheduleId: live.record.scheduleTrigger?.scheduleId ?? null });
           syncPromise2 && await syncPromise2;
         }
-        return live.runner && await live.runner.respondPermission(cmd.requestId, allow ? { decision: "allow", scope: scope ?? "once", rules, ...updatedInput ? { updatedInput } : {} } : { decision: "deny", message: message ?? "The user denied this action." }) || (switchedFrom !== null && await this.restoreMode(live, switchedFrom, cmd.commandId), this.emit(live, "notification", { level: "warning", key: "approval_not_delivered", text: "The engine no longer waits for this request.", source: "host" })), {};
+        allow && cmd.scope === "session" && (pending.folderGrant ? await this.answerReadsIn(live, pending.folderGrant) : await this.answerEditsByMode(live));
+        return live.runner && await live.runner.respondPermission(cmd.requestId, allow ? { decision: "allow", scope: scope === "always" ? "always" : "once", rules, ...updatedInput ? { updatedInput } : {}, ...comment ? { comment } : {} } : { decision: "deny", message: message ?? "The user denied this action." }) || (switchedFrom !== null && await this.restoreMode(live, switchedFrom, cmd.commandId), this.emit(live, "notification", { level: "warning", key: "approval_not_delivered", text: "The engine no longer waits for this request.", source: "host" })), {};
+      }
+      /**
+       * The user allows one call that auto mode's check refused: exactly this one, once (runners/one-time-passes.ts), and a
+       * message of the user asks Claude to make it again. Anything else, and the same call later, is checked as before.
+       */
+      async allowDeniedOnce(accountId, cmd, client) {
+        let live = this.liveFor(accountId, cmd.sessionId);
+        this.assertNotArchived(live);
+        if (live.record.permissionMode !== "auto") throw new WorkbenchError("INVALID_COMMAND", "only a refusal of auto mode can be allowed once", { hint: "not_in_auto_mode" });
+        let eventsOf = (kind, afterSeq) => this.store.listEvents(accountId, live.id, { kinds: [kind], afterSeq, limit: 2e4 }).filter((e10) => e10.payload.toolUseId === cmd.toolUseId), refused = eventsOf("tool.denied", 0), denied = refused.at(-1)?.payload, call = denied && eventsOf("tool.input", Math.max(0, refused[0].seq - 1e4)).at(-1)?.payload;
+        if (denied?.reasonType !== "classifier" || !call) throw new WorkbenchError("INVALID_COMMAND", "auto mode did not refuse this call", { hint: "denied_call_not_found" });
+        if (denied.reasonCode === USER_ALLOWED || live.allowingOnce?.has(cmd.toolUseId)) throw new WorkbenchError("INVALID_COMMAND", "this call was already allowed once", { hint: "denied_call_allowed" });
+        // The log has "***" where a secret was; the pass has to be for the call as it was made.
+        let key = live.redactedCalls?.get(cmd.toolUseId);
+        if (!key && JSON.stringify(call.input).includes("***")) throw new WorkbenchError("INVALID_COMMAND", "the original of this call is gone", { hint: "denied_call_redacted" });
+        // The worktree of a subagent goes with it; the allowance would hold nowhere. Folders of WSL and SSH cannot be looked up here.
+        if (live.record.runnerKind === "local-claude" && denied.cwd && !fs22.existsSync(denied.cwd)) throw new WorkbenchError("INVALID_COMMAND", "the folder of this call is gone", { hint: "denied_call_folder_gone" });
+        (live.allowingOnce ??= /* @__PURE__ */ new Set()).add(cmd.toolUseId);
+        let takeBack = null;
+        try {
+          let rs = await this.ensureRunner(live);
+          if (!rs.allowOnce) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "this engine cannot take a single allowance", { hint: "allow_once_unsupported" });
+          takeBack = rs.allowOnce({ toolName: call.name, input: call.input, cwd: denied.cwd, agentId: denied.agentId, ...key ? { key } : {} });
+          // The allowance holds in the folder of the refused call, and the engine may be in another one by then: a new one starts in the folder of the session.
+          let sent = await this.sendMessage(accountId, live.id, cmd.text, [], [], client, "next", null, {}, "steer", void 0, allowedInFolderNote(call.name, denied.cwd));
+          return this.emit(live, "tool.denied", { ...denied, reasonCode: USER_ALLOWED, allowedBy: sent.messageId }), sent;
+        } catch (err) {
+          throw takeBack?.(), err;
+        } finally {
+          live.allowingOnce.delete(cmd.toolUseId);
+        }
+      }
+      /** Change this session's mode without remembering it for the folder. */
+      changeMode(live, mode, commandId) {
+        return this.serialConfig(live, () => this.applyConfig(live, "permissionMode", mode, commandId, (rs) => rs.setPermissionMode(mode), () => this.updateRecord(live, { permissionMode: mode })));
       }
       /** Put the permission mode back after a plan approval that did not reach the engine (best effort). */
       async restoreMode(live, mode, commandId) {
         try {
-          await this.serialConfig(live, () => this.applyConfig(live, "permissionMode", mode, commandId, (rs) => rs.setPermissionMode(mode), () => this.updateRecord(live, { permissionMode: mode })));
+          await this.changeMode(live, mode, commandId);
         } catch (err) {
           this.logger.warn("[workbench] could not restore the permission mode after a plan approval failed", err);
         }
@@ -1523,6 +1927,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           return Promise.resolve({ decision: "cancelled" });
         }
         if (live.state === "archived" || this.shuttingDown || signal?.aborted) return Promise.resolve({ decision: "cancelled" });
+        if (live.record.permissionMode === "dontAsk") return Promise.resolve({ decision: "deny", message: DONT_ASK_MESSAGE });
         let requestId = newUuid();
         return new Promise((resolve10) => {
           let done = !1, finish = (d) => {
@@ -1530,7 +1935,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           }, onAbort = () => this.cancelPendingRequest(live, requestId, "interrupted");
           signal?.addEventListener("abort", onAbort, { once: !0 });
           let suggestions = req2.allowAlways && req2.alwaysLabel ? [req2.alwaysLabel] : [];
-          live.pending.set(requestId, { toolName: req2.toolName, input: req2.input, suggestions, kind: "tool", site: req2.site, host: { resolve: finish, allowAlways: req2.allowAlways } });
+          live.pending.set(requestId, { toolName: req2.toolName, input: req2.input, suggestions, kind: "tool", site: req2.site, host: { resolve: finish, allowAlways: req2.allowAlways, siteScopes: req2.siteScopes } });
           let payload = {
             requestId,
             kind: "tool",
@@ -1542,7 +1947,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             blockedPath: null,
             decisionReason: null,
             suggestions,
-            ...req2.site ? { site: req2.site, siteReason: req2.siteReason ?? "unapproved_site" } : {}
+            ...req2.site ? { site: req2.site, siteReason: req2.siteReason ?? "unapproved_site", ...req2.siteScopes ? { siteScopes: req2.siteScopes } : {} } : {}
           };
           if (!this.emit(live, "permission.requested", payload)) {
             live.pending.delete(requestId), finish({ decision: "cancelled" });
@@ -1579,11 +1984,75 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
        * closes now (the next message resumes it with the current rules), a busy one after its turn.
        * Returns how many engines were closed or scheduled.
        */
+      /** Output style of a running engine; one that is not running, or cannot change it, reads it at its next start. */
+      async applyOutputStyle(accountId, sessionId2, styleFor) {
+        let live = this.live.get(sessionId2);
+        if (!live || live.accountId !== accountId || !(live.runner || live.starting)) return;
+        let configDir = live.runner?.spec?.auth?.configDir ?? this.auth?.configDirFor?.(accountId, live.record.authMode);
+        if (live.runner?.setOutputStyle && configDir) await live.runner.setOutputStyle(styleFor(configDir));
+        else if (live.busy || BUSY_STATES.has(live.state) || live.starting) live.refreshAfterTurn = !0;
+        else await this.closeRunner(live);
+      }
+      /** Skills changed (files, or which of them count): running engines take it over without a restart. */
+      async refreshSkills(accountId, overrides, prepare) {
+        for (let live of [...this.live.values()]) {
+          if (live.accountId !== accountId || !(live.runner || live.starting)) continue;
+          if (!live.runner) {
+            live.refreshAfterTurn = !0;
+            continue;
+          }
+          if (!live.runner.refreshSkills) continue;
+          try {
+            let configDir = this.auth?.configDirFor?.(accountId, live.record.authMode);
+            configDir && prepare?.(configDir), await live.runner.refreshSkills(overrides);
+          } catch (err) {
+            this.logger.warn("[workbench] skills not refreshed in a running engine", err), live.refreshAfterTurn = !0;
+          }
+        }
+      }
+      /**
+       * A file saved in the files panel: sessions that read it as instructions get the new text with the next message, or,
+       * when the engine still has work of its own or a goal, after the turn that ends it.
+       */
+      async instructionsSaved(accountId, file) {
+        for (let live of [...this.live.values()])
+          live.accountId === accountId && live.runner?.needsRestartFor?.(file) && (live.oldInstructions = live.runner, await this.applyInstructions(live));
+      }
+      /** Ends the engine that has old instructions, unless something would end with it. */
+      async applyInstructions(live) {
+        let rs = live.runner;
+        if (!rs || live.oldInstructions !== rs || live.busy || BUSY_STATES.has(live.state) || live.starting) return;
+        let hold = rs.idleHold?.();
+        if (hold && hold !== "servers") return;
+        live.oldInstructions = null, await this.closeRunner(live).catch((err) => this.logger.warn("[workbench] engine not ended after a change of its instructions", err));
+      }
       async refreshApprovalRules(ctx) {
-        let targets = [...this.live.values()].filter((l2) => l2.accountId === ctx.accountId && (ctx.projectId === null || l2.record.projectId === ctx.projectId) && (l2.runner || l2.starting)), count4 = 0;
+        let targets = [...this.live.values()].filter((l2) => l2.accountId === ctx.accountId && (ctx.projectId === null || l2.record.projectId === ctx.projectId) && (!ctx.scheduleId || l2.record.scheduleTrigger?.scheduleId === ctx.scheduleId) && (l2.runner || l2.starting)), count4 = 0;
         for (let live of targets)
-          count4++, live.busy || BUSY_STATES.has(live.state) || live.starting ? live.refreshAfterTurn = !0 : await this.closeRunner(live).catch((err) => this.logger.warn("[workbench] engine refresh after a revoked rule failed", err));
-        return count4;
+          count4++, live.busy || BUSY_STATES.has(live.state) || live.starting ? (live.refreshAfterTurn = !0, await this.pushRestrictions(live).catch((err) => this.logger.warn("[workbench] rules not changed in a running engine, it starts again after its turn", err))) : await this.closeRunner(live).catch((err) => this.logger.warn("[workbench] engine refresh after a revoked rule failed", err));
+        return await this.hooks.restrictions?.apply(ctx.accountId, (id) => this.live.has(id)), count4;
+      }
+      /**
+       * Plugins were installed, updated, switched or removed: idle engines load the change at once where they can, so that the
+       * open session has the new commands; the others start again with their next message. `retiredDir` is the copy an update
+       * replaced: nobody needs it unless an engine is at work.
+       */
+      async refreshPlugins(accountId, { retiredDir = null, removeDir } = {}) {
+        let targets = [...this.live.values()].filter((l2) => l2.accountId === accountId && (l2.runner || l2.starting)), busy = (l2) => l2.busy || BUSY_STATES.has(l2.state) || l2.starting;
+        retiredDir && !targets.some(busy) && removeDir?.(retiredDir);
+        for (let live of targets) {
+          if (busy(live)) {
+            live.refreshAfterTurn = !0;
+            continue;
+          }
+          let rs = live.runner, applied = !1;
+          try {
+            applied = await rs.reloadPlugins?.() === !0;
+          } catch (err) {
+            this.logger.warn("[workbench] plugins not reloaded, the engine starts again instead", err);
+          }
+          applied || live.runner !== rs || (busy(live) ? live.refreshAfterTurn = !0 : await this.closeRunner(live).catch((err) => this.logger.warn("[workbench] engine refresh after a plugin change failed", err)));
+        }
       }
       /**
        * OB-D2 (C report §3.2 ⑤): propagate newly confirmed "Always allow" rules to other active
@@ -1594,7 +2063,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
        */
       syncAddedApprovalRules(ctx) {
         if (!ctx.projectId || ctx.rules.length === 0) return null;
-        let targets = [...this.live.values()].filter((l2) => l2.id !== ctx.sourceSessionId && l2.accountId === ctx.accountId && l2.record.projectId === ctx.projectId && l2.state !== "archived" && !this.automation.has(l2.id) && (l2.runner || l2.starting));
+        let targets = [...this.live.values()].filter((l2) => l2.id !== ctx.sourceSessionId && l2.accountId === ctx.accountId && l2.record.projectId === ctx.projectId && (!ctx.scheduleId || l2.record.scheduleTrigger?.scheduleId === ctx.scheduleId) && l2.state !== "archived" && !this.automation.has(l2.id) && (l2.runner || l2.starting));
         return targets.length === 0 ? null : (async () => {
           for (let peer of targets)
             try {
@@ -1603,6 +2072,39 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
               this.logger.warn("[workbench] failed to sync new approval rule to sibling session", { sessionId: peer.id, err });
             }
         })();
+      }
+      /** The ask / deny rules a project's engines work under, whatever their source (approvals/restrictions.ts). */
+      restrictiveRulesFor(accountId, projectId) {
+        return this.hooks.restrictions?.rulesFor(accountId, projectId) ?? this.store.restrictiveRules.rulesFor(accountId, projectId);
+      }
+      /** The current rules for a running engine; false when it cannot take them without a restart. */
+      async pushRestrictions(live) {
+        let rs = live.runner;
+        if (!rs?.setRestrictiveRules) return !1;
+        let { askRules, denyRules } = this.restrictiveRulesFor(live.accountId, live.record.projectId);
+        return await rs.setRestrictiveRules({ ask: askRules, deny: denyRules }), !0;
+      }
+      /** A rule added in Settings reaches the running engines at once; a runner without live rules restarts after its turn. */
+      async applyUserRule(ctx) {
+        let failed = null;
+        for (let live of [...this.live.values()]) {
+          if (live.accountId !== ctx.accountId || ctx.projectId !== null && live.record.projectId !== ctx.projectId || live.state === "archived" || !(live.runner || live.starting)) continue;
+          // An automation engine never takes a new allowance; a restriction applies to it too.
+          if (ctx.behavior === "allow" && this.automation.has(live.id)) continue;
+          try {
+            let rs = live.runner;
+            if (ctx.behavior === "allow" && rs?.addApprovalRules) await rs.addApprovalRules([ctx.rule]);
+            else if (ctx.behavior !== "allow" && await this.pushRestrictions(live)) continue;
+            else live.busy || BUSY_STATES.has(live.state) || live.starting ? live.refreshAfterTurn = !0 : await this.closeRunner(live);
+          } catch (err) {
+            // An idle engine that cannot take a restriction must not get another message.
+            if (ctx.behavior !== "allow" && live.runner && !(live.busy || BUSY_STATES.has(live.state) || live.starting)) await this.closeRunner(live).catch((e10) => this.logger.warn("[workbench] engine not ended after a rule it cannot take", e10));
+            else failed = err, live.refreshAfterTurn = !0;
+          }
+        }
+        // Side questions and reviews.
+        ctx.behavior !== "allow" && await this.hooks.restrictions?.apply(ctx.accountId, (id) => this.live.has(id));
+        if (failed) throw failed;
       }
       /** Sessions of the account whose engine is running (for approval refresh reports). */
       liveEngineSessions(accountId, projectId) {
@@ -1622,9 +2124,20 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let live = this.liveFor(accountId, sessionId2);
         return this.emit(live, kind, payload);
       }
-      /** C3 `context.request`: one categorized context report from the running engine; resolves with its event seq. */
-      requestContext(accountId, sessionId2) {
+      /**
+       * C3 `context.request`: one categorized context report from the engine; resolves with its event seq. `start`: a
+       * conversation whose engine has ended (after a restart of the app, say) gets it back first, as with the next message.
+       */
+      async requestContext(accountId, sessionId2, start = !1) {
         let live = this.liveFor(accountId, sessionId2), rs = live.runner;
+        if (!rs && start && this.canReportAfterStart(live))
+          try {
+            rs = await (live.quietStart ??= this.ensureRunner(live, live.busy ? void 0 : "idle", { quiet: !0 }).finally(() => { live.quietStart = null; }));
+            // A setting changed meanwhile: this engine still has the old one, so it is not kept for the next message.
+            if (live.refreshAfterTurn && !live.busy && live.runner === rs) live.refreshAfterTurn = !1, await this.closeRunner(live), rs = null;
+          } catch (err) {
+            rs = null, this.logger.warn("[workbench] engine not started for a context report", err);
+          }
         return rs ? new Promise((resolve10) => {
           let done = (seq) => {
             clearTimeout(timer), live.listeners.delete(listener), resolve10({ seq });
@@ -1634,16 +2147,22 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           live.listeners.add(listener), rs.requestContextUsage().catch((err) => {
             this.logger.warn("[workbench] context request failed", err), done(null);
           });
-        }) : Promise.resolve({ seq: null });
+        }) : { seq: null };
+      }
+      /** Only an engine on this computer, and only one that knows the conversation already. */
+      canReportAfterStart(live) {
+        let caps = this.capabilities(live.record.runnerKind);
+        return live.state !== "archived" && !!live.record.engineVersion && caps.contextReport === !0 && !caps.remote && !this.automation.has(live.id);
       }
       async fork(accountId, cmd) {
         let parent = this.liveFor(accountId, cmd.sessionId);
         if (!this.capabilities(parent.record.runnerKind).fork) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "fork is not supported by this runner");
-        if (!parent.record.engineSessionId || !parent.record.engineVersion)
+        let from = forkOrigin(this.store, parent.record);
+        if (!from)
           throw new WorkbenchError("INVALID_COMMAND", "nothing to fork yet", { hint: "empty_session" });
-        let history = this.store.listEvents(accountId, parent.id, { afterSeq: 0, limit: 2e4 }), cutIndex = history.findIndex((e10) => (e10.kind === "message.user" || e10.kind === "assistant.message") && e10.payload.messageId === cmd.fromMessageId);
+        let history = visibleHistory(storedEvents(this.store, accountId, parent.id)), cutIndex = history.findIndex((e10) => (e10.kind === "message.user" || e10.kind === "assistant.message") && e10.payload.messageId === cmd.fromMessageId);
         if (cutIndex < 0) throw new WorkbenchError("INVALID_COMMAND", "message not found in this session", { hint: "message_not_found" });
-        let cut3 = history[cutIndex], engineRef = cut3.kind === "assistant.message" ? cut3.payload.engineRef : cut3.payload.messageId, id = newUuid(), title2 = cmd.title?.trim() || (parent.record.title ? `${parent.record.title}\uFF08\u5206\u53C9\uFF09` : ""), noFolder = this.isNoFolderSession(accountId, parent.record), cwd = noFolder && this.scratchRoot ? resolveScratchDir(this.scratchRoot, id, this.platform) : parent.record.cwd, record4 = this.store.createSession({
+        let newest = newestOf(history), afterSummary = newest.summary !== null && newest.messageId === cmd.fromMessageId, cut3 = history[cutIndex], engineRef = afterSummary ? lastEntry(this, parent) : cut3.kind === "assistant.message" ? cut3.payload.engineRef : cut3.payload.messageId, id = newUuid(), title2 = cmd.title?.trim() || (parent.record.title ? `${parent.record.title} (fork)` : ""), noFolder = this.isNoFolderSession(accountId, parent.record), cwd = noFolder && this.scratchRoot ? resolveScratchDir(this.scratchRoot, id, this.platform) : parent.record.cwd, record4 = this.store.createSession({
           ...parent.record,
           id,
           cwd,
@@ -1654,6 +2173,8 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           parentSessionId: parent.id,
           forkFromMessageId: cmd.fromMessageId,
           startedBySessionId: null,
+          // A copy the user goes on with is no run of the scheduled task, and has none of its standing permissions.
+          scheduleTrigger: null,
           state: "idle"
         }), live = this.ensureLive(record4);
         this.emit(live, "session.created", {
@@ -1667,25 +2188,36 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           runnerKind: record4.runnerKind,
           promptAdditions: { enabled: record4.promptAdditionsEnabled, version: record4.promptAdditionsVersion },
           forkedFrom: { sessionId: parent.id, messageId: cmd.fromMessageId },
+          engineSource: { engineSessionId: from, atEngineRef: engineRef ?? null },
           additionalDirectories: [...record4.additionalDirectories],
           worktreePath: record4.worktreePath,
           branch: record4.branch,
           baseRef: record4.baseRef,
+          agent: record4.agent,
           ...noFolder ? { noFolder: !0 } : {}
         });
-        let COPY = /* @__PURE__ */ new Set(["turn.started", "turn.completed", "message.user", "assistant.message", "thinking.message", "tool.started", "tool.input", "tool.result", "tasks.updated", "subagent.started", "subagent.ended", "background.task", "context.usage", "context.compaction", "error", "notification"]), copied = [];
-        for (let e10 of history.slice(0, cutIndex + 1))
-          COPY.has(e10.kind) && (live.seq += 1, copied.push({ ...e10, id: newUuid(), sessionId: id, seq: live.seq }));
-        return copied.length > 0 && (this.store.insertEvents(copied), this.updateRecord(live, { lastSeq: live.seq }), live.ring.push(...copied)), this.emit(live, "session.state", { state: "idle", previous: null, reason: "forked" }), this.forkSources.set(id, { fromEngineSessionId: parent.record.engineSessionId, atEngineRef: engineRef ?? null }), { sessionId: id };
+        let COPY = /* @__PURE__ */ new Set(["turn.started", "turn.completed", "message.user", "assistant.message", "thinking.message", "tool.denied", "tool.started", "tool.input", "tool.result", "tasks.updated", "subagent.started", "subagent.ended", "background.task", "context.usage", "context.compaction", "error", "notification", "message.retracted", "page.opened"]), copied = [];
+        // A summary comes along as a line of the conversation, without the way back: that belongs to the parent.
+        let position = { engineSessionId: record4.engineSessionId, engineVersion: null, source: { engineSessionId: from, atEngineRef: engineRef ?? null } }, isSummary = (e10) => e10.kind === "conversation.reset" && e10.payload.action === "summarize";
+        // The card of a website comes a moment after its tool call, so it may stand behind the chosen message.
+        let upTo = afterSummary ? history.length : cutIndex + 1, calls = new Set(history.slice(0, upTo).filter((e10) => e10.kind.startsWith("tool.")).map((e10) => e10.payload.toolUseId));
+        for (let e10 of history.filter((e11, i) => i < upTo || e11.kind === "page.opened" && calls.has(e11.payload.toolUseId)))
+          (COPY.has(e10.kind) || isSummary(e10)) && (live.seq += 1, copied.push({ ...e10, id: newUuid(), sessionId: id, seq: live.seq, ...isSummary(e10) ? { payload: { ...e10.payload, messageId: null, engine: position, previous: position, previousTitle: null } } : {} }));
+        return copied.length > 0 && (this.store.insertEvents(copied), this.updateRecord(live, { lastSeq: live.seq }), live.ring.push(...copied)), this.engineChoseModel(parent.record) && this.emit(live, "session.config", { field: "model", value: record4.model, previous: null, phase: "applied", commandId: null, error: null }), afterSummary && this.emit(live, "goal.updated", { goal: null }), this.emit(live, "session.state", { state: "idle", previous: null, reason: "forked" }), { sessionId: id };
       }
-      /** Engine fork source for sessions that have not started their engine yet. */
-      forkSources = /* @__PURE__ */ new Map();
+      conversationText(accountId, sessionId2) {
+        return conversationText(this, accountId, sessionId2);
+      }
+      isBusyState(state2) {
+        return BUSY_STATES.has(state2);
+      }
       async archive(accountId, sessionId2, worktree, confirmDeleteFiles) {
         let live = this.liveFor(accountId, sessionId2);
         if (live.state === "archived") return {};
         let noFolder = this.isNoFolderSession(accountId, live.record), scratchInspection = null;
         if (noFolder && this.scratchRoot && (scratchInspection = inspectScratchDir(this.scratchRoot, live.record.cwd, live.id, this.platform), scratchInspection.hasFiles && confirmDeleteFiles !== !0 && confirmDeleteFiles !== !1))
           throw new WorkbenchError("CONFIRMATION_REQUIRED", "no-folder session workspace contains user files", { hint: "confirm_delete_files", detail: String(scratchInspection.fileCount) });
+        this.loops.stop(live.id, "session_closed"), await live.summarizing?.cancel();
         live.runner && (live.busy || BUSY_STATES.has(live.state)) && await live.runner.interrupt(), await this.hooks.beforeArchive?.(live.record, { worktree: worktree ? { decision: worktree.decision, fingerprint: worktree.fingerprint ?? null } : null }), this.cancelHostRequests(live, "session_closed");
         try {
           await this.hooks.sideQuestions?.closeForSession?.(accountId, sessionId2);
@@ -1718,9 +2250,9 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         }
         if (this.isProtectedFolder(targetDir))
           throw new WorkbenchError("FORBIDDEN", "this folder cannot be used for a session", { detail: targetDir, hint: "folder_not_allowed" });
-        if (live.runner && await this.closeRunner(live), live.record.engineSessionId && live.record.engineVersion)
+        if (live.runner && await this.closeRunner(live), live.record.engineSessionId)
           try {
-            relocateEngineTranscript(this.auth.configDirFor(accountId, live.record.authMode), targetDir, live.record.engineSessionId);
+            for (let id of engineSessionIds(this.store, live.record)) relocateEngineTranscript(this.auth.configDirFor(accountId, live.record.authMode), targetDir, id);
           } catch (err) {
             throw new WorkbenchError("WORKSPACE_IO_ERROR", "engine transcript could not be copied", { hint: "transcript_copy_failed", cause: err });
           }
@@ -1764,6 +2296,14 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let { next, changed } = pruneSidebarOrganizationSession(raw2, sessionId2);
         changed && this.store.setSetting("account", accountId, "sidebar.organization", next);
       }
+      /** Text of the first message of the conversation as it is now (automatic titles). */
+      firstUserText(accountId, sessionId2) {
+        if (this.store.lastEvent(accountId, sessionId2, ["conversation.reset"])) return this.saidNow(accountId, sessionId2).find((e10) => e10.kind === "message.user")?.payload.text ?? "";
+        return this.store.listEvents(accountId, sessionId2, { kinds: ["message.user"], limit: 1 })[0]?.payload.text ?? "";
+      }
+      setAutoTitle(accountId, sessionId2, title2) {
+        this.rename(this.liveFor(accountId, sessionId2), title2, "auto");
+      }
       rename(live, title2, source) {
         if (!title2) throw new WorkbenchError("INVALID_COMMAND", "title must not be empty");
         this.updateRecord(live, { title: title2, titleSource: source }), this.emit(live, "session.renamed", { title: title2, source });
@@ -1803,7 +2343,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           pump: null,
           closing: !1
         }, lastQueue = this.store.listEvents(record4.accountId, record4.id, { afterSeq: 0, kinds: ["queue.updated"], limit: 2e4 }).at(-1);
-        return lastQueue && (live.queue = [...lastQueue.payload.items]), this.live.set(record4.id, live), live;
+        return lastQueue && (live.queue = [...lastQueue.payload.items]), this.live.set(record4.id, live), this.loops.recover(live), live;
       }
       assertNotArchived(live) {
         if (live.state === "archived" || live.record.archivedAt) throw new WorkbenchError("SESSION_ARCHIVED", "session is archived");
@@ -1837,14 +2377,70 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         for (let live of this.live.values())
           live.accountId !== accountId || !live.runner || typeof live.engineSuggestions != "boolean" || live.engineSuggestions === want ? live.accountId === accountId && live.engineSuggestions === want && (live.suggestionRestart = !1) : live.busy || BUSY_STATES.has(live.state) || live.starting ? live.suggestionRestart = !0 : this.endEngineForSuggestions(live);
       }
+      /** A setting the engine reads only at its start changed: idle engines end now, busy ones after their turn. */
+      setAdvancedSettings(accountId, value) {
+        this.store.setSetting("account", accountId, "engine.advanced", value), this.refreshEngines(accountId);
+      }
+      refreshEngines(accountId) {
+        for (let live of this.live.values())
+          live.accountId !== accountId || !live.runner && !live.starting || (live.busy || BUSY_STATES.has(live.state) || live.starting ? live.refreshAfterTurn = !0 : this.closeRunner(live).catch((err) => this.logger.warn("[workbench] ending the engine after a setting change failed", err)));
+      }
+      /** Models to try when the session's own is unavailable: the account's choice, limited to what it may use now. */
+      async fallbackModels(live) {
+        let chosen = this.setting(live.accountId, "defaults.fallbackModels"), out2 = [];
+        for (let id of Array.isArray(chosen) ? chosen : [])
+          if (id !== live.record.model && !out2.includes(id))
+            try {
+              await this.checkModel(live.accountId, live.record.authMode, live.record.runnerKind, id, !0), out2.push(id);
+            } catch {
+            }
+        return out2.slice(0, 3);
+      }
+      /**
+       * The engine changed the permission mode itself (EnterPlanMode, the end of a plan): the session shows and
+       * keeps the mode that is really in force. Not remembered for new sessions, that is the user's choice. While
+       * a change of the user is on its way, the engine's report is its echo.
+       */
+      followEngineMode(live, mode) {
+        let previous = live.record.permissionMode;
+        if (!isPermissionMode(mode) || mode === previous || live.modeChanges > 0 || live.refreshAfterTurn && previous === "bypassPermissions" || this.automation.has(live.id)) return;
+        // Nobody but the user takes a session out of "don't ask".
+        if (previous === "dontAsk") return;
+        this.updateRecord(live, { permissionMode: mode }), this.emit(live, "session.config", { field: "permissionMode", value: mode, previous, phase: "applied", commandId: null, error: null });
+      }
+      /** The engine moved the whole session to another model after a refusal; the next start uses it too, also when the
+       *  gateway's list does not name it (engineChoseModel). A model the policy forbids is refused then, by name. */
+      followEngineModel(live, model) {
+        let previous = live.record.model;
+        if (model === previous || this.automation.has(live.id)) return;
+        this.updateRecord(live, { model }), this.emit(live, "session.config", { field: "model", value: model, previous, phase: "applied", commandId: null, error: null });
+        // A failed check changes nothing, the next start reads the choice again.
+        this.restartForThinking(live).catch((err) => this.logger.warn("[workbench] following the engine's model failed", err));
+      }
+      /** Whether the engine, not the user, put this conversation on its model; a fork goes on with it. */
+      engineChoseModel(record4) {
+        let last2 = storedEvents(this.store, record4.accountId, record4.id, ["session.config"]).filter((e10) => e10.payload.field === "model" && e10.payload.phase === "applied").at(-1);
+        if (last2) return last2.payload.commandId === null && last2.payload.value === record4.model;
+        let parent2 = record4.parentSessionId ? this.store.getSession(record4.accountId, record4.parentSessionId) : null;
+        return parent2?.model === record4.model && this.engineChoseModel(parent2);
+      }
       endEngineForSuggestions(live) {
+        // Messages that wait in the engine for the next turn are answered first.
+        if (live.runner?.turnAhead?.()) return void (live.suggestionRestart = !0);
         live.suggestionRestart = !1, live.runner && this.closeRunner(live).catch((err) => this.logger.warn("[workbench] ending the engine after a suggestion setting change failed", err));
       }
       markResolved(live, requestId) {
         live.pending.delete(requestId), live.resolved.add(requestId), live.resolved.size > RESOLVED_MEMORY && live.resolved.delete(live.resolved.values().next().value);
       }
+      /** A hash of a call that is not stored word for word, in memory only, for allowDeniedOnce. */
+      rememberCall(live, { toolUseId, name: name40, input }) {
+        let calls = live.redactedCalls ??= /* @__PURE__ */ new Map();
+        calls.set(toolUseId, callKey(name40, input)), calls.size > RESOLVED_MEMORY && calls.delete(calls.keys().next().value);
+      }
       emit(live, kind, payload) {
+        let whole = payload;
         payload = redactEventSecrets(payload);
+        kind === "tool.input" && JSON.stringify(payload.input)?.includes("***") && this.rememberCall(live, whole);
         let err = checkEventPayload(kind, payload);
         if (err) {
           if (this.strictEvents) throw new Error(`invalid event payload: ${err}`);
@@ -1875,11 +2471,15 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           } catch (e10) {
             this.logger.warn("[workbench] global listener failed", e10);
           }
+        this.loops.observe(event);
         return event;
       }
       // ── runner lifecycle ──────────────────────────────────────────────────────
-      /** Start the engine if needed. `after`: state to enter once started (default: the state before starting). */
-      async ensureRunner(live, after2) {
+      /**
+       * Start the engine if needed. `after`: state to enter once started (default: the state before starting).
+       * `quiet`: nobody asked Claude anything, so a start that fails leaves no error in the conversation.
+       */
+      async ensureRunner(live, after2, { quiet = !1 } = {}) {
         if (live.runner) return live.runner;
         if (live.starting) return live.starting;
         if (this.shuttingDown) throw new WorkbenchError("SESSION_BUSY", "workbench is shutting down");
@@ -1892,6 +2492,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           let next = after2 ?? (previousState === "error" || previousState === "starting" ? "idle" : previousState);
           return live.state === "starting" && this.setState(live, next, "engine_started"), rs;
         } catch (err) {
+          if (quiet) throw live.state === "starting" && this.setState(live, previousState === "starting" ? "idle" : previousState, "engine_not_started"), err;
           let body6 = toErrorBody(err);
           throw this.emit(live, "error", { ...body6, scope: body6.code === "SESSION_LOAD_FAILED" ? "session" : "engine" }), this.updateRecord(live, { lastErrorCode: body6.code }), this.setState(live, "error", body6.code), err;
         } finally {
@@ -1910,22 +2511,31 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         await this.followAuthModeSwitch(live);
         let tAuth = performance2.now(), auth = await this.auth.resolve(live.record.authMode, { accountId: live.accountId, model: record4.model }), authMs = performance2.now() - tAuth, engineSessionId = record4.engineSessionId ?? newUuid();
         record4.engineSessionId || this.updateRecord(live, { engineSessionId });
-        let fork = this.forkSources.get(live.id), engineSession = record4.engineVersion ? { mode: "resume", engineSessionId } : fork ? { mode: "fork", engineSessionId, fromEngineSessionId: fork.fromEngineSessionId, atEngineRef: fork.atEngineRef } : { mode: "new", engineSessionId }, spec = {
+        let fork = engineSourceOf(this.store, record4), engineSession = record4.engineVersion ? { mode: "resume", engineSessionId } : fork ? { mode: "fork", engineSessionId, fromEngineSessionId: fork.engineSessionId, atEngineRef: fork.atEngineRef } : { mode: "new", engineSessionId }, spec = {
           sessionId: live.id,
           accountId: live.accountId,
           cwd: record4.cwd,
           additionalDirectories: engineDirectories(record4.cwd, record4.additionalDirectories, this.platform).slice(1),
           model: record4.model,
           effort: record4.effort,
+          ultracode: record4.ultracode === !0,
+          ...record4.agent ? { agent: record4.agent } : {},
           permissionMode: record4.permissionMode,
           allowBypassPermissions: this.setting(live.accountId, "permissions.allowBypass") === !0,
           auth,
           promptAppend: record4.promptAppend,
-          allowRules: this.store.listApprovalRules(live.accountId, record4.projectId).map((r) => r.rule),
+          allowRules: [...this.store.listApprovalRules(live.accountId, record4.projectId), ...this.store.scheduleRules.of(record4)].map((r) => r.rule),
+          projectId: record4.projectId ?? null,
           engineSession,
+          goal: openGoal(this.store, record4),
+          tasks: currentTasks(this.store, record4),
           // C3 (CHAT-10): next-prompt suggestions only when the account explicitly turned them on (0.6.4: default off)
           // and the window would show them (QA 0.6.4 D-8: not while "摘要和后续步骤" is on).
-          promptSuggestions: this.effectivePromptSuggestions(live.accountId)
+          promptSuggestions: this.effectivePromptSuggestions(live.accountId),
+          subagentText: !0,
+          askBeforeModelSwitch: this.setting(live.accountId, "models.askBeforeSwitch") === !0,
+          agentProgressSummaries: this.setting(live.accountId, "agents.progressSummaries") === !0,
+          fallbackModels: await this.fallbackModels(live)
         };
         if (live.engineSuggestions = spec.promptSuggestions, live.suggestionRestart = !1, spec.sshEnvironmentId = record4.sshEnvironmentId, this.hooks.sessionReadRoots && !runner.capabilities().remote && record4.runnerKind !== "wsl")
           try {
@@ -1941,14 +2551,28 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let policy = await this.policy(live.accountId);
         if (!runner.capabilities().remote && policy?.disableDesktopLocalSessions || policy?.disableDesktopCodeMode)
           throw new WorkbenchError("FORBIDDEN", "sessions disabled by managed policy", { hint: "policy_disabled" });
-        let modeProblem = this.permissionModeProblem(live.accountId, runner.capabilities(), record4.permissionMode, policy);
-        if (modeProblem) throw modeProblem;
+        // A session saved in auto mode on a model without it goes on in Manual instead of failing to start.
+        record4.permissionMode === "auto" && !modelSupportsAutoMode(record4.model) && (spec.permissionMode = "default", this.updateRecord(live, { permissionMode: "default" }), this.emit(live, "session.config", { field: "permissionMode", value: "default", previous: "auto", phase: "applied", commandId: null, error: null }), this.emit(live, "notification", { level: "info", key: "auto_mode_reset", source: "host", text: `Auto mode is not available for ${record4.model}; permissions are back to Manual.` }));
+        let modeProblem = this.permissionModeProblem(live.accountId, runner.capabilities(), spec.permissionMode, policy, record4.model);
+        // A session that is in it stays in it when the policy goes: the other modes allow more.
+        if (modeProblem && spec.permissionMode !== "dontAsk") throw modeProblem;
         let tModel = performance2.now();
-        await this.checkModel(live.accountId, record4.authMode, record4.runnerKind, record4.model, !0);
+        await this.checkModel(live.accountId, record4.authMode, record4.runnerKind, record4.model, !0).catch((err) => {
+          if (err.hint !== "model_unknown" || !this.engineChoseModel(record4)) throw err;
+        });
         let modelMs = performance2.now() - tModel;
-        policy?.allowManagedPermissionRulesOnly && (spec.allowRules = []), this.automation.get(live.id)?.ready && (spec.automation = { maxPermissionMode: "acceptEdits", allowPush: !1 }, spec.permissionMode = record4.permissionMode === "plan" ? "plan" : record4.permissionMode === "default" ? "default" : "acceptEdits", spec.allowBypassPermissions = !1, spec.allowRules = [], spec.engineSession = { mode: "new", engineSessionId: newUuid() }, spec.promptAppend = null);
+        policy?.allowManagedPermissionRulesOnly && (spec.allowRules = []), this.automation.get(live.id)?.ready && (spec.automation = { maxPermissionMode: "acceptEdits", allowPush: !1 }, spec.permissionMode = ["plan", "default", DONT_ASK].includes(record4.permissionMode) ? record4.permissionMode : "acceptEdits", spec.allowBypassPermissions = !1, spec.allowRules = [], spec.engineSession = { mode: "new", engineSessionId: newUuid() }, spec.goal = null, spec.tasks = [], spec.promptAppend = null);
         // null: an automation engine, which refuses the mode itself.
         live.engineBypass = spec.automation ? null : spec.allowBypassPermissions || spec.permissionMode === "bypassPermissions";
+        // The copy of a conversation has no task list of its own yet. Where the files are out of reach the panel is empty too.
+        if (spec.engineSession.mode === "fork" && spec.tasks.length)
+          try {
+            if (record4.runnerKind === "wsl" || runner.capabilities().remote) throw new Error("not on this computer");
+            carryTasks(auth.configDir, spec.engineSession.fromEngineSessionId, engineSessionId, spec.tasks);
+          } catch (err) {
+            this.logger.warn("[workbench] the task list did not come along", err?.code ?? "unknown"), spec.tasks = [], this.emit(live, "tasks.updated", { items: [], toolUseId: null });
+          }
+        live.engineThinking = await this.thinkingEnv(live);
         let tRunner = performance2.now(), started = await runner.start(spec), runnerMs = performance2.now() - tRunner;
         return this.logTiming(`[workbench-timing] startRunner kind=${record4.runnerKind} checkFolder=${folderMs.toFixed(1)}ms auth=${authMs.toFixed(1)}ms model=${modelMs.toFixed(1)}ms runnerStart=${runnerMs.toFixed(1)}ms total=${(performance2.now() - tTotal).toFixed(1)}ms`), started;
       }
@@ -1967,16 +2591,26 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let previous = live.record.authMode;
         this.emit(live, "session.config", { field: "authMode", value: target, previous, phase: "requested", commandId: null, error: null });
         try {
-          let from = this.auth.configDirFor(live.accountId, previous), to2 = this.auth.configDirFor(live.accountId, target), ids2 = /* @__PURE__ */ new Set();
-          live.record.engineSessionId && live.record.engineVersion && ids2.add(live.record.engineSessionId);
-          let fork = this.forkSources.get(live.id);
-          fork && ids2.add(fork.fromEngineSessionId);
-          for (let id of ids2) copyEngineTranscript(from, to2, id);
+          let from = this.auth.configDirFor(live.accountId, previous), to2 = this.auth.configDirFor(live.accountId, target);
+          for (let id of engineSessionIds(this.store, live.record)) copyEngineTranscript(from, to2, id);
           this.updateRecord(live, { authMode: target }), this.emit(live, "session.config", { field: "authMode", value: target, previous, phase: "applied", commandId: null, error: null });
         } catch (err) {
           let body6 = err instanceof WorkbenchError ? err.toBody() : makeErrorBody("WORKSPACE_IO_ERROR", "engine transcript could not be copied", { hint: "transcript_copy_failed" });
           throw this.emit(live, "session.config", { field: "authMode", value: target, previous, phase: "rejected", commandId: null, error: body6 }), err instanceof WorkbenchError ? err : new WorkbenchError("WORKSPACE_IO_ERROR", body6.message, { hint: "transcript_copy_failed" });
         }
+      }
+      /** The images of a tool result go to the attachment store; the event names them and never holds their bytes. */
+      toolResultPayload(live, payload) {
+        let { imageData } = payload;
+        if (!imageData?.length || !this.attachments?.storeToolImage) return payload;
+        let images = [];
+        for (let dataBase64 of imageData)
+          try {
+            images.push(this.attachments.storeToolImage(live.accountId, live.id, Buffer.from(dataBase64, "base64")));
+          } catch (err) {
+            this.logger.warn("[workbench] an image of a tool result was not kept", err?.code ?? "unknown");
+          }
+        return images.length > 0 ? { ...payload, images } : payload;
       }
       async pumpRunner(live, rs) {
         try {
@@ -1999,7 +2633,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
             live.openTools.set(event.payload.toolUseId, event.payload.parentToolUseId), this.emit(live, "tool.started", event.payload);
             return;
           case "tool.result":
-            live.openTools.delete(event.payload.toolUseId), this.emit(live, "tool.result", event.payload);
+            live.openTools.delete(event.payload.toolUseId), this.emit(live, "tool.result", this.toolResultPayload(live, event.payload)), this.applyMcpSync(live);
             return;
           case "turn.completed": {
             if (event.payload.errorCode === "ENGINE_CRASHED" && this.closeOpenTools(live, "The engine stopped while this tool was running. It was not run again."), this.emit(live, "turn.completed", event.payload), live.turnId = null, this.automation.get(live.id)?.ready)
@@ -2010,20 +2644,44 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
               })();
             live.busy = !1, this.cancelHostRequests(live, "interrupted");
             for (let requestId of [...live.pending.keys()]) this.markResolved(live, requestId);
-            live.refreshAfterTurn && (live.refreshAfterTurn = !1, setTimeout(() => {
-              live.busy || this.closeRunner(live).catch((err) => this.logger.warn("[workbench] engine refresh failed", err));
-            }, 0));
+            live.refreshAfterTurn && setTimeout(() => this.refreshEngine(live), 0), live.oldInstructions && setTimeout(() => this.applyInstructions(live), 0), live.mcpSync && setTimeout(() => this.applyMcpSync(live), 0);
             let failed = event.payload.stopReason === "error";
-            this.updateRecord(live, { lastErrorCode: failed ? event.payload.errorCode ?? "TURN_FAILED" : null }), live.state !== "archived" && this.setState(live, failed ? "error" : "idle", event.payload.stopReason), !failed && event.payload.stopReason !== "interrupted" && live.queue.length > 0 && setTimeout(() => {
+            this.updateRecord(live, { lastErrorCode: failed ? event.payload.errorCode ?? "TURN_FAILED" : null }), live.state !== "archived" && this.setState(live, failed ? "error" : "idle", event.payload.stopReason), !failed && event.payload.stopReason !== "interrupted" && live.queue.length > 0 && !live.thinkingBehind && setTimeout(() => {
               this.drainQueue(live);
+            }, 0);
+            live.thinkingBehind && setTimeout(async () => {
+              await this.restartForThinking(live).catch((err) => this.logger.warn("[workbench] starting the engine again for the thinking choice failed", err)), !failed && event.payload.stopReason !== "interrupted" && await this.drainQueue(live);
             }, 0);
             return;
           }
           case "engine.ready":
             this.emit(live, "engine.ready", event.payload), this.automation.has(live.id) || this.updateRecord(live, { engineVersion: event.payload.engineVersion ?? "unknown" });
+            // The engine says nothing when it does not know the subagent: it goes on as Claude itself.
+            if (live.record.agent) {
+              let missing = !event.payload.agents.includes(live.record.agent);
+              missing && !live.agentMissing && this.emit(live, "notification", { level: "warning", key: "agent_missing", text: `The subagent ${live.record.agent} was not found; Claude answers without it.`, source: "host", params: { name: live.record.agent } }), live.agentMissing = missing;
+            }
+            return;
+          case "engine.session_changed":
+            this.automation.has(live.id) || engineSessionChanged(this, live, event.payload);
+            return;
+          case "engine.title_changed": {
+            // Only the name the user typed (/rename): the engine names conversations by itself too.
+            let title2 = Array.from(event.payload.title).slice(0, TITLE_MAX).join(""), typed = this.store.lastEvent(live.accountId, live.id, ["message.user"])?.payload.text;
+            this.automation.has(live.id) || !/^\s*\/rename\s/.test(typed ?? "") || title2 === live.record.title || this.rename(live, title2, "user");
+            return;
+          }
+          case "engine.commands": {
+            // One stored copy per change, not one per engine start.
+            let last2 = this.store.lastEvent(live.accountId, live.id, ["engine.commands"]);
+            last2 && JSON.stringify(last2.payload.commands) === JSON.stringify(event.payload.commands) || this.emit(live, "engine.commands", event.payload);
+            return;
+          }
+          case "mcp.status":
+            this.emit(live, "mcp.status", event.payload), this.hooks.mcpStatus?.(live.record, event.payload.servers);
             return;
           case "permission.requested":
-            if (this.hooks.permissionGuard) return this.guardPermission(live, rs, event.payload);
+            if (event.payload.kind !== "elicitation" && this.hooks.permissionGuard) return this.guardPermission(live, rs, event.payload);
             this.surfacePermission(live, event.payload);
             return;
           case "permission.resolved":
@@ -2033,15 +2691,58 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           case "engine.exited":
             this.emit(live, "engine.exited", event.payload), event.payload.reason === "crashed" && live.state !== "archived" && live.state !== "error" && this.setState(live, "error", "engine_crashed");
             return;
+          case "engine.mode":
+            this.followEngineMode(live, event.payload.mode);
+            return;
+          case "engine.model":
+            this.followEngineModel(live, event.payload.model);
+            return;
           default:
+            // An event this version does not know (a newer remote host) is not worth the session.
+            if (!Object.hasOwn(EVENT_KINDS, event.kind)) return;
             this.emit(live, event.kind, event.payload);
         }
       }
       /** Show a permission request to clients and wait for the first answer (permission.respond). */
-      surfacePermission(live, payload) {
-        live.pending.set(payload.requestId, { toolName: payload.toolName, input: payload.input, suggestions: payload.suggestions, kind: payload.kind, site: payload.site, risk: payload.risk });
-        let preview2 = payload.kind === "tool" && !payload.site && payload.alwaysRules === void 0 ? { ...payload, alwaysRules: previewAlwaysRules({ toolName: payload.toolName, input: payload.input, suggestions: payload.suggestions, risk: payload.risk }) } : payload;
+      surfacePermission(live, payload, disabledModes = null) {
+        if (payload.kind === "tool" && !payload.site && !payload.askRule) {
+          let askRule = askRuleFor(this.restrictiveRulesFor(live.accountId, live.record.projectId).askRules, payload.toolName, payload.input);
+          askRule && (payload = { ...payload, askRule, suppressAlways: !0 });
+        }
+        let sessionGrant = sessionGrantOf(payload, { permissionMode: live.record.permissionMode, disabledModes, automation: this.automation.has(live.id) });
+        sessionGrant && (payload = { ...payload, sessionGrant });
+        let folderGrant = this.capabilities(live.record.runnerKind)?.remote ? null : folderGrantOf(payload, { automation: this.automation.has(live.id), isProtected: (dir) => this.isProtectedFolder(dir) });
+        folderGrant && (payload = { ...payload, folderGrant });
+        let { toolName, input, suggestions, kind, site, risk, sessionMode, decisionReasonType, askRule, suppressAlways, defaultToNo } = payload;
+        live.pending.set(payload.requestId, { toolName, input, suggestions, kind, site, risk, sessionMode, decisionReasonType, askRule, suppressAlways, defaultToNo, sessionGrant, folderGrant });
+        let preview2 = kind === "tool" && !site && payload.alwaysRules === void 0 ? { ...payload, alwaysRules: previewAlwaysRules({ toolName, input, suggestions, risk, suppressAlways }) } : payload;
         this.emit(live, "permission.requested", preview2), live.state === "running" && this.setState(live, "waiting_approval", "permission_requested");
+        // The mode was loosened while this request was on its way here.
+        this.answerEditsByMode(live).catch((err) => this.logger.warn("[workbench] could not answer an edit the mode allows", err));
+      }
+      /** Edits still waiting that the session's mode now accepts are answered for the user; every other card stays. */
+      async answerEditsByMode(live) {
+        if (!this.automation.has(live.id)) await this.answerWaiting(live, "mode", (pending) => answeredByMode(pending, live.record.permissionMode));
+      }
+      /** Reads still waiting in a folder the user just added to the session. */
+      answerReadsIn(live, folder) {
+        return this.answerWaiting(live, "rule", (pending) => !!pending.folderGrant && coveredBy(pending.folderGrant, folder));
+      }
+      async answerWaiting(live, reason, covers) {
+        for (let [requestId, pending] of [...live.pending]) {
+          if (pending.claimed || !live.runner || !covers(pending)) continue;
+          this.markResolved(live, requestId), this.emit(live, "permission.resolved", {
+            requestId,
+            decision: "allow",
+            scope: "once",
+            resolvedBy: { clientId: null, kind: "system" },
+            resolvedAt: nowIso(),
+            reason,
+            rules: [],
+            message: null
+          }), live.state === "waiting_approval" && live.pending.size === 0 && this.setState(live, "running", "approval_answered");
+          await live.runner.respondPermission(requestId, { decision: "allow", scope: "once", rules: [] });
+        }
       }
       /**
        * PERM-09: ask the injected guard first. A verdict adds `risk` / `riskReason` to the card;
@@ -2049,7 +2750,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
        * waiting for a client and tells the engine why. No verdict / a failing guard = normal card.
        */
       async guardPermission(live, rs, payload) {
-        let verdict = null, timer;
+        let verdict = null, timer, disabledModes = payload.sessionMode ? (await this.policy(live.accountId))?.disabledModes : null;
         try {
           let timeout = new Promise((resolve10) => {
             timer = setTimeout(() => resolve10("timeout"), this.permissionGuardTimeoutMs);
@@ -2072,12 +2773,12 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           clearTimeout(timer);
         }
         if (verdict && !PERMISSION_RISKS.includes(verdict.risk) && (this.logger.warn("[workbench] permission guard returned an unknown risk; ignored", verdict.risk), verdict = null), !verdict) {
-          this.surfacePermission(live, payload);
+          this.surfacePermission(live, payload, disabledModes);
           return;
         }
         let reason = typeof verdict.reason == "string" && verdict.reason.trim() ? verdict.reason.trim().slice(0, 2e3) : null, guarded = { ...payload, risk: verdict.risk, ...reason ? { riskReason: reason } : {} };
         if (!verdict.autoDeny) {
-          this.surfacePermission(live, guarded);
+          this.surfacePermission(live, guarded, disabledModes);
           return;
         }
         let message = reason ?? "Blocked by the workbench safety check.";
@@ -2129,7 +2830,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       recover() {
         let stale = this.store.listSessionsInState(["starting", "running", "waiting_approval", "stopping"]);
         for (let record4 of stale) {
-          let live = this.ensureLive(record4), last2 = this.store.lastEvent(record4.accountId, record4.id, ["turn.started", "turn.completed"]);
+          let quit = this.cutOffByQuit(record4.accountId, record4.id), live = this.ensureLive(record4), last2 = this.store.lastEvent(record4.accountId, record4.id, ["turn.started", "turn.completed"]);
           if (this.hooks.recoverSession?.(record4) === "keep_open") {
             live.turnId = last2?.kind === "turn.started" ? last2.turnId : null, live.busy = !!live.turnId;
             continue;
@@ -2154,11 +2855,34 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
                 rules: [],
                 message: null
               });
-            this.closeOpenTools(live, "The app closed while this tool was running. It was not run again."), this.emit(live, "turn.completed", { stopReason: "error", durationMs: null, durationApiMs: null, numTurns: null, usage: null, costUsd: null, errorCode: "ENGINE_CRASHED" }), live.turnId = null;
+            this.closeOpenTools(live, "The app closed while this tool was running. It was not run again."), this.emit(live, "turn.completed", { stopReason: quit ? "interrupted" : "error", durationMs: null, durationApiMs: null, numTurns: null, usage: null, costUsd: null, errorCode: quit ? null : "ENGINE_CRASHED" }), live.turnId = null;
           }
-          this.updateRecord(live, { lastErrorCode: "ENGINE_CRASHED" }), this.setState(live, "error", "host_restarted");
+          this.updateRecord(live, { lastErrorCode: quit ? null : "ENGINE_CRASHED" }), this.setState(live, quit ? "idle" : "error", "host_restarted");
         }
         return stale.length;
+      }
+      /** The last turn was cut off by quitting the app, and nothing was sent or resumed since. */
+      cutOffByQuit(accountId, sessionId2) {
+        let since = this.store.lastEvent(accountId, sessionId2, ["message.user"])?.seq ?? 0;
+        return this.store.listEvents(accountId, sessionId2, { afterSeq: since, kinds: ["notification"], limit: 2e4 }).filter((e10) => e10.payload.key === QUIT_MARK || e10.payload.key === RESUMED_MARK).at(-1)?.payload.key === QUIT_MARK;
+      }
+      /**
+       * The session was opened: a turn cut off by quitting goes on, once. The mark is used up before the engine
+       * gets the request, so whatever happens next cannot repeat it. After a crash there is no mark (the window
+       * offers "Continue"). The request is not a message of the user and is not shown as one.
+       */
+      async resumeAfterQuit(accountId, sessionId2) {
+        let live = this.liveFor(accountId, sessionId2);
+        if (this.shuttingDown || live.busy || live.starting || live.closing || BUSY_STATES.has(live.state) || live.state === "archived" || !live.record.engineVersion || !this.cutOffByQuit(accountId, sessionId2)) return !1;
+        live.busy = !0;
+        try {
+          this.emit(live, "notification", { level: "info", key: RESUMED_MARK, text: "Resumed after restart.", source: "host" });
+          let rs = await this.ensureRunner(live, "running");
+          live.state !== "running" && this.setState(live, "running", "resumed_after_quit"), await rs.send({ messageId: newUuid(), blocks: [{ type: "text", text: RESUME_PROMPT }], origin: { kind: "automation" } });
+        } catch (err) {
+          throw live.busy = !1, live.state !== "error" && this.setState(live, "error", err instanceof WorkbenchError ? err.code : "INTERNAL"), err;
+        }
+        return !0;
       }
       /** Resolve a folder from projectId, desktop folderHandle, or (dev-only) raw rootPath. */
       async authorizeFolder(accountId, input2) {
@@ -2251,6 +2975,8 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
        * account. Returns the number of engines closed.
        */
       async closeEngines(opts) {
+        this.loops.stopAll((loop) => (!opts.accountId || loop.accountId === opts.accountId) && this.live.get(loop.sessionId)?.record.authMode === opts.authMode, "signed_out");
+        await Promise.all([...this.live.values()].filter((l2) => l2.summarizing && (!opts.accountId || l2.accountId === opts.accountId) && l2.record.authMode === opts.authMode).map((l2) => l2.summarizing.cancel()));
         let targets = [...this.live.values()].filter((l2) => (!opts.accountId || l2.accountId === opts.accountId) && l2.record.authMode === opts.authMode && (l2.runner || l2.starting)), closed = 0;
         return await Promise.allSettled(targets.map(async (live) => {
           live.closing = !0;
@@ -2266,10 +2992,18 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       }
       /** App exit: end every engine (interrupt -> end input -> tree kill, see runners). */
       async shutdown() {
-        this.shuttingDown = !0;
+        this.shuttingDown = !0, this.loops.stopAll();
+        // Before the engines end: what they still say about the turn comes after the mark. SSH engines live on.
+        for (let live of this.live.values())
+          if (live.busy && live.turnId && !this.automation.has(live.id) && live.record.runnerKind !== "ssh")
+            try {
+              this.emit(live, "notification", { level: "info", key: QUIT_MARK, text: "The app was closed during this turn.", source: "host" });
+            } catch (err) {
+              this.logger.warn("[workbench] quit mark not written", err);
+            }
         for (let live of this.live.values()) this.cancelHostRequests(live, "session_closed");
         await Promise.allSettled([...this.live.values()].map(async (live) => {
-          live.starting && await live.starting.catch(() => null), await this.closeRunner(live);
+          await live.summarizing?.cancel(), live.starting && await live.starting.catch(() => null), await this.closeRunner(live);
         }));
       }
       /**
@@ -2312,6 +3046,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         let live = this.liveFor(accountId, sessionId2), collabConfig = this.store.getSession(accountId, sessionId2)?.collabConfig ?? null, append = buildPromptAppend({
           enabled: live.record.promptAdditionsEnabled,
           platform: this.platform,
+          ...live.record.runnerKind === "local-claude" ? {} : { powershellOnly: !1 },
           model: live.record.model,
           customInstructions: this.setting(accountId, "customInstructions"),
           behaviors: {
@@ -2327,4 +3062,4 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       }
     };
 
-export { BUSY_STATES, DOMAIN_COMMAND_TYPES, EVENT_SECRET_PATTERNS, HOST_EVENT_KINDS, RESOLVED_MEMORY, RING_SIZE, SEQ_RESTART_GAP, SIDE_EVENT_KINDS, SessionService, TITLE_MAX, checkSessionFolder, childPlacementKey, defaultFolderProbe, deriveTitle, domainOf, folderKey, isAuthModeValue, isEffort, isPermissionMode, isRememberableMode, normalizeModelEntry, optString, probeGit, redactEventSecrets, renderDiffComments, requiresGitLfs, thinkingError };
+export { QUIT_MARK, RESUMED_MARK, RESUME_PROMPT, BUSY_STATES, DOMAIN_COMMAND_TYPES, EVENT_SECRET_PATTERNS, HOST_EVENT_KINDS, RESOLVED_MEMORY, RING_SIZE, SEQ_RESTART_GAP, SIDE_EVENT_KINDS, SessionService, TITLE_MAX, checkSessionFolder, childPlacementKey, defaultFolderProbe, deriveTitle, domainOf, folderKey, isAuthModeValue, isEffort, isPermissionMode, isRememberableMode, normalizeModelEntry, optString, probeGit, redactEventSecrets, renderDiffComments, requiresGitLfs, thinkingError };

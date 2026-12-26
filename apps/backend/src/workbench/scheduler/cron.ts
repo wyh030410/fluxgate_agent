@@ -125,6 +125,7 @@ function nextFireTimes(cron, after2, tz2, n) {
 }
 function kindToCron(kind, spec) {
   if (kind === "once") return ONCE_CRON_SENTINEL;
+  if (kind === "manual") return MANUAL_CRON_SENTINEL;
   if (kind === "cron")
     return parseCron(spec), spec.trim();
   let parts = spec.trim().split(/\s+/);
@@ -167,8 +168,20 @@ function nextFireForKind(kind, spec, tz2, after2) {
     if (isNaN(target.getTime())) throw new Error(`invalid once spec (not a valid ISO timestamp): ${spec}`);
     return target.getTime() > after2.getTime() ? target : null;
   }
+  if (kind === "manual") return null;
   let cronExpr = kindToCron(kind, spec);
   return nextFire(parseCron(cronExpr), after2, tz2);
+}
+// "manual": only "Run now" starts it.
+const MANUAL_CRON_SENTINEL = "__manual__";
+/** The latest time in (since, until] at which the expression was due, or null. Looks at the last hour and day first. */
+function lastFire(cron, since, until, tz2) {
+  for (let back of [36e5, 864e5, 1 / 0]) {
+    let from = Math.max(since.getTime(), until.getTime() - back), last = null;
+    for (let t2 = nextFire(cron, new Date(from), tz2); t2 && t2 <= until; t2 = nextFire(cron, t2, tz2)) last = t2;
+    if (last || from === since.getTime()) return last;
+  }
+  return null;
 }
 let ONCE_CRON_SENTINEL, SHORT_WEEKDAY;
 
@@ -183,4 +196,4 @@ let ONCE_CRON_SENTINEL, SHORT_WEEKDAY;
       Sat: 6
     };
 
-export { ONCE_CRON_SENTINEL, SHORT_WEEKDAY, approxLocalToUtc, dayMatchesCron, getLocalParts, kindToCron, nextFire, nextFireForKind, nextFireTimes, nextValueAfter, parseCron, parseField };
+export { MANUAL_CRON_SENTINEL, lastFire, ONCE_CRON_SENTINEL, SHORT_WEEKDAY, approxLocalToUtc, dayMatchesCron, getLocalParts, kindToCron, nextFire, nextFireForKind, nextFireTimes, nextValueAfter, parseCron, parseField };

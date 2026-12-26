@@ -25,11 +25,11 @@ function registerKeepAwake(ctx) {
   let refreshing = false;
   let retryTimer = null;
   let wakeRetry = null;
-  const apply = (hold) => {
+  const apply = (hold, reason) => {
     try {
       if (hold && blockerId === null) {
         blockerId = ctx.powerSaveBlocker.start("prevent-app-suspension");
-        ctx.log?.("keep awake: holding (a workbench session is running)");
+        ctx.log?.(`keep awake: holding (${reason === "schedule" ? "a scheduled task is waiting" : "a workbench session is running"})`);
       } else if (!hold && blockerId !== null) {
         if (ctx.powerSaveBlocker.isStarted(blockerId)) ctx.powerSaveBlocker.stop(blockerId);
         blockerId = null;
@@ -57,7 +57,7 @@ function registerKeepAwake(ctx) {
         const state2 = parseState(await ctx.fetchState(version, version === null ? 0 : waitMs, ac.signal));
         if (disposed) break;
         if (!state2) throw new Error("invalid keep-awake state");
-        apply(state2.hold);
+        apply(state2.hold, state2.reason);
         version = state2.version;
       } catch (err) {
         if (disposed) break;

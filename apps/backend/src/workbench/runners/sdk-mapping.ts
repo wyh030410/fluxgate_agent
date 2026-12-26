@@ -1,7 +1,10 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
-import { newUuid } from "../contracts/common";
+import { engineCommands } from "./engine-commands";
+import { EngineMessageIndex, goalFromEngineText, goalFromFeedback, goalFromMessage, isQuiet, messageName, retractedPayload, skillOffNotice, systemNotice, webSearchNotice } from "./engine-notices";
+import { isUuid, newUuid } from "../contracts/common";
 import { mapEngineError } from "./error-map";
+import { toolResultDiff, toolResultImages } from "./tool-result-extras";
 
 function backgroundOutputFile(resultText, taskId) {
   let m = /Output is being written to: (.+?\.output)(?=\.?\s|\.?$)/.exec(resultText);
@@ -65,11 +68,20 @@ function contextReportEvent(raw2) {
   let categories = Array.isArray(r.categories) ? r.categories.map((cat) => ({ name: String(cat?.name ?? ""), tokens: Number(cat?.tokens) || 0 })).filter((x2) => x2.name) : [], used = typeof r.totalTokens == "number" ? r.totalTokens : null, window2 = typeof r.maxTokens == "number" ? r.maxTokens : typeof r.rawMaxTokens == "number" ? r.rawMaxTokens : null, percent = typeof r.percentage == "number" ? r.percentage : used !== null && window2 ? Math.round(used / window2 * 1e3) / 10 : null;
   return ev2("context.usage", { usedTokens: used, contextWindow: window2, percent, categories, source: "engine_report" });
 }
-let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
+let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper: any;
 
 
     TOOL_RESULT_EVENT_LIMIT = 64 * 1024;
     SdkEventMapper = class {
+      /** Engine message uuid -> what it became, so a refused reply can be taken back. */
+      produced = new EngineMessageIndex();
+      /** Streamed blocks whose finished message has not arrived. */
+      openBlocks = /* @__PURE__ */ new Map();
+      /** Background tasks the engine last reported as alive. */
+      liveTasks = /* @__PURE__ */ new Set();
+      goal = null;
+      goalCheckFailed = !1;
+      unknownSeen = /* @__PURE__ */ new Set();
       authMode;
       newId;
       engineReadySent = !1;
@@ -80,6 +92,9 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
       compacting = !1;
       turnErrorCode = null;
       pendingSteers = [];
+      /** This engine names the user messages it is answering, so nothing about them has to be guessed. */
+      namesMessages = !1;
+      answering = [];
       /** A steer with priority `now` is pending: the engine cuts the current reply and opens a new turn. */
       nowSteerPending = !1;
       toolResultSinceSteer = !1;
@@ -88,11 +103,15 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
       apiMessageIds = /* @__PURE__ */ new Map();
       blockCounts = /* @__PURE__ */ new Map();
       startedTools = /* @__PURE__ */ new Set();
+      webSearches = /* @__PURE__ */ new Set();
+      webSearchTold = !1;
       inputTools = /* @__PURE__ */ new Set();
       tasks = /* @__PURE__ */ new Map();
       todoOrder = [];
       todoItems = /* @__PURE__ */ new Map();
       pendingTaskCreates = /* @__PURE__ */ new Map();
+      /** What a TaskUpdate changed, until its result says that it worked. */
+      pendingTaskUpdates = /* @__PURE__ */ new Map();
       nextTaskSeq = 0;
       turnEndedSinceTask = !1;
       turnApiOutputTokens = /* @__PURE__ */ new Map();
@@ -103,8 +122,13 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
       /** Engine session id reported by the engine (init / any message). */
       engineSessionId = null;
       engineVersion = null;
+      /** The engine session of the running conversation (init); /clear, /new and /reset move the engine to another one. */
+      conversationSessionId = null;
+      pendingReset = null;
       constructor(opts = {}) {
-        this.authMode = opts.authMode ?? null, this.newId = opts.newId ?? newUuid;
+        this.authMode = opts.authMode ?? null, this.newId = opts.newId ?? newUuid, this.log = opts.log ?? null, this.conversationSessionId = opts.engineSessionId ?? null, this.goal = opts.goal ?? null;
+        for (let item of opts.tasks ?? []) this.todoOrder.push(item.id), this.todoItems.set(item.id, { ...item }), this.nextTaskSeq = Math.max(this.nextTaskSeq, Number(item.id) || 0);
+        this.turnEndedSinceTask = this.todoOrder.length > 0;
       }
       get turnActive() {
         return this.inTurn;
@@ -113,14 +137,17 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
       get busy() {
         return this.inTurn || this.pendingTrigger !== null;
       }
-      /** The requested turn never started (interrupted while queued): emit an empty interrupted turn. */
-      cancelRequestedTurn() {
-        if (this.inTurn || !this.pendingTrigger) return [];
-        let trigger = this.pendingTrigger;
-        return this.pendingTrigger = null, this.interruptRequested = !1, [
-          ev2("turn.started", { trigger: trigger.trigger, userMessageId: trigger.userMessageId }),
-          ev2("turn.completed", { stopReason: "interrupted", durationMs: null, durationApiMs: null, numTurns: null, usage: null, costUsd: null, errorCode: null })
-        ];
+      /**
+       * A stop sent before the engine began the turn: the engine takes the message all the same and ends its turn at once.
+       * False when that end does not come in time. `again` repeats the stop for a turn that goes on.
+       */
+      async stopped(again, timeoutMs, gone) {
+        let start = Date.now(), began = null;
+        for (; this.interruptRequested && !gone(); await new Promise((resolve) => setTimeout(resolve, 20))) {
+          if (Date.now() - start > timeoutMs) return !1;
+          this.inTurn && (began ??= Date.now()) < Date.now() - 100 && (began = Infinity, Promise.resolve(again()).catch(() => {}));
+        }
+        return !0;
       }
       /** The runner is about to push a user message that should open a turn. */
       markTurnRequested(trigger, userMessageId) {
@@ -131,7 +158,7 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
         this.pendingSteers.push(messageId), this.toolResultSinceSteer = !1, priority === "now" && this.inTurn && (this.nowSteerPending = !0);
       }
       markInterruptRequested() {
-        this.inTurn && (this.interruptRequested = !0);
+        this.busy && (this.interruptRequested = !0);
       }
       markManualCompact() {
         this.manualCompact = !0;
@@ -141,12 +168,13 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
         let t2 = this.tasks.get(taskId);
         return t2 ? { kind: t2.kind, taskType: t2.taskType, toolUseId: t2.toolUseId, background: t2.background, reported: t2.emitted, ended: t2.final, outputFile: t2.outputFile } : null;
       }
-      /** Engine died while a turn was open: close the turn so clients do not hang. */
+      /** Engine died while a turn was open, or before the one it was asked for began: close the turn so clients do not hang. */
       abortOpenTurn(code) {
-        if (!this.inTurn) return [];
-        this.inTurn = !1;
+        if (!this.busy) return [];
+        let out2 = [];
+        this.ensureTurn(out2), this.inTurn = !1;
         let interrupted = this.interruptRequested;
-        return this.interruptRequested = !1, [ev2("turn.completed", {
+        return this.interruptRequested = !1, [...out2, ev2("turn.completed", {
           stopReason: interrupted ? "interrupted" : "error",
           durationMs: null,
           durationApiMs: null,
@@ -156,9 +184,54 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
           errorCode: interrupted ? null : code
         })];
       }
+      /** The engine is gone: whatever it still ran has ended with it. */
+      closeOpenTasks() {
+        let out2 = [];
+        for (let taskId of this.tasks.keys()) this.endTask(taskId, out2);
+        return this.liveTasks.clear(), out2;
+      }
+      /** End a task the engine no longer has. A later report of its real outcome may still correct it. */
+      endTask(taskId, out2) {
+        let info2 = this.tasks.get(taskId);
+        if (!info2 || !info2.emitted || info2.final) return;
+        info2.final = !0, info2.assumed = !0, out2.push(info2.kind === "agent" ? ev2("subagent.ended", { taskId, status: "stopped", summary: null, outputFile: info2.outputFile, usage: null }) : ev2("background.task", { taskId, taskType: info2.taskType, status: "stopped", description: info2.description, toolUseId: info2.toolUseId, outputFile: info2.outputFile }));
+      }
+      /** The engine's list of live background tasks replaces the one before; what left it has ended. */
+      reconcileTasks(tasks, out2) {
+        if (!Array.isArray(tasks)) return;
+        let live = new Set(tasks.map((t2) => String(t2?.task_id ?? "")));
+        for (let taskId of this.liveTasks) live.has(taskId) || this.endTask(taskId, out2);
+        this.liveTasks = live;
+      }
+      setGoal(goal, out2) {
+        goal === void 0 || goal === null && this.goal === null || (this.goal = goal, out2.push(ev2("goal.updated", { goal })));
+      }
+      retract(uuids, out2, open = []) {
+        let payload = retractedPayload([...this.produced.take(uuids), ...open]);
+        (payload.blocks.length > 0 || payload.toolUseIds.length > 0) && out2.push(ev2("message.retracted", payload));
+      }
+      /** Messages of a declined answer that the user did not hand to another model. */
+      retracted(uuids) {
+        let out2 = [];
+        return this.retract(uuids, out2, [...this.openBlocks.values()]), this.openBlocks.clear(), out2;
+      }
+      noteUnknown(m) {
+        let name40 = messageName(m).slice(0, 80);
+        isQuiet(name40) || this.unknownSeen.has(name40) || this.unknownSeen.size >= 50 || (this.unknownSeen.add(name40), this.log?.(`engine message not handled: ${name40.replace(/[^\w/.-]/g, "?")}`));
+      }
+      /** One engine message -> the events of this app. A message of an unexpected shape is skipped, never fatal. */
       map(message) {
+        let before = this.engineSessionId;
+        try {
+          return message && typeof message == "object" ? this.mapMessage(message) : [];
+        } catch (err) {
+          return this.engineSessionId = before, this.log?.(`engine message ${messageName(message).slice(0, 80)} could not be read: ${String(err?.message ?? err).slice(0, 200)}`), [];
+        }
+      }
+      mapMessage(message) {
         let m = message, out2 = [];
         if (typeof m.session_id == "string" && m.session_id && (this.engineSessionId = m.session_id), m.isReplay === !0) return out2;
+        this.answering = Array.isArray(m.user_message_uuids) ? m.user_message_uuids.map(String) : [], this.answering.length > 0 && (this.namesMessages = !0);
         let mainThread = m.parent_tool_use_id === null || m.parent_tool_use_id === void 0;
         switch (m.type) {
           case "system":
@@ -182,6 +255,10 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
           case "prompt_suggestion":
             typeof m.suggestion == "string" && m.suggestion.trim() && out2.push(ev2("prompt.suggestion", { text: m.suggestion }));
             break;
+          case "conversation_reset":
+            // new_conversation_id is not a session id; the id to resume comes with the next init.
+            this.pendingReset = { trigger: typeof m.trigger == "string" ? m.trigger : null, messageId: isUuid(m.user_message_uuid) ? m.user_message_uuid : null };
+            break;
           case "auth_status": {
             let text9 = [...Array.isArray(m.output) ? m.output : [], m.error].filter(Boolean).join(`
 `);
@@ -193,7 +270,11 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
             info2 && info2.status !== "allowed" && out2.push(ev2("notification", { level: "warning", key: `rate_limit_${String(info2.status)}`, text: String(info2.rateLimitType ?? "rate limit"), source: "engine" }));
             break;
           }
+          case "active_goal":
+            this.setGoal(goalFromMessage(m), out2);
+            break;
           default:
+            this.noteUnknown(m);
             break;
         }
         return out2;
@@ -201,12 +282,13 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
       // ── turn bookkeeping ──────────────────────────────────────────────────────
       ensureTurn(out2) {
         if (this.inTurn) return;
-        this.inTurn = !0, this.turnErrorCode = null;
-        let trigger = this.pendingTrigger;
-        this.pendingTrigger = null, !trigger && this.pendingSteers.length > 0 && (trigger = { trigger: "steer", userMessageId: this.pendingSteers[0] }), out2.push(ev2("turn.started", { trigger: trigger?.trigger ?? "engine", userMessageId: trigger?.userMessageId ?? null })), this.flushDeliveredSteers(out2);
+        this.inTurn = !0, this.turnErrorCode = null, this.webSearchTold = !1;
+        let trigger = this.pendingTrigger, steer = this.namesMessages ? this.pendingSteers.find((id) => this.answering.includes(id)) : this.pendingSteers[0];
+        this.pendingTrigger = null, !trigger && steer && (trigger = { trigger: "steer", userMessageId: steer }), out2.push(ev2("turn.started", { trigger: trigger?.trigger ?? "engine", userMessageId: trigger?.userMessageId ?? null })), this.flushDeliveredSteers(out2);
       }
       flushDeliveredSteers(out2) {
-        for (let id of this.pendingSteers.splice(0)) out2.push(ev2("message.delivered", { messageId: id }));
+        if (this.namesMessages) this.deliverSteersById(this.answering, out2);
+        else for (let id of this.pendingSteers.splice(0)) out2.push(ev2("message.delivered", { messageId: id }));
         this.toolResultSinceSteer = !1;
       }
       /** Steers whose uuid the engine reports in a request it is sending (status `requesting`). */
@@ -225,7 +307,7 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
       mapSystem(m, out2) {
         switch (m.subtype) {
           case "init":
-            typeof m.claude_code_version == "string" && (this.engineVersion = m.claude_code_version), this.engineReadySent || (this.engineReadySent = !0, out2.push(ev2("engine.ready", {
+            typeof m.claude_code_version == "string" && (this.engineVersion = m.claude_code_version), this.mapSessionId(m, out2), this.engineReadySent || (this.engineReadySent = !0, out2.push(ev2("engine.ready", {
               engineSessionId: String(m.session_id ?? ""),
               engineVersion: this.engineVersion,
               model: typeof m.model == "string" ? m.model : null,
@@ -237,10 +319,13 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
               agents: Array.isArray(m.agents) ? m.agents.map(String) : [],
               mcpServers: Array.isArray(m.mcp_servers) ? m.mcp_servers.map((s) => ({ name: String(s?.name ?? ""), status: String(s?.status ?? "") })) : [],
               capabilities: Array.isArray(m.capabilities) ? m.capabilities.map(String) : []
-            }))), typeof m.model == "string" && (this.lastModel = m.model), this.ensureTurn(out2);
+            })), this.setGoal(this.goal, out2)), typeof m.model == "string" && (this.lastModel = m.model), this.ensureTurn(out2);
+            break;
+          case "commands_changed":
+            out2.push(ev2("engine.commands", { commands: engineCommands(m.commands) }));
             break;
           case "status":
-            m.status === "requesting" && Array.isArray(m.user_message_uuids) && this.inTurn && this.deliverSteersById(m.user_message_uuids.map(String), out2), m.status === "compacting" && !this.compacting ? (!this.inTurn && this.pendingTrigger && this.ensureTurn(out2), this.compacting = !0, out2.push(ev2("context.compaction", { phase: "started", trigger: this.manualCompact ? "manual" : "auto", preTokens: null, postTokens: null, error: null }))) : m.compact_result === "failed" && this.compacting ? (this.compacting = !1, out2.push(ev2("context.compaction", { phase: "failed", trigger: this.manualCompact ? "manual" : "auto", preTokens: null, postTokens: null, error: typeof m.compact_error == "string" ? m.compact_error : null })), this.manualCompact = !1) : m.compact_result === "success" && this.compacting && (this.compacting = !1, this.compactAwaitingBoundary = !0);
+            typeof m.permissionMode == "string" && m.permissionMode && out2.push(ev2("engine.mode", { mode: m.permissionMode })), m.status === "requesting" && Array.isArray(m.user_message_uuids) && this.inTurn && this.deliverSteersById(m.user_message_uuids.map(String), out2), m.status === "compacting" && !this.compacting ? (!this.inTurn && this.pendingTrigger && this.ensureTurn(out2), this.compacting = !0, out2.push(ev2("context.compaction", { phase: "started", trigger: this.manualCompact ? "manual" : "auto", preTokens: null, postTokens: null, error: null }))) : m.compact_result === "failed" && this.compacting ? (this.compacting = !1, out2.push(ev2("context.compaction", { phase: "failed", trigger: this.manualCompact ? "manual" : "auto", preTokens: null, postTokens: null, error: typeof m.compact_error == "string" ? m.compact_error : null })), this.manualCompact = !1) : m.compact_result === "success" && this.compacting && (this.compacting = !1, this.compactAwaitingBoundary = !0);
             break;
           case "compact_boundary": {
             let meta3 = m.compact_metadata ?? {};
@@ -259,7 +344,8 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
               maxRetries: Number(m.max_retries) || 0,
               delayMs: Number(m.retry_delay_ms) || 0,
               httpStatus: typeof m.error_status == "number" ? m.error_status : null,
-              code: mapEngineError({ assistantError: m.error, httpStatus: m.error_status ?? null, authMode: this.authMode }).code
+              code: mapEngineError({ assistantError: m.error, httpStatus: m.error_status ?? null, authMode: this.authMode }).code,
+              ...m.no_response === !0 ? { noResponse: !0 } : {}
             }));
             break;
           case "task_started":
@@ -280,8 +366,31 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
           case "task_notification":
             this.mapTaskNotification(m, out2);
             break;
+          case "background_tasks_changed":
+            this.reconcileTasks(m.tasks, out2);
+            break;
+          case "informational":
+          case "model_fallback":
+          case "session_writes_lost":
+          case "memory_recall":
+          case "model_refusal_no_fallback":
+          case "model_refusal_fallback": {
+            if (m.subtype === "model_refusal_fallback") {
+              // A subagent's fallback (scope `local`) leaves the main reply and the session's model alone.
+              this.retract(m.retracted_message_uuids, out2, m.scope === "local" ? [] : [...this.openBlocks.values()]);
+              if (m.scope !== "local") {
+                this.openBlocks.clear();
+                let model = m.direction === "revert" ? m.original_model : m.fallback_model;
+                typeof model == "string" && model && out2.push(ev2("engine.model", { model }));
+              }
+            }
+            m.subtype === "informational" && /^Goal cleared\b/.test(String(m.content ?? "")) && this.setGoal(null, out2);
+            let payload = systemNotice(m);
+            payload && out2.push(ev2("notification", payload));
+            break;
+          }
           case "notification":
-            out2.push(ev2("notification", {
+            /stop-hook-error/.test(String(m.key ?? "")) && (this.goalCheckFailed = !0), out2.push(ev2("notification", {
               level: m.priority === "high" || m.priority === "immediate" ? "warning" : "info",
               key: String(m.key ?? "engine"),
               text: String(m.text ?? ""),
@@ -289,14 +398,42 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
             }));
             break;
           case "permission_denied":
-            out2.push(ev2("notification", { level: "warning", key: "permission_denied", text: `${String(m.tool_name ?? "")}: ${String(m.message ?? "")}`, source: "engine" }));
+            out2.push(typeof m.tool_use_id == "string" && m.tool_use_id ? ev2("tool.denied", {
+              toolUseId: m.tool_use_id,
+              toolName: String(m.tool_name ?? ""),
+              reasonType: typeof m.decision_reason_type == "string" ? m.decision_reason_type : null,
+              reasonCode: typeof m.decision_reason_code == "string" ? m.decision_reason_code : null,
+              reason: typeof m.decision_reason == "string" ? m.decision_reason.slice(0, 2e3) : null,
+              message: String(m.message ?? "").slice(0, 4e3),
+              agentId: typeof m.agent_id == "string" ? m.agent_id : null
+            }) : ev2("notification", { level: "warning", key: "permission_denied", text: `${String(m.tool_name ?? "")}: ${String(m.message ?? "")}`, source: "engine" }));
+            break;
+          case "session_title_changed":
+            typeof m.title == "string" && m.title.trim() && out2.push(ev2("engine.title_changed", { title: m.title.trim() }));
             break;
           case "local_command_output":
-            typeof m.content == "string" && out2.push(ev2("assistant.message", { messageId: this.newId(), blockIndex: 0, text: m.content, model: null, parentToolUseId: null, engineRef: typeof m.uuid == "string" ? m.uuid : null }));
+            if (typeof m.content == "string" && skillOffNotice(m.content)) {
+              out2.push(ev2("notification", skillOffNotice(m.content)));
+              break;
+            }
+            typeof m.content == "string" && out2.push(ev2("assistant.message", { messageId: this.newId(), blockIndex: 0, text: m.content, model: null, parentToolUseId: null, engineRef: typeof m.uuid == "string" ? m.uuid : null })), typeof m.content == "string" && this.setGoal(goalFromEngineText(m.content), out2);
             break;
           default:
+            this.noteUnknown(m);
             break;
         }
+      }
+      /** Runner-internal event, not shown to clients: the service moves the session to the new engine session. */
+      mapSessionId(m, out2) {
+        let id = typeof m.session_id == "string" && m.session_id ? m.session_id : null, reset = this.pendingReset;
+        this.pendingReset = null;
+        if (!id || id === this.conversationSessionId) return;
+        let known = this.conversationSessionId;
+        this.conversationSessionId = id;
+        if (known === null) return;
+        // Before engine.ready: that one confirms the new session.
+        this.ensureTurn(out2), out2.push(ev2("engine.session_changed", { engineSessionId: id, engineVersion: this.engineVersion, reset: reset !== null, trigger: reset?.trigger ?? null, messageId: reset?.messageId ?? null }));
+        if (reset) this.lastMainUsage = null, this.todoOrder = [], this.todoItems.clear(), this.setGoal(null, out2);
       }
       mapTaskStarted(m, out2) {
         let taskId = String(m.task_id), isAgent2 = m.task_type === "local_agent" || typeof m.subagent_type == "string", taskType = typeof m.workflow_name == "string" ? "workflow" : m.task_type === "local_bash" ? "shell" : "other", info2 = {
@@ -307,7 +444,8 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
           background: m.is_backgrounded === !0 || taskType === "workflow",
           emitted: !1,
           final: !1,
-          outputFile: null
+          outputFile: null,
+          ...isAgent2 ? { subagentType: typeof m.subagent_type == "string" ? m.subagent_type : null, parentTaskId: typeof m.parent_task_id == "string" ? m.parent_task_id : null } : {}
         };
         this.tasks.set(taskId, info2), isAgent2 ? (info2.emitted = !0, out2.push(ev2("subagent.started", {
           taskId,
@@ -320,6 +458,11 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
       }
       mapTaskUpdated(m, out2) {
         let taskId = String(m.task_id), info2 = this.tasks.get(taskId), patch = m.patch ?? {};
+        // A running subagent the user moved to the background: told again, now as a background one.
+        if (info2?.kind === "agent" && patch.is_backgrounded === !0 && !info2.background && !info2.final) {
+          info2.background = !0, out2.push(ev2("subagent.started", { taskId, toolUseId: info2.toolUseId, description: info2.description, subagentType: info2.subagentType, background: !0, parentTaskId: info2.parentTaskId }));
+          return;
+        }
         if (!info2 || info2.kind !== "background") return;
         patch.is_backgrounded === !0 && !info2.emitted && (info2.emitted = !0, info2.background = !0, out2.push(ev2("background.task", { taskId, taskType: info2.taskType, status: "running", description: info2.description, toolUseId: info2.toolUseId, outputFile: null })));
         let status2 = patch.status;
@@ -335,11 +478,11 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
       mapTaskNotification(m, out2) {
         let taskId = String(m.task_id), info2 = this.tasks.get(taskId), status2 = m.status === "failed" ? "failed" : m.status === "stopped" ? "stopped" : "completed", outputFile = typeof m.output_file == "string" && m.output_file ? m.output_file : info2?.outputFile ?? null;
         if (info2 && outputFile && (info2.outputFile = outputFile), info2?.kind === "agent" || !info2 && typeof m.summary == "string" && m.tool_use_id) {
-          if (info2?.final) return;
-          info2 && (info2.final = !0), out2.push(ev2("subagent.ended", { taskId, status: status2, summary: typeof m.summary == "string" ? m.summary : null, outputFile, usage: taskUsage2(m.usage) }));
+          if (info2?.final && !info2.assumed) return;
+          info2 && (info2.final = !0, info2.assumed = !1), out2.push(ev2("subagent.ended", { taskId, status: status2, summary: typeof m.summary == "string" ? m.summary : null, outputFile, usage: taskUsage2(m.usage) }));
           return;
         }
-        info2 && info2.emitted && !info2.final && (info2.final = !0, out2.push(ev2("background.task", { taskId, taskType: info2.taskType, status: status2, description: info2.description, toolUseId: info2.toolUseId, outputFile })));
+        info2 && info2.emitted && (!info2.final || info2.assumed) && (info2.final = !0, info2.assumed = !1, out2.push(ev2("background.task", { taskId, taskType: info2.taskType, status: status2, description: info2.description, toolUseId: info2.toolUseId, outputFile })));
       }
       // ── streaming ─────────────────────────────────────────────────────────────
       mapStreamEvent(m, out2) {
@@ -352,12 +495,12 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
           }
           case "content_block_start": {
             let block = e10.content_block ?? {};
-            block.type === "tool_use" && typeof block.id == "string" && !this.startedTools.has(block.id) && (this.startedTools.add(block.id), out2.push(ev2("tool.started", { toolUseId: block.id, name: String(block.name ?? ""), messageId: this.messageIdFor(this.currentApiId ?? void 0), parentToolUseId: null })));
+            block.type === "tool_use" && typeof block.id == "string" && !this.startedTools.has(block.id) && (this.startedTools.add(block.id), block.name === "WebSearch" && this.webSearches.add(block.id), out2.push(ev2("tool.started", { toolUseId: block.id, name: String(block.name ?? ""), messageId: this.messageIdFor(this.currentApiId ?? void 0), parentToolUseId: null })));
             break;
           }
           case "content_block_delta": {
             let d = e10.delta ?? {}, messageId = this.messageIdFor(this.currentApiId ?? void 0), blockIndex = typeof e10.index == "number" ? e10.index : 0;
-            d.type === "text_delta" && typeof d.text == "string" && d.text ? out2.push(ev2("assistant.delta", { messageId, blockIndex, text: d.text })) : d.type === "thinking_delta" && typeof d.thinking == "string" && d.thinking && out2.push(ev2("thinking.delta", { messageId, blockIndex, text: d.thinking }));
+            (d.type === "text_delta" && d.text || d.type === "thinking_delta" && d.thinking) && this.openBlocks.set(`${messageId}:${blockIndex}`, { messageId, blockIndex }), d.type === "text_delta" && typeof d.text == "string" && d.text ? out2.push(ev2("assistant.delta", { messageId, blockIndex, text: d.text })) : d.type === "thinking_delta" && typeof d.thinking == "string" && d.thinking && out2.push(ev2("thinking.delta", { messageId, blockIndex, text: d.thinking }));
             break;
           }
           default:
@@ -385,24 +528,43 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
           mainThread && (this.turnErrorCode = body6.code), out2.push(ev2("error", { ...body6, scope: "turn" }));
           return;
         }
+        Array.isArray(m.supersedes) && this.retract(m.supersedes, out2);
         let blocks = Array.isArray(msg.content) ? msg.content : [];
         for (let block of blocks) {
+          if (!block || typeof block != "object") continue;
           let key = apiId ?? messageId, blockIndex = this.blockCounts.get(key) ?? 0;
-          if (this.blockCounts.set(key, blockIndex + 1), block.type === "text")
+          this.produced.add(m.uuid, block.type === "tool_use" && typeof block.id == "string" ? { toolUseId: block.id } : { messageId, blockIndex }), this.openBlocks.delete(`${messageId}:${blockIndex}`);
+          synthetic && mainThread && block.type === "text" && this.setGoal(goalFromEngineText(String(block.text ?? "")), out2);
+          // In the words of this app, with the way to the setting, instead of the engine's text.
+          let skillOff = synthetic && mainThread && block.type === "text" ? skillOffNotice(String(block.text ?? "")) : null;
+          if (this.blockCounts.set(key, blockIndex + 1), skillOff) out2.push(ev2("notification", skillOff));
+          else if (block.type === "text")
             out2.push(ev2("assistant.message", { messageId, blockIndex, text: String(block.text ?? ""), model, parentToolUseId, engineRef: typeof m.uuid == "string" ? m.uuid : null }));
           else if (block.type === "thinking") {
             let text9 = String(block.thinking ?? "");
             text9 && out2.push(ev2("thinking.message", { messageId, blockIndex, text: text9, parentToolUseId }));
-          } else block.type === "tool_use" && typeof block.id == "string" && (this.startedTools.has(block.id) || (this.startedTools.add(block.id), out2.push(ev2("tool.started", { toolUseId: block.id, name: String(block.name ?? ""), messageId, parentToolUseId }))), this.inputTools.has(block.id) || (this.inputTools.add(block.id), out2.push(ev2("tool.input", { toolUseId: block.id, name: String(block.name ?? ""), input: block.input ?? {}, parentToolUseId })), mainThread && this.handleTaskToolInput(block.id, String(block.name ?? ""), block.input, out2)));
+          } else block.type === "tool_use" && typeof block.id == "string" && (this.startedTools.has(block.id) || (this.startedTools.add(block.id), block.name === "WebSearch" && this.webSearches.add(block.id), out2.push(ev2("tool.started", { toolUseId: block.id, name: String(block.name ?? ""), messageId, parentToolUseId }))), this.inputTools.has(block.id) || (this.inputTools.add(block.id), out2.push(ev2("tool.input", { toolUseId: block.id, name: String(block.name ?? ""), input: block.input ?? {}, parentToolUseId })), mainThread && this.handleTaskToolInput(block.id, String(block.name ?? ""), block.input, out2)));
         }
       }
       mapUser(m, mainThread, out2) {
         let content = m.message?.content;
         if (Array.isArray(content))
           for (let block of content) {
+            if (mainThread && m.isSynthetic === !0 && block?.type === "text" && typeof block.text == "string") {
+              let goal = goalFromFeedback(this.goal, block.text);
+              this.setGoal(goal === void 0 ? goalFromEngineText(block.text) : goal, out2);
+              continue;
+            }
             if (block?.type !== "tool_result" || typeof block.tool_use_id != "string") continue;
             let text9 = toolResultText(block.content), truncated = !1;
-            text9.length > TOOL_RESULT_EVENT_LIMIT && (text9 = text9.slice(0, TOOL_RESULT_EVENT_LIMIT), truncated = !0), out2.push(ev2("tool.result", { toolUseId: block.tool_use_id, isError: block.is_error === !0, content: text9, truncated, parentToolUseId: mainThread ? null : String(m.parent_tool_use_id) })), mainThread && this.reconcileTaskCreateResult(block.tool_use_id, block.is_error === !0, text9, out2), mainThread && this.pendingSteers.length > 0 && (this.toolResultSinceSteer = !0), this.noteBackgroundOutput(block.tool_use_id, text9, out2);
+            text9.length > TOOL_RESULT_EVENT_LIMIT && (text9 = text9.slice(0, TOOL_RESULT_EVENT_LIMIT), truncated = !0);
+            let images = toolResultImages(block.content), diff = block.is_error === !0 || content.filter((b) => b?.type === "tool_result").length !== 1 ? null : toolResultDiff(m.tool_use_result);
+            let result = ev2("tool.result", { toolUseId: block.tool_use_id, isError: block.is_error === !0, content: text9, truncated, parentToolUseId: mainThread ? null : String(m.parent_tool_use_id), ...diff ? { diff } : {} });
+            // For service.ts (toolResultPayload), which stores the images and sends their ids. Not enumerable: no copy, log or JSON of the event has them.
+            images.length > 0 && Object.defineProperty(result.payload, "imageData", { value: images }), out2.push(result), mainThread && this.reconcileTaskCreateResult(block.tool_use_id, block.is_error === !0, text9, out2), mainThread && this.reconcileTaskUpdateResult(block.tool_use_id, block.is_error === !0 || m.tool_use_result?.success === !1, out2), mainThread && this.pendingSteers.length > 0 && (this.toolResultSinceSteer = !0), this.noteBackgroundOutput(block.tool_use_id, text9, out2);
+            // Told once a turn, for the first search that the gateway did not do.
+            let searchNotice = this.webSearches.delete(block.tool_use_id) && !this.webSearchTold ? webSearchNotice(block.is_error === !0, text9, m.tool_use_result) : null;
+            searchNotice && (this.webSearchTold = !0, out2.push(ev2("notification", searchNotice)));
           }
       }
       /** PANEL-14: the launch result of a background shell command names its output file; tell clients. */
@@ -453,7 +615,11 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
           usage,
           costUsd: typeof m.total_cost_usd == "number" ? m.total_cost_usd : null,
           errorCode: stopReason === "interrupted" ? null : errorCode
-        })), this.inTurn = !1, this.interruptRequested = !1, this.turnErrorCode = null, this.turnEndedSinceTask = !0, this.turnApiOutputTokens.clear();
+        }));
+        // A goal keeps the engine going until its check passes, so a turn that ended by itself has met it. The
+        // check waits while background work runs, and one that failed says nothing about the goal.
+        this.goal && stopReason === "end_turn" && m.num_turns !== 0 && this.liveTasks.size === 0 && !this.goalCheckFailed && this.setGoal(null, out2);
+        this.goalCheckFailed = !1, this.openBlocks.clear(), this.inTurn = !1, this.interruptRequested = !1, this.turnErrorCode = null, this.turnEndedSinceTask = !0, this.turnApiOutputTokens.clear();
       }
       currentTurnOutputTokens() {
         let total2 = 0;
@@ -495,6 +661,7 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
         if (name40 === "TaskUpdate") {
           let rawId = input2.taskId ?? input2.id, id = rawId != null ? String(rawId).replace(/^#/, "").trim() : "";
           if (!id) return;
+          this.pendingTaskUpdates.set(toolUseId, { id, before: this.todoItems.has(id) ? { ...this.todoItems.get(id) } : null, index: this.todoOrder.indexOf(id) });
           if (this.turnEndedSinceTask = !1, input2.status === "deleted") {
             let existed = this.todoItems.delete(id);
             this.todoOrder = this.todoOrder.filter((x2) => x2 !== id), existed && this.emitTasksUpdated(out2, toolUseId, this.currentTaskItems());
@@ -512,6 +679,14 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper;
           }
           typeof input2.subject == "string" && input2.subject.trim() && (item.content = input2.subject.trim()), input2.activeForm !== void 0 && (item.activeForm = typeof input2.activeForm == "string" && input2.activeForm ? input2.activeForm : null), (input2.status === "pending" || input2.status === "in_progress" || input2.status === "completed") && (item.status = input2.status), this.emitTasksUpdated(out2, toolUseId, this.currentTaskItems());
         }
+      }
+      /** The engine did not know the task, or could not change it: the list is as it was. */
+      reconcileTaskUpdateResult(toolUseId, failed, out2) {
+        let change = this.pendingTaskUpdates.get(toolUseId);
+        if (!change || !this.pendingTaskUpdates.delete(toolUseId) || !failed) return;
+        let { id, before, index } = change;
+        before ? (this.todoItems.has(id) || this.todoOrder.splice(index, 0, id), this.todoItems.set(id, before)) : (this.todoItems.delete(id), this.todoOrder = this.todoOrder.filter((x2) => x2 !== id));
+        this.emitTasksUpdated(out2, toolUseId, this.currentTaskItems());
       }
       reconcileTaskCreateResult(toolUseId, isError3, text9, out2) {
         let provisionalId = this.pendingTaskCreates.get(toolUseId);

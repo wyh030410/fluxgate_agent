@@ -26,7 +26,8 @@ const props = defineProps({
 });
 const {
   t,
-  te
+  te,
+  locale
 } = useI18n();
 const computedValue = computed(() => Array.isArray(props.items) ? props.items : []);
 const done = computed(() => computedValue.value.filter(item => item.status === 'completed').length);
@@ -77,7 +78,7 @@ const computedValue3 = computed(() => {
 });
 const computedValue4 = computed(() => {
   if (typeof props.tokens != 'number' || !Number.isFinite(props.tokens) || props.tokens <= 0) return null;
-  const localeString = Math.round(props.tokens).toLocaleString();
+  const localeString = Math.round(props.tokens).toLocaleString(locale.value);
   return te('workbenchChat.tasks.tokens') ? t('workbenchChat.tasks.tokens', {
     n: localeString
   }) : `${localeString} \u4E2A token`;

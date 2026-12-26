@@ -1,5 +1,5 @@
 <script lang="ts">
-import { BookOpenIcon, CalendarClockIcon, ChevronDownIcon, ClapperboardIcon, CodeIcon, EllipsisIcon, FolderIcon, FolderPlusIcon, Layers3Icon, ListFilterIcon, PinIcon, PlusIcon, SearchIcon, StarIcon, Undo2Icon } from "lucide-vue-next";
+import { BookOpenIcon, CalendarClockIcon, ChevronDownIcon, ClapperboardIcon, CodeIcon, EllipsisIcon, FolderIcon, FolderPlusIcon, Layers3Icon, ListFilterIcon, PinIcon, PlusIcon, SearchIcon, SquareTerminalIcon, StarIcon, Undo2Icon } from "lucide-vue-next";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
@@ -7,6 +7,7 @@ import { fn_y2e } from "@/shared/lib/theme.js";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
 import { fn_am } from "@/shared/lib/workbenchHost.js";
 import WbTooltip from "@/shared/WbTooltip.vue";
+import { openResume } from "@/workbench/lib/sessionJumps.js";
 import WbMenuRadioGroup from "@/shared/WbMenuRadioGroup.vue";
 import WbMenuRadioItem from "@/shared/WbMenuRadioItem.vue";
 import WbMenuSeparator from "@/shared/WbMenuSeparator.vue";
@@ -20,15 +21,18 @@ import WbCollapsible from "@/shared/WbCollapsible.vue";
 import { useSessionMarks } from "@/shared/lib/workbenchSettings.js";
 import { useTranscriptViewMode } from "@/ssh/lib/workbenchUiState.js";
 import ProjectSettingsDialog from "@/ssh/ProjectSettingsDialog.vue";
-import { buildSessionTree, fn_Cd2, fn_Je, fn_Sd, fn_Sd2, fn_Wt, fn__d, fn_bd, fn_cd, fn_dd, fn_fd, fn_gd, fn_hd, fn_kd, fn_md, fn_pd, fn_ud, fn_vd, fn_wd, fn_yd, isLeadEnabled, noFolderText, projectTitle, sessionsText } from "@/ssh/lib/sessionSidebarState.js";
+import { buildSessionTree, fn_Cd2, fn_Je, fn_Sd, fn_Sd2, fn_Wt, fn__d, fn_bd, fn_cd, fn_dd, fn_fd, fn_gd, fn_hd, fn_kd, fn_md, fn_pd, fn_ud, fn_vd, fn_wd, fn_yd, isLeadEnabled, noFolderText, projectTitle, scheduledText, sessionsText } from "@/ssh/lib/sessionSidebarState.js";
 import { fn_Ed2, fn_Id, fn_Mi, fn_Nd as fn_Nd2, fn_Pd2, fn_assistantMessage, fn_xd } from "@/ssh/lib/sessionsStore.js";
 import WbKbd from "@/ui/kbd/WbKbd.vue";
 import WbContextMenu from "@/ui/context-menu/WbContextMenu.vue";
 import { appMode, modeOfSession, sessionsOfMode } from "@/sidebar/lib/appMode.js";
+import { STATUSES, environmentsOf, sessionFilter } from "@/sidebar/lib/sessionFilter.js";
 import SessionPrBadge from "@/sidebar/SessionPrBadge.vue";
 import { watchSessionPullRequests } from "@/sidebar/lib/sessionPullRequests.js";
 import SessionDelete from "@/sidebar/SessionDelete.vue";
 import WorkbenchSessionMenu from "@/sidebar/WorkbenchSessionMenu.vue";
+import ExportDialog from "@/workbench/ExportDialog.vue";
+import { visibleHistory } from "@/shared/lib/conversationHistory.js";
 import WorkbenchSidebarChildren from "@/sidebar/WorkbenchSidebarChildren.vue";
 import { fn_Kd, fn_collabSessions } from "@/sidebar/lib/collabSessions.js";
 
@@ -252,6 +256,9 @@ function handleClick2() {
 function fn4(arg) {
   if (arg.leadSessionId) {
     fn26(arg.leadSessionId);
+  } else {
+    // Its lead session was deleted, or there never was one: the row starts a new session there.
+    fn55(arg.id);
   }
 }
 const activeId = computed(() => typeof route.params.sessionId == 'string' && route.params.sessionId !== 'projects' ? route.params.sessionId : null);
@@ -350,8 +357,13 @@ const computedValue8 = computed(() => {
   }
   return set2;
 });
+// Kinds of environment exist only in the code mode; a chat has none.
+const filterStatus = computed(() => prefs.value.status ?? 'all');
+const filterEnvironment = computed(() => appMode.value === 'chat' ? 'all' : prefs.value.environment ?? 'all');
+const environments = computed(() => appMode.value === 'chat' ? [] : environmentsOf(sessionsOfMode(workbenchHost.sessions.value, 'code').filter(item => !item.archivedAt), filterEnvironment.value));
+const listFilter = computed(() => archived.value ? null : sessionFilter({ status: filterStatus.value, environment: filterEnvironment.value }, computedValue6.value.childrenByParent));
 const computedValue9 = computed(() => org2.value.sections.map(section => {
-  const value10 = section.sessionIds.map(sessionId => computedValue6.value.activeById.get(sessionId)).filter(item => !!item && !computedValue6.value.parentOf.has(item.id) && modeOfSession(item) === appMode.value),
+  const value10 = section.sessionIds.map(sessionId => computedValue6.value.activeById.get(sessionId)).filter(item => !!item && !computedValue6.value.parentOf.has(item.id) && modeOfSession(item) === appMode.value && (listFilter.value?.(item) ?? true)),
     sortBy = section.sortBy ?? org2.value.sortOverrides?.[section.id] ?? 'updated',
     items = fn_Mi(value10, {
       sortBy,
@@ -362,7 +374,7 @@ const computedValue9 = computed(() => org2.value.sections.map(section => {
     section,
     items
   };
-  // A section whose sessions all belong to the other mode would look empty here.
+  // A section whose sessions all belong to the other mode, or do not fit the filter, would look empty here.
 }).filter(({ section, items }) => items.length > 0 || !section.sessionIds.some(sessionId => computedValue8.value.has(sessionId))));
 const computedValue10 = computed(() => {
   const set2 = new Set();
@@ -390,6 +402,7 @@ const computedValue12 = computed(() => fn_xd(sessionsOfMode(workbenchHost.sessio
   archived: archived.value,
   pinnedIds: org2.value.pinnedIds,
   excludeIds: archived.value ? undefined : computedValue11.value,
+  filter: listFilter.value,
   manualParents: org2.value.manualParents
 }));
 const value6 = computed(() => computedValue12.value.reduce((total, item) => total + item.items.length, 0));
@@ -425,7 +438,12 @@ function fn16() {
   }
 }
 function fn17(arg) {
-  return arg.id === noFolderText ? t('workbenchShell.sidebar.noFolder') : groupBy2.value === 'date' ? t(`workbenchSession.groups.${arg.id}`) : arg.label || t('workbenchSession.folderGroup');
+  return arg.id === scheduledText ? t('workbenchLead.project.schedules') : arg.id === noFolderText ? t('workbenchShell.sidebar.noFolder') : groupBy2.value === 'date' ? t(`workbenchSession.groups.${arg.id}`) : arg.label || t('workbenchSession.folderGroup');
+}
+// The list can be up to 15 seconds old: a session that waits since then must not be missing.
+function choose(filter) {
+  fn18(filter);
+  workbenchHost.refreshLists().catch(() => {});
 }
 function fn18(arg) {
   value2 ??= {
@@ -553,7 +571,23 @@ function fn26(value10) {
     path: `/workbench/${value10}`
   }));
 }
-function handleSelectChild(arg, arg2, arg3 = false) {
+// Alt+click opens the session beside the current one, Ctrl+click (Cmd on a Mac) in its own window; both are also in the menu.
+const modified = event => event.altKey || event.ctrlKey || event.metaKey;
+function handleSelect(event, session) {
+  if (modified(event) && !fn52(session)) {
+    state2.value = null;
+    event.altKey ? fn27(session) : openWindowFromRow(session);
+  } else fn26(session.id);
+}
+async function openWindowFromRow(session) {
+  await fn28(session);
+  if (id.value === session.id) {
+    id.value = null;
+    state2.value = t('workbenchSplit.windowFailed');
+  }
+}
+function handleSelectChild(arg, arg2, arg3 = false, event) {
+  if (event && modified(event)) return handleSelect(event, arg2);
   if (state10.value = null, unreadIds.value.has(arg2.id) && fn(fn_pd(org2.value, arg2.id)), arg3 || value.isCollabSession(arg2)) {
     fn26(arg2.id);
     return;
@@ -649,6 +683,7 @@ function handleClose(arg = false) {
 const computedValue14 = computed(() => state10.value ? state10.value.siblingIds.indexOf(state10.value.session.id) : -1);
 const canMoveUp = computed(() => !!state10.value?.containerKey && computedValue14.value > 0);
 const canMoveDown = computed(() => !!state10.value?.containerKey && computedValue14.value >= 0 && computedValue14.value < (state10.value?.siblingIds.length ?? 0) - 1);
+const exportSessionId = ref(null);
 const currentSectionId = computed(() => {
   const id4 = state10.value?.session.id;
   return id4 ? org2.value.sections.find(section => section.sessionIds.includes(id4))?.id ?? null : null;
@@ -658,7 +693,7 @@ async function fn32(arg) {
   state2.value = null;
   try {
     const value10 = await workbenchHost.api.events(arg.id, 0),
-      fromMessageId = fn_assistantMessage(value10);
+      fromMessageId = fn_assistantMessage(visibleHistory(value10));
     if (!fromMessageId) {
       state2.value = t('workbenchSession.forkFailed');
       return;
@@ -666,7 +701,12 @@ async function fn32(arg) {
     const value11 = await workbenchHost.command({
         type: 'session.fork',
         sessionId: arg.id,
-        fromMessageId
+        fromMessageId,
+        ...(arg.title ? {
+          title: t('workbenchSession.forkName', {
+            title: arg.title
+          })
+        } : {})
       }),
       value12 = value11.ok && value11.data && typeof value11.data.sessionId == 'string' ? value11.data.sessionId : null;
     if (value12) {
@@ -719,7 +759,9 @@ function handleAction(arg) {
         if (arg === 'rename') {
           handleBeginRename(session);
         } else {
-          if (arg === 'fork') {
+          if (arg === 'export') {
+            exportSessionId.value = session.id;
+          } else if (arg === 'fork') {
             fn32(session);
           } else {
             if (arg === 'relocate') {
@@ -1135,7 +1177,7 @@ watch(activeId, arg => {
     fn(fn_pd(org2.value, arg));
   }
 });
-watch([archived, groupBy2, modelValue], () => {
+watch([archived, groupBy2, modelValue, listFilter], () => {
   state3.value = 200;
   state10.value = null;
 });
@@ -1214,6 +1256,17 @@ onBeforeUnmount(() => {
         </span>
         <span class="sh-row-title">{{ t('workbenchSession.new') }}</span>
       </button>
+      <WbTooltip :text="t('workbenchResume.entry')">
+        <button
+          type="button"
+          class="wb-side__resume"
+          data-testid="workbench-sidebar-resume"
+          :aria-label="t('workbenchResume.entry')"
+          @click="openResume()"
+        >
+          <SquareTerminalIcon :size="15" :stroke-width="1.75" />
+        </button>
+      </WbTooltip>
       <button
         type="button"
         class="sh-row sh-nav-row"
@@ -1306,7 +1359,6 @@ onBeforeUnmount(() => {
                     type="button"
                     class="sh-row wb-side__select"
                     :class="{ 'has-tree-toggle': !!(item.leadSessionId &amp;&amp; fn12(item.leadSessionId)) }"
-                    :disabled="!item.leadSessionId"
                     :aria-current="item.leadSessionId &amp;&amp; item.leadSessionId === activeId ? 'page' : undefined"
                     :title="projectTitle(item)"
                     :data-project-open="item.id"
@@ -1522,8 +1574,8 @@ onBeforeUnmount(() => {
                       :aria-current="item2.id === activeId ? 'page' : undefined"
                       :title="item2.title"
                       :data-testid="`workbench-session-${item2.id}`"
-                      @click="fn26(item2.id)"
-                      @dblclick="$event => item2.id === activeId &amp;&amp; handleBeginRename(item2)"
+                      @click="handleSelect($event, item2)"
+                      @dblclick="$event => !modified($event) &amp;&amp; item2.id === activeId &amp;&amp; handleBeginRename(item2)"
                       @keydown.f2.prevent="handleBeginRename(item2)"
                     >
                       <PinIcon
@@ -1533,7 +1585,7 @@ onBeforeUnmount(() => {
                         class="wb-side__pin"
                         aria-hidden="true"
                       />
-                      <span class="sh-row-title">{{ item2.title }}</span>
+                      <span class="sh-row-title">{{ item2.title || t('workbenchShell.title.empty') }}</span>
                       <span
                         v-if="item2.statusLabel?.status &amp;&amp; workbenchHost.settings.value?.account?.['sessionStatus.enabled'] !== false"
                         class="wb-side__status-label"
@@ -1633,6 +1685,7 @@ onBeforeUnmount(() => {
                 <button
                   type="button"
                   class="wb-side__icon"
+                  :class="{ 'is-filtering': !!listFilter }"
                   :aria-label="t('workbenchSession.organize')"
                   data-testid="workbench-sidebar-organize"
                   @keydown.down.prevent="$event => !disabled &amp;&amp; fn51(false)"
@@ -1662,6 +1715,32 @@ onBeforeUnmount(() => {
                 @select="fn19(value10)"
               >{{ t(`workbenchSession.${value10}`) }}</WbMenuRadioItem>
             </WbMenuRadioGroup>
+            <template v-if="!archived">
+              <WbMenuSeparator />
+              <WbMenuLabel>{{ t('workbenchSession.filter.status') }}</WbMenuLabel>
+              <WbMenuRadioGroup :model-value="filterStatus">
+                <WbMenuRadioItem
+                  v-for="status in STATUSES"
+                  :key="status"
+                  :value="status"
+                  :data-testid="`workbench-filter-${status}`"
+                  @select="choose({ status })"
+                >{{ t(`workbenchSession.filter.${status}`) }}</WbMenuRadioItem>
+              </WbMenuRadioGroup>
+              <template v-if="environments.length">
+                <WbMenuSeparator />
+                <WbMenuLabel>{{ t('workbenchSession.environment') }}</WbMenuLabel>
+                <WbMenuRadioGroup :model-value="filterEnvironment">
+                  <WbMenuRadioItem
+                    v-for="environment in environments"
+                    :key="environment"
+                    :value="environment"
+                    :data-testid="`workbench-filter-env-${environment}`"
+                    @select="choose({ environment })"
+                  >{{ t(`workbenchSession.filter.${environment}`) }}</WbMenuRadioItem>
+                </WbMenuRadioGroup>
+              </template>
+            </template>
             <WbMenuSeparator />
             <WbMenuCheckboxItem
               variant="switch"
@@ -1694,7 +1773,13 @@ onBeforeUnmount(() => {
       </div>
       <div v-if="computedValue5" class="wb-side__notice is-error" role="alert">{{ t('workbenchShell.sidebar.loadFailed') }} <button type="button" class="wb-side__link" :disabled="ariaBusy" @click="handleClick5">{{ t('workbenchSession.retry') }}</button></div>
       <div
-        v-if="!ariaBusy &amp;&amp; !computedValue5 &amp;&amp; !value6 &amp;&amp; (!archived || !computedValue4.length)"
+        v-if="listFilter"
+        class="wb-side__notice"
+        role="status"
+        data-testid="workbench-sidebar-filtered"
+      >{{ t(value6 || computedValue9.length ? 'workbenchSession.filter.active' : 'workbenchSession.filter.none') }} <button type="button" class="wb-side__link" data-testid="workbench-filter-clear" @click="fn18({ status: 'all', environment: 'all' })">{{ t('workbenchSession.filter.clear') }}</button></div>
+      <div
+        v-else-if="!ariaBusy &amp;&amp; !computedValue5 &amp;&amp; !value6 &amp;&amp; (!archived || !computedValue4.length)"
         class="wb-side__notice"
         data-testid="workbench-sidebar-empty"
       >{{ archived ? t('workbenchSession.noArchived') : String(workbenchHost.accountId?.value ?? '').startsWith('pending:') ? t('workbenchSession.empty') === '还没有会话' ? '登录恢复后会显示你之前的会话，数据没有丢失。现在写的内容也会归你。' : 'Your earlier sessions appear once sign-in is restored; nothing is lost. What you write now stays yours.' : t('workbenchSession.empty') }}</div>
@@ -1702,7 +1787,7 @@ onBeforeUnmount(() => {
         v-for="item in computedValue13"
         :key="item.id"
         class="wb-side__group"
-        :data-testid="item.id === noFolderText ? 'workbench-sidebar-no-folder-group' : undefined"
+        :data-testid="item.id === scheduledText ? 'workbench-sidebar-scheduled-group' : item.id === noFolderText ? 'workbench-sidebar-no-folder-group' : undefined"
       >
         <WbCollapsible :open="!state4.has(item.id)">
           <div class="sh-list">
@@ -1761,8 +1846,8 @@ onBeforeUnmount(() => {
                     aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown F2"
                     @keydown="fn24($event, item2.id)"
                     v-on:keydown.f2.prevent="$event => !archived &amp;&amp; handleBeginRename(item2)"
-                    @click="fn26(item2.id)"
-                    @dblclick="$event => item2.id === activeId &amp;&amp; !archived &amp;&amp; handleBeginRename(item2)"
+                    @click="handleSelect($event, item2)"
+                    @dblclick="$event => !modified($event) &amp;&amp; item2.id === activeId &amp;&amp; !archived &amp;&amp; handleBeginRename(item2)"
                   >
                     <PinIcon
                       v-if="!archived &amp;&amp; computedValue.has(item2.id)"
@@ -1771,7 +1856,7 @@ onBeforeUnmount(() => {
                       class="wb-side__pin"
                       aria-hidden="true"
                     />
-                    <span class="sh-row-title">{{ item2.title }}</span>
+                    <span class="sh-row-title">{{ item2.title || t('workbenchShell.title.empty') }}</span>
                     <span
                       v-if="item2.statusLabel?.status &amp;&amp; workbenchHost.settings.value?.account?.['sessionStatus.enabled'] !== false"
                       class="wb-side__status-label"
@@ -1842,7 +1927,7 @@ onBeforeUnmount(() => {
           </div>
           <template #trigger>
             <div
-              v-if="computedValue15 &amp;&amp; item.id &amp;&amp; item.id !== noFolderText"
+              v-if="computedValue15 &amp;&amp; item.id &amp;&amp; item.id !== noFolderText &amp;&amp; item.id !== scheduledText"
               class="wb-side__folder"
             >
               <button
@@ -1878,7 +1963,7 @@ onBeforeUnmount(() => {
               type="button"
               class="wb-side__group-head"
               :aria-expanded="!state4.has(item.id)"
-              :data-testid="item.id === noFolderText ? 'workbench-sidebar-no-folder-toggle' : undefined"
+              :data-testid="item.id === scheduledText ? 'workbench-sidebar-scheduled-toggle' : item.id === noFolderText ? 'workbench-sidebar-no-folder-toggle' : undefined"
               @click="fn25(item.id)"
             >
               <span class="wb-side__group-title" :title="fn17(item)">{{ fn17(item) }}</span>
@@ -1947,6 +2032,12 @@ onBeforeUnmount(() => {
       @move-to-section="handleMoveToSection"
       @create-section="handleCreateSection"
       @move-under="handleMoveUnder"
+    />
+    <ExportDialog
+      :open="!!exportSessionId"
+      :session-id="exportSessionId ?? ''"
+      :api="workbenchHost.api"
+      @close="exportSessionId = null"
     />
     <WbContextMenu
       :open="!!state11"
@@ -2019,6 +2110,10 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+:global(.wb-side__organize-menu .wb-menu-scroll) {
+  max-height: var(--reka-dropdown-menu-content-available-height,380px);
+}
+
 .wb-side {
   /* The size of the whole sidebar: titles, row height, group labels, small print. */
   --sh-font-body: 16px;
@@ -2036,6 +2131,36 @@ onBeforeUnmount(() => {
 .wb-side__nav {
   flex-shrink: 0;
   padding: 0 12px;
+}
+
+.wb-side__nav {
+  position: relative;
+}
+
+/* On the "New session" row, at its right end. */
+.wb-side__resume {
+  background: transparent;
+  border: 0;
+  border-radius: var(--wb-radius-sm);
+  color: var(--wb-fg-3);
+  cursor: pointer;
+  display: inline-grid;
+  height: 28px;
+  place-items: center;
+  position: absolute;
+  right: 18px;
+  top: 6px;
+  width: 28px;
+}
+
+.wb-side__resume:hover {
+  background: var(--wb-bg-active);
+  color: var(--wb-fg-0);
+}
+
+.wb-side__resume:focus-visible {
+  box-shadow: var(--wb-ring);
+  outline: none;
 }
 
 .wb-side__nav .sh-nav-row {
@@ -2174,6 +2299,10 @@ onBeforeUnmount(() => {
   place-items: center;
   transition: background var(--wb-dur-fast) var(--wb-ease-out),color var(--wb-dur-fast) var(--wb-ease-out);
   width: 26px;
+}
+
+.wb-side__icon.is-filtering {
+  color: var(--wb-primary);
 }
 
 .wb-side__icon:hover {
@@ -2318,10 +2447,10 @@ onBeforeUnmount(() => {
   display: grid;
   flex-shrink: 0;
   height: 24px;
-  margin-left: 2px;
+  margin-right: -2px;
   padding: 0;
   place-items: center;
-  width: 20px;
+  width: 24px;
 }
 
 .wb-side__tree-toggle:hover {

@@ -3,6 +3,7 @@
 import { ActivityHub } from "./activity";
 import { appIdentityKey, appNameOf, appView, displayNameFromExe, isPathIdentityKey, levelRank, normalizeExePath } from "./apps";
 import { CuDriverError } from "./driver";
+import { openApplication, regionToWindow } from "./app-tools";
 import { chordHasEscape, decideAccess, parseKeyChord, requiredLevel } from "./policy";
 import { systemStatus } from "./system";
 import { CU_SYSTEM_PERMISSIONS } from "../contracts/computer-use";
@@ -39,6 +40,8 @@ let KNOWN_APPS_MAX, DEFAULT_SHOT, Cancelled, DRIVER_TEXT, ComputerUseService;
       input_blocked: "Windows blocked the input.",
       capture_failed: "The window could not be captured.",
       forbidden: "This window cannot be controlled.",
+      app_changed: "The app changed in the Start menu meanwhile, so it was not opened.",
+      launch_failed: "Windows did not open the app.",
       timeout: "The action timed out."
     }, ComputerUseService = class {
       activity = new ActivityHub();
@@ -467,6 +470,7 @@ let KNOWN_APPS_MAX, DEFAULT_SHOT, Cancelled, DRIVER_TEXT, ComputerUseService;
       }
       async run(ctx, call, keys2, signal) {
         if (call.tool === "list_windows") return this.listWindows(ctx, signal);
+        if (call.tool === "open_application") return openApplication(this, ctx, call, signal);
         let first2 = await this.resolveWindow(call.windowId, signal);
         if (!first2) return fail6("Window not found. Call list_windows again.");
         let app36 = this.appFor(first2.window), decision = decideAccess(app36, call, this.granted(ctx.sessionId, app36.appId));
@@ -491,35 +495,30 @@ let KNOWN_APPS_MAX, DEFAULT_SHOT, Cancelled, DRIVER_TEXT, ComputerUseService;
           if (app36 = this.appFor(target), decision = decideAccess(app36, call, this.granted(ctx.sessionId, app36.appId)), decision.kind !== "allow")
             return this.stats.refused++, fail6(decision.kind === "deny" ? decision.message : `Access to ${app36.displayName} was withdrawn.`);
           let settings = this.store.getSettings();
-          if (call.tool === "screenshot") {
+          if (call.tool === "screenshot" || call.tool === "zoom") {
+            let crop, g = this.geometry.get(`${ctx.sessionId}|${target.id}`);
+            if (call.tool === "zoom") {
+              if (!g || g.pid !== target.pid) return fail6("Take a screenshot of this window first; the region is in pixels of that screenshot.");
+              if (g.windowW !== target.bounds.width || g.windowH !== target.bounds.height) return fail6("The window has another size now. Take a new screenshot first.");
+              if (crop = regionToWindow(call.region, g), typeof crop == "string") return fail6(crop);
+            }
             this.activity.begin({ accountId: ctx.accountId, sessionId: ctx.sessionId, appId: app36.appId, appName: app36.displayName, exePath: app36.exePath, windowTitle: target.title, action: "screenshot" }), this.touchIdle(ctx.sessionId);
             let max3 = this.opts.screenshotMax ?? DEFAULT_SHOT;
             this.stats.driverCalls++;
-            let shot = await this.settle(this.driver().screenshot({ windowId: target.id, pid: target.pid, mode: settings.inputMode }, { maxWidth: max3.width, maxHeight: max3.height }, signal), signal, keepLock);
-            this.geometry.set(`${ctx.sessionId}|${target.id}`, { imageW: shot.width, imageH: shot.height, windowW: shot.windowWidth, windowH: shot.windowHeight, pid: target.pid });
+            let shot = await this.settle(this.driver().screenshot({ windowId: target.id, pid: target.pid, mode: settings.inputMode }, { maxWidth: max3.width, maxHeight: max3.height, ...(crop ? { crop } : {}) }, signal), signal, keepLock);
+            crop || this.geometry.set(`${ctx.sessionId}|${target.id}`, { imageW: shot.width, imageH: shot.height, windowW: shot.windowWidth, windowH: shot.windowHeight, pid: target.pid });
             let meta3 = {
               window_id: target.id,
               app: app36.displayName,
               title: target.title,
               width: shot.width,
               height: shot.height,
-              note: shot.blank ? "The image is uniform: this app may draw in a way that cannot be captured." : "Coordinates for mouse actions are pixels of this image."
+              note: shot.blank ? "The image is uniform: this app may draw in a way that cannot be captured." : crop ? "A part of the window, enlarged. Coordinates for mouse actions are still pixels of the last screenshot." : "Coordinates for mouse actions are pixels of this image."
             };
             return { content: [{ type: "text", text: JSON.stringify(meta3) }, { type: "image", data: shot.png, mimeType: "image/png" }] };
           }
-          let act = this.activity.begin({
-            accountId: ctx.accountId,
-            sessionId: ctx.sessionId,
-            appId: app36.appId,
-            appName: app36.displayName,
-            exePath: app36.exePath,
-            windowTitle: target.title,
-            action: call.tool === "mouse" ? call.action : call.action === "type" ? "type" : "key"
-          });
-          if (this.touchIdle(ctx.sessionId), this.opts.requireIndicator !== !1 && !this.activity.isAcked(act.key)) {
-            let shown2 = await this.activity.waitAck(act.key, this.opts.indicatorTimeoutMs ?? 2e3, signal);
-            if (signal.aborted) throw new Cancelled();
-            if (!shown2) return fail6("Nothing was done: the on-screen indicator that shows which app is being controlled is not available.");
+          if (!await this.showActivity(ctx, app36, target.title, call.tool === "mouse" ? call.action : call.action === "type" ? "type" : "key", signal)) {
+            return fail6("Nothing was done: the on-screen indicator that shows which app is being controlled is not available.");
           }
           settings.inputMode === "foreground" && settings.hideOtherWindows && !this.hiddenThisPeriod && (this.hiddenThisPeriod = !0, await this.hideOthers(target, second.windows));
           let t2 = { windowId: target.id, pid: target.pid, mode: settings.inputMode, strict: app36.category === "browser" };
@@ -557,6 +556,14 @@ let KNOWN_APPS_MAX, DEFAULT_SHOT, Cancelled, DRIVER_TEXT, ComputerUseService;
           let pending = late3;
           pending ? pending.then(release, release) : release();
         }
+      }
+      /** Say on screen what is operated now; false = the indicator did not appear, so nothing may be done. */
+      async showActivity(ctx, app36, windowTitle, action, signal) {
+        let act = this.activity.begin({ accountId: ctx.accountId, sessionId: ctx.sessionId, appId: app36.appId, appName: app36.displayName, exePath: app36.exePath, windowTitle, action });
+        if (this.touchIdle(ctx.sessionId), this.opts.requireIndicator === !1 || this.activity.isAcked(act.key)) return !0;
+        let shown2 = await this.activity.waitAck(act.key, this.opts.indicatorTimeoutMs ?? 2e3, signal);
+        if (signal.aborted) throw new Cancelled();
+        return shown2;
       }
       async listWindows(ctx, signal) {
         this.stats.driverCalls++;

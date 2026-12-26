@@ -1,6 +1,8 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { WorkbenchError } from "../../errors";
+import { frontmatter } from "../../folder-setup/frontmatter";
+import { parseItem } from "../../folder-setup/scan";
 
 import crypto10 from "node:crypto";
 import fs62 from "node:fs";
@@ -70,19 +72,47 @@ function copyTreeNoFollow(src, dest, limits) {
 function engineSafeName(name40) {
   return name40.normalize("NFKC").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[^A-Za-z0-9]+/, "").slice(0, 64) || "plugin";
 }
+/** The files a command, skill or agent names stay in the untouched copy next to the engine's own folder. */
+function atPluginFiles(text9) {
+  return text9.replaceAll("${CLAUDE_PLUGIN_ROOT}", "${CLAUDE_PLUGIN_ROOT}/../files");
+}
 function buildEngineDir(filesDir, engineDir, input2, limits = DEFAULT_SNAPSHOT_LIMITS) {
   fs62.mkdirSync(path79.join(engineDir, ".claude-plugin"), { recursive: !0 });
-  let manifest = { name: engineSafeName(input2.name), version: input2.version };
+  // `userConfig`: the engine fills in ${user_config.KEY} only for options it knows, and leaves out those marked sensitive.
+  let manifest = { name: engineSafeName(input2.name), version: input2.version, ...input2.options?.length ? { userConfig: engineOptions(input2.options) } : {} };
   input2.description && (manifest.description = input2.description.slice(0, 500)), fs62.writeFileSync(path79.join(engineDir, ".claude-plugin", "plugin.json"), JSON.stringify(manifest, null, 2), "utf8");
   for (let s of input2.skills) {
     let from = path79.join(filesDir, ...s.path.split("/"));
     if (!isInside2(from, filesDir)) continue;
     let to2 = path79.join(engineDir, "skills", s.name);
-    s.path.endsWith("/SKILL.md") ? copyTreeNoFollow(path79.dirname(from), to2, limits) : (fs62.mkdirSync(to2, { recursive: !0 }), fs62.writeFileSync(path79.join(to2, "SKILL.md"), readRegularFileNoFollow(from, limits.maxFileBytes), { flag: "wx" }));
+    s.path === "SKILL.md" || s.path.endsWith("/SKILL.md") ? copyTreeNoFollow(path79.dirname(from), to2, limits) : (fs62.mkdirSync(to2, { recursive: !0 }), fs62.writeFileSync(path79.join(to2, "SKILL.md"), readRegularFileNoFollow(from, limits.maxFileBytes), { flag: "wx" }));
+    let main = path79.join(to2, "SKILL.md");
+    fs62.writeFileSync(main, atPluginFiles(fs62.readFileSync(main, "utf8")));
   }
   for (let a of input2.agents) {
     let from = path79.join(filesDir, ...a.path.split("/"));
-    isInside2(from, filesDir) && (fs62.mkdirSync(path79.join(engineDir, "agents"), { recursive: !0 }), fs62.writeFileSync(path79.join(engineDir, "agents", `${a.name}.md`), readRegularFileNoFollow(from, limits.maxFileBytes), { flag: "wx" }));
+    isInside2(from, filesDir) && (fs62.mkdirSync(path79.join(engineDir, "agents"), { recursive: !0 }), fs62.writeFileSync(path79.join(engineDir, "agents", `${a.name}.md`), atPluginFiles(readRegularFileNoFollow(from, limits.maxFileBytes).toString("utf8")), { flag: "wx" }));
+  }
+  writeStyles(filesDir, engineDir, input2.styles ?? [], limits);
+  for (let c10 of input2.commands ?? []) {
+    let from = path79.join(filesDir, ...c10.path.split("/")), to2 = `${path79.join(engineDir, "commands", ...c10.name.split(":"))}.md`;
+    if (!isInside2(from, filesDir) || !isInside2(to2, path79.join(engineDir, "commands"))) continue;
+    let text9 = atPluginFiles(readRegularFileNoFollow(from, limits.maxFileBytes).toString("utf8"));
+    fs62.mkdirSync(path79.dirname(to2), { recursive: !0 }), fs62.writeFileSync(to2, text9, { flag: "wx" });
+  }
+}
+const engineOptions = (options) => Object.fromEntries(options.map(({ key, ...o }) => [key, { description: o.title, ...o }]));
+/**
+ * A style is chosen by the user: `force-for-plugin` would put it in place of that choice. So its head is written again
+ * with the three keys a style needs, whatever else (or however) it says.
+ */
+function writeStyles(filesDir, engineDir, styles, limits = DEFAULT_SNAPSHOT_LIMITS) {
+  for (let s of styles) {
+    let from = path79.join(filesDir, ...s.path.split("/"));
+    if (!isInside2(from, filesDir)) continue;
+    let text9 = atPluginFiles(readRegularFileNoFollow(from, limits.maxFileBytes).toString("utf8")), { front, body } = frontmatter(text9.replace(/^\uFEFF/, "")), item = parseItem(text9), keep = /^keep-coding-instructions\s*:\s*(true|false)\s*$/m.exec(front);
+    text9 = ["---", `name: ${JSON.stringify(item.name && item.name.length <= 80 ? item.name : s.name)}`, ...item.description ? [`description: ${JSON.stringify(item.description)}`] : [], ...keep ? [keep[0]] : [], "---", "", body.trim(), ""].join("\n");
+    fs62.mkdirSync(path79.join(engineDir, "output-styles"), { recursive: !0 }), fs62.writeFileSync(path79.join(engineDir, "output-styles", `${s.name}.md`), text9);
   }
 }
 function removeManagedDir(dir, root2) {
@@ -101,4 +131,4 @@ let DEFAULT_SNAPSHOT_LIMITS, SKIP_NAMES;
       maxDepth: 16
     }, SKIP_NAMES = /* @__PURE__ */ new Set([".git"]);
 
-export { DEFAULT_SNAPSHOT_LIMITS, SKIP_NAMES, buildEngineDir, copyTreeNoFollow, engineSafeName, isInside2, isUncOrDevicePath2, readRegularFileNoFollow, refuse, removeManagedDir, snapshotTree };
+export { DEFAULT_SNAPSHOT_LIMITS, SKIP_NAMES, buildEngineDir, copyTreeNoFollow, engineOptions, engineSafeName, isInside2, isUncOrDevicePath2, readRegularFileNoFollow, refuse, removeManagedDir, snapshotTree, writeStyles };

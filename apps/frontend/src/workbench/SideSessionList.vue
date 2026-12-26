@@ -4,6 +4,7 @@ import { computed, nextTick, onMounted, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import { fn_Wa } from "@/workbench/lib/fileMenu.js";
+import { pageToolLabel } from "@/workbench/lib/pageTools.ts";
 import { fn_nl, fn_ql } from "@/workbench/lib/turnState.js";
 import SideStatusDot from "@/workbench/SideStatusDot.vue";
 
@@ -43,6 +44,8 @@ function fn_workbenchLeadProgressTasks(arg, arg2) {
     total: arg.tasks.total
   });
   const activity = arg.activity;
+  const page = activity?.kind === 'tool' && activity.detail ? pageToolLabel(`mcp__fluxgate_preview__${activity.detail}`, arg2, null, true) : null;
+  if (page) return page;
   return activity ? activity.kind === 'edit' ? arg2('workbenchLead.activity.edit', {
     n: activity.count ?? 1
   }) : activity.kind === 'working' || !activity.detail ? arg2(`workbenchLead.activity.${activity.kind}Plain`) : arg2(`workbenchLead.activity.${activity.kind}`, {

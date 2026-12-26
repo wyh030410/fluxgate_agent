@@ -26,12 +26,16 @@ const const_Id = {
   menuItem: ['1–9', '1–9'],
   comments: ['Ctrl+Enter', 'Cmd+Enter'],
   sidebar: ['Ctrl+B', 'Cmd+B'],
-  search: ['Ctrl+K', 'Cmd+K']
+  search: ['Ctrl+K', 'Cmd+K'],
+  find: ['Ctrl+F', 'Cmd+F'],
+  zoomIn: ['Ctrl+=', 'Cmd+='],
+  zoomOut: ['Ctrl+-', 'Cmd+-'],
+  zoomReset: ['Ctrl+0', 'Cmd+0']
 };
 
 export const const_Ka = Object.keys(const_Id);
 
-export const set8 = new Set(['escape', 'suggestion', 'transcript', 'comments', 'sidebar', 'search']);
+export const set8 = new Set(['escape', 'suggestion', 'transcript', 'comments', 'sidebar', 'search', 'find', 'zoomIn', 'zoomOut', 'zoomReset']);
 
 function isLocal(arg) {
   return set8.has(arg);

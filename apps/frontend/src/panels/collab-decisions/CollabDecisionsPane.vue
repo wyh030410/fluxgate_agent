@@ -134,6 +134,7 @@ async function handleChoose(arg) {
   align-items: center;
   display: inline-flex;
   gap: 6px;
+  margin-left: auto;
 }
 
 .wb-collab-dec-pane__head {

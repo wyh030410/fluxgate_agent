@@ -178,6 +178,10 @@ function installBackendLifecycle(opts) {
       opts.onUserActive?.();
       return;
     }
+    if (message?.channel === "workbench.proxy") {
+      opts.onSystemProxy?.(message.proxy);
+      return;
+    }
     lifecycle.handle(e10?.data, (m) => {
       try {
         port3.postMessage(m);

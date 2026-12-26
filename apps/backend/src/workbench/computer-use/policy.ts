@@ -7,6 +7,8 @@ function requiredLevel(call) {
     case "list_windows":
       return null;
     case "screenshot":
+    case "zoom":
+    case "open_application":
       return "view";
     case "mouse":
       return mouseLevel(call.action);

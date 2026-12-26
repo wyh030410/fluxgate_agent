@@ -5,8 +5,11 @@ import { fetchOverview } from "../integration/fluxgate";
 import { clearSupersededOwner, supersededOwners } from "../integration/personal-key";
 import { DATA_ROOT } from "../utils/paths";
 import { isPackagedRelease } from "../utils/provider-lock";
+import { configureOutboundProxy, engineProxyEnv, proxyUrlFor } from "../utils/outbound-proxy";
+import { CompanyNetwork } from "./company-network";
 import { claimablePendingIds, currentAccountId, localAccountId, pendingAccountIdFor } from "./account";
 import { wireLoginAdoption } from "./credentials/login-adoption";
+import { askForTitle, createAutoTitler, smallModelOf, titleSdk } from "./auto-title";
 import { createApprovalsDomain } from "./approvals/index";
 import { WorkbenchAttachmentService } from "./attachments/service";
 import { browserPolicyAllows, createBrowserToolGate } from "./browser/gate";
@@ -14,6 +17,7 @@ import { isSiteKey } from "./browser/site-policy";
 import { BrowserSiteStore } from "./browser/site-store";
 import { registerBrowserExtension } from "./chrome/index";
 import { BrowserMcpServer } from "./chrome/mcp";
+import { createSessionSites } from "./chrome/session-sites";
 import { CliImportService, sessionResolverFromService2 } from "./cli-import/service";
 import { createCollab } from "./collab/index";
 import { COLLAB_AUTO_ALLOWED_TOOLS, createCollabEngineBinding } from "./collab/mcp";
@@ -31,13 +35,22 @@ import { environmentProjects } from "./environments/projects";
 import { createEnvironmentService } from "./environments/service";
 import { approvedSettingsReader } from "./environments/settings";
 import { WorkbenchError, redactSecrets } from "./errors";
-import { createMcpService, mcpRunnerOption } from "./extensions/mcp/index";
+import { createMcpService, mcpRuleCheck, mcpRunnerOption } from "./extensions/mcp/index";
 import { createPluginsService } from "./extensions/plugins/index";
+import { GitSource } from "./extensions/plugins/git-source";
+import { PluginMarketplaces } from "./extensions/plugins/marketplace";
+import { projectInstructions, projectPluginDir, syncEngineConfig } from "./extensions/skills/deliver";
+import { modelHooksDir } from "./extensions/plugins/model-hooks";
+import { startUpdateChecks, updateCheckEvery } from "./extensions/plugins/update-checks";
+import { listStyleFiles } from "./settings-behaviors/style-files";
 import { createSkillsService } from "./extensions/skills/index";
+import { FolderSetupService, restrictionsOnly } from "./folder-setup/service";
+import { BuiltinSkills } from "./extensions/skills/library";
 import { createPermissionGuard } from "./guards";
-import { createDomainCommandHandler, engineHookCommands, environmentHook, sessionOf, skillsPluginDir, thinkingCheck, thinkingEnvFor, withSessionExtras } from "./integration-w4";
+import { createDomainCommandHandler, engineHookCommands, environmentHook, sessionOf, thinkingCheck, withSessionExtras } from "./integration-w4";
 import { createWave5CommandHandler } from "./integration-w5";
 import { createWave6CommandHandler, remoteArchiveCheck, remoteRecoveryDecision, wslAwarePermissionGuard } from "./integration-w6";
+import { IdleEngines, idleEngineMsOf } from "./idle-engines";
 import { composeBeforeArchive, createDiffStatsRefresher, createModelCatalog, projectFolderOptions } from "./integration";
 import { credentialResolverFromAuth } from "./keyproxy/engine-auth";
 import { createKeyProxy } from "./keyproxy/proxy";
@@ -47,6 +60,7 @@ import { createAccountUsageReader } from "./models/usage";
 import { createOrchestrator } from "./orchestrator/index";
 import { ORCH_AUTO_ALLOWED_TOOLS, sessionId } from "./orchestrator/mcp";
 import { createPreviewServers } from "./preview-servers/index";
+import { browserToolsPrompt } from "./prompt-additions";
 import { withPreviewAllowRules } from "./preview-servers/mcp-tools";
 import { toC2Payload } from "./preview-servers/types";
 import { ProjectSessionService } from "./projects/session-service";
@@ -56,12 +70,14 @@ import { SqliteReviewStore } from "./review/schema";
 import { WorkbenchReviewService } from "./review/service";
 import { workbenchRunners } from "./runner-table";
 import { LocalClaudeRunner } from "./runners/local-claude";
+import { SCHED_AUTO_ALLOWED_TOOLS, SCHED_MCP_SERVER, createSchedulerMcpServer } from "./scheduler/mcp";
 import { sharedProcessSnapshotter, shutdownProcessSnapshotter } from "./runners/process-snapshot";
 import { guardedExecutableResolver, readPackagedRuntime } from "./runtime-package";
 import { getComputerUse, getPullRequests, getScheduler, getSshService, managedPolicy, observeWave5Session, publishWave5, shutdownWave5 } from "./runtime-w5";
 import { disposeRemote, getSshRemote, prepareRemoteQuit, proxyCommandEnv } from "./runtime-w6";
 import { gitChangesProbe, trustGatedChangesProbe } from "./settings-behaviors/directory";
 import { createSettingsBehaviors } from "./settings-behaviors/index";
+import { EngineRestrictions } from "./approvals/restrictions";
 import { createSideQuestionService, sideQuestionHandler } from "./side/index";
 import { createSupportNetworkDiagnostics } from "./support/network";
 import { createSupportService } from "./support/service";
@@ -93,6 +109,7 @@ __export(runtime_exports, {
   getOrchestrator: () => getOrchestrator,
   getPackagedRuntime: () => getPackagedRuntime,
   getPluginsService: () => getPluginsService,
+  getPluginMarketplaces: () => getPluginMarketplaces,
   getPreviewServers: () => getPreviewServers,
   getProjectLead: () => getProjectLead,
   getProjectStore: () => getProjectStore,
@@ -126,6 +143,7 @@ import crypto14 from "node:crypto";
 function getDeepReview() {
   return getWorkbenchService(), deepReview;
 }
+const extensionSites = createSessionSites();
 function getChrome() {
   return chrome2 || (chrome2 = registerBrowserExtension({
     dataDir: path98.join(DATA_ROOT, "workbench"),
@@ -139,6 +157,7 @@ function getChrome() {
       allows: (account2, url2, action) => currentAccountId() === account2 && browserEnabled() && browserPolicyAllows(managedPolicy(account2), url2, action),
       isAlwaysAllowed: (account2, site) => getBrowserSites().isApproved(account2, site),
       approveSite: (account2, site) => getBrowserGate().approveSite(account2, site),
+      sessionSites: extensionSites,
       async ask(req2) {
         let result2 = await getWorkbenchService().requestHostApproval(req2, {
           toolName: "mcp__fluxgate-browser__" + req2.action,
@@ -146,6 +165,7 @@ function getChrome() {
           title: req2.summary,
           description: req2.url,
           site: req2.site,
+          ...req2.scopes ? { siteScopes: req2.scopes } : {},
           allowAlways: !0
         });
         return result2.decision === "allow" ? result2.scope : "deny";
@@ -200,10 +220,7 @@ function authWiring() {
   return wiring || (wiring = createWorkbenchAuth({
     sqlite: db.$client,
     // Our own proxy setting for the official sign-in CLI (system proxy variables are never inherited).
-    proxyUrl: () => {
-      let v10 = service?.getSettings(currentAccountId()).machine["network.proxyUrl"];
-      return typeof v10 == "string" && v10.trim() ? v10.trim() : null;
-    },
+    proxyUrl: () => proxyUrlFor("general"),
     // Explicit local -> Fluxgate migration: stop that account's engines and forget its cached sessions first.
     beforeMigrate: async (from) => {
       await getWorkbenchService().releaseAccount(from);
@@ -337,7 +354,25 @@ function getPreviewServers() {
       request: (ctx, req2, signal) => getWorkbenchService().requestHostApproval(ctx, req2, signal),
       permissionMode: (ctx) => getWorkbenchService().permissionModeOf(ctx)
     },
+    // What Claude may read in this session now, for tools that give a file to a page.
+    readAccess: ({ accountId, sessionId: sessionId2 }) => {
+      let s = getWorkbenchService().getSession(accountId, sessionId2);
+      return { directories: [...s.additionalDirectories ?? []], deny: [...engineRestrictions.rulesFor(accountId, s.projectId ?? null).denyRules, ...restrictionsOnly(s.cwd).restrict.deny] };
+    },
     hostOwnedPorts,
+    // The card of a website Claude opened. The event names the picture; its bytes are in the attachment store only.
+    pageOpened: ({ accountId, sessionId: sessionId2 }, card, picture) => {
+      getWorkbenchService().getSession(accountId, sessionId2);
+      let image = null;
+      if (picture) {
+        try {
+          image = getWorkbenchAttachments().storeToolImage(accountId, sessionId2, picture, "page");
+        } catch (err) {
+          console.warn("[workbench] the picture of a page was not kept", err?.code ?? "unknown");
+        }
+      }
+      service?.emitHostEvent(accountId, sessionId2, "page.opened", { ...card, image });
+    },
     notify: (ctx, n) => {
       service?.emitHostEvent(ctx.accountId, ctx.sessionId, "notification", n);
     },
@@ -354,6 +389,7 @@ function getApprovalsDomain() {
     service: getWorkbenchService,
     store: () => workbenchStore(),
     refresher: (ctx) => getWorkbenchService().refreshApprovalRules({ accountId: ctx.accountId, projectId: ctx.projectId }),
+    applyRules: (ctx) => getWorkbenchService().applyUserRule(ctx),
     logger: console
   });
 }
@@ -374,13 +410,14 @@ function getEnvironments() {
     approvedSettings: approvedSettingsReader(path98.join(DATA_ROOT, "workbench", "environment-settings.json"))
   });
 }
+// Read for each new connection, so a change in Settings counts at once (utils/outbound-proxy.ts).
+configureOutboundProxy({ setting: () => service?.getSettings(currentAccountId()).machine["network.proxyUrl"] ?? null });
+/** Certificates of the user's own network. Loaded at start, before the first request (index.ts). */
+function getCompanyNetwork() {
+  return companyNetwork ??= new CompanyNetwork({ store: workbenchStore, dir: path98.join(DATA_ROOT, "workbench", "network"), changed: () => service?.refreshEngines(currentAccountId()), log: log("workbench-network") });
+}
 function machineProxyUrl() {
-  try {
-    let v10 = getWorkbenchService().getSettings(currentAccountId()).machine["network.proxyUrl"];
-    return typeof v10 == "string" && v10.trim() ? v10.trim() : null;
-  } catch {
-    return null;
-  }
+  return proxyUrlFor("general");
 }
 function projectRootOf(accountId, projectId) {
   try {
@@ -395,14 +432,69 @@ function getMcpService() {
     dataDir: path98.join(DATA_ROOT, "workbench", "mcp"),
     projectRoot: projectRootOf,
     proxyUrl: machineProxyUrl,
+    caFile: () => getCompanyNetwork().engineEnv().NODE_EXTRA_CA_CERTS ?? null,
     log: log("workbench-mcp")
   });
 }
 function getSkillsService() {
   return skills ??= createSkillsService({ db: db.$client, dataDir: path98.join(DATA_ROOT, "workbench", "skills"), projectRoot: projectRootOf, log: log("workbench-skills") });
 }
+const importsOff = (policy) => !!(policy?.strictPluginOnlyCustomization || policy?.disableSideload);
+/** Account-wide imports and the user's own skills and sub-agents, as files of the engine's config folder. */
+function syncSkillFiles(accountId, configDir) {
+  syncEngineConfig(configDir, importsOff(managedPolicy(accountId)) ? [] : getSkillsService().forSession(accountId, null).account, log("workbench-skills"));
+}
+const builtinSkills = new BuiltinSkills(path98.join(DATA_ROOT, "workbench", "skills", "builtin.json"));
+/** What the library page needs of the running workbench (routes/workbench/library.ts). */
+const library = {
+  builtin: builtinSkills,
+  base: () => DATA_ROOT,
+  root: (accountId) => getSkillsService().libraryDir(accountId),
+  overrides: (accountId) => getWorkbenchService().getSettings(accountId).account["skills.overrides"] ?? {},
+  restricted: (accountId) => importsOff(managedPolicy(accountId)),
+  // Skills are read again by a running engine; sub-agents only by a new one.
+  changed: (accountId, kind) => kind === "agent" ? getWorkbenchService().refreshApprovalRules({ accountId, projectId: null }) : getWorkbenchService().refreshSkills(accountId, library.overrides(accountId), (configDir) => syncSkillFiles(accountId, configDir))
+};
 function getPluginsService() {
   return plugins ??= createPluginsService({ db: db.$client, dataDir: path98.join(DATA_ROOT, "workbench", "plugins"), projectRoot: projectRootOf, log: log("workbench-plugins") });
+}
+function getPluginMarketplaces() {
+  return pluginMarketplaces ??= new PluginMarketplaces({
+    db: db.$client,
+    dataDir: path98.join(DATA_ROOT, "workbench", "plugin-marketplaces"),
+    plugins: getPluginsService,
+    git: new GitSource({ git: getGitClient, proxyEnv: () => engineProxyEnv(), log: log("workbench-plugins") }),
+    allowed: (accountId) => {
+      let policy = managedPolicy(accountId);
+      return !(policy?.disableSideload || policy?.strictPluginOnlyCustomization);
+    },
+    log: log("workbench-plugins")
+  });
+}
+/** The Claude setup a project folder brings itself (.claude/, CLAUDE.md of its parents) and the user's trust in it. */
+function getFolderSetup() {
+  return folderSetup ??= new FolderSetupService({ db: db.$client, protectedRoots: [DATA_ROOT], log: log("workbench-folder") });
+}
+/** Output styles from files: account-wide imports, and the session's project when it is trusted. */
+async function outputStyleFiles(accountId, sessionId2) {
+  let record4 = sessionId2 ? getWorkbenchService().getSession(accountId, sessionId2) : null, imports = getSkillsService().forSession(accountId, record4?.projectId ?? null), folders = [];
+  for (let rec of [...imports.account, ...imports.project]) rec.dir && folders.push({ dir: path98.join(rec.dir, "output-styles"), prefix: rec.scope === "project" ? "fluxgate-skills:" : "", source: "import" });
+  record4?.cwd && record4.runnerKind === "local-claude" && (await getFolderSetup().forEngine(accountId, { cwd: record4.cwd, additionalDirectories: record4.additionalDirectories })).sources.includes("project") && folders.push({ dir: path98.join(record4.cwd, ".claude", "output-styles"), prefix: "", source: "project" });
+  for (let e10 of getPluginsService().engineEntries(accountId, record4?.projectId ?? null)) folders.push({ dir: e10.stylesDir, prefix: `${e10.engineName}:`, source: "plugin" });
+  return listStyleFiles(folders);
+}
+function hooksEnabled(accountId) {
+  return getWorkbenchService().getSettings(accountId).account["hooks.enabled"] !== !1;
+}
+/** The organization's policy leaves no room for servers of the user's own. */
+function userMcpBlocked(accountId) {
+  let policy = managedPolicy(accountId);
+  return !!(policy?.strictPluginOnlyCustomization || policy?.strictPluginCategories?.includes("mcp") || policy?.managedMcpServers);
+}
+/** The user's switch and whether the organization's policy decides instead. */
+function hooksState(accountId) {
+  let policy = managedPolicy(accountId), locked = !!policy?.disableAllHooks || !!policy?.allowManagedHooksOnly || !!policy?.strictPluginCategories?.includes("hooks");
+  return { enabled: !locked && hooksEnabled(accountId), locked };
 }
 function cliConfigDir() {
   let v10 = process.env.CLAUDE_CONFIG_DIR;
@@ -414,11 +506,9 @@ function getCliImport() {
     engineConfigDir: (accountId, authMode) => authWiring().auth.configDirFor(accountId, authMode),
     sessions: sessionResolverFromService2({ getSession: (accountId, id) => getWorkbenchService().getSession(accountId, id) }),
     onShellCommand: (accountId, event) => {
-      service?.emitHostEvent(accountId, event.sessionId, "shell.command", {
-        ...event,
-        command: redactSecrets(event.command).slice(0, 8e3),
-        output: redactSecrets(event.output).slice(0, 2e5)
-      });
+      let safe = { ...event, command: redactSecrets(event.command).slice(0, 8e3), output: redactSecrets(event.output).slice(0, 2e5) };
+      service?.emitHostEvent(accountId, event.sessionId, "shell.command", safe);
+      service?.deliverShellResult(accountId, safe).catch((err) => console.warn("[workbench] command output not delivered to the engine", err?.code ?? "INTERNAL"));
     }
   });
 }
@@ -446,6 +536,8 @@ function getBehaviors() {
       let trust = getWorktreeService().trust;
       return trust ? trust.isTrusted(accountId, cwd) : !0;
     }),
+    // Only the schedules of the account in use run.
+    activeSchedules: () => getScheduler().upcomingCount(currentAccountId()) + getWorkbenchService().loops.count(currentAccountId()),
     log: log("workbench-settings")
   });
 }
@@ -469,8 +561,8 @@ function getSupportService() {
     },
     network: () => createSupportNetworkDiagnostics({
       currentMode: () => getWorkbenchService().getSettings(currentAccountId()).machine["auth.mode"] ?? "fluxgate",
-      // Only our own proxy setting so far; custom CA / mTLS storage is not built yet, so the report says it does not mirror the engine.
-      profile: () => ({ proxyUrl: machineProxyUrl(), engineParity: !1 })
+      // The proxy that model requests use. Certificates are the same everywhere: bundled plus the system's.
+      profile: () => ({ proxyUrl: proxyUrlFor((getWorkbenchService().getSettings(currentAccountId()).machine["auth.mode"] ?? "fluxgate") === "fluxgate" ? "gateway" : "general"), engineParity: !0 })
     })(),
     secrets: () => []
   }), support;
@@ -523,19 +615,36 @@ function getProjectStore() {
 function workbenchStore() {
   return getProjectStore();
 }
+/** What the user added in Settings, and what the user's imports brought (these hold under every policy). */
+const engineRestrictions = new EngineRestrictions([
+  (accountId, projectId) => workbenchStore().restrictiveRules.rulesFor(accountId, projectId),
+  (accountId, projectId) => getSkillsService().restrictions(accountId, projectId)
+]);
+const guardAll = (runners) => Object.fromEntries(Object.entries(runners).map(([kind, runner]) => [kind, engineRestrictions.guard(runner)]));
+const folderSetupFor = (spec, restrictOnly, how = {}) => getFolderSetup().forEngine(spec.accountId, { cwd: spec.cwd, additionalDirectories: spec.additionalDirectories }, { ...how, restrictOnly });
 function getWorkbenchService() {
   if (service) return service;
   let pkg2 = getPackagedRuntime(), previewServers = getPreviewServers(), userMcp = mcpRunnerOption(getMcpService(), { projectOf: (accountId, sessionId2) => sessionOf(getWorkbenchService, accountId, sessionId2)?.projectId ?? null, log: log("workbench-mcp") }), localOptions = {
     log: log("workbench-engine"),
     keyProxy: getWorkbenchKeyProxy(),
     gitBashPath: pkg2.gitBashPath,
+    proxyEnv: (saved) => ({ ...engineProxyEnv(saved), ...getCompanyNetwork().engineEnv() }),
+    // Like Claude Code itself on Windows: PowerShell next to Bash. Only for engines on this computer.
+    powershellTool: process.platform === "win32",
+    skipWebFetchPreflight: () => getWorkbenchService().getSettings(currentAccountId()).machine["webFetch.skipDomainCheck"] === !0,
     resolveExecutable: guardedExecutableResolver(pkg2),
     loadSdk: () => previewServers.toolkit.loadSdk()
   }, local = new LocalClaudeRunner({
     ...localOptions,
+    shellPrefixDir: path98.join(DATA_ROOT, "workbench", "bin"),
+    mcpRuleHolds: mcpRuleCheck(getMcpService(), { projectOf: (accountId, sessionId2) => sessionOf(getWorkbenchService, accountId, sessionId2)?.projectId ?? null, rules: (accountId, projectId, sessionId2) => [...workbenchStore().listApprovalRules(accountId, projectId), ...workbenchStore().scheduleRules.of(sessionOf(getWorkbenchService, accountId, sessionId2))], log: log("workbench-mcp") }),
+    folderSetup: (spec, { restrictOnly = !1, ...how } = {}) => {
+      let policy = managedPolicy(spec.accountId), categories = policy?.strictPluginCategories ?? [];
+      return folderSetupFor(spec, restrictOnly || !!(policy?.strictPluginOnlyCustomization || policy?.allowManagedPermissionRulesOnly || categories.includes("skills") || categories.includes("agents")), how);
+    },
     mcpServers: async (spec) => {
       if (spec.automation) return;
-      let policy = managedPolicy(spec.accountId), merged = { ...policy?.strictPluginOnlyCustomization || policy?.strictPluginCategories?.includes("mcp") || policy?.managedMcpServers ? {} : userMcp(spec) ?? {}, ...getChrome().mcpServers(spec), ...previewServers.toolkit.mcpServersFor(spec) ?? {}, ...await getComputerUse().mcpServersForAsync(spec) }, binding = getOrchestration().engineBinding({
+      let merged = { ...userMcpBlocked(spec.accountId) ? {} : await userMcp(spec) ?? {}, ...getChrome().mcpServers(spec), ...previewServers.toolkit.mcpServersFor(spec) ?? {}, ...await getComputerUse().mcpServersForAsync(spec) }, binding = getOrchestration().engineBinding({
         base: () => merged,
         loadSdk: () => previewServers.toolkit.loadSdk(),
         enabled: (accountId) => getWorkbenchService().getSettings(accountId).account["orchestrator.enabled"] !== !1
@@ -549,15 +658,16 @@ function getWorkbenchService() {
             return !1;
           }
         }
-      }), await collabEngineBinding.loadSdk(), Object.assign(merged, collabEngineBinding.mcpServers(spec) ?? {}), Object.keys(merged).length > 0 ? merged : void 0;
+      }), await collabEngineBinding.loadSdk(), Object.assign(merged, collabEngineBinding.mcpServers(spec) ?? {}), merged[SCHED_MCP_SERVER] = createSchedulerMcpServer(await previewServers.toolkit.loadSdk(), getScheduler(), { accountId: spec.accountId, projectId: () => getWorkbenchService().getSession(spec.accountId, spec.sessionId).projectId, permissionMode: () => getWorkbenchService().getSession(spec.accountId, spec.sessionId).permissionMode, loopPace: (answer) => getWorkbenchService().loops.pace(spec.accountId, spec.sessionId, answer) }), Object.keys(merged).length > 0 ? merged : void 0;
     },
     allowedTools: (spec, servers) => {
       let browser = servers["fluxgate-browser"], writes = browser?.type === "sdk" && browser.instance instanceof BrowserMcpServer ? ["navigate", "click", "fill"].map((tool4) => "mcp__fluxgate-browser__" + tool4) : [], orchestrationTools = getWorkbenchService().getSettings(spec.accountId).account["orchestrator.enabled"] === !1 || !servers.fluxgate_sessions ? [] : [...ORCH_AUTO_ALLOWED_TOOLS].filter((name40) => !spec.confirmOrchestratorStart || !name40.endsWith("__start_session")), collabTools = servers.fluxgate_collab ? [...COLLAB_AUTO_ALLOWED_TOOLS] : [];
-      return [...writes, ...orchestrationTools, ...collabTools];
+      return [...writes, ...orchestrationTools, ...collabTools, ...servers[SCHED_MCP_SERVER] ? SCHED_AUTO_ALLOWED_TOOLS : []];
     }
   }), extras = async (spec) => {
     let policy = managedPolicy(spec.accountId), out2 = { confirmOrchestratorStart: getWorkbenchService().getSettings(spec.accountId).account["orchestrator.confirmStart"] === !0 };
     if (spec.automation) return out2;
+    out2.skillOverrides = library.overrides(spec.accountId);
     try {
       out2.envBase = getEnvironments().sessionBase(spec.accountId, spec.sessionId);
     } catch (err) {
@@ -566,39 +676,34 @@ function getWorkbenchService() {
     }
     let record4 = sessionOf(getWorkbenchService, spec.accountId, spec.sessionId);
     if (!record4) return out2;
-    if (thinking) {
-      let env2 = await thinkingEnvFor(thinking, record4, log("workbench-thinking")).catch(() => null);
-      env2 && (out2.engineEnv = env2);
-    }
+    // A thinking choice stored by an earlier version is not used: nothing in the interface could undo it.
     let selected = workbenchStore().sessionOptions(spec.accountId, spec.sessionId)?.pluginIds, sideRole = db.$client.prepare("SELECT 1 FROM workbench_orchestrator_roles WHERE account_id=? AND session_id=? AND role='side'").get(spec.accountId, spec.sessionId), pluginEntries = (() => {
       try {
         return getPluginsService().engineEntries(spec.accountId, record4.projectId).filter((e10) => !sideRole || !selected || selected.includes(e10.pluginId));
       } catch {
         return [];
       }
-    })(), skillEntries = (() => {
-      try {
-        return getSkillsService().engineEntries(spec.accountId, record4.projectId);
-      } catch {
-        return [];
-      }
-    })(), pluginDirs = pluginEntries.map((e10) => ({ type: "local", path: e10.sdkPluginDir }));
+    })(), pluginDirs = pluginEntries.map((e10) => ({ type: "local", path: e10.sdkPluginDir, rev: e10.rev })), imports = { account: [], project: [], allow: [], deny: [], ask: [], hooks: [] };
     try {
-      let dir = skillsPluginDir(path98.join(DATA_ROOT, "workbench", "skills", "engine"), spec.accountId, record4.projectId, skillEntries, log("workbench-skills"));
-      dir && pluginDirs.push({ type: "local", path: dir });
+      imports = getSkillsService().forSession(spec.accountId, record4.projectId);
+      let off = importsOff(policy);
+      syncEngineConfig(spec.auth.configDir, off ? [] : imports.account, log("workbench-skills"));
+      let dir = off ? null : projectPluginDir(path98.join(DATA_ROOT, "workbench", "skills", "engine"), imports.project), notes = off ? "" : projectInstructions(imports.project);
+      dir && pluginDirs.push({ type: "local", path: dir }), notes && (out2.promptAppend = [spec.promptAppend, notes].filter(Boolean).join("\n\n"));
     } catch (err) {
-      console.warn("[workbench] imported skills not attached", err);
+      console.warn("[workbench] imported configuration not attached", err);
     }
+    // Allow rules the user confirmed in the import dialog; those that restrict come from engineRestrictions.
+    imports.allow.length > 0 && !policy?.allowManagedPermissionRulesOnly && !policy?.strictPluginOnlyCustomization && (out2.allowRules = [...new Set([...spec.allowRules ?? [], ...imports.allow])]);
     pluginDirs.length > 0 && (out2.plugins = pluginDirs);
-    let imported = [];
-    try {
-      imported = getSkillsService().list(spec.accountId, record4.projectId).filter((r) => r.scope !== "project" || r.projectId === record4.projectId).flatMap((r) => r.enabledHookCommands ?? []);
-    } catch {
-      imported = [];
-    }
-    let hooks2 = engineHookCommands(pluginEntries.flatMap((e10) => e10.hookCommands), imported);
-    return hooks2.length > 0 && !policy?.disableAllHooks && !policy?.allowManagedHooksOnly && !policy?.strictPluginCategories?.includes("hooks") && (out2.hooks = hooks2), (policy?.strictPluginOnlyCustomization || policy?.disableSideload) && (out2.plugins = []), out2;
-  }, packaged = isPackagedRelease(), table = workbenchRunners(withPreviewAllowRules(local, { enabled: (spec) => previewServers.exposed(spec) }), { packaged }), defaultRunnerKind = table.defaultRunnerKind, wslPaths = /* @__PURE__ */ new Map(), localGuard2 = createPermissionGuard({ log: log("workbench-guard") }), wslStarting = /* @__PURE__ */ new Map(), wslRunner = createWslRunner({
+    let hooks2 = engineHookCommands(pluginEntries.flatMap((e10) => e10.hookCommands), imports.hooks), hooksOff = !hooksEnabled(spec.accountId) || !!policy?.disableAllHooks || !!policy?.allowManagedHooksOnly || !!policy?.strictPluginCategories?.includes("hooks");
+    let configs = Object.fromEntries(pluginEntries.filter((e10) => Object.keys(e10.optionValues).length).map((e10) => [`${e10.engineName}@inline`, { options: e10.optionValues }])), hooksDir = hooksOff ? null : modelHooksDir(path98.join(DATA_ROOT, "workbench", "plugins", ".hooks"), hooks2);
+    Object.keys(configs).length && (out2.pluginConfigs = configs), hooksDir && (out2.plugins = [...out2.plugins ?? [], { type: "local", path: hooksDir }]), out2.advancedSettings = getWorkbenchService().getSettings(spec.accountId).account["engine.advanced"] ?? {};
+    return out2.disableAllHooks = hooksOff, hooks2.length > 0 && !hooksOff && (out2.hooks = hooks2), (policy?.strictPluginOnlyCustomization || policy?.disableSideload) && (out2.plugins = []), out2;
+  }, packaged = isPackagedRelease(), table = workbenchRunners(withPreviewAllowRules(local, {
+    enabled: (spec) => previewServers.exposed(spec),
+    promptAppend: (spec) => sessionOf(getWorkbenchService, spec.accountId, spec.sessionId)?.promptAdditionsEnabled ? browserToolsPrompt() : null
+  }), { packaged }), defaultRunnerKind = table.defaultRunnerKind, wslPaths = /* @__PURE__ */ new Map(), localGuard2 = createPermissionGuard({ log: log("workbench-guard") }), wslStarting = /* @__PURE__ */ new Map(), wslRunner = createWslRunner({
     packaged,
     baseEnv: process.env,
     cacheDir: path98.join(DATA_ROOT, "workbench"),
@@ -616,7 +721,7 @@ function getWorkbenchService() {
       wslBroker: (host) => getWorkbenchKeyProxy().wslBroker(host),
       onGuardPaths: (spec, homeDir) => wslPaths.set(spec.sessionId, { cwd: spec.cwd, additionalDirectories: spec.additionalDirectories, homeDir })
     }
-  }), sshCapabilities = { kind: "ssh", permissionModes: ["default", "acceptEdits", "plan"], efforts: ["low", "medium", "high", "max", "xhigh"], steerPriorities: ["next", "now"], resume: !0, fork: !1, setModel: !0, setEffort: !0, contextReport: !0, attachments: { images: !0, pdf: !1 }, remote: !0 }, baseRunners = {
+  }), sshCapabilities = { kind: "ssh", permissionModes: ["default", "acceptEdits", "plan"], efforts: ["low", "medium", "high", "max", "xhigh"], steerPriorities: ["next", "now"], resume: !0, fork: !1, setModel: !0, setEffort: !0, contextReport: !0, attachments: { images: !0, pdf: !1 }, remote: !0 }, baseRunners = guardAll({
     ...Object.fromEntries(Object.entries(table.runners).map(([k2, r]) => [k2, withSessionExtras(r, extras)])),
     wsl: { kind: "wsl", capabilities: () => wslRunner.capabilities(), async start(spec) {
       wslStarting.set(spec.sessionId, spec.accountId);
@@ -632,7 +737,7 @@ function getWorkbenchService() {
       if (!validRemoteNetwork(network)) throw new WorkbenchError("INVALID_COMMAND", "Invalid remote network configuration");
       return runner.start({ ...spec, remoteNetwork: network });
     } }
-  }, runners = Object.fromEntries(Object.entries(baseRunners).map(([k2, r]) => [k2, getBehaviors().wrapRunner(r)])), { auth, fluxgate } = authWiring();
+  }), runners = Object.fromEntries(Object.entries(baseRunners).map(([k2, r]) => [k2, getBehaviors().wrapRunner(r)])), { auth, fluxgate } = authWiring();
   deepReview = new WorkbenchDeepReviewService({
     service: getWorkbenchService,
     diff: getDiffService,
@@ -640,9 +745,9 @@ function getWorkbenchService() {
     deepReviewStore: new SqliteDeepReviewStore(db.$client),
     runners,
     auth,
-    subagentRunners: { "local-claude": createDeepReviewSubagentRunner(localOptions) }
+    subagentRunners: { "local-claude": engineRestrictions.guard(createDeepReviewSubagentRunner({ ...localOptions, folderSetup: (spec) => folderSetupFor(spec, !0) })) }
   }), deepReview.onDeepReviewUpdated((e10) => service?.emitHostEvent(e10.accountId, e10.sessionId, "deep_review.updated", e10.payload));
-  let worktreeHooks = () => createWorktreeHooks(getWorktreeService()), st2 = workbenchStore(), catalog = createModelCatalog({
+  let titleRunner = new LocalClaudeRunner({ ...localOptions, loadSdk: titleSdk(localOptions.loadSdk) }), worktreeHooks = () => createWorktreeHooks(getWorktreeService()), st2 = workbenchStore(), catalog = createModelCatalog({
     fluxgateCatalog: () => fluxgate.catalog(),
     refreshFluxgateCatalog: () => fluxgate.refreshCatalog(),
     engineModels: (accountId, authMode) => getWorkbenchService().engineModels(accountId, authMode)
@@ -663,12 +768,14 @@ function getWorkbenchService() {
     auth,
     platform: process.platform,
     memoryDirectory: (accountId, mainSessionId, runnerKind, configDir) => st2.sessionMemoryDir(accountId, mainSessionId, runnerKind, configDir),
+    askBeforeModelSwitch: (accountId) => service?.setting(accountId, "models.askBeforeSwitch") === !0,
     publish: (accountId, sessionId2, kind, payload) => {
       service?.emitSideEvent(accountId, sessionId2, kind, payload);
     }
   }), service = new ProjectSessionService({
     store: st2,
     runners,
+    helperRunners: baseRunners,
     defaultRunnerKind,
     auth,
     attachments: getWorkbenchAttachments(),
@@ -689,6 +796,8 @@ function getWorkbenchService() {
       // C6: the Browser tools switch also opens / closes the extension bridge port (S-43).
       settingChanged: async (key) => {
         key === "browser.enabled" && await getChrome().sync();
+        key === "skills.overrides" && await library.changed(currentAccountId(), "skill");
+        key === "hooks.enabled" && await getWorkbenchService().refreshApprovalRules({ accountId: currentAccountId(), projectId: null });
       },
       remoteProject(accountId, environmentId) {
         let environment = getSshService().store.getEnvironment(accountId, environmentId);
@@ -696,10 +805,13 @@ function getWorkbenchService() {
         return { rootPath: environment.remoteFolder };
       },
       async beforeDelete(record4) {
-        wslPaths.delete(record4.id), await getTerminalService().closeForSession(record4.id), await previewServers.beforeArchive({ id: record4.id }), getComputerUse().service.forgetSession(record4.id), getPullRequests().onSessionClosed(record4.id), await side?.closeForSession(record4.accountId, record4.id);
+        wslPaths.delete(record4.id), extensionSites.reset(record4.id), await getTerminalService().closeForSession(record4.id), await previewServers.beforeArchive({ id: record4.id }), getComputerUse().service.forgetSession(record4.id), getPullRequests().onSessionClosed(record4.id), await side?.closeForSession(record4.accountId, record4.id);
       },
       // Managed settings are read from the trusted host policy sources.
       managedPolicy,
+      mcpStatus: (record4, servers) => getMcpService().noteStatus(record4.accountId, record4.projectId, servers).catch(() => {
+      }),
+      mcpResources: async (record4, text9) => record4.runnerKind !== "local-claude" || userMcpBlocked(record4.accountId) ? [] : getMcpService().readMentions(record4.accountId, record4.projectId, text9),
       permissionGuard: wslAwarePermissionGuard(localGuard2, (sessionId2) => wslPaths.get(sessionId2)),
       prepareSession: (req2) => worktreeHooks().prepareSession(req2),
       // 0.6.1 (D7): sessions in a subfolder of a git repository read up to its top level (never DATA_ROOT, never above home).
@@ -708,7 +820,7 @@ function getWorkbenchService() {
       beforeArchive: composeBeforeArchive(
         (record4, ctx) => record4.runnerKind === "ssh" ? remoteArchiveCheck(record4, ctx, getSshRemote) : worktreeHooks().beforeArchive(record4, ctx),
         async (id) => {
-          wslPaths.delete(id), await getTerminalService().closeForSession(id), await previewServers.beforeArchive({ id }).catch((err) => console.warn("[workbench] stopping dev servers failed", err));
+          wslPaths.delete(id), extensionSites.reset(id), await getTerminalService().closeForSession(id), await previewServers.beforeArchive({ id }).catch((err) => console.warn("[workbench] stopping dev servers failed", err));
         }
       ),
       worktreeCommands: {
@@ -721,9 +833,11 @@ function getWorkbenchService() {
         submitted: (accountId, sessionId2, ids2) => getDiffService().markSubmitted(accountId, sessionId2, ids2)
       },
       approvals: {
+        add: (accountId, cmd) => getApprovalsDomain().rules.add(accountId, cmd),
         revoke: async (accountId, cmd) => cmd.kind === "browser_site" ? revokeBrowserSite(accountId, cmd.site) : getApprovalsDomain().rules.revoke(accountId, cmd.ruleId, { projectId: cmd.projectId ?? null })
       },
       sideQuestions: sideQuestionHandler(side, st2),
+      restrictions: engineRestrictions,
       // ── C4 (W4-INTEG-BE) ──
       environments: environmentHook(getEnvironments),
       thinking,
@@ -736,15 +850,30 @@ function getWorkbenchService() {
           mcp: getMcpService,
           skills: getSkillsService,
           plugins: getPluginsService,
+          marketplaces: getPluginMarketplaces,
+          pluginsChanged: (accountId, change) => getWorkbenchService().refreshPlugins(accountId, change),
           cliImport: getCliImport,
           review: getReviewService,
           behaviors: getBehaviors,
           resolveFolder: resolveFolderHandle,
+          claudeHome: cliConfigDir,
+          // Engines read imports and plugins when they start: the next message of a running session starts a new one.
+          extensionsChanged: (accountId) => getWorkbenchService().refreshApprovalRules({ accountId, projectId: null }),
           configDirFor: (accountId, mode) => auth.configDirFor(accountId, mode)
         })
       }))
     }
-  }), getOrchestration(), getCollabWiring(), service.subscribeAll(observeWave5Session), unwireChannels = auth.onChannelClosed(async (event) => {
+  }), getMcpService().onChange = (accountId, reason) => service.syncMcpServers(accountId, reason), titler = createAutoTitler({
+    service,
+    log: log("workbench-title"),
+    enabled: (accountId) => accountId === currentAccountId() && service.getSettings(accountId).account["sessionTitles.enabled"] !== !1,
+    ask: async ({ accountId, record, text }) => {
+      let cwd = path98.join(DATA_ROOT, "workbench", "titles");
+      fs80.mkdirSync(cwd, { recursive: !0 });
+      let model = smallModelOf(await catalog({ accountId, authMode: record.authMode })) ?? record.model;
+      return askForTitle({ runner: titleRunner, auth: await auth.resolve(record.authMode, { accountId, model }), cwd, accountId, model, text });
+    }
+  }), getOrchestration(), getCollabWiring(), service.subscribeAll(observeWave5Session), service.subscribeAll((event) => builtinSkills.observe(event)), unwireChannels = auth.onChannelClosed(async (event) => {
     try {
       await closeEnginesForChannel(getWorkbenchService(), event.accountId ? [event.accountId] : null, event);
     } finally {
@@ -778,7 +907,19 @@ function initWorkbench() {
       beforeMigrate: async (from) => {
         await getWorkbenchService().releaseAccount(from), getWorkbenchAttachments().forgetAccount(from);
       }
-    }), recovered > 0 && console.log(`[workbench] recovered ${recovered} interrupted session(s)`), cleanedEmpty > 0 && console.log(`[workbench] cleaned ${cleanedEmpty} empty session(s) on startup`), getWorktreeService().startCleanup(), diffRefresher ??= createDiffStatsRefresher({ service: getWorkbenchService, diff: getDiffService, log: log("workbench-diff") }), diffRefresher.start(), getBehaviors().autoArchive?.start(), getReviewService(), getChrome().start(), getScheduler().startup().catch((err) => console.warn("[workbench-scheduler] startup failed", err)), getComputerUse().prepare().catch((err) => console.warn("[workbench-cu] preparation failed", err)), getPreviewServers().toolkit.loadSdk().catch(() => {
+    }), recovered > 0 && console.log(`[workbench] recovered ${recovered} interrupted session(s)`), cleanedEmpty > 0 && console.log(`[workbench] cleaned ${cleanedEmpty} empty session(s) on startup`), getWorktreeService().startCleanup(), diffRefresher ??= createDiffStatsRefresher({ service: getWorkbenchService, diff: getDiffService, log: log("workbench-diff") }), diffRefresher.start(), (idleEngines ??= new IdleEngines({
+      service: getWorkbenchService,
+      inUse: (acc, id) => !!side?.isAsking(acc, id),
+      idleMs: idleEngineMsOf(process.env),
+      log: log("workbench-idle")
+    })).start(), getBehaviors().autoArchive?.start(), getReviewService(), getChrome().start(), stopUpdateChecks ??= startUpdateChecks({
+      marketplaces: getPluginMarketplaces,
+      accountId: currentAccountId,
+      changed: (accountId, change) => getWorkbenchService().refreshPlugins(accountId, change),
+      removeDir: (dir) => getPluginsService().removeVersion(dir),
+      log: log("workbench-plugins"),
+      everyMs: updateCheckEvery()
+    }), getPullRequests(), getScheduler().startup().catch((err) => console.warn("[workbench-scheduler] startup failed", err)), getComputerUse().prepare().catch((err) => console.warn("[workbench-cu] preparation failed", err)), getPreviewServers().toolkit.loadSdk().catch(() => {
     }), managedSettingsInspector()().catch(() => {
     }), gitLfsAvailable(getGitClient()).catch(() => {
     });
@@ -787,7 +928,7 @@ function initWorkbench() {
   }
 }
 async function shutdownWorkbench(timeoutMs = 4e3) {
-  diffRefresher?.stop(), worktrees?.stopCleanup();
+  idleEngines?.stop(), stopUpdateChecks?.(), titler?.stop(), diffRefresher?.stop(), worktrees?.stopCleanup();
   try {
     behaviors?.dispose();
   } catch {
@@ -833,14 +974,14 @@ async function shutdownWorkbench(timeoutMs = 4e3) {
   }
 }
 function mcpSessionInfo(accountId, sessionId2) {
-  let svc = getWorkbenchService(), s = svc.getSession(accountId, sessionId2), pid = svc.runnerFor(sessionId2)?.diagnostics()?.pid ?? null;
-  return { projectId: s.projectId, engineAlive: s.live.engineAlive, enginePid: pid };
+  let svc = getWorkbenchService(), s = svc.getSession(accountId, sessionId2), rs = svc.runnerFor(sessionId2), pid = rs?.diagnostics()?.pid ?? null;
+  return { projectId: s.projectId, engineAlive: s.live.engineAlive, enginePid: pid, live: !!rs?.syncMcpServers, status: () => rs?.mcpStatus?.() ?? null };
 }
 function processTreeOf(pid) {
   return sharedProcessSnapshotter().tree(pid);
 }
-let loginAdoption = null;
-let service, store, wiring, attachments, diagnostics, unwireChannels, worktrees, terminals, diff, diffRefresher, keyProxy, packagedRuntime, git, browserSites, browserGate, preview, approvals, side, environments, mcp2, skills, plugins, cliImport, deepReview, chrome2, review, behaviors, support, reviewedCatalog, thinking, unwireReview, orchestration, collabWiring, collabEngineBinding, log;
+let loginAdoption = null, folderSetup = null, titler = null, idleEngines = null, stopUpdateChecks = null, companyNetwork = null;
+let pluginMarketplaces, service, store, wiring, attachments, diagnostics, unwireChannels, worktrees, terminals, diff, diffRefresher, keyProxy, packagedRuntime, git, browserSites, browserGate, preview, approvals, side, environments, mcp2, skills, plugins, cliImport, deepReview, chrome2, review, behaviors, support, reviewedCatalog, thinking, unwireReview, orchestration, collabWiring, collabEngineBinding, log;
 
 
 
@@ -905,4 +1046,4 @@ let service, store, wiring, attachments, diagnostics, unwireChannels, worktrees,
     review = null, behaviors = null, support = null, reviewedCatalog = null, thinking = null, unwireReview = null, orchestration = null, collabWiring = null, collabEngineBinding = null;
     log = (scope) => (message) => console.log(`[${scope}] ${message}`);
 
-export { approvals, attachments, authWiring, behaviors, browserEnabled, browserGate, browserSites, chrome2, cliConfigDir, cliImport, collabEngineBinding, collabWiring, createHashHex, deepReview, diagnostics, diff, diffRefresher, environments, getApprovalsDomain, getBehaviors, getBrowserGate, getBrowserSites, getChrome, getCliImport, getCollab, getCollabWiring, getDeepReview, getDiffService, getEnvironments, getGitClient, getMcpService, getOrchestration, getOrchestrator, getPackagedRuntime, getPluginsService, getPreviewServers, getProjectLead, getProjectStore, getReviewService, getSkillsService, getSupportService, getTerminalService, getWorkbenchAttachments, getWorkbenchAuth, getWorkbenchDiagnostics, getWorkbenchKeyProxy, getWorkbenchMigrator, getWorkbenchService, getWorktreeService, git, hostOwnedPorts, initWorkbench, isProtectedChildOrSideSession, keyProxy, loadModelReviews, log, machineProxyUrl, mcp2, mcpSessionInfo, orchestration, packagedRuntime, plugins, preview, previewEventPayload, processTreeOf, projectRootOf, projectWorkspace, readAccountUsage, resolveFolderHandle, review, reviewFallbackDirectory, reviewedCatalog, reviewedModels, revokeBrowserSite, runtime_exports, service, shutdownWorkbench, side, skills, store, support, terminals, thinking, unwireChannels, unwireReview,  wiring, workbenchStore, worktrees };
+export { getPluginMarketplaces, library, approvals, attachments, authWiring, behaviors, browserEnabled, browserGate, browserSites, chrome2, cliConfigDir, cliImport, collabEngineBinding, collabWiring, createHashHex, deepReview, diagnostics, diff, diffRefresher, environments, getApprovalsDomain, getBehaviors, getBrowserGate, getBrowserSites, getChrome, getCliImport, getCollab, getCollabWiring, getCompanyNetwork, getDeepReview, getDiffService, getEnvironments, getFolderSetup, getGitClient, getMcpService, getOrchestration, getOrchestrator, getPackagedRuntime, getPluginsService, getPreviewServers, getProjectLead, getProjectStore, getReviewService, getSkillsService, getSupportService, getTerminalService, getWorkbenchAttachments, getWorkbenchAuth, getWorkbenchDiagnostics, getWorkbenchKeyProxy, getWorkbenchMigrator, getWorkbenchService, getWorktreeService, git, hostOwnedPorts, initWorkbench, isProtectedChildOrSideSession, keyProxy, loadModelReviews, log, machineProxyUrl, mcp2, hooksState, mcpSessionInfo, outputStyleFiles, orchestration, packagedRuntime, plugins, preview, previewEventPayload, processTreeOf, projectRootOf, projectWorkspace, readAccountUsage, resolveFolderHandle, review, reviewFallbackDirectory, reviewedCatalog, reviewedModels, revokeBrowserSite, runtime_exports, service, shutdownWorkbench, side, skills, store, support, terminals, thinking, unwireChannels, unwireReview,  wiring, workbenchStore, worktrees };

@@ -1,4 +1,5 @@
 import { fn_OF, fn_PF, fn_Xt, fn_hv, fn_sr } from "@/shared/lib/crossSession.js";
+import { numberedHunks } from "@/workbench/lib/toolDiff.js";
 
 function fn_DF2(value) {
   if (typeof value == 'string') return {
@@ -31,6 +32,12 @@ export function fn_M2e(arg) {
     type: 'command',
     command: input.command,
     description: fn_Xt(input, 'description')
+  };
+  // What the engine changed in the file, with line numbers and context.
+  if (['Edit', 'MultiEdit', 'Write'].includes(arg.name) && arg.result?.diff?.length) return {
+    type: 'diff',
+    path: fn_Xt(input, 'file_path'),
+    hunks: numberedHunks(arg.result.diff)
   };
   if (arg.name === 'Edit' && (typeof input.old_string == 'string' || typeof input.new_string == 'string')) {
     const value = typeof input.old_string == 'string' ? input.old_string : '',
@@ -167,14 +174,11 @@ export function fn_F2e(arg, arg2) {
 
 export function fn_j2e(arg) {
   if (arg.executedTotal === 0) return [];
-  const value = arg.categories.every(category => category.category !== 'other' && category.category !== 'task');
-  return arg.categories.length === 0 ? [] : !value || arg.categories.length > 2 ? [{
-    category: 'tools',
-    count: arg.executedTotal
-  }] : arg.categories.map(category => ({
-    category: category.category,
-    count: category.count
-  }));
+  // The first kinds by name, the rest as a number.
+  const named = arg.categories.filter(category => category.category !== 'other' && category.category !== 'task').slice(0, 3).map(({ category, count }) => ({ category, count }));
+  const rest = arg.executedTotal - named.reduce((sum, item) => sum + item.count, 0);
+  if (!named.length) return [{ category: 'tools', count: arg.executedTotal }];
+  return rest > 0 ? [...named, { category: 'more', count: rest }] : named;
 }
 
 export function fn_B2e(arg) {

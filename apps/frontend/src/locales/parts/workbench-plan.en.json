@@ -13,7 +13,7 @@
         "approve": "Approve",
         "keepPlanning": "Keep planning",
         "confirmBypass": "I understand the risk of bypassing permissions",
-        "bypassWarning": "With permissions bypassed, file edits and commands run without asking. Use it only in an isolated environment.",
+        "bypassWarning": "With permissions bypassed, file edits, commands (also dangerous ones) and actions on websites run without asking. Use it only when everything important is backed up.",
         "approved": "Approved.",
         "approvedAs": "Approved, running in {mode}.",
         "kept": "Sent back to planning. Write your feedback in the prompt box and send it.",
@@ -34,8 +34,8 @@
       "modeHint": {
         "acceptEdits": "File edits are accepted, commands still ask",
         "default": "Asks before every edit and command",
-        "auto": "Routine actions run, a background check guards them",
-        "bypassPermissions": "Never asks; needs one more confirmation"
+        "auto": "Routine actions run, a background check guards them. Each check is an extra billed request",
+        "bypassPermissions": "Rarely asks; needs one more confirmation"
       },
       "pane": {
         "title": "Plan",
@@ -44,7 +44,18 @@
         "statusPending": "Waiting for approval",
         "statusApproved": "Approved",
         "statusKept": "Keep planning",
-        "statusCancelled": "No longer active"
+        "statusCancelled": "No longer active",
+        "commentHint": "Select text to comment on it.",
+        "comment": "Comment",
+        "comments": "Your comments",
+        "commentPlaceholder": "What should change here?",
+        "addComment": "Add comment",
+        "removeComment": "Remove comment",
+        "cancel": "Cancel",
+        "sendKeep": "Send comments and keep planning",
+        "send": "Send comments",
+        "feedbackHeading": "Comments on the plan:",
+        "tooLong": "The comments are too long to send together. Shorten or remove some."
       },
       "question": {
         "title": "Your answer is needed",
@@ -62,8 +73,6 @@
         "progress": "{done} / {total} answered"
       },
       "rules": {
-        "title": "Always-allow rules",
-        "intro": "Rules saved with \"Always allow\". After you revoke one, the same action asks again.",
         "empty": "No saved rules yet",
         "search": "Search rules",
         "scopeAll": "All projects",

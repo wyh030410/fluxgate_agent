@@ -75,12 +75,15 @@ const {
   resetGit
 } = fn_qK();
 const disabled = ref(false);
+const restartNeeded = ref(false);
 async function handleClick() {
   if (!disabled.value) {
     disabled.value = true;
     try {
-      if ((await resetGit()).ok) {
-        toast2.success(t('settings.git.ready'));
+      const found = await resetGit();
+      restartNeeded.value = found.restartNeeded === true && found.source !== 'none';
+      if (found.ok) {
+        toast2.success(t(restartNeeded.value ? 'settings.git.ready' : 'settings.git.okHint'));
       } else {
         toast2.error(t('settings.git.notFound'));
       }
@@ -179,6 +182,7 @@ onMounted(async () => {
             data-testid="settings-ui-lang-zh"
             class="lang-option"
             :class="{ on: locale === 'zh' }"
+            :aria-pressed="locale === 'zh'"
             @click="fn2('zh')"
           >{{ t('shell.accountMenu.langSimpZh') }}</button>
           <button
@@ -186,6 +190,7 @@ onMounted(async () => {
             data-testid="settings-ui-lang-en"
             class="lang-option"
             :class="{ on: locale === 'en' }"
+            :aria-pressed="locale === 'en'"
             @click="fn2('en')"
           >{{ t('shell.accountMenu.langEnglish') }}</button>
         </div>
@@ -217,6 +222,13 @@ onMounted(async () => {
           </div>
         </div>
         <div class="git-actions">
+          <button
+            v-if="restartNeeded"
+            type="button"
+            class="sh-btn sh-btn-sm sh-btn-primary"
+            data-testid="settings-git-restart"
+            @click="studioDesktop().restartApp()"
+          >{{ t('settings.git.restart') }}</button>
           <button
             v-if="!(gitStatus2?.source === 'downloaded' &amp;&amp; gitStatus2?.ok)"
             type="button"
@@ -252,6 +264,7 @@ onMounted(async () => {
             data-testid="settings-lite-off"
             class="lang-option"
             :class="{ on: !value.lite.value }"
+            :aria-pressed="!value.lite.value"
             @click="value.setPreference('off')"
           >{{ t('shell.accountMenu.liteToggleOff') }}</button>
           <button
@@ -259,6 +272,7 @@ onMounted(async () => {
             data-testid="settings-lite-on"
             class="lang-option"
             :class="{ on: value.lite.value }"
+            :aria-pressed="value.lite.value"
             @click="value.setPreference('on')"
           >{{ t('shell.accountMenu.liteToggleOn') }}</button>
         </div>

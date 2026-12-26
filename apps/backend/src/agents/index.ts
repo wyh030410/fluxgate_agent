@@ -36,10 +36,7 @@ import { retryUpstream } from "../integration/upstream-retry";
 
 
 
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { createAnthropic } from "@ai-sdk/anthropic";
-import { createOpenAI } from "@ai-sdk/openai";
-import { Agent } from "@mastra/core/agent";
+import { Agent } from "./framework";
 
 /* ---- */
 var DEFAULT_PROMPTS = {
@@ -596,19 +593,8 @@ function createTextModel(textConfig, modelName, baseFetch, options4) {
     apiKey: textConfig.apiKey,
     sessionScope: options4?.sessionScope
   });
-  return providerName === "gemini" ? createGoogleGenerativeAI({
-    apiKey: textConfig.apiKey,
-    baseURL: resolvedBaseURL,
-    fetch: fetchImpl
-  })(modelName) : providerName === "anthropic" ? createAnthropic({
-    baseURL: resolvedBaseURL,
-    apiKey: textConfig.apiKey,
-    fetch: fetchImpl
-  })(modelName) : createOpenAI({
-    baseURL: resolvedBaseURL,
-    apiKey: textConfig.apiKey,
-    fetch: fetchImpl
-  }).chat(modelName);
+  let refused = () => fetchImpl(resolvedBaseURL, { redirect: "error" });
+  return { modelId: modelName, doGenerate: refused, doStream: refused };
 }
 async function getModel(fileModel, modelOverride, textConfigId, agentType, sessionScope) {
   let textConfig = (textConfigId ? await getConfigById(textConfigId) : null) || await getTextConfig(), modelName = modelOverride || fileModel || textConfig.model, effort = agentType && UNSUPPORTED_TEXT_REASONING_TASKS.includes(agentType) ? "off" : getTextReasoningEffort();

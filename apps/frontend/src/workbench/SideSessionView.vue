@@ -1,6 +1,6 @@
 <script lang="ts">
 import { CornerUpLeftIcon, RotateCcwIcon } from "lucide-vue-next";
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, unref, watch } from "vue";
+import { computed, inject, onBeforeUnmount, onMounted, provide, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbButton from "@/shared/WbButton.vue";
 import WbAlert from "@/shared/WbAlert.vue";
@@ -8,12 +8,20 @@ import { fn_hie } from "@/shared/lib/settingsText.js";
 import { const_nd } from "@/ssh/lib/workbenchUiState.js";
 import { const_Qr } from "@/ssh/lib/orchestratorApi.js";
 import { fn_Ml } from "@/workbench/lib/attachments.js";
+import { createMentionSearch } from "@/workbench/lib/mentionSearch.js";
+import { promptEntries } from "@/workbench/lib/promptHistory.js";
+import { buildSlashCommands } from "@/workbench/lib/slashCommands.js";
 import WorkbenchComposer from "@/workbench/WorkbenchComposer.vue";
 import { fn_ao } from "@/workbench/lib/newSessionDraft.js";
 import WorkbenchTranscript from "@/workbench/WorkbenchTranscript.vue";
 import WorkbenchApprovalCard from "@/workbench/WorkbenchApprovalCard.vue";
+import WebPageCard from "@/workbench/WebPageCard.vue";
+import { pageCardEntries } from "@/workbench/lib/pageCards.js";
+import { useComputerUse } from "@/shared/lib/computerUseApi.js";
 import ContextUsagePopover from "@/workbench/ContextUsagePopover.vue";
-import { fn_xd } from "@/workbench/lib/sideSession.js";
+import { useModeLimits } from "@/workbench/lib/modeLimits.js";
+import WorkbenchDeniedNotice from "@/workbench/WorkbenchDeniedNotice.vue";
+import { fn_xd, pendingQuestion } from "@/workbench/lib/sideSession.js";
 
 function fn_workbenchLeadLineReopened(arg, arg2, arg3 = {}) {
   const list = [],
@@ -67,84 +75,17 @@ function fn_rE(arg) {
     };
   });
 }
-const const_TE = 80;
 </script>
 
 <script setup lang="ts">
 const root = ref(null);
-const transcriptWrap = ref(null);
-const dockEl = ref(null);
 const transcriptRef = ref(null);
 const compactControls = ref(true);
 let resizeObserver;
-let resizeObserver2;
-let value = null;
-let value2 = true;
-let scrollTop = 0;
-let count = 0;
-let value3 = null;
-function fn(arg) {
-  return arg.scrollHeight - arg.scrollTop - arg.clientHeight <= const_TE;
-}
-function fn2() {
-  if (!value) return;
-  const scrollTop2 = value.scrollTop;
-  if (scrollTop2 < scrollTop - 1) {
-    value2 = fn(value);
-  } else {
-    if (fn(value)) {
-      value2 = true;
-    }
-  }
-  scrollTop = scrollTop2;
-}
-function fn3(arg) {
-  const target = arg.target;
-  if (target?.tagName === 'DETAILS' && target.open) {
-    count = Date.now() + 120;
-  }
-}
-function fn4() {
-  if (!value2 || !value || Date.now() < count || value3 !== null) return;
-  const fn12 = () => {
-      value3 = null;
-      !(!value2 || !value) && (transcriptRef.value?.jumpToLatest?.(), value.scrollTop = value.scrollHeight, scrollTop = value.scrollTop);
-    },
-    requestAnimationFrame2 = globalThis.requestAnimationFrame;
-  value3 = typeof requestAnimationFrame2 == 'function' ? requestAnimationFrame2(fn12) : setTimeout(fn12, 0);
-}
-function fn5() {
-  if (value3 === null) return;
-  const cancelAnimationFrame2 = globalThis.cancelAnimationFrame;
-  if (typeof cancelAnimationFrame2 == 'function' && typeof value3 == 'number') {
-    cancelAnimationFrame2(value3);
-  } else {
-    clearTimeout(value3);
-  }
-  value3 = null;
-}
 onMounted(() => {
   if (!root.value) return;
   compactControls.value = root.value.getBoundingClientRect().width < 420;
-  value = transcriptWrap.value?.querySelector('[data-testid="workbench-transcript"]') ?? null;
-  const value8 = value?.querySelector('.wb-transcript__column') ?? null;
-  value?.addEventListener('scroll', fn2, {
-    passive: true
-  });
-  transcriptWrap.value?.addEventListener('toggle', fn3, true);
   if (typeof ResizeObserver == 'function') {
-    resizeObserver2 = new ResizeObserver(() => {
-      fn4();
-    });
-    if (value) {
-      resizeObserver2.observe(value);
-    }
-    if (value8) {
-      resizeObserver2.observe(value8);
-    }
-    if (dockEl.value) {
-      resizeObserver2.observe(dockEl.value);
-    }
     resizeObserver = new ResizeObserver(arg => {
       for (const item of arg) {
         if (item.target === root.value) {
@@ -154,18 +95,8 @@ onMounted(() => {
     });
     resizeObserver.observe(root.value);
   }
-  nextTick(() => {
-    if (value && value2) {
-      value.scrollTop = value.scrollHeight;
-      scrollTop = value.scrollTop;
-    }
-  });
 });
 onBeforeUnmount(() => {
-  fn5();
-  value?.removeEventListener('scroll', fn2);
-  transcriptWrap.value?.removeEventListener('toggle', fn3, true);
-  resizeObserver2?.disconnect();
   resizeObserver?.disconnect();
 });
 const props = defineProps({
@@ -221,6 +152,7 @@ const value4 = inject(const_Qr);
 const value5 = value4.sessionState(props.sessionId);
 const computedValue = computed(() => value5.value.view);
 const value6 = value4.draftOf(props.sessionId);
+const modeLimits = useModeLimits(() => props.models, () => computedValue.value?.model ?? null);
 const sending = ref(false);
 const error = ref(null);
 const set21 = ref(new Set());
@@ -228,8 +160,15 @@ const state2 = ref({});
 const approvalHint = ref(null);
 const log = ref([]);
 const map2 = new Map();
-const mentionCandidates = ref([]);
-let value7 = null;
+const mentionSearch = createMentionSearch((text, limit) => value4.searchFiles(computedValue.value?.projectId, text, {
+  sessionId: props.sessionId,
+  limit
+}));
+const {
+  known: mentionCandidates,
+  results: mentionResults,
+  loading: mentionLoading
+} = mentionSearch;
 const running = computed(() => ['starting', 'running', 'waiting_approval', 'stopping'].includes(computedValue.value?.state ?? ''));
 const archived = computed(() => computedValue.value?.state === 'archived');
 const computedValue2 = computed(() => fn_hie({
@@ -249,6 +188,13 @@ const computedValue3 = computed(() => {
 const items = computed(() => fn_oE(fn_rE(computedValue.value?.transcript ?? []), fn_workbenchLeadLineReopened(log.value, t, {
   parentIsLead: props.parentIsLead
 })));
+// The browser panel beside this view belongs to the lead session, so a card opens its page the way a link here does.
+const browser = useComputerUse();
+const pageEntries = computed(() => pageCardEntries(computedValue.value));
+async function showPage(page) {
+  emit('openLink', page.url);
+  return { ok: true };
+}
 async function fn6() {
   try {
     log.value = (await value4.lead.info(props.sessionId)).log;
@@ -267,6 +213,24 @@ async function fn8(arg, arg2) {
   if (sending.value || archived.value) return;
   approvalHint.value = null;
   const value8 = fn_ao(computedValue.value?.transcript, expiredPermissionIds.value);
+  if (arg !== 'queue.add' && !value8.length) {
+    const question = pendingQuestion(computedValue.value?.transcript, arg2, item => expiredPermissionIds.value.has(item.id) || fn11(item));
+    if (question) {
+      if (value6.text === arg2.text) {
+        value6.text = '';
+      }
+      await handleRespond({
+        requestId: question.id,
+        decision: 'allow',
+        scope: 'once',
+        response: arg2.text.trim()
+      });
+      if (state2.value[question.id] && !value6.text) {
+        value6.text = arg2.text;
+      }
+      return;
+    }
+  }
   if (arg !== 'queue.add' && value8.length > 0) {
     const value9 = fn_xd({
       text: arg2.text,
@@ -313,6 +277,7 @@ async function fn8(arg, arg2) {
       } : {})
     });
     if (value9.ok) {
+      if (type !== 'queue.add') showLatest();
       if (value6.text === text) {
         value6.text = '';
       }
@@ -335,15 +300,13 @@ async function fn9(type, arg = {}) {
   return value8.ok || (error.value = fn7(value8.error)), value8.ok;
 }
 async function handleQueueSend(arg) {
-  if (await fn9('queue.remove', {
+  if (await fn9('queue.send_now', {
     itemId: arg.itemId
-  })) {
-    await fn8('message.send', {
-      text: arg.text,
-      attachmentIds: [],
-      mentions: []
-    });
-  }
+  })) showLatest();
+}
+/** The user's own message has gone out: show it, wherever he was reading. */
+function showLatest() {
+  transcriptRef.value?.jumpToLatest();
 }
 async function fn10(arg) {
   const value8 = map2.get(arg);
@@ -382,14 +345,21 @@ function handleRetryAttachment(arg) {
   } : attachment);
   fn10(arg);
 }
-function handleMentionQuery() {
-  const projectId = computedValue.value?.projectId;
-  value7 || !projectId || !value4.listFiles || (value7 = value4.listFiles(projectId).then(value8 => {
-    mentionCandidates.value = value8;
-  }).catch(() => {
-    value7 = null;
-  }));
+function handleMentionQuery(text) {
+  if (computedValue.value?.projectId && value4.searchFiles) mentionSearch.query(text);
 }
+async function handleTakeBack(item) {
+  if ((await fn9('queue.remove', {
+    itemId: item.itemId
+  })) && !value6.text) value6.text = item.text;
+}
+const slashItems = computed(() => buildSlashCommands({
+  engine: computedValue.value?.engineCommands ?? [],
+  names: computedValue.value?.engine.slashCommands ?? [],
+  skills: computedValue.value?.engine.skills ?? [],
+  app: false
+}));
+const promptHistory = computed(() => promptEntries(computedValue.value?.transcript));
 function handleSetModel(arg) {
   fn9('session.set_model', arg);
 }
@@ -451,6 +421,9 @@ async function handleRespond(arg) {
       } : {}),
       ...(arg.answers ? {
         answers: arg.answers
+      } : {}),
+      ...(arg.response ? {
+        response: arg.response
       } : {})
     });
     if (!value9.ok) {
@@ -531,7 +504,7 @@ defineExpose({
     <WbAlert v-if="value5.status === 'error'" variant="danger" class="wb-side-state">
       <span>{{ t('workbenchLead.view.loadFailed') }}</span>
     </WbAlert>
-    <div ref_key="transcriptWrap" ref="transcriptWrap" class="wb-side-transcript">
+    <div class="wb-side-transcript">
       <WorkbenchTranscript
         ref_key="transcriptRef"
         ref="transcriptRef"
@@ -541,8 +514,18 @@ defineExpose({
         :loading="value5.status === 'loading'"
         :archived="archived"
         :expired-permission-ids="expiredPermissionIds"
+        :anchored-entries="pageEntries"
         @open-link="emit('openLink', $event)"
       >
+        <template #anchor="{ entry }">
+          <WebPageCard
+            :page="entry.data.page"
+            :state="null"
+            :available="browser.available"
+            :show="showPage"
+            :open-external="browser.openExternal"
+          />
+        </template>
         <template #permission="{ item }">
           <WorkbenchApprovalCard
             :item="item"
@@ -554,6 +537,8 @@ defineExpose({
             :error="state2[item.id] ?? null"
             :allow-bypass="allowBypass"
             :available-modes="availableModes"
+            :disabled-modes="modeLimits.disabledModes.value"
+            :composer-draft="value6.text"
             @respond="handleRespond"
             @open-link="emit('openLink', $event)"
           />
@@ -563,7 +548,7 @@ defineExpose({
         </template>
       </WorkbenchTranscript>
     </div>
-    <div ref_key="dockEl" ref="dockEl" class="wb-side-dock">
+    <div class="wb-side-dock">
       <div v-if="resolved" class="wb-side-resolved" role="status" data-side-resolved="">
         <span class="wb-side-resolved-mark" aria-hidden="true" />
         <span class="wb-side-resolved-text"><strong>{{ t('workbenchLead.view.resolved') }}</strong> · {{ computedValue4 }}</span>
@@ -577,6 +562,15 @@ defineExpose({
           @click="emit('reopen', sessionId)"
         ><RotateCcwIcon :size="13" :stroke-width="1.75" aria-hidden="true" />{{ t('workbenchLead.view.reopen') }}</WbButton>
       </div>
+      <WorkbenchDeniedNotice
+        v-if="!attentionRequired &amp;&amp; !archived"
+        class="wb-side-denied"
+        :session-id="sessionId"
+        :transcript="items"
+        :permission-mode="computedValue?.permissionMode"
+        :busy="!!computedValue3.permissionMode"
+        @set-permission-mode="handleSetPermissionMode"
+      />
       <WorkbenchComposer
         v-model="value6.text"
         :placeholder="compactControls ? t('workbenchLead.view.messagePlaceholder') : undefined"
@@ -586,8 +580,12 @@ defineExpose({
         :disabled="projectPaused || value5.status !== 'ready'"
         :archived="archived"
         :queue="computedValue?.queue ?? []"
+        :resource-project="computedValue && [undefined, null, 'local-claude'].includes(computedValue.runnerKind) ? computedValue.projectId ?? null : undefined"
         :mention-candidates="mentionCandidates"
-        :slash-commands="computedValue?.engine.slashCommands ?? []"
+        :mention-results="mentionResults"
+        :mention-loading="mentionLoading"
+        :history="promptHistory"
+        :slash-items="slashItems"
         :models="models"
         :channels="channels"
         :model="computedValue2.model"
@@ -613,6 +611,8 @@ defineExpose({
         @queue-update="fn9('queue.update', $event)"
         @queue-remove="fn9('queue.remove', $event)"
         @queue-send="handleQueueSend"
+        @queue-reorder="fn9('queue.reorder', { itemIds: $event })"
+        @queue-take-back="handleTakeBack"
         @interrupt="fn9('turn.interrupt')"
         @set-model="handleSetModel"
         @set-effort="handleSetEffort"
@@ -724,6 +724,10 @@ defineExpose({
   flex-shrink: 0;
   min-width: 0;
   padding: 4px 12px 10px;
+}
+
+.wb-side-denied {
+  margin-bottom: 8px;
 }
 
 .wb-side-resolved {

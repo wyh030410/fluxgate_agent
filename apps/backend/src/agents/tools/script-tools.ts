@@ -1,6 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
-import { createTool } from "@mastra/core/tools";
+import { createTool } from "../framework";
 import { SCRIPT_BASIS_HASH_KEY, SCRIPT_CONTENT_CHANGED_KEY, getAgentLanguage, getEpisodeId, getRCValue, notifyToolSaved, setRCValue } from "../context";
 import { assertToolEpisodeUnlocked } from "./guards";
 import { instructions } from "../voice-reference-instructions";

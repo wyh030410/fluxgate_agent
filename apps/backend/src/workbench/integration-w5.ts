@@ -10,9 +10,11 @@ import path45 from "node:path";
 function createWave5CommandHandler(deps) {
   return {
     cliImport: deps.fallback.cliImport?.bind(deps.fallback),
+    cliDescribe: deps.fallback.cliDescribe,
+    cliHistory: deps.fallback.cliHistory,
     async run(accountId, cmd, ctx) {
       let policy = deps.policy(accountId);
-      if ((policy?.disableSideload || policy?.strictPluginOnlyCustomization) && ["skill.import", "plugin.install", "plugin.adopt_mcp"].includes(cmd.type))
+      if ((policy?.disableSideload || policy?.strictPluginOnlyCustomization) && ["skill.import", "plugin.install", "plugin.adopt_mcp", "plugin.update", "plugin.set_lsp_enabled", "plugin.marketplace_set_auto", "plugin.marketplace_add", "plugin.marketplace_refresh"].includes(cmd.type))
         throw new WorkbenchError("FORBIDDEN", "customization is restricted by managed policy", { hint: "policy_disabled" });
       if ((policy?.disableAllHooks || policy?.allowManagedHooksOnly || policy?.strictPluginCategories?.includes("hooks")) && ["skill.hook_toggle", "plugin.set_hook_enabled"].includes(cmd.type))
         throw new WorkbenchError("FORBIDDEN", "hooks are restricted by managed policy", { hint: "policy_disabled" });
@@ -41,6 +43,8 @@ function createWave5CommandHandler(deps) {
             return deps.scheduler().resume(accountId, cmd.scheduleId);
           case "schedule.delete":
             return await deps.scheduler().delete(accountId, cmd.scheduleId), {};
+          case "schedule.revoke_rule":
+            return await deps.scheduler().revokeRule(accountId, cmd.scheduleId, cmd.ruleId), {};
           case "schedule.run_now": {
             let run3 = await deps.scheduler().runNow(accountId, cmd.scheduleId);
             return { runId: run3.id, run: run3 };
@@ -82,8 +86,9 @@ async function createScheduledSession(service2, input2, onFailure, activeAccount
     ...envelope,
     type: "session.create",
     projectId: input2.projectId,
-    title: input2.task.slice(0, 100),
-    model: input2.model,
+    title: (input2.name ?? input2.task).slice(0, 100),
+    worktree: { mode: input2.worktree ? "auto" : "project_dir" },
+    model: input2.model ?? await service2.startModel(input2.accountId),
     effort: input2.effort,
     permissionMode: input2.permissionMode,
     additionalDirectories: input2.additionalDirectories,

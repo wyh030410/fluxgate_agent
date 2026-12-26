@@ -1,5 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { SCHEDULE_RULES_SCHEMA } from "../workbench/scheduler/rules";
 function initWorkbenchSchema(sqlite2) {
   for (let statement of WORKBENCH_TABLES) sqlite2.exec(statement);
   ensureColumns(sqlite2, "workbench_sessions", WORKBENCH_SESSION_COLUMNS);
@@ -1047,6 +1048,21 @@ END`
   )`,
       `CREATE UNIQUE INDEX IF NOT EXISTS idx_workbench_approvals_rule
     ON workbench_approvals (account_id, COALESCE(project_id, ''), rule) WHERE revoked_at IS NULL`,
+      // Ask / deny rules only (approvals/user-rules.ts): an older version would read them as "allow" in the table above.
+      `CREATE TABLE IF NOT EXISTS workbench_permission_rules (
+    id TEXT PRIMARY KEY,
+    account_id TEXT NOT NULL,
+    project_id TEXT,
+    rule TEXT NOT NULL,
+    behavior TEXT NOT NULL CHECK (behavior IN ('ask', 'deny')),
+    tool_name TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    revoked_at TEXT
+  )`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS idx_workbench_permission_rules_rule
+    ON workbench_permission_rules (account_id, COALESCE(project_id, ''), rule, behavior) WHERE revoked_at IS NULL`,
+      // "Always allow" answers of a scheduled task's sessions (scheduler/rules.ts).
+      ...SCHEDULE_RULES_SCHEMA,
       // scope = 'machine' | 'account'; owner = 'machine' for machine settings, else the account id (ARCH-CLOUD-07).
       `CREATE TABLE IF NOT EXISTS workbench_settings (
     scope TEXT NOT NULL,
@@ -1074,10 +1090,14 @@ END`
       additional_directories_json: "TEXT NOT NULL DEFAULT '[]'",
       // C4 (W4-MODELS-USAGE): the session's thinking choice (ThinkingSelection JSON; NULL = engine default).
       thinking_json: "TEXT",
+      // Ultracode on for this session (1), see SessionService.setUltracode.
+      ultracode: "INTEGER NOT NULL DEFAULT 0",
       // C4 (W4-ENVIRONMENTS): saved environment the session was created from (NULL = local only).
       environment_id: "TEXT",
       // 0.6.0 (B3): per-session collaboration mode configuration snapshot (SessionCollabConfig JSON; NULL = none).
-      collab_config_json: "TEXT"
+      collab_config_json: "TEXT",
+      // The subagent that runs the whole session (NULL = Claude itself).
+      agent: "TEXT"
     };
 
 export { ASSET_LIBRARY_TABLES, DIRECTOR_EXPORT_COLUMNS, DIRECTOR_SHOT_COLUMNS, DIRECTOR_TAKE_COLUMNS, FLUXGATE_DRAMA_COLUMNS, FLUXGATE_EPISODE_COLUMNS, FLUXGATE_EPISODE_PROP_COLUMNS, FLUXGATE_STYLE_PRESET_COLUMNS, LEGACY_SEED_PROMPTS, QUICK_MESSAGE_COLUMNS, QUICK_SESSION_COLUMNS, REMOVED_SEED_PROMPTS, REMOVE_SQL, SEED_SQL, UPGRADE_SQL, WORKBENCH_SESSION_COLUMNS, WORKBENCH_TABLES, ensureColumns, initSqliteSchema, initWorkbenchSchema, sqliteSchemaStatements, stylePresetSeeds };

@@ -1,5 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { trackNetwork } from "./page-network";
+
 function originKey(url2) {
   try {
     let u2 = new URL(url2);
@@ -25,7 +27,7 @@ function pngSize(base644) {
     return null;
   }
 }
-let AutomationError, CONSOLE_MAX, WORLD_NAME, HELPERS, SNAPSHOT_SCRIPT, TARGET_SCRIPT, PROBE_SCRIPT, FOCUS_CHECK_SCRIPT, FILL_PREPARE_SCRIPT, READ_VALUE_SCRIPT, PAGE_INFO_SCRIPT, PreviewAutomation;
+let attachments = 0, AutomationError: any, CONSOLE_MAX, WORLD_NAME, HELPERS: any, SNAPSHOT_SCRIPT, TARGET_SCRIPT, PROBE_SCRIPT, IN_FRAME_SCRIPT, FOCUS_CHECK_SCRIPT, FILL_PREPARE_SCRIPT, READ_VALUE_SCRIPT, PAGE_INFO_SCRIPT: any, PreviewAutomation;
 
     AutomationError = class extends Error {
       constructor(code, message) {
@@ -35,6 +37,13 @@ let AutomationError, CONSOLE_MAX, WORLD_NAME, HELPERS, SNAPSHOT_SCRIPT, TARGET_S
       code;
     }, CONSOLE_MAX = 500, WORLD_NAME = "fluxgate-preview-tools", HELPERS = String.raw`
 const T = globalThis.__fluxgatePreview || (globalThis.__fluxgatePreview = { refs: new Map(), n: 0 });
+// A field named "id" or "elements" hides what a form itself has under that name; this reads the form's own.
+const plain = (el) => !(el instanceof HTMLFormElement) ? el : new Proxy(el, { get: (form, key) => {
+  for (let p = Object.getPrototypeOf(form); p; p = Object.getPrototypeOf(p)) {
+    const d = Object.getOwnPropertyDescriptor(p, key);
+    if (d) { const v = d.get ? d.get.call(form) : d.value; return typeof v === 'function' ? v.bind(form) : v; }
+  }
+} });
 const clip = (s, n) => { s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 const visible = (el) => {
   if (!(el instanceof Element)) return false;
@@ -45,6 +54,7 @@ const visible = (el) => {
 };
 const INTERACTIVE = 'a[href],button,input:not([type=hidden]),textarea,select,summary,[role=button],[role=link],[role=checkbox],[role=radio],[role=tab],[role=menuitem],[role=switch],[role=option],[contenteditable=""],[contenteditable=true],[onclick],[tabindex]:not([tabindex="-1"])';
 const roleOf = (el) => {
+  el = plain(el);
   const r = el.getAttribute('role'); if (r) return r;
   const t = el.tagName.toLowerCase();
   if (t === 'a') return 'link';
@@ -58,12 +68,15 @@ const roleOf = (el) => {
     if (ty === 'checkbox' || ty === 'radio') return ty;
     if (ty === 'submit' || ty === 'button' || ty === 'reset' || ty === 'image') return 'button';
     if (ty === 'range') return 'slider';
+    if (ty === 'file') return 'file input';
     return 'textbox';
   }
   if (el.isContentEditable) return 'textbox';
   return t;
 };
+const isFile = (el) => !!el && el.tagName === 'INPUT' && el.type === 'file';
 const nameOf = (el) => {
+  el = plain(el);
   const aria = el.getAttribute('aria-label'); if (aria) return clip(aria, 80);
   const by = el.getAttribute('aria-labelledby');
   if (by) { const t = by.split(/\s+/).map(id => document.getElementById(id)).filter(Boolean).map(n => n.textContent).join(' '); if (t.trim()) return clip(t, 80); }
@@ -75,6 +88,7 @@ const nameOf = (el) => {
 };
 const describe = (el) => {
   if (!el || !(el instanceof Element)) return null;
+  el = plain(el);
   const id = el.id ? '#' + el.id : '';
   const cls = el.classList.length ? '.' + [...el.classList].slice(0, 2).join('.') : '';
   return roleOf(el) + ' "' + nameOf(el) + '" <' + el.tagName.toLowerCase() + id + cls + '>';
@@ -88,17 +102,88 @@ const frameInfo = (el) => {
   try { const w = el.contentWindow; if (w) href = String(w.location.href); } catch (e) { href = null; }
   return { tag: el.tagName.toLowerCase(), src, href, sameOrigin: href !== null };
 };
-const targetOf = (el) => {
-  const form = el.form || el.closest('form');
-  const fields = form ? [...form.elements].slice(0, 60).map(f => ({ type: String(f.type || f.tagName || '').toLowerCase(), name: f.getAttribute('name') || '', id: f.id || '', autocomplete: f.getAttribute('autocomplete') || '' })) : [];
+// Where the page inside a frame is drawn, and its size, by which that page knows itself (IN_FRAME_SCRIPT).
+const frameBox = (el) => {
+  if (!frameInfo(el)) return null;
+  const b = el.getBoundingClientRect(), s = getComputedStyle(el), px = (v) => parseFloat(v) || 0, scale = b.width / el.offsetWidth || 1;
+  return { left: b.left + (el.clientLeft + px(s.paddingLeft)) * scale, top: b.top + (el.clientTop + px(s.paddingTop)) * scale, scale,
+    width: el.clientWidth - px(s.paddingLeft) - px(s.paddingRight), height: el.clientHeight - px(s.paddingTop) - px(s.paddingBottom) };
+};
+// What a click on an element works: the closest control around it, or the outermost element that still shows a hand.
+const PRESSABLE = 'a[href],button,input,select,textarea,label,summary,[role=button],[role=link],[role=menuitem],[role=tab],[role=option],[role=checkbox],[role=radio],[role=switch],[onclick]';
+const pressedBy = (el) => {
+  const up = (f) => { const e = plain(f); return e.parentElement || (e.getRootNode() instanceof ShadowRoot ? e.getRootNode().host : null); };
+  let hand = null, open = true;
+  for (let e = el; e && e !== document.body && e !== document.documentElement; e = up(e)) {
+    if (plain(e).matches(PRESSABLE)) return e;
+    if (open && getComputedStyle(e).cursor === 'pointer') hand = e; else open = false;
+  }
+  return hand;
+};
+const clickableOf = (el) => {
+  let by = pressedBy(el);
+  if (!by) return null;
+  // The label of a button presses the button.
+  if (by.tagName === 'LABEL' && by.control && /^(submit|button|image)$/.test(by.control.type)) by = by.control;
+  const { placeholder, autocomplete, href, near, ...facts } = targetOf(by);
+  return { ...facts, link: by.tagName === 'A' };
+};
+// What stands on an element, also as the text of a picture and inside open shadow roots.
+const wordsOn = (el) => {
+  el = plain(el);
+  const out = [el.innerText || el.textContent || ''];
+  let n = 0;
+  const shadow = (root) => { for (const c of root.children) if (!/^(STYLE|SCRIPT|TEMPLATE)$/.test(c.tagName)) out.push(c.innerText || c.textContent || ''); scan(root); };
+  const scan = (root) => {
+    for (const e of root.querySelectorAll('*')) {
+      if (++n > 300) return;
+      const named = e.getAttribute('alt') || e.getAttribute('aria-label') || (e.localName === 'title' ? e.textContent : '');
+      if (named) out.push(named);
+      if (e.shadowRoot) shadow(e.shadowRoot);
+    }
+  };
+  if (el.shadowRoot) shadow(el.shadowRoot);
+  scan(el);
+  return [...new Set(out.map((t) => clip(t, 300)).filter(Boolean))].join(' | ');
+};
+const fieldFacts = (list) => [...list].slice(0, 60).map(f => ({ type: String(f.type || f.tagName || '').toLowerCase(), name: f.getAttribute('name') || '', id: f.id || '', autocomplete: f.getAttribute('autocomplete') || '', placeholder: f.getAttribute('placeholder') || '', label: /^(BUTTON|FIELDSET|OBJECT|OUTPUT)$/.test(f.tagName) ? '' : nameOf(f) }));
+// The elements around: their names and short texts, and the fields and buttons beside an element that is in no form.
+const aroundOf = (el, form) => {
+  const near = [];
+  let fields = [], buttons = null;
+  for (let up = el.parentElement, i = 0; up && i < 5 && up !== document.body && up !== document.documentElement; up = plain(up).parentElement, i++) {
+    const e = plain(up);
+    const text = String(e.textContent || '').trim();
+    if (i < 3) near.push(e.id || '', typeof e.className === 'string' ? e.className : '', text.length <= 80 ? text : '');
+    if (form) continue;
+    fields = e.querySelectorAll('input,select,textarea');
+    if (!buttons) { const all = [...e.querySelectorAll('button,input[type=submit],input[type=button],input[type=image],[role=button]')].filter((b) => b !== el && visible(b)); if (all.length) buttons = all; }
+  }
+  return { near: clip(near.filter(Boolean).join(' | '), 600), nearFields: fieldFacts(fields), nearButtons: buttons ? clip(buttons.slice(0, 4).map(labelOf).join(' | '), 300) : '' };
+};
+const labelOf = (b) => [wordsOn(b), b.type === 'submit' || b.type === 'button' ? b.tagName === 'INPUT' && b.value : '', b.getAttribute('aria-label'), b.getAttribute('alt')].filter(Boolean).join(' | ');
+// The button that Enter in a field of the form presses.
+const formButtonOf = (form) => {
+  const own = plain(form), b = form && [...own.querySelectorAll('button,input'), ...own.elements].find((e) => /^(submit|image)$/.test(e.type) && e.form === form && !e.disabled);
+  return b ? clip(labelOf(b), 300) : '';
+};
+// The element at a point, also inside open shadow roots.
+const elementAt = (x, y) => {
+  let el = document.elementFromPoint(x, y);
+  for (let inner; el && el.shadowRoot && (inner = el.shadowRoot.elementFromPoint(x, y)) && inner !== el; ) el = inner;
+  return el;
+};
+const targetOf = (raw) => {
+  const el = plain(raw), form = raw instanceof HTMLFormElement ? raw : el.form instanceof HTMLFormElement ? el.form : el.closest('form'), own = plain(form);
+  const fields = form ? fieldFacts(own.elements) : [];
   const type = typeof el.type === 'string' ? el.type.toLowerCase() : (el.getAttribute('type') || '').toLowerCase();
   const buttonLike = el.tagName === 'INPUT' && /^(submit|button|reset|image)$/.test(type);
   return {
-    tag: el.tagName.toLowerCase(), type, role: roleOf(el), text: clip(el.innerText || el.textContent || '', 300),
+    tag: el.tagName.toLowerCase(), type, role: roleOf(el), text: clip(wordsOn(el), 400),
     name: el.getAttribute('name') || '', id: el.id || '', className: clip(typeof el.className === 'string' ? el.className : '', 200),
     ariaLabel: el.getAttribute('aria-label') || nameOf(el), placeholder: el.getAttribute('placeholder') || '',
     autocomplete: el.getAttribute('autocomplete') || '', value: buttonLike ? clip(el.value, 200) : '',
-    href: el.tagName === 'A' ? absUrl(el.getAttribute('href')) : '', formAction: form ? absUrl(form.getAttribute('action') || '') : '', formFields: fields,
+    href: el.tagName === 'A' ? absUrl(el.getAttribute('href')) : '', formAction: form ? absUrl(el.getAttribute('formaction') || own.getAttribute('action') || '') : '', formFields: fields, formButton: formButtonOf(form), ...aroundOf(el, form),
   };
 };
 const resolve = (ref, selector) => {
@@ -131,7 +216,7 @@ ${HELPERS}
         continue;
       }
       if (child.nodeType !== 1 || SKIP.has(child.tagName)) continue;
-      if (!visible(child)) continue;
+      if (!visible(child) && !isFile(child)) continue;
       if (child.shadowRoot) walk(child.shadowRoot, depth);
       const role = roleOf(child);
       if (child.matches(INTERACTIVE)) {
@@ -140,7 +225,8 @@ ${HELPERS}
         let extra = '';
         if (child.disabled) extra += ' [disabled]';
         if (role === 'checkbox' || role === 'radio') extra += child.checked ? ' [checked]' : ' [unchecked]';
-        if (role === 'textbox' || role === 'combobox' || role === 'slider') extra += ' value=' + JSON.stringify(clip(child.isContentEditable ? child.innerText : child.value, 120));
+        if (role === 'textbox' || role === 'combobox' || role === 'slider') extra += ' value=' + JSON.stringify(clip(child.isContentEditable ? child.innerText : child.type === 'password' ? child.value && '(hidden)' : child.value, 120));
+        if (isFile(child)) extra += (child.multiple ? ' [multiple]' : '') + (child.files.length ? ' files=' + JSON.stringify([...child.files].slice(0, 10).map((f) => f.name)) : '');
         if (role === 'link') { const h = child.getAttribute('href'); if (h) extra += ' href=' + clip(h, 120); }
         lines.push(pad + '- ' + role + ' "' + nameOf(child) + '" [ref=' + ref + ']' + extra);
         if (!LEAF.has(child.tagName)) walk(child, depth + 1);
@@ -165,24 +251,36 @@ ${HELPERS}
   const x = b.left + b.width / 2, y = b.top + b.height / 2;
   const top = document.elementFromPoint(x, y);
   const covered = !!top && top !== el && !el.contains(top) && !top.contains(el);
-  return { x, y, width: b.width, height: b.height, desc: describe(el), disabled: !!el.disabled || el.getAttribute('aria-disabled') === 'true', covered, coveredBy: covered ? describe(top) : null, frame: frameInfo(top || el) };
+  return { x, y, width: b.width, height: b.height, desc: describe(el), disabled: !!el.disabled || el.getAttribute('aria-disabled') === 'true', covered, coveredBy: covered ? describe(top) : null, frame: frameInfo(elementAt(x, y) || el) };
 })()`, PROBE_SCRIPT = (ref, selector, kind) => String.raw`(() => {
 ${HELPERS}
   const r = resolve(${JSON.stringify(ref)}, ${JSON.stringify(selector)});
   if (r.error) return r;
   const el = r.el;
   const target = targetOf(el);
-  let frame = frameInfo(el);
+  let frame = frameInfo(el), box = frameBox(el), at = null;
   if (${JSON.stringify(kind)} === 'click') {
     el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
     const b = el.getBoundingClientRect();
-    const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    const x = b.left + b.width / 2, y = b.top + b.height / 2, top = document.elementFromPoint(x, y), hit = elementAt(x, y);
+    target.clickable = clickableOf(!top || top !== el && top.contains(el) || el.getRootNode() !== document ? el : hit);
     if (top) {
-      frame = frameInfo(top);
-      if (top !== el && !el.contains(top) && !top.contains(el)) target.text = clip(target.text + ' | ' + (top.innerText || top.textContent || top.getAttribute('aria-label') || ''), 400);
+      frame = frameInfo(hit), box = frameBox(hit), at = { x, y };
+      if (top !== el && !el.contains(top) && !top.contains(el)) target.text = clip(target.text + ' | ' + (wordsOn(top) || top.getAttribute('aria-label') || ''), 400);
     }
   }
-  return { target, desc: describe(el), frame };
+  return { target, desc: describe(el), frame, box: box && { ...box, ...at } };
+})()`, IN_FRAME_SCRIPT = (box) => String.raw`(() => {
+${HELPERS.replace(/^const T = .*$/m, "const T = {};")}
+  const box = ${JSON.stringify(box)};
+  if (Math.abs(innerWidth - box.width) > 2 || Math.abs(innerHeight - box.height) > 2) return null;
+  let el = document.activeElement;
+  if (box.x !== undefined) el = elementAt((box.x - box.left) / box.scale, (box.y - box.top) / box.scale);
+  else while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
+  if (!el || box.x === undefined && el === document.body) return null;
+  const target = targetOf(el);
+  if (box.x !== undefined) target.clickable = clickableOf(el);
+  return JSON.stringify({ target, url: location.href });
 })()`, FOCUS_CHECK_SCRIPT = (ref, selector) => String.raw`(() => {
 ${HELPERS}
   const r = resolve(${JSON.stringify(ref)}, ${JSON.stringify(selector)});
@@ -249,7 +347,7 @@ ${HELPERS}
       async attach(sessionId2, tab) {
         let key = `${sessionId2}\0${tab.tabId}`, existing = this.pages.get(key);
         if (existing && !existing.cdp.closed) return existing;
-        let cdp = await this.host.attach(sessionId2, tab.tabId), page = { sessionId: sessionId2, tabId: tab.tabId, cdp, contextId: null, console: [], mainFrameId: null, navEpoch: 0, frameEpoch: 0, mainOrigin: tab.url ? originKey(tab.url) : null, snapshotEpoch: -1, loads: 0, unsubscribe: [] }, push2 = (e10) => {
+        let cdp = await this.host.attach(sessionId2, tab.tabId), page = { attachment: ++attachments, sessionId: sessionId2, tabId: tab.tabId, cdp, contextId: null, console: [], network: null, mainFrameId: null, navEpoch: 0, frameEpoch: 0, mainOrigin: tab.url ? originKey(tab.url) : null, snapshotEpoch: -1, loads: 0, unsubscribe: [] }, push2 = (e10) => {
           page.console.push({ ...e10, origin: page.mainOrigin }), page.console.length > CONSOLE_MAX && page.console.shift();
         };
         page.unsubscribe.push(
@@ -283,17 +381,19 @@ ${HELPERS}
             cdp.send("Page.handleJavaScriptDialog", { accept }).catch(() => {
             });
           })
-        ), cdp.onClose(() => {
+        ), page.network = trackNetwork(page), cdp.onClose(() => {
           for (let u2 of page.unsubscribe) u2();
           this.pages.get(key) === page && this.pages.delete(key);
         }), await cdp.send("Page.enable"), await cdp.send("Runtime.enable"), await cdp.send("Log.enable").catch(() => {
+        }), await cdp.send("Network.enable", { maxPostDataSize: 0 }).catch(() => {
         });
         let tree = await cdp.send("Page.getFrameTree");
         return page.mainFrameId = tree.frameTree.frame.id, page.mainOrigin = originKey(frameUrlOf(tree.frameTree.frame)), this.pages.set(key, page), page;
       }
       /** Main frame URL, frame URLs and counters, read from the browser (page scripts cannot fake them). */
       async contextOf(page) {
-        let main = (await page.cdp.send("Page.getFrameTree")).frameTree;
+        // Frames of other sites run in processes of their own and are missing in the tree; the app adds their addresses.
+        let { frameTree: main, otherFrames } = await page.cdp.send("Page.getFrameTree");
         page.mainFrameId = main.frame.id;
         let all = [], direct = [], walk = (node, depth) => {
           for (let child of node.childFrames ?? []) {
@@ -302,7 +402,7 @@ ${HELPERS}
             all.push(u2), depth === 0 && direct.push(u2), walk(child, depth + 1);
           }
         };
-        return walk(main, 0), { tabId: page.tabId, url: frameUrlOf(main.frame), frameUrls: all, childFrames: direct, navEpoch: page.navEpoch, frameEpoch: page.frameEpoch };
+        return walk(main, 0), { doc: { tab: page.tabId, id: `${page.attachment}:${page.navEpoch}` }, tabId: page.tabId, url: frameUrlOf(main.frame), frameUrls: [.../* @__PURE__ */ new Set([...all, ...(Array.isArray(otherFrames) ? otherFrames : []).filter((u2) => typeof u2 == "string").slice(0, 100)])], childFrames: direct, navEpoch: page.navEpoch, frameEpoch: page.frameEpoch };
       }
       /** What the site gate needs before a page tool runs (throws no_page / unavailable like the tools). */
       async pageContext(sessionId2) {
@@ -333,7 +433,23 @@ ${HELPERS}
         if (ref && page.snapshotEpoch !== page.navEpoch) throw this.targetError("unknown_ref", ref, selector);
         let r = await this.evalWorld(page, PROBE_SCRIPT(ref, selector, kind));
         if (r?.error) throw this.targetError(r.error, ref, selector);
-        return { page: ctx, target: r.target, desc: String(r.desc ?? ""), frame: r.frame ?? null };
+        return { page: ctx, target: r.target, desc: String(r.desc ?? ""), frame: r.frame ?? null, inFrame: await this.insideFrame(page, r.box) };
+      }
+      /**
+       * What a click or a key works inside an embedded frame, also one of another site: the page in each frame of the right
+       * size is asked. Empty when none answers; then only the address of the frame tells what it is for.
+       */
+      async insideFrame(page, box) {
+        if (!box) return [];
+        let r = await page.cdp.send("Page.evaluateInFrames", { expression: IN_FRAME_SCRIPT(box) }).catch(() => null);
+        return (Array.isArray(r?.values) ? r.values : []).flatMap((v) => {
+          try {
+            let found = JSON.parse(v);
+            return found?.target && typeof found.target == "object" ? [{ target: found.target, url: String(found.url ?? "") }] : [];
+          } catch {
+            return [];
+          }
+        });
       }
       async world(page) {
         if (page.contextId !== null) return page.contextId;
@@ -383,12 +499,15 @@ ${HELPERS}
         let info2 = await this.evalMain(page, PAGE_INFO_SCRIPT), metrics = await page.cdp.send("Page.getLayoutMetrics").catch(() => null), vw2 = Math.round(metrics?.cssVisualViewport?.clientWidth ?? metrics?.layoutViewport?.clientWidth ?? 0), vh2 = Math.round(metrics?.cssVisualViewport?.clientHeight ?? metrics?.layoutViewport?.clientHeight ?? 0), maxWidth = opts.maxWidth ?? 1400, params = { format: "png", captureBeyondViewport: !1 }, width = vw2, height = vh2;
         if (vw2 > maxWidth && vh2 > 0) {
           let scale = maxWidth / vw2;
-          params.clip = { x: 0, y: 0, width: vw2, height: vh2, scale }, width = Math.round(vw2 * scale), height = Math.round(vh2 * scale);
+          // A clip counts from the top of the document.
+          params.clip = { x: metrics?.cssVisualViewport?.pageX ?? 0, y: metrics?.cssVisualViewport?.pageY ?? 0, width: vw2, height: vh2, scale }, width = Math.round(vw2 * scale), height = Math.round(vh2 * scale);
         }
         let shot = await page.cdp.send("Page.captureScreenshot", params);
         if (!shot?.data) throw new AutomationError("page_error", "the browser returned no image");
         opts.expect && this.assertStillOn(page, opts.expect, info2.url);
-        let dims = pngSize(shot.data);
+        let dims = pngSize(shot.data), view = await this.evalWorld(page, "({ width: innerWidth, height: innerHeight, left: scrollX, top: scrollY })").catch(() => null);
+        // preview_zoom takes its region in pixels of this picture.
+        page.shot = view && { navEpoch: page.navEpoch, width: dims?.width ?? width, height: dims?.height ?? height, view };
         return { data: shot.data, mimeType: "image/png", width: dims?.width ?? width, height: dims?.height ?? height, url: info2.url, title: info2.title };
       }
       /** After a read: same navigation and same origin as approved, else the result is discarded. */
@@ -435,8 +554,8 @@ ${HELPERS}
             throw new AutomationError("frame_changed", "what is under the click point changed after it was checked (an embedded frame appeared, moved or navigated), so nothing was clicked; take a new snapshot and try again");
           await this.assertUnchanged(page, opts.expect);
         }
-        let mark = page.console.length, epoch = page.navEpoch, x2 = t2.x, y2 = t2.y;
-        await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: x2, y: y2, button: "none" }), await page.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: x2, y: y2, button: "left", buttons: 1, clickCount: 1 }), await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: x2, y: y2, button: "left", buttons: 0, clickCount: 1 }), await this.settle(page, epoch);
+        let mark = page.console.length, epoch = page.navEpoch, x2 = t2.x, y2 = t2.y, button = opts.button ?? "left", buttons = button === "right" ? 2 : button === "middle" ? 4 : 1;
+        await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: x2, y: y2, button: "none" }), await page.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: x2, y: y2, button, buttons, clickCount: 1 }), await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: x2, y: y2, button, buttons: 0, clickCount: 1 }), opts.double && (await page.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: x2, y: y2, button, buttons, clickCount: 2 }), await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: x2, y: y2, button, buttons: 0, clickCount: 2 })), await this.settle(page, epoch);
         let info2 = await this.evalMain(page, PAGE_INFO_SCRIPT).catch(() => ({ url: "", title: "" }));
         return { clicked: t2.covered ? `${t2.desc} (covered by ${t2.coveredBy}; the click went to the top element)` : t2.desc, url: info2.url, title: info2.title, newConsole: this.consoleSince(page, mark, opts.expect?.origin) };
       }

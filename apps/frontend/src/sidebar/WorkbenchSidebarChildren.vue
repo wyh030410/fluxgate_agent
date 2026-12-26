@@ -98,11 +98,11 @@ function fn(arg) {
           :aria-current="child.id === activeId ? 'page' : undefined"
           :title="child.title"
           :data-testid="`workbench-session-${child.id}`"
-          @click="emit('selectChild', parentId2, child, false)"
-          @dblclick="$event => child.id === activeId &amp;&amp; emit('beginRename', child)"
+          @click="emit('selectChild', parentId2, child, false, $event)"
+          @dblclick="$event => !($event.altKey || $event.ctrlKey || $event.metaKey) &amp;&amp; child.id === activeId &amp;&amp; emit('beginRename', child)"
           @keydown.f2.prevent="emit('beginRename', child)"
         >
-          <span class="sh-row-title">{{ child.title }}</span>
+          <span class="sh-row-title">{{ child.title || t('workbenchShell.title.empty') }}</span>
           <span class="wb-sr">{{ t(`workbenchSession.state.${child.state}`) }}</span>
           <span v-if="isSessionUnread(child)" class="wb-sr">{{ t('workbenchSession.unread') }}</span>
         </button>
@@ -196,8 +196,8 @@ function fn(arg) {
                   :aria-current="collabMember.tasks[0].session.id === activeId ? 'page' : undefined"
                   :title="`${fn(collabMember.role)} \xB7 ${collabMember.modelLabel}`"
                   :data-testid="`workbench-session-${collabMember.tasks[0].session.id}`"
-                  @click="emit('selectChild', parentId, collabMember.tasks[0].session, true)"
-                  @dblclick="$event => collabMember.tasks[0].session.id === activeId &amp;&amp; emit('beginRename', collabMember.tasks[0].session)"
+                  @click="emit('selectChild', parentId, collabMember.tasks[0].session, true, $event)"
+                  @dblclick="$event => !($event.altKey || $event.ctrlKey || $event.metaKey) &amp;&amp; collabMember.tasks[0].session.id === activeId &amp;&amp; emit('beginRename', collabMember.tasks[0].session)"
                   @keydown.f2.prevent="emit('beginRename', collabMember.tasks[0].session)"
                 >
                   <span class="wb-side__collab-avatar" :class="`is-${collabMember.role}`" aria-hidden="true">
@@ -321,8 +321,8 @@ function fn(arg) {
                         :aria-current="task.session.id === activeId ? 'page' : undefined"
                         :title="task.displayTitle"
                         :data-testid="`workbench-session-${task.session.id}`"
-                        @click="emit('selectChild', parentId, task.session, true)"
-                        @dblclick="$event => task.session.id === activeId &amp;&amp; emit('beginRename', task.session)"
+                        @click="emit('selectChild', parentId, task.session, true, $event)"
+                        @dblclick="$event => !($event.altKey || $event.ctrlKey || $event.metaKey) &amp;&amp; task.session.id === activeId &amp;&amp; emit('beginRename', task.session)"
                         @keydown.f2.prevent="emit('beginRename', task.session)"
                       >
                         <span class="sh-row-title">{{ task.displayTitle }}</span>
@@ -600,10 +600,10 @@ html.lite .wb-side__stack-run {
   display: grid;
   flex-shrink: 0;
   height: 24px;
-  margin-left: 2px;
+  margin-right: -2px;
   padding: 0;
   place-items: center;
-  width: 20px;
+  width: 24px;
 }
 
 .wb-side__tree-toggle:hover {

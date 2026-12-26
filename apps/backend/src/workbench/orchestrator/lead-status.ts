@@ -71,7 +71,7 @@ function deriveSideStatus(events2, opts) {
         break;
       }
       case "permission.requested":
-        pending.set(e10.payload.requestId, e10.payload.kind === "question" ? "question" : e10.payload.kind === "plan" ? "plan" : "approval");
+        pending.set(e10.payload.requestId, e10.payload.kind === "question" || e10.payload.kind === "elicitation" ? "question" : e10.payload.kind === "plan" ? "plan" : "approval");
         break;
       case "permission.resolved":
         pending.delete(e10.payload.requestId);

@@ -1,6 +1,7 @@
 // The Fluxgate account of this app: connecting with a personal API key, the state shown to the UI, models
 // and usage. Contract with the gateway: docs/LOGIN-FLOW.md. The key itself is kept by personal-key.ts.
 import { describeError } from "../utils/error-summary";
+import { certificateFailure } from "../utils/own-certificates";
 import { logTaskProgress, logTaskWarn } from "../utils/task-logger";
 import { FLUXGATE_SITE_ORIGIN } from "../workbench/contracts/site-urls";
 import { gatewayGet, isKeyDead, type GatewayResponse } from "./gateway-client";
@@ -12,6 +13,7 @@ import { isUsageAnswer, usageLimits, usageModels, usageOverview, usagePath, usag
 
 const LOG = "FluxgateIntegration";
 const MODEL_REFRESH_MS = 3600 * 1e3;
+const MODEL_FAILURE_SHARED_MS = 5e3;
 /** After a failed model refresh: a few quick tries, then only the hourly one. */
 const MODEL_RETRY_DELAYS_MS = [3e4, 12e4, 6e5];
 const USAGE_CACHE_MS = 2e4;
@@ -23,6 +25,7 @@ const KEY_SUPPORT_CACHE = "fluxgate:support_cache";
 let epoch = 0;
 let models: PlatformModel[] | null = null;
 let modelsRefresh: { epoch: number; done: Promise<boolean> } | null = null;
+let modelsFailed: { epoch: number; at: number } | null = null;
 let modelTimer: NodeJS.Timeout | null = null;
 let modelFailures = 0;
 const usageCache = new Map<UsageRange, { at: number; body: any }>();
@@ -110,13 +113,19 @@ async function loadModels(forEpoch: number): Promise<boolean> {
   }
 }
 
-/** Read the model list again. Concurrent callers share one request; false when it failed (the old list stays). */
-function refreshModels(): Promise<boolean> {
+/**
+ * Read the model list again. Concurrent callers share one request; false when it failed (the old list stays).
+ * Callers right after a failure share that answer too: the start of the app asks from several places, and each
+ * failure of its own would put the next automatic try further off. `now`: the user asked for a new try.
+ */
+function refreshModels(now = false): Promise<boolean> {
   if (!isLoggedIn()) return Promise.resolve(false);
   if (modelsRefresh?.epoch === epoch) return modelsRefresh.done;
+  if (!now && modelsFailed?.epoch === epoch && Date.now() - modelsFailed.at < MODEL_FAILURE_SHARED_MS) return Promise.resolve(false);
   const forEpoch = epoch;
   const done = loadModels(forEpoch).then((ok) => {
     if (modelsRefresh?.done === done) modelsRefresh = null;
+    if (forEpoch === epoch) modelsFailed = ok ? null : { epoch, at: Date.now() };
     if (forEpoch === epoch) scheduleModelRefresh(ok);
     return ok;
   });
@@ -282,12 +291,12 @@ async function fetchSupport(): Promise<SupportInfo> {
   return { contact_info: "" };
 }
 
-async function probeGatewayReachable(timeoutMs = 3500): Promise<{ reachable: boolean; status?: number; error?: string }> {
+async function probeGatewayReachable(timeoutMs = 3500): Promise<{ reachable: boolean; status?: number; error?: string; certificate?: boolean }> {
   try {
     const { status } = await gatewayGet("/api/v1/settings/public", { timeoutMs });
     return status >= 500 ? { reachable: false, status, error: `HTTP ${status}` } : { reachable: true, status };
   } catch (err) {
-    return { reachable: false, error: describeError(err) };
+    return { reachable: false, error: describeError(err), certificate: certificateFailure(err) !== null };
   }
 }
 

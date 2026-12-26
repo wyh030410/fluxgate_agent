@@ -1,16 +1,24 @@
 <script lang="ts">
-import { BotIcon, CheckIcon, ChevronRightIcon, ClipboardListIcon, CopyIcon, FilePenIcon, FilePlusIcon, FileSymlinkIcon, FileTextIcon, FolderSearchIcon, GlobeIcon, ListTodoIcon, MessageCircleQuestionIcon, PlugIcon, SearchIcon, SquareTerminalIcon, WrenchIcon } from "lucide-vue-next";
-import { computed, inject, onBeforeUnmount, ref, unref, useId, useSlots } from "vue";
+import { BotIcon, CheckIcon, ChevronRightIcon, ClipboardListIcon, CopyIcon, FilePenIcon, FilePlusIcon, FileSymlinkIcon, FileTextIcon, FolderSearchIcon, GlobeIcon, ListTodoIcon, MessagesSquareIcon, MessageCircleQuestionIcon, PlugIcon, SearchIcon, SquareTerminalIcon, WrenchIcon } from "lucide-vue-next";
+import { computed, inject, onBeforeUnmount, ref, unref, useId, useSlots, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { fn_D2e, fn_L2e } from "@/shared/lib/crossSession.js";
 import { fn_M2e, fn_N2e } from "@/shared/lib/toolSummaries.js";
+import { openSettings } from "@/shared/lib/settingsDialogState.js";
 import { useAnchoredToast } from "@/shared/lib/anchoredToast.js";
 import WbButton from "@/shared/WbButton.vue";
 import { fn_SW } from "@/shared/lib/desktopStatus.js";
+import { deniedReason } from "@/workbench/lib/denials.js";
+import { guardReason } from "@/workbench/lib/guardReasons.js";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import WbBadge from "@/shared/WbBadge.vue";
 import WbCollapsible from "@/shared/WbCollapsible.vue";
 import { const_sd } from "@/ssh/lib/workbenchUiState.js";
+import RunInBackgroundButton from "@/workbench/RunInBackgroundButton.vue";
+import { SUBAGENTS, agentActivity } from "@/workbench/lib/engineMessages.js";
+import { FIND_TARGET, TOOL_RESULT_SHOWN, shownResult } from "@/workbench/lib/findInTranscript.js";
+import WorkbenchDiffLines from "@/workbench/WorkbenchDiffLines.vue";
+import WorkbenchToolImages from "@/workbench/WorkbenchToolImages.vue";
 import { const_td, fn_Wa, fn_ea, fn_ed } from "@/workbench/lib/fileMenu.js";
 
 function fn_Xy(arg) {
@@ -28,7 +36,7 @@ function fn_Zy(arg) {
     seconds: value % 60
   };
 }
-const const_mi = 4000;
+const const_mi = TOOL_RESULT_SHOWN;
 </script>
 
 <script setup lang="ts">
@@ -97,21 +105,32 @@ function handleKeydown(arg) {
     fn(arg);
   }
 }
+const subagents = inject(SUBAGENTS, null);
+const activity = computed(() => computedValue.value.kind === 'task' ? agentActivity(subagents?.byToolUseId.value.get(props.item.id), t) : '');
+const canOpenAgent = computed(() => computedValue.value.kind === 'task' && !!subagents?.canOpen(props.item.id));
 const state2 = ref(null);
 const ariaExpanded = computed(() => state2.value ?? props.defaultExpanded);
+const findTarget = inject(FIND_TARGET, null);
+watch(() => findTarget?.value?.open && findTarget.value.id === props.item.id, found => {
+  if (found) state2.value = true;
+}, {
+  immediate: true
+});
 const open = ref(true);
 const open2 = ref(true);
 const state3 = ref(false);
 const state4 = ref(null);
 let value4 = null;
 const computedValue = computed(() => fn_L2e(props.item));
-const computedValue2 = computed(() => value[computedValue.value.kind]);
+const computedValue2 = computed(() => computedValue.value.pageVerb ? GlobeIcon : value[computedValue.value.kind]);
 const computedValue3 = computed(() => fn_D2e(props.item.status));
 const computedValue4 = computed(() => props.item.status === 'running' || props.item.status === 'pending_input');
 const computedValue5 = computed(() => {
   if (computedValue.value.collabVerb) return t(`workbenchChat.tool.collab.${computedValue.value.collabVerb}`);
+  const running = computedValue3.value ? 'active' : 'done';
+  if (computedValue.value.pageVerb) return t(`workbenchChat.tool.page.${computedValue.value.pageVerb}.${running}`);
   const kind = computedValue.value.kind;
-  return kind === 'mcp' || kind === 'other' ? computedValue.value.name : t(`workbenchChat.tool.verb.${kind}.${computedValue3.value ? 'active' : 'done'}`);
+  return kind === 'mcp' || kind === 'other' ? computedValue.value.name : t(`workbenchChat.tool.verb.${kind}.${running}`);
 });
 const computedValue6 = computed(() => computedValue.value.kind === 'command' || computedValue.value.collabVerb ? '' : computedValue.value.secondary);
 const dataStatus = computed(() => {
@@ -140,9 +159,10 @@ const computedValue9 = computed(() => {
   const risk = props.approval?.risk;
   return risk === 'outside_workspace' ? t('workbenchPerm.outsideWorkspaceRisk') : risk === 'dangerous' ? t('workbenchPerm.dangerousRisk') : '';
 });
-const computedValue10 = computed(() => props.approval?.decisionReason?.trim() || '');
+const computedValue10 = computed(() => guardReason(props.approval?.decisionReason, t) ?? (props.approval?.decisionReason?.trim() || ''));
 const computedValue11 = computed(() => dataStatus.value === 'expired' ? t('workbenchChat.tool.status.expired') : dataStatus.value === 'denied' ? t('workbenchChat.tool.status.denied') : dataStatus.value === 'cancelled' ? t('workbenchPerm.approvalStatuses.cancelled') : '');
-const computedValue12 = computed(() => !!(computedValue10.value || computedValue9.value || computedValue11.value));
+const comment = computed(() => props.approval?.status === 'allowed' || props.approval?.status === 'denied' ? props.approval.message?.trim() || '' : '');
+const computedValue12 = computed(() => !!(computedValue10.value || computedValue9.value || computedValue11.value || comment.value));
 function fn2(arg) {
   const value5 = fn_Zy(arg);
   return value5.minutes > 0 ? t('workbenchChat.duration.minutes', {
@@ -172,13 +192,25 @@ const computedValue14 = computed(() => {
     removed
   };
 });
+const contentLines = computed(() => {
+  const lines = computedValue13.value.text.split(/\r?\n/);
+  if (lines.length > 1 && !lines.at(-1)) lines.pop();
+  return lines.map((text, index) => ({
+    type: 'same',
+    text,
+    newLine: index + 1
+  }));
+});
 const computedValue15 = computed(() => fn_N2e(props.item));
 const computedValue16 = computed(() => props.item.result);
-const computedValue17 = computed(() => (computedValue16.value?.content.length ?? 0) > const_mi);
+const resultText = computed(() => shownResult(computedValue16.value));
+const computedValue17 = computed(() => resultText.value.length > const_mi);
 const computedValue18 = computed(() => {
-  const content = computedValue16.value?.content ?? '';
+  const content = resultText.value;
   return computedValue17.value && !state3.value ? `${content.slice(0, const_mi)}\u2026` : content;
 });
+// WebFetch asks api.anthropic.com about a host name first. Where that address cannot be reached every fetch fails.
+const domainCheckFailed = computed(() => computedValue.value.kind === 'fetch' && computedValue16.value?.isError === true && /^\W*(?:<\w+>)?(?:Error: )?Unable to verify if domain /i.test(computedValue16.value.content));
 const isTerminal = computed(() => computedValue.value.kind === 'command');
 const computedValue19 = computed(() => {
   switch (computedValue13.value.type) {
@@ -227,6 +259,7 @@ onBeforeUnmount(() => {
 <template>
   <article
     class="wb-tool"
+    :data-find-id="item.id"
     :class="[`is-${item.status}`, { 'is-open': ariaExpanded }]"
     :data-tool-kind="computedValue.kind"
     data-testid="workbench-tool-card"
@@ -247,17 +280,28 @@ onBeforeUnmount(() => {
         v-if="computedValue.primary"
         class="wb-tool__arg"
         :class="{ 'is-description': computedValue.hasDescription }"
+        data-find=""
         data-testid="workbench-tool-primary"
       >{{ computedValue.primary }}</span>
       <span v-if="computedValue6" class="wb-tool__secondary">{{ computedValue6 }}</span>
       <span v-if="childCount > 0" class="wb-tool__steps">{{ t('workbenchChat.tool.steps', { n: childCount }, childCount) }}</span>
+      <span v-if="activity" class="wb-tool__activity" data-testid="workbench-tool-activity">{{ activity }}</span>
       <span v-if="computedValue7" class="wb-tool__dot" :class="`is-${computedValue7}`" aria-hidden="true" />
       <span v-if="computedValue8" class="wb-tool__state">{{ computedValue8 }}</span>
       <span v-if="duration" class="wb-tool__elapsed">{{ duration }}</span>
       <ChevronRightIcon class="wb-tool__chevron" :size="14" :stroke-width="1.75" aria-hidden="true" />
     </button>
+    <RunInBackgroundButton v-if="computedValue4" :item="item" />
     <span v-if="computedValue4" class="sr-only" role="status">{{ computedValue5 }} {{ computedValue.primary }}</span>
     <div v-if="ariaExpanded" :id="id" class="wb-tool__details" data-testid="workbench-tool-details">
+      <WbButton
+        v-if="canOpenAgent"
+        variant="outline"
+        size="xs"
+        class="wb-tool__agent"
+        data-testid="workbench-tool-open-agent"
+        @click="subagents.open(item.id)"
+      ><MessagesSquareIcon :size="13" :stroke-width="1.75" aria-hidden="true" />{{ t('workbenchMsg.agent.open') }}</WbButton>
       <WbTooltip v-if="value2 &amp;&amp; path" :text="path">
         <button
           type="button"
@@ -296,8 +340,8 @@ onBeforeUnmount(() => {
               <h4>{{ computedValue19 }}</h4>
             </button>
             <span v-if="computedValue14" class="wb-tool__diff-badges">
-              <WbBadge v-if="computedValue14.added" variant="success">+{{ computedValue14.added }}</WbBadge>
-              <WbBadge v-if="computedValue14.removed" variant="danger">-{{ computedValue14.removed }}</WbBadge>
+              <WbBadge v-if="computedValue14.added" variant="success" class="is-diff-add">+{{ computedValue14.added }}</WbBadge>
+              <WbBadge v-if="computedValue14.removed" variant="danger" class="is-diff-remove">-{{ computedValue14.removed }}</WbBadge>
             </span>
             <WbTooltip
               :text="state4 === 'params' ? t('workbenchChat.tool.copied') : t('workbenchChat.tool.copyParameters')"
@@ -318,7 +362,7 @@ onBeforeUnmount(() => {
         </template>
         <template v-if="computedValue13.type === 'command'">
           <p v-if="computedValue13.description" class="wb-tool__note">{{ computedValue13.description }}</p>
-          <pre class="wb-tool__block is-terminal" data-testid="workbench-tool-command"><span class="wb-tool__prompt" aria-hidden="true">$ </span>{{ computedValue13.command }}</pre>
+          <pre class="wb-tool__block is-terminal" data-testid="workbench-tool-command"><span class="wb-tool__prompt" aria-hidden="true">$ </span><span data-find="">{{ computedValue13.command }}</span></pre>
         </template>
         <template v-else-if="computedValue13.type === 'diff'">
           <p
@@ -333,18 +377,7 @@ onBeforeUnmount(() => {
             data-testid="workbench-tool-diff"
           >
             <p v-if="hunk.replaceAll" class="wb-tool__note">{{ t('workbenchChat.tool.replaceAll') }}</p>
-            <div class="wb-tool__block is-diff">
-              <div
-                v-for="(line, index2) in hunk.lines"
-                :key="index2"
-                class="wb-diff-line"
-                :class="`is-${line.type}`"
-                :data-diff="line.type"
-              >
-                <span class="wb-diff-line__mark" aria-hidden="true">{{ line.type === 'add' ? '+' : line.type === 'remove' ? '-' : '' }}</span>
-                <span class="wb-diff-line__text">{{ line.text }}</span>
-              </div>
-            </div>
+            <WorkbenchDiffLines class="wb-tool__block is-diff" :lines="hunk.lines" :path="computedValue13.path" data-find="" />
           </div>
         </template>
         <template v-else-if="computedValue13.type === 'content'">
@@ -353,12 +386,12 @@ onBeforeUnmount(() => {
             class="wb-tool__path"
             :title="computedValue13.path"
           >{{ computedValue13.path }}</p>
-          <pre class="wb-tool__block" data-testid="workbench-tool-content">{{ computedValue13.text }}</pre>
+          <WorkbenchDiffLines class="wb-tool__block is-diff" :lines="contentLines" :path="computedValue13.path" data-find="" data-testid="workbench-tool-content" />
         </template>
         <dl v-else-if="computedValue13.type === 'fields'" class="wb-tool__fields">
           <template v-for="field in computedValue13.fields" :key="field.key">
             <dt>{{ field.key }}</dt>
-            <dd :class="{ 'is-block': field.block }">{{ field.value }}</dd>
+            <dd :class="{ 'is-block': field.block }" data-find="">{{ field.value }}</dd>
           </template>
         </dl>
       </WbCollapsible>
@@ -404,8 +437,11 @@ onBeforeUnmount(() => {
             </WbTooltip>
           </header>
         </template>
+        <WorkbenchToolImages v-if="computedValue16.images?.length" :images="computedValue16.images" />
         <pre
+          v-if="computedValue18 || !computedValue16.images?.length"
           class="wb-tool__block"
+          data-find=""
           :class="{ 'is-terminal': isTerminal, 'is-error': computedValue16.isError }"
           data-testid="workbench-tool-output"
         >{{ computedValue18 }}</pre>
@@ -417,8 +453,20 @@ onBeforeUnmount(() => {
           data-testid="workbench-tool-show-all"
           @click="state3 = true"
         >{{ t('workbenchChat.tool.showAll') }}</WbButton>
+        <p v-if="domainCheckFailed" class="wb-tool__note" data-testid="workbench-tool-webfetch-hint">
+          {{ t('workbenchShellParts.webFetch.hint') }}
+          <WbButton
+            variant="outline"
+            size="xs"
+            data-testid="workbench-tool-webfetch-settings"
+            @click="openSettings('wb-desktop')"
+          >{{ t('workbenchShellParts.webFetch.open') }}</WbButton>
+        </p>
         <p v-if="computedValue16.truncated" class="wb-tool__note" data-testid="workbench-tool-truncated">{{ t('workbenchChat.tool.truncated') }}</p>
       </WbCollapsible>
+      <section v-if="item.denial" class="wb-tool__section" data-testid="workbench-tool-denial">
+        <p class="wb-tool__note">{{ deniedReason(item.denial, t) }}</p>
+      </section>
       <section
         v-if="computedValue12"
         class="wb-tool__section wb-tool__approval"
@@ -435,6 +483,7 @@ onBeforeUnmount(() => {
         </header>
         <p v-if="computedValue9" class="wb-tool__approval-risk" data-testid="workbench-tool-approval-risk">{{ computedValue9 }}</p>
         <p v-if="computedValue10" class="wb-tool__note" data-testid="workbench-tool-approval-reason">{{ computedValue10 }}</p>
+        <p v-if="comment" class="wb-tool__note" data-testid="workbench-tool-approval-comment">{{ t('workbenchApproval.yourComment', { text: comment }) }}</p>
       </section>
       <p
         v-if="computedValue13.type === 'none' &amp;&amp; !computedValue16 &amp;&amp; !computedValue12"
@@ -509,6 +558,19 @@ onBeforeUnmount(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.wb-tool__activity {
+  color: var(--wb-fg-3);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-tool__agent {
+  gap: 6px;
+  justify-self: start;
 }
 
 .wb-tool__arg.is-description {
@@ -613,6 +675,7 @@ onBeforeUnmount(() => {
   cursor: pointer;
   display: inline-flex;
   gap: 4px;
+  min-height: 24px;
   padding: 0;
 }
 
@@ -750,43 +813,6 @@ onBeforeUnmount(() => {
 .wb-tool__diff {
   display: grid;
   gap: 4px;
-}
-
-.wb-diff-line {
-  display: flex;
-  gap: 8px;
-  padding: 1px 10px;
-}
-
-.wb-diff-line.is-add {
-  background: var(--wb-diff-add);
-}
-
-.wb-diff-line.is-remove {
-  background: var(--wb-diff-remove);
-}
-
-.wb-diff-line__mark {
-  color: var(--wb-fg-3);
-  flex: none;
-  -webkit-user-select: none;
-  -moz-user-select: none;
-  user-select: none;
-  width: 10px;
-}
-
-.wb-diff-line.is-add .wb-diff-line__mark {
-  color: var(--wb-success-fg);
-}
-
-.wb-diff-line.is-remove .wb-diff-line__mark {
-  color: var(--wb-danger-fg);
-}
-
-.wb-diff-line__text {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
 }
 
 .wb-tool__note {

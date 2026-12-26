@@ -115,6 +115,7 @@
       "indicator": {
         "controlling": "Controlling {app}",
         "viewing": "Viewing {app}",
+        "opening": "Opening {app}",
         "esc": "Press Esc to stop",
         "stop": "Stop"
       },

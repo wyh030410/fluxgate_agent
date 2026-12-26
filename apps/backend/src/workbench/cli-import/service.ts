@@ -2,7 +2,8 @@
 // @ts-nocheck
 import { findImportedSession, prepareImport } from "./import-prepare";
 import { assertLocalAbsolutePath, realLocalPath } from "./paths";
-import { CliSessionScanner, resolveSessionFile } from "./scanner";
+import { transcriptEvents } from "./history";
+import { CliSessionScanner, parseSessionFile, resolveSessionFile } from "./scanner";
 import { ShellCmdRunner } from "./shell-cmd";
 import { WriterLockChecker } from "./writer-lock";
 import { AUTH_MODES } from "../contracts/auth";
@@ -91,6 +92,15 @@ let SHELL_COMMAND_TEXT_MAX, IDEMPOTENCY_MAX, CliImportService;
           return { sessionId: payload.sessionId, cliSessionId: payload.cliSessionId, engineSessionId: prepared.engineSessionId };
         });
         return { ...result2, duplicate };
+      }
+      /** What the CLI recorded about one session (title, folder, branch), read by the server from its file. */
+      describe(projectHash, cliSessionId) {
+        return parseSessionFile(resolveSessionFile(this.opts.cliConfigDir, projectHash, cliSessionId), projectHash);
+      }
+      /** The conversation of an imported session, from the account's own copy. */
+      history(accountId, authMode, projectHash, cliSessionId) {
+        let copy2 = this.findImported(accountId, authMode, projectHash, cliSessionId);
+        return copy2 ? transcriptEvents(copy2) : { events: [], partial: !1 };
       }
       /** Check if a session is already imported into the account's managed engine config dir. */
       findImported(accountId, authMode, projectHash, sessionId2) {

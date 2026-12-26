@@ -4,6 +4,8 @@ export const const_td = Symbol('workbench-undelivered-user-ids');
 
 export const const_sd = Symbol('workbench-open-path');
 
+export const RESEND_KEY = Symbol('workbench-resend');
+
 export const const_ad = Symbol('workbench-fork-message');
 
 export const const_nd = Symbol('workbench-session-title');
@@ -28,7 +30,7 @@ export function fn_od(arg, arg2) {
 }
 
 export function fn_ld(arg, arg2) {
-  return arg2.filter(item => new RegExp(`(^|\\s)@${fn_Mr(item)}(?=$|[\\s),.;!?])`).test(arg));
+  return arg2.filter(item => new RegExp(`(^|\\s)@(?:${fn_Mr(item)}|"${fn_Mr(item)}")(?=$|[\\s),.;!?])`).test(arg));
 }
 
 export function fn_rd(arg) {

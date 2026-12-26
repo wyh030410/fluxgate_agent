@@ -2,6 +2,8 @@ import { const_M0, fn_Rn, isPlainObject, schema } from "@/shared/lib/routes.js";
 import { EFFORT_LEVELS, PERMISSION_MODES } from "@/shared/lib/deepReviewContracts.js";
 import { thinking } from "@/shared/lib/engineContracts.js";
 import { const_Qh } from "@/shared/lib/modelRuntime.js";
+import { isGlobalShortcut } from "@/shared/lib/globalShortcutRule.js";
+import { isProxyAddress } from "@/shared/lib/proxyAddress.js";
 import { check } from "@/shared/lib/collabCalls.js";
 import { const_Xh, const_Yk } from "@/shared/lib/collabConfig.js";
 import { const_sessionCreated2, fn_C8 } from "@/shared/lib/eventContracts.js";
@@ -84,7 +86,9 @@ function fn_O82(arg) {
 
 const fn_lv = arg => (arg2, arg3) => typeof arg2 == 'number' && arg.includes(arg2) ? null : `${arg3}: expected one of ${arg.join(', ')}`;
 
-const const_D82 = ['default', 'explanatory', 'learning', 'custom'];
+const const_D82 = ['default', 'proactive', 'concise', 'explanatory', 'learning', 'custom'];
+// `style:<name>` is a style file.
+const outputStyleCheck = (value, path) => const_D82.includes(value) || typeof value == 'string' && /^style:[^\x00-\x1f]{1,100}$/.test(value) ? null : `${path}: expected an output style`;
 
 const max7 = 20000;
 
@@ -221,7 +225,7 @@ export const const_promptAdditionsEnabled = {
   },
   'worktree.enabledByDefault': {
     scope: 'account',
-    default: true,
+    default: false,
     check: schema.boolean(),
     doc: 'Git 项目新会话默认独立 worktree（WT-01）'
   },
@@ -236,6 +240,29 @@ export const const_promptAdditionsEnabled = {
     default: false,
     check: schema.boolean(),
     doc: '空输入框下一句建议（CHAT-10）'
+  },
+  'agents.progressSummaries': {
+    scope: 'account',
+    default: false,
+    check: schema.boolean(),
+    doc: '子代理进度摘要（会额外调用模型，默认关闭）'
+  },
+  'models.askBeforeSwitch': {
+    scope: 'account',
+    default: false,
+    check: schema.boolean(),
+    doc: '模型拒绝回答时先询问再换模型'
+  },
+  'defaults.fallbackModels': {
+    scope: 'account',
+    default: [],
+    check: schema.array(schema.string({
+      min: 1,
+      max: 200
+    }), {
+      max: 3
+    }),
+    doc: '主模型不可用时依次改用的模型（最多 3 个，默认空）'
   },
   'transcript.viewMode': {
     scope: 'account',
@@ -309,16 +336,26 @@ export const const_promptAdditionsEnabled = {
   'network.proxyUrl': {
     scope: 'machine',
     default: null,
-    check: schema.nullable(schema.string({
-      max: 500
-    })),
+    check: (value, path) => value === null || isProxyAddress(value) ? null : `${path}: expected null, "direct" or an http(s) address without a user name`,
     doc: '我们自己的代理设置（官方登录需海外网络时用）；系统代理变量一律不继承'
+  },
+  'webFetch.skipDomainCheck': {
+    scope: 'machine',
+    default: false,
+    check: schema.boolean(),
+    doc: 'WebFetch 不先向 api.anthropic.com 查询域名（同时不再使用 Anthropic 的屏蔽名单）'
   },
   'ui.mode': {
     scope: 'machine',
     default: 'code',
     check: schema.oneOf(['code', 'create']),
     doc: '外壳模式：code = 编程（工作台），create = 创作（DECISIONS 26，按本机记住，首次默认编程）'
+  },
+  'sessionTitles.enabled': {
+    scope: 'account',
+    default: true,
+    check: schema.boolean(),
+    doc: '用小模型为会话起标题（每个会话一两次短请求）'
   },
   'sessionStatus.enabled': {
     scope: 'account',
@@ -332,11 +369,23 @@ export const const_promptAdditionsEnabled = {
     check: schema.boolean(),
     doc: '状态标记的小模型复核（可选，默认关）：每轮结束最多 1 次小模型请求'
   },
+  'hooks.enabled': {
+    scope: 'account',
+    default: true,
+    check: schema.boolean(),
+    doc: 'Run hooks from project folders, imports and plugins'
+  },
+  'skills.overrides': {
+    scope: 'account',
+    default: {},
+    check: schema.record(schema.oneOf(['on', 'name-only', 'user-invocable-only', 'off'])),
+    doc: 'Which skills Claude and the / menu get'
+  },
   'workflows.dynamic': {
     scope: 'account',
     default: true,
     check: schema.boolean(),
-    doc: '动态工作流程：允许子代理 / Workflow 工具；关掉后下次引擎启动时移除这些工具'
+    doc: '动态工作流程：允许 Workflow 工具；关掉后下次引擎启动时移除这些工具'
   },
   'summaries.enabled': {
     scope: 'account',
@@ -353,7 +402,7 @@ export const const_promptAdditionsEnabled = {
   outputStyle: {
     scope: 'account',
     default: 'default',
-    check: schema.oneOf(const_D82),
+    check: outputStyleCheck,
     doc: '输出风格：默认 / 解释型 / 学习型 / 自定义（新会话生效）'
   },
   'outputStyle.custom': {
@@ -476,6 +525,12 @@ export const const_promptAdditionsEnabled = {
     check: schema.boolean(),
     doc: '有会话运行时保持这台电脑唤醒（powerSaveBlocker，可关；总指挥定默认开）'
   },
+  'keepAwake.schedules': {
+    scope: 'machine',
+    default: false,
+    check: schema.boolean(),
+    doc: '有启用的定时任务时也保持这台电脑唤醒（默认关）'
+  },
   'appearance.codeTheme': {
     scope: 'machine',
     default: 'default',
@@ -484,6 +539,12 @@ export const const_promptAdditionsEnabled = {
       max: 64
     }),
     doc: '代码主题（文件 / diff / 终端视图）'
+  },
+  'appearance.diffColors': {
+    scope: 'machine',
+    default: 'default',
+    check: schema.oneOf(['default', 'blue-orange']),
+    doc: '增加和删除的行的颜色'
   },
   'appearance.codeFontFamily': {
     scope: 'machine',
@@ -544,6 +605,12 @@ export const const_promptAdditionsEnabled = {
     default: true,
     check: schema.boolean(),
     doc: '关闭窗口时最小化到托盘（桌面主进程）'
+  },
+  'desktop.globalShortcut': {
+    scope: 'machine',
+    default: null,
+    check: (value, path) => value === null || isGlobalShortcut(value) ? null : `${path}: expected null or a combination like Ctrl+Alt+Space`,
+    doc: 'Key combination that brings up a new session from every program (null: off)'
   },
   'desktop.autoUpdate': {
     scope: 'machine',

@@ -2,6 +2,7 @@
 import { DatabaseIcon, HardDriveIcon, ImagesIcon, LoaderCircleIcon } from "lucide-vue-next";
 import { computed, onBeforeUnmount, onMounted, ref, unref } from "vue";
 import { useI18n } from "vue-i18n";
+import WbBlocked from "@/shared/WbBlocked.vue";
 import { studioDesktop } from "@/shared/lib/theme.js";
 import { storageAPI } from "@/shared/lib/api.js";
 import { setInterval2 } from "@/shared/lib/assistantStream.js";
@@ -10,7 +11,8 @@ import { fn_migratePhasesMovingProgress } from "@/shared/lib/migrateState.js";
 import { const_assetsLibraries } from "@/shared/lib/presetOptions.js";
 
 const {
-  t
+  t,
+  locale
 } = useI18n();
 const value = studioDesktop();
 const {
@@ -130,7 +132,7 @@ onBeforeUnmount(fn2);
       <div class="svc-group-head">
         <div class="svc-group-heading">
           <span class="svc-group-title">{{ t('settings.storage.currentDir') }}</span>
-          <div v-if="infoResult?.computedAt" class="svc-group-sub">{{ t('settings.storage.computedAt', { time: new Date(infoResult.computedAt).toLocaleString() }) }}</div>
+          <div v-if="infoResult?.computedAt" class="svc-group-sub">{{ t('settings.storage.computedAt', { time: new Date(infoResult.computedAt).toLocaleString(locale) }) }}</div>
         </div>
         <button
           v-if="computedValue"
@@ -184,20 +186,22 @@ onBeforeUnmount(fn2);
           </div>
           <div class="config-sub" data-testid="settings-asset-cache-size">{{ t('settings.storage.assetCache.usage', { size: fn5(state5.size_bytes), limit: fn5(state5.limit_bytes), n: state5.file_count }) }}</div>
         </div>
-        <button
-          type="button"
-          class="btn btn-sm ml-auto"
-          :disabled="state6 || state5.file_count === 0"
-          data-testid="settings-asset-cache-clear"
-          @click="handleClick"
-        >{{ t('settings.storage.assetCache.clear') }}</button>
+        <WbBlocked class="ml-auto" :reason="state5.file_count === 0 ? t('settings.storage.assetCache.empty') : ''">
+          <button
+            type="button"
+            class="btn btn-sm"
+            :disabled="state6 || state5.file_count === 0"
+            data-testid="settings-asset-cache-clear"
+            @click="handleClick"
+          >{{ t('settings.storage.assetCache.clear') }}</button>
+        </WbBlocked>
       </div>
       <p class="config-empty">{{ t('settings.storage.note') }}</p>
       <p v-if="!computedValue" class="config-empty">{{ t('settings.storage.serverNote') }}</p>
     </section>
     <Teleport to="body">
       <div v-if="state4" class="overlay" @click.self="$event => !disabled &amp;&amp; (state4 = false)">
-        <form class="dialog" @submit.prevent="fn4">
+        <form class="dialog" role="dialog" aria-modal="true" :aria-label="t('settings.migrate.title')" @submit.prevent="fn4">
           <div class="dialog-head">
             <span class="dialog-title">{{ t('settings.migrate.title') }}</span>
           </div>

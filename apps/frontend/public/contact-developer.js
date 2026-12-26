@@ -91,6 +91,7 @@
     for (var k = 0; k < POINTER_EVENTS.length; k++) w.removeEventListener(POINTER_EVENTS[k], o.onPointer, true);
     document.removeEventListener("focusin", o.onFocus, true);
     if (o.overlay.parentNode) o.overlay.parentNode.removeChild(o.overlay);
+    document.body.classList.remove("has-contact-pet");
     for (var i = 0; i < o.inerted.length; i++) o.inerted[i].inert = false;
     // Back to where the user was: the saved element if it is still shown, else the menu trigger.
     var usable = function (el) { return el && document.contains(el) && !el.closest("[inert]") && el.getClientRects().length > 0; };
@@ -191,6 +192,7 @@
     for (var k = 0; k < POINTER_EVENTS.length; k++) w.addEventListener(POINTER_EVENTS[k], onPointer, true);
     document.addEventListener("focusin", onFocus, true);
     document.body.appendChild(overlay);
+    document.body.classList.add("has-contact-pet"); // the other pets step aside (styles/pixel-pet.css)
     button.focus();
     setTimeout(function () { if (open && !dialog.contains(document.activeElement)) button.focus(); }, 50);
   }

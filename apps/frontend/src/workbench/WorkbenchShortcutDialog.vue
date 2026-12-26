@@ -43,7 +43,7 @@ watch(() => props.open, arg => {
 const nested2 = computed(() => !!(props.nested || state2.value));
 const list = [{
   id: 'general',
-  members: ['help', 'search', 'sidebar', 'escape', 'menuItem']
+  members: ['help', 'search', 'find', 'sidebar', 'escape', 'menuItem', 'zoomIn', 'zoomOut', 'zoomReset']
 }, {
   id: 'sessions',
   members: ['newSession', 'environment', 'newEnvironment', 'closeSession', 'nextTab', 'previousTab', 'nextSession', 'previousSession']

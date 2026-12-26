@@ -5,12 +5,20 @@ import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
 import { useDesktopStatus } from "@/shared/lib/desktopStatus.js";
 import { fn_kK, fn_wK2 } from "@/shared/lib/dialogStack.js";
 import { fn_Br } from "@/ssh/lib/workbenchUiState.js";
-import { buildSlashCommands, fn_context } from "@/workbench/lib/slashCommands.js";
+import { buildSlashCommands, resolveSlash } from "@/workbench/lib/slashCommands.js";
+import { availableActions, runSlashAction } from "@/workbench/lib/slashActions.js";
+import { createMentionSearch } from "@/workbench/lib/mentionSearch.js";
+import { promptEntries } from "@/workbench/lib/promptHistory.js";
+import { assistantReplies } from "@/workbench/lib/sessionText.js";
 import { elementRefKey, fn__h, fn_gh, fn_previewServersElementRefStaleNavigated, fn_ti } from "@/workbench/lib/previewServers.js";
 import { errorCode, fn_Dl, fn_Ml } from "@/workbench/lib/attachments.js";
 import { fn_ao } from "@/workbench/lib/newSessionDraft.js";
+import { useFolderSetup } from "@/workbench/lib/folderSetup.js";
 import { fn_oC } from "@/workbench/lib/deepReviewModel.js";
 import { fn_JS2 } from "@/workbench/lib/sessionFolders.js";
+import { toast2 } from "@/vendor/reka-ui.js";
+import { canLoop, parseLoop, wantsStop } from "@/workbench/lib/loop.js";
+import { useRewind } from "@/workbench/lib/rewind.js";
 
 const set4 = new Set(['side.created', 'side.state', 'side.message', 'side.output', 'side.closed']);
 
@@ -54,6 +62,9 @@ function fn_xs2(arg, arg2) {
     }
   }
 }
+
+/** What the side panel shows of the notices: a declined answer, and who answered instead. */
+const SIDE_NOTICES = new Set(['refusal_fallback', 'refusal_no_fallback', 'safeguards_retry', 'engine_info']);
 
 function fn_assistantDelta(arg, arg2, arg3, id) {
   switch (arg2) {
@@ -114,6 +125,27 @@ function fn_assistantDelta(arg, arg2, arg3, id) {
           text: fn_Lt(arg3.message) ?? fn_Lt(arg3.code) ?? '',
           streaming: false
         });
+        return;
+      }
+    case 'message.retracted':
+      {
+        // A declined answer goes, as in the conversation.
+        const gone = new Set([...arg3.blocks.map(block => `${block.messageId}:${block.blockIndex}`), ...arg3.toolUseIds]);
+        arg.messages = arg.messages.filter(message => message.role !== 'assistant' && message.role !== 'tool' || !gone.has(message.id));
+        return;
+      }
+    case 'notification':
+      {
+        if (SIDE_NOTICES.has(arg3.key)) {
+          fn_xs2(arg, {
+            id,
+            role: 'notice',
+            text: arg3.params ? '' : fn_Lt(arg3.text) ?? '',
+            key: arg3.key,
+            params: arg3.params,
+            streaming: false
+          });
+        }
         return;
       }
     case 'turn.completed':
@@ -227,6 +259,13 @@ function fn_SP(arg, arg2 = {}) {
   if (arg2.hasAttachments || arg2.hasElementRefs) return null;
   const value = fn__P(arg);
   return value ? set6.has(value) ? 'allow' : set7.has(value) ? 'deny' : null : null;
+}
+
+/** The waiting question a message without files answers, or null. `expired(item)`: the engine no longer waits for it. */
+export function pendingQuestion(transcript, message, expired) {
+  const text = message.text.trim();
+  if (!text || text.length > 10000 || message.attachmentIds.length) return null;
+  return transcript?.find(item => item.type === 'permission' && item.kind === 'question' && !item.site && item.status === 'pending' && !expired(item)) ?? null;
 }
 
 export function fn_xd(arg) {
@@ -499,6 +538,7 @@ export function fn_compact(sessionId, arg) {
         error: null
       } : value16;
     }),
+    folderSetup = useFolderSetup(() => row.value || view.value ? { sessionId } : null, runtime.api),
     running = computed(() => fn_Br(view.value?.state) || optimistic.value?.status === 'sending'),
     archived = computed(() => view.value?.state === 'archived' || !!row.value?.archivedAt),
     draft = shell.draftOf(sessionId),
@@ -552,12 +592,15 @@ export function fn_compact(sessionId, arg) {
     approvalHint = ref(null),
     stalePending = ref(new Set()),
     slowLoad = ref(false),
-    mentionCandidates = ref([]),
+    mentionSearch = createMentionSearch((text, limit) => runtime.api.searchFiles(view.value?.projectId ?? row.value?.projectId, text, {
+      sessionId,
+      limit
+    })),
     contextCards = ref([]),
+    styleNotice = ref(null),
     worktreeBusy = ref(false),
     composer = shallowRef(null);
-  let value7 = null,
-    value8 = null;
+  let value8 = null;
   const pending = computed(() => {
       const set21 = new Set(view.value?.pendingConfig.map(arg2 => arg2.field) ?? []);
       return {
@@ -570,7 +613,21 @@ export function fn_compact(sessionId, arg) {
     loadFailed = computed(() => view.value?.lastError?.code === 'SESSION_LOAD_FAILED' ? view.value.lastError : null),
     worktreeRemoved = computed(() => loadFailed.value?.hint === 'worktree_removed'),
     slashCommands = computed(() => view.value?.engine.slashCommands ?? []),
-    slashItems = computed(() => buildSlashCommands(view.value?.engine.slashCommands ?? [], view.value?.engine.skills ?? [], view.value?.engine.agents ?? [])),
+    engineCommands = computed(() => view.value?.engineCommands ?? []),
+    folderNames = computed(() => [...(folderSetup.state.names?.commands ?? []), ...(folderSetup.state.names?.skills ?? [])]),
+    // What the folder brought when the engine told its commands.
+    namesAtReport = shallowRef(null),
+    slashItems = computed(() => buildSlashCommands({
+      engine: engineCommands.value,
+      names: slashCommands.value,
+      skills: view.value?.engine.skills ?? [],
+      own: folderNames.value,
+      added: namesAtReport.value ? folderNames.value.filter(name => !namesAtReport.value.has(name)) : [],
+      actions: availableActions(hooks.slash)
+    })),
+    history = computed(() => promptEntries(view.value?.transcript)),
+    // Those of the running engine, and those that the next one brings.
+    agents = computed(() => [...new Set([...(view.value?.engine.agents ?? []), ...(folderSetup.state.names?.agents ?? [])])].filter(name => name !== 'statusline-setup')),
     suggestion = computed(() => hooks.suggestionsEnabled?.() === false ? null : view.value?.engine.pendingSuggestion ?? null);
   function errorText(arg2) {
     const value16 = `workbenchChat.errors.${arg2.code}`;
@@ -655,9 +712,124 @@ export function fn_compact(sessionId, arg) {
       map2.value = map3;
     }
   }
-  function fn7(text) {
-    const value16 = fn_context(text);
-    return value16.kind === 'message' ? false : (draft.text === text && (draft.text = ''), value16.kind === 'context' ? showContext() : value16.kind === 'config' ? hooks.openSettings('workbench') : value16.kind === 'btw' ? value16.question ? startSide(value16.question) : openSide() : (draft.text = text, sendError.value = t(value16.messageKey)), true);
+  const stopNamesAtReport = watch([engineCommands, () => folderSetup.state.names], ([commands, names], [before] = []) => {
+    if (names && (commands !== before || !namesAtReport.value)) namesAtReport.value = new Set(folderNames.value);
+  }, { immediate: true });
+  // A turn may have changed the folder's skills or settings.
+  const stopSetupReload = watch(running, now => {
+    if (!now) folderSetup.reload();
+  });
+  async function setOutputStyle(name) {
+    styleNotice.value = null;
+    sendError.value = null;
+    try {
+      const { files } = await runtime.api.get(`/settings-behaviors/output-styles?sessionId=${encodeURIComponent(sessionId)}`),
+        wanted = name.toLowerCase(),
+        choice = ['default', 'proactive', 'concise', 'explanatory', 'learning', 'custom'].find(item => item === wanted) ?? files.find(file => file.name.toLowerCase() === wanted)?.id;
+      if (!choice) {
+        sendError.value = t('workbenchFolderSetup.style.unknown', { names: ['Default', 'Proactive', 'Concise', 'Explanatory', 'Learning', ...files.map(file => file.name)].join(', ') });
+        return;
+      }
+      await runtime.api.post(`/settings-behaviors/sessions/${encodeURIComponent(sessionId)}/output-style`, { choice });
+      styleNotice.value = t('workbenchFolderSetup.style.set', { name: files.find(file => file.id === choice)?.name ?? choice[0].toUpperCase() + choice.slice(1) });
+    } catch {
+      sendError.value = t('workbenchFolderSetup.style.failed');
+    }
+  }
+  /** Handle a typed command in the app. False: it is a message for the engine. */
+  function fn7(text, mentions, attached) {
+    const slash = resolveSlash(text, {
+      engine: engineCommands.value,
+      names: slashCommands.value
+    });
+    if (slash.kind === 'message') return false;
+    if (slash.kind === 'unavailable') {
+      sendError.value = t('slash.unavailableInDesktop');
+      return true;
+    }
+    const {
+      action,
+      arg: arg2
+    } = slash;
+    // Attached files stay in the box for the next message; what starts model work goes to the engine with them.
+    if (attached && (action === 'review' || action === 'clear' || action === 'btw')) return false;
+    // A review with files named by hand is the engine's; so is an action nobody handles here.
+    if (action === 'review' && mentions.length || action === 'deepReview' || !availableActions(hooks.slash).has(action)) return false;
+    if (draft.text === text) draft.text = '';
+    sendError.value = null;
+    if (action === 'context') showContext();else if (action === 'config') hooks.openSettings('workbench');else if (action === 'btw') arg2 ? startSide(arg2) : openSide();else if (action === 'review') runReview(text, arg2);else if (action === 'copy') copyReply(arg2);else if (action === 'fork') forkHere();else runSlashAction(action, {
+      session: api,
+      ui: hooks.slash ?? {},
+      arg: arg2,
+      name: slash.name
+    });
+    return true;
+  }
+  async function runReview(text, args) {
+    sending.value = true;
+    try {
+      const result = await runtime.command({
+        type: 'review.run',
+        sessionId,
+        args
+      });
+      if (!result.ok) {
+        if (!draft.text) draft.text = text;
+        sendError.value = errorText(result.error);
+      } else hooks.showLatest?.();
+    } finally {
+      sending.value = false;
+    }
+  }
+  /** `/copy [N]`: the Nth last reply. */
+  async function copyReply(arg2) {
+    const replies = assistantReplies(view.value?.transcript),
+      wanted = Math.max(1, Number.parseInt(arg2, 10) || 1),
+      reply = replies[wanted - 1];
+    if (!reply) {
+      sendError.value = t('wbCompose.copy.none');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(reply);
+      hooks.notify?.(t('wbCompose.copy.done'));
+    } catch {
+      sendError.value = t('wbCompose.copy.failed');
+    }
+  }
+  /** `/fork`: a copy of the whole conversation, from its last message. */
+  function forkHere() {
+    const transcript = view.value?.transcript ?? [];
+    for (let i = transcript.length - 1; i >= 0; i--) {
+      const item = transcript[i];
+      if (canFork.value && (item.type === 'user' && item.delivered || item.type === 'assistant' && !item.parentToolUseId)) {
+        openFork(item.type === 'assistant' ? item.messageId : item.id);
+        return;
+      }
+    }
+    sendError.value = t('wbCompose.fork.none');
+  }
+  /** Text for the engine as it is, without the routing of commands. */
+  function sendRaw(text) {
+    return shown(running.value ? 'message.steer' : 'message.send', {
+      text,
+      ...(running.value ? {
+        priority: 'next'
+      } : {})
+    });
+  }
+  /** The same message once more, with its files and mentions. */
+  function resend(item) {
+    if (!item || !item.text && !item.attachments?.length) return;
+    return deliver('message.send', {
+      text: item.text,
+      attachmentIds: (item.attachments ?? []).map(file => file.attachmentId).filter(Boolean),
+      mentions: (item.mentions ?? []).map(({
+        path
+      }) => ({
+        path
+      }))
+    });
   }
   async function deliver(arg2, arg3) {
     if (sending.value || archived.value) return;
@@ -665,6 +837,7 @@ export function fn_compact(sessionId, arg) {
       sendError.value = t('workbench.previewServers.elementRef.picking');
       return;
     }
+    styleNotice.value = null;
     const value16 = fn_oC(arg3.text);
     if (value16.isDeepReview && !arg3.attachmentIds.length && !arg3.mentions.length) {
       if (arg2 !== 'message.send' || archived.value) return;
@@ -677,6 +850,7 @@ export function fn_compact(sessionId, arg) {
           args: value16.args
         });
         if (value18.ok) {
+          hooks.showLatest?.();
           if (draft.text === arg3.text) {
             draft.text = '';
           }
@@ -688,20 +862,17 @@ export function fn_compact(sessionId, arg) {
       }
       return;
     }
-    if (arg2 === 'message.send' && !arg3.attachmentIds.length && !arg3.mentions.length && (/^!\S|^!\s+\S/.test(arg3.text) || /^\/code-review(?:\s|$)/.test(arg3.text))) {
+    if (!arg3.attachmentIds.length && /^!\s*\S/.test(arg3.text)) {
       sending.value = true;
       sendError.value = null;
       try {
-        const value18 = await runtime.command(arg3.text.startsWith('!') ? {
+        const value18 = await runtime.command({
           type: 'shell.run',
           sessionId,
           command: arg3.text.slice(1).trim()
-        } : {
-          type: 'review.run',
-          sessionId,
-          args: arg3.text.slice(12).trim()
         });
         if (value18.ok) {
+          hooks.showLatest?.();
           if (draft.text === arg3.text) {
             draft.text = '';
           }
@@ -713,9 +884,28 @@ export function fn_compact(sessionId, arg) {
       }
       return;
     }
-    if (!arg3.attachmentIds.length && fn7(arg3.text)) return;
+    if (fn7(arg3.text, arg3.mentions, arg3.attachmentIds.length > 0)) return;
     approvalHint.value = null;
     const value17 = fn_ao(view.value?.transcript, stalePending.value).filter(item => !expired(item));
+    if (arg2 !== 'queue.add' && !value17.length && !elementRefs.value.length) {
+      const question = pendingQuestion(view.value?.transcript, arg3, item => stalePending.value.has(item.id) || expired(item));
+      if (question) {
+        // Typed instead of picked: the user's own words answer the card.
+        if (draft.text === arg3.text) {
+          draft.text = '';
+        }
+        await respond({
+          requestId: question.id,
+          decision: 'allow',
+          scope: 'once',
+          response: arg3.text.trim()
+        });
+        if (approvalErrors.value[question.id] && !draft.text) {
+          draft.text = arg3.text;
+        }
+        return;
+      }
+    }
     if (arg2 !== 'queue.add' && value17.length > 0) {
       const value18 = fn_xd({
         text: arg3.text,
@@ -750,6 +940,10 @@ export function fn_compact(sessionId, arg) {
     sendError.value = null;
     const text = arg3.text,
       set21 = new Set(draft.attachments.filter(attachment => attachment.attachmentId && arg3.attachmentIds.includes(attachment.attachmentId)).map(item => item.localId));
+    // The box is free for the next message at once; when the message does not go out, its text comes back.
+    const taken = draft.text === text;
+    let delivered = false;
+    if (taken) draft.text = '';
     try {
       let text2 = arg3.text;
       const value18 = elementRefs.value;
@@ -781,9 +975,8 @@ export function fn_compact(sessionId, arg) {
         } : {})
       });
       if (value19.ok) {
-        if (draft.text === text) {
-          draft.text = '';
-        }
+        delivered = true;
+        if (type !== 'queue.add') hooks.showLatest?.();
         draft.attachments = draft.attachments.filter(attachment => !set21.has(attachment.localId));
         for (const item of set21) {
           files.delete(item);
@@ -798,6 +991,7 @@ export function fn_compact(sessionId, arg) {
         });
       }
     } finally {
+      if (taken && !delivered) draft.text = draft.text ? `${text}\n${draft.text}` : text;
       sending.value = false;
       for (const attachment of draft.attachments) {
         if (attachment.status === 'staged') {
@@ -814,16 +1008,23 @@ export function fn_compact(sessionId, arg) {
     });
     return value16.ok || (sendError.value = errorText(value16.error)), value16.ok;
   }
+  /** What the user sends himself comes into view. */
+  async function shown(type, arg2) {
+    const ok = await simple(type, arg2);
+    if (ok) hooks.showLatest?.();
+    return ok;
+  }
   async function sendQueued(arg2) {
-    if (await simple('queue.remove', {
+    sendError.value = null;
+    return shown('queue.send_now', {
       itemId: arg2.itemId
-    })) {
-      await deliver('message.send', {
-        text: arg2.text,
-        attachmentIds: [],
-        mentions: []
-      });
-    }
+    });
+  }
+  /** Up in the empty box: the last queued message comes back for editing. */
+  async function takeBackQueued(item) {
+    if ((await simple('queue.remove', {
+      itemId: item.itemId
+    })) && !draft.text) draft.text = item.text;
   }
   function fn8(message) {
     return message === 'engine_not_running' ? t('workbenchW3.context.noAnswer') : message === 'timeout' ? t('workbench.tasks.contextError') : te(`workbenchChat.errors.${message}.title`) ? errorText({
@@ -858,7 +1059,7 @@ export function fn_compact(sessionId, arg) {
           fn13({
             id,
             status: 'ready',
-            context: context2,
+            context: { ...context2, stale: true },
             error: null
           });
         } else {
@@ -953,17 +1154,9 @@ export function fn_compact(sessionId, arg) {
     const value16 = draft.attachments.find(attachment => attachment.localId === arg2);
     value16?.status !== 'error' || !files.has(arg2) || (sending.value ? value16.status = 'staged' : fn10(arg2));
   }
-  function loadMentions() {
+  function loadMentions(text = '') {
     if (row.value?.noFolder || optimistic.value?.noFolder) return;
-    const projectId = view.value?.projectId ?? row.value?.projectId;
-    value7 || !projectId || (value7 = runtime.api.listFiles(projectId, {
-      recursive: true,
-      limit: 2000
-    }).then(value16 => {
-      mentionCandidates.value = value16;
-    }).catch(() => {
-      value7 = null;
-    }));
+    if (view.value?.projectId ?? row.value?.projectId) mentionSearch.query(text);
   }
   function setModel(arg2) {
     return simple('session.set_model', arg2);
@@ -999,6 +1192,9 @@ export function fn_compact(sessionId, arg) {
         } : {}),
         ...(arg2.answers ? {
           answers: arg2.answers
+        } : {}),
+        ...(arg2.response ? {
+          response: arg2.response
         } : {}),
         ...(arg2.nextMode ? {
           mode: arg2.nextMode,
@@ -1055,6 +1251,7 @@ export function fn_compact(sessionId, arg) {
   const value12 = fn_Sd(),
     side = reactive({
       open: false,
+      minimized: false,
       sideId: null,
       busy: false,
       error: null
@@ -1062,6 +1259,7 @@ export function fn_compact(sessionId, arg) {
     sideView = computed(() => value12.get(side.sideId));
   function openSide() {
     side.open = true;
+    side.minimized = false;
     side.error = null;
     if (!side.sideId) {
       side.sideId = value12.openOf(sessionId).at(-1)?.sideId ?? null;
@@ -1071,6 +1269,7 @@ export function fn_compact(sessionId, arg) {
     const text = arg2.trim();
     if (!(!text || side.busy)) {
       side.open = true;
+      side.minimized = false;
       side.busy = true;
       side.error = null;
       try {
@@ -1128,6 +1327,94 @@ export function fn_compact(sessionId, arg) {
   watch(() => sideView.value?.closedReason ?? null, arg2 => {
     !arg2 || !side.sideId || (value12.drop(side.sideId), side.sideId = null, side.open = false);
   });
+  const rewind = useRewind({
+    runtime,
+    sessionId,
+    view,
+    running,
+    archived,
+    draft,
+    composer,
+    t,
+    errorText,
+    setError: message => {
+      sendError.value = message;
+    }
+  });
+  /** /loop: a dialog without a prompt, "stop", or a loop right away. */
+  const loop = reactive({
+    open: false,
+    prompt: '',
+    minutes: null,
+    busy: false,
+    error: null
+  });
+  async function startLoop(prompt, minutes) {
+    const text = prompt.trim();
+    if (!text || loop.busy) return null;
+    if (!canLoop(text)) return t('workbenchLoop.errors.command');
+    loop.busy = true;
+    try {
+      const result = await runtime.command({
+        type: 'loop.start',
+        sessionId,
+        prompt: text,
+        everyMinutes: minutes
+      });
+      if (result.ok) {
+        loop.open = false;
+        hooks.showLatest?.();
+        return null;
+      }
+      return result.error.hint === 'loop_needs_interval' ? t('workbenchLoop.errors.needsInterval') : errorText(result.error);
+    } finally {
+      loop.busy = false;
+    }
+  }
+  async function submitLoop(prompt, minutes) {
+    loop.error = null;
+    loop.error = await startLoop(prompt, minutes);
+  }
+  const stopLoop = () => simple('loop.stop');
+  async function loopTyped(arg) {
+    if (wantsStop(arg)) {
+      if (view.value?.loop) stopLoop();else sendError.value = t('workbenchLoop.errors.none');
+      return;
+    }
+    const { minutes, prompt } = parseLoop(arg);
+    if (!prompt) {
+      Object.assign(loop, { open: true, prompt: '', minutes, error: null });
+      return;
+    }
+    const problem = await startLoop(prompt, minutes);
+    if (problem) {
+      if (!draft.text) draft.text = `/loop ${arg}`;
+      sendError.value = problem;
+    }
+  }
+  const exporting = ref(false);
+  async function exportTo(fileName, typed) {
+    if (!fileName) {
+      exporting.value = true;
+      return;
+    }
+    const result = await runtime.command({
+      type: 'session.export',
+      sessionId,
+      fileName
+    });
+    if (result.ok) {
+      toast2.success(t('workbenchRewind.export.saved', {
+        name: result.path
+      }));
+    } else {
+      if (!draft.text) {
+        draft.text = typed;
+      }
+      const key = `workbenchRewind.export.errors.${result.error.hint}`;
+      sendError.value = te(key) ? t(key) : errorText(result.error);
+    }
+  }
   const fork = reactive({
       messageId: null,
       busy: false,
@@ -1156,8 +1443,10 @@ export function fn_compact(sessionId, arg) {
           type: 'session.fork',
           sessionId,
           fromMessageId: messageId,
-          ...(title ? {
-            title
+          ...(title || view.value?.title ? {
+            title: title || t('workbenchSession.forkName', {
+              title: view.value.title
+            })
           } : {})
         });
         if (value16.ok && typeof value16.sessionId == 'string') {
@@ -1250,14 +1539,7 @@ export function fn_compact(sessionId, arg) {
         retryOptimisticSend();
         return;
       }
-      const value16 = fn11();
-      if (value16?.text) {
-        deliver('message.send', {
-          text: value16.text,
-          attachmentIds: [],
-          mentions: []
-        });
-      }
+      resend(fn11());
     } else {
       if (arg3 === 'switch_model') {
         composer.value?.openMenu?.('model');
@@ -1320,14 +1602,7 @@ export function fn_compact(sessionId, arg) {
         mentions: []
       });
     } else {
-      const value16 = fn11();
-      if (value16?.text) {
-        deliver('message.send', {
-          text: value16.text,
-          attachmentIds: [],
-          mentions: []
-        });
-      }
+      resend(fn11());
     }
   }
   function fn12() {
@@ -1346,6 +1621,7 @@ export function fn_compact(sessionId, arg) {
     fn12();
   }
   let value15 = false;
+  let api = null;
   return watch(() => state2.value.status, arg2 => {
     if (arg2 !== 'loading') {
       slowLoad.value = false;
@@ -1360,7 +1636,7 @@ export function fn_compact(sessionId, arg) {
     if (approvalHint.value && arg2 <= 1) {
       approvalHint.value = null;
     }
-  }), reactive({
+  }), api = reactive({
     sessionId,
     state: state2,
     view,
@@ -1374,8 +1650,22 @@ export function fn_compact(sessionId, arg) {
     approvalErrors,
     approvalHint,
     slowLoad,
-    mentionCandidates,
+    mentionCandidates: mentionSearch.known,
+    mentionResults: mentionSearch.results,
+    mentionLoading: mentionSearch.loading,
+    history,
+    agents,
+    sendRaw,
+    setOutputStyle,
+    exportTo,
+    loop,
+    loopTyped,
+    submitLoop,
+    stopLoop,
+    resend,
     contextCards,
+    folderSetup,
+    styleNotice,
     worktreeBusy,
     composer,
     pending,
@@ -1390,6 +1680,8 @@ export function fn_compact(sessionId, arg) {
     pickingElement,
     side,
     sideView,
+    rewind,
+    exporting,
     fork,
     canFork,
     stalePending,
@@ -1398,6 +1690,7 @@ export function fn_compact(sessionId, arg) {
     deliver,
     simple,
     sendQueued,
+    takeBackQueued,
     showContext,
     addFiles,
     removeAttachment,
@@ -1428,6 +1721,7 @@ export function fn_compact(sessionId, arg) {
     reconcilePending,
     dispose() {
       value9 = true;
+      mentionSearch.dispose();
       cancelElementPick();
       if (value2 && value3) {
         fn_el(sessionId, draft);
@@ -1435,6 +1729,9 @@ export function fn_compact(sessionId, arg) {
       value5();
       value4();
       value14();
+      folderSetup.dispose();
+      stopSetupReload();
+      stopNamesAtReport();
       if (value8) {
         clearTimeout(value8);
       }

@@ -81,6 +81,7 @@
       "unitVideo": "videos"
     },
     "defaultName": "Fluxgate user",
+    "keyName": "API key …{end}",
     "contactKind": {
       "wechat": "WeChat",
       "qq": "QQ",

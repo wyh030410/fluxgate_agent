@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { CopyIcon, FoldVerticalIcon, PlusIcon, RefreshCwIcon, UnfoldVerticalIcon, XIcon } from "lucide-vue-next";
-import { computed, nextTick, reactive, ref, unref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, reactive, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAnchoredToast } from "@/shared/lib/anchoredToast.js";
 import WbButton from "@/shared/WbButton.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import WbAlert from "@/shared/WbAlert.vue";
 import WbSkeleton from "@/shared/WbSkeleton.vue";
-import WbEmpty from "@/shared/WbEmpty.vue";
+import PaneEmpty from "@/workbench/PaneEmpty.vue";
 import { fn_Yx, fn__4, fn_ia, fn_y4 } from "@/workbench/lib/usagePopover.js";
 import DiffFileList from "@/panels/diff/DiffFileList.vue";
 import DiffLineComment from "@/panels/diff/DiffLineComment.vue";
+import { const_Jr as highlighterVersion, highlightCode } from "@/vendor/codemirror.js";
+import { highlightHunkPieces, languageOfFile } from "@/workbench/lib/highlight.js";
 
 const ariaValuemin = 140;
 const const_ve = 220;
@@ -71,6 +73,67 @@ watch(() => props.archived, arg => {
   controller.state.archived = !!arg;
 });
 const computedValue = computed(() => controller.selectedFile());
+// Colours of the open file. A long file would hold up the page with them, so the text comes first; the colours are
+// worked out in pieces, and only the lines near the view get them.
+const hunksEl = ref(null);
+const PIECE_MS = 12;
+let coloured = new Map(), working = null, painting = null;
+function colourFile() {
+  clearTimeout(working);
+  coloured = new Map();
+  const file = computedValue.value, language = languageOfFile(file?.path);
+  if (!file?.hunks || file.isBinary || !language || file.hunks.reduce((n, hunk) => n + hunk.lines.length, 0) > 8000) return;
+  const options = { text: line => line.content, kind: line => line.type === 'del' ? 'remove' : line.type, language, highlight: highlightCode },
+    pieces = file.hunks.map(hunk => highlightHunkPieces(hunk.lines, options, coloured));
+  const work = () => {
+    const end = performance.now() + PIECE_MS;
+    while (pieces.length && performance.now() < end) if (pieces[0].next().done) pieces.shift();
+    paintColours();
+    if (pieces.length) working = setTimeout(work);
+  };
+  work();
+}
+/** Puts the colours into the lines from one screen above the view to one below. */
+function paintColours() {
+  const view = hunksEl.value;
+  if (!view || !coloured.size) return;
+  const { top, height } = view.getBoundingClientRect(), rows = view.querySelectorAll('.wb-diff-line');
+  let from = 0, to = rows.length;
+  while (from < to) {
+    const middle = (from + to) >> 1;
+    if (rows[middle].getBoundingClientRect().bottom < top - height) from = middle + 1; else to = middle;
+  }
+  const lines = computedValue.value?.hunks.flatMap(hunk => fn3(hunk.lines)) ?? [], due = [];
+  for (let i = from; i < rows.length && rows[i].getBoundingClientRect().top <= top + 2 * height; i++) due.push(i);
+  for (const i of due) {
+    const html = coloured.get(lines[i]), code = rows[i].querySelector('.wb-diff-line-code');
+    if (html === undefined || code.coloured === html && (code.firstElementChild || !html.includes('<'))) continue;
+    code.innerHTML = html;
+    code.coloured = html;
+  }
+}
+function handleHunksScroll() {
+  painting ??= requestAnimationFrame(() => {
+    painting = null;
+    paintColours();
+  });
+}
+const viewSize = new ResizeObserver(handleHunksScroll);
+watch(hunksEl, (now, before) => {
+  if (before) viewSize.unobserve(before);
+  if (now) viewSize.observe(now);
+});
+onMounted(() => watch([() => computedValue.value?.hunks, () => computedValue.value?.path, highlighterVersion], colourFile, {
+  immediate: true,
+  flush: 'post'
+}));
+// The lines were drawn anew.
+onUpdated(handleHunksScroll);
+onBeforeUnmount(() => {
+  clearTimeout(working);
+  cancelAnimationFrame(painting);
+  viewSize.disconnect();
+});
 const computedValue2 = computed(() => controller.pendingComments().length);
 const computedValue3 = computed(() => controller.staleComments().length);
 function fn(arg) {
@@ -256,15 +319,13 @@ defineExpose({
           :text="t('workbench.diff.statsSummary', { add: snapshot.totalAdditions, del: snapshot.totalDeletions })"
           side="bottom"
         >
-          <button
-            type="button"
+          <span
             class="wb-diff-total-stats"
             data-testid="diff-total-stats-badge"
-            @click="openFromStatsBadge()"
           >
             <span class="wb-diff-add-num">+{{ snapshot.totalAdditions }}</span>
             <span class="wb-diff-del-num">−{{ snapshot.totalDeletions }}</span>
-          </button>
+          </span>
         </WbTooltip>
       </div>
       <Teleport defer="" :to="toolsTarget || 'body'" :disabled="!embedded || !toolsTarget">
@@ -274,15 +335,13 @@ defineExpose({
             :text="t('workbench.diff.statsSummary', { add: snapshot.totalAdditions, del: snapshot.totalDeletions })"
             side="bottom"
           >
-            <button
-              type="button"
+            <span
               class="wb-diff-total-stats"
               data-testid="diff-total-stats-badge"
-              @click="openFromStatsBadge()"
             >
               <span class="wb-diff-add-num">+{{ snapshot.totalAdditions }}</span>
               <span class="wb-diff-del-num">−{{ snapshot.totalDeletions }}</span>
-            </button>
+            </span>
           </WbTooltip>
           <WbButton
             v-if="computedValue2 > 0 &amp;&amp; !archived"
@@ -306,8 +365,8 @@ defineExpose({
               data-testid="diff-toggle-context-btn"
               @click="ariaPressed = !ariaPressed"
             >
-              <UnfoldVerticalIcon v-if="ariaPressed" :size="16" :stroke-width="1.75" aria-hidden="true" />
-              <FoldVerticalIcon v-else :size="16" :stroke-width="1.75" aria-hidden="true" />
+              <UnfoldVerticalIcon v-if="ariaPressed" :size="18" :stroke-width="1.75" aria-hidden="true" />
+              <FoldVerticalIcon v-else :size="18" :stroke-width="1.75" aria-hidden="true" />
             </button>
           </WbTooltip>
           <WbTooltip :text="t('workbench.diff.refresh')" side="bottom">
@@ -318,7 +377,7 @@ defineExpose({
               data-testid="diff-refresh-btn"
               @click="$emit('refresh')"
             >
-              <RefreshCwIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
+              <RefreshCwIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
             </button>
           </WbTooltip>
           <WbTooltip v-if="!embedded" :text="t('workbench.diff.cancelComment')" side="bottom">
@@ -329,7 +388,7 @@ defineExpose({
               data-testid="diff-close-btn"
               @click="$emit('close')"
             >
-              <XIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
+              <XIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
             </button>
           </WbTooltip>
         </div>
@@ -375,7 +434,7 @@ defineExpose({
       role="status"
       data-testid="diff-empty-state"
     >
-      <WbEmpty variant="compact" :title="t('workbench.diff.empty')" />
+      <PaneEmpty art="diff" :title="t('workbench.diff.empty')" />
     </div>
     <div v-else class="wb-diff-body" :style="{ '--wb-diff-files-w': `${startWidth}px` }">
       <DiffFileList
@@ -415,12 +474,12 @@ defineExpose({
           <WbTooltip :text="t('workbench.diff.copyPath')" side="bottom">
             <button
               type="button"
-              class="wb-diff-icon-btn sm"
+              class="wb-diff-icon-btn"
               :aria-label="t('workbench.diff.copyPath')"
               data-testid="diff-copy-path-btn"
               @click="fn13(computedValue.path, $event)"
             >
-              <CopyIcon :size="14" :stroke-width="1.75" aria-hidden="true" />
+              <CopyIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
             </button>
           </WbTooltip>
         </div>
@@ -445,7 +504,7 @@ defineExpose({
             data-testid="diff-invalid-notice"
           />
         </div>
-        <div v-else class="wb-diff-hunks" data-testid="diff-hunks-container">
+        <div v-else ref="hunksEl" class="wb-diff-hunks wb-hl" data-testid="diff-hunks-container" @scroll.passive="handleHunksScroll">
           <div
             v-for="(hunk, index) in computedValue.hunks"
             :key="`${computedValue.key}-hunk-${index}`"
@@ -468,20 +527,21 @@ defineExpose({
                 <span class="wb-diff-gutter-old">{{ item.oldLineNumber ?? '' }}</span>
                 <span class="wb-diff-gutter-new">{{ item.newLineNumber ?? '' }}</span>
                 <span class="wb-diff-gutter-action">
-                  <WbTooltip v-if="!archived" :text="t('workbench.diff.addComment')" side="right">
-                    <button
-                      type="button"
-                      class="wb-diff-add-comment-btn"
-                      :class="{ 'is-visible': fn7(computedValue.path, item.commentSide, item.commentLineNumber) }"
-                      :aria-label="`${t('workbench.diff.addComment')} (${computedValue.path}:${item.commentLineNumber})`"
-                      data-testid="diff-line-add-comment"
-                      @focus="fn6(computedValue.path, item.commentSide, item.commentLineNumber)"
-                      @blur="fn6(computedValue.path, item.commentSide, null)"
-                      @click="fn8(computedValue.path, item.commentSide, item.commentLineNumber)"
-                    >
-                      <PlusIcon :size="12" :stroke-width="2" aria-hidden="true" />
-                    </button>
-                  </WbTooltip>
+                  <!-- title, not WbTooltip: a long diff has thousands of these. -->
+                  <button
+                    v-if="!archived"
+                    :title="t('workbench.diff.addComment')"
+                    type="button"
+                    class="wb-diff-add-comment-btn"
+                    :class="{ 'is-visible': fn7(computedValue.path, item.commentSide, item.commentLineNumber) }"
+                    :aria-label="`${t('workbench.diff.addComment')} (${computedValue.path}:${item.commentLineNumber})`"
+                    data-testid="diff-line-add-comment"
+                    @focus="fn6(computedValue.path, item.commentSide, item.commentLineNumber)"
+                    @blur="fn6(computedValue.path, item.commentSide, null)"
+                    @click="fn8(computedValue.path, item.commentSide, item.commentLineNumber)"
+                  >
+                    <PlusIcon :size="12" :stroke-width="2" aria-hidden="true" />
+                  </button>
                 </span>
                 <span class="wb-diff-line-sign">{{ item.type === 'add' ? '+' : item.type === 'del' ? '−' : ' ' }}</span>
                 <code class="wb-diff-line-code">{{ item.content }}</code>
@@ -573,6 +633,16 @@ defineExpose({
   min-width: 0;
 }
 
+/* In the bar the numbers stand at the left, the buttons at the right. */
+[data-pane-tools-of=diff] {
+  gap: 2px;
+  justify-content: flex-end;
+}
+
+[data-pane-tools-of=diff] .wb-diff-total-stats {
+  margin-right: auto;
+}
+
 .wb-diff-title {
   color: var(--wb-fg-0);
   font-size: var(--wb-text-sm);
@@ -588,32 +658,37 @@ defineExpose({
   background: var(--wb-bg-surface);
   border: 1px solid var(--wb-border);
   border-radius: var(--wb-radius-pill);
-  cursor: pointer;
   display: inline-flex;
   font-family: var(--wb-code-font-family,var(--font-mono,ui-monospace,monospace));
   font-size: var(--wb-text-xs);
   font-variant-numeric: tabular-nums;
   gap: 6px;
   outline: none;
-  padding: 2px 8px;
+  padding: 0 10px;
   transition: background-color var(--wb-dur-fast) var(--wb-ease-out),border-color var(--wb-dur-fast) var(--wb-ease-out);
+  height: 28px;
 }
 
-.wb-diff-total-stats:hover {
-  background: var(--wb-bg-hover);
-  border-color: var(--wb-border-hover);
+/* No room in a narrow bar; the toolbar above and the list below say it too. */
+@container wb-tools (max-width: 200px) {
+  .wb-diff-total-stats {
+    display: none;
+  }
 }
 
-.wb-diff-total-stats:focus-visible {
-  box-shadow: var(--wb-ring);
+/* The button that sends the comments needs the place. */
+@container wb-tools (max-width: 340px) {
+  [data-pane-tools-of=diff]:has([data-testid=diff-submit-all-btn]) .wb-diff-total-stats {
+    display: none;
+  }
 }
 
 .wb-diff-add-num {
-  color: var(--wb-success-fg);
+  color: var(--wb-diff-add-fg);
 }
 
 .wb-diff-del-num {
-  color: var(--wb-danger-fg);
+  color: var(--wb-diff-remove-fg);
 }
 
 .wb-diff-icon-btn {
@@ -624,17 +699,13 @@ defineExpose({
   color: var(--wb-fg-2);
   cursor: pointer;
   display: inline-flex;
-  height: var(--wb-h-sm);
+  height: var(--wb-h-md);
   justify-content: center;
   outline: none;
   padding: 0;
   transition: background-color var(--wb-dur-fast) var(--wb-ease-out),color var(--wb-dur-fast) var(--wb-ease-out);
-  width: var(--wb-h-sm);
-}
-
-.wb-diff-icon-btn.sm {
-  height: var(--wb-h-xs);
-  width: var(--wb-h-xs);
+  width: var(--wb-h-md);
+  flex: none;
 }
 
 .wb-diff-icon-btn:hover {
@@ -646,6 +717,11 @@ defineExpose({
 .wb-diff-icon-btn[aria-pressed=true] {
   background: var(--wb-bg-active);
   color: var(--wb-fg-0);
+}
+
+.wb-diff-icon-btn:active,
+.wb-diff-total-stats:active {
+  background: var(--wb-bg-active);
 }
 
 .wb-diff-icon-btn:focus-visible {
@@ -695,10 +771,10 @@ defineExpose({
 .wb-diff-resizer:before {
   bottom: 0;
   content: "";
-  left: -4px;
+  left: -3px;
   position: absolute;
   top: 0;
-  width: 8px;
+  width: 12px;
 }
 
 .wb-diff-resizer-line {
@@ -768,11 +844,12 @@ defineExpose({
   flex-shrink: 0;
   font-size: var(--wb-text-xs);
   gap: 8px;
-  min-height: 36px;
-  padding: 0 12px;
+  min-height: 40px;
+  padding: 0 8px 0 16px;
   position: sticky;
   top: 0;
   z-index: 3;
+  box-sizing: border-box;
 }
 
 .wb-diff-file-path {
@@ -825,7 +902,7 @@ defineExpose({
   color: color-mix(in srgb,var(--wb-code-fg,var(--wb-fg-2)) 68%,transparent);
   font-size: var(--wb-text-xs);
   left: 0;
-  padding: 3px 12px;
+  padding: 3px 16px;
   position: sticky;
 }
 
@@ -883,6 +960,20 @@ defineExpose({
   width: 18px;
 }
 
+/* Drawn small beside the line number, easier to hit than it looks. Only while it shows: there is one on every line. */
+.wb-diff-line:hover .wb-diff-add-comment-btn,
+.wb-diff-add-comment-btn.is-visible {
+  position: relative;
+  z-index: 1;
+}
+
+.wb-diff-line:hover .wb-diff-add-comment-btn:after,
+.wb-diff-add-comment-btn.is-visible:after {
+  content: "";
+  inset: -4px;
+  position: absolute;
+}
+
 .wb-diff-add-comment-btn:hover {
   background: var(--wb-bg-hover);
   color: var(--wb-fg-0);
@@ -908,15 +999,16 @@ defineExpose({
 }
 
 .wb-diff-line.is-add .wb-diff-line-sign {
-  color: var(--wb-success-fg);
+  color: var(--wb-diff-add-fg);
 }
 
 .wb-diff-line.is-del .wb-diff-line-sign {
-  color: var(--wb-danger-fg);
+  color: var(--wb-diff-remove-fg);
 }
 
 .wb-diff-line-code {
   color: inherit;
+  font-family: inherit;
   white-space: pre;
 }
 

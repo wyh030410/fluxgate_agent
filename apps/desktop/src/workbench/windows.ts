@@ -3,7 +3,7 @@
 import { ready } from "../runtime-resources";
 import { guardAppWindowNavigation, guardAppWindowPopups } from "./app-window-guard";
 import { isWorkbenchSender } from "./folders";
-import { registerNotify } from "./notify";
+import { registerNotify, turnNotice } from "./notify";
 
 import * as nodeFs from "node:fs";
 import * as import_node_path11 from "node:path";
@@ -537,6 +537,7 @@ function registerProjectNotifications(ctx) {
       accountId: last.accountId,
       sessionId: last.sessionId,
       title: project.title,
+      kind: "projectDone",
       status: "sending"
     };
     if (!ctx.systemAllowed() || !ctx.isSupported()) {
@@ -611,14 +612,15 @@ function registerProjectNotifications(ctx) {
       sessionDelivery?.(event, delivery);
       return;
     }
-    if (event.kind === "permission.requested" || event.kind === "permission.resolved") {
+    if (event.kind === "permission.requested" || event.kind === "permission.resolved" || event.kind === "schedule.run.started") {
       sessionDelivery?.(event, delivery);
       return;
     }
     if (event.kind !== "turn.completed") return;
     const project = ctx.getProject(accountId, sessionId);
     const mode = project ? modeOf(accountId, project.projectId) : "session";
-    if (!project || mode === "session") {
+    // A turn that failed or hit its limit is no part of "n tasks finished": it is announced on its own.
+    if (!project || mode === "session" || mode === "project" && ["stopped", "limited"].includes(turnNotice(event.payload))) {
       sessionDelivery?.(event, delivery);
       return;
     }

@@ -9,6 +9,7 @@ import { fn_Af } from "@/shared/lib/commandContracts.js";
 import { Class_Ps, fn_wc, fn_workbench } from "@/shared/lib/workbenchClient.js";
 import { fn_VF, fn_od, fn_qF } from "@/shared/lib/collabHost.js";
 import { fn_deepReviewUpdated } from "@/shared/lib/sessionReducer.js";
+import { visibleHistory } from "@/shared/lib/conversationHistory.js";
 
 function fn_QF2(arg, arg2) {
   if (!isPlainObject(arg) || arg.sessionId !== arg2.sessionId || arg.accountId !== arg2.accountId || !fn_Rn(arg.id) || !fn_Oh(arg.accountId) || !fn_Kc(arg.ts) || !fn_Rn(arg.sessionId) || !Number.isSafeInteger(arg.seq) || arg.seq < 1 || !(arg.turnId === null || fn_Rn(arg.turnId))) return null;
@@ -55,7 +56,11 @@ function fn_assistantMessage(arg, arg2) {
   if (!value) {
     entries.sort((value3, value4) => value3.seq - value4.seq);
   }
-  let view = value && arg.view ? structuredClone(arg.view) : null;
+  // After /clear, a rewind or their undo another part of the log is the conversation: build the view again.
+  const isReset = item => item.event?.kind === 'conversation.reset';
+  const history = entries.some(isReset) ? visibleHistory(entries.flatMap(item => item.event ? [item.event] : [])) : null,
+    visible = history && new Set(history.map(event => event.id));
+  let view = value && arg.view && !list.some(isReset) ? structuredClone(arg.view) : null;
   const set27 = new Set();
   if (view) for (const entry2 of arg.entries) {
     const event = entry2.event;
@@ -63,8 +68,10 @@ function fn_assistantMessage(arg, arg2) {
       set27.add(`${event.kind === 'assistant.message' ? 'assistant' : 'thinking'}:${event.payload.messageId}:${event.payload.blockIndex}`);
     }
   }
-  const value2 = view ? list : entries;
+  // In the order of the conversation: a message that waited for a /clear comes after it.
+  const value2 = view ? list : history ? history.map(event => ({ id: event.id, event })) : entries;
   for (const item of value2) {
+    if (visible && !visible.has(item.id)) continue;
     if (item.event?.kind === 'session.created' && !view) {
       view = fn_VF(item.event);
     }
@@ -426,6 +433,9 @@ export function fn_settingsBehaviorsStatus(arg = {}) {
         updatedAt,
         runnerKind: arg2.runnerKind ?? value10?.runnerKind,
         statusLabel: arg2.statusLabel,
+        ...(value10?.scheduleId ? {
+          scheduleId: value10.scheduleId
+        } : {}),
         ...(role2 !== undefined ? {
           role: role2
         } : {}),

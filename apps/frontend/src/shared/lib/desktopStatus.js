@@ -85,6 +85,9 @@ const const_Vf2 = ref(false);
 
 const const_ud = ref(false);
 
+/** The gateway cannot be reached because its certificate is not known here: a company network's own one. */
+const gatewayCertificate = ref(false);
+
 const const_Wf = ref(false);
 
 const const_pd = ref(false);
@@ -101,6 +104,9 @@ let status2 = {};
 
 watch(() => [const_pa.value, const_Tm2.value?.id ?? null], (arg, arg2) => {
   if (arg2 && (arg[0] !== arg2[0] || arg[1] !== arg2[1])) {
+    // The amounts on the page are those of the account before.
+    const_Xa.value = null;
+    const_Yi.value = [];
     useWorkbenchHost().accountChanged?.()?.catch?.(() => {});
   }
 });
@@ -154,6 +160,7 @@ async function refreshStatus() {
     const_Vf2.value = false;
     if (value.logged_in) {
       const_ud.value = false;
+      gatewayCertificate.value = false;
       const_pd.value = false;
     } else {
       const_Xa.value = null;
@@ -173,7 +180,9 @@ typeof window < 'u' && window.addEventListener('focus', () => {
 
 async function checkGatewayReachability() {
   try {
-    const value = !!(await api.get('/integration/reachability'))?.reachable;
+    const answer = await api.get('/integration/reachability'),
+      value = !!answer?.reachable;
+    gatewayCertificate.value = !!answer?.certificate;
     return const_ud.value = !value, value;
   } catch {
     return const_ud.value = true, false;
@@ -182,9 +191,10 @@ async function checkGatewayReachability() {
 
 async function fn_integrationOverview(arg = false) {
   if (const_pa.value) try {
-    const value = arg ? '/integration/overview?fresh=1' : '/integration/overview',
+    const id = const_Tm2.value?.id,
+      value = arg ? '/integration/overview?fresh=1' : '/integration/overview',
       value2 = await api.get(value);
-    if (value2) {
+    if (value2 && const_pa.value && const_Tm2.value?.id === id) {
       const_Xa.value = value2;
     }
   } catch {}
@@ -218,9 +228,13 @@ async function startLogin() {
         site: fluxgate,
         status: status2,
         openUrl,
-        post: (arg, arg2) => api.post(arg, arg2, {
-          timeoutMs: 60000
-        })
+        post: async (arg, arg2) => {
+          const answer = await api.post(arg, arg2, {
+            timeoutMs: 60000
+          });
+          if (answer?.code === 'UNREACHABLE') checkGatewayReachability();
+          return answer;
+        }
       }))) return;
       const_Kf = false;
       await refreshStatus();
@@ -306,6 +320,7 @@ export function useDesktopStatus() {
     statusLoaded: readonly(const_qf),
     statusFetchFailed: readonly(const_Vf2),
     gatewayUnreachable: readonly(const_ud),
+    gatewayCertificate: readonly(gatewayCertificate),
     balanceUsd,
     activePlanName,
     subscriptionCyclePct,

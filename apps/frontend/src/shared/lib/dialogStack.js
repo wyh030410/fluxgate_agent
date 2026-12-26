@@ -87,9 +87,11 @@ export function createDialogStack(arg) {
   function routeContentEscape(arg2) {
     arg2.isComposing || arg2.keyCode === 229 || arg2.repeat || fn_kK(arg2);
   }
+  // Short messages lie over a dialog but do not belong to it: pressing their buttons must not close it.
+  const notices = '.fx-site-notice, .fx-contact-overlay, [data-sonner-toast]';
   function isLegacyNestedMenuTarget(arg2) {
     const target = arg2.detail?.originalEvent?.target ?? arg2.target;
-    return !target || typeof target.closest != 'function' ? false : !!target.closest('.app-menu, [data-wb-legacy-menu]');
+    return !target || typeof target.closest != 'function' ? false : !!target.closest(`.app-menu, [data-wb-legacy-menu], ${notices}`);
   }
   return {
     guardEscapeKeyDown,

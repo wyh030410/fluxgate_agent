@@ -29,6 +29,12 @@ function schedulerRoutes(deps) {
     } catch (e10) {
       return c10.json({ ok: !1, error: { message: String(e10) } }, 500);
     }
+  }), app36.get("/:id/rules", (c10) => {
+    try {
+      return c10.json({ ok: !0, data: deps.scheduler().listRules(deps.accountId(), c10.req.param("id")) });
+    } catch (e10) {
+      return c10.json({ ok: !1, error: { message: String(e10) } }, 500);
+    }
   }), app36.get("/:id/actions", (c10) => {
     try {
       if (!deps.scheduler().getSchedule(deps.accountId(), c10.req.param("id"))) return c10.json({ ok: !1, error: { message: "schedule not found" } }, 404);

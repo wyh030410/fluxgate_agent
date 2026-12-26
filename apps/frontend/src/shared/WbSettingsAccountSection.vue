@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, unref } from "vue";
 import { useI18n } from "vue-i18n";
 import { setInterval2 } from "@/shared/lib/assistantStream.js";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
+import { keyName } from "@/shared/lib/accountName.js";
 import WbButton from "@/shared/WbButton.vue";
 import { logout } from "@/shared/lib/desktopStatus.js";
 import WbFrame from "@/shared/WbFrame.vue";
@@ -32,7 +33,7 @@ const computedValue4 = computed(() => state4.value?.modes.find(arg => arg.mode =
 const computedValue5 = computed(() => computedValue2.value?.ready === true);
 const computedValue6 = computed(() => state4.value?.official?.loggedIn === true || computedValue3.value?.ready === true);
 const computedValue7 = computed(() => state4.value?.anthropicKey?.saved === true || computedValue4.value?.ready === true);
-const computedValue8 = computed(() => computedValue2.value?.identity ?? '');
+const computedValue8 = computed(() => keyName(computedValue2.value?.identity) ?? '');
 function fn(arg) {
   return state4.value?.modes.find(arg2 => arg2.mode === arg) ?? null;
 }

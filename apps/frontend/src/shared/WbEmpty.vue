@@ -52,9 +52,11 @@ const slots = useSlots();
         <slot name="description">{{ description }}</slot>
       </p>
     </div>
-    <div v-if="slots.action || slots.default" class="wb-empty__content" data-slot="empty-content">
+    <div v-if="slots.action || slots.actions || slots.default" class="wb-empty__content" data-slot="empty-content">
       <slot name="action">
-        <slot />
+        <slot name="actions">
+          <slot />
+        </slot>
       </slot>
     </div>
   </div>

@@ -1,5 +1,11 @@
 {
   "stagesShared": {
     "_": ""
+  },
+  "unsaved": {
+    "title": "放弃已输入的内容？",
+    "message": "这些内容尚未保存。",
+    "keep": "继续编辑",
+    "discard": "放弃"
   }
 }

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ChevronRightIcon } from "lucide-vue-next";
-import { computed, ref } from "vue";
+import { computed, inject, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { fn_L2e, fn_OF } from "@/shared/lib/crossSession.js";
 import { fn_B2e, fn_F2e, fn_j2e } from "@/shared/lib/toolSummaries.js";
 import WbCollapsible from "@/shared/WbCollapsible.vue";
+import { FIND_TARGET } from "@/workbench/lib/findInTranscript.js";
+import RunInBackgroundButton from "@/workbench/RunInBackgroundButton.vue";
 import WorkbenchToolCard from "@/workbench/WorkbenchToolCard.vue";
 
 const props = defineProps({
@@ -16,6 +18,12 @@ const {
   t
 } = useI18n();
 const isOpen = ref(false);
+const findTarget = inject(FIND_TARGET, null);
+watch(() => props.tools.some(tool => tool.id === findTarget?.value?.id), found => {
+  if (found) isOpen.value = true;
+}, {
+  immediate: true
+});
 const computedValue = computed(() => props.tools.filter(tool => !fn_OF(tool)));
 const computedValue2 = computed(() => fn_F2e(computedValue.value, props.approvals));
 const computedValue3 = computed(() => {
@@ -72,7 +80,7 @@ function fn(arg, arg2) {
   if (value.collabVerb) return value.primary ? t(`workbenchChat.tool.collab.${value.collabVerb}With`, {
     detail: value.primary
   }) : t(`workbenchChat.tool.collab.${value.collabVerb}`);
-  const value2 = value.kind === 'mcp' || value.kind === 'other' ? value.name : t(`workbenchChat.tool.verb.${value.kind}.${arg2 ? 'active' : 'done'}`);
+  const value2 = value.pageVerb ? t(`workbenchChat.tool.page.${value.pageVerb}.${arg2 ? 'active' : 'done'}`) : value.kind === 'mcp' || value.kind === 'other' ? value.name : t(`workbenchChat.tool.verb.${value.kind}.${arg2 ? 'active' : 'done'}`);
   return value.primary ? `${value2} ${value.primary}` : value2;
 }
 const computedValue8 = computed(() => {
@@ -127,6 +135,7 @@ const computedValue9 = computed(() => computedValue2.value.waiting > 0 ? 'warn' 
         >· {{ computedValue8 }}</span>
         <ChevronRightIcon class="wb-tool-group__chevron" :size="14" :stroke-width="1.75" aria-hidden="true" />
       </button>
+      <RunInBackgroundButton v-if="!open && computedValue2.activeRunning" :item="computedValue2.activeRunning" />
       <span v-if="computedValue2.running > 0" class="sr-only" role="status">{{ computedValue8 }}</span>
     </template>
   </WbCollapsible>
@@ -167,7 +176,10 @@ const computedValue9 = computed(() => computedValue2.value.waiting > 0 ? 'warn' 
 }
 
 .wb-tool-group__label {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -188,6 +200,7 @@ const computedValue9 = computed(() => computedValue2.value.waiting > 0 ? 'warn' 
 
 .wb-tool-group__active {
   color: var(--wb-fg-3);
+  flex-shrink: 4;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -50,12 +50,13 @@
       "contextShare": "Of limit",
       "contextPercent": "Context {percent}",
       "contextEngineReport": "Engine report",
+      "contextStale": "Earlier figures; Claude Code did not answer this time",
       "contextTurn": "Latest turn",
-      "contextCompactConfirm": "Compacting has the engine replace the conversation so far with a summary that keeps:",
+      "contextCompactConfirm": "Compact this conversation?",
       "contextCompactKeepGoal": "Your goal and the decisions made",
       "contextCompactKeepFiles": "Files changed and key code locations",
       "contextCompactKeepTodo": "Open items and current progress",
-      "contextCompactDrops": "Verbatim text and older tool output leave the context.",
+      "contextCompactDrops": "A summary replaces the conversation so far; verbatim text and older tool output leave the context. The summary keeps:",
       "confirmCompact": "Compact"
     }
   }

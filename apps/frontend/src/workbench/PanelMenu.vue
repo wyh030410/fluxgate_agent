@@ -5,9 +5,13 @@ import WbMenuSub from "@/shared/WbMenuSub.vue";
 import WbMenuItem from "@/shared/WbMenuItem.vue";
 import WbMenuCheckboxItem from "@/shared/WbMenuCheckboxItem.vue";
 import WbMenu from "@/shared/WbMenu.vue";
+import WbMenuSeparator from "@/shared/WbMenuSeparator.vue";
+import PixelPanelIcon from "@/workbench/PixelPanelIcon.vue";
 
+defineOptions({ inheritAttrs: false });
 const props = defineProps({
   label: {},
+  /** { id, label, icon: a panel, counts: { additions, deletions }, checked, disabled, children } or { id, separator: true }. */
   entries: {}
 });
 const emit = defineEmits(['select']);
@@ -16,7 +20,7 @@ const computedValue = computed(() => {
   const map2 = new Map();
   let count = 0;
   for (const entry of props.entries) {
-    entry.disabled || entry.children || (count += 1, count <= 9 && map2.set(entry.id, String(count)));
+    entry.disabled || entry.children || entry.separator || (count += 1, count <= 9 && map2.set(entry.id, String(count)));
   }
   return map2;
 });
@@ -48,11 +52,12 @@ function handleKeydown(arg) {
 
 <template>
   <WbTooltip :text="label" side="bottom">
-    <span class="wb-menu">
+    <span class="wb-menu" v-bind="$attrs">
       <WbMenu v-model:open="ariaExpanded" side="bottom" align="end" :aria-label="label" @keydown="handleKeydown">
         <template v-for="entry in entries" :key="entry.id">
+          <WbMenuSeparator v-if="entry.separator" />
           <WbMenuSub
-            v-if="entry.children?.length"
+            v-else-if="entry.children?.length"
             :label="entry.label"
             :disabled="entry.disabled"
             :data-menu-entry="entry.id"
@@ -91,7 +96,11 @@ function handleKeydown(arg) {
             :aria-keyshortcuts="computedValue.get(entry.id)"
             :data-menu-entry="entry.id"
             @select="fn(entry.id)"
-          >{{ entry.label }}</WbMenuItem>
+          >
+            <template v-if="entry.icon" #icon><PixelPanelIcon :name="entry.icon" /></template>
+            {{ entry.label }}
+            <span v-if="entry.counts" class="wb-diff-badge" data-diff-badge=""><span class="add">+{{ entry.counts.additions }}</span> <span class="del">−{{ entry.counts.deletions }}</span></span>
+          </WbMenuItem>
         </template>
         <template #trigger>
           <button
@@ -122,11 +131,11 @@ function handleKeydown(arg) {
   border-radius: var(--wb-radius-sm);
   color: var(--wb-fg-2);
   cursor: pointer;
-  height: var(--wb-h-sm);
+  height: var(--wb-h-md);
   justify-content: center;
   outline: none;
   transition: background-color var(--wb-dur-fast) var(--wb-ease-out),color var(--wb-dur-fast) var(--wb-ease-out);
-  width: var(--wb-h-sm);
+  width: var(--wb-h-md);
 }
 
 .wb-panel-menu-trigger:hover {
@@ -142,6 +151,21 @@ function handleKeydown(arg) {
 
 .wb-panel-menu-trigger:focus-visible {
   box-shadow: var(--wb-ring);
+}
+
+.wb-diff-badge {
+  font-family: var(--font-mono,ui-monospace,monospace);
+  font-size: var(--wb-text-xs);
+  font-variant-numeric: tabular-nums;
+  margin-left: 8px;
+}
+
+.wb-diff-badge .add {
+  color: var(--wb-diff-add-fg);
+}
+
+.wb-diff-badge .del {
+  color: var(--wb-diff-remove-fg);
 }
 
 html.lite .wb-panel-menu-trigger {

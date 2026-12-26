@@ -97,7 +97,7 @@ function handleKeydown(arg) {
   <aside class="wb-diff-files" :aria-label="t('workbench.diff.filesHeading')" data-testid="diff-file-list">
     <div class="wb-diff-files-head">
       <span class="wb-diff-files-title">{{ t('workbench.diff.filesHeading') }}</span>
-      <span class="wb-diff-files-count">{{ t('workbench.diff.fileCount', { n: files.length }) }}</span>
+      <span class="wb-diff-files-count">{{ t('workbench.diff.fileCount', { n: files.length }, files.length) }}</span>
     </div>
     <ul
       ref_key="listEl"
@@ -166,9 +166,11 @@ function handleKeydown(arg) {
   color: var(--wb-fg-2);
   display: flex;
   font-size: var(--wb-text-xs);
-  height: 36px;
+  height: 40px;
   justify-content: space-between;
-  padding: 0 12px;
+  padding: 0 16px;
+  box-sizing: border-box;
+  flex: none;
 }
 
 .wb-diff-files-title {
@@ -187,7 +189,7 @@ function handleKeydown(arg) {
   margin: 0;
   outline: none;
   overflow-y: auto;
-  padding: 4px;
+  padding: 8px;
 }
 
 .wb-diff-files-list:focus-visible {
@@ -228,7 +230,7 @@ function handleKeydown(arg) {
 
 .wb-diff-file-dot.is-added,
 .wb-diff-file-dot.is-untracked {
-  background: var(--wb-success);
+  background: var(--wb-diff-add-strong);
 }
 
 .wb-diff-file-dot.is-modified,
@@ -237,7 +239,7 @@ function handleKeydown(arg) {
 }
 
 .wb-diff-file-dot.is-deleted {
-  background: var(--wb-danger);
+  background: var(--wb-diff-remove-strong);
 }
 
 .wb-diff-file-names {
@@ -290,11 +292,11 @@ function handleKeydown(arg) {
 }
 
 .wb-diff-stat-add {
-  color: var(--wb-success-fg);
+  color: var(--wb-diff-add-fg);
 }
 
 .wb-diff-stat-del {
-  color: var(--wb-danger-fg);
+  color: var(--wb-diff-remove-fg);
 }
 
 @media (prefers-reduced-motion:reduce) {

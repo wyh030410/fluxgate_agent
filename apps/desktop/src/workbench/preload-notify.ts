@@ -29,7 +29,7 @@ function createNotifyPreloadBridge(ipcRenderer2) {
         if (!payload || typeof payload !== "object") return;
         const n = payload;
         if (typeof n.key !== "string" || typeof n.sessionId !== "string" || typeof n.status !== "string") return;
-        cb({ key: n.key, accountId: String(n.accountId ?? ""), sessionId: n.sessionId, title: String(n.title ?? ""), status: n.status });
+        cb({ key: n.key, accountId: String(n.accountId ?? ""), sessionId: n.sessionId, title: String(n.title ?? ""), status: n.status, kind: typeof n.kind === "string" ? n.kind : "taskDone" });
       };
       ipcRenderer2.on(NOTIFY_STATUS_CHANNEL, listener);
       return () => {

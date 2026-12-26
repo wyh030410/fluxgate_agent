@@ -1,0 +1,19 @@
+{
+  "workbenchResume": {
+    "title": "Continue a terminal session of this computer",
+    "placeholder": "Search by title, folder or branch",
+    "continue": "Continue",
+    "none": "No terminal sessions on this computer",
+    "untitled": "Untitled session",
+    "opening": "Opening…",
+    "entry": "Continue a terminal session",
+    "errors": {
+      "list": "The terminal sessions could not be read",
+      "failed": "This session could not be continued. Try again.",
+      "cli_session_in_use": "This session is open in a terminal. Close it there first.",
+      "cli_folder_missing": "The folder of this session no longer exists",
+      "folder_not_allowed": "Sessions cannot work in this session's folder",
+      "cli_session_not_found": "The record of this session was not found"
+    }
+  }
+}

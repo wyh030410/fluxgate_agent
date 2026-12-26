@@ -106,11 +106,20 @@ function fn2() {
     height
   };
 }
+/** In a list too narrow for all tabs the open one is in sight. */
+function showOpenTab() {
+  const list = tablistRef.value, tab = map5.get(props.modelValue)?.closest?.('.wb-tabs__tab-wrap');
+  if (!list || !tab || props.orientation === 'vertical') return;
+  const box = list.getBoundingClientRect(), own = tab.getBoundingClientRect();
+  if (own.left < box.left || own.width > box.width) list.scrollLeft += own.left - box.left;
+  else if (own.right > box.right) list.scrollLeft += own.right - box.right;
+}
 let resizeObserver = null;
 onMounted(async () => {
   if (await nextTick(), fn2(), handleScroll(), typeof ResizeObserver < 'u' && tablistRef.value) {
     resizeObserver = new ResizeObserver(() => {
       fn2();
+      showOpenTab();
       handleScroll();
     });
     resizeObserver.observe(tablistRef.value);
@@ -126,6 +135,7 @@ onBeforeUnmount(() => {
 watch([() => props.modelValue, () => props.tabs, () => props.variant, () => props.size, () => props.orientation], async () => {
   await nextTick();
   fn2();
+  showOpenTab();
   handleScroll();
 }, {
   deep: true
@@ -514,6 +524,17 @@ const computedValue2 = computed(() => {
   transform: translateY(-50%);
   transition: opacity var(--wb-dur-fast,.15s) var(--wb-ease-out),background-color var(--wb-dur-fast,.15s) var(--wb-ease-out),color var(--wb-dur-fast,.15s) var(--wb-ease-out);
   width: 18px;
+}
+
+/* Small to look at, large enough to hit: 24 px in each direction. */
+.wb-tabs__close:before {
+  content: "";
+  height: 24px;
+  left: 50%;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%,-50%);
+  width: 24px;
 }
 
 .wb-tabs__tab-wrap.is-active .wb-tabs__close,

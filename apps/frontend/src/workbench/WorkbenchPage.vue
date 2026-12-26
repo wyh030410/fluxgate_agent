@@ -7,7 +7,10 @@ import { fn_Rn } from "@/shared/lib/routes.js";
 import { const_Mk } from "@/shared/lib/deepReviewContracts.js";
 import { setInterval2 } from "@/shared/lib/assistantStream.js";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
-import { openSettings } from "@/shared/lib/settingsDialogState.js";
+import { modesOfRunner } from "@/workbench/lib/runnerModes.js";
+import { openSettings, revealSetting } from "@/shared/lib/settingsDialogState.js";
+import { useModeLimits } from "@/workbench/lib/modeLimits.js";
+import { useDropGuard } from "@/workbench/lib/fileDrop.js";
 import { const_Qo, fn_am, fn_exe, fn_nxe, fn_txe } from "@/shared/lib/workbenchHost.js";
 import { useDesktopStatus } from "@/shared/lib/desktopStatus.js";
 import WbTooltip from "@/shared/WbTooltip.vue";
@@ -16,7 +19,7 @@ import { const_YS, fn_Axe, fn_Ixe2, fn_aie, fn_hie, fn_nh } from "@/shared/lib/s
 import { useComputerUse } from "@/shared/lib/computerUseApi.js";
 import { fn_Wxe, fn_browserEnabled2, useSessionMarks } from "@/shared/lib/workbenchSettings.js";
 import WbPopover from "@/shared/WbPopover.vue";
-import { const_a } from "@/ui/topbar-slot/lib/topbarPanels.js";
+import { topbarBellId } from "@/ui/topbar-slot/lib/topbarPanels.js";
 import { createWorkbenchFetch, fn_sshClient } from "@/ssh/lib/sshApi.js";
 import { fn_vn } from "@/ssh/lib/provisionApi.js";
 import { useTranscriptViewMode } from "@/ssh/lib/workbenchUiState.js";
@@ -32,6 +35,7 @@ import WorkbenchArchiveDialog from "@/workbench/WorkbenchArchiveDialog.vue";
 import WorkbenchInitRepoDialog from "@/workbench/WorkbenchInitRepoDialog.vue";
 import WorkbenchContainerRepoDialog from "@/workbench/WorkbenchContainerRepoDialog.vue";
 import WorkbenchNotifications from "@/workbench/WorkbenchNotifications.vue";
+import { noticeDock } from "@/workbench/lib/toastPlace.js";
 import { fn_Sd2 } from "@/workbench/lib/panelComponents.js";
 import { const_Ad2, const_Ka, fn_Ed2, fn_Rd, fn_Ul, fn_tl, fn_u8, set8 } from "@/workbench/lib/shortcuts.js";
 import SessionExpiredStatusBar from "@/workbench/SessionExpiredStatusBar.vue";
@@ -51,12 +55,14 @@ const fn_Xl = () => ({
   permissionMode: 'default',
   model: null,
   effort: null,
+  ultracode: false,
   touched: {
     permissionMode: false,
     model: false,
     effort: false
   },
   text: '',
+  agent: null,
   additionalFolders: []
 });
 function fn_qs(arg, arg2, arg3) {
@@ -90,7 +96,8 @@ function fn_r8(arg, arg2, arg3) {
             id
           };
         case 'newSession':
-          return arg2.editing || arg2.area === 'composer' ? undefined : {
+          // Text fields other than the composer never get here (above); the composer keeps its draft per session.
+          return {
             id
           };
         case 'newEnvironment':
@@ -146,7 +153,7 @@ function fn_h8(arg) {
       focus
     } = arg,
     fn = arg2 => arg2.sessionId ? (arg.openSession(arg2.sessionId), true) : false,
-    list = [focus.commands.register('help', () => (arg.openHelp(), true)), focus.commands.register('newSession', () => (arg.newSession(), true)), focus.commands.register('nextTab', fn), focus.commands.register('previousTab', fn), focus.commands.register('nextSession', fn), focus.commands.register('previousSession', fn)];
+    list = [focus.commands.register('help', () => (arg.openHelp(), true)), focus.commands.register('newSession', () => (arg.newSession(), true)), focus.commands.register('nextTab', fn), focus.commands.register('previousTab', fn), focus.commands.register('nextSession', fn), focus.commands.register('previousSession', fn), focus.commands.declare('zoomIn'), focus.commands.declare('zoomOut'), focus.commands.declare('zoomReset')];
   return () => {
     for (const item of list) {
       item();
@@ -613,6 +620,7 @@ const {
   closeSessionExpired
 } = useDesktopStatus();
 const route = useRoute();
+useDropGuard();
 const router = useRouter();
 const workbenchHost = useWorkbenchHost();
 const transcriptViewMode = useTranscriptViewMode(workbenchHost);
@@ -647,7 +655,16 @@ const fn2 = () => {
 };
 const projectDefaults = ref(null);
 const state2 = ref('session');
-const value = fn_messageSend(workbenchHost, () => workbenchHost.api.newCommandId());
+const value = fn_messageSend(workbenchHost, () => workbenchHost.api.newCommandId(), {
+  // Before the first message, so that it already counts for it.
+  sessionCreated: async (sessionId, _projectId, sent) => {
+    if (sent.ultracode && (sent.runner ?? 'local') === 'local') await workbenchHost.command({
+      type: 'session.set_ultracode',
+      sessionId,
+      on: true
+    });
+  }
+});
 const value2 = fn_messageSend(workbenchHost, () => workbenchHost.api.newCommandId(), {
   projectReady: async (projectId2, arg, arg2) => {
     const title = arg.projectName?.trim();
@@ -724,6 +741,19 @@ const computedValue5 = computed(() => {
   const accountId = workbenchHost.accountId.value ?? '',
     value13 = projectId.value;
   return value13 ? unread.value.filter(item => item.accountId === accountId && item.projectId === value13).length : 0;
+});
+// The open session shows what waits for an answer itself; a notice about it would only take the room of the card.
+const notices = computed(() => noticeDock.value ? const_Qo.value.filter(item => item.kind !== 'approvalNeeded' || item.sessionId !== workbenchHost.activeSessionId.value) : const_Qo.value);
+// Answered there, it must not turn up in the next session.
+watch(() => {
+  const id = workbenchHost.activeSessionId.value;
+  return id ? { id, waits: (workbenchHost.session(id).value?.pendingApprovals?.length ?? 0) > 0 } : null;
+}, (now, before) => {
+  if (now && before?.id === now.id && before.waits && !now.waits) {
+    for (const item of const_Qo.value) {
+      if (item.kind === 'approvalNeeded' && item.sessionId === now.id) fn_exe(item.key);
+    }
+  }
 });
 const systemAllowed = computed(() => !const_Qo.value.some(item => item.status === 'unavailable'));
 const nativeStatus = computed(() => {
@@ -991,6 +1021,7 @@ watch(() => workbenchHost.accountId.value, (arg, arg2) => {
       ...draft.value,
       text: arg ? fn__M() : '',
       folder: arg ? fn_Hi() : null,
+      agent: null,
       additionalFolders: []
     };
     transcriptViewMode.drafts.delete('__new__');
@@ -1079,7 +1110,7 @@ async function fn12(parent, arg = false, arg2 = count) {
   } : null;
   if (!value15) {
     isRepo.value = !!parent.childDir;
-    worktreeChecked.value = !!parent.childDir;
+    worktreeChecked.value = false;
     return;
   }
   try {
@@ -1170,6 +1201,7 @@ function fn14(arg = null) {
     permissionMode: value13.permissionMode,
     model: null,
     effort: null,
+    agent: null,
     additionalFolders: [],
     touched: {
       ...draft.value.touched,
@@ -1230,6 +1262,12 @@ function handleRetryAttachment(arg) {
     value14 = transcriptViewMode.draftOf('__new__').attachments.find(attachment => attachment.localId === arg);
   !value13 || !value14 || (value14.status = 'uploading', value14.errorCode = null, fn15(arg, value13));
 }
+// WSL and SSH sessions take fewer permission modes: the choice for the new session follows.
+const draftModes = computed(() => modesOfRunner(workbenchHost.runnerInfo.value, draft.value.runner, availableModes.value));
+watch(draftModes, modes => {
+  if ((draft.value.runner ?? 'local') === 'local' || modes.includes(draft.value.permissionMode)) return;
+  draft.value = { ...draft.value, permissionMode: 'default', touched: { ...draft.value.touched, permissionMode: true } };
+});
 function handleSelectRunner(runner) {
   if (error2.value = null, runner === 'ssh') {
     const folder = draft.value.folder?.sshEnvironmentId ? draft.value.folder : null;
@@ -1332,6 +1370,16 @@ function handleSetModel(arg) {
     }
   }
 }
+// Auto mode is not kept for a draft whose model does not have it.
+const draftLimits = useModeLimits(() => workbenchHost.models.value?.models, () => draft.value.model);
+watch(() => draftLimits.autoUnsupported.value && draft.value.permissionMode === 'auto', reset => {
+  if (reset) draft.value = {
+    ...draft.value,
+    permissionMode: 'default'
+  };
+}, {
+  immediate: true
+});
 function handleSetEffort(arg) {
   draft.value = {
     ...draft.value,
@@ -1346,6 +1394,7 @@ function handleSetEffort(arg) {
     workbenchHost.setSetting('defaults.effort', arg.effort);
   }
 }
+const draftUltracode = computed(() => (draft.value.runner ?? 'local') === 'local' && workbenchHost.settings.value?.account?.['workflows.dynamic'] !== false ? draft.value.ultracode === true : null);
 function handleSetPermissionMode(arg) {
   draft.value = {
     ...draft.value,
@@ -1484,6 +1533,12 @@ function handleDraft(text) {
     draft.value.text = text;
   }
 }
+/** A link the user agreed to: the new session page with its folder and its message. Text typed before stays. */
+function handleLocalLink({ folder, promptDraft }) {
+  if (sending.value) return;
+  fn14(folder);
+  if (promptDraft) draft.value.text = [draft.value.text, promptDraft].filter(Boolean).join('\n\n');
+}
 function handleSelected(arg, arg2) {
   fn19();
   draft.value = {
@@ -1587,6 +1642,8 @@ async function handleSend(arg) {
         });
       fn_Wi2('');
       draft.value.text = '';
+      draft.value.ultracode = false;
+      draft.value.agent = null;
       draft.value.additionalFolders = [];
       transcriptViewMode.drafts.delete('__new__');
       map3.clear();
@@ -1646,8 +1703,9 @@ function handleOpenLink(arg) {
     window.open(arg, '_blank', 'noopener,noreferrer');
   }
 }
-function handleOpenSettings(arg) {
+function handleOpenSettings(arg, target) {
   openSettings(arg);
+  if (target) revealSetting(target);
 }
 const error3 = ref(null);
 const busy = ref(false);
@@ -1988,6 +2046,22 @@ const value11 = fn_h8({
   }
 });
 const fn27 = () => openHelp();
+/** From the key combination that works in every program. */
+const handleNewSession = () => fn14();
+/** A prepared request from another page: a new session of that project with the text in the message box. */
+function handleCompose(event) {
+  const { text, projectId } = event.detail ?? {},
+    project = workbenchHost.projects.value.find(item => item.id === projectId);
+  setAppMode('code');
+  fn14(project && !project.sshEnvironmentId ? {
+    displayPath: project.rootPath,
+    projectId: project.id
+  } : null);
+  draft.value = {
+    ...draft.value,
+    text: draft.value.text.trim() ? `${draft.value.text}\n\n${text}` : text
+  };
+}
 let value12 = null;
 const hints = ref([]);
 watch(const_Td2, arg => {
@@ -2027,6 +2101,14 @@ watch(() => controller.value?.focused.value ?? computedValue3.value, value13 => 
 }, {
   immediate: true
 });
+// When the account is known only after the page is there, the host starts over and forgets which session is open: the
+// settings then showed no project. It is told again as soon as its list has that session.
+watch(() => {
+  const id = controller.value?.focused.value ?? computedValue3.value;
+  return id && !workbenchHost.activeSessionId.value && workbenchHost.sessions.value.some(session => session.id === id) ? id : null;
+}, id => {
+  if (id) workbenchHost.activeSessionId.value = id;
+});
 watch(transcriptViewMode.wizardTick, () => fn14());
 watch(transcriptViewMode.newProjectTick, () => fn20());
 watch(() => route.query.new, arg => {
@@ -2062,6 +2144,8 @@ onMounted(() => {
   window.addEventListener('focus', fn28);
   document.addEventListener('visibilitychange', fn28);
   window.addEventListener('workbench:open-shortcuts', fn27);
+  window.addEventListener('workbench:compose', handleCompose);
+  window.addEventListener('workbench:new-session', handleNewSession);
   const value13 = typeof document < 'u' ? document.documentElement : null;
   if (value13 && typeof value13.addEventListener == 'function') {
     value12 = fn_yM(value13, {
@@ -2117,6 +2201,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('focus', fn28);
   document.removeEventListener('visibilitychange', fn28);
   window.removeEventListener('workbench:open-shortcuts', fn27);
+  window.removeEventListener('workbench:compose', handleCompose);
+  window.removeEventListener('workbench:new-session', handleNewSession);
   value12?.();
   value9();
   value11();
@@ -2150,7 +2236,7 @@ onBeforeUnmount(() => {
       :reconnecting="reconnecting"
       @retry="handleRetry"
     />
-    <Teleport v-if="projectId" defer="" :to="const_a">
+    <Teleport v-if="projectId" defer="" :to="`#${topbarBellId}`">
       <WbTooltip
         :text="computedValue5 > 0 ? `${t('workbenchSplit.notifications')} (${computedValue5})` : t('workbenchSplit.notifications')"
       >
@@ -2184,7 +2270,7 @@ onBeforeUnmount(() => {
                 :aria-label="t('workbenchSplit.notifications')"
                 :aria-expanded="ariaExpanded"
               >
-                <BellIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
+                <BellIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
                 <span v-if="computedValue5 > 0" class="wb-page__bell-badge">{{ computedValue5 > 99 ? '99+' : computedValue5 }}</span>
               </button>
             </template>
@@ -2249,7 +2335,7 @@ onBeforeUnmount(() => {
         :load-github-issues="loadGithubIssues"
         :plugin-menu-items="pluginMenuItems"
         :fallback-efforts="fallbackEfforts"
-        :available-modes="availableModes"
+        :available-modes="draftModes"
         :allow-bypass="allowBypass"
         :recent-projects="workbenchHost.projects.value"
         :ssh-environments="sshEnvironments"
@@ -2259,6 +2345,9 @@ onBeforeUnmount(() => {
         :error="error2"
         :is-git-repo="isRepo"
         :worktree-checked="worktreeChecked"
+        :ultracode="draftUltracode"
+        @set-ultracode="draft.ultracode = $event"
+        @set-agent="draft.agent = $event"
         @update:text="draft.text = $event, error2 = null;"
         @send="handleSend"
         @select-runner="handleSelectRunner"
@@ -2287,6 +2376,7 @@ onBeforeUnmount(() => {
       :environment-id="environmentId"
       @draft="handleDraft"
       @selected="handleSelected"
+      @local="handleLocalLink"
     />
     <WorkbenchNewProjectDialog
       v-if="dialogOpen"
@@ -2399,18 +2489,22 @@ onBeforeUnmount(() => {
       />
     </Teleport>
     <div class="wb-page__notices">
-      <WorkbenchNotifications
-        :notices="const_Qo"
-        :hints="hints"
-        :retryable="retryable"
-        :retrying="retrying"
-        :retry-error="retryError"
-        @open-session="handleOpenSession"
-        @dismiss="fn_exe"
-        @settings="handleOpenSettings('workbench')"
-        @retry="handleRetry2"
-        @dismiss-hint="hints = hints.filter(hint => hint.key !== $event)"
-      />
+      <Teleport :to="noticeDock || 'body'" :disabled="!noticeDock">
+        <WorkbenchNotifications
+          :notices="notices"
+          :hints="hints"
+          :docked="!!noticeDock"
+          :retryable="retryable"
+          :retrying="retrying"
+          :retry-error="retryError"
+          :active-session-id="computedValue3"
+          @open-session="handleOpenSession"
+          @dismiss="fn_exe"
+          @settings="handleOpenSettings('workbench')"
+          @retry="handleRetry2"
+          @dismiss-hint="hints = hints.filter(hint => hint.key !== $event)"
+        />
+      </Teleport>
     </div>
     <WorkbenchLinkChoiceDialog />
     <WorkbenchShortcutDialog
@@ -2483,10 +2577,10 @@ onBeforeUnmount(() => {
 }
 
 .wb-page__notices {
-  bottom: var(--sp-4);
+  bottom: calc(var(--wb-toast-bottom,0px) + var(--sp-4));
   position: absolute;
-  right: var(--sp-4);
-  width: min(360px,calc(100% - 32px));
+  right: calc(var(--wb-toast-right,0px) + var(--sp-4));
+  width: min(360px,calc(var(--wb-toast-width,100%) - 32px));
   z-index: var(--wb-z-toast,1700);
 }
 
@@ -2503,13 +2597,13 @@ onBeforeUnmount(() => {
   color: var(--wb-fg-2);
   cursor: pointer;
   display: inline-flex;
-  height: 28px;
+  height: var(--wb-h-md,32px);
   justify-content: center;
   outline: none;
   padding: 0;
   position: relative;
   transition: background-color var(--wb-dur-fast,.12s) var(--wb-ease-out),color var(--wb-dur-fast,.12s) var(--wb-ease-out);
-  width: 28px;
+  width: var(--wb-h-md,32px);
 }
 
 .wb-page__project-notifications-trigger:hover,

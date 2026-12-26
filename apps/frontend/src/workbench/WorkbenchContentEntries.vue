@@ -63,7 +63,7 @@ const props = defineProps({
     type: Boolean
   }
 });
-const emit = defineEmits(['read']);
+const emit = defineEmits(['read', 'openPlan']);
 const {
   t,
   te
@@ -106,6 +106,12 @@ watch(() => [props.session.id, fn_LI(props.session, props.source)], ([, arg]) =>
   deep: true
 });
 function fn3(arg) {
+  // The plan opens in its panel, where it can stay beside the conversation.
+  if (arg === 'plan') {
+    if (state2.value.plan) emit('read', props.session.id, 'plan', state2.value.plan);
+    emit('openPlan');
+    return;
+  }
   dataPanel.value = dataPanel.value === arg ? null : arg;
   nextTick(() => {
     if (dataPanel.value) {
@@ -147,7 +153,7 @@ function fn5(arg) {
         :key="dataUnread"
         type="button"
         :data-kind="dataUnread"
-        :aria-expanded="dataPanel === dataUnread"
+        :aria-expanded="dataUnread === 'plan' ? undefined : dataPanel === dataUnread"
         :class="{ on: dataPanel === dataUnread }"
         @click="fn3(dataUnread)"
       >
@@ -158,10 +164,7 @@ function fn5(arg) {
     </div>
     <section v-if="dataPanel" :key="dataPanel" class="panel" :data-panel="dataPanel" @keydown.esc="fn5">
       <h3 ref_key="header" ref="header" tabindex="-1">{{ t(`workbenchSplit.${dataPanel}`) }}</h3>
-      <slot v-if="dataPanel === 'plan'" name="plan" :plan="computedValue.plan">
-        <p>{{ computedValue.plan?.text }}</p>
-      </slot>
-      <slot v-else name="tasks" :session="session">
+      <slot name="tasks" :session="session">
         <ul>
           <li v-for="task in session.tasks" :key="'todo:' + task.id">{{ task.content }} · {{ fn4(task.status) }}</li>
           <li v-for="item in [...session.backgroundTasks, ...computedValue.background]" :key="item.taskId">{{ item.description }} · {{ fn4(item.status) }}</li>
@@ -175,6 +178,7 @@ function fn5(arg) {
 .entries {
   color: var(--wb-fg-1);
   min-width: 0;
+  padding: 8px 18px;
 }
 
 .tabs {

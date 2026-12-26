@@ -14,7 +14,7 @@ import WbMenuItem from "@/shared/WbMenuItem.vue";
 import WbMenuCheckboxItem from "@/shared/WbMenuCheckboxItem.vue";
 import WbMenu from "@/shared/WbMenu.vue";
 import WbSkeleton from "@/shared/WbSkeleton.vue";
-import WbEmpty from "@/shared/WbEmpty.vue";
+import PaneEmpty from "@/workbench/PaneEmpty.vue";
 import WorkbenchFileEditor from "@/panels/files/WorkbenchFileEditor.vue";
 import WorkbenchFileTree from "@/panels/files/WorkbenchFileTree.vue";
 import { fn_xs, root } from "@/panels/files/lib/fileEditorState.js";
@@ -694,8 +694,8 @@ defineExpose({
             data-testid="files-toggle-tree"
             @click="isTreeCollapsed = !isTreeCollapsed"
           >
-            <PanelLeftOpenIcon v-if="isTreeCollapsed" :size="16" :stroke-width="1.75" aria-hidden="true" />
-            <PanelLeftCloseIcon v-else :size="16" :stroke-width="1.75" aria-hidden="true" />
+            <PanelLeftOpenIcon v-if="isTreeCollapsed" :size="18" :stroke-width="1.75" aria-hidden="true" />
+            <PanelLeftCloseIcon v-else :size="18" :stroke-width="1.75" aria-hidden="true" />
           </button>
         </WbTooltip>
         <WbTooltip v-if="text" :text="text" side="bottom">
@@ -715,11 +715,11 @@ defineExpose({
         <WbTooltip :text="t('workbenchFiles.refresh')" side="bottom">
           <button
             type="button"
-            class="wb-files-icon"
+            class="wb-files-icon wb-files-refresh"
             :aria-label="t('workbenchFiles.refresh')"
             @click="handleClick6"
           >
-            <RotateCwIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
+            <RotateCwIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
           </button>
         </WbTooltip>
         <WbTooltip :text="t('workbenchFiles.more')" side="bottom">
@@ -738,7 +738,7 @@ defineExpose({
                   :aria-expanded="open ? 'true' : 'false'"
                   :aria-label="t('workbenchFiles.more')"
                 >
-                  <EllipsisVerticalIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
+                  <EllipsisVerticalIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
                 </button>
               </template>
             </WbMenu>
@@ -813,7 +813,7 @@ defineExpose({
       </WbTooltip>
       <main class="wb-files-main">
         <div v-if="!computedValue.state.path" class="wb-files-placeholder">
-          <WbEmpty variant="compact" :title="t('workbenchFiles.chooseFile')" />
+          <PaneEmpty art="files" :title="t('workbenchFiles.chooseFile')" />
         </div>
         <div
           v-else-if="computedValue.state.loading"
@@ -967,8 +967,8 @@ defineExpose({
   border-bottom: 1px solid var(--wb-border);
   display: flex;
   gap: 6px;
-  min-height: 36px;
-  padding: 4px 8px;
+  min-height: 40px;
+  padding: 0 8px;
 }
 
 .wb-files-title {
@@ -986,6 +986,8 @@ defineExpose({
   min-height: 0;
   min-width: 0;
   padding: 0;
+  gap: 2px;
+  height: 40px;
 }
 
 .wb-files-sr {
@@ -1048,12 +1050,12 @@ defineExpose({
   cursor: pointer;
   display: inline-flex;
   flex: none;
-  height: var(--wb-h-sm);
+  height: var(--wb-h-md);
   justify-content: center;
   outline: none;
   padding: 0;
   transition: background-color var(--wb-dur-fast) var(--wb-ease-out),color var(--wb-dur-fast) var(--wb-ease-out);
-  width: var(--wb-h-sm);
+  width: var(--wb-h-md);
 }
 
 .wb-files-icon.sm {
@@ -1064,6 +1066,10 @@ defineExpose({
 .wb-files-icon:hover {
   background: var(--wb-bg-hover);
   color: var(--wb-fg-0);
+}
+
+.wb-files-icon:active {
+  background: var(--wb-bg-active);
 }
 
 .wb-files-icon[aria-pressed=true] {
@@ -1122,10 +1128,10 @@ defineExpose({
 .wb-files-resizer:before {
   bottom: 0;
   content: "";
-  left: -4px;
+  left: -3px;
   position: absolute;
   top: 0;
-  width: 8px;
+  width: 12px;
 }
 
 .wb-files-resizer-line {
@@ -1303,8 +1309,19 @@ defineExpose({
   }
 }
 
-@container (max-width: 560px) {
+.wb-files-root {
+  padding-left: 4px;
+}
+
+@container wb-tools (max-width: 200px) {
   .wb-files-root {
+    display: none;
+  }
+}
+
+/* It is in the menu beside it, too. */
+@container wb-tools (max-width: 140px) {
+  .wb-files-refresh {
     display: none;
   }
 }

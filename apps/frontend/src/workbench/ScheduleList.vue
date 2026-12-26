@@ -10,6 +10,7 @@ import WbBadge from "@/shared/WbBadge.vue";
 import WbSkeleton from "@/shared/WbSkeleton.vue";
 import WbSwitch from "@/shared/WbSwitch.vue";
 import WbEmpty from "@/shared/WbEmpty.vue";
+import { formKind } from "@/workbench/lib/scheduleSpec.js";
 
 defineProps({
   schedules: {},
@@ -20,21 +21,22 @@ defineProps({
 });
 const emit = defineEmits(['create', 'edit', 'delete', 'pause', 'resume', 'runNow', 'select']);
 const {
-  t
+  t,
+  locale
 } = useI18n();
+// The dialog closes before it reports the answer, so the task to delete is kept apart from "open".
 const state2 = ref(null);
+const confirming = ref(false);
 function fn(value) {
   state2.value = value;
+  confirming.value = true;
 }
 function handleConfirm() {
-  if (state2.value) {
-    emit('delete', state2.value);
-    state2.value = null;
-  }
+  emit('delete', state2.value);
 }
 function fn2(arg) {
   try {
-    return new Date(arg).toLocaleString(undefined, {
+    return new Date(arg).toLocaleString(locale.value, {
       month: 'short',
       day: 'numeric',
       hour: '2-digit',
@@ -81,8 +83,9 @@ function fn2(arg) {
               <span class="sched-row-name">{{ schedule.name }}</span>
             </span>
             <span class="sched-row-meta">
-              <WbBadge size="sm" variant="secondary">{{ t(`sched.kind.${schedule.kind}`) }}</WbBadge>
-              <span class="sched-next-run">{{ schedule.nextRunAt ? fn2(schedule.nextRunAt) : t('sched.never') }}</span>
+              <WbBadge size="sm" variant="secondary">{{ t(`sched.kind.${formKind(schedule)}`) }}</WbBadge>
+              <span class="sched-next-run">{{ schedule.nextRunAt ? `${t('sched.nextRun')} ${fn2(schedule.nextRunAt)}` : schedule.kind === 'manual' ? t('sched.manualOnly') : schedule.status === 'paused' ? t('sched.status.paused') : t('sched.noNext') }}</span>
+              <span v-if="schedule.description" class="sched-row-desc">{{ schedule.description }}</span>
             </span>
           </button>
           <div class="sched-row-actions">
@@ -135,7 +138,7 @@ function fn2(arg) {
       </ul>
     </WbFrame>
     <WbAlertDialog
-      :open="!!state2"
+      :open="confirming"
       nested=""
       variant="destructive"
       :title="t('sched.deleteConfirmTitle')"
@@ -143,8 +146,7 @@ function fn2(arg) {
       :cancel-label="t('sched.form.cancel')"
       :confirm-label="t('sched.deleteConfirm')"
       data-testid="sched-delete-confirm-dialog"
-      @update:open="$event || (state2 = null);"
-      @cancel="state2 = null"
+      @update:open="confirming = $event"
       @confirm="handleConfirm"
     />
   </section>
@@ -227,6 +229,7 @@ function fn2(arg) {
   display: flex;
   flex: 1;
   flex-direction: column;
+  font-family: inherit;
   gap: 4px;
   min-width: 0;
   outline: none;
@@ -261,6 +264,20 @@ function fn2(arg) {
   font-size: var(--wb-text-xs);
   font-variant-numeric: tabular-nums;
   gap: 8px;
+}
+
+.sched-next-run {
+  flex-shrink: 0;
+}
+
+.sched-row-desc {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sched-row-meta {
+  max-width: 100%;
 }
 
 .sched-row-actions {

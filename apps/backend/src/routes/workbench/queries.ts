@@ -4,11 +4,12 @@ import { errorResponse } from "./deps";
 import { AUTH_MODES } from "../../workbench/contracts/auth";
 import { WorkbenchError } from "../../workbench/errors";
 import { PROMPT_ADDITIONS, PROMPT_ADDITIONS_VERSION, buildPromptAppend } from "../../workbench/prompt-additions";
+import { modelSupportsAutoMode } from "../../workbench/runners/capabilities";
 import { Hono } from "hono";
 
 function queryRoutes(deps) {
   let app36 = new Hono();
-  return app36.get("/info", (c10) => {
+  return app36.get("/info", async (c10) => {
     try {
       let service2 = deps.service(), accountId = deps.accountId(), settings = service2.getSettings(accountId), preview2 = buildPromptAppend({
         enabled: settings.account["promptAdditions.enabled"] === !0,
@@ -21,12 +22,14 @@ function queryRoutes(deps) {
           unrelatedTask: settings.account["unrelatedTask.mode"]
         }
       });
+      let caps = service2.capabilities(), policy = await service2.policy(accountId);
       return c10.json({
         ok: !0,
         data: {
           protocol: 1,
           accountId,
-          runner: service2.capabilities(),
+          runner: { ...caps, permissionModes: service2.offeredModes(caps.permissionModes, policy), disabledModes: policy?.disabledModes ?? [] },
+          runnerModes: service2.runnerModes(policy),
           promptAdditions: {
             version: PROMPT_ADDITIONS_VERSION,
             enabled: settings.account["promptAdditions.enabled"] === !0,
@@ -83,6 +86,8 @@ function queryRoutes(deps) {
             r && (m.capabilities = r.capabilities, m.review = r.review);
           }
       }
+      // Auto mode depends on the model (runners/capabilities.ts); the menus show the reason from here.
+      for (let m of models ?? []) m.capabilities = { ...m.capabilities ?? { vision: null, pdf: null, thinking: { kind: "unknown" } }, auto: modelSupportsAutoMode(m.id) };
       let meta3 = service2.catalogMetadata?.(accountId, authMode) ?? null;
       return c10.json({
         ok: !0,
@@ -100,6 +105,12 @@ function queryRoutes(deps) {
   }), app36.get("/usage", async (c10) => {
     try {
       return deps.usage ? c10.json({ ok: !0, data: await deps.usage(deps.accountId()) }) : c10.json({ ok: !1, error: { code: "CAPABILITY_UNAVAILABLE", message: "usage not available", detail: null, retryable: !1, hint: "usage_unavailable" } }, 400);
+    } catch (err) {
+      return errorResponse(c10, err);
+    }
+  }), app36.get("/sessions/search", (c10) => {
+    try {
+      return c10.header("Cache-Control", "no-store"), c10.json({ ok: !0, data: { hits: deps.service().searchMessages(deps.accountId(), String(c10.req.query("q") ?? "").slice(0, 200)) } });
     } catch (err) {
       return errorResponse(c10, err);
     }
@@ -129,6 +140,12 @@ function queryRoutes(deps) {
   }), app36.get("/sessions/:id", (c10) => {
     try {
       return c10.json({ ok: !0, data: deps.service().getSession(deps.accountId(), c10.req.param("id")) });
+    } catch (err) {
+      return errorResponse(c10, err);
+    }
+  }), app36.get("/sessions/:id/export", (c10) => {
+    try {
+      return c10.header("Cache-Control", "no-store"), c10.json({ ok: !0, data: deps.service().conversationText(deps.accountId(), c10.req.param("id")) });
     } catch (err) {
       return errorResponse(c10, err);
     }

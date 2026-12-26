@@ -1,6 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { isAccountId, nowIso } from "../contracts/common";
+import { lowestMode } from "../contracts/mode-order";
 import { EFFORT_LEVELS, PERMISSION_MODES } from "../contracts/permissions";
 import { WORKBENCH_SETTINGS } from "../contracts/settings";
 import { WorkbenchError } from "../errors";
@@ -116,9 +117,9 @@ function resolveStartChoice(catalog, requested, fallback) {
   return requested.effort !== void 0 && requested.effort !== null ? efforts2.includes(requested.effort) ? effort = requested.effort : (effort = fallback.effort && efforts2.includes(fallback.effort) ? fallback.effort : null, notes.push({ field: "effort", requested: requested.effort, problem: "effort_unsupported", used: effort })) : requested.effort === null ? effort = null : effort = fallback.effort && efforts2.includes(fallback.effort) ? fallback.effort : null, { model, effort, notes };
 }
 function sideSessionMode(leadMode, projectDefault) {
-  return [leadMode, "acceptEdits", ...projectDefault ? [projectDefault] : []].reduce((low, m) => (RANK[m] ?? 4) < (RANK[low] ?? 4) ? m : low);
+  return lowestMode(leadMode, "acceptEdits", ...projectDefault ? [projectDefault] : []);
 }
-let PROJECT_DEFAULT_SETTING_KEYS, PROJECT_DEFAULT_SETTINGS_DOC, PROJECT_DEFAULT_MODES, PROJECT_DEFAULTS_TABLES, ProjectDefaultsStore, RANK;
+let PROJECT_DEFAULT_SETTING_KEYS, PROJECT_DEFAULT_SETTINGS_DOC, PROJECT_DEFAULT_MODES, PROJECT_DEFAULTS_TABLES, ProjectDefaultsStore;
 
 
 
@@ -225,6 +226,5 @@ let PROJECT_DEFAULT_SETTING_KEYS, PROJECT_DEFAULT_SETTINGS_DOC, PROJECT_DEFAULT_
         })(), next;
       }
     };
-    RANK = { plan: 0, default: 1, acceptEdits: 2, auto: 3, bypassPermissions: 4 };
 
-export { PROJECT_DEFAULTS_TABLES, PROJECT_DEFAULT_MODES, PROJECT_DEFAULT_SETTINGS_DOC, PROJECT_DEFAULT_SETTING_KEYS, ProjectDefaultsStore, RANK, checkPatch, checkPatchAgainstCatalog, choiceProblem, effortValue, effortsOf, emptyDefaults, formatAvailableModelsSummary, isEffort2, isMode, modelValue, parseValues, resolveStartChoice, sideSessionMode };
+export { PROJECT_DEFAULTS_TABLES, PROJECT_DEFAULT_MODES, PROJECT_DEFAULT_SETTINGS_DOC, PROJECT_DEFAULT_SETTING_KEYS, ProjectDefaultsStore, checkPatch, checkPatchAgainstCatalog, choiceProblem, effortValue, effortsOf, emptyDefaults, formatAvailableModelsSummary, isEffort2, isMode, modelValue, parseValues, resolveStartChoice, sideSessionMode };

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUpIcon, LoaderCircleIcon, MessagesSquareIcon, XIcon } from "lucide-vue-next";
+import { ArrowUpIcon, LoaderCircleIcon, MessagesSquareIcon, MinusIcon, XIcon } from "lucide-vue-next";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAnchoredToast } from "@/shared/lib/anchoredToast.js";
@@ -10,6 +10,7 @@ import WbAlert from "@/shared/WbAlert.vue";
 import { fn_wK2 } from "@/shared/lib/dialogStack.js";
 import { const_Jr, fn_cs, fn_os } from "@/vendor/codemirror.js";
 import { fn_Ol } from "@/workbench/lib/newSessionDraft.js";
+import { noticeParams } from "@/workbench/lib/engineMessages.js";
 import WbCodeBlockActions from "@/workbench/WbCodeBlockActions.vue";
 
 const props = defineProps({
@@ -20,9 +21,14 @@ const props = defineProps({
   },
   error: {
     default: null
+  },
+  /** Shown as a card above the message box; the panel keeps what was typed. */
+  minimized: {
+    type: Boolean,
+    default: false
   }
 });
-const emit = defineEmits(['send', 'close', 'openLink']);
+const emit = defineEmits(['send', 'close', 'minimize', 'openLink']);
 const {
   t
 } = useI18n();
@@ -36,6 +42,11 @@ let value = null;
 const computedValue = computed(() => props.busy || props.side?.state === 'running');
 const computedValue2 = computed(() => !computedValue.value && target.value.trim().length > 0);
 const computedValue3 = computed(() => props.side?.messages ?? []);
+// Said once when it starts and once when it is done, not with every piece of the answer.
+const said = ref('');
+watch(computedValue, (busy, before) => {
+  said.value = busy ? t('workbenchSide.sideRunning') : before && computedValue3.value.at(-1)?.role === 'assistant' ? t('workbenchChat.transcript.replyReady') : '';
+});
 const computedValue4 = computed(() => t('workbenchChat.message.copied'));
 const wrapLabel = computed(() => t('workbenchChat.message.wrapCode'));
 const foldLabel = computed(() => t('workbenchChat.message.foldCode'));
@@ -101,12 +112,17 @@ watch([() => computedValue3.value.map(item => item.text.length).join(','), compu
     }
   });
 });
-onMounted(() => {
-  if (panelEl.value) {
-    value = fn_wK2(panelEl.value, () => emit('close'), false);
+// While it is minimised, Escape belongs to what is on the screen.
+function show(shown) {
+  value?.();
+  value = shown && panelEl.value ? fn_wK2(panelEl.value, () => emit('close'), false) : null;
+  if (shown) {
+    input.value?.focus();
+    list.value.scrollTop = list.value.scrollHeight;
   }
-  input.value?.focus();
-});
+}
+onMounted(() => show(!props.minimized));
+watch(() => props.minimized, minimized => nextTick(() => show(!minimized)));
 onBeforeUnmount(() => {
   value?.();
   value = null;
@@ -133,6 +149,18 @@ defineExpose({
         <h2>{{ side?.title || t('workbenchSide.sidePanelTitle') }}</h2>
         <p>{{ t('workbenchSide.sideNotPersisted') }}</p>
       </div>
+      <WbTooltip :text="t('wbArrange.minimize')">
+        <WbButton
+          variant="ghost"
+          size="icon-xs"
+          class="wb-side__icon"
+          :aria-label="t('wbArrange.minimizePane', { pane: t('workbenchSide.sidePanelTitle') })"
+          data-testid="workbench-side-minimize"
+          @click="emit('minimize')"
+        >
+          <MinusIcon :size="16" :stroke-width="1.75" />
+        </WbButton>
+      </WbTooltip>
       <WbTooltip :text="t('workbenchSide.closeSide')">
         <WbButton
           variant="ghost"
@@ -150,20 +178,18 @@ defineExpose({
       ref_key="list"
       ref="list"
       class="wb-side__list"
-      aria-live="polite"
       @click="handleAuxclick"
       @auxclick="handleAuxclick"
     >
       <template v-for="item in computedValue3" :key="`${item.role}:${item.id}`">
         <div v-if="item.role === 'user'" class="wb-side__user" data-testid="workbench-side-user">
+          <h3 class="sr-only" :aria-label="t('workbenchChat.message.speaker.user')" />
           <span>{{ item.text }}</span>
         </div>
-        <div
-          v-else-if="item.role === 'assistant'"
-          class="wb-side__assistant wb-side__md"
-          data-testid="workbench-side-assistant"
-          v-html="fn(item.text)"
-        />
+        <template v-else-if="item.role === 'assistant'">
+          <h3 class="sr-only" :aria-label="t('workbenchChat.message.speaker.assistant')" />
+          <div class="wb-side__assistant wb-side__md" data-testid="workbench-side-assistant" v-html="fn(item.text)" />
+        </template>
         <p v-else-if="item.role === 'tool'" class="wb-side__tool"><LoaderCircleIcon
             v-if="item.streaming"
             :size="12"
@@ -171,10 +197,12 @@ defineExpose({
             class="wb-side__spin"
             aria-hidden="true"
           />{{ item.text }}</p>
+        <p v-else-if="item.role === 'notice'" class="wb-side__notice" role="status" data-testid="workbench-side-notice">{{ item.text || t(`workbench.notify.${item.key}`, noticeParams(item.params)) }}</p>
         <p v-else class="wb-side__error" role="alert">{{ item.text }}</p>
       </template>
-      <p v-if="computedValue" class="wb-side__running" role="status"><span class="wb-side__dot" aria-hidden="true" />{{ t('workbenchSide.sideRunning') }}</p>
+      <p v-if="computedValue" class="wb-side__running" aria-hidden="true"><span class="wb-side__dot" aria-hidden="true" />{{ t('workbenchSide.sideRunning') }}</p>
     </div>
+    <div class="sr-only" role="status" data-testid="workbench-side-status">{{ said }}</div>
     <WbAlert
       v-if="error"
       variant="danger"
@@ -394,6 +422,12 @@ defineExpose({
   display: flex;
   font: var(--wb-text-xs,12px)/1.4 var(--font-mono);
   gap: 6px;
+  margin: 0;
+}
+
+.wb-side__notice {
+  color: var(--wb-fg-3);
+  font-size: var(--wb-text-xs,12px);
   margin: 0;
 }
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-import { DownloadIcon, PackageIcon, PencilIcon, PlusIcon, RefreshCwIcon, ScrollTextIcon, Trash2Icon } from "lucide-vue-next";
+import { ChevronRightIcon, DownloadIcon, LayoutGridIcon, LogInIcon, PackageIcon, PencilIcon, PlusIcon, RefreshCwIcon, ScrollTextIcon, Trash2Icon } from "lucide-vue-next";
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbButton from "@/shared/WbButton.vue";
@@ -10,11 +10,19 @@ import WbBadge from "@/shared/WbBadge.vue";
 import WbSkeleton from "@/shared/WbSkeleton.vue";
 import WbSwitch from "@/shared/WbSwitch.vue";
 import { const_mcpAdd, fn_Li2 } from "@/shared/lib/mcpApi.js";
+import { allowedVariables, startVariables, variableRows } from "@/shared/lib/mcpProject.js";
+import { mcpErrorCode, signInMcp } from "@/shared/lib/mcpSignIn.js";
+import { useWithoutFolder } from "@/shared/lib/projectScope.js";
+import McpClientDialog from "@/shared/McpClientDialog.vue";
+import McpShownPairs from "@/shared/McpShownPairs.vue";
+import McpToolRules from "@/shared/McpToolRules.vue";
 import WbCheckbox from "@/shared/WbCheckbox.vue";
 import McpImportDialog from "@/shared/McpImportDialog.vue";
 import McpInstallDialog from "@/shared/McpInstallDialog.vue";
 import McpLogDialog from "@/shared/McpLogDialog.vue";
 import McpServerEditor from "@/shared/McpServerEditor.vue";
+import McpCatalogDialog from "@/shared/McpCatalogDialog.vue";
+import { presetOf } from "@/shared/lib/mcpCatalog.js";
 
 function fn_wbe(arg) {
   switch (arg) {
@@ -36,39 +44,6 @@ function fn_kbe(arg) {
 function fn_Sbe(arg) {
   return `workbench.ext.mcp.error.${arg || 'unknown'}`;
 }
-function fn_Tbe(arg) {
-  return Object.fromEntries((arg.variables ?? []).map(variable => [variable.name, variable.allowed && variable.available && !variable.reserved]));
-}
-function fn_xbe(arg) {
-  const value = arg.transport !== 'stdio';
-  return (arg.variables ?? []).map(variable => {
-    const params = {
-      name: variable.name,
-      fields: variable.fields.join(', '),
-      host: arg.destination || arg.url || '',
-      command: arg.command ?? ''
-    };
-    return variable.reserved ? {
-      name: variable.name,
-      key: 'workbench.ext.mcp.project.variables.reserved',
-      params,
-      selectable: false
-    } : variable.available ? {
-      name: variable.name,
-      key: `workbench.ext.mcp.project.variables.${value ? 'remote' : 'local'}`,
-      params,
-      selectable: true
-    } : {
-      name: variable.name,
-      key: 'workbench.ext.mcp.project.variables.unavailable',
-      params,
-      selectable: false
-    };
-  });
-}
-function fn_Ebe(arg, arg2) {
-  return (arg.variables ?? []).filter(variable => arg2[variable.name] && variable.available && !variable.reserved).map(item => item.name);
-}
 function fn_Yy(arg) {
   if (arg.transport === 'stdio') return [arg.command ?? '', ...(arg.args ?? [])].join(' ').trim();
   try {
@@ -78,7 +53,7 @@ function fn_Yy(arg) {
   }
 }
 function fn_Abe(arg) {
-  return arg.some(item => item.state === 'testing' || item.installJob?.state === 'running');
+  return arg.some(item => item.state === 'testing' || item.auth?.state === 'signing_in' || item.installJob?.state === 'running');
 }
 function fn_Rbe(arg) {
   const servers = shallowRef([]),
@@ -144,9 +119,22 @@ const props = defineProps({
 });
 const emit = defineEmits(['changed']);
 const {
-  t
+  t,
+  te,
+  locale
 } = useI18n();
 const projectId2 = computed(() => props.projectId ?? null);
+const withoutFolder = useWithoutFolder(() => props.projectId);
+// What could not be done, by the id of the server or the name of the entry in .mcp.json.
+const problems = ref({});
+function tell(key, error2) {
+  problems.value = {
+    ...problems.value,
+    [key]: error2 ? t('workbench.ext.mcp.requestFailed', {
+      code: fn_Li2(error2).code
+    }) : null
+  };
+}
 const {
   servers,
   loading,
@@ -168,7 +156,7 @@ const state7 = ref(new Set());
 const state8 = ref({});
 const fn = arg => `${arg.name}|${arg.fingerprint}`;
 function fn2(arg) {
-  return state8.value[fn(arg)] ?? fn_Tbe(arg);
+  return state8.value[fn(arg)] ?? startVariables(arg);
 }
 function fn3(arg, arg2, arg3) {
   state8.value = {
@@ -186,7 +174,7 @@ function fn5(arg) {
 }
 const computedValue = computed(() => [{
   id: 'project',
-  labelKey: 'workbench.ext.mcp.groupProject',
+  labelKey: withoutFolder.value ? 'workbench.ext.withoutFolder' : 'workbench.ext.mcp.groupProject',
   items: servers.value.filter(server4 => server4.scope === 'project')
 }, {
   id: 'user',
@@ -213,7 +201,15 @@ watch(projectId2, () => {
   refresh2();
   fn6();
 });
-function fn7(value) {
+const choosing = ref(false);
+const preset = ref(null);
+/** Picking a known server opens the usual form with its address in it. */
+function pickKnown(entry) {
+  choosing.value = false;
+  fn7(null, presetOf(entry));
+}
+function fn7(value, start = null) {
+  preset.value = start;
   server.value = value;
   open2.value = true;
 }
@@ -232,6 +228,7 @@ function handleImported(arg) {
   emit('changed');
 }
 async function fn8(arg) {
+  tell(arg.id);
   put({
     ...arg,
     state: 'testing'
@@ -241,18 +238,80 @@ async function fn8(arg) {
     put(value.server);
   } catch (error2) {
     refresh2();
-    console.warn('[mcp] test failed', fn_Li2(error2).code);
+    tell(arg.id, error2);
   }
 }
+const needsSignIn = value => value.enabled && value.state !== 'testing' && (value.auth?.state === 'required' || value.auth?.state === 'signing_in' && value.state === 'failed');
+const openTools = ref(null);
+const authBusy = ref(null);
+const authFailed = ref({});
+function authError(value) {
+  const code = authFailed.value[value.id] ?? value.auth?.error;
+  if (!code) return null;
+  const key = `workbenchMcp.error.${code}`;
+  return t(te(key) ? key : 'workbenchMcp.error.failed');
+}
+async function auth(value, run) {
+  if (authBusy.value) return;
+  authBusy.value = value.id;
+  authFailed.value = {
+    ...authFailed.value,
+    [value.id]: null
+  };
+  try {
+    const server4 = await run();
+    if (server4) put(server4);
+    emit('changed');
+  } catch (error2) {
+    authFailed.value = {
+      ...authFailed.value,
+      [value.id]: mcpErrorCode(error2)
+    };
+  } finally {
+    authBusy.value = null;
+    refresh2();
+  }
+}
+const clientFor = ref(null);
+// A server that registers no apps needs the client id the user got from it.
+const wantsClient = value => !!value.auth?.clientId || ['client_id_required', 'registration_failed'].includes(authFailed.value[value.id] ?? value.auth?.error);
+function signInWith(client) {
+  const value = clientFor.value;
+  clientFor.value = null;
+  signIn(value, client);
+}
+// Finding the page to sign in at takes a moment; it can be cancelled then, too.
+const starting = ref(null);
+const signIn = (value, client = {}) => auth(value, async () => {
+  starting.value = value.id;
+  try {
+    return await signInMcp(value.id, {
+      ...client,
+      lang: String(locale.value).startsWith('zh') ? 'zh' : 'en'
+    });
+  } catch (error2) {
+    if (mcpErrorCode(error2) !== 'cancelled') throw error2;
+  } finally {
+    starting.value = null;
+  }
+});
+const cancelSignIn = value => {
+  const cancel = async () => (await const_mcpAdd.oauthCancel(value.id)).server;
+  // The answer to the start that is still running ends it.
+  return starting.value === value.id ? cancel().then(put, () => {}) : auth(value, cancel);
+};
+const signOut = value => auth(value, async () => (await const_mcpAdd.oauthSignOut(value.id)).server);
 async function fn9(arg) {
   const set26 = new Set(state7.value);
   set26.add(arg.id);
   state7.value = set26;
+  tell(arg.id);
   try {
     const value = await const_mcpAdd.setEnabled(arg.id, !arg.enabled);
     put(value.server);
     emit('changed');
-  } catch {
+  } catch (error2) {
+    tell(arg.id, error2);
     refresh2();
   } finally {
     const set27 = new Set(state7.value);
@@ -264,11 +323,14 @@ async function handleConfirm() {
   const value = state6.value;
   if (value) {
     loading2.value = true;
+    tell(value.id);
     try {
       await const_mcpAdd.remove(value.id);
       drop(value.id);
       emit('changed');
       fn6();
+    } catch (error2) {
+      tell(value.id, error2);
     } finally {
       loading2.value = false;
       state6.value = null;
@@ -278,10 +340,13 @@ async function handleConfirm() {
 async function fn10(arg, arg2) {
   if (projectId2.value) {
     disabled.value = true;
+    tell(arg.name);
     try {
-      await const_mcpAdd.decideProject(projectId2.value, arg.name, arg.fingerprint, arg2, arg2 === 'approve' ? fn_Ebe(arg, fn2(arg)) : []);
+      await const_mcpAdd.decideProject(projectId2.value, arg.name, arg.fingerprint, arg2, arg2 === 'approve' ? allowedVariables(arg, fn2(arg)) : []);
       emit('changed');
-    } catch {} finally {
+    } catch (error2) {
+      tell(arg.name, error2);
+    } finally {
       disabled.value = false;
       await Promise.all([refresh2(), fn6()]);
     }
@@ -300,6 +365,10 @@ async function fn10(arg, arg2) {
         <WbButton variant="outline" size="sm" @click="open3 = true">
           <DownloadIcon :size="14" :stroke-width="1.75" />
           <span>{{ t('workbench.ext.mcp.importFromDesktop') }}</span>
+        </WbButton>
+        <WbButton variant="outline" size="sm" data-testid="wb-mcp-catalog-open" @click="choosing = true">
+          <LayoutGridIcon :size="14" :stroke-width="1.75" />
+          <span>{{ t('workbenchMcp.catalog.open') }}</span>
         </WbButton>
         <WbButton variant="default" size="sm" @click="fn7(null)">
           <PlusIcon :size="14" :stroke-width="1.75" />
@@ -331,18 +400,64 @@ async function fn10(arg, arg2) {
             class="wb-mcp-row"
             :class="{ 'is-off': !value.enabled }"
           >
-            <span class="wb-mcp-dot" :class="fn_wbe(value.state)" aria-hidden="true" />
+            <span class="wb-mcp-dot" :class="needsSignIn(value) ? 'is-warn' : fn_wbe(value.state)" aria-hidden="true" />
             <div class="wb-mcp-row-main">
               <div class="wb-mcp-row-title">
                 <span class="wb-mcp-name">{{ value.name }}</span>
                 <WbBadge variant="outline" size="sm">{{ t(`workbench.ext.mcp.editor.${value.transport}`) }}</WbBadge>
-                <WbBadge :variant="fn5(value.state)" size="sm" role="status">{{ value.state === 'connected' && value.lastTest ? t('workbench.ext.mcp.tools', { n: value.lastTest.toolCount }) : t(fn_kbe(value.state)) }}</WbBadge>
+                <WbBadge :variant="needsSignIn(value) ? 'warning' : fn5(value.state)" size="sm" role="status">{{ needsSignIn(value) ? t('workbenchMcp.required') : value.state === 'connected' && value.lastTest ? t('workbench.ext.mcp.tools', { n: value.lastTest.toolCount }) : t(fn_kbe(value.state)) }}</WbBadge>
               </div>
               <div class="wb-mcp-target wb-mcp-mono" :title="fn_Yy(value)">{{ fn_Yy(value) }}</div>
-              <div v-if="value.state === 'failed' &amp;&amp; value.lastTest" class="wb-mcp-err">{{ t(fn_Sbe(value.lastTest.errorKind)) }}<template v-if="value.lastTest.detail"> · {{ value.lastTest.detail }}</template><span v-if="fn4(value.lastTest.errorKind)" class="wb-mcp-note wb-mcp-block">{{ t(fn4(value.lastTest.errorKind)) }}</span></div>
+              <div v-if="value.state === 'failed' &amp;&amp; value.lastTest &amp;&amp; !needsSignIn(value)" class="wb-mcp-err">{{ t(fn_Sbe(value.lastTest.errorKind)) }}<template v-if="value.lastTest.detail"> · {{ value.lastTest.detail }}</template><span v-if="fn4(value.lastTest.errorKind)" class="wb-mcp-note wb-mcp-block">{{ t(fn4(value.lastTest.errorKind)) }}</span></div>
+              <div v-if="authError(value)" class="wb-mcp-err" role="alert" data-testid="wb-mcp-auth-error">{{ authError(value) }}</div>
+              <div v-if="problems[value.id]" class="wb-mcp-err" role="alert">{{ problems[value.id] }}</div>
+              <div v-if="value.auth?.state === 'signing_in'" class="wb-mcp-note" role="status">{{ t('workbenchMcp.signingIn') }}</div>
+              <div v-else-if="value.auth?.state === 'signed_in'" class="wb-mcp-signed wb-mcp-note">
+                <span>{{ t('workbenchMcp.signedIn') }}</span>
+                <WbButton variant="ghost" size="xs" data-testid="wb-mcp-sign-out" :disabled="!!authBusy" @click="signOut(value)">{{ t('workbenchMcp.signOut') }}</WbButton>
+              </div>
+              <button
+                v-if="value.lastTest?.tools?.length"
+                type="button"
+                class="wb-mcp-tools-toggle"
+                data-testid="wb-mcp-tools-toggle"
+                :aria-expanded="openTools === value.id"
+                @click="openTools = openTools === value.id ? null : value.id"
+              >
+                <ChevronRightIcon :size="13" :stroke-width="1.75" :class="{ 'is-open': openTools === value.id }" aria-hidden="true" />
+                <span>{{ t('workbenchMcp.tools.title') }}</span>
+              </button>
+              <McpToolRules v-if="openTools === value.id && value.lastTest?.tools?.length" :server="value" />
               <div v-if="value.overriddenBy" class="wb-mcp-note">{{ t('workbench.ext.mcp.overridden') }}</div>
             </div>
             <div class="wb-mcp-row-actions">
+              <WbButton
+                v-if="value.auth?.state === 'signing_in' || starting === value.id"
+                variant="outline"
+                size="sm"
+                data-testid="wb-mcp-sign-in-cancel"
+                @click="cancelSignIn(value)"
+              >{{ t('workbench.ext.mcp.editor.cancel') }}</WbButton>
+              <template v-else-if="value.auth?.state === 'required'">
+              <WbButton
+                v-if="wantsClient(value)"
+                variant="ghost"
+                size="sm"
+                data-testid="wb-mcp-client-open"
+                @click="clientFor = value"
+              >{{ t('workbenchMcp.client.open') }}</WbButton>
+              <WbButton
+                variant="secondary"
+                size="sm"
+                data-testid="wb-mcp-sign-in"
+                :loading="authBusy === value.id"
+                :disabled="!!authBusy"
+                @click="signIn(value)"
+              >
+                <LogInIcon :size="14" :stroke-width="1.75" />
+                <span>{{ t('workbenchMcp.signIn') }}</span>
+              </WbButton>
+              </template>
               <WbButton
                 v-if="value.state === 'install_required'"
                 variant="secondary"
@@ -357,6 +472,7 @@ async function fn10(arg, arg2) {
                   variant="ghost"
                   size="icon-sm"
                   :loading="value.state === 'testing'"
+                  data-testid="wb-mcp-test"
                   :disabled="value.state === 'testing'"
                   :aria-label="t('workbench.ext.mcp.test')"
                   @click="fn8(value)"
@@ -429,11 +545,15 @@ async function fn10(arg, arg2) {
               >{{ t(`workbench.ext.mcp.project.state.${item.state}`) }}</WbBadge>
             </div>
             <div class="wb-mcp-target wb-mcp-mono">{{ item.transport === 'stdio' ? [item.command, ...item.args].join(' ') : item.url }}</div>
+            <div v-if="item.targetChanged" class="wb-mcp-note">{{ t(`workbenchMcp.project.${item.transport === 'stdio' ? 'commandChanged' : 'urlChanged'}`) }}</div>
+            <McpShownPairs :pairs="item.env" :removed="item.removed" :remote="item.transport !== 'stdio'" />
+            <div v-if="item.overrides" class="wb-mcp-note">{{ t('workbenchMcp.project.overrides', { name: item.overrides }) }}</div>
+            <div v-if="problems[item.name]" class="wb-mcp-err" role="alert">{{ problems[item.name] }}</div>
             <div v-if="!item.importable" class="wb-mcp-err">{{ t(`workbench.ext.mcp.import.skip.${item.skipReason || 'invalid_entry'}`) }}</div>
             <div v-else-if="item.variables?.length" class="wb-mcp-vars">
               <div class="wb-mcp-note">{{ t('workbench.ext.mcp.project.variables.title') }}</div>
               <label
-                v-for="item2 in fn_xbe(item)"
+                v-for="item2 in variableRows(item)"
                 :key="item2.name"
                 class="wb-mcp-var"
                 :class="{ 'is-off': !item2.selectable }"
@@ -464,11 +584,15 @@ async function fn10(arg, arg2) {
     <McpServerEditor
       :open="open2"
       :server="server"
+      :preset="preset"
       :project-id="projectId2"
-      :default-scope="projectId2 ? 'project' : 'user'"
+      :without-folder="withoutFolder"
+      :default-scope="projectId2 &amp;&amp; !withoutFolder ? 'project' : 'user'"
       @close="open2 = false"
       @saved="handleSaved"
     />
+    <McpCatalogDialog :open="choosing" :names="servers.map(item => item.name)" @close="choosing = false" @pick="pickKnown" />
+    <McpClientDialog :server="clientFor" @close="clientFor = null" @submit="signInWith" />
     <McpImportDialog :open="open3" @close="open3 = false" @imported="handleImported" />
     <McpLogDialog :open="!!server2" :server="server2" @close="server2 = null" />
     <McpInstallDialog :open="!!state5" :server="server3" @close="state5 = null" @started="refresh2" />
@@ -761,6 +885,40 @@ html.lite .wb-mcp-row {
   font-size: var(--wb-text-xs);
   font-weight: 500;
   line-height: 1.4;
+}
+
+.wb-mcp-signed {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+}
+
+.wb-mcp-tools-toggle {
+  align-items: center;
+  align-self: flex-start;
+  background: transparent;
+  border: 0;
+  border-radius: var(--wb-radius-xs);
+  color: var(--wb-fg-2);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: var(--wb-text-xs);
+  gap: 4px;
+  padding: 2px 0;
+}
+
+.wb-mcp-tools-toggle:hover {
+  color: var(--wb-fg-0);
+}
+
+.wb-mcp-tools-toggle:focus-visible {
+  box-shadow: var(--wb-ring);
+  outline: none;
+}
+
+.wb-mcp-tools-toggle .is-open {
+  transform: rotate(90deg);
 }
 
 .wb-mcp-block {

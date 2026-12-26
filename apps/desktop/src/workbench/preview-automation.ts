@@ -1,12 +1,17 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { parseEmulation, sendColorScheme } from "./browser-emulation";
 import { isWorkbenchSender } from "./folders";
+import { NETWORK_EVENTS, slimNetworkEvent } from "./preview-network";
 
 import * as import_node_crypto14 from "node:crypto";
+import * as import_node_path14 from "node:path";
 var PREVIEW_BRIDGE_CHANNEL = "fluxgate.workbench.preview.v1";
 var PREVIEW_CDP_METHODS = [
   "Page.enable",
   "Page.getFrameTree",
+  // Not one of the browser: the app asks the pages inside the frames, also those of other sites.
+  "Page.evaluateInFrames",
   "Page.getLayoutMetrics",
   "Page.captureScreenshot",
   "Page.createIsolatedWorld",
@@ -20,7 +25,13 @@ var PREVIEW_CDP_METHODS = [
   "Log.enable",
   "Input.dispatchMouseEvent",
   "Input.dispatchKeyEvent",
-  "Input.insertText"
+  "Input.insertText",
+  // Drags stay inside the page: with interception on, Chromium never starts a drag of the operating system.
+  "Input.setInterceptDrags",
+  "Input.dispatchDragEvent",
+  "DOM.setFileInputFiles",
+  "Network.enable",
+  "Network.getResponseBody"
 ];
 var PREVIEW_CDP_EVENTS = [
   "Runtime.consoleAPICalled",
@@ -33,13 +44,28 @@ var PREVIEW_CDP_EVENTS = [
   "Page.loadEventFired",
   "Page.domContentEventFired",
   "Page.navigatedWithinDocument",
-  "Page.javascriptDialogOpening"
+  "Page.javascriptDialogOpening",
+  "Input.dragIntercepted",
+  ...NETWORK_EVENTS
 ];
 var PREVIEW_PICK_ELEMENT = "studio:workbench:preview:pick-element";
 var PREVIEW_CANCEL_PICK = "studio:workbench:preview:cancel-pick";
 var PREVIEW_VALIDATE_ELEMENT = "studio:workbench:preview:validate-element";
 var PICKER_WORLD_ID = 1873;
 var MAX_URL = 8192;
+/** Every embedded frame, also those of other sites: they run in processes of their own, which the debugger leaves out. */
+/** What the page in each frame answers to a script; a frame that does not answer in time is left out. */
+async function askFrames(wc, expression) {
+  const ask = (frame) => Promise.race([frame.executeJavaScript(expression), new Promise((resolve) => setTimeout(resolve, 1500, null).unref?.())]).catch(() => null);
+  return (await Promise.all((wc.mainFrame?.frames ?? []).slice(0, 40).map(ask))).filter((v) => typeof v === "string" && v.length < 1e5);
+}
+function frameUrls(wc) {
+  try {
+    return (wc.mainFrame?.framesInSubtree ?? []).filter((f) => f !== wc.mainFrame && f.parent).slice(0, 100).map((f) => f.url).filter((url) => typeof url === "string" && url);
+  } catch {
+    return [];
+  }
+}
 function previewPaneFromBrowser(getManager) {
   const unavailable = { ok: false, error: "UNAVAILABLE" };
   return {
@@ -47,13 +73,21 @@ function previewPaneFromBrowser(getManager) {
     list: (sessionId) => getManager()?.list(sessionId) ?? unavailable,
     navigate: (sessionId, tabId, url) => getManager()?.navigate(sessionId, tabId, url) ?? unavailable,
     command: (sessionId, tabId, op) => getManager()?.command(sessionId, tabId, op) ?? unavailable,
-    webContentsOf: (sessionId, tabId) => getManager()?.webContentsOf(sessionId, tabId) ?? null
+    webContentsOf: (sessionId, tabId) => getManager()?.webContentsOf(sessionId, tabId) ?? null,
+    emulate: (sessionId, tabId, emulation, leaving) => getManager()?.emulate(sessionId, tabId, emulation, leaving) ?? unavailable,
+    drawnScale: (wc) => getManager()?.drawnScale(wc) ?? 1,
+    atFullSize: (wc, run) => getManager()?.atFullSize(wc, run) ?? run(),
+    isShown: (wc) => getManager()?.isShown(wc) ?? false
   };
 }
 var SESSION_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 var TAB_RE = /^[A-Za-z0-9_-]{1,128}$/;
 function isPlain(v) {
   return !!v && typeof v === "object" && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
+}
+/** Files for a file field that the backend checked and the user allowed: full local paths, nothing else. */
+function isFileGift(p) {
+  return isPlain(p) && Object.keys(p).sort().join() === "files,objectId" && typeof p.objectId === "string" && p.objectId.length > 0 && p.objectId.length <= 200 && Array.isArray(p.files) && p.files.length >= 1 && p.files.length <= 10 && p.files.every((f) => typeof f === "string" && f.length <= 32e3 && !f.includes("\0") && !/^[\\/]{2}/.test(f) && import_node_path14.isAbsolute(f));
 }
 function httpUrl(v) {
   if (typeof v !== "string" || v.length > MAX_URL) return null;
@@ -64,6 +98,46 @@ function httpUrl(v) {
   } catch {
     return null;
   }
+}
+/** A page that the panel has never shown has no size, and Claude's clicks would miss: it gets that of a usual window. */
+async function giveSize(wc, isShown, draw) {
+  if (isShown(wc)) return;
+  const width = (await wc.debugger.sendCommand("Runtime.evaluate", { expression: "innerWidth", returnByValue: true }))?.result?.value;
+  if (width === 0 && !isShown(wc)) await wc.debugger.sendCommand("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 0, mobile: false });
+  // Chromium drops clicks on a page that was never drawn; a picture draws it.
+  if (draw) await Promise.race([wc.debugger.sendCommand("Page.captureScreenshot", { format: "jpeg", quality: 1 }), new Promise((resolve) => setTimeout(resolve, 1500))]);
+}
+/**
+ * Chromium answers with the next frame it draws, and a window nobody sees draws none while the page stands still: then
+ * the colour behind the page (not its own) goes back and forth by one step of 255 until the picture is there.
+ */
+async function takePicture(wc, params) {
+  let step = 0;
+  const behind = (color) => wc.debugger.sendCommand("Emulation.setDefaultBackgroundColorOverride", color ? { color } : {}).catch(() => {
+  });
+  const timer = setInterval(() => void behind({ r: 255, g: 255, b: 254 + ++step % 2, a: 1 }), 150);
+  try {
+    return await Promise.race([wc.debugger.sendCommand("Page.captureScreenshot", params), new Promise((_, reject) => setTimeout(() => reject(new Error("the page was not drawn in time")), 12e3).unref?.())]);
+  } finally {
+    clearInterval(timer);
+    if (step > 0 && !wc.isDestroyed()) await behind(null);
+  }
+}
+/**
+ * A picture of a page that the panel draws smaller than its size. Asked for with a clip, Chromium now and then keeps
+ * the small drawing in a corner of the picture; so the page is drawn at its size for the moment, without a clip.
+ */
+async function capture(wc, params, opts) {
+  if (!opts.resizePng || (opts.pane.drawnScale?.(wc) ?? 1) === 1) return takePicture(wc, params);
+  const { clip, ...rest } = params;
+  const shot = await opts.pane.atFullSize(wc, () => takePicture(wc, rest));
+  if (!clip || !shot?.data) return shot;
+  // The part of the page, as shares of what the picture shows (a clip counts from the top of the document).
+  const metrics = await wc.debugger.sendCommand("Page.getLayoutMetrics").catch(() => null), seen = metrics?.cssVisualViewport;
+  const part = seen?.clientWidth > 0 && (clip.width < seen.clientWidth - 1 || clip.height < seen.clientHeight - 1) ? { x: (clip.x - seen.pageX) / seen.clientWidth, y: (clip.y - seen.pageY) / seen.clientHeight, width: clip.width / seen.clientWidth, height: clip.height / seen.clientHeight } : null;
+  // Without a detour Chromium multiplies a clip by the pixel density of the screen.
+  const times = clip.scale * (part ? metrics.layoutViewport?.clientWidth / metrics.cssLayoutViewport?.clientWidth || 1 : 1);
+  return { data: opts.resizePng(shot.data, Math.round(clip.width * times), Math.round(clip.height * times), ...part ? [part] : []) };
 }
 function createPreviewAutomationHost(opts) {
   const attachments = /* @__PURE__ */ new Map();
@@ -89,6 +163,9 @@ function createPreviewAutomationHost(opts) {
     if (!share) return;
     share.attachIds.delete(attachId);
     if (share.attachIds.size === 0) {
+      // Without the tools the page has the size of the panel again.
+      if (!a.wc.isDestroyed()) void Promise.resolve(opts.pane.emulate?.(a.sessionId, a.tabId, null, true)).catch(() => {
+      });
       shares.delete(a.wc);
       try {
         if (!a.wc.isDestroyed()) a.wc.setBackgroundThrottling?.(true);
@@ -124,7 +201,7 @@ function createPreviewAutomationHost(opts) {
         if (!PREVIEW_CDP_EVENTS.includes(method)) return;
         for (const id of share.attachIds) {
           const a = attachments.get(id);
-          if (a) send(a.child, { kind: "event", attachId: id, method, params });
+          if (a) send(a.child, { kind: "event", attachId: id, method, params: slimNetworkEvent(method, params) });
         }
       },
       onDetach: (_e, reason) => {
@@ -147,7 +224,7 @@ function createPreviewAutomationHost(opts) {
     const needTab = () => typeof tabId === "string" && TAB_RE.test(tabId);
     switch (m.op) {
       case "open": {
-        const url = httpUrl(m.url);
+        const url = m.url === "about:blank" ? m.url : httpUrl(m.url);
         if (!needSession() || !url) return fail("INVALID_ARGUMENT", "open needs a session id and an http(s) URL");
         const r = opts.pane.open(sessionId, url, { reuse: m.reuse === true, activate: m.activate !== false });
         return r.ok ? { ok: true, result: { tabId: r.tab.tabId, url: r.tab.url } } : fail(r.error, r.reason ? `${r.error}: ${r.reason}` : r.error);
@@ -170,6 +247,28 @@ function createPreviewAutomationHost(opts) {
         const r = opts.pane.command(sessionId, tabId, m.action);
         return r.ok ? { ok: true, result: null } : fail(r.error, r.error);
       }
+      case "tabs": {
+        if (!needSession()) return fail("INVALID_ARGUMENT", "tabs needs a session id");
+        const r = opts.pane.list(sessionId);
+        return r.ok ? { ok: true, result: { activeTabId: r.activeTabId, tabs: r.tabs.map((t) => ({ tabId: t.tabId, url: t.url, title: t.title })) } } : fail(r.error, r.error);
+      }
+      case "tab": {
+        if (!needSession() || !needTab() || !["activate", "close"].includes(m.action)) return fail("INVALID_ARGUMENT", "tab needs a session, a tab and activate / close");
+        const r = opts.pane.command(sessionId, tabId, m.action);
+        return r.ok ? { ok: true, result: null } : fail(r.error, r.error);
+      }
+      case "emulate": {
+        const a = typeof m.attachId === "string" ? attachments.get(m.attachId) : void 0;
+        if (!a || a.child !== child || a.wc.isDestroyed()) return fail("NOT_FOUND", "unknown page channel");
+        const emulation = m.size === void 0 ? void 0 : parseEmulation(m.size);
+        if (m.size !== void 0 && emulation === void 0 || m.colorScheme !== void 0 && !["light", "dark"].includes(m.colorScheme)) return fail("INVALID_ARGUMENT", "not a valid page size or colour scheme");
+        if (emulation !== void 0) {
+          const r = await opts.pane.emulate(a.sessionId, a.tabId, emulation);
+          if (!r.ok) return fail(r.error, r.error);
+        }
+        if (m.colorScheme) await sendColorScheme(a.wc, m.colorScheme);
+        return { ok: true, result: null };
+      }
       case "cdp.attach": {
         if (!needSession() || !needTab()) return fail("INVALID_ARGUMENT", "attach needs a session and a tab");
         const wc = opts.pane.webContentsOf(sessionId, tabId);
@@ -189,13 +288,21 @@ function createPreviewAutomationHost(opts) {
         const a = typeof m.attachId === "string" ? attachments.get(m.attachId) : void 0;
         if (!a || a.child !== child) return fail("NOT_FOUND", "unknown page channel");
         if (typeof m.method !== "string" || !PREVIEW_CDP_METHODS.includes(m.method)) return fail("FORBIDDEN", `method not allowed: ${String(m.method)}`);
+        if (m.method === "DOM.setFileInputFiles" && !isFileGift(m.params)) return fail("INVALID_ARGUMENT", "a file field takes a few files of this computer");
         if (m.params !== void 0 && !isPlain(m.params)) return fail("INVALID_ARGUMENT", "params must be an object");
         if (a.wc.isDestroyed()) {
           dropAttachment(a.attachId, "tab closed");
           return fail("NOT_FOUND", "tab closed");
         }
         try {
-          return { ok: true, result: await a.wc.debugger.sendCommand(m.method, m.params ?? {}) };
+          if (/^(Runtime\.evaluate|Runtime\.callFunctionOn|Input\.dispatchMouseEvent|Page\.captureScreenshot)$/.test(m.method)) await giveSize(a.wc, (wc) => opts.pane.isShown?.(wc) ?? true, m.params?.type === "mouseMoved").catch(() => {
+          });
+          if (m.method === "Page.evaluateInFrames") return { ok: true, result: { values: await askFrames(a.wc, String(m.params?.expression ?? "")) } };
+          if (m.method === "Page.captureScreenshot") return { ok: true, result: await capture(a.wc, m.params ?? {}, opts) };
+          const scale = /^Input\.dispatch(Mouse|Drag)Event$/.test(m.method) ? opts.pane.drawnScale?.(a.wc) ?? 1 : 1;
+          const params = scale === 1 ? m.params ?? {} : { ...m.params, x: m.params.x * scale, y: m.params.y * scale };
+          const result = await a.wc.debugger.sendCommand(m.method, params);
+          return { ok: true, result: m.method === "Page.getFrameTree" ? { ...result, otherFrames: frameUrls(a.wc) } : result };
         } catch (err) {
           return fail("CDP_ERROR", String(err?.message ?? err).slice(0, 500));
         }

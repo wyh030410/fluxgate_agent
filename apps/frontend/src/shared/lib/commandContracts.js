@@ -21,9 +21,9 @@ const const_X8 = ['user', 'project', 'machine'];
 
 const const_J8 = ['user', 'project'];
 
-const const_projectCreate = [...const_Gk, ...const_Lk, ...Object.keys(const_sessionDelete), 'project.create', 'project.rename', 'session.create', 'message.send', 'message.steer', 'queue.add', 'queue.update', 'queue.remove', 'turn.interrupt', 'session.set_permission_mode', 'session.set_model', 'session.set_effort', 'permission.respond', 'session.resume', 'session.fork', 'session.rename', 'session.archive', 'session.restore', 'session.relocate', 'settings.set', 'background.stop', 'diff.comments.submit', 'worktree.init_repo', 'worktree.remove', 'worktree.recreate', 'worktree.trust_repo', 'approval.revoke', 'side.ask', 'side.close', 'context.request', 'session.add_directory', 'session.restart_engine', 'session.set_thinking', 'session.import_cli', 'shell.run', 'mcp.add', 'mcp.update', 'mcp.remove', 'mcp.set_enabled', 'mcp.test', 'mcp.install', 'mcp.import_desktop', 'mcp.project_decide', 'skill.import', 'skill.remove', 'skill.hook_toggle', 'plugin.install', 'plugin.set_enabled', 'plugin.uninstall', 'plugin.set_hook_enabled', 'plugin.adopt_mcp', 'review.run', 'review.finding.dismiss', 'review.finding.reopen', 'review.finding.fix', 'review.apply_fixes', 'folders.pin', 'folders.remove', 'auto_archive.run', 'task.start_offered', 'task.dismiss_offered'];
+const const_projectCreate = [...const_Gk, ...const_Lk, ...Object.keys(const_sessionDelete), 'project.create', 'project.rename', 'session.create', 'message.send', 'message.steer', 'queue.add', 'queue.update', 'queue.remove', 'queue.send_now', 'queue.reorder', 'turn.interrupt', 'session.set_permission_mode', 'session.set_model', 'session.set_effort', 'session.set_ultracode', 'permission.respond', 'tool.allow_once', 'session.resume', 'session.fork', 'session.rewind_preview', 'session.rewind', 'session.summarize', 'loop.start', 'loop.stop', 'conversation.restore', 'session.export', 'session.rename', 'session.archive', 'session.restore', 'session.relocate', 'settings.set', 'background.stop', 'task.background', 'diff.comments.submit', 'worktree.init_repo', 'worktree.remove', 'worktree.recreate', 'worktree.trust_repo', 'approval.revoke', 'approval.add', 'side.ask', 'side.close', 'context.request', 'session.add_directory', 'session.restart_engine', 'session.set_thinking', 'session.import_cli', 'session.resume_cli', 'shell.run', 'mcp.add', 'mcp.update', 'mcp.remove', 'mcp.set_enabled', 'mcp.test', 'mcp.install', 'mcp.import_desktop', 'mcp.project_decide', 'mcp.oauth_start', 'mcp.oauth_cancel', 'mcp.oauth_sign_out', 'session.mcp_reconnect', 'session.mcp_toggle', 'skill.import', 'skill.remove', 'skill.hook_toggle', 'plugin.install', 'plugin.set_enabled', 'plugin.uninstall', 'plugin.set_hook_enabled', 'plugin.adopt_mcp', 'plugin.update', 'plugin.set_lsp_enabled', 'plugin.set_options', 'plugin.marketplace_set_auto', 'plugin.marketplace_add', 'plugin.marketplace_refresh', 'plugin.marketplace_remove', 'review.run', 'review.finding.dismiss', 'review.finding.reopen', 'review.finding.fix', 'review.apply_fixes', 'folders.pin', 'folders.remove', 'auto_archive.run', 'task.start_offered', 'task.dismiss_offered'];
 
-export const const_taskStartOffered = [...const_Gk, ...const_Lk, 'task.start_offered', 'task.dismiss_offered', ...Object.keys(const_sessionDelete)];
+export const const_taskStartOffered = [...const_Gk, ...const_Lk, 'approval.add', 'tool.allow_once', 'task.start_offered', 'task.dismiss_offered', ...Object.keys(const_sessionDelete)];
 
 export function fn_tF(arg) {
   return typeof arg == 'string' && const_projectCreate.includes(arg);
@@ -73,6 +73,12 @@ const fn_o1 = (arg, arg2) => typeof arg == 'string' && arg.length <= const_aF2 &
 
 const folderHandle = schema.optional(fn_o1);
 
+const ruleList = schema.optional(schema.array(schema.string({
+  min: 1,
+  max: 500
+}), {
+  max: 500
+}));
 const folderHandle2 = (arg, arg2) => arg === undefined ? `${arg2}: required` : folderHandle(arg, arg2);
 
 const serverId = (arg, arg2) => typeof arg == 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(arg) ? null : `${arg2}: expected an id`;
@@ -104,6 +110,10 @@ export const const_projectCreate2 = {
     runnerKind: schema.optional(schema.literal('local-claude', 'fake', 'wsl', 'ssh')),
     sshEnvironmentId: schema.optional(schema.uuid()),
     startedBySessionId: schema.optional(schema.uuid()),
+    agent: schema.optional(schema.nullable(schema.string({
+      min: 1,
+      max: 200
+    }))),
     projectId: schema.optional(sessionId2),
     noFolder: schema.optional(schema.boolean()),
     title: schema.optional(const_di),
@@ -167,6 +177,16 @@ export const const_projectCreate2 = {
     sessionId: sessionId2,
     itemId: schema.uuid()
   }),
+  'queue.send_now': schema.object({
+    sessionId: sessionId2,
+    itemId: schema.uuid()
+  }),
+  'queue.reorder': schema.object({
+    sessionId: sessionId2,
+    itemIds: schema.array(schema.uuid(), {
+      max: 100
+    })
+  }),
   'turn.interrupt': schema.object({
     sessionId: sessionId2
   }),
@@ -197,9 +217,24 @@ export const const_projectCreate2 = {
     answers: schema.optional(schema.record(schema.string({
       max: 10000
     }))),
+    response: schema.optional(schema.string({
+      min: 1,
+      max: 10000
+    })),
     mode: schema.optional(schema.oneOf(const_Y82)),
     bypassConfirmed: schema.optional(schema.boolean()),
     alwaysScope: schema.optional(schema.oneOf(['mcp_tool', 'mcp_server']))
+  }),
+  'tool.allow_once': schema.object({
+    sessionId: sessionId2,
+    toolUseId: schema.string({
+      min: 1,
+      max: 200
+    }),
+    text: schema.string({
+      min: 1,
+      max: 4000
+    })
   }),
   'session.resume': schema.object({
     sessionId: sessionId2
@@ -208,6 +243,49 @@ export const const_projectCreate2 = {
     sessionId: sessionId2,
     fromMessageId: schema.uuid(),
     title: schema.optional(const_di)
+  }),
+  'session.rewind_preview': schema.object({
+    sessionId: sessionId2,
+    messageId: schema.uuid()
+  }),
+  'session.rewind': schema.object({
+    sessionId: sessionId2,
+    messageId: schema.uuid(),
+    scope: schema.literal('both', 'conversation', 'code')
+  }),
+  'loop.start': schema.object({
+    sessionId: sessionId2,
+    prompt: schema.string({
+      min: 1,
+      max: 32000
+    }),
+    everyMinutes: schema.nullable(schema.number({
+      int: true,
+      min: 1,
+      max: 1440
+    }))
+  }),
+  'loop.stop': schema.object({
+    sessionId: sessionId2
+  }),
+  'session.summarize': schema.object({
+    sessionId: sessionId2,
+    messageId: schema.uuid(),
+    direction: schema.literal('from', 'up_to'),
+    focus: schema.optional(schema.string({
+      max: 2000
+    }))
+  }),
+  'conversation.restore': schema.object({
+    sessionId: sessionId2,
+    resetId: schema.uuid()
+  }),
+  'session.export': schema.object({
+    sessionId: sessionId2,
+    fileName: schema.optional(schema.string({
+      min: 1,
+      max: 1000
+    }))
   }),
   'session.rename': schema.object({
     sessionId: sessionId2,
@@ -237,6 +315,17 @@ export const const_projectCreate2 = {
     key: schema.oneOf(const_K82),
     value: schema.json(),
     projectId: schema.optional(schema.uuid())
+  }),
+  'task.background': schema.object({
+    sessionId: sessionId2,
+    toolUseId: schema.string({
+      min: 1,
+      max: 200
+    })
+  }),
+  'session.set_ultracode': schema.object({
+    sessionId: sessionId2,
+    on: schema.boolean()
   }),
   'background.stop': schema.object({
     sessionId: sessionId2,
@@ -276,6 +365,14 @@ export const const_projectCreate2 = {
       max: 128
     }))
   }),
+  'approval.add': schema.object({
+    rule: schema.string({
+      min: 1,
+      max: 500
+    }),
+    behavior: schema.oneOf(['allow', 'ask', 'deny']),
+    projectId: schema.nullable(schema.uuid())
+  }),
   'approval.revoke': schema.object({
     kind: schema.optional(schema.oneOf(const_Q8)),
     ruleId: schema.optional(schema.uuid()),
@@ -300,7 +397,8 @@ export const const_projectCreate2 = {
     sideId: schema.uuid()
   }),
   'context.request': schema.object({
-    sessionId: sessionId2
+    sessionId: sessionId2,
+    start: schema.optional(schema.boolean())
   }),
   'session.add_directory': schema.object({
     sessionId: sessionId2,
@@ -315,6 +413,10 @@ export const const_projectCreate2 = {
   }),
   'session.import_cli': schema.object({
     sessionId: sessionId2,
+    cliSessionId: fn_pv(/^[A-Za-z0-9_-]{8,200}$/, 'a CLI session id'),
+    projectHash: (arg, arg2) => typeof arg == 'string' && /^[A-Za-z0-9_.-]{1,200}$/.test(arg) && !/^\.+$/.test(arg) ? null : `${arg2}: expected a CLI project folder name`
+  }),
+  'session.resume_cli': schema.object({
     cliSessionId: fn_pv(/^[A-Za-z0-9_-]{8,200}$/, 'a CLI session id'),
     projectHash: (arg, arg2) => typeof arg == 'string' && /^[A-Za-z0-9_.-]{1,200}$/.test(arg) && !/^\.+$/.test(arg) ? null : `${arg2}: expected a CLI project folder name`
   }),
@@ -384,6 +486,44 @@ export const const_projectCreate2 = {
       max: 200
     })
   }),
+  'mcp.oauth_start': schema.object({
+    serverId,
+    oauthClientId: schema.optional(schema.nullable(schema.string({
+      min: 1,
+      max: 1000
+    }))),
+    oauthClientSecret: schema.optional(schema.nullable(schema.string({
+      min: 1,
+      max: 4000
+    }))),
+    callbackPort: schema.optional(schema.nullable(schema.number({
+      int: true,
+      min: 1024,
+      max: 65535
+    }))),
+    lang: schema.optional(schema.oneOf(['zh', 'en']))
+  }),
+  'mcp.oauth_cancel': schema.object({
+    serverId
+  }),
+  'mcp.oauth_sign_out': schema.object({
+    serverId
+  }),
+  'session.mcp_reconnect': schema.object({
+    sessionId: sessionId2,
+    name: schema.string({
+      min: 1,
+      max: 200
+    })
+  }),
+  'session.mcp_toggle': schema.object({
+    sessionId: sessionId2,
+    name: schema.string({
+      min: 1,
+      max: 200
+    }),
+    enabled: schema.boolean()
+  }),
   'mcp.project_decide': schema.object({
     projectId: sessionId2,
     name: schema.string({
@@ -404,7 +544,10 @@ export const const_projectCreate2 = {
   }),
   'skill.import': schema.object({
     request: schema.object({
-      folderHandle: folderHandle2,
+      folderHandle: schema.optional(folderHandle2),
+      recordId: schema.optional(serverId),
+      home: schema.optional(schema.boolean()),
+      replaceRecordId: schema.optional(serverId),
       scope: schema.oneOf(const_J8),
       projectId: schema.optional(schema.nullable(schema.uuid())),
       skills: schema.optional(schema.array(schema.string({
@@ -420,7 +563,29 @@ export const const_projectCreate2 = {
         max: 500
       })),
       includeMemory: schema.optional(schema.boolean()),
-      includePermissions: schema.optional(schema.boolean()),
+      commands: schema.optional(schema.array(schema.string({
+        min: 1,
+        max: 400
+      }), {
+        max: 500
+      })),
+      outputStyles: schema.optional(schema.array(schema.string({
+        min: 1,
+        max: 200
+      }), {
+        max: 500
+      })),
+      rules: schema.optional(schema.array(schema.string({
+        min: 1,
+        max: 400
+      }), {
+        max: 500
+      })),
+      permissions: schema.optional(schema.object({
+        allow: ruleList,
+        deny: ruleList,
+        ask: ruleList
+      })),
       confirmedHookIds: schema.optional(schema.array(schema.string({
         min: 1,
         max: 200
@@ -443,6 +608,20 @@ export const const_projectCreate2 = {
   'plugin.install': schema.object({
     source: schema.optional(fn_pv(/^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/, 'an npm package name')),
     folderHandle,
+    marketplaceId: schema.optional(schema.uuid()),
+    pluginName: schema.optional(fn_pv(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/, 'a plugin name')),
+    along: schema.optional(schema.array(schema.object({
+      key: schema.string({
+        min: 1,
+        max: 300
+      }),
+      expectedContentHash: schema.string({
+        min: 64,
+        max: 64
+      })
+    }), {
+      max: 20
+    })),
     version: schema.optional(schema.string({
       min: 1,
       max: 100
@@ -468,6 +647,42 @@ export const const_projectCreate2 = {
       max: 200
     }),
     enabled: schema.boolean()
+  }),
+  'plugin.update': schema.object({
+    pluginId: serverId,
+    expectedContentHash: schema.string({
+      min: 64,
+      max: 64
+    })
+  }),
+  'plugin.set_lsp_enabled': schema.object({
+    pluginId: serverId,
+    lspId: schema.string({
+      min: 64,
+      max: 64
+    }),
+    enabled: schema.boolean()
+  }),
+  'plugin.set_options': schema.object({
+    pluginId: serverId,
+    values: schema.json()
+  }),
+  'plugin.marketplace_set_auto': schema.object({
+    marketplaceId: schema.uuid(),
+    enabled: schema.boolean()
+  }),
+  'plugin.marketplace_add': schema.object({
+    source: schema.optional(schema.string({
+      min: 1,
+      max: 1000
+    })),
+    folderHandle
+  }),
+  'plugin.marketplace_refresh': schema.object({
+    marketplaceId: schema.uuid()
+  }),
+  'plugin.marketplace_remove': schema.object({
+    marketplaceId: schema.uuid()
   }),
   'plugin.adopt_mcp': schema.object({
     pluginId: serverId,

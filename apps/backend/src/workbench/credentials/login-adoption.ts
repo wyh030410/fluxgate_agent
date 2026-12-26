@@ -97,10 +97,12 @@ const KEEP_LOCAL_TABLES = new Set([
   "workbench_ssh_connections",
   "workbench_ssh_environments",
   "workbench_approvals",
+  "workbench_permission_rules",
   "workbench_browser_sites",
   "workbench_preview_approvals",
   "workbench_mcp_servers",
   "workbench_mcp_project_decisions",
+  "workbench_mcp_oauth",
   "workbench_plugins",
   "workbench_skills_imports",
   "workbench_collab_permission_grants",
@@ -110,6 +112,7 @@ const KEEP_LOCAL_TABLES = new Set([
   "workbench_scheduler_schedules",
   "workbench_scheduler_runs",
   "workbench_scheduler_actions",
+  "workbench_scheduler_rules",
   "workbench_settings",
   "workbench_settings_behaviors_folders"
 ]);

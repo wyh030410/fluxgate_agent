@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref, unref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { fluxgate } from "@/shared/lib/collabConfig.js";
 import { setInterval2 } from "@/shared/lib/assistantStream.js";
+import { keyName } from "@/shared/lib/accountName.js";
 import WbButton from "@/shared/WbButton.vue";
 import WbAlert from "@/shared/WbAlert.vue";
 import WbAlertDialog from "@/shared/WbAlertDialog.vue";
@@ -171,7 +172,7 @@ onBeforeUnmount(() => {
         <p class="wb-provider-copy">{{ t(`workbenchPerm.providers.${item}.description`) }}</p>
         <p v-if="const_Gu[item]" class="wb-endpoint" data-testid="workbench-provider-endpoint">{{ t('workbenchPerm.fixedEndpoint') }} <code>{{ const_Gu[item] }}</code></p>
         <p v-if="item === 'official'" class="wb-endpoint">{{ t('workbenchPerm.officialNetworkNotice') }}</p>
-        <p v-if="fn(item)?.identity" class="wb-identity">{{ fn(item)?.identity }}</p>
+        <p v-if="fn(item)?.identity" class="wb-identity">{{ keyName(fn(item)?.identity) }}</p>
         <p v-if="fn7(item)" class="wb-identity" :data-testid="`workbench-provider-expires-${item}`">{{ fn7(item) }}</p>
         <form v-if="item === 'anthropic_key'" class="wb-key-form" @submit.prevent="fn8">
           <WbField :id="id" :label="t('workbenchPerm.anthropicKeyLabel')">

@@ -2,9 +2,12 @@
 // @ts-nocheck
 import { isPackagedRelease } from "../../utils/provider-lock";
 import { isKeyDead, keyEntryError } from "../../integration/gateway-client";
+import { RoutedHttpAgent, RoutedHttpsAgent, isProxyError } from "../../utils/outbound-proxy";
+import { certificateFailure } from "../../utils/own-certificates";
 import { WorkbenchError } from "../errors";
 import { anthropicErrorBody, checkUpstream, downstreamResponseHeaders, hashToken, isLoopbackAddress, isLoopbackHostHeader, isProxiedAuthMode, matchRoute, newLeaseId, newLeaseToken, presentedTokens, splitLeaseScope, tokenMatches2, upstreamPath, upstreamRequestHeaders } from "./policy";
 import { EventKeyMask, KeyMask, withoutKey } from "./mask";
+import { isWebSearch, missingSearch, searchFailure, smallBody } from "./web-search";
 import { port } from "../ssh/network/port-forward";
 
 import http from "node:http";
@@ -137,7 +140,7 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
       ownAgents;
       constructor(opts) {
         this.resolveCredential = opts.resolveCredential, this.onKeyRefused = opts.onKeyRefused ?? (async () => !1), this.logLine = opts.log ?? (() => {
-        }), this.packaged = opts.packaged ?? isPackagedRelease(), this.wantPort = opts.port ?? 0, this.interfaces = opts.networkInterfaces ?? networkInterfaces, this.modes = new Set(opts.modes ?? ["fluxgate", "anthropic_key"]), this.httpsAgent = opts.agents?.https ?? new https.Agent({ keepAlive: !0 }), this.httpAgent = opts.agents?.http ?? new http.Agent({ keepAlive: !0 }), this.ownAgents = [
+        }), this.packaged = opts.packaged ?? isPackagedRelease(), this.wantPort = opts.port ?? 0, this.interfaces = opts.networkInterfaces ?? networkInterfaces, this.modes = new Set(opts.modes ?? ["fluxgate", "anthropic_key"]), this.httpsAgent = opts.agents?.https ?? new RoutedHttpsAgent({ keepAlive: !0 }), this.httpAgent = opts.agents?.http ?? new RoutedHttpAgent({ keepAlive: !0 }), this.ownAgents = [
           ...opts.agents?.https ? [] : [this.httpsAgent],
           ...opts.agents?.http ? [] : [this.httpAgent]
         ];
@@ -350,6 +353,8 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
           this.reject(res, 403, "permission_error", "The model endpoint is not allowed for this sign-in.", !1);
           return;
         }
+        let sent = rec.info.mode === "fluxgate" && rest2.split("?")[0] === "/v1/messages" ? await smallBody(req2) : null, search = !!sent && isWebSearch(sent);
+        if (res.destroyed) return;
         let secure = base7.protocol === "https:", headers = upstreamRequestHeaders(req2.rawHeaders, base7.host, cred.credential);
         rec.info.mode === "fluxgate" && (headers = withIdentityEncoding(headers));
         let out2 = (secure ? https : http).request({
@@ -383,6 +388,22 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
               ures.destroy();
               return;
             }
+            let failed = search && !code && peek.complete ? searchFailure(rec, status2, peek.buf.toString("utf8"), cred.credential.token ?? "") : null;
+            if (failed) {
+              this.log(`lease=${SHORT(rec.info.id)} session=${rec.info.sessionId} web search refused by the gateway: ${status2}`), this.reject(res, 400, "invalid_request_error", failed, !1);
+              return;
+            }
+          } else if (search && status2 === 200 && !ures.headers["content-encoding"]) {
+            let failed = await missingSearch(ures, cred.credential.token ?? "");
+            if (res.destroyed) {
+              ures.destroy();
+              return;
+            }
+            if (failed) {
+              this.log(`lease=${SHORT(rec.info.id)} session=${rec.info.sessionId} web search ignored by the gateway`), this.reject(res, 400, "invalid_request_error", failed, !1);
+              return;
+            }
+            rec.searchOutages = null;
           } else status2 === 401 && (headers2 = withShouldRetry(headers2, !1));
           // The gateway must not get the user's key into the engine's transcript (mask.ts).
           let key = cred.credential.token ?? "", encoding = ures.headers["content-encoding"], stages = [];
@@ -412,9 +433,20 @@ let liveProxies, LeaseHandle, SHORT, LocalKeyProxy;
           last.pipe(res), ures.resume(), ures.on("close", () => {
             ures.complete || res.destroy();
           });
-        }), out2.on("error", () => {
+        }), out2.on("error", (err) => {
+          // Said at once and in words: retrying does not start a proxy or give it a password.
+          if (isProxyError(err) && !res.headersSent && !res.destroyed) {
+            this.log(`lease=${SHORT(rec.info.id)} session=${rec.info.sessionId} ${err.code}`), this.reject(res, 502, "api_error", `${err.message} (${err.code}).`, !1);
+            return;
+          }
+          // Nor does it make a certificate valid.
+          let tlsProblem = secure && !res.headersSent && !res.destroyed ? certificateFailure(err) : null;
+          if (tlsProblem) {
+            this.log(`lease=${SHORT(rec.info.id)} session=${rec.info.sessionId} ${tlsProblem}`), this.reject(res, 502, "api_error", `${tlsProblem === "SERVER_CERTIFICATE_UNKNOWN" ? "The connection is signed by a certificate authority this computer does not know" : "The network did not accept the client certificate, or none was given"} (${tlsProblem}).`, !1);
+            return;
+          }
           res.destroyed || (res.headersSent ? (logOnce(res.statusCode, " upstream_broke"), res.destroy()) : (logOnce("upstream_unreachable"), res.destroy(), req2.socket.destroy()));
-        }), req2.pipe(out2);
+        }), sent ? out2.end(sent) : req2.pipe(out2);
       }
     };
 

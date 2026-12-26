@@ -1,10 +1,11 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { visibleHistory } from "../history";
 import { isUuid, newUuid, nowIso } from "../contracts/common";
 import { DEFAULT_ORCH_LIMITS, STARTED_SESSION_MODE_CEILING } from "../contracts/orchestrator";
 import { WorkbenchError, toErrorBody } from "../errors";
 import { renderEnvelope, renderReport, renderReportBody, renderTaskBrief } from "./envelope";
-import { clampPermissionMode, decideInbound, isInboundPolicy, minMode, modeRank, permissionClass } from "./inbound";
+import { clampPermissionMode, decideInbound, isInboundPolicy, minMode, permissionClass, withinMode } from "./inbound";
 import { StartScheduler } from "./scheduler";
 import { collectEvidence, renderTranscript } from "./transcript";
 import { clip4, sessionHref, stableUuid } from "./types";
@@ -231,7 +232,7 @@ let BUSY3, HUMAN_CLIENT_KINDS2, HOUR_MS, OrchestratorService;
         let s = this.other(caller, ref, "read_session");
         if (!this.readScope(caller)(s))
           throw new WorkbenchError("FORBIDDEN", "that session belongs to another project; its conversation is not readable from here \u2014 ask the user to open it", { hint: "cross_project" });
-        let events2 = this.sessions.listEvents(caller.accountId, s.id, 0, 2e4), limit = Math.max(1, Math.min(opts.limit ?? 40, 200)), t2 = renderTranscript(events2, { limit, beforeSeq: opts.beforeSeq ?? null });
+        let events2 = visibleHistory(this.sessions.listEvents(caller.accountId, s.id, 0, 2e4)), limit = Math.max(1, Math.min(opts.limit ?? 40, 200)), t2 = renderTranscript(events2, { limit, beforeSeq: opts.beforeSeq ?? null });
         return { session: { id: s.id, title: s.title || "(untitled)", state: s.live.state, href: sessionHref(s.id) }, ...t2 };
       }
       /**
@@ -246,7 +247,7 @@ let BUSY3, HUMAN_CLIENT_KINDS2, HOUR_MS, OrchestratorService;
         let hits = [];
         for (let s of rows) {
           if (s.id === caller.sessionId || s.accountId !== caller.accountId) continue;
-          let events2 = this.sessions.listEvents(caller.accountId, s.id, 0, 2e4), r = collectEvidence(s.title, events2, q10);
+          let events2 = visibleHistory(this.sessions.listEvents(caller.accountId, s.id, 0, 2e4)), r = collectEvidence(s.title, events2, q10);
           r.evidence.length !== 0 && hits.push({
             session: { id: s.id, title: s.title || "(untitled)", state: s.live.state, archived: s.archivedAt !== null, href: sessionHref(s.id), lastActiveAt: activityKey(s) },
             score: r.score,
@@ -573,7 +574,7 @@ let BUSY3, HUMAN_CLIENT_KINDS2, HOUR_MS, OrchestratorService;
           let startedByTarget = this.store.getLink(m.accountId, sender.id)?.parentSessionId === target.id || sender.startedBySessionId === target.id, isTargetParentOfSender = this.leadService ? this.leadService.parentOfChild(m.accountId, sender.id) === target.id : !0;
           if (startedByTarget && isTargetParentOfSender) return !0;
         }
-        return modeRank(target.permissionMode) <= modeRank(minMode(m.senderMode, sender.permissionMode));
+        return withinMode(target.permissionMode, minMode(m.senderMode, sender.permissionMode));
       }
       scheduleDrain(accountId, sessionId2) {
         if (this.disposed) return;

@@ -14,7 +14,7 @@ async function load(entry, name) {
   await build({ entryPoints: [entry], bundle: true, platform: "node", format: "esm", outfile, target: "node22", packages: "external", logLevel: "error" });
   return import(`${pathToFileURL(outfile).href}?${Date.now()}`);
 }
-test.after(async () => rm(generated, { recursive: true, force: true }));
+test.after(async () => rm(generated, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 test("suggestions.enabled defaults to off", async () => {
   const { WORKBENCH_SETTINGS } = await load("src/workbench/contracts/settings.ts", "settings");
@@ -45,6 +45,7 @@ function fakeSession(promptSuggestions) {
     spec: { promptSuggestions },
     opts: { interruptTimeoutMs: 50 },
     stopGuard: null,
+    once: { clear() {} },
     cancelPending() {},
     emit() {},
     log() {},

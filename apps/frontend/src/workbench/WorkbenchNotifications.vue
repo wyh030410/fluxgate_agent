@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BellRingIcon, InfoIcon, XIcon } from "lucide-vue-next";
+import { BellRingIcon, InfoIcon, SettingsIcon, XIcon } from "lucide-vue-next";
 import { computed, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbButton from "@/shared/WbButton.vue";
@@ -16,11 +16,18 @@ const props = defineProps({
     default: true
   },
   retrying: {},
-  retryError: {}
+  retryError: {},
+  /** The session on the screen: its own notices do not offer to open it. */
+  activeSessionId: {},
+  /** As a line above the message box instead of a card over the page. */
+  docked: {
+    type: Boolean
+  }
 });
 const emit = defineEmits(['openSession', 'dismiss', 'dismissHint', 'settings', 'retry']);
 const {
-  t
+  t,
+  te
 } = useI18n();
 const state2 = ref([]);
 watch(() => [...props.notices.map(notice => 'notice-' + notice.key), ...props.hints.map(hint => 'hint-' + hint.key)], arg => {
@@ -35,16 +42,20 @@ const computedValue2 = computed(() => props.notices.find(notice => 'notice-' + n
 const computedValue3 = computed(() => props.hints.find(hint => 'hint-' + hint.key === computedValue.value));
 const disabled = computed(() => !!computedValue2.value && (computedValue2.value.status === 'sending' || props.retrying === computedValue2.value.key));
 const computedValue4 = computed(() => disabled.value ? t('workbenchPanels.retrying') : t(computedValue2.value?.status === 'unavailable' ? 'workbenchPanels.notificationUnavailable' : 'workbenchPanels.notificationFailed'));
-const computedValue5 = computed(() => computedValue2.value ? [computedValue2.value.title, computedValue4.value].join('. ') : computedValue3.value?.text ?? '');
+const heading = computed(() => {
+  const key = `workbenchPanels.notice.${computedValue2.value?.kind}`;
+  return t(te(key) ? key : 'workbenchPanels.notice.taskDone');
+});
+const computedValue5 = computed(() => computedValue2.value ? [heading.value, computedValue2.value.title, computedValue4.value].join('. ') : computedValue3.value?.text ?? '');
 </script>
 
 <template>
-  <div class="wb-notices" data-wb-toast="true" data-wb-overlay="false">
+  <div class="wb-notices" :class="{ 'is-docked': docked }" data-wb-toast="true" data-wb-overlay="false">
     <div role="status" aria-atomic="true" class="sr-only">{{ computedValue5 }}</div>
-    <section v-if="computedValue2" :key="computedValue" class="wb-notice" :data-notice="computedValue2.key">
+    <section v-if="computedValue2" :key="computedValue" class="wb-notice" :data-notice="computedValue2.key" :title="docked ? computedValue4 : undefined">
       <div class="wb-notice__head">
         <BellRingIcon :size="15" :stroke-width="1.75" class="wb-notice__icon" aria-hidden="true" />
-        <strong class="wb-notice__title">{{ t('workbenchPanels.completed') }}</strong>
+        <strong class="wb-notice__title">{{ heading }}</strong>
         <WbBadge v-if="state2.length > 1" variant="neutral" size="sm" class="wb-notice__queue"> 1/{{ state2.length }}</WbBadge>
         <WbTooltip :text="t('workbenchPanels.dismiss')">
           <button
@@ -63,7 +74,7 @@ const computedValue5 = computed(() => computedValue2.value ? [computedValue2.val
       </div>
       <p v-if="retryError === computedValue2.key" class="wb-notice__error" role="alert">{{ t('workbenchW3.notify.retryFailed') }}</p>
       <div class="actions">
-        <WbButton variant="default" size="xs" @click="emit('openSession', computedValue2.sessionId)">{{ t('workbenchPanels.openSession') }}</WbButton>
+        <WbButton v-if="computedValue2.sessionId !== activeSessionId" :variant="docked ? 'outline' : 'default'" size="xs" @click="emit('openSession', computedValue2.sessionId)">{{ t('workbenchPanels.openSession') }}</WbButton>
         <WbButton
           v-if="retryable &amp;&amp; computedValue2.status !== 'unavailable'"
           variant="outline"
@@ -73,7 +84,12 @@ const computedValue5 = computed(() => computedValue2.value ? [computedValue2.val
           :loading="disabled"
           @click="emit('retry', computedValue2.key)"
         >{{ t('workbenchPanels.retryNotification') }}</WbButton>
-        <WbButton variant="ghost" size="xs" @click="emit('settings')">{{ t('workbenchPanels.notificationSettings') }}</WbButton>
+        <WbTooltip v-if="docked" :text="t('workbenchPanels.notificationSettings')">
+          <button type="button" class="icon" :aria-label="t('workbenchPanels.notificationSettings')" data-notice-settings="" @click="emit('settings')">
+            <SettingsIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+          </button>
+        </WbTooltip>
+        <WbButton v-else variant="ghost" size="xs" @click="emit('settings')">{{ t('workbenchPanels.notificationSettings') }}</WbButton>
       </div>
     </section>
     <section
@@ -223,6 +239,60 @@ const computedValue5 = computed(() => computedValue2.value ? [computedValue2.val
 
 .icon:focus-visible {
   box-shadow: var(--wb-ring);
+}
+
+/* Docked: one line, or two where the buttons do not fit beside the name. What the card also explains is in its tooltip. */
+.is-docked .wb-notice {
+  align-items: center;
+  box-shadow: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-height: 40px;
+  padding: 5px 40px 5px 12px;
+}
+
+.is-docked .wb-notice__head {
+  flex: 0 0 auto;
+}
+
+.is-docked .actions .icon {
+  margin: 0;
+}
+
+.is-docked .wb-notice__head .icon,
+.is-docked .wb-hint > .icon {
+  position: absolute;
+  right: 8px;
+  top: 7px;
+}
+
+.is-docked .wb-notice__body {
+  flex: 1 1 56px;
+  margin: 0;
+  min-width: 0;
+}
+
+.is-docked .wb-notice__session {
+  color: var(--wb-fg-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.is-docked .wb-notice__body .muted {
+  display: none;
+}
+
+.is-docked .wb-notice__error {
+  flex-basis: 100%;
+  margin: 0;
+  order: 1;
+}
+
+.is-docked .actions {
+  flex-wrap: nowrap;
+  margin-top: 0;
 }
 
 @keyframes wb-notice-in {

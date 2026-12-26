@@ -118,6 +118,8 @@
       "copyFailedHint": "自动复制不可用，请手动复制下方链接：",
       "cancelLogin": "取消登录",
       "cancelLoginHint": "登录进行中，点击取消",
+      "certificate": "你的网络可能使用自己的证书。",
+      "certificateSettings": "打开网络设置",
       "offlineEnter": "离线进入"
     },
     "newSession": {

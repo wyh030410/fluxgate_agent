@@ -2,6 +2,7 @@
 // @ts-nocheck
 import { newUuid } from "../contracts/common";
 import { isWorkbenchErrorCode } from "../contracts/errors";
+import { lowestMode } from "../contracts/mode-order";
 import { PERMISSION_MODES } from "../contracts/permissions";
 import { WorkbenchError } from "../errors";
 import { GitClient } from "../worktree/git";
@@ -27,12 +28,11 @@ function isPermissionMode2(value) {
   return typeof value == "string" && PERMISSION_MODES.includes(value);
 }
 function lowerPermissionMode(...modes) {
-  let out2 = null;
-  for (let m of modes) isPermissionMode2(m) && (out2 === null || MODE_RANK2[m] < MODE_RANK2[out2]) && (out2 = m);
-  return out2;
+  let known = modes.filter(isPermissionMode2);
+  return known.length ? lowestMode(...known) : null;
 }
 function clampSpawnPermissionMode(parentMode) {
-  return isPermissionMode2(parentMode) ? MODE_RANK2[parentMode] <= MODE_RANK2[SPAWN_MODE_CEILING] ? parentMode : SPAWN_MODE_CEILING : "default";
+  return isPermissionMode2(parentMode) ? lowestMode(parentMode, SPAWN_MODE_CEILING) : "default";
 }
 function sessionDirectoryFromService(service2) {
   return {
@@ -100,14 +100,14 @@ function spawnerFromDirectory(directory2) {
     return { sessionId: sessionId2 };
   };
 }
-let MODE_RANK2, SPAWN_MODE_CEILING, SYSTEM_CLIENT_ID;
+let SPAWN_MODE_CEILING, SYSTEM_CLIENT_ID;
 
 
 
 
 
 
-    MODE_RANK2 = { plan: 0, default: 1, acceptEdits: 2, auto: 3, bypassPermissions: 4 }, SPAWN_MODE_CEILING = "acceptEdits";
+    SPAWN_MODE_CEILING = "acceptEdits";
     SYSTEM_CLIENT_ID = "settings-behaviors";
 
-export { MODE_RANK2, SPAWN_MODE_CEILING, SYSTEM_CLIENT_ID, clampSpawnPermissionMode, commandError, gitChangesProbe, isPermissionMode2, lowerPermissionMode, sessionDirectoryFromService, spawnerFromDirectory, toSession, trustGatedChangesProbe };
+export { SPAWN_MODE_CEILING, SYSTEM_CLIENT_ID, clampSpawnPermissionMode, commandError, gitChangesProbe, isPermissionMode2, lowerPermissionMode, sessionDirectoryFromService, spawnerFromDirectory, toSession, trustGatedChangesProbe };

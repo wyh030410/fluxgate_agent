@@ -14,7 +14,7 @@ test.before(async () => {
   await build({ entryPoints: ["src/workbench/projects/chat-memory.ts"], bundle: true, platform: "node", format: "esm", outfile, logLevel: "error" });
   merge = (await import(pathToFileURL(outfile).href)).mergeChatMemory;
 });
-test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+test.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 let n = 0;
 const folder = (files) => {

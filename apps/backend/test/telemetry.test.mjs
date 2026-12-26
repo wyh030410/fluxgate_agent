@@ -1,5 +1,5 @@
 // @mastra/core reports usage to PostHog unless told not to. The build switches that off in every kind of build
-// (tools/build-kind.mjs); the environment cannot switch it on again.
+// (tools/build-kind.mjs); the environment cannot switch it on again. The app's own bundle no longer contains it.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -11,7 +11,7 @@ import { buildBackend } from "./helpers/backend-process.mjs";
 
 await mkdir("test/.generated", { recursive: true });
 const dir = await mkdtemp(path.resolve("test/.generated/telemetry-"));
-test.after(() => rm(dir, { recursive: true, force: true }));
+test.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 const entry = path.join(dir, "entry.ts");
 await writeFile(entry, `import { trackFeatureUsage } from "@mastra/core/telemetry";
 trackFeatureUsage("test");
@@ -43,6 +43,6 @@ test("the backend bundle does not read the switch from the environment", { timeo
   const file = path.join(dir, "backend.mjs");
   await buildBackend(file, { kind: "release" });
   const text = await readFile(file, "utf8");
-  assert.match(text, /function isTelemetryEnabled\d*\(\)/, "the telemetry code is in the bundle");
+  assert.equal(/function isTelemetryEnabled\d*\(\)|posthog/i.test(text), false, "the telemetry code is not in the bundle at all");
   assert.equal(/env\d*\s*(\.|\[\s*["'])MASTRA_TELEMETRY_DISABLED/.test(text), false);
 });

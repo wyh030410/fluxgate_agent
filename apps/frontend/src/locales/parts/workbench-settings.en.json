@@ -105,7 +105,15 @@
       "zoom125": "125%",
       "zoom150": "150%",
       "petSection": "Pixel pet",
-      "petLabel": "Show beside the chat box"
+      "petLabel": "Show beside the chat box",
+      "diffColors": {
+        "label": "Colours for changes",
+        "desc": "The colours of added and removed text when changes are compared. Choose blue and orange if green and red look alike to you.",
+        "default": "Green and red",
+        "blueOrange": "Blue and orange",
+        "added": "an added line",
+        "removed": "a removed line"
+      }
     },
     "assistant": {
       "title": "Your Assistant",
@@ -215,6 +223,8 @@
       "branchPrefix": "Branch prefix",
       "branchPrefixDesc": "Prepended to every branch name created by the workbench.",
       "branchPrefixPlaceholder": "fluxgate/",
+      "autoTitles": "Write session titles",
+      "autoTitlesDesc": "A small Claude model names a session after its first reply. One or two short requests per session, billed on your key. A name you give always stays.",
       "labelByStatus": "Label sessions by status",
       "labelByStatusDesc": "Mark each session as Needs reply, Needs review or Completed. Uses a small amount of quota (small model or rule-based at turn end).",
       "transcriptView": "Default transcript view",
@@ -227,7 +237,7 @@
       "openAccount": "Open Account",
       "openAccountDesc": "Go to Account to manage Fluxgate / Official / API Key login methods.",
       "dynamicWorkflows": "Dynamic workflows",
-      "dynamicWorkflowsDesc": "Allow the engine to run multiple sub-agents simultaneously for complex tasks. Consumes quota faster. When off, sub-agents and task-class tools are disabled.",
+      "dynamicWorkflowsDesc": "Let Claude write and run workflows that coordinate many sub-agents for large tasks. Uses your quota faster. Single sub-agents stay available when this is off.",
       "suggestions": "Prompt suggestions",
       "suggestionsDesc": "Show a greyed-out next-sentence suggestion in the input box after a reply. Slightly increases usage. Hidden when Summary and next steps is on.",
       "summary": "Summary and next steps",
@@ -238,7 +248,7 @@
       "offTopicNewSession": "Open new session",
       "offTopicCurrent": "Handle in current session",
       "outputStyle": "Output style",
-      "outputStyleDesc": "How replies are organized in new sessions.",
+      "outputStyleDesc": "How replies are organized in new sessions. In a running session, type /output-style and a name.",
       "outputStyleDefault": "Default",
       "outputStyleExplanatory": "Explanatory",
       "outputStyleLearning": "Learning",
@@ -259,11 +269,11 @@
       "browseFolder": "Browse folder",
       "prSection": "Pull requests",
       "autoCreatePr": "Auto-create pull request",
-      "autoCreatePrDesc": "Create a PR immediately after pushing. Supported for both local and cloud sessions.",
+      "autoCreatePrDesc": "Create a pull request right after pushing.",
       "createAsDraft": "Open as draft",
       "createAsDraftDesc": "Create PRs in draft state (depends on Auto-create pull request).",
       "autoFix": "Auto-fix pull request",
-      "autoFixDesc": "Fix failing checks and reply to review comments. May publish content on your behalf.",
+      "autoFixDesc": "When a check fails or a reviewer you allowed leaves a comment, the AI commits a fix in the session. Nothing is pushed or posted automatically.",
       "autoArchivePr": "Auto-archive when PR is merged or closed",
       "autoArchivePrDesc": "Git-untracked files may be deleted.",
       "toolsSection": "Tools",
@@ -280,6 +290,8 @@
       "remoteAllowDesc": "Your computer name, folder names, paths, Git branch and repository addresses will be sent to Fluxgate servers.",
       "keepAwake": "Keep this computer awake",
       "keepAwakeDesc": "Prevent the system from sleeping while a session is running or remote control is on.",
+      "keepAwakeSchedules": "Also stay awake for scheduled tasks",
+      "keepAwakeSchedulesDesc": "Prevents the system from sleeping while a scheduled task is active, so that it runs on time. Uses more power. Off by default.",
       "keepAwakeRecommended": "Recommended",
       "folders": "Folders",
       "foldersDesc": "Your most-used project folders. Pin or remove them here.",
@@ -296,12 +308,13 @@
       "cloudName": "Name",
       "cloudAccess": "Access",
       "cloudNew": "+ New",
-      "cloudNewDisabled": "Requires Fluxgate cloud service"
+      "cloudNewDisabled": "Requires Fluxgate cloud service",
+      "outputStyleProactive": "Proactive",
+      "outputStyleConcise": "Concise"
     },
     "desktop": {
       "title": "Desktop App",
       "desc": "Control how the application behaves.",
-      "preferencesUnavailable": "Automatic update preferences are unavailable in this desktop version.",
       "startupSection": "Startup",
       "launchOnStartup": "Launch at login",
       "launchOnStartupDesc": "Automatically start the workbench after you log into the system.",
@@ -309,14 +322,31 @@
       "minimizeToTrayDesc": "Clicking the close button minimizes to the system tray instead of quitting.",
       "updateSection": "Updates",
       "autoUpdate": "Automatic updates",
-      "autoUpdateDesc": "Automatically download new versions and install them on the next launch.",
+      "autoUpdateDesc": "Looks for a new version at start and every few hours. You are told when there is one; downloading and installing stay up to you.",
       "checkNow": "Check for updates now",
       "dataDirSection": "Data directory",
       "dataDirDesc": "Workbench session history, settings and logs are stored here.",
       "openDataDir": "Open in file explorer",
       "shortcutsSection": "Keyboard shortcuts",
       "shortcutsDesc": "View all keyboard shortcuts.",
-      "openShortcuts": "Open keyboard shortcuts"
+      "openShortcuts": "Open keyboard shortcuts",
+      "manualUpdate": "Update by hand",
+      "manualUpdateDesc": "This is version {version}. This package does not update itself and cannot tell whether there is a newer one. Check the website and install the new package over this one; sessions and projects are kept.",
+      "openSite": "Open website",
+      "shortcut": {
+        "name": "Global shortcut",
+        "desc": "Press these keys in any program to bring up the app with a new session.",
+        "space": "Space",
+        "press": "Press the keys…",
+        "change": "Change the global shortcut, now {keys}",
+        "recordHint": "Hold two of Ctrl, Alt and Shift and press a letter, a digit, F1–F12 or Space. Esc cancels.",
+        "taken": "Another program already uses these keys, so they do nothing here. Click them to choose others.",
+        "problem": {
+          "key": "That key cannot be used. Use a letter, a digit, F1–F12 or Space.",
+          "modifiers": "Hold at least two of Ctrl, Alt and Shift.",
+          "inUse": "The app already uses these keys for something else. Choose others."
+        }
+      }
     }
   }
 }

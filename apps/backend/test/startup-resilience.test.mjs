@@ -13,7 +13,7 @@ test("backend starts with a stored key while the gateway is unreachable", { time
   const defer = cleanups(t);
   await mkdir("test/.generated", { recursive: true });
   const dir = await mkdtemp(path.resolve("test/.generated/startup-"));
-  defer(() => rm(dir, { recursive: true, force: true }));
+  defer(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const dataDir = path.join(dir, "data");
   await mkdir(dataDir);
   const file = path.join(dir, "backend.mjs");

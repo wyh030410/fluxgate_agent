@@ -220,6 +220,7 @@ let MAX_DIFF_FILE_BYTES, BASELINE_MAX_BYTES, BASELINE_SESSIONS_MAX, COMMIT_ID, W
         return {
           sessionId: sessionId2,
           cwd,
+          branch: isGit ? await this.branchOf(cwd) : null,
           baseRef: isGit ? mergeBase ?? "HEAD" : null,
           diffVersion,
           isEmpty: files.length === 0,
@@ -229,6 +230,14 @@ let MAX_DIFF_FILE_BYTES, BASELINE_MAX_BYTES, BASELINE_SESSIONS_MAX, COMMIT_ID, W
           stats,
           comments
         };
+      }
+      /** Checked out branch; null without one. */
+      async branchOf(cwd) {
+        try {
+          return (await this.git.run(["symbolic-ref", "--quiet", "--short", "HEAD"], { cwd, okCodes: [1, 128] })).stdout.toString().trim().slice(0, 300) || null;
+        } catch {
+          return null;
+        }
       }
       /** Return just the `diff.stats` summary for the details card / toolbar +/- badge (DIFF-01). */
       async getDiffStats(accountId, sessionId2) {

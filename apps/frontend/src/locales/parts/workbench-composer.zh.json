@@ -11,7 +11,7 @@
     "folderAddFailed": "添加文件夹失败：{reason}",
     "folderHandleRequired": "仅在桌面客户端可向已有会话添加文件夹",
     "importGithubIssue": "导入 GitHub 议题",
-    "githubIssueUnavailable": "在「设置」中连接 GitHub，或运行 gh auth login",
+    "githubIssueUnavailable": "需要安装 GitHub CLI 并运行 gh auth login",
     "githubIssueSearchPlaceholder": "搜索开放议题（编号或标题）…",
     "githubIssueLoading": "正在加载议题…",
     "githubIssueEmpty": "未找到匹配的开放议题",

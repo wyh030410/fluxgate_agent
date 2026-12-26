@@ -42,12 +42,12 @@ test.before(async () => {
   us = await import(pathToFileURL(usOut).href);
 });
 
-async function start(file, { version = "0.6.4", online = true } = {}) {
+async function start(file, { version = "0.6.4", online = true, opts = {} } = {}) {
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), "fluxgate-updater-"));
   const stub = { version, online, paths: { userData, temp: userData }, handlers: {}, isPackaged: false };
   globalThis.__electronStub = stub;
   const mod = await import(`${pathToFileURL(file).href}?n=${++n}`);
-  mod.registerUpdater(() => null, () => {});
+  mod.registerUpdater(() => null, () => {}, opts);
   return { stub, mod, check: () => stub.handlers["studio:update-check"](), download: () => stub.handlers["studio:update-download"](), openPage: () => stub.handlers["studio:update-open-download-page"](), userData };
 }
 
@@ -177,4 +177,21 @@ test("download and apply errors keep the cause-specific text of update source er
   assert.match(run.mod.uiMessage(new E("all_sources_failed", "x", [{ source: "fluxgate", outcome: "downgrade" }])), /拒绝降级/);
   assert.match(run.mod.uiMessage(new E("not_runnable", "x")), /更新包校验失败/);
   assert.equal(run.mod.uiMessage(new Error("EPERM: operation not permitted, open D:/private/file")), run.mod.UNEXPECTED_MESSAGE);
+});
+
+test("the switch for automatic updates stops only the checks nobody asked for, and counts at once", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  let on = false, asked = 0;
+  globalThis.fetch = async () => (asked++, new Response("no", { status: 404 }));
+  const settle = () => new Promise((r) => setImmediate(() => setImmediate(() => setImmediate(r))));
+  const { check } = await start(configured, { opts: { autoCheck: () => on } });
+  t.mock.timers.tick(6 * 36e5 + 2e4);
+  await settle();
+  assert.equal(asked, 0);
+  await check();
+  assert.equal(asked, 1, "asked by hand");
+  on = true;
+  t.mock.timers.tick(6 * 36e5);
+  await settle();
+  assert.equal(asked, 2);
 });

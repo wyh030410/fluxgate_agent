@@ -35,9 +35,12 @@ let PUSH_TIMEOUT_MS = 12e4, OFFLINE_RE = /could not (?:resolve|connect)|failed t
 
 
     execFileAsync2 = promisify2(execFile5), GH_KEEP_ENV_RE = /^(HTTPS?_PROXY|ALL_PROXY|NO_PROXY)$/i, GH_FIXED_ENV = Object.freeze({
-      GIT_CONFIG_COUNT: "1",
+      GIT_CONFIG_COUNT: "2",
       GIT_CONFIG_KEY_0: "core.fsmonitor",
       GIT_CONFIG_VALUE_0: "false",
+      // No hooks of the repository, neither with our git calls nor with those gh makes (like worktree/git.ts).
+      GIT_CONFIG_KEY_1: "core.hooksPath",
+      GIT_CONFIG_VALUE_1: "/dev/null",
       GIT_TERMINAL_PROMPT: "0",
       GH_PROMPT_DISABLED: "1"
     });
@@ -185,7 +188,7 @@ let PUSH_TIMEOUT_MS = 12e4, OFFLINE_RE = /could not (?:resolve|connect)|failed t
             "view",
             prUrl,
             "--json",
-            "url,number,title,state,headRefName,baseRefName,isDraft,autoMergeRequest"
+            "url,number,title,state,headRefName,baseRefName,isDraft,autoMergeRequest,author"
           ]), data = JSON.parse(stdout);
           return {
             url: String(data.url),
@@ -194,6 +197,7 @@ let PUSH_TIMEOUT_MS = 12e4, OFFLINE_RE = /could not (?:resolve|connect)|failed t
             state: data.state.toUpperCase(),
             headBranch: String(data.headRefName),
             baseBranch: String(data.baseRefName),
+            author: data.author?.login ? String(data.author.login) : null,
             isDraft: !!data.isDraft,
             autoMergeEnabled: data.autoMergeRequest !== null && data.autoMergeRequest !== void 0
           };
@@ -219,7 +223,32 @@ let PUSH_TIMEOUT_MS = 12e4, OFFLINE_RE = /could not (?:resolve|connect)|failed t
           detailsUrl: r.link ? String(r.link) : null
         })) : [];
       }
+      /** What reviewers wrote since then: summaries of reviews, comments on lines and comments in the conversation. */
       async getNewReviewComments(prUrl, since) {
+        return (await Promise.all([this.newReviews(prUrl, since), this.newComments(prUrl, since, "pulls"), this.newComments(prUrl, since, "issues")])).flat();
+      }
+      async newComments(prUrl, since, kind) {
+        let url = new URL(prUrl), [, owner, repo, , number] = url.pathname.split("/"), stdout;
+        try {
+          ({ stdout } = await this.run(["api", "--hostname", url.hostname, "--method", "GET", `repos/${owner}/${repo}/${kind}/${number}/comments`, "-f", `since=${new Date(since).toISOString()}`, "-f", "per_page=100", "--paginate", "--jq", ".[] | {id, body, path, line, author_association, created_at, user: {login: .user.login, type: .user.type}} | tojson"]));
+        } catch (err) {
+          // Offline: asked again as a whole. A token without access to this part leaves the other parts working.
+          if (err instanceof GhError && ["network_error", "timeout"].includes(err.reason)) throw err;
+          return [];
+        }
+        return stdout.split(/\r?\n/).filter(Boolean).map((line) => JSON.parse(line)).filter((c10) => Date.parse(c10.created_at) > Date.parse(since)).map((c10) => ({
+          id: `${kind === "pulls" ? "line" : "conversation"}:${c10.id}`,
+          body: String(c10.body ?? ""),
+          author: String(c10.user?.login ?? ""),
+          authorAssociation: String(c10.author_association ?? "NONE"),
+          isBot: c10.user?.type !== "User",
+          submittedAt: String(c10.created_at),
+          state: "COMMENTED",
+          path: c10.path ? String(c10.path) : null,
+          line: Number.isInteger(c10.line) ? c10.line : null
+        }));
+      }
+      async newReviews(prUrl, since) {
         let { stdout } = await this.run(["pr", "view", prUrl, "--json", "reviews"]);
         if (!stdout.trim()) return [];
         let reviews = JSON.parse(stdout).reviews ?? [], sinceTs = new Date(since).getTime();
@@ -235,6 +264,9 @@ let PUSH_TIMEOUT_MS = 12e4, OFFLINE_RE = /could not (?:resolve|connect)|failed t
             state: String(r.state ?? "COMMENTED")
           };
         });
+      }
+      async disableAutoMerge(prUrl) {
+        await this.run(["pr", "merge", prUrl, "--disable-auto"]);
       }
       async enableAutoMerge(prUrl, strategy) {
         let strategyFlag = strategy === "squash" ? "--squash" : strategy === "rebase" ? "--rebase" : "--merge";

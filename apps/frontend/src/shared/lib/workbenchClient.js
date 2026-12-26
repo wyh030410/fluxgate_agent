@@ -138,9 +138,9 @@ function fn_messageSend(command) {
     ok: false,
     error: '$.text: empty question',
     commandId
-  } : value.type === 'plugin.install' && value.source === undefined == (value.folderHandle === undefined) ? {
+  } : value.type === 'plugin.install' && [value.source, value.folderHandle, value.marketplaceId].filter(item => item !== undefined).length !== 1 ? {
     ok: false,
-    error: '$: exactly one of source or folderHandle is required',
+    error: '$: exactly one source is required',
     commandId
   } : const_taskStartOffered.includes(value.type) && value.clientKind !== 'desktop' && value.clientKind !== 'web' ? {
     ok: false,
@@ -263,6 +263,9 @@ export function fn_workbench(arg = {}) {
         ...(typeof item.runnerKind == 'string' && {
           runnerKind: item.runnerKind
         }),
+        ...(typeof item.scheduleTrigger?.scheduleId == 'string' && {
+          scheduleId: item.scheduleTrigger.scheduleId
+        }),
         ...(role2 !== undefined && {
           role: role2
         }),
@@ -360,6 +363,8 @@ export function fn_workbench(arg = {}) {
       value2 = isPlainObject(data.promptAdditions) ? data.promptAdditions : {};
     return {
       permissionModes: Array.isArray(runner.permissionModes) ? runner.permissionModes.filter(permissionMode => PERMISSION_MODES.includes(permissionMode)) : [],
+      runnerModes: Object.fromEntries(Object.entries(isPlainObject(data.runnerModes) ? data.runnerModes : {}).filter(([, modes]) => Array.isArray(modes)).map(([kind, modes]) => [kind, modes.filter(mode => PERMISSION_MODES.includes(mode))])),
+      disabledModes: Array.isArray(runner.disabledModes) ? runner.disabledModes.filter(mode => PERMISSION_MODES.includes(mode)) : [],
       efforts: Array.isArray(runner.efforts) ? runner.efforts.filter(effort => EFFORT_LEVELS.includes(effort)) : [],
       setModel: runner.setModel === true,
       setEffort: runner.setEffort === true,
@@ -410,6 +415,20 @@ export function fn_workbench(arg = {}) {
       });
     if (!Array.isArray(data)) throw fn_Ht();
     return data.filter(item => isPlainObject(item) && typeof item.path == 'string' && item.type === 'file').map(item => item.path);
+  }
+  /** Ranked search over all files and folders of a project (the `@` menu). */
+  async function searchFiles(projectId, query, { sessionId = null, folderHandle = null, limit = 30 } = {}) {
+    const params = new URLSearchParams({
+        ...(projectId ? { projectId } : { folderHandle }),
+        query,
+        limit: String(limit)
+      });
+    if (sessionId) params.set('sessionId', sessionId);
+    const {
+      data
+    } = await fn2(`/files?${params}`);
+    if (!Array.isArray(data)) throw fn_Ht();
+    return data.filter(item => isPlainObject(item) && typeof item.path == 'string' && (item.type === 'file' || item.type === 'dir'));
   }
   async function diff(arg2, signal) {
     const {
@@ -676,6 +695,7 @@ export function fn_workbench(arg = {}) {
     models: models2,
     sessionDefaults,
     listFiles,
+    searchFiles,
     authOverview,
     authAction,
     uploadAttachment,

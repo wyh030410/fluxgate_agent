@@ -13,7 +13,14 @@ import { describeError } from "./error-summary";
 
 type Logger = { error: (...args: unknown[]) => void };
 
+// Milliseconds each boot step took, in the order they ran; index.ts logs them as one line when it listens.
+const timings: string[] = [];
+function startupTimings(): string {
+  return timings.join(" ");
+}
+
 async function runStartupStep<T>(name: string, step: () => T | Promise<T>, logger: Logger = console): Promise<{ ok: true; value: T } | { ok: false; error: unknown }> {
+  const begun = performance.now();
   try {
     return { ok: true, value: await step() };
   } catch (error) {
@@ -21,6 +28,8 @@ async function runStartupStep<T>(name: string, step: () => T | Promise<T>, logge
       logger.error(`[startup] step "${name}" failed; continuing without it: ${describeError(error)}`);
     } catch {}
     return { ok: false, error };
+  } finally {
+    timings.push(`${name}=${Math.round(performance.now() - begun)}`);
   }
 }
 
@@ -46,4 +55,4 @@ function installProcessGuards(target: Pick<NodeJS.Process, "on"> = process, logg
   return true;
 }
 
-export { describeError, installProcessGuards, onUnhandledRejection, runStartupStep };
+export { describeError, installProcessGuards, onUnhandledRejection, runStartupStep, startupTimings };

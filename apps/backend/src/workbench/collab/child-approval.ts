@@ -4,6 +4,8 @@ function needsPersonApproval(request) {
   return request.risk === "dangerous" || request.risk === "outside_workspace" || typeof request.site == "string" && request.site.length > 0;
 }
 function childApprovalAction(permission, request) {
+  // A form of an MCP server is a question to the user; no role answers it.
+  if (request.kind === "elicitation") return "ask_user";
   return permission !== "edit_and_command" && permission !== "follow_leader" ? "deny" : needsPersonApproval(request) ? "ask_user" : "allow";
 }
 let ChildApprovalWaits;

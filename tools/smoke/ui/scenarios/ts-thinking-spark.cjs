@@ -13,7 +13,9 @@ module.exports = async (ui) => {
   await ui.waitFor(seen(R), { timeout: 15000 });
   const all = [];
   for (let i = 0; i < 20; i++) { const s = await state(); if (s) all.push(s); if (i === 9) { await shot("ts-spark.png"); await shot("ts-spark.png"); } await ui.sleep(450); }
-  ui.check("the spark moves", all.every((s) => s.pixels) && new Set(all.map((s) => s.pixels)).size >= 3, all.map((s) => s.pixels));
+  // Looked at from inside the page, at steps that do not fall in with the 150 ms and 900 ms of the animation.
+  const pixels = await ui.js(`(async () => { const n = []; for (let i = 0; i < 14; i++) { n.push(document.querySelector('${R}')?.querySelectorAll(".wb-pixel-item rect").length ?? 0); await new Promise((r) => setTimeout(r, 110)); } return n; })()`);
+  ui.check("the spark moves", all.every((s) => s.pixels) && new Set(pixels).size >= 3, pixels);
   ui.check("the word changes and is translated", new Set(all.map((s) => s.word)).size >= 2 && all.every((s) => s.word && !s.word.includes("workbenchChat")), all.map((s) => s.word));
   ui.check("the time is counted", /^\d+ 秒$/.test(all.at(-1)?.clock), all.map((s) => s.clock));
   await ui.waitFor(`!${seen(R)}`, { timeout: 30000 });

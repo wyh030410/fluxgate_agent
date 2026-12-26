@@ -1,0 +1,47 @@
+{
+  "workbench": {
+    "notify": {
+      "loop_closed": "应用关闭时循环已结束。",
+      "loop_signed_out": "登录方式变了，循环已结束。",
+      "loop_interrupted": "你停止了这一轮，循环已结束。",
+      "loop_failed": "连续几轮都没成功，循环已结束。",
+      "loop_expired": "循环已满 24 小时，自动结束。仍需要的话请重新开始。",
+      "loop_reset": "对话被清空、回退或总结，循环已结束。",
+      "loop_finished": "循环完成：Claude 认为没有要做的事了。",
+      "loop_no_pace": "循环已结束：Claude 没有要求再来一轮。",
+      "loop_needs_interval": "循环已结束：这个会话里的循环要写明间隔，例如 /loop 10m …"
+    }
+  },
+  "workbenchLoop": {
+    "every": "每 {n} 分钟",
+    "everyHours": "每 {n} 小时",
+    "self": "由 Claude 决定间隔",
+    "costShort": "每轮消耗余额",
+    "cost": "每一轮都是一次新请求，会消耗余额。",
+    "chip": {
+      "label": "循环",
+      "running": "第 {n} 轮进行中",
+      "waiting": "会话空下来就开始下一轮",
+      "held": "先发送或移除排队的消息，再开始下一轮",
+      "seconds": "{n} 秒后下一轮",
+      "minutes": "{n} 分钟后下一轮",
+      "stop": "停止"
+    },
+    "dialog": {
+      "title": "重复执行一条提示",
+      "description": "在这个会话里反复把同一条提示发给 Claude，只在它空闲时发送。",
+      "prompt": "要重复做什么？",
+      "promptHint": "例如：检查构建有没有完成，并告诉我结果",
+      "interval": "多久一次？",
+      "note": "每一轮都是一次新请求，会消耗余额。你点停止、关闭应用时循环结束，最长 24 小时。",
+      "cancel": "取消",
+      "start": "开始循环"
+    },
+    "errors": {
+      "command": "这个命令不能重复执行，请直接写要 Claude 做的事。",
+      "needsInterval": "这个会话里的循环要写明间隔，例如 /loop 10m …",
+      "needsSession": "请先发一条消息，再用 /loop 开始循环。",
+      "none": "这里没有正在进行的循环。"
+    }
+  }
+}

@@ -105,7 +105,15 @@
       "zoom125": "125%",
       "zoom150": "150%",
       "petSection": "像素宠物",
-      "petLabel": "在聊天输入框旁显示"
+      "petLabel": "在聊天输入框旁显示",
+      "diffColors": {
+        "label": "增删颜色",
+        "desc": "对比改动时，增加和删除的内容用什么颜色。分不清红绿时选蓝和橙。",
+        "default": "绿和红",
+        "blueOrange": "蓝和橙",
+        "added": "增加的一行",
+        "removed": "删除的一行"
+      }
     },
     "assistant": {
       "title": "你的助手",
@@ -215,6 +223,8 @@
       "branchPrefix": "分支前缀",
       "branchPrefixDesc": "添加到工作台创建的每个分支名开头。",
       "branchPrefixPlaceholder": "fluxgate/",
+      "autoTitles": "自动写会话标题",
+      "autoTitlesDesc": "第一次回复后，用 Claude 小模型给会话起名。每个会话一两次短请求，按你的密钥计费。你自己起的名字不会被改。",
       "labelByStatus": "按状态标记会话",
       "labelByStatusDesc": "把每个会话标记为「待回复」「待审核」「已完成」。会消耗少量用量（用小模型或在轮次结束时由规则判断）。",
       "transcriptView": "默认对话记录视图",
@@ -227,7 +237,7 @@
       "openAccount": "打开账户",
       "openAccountDesc": "跳到账户分区，管理 Fluxgate / 官方 / API Key 登录方式。",
       "dynamicWorkflows": "动态工作流程",
-      "dynamicWorkflowsDesc": "允许引擎同时运行多个子代理处理复杂任务。会更快消耗额度。关掉时禁用子代理和任务类工具。",
+      "dynamicWorkflowsDesc": "允许 Claude 编写并运行工作流程，协调多个子代理处理大型任务。会更快消耗额度。关掉后仍可使用单个子代理。",
       "suggestions": "输入建议",
       "suggestionsDesc": "输入框为空时显示下一句建议。开启后每轮对话结束会额外调用一次模型，产生额外的计费用量（默认关闭）。「摘要和后续步骤」开着时不显示建议，也不会发出这类请求。",
       "summary": "摘要和后续步骤",
@@ -238,7 +248,7 @@
       "offTopicNewSession": "新开会话",
       "offTopicCurrent": "在当前会话做",
       "outputStyle": "输出风格",
-      "outputStyleDesc": "新会话里组织回复的方式。",
+      "outputStyleDesc": "新会话里组织回复的方式。在进行中的会话里，可输入 /output-style 加名称切换。",
       "outputStyleDefault": "默认",
       "outputStyleExplanatory": "解释型",
       "outputStyleLearning": "学习型",
@@ -259,11 +269,11 @@
       "browseFolder": "浏览文件夹",
       "prSection": "拉取请求",
       "autoCreatePr": "自动创建拉取请求",
-      "autoCreatePrDesc": "推送后立即建 PR。本地会话和云端会话均支持。",
+      "autoCreatePrDesc": "推送后立即创建拉取请求。",
       "createAsDraft": "以草稿形式打开",
       "createAsDraftDesc": "创建 PR 时使用草稿状态（依赖「自动创建拉取请求」）。",
       "autoFix": "自动修复拉取请求",
-      "autoFixDesc": "修复未通过的检查并回复审查评论。可能会以你的身份发布内容。",
+      "autoFixDesc": "检查未通过，或你允许的评审者留下意见时，让 AI 在会话里提交修复；不会自动推送，也不会发布内容。",
       "autoArchivePr": "PR 合并或关闭后自动归档",
       "autoArchivePrDesc": "Git 未跟踪的文件可能会被删除。",
       "toolsSection": "工具",
@@ -280,6 +290,8 @@
       "remoteAllowDesc": "电脑名、文件夹名、路径、Git 分支和仓库地址会发给 Fluxgate 服务器。",
       "keepAwake": "保持这台电脑唤醒",
       "keepAwakeDesc": "有会话运行或开着远程控制时阻止系统睡眠。",
+      "keepAwakeSchedules": "有定时任务时也保持唤醒",
+      "keepAwakeSchedulesDesc": "只要有启用的定时任务，就阻止系统睡眠，让任务按时运行。会更费电（默认关闭）。",
       "keepAwakeRecommended": "推荐",
       "folders": "文件夹",
       "foldersDesc": "最常用的项目文件夹，可置顶或移除。",
@@ -296,12 +308,13 @@
       "cloudName": "名称",
       "cloudAccess": "访问权限",
       "cloudNew": "+ 新建",
-      "cloudNewDisabled": "需要 Fluxgate 云端服务"
+      "cloudNewDisabled": "需要 Fluxgate 云端服务",
+      "outputStyleProactive": "主动型",
+      "outputStyleConcise": "简洁型"
     },
     "desktop": {
       "title": "桌面应用",
       "desc": "控制应用自身的行为。",
-      "preferencesUnavailable": "当前桌面版本暂不支持修改自动更新偏好。",
       "startupSection": "启动",
       "launchOnStartup": "开机启动",
       "launchOnStartupDesc": "登录系统后自动启动工作台。",
@@ -309,14 +322,31 @@
       "minimizeToTrayDesc": "点击关闭按钮时不退出，只最小化到系统托盘。",
       "updateSection": "更新",
       "autoUpdate": "自动更新",
-      "autoUpdateDesc": "发现新版本后自动下载并在下次启动时安装。",
+      "autoUpdateDesc": "启动时和之后每隔几小时查看有没有新版本。有新版本时会提示，下载和安装由你决定。",
       "checkNow": "立即检查更新",
       "dataDirSection": "数据目录",
       "dataDirDesc": "工作台会话记录、设置和日志保存在此目录。",
       "openDataDir": "在文件管理器中打开",
       "shortcutsSection": "快捷键",
       "shortcutsDesc": "查看工作台全部键盘快捷键。",
-      "openShortcuts": "打开快捷键帮助"
+      "openShortcuts": "打开快捷键帮助",
+      "manualUpdate": "手动更新",
+      "manualUpdateDesc": "当前版本 {version}。这个安装包不会自动更新，也无法判断有没有新版本。请到官网查看，下载安装包覆盖安装即可，会话和项目都会保留。",
+      "openSite": "打开官网",
+      "shortcut": {
+        "name": "全局快捷键",
+        "desc": "在任何程序里按下这个组合键，就会打开应用并新建会话。",
+        "space": "空格",
+        "press": "按下组合键…",
+        "change": "更改全局快捷键，当前为 {keys}",
+        "recordHint": "按住 Ctrl、Alt、Shift 中的两个，再按一个字母、数字、F1–F12 或空格。按 Esc 取消。",
+        "taken": "这个组合键已被其他程序占用，目前不起作用。请点击右侧的按键换一个。",
+        "problem": {
+          "key": "这个键不能用。请用字母、数字、F1–F12 或空格。",
+          "modifiers": "请同时按住 Ctrl、Alt、Shift 中的至少两个。",
+          "inUse": "这个组合键在应用里已有别的用途，请换一个。"
+        }
+      }
     }
   }
 }

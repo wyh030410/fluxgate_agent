@@ -118,6 +118,8 @@
       "copyFailedHint": "Copy unavailable — select and copy the link below:",
       "cancelLogin": "Cancel",
       "cancelLoginHint": "Signing in — click to cancel",
+      "certificate": "Your network may use its own certificate.",
+      "certificateSettings": "Open network settings",
       "offlineEnter": "Continue offline"
     },
     "newSession": {

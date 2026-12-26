@@ -2,7 +2,8 @@
 // @ts-nocheck
 import { MCP_NAME_RE, isReservedMcpName } from "../../contracts/mcp";
 import { stripEngineEnv } from "../../env";
-import { redactSecrets } from "../../errors";
+import { TOKEN_PATTERNS, redactSecrets } from "../../errors";
+import crypto from "node:crypto";
 import { detectLauncher } from "./launcher";
 import { MCP_RESERVED_ENV_RE, checkMcpUrl, looksSecret, maskSecret } from "./validate";
 
@@ -167,6 +168,25 @@ function isVariableTemplate(value) {
 function previewPairs(values2, expanded = /* @__PURE__ */ new Set(), templates = !1) {
   return Object.entries(values2).map(([key, value]) => !(templates && !expanded.has(key) && isVariableTemplate(value)) && pairIsSecret(key, value, expanded.has(key)) ? { key, secret: !0, value: null, masked: maskSecret(value) } : { key, secret: !1, value, masked: null });
 }
+/** Variables that decide which program or which code a command really runs, or where it loads it from. */
+const CODE_VARIABLE = /^(?!NODE_(?:ENV|DEBUG|NO_WARNINGS)$|PYTHON(?:UNBUFFERED|IOENCODING|UTF8|DONTWRITEBYTECODE)$)(?:PATH|PATHEXT|COMSPEC|SHELL|BASH_ENV|BASH_FUNC_.*|PROMPT_COMMAND|LD_.*|DYLD_.*|GCONV_PATH|NODE_.*|NPM_CONFIG_.*|YARN_.*|PNPM_.*|COREPACK_.*|BUN_.*|DENO_.*|ELECTRON_.*|TS_NODE_.*|TSX_.*|PYTHON.*|PIP_.*|UV_.*|VIRTUAL_ENV|CONDA_.*|PERL.*|RUBY.*|GEM_.*|BUNDLE_.*|PHPRC|PHP_INI_.*|LUA_.*|R_(?:PROFILE|ENVIRON|HOME|LIBS).*|JAVA_.*|_JAVA_OPTIONS|JDK_.*|CLASSPATH|MAVEN_.*|GRADLE_.*|DOTNET_.*|CORECLR_.*|COR_.*|PSMODULEPATH|GO(?:PATH|ROOT|BIN|FLAGS|PROXY|ENV|TOOLCHAIN)|CARGO_.*|RUSTC?_.*|RUSTFLAGS|GIT_.*|SSH_ASKPASS|SUDO_ASKPASS|EDITOR|VISUAL|PAGER|BROWSER|DOCKER_.*)$/i;
+/** Text for the screen: a token in it is not shown, the rest is. */
+const withoutTokens = (text) => TOKEN_PATTERNS.reduce((t, re) => t.replace(re, "***"), text).replace(/(:\/\/[^/\s:@]*:)[^@\s/]+@/g, "$1***@");
+/**
+ * Variables or headers as an approval shows them: every name, the value unless it is a secret. `runs`: the variable
+ * decides which code runs; its value is always shown, whatever it looks like, only without a token in it.
+ */
+function shownPairs(values, expanded, templates = !0) {
+  return previewPairs(stringRecord(values) ?? {}, expanded, templates).map((p) => {
+    let runs = CODE_VARIABLE.test(p.key) && (!looksSecret(p.key) || /ASKPASS$|^GIT_CONFIG_KEY_\d+$/i.test(p.key)), value = runs && p.secret ? String(values[p.key]) : p.value;
+    return { ...p, ...runs && p.secret ? { secret: !1, masked: null } : {}, value: value === null ? null : withoutTokens(value).slice(0, 2e3), ...runs ? { runs: !0 } : {} };
+  });
+}
+/** What the user saw of an entry, one digest for each part, to say later what is new about it. */
+function entryParts(entry2, key) {
+  let digest = (value) => crypto.createHmac("sha256", key).update(JSON.stringify(value)).digest("hex").slice(0, 16);
+  return { target: digest([entry2.transport, entry2.command, entry2.args, entry2.url]), pairs: Object.fromEntries(Object.entries({ ...entry2.env, ...entry2.headers }).map(([k2, v10]) => [k2, digest([k2, v10])])) };
+}
 function sanitizeName(name40) {
   let n = name40.normalize("NFKC").replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^[-_]+/, "").slice(0, 64);
   return n = n.replace(/-+$/, ""), MCP_NAME_RE.test(n) ? n : "server";
@@ -191,4 +211,4 @@ let CONFIG_FILE_MAX_BYTES, ENV_KEY_RE2, VAR_RE2, VAR_NAME_RE, SECRET_VALUE_RE;
 
     CONFIG_FILE_MAX_BYTES = 1024 * 1024, ENV_KEY_RE2 = /^[A-Za-z_][A-Za-z0-9_]*$/, VAR_RE2 = /\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}/g, VAR_NAME_RE = /\$\{([A-Za-z_][A-Za-z0-9_]*)/g, SECRET_VALUE_RE = /^(?:sk-|ghp_|gho_|ghs_|github_pat_|glpat-|xox[abpr]-|AKIA|ASIA|AIza|eyJ|Bearer\s)/;
 
-export { CONFIG_FILE_MAX_BYTES, ENV_KEY_RE2, SECRET_VALUE_RE, VAR_NAME_RE, VAR_RE2, allowedExpansionEnv, entryToInput, expansionEnv, fillVariables, freeName, isReservedVariable, isVariableTemplate, lookupVariable, pairIsSecret, parseEntry, parseMcpConfigText, previewPairs, referencedVariables, sanitizeName, stringRecord, urlDestination };
+export { CONFIG_FILE_MAX_BYTES, ENV_KEY_RE2, SECRET_VALUE_RE, VAR_NAME_RE, VAR_RE2, allowedExpansionEnv, entryToInput, expansionEnv, fillVariables, freeName, isReservedVariable, isVariableTemplate, lookupVariable, pairIsSecret, parseEntry, parseMcpConfigText, previewPairs, referencedVariables, sanitizeName, shownPairs, entryParts, stringRecord, withoutTokens, urlDestination };

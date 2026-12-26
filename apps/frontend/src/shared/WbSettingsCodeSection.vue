@@ -4,6 +4,7 @@ import { computed, onMounted, ref, unref } from "vue";
 import { useI18n } from "vue-i18n";
 import { const_Qh } from "@/shared/lib/modelRuntime.js";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
+import { request } from "@/shared/lib/api.js";
 import WbButton from "@/shared/WbButton.vue";
 import WbFrame from "@/shared/WbFrame.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
@@ -15,9 +16,13 @@ import WbTextarea from "@/shared/WbTextarea.vue";
 import WbSegmentedControl from "@/shared/WbSegmentedControl.vue";
 import WbSelect from "@/shared/WbSelect.vue";
 import { useSettingValue } from "@/shared/lib/usageApi.js";
+import { modelName } from "@/workbench/lib/engineMessages.js";
+import AdvancedSettingsSection from "@/shared/AdvancedSettingsSection.vue";
 import WbSettingsCloudBadge from "@/shared/WbSettingsCloudBadge.vue";
 import CollabDefaultsSection from "@/shared/CollabDefaultsSection.vue";
 import { fn_commands } from "@/shared/lib/guideAndTour.js";
+
+const NO_FALLBACK = '__none';
 
 defineEmits(['navigate']);
 const {
@@ -46,16 +51,35 @@ const options4 = computed(() => [{
   value: 30,
   label: t('wbSettings.code.autoArchive30d')
 }]);
+// Style files of the imported configuration.
+const styleFiles = ref([]);
+onMounted(async () => {
+  try {
+    styleFiles.value = (await request('GET', '/workbench/settings-behaviors/output-styles')).files;
+  } catch {}
+  // A chosen file that is gone (its import was removed) still shows its name.
+  const chosen = String(modelValue9.value ?? '');
+  if (chosen.startsWith('style:') && !styleFiles.value.some(file => file.id === chosen)) styleFiles.value = [...styleFiles.value, { id: chosen, name: chosen.slice(6) }];
+});
 const options5 = computed(() => [{
   value: 'default',
   label: t('wbSettings.code.outputStyleDefault')
+}, {
+  value: 'proactive',
+  label: t('wbSettings.code.outputStyleProactive')
+}, {
+  value: 'concise',
+  label: t('wbSettings.code.outputStyleConcise')
 }, {
   value: 'explanatory',
   label: t('wbSettings.code.outputStyleExplanatory')
 }, {
   value: 'learning',
   label: t('wbSettings.code.outputStyleLearning')
-}, {
+}, ...styleFiles.value.map(file => ({
+  value: file.id,
+  label: file.name
+})), {
   value: 'custom',
   label: t('wbSettings.code.outputStyleCustom')
 }]);
@@ -78,6 +102,10 @@ const {
   setValue: setValue2
 } = useSettingValue('sessionStatus.enabled');
 const {
+  value: autoTitles,
+  setValue: setAutoTitles
+} = useSettingValue('sessionTitles.enabled');
+const {
   value: modelValue4,
   setValue: setValue3
 } = useSettingValue('transcript.viewMode', 'normal');
@@ -93,6 +121,21 @@ const {
   value: modelValue7,
   setValue: setValue6
 } = useSettingValue('summaries.enabled');
+const {
+  value: agentSummaries,
+  setValue: setAgentSummaries
+} = useSettingValue('agents.progressSummaries');
+const {
+  value: askBeforeSwitch,
+  setValue: setAskBeforeSwitch
+} = useSettingValue('models.askBeforeSwitch');
+const {
+  value: fallbackModels,
+  setValue: setFallbackModels
+} = useSettingValue('defaults.fallbackModels');
+const {
+  value: defaultModel
+} = useSettingValue('defaults.model');
 const {
   value: modelValue8,
   setValue: setValue7
@@ -147,6 +190,7 @@ const {
   value: modelValue19,
   setValue: setValue19
 } = useSettingValue('keepAwake.enabled');
+const { value: awakeForSchedules, setValue: setAwakeForSchedules } = useSettingValue('keepAwake.schedules');
 const message = ref(null);
 const busy = ref(false);
 const defaults3 = computed(() => workbenchHost.settings.value?.account?.['defaults.collab'] ?? const_Qh);
@@ -154,6 +198,35 @@ const models2 = computed(() => workbenchHost.models.value?.models ?? []);
 const channels = computed(() => workbenchHost.models.value?.channels ?? []);
 const collabDefaults = computed(() => workbenchHost.models.value?.collabDefaults ?? null);
 const workbenchConfig = computed(() => workbenchHost.models.value?.workbenchConfig ?? null);
+const FALLBACK_MAX = 3;
+// One picker per chosen model and one for the next, each without the models already taken.
+const fallbackRows = computed(() => {
+  const chosen = Array.isArray(fallbackModels.value) ? fallbackModels.value : [];
+  return Array.from({
+    length: Math.min(FALLBACK_MAX, chosen.length + 1)
+  }, (_, index) => {
+    const current = chosen[index] ?? '',
+      free = models2.value.filter(model => model.available !== false && (model.id === current || model.id !== defaultModel.value && !chosen.includes(model.id)));
+    return {
+      value: current || NO_FALLBACK,
+      options: [{
+        value: NO_FALLBACK,
+        label: t('wbSettings.code.fallbackNone')
+      }, ...(current && !free.some(model => model.id === current) ? [{
+        value: current,
+        label: modelName(current)
+      }] : []), ...free.map(model => ({
+        value: model.id,
+        label: modelName(model.id)
+      }))]
+    };
+  });
+});
+function handleFallback(index, value3) {
+  const chosen = [...(fallbackModels.value ?? [])];
+  chosen.splice(index, 1, ...(value3 === NO_FALLBACK ? [] : [String(value3)]));
+  setFallbackModels(chosen);
+}
 async function handleUpdate(defaults4) {
   if (!busy.value) {
     busy.value = true;
@@ -372,6 +445,22 @@ onMounted(() => {
           />
         </div>
       </div>
+      <div class="wb-settings-row" data-testid="wb-code-auto-titles-row">
+        <div class="wb-settings-row-main">
+          <div class="wb-settings-row-line">
+            <span class="wb-settings-row-name">{{ t('wbSettings.code.autoTitles') }}</span>
+          </div>
+          <p class="wb-settings-row-sub">{{ t('wbSettings.code.autoTitlesDesc') }}</p>
+        </div>
+        <div class="wb-settings-row-control">
+          <WbSwitch
+            :model-value="autoTitles"
+            :aria-label="t('wbSettings.code.autoTitles')"
+            data-testid="wb-code-auto-titles-toggle"
+            @update:modelValue="setAutoTitles"
+          />
+        </div>
+      </div>
       <div class="wb-settings-row" data-testid="wb-code-transcript-view-row">
         <div class="wb-settings-row-main">
           <div class="wb-settings-row-line">
@@ -435,6 +524,58 @@ onMounted(() => {
             :aria-label="t('wbSettings.code.dynamicWorkflows')"
             data-testid="wb-code-dynamic-workflows-toggle"
             @update:modelValue="setValue4"
+          />
+        </div>
+      </div>
+      <div class="wb-settings-row" data-testid="wb-code-agent-summaries-row">
+        <div class="wb-settings-row-main">
+          <div class="wb-settings-row-line">
+            <span class="wb-settings-row-name">{{ t('wbSettings.code.agentSummaries') }}</span>
+          </div>
+          <p class="wb-settings-row-sub">{{ t('wbSettings.code.agentSummariesDesc') }}</p>
+        </div>
+        <div class="wb-settings-row-control">
+          <WbSwitch
+            :model-value="agentSummaries"
+            :aria-label="t('wbSettings.code.agentSummaries')"
+            data-testid="wb-code-agent-summaries-toggle"
+            @update:modelValue="setAgentSummaries"
+          />
+        </div>
+      </div>
+      <div class="wb-settings-row" data-testid="wb-code-ask-switch-row">
+        <div class="wb-settings-row-main">
+          <div class="wb-settings-row-line">
+            <span class="wb-settings-row-name">{{ t('wbSettings.code.askSwitch') }}</span>
+          </div>
+          <p class="wb-settings-row-sub">{{ t('wbSettings.code.askSwitchDesc') }}</p>
+        </div>
+        <div class="wb-settings-row-control">
+          <WbSwitch
+            :model-value="askBeforeSwitch"
+            :aria-label="t('wbSettings.code.askSwitch')"
+            data-testid="wb-code-ask-switch-toggle"
+            @update:modelValue="setAskBeforeSwitch"
+          />
+        </div>
+      </div>
+      <div class="wb-settings-row" data-testid="wb-code-fallback-row">
+        <div class="wb-settings-row-main">
+          <div class="wb-settings-row-line">
+            <span class="wb-settings-row-name">{{ t('wbSettings.code.fallback') }}</span>
+          </div>
+          <p class="wb-settings-row-sub">{{ t('wbSettings.code.fallbackDesc') }}</p>
+        </div>
+        <div class="wb-settings-row-control wb-settings-fallback">
+          <WbSelect
+            v-for="(row, index) in fallbackRows"
+            :key="index"
+            class="wb-settings-select"
+            :model-value="row.value"
+            :options="row.options"
+            :aria-label="t('wbSettings.code.fallbackN', { n: index + 1 })"
+            :data-testid="`wb-code-fallback-${index + 1}`"
+            @update:modelValue="handleFallback(index, $event)"
           />
         </div>
       </div>
@@ -768,6 +909,22 @@ onMounted(() => {
           />
         </div>
       </div>
+      <div class="wb-settings-row" data-testid="wb-code-keep-awake-schedules-row">
+        <div class="wb-settings-row-main">
+          <div class="wb-settings-row-line">
+            <span class="wb-settings-row-name">{{ t('wbSettings.code.keepAwakeSchedules') }}</span>
+          </div>
+          <p class="wb-settings-row-sub">{{ t('wbSettings.code.keepAwakeSchedulesDesc') }}</p>
+        </div>
+        <div class="wb-settings-row-control">
+          <WbSwitch
+            :model-value="awakeForSchedules === true"
+            :aria-label="t('wbSettings.code.keepAwakeSchedules')"
+            data-testid="wb-code-keep-awake-schedules-toggle"
+            @update:modelValue="setAwakeForSchedules"
+          />
+        </div>
+      </div>
       <div class="wb-settings-row is-col" data-testid="wb-code-folders-row">
         <div class="wb-settings-row-main">
           <div class="wb-settings-row-line">
@@ -824,6 +981,7 @@ onMounted(() => {
         </div>
       </div>
     </WbFrame>
+    <AdvancedSettingsSection />
     <WbSettingsCloudBadge>
       <WbFrame
         :title="t('wbSettings.code.cloudSection')"
@@ -964,6 +1122,11 @@ onMounted(() => {
 .wb-settings-select {
   max-width: 100%;
   width: 200px;
+}
+
+.wb-settings-row-control.wb-settings-fallback {
+  align-items: stretch;
+  flex-direction: column;
 }
 
 .wb-settings-input {

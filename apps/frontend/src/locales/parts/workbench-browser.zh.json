@@ -12,16 +12,14 @@
       "stop": "停止加载",
       "address": "地址",
       "addressPlaceholder": "输入网址，例如 localhost:5173",
-      "loading": "加载中",
+      "viewport": "网页大小是 {size}，点击恢复跟随面板",
+      "loading": "正在打开网页",
       "cleanProfile": "干净资料",
       "cleanProfileHint": "独立的浏览数据，不读取你的个人浏览器，退出应用后清除。页面拿不到本机文件、Fluxgate 本地服务和登录凭据。",
-      "empty": "输入网址打开网页",
       "servers": "本会话的开发服务器",
       "unavailable": "浏览器面板只在桌面版可用",
-      "retry": "重试",
+      "retry": "再试一次",
       "dismiss": "关闭提示",
-      "pageError": "页面无法打开：{reason}。检查地址或服务器后重试。",
-      "pageCrashed": "页面已崩溃。重试会重新加载。",
       "blocked": "已阻止：{reason}",
       "errors": {
         "invalid": "不是有效的网址",
@@ -66,8 +64,10 @@
         "keepCookiesOff": "已关闭保留 Cookie：退出应用时清除",
         "builtinLinks": "在内置浏览器打开链接",
         "openExternal": "在系统浏览器打开",
+        "openExternalNoPage": "先打开一个网站",
         "openedExternal": "已在系统浏览器打开",
-        "clearData": "清除浏览数据"
+        "clearData": "清除浏览数据",
+        "sites": "允许的网站…"
       },
       "clear": {
         "confirm": "清除 Cookie、站点数据和缓存？网站需要重新登录，会话记录不受影响。",
@@ -100,15 +100,58 @@
       "approval": {
         "title": "允许 AI 使用 {site}？",
         "fallbackTitle": "安全检查多次拦截了在 {site} 上的操作，这一次由你决定",
+        "step": {
+          "open": "打开这个页面",
+          "reload": "刷新页面",
+          "back": "回到上一页",
+          "forward": "前进到下一页",
+          "read": "读取页面内容",
+          "screenshot": "截取页面",
+          "console": "读取页面的控制台",
+          "click": "点击 {target}",
+          "type": "在 {target} 中输入“{text}”",
+          "type_enter": "在 {target} 中输入“{text}”并按回车",
+          "double_click": "双击 {target}",
+          "right_click": "右键点击 {target}",
+          "middle_click": "中键点击 {target}",
+          "key": "在 {target} 上按 {text}",
+          "key_page": "在页面上按 {text}",
+          "scroll": "滚动页面",
+          "hover": "把鼠标移到页面的元素上",
+          "drag": "把 {target} 拖到 {text}",
+          "resize": "调整页面的显示大小",
+          "wait": "等待页面变化",
+          "network": "读取页面的网络请求",
+          "close_tab": "关闭这个标签页",
+          "script": "在页面中运行这段脚本",
+          "find": "在页面中查找“{text}”",
+          "zoom": "放大查看页面的一部分",
+          "upload": "把下面的文件交给页面（{target}）"
+        },
+        "writeTitle": "允许在 {site} 上执行这个操作？",
         "once": "允许一次",
+        "session": "本会话允许",
         "always": "总是允许",
         "deny": "拒绝",
         "note": "本地开发服务器和项目文件不需要审批。",
+        "writeNote": "只允许这一个操作。在外部网站上，每次点击或输入前都会问你。",
+        "scopeNote": {
+          "once": "“允许一次”到页面刷新或换页为止。本地开发服务器和项目文件不需要审批。",
+          "session": "“本会话允许”最长 24 小时。本地开发服务器和项目文件不需要审批。"
+        },
+        "extensionNote": {
+          "once": "“允许一次”只包括这一次打开网页。",
+          "session": "“本会话允许”最长 24 小时，只包括打开这个网站的网页；点击和输入仍会先问你。"
+        },
         "resolved": {
           "once": "已允许一次",
+          "action": "已允许这个操作",
+          "session": "已在本会话允许 {site}",
           "always": "已总是允许 {site}，可在设置里撤销",
-          "deny": "已拒绝，没有打开"
-        }
+          "deny": "已拒绝，没有执行"
+        },
+        "uploadTitle": "允许把文件交给 {site}？",
+        "uploadNote": "只交出这些文件，只有这一次。页面拿到后可能立即上传。"
       },
       "settings": {
         "title": "浏览器",
@@ -125,8 +168,38 @@
         "manageSites": "管理网站",
         "limits": "AI 在网页上的限制",
         "limitLocal": "本地开发服务器和项目文件不需要审批。",
-        "limitWrites": "外部网站上的输入、点击和脚本已关闭：这个应用接不通引擎的外站安全检查，所以不放行这些操作。AI 仍可读取页面。",
+        "limitWrites": "在外部网站上的每次点击、输入和脚本都要你逐一同意，任何权限模式下都一样。",
         "limitSensitive": "购买、填写支付信息、注册账号和验证码总是交给你完成，任何权限模式都一样。"
+      },
+      "copyAddress": "复制网址",
+      "copied": "已复制",
+      "start": {
+        "title": "想看哪个网页？",
+        "go": "打开",
+        "recent": "刚才看过的",
+        "hint": "也可以让 Claude 启动开发服务器，它会出现在这里。"
+      },
+      "size": {
+        "label": "网页宽度",
+        "fit": "跟随面板",
+        "phone": "手机",
+        "tablet": "平板",
+        "desktop": "电脑",
+        "shrunk": "按 {percent} 缩小显示"
+      },
+      "problem": {
+        "crashed": {
+          "title": "网页停止运行了",
+          "body": "重新打开就好，标签页还在。"
+        },
+        "noServer": {
+          "title": "{site} 上还没有服务器",
+          "body": "启动开发服务器后再试一次。"
+        },
+        "failed": {
+          "title": "打不开 {site}",
+          "body": "请检查网址和网络。{reason}"
+        }
       }
     }
   }

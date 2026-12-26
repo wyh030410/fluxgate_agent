@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbAlert from "@/shared/WbAlert.vue";
 import WbButton from "@/shared/WbButton.vue";
 import WbFrame from "@/shared/WbFrame.vue";
 import WbTextarea from "@/shared/WbTextarea.vue";
 import { request } from "@/shared/lib/api.js";
+import { settingsTarget } from "@/shared/lib/settingsDialogState.js";
 import { fn_projects } from "@/shared/lib/workbenchSettings.js";
 
 // 没选文件夹的聊天共用一份记忆，挂在后端自动建的「无文件夹」项目上。
@@ -63,11 +64,18 @@ const remove = () => run(async () => {
   await refresh();
 });
 onMounted(load);
+const frame = ref<HTMLElement | null>(null);
+// Asked for from a chat: it stands below the other settings of the assistant.
+watch([settingsTarget, frame], ([target, element]) => {
+  if (target !== 'wb-chat-memory' || !element) return;
+  settingsTarget.value = null;
+  element.scrollIntoView({ block: 'center' });
+}, { flush: 'post' });
 </script>
 
 <template>
   <WbFrame :title="t('wbSettings.assistant.chatMemory')" :description="t('wbSettings.assistant.chatMemoryDesc')" panel-padding="md">
-    <div class="chat-memory" data-testid="wb-chat-memory">
+    <div ref="frame" class="chat-memory" data-testid="wb-chat-memory">
       <WbAlert v-if="error" variant="danger" :description="error" />
       <p v-else-if="!files.length" class="chat-memory-empty" data-testid="wb-chat-memory-empty">{{ t('wbSettings.assistant.chatMemoryEmpty') }}</p>
       <template v-for="file in files" :key="file.name">

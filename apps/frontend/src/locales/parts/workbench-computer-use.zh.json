@@ -115,6 +115,7 @@
       "indicator": {
         "controlling": "正在操作「{app}」",
         "viewing": "正在查看「{app}」",
+        "opening": "正在打开「{app}」",
         "esc": "按 Esc 停止",
         "stop": "停止"
       },

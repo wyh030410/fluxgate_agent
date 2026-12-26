@@ -11,11 +11,13 @@ import WbAlert from "@/shared/WbAlert.vue";
 import WbMenuItem from "@/shared/WbMenuItem.vue";
 import WbMenuCheckboxItem from "@/shared/WbMenuCheckboxItem.vue";
 import WbMenu from "@/shared/WbMenu.vue";
-import WbEmpty from "@/shared/WbEmpty.vue";
+import PaneEmpty from "@/workbench/PaneEmpty.vue";
 import WbPopover from "@/shared/WbPopover.vue";
 import { fn_vn } from "@/ssh/lib/provisionApi.js";
 import WbContextMenu from "@/ui/context-menu/WbContextMenu.vue";
 import { fn_An, fn_In, fn_Pn } from "@/panels/terminal/lib/terminalSocket.js";
+import { offerPaneStatus } from "@/workbench/lib/paneStatus.js";
+import { offerPaneTabs } from "@/workbench/lib/paneTabs.js";
 import WorkbenchTerminalView from "@/panels/terminal/WorkbenchTerminalView.vue";
 
 const maxlength = 40;
@@ -343,7 +345,7 @@ async function handleClick4() {
   const value3 = fn4();
   if (value3) {
     if (await fn12(value3.text())) {
-      anchoredToast.show(copyBtnRef.value, t('workbench.terminal.copied'));
+      anchoredToast.show(copyBtnRef.value?.offsetParent ? copyBtnRef.value : overflowWrapRef.value, t('workbench.terminal.copied'));
     }
     state4.value = true;
     if (value2) {
@@ -360,7 +362,18 @@ function handleUpdateModelValue() {
     item.setScrollLock(ariaPressed.value);
   }
 }
+// The last line of the open terminal, for the card while the panel is minimised.
+let withdrawStatus = null;
+let withdrawNew = null;
 watch(() => props.sessionId, () => {
+  withdrawStatus?.();
+  withdrawNew?.();
+  // "New terminal" in the row of the panels; the terminals themselves are tabs of this panel.
+  withdrawNew = offerPaneTabs(props.sessionId, 'terminal', {
+    create: handleClick2,
+    blocked: () => computedValue3.value ? t('workbench.terminal.archived') : computedValue2.value ? t('workbench.terminal.limit', { n: maxTerminals.value }) : null
+  });
+  withdrawStatus = offerPaneStatus(props.sessionId, 'terminal', () => fn4()?.lastLine() ?? '');
   state.value = [];
   terminalId.value = null;
   environment.value = null;
@@ -380,6 +393,8 @@ watch(() => props.archived, arg => {
   }
 });
 onBeforeUnmount(() => {
+  withdrawStatus?.();
+  withdrawNew?.();
   if (value2) {
     clearTimeout(value2);
   }
@@ -447,29 +462,29 @@ onBeforeUnmount(() => {
                 :disabled="value.has(item.info.terminalId)"
                 @click="fn7(item.info.terminalId)"
               >
-                <XIcon :size="12" :stroke-width="2" aria-hidden="true" />
+                <XIcon :size="14" :stroke-width="1.75" aria-hidden="true" />
               </button>
             </WbTooltip>
           </div>
-          <WbTooltip
-            v-if="!computedValue3"
-            :text="computedValue2 ? t('workbench.terminal.limit', { n: maxTerminals }) : t('workbench.terminal.new')"
-            side="bottom"
-          >
-            <span class="wbt-tip-wrap">
-              <button
-                type="button"
-                class="wbt-icon"
-                data-testid="workbench-terminal-new"
-                :aria-label="t('workbench.terminal.new')"
-                :disabled="computedValue2 || loading || !!title"
-                @click="handleClick2"
-              >
-                <PlusIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
-              </button>
-            </span>
-          </WbTooltip>
         </div>
+        <WbTooltip
+          v-if="!computedValue3"
+          :text="computedValue2 ? t('workbench.terminal.limit', { n: maxTerminals }) : t('workbench.terminal.new')"
+          side="bottom"
+        >
+          <span class="wbt-tip-wrap">
+            <button
+              type="button"
+              class="wbt-icon"
+              data-testid="workbench-terminal-new"
+              :aria-label="t('workbench.terminal.new')"
+              :disabled="computedValue2 || loading || !!title"
+              @click="handleClick2"
+            >
+              <PlusIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
+            </button>
+          </span>
+        </WbTooltip>
         <div class="wbt-tools">
           <WbTooltip
             v-if="environment"
@@ -516,7 +531,7 @@ onBeforeUnmount(() => {
                     :aria-label="t('workbench.terminal.protected.title')"
                     :aria-expanded="ariaExpanded"
                   >
-                    <ShieldCheckIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
+                    <ShieldCheckIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
                   </button>
                 </WbTooltip>
               </span>
@@ -526,11 +541,11 @@ onBeforeUnmount(() => {
             <WbTooltip :text="t('workbench.terminal.clear')" side="bottom">
               <button
                 type="button"
-                class="wbt-icon"
+                class="wbt-icon wbt-wide-only"
                 :aria-label="t('workbench.terminal.clear')"
                 @click="fn4()?.clear()"
               >
-                <EraserIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
+                <EraserIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
               </button>
             </WbTooltip>
             <WbTooltip
@@ -541,12 +556,12 @@ onBeforeUnmount(() => {
                 ref_key="copyBtnRef"
                 ref="copyBtnRef"
                 type="button"
-                class="wbt-icon"
+                class="wbt-icon wbt-wide-only"
                 :aria-label="t('workbench.terminal.copy')"
                 @click="handleClick4"
               >
-                <CheckIcon v-if="state4" :size="16" :stroke-width="1.75" aria-hidden="true" />
-                <CopyIcon v-else :size="16" :stroke-width="1.75" aria-hidden="true" />
+                <CheckIcon v-if="state4" :size="18" :stroke-width="1.75" aria-hidden="true" />
+                <CopyIcon v-else :size="18" :stroke-width="1.75" aria-hidden="true" />
               </button>
             </WbTooltip>
             <WbTooltip :text="t('workbench.terminal.scrollLock')" side="bottom">
@@ -558,8 +573,8 @@ onBeforeUnmount(() => {
                 :aria-label="t('workbench.terminal.scrollLock')"
                 @click="handleUpdateModelValue"
               >
-                <LockIcon v-if="ariaPressed" :size="16" :stroke-width="1.75" aria-hidden="true" />
-                <UnlockIcon v-else :size="16" :stroke-width="1.75" aria-hidden="true" />
+                <LockIcon v-if="ariaPressed" :size="18" :stroke-width="1.75" aria-hidden="true" />
+                <UnlockIcon v-else :size="18" :stroke-width="1.75" aria-hidden="true" />
               </button>
             </WbTooltip>
           </template>
@@ -578,6 +593,12 @@ onBeforeUnmount(() => {
                   <WbMenuItem v-if="environment &amp;&amp; environment.protected.length" @select="handleSelect3"><template #icon>
                       <ShieldCheckIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
                     </template> {{ t('workbench.terminal.protected.title') }}</WbMenuItem>
+                  <WbMenuItem v-if="computedValue" @select="fn4()?.clear()"><template #icon>
+                      <EraserIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+                    </template> {{ t('workbench.terminal.clear') }}</WbMenuItem>
+                  <WbMenuItem v-if="computedValue" @select="handleClick4"><template #icon>
+                      <CopyIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
+                    </template> {{ t('workbench.terminal.copy') }}</WbMenuItem>
                   <WbMenuCheckboxItem
                     v-if="computedValue"
                     :model-value="ariaPressed"
@@ -590,7 +611,7 @@ onBeforeUnmount(() => {
                       :aria-label="t('workbench.terminal.more')"
                       data-testid="workbench-terminal-overflow-trigger"
                     >
-                      <EllipsisVerticalIcon :size="16" :stroke-width="1.75" aria-hidden="true" />
+                      <EllipsisVerticalIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
                     </button>
                   </template>
                 </WbMenu>
@@ -617,17 +638,17 @@ onBeforeUnmount(() => {
           <WbSpinner size="sm" />
           <span>{{ t('workbench.terminal.state.connecting') }}</span>
         </div>
-        <WbEmpty v-else-if="title" variant="compact" :title="title">
+        <PaneEmpty v-else-if="title" art="unplugged" :title="title">
           <template #action>
             <WbButton variant="outline" size="sm" @click="handleClick">{{ t('workbench.terminal.retry') }}</WbButton>
           </template>
-        </WbEmpty>
-        <WbEmpty v-else-if="computedValue3" variant="compact" :title="t('workbench.terminal.archived')" />
-        <WbEmpty v-else variant="compact" :title="t('workbench.terminal.empty')">
+        </PaneEmpty>
+        <PaneEmpty v-else-if="computedValue3" art="moon" :title="t('workbench.terminal.archived')" />
+        <PaneEmpty v-else art="terminal" :title="t('workbench.terminal.empty')">
           <template #action>
             <WbButton variant="outline" size="sm" :loading="loading" @click="handleClick2">{{ t('workbench.terminal.new') }}</WbButton>
           </template>
-        </WbEmpty>
+        </PaneEmpty>
       </div>
       <div v-if="description" class="wbt-error-wrap">
         <WbAlert variant="danger" :description="description">
@@ -672,27 +693,26 @@ onBeforeUnmount(() => {
   color: var(--wb-fg-1);
   display: flex;
   gap: 6px;
-  height: 36px;
-  min-height: 36px;
+  height: 40px;
+  min-height: 40px;
   padding: 0 8px;
+  box-sizing: border-box;
 }
 
 .wbt-head.is-embedded {
   background: transparent;
   border: 0;
-  border-left: 1px solid var(--wb-border);
   flex: 1 1 auto;
-  height: var(--wb-h-sm);
-  margin-left: 4px;
+  height: 40px;
   min-height: 0;
   min-width: 0;
-  padding: 0 0 0 6px;
+  padding: 0;
 }
 
 .wbt-tabs {
   align-items: center;
   display: flex;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   gap: 2px;
   min-width: 0;
   overflow-x: auto;
@@ -709,7 +729,7 @@ onBeforeUnmount(() => {
   color: var(--wb-fg-3);
   display: flex;
   flex: 0 0 auto;
-  height: 26px;
+  height: 32px;
   max-width: 180px;
   transition: background-color var(--wb-dur-fast) var(--wb-ease-out),color var(--wb-dur-fast) var(--wb-ease-out);
 }
@@ -734,11 +754,11 @@ onBeforeUnmount(() => {
   font: inherit;
   font-size: var(--wb-text-xs);
   font-weight: 500;
-  gap: 6px;
+  gap: 7px;
   height: 100%;
   min-width: 0;
   outline: none;
-  padding: 0 4px 0 8px;
+  padding: 0 4px 0 10px;
 }
 
 .wbt-tab-label {
@@ -748,12 +768,13 @@ onBeforeUnmount(() => {
 }
 
 .wbt-tab-close {
-  height: 20px;
-  margin-right: 2px;
+  height: 24px;
+  margin-right: 4px;
   opacity: 0;
-  width: 20px;
+  width: 24px;
 }
 
+.wbt-tab.is-active .wbt-tab-close,
 .wbt-tab:focus-within .wbt-tab-close,
 .wbt-tab:hover .wbt-tab-close {
   opacity: 1;
@@ -773,7 +794,7 @@ onBeforeUnmount(() => {
   color: var(--wb-fg-0);
   font: inherit;
   font-size: var(--wb-text-xs);
-  height: 22px;
+  height: 26px;
   margin: 0 4px;
   outline: none;
   padding: 0 6px;
@@ -785,6 +806,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex: 0 0 auto;
   gap: 2px;
+  margin-left: auto;
   min-width: 0;
 }
 
@@ -802,7 +824,7 @@ onBeforeUnmount(() => {
   cursor: copy;
   font-family: var(--font-mono,ui-monospace,monospace);
   font-size: var(--wb-text-xs);
-  height: 24px;
+  height: 32px;
   max-width: 180px;
   outline: none;
   overflow: hidden;
@@ -826,17 +848,28 @@ onBeforeUnmount(() => {
   cursor: pointer;
   display: inline-flex;
   flex: 0 0 auto;
-  height: var(--wb-h-sm);
+  height: var(--wb-h-md);
   justify-content: center;
   outline: none;
   padding: 0;
   transition: background-color var(--wb-dur-fast) var(--wb-ease-out),color var(--wb-dur-fast) var(--wb-ease-out),opacity var(--wb-dur-fast) var(--wb-ease-out);
-  width: var(--wb-h-sm);
+  width: var(--wb-h-md);
 }
 
 .wbt-icon:hover:not(:disabled) {
   background: var(--wb-bg-hover);
   color: var(--wb-fg-0);
+}
+
+.wbt-cwd:active,
+.wbt-icon:active:not(:disabled) {
+  background: var(--wb-bg-active);
+}
+
+.wbt-icon.wbt-tab-close {
+  border-radius: 6px;
+  height: 24px;
+  width: 24px;
 }
 
 .wbt-icon:disabled {
@@ -883,18 +916,33 @@ onBeforeUnmount(() => {
   display: none;
 }
 
-@container wb-tabbar (max-width: 560px) {
+@container wb-tools (max-width: 480px) {
   .wbt-head.is-embedded .wbt-wide-only {
     display: none;
   }
   .wbt-head.is-embedded .wbt-protected-anchor {
-    height: var(--wb-h-sm);
+    height: var(--wb-h-md);
     overflow: hidden;
     pointer-events: none;
+    visibility: hidden;
     width: 0;
   }
   .wbt-head.is-embedded .wbt-overflow-wrap {
     display: inline-flex;
+  }
+}
+
+/* The menu of a tab closes it too. */
+@container wb-tools (max-width: 200px) {
+  .wbt-head.is-embedded {
+    gap: 2px;
+  }
+  .wbt-head.is-embedded .wbt-tab-close {
+    display: none;
+  }
+  .wbt-head.is-embedded .wbt-tab-btn {
+    gap: 4px;
+    padding: 0 6px;
   }
 }
 

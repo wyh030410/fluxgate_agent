@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ChevronLeftIcon, ChevronRightIcon, XIcon } from "lucide-vue-next";
 import { computed, ref, useAttrs } from "vue";
+import PermissionMark from "@/shared/PermissionMark.vue";
 import WbButton from "@/shared/WbButton.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import WbKbd from "@/ui/kbd/WbKbd.vue";
@@ -16,6 +17,11 @@ const props = defineProps({
     default: null
   },
   question: {},
+  // A request for a permission: its pixel object, which also switches the night header on and puts the main button last,
+  // as on the other permission cards.
+  icon: {
+    default: null
+  },
   tone: {
     default: 'default'
   },
@@ -98,6 +104,7 @@ const props = defineProps({
 const emit = defineEmits(['primary', 'secondary', 'dismiss', 'prev', 'next']);
 const attrs = useAttrs();
 const cardEl = ref(null);
+const parts = computed(() => props.icon ? ['tertiary', 'secondary', 'primary'] : ['primary', 'secondary', 'tertiary']);
 const computedValue = computed(() => isMac(props.platform));
 const computedValue2 = computed(() => computedValue.value ? '⌘' : 'Ctrl');
 const disabled = computed(() => !!(props.primaryLoading || props.secondaryLoading));
@@ -154,7 +161,7 @@ defineExpose({
     ref_key="cardEl"
     ref="cardEl"
     class="wb-prompt-card"
-    :class="[`is-tone-${tone}`, $attrs.class]"
+    :class="[`is-tone-${tone}`, { 'has-icon': icon, 'has-pager': pager &amp;&amp; pager.total > 1 }, $attrs.class]"
     :style="$attrs.style"
     tabindex="-1"
     role="region"
@@ -216,8 +223,9 @@ defineExpose({
     </div>
     <div
       class="wb-prompt-card__question"
-      :class="{ 'has-close': dismissible &amp;&amp; !recap &amp;&amp; !$slots.recap }"
+      :class="[{ 'has-close': dismissible &amp;&amp; !recap &amp;&amp; !$slots.recap }, icon ? ['px-night', `is-${tone}`] : null]"
     >
+      <PermissionMark v-if="icon" :name="icon" />
       <div class="wb-prompt-card__question-body">
         <slot name="question">{{ question }}</slot>
       </div>
@@ -238,7 +246,9 @@ defineExpose({
       <slot name="body" />
     </div>
     <footer v-if="showActions" class="wb-prompt-card__actions" data-slot="prompt-actions">
+      <template v-for="part in parts" :key="part">
       <WbButton
+        v-if="part === 'primary'"
         :variant="tone === 'danger' ? 'destructive' : 'default'"
         size="md"
         :loading="primaryLoading"
@@ -258,7 +268,7 @@ defineExpose({
           <WbKbd variant="inverted" size="xs">↵</WbKbd>
         </span>
       </WbButton>
-      <WbGroup v-if="secondaryLabel" class="wb-prompt-card__split">
+      <WbGroup v-else-if="part === 'secondary' &amp;&amp; secondaryLabel" class="wb-prompt-card__split">
         <WbTooltip :text="secondaryTooltip ?? ''" :disabled="!secondaryTooltip">
           <WbButton
             variant="secondary"
@@ -272,7 +282,8 @@ defineExpose({
         </WbTooltip>
         <slot name="secondary-addon" />
       </WbGroup>
-      <slot name="tertiary" />
+      <slot v-else-if="part === 'tertiary'" name="tertiary" />
+      </template>
     </footer>
   </section>
 </template>
@@ -292,9 +303,11 @@ defineExpose({
   flex-direction: column;
   font-family: var(--font-body,system-ui,sans-serif);
   gap: 10px;
+  --wb-prompt-x: 18px;
+  --wb-prompt-y: 14px;
   max-height: 46vh;
   outline: none;
-  padding: 14px 18px;
+  padding: var(--wb-prompt-y) var(--wb-prompt-x);
   position: relative;
   width: 100%;
 }
@@ -313,8 +326,37 @@ defineExpose({
   box-shadow: var(--wb-ring-soft);
 }
 
-.wb-prompt-card.is-tone-danger:after,
-.wb-prompt-card.is-tone-warning:after {
+.wb-prompt-card.has-icon {
+  max-height: 52vh;
+}
+
+.wb-prompt-card__question.px-night {
+  align-items: center;
+  border-radius: calc(var(--wb-radius-lg,12px) - 1px) calc(var(--wb-radius-lg,12px) - 1px) 0 0;
+  display: flex;
+  flex-shrink: 0;
+  gap: 12px;
+  margin: calc(-1 * var(--wb-prompt-y)) calc(-1 * var(--wb-prompt-x)) 2px;
+  padding: 11px var(--wb-prompt-x) 15px;
+}
+
+.wb-prompt-card.has-icon.has-pager .wb-prompt-card__question {
+  padding-right: calc(var(--wb-prompt-x) + 112px);
+}
+
+.wb-prompt-card.has-icon .wb-prompt-card__pager {
+  position: absolute;
+  right: var(--wb-prompt-x);
+  top: 17px;
+  z-index: 1;
+}
+
+.wb-prompt-card.has-icon .wb-prompt-card__actions {
+  justify-content: flex-end;
+}
+
+.wb-prompt-card:not(.has-icon).is-tone-danger:after,
+.wb-prompt-card:not(.has-icon).is-tone-warning:after {
   border-radius: 0 2px 2px 0;
   content: "";
   inset-block: 10px;
@@ -438,8 +480,9 @@ defineExpose({
 
 @container (max-width: 440px) {
   .wb-prompt-card {
+    --wb-prompt-x: 14px;
+    --wb-prompt-y: 12px;
     gap: 10px;
-    padding: 12px 14px;
   }
   .wb-prompt-card__actions {
     gap: 6px;
@@ -463,7 +506,8 @@ defineExpose({
 
 @container (max-width: 310px) {
   .wb-prompt-card {
-    padding: 10px 12px;
+    --wb-prompt-x: 12px;
+    --wb-prompt-y: 10px;
   }
   .wb-prompt-card__actions {
     gap: 4px;

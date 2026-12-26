@@ -2,6 +2,7 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-vue-next";
 import { computed, ref, unref, useAttrs, useSlots } from "vue";
 import { useI18n } from "vue-i18n";
+import PermissionMark from "@/shared/PermissionMark.vue";
 import WbButton from "@/shared/WbButton.vue";
 import WbGroup from "@/ui/groups/WbGroup.vue";
 
@@ -14,6 +15,14 @@ const props = defineProps({
     default: 'half'
   },
   title: {
+    default: null
+  },
+  // A request for a permission: its pixel object, which also switches the night header on.
+  icon: {
+    default: null
+  },
+  // warning, danger, done or off
+  tone: {
     default: null
   },
   needsInput: {
@@ -68,9 +77,10 @@ const attrs = useAttrs();
 const slots = useSlots();
 const cardEl = ref(null);
 const computedValue = computed(() => props.needsInputLabel ? props.needsInputLabel : te('workbenchPerm.needsInput') ? t('workbenchPerm.needsInput') : '需要您的输入');
-const computedValue2 = computed(() => props.needsInput || !!slots['status-badge']);
-const hasHeader = computed(() => !!(props.title || slots.header || slots['header-actions'] || props.pager && props.pager.total > 1));
-const computedValue3 = computed(() => !!(slots.footer || slots['footer-left'] || slots['footer-right']));
+// Functions, not computed(): slots are not reactive, and a card loses its footer when it is answered.
+const hasBadge = () => props.needsInput || !!slots['status-badge'];
+const hasHeader = () => !!(props.title || slots.header || slots['header-actions'] || props.pager && props.pager.total > 1);
+const hasFooter = () => !!(slots.footer || slots['footer-left'] || slots['footer-right']);
 const dataTestid = computed(() => attrs['data-testid'] ?? props.cardTestId);
 const computedValue4 = computed(() => {
   const {
@@ -99,7 +109,7 @@ defineExpose({
     :style="$attrs.style"
     data-slot="action-card-wrap"
   >
-    <div v-if="computedValue2" class="wb-action-card__badge-row" data-slot="action-card-badge">
+    <div v-if="hasBadge()" class="wb-action-card__badge-row" data-slot="action-card-badge">
       <slot name="status-badge">
         <span class="wb-action-card__needs-dot" aria-hidden="true">
           <span class="wb-action-card__needs-dot-core" />
@@ -111,7 +121,7 @@ defineExpose({
       ref_key="cardEl"
       ref="cardEl"
       class="wb-action-card"
-      :class="[cardClass, { 'has-header': hasHeader, 'is-flush-body': flushBody }]"
+      :class="[cardClass, { 'has-header': hasHeader(), 'is-flush-body': flushBody }]"
       tabindex="-1"
       :role="role"
       :aria-label="ariaLabel"
@@ -122,7 +132,13 @@ defineExpose({
       v-bind="computedValue4"
       @keydown="handleKeydown"
     >
-      <header v-if="hasHeader" class="wb-action-card__header" data-slot="action-card-header">
+      <header
+        v-if="hasHeader()"
+        class="wb-action-card__header"
+        :class="icon ? ['px-night', tone &amp;&amp; `is-${tone}`] : null"
+        data-slot="action-card-header"
+      >
+        <PermissionMark v-if="icon" :name="icon" />
         <div class="wb-action-card__header-main">
           <slot name="header">
             <h3 v-if="title" class="wb-action-card__title">{{ title }}</h3>
@@ -172,7 +188,7 @@ defineExpose({
           <slot />
         </slot>
       </div>
-      <footer v-if="computedValue3" class="wb-action-card__footer" data-slot="action-card-footer">
+      <footer v-if="hasFooter()" class="wb-action-card__footer" data-slot="action-card-footer">
         <slot name="footer">
           <div v-if="$slots['footer-left']" class="wb-action-card__footer-left">
             <slot name="footer-left" />
@@ -307,6 +323,12 @@ defineExpose({
   padding: 10px 16px;
 }
 
+.wb-action-card__header.px-night {
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px 15px;
+}
+
 .wb-action-card__header-main {
   flex: 1;
   min-width: 0;
@@ -383,6 +405,9 @@ defineExpose({
 @container (max-width: 360px) {
   .wb-action-card__header {
     padding: 9px 12px;
+  }
+  .wb-action-card__header.px-night {
+    padding: 10px 12px 14px;
   }
   .wb-action-card__body:not(.is-flush) {
     padding: 12px;

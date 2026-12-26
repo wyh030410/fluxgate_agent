@@ -421,7 +421,7 @@ onBeforeUnmount(() => {
     </div>
     <Teleport to="body">
       <div v-if="state13" class="overlay" @click.self="state13 = false">
-        <form class="dialog skill-dialog" @submit.prevent="fn12">
+        <form class="dialog skill-dialog" role="dialog" aria-modal="true" :aria-label="t('settings.skills.addTitle', { agent: agent })" @submit.prevent="fn12">
           <div class="dialog-head">
             <div class="dialog-title">{{ t('settings.skills.addTitle', { agent: agent }) }}</div>
           </div>

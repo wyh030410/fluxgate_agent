@@ -567,6 +567,6 @@ test("upgrade from a synthetic legacy data directory: nothing resumes, assets st
   } finally {
     await stop(child);
     await new Promise((r) => provider.close(r));
-    fs.rmSync(dataDir, { recursive: true, force: true });
+    fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

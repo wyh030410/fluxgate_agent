@@ -182,6 +182,7 @@ function toDiffStatsPayload(snap) {
   }));
   return {
     baseRef: snap.baseRef,
+    branch: snap.branch ?? null,
     files,
     totals: { files: snap.files.length, additions, deletions },
     truncated: snap.files.length > WORKSPACE_CHANGES_MAX,
@@ -207,9 +208,9 @@ function createDiffStatsRefresher(opts) {
       try {
         if (!await opts.diff().autoStatsAvailable(accountId, sessionId2)) return;
         let payload = toDiffStatsPayload(await opts.diff().getSessionDiff(accountId, sessionId2, { contextLines: 0 })), seen = last2.get(sessionId2);
-        if (seen && seen.version === payload.version) return;
+        if (seen && seen.version === payload.version && seen.branch === payload.branch) return;
         let changes = workspaceChangesBetween(seen?.files ?? null, payload.files);
-        if (last2.set(sessionId2, { version: payload.version ?? null, files: payload.files }), changes && seen) {
+        if (last2.set(sessionId2, { version: payload.version ?? null, branch: payload.branch, files: payload.files }), changes && seen) {
           let truncated = changes.length > WORKSPACE_CHANGES_MAX;
           opts.service().emitHostEvent(accountId, sessionId2, "workspace.changed", { changes: changes.slice(0, WORKSPACE_CHANGES_MAX), truncated, source: "tool" });
         }
@@ -231,7 +232,7 @@ function createDiffStatsRefresher(opts) {
   return {
     start() {
       unsubscribe || (unsubscribe = opts.service().subscribeAll((event) => {
-        if (event.kind === "tool.result" || event.kind === "turn.completed") schedule(event.accountId, event.sessionId);
+        if (event.kind === "tool.result" || event.kind === "turn.completed" || event.kind === "conversation.reset" || event.kind === "notification" && event.payload.key === "files_rewound") schedule(event.accountId, event.sessionId);
         else if (event.kind === "session.state" && event.payload.state === "archived") {
           last2.delete(event.sessionId);
           let timer = timers.get(event.sessionId);

@@ -25,7 +25,7 @@ function runCheck(check3, value, path107 = "$") {
   let error48 = check3(value, path107);
   return error48 ? { ok: !1, error: error48 } : { ok: !0, value };
 }
-let UUID_RE, ISO_RE, ACCOUNT_RE, c3;
+let UUID_RE: any, ISO_RE, ACCOUNT_RE, c3: any;
 
     UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/, ACCOUNT_RE = /^(fluxgate|local|pending):[A-Za-z0-9_.-]{1,128}$/;
     c3 = {

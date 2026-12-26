@@ -19,7 +19,7 @@ import MigrateOverlay from "@/shared/MigrateOverlay.vue";
 import QuitPendingBanner from "@/shared/QuitPendingBanner.vue";
 import StartupSplashOverlay from "@/shared/StartupSplashOverlay.vue";
 import AccountGlobalDialogs from "@/shared/AccountGlobalDialogs.vue";
-import { fn_appearanceCodeFontFamily } from "@/shared/lib/codeThemes.js";
+import { applyDiffColors, fn_appearanceCodeFontFamily } from "@/shared/lib/codeThemes.js";
 import SettingsDialog from "@/shared/SettingsDialog.vue";
 import WorkbenchWellbeingReminders from "@/shared/WorkbenchWellbeingReminders.vue";
 
@@ -241,6 +241,7 @@ onMounted(() => {
   workbenchHost.refreshSettings().then(result => {
     if (result && typeof document < 'u') {
       fn_appearanceCodeFontFamily(document.documentElement, result);
+      applyDiffColors(document.documentElement, result);
     }
   });
   if (typeof window < 'u') {

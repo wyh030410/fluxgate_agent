@@ -1,8 +1,8 @@
 <script lang="ts">
 import { FolderIcon, FolderOpenIcon, LaptopIcon, ServerIcon, TerminalIcon } from "lucide-vue-next";
-import { computed, ref, unref, useId, watch } from "vue";
+import { computed, inject, nextTick, ref, unref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { SelectGroup, SelectItem, SelectItemIndicator, SelectItemText, SelectSeparator } from "@/vendor/reka-ui.js";
+import { SelectGroup, SelectItem, SelectItemIndicator, SelectItemText, SelectSeparator, toast2 } from "@/vendor/reka-ui.js";
 import WbButton from "@/shared/WbButton.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import WbAlert from "@/shared/WbAlert.vue";
@@ -13,8 +13,20 @@ import WbCombobox from "@/ui/combobox/WbCombobox.vue";
 import { appMode } from "@/sidebar/lib/appMode.js";
 import SnowFall from "@/workbench/SnowFall.vue";
 import SunShine from "@/workbench/SunShine.vue";
+import GitMissingNotice from "@/workbench/GitMissingNotice.vue";
+import { useFolderSetup } from "@/workbench/lib/folderSetup.js";
+import WorkbenchProjectMcpCard from "@/workbench/WorkbenchProjectMcpCard.vue";
+import WorkbenchFolderTrustCard from "@/workbench/WorkbenchFolderTrustCard.vue";
 import WorkbenchComposer from "@/workbench/WorkbenchComposer.vue";
 import { fn_la } from "@/workbench/lib/newSessionDraft.js";
+import SlashInfoDialog from "@/workbench/SlashInfoDialog.vue";
+import { useFileDrop } from "@/workbench/lib/fileDrop.js";
+import { createMentionSearch } from "@/workbench/lib/mentionSearch.js";
+import { const_Ad2 } from "@/workbench/lib/shortcuts.js";
+import { buildSlashCommands, resolveSlash } from "@/workbench/lib/slashCommands.js";
+import { openSettings, revealSetting } from "@/shared/lib/settingsDialogState.js";
+import { openResume } from "@/workbench/lib/sessionJumps.js";
+import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
 
 const noFolderText = '__no_folder__';
 function fn_tp(arg) {
@@ -95,11 +107,15 @@ const props = defineProps({
     type: [Function, null],
     default: null
   },
+  ultracode: {
+    type: [Boolean, null],
+    default: null
+  },
   pluginMenuItems: {
     default: () => []
   }
 });
-const emit = defineEmits(['update:text', 'send', 'selectRunner', 'selectSsh', 'openWizard', 'chooseFolder', 'selectNoFolder', 'selectProject', 'useRawPath', 'toggleWorktree', 'setModel', 'setEffort', 'setPermissionMode', 'openBypassSettings', 'addFolder', 'removeAdditionalFolder', 'openPluginsSettings', 'filesSelected', 'removeAttachment', 'retryAttachment', 'dismissDeprecatedNotice']);
+const emit = defineEmits(['update:text', 'send', 'selectRunner', 'selectSsh', 'openWizard', 'chooseFolder', 'selectNoFolder', 'selectProject', 'useRawPath', 'toggleWorktree', 'setModel', 'setEffort', 'setUltracode', 'setPermissionMode', 'openBypassSettings', 'addFolder', 'removeAdditionalFolder', 'openPluginsSettings', 'filesSelected', 'removeAttachment', 'retryAttachment', 'dismissDeprecatedNotice', 'setAgent']);
 const {
   t
 } = useI18n();
@@ -126,6 +142,23 @@ const additionalFolders = computed(() => (props.draft.additionalFolders ?? []).m
   displayPath: additionalFolder.displayPath,
   removable: true
 })));
+// The folder's own Claude setup. Sessions on other machines (WSL, SSH) do not use it.
+const folderSetup = useFolderSetup(() => {
+  const folder = props.draft.folder;
+  if ((props.draft.runner ?? 'local') !== 'local' || folder?.sshEnvironmentId) return null;
+  if (!folder || folder.noFolder) return {};
+  if (folder.projectId) return { projectId: folder.projectId };
+  if (folder.parentProjectId && folder.childDir) return { rootPath: folder.displayPath };
+  if (folder.folderHandle && !folder.childDir) return { folderHandle: folder.folderHandle };
+  return folder.rootPath ? { rootPath: folder.rootPath } : null;
+});
+// A folder picked by hand can be one of the projects already.
+const knownProject = computed(() => {
+  const folder = props.draft.folder;
+  return folder?.displayPath && !folder.noFolder && !folder.childDir ? computedValue3.value.find(item => item.rootPath === folder.displayPath)?.id ?? null : null;
+});
+const isLocal = computed(() => (props.draft.runner ?? 'local') === 'local' && !props.draft.folder?.sshEnvironmentId);
+const mcpProject = computed(() => isLocal.value ? props.draft.folder?.projectId ?? knownProject.value : null);
 const computedValue = computed(() => {
   if (props.draft.runner === 'wsl') return t('workbenchSession.draftRunnerWsl');
   if (props.draft.runner === 'ssh') {
@@ -247,6 +280,76 @@ function handleClick2() {
 function fn2() {
   !computedValue4.value || props.sending || emit('toggleWorktree', !props.worktreeChecked);
 }
+const host = useWorkbenchHost();
+const shortcuts = inject(const_Ad2, null);
+const helpOpen = ref(false);
+// Commands that work before the session exists; the others need its conversation.
+const slashActions = {
+  config: () => openSettings('workbench'),
+  permissions: () => {
+    openSettings('workbench');
+    revealSetting('workbench-approval-rules');
+  },
+  plugins: () => openSettings('wb-plugins'),
+  account: () => openSettings('wb-account'),
+  appearance: () => openSettings('wb-appearance'),
+  resume: arg => openResume(arg),
+  help: () => {
+    helpOpen.value = true;
+  },
+  model: () => composerRef.value?.openMenu('model'),
+  effort: () => composerRef.value?.openMenu('effort')
+};
+const slashItems = computed(() => buildSlashCommands({
+  draft: true,
+  own: [...(folderSetup.state.names?.commands ?? []), ...(folderSetup.state.names?.skills ?? [])],
+  actions: new Set(Object.keys(slashActions))
+}));
+// Another folder may not have the subagent that was chosen.
+watch(() => folderSetup.state.names, names => {
+  if (names && props.draft.agent && !names.agents.includes(props.draft.agent)) emit('setAgent', null);
+});
+function handleSend(message) {
+  const slash = resolveSlash(message.text, {
+    draft: true
+  });
+  if (slash.kind === 'action' && slashActions[slash.action]) {
+    emit('update:text', '');
+    slashActions[slash.action](slash.arg);
+    return;
+  }
+  if (/^\/loop(?:\s|$)/i.test(message.text.trim())) {
+    toast2.info(t('workbenchLoop.errors.needsSession'));
+    return;
+  }
+  emit('send', message);
+}
+function openShortcuts() {
+  helpOpen.value = false;
+  nextTick(() => shortcuts?.commands.dispatch({
+    id: 'help'
+  }));
+}
+const mentionSearch = createMentionSearch((text2, limit) => host.api.searchFiles(props.draft.folder.projectId, text2, {
+  folderHandle: props.draft.folder.folderHandle,
+  limit
+}));
+const {
+  known: mentionCandidates,
+  results: mentionResults,
+  loading: mentionLoading
+} = mentionSearch;
+function handleMentionQuery(text2) {
+  if (props.draft.folder?.projectId || props.draft.folder?.folderHandle) mentionSearch.query(text2);else mentionResults.value = [];
+}
+const draftEl = ref(null);
+const dropping = useFileDrop(() => draftEl.value, {
+  enabled: () => !props.sending,
+  onFiles: files => {
+    emit('filesSelected', files);
+    composerRef.value?.focus();
+  }
+});
 defineExpose({
   focus: () => composerRef.value?.focus(),
   greet: () => {
@@ -258,7 +361,17 @@ defineExpose({
 </script>
 
 <template>
-  <section class="wb-draft" data-testid="workbench-new-session-draft">
+  <section ref="draftEl" class="wb-draft" data-testid="workbench-new-session-draft">
+    <div v-if="dropping" class="wb-session__drop" data-testid="workbench-drop-overlay">
+      <p>{{ t('wbCompose.drop') }}</p>
+    </div>
+    <SlashInfoDialog
+      :open="helpOpen"
+      mode="help"
+      :commands="slashItems"
+      @close="helpOpen = false"
+      @shortcuts="openShortcuts"
+    />
     <Transition name="wb-snow">
       <SnowFall v-if="greeting === 'greetingSnow' &amp;&amp; !messageSent" />
       <SunShine v-else-if="greeting === 'greetingSun' &amp;&amp; !messageSent" />
@@ -285,6 +398,16 @@ defineExpose({
           >{{ t('workbenchSession.dismiss') }}</WbButton>
         </template>
       </WbAlert>
+      <GitMissingNotice v-if="isWindows" class="wb-draft__notice" />
+      <WorkbenchFolderTrustCard
+        v-if="folderSetup.visible.value"
+        class="wb-draft__notice"
+        :setup="folderSetup.state.setup"
+        :busy="folderSetup.state.busy"
+        :error="folderSetup.state.error"
+        @decide="folderSetup.decide"
+      />
+      <WorkbenchProjectMcpCard v-if="mcpProject" class="wb-draft__notice" :project-id="mcpProject" />
       <WorkbenchComposer
         ref_key="composerRef"
         ref="composerRef"
@@ -312,9 +435,21 @@ defineExpose({
         :load-github-issues="loadGithubIssues"
         :plugin-menu-items="pluginMenuItems"
         @update:modelValue="emit('update:text', $event)"
-        @send="emit('send', $event)"
+        :slash-items="slashItems"
+        :resource-project="isLocal ? mcpProject : undefined"
+        :agents="folderSetup.state.names?.agents ?? []"
+        :session-agent="isLocal ? draft.agent : null"
+        :agent-for-session="isLocal"
+        @set-agent="emit('setAgent', $event)"
+        :mention-candidates="mentionCandidates"
+        :mention-results="mentionResults"
+        :mention-loading="mentionLoading"
+        @mention-query="handleMentionQuery"
+        @send="handleSend"
         @set-model="emit('setModel', $event)"
+        :ultracode="ultracode"
         @set-effort="emit('setEffort', $event)"
+        @set-ultracode="emit('setUltracode', $event)"
         @set-permission-mode="emit('setPermissionMode', $event)"
         @open-bypass-settings="emit('openBypassSettings')"
         @add-folder="emit('addFolder', $event)"
@@ -639,7 +774,7 @@ defineExpose({
 }
 
 .wb-draft__folder-wrap :deep(.wb-combobox-anchor) {
-  max-width: 220px;
+  max-width: 340px;
   min-width: 0;
   width: auto;
 }
@@ -654,10 +789,13 @@ defineExpose({
 }
 
 .wb-draft__folder-wrap :deep(.wb-combobox-input) {
-  width: 76px;
   field-sizing: content;
-  max-width: 170px;
+  flex: 0 1 auto;
+  max-width: 280px;
   min-width: 44px;
+  text-overflow: ellipsis;
+  /* The width of the text alone is rounded down on some screens, which slices the last letter. */
+  width: calc-size(auto, size + 3px);
 }
 
 .wb-draft__footer-btn {
@@ -722,7 +860,7 @@ defineExpose({
 
 .wb-draft__worktree-label {
   cursor: pointer;
-  line-height: 1;
+  line-height: 24px;
 }
 
 .wb-draft__worktree.is-disabled .wb-draft__worktree-label {

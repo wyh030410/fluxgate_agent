@@ -3339,6 +3339,9 @@ var Class_ss = class extends Class_H {
     })), this._register(this._bufferService.onResize(() => this.queueSync())), this._register(this._bufferService.buffers.onBufferActivate(() => {
       this._latestYDisp = void 0, this.queueSync();
     })), this._register(this._bufferService.onScroll(() => this._sync())), this._register(this._scrollableElement.onScroll(arg6 => this._handleScroll(arg6)));
+    // Changed here, not in the original: a terminal that already has text when it is first drawn could not be scrolled
+    // before its next output.
+    this.queueSync();
   }
   scrollLines(arg) {
     let scrollPosition = this._scrollableElement.getScrollPosition();
@@ -4793,7 +4796,14 @@ var Class_cs = class extends Class_H {
     this._renderer.value?.handleFocus();
   }
   handleSelectionChanged(start, end, columnSelectMode) {
-    this._selectionState.start = start, this._selectionState.end = end, this._selectionState.columnSelectMode = columnSelectMode, this._renderer.value?.handleSelectionChanged(start, end, columnSelectMode);
+    this._selectionState.start = start, this._selectionState.end = end, this._selectionState.columnSelectMode = columnSelectMode;
+    // Changed here, not in the original: out of sight every letter is 0 wide, is not remembered, and is measured again
+    // each time it is drawn. Drawn once the terminal is seen.
+    if (this._isPaused) {
+      this._needsSelectionRefresh = !0, this._needsFullRefresh = !0;
+      return;
+    }
+    this._renderer.value?.handleSelectionChanged(start, end, columnSelectMode);
   }
   handleCursorMove() {
     this._renderer.value?.handleCursorMove();

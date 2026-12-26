@@ -2,6 +2,11 @@
 // @ts-nocheck
 import "./tls-env"; // stays first: it has to run before every other module
 import { buildMenuTemplate, resolveShortcut } from "./app-menu";
+import { nativeText } from "./native-texts";
+import { createRuntimeErrors } from "./runtime-errors";
+import { SYSTEM_PROXY_CHANNEL, createSystemProxy } from "./system-proxy";
+import { attachTextMenu } from "./text-menu";
+import { UI_LOCALE_CHANNEL, createUiLocale } from "./ui-locale";
 import { BUILD_KIND, FLUXGATE_SITE_HOST, FLUXGATE_SITE_ORIGIN } from "./fluxgate-site";
 import { allowedDataDir, applyQaRules } from "./qa-build";
 import { loadSecretKey } from "./secret-key";
@@ -19,7 +24,10 @@ import { createBackendClient, registerComputerUse } from "./workbench/computer-u
 import { ensureDataMarker, registerDataDir, repairMovedWorktrees, writeUninstallPointer } from "./workbench/data-dir";
 import { createDeepLinkGate, createDeepLinkInbox, deepLinkRegistrarFor } from "./workbench/deeplink-host";
 import { registerDeepLinks } from "./workbench/deeplink";
-import { applyLaunchOnStartup, closeAction, createTrayController, parseDesktopPrefs } from "./workbench/desktop-prefs";
+import { createGlobalShortcut } from "./workbench/global-shortcut";
+import { createOwnAuthorities } from "./workbench/own-authorities";
+import { SHORTCUT_APPLY_CHANNEL, SHORTCUT_CONSUME_CHANNEL, SHORTCUT_PAUSE_CHANNEL, SHORTCUT_PRESSED_CHANNEL, SHORTCUT_STATUS_CHANNEL } from "./workbench/preload-global-shortcut";
+import { applyLaunchOnStartup, closeAction, createTrayController, createTrayHint, parseDesktopPrefs } from "./workbench/desktop-prefs";
 import { registerDiagnostics, registerRevealLogs } from "./workbench/diagnostics";
 import { QUIT_CANCEL_CHANNEL, QUIT_PENDING_CHANNEL, QUIT_PENDING_GET_CHANNEL, createExitCoordinator, decideQuit, exitGuidance, openTaskManager } from "./workbench/exit";
 import { registerExtensionBridge, resolveExtensionDir } from "./workbench/extension-bridge";
@@ -36,7 +44,7 @@ import { createPreviewHandleStore, registerPreviewProtocol, registerPreviewSchem
 import { RUNTIME_CHECK_CACHE_FILE, checkWorkbenchRuntime, runtimeEnvForBackend } from "./workbench/runtime-manifest";
 import { TOOL_FFMPEG_WIN_X64, TOOL_GIT_WIN_X64 } from "./workbench/tool-constants";
 import { allowToolSourceOverrideForTests, downloadTool } from "./workbench/tool-downloader";
-import { currentGitStatus, detectSystemGit, envFromToolsState, gitVersionOk, loadToolsState, saveToolsState } from "./workbench/tool-state";
+import { applyToolsEnv, currentGitStatus, gitRecordStale, loadToolsState, refreshGitRecord, saveToolsState } from "./workbench/tool-state";
 import { createUnloadGuard } from "./workbench/unload-guard";
 import { FRONTEND_CACHE_STAMP_FILE, clearStaleFrontendCache, installFrontendRevalidation } from "./workbench/frontend-cache";
 import { registerVoicePermissions } from "./workbench/voice-permissions";
@@ -92,13 +100,19 @@ var WORKBENCH_RUNTIME_ENV_KEYS = [
   "FLUXGATE_WORKBENCH_SHELL"
 ];
 var toolsState = { schema: 1 };
+var GIT_ENV_KEYS = ["FLUXGATE_WORKBENCH_GIT_EXE", "FLUXGATE_WORKBENCH_GIT_BASH_PATH"];
+var backendGitEnv = null;
 var activeDownloads = /* @__PURE__ */ new Map();
+var uiLocaleStore = createUiLocale({
+  dir: () => import_electron2.app.getPath("userData"),
+  systemLocale: () => import_electron2.app.getLocale(),
+  log: (line) => startupLog.write(line)
+});
 function uiLocale() {
-  try {
-    return import_electron2.app.getLocale().toLowerCase().startsWith("zh") ? "zh" : "en";
-  } catch {
-    return "zh";
-  }
+  return uiLocaleStore.get();
+}
+function nativeTextNow(key, values) {
+  return nativeText(uiLocale(), key, values);
 }
 var flushPromise = null;
 var quitSequence = null;
@@ -156,8 +170,7 @@ try {
   fs18.mkdirSync(userDataDir, { recursive: true });
   import_electron2.app.setPath("userData", userDataDir);
 } catch (error) {
-  import_electron2.dialog.showErrorBox("Fluxgate Agent \u542F\u52A8\u5931\u8D25", `\u65E0\u6CD5\u51C6\u5907\u7528\u6237\u76EE\u5F55\uFF1A${userDataDir}
-${error.message}`);
+  import_electron2.dialog.showErrorBox(nativeTextNow("startFailed"), nativeTextNow("userDirFailed", { dir: userDataDir, error: error.message }));
   import_electron2.app.exit(1);
 }
 var startupLog = createStartupLog(path24.join(import_electron2.app.getPath("userData"), "logs"));
@@ -179,14 +192,47 @@ function failStartup(error) {
   const message = redactStartupLog(error instanceof Error ? error.message : error);
   startupLog.write(`fatal: ${error instanceof Error ? error.stack : error}`);
   showMainWindow();
-  import_electron2.dialog.showErrorBox("Fluxgate Agent \u542F\u52A8\u5931\u8D25", `${message}
-
-\u542F\u52A8\u65E5\u5FD7\uFF1A${startupLog.file}
-\u8BF7\u5C06\u6B64\u65E5\u5FD7\u53D1\u7ED9\u6280\u672F\u652F\u6301\uFF0C\u65E0\u9700\u5220\u9664\u9879\u76EE\u6570\u636E\u3002`);
+  import_electron2.dialog.showErrorBox(nativeTextNow("startFailed"), nativeTextNow("startFailedDetail", { error: message, log: startupLog.file }));
   import_electron2.app.quit();
 }
-process.on("uncaughtException", failStartup);
-process.on("unhandledRejection", failStartup);
+var applicationLoaded = false;
+var runtimeErrors = createRuntimeErrors({
+  running: () => applicationLoaded && !fatalReported,
+  fatal: failStartup,
+  log: (line) => startupLog.write(redactStartupLog(line)),
+  ask: async (error) => {
+    if (quitting) return false;
+    revealForQuestion();
+    const win = mainWindow2 && !mainWindow2.isDestroyed() ? [mainWindow2] : [];
+    const answer = await import_electron2.dialog.showMessageBox(...win, {
+      type: "error",
+      title: nativeTextNow("errorTitle"),
+      message: nativeTextNow("errorMessage"),
+      detail: nativeTextNow("errorDetail", { error: redactStartupLog(error instanceof Error ? error.message : error).slice(0, 500), log: startupLog.file }),
+      buttons: [nativeTextNow("restart"), nativeTextNow("later")],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true
+    });
+    return answer.response === 0;
+  },
+  restart: () => restartApplication("restart after error")
+});
+process.on("uncaughtException", (error) => runtimeErrors.onException(error));
+process.on("unhandledRejection", (error) => runtimeErrors.onRejection(error));
+/** Ends sessions like any other quit (asks first while they run), then starts the app again. */
+function restartApplication(source) {
+  if (quitSequence || quitting) return Promise.resolve(false);
+  return startQuitSequence(source, {
+    beforeExit: () => {
+      try {
+        import_electron2.app.relaunch();
+      } catch (err) {
+        startupLog.write(`${source}: relaunch failed: ${err?.message ?? err}`);
+      }
+    }
+  }).then((outcome) => outcome !== "cancelled");
+}
 import_electron2.app.on("child-process-gone", (_event, details) => {
   startupLog.write(`child-process-gone: ${JSON.stringify(details)}`);
 });
@@ -213,11 +259,37 @@ async function readDesktopPrefs(timeoutMs = 1500) {
     return null;
   }
 }
+/** The key combination that works in every program (Settings > Desktop). The page asks whether it was pressed. */
+var shortcutPressedAt = 0;
+var globalShortcut = createGlobalShortcut({
+  api: import_electron2.globalShortcut,
+  onPressed: () => {
+    if (quitting) return;
+    shortcutPressedAt = Date.now();
+    showMainWindow();
+    if (mainWindow2 && !mainWindow2.isDestroyed()) mainWindow2.webContents.send(SHORTCUT_PRESSED_CHANNEL);
+  },
+  log: (m) => startupLog.write(m)
+});
+for (const [channel, answer] of [
+  [SHORTCUT_STATUS_CHANNEL, () => globalShortcut.status()],
+  [SHORTCUT_APPLY_CHANNEL, async () => (await syncDesktopPrefs(), globalShortcut.status())],
+  [SHORTCUT_PAUSE_CHANNEL, (value) => globalShortcut.pause(value === true)],
+  [SHORTCUT_CONSUME_CHANNEL, () => {
+    // A page that opens much later must not jump to a new session.
+    const pressed = Date.now() - shortcutPressedAt < 3e4;
+    shortcutPressedAt = 0;
+    return pressed;
+  }]
+]) import_electron2.ipcMain.handle(channel, (event, value) => isWorkbenchSender(event, workbenchSender) ? answer(value) : null);
+var refreshAuthorities = createOwnAuthorities({ dataDir: () => currentDataDir, log: (m) => startupLog.write(m) });
 async function syncDesktopPrefs() {
   lastPrefsSync = Date.now();
+  refreshAuthorities();
   const prefs = await readDesktopPrefs();
-  if (!prefs) return;
+  if (!prefs || quitting) return;
   desktopPrefs = prefs;
+  globalShortcut.apply(prefs.globalShortcut);
   applyLaunchOnStartup(import_electron2.app, prefs.launchOnStartup, { platform: process.platform, log: (m) => startupLog.write(m) });
   try {
     if (!prefs.minimizeToTray && mainWindow2 && !mainWindow2.isDestroyed() && mainWindow2.isVisible()) trayController.destroy();
@@ -235,11 +307,22 @@ var trayController = createTrayController({
   quit: () => requestQuit("tray"),
   log: (m) => startupLog.write(m)
 });
+var tellAboutTray = createTrayHint({
+  file: () => path24.join(import_electron2.app.getPath("userData"), "tray-hint-shown"),
+  enabled: () => desktopPrefs?.notifications !== false,
+  isSupported: () => import_electron2.Notification.isSupported(),
+  create: (options) => new import_electron2.Notification(options),
+  platform: process.platform,
+  locale: uiLocale,
+  show: showMainWindow,
+  log: (m) => startupLog.write(m)
+});
 function closeMainWindow() {
   const win = mainWindow2;
   if (win && !win.isDestroyed() && closeAction({ prefs: desktopPrefs, sessionEnding }) === "tray" && trayController.ensure()) {
     startupLog.write("window close: hidden to the tray");
     win.hide();
+    tellAboutTray();
     return;
   }
   requestQuit("window close");
@@ -318,8 +401,20 @@ if (debugLaunchRefused) {
     return bootstrap();
   }).catch(failStartup);
 }
+var systemProxy = createSystemProxy({
+  resolveProxy: (url) => import_electron2.session.defaultSession.resolveProxy(url),
+  gatewayUrl: `${FLUXGATE_SITE_ORIGIN}/v1/messages`,
+  onChange: (proxy) => {
+    try {
+      backend?.postMessage({ channel: SYSTEM_PROXY_CHANNEL, proxy });
+    } catch {
+    }
+  },
+  log: (line) => startupLog.write(line)
+});
 function watchUserReturn() {
   const wake = () => {
+    void systemProxy.check();
     try {
       backend?.postMessage({ channel: "workbench.remote", action: "user-active" });
     } catch {
@@ -452,6 +547,8 @@ function startBackend() {
     for (const key of WORKBENCH_RUNTIME_ENV_KEYS) delete env[key];
   }
   Object.assign(env, workbenchRuntimeEnv);
+  env.FLUXGATE_SYSTEM_PROXY = JSON.stringify(systemProxy.current());
+  backendGitEnv = Object.fromEntries(GIT_ENV_KEYS.map((key) => [key, env[key]]));
   delete env.FLUXGATE_WORKBENCH_CLEAR_DATA;
   if (pendingClear) env.FLUXGATE_WORKBENCH_CLEAR_DATA = pendingClear.request.id;
   backend = import_electron2.utilityProcess.fork(backendBundle, [], {
@@ -500,7 +597,7 @@ function startBackend() {
   });
 }
 function setupMenu() {
-  const tmpl = buildMenuTemplate(process.platform, "Fluxgate Agent");
+  const tmpl = buildMenuTemplate(process.platform, "Fluxgate Agent", uiLocale());
   if (tmpl === null) {
     import_electron2.Menu.setApplicationMenu(null);
   } else {
@@ -536,6 +633,7 @@ function workbenchPreloadArguments() {
   return [`--studio-platform=${process.platform}`];
 }
 function attachWindowShortcuts(win) {
+  attachTextMenu(win, { locale: uiLocale, Menu: import_electron2.Menu });
   win.webContents.on("before-input-event", (event, input) => {
     const action = resolveShortcut(input, import_electron2.app.isPackaged, process.platform);
     if (!action || win.isDestroyed()) return;
@@ -645,6 +743,8 @@ function createWindow() {
     sessionEnding = true;
   });
   mainWindow2.on("blur", () => {
+    // The settings field that records a combination is no longer in use.
+    globalShortcut.pause(false);
     if (backendReady && Date.now() - lastPrefsSync > 2e3) void syncDesktopPrefs();
   });
   mainWindow2.webContents.on("will-prevent-unload", (event) => unloadGuard.onWillPreventUnload(event));
@@ -662,6 +762,10 @@ var currentWorkspaceDir = "";
 var currentFrontendDist = "";
 async function bootstrap() {
   try {
+    // Asking Windows for the folder starts PowerShell (most of a second), so that runs while the window appears.
+    const programData = process.platform === "win32" ? resolveWindowsKnownFolder("programData") : null;
+    programData?.catch(() => {
+    });
     studioSecretKey = loadSecretKey({ dir: import_electron2.app.getPath("userData"), safeStorage: import_electron2.safeStorage, log: (line) => startupLog.write(line) });
     disableSpellcheckDownloads(import_electron2.session?.defaultSession);
     try {
@@ -682,7 +786,6 @@ async function bootstrap() {
     registerWorkbenchPreview();
     setupMenu();
     await createWindow();
-    const splashShownAt = Date.now();
     if (quitting) return;
     const userData = import_electron2.app.getPath("userData");
     const portChoice = await chooseAppPort({
@@ -725,7 +828,7 @@ async function bootstrap() {
     if (import_electron2.app.isPackaged) backendBundle = path24.join(runtimeResourcesDir, "app.asar", "build", "backend.mjs");
     if (process.platform === "win32") {
       try {
-        machinePolicyFile = path24.win32.join(await resolveWindowsKnownFolder("programData"), "Fluxgate", "workbench-policy.json");
+        machinePolicyFile = path24.win32.join(await programData, "Fluxgate", "workbench-policy.json");
       } catch (err) {
         startupLog.write(`machine policy: known folder unavailable: ${err.message}`);
       }
@@ -752,9 +855,7 @@ async function bootstrap() {
         if (!result.ok && !quitting && !fatalReported) {
           import_electron2.dialog.showErrorBox(
             "Fluxgate Agent",
-            `\u542F\u52A8\u65F6\u68C0\u6D4B\u5230\u5B89\u88C5\u6587\u4EF6\u5DF2\u88AB\u7BE1\u6539 (${result.problemCode})\uFF0C\u8BF7\u91CD\u65B0\u5B89\u88C5\u540E\u4F7F\u7528\u3002
-
-\u6D89\u53CA\u6587\u4EF6\uFF1A${result.problemFile ?? "\u672A\u77E5"}`
+            nativeTextNow("tampered", { code: result.problemCode, file: result.problemFile ?? nativeTextNow("unknown") })
           );
           import_electron2.app.quit();
         }
@@ -773,11 +874,10 @@ async function bootstrap() {
     });
     workbenchRuntimeEnv = runtimeEnvForBackend(workbenchRuntime);
     toolsState = loadToolsState(userData);
-    if (!toolsState.git) {
-      const sysGit = detectSystemGit();
-      if (sysGit.found && sysGit.gitExe && gitVersionOk(sysGit.version)) {
-        toolsState.git = { source: "system", primaryExe: sysGit.gitExe, secondaryExe: sysGit.bashExe ?? void 0, version: sysGit.version ?? void 0 };
-        saveToolsState(userData, toolsState);
+    if (gitRecordStale(toolsState)) {
+      const { changed, found: sysGit, usable } = refreshGitRecord(toolsState);
+      if (changed) saveToolsState(userData, toolsState);
+      if (usable) {
         startupLog.write(`S1: system git found at ${sysGit.gitExe} v${sysGit.version}`);
       } else if (sysGit.found && sysGit.gitExe) {
         startupLog.write(`S1: system git found at ${sysGit.gitExe} v${sysGit.version} but version < 2.30, ignoring`);
@@ -785,14 +885,15 @@ async function bootstrap() {
         startupLog.write("S1: no system git found; download will be prompted on first project creation");
       }
     }
-    Object.assign(workbenchRuntimeEnv, envFromToolsState(toolsState));
+    applyToolsEnv(workbenchRuntimeEnv, toolsState);
+    await systemProxy.start();
     if (quitting) return;
-    await launchApplication(splashShownAt);
+    await launchApplication();
   } catch (err) {
     failStartup(err);
   }
 }
-async function launchApplication(splashShownAt) {
+async function launchApplication() {
   if (!fs18.existsSync(backendBundle)) {
     launchWatchdog.fail("resources_missing", "build/backend.mjs");
     return;
@@ -824,12 +925,6 @@ async function launchApplication(splashShownAt) {
   startWorkbenchHostEvents();
   startWorkbenchKeepAwake();
   void syncDesktopPrefs();
-  if (splashShownAt !== null) {
-    const splashElapsed = Date.now() - splashShownAt;
-    if (splashElapsed < 1500) {
-      await new Promise((resolve4) => setTimeout(resolve4, 1500 - splashElapsed));
-    }
-  }
   if (quitting || fatalReported || launchWatchdog.state === "failed" || !mainWindow2 || mainWindow2.isDestroyed()) return;
   startupLog.write("backend healthy, loading application");
   // A changed bundled frontend must not be shadowed by chunks cached from the previous version.
@@ -853,6 +948,7 @@ async function launchApplication(splashShownAt) {
     return;
   }
   showMainWindow();
+  applicationLoaded = true;
   startupLog.write("application loaded");
 }
 async function retryLaunch(problem) {
@@ -864,7 +960,7 @@ async function retryLaunch(problem) {
     backendReady = false;
   }
   backendRestarting = false;
-  await launchApplication(null);
+  await launchApplication();
 }
 async function assertWritable(dir) {
   const probe = path24.join(dir, `.studio-probe-${Date.now()}`);
@@ -873,10 +969,10 @@ async function assertWritable(dir) {
 }
 var pickedDataDirs = /* @__PURE__ */ new Set();
 import_electron2.ipcMain.handle("studio:pick-directory", async (event) => {
-  if (!mainWindow2) return { ok: false, error: "\u7A97\u53E3\u672A\u5C31\u7EEA" };
+  if (!mainWindow2) return { ok: false, error: nativeTextNow("windowNotReady") };
   if (!isWorkbenchSender(event, workbenchSender)) return { ok: false, error: "FORBIDDEN" };
   const res = await import_electron2.dialog.showOpenDialog(mainWindow2, {
-    title: "\u9009\u62E9\u6570\u636E\u5B58\u50A8\u76EE\u5F55",
+    title: nativeTextNow("pickDataDir"),
     properties: ["openDirectory", "createDirectory"]
   });
   if (res.canceled || !res.filePaths[0]) return { ok: false, canceled: true };
@@ -884,13 +980,13 @@ import_electron2.ipcMain.handle("studio:pick-directory", async (event) => {
   pickedDataDirs.add(normCase(target));
   const a = normCase(path24.resolve(currentDataDir));
   const b = normCase(target);
-  if (b === a) return { ok: false, error: "\u4E0D\u80FD\u9009\u62E9\u5F53\u524D\u6570\u636E\u76EE\u5F55" };
-  if (b.startsWith(a + path24.sep)) return { ok: false, error: "\u76EE\u6807\u76EE\u5F55\u5728\u5F53\u524D\u6570\u636E\u76EE\u5F55\u5185\u90E8" };
-  if (a.startsWith(b + path24.sep)) return { ok: false, error: "\u76EE\u6807\u76EE\u5F55\u662F\u5F53\u524D\u6570\u636E\u76EE\u5F55\u7684\u4E0A\u7EA7\u76EE\u5F55" };
+  if (b === a) return { ok: false, error: nativeTextNow("dataDirSame") };
+  if (b.startsWith(a + path24.sep)) return { ok: false, error: nativeTextNow("dataDirInside") };
+  if (a.startsWith(b + path24.sep)) return { ok: false, error: nativeTextNow("dataDirParent") };
   try {
     await assertWritable(target);
   } catch {
-    return { ok: false, error: "\u76EE\u6807\u76EE\u5F55\u4E0D\u53EF\u5199" };
+    return { ok: false, error: nativeTextNow("dataDirReadOnly") };
   }
   let freeBytes = null;
   try {
@@ -900,11 +996,23 @@ import_electron2.ipcMain.handle("studio:pick-directory", async (event) => {
   }
   return { ok: true, path: target, freeBytes };
 });
+/** A certificate or key file of the company network (Settings > Desktop). Only its path is given to the page. */
+import_electron2.ipcMain.handle("studio:pick-certificate", async (event, kind) => {
+  if (!mainWindow2 || !isWorkbenchSender(event, workbenchSender)) return { ok: false };
+  const which = ["authority", "certificate", "key"].includes(kind) ? kind : "authority";
+  const extensions = { authority: ["pem", "crt", "cer"], certificate: ["pem", "crt", "cer"], key: ["key", "pem"] }[which];
+  const res = await import_electron2.dialog.showOpenDialog(mainWindow2, {
+    title: nativeTextNow({ authority: "pickAuthority", certificate: "pickClientCertificate", key: "pickClientKey" }[which]),
+    filters: [{ name: extensions.map((e) => `*.${e}`).join(", "), extensions }, { name: "*.*", extensions: ["*"] }],
+    properties: ["openFile"]
+  });
+  return res.canceled || !res.filePaths[0] ? { ok: false } : { ok: true, path: path24.resolve(res.filePaths[0]) };
+});
 var pickedExportDirs = /* @__PURE__ */ new Set();
 import_electron2.ipcMain.handle("studio:pick-export-directory", async () => {
-  if (!mainWindow2) return { ok: false, error: "\u7A97\u53E3\u672A\u5C31\u7EEA" };
+  if (!mainWindow2) return { ok: false, error: nativeTextNow("windowNotReady") };
   const res = await import_electron2.dialog.showOpenDialog(mainWindow2, {
-    title: "\u9009\u62E9\u5BFC\u51FA\u6587\u4EF6\u5939",
+    title: nativeTextNow("pickExportDir"),
     properties: ["openDirectory", "createDirectory"]
   });
   if (res.canceled || !res.filePaths[0]) return { ok: false, canceled: true };
@@ -912,12 +1020,12 @@ import_electron2.ipcMain.handle("studio:pick-export-directory", async () => {
   const dataDir = normCase(path24.resolve(currentDataDir));
   const picked = normCase(target);
   if (picked === dataDir || picked.startsWith(dataDir + path24.sep)) {
-    return { ok: false, error: "\u4E0D\u80FD\u5BFC\u51FA\u5230\u5E94\u7528\u7684\u6570\u636E\u76EE\u5F55\u91CC\uFF0C\u8BF7\u53E6\u9009\u4E00\u4E2A\u6587\u4EF6\u5939" };
+    return { ok: false, error: nativeTextNow("exportInDataDir") };
   }
   try {
     await assertWritable(target);
   } catch {
-    return { ok: false, error: "\u76EE\u6807\u6587\u4EF6\u5939\u4E0D\u53EF\u5199" };
+    return { ok: false, error: nativeTextNow("exportReadOnly") };
   }
   pickedExportDirs.add(picked);
   return { ok: true, path: target };
@@ -942,6 +1050,21 @@ import_electron2.ipcMain.handle(QUIT_CANCEL_CHANNEL, (event, ...args) => {
 });
 import_electron2.ipcMain.on("studio:flush-done", () => {
 });
+const titleBarColors = new WeakMap();
+/** The system's own window buttons are as high as the top row of the page, also when the page is zoomed. */
+function updateTitleBarOverlay(target) {
+  const colors = target && !target.isDestroyed() && titleBarColors.get(target);
+  if (!colors || process.platform === "darwin") return;
+  try {
+    target.setTitleBarOverlay({
+      color: colors.titleBarColor,
+      symbolColor: colors.symbolColor,
+      height: Math.round(colors.height * (target.webContents?.getZoomFactor?.() || 1))
+    });
+  } catch (err) {
+    startupLog.write(`titlebar-overlay: ${err.message}`);
+  }
+}
 import_electron2.ipcMain.on("studio:titlebar-theme", (event, theme, mode) => {
   let allowed = false;
   try {
@@ -960,14 +1083,29 @@ import_electron2.ipcMain.on("studio:titlebar-theme", (event, theme, mode) => {
   }
   if (process.platform === "darwin") return;
   try {
-    target.setTitleBarOverlay({
-      color: colors.titleBarColor,
-      symbolColor: colors.symbolColor,
-      height: colors.height
-    });
+    titleBarColors.set(target, colors);
+    updateTitleBarOverlay(target);
   } catch (err) {
     startupLog.write(`titlebar-theme: ${err.message}`);
   }
+});
+import_electron2.ipcMain.on(UI_LOCALE_CHANNEL, (event, locale) => {
+  if (!isAppWindowSender(event)) return;
+  uiLocaleStore.set(locale);
+});
+/** A page of the app in the main window or a session window; never a frame inside one. */
+function isAppWindowSender(event) {
+  let managed = false;
+  try {
+    managed = workbenchWindows.isManagedSender(event);
+  } catch {
+  }
+  return managed || isWorkbenchSender(event, workbenchSender);
+}
+import_electron2.ipcMain.handle("studio:restart-app", (event) => {
+  if (!isWorkbenchSender(event, workbenchSender)) return { ok: false, error: "FORBIDDEN" };
+  void restartApplication("restart");
+  return { ok: true };
 });
 import_electron2.ipcMain.handle("studio:set-zoom-factor", (event, factor) => {
   let allowed = false;
@@ -994,6 +1132,7 @@ import_electron2.ipcMain.handle("studio:set-zoom-factor", (event, factor) => {
   }
   try {
     wc.setZoomFactor(normalized);
+    updateTitleBarOverlay(target);
     return { ok: true, zoomFactor: normalized };
   } catch (err) {
     startupLog.write(`set-zoom-factor: ${err.message}`);
@@ -1071,7 +1210,7 @@ import_electron2.ipcMain.handle("studio:download-tool", async (_event, toolId) =
       toolsState.ffmpeg = { source: "downloaded", primaryExe: result.primaryExe, secondaryExe: result.secondaryExe, installedAt: (/* @__PURE__ */ new Date()).toISOString() };
     }
     saveToolsState(userData, toolsState);
-    Object.assign(workbenchRuntimeEnv, envFromToolsState(toolsState));
+    applyToolsEnv(workbenchRuntimeEnv, toolsState);
     if (backendReady) {
       startupLog.write(`S1/S2: tool ${toolId} downloaded, restarting backend`);
       await stopBackend();
@@ -1093,16 +1232,15 @@ import_electron2.ipcMain.handle("studio:cancel-download", (_event, toolId) => {
 import_electron2.ipcMain.handle("studio:reset-git", async () => {
   const userData = import_electron2.app.getPath("userData");
   toolsState.git = void 0;
+  refreshGitRecord(toolsState);
   saveToolsState(userData, toolsState);
-  const sysGit = detectSystemGit();
-  if (sysGit.found && sysGit.gitExe && gitVersionOk(sysGit.version)) {
-    toolsState.git = { source: "system", primaryExe: sysGit.gitExe, secondaryExe: sysGit.bashExe ?? void 0, version: sysGit.version ?? void 0 };
-    saveToolsState(userData, toolsState);
-  }
-  Object.assign(workbenchRuntimeEnv, envFromToolsState(toolsState));
-  return currentGitStatus(toolsState);
+  applyToolsEnv(workbenchRuntimeEnv, toolsState);
+  // The running backend still works with the Git it was started with.
+  const running = backendGitEnv ?? {};
+  const restartNeeded = GIT_ENV_KEYS.some((key) => (running[key] ?? "") !== (workbenchRuntimeEnv[key] ?? ""));
+  return { ...currentGitStatus(toolsState), restartNeeded };
 });
-registerUpdater(() => mainWindow2, (m) => startupLog.write(m), { quitForUpdate: (launch) => quitForUpdate2(launch) });
+registerUpdater(() => mainWindow2, (m) => startupLog.write(m), { quitForUpdate: (launch) => quitForUpdate2(launch), autoCheck: () => desktopPrefs?.autoUpdate !== false });
 var WORKBENCH_READ_PATH = /^\/api\/v1\/workbench\/(?:info|ssh\/provision\/overview|diagnostics|settings|projects|(?:sessions|projects)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 function workbenchBackendGet(pathname, timeoutMs = 5e3) {
   return new Promise((resolve4, reject) => {
@@ -1161,6 +1299,8 @@ import_electron2.ipcMain.on(API_TOKEN_CHANNEL, (event) => {
 });
 var deepLinks = registerDeepLinks({
   ...workbenchSender,
+  // A folder of a link the user agreed to: the same signed handle as from the folder picker.
+  issueFolder: async (folder) => workbenchFolderIssuer.issue(folder, await workbenchAccountId()),
   ipcMain: import_electron2.ipcMain,
   registerProtocolClient: deepLinkRegistrarFor(import_electron2.app, process.execPath, (line) => startupLog.write(line)),
   getGate: createDeepLinkGate({
@@ -1196,7 +1336,7 @@ registerFolders({
     if (!id) throw new Error("no workbench account");
     return id;
   },
-  getLocale: () => import_electron2.app.getLocale().toLowerCase().startsWith("zh") ? "zh" : "en"
+  getLocale: uiLocale
 });
 registerDiagnostics({ ...workbenchSender, ipcMain: import_electron2.ipcMain, collect: () => workbenchBackendGet("/api/v1/workbench/diagnostics") });
 async function repairWorktreesAfterMove(oldDir, newDir) {
@@ -1318,7 +1458,13 @@ async function flushWorkbenchBrowser() {
   }
 }
 var workbenchPreviewPane = previewPaneFromBrowser(() => workbenchBrowser?.manager ?? null);
-var previewHost = createPreviewAutomationHost({ pane: workbenchPreviewPane, log: (line) => startupLog.write(line) });
+/** `part`: the shares of the picture to keep (preview_zoom). */
+function previewPicture(image, part) {
+  if (!part) return image;
+  const { width: w, height: h } = image.getSize(), x = Math.min(w - 1, Math.max(0, Math.round(part.x * w))), y = Math.min(h - 1, Math.max(0, Math.round(part.y * h)));
+  return image.crop({ x, y, width: Math.min(w - x, Math.max(1, Math.round(part.width * w))), height: Math.min(h - y, Math.max(1, Math.round(part.height * h))) });
+}
+var previewHost = createPreviewAutomationHost({ pane: workbenchPreviewPane, resizePng: (png, width, height, part) => previewPicture(import_electron2.nativeImage.createFromBuffer(Buffer.from(png, "base64")), part).resize({ width, height, quality: "best" }).toPNG().toString("base64"), log: (line) => startupLog.write(line) });
 var disposePreviewPicker = null;
 try {
   disposePreviewPicker = registerPreviewElementPicker({ ...workbenchSender, ipcMain: import_electron2.ipcMain, pane: workbenchPreviewPane });
@@ -1628,7 +1774,7 @@ function startWorkbenchHostEvents() {
       // there is; a toast the OS suppresses ends as 'failed' / never 'sent' and stays in the inbox.
       systemAllowed: () => import_electron2.Notification.isSupported(),
       createNotification: (options) => new import_electron2.Notification(options),
-      getLocale: () => import_electron2.app.getLocale().toLowerCase().startsWith("zh") ? "zh" : "en",
+      getLocale: uiLocale,
       log: (line) => startupLog.write(line)
     });
   } catch (err) {
@@ -1722,6 +1868,7 @@ function disposeWorkbenchHost() {
   disposeWorkbenchPreview = null;
 }
 import_electron2.app.on("will-quit", () => {
+  globalShortcut.dispose();
   deepLinks.dispose();
   disposeExtension();
   disposeWorkbenchHost();

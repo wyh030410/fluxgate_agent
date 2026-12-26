@@ -198,7 +198,7 @@ let sessionId, RECEIVING_NOTE, ORCH_TOOLS, ORCH_AUTO_ALLOWED_TOOLS, ORCH_NATIVE_
           background: z.string().max(2e4).optional(),
           model: z.string().min(1).max(200).optional().describe("Model id from this app's model list for the new session. Omitted: the project's side-session default (else this session's model). If a requested model does not exist or is unavailable on the current sign-in, this tool returns a MODEL_NOT_AVAILABLE error listing available models and does not start a session."),
           effort: z.enum(EFFORT_LEVELS).optional().describe("Reasoning effort for the new session; must be one the chosen model supports. Omitted or unsupported: the default effort (the result lists a fallback under notes)."),
-          permission_mode: z.enum(PERMISSION_MODES).optional().describe("This session's mode or a lower one, at most acceptEdits; a higher one is lowered."),
+          permission_mode: z.enum(PERMISSION_MODES.filter((m) => m !== "dontAsk")).optional().describe("This session's mode or a lower one, at most acceptEdits; a higher one is lowered. A session in dontAsk starts others only in dontAsk."),
           worktree: z.enum(["auto", "project_dir"]).optional().describe("auto = its own git worktree when the project is a repository; project_dir = the project folder.")
         },
         approval: "auto",

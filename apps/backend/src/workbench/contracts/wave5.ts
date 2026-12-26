@@ -30,7 +30,9 @@ let sid, text6, optText2, choice2, defaults, options2, scheduleFields, file2, C5
       effort: c3.optional(c3.nullable(c3.oneOf(EFFORT_LEVELS))),
       projectId: c3.optional(c3.nullable(sid)),
       additionalDirectories: c3.optional(c3.array(c3.string({ min: 1, max: 2e3 }), { max: 16 })),
-      catchUp: c3.optional(c3.nullable(c3.boolean()))
+      catchUp: c3.optional(c3.nullable(c3.boolean())),
+      description: c3.optional(c3.string({ max: 500 })),
+      worktree: c3.optional(c3.boolean())
     }, file2 = { projectId: sid, name: c3.string({ min: 1, max: 200 }) }, C5_COMMAND_CHECKS = {
       "session.delete": c3.object({ sessionId: sid, confirmDeleteFiles: c3.optional(c3.boolean()) }),
       "task.start": c3.object({ proposalId: sid, options: options2 }),
@@ -63,7 +65,8 @@ let sid, text6, optText2, choice2, defaults, options2, scheduleFields, file2, C5
       "schedule.pause": c3.object({ scheduleId: sid }),
       "schedule.resume": c3.object({ scheduleId: sid }),
       "schedule.delete": c3.object({ scheduleId: sid }),
-      "schedule.run_now": c3.object({ scheduleId: sid })
+      "schedule.run_now": c3.object({ scheduleId: sid }),
+      "schedule.revoke_rule": c3.object({ scheduleId: sid, ruleId: sid })
     }, record2 = (fields) => c3.object(fields), check2 = c3.object({ name: text6, runId: text6, status: c3.literal("pending", "failed", "success", "cancelled", "skipped"), conclusion: c3.nullable(text6), detailsUrl: c3.nullable(text6) }), role = c3.object({ sessionId: sid, accountId: c3.account(), projectId: sid, role: c3.literal("lead", "side", "normal"), leadSessionId: c3.nullable(sid), resolved: c3.nullable(c3.object({ at: c3.iso(), by: c3.literal("lead", "user", "host"), summary: text6 })), updatedAt: c3.iso() }), entry = c3.object({ id: sid, accountId: c3.account(), sessionId: sid, kind: c3.literal("role_changed", "resolved", "reopened"), by: c3.literal("lead", "user", "host"), detail: c3.record(c3.json()), createdAt: c3.iso() }), C5_EVENT_CHECKS = {
       "crossSession.message": record2({ message: c3.object({ id: sid, accountId: c3.account(), fromSessionId: sid, toSessionId: sid, kind: c3.literal("message", "reply", "report"), body: text6, status: c3.literal("held", "queued", "delivered", "refused", "failed", "discarded"), hop: c3.number({ int: !0, min: 0 }), releasedByUser: c3.boolean() }) }),
       "task.proposal": record2({ proposal: c3.object({ id: sid, accountId: c3.account(), originSessionId: sid, groupId: sid, title: text6, prompt: text6, status: c3.literal("proposed", "queued", "starting", "started", "done_here", "dismissed", "failed") }) }),
@@ -77,7 +80,7 @@ let sid, text6, optText2, choice2, defaults, options2, scheduleFields, file2, C5
       "schedule.updated": record2({ scheduleId: sid, patch: c3.record(c3.json()) }),
       "schedule.deleted": record2({ scheduleId: sid }),
       "schedule.run.triggered": record2({ runId: sid, scheduleId: sid, triggerKey: text6, triggeredAt: c3.iso(), kind: c3.literal("manual", "auto", "catchup") }),
-      "schedule.run.started": record2({ runId: sid, sessionId: sid }),
+      "schedule.run.started": record2({ runId: sid, sessionId: sid, catchUp: c3.optional(c3.boolean()) }),
       "schedule.run.completed": record2({ runId: sid, status: c3.oneOf(RUN_STATUSES), endedAt: c3.iso(), note: c3.nullable(text6) }),
       "schedule.run.skipped": record2({ runId: sid, reason: text6 }),
       "pr.created": record2({ kind: c3.literal("pr.created"), sessionId: sid, prUrl: text6, prNumber: c3.number({ int: !0, min: 1 }), title: text6, headBranch: text6, baseBranch: text6 }),

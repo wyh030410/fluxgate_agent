@@ -2,6 +2,7 @@
 import { ChevronDownIcon, ChevronUpIcon, ChevronsUpDownIcon } from "lucide-vue-next";
 import { computed, ref, unref } from "vue";
 import { SelectContent, SelectGroup, SelectItem, SelectItemIndicator, SelectItemText, SelectLabel, SelectPortal, SelectRoot, SelectScrollDownButton, SelectScrollUpButton, SelectSeparator, SelectTrigger, SelectValue, SelectViewport } from "@/vendor/reka-ui.js";
+import { overlayPadding } from "@/shared/lib/overlayPlace.js";
 import { createDialogStack } from "@/shared/lib/dialogStack.js";
 
 defineOptions({
@@ -146,7 +147,7 @@ const {
         :side="side"
         :align="align"
         :side-offset="sideOffset"
-        :collision-padding="10"
+        :collision-padding="overlayPadding"
         :avoid-collisions="true"
         :data-testid="contentTestId"
         data-slot="select-popup"
@@ -190,6 +191,7 @@ const {
                   <SelectItemText class="wb-select-item-text">
                     <slot name="item" :option="option">{{ option.label }}</slot>
                   </SelectItemText>
+                  <span v-if="option.description" class="wb-select-item-description">{{ option.description }}</span>
                 </SelectItem>
               </SelectGroup>
             </template>
@@ -486,6 +488,16 @@ const {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.wb-select-item-description {
+  color: var(--wb-fg-3);
+  font-size: var(--wb-text-xs);
+  grid-column: 2;
+  line-height: 1.4;
+  margin-top: -6px;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 html.lite .wb-select-popup,

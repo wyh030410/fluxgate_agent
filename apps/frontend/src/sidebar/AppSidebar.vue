@@ -15,7 +15,8 @@ import { showError } from "@/shared/lib/diagnostics.js";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import { fn_ixe } from "@/shared/lib/dialogStack.js";
 import ConfirmDialog from "@/shared/ConfirmDialog.vue";
-import { fn_Aoe, fn_Eoe } from "@/shared/lib/settingsText.js";
+import { accountName } from "@/shared/lib/accountName.js";
+import { fn_Aoe } from "@/shared/lib/settingsText.js";
 import { useSessionMarks } from "@/shared/lib/workbenchSettings.js";
 import { useTranscriptViewMode } from "@/ssh/lib/workbenchUiState.js";
 import { fn_i } from "@/ui/greeting/lib/greeting.js";
@@ -25,6 +26,7 @@ import AccountMenu from "@/account/menu/AccountMenu.vue";
 import { ariaValuemax, ariaValuemin, const_ia, fn_It, fn_Wa, fn_Ws, fn_Xl2, fn_os, previewWidth } from "@/sidebar/lib/projectCards.js";
 import WorkbenchSidebarPanel from "@/sidebar/WorkbenchSidebarPanel.vue";
 import WorkbenchSearchPalette from "@/sidebar/WorkbenchSearchPalette.vue";
+import WorkbenchResumeDialog from "@/sidebar/WorkbenchResumeDialog.vue";
 import ShellModeSwitch from "@/sidebar/ShellModeSwitch.vue";
 
 const const_Pl2 = 8 * 3600000;
@@ -372,7 +374,7 @@ const state4 = ref(false);
 watch(() => account.value?.avatar_url, () => {
   state4.value = false;
 });
-const computedValue5 = computed(() => fn_Eoe(account.value, 'Fluxgate'));
+const computedValue5 = computed(() => accountName(account.value, 'Fluxgate'));
 const computedValue6 = computed(() => fn_Aoe(computedValue5.value));
 const state5 = reactive({
   visible: false,
@@ -938,7 +940,7 @@ onBeforeUnmount(() => {
 <template>
   <aside
     class="sh-sidebar sh-no-lite-anim"
-    :class="{ 'is-collapsed': isRailCollapsed, 'is-overlay-mode': isOverlayMode, 'is-resizing': isResizing, 'is-will-collapse': isWillCollapse }"
+    :class="{ 'is-collapsed': isRailCollapsed, 'is-overlay-mode': isOverlayMode, 'is-drawer-open': isOverlayMode && isExpandedVisible, 'is-resizing': isResizing, 'is-will-collapse': isWillCollapse }"
     :style="computedValue2"
     data-testid="app-sidebar"
   >
@@ -1654,7 +1656,8 @@ onBeforeUnmount(() => {
       :rail-collapsed="isRailCollapsed"
       @navigated="closeOverlay"
     />
-    <WorkbenchSearchPalette v-if="computedValue" />
+    <WorkbenchSearchPalette v-if="computedValue" @navigated="closeOverlay" />
+    <WorkbenchResumeDialog v-if="computedValue" />
     <ConfirmDialog
       :open="!!state11"
       :title="t('index.deleteDialog.title')"

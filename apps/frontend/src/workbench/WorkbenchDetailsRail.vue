@@ -1,5 +1,5 @@
 <script lang="ts">
-import { ArrowUpRightIcon, CheckIcon, ChevronRightIcon, CodeXmlIcon, CopyIcon, ExternalLinkIcon, FileIcon, FileImageIcon, FileJsonIcon, FileTextIcon, FileVideoIcon, FolderOpenIcon, XIcon } from "lucide-vue-next";
+import { ArrowUpRightIcon, CheckIcon, ChevronRightIcon, CodeXmlIcon, CopyIcon, ExternalLinkIcon, FileIcon, FileImageIcon, FileJsonIcon, FileTextIcon, FileVideoIcon, FolderOpenIcon, GitBranchIcon, XIcon } from "lucide-vue-next";
 import { computed, onBeforeUnmount, ref, shallowRef, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAnchoredToast } from "@/shared/lib/anchoredToast.js";
@@ -12,6 +12,8 @@ import WbMeter from "@/shared/WbMeter.vue";
 import { fn_Kr } from "@/workbench/lib/newSessionDraft.js";
 import { createWorkbenchFetch } from "@/ssh/lib/sshApi.js";
 import { absolutePath, finishedFiles, pathInside } from "@/workbench/lib/fileLinks.js";
+import McpSessionNotice from "@/workbench/McpSessionNotice.vue";
+import MemoryFiles, { memoryFilesOf } from "@/workbench/MemoryFiles.vue";
 import WorkbenchBackgroundTasks from "@/workbench/WorkbenchBackgroundTasks.vue";
 
 const fn_Zs = arg => typeof arg == 'number' && Number.isSafeInteger(arg) && arg >= 0 ? arg : null;
@@ -19,6 +21,7 @@ function fn_xw(sessionId, arg) {
   return !arg || arg.sessionId !== sessionId ? null : {
     sessionId,
     status: arg.status,
+    branch: typeof arg.branch == 'string' && arg.branch ? arg.branch : null,
     files: fn_Zs(arg.files),
     additions: fn_Zs(arg.additions),
     deletions: fn_Zs(arg.deletions)
@@ -148,7 +151,7 @@ const props = defineProps({
     default: null
   }
 });
-const emit = defineEmits(['close', 'open', 'context', 'openPath']);
+const emit = defineEmits(['close', 'open', 'context', 'openPath', 'openMemory', 'initMemory', 'memory']);
 const {
   t,
   n: value
@@ -190,6 +193,9 @@ const state2 = ref(false);
 const computedValue3 = computed(() => state2.value ? computedValue2.value : computedValue2.value.slice(0, props.outputLimit));
 const computedValue4 = computed(() => props.session.subagents.length > 0 || props.session.backgroundTasks.length > 0);
 const open = ref(false);
+// The files that tell Claude how to work here. Unknown until the engine has said which it loaded.
+const instructions = computed(() => Array.isArray(props.session.engine?.memoryFiles) ? memoryFilesOf(props.session).length : null);
+const instructionsOpen = ref(false);
 const open2 = ref(true);
 const open3 = ref(true);
 const state3 = ref(null);
@@ -340,6 +346,44 @@ onBeforeUnmount(() => {
           </template>
         </WbCollapsible>
       </div>
+      <div v-if="instructions !== null" class="wb-section" data-detail-section="instructions">
+        <WbCollapsible v-model:open="instructionsOpen">
+          <div v-if="instructionsOpen" class="wb-env" data-detail-instructions="">
+            <MemoryFiles :session="session" @open="emit('openMemory', $event)" @init="emit('initMemory')" />
+          </div>
+          <template #trigger="{ open: open4, toggle, panelId }">
+            <button
+              type="button"
+              class="wb-head"
+              :aria-expanded="open4"
+              :aria-controls="panelId"
+              data-detail-toggle="instructions"
+              @click="toggle"
+            >
+              <span class="wb-label">{{ t('workbenchPanels.instructions') }}</span>
+              <span class="wb-env-summary">
+                <span class="wb-value">{{ instructions ? t('workbenchPanels.fileCount', { count: value(instructions) }) : t('workbenchPanels.noInstructions') }}</span>
+                <ChevronRightIcon class="wb-chevron" :class="{ 'is-open': open4 }" :size="14" :stroke-width="1.75" aria-hidden="true" />
+              </span>
+            </button>
+          </template>
+        </WbCollapsible>
+      </div>
+      <div v-if="session.projectId || session.noFolder" class="wb-section" data-detail-section="memory">
+        <WbTooltip :text="t('workbenchPanels.openMemory')">
+          <button type="button" class="wb-head wb-head-action" data-detail-toggle="memory" @click="emit('memory')">
+            <span class="wb-label">{{ t('workbenchPanels.memory') }} <ArrowUpRightIcon class="wb-action-icon" :size="13" :stroke-width="1.75" aria-hidden="true" /></span>
+          </button>
+        </WbTooltip>
+      </div>
+      <McpSessionNotice
+        class="wb-section"
+        data-detail-section="mcp"
+        :session-id="session.id"
+        :engine-ready="session.engine.ready ? session.engine : null"
+        :project-id="session.projectId"
+        :status="session.mcpStatus"
+      />
       <div class="wb-section" data-detail-section="context">
         <WbTooltip :text="t('workbenchPanels.openContext')">
           <button
@@ -361,6 +405,29 @@ onBeforeUnmount(() => {
           </button>
         </WbTooltip>
       </div>
+      <div v-if="computedValue.changes?.files" class="wb-section" data-detail-section="changes">
+        <WbTooltip :text="t('workbenchPanels.openDiff')" :disabled="!available.includes('diff')">
+          <button
+            type="button"
+            class="wb-head wb-head-action"
+            data-detail-toggle="changes"
+            :disabled="!available.includes('diff')"
+            @click="emit('open', 'diff')"
+          >
+            <span class="wb-label">{{ t('workbenchPanels.diff') }} <ArrowUpRightIcon class="wb-action-icon" :size="13" :stroke-width="1.75" aria-hidden="true" /></span>
+            <span class="wb-value wb-changes">
+              <span>{{ t('workbenchPanels.fileCount', { count: value(computedValue.changes.files) }) }}</span>
+              <span class="wb-added" :aria-label="`${t('workbenchPanels.added')} ${computedValue.changes.additions}`">+{{ value(computedValue.changes.additions ?? 0) }}</span>
+              <span class="wb-removed" :aria-label="`${t('workbenchPanels.removed')} ${computedValue.changes.deletions}`">−{{ value(computedValue.changes.deletions ?? 0) }}</span>
+            </span>
+          </button>
+        </WbTooltip>
+        <span v-if="computedValue.changes.branch" class="wb-branch" :title="computedValue.changes.branch" data-changes-branch="">
+          <GitBranchIcon :size="13" :stroke-width="1.75" aria-hidden="true" />
+          <span>{{ computedValue.changes.branch }}</span>
+        </span>
+      </div>
+      <slot name="extra" :session="session" />
       <div v-if="computedValue2.length" class="wb-section" data-detail-section="outputs">
         <WbCollapsible v-model:open="open2">
           <ul class="wb-list">
@@ -458,7 +525,6 @@ onBeforeUnmount(() => {
           </template>
         </WbCollapsible>
       </div>
-      <slot name="extra" :session="session" />
     </WbScrollArea>
   </section>
 </template>
@@ -632,6 +698,41 @@ onBeforeUnmount(() => {
   display: inline-flex;
   font-variant-numeric: tabular-nums;
   gap: 8px;
+}
+
+.wb-changes {
+  align-items: center;
+  display: inline-flex;
+  font-variant-numeric: tabular-nums;
+  gap: 8px;
+}
+
+.wb-added {
+  color: var(--wb-diff-add-fg);
+}
+
+.wb-removed {
+  color: var(--wb-diff-remove-fg);
+}
+
+.wb-branch {
+  align-items: center;
+  color: var(--wb-fg-3);
+  display: flex;
+  font: var(--wb-text-xs,12px)/1.5 var(--font-mono,ui-monospace,monospace);
+  gap: 6px;
+  margin-top: 6px;
+  min-width: 0;
+}
+
+.wb-branch svg {
+  flex-shrink: 0;
+}
+
+.wb-branch span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .wb-details-meter {

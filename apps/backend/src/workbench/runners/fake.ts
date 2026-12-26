@@ -124,6 +124,11 @@ let READ_TOOLS2, EDIT_TOOLS5, FAKE_PLAN_TEXT, ALWAYS_ASK_TOOLS, demoScript, Fake
       bgAgents = /* @__PURE__ */ new Map();
       /** Absent only when the runner was created with `stopTask: false` (see FakeRunnerOptions). */
       stopTask;
+      /** Tests set what a real engine would still be doing. */
+      hold = null;
+      idleHold() {
+        return this.hold ?? (this.turnActive || this.pending.size > 0 ? "busy" : this.bgTasks.size > 0 || this.bgAgents.size > 0 ? "tasks" : null);
+      }
       constructor(spec, runner) {
         this.spec = spec, this.runner = runner, this.engineSessionId = spec.engineSession.engineSessionId, this.permissionMode = spec.permissionMode, this.model = spec.model, this.effort = spec.effort, this.allowRules = [...spec.allowRules], runner.opts.stopTask !== !1 && (this.stopTask = (taskId) => this.stopOneTask(taskId));
       }

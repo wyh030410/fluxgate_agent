@@ -11,6 +11,8 @@
     "sideQuestion": "侧问",
     "preview": "桌面软件预览",
     "drop": "将标签拖到这里",
+    "splitHint": "拖到其他面板或边缘可重新排列；Alt+方向键移动",
+    "splitResize": "调整上下面板高度",
     "moveHint": "拖动换位；Alt+左/右键切换分组",
     "position": "浮动面板位置",
     "tl": "左上角",
@@ -42,6 +44,19 @@
     "deleteError": "无法删除此会话。",
     "cancel": "取消",
     "rename": "环境名称",
-    "remove": "移除"
+    "remove": "移除",
+    "arrange": "排列面板",
+    "minimizePane": "最小化{pane}",
+    "minimized": "已最小化：{pane}",
+    "expandPane": "展开{pane}",
+    "group": "面板 {n}/{total}",
+    "columnResize": "调整左右面板宽度",
+    "resizeHint": "拖动调整大小，双击平分",
+    "move": {
+      "left": "移到左边",
+      "right": "移到右边",
+      "up": "移到上面",
+      "down": "移到下面"
+    }
   }
 }

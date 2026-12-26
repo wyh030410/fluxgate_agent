@@ -1,5 +1,14 @@
 {
   "workbenchChat": {
+    "find": {
+      "label": "在对话中查找",
+      "placeholder": "查找",
+      "count": "第 {index} 处，共 {total} 处",
+      "none": "没有结果",
+      "next": "下一处",
+      "previous": "上一处",
+      "close": "关闭查找"
+    },
     "transcript": {
       "label": "对话转录",
       "archived": "已归档，只读",
@@ -29,8 +38,18 @@
       "mentions": "引用的文件",
       "notDelivered": "未送达",
       "openImage": "查看图片 {name}",
+      "copyImage": "复制图片",
+      "saveImage": "保存图片",
+      "imageCopied": "已复制图片",
+      "imageCopyFailed": "图片复制失败，请重试",
+      "toolImage": "图片 {n}",
       "closePreview": "关闭预览",
-      "imagePreview": "图片预览"
+      "imagePreview": "图片预览",
+      "speaker": {
+        "user": "你的消息",
+        "assistant": "Claude 的回复",
+        "nested": "子任务的回复"
+      }
     },
     "time": {
       "justNow": "刚刚",
@@ -137,6 +156,124 @@
           "active": "正在提交计划"
         }
       },
+      "page": {
+        "open": {
+          "done": "打开网页",
+          "active": "正在打开网页"
+        },
+        "back": {
+          "done": "返回上一页",
+          "active": "正在返回上一页"
+        },
+        "forward": {
+          "done": "前进到下一页",
+          "active": "正在前进到下一页"
+        },
+        "reload": {
+          "done": "重新加载网页",
+          "active": "正在重新加载网页"
+        },
+        "read": {
+          "done": "读取网页",
+          "active": "正在读取网页"
+        },
+        "screenshot": {
+          "done": "截取网页画面",
+          "active": "正在截取网页画面"
+        },
+        "zoom": {
+          "done": "放大查看网页",
+          "active": "正在放大查看网页"
+        },
+        "find": {
+          "done": "在网页中查找",
+          "active": "正在网页中查找"
+        },
+        "click": {
+          "done": "点击网页",
+          "active": "正在点击网页"
+        },
+        "fill": {
+          "done": "填写网页",
+          "active": "正在填写网页"
+        },
+        "key": {
+          "done": "在网页中按键",
+          "active": "正在网页中按键"
+        },
+        "scroll": {
+          "done": "滚动网页",
+          "active": "正在滚动网页"
+        },
+        "hover": {
+          "done": "指向网页元素",
+          "active": "正在指向网页元素"
+        },
+        "drag": {
+          "done": "拖动网页元素",
+          "active": "正在拖动网页元素"
+        },
+        "upload": {
+          "done": "向网页上传文件",
+          "active": "正在向网页上传文件"
+        },
+        "script": {
+          "done": "在网页中运行脚本",
+          "active": "正在网页中运行脚本"
+        },
+        "resize": {
+          "done": "调整网页大小",
+          "active": "正在调整网页大小"
+        },
+        "wait": {
+          "done": "等待网页",
+          "active": "正在等待网页"
+        },
+        "console": {
+          "done": "查看网页控制台",
+          "active": "正在查看网页控制台"
+        },
+        "network": {
+          "done": "查看网页请求",
+          "active": "正在查看网页请求"
+        },
+        "tabs": {
+          "done": "查看标签页",
+          "active": "正在查看标签页"
+        },
+        "tabNew": {
+          "done": "打开新标签页",
+          "active": "正在打开新标签页"
+        },
+        "tabSelect": {
+          "done": "切换标签页",
+          "active": "正在切换标签页"
+        },
+        "tabClose": {
+          "done": "关闭标签页",
+          "active": "正在关闭标签页"
+        },
+        "start": {
+          "done": "启动开发服务器",
+          "active": "正在启动开发服务器"
+        },
+        "stop": {
+          "done": "停止开发服务器",
+          "active": "正在停止开发服务器"
+        },
+        "list": {
+          "done": "查看开发服务器",
+          "active": "正在查看开发服务器"
+        },
+        "logs": {
+          "done": "查看服务器日志",
+          "active": "正在查看服务器日志"
+        },
+        "request": {
+          "done": "请求开发服务器",
+          "active": "正在请求开发服务器"
+        }
+      },
       "parameters": "参数",
       "command": "命令",
       "changes": "改动",
@@ -179,6 +316,7 @@
       "search": "搜索了 {n} 次",
       "web": "联网查询 {n} 次",
       "tools": "使用了 {n} 个工具",
+      "more": "以及另外 {n} 项操作",
       "separator": "，",
       "background": "（含 {n} 个后台命令）",
       "failed": "（{n} 个失败）",
@@ -227,6 +365,22 @@
         "pending": "待办",
         "in_progress": "进行中",
         "completed": "已完成"
+      }
+    },
+    "webPage": {
+      "label": "Claude 打开的网页：{title}",
+      "open": "打开",
+      "more": "更多操作",
+      "external": "在系统浏览器打开",
+      "copy": "复制链接",
+      "copied": "已复制",
+      "copyFailed": "复制失败，请重试",
+      "failed": "没能打开，请重试",
+      "tooManyTabs": "标签页太多了，请先关闭一个再打开",
+      "browserOff": "内置浏览器已在设置中关闭",
+      "state": {
+        "open": "{host}，已在浏览器面板中打开",
+        "closed": "{host}，已不在浏览器面板中"
       }
     },
     "preview": {
@@ -606,6 +760,9 @@
       "model_no_images": "当前模型不能读取图片",
       "model_no_pdf": "当前模型不能读取 PDF",
       "group_dispatch_disabled": "当前分组暂停了调度",
+      "proxy_unreachable": "代理没有响应，请检查代理，或在“设置 > 桌面 > 网络”里更换",
+      "proxy_auth_required": "代理要求用户名和密码，目前不支持",
+      "proxy_refused": "代理拒绝了连接，请检查代理，或在“设置 > 桌面 > 网络”里更换",
       "official_network": "无法连接到官方服务",
       "official_login_required": "需要先完成官方登录",
       "queue_full": "待发送队列已满",
@@ -625,7 +782,9 @@
       "not_git_repository": "这个文件夹不是 Git 仓库",
       "diff_comment_stale": "有评论指向的行已经变化，请先重新定位",
       "diff_comment_not_found": "评论不存在或已经提交",
-      "terminal_limit": "这个会话的终端数量已达上限"
+      "terminal_limit": "这个会话的终端数量已达上限",
+      "server_certificate_unknown": "这个网络使用公司自己的证书。请在“设置 > 桌面 > 网络”里选择公司网络证书",
+      "client_certificate_refused": "网络没有接受客户端证书。请在“设置 > 桌面 > 网络”里检查客户端证书"
     }
   }
 }

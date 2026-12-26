@@ -1,7 +1,7 @@
 // The first chat of a new profile opens no tour and the help menu offers none; the built-in browser opens from the
 // toolbar of a chat without a folder.
 const path = require("node:path");
-const { chooseNoFolder, loginFromWelcome, seen, send } = require("./lib.cjs");
+const { chooseNoFolder, loginFromWelcome, openPanel, seen, send } = require("./lib.cjs");
 
 module.exports = async (ui) => {
   const shot = (name) => ui.screenshot(path.join(`${process.env.FLUXGATE_STUDIO_USER_DATA}-run`, name));
@@ -20,7 +20,7 @@ module.exports = async (ui) => {
   await ui.press("Escape");
   await ui.sleep(400);
   await shot("t1-chat.png");
-  await ui.click('[data-panel-open="browser"]');
+  await openPanel(ui, "browser");
   ui.check("the browser panel opens", await ui.waitFor(seen('[data-panel-host="browser"]'), { timeout: 8000 }).catch(() => false));
   await ui.sleep(1000);
   await shot("t1-browser.png"); // the first capture of a hidden window can still show the frame before

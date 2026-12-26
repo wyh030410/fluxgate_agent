@@ -20,7 +20,7 @@ test.before(async () => {
 });
 
 test("release revisions are newer than the plain version and older than the next patch", () => {
-  const order = ["0.6.2", "0.6.3-beta.1", "0.6.3", "0.6.3-r1", "0.6.3-r2", "0.6.3-r10", "0.6.4", "v0.7.0"];
+  const order = ["0.6.2", "0.6.3-beta.1", "0.6.3", "0.6.3-r1", "0.6.3-r2", "0.6.3-r10", "0.6.4", "0.7.0", "v0.8.0"];
   for (let i = 0; i < order.length; i++) {
     for (let j = 0; j < order.length; j++) {
       const c = Math.sign(us.compareFeedVersions(order[i], order[j]));

@@ -1,0 +1,68 @@
+{
+  "workbench": {
+    "notify": {
+      "refusal_fallback": "{from} declined to continue. The conversation goes on with {to}.",
+      "refusal_fallback_local": "{from} declined a subagent's request. {to} answered instead.",
+      "safeguards_retry": "The safeguards of {from} stopped the reply above. Claude goes on once with that noted.",
+      "refusal_no_fallback": "{from} declined this request. Rephrase it or choose another model.",
+      "model_fallback": "{from} is unavailable right now. {to} answered instead.",
+      "session_writes_lost": "The disk is full: part of this conversation could not be saved, and resuming it may miss messages. Free some space.",
+      "settings_writes_lost": "The disk is full: changes to Claude Code's settings could not be saved. Free some space.",
+      "hook_failed": "The {event} hook failed ({result}): {command}",
+      "elicitation_complete": "The page of the MCP server {server} is finished.",
+      "compacted": "Context compacted: {before} → {after} tokens",
+      "compacted_plain": "Context compacted",
+      "web_search_unavailable": "The gateway did not run the web search, so there are no results. You can send Claude an address, and it opens that page directly.",
+      "compaction_failed": "The context could not be compacted.",
+      "skill_off": "The skill \"{skill}\" is switched off. Turn it on in Settings > Plugins > Skills."
+    },
+    "openSkills": "Open skills"
+  },
+  "workbenchMsg": {
+    "compacting": "Compacting the conversation…",
+    "retry": {
+      "limited": "Rate limited",
+      "overloaded": "The model is overloaded",
+      "noResponse": "No answer from the server",
+      "connection": "Connection problem",
+      "server": "Server error",
+      "other": "The request failed",
+      "line": "{cause}. Retrying ({n}/{max})",
+      "soon": "in {s}s",
+      "now": "now"
+    },
+    "turn": {
+      "worked": "Worked for {duration}",
+      "tokens": "{input} tokens in, {output} out",
+      "cache": "{read} read from cache"
+    },
+    "goal": {
+      "label": "Goal",
+      "checked": "checked {n} time | checked {n} times",
+      "clear": "Clear goal",
+      "clearBusy": "The goal can be cleared when this turn ends"
+    },
+    "background": {
+      "run": "Run in background",
+      "moving": "Moving to the background…",
+      "failed": "Could not move it to the background. It may have ended already."
+    },
+    "agent": {
+      "open": "Open conversation",
+      "using": "Using {tool}",
+      "title": "Subagent",
+      "empty": "This subagent has not written anything yet."
+    },
+    "effortHint": "Thinking cannot be set separately for this model. To change how much effort it spends, use the effort setting next to the model."
+  },
+  "wbSettings": {
+    "code": {
+      "agentSummaries": "Subagent progress summaries",
+      "agentSummariesDesc": "Shows a line about what each running subagent is doing. Every line is one more model request, billed like the rest. Off by default.",
+      "fallback": "Fallback models",
+      "fallbackDesc": "When the session's model is overloaded or unavailable, Claude Code tries these in order. The conversation says so when another model answers. Off when empty.",
+      "fallbackNone": "None",
+      "fallbackN": "Fallback model {n}"
+    }
+  }
+}

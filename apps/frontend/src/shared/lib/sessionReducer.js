@@ -1,5 +1,7 @@
+import { autoFixRequest } from "@/workbench/lib/autoFixMessage.js";
 import { isPlainObject } from "@/shared/lib/routes.js";
 import { EFFORT_LEVELS, PERMISSION_MODES } from "@/shared/lib/deepReviewContracts.js";
+import { isCopiedSummary } from "@/shared/lib/conversationHistory.js";
 import { fn_Wk } from "@/shared/lib/collabCalls.js";
 import { fn_AF2, fn_xF2 } from "@/shared/lib/orchestratorState.js";
 import { fn_Pf2, fn_RF } from "@/shared/lib/crossSession.js";
@@ -25,6 +27,47 @@ const fn_vv = arg => arg.map(item => ({
   mimeType: item.mimeType,
   size: item.size
 }));
+
+// The engine is answering again (or stopped): nothing is being retried any more.
+function fn_clearRetry(arg) {
+  delete arg.rateLimitQueued;
+  delete arg.retry;
+}
+
+// The engine process is gone, and what it ran with it. The backend reports each of them too; a session whose
+// computer went off has no such report.
+function fn_endOpenTasks(arg, ts) {
+  for (const item of [...arg.subagents, ...arg.backgroundTasks]) {
+    if (item.status === 'running') {
+      item.status = 'stopped';
+      item.endedAt ??= ts;
+    }
+  }
+}
+
+// How a compaction went. One that keeps failing for the same reason is one row, not a list.
+function fn_compactionNotice(arg, arg2) {
+  const payload = arg2.payload,
+    failed = payload.phase === 'failed',
+    both = payload.preTokens !== null && payload.postTokens !== null,
+    notice = {
+      type: 'notice',
+      id: arg2.id,
+      level: failed ? 'warning' : 'info',
+      key: failed ? 'workbench.notify.compaction_failed' : both ? 'workbench.notify.compacted' : 'workbench.notify.compacted_plain',
+      text: failed ? payload.error?.trim() ?? '' : '',
+      ...(both && !failed ? {
+        compaction: {
+          before: payload.preTokens,
+          after: payload.postTokens
+        }
+      } : {}),
+      ts: arg2.ts
+    },
+    last = arg.transcript.at(-1);
+  if (failed && last?.type === 'notice' && last.key === notice.key && last.text === notice.text) return;
+  arg.transcript.push(notice);
+}
 
 export function fn_deepReviewUpdated(arg, arg2, arg3) {
   const value = fn_remoteOutputGap(arg2.kind, arg2.payload);
@@ -59,11 +102,37 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
     case 'session.state':
       arg.state = arg2.payload.state;
       if (arg.state !== 'running' && arg.state !== 'starting') {
-        delete arg.rateLimitQueued;
+        fn_clearRetry(arg);
       }
       break;
     case 'session.renamed':
       arg.title = arg2.payload.title;
+      break;
+    case 'conversation.reset':
+      arg.engine.pendingSuggestion = null;
+      // The engine starts anew: it reports a goal again if it still has one.
+      arg.goal = null;
+      if (arg2.payload.action === 'clear') {
+        // Rows that settings made (a failed change, another sign-in) belong to the old conversation too.
+        arg.transcript = [];
+        arg.openedPages = [];
+        arg.lastError = null;
+      }
+      arg.transcript.push({
+        type: 'notice',
+        id: arg2.id,
+        level: 'info',
+        key: null,
+        text: '',
+        ts: arg2.ts,
+        reset: {
+          resetId: arg2.payload.resetId,
+          action: arg2.payload.action,
+          files: arg2.payload.files?.changed ?? 0,
+          copied: isCopiedSummary(arg2),
+          ...(arg2.payload.action === 'summarize' ? { direction: arg2.payload.direction, summary: arg2.payload.summary ?? '' } : {})
+        }
+      });
       break;
     case 'session.config':
       {
@@ -108,6 +177,9 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
           }
           if (payload.field === 'effort' && (payload.value === null || EFFORT_LEVELS.includes(payload.value))) {
             arg.effort = payload.value;
+          }
+          if (payload.field === 'ultracode') {
+            arg.ultracode = payload.value === 'on';
           }
           if (payload.field === 'permissionMode' && PERMISSION_MODES.includes(payload.value)) {
             arg.permissionMode = payload.value;
@@ -155,8 +227,11 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
           agents: payload.agents,
           pendingSuggestion: null,
           tools: payload.tools,
-          mcpServers: payload.mcpServers
+          mcpServers: payload.mcpServers,
+          // Left out when the engine did not name them all at this start.
+          memoryFiles: payload.memoryFiles ?? arg.engine?.memoryFiles ?? null
         };
+        arg.mcpStatus = null;
         arg.model = payload.model;
         if (payload.cwd) {
           arg.cwd = payload.cwd;
@@ -166,29 +241,43 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         }
         break;
       }
+    case 'engine.commands':
+      arg.engineCommands = arg2.payload.commands;
+      break;
+    case 'mcp.status':
+      arg.mcpStatus = arg2.payload.servers;
+      break;
     case 'engine.retry':
-      if (arg2.payload.httpStatus === 429 || arg2.payload.code === 'RATE_LIMITED') {
-        arg.rateLimitQueued = true;
+      {
+        const payload = arg2.payload,
+          sent = Date.parse(arg2.ts);
+        fn_clearRetry(arg);
+        if (payload.httpStatus === 429 || payload.code === 'RATE_LIMITED') {
+          arg.rateLimitQueued = true;
+        }
+        arg.retry = {
+          attempt: payload.attempt,
+          maxRetries: payload.maxRetries,
+          until: (Number.isFinite(sent) ? sent : Date.now()) + payload.delayMs,
+          code: payload.code,
+          httpStatus: payload.httpStatus,
+          noResponse: payload.noResponse === true
+        };
         break;
       }
-      delete arg.rateLimitQueued;
-      arg.transcript.push({
-        type: 'notice',
-        id: arg2.id,
-        level: 'warning',
-        key: 'workbench.runtime.retry',
-        text: `${arg2.payload.attempt}/${arg2.payload.maxRetries}`,
-        ts: arg2.ts
-      });
-      break;
     case 'engine.exited':
-      delete arg.rateLimitQueued;
+      fn_clearRetry(arg);
       arg.engine.ready = false;
+      // An open goal stays: the next engine goes on with it.
+      if (arg.context?.compaction === 'running') {
+        arg.context.compaction = 'idle';
+      }
+      fn_endOpenTasks(arg, arg2.ts);
       fn_bv(arg);
       break;
     case 'turn.started':
       {
-        delete arg.rateLimitQueued;
+        fn_clearRetry(arg);
         arg.turnId = arg2.turnId;
         arg.lastError = null;
         arg.engine.pendingSuggestion = null;
@@ -200,8 +289,11 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
       }
     case 'turn.completed':
       {
-        delete arg.rateLimitQueued;
+        fn_clearRetry(arg);
         const payload = arg2.payload;
+        if (arg.context?.compaction === 'running') {
+          arg.context.compaction = 'idle';
+        }
         if (fn_bv(arg), arg.turnId = null, arg.transcript.push({
           type: 'turn',
           id: arg2.turnId ?? arg2.id,
@@ -231,6 +323,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
       {
         const payload = arg2.payload;
         arg.engine.pendingSuggestion = null;
+        const autoFix = autoFixRequest(payload.text);
         const brief = fn_AF2(payload.text, payload.taskBrief?.taskId ?? (payload.client.kind === 'automation' ? fn_xF2(payload.client.clientId) : null), payload.taskBrief?.originSessionId);
         if (!fn_ps(arg, 'user', payload.messageId)) {
           arg.transcript.push({
@@ -242,6 +335,9 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
             } : {}),
             ...(payload.client?.clientId === collabHostText ? {
               fromCollabHost: true
+            } : {}),
+            ...(autoFix ? {
+              autoFix
             } : {}),
             attachments: fn_vv(payload.attachments),
             mentions: payload.mentions.map(mention => ({
@@ -281,7 +377,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
     case 'assistant.delta':
     case 'thinking.delta':
       {
-        delete arg.rateLimitQueued;
+        fn_clearRetry(arg);
         const payload = arg2.payload,
           type = arg2.kind === 'assistant.delta' ? 'assistant' : 'thinking',
           id = `${payload.messageId}:${payload.blockIndex}`,
@@ -309,6 +405,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
               messageId: payload.messageId,
               text: payload.text,
               streaming: true,
+              parentToolUseId: null,
               ts: arg2.ts
             });
           }
@@ -318,7 +415,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
     case 'assistant.message':
     case 'thinking.message':
       {
-        delete arg.rateLimitQueued;
+        fn_clearRetry(arg);
         const payload = arg2.payload,
           type = arg2.kind === 'assistant.message' ? 'assistant' : 'thinking',
           id = `${payload.messageId}:${payload.blockIndex}`;
@@ -327,9 +424,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         if (value2) {
           value2.text = payload.text;
           value2.streaming = false;
-          if (value2.type === 'assistant') {
-            value2.parentToolUseId = payload.parentToolUseId;
-          }
+          value2.parentToolUseId = payload.parentToolUseId;
         } else {
           if (type === 'assistant') {
             arg.transcript.push({
@@ -348,15 +443,41 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
               messageId: payload.messageId,
               text: payload.text,
               streaming: false,
+              parentToolUseId: payload.parentToolUseId,
               ts: arg2.ts
             });
           }
         }
         break;
       }
+    case 'message.retracted':
+      {
+        // A reply that was refused and is being answered again: what was shown of it goes.
+        const payload = arg2.payload,
+          blocks = new Set(payload.blocks.map(block => `${block.messageId}:${block.blockIndex}`)),
+          tools = new Set(payload.toolUseIds),
+          gone = item => (item.type === 'assistant' || item.type === 'thinking') && blocks.has(item.id) || item.type === 'tool' && tools.has(item.id) || item.type === 'permission' && !!item.toolUseId && tools.has(item.toolUseId);
+        const removed = arg.transcript.filter(gone);
+        if (!removed.length) break;
+        arg.transcript = arg.transcript.filter(item => !gone(item));
+        const ids = new Set(removed.map(item => item.id));
+        arg.pendingApprovals = arg.pendingApprovals.filter(id => !ids.has(id));
+        arg.activity = arg.activity.filter(item => !ids.has(item.id));
+        break;
+      }
+    case 'loop.updated':
+      arg.loop = arg2.payload.loop && {
+        ...arg2.payload.loop
+      };
+      break;
+    case 'goal.updated':
+      arg.goal = arg2.payload.goal && {
+        ...arg2.payload.goal
+      };
+      break;
     case 'tool.started':
       {
-        delete arg.rateLimitQueued;
+        fn_clearRetry(arg);
         const value2 = fn_ui(arg, arg2.payload.toolUseId, arg2.ts, arg2.payload.name);
         value2.parentToolUseId = arg2.payload.parentToolUseId;
         fn_Fs(arg, value2);
@@ -396,12 +517,27 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         value2.result = {
           content: payload.content,
           isError: payload.isError,
-          truncated: payload.truncated
+          truncated: payload.truncated,
+          diff: payload.diff ?? null,
+          images: payload.images ?? []
         };
         if (value2.status !== 'denied' && value2.status !== 'interrupted') {
           value2.status = payload.isError ? 'error' : 'ok';
         }
         value2.parentToolUseId = payload.parentToolUseId;
+        fn_Fs(arg, value2);
+        break;
+      }
+    case 'tool.denied':
+      {
+        const {
+            toolUseId,
+            toolName,
+            ...denial
+          } = arg2.payload,
+          value2 = fn_ui(arg, toolUseId, arg2.ts, toolName);
+        value2.denial = denial;
+        value2.status = 'denied';
         fn_Fs(arg, value2);
         break;
       }
@@ -427,6 +563,14 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
           risk: risk === 'normal' || risk === 'dangerous' || risk === 'outside_workspace' ? risk : null,
           site: payload.site ?? null,
           siteReason: payload.site ? payload.siteReason ?? 'unapproved_site' : null,
+          sessionGrant: payload.sessionGrant ?? null,
+          folderGrant: payload.folderGrant ?? null,
+          defaultToNo: payload.defaultToNo === true,
+          askRule: payload.askRule ?? null,
+          agentId: payload.agentId ?? null,
+          message: null,
+          response: null,
+          siteScopes: payload.siteScopes ?? null,
           status: 'pending',
           decision: null,
           scope: null,
@@ -448,7 +592,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         if (!value2) break;
         if (value2.status = payload.decision === 'allow' ? 'allowed' : payload.decision === 'deny' ? 'denied' : 'cancelled', payload.answers && (value2.answers = {
           ...payload.answers
-        }), value2.decision = payload.decision === 'cancelled' ? null : payload.decision, value2.scope = payload.scope, value2.resolvedAt = payload.resolvedAt, value2.resolvedBy = payload.resolvedBy.clientId === null ? null : {
+        }), value2.message = payload.message, value2.response = payload.response ?? null, value2.decision = payload.decision === 'cancelled' ? null : payload.decision, value2.scope = payload.scope, value2.resolvedAt = payload.resolvedAt, value2.resolvedBy = payload.resolvedBy.clientId === null ? null : {
           clientId: payload.resolvedBy.clientId,
           clientKind: payload.resolvedBy.kind
         }, arg.pendingApprovals = arg.pendingApprovals.filter(pendingApproval => pendingApproval !== payload.requestId), value2.toolUseId) {
@@ -512,7 +656,20 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
     case 'subagent.started':
       {
         const payload = arg2.payload;
-        if (arg.subagents.some(subagent => subagent.taskId === payload.taskId)) break;
+        const known = arg.subagents.find(subagent => subagent.taskId === payload.taskId);
+        if (known) {
+          // A resumed agent keeps its task id.
+          if (known.status !== 'running') {
+            known.status = 'running';
+            known.endedAt = null;
+            known.lastToolName = null;
+            known.background = payload.background;
+          } else if (payload.background) {
+            // The user moved it to the background.
+            known.background = true;
+          }
+          break;
+        }
         arg.subagents.push({
           taskId: payload.taskId,
           toolUseId: payload.toolUseId,
@@ -523,6 +680,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
           background: payload.background,
           status: 'running',
           summary: null,
+          lastToolName: null,
           usage: null,
           parentTaskId: payload.parentTaskId,
           outputFile: null
@@ -540,6 +698,9 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
           }
           if (payload.usage !== null) {
             value2.usage = fn_KF(payload.usage);
+          }
+          if (arg2.kind === 'subagent.output') {
+            value2.lastToolName = payload.lastToolName ?? value2.lastToolName ?? null;
           }
           if (arg2.kind === 'subagent.ended') {
             value2.status = arg2.payload.status;
@@ -562,7 +723,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
             status: payload.status,
             description: payload.description || value2?.description || '',
             startedAt: value2?.startedAt ?? (payload.status === 'running' ? arg2.ts : null),
-            endedAt: value2?.endedAt ?? (payload.status === 'completed' || payload.status === 'failed' || payload.status === 'stopped' ? arg2.ts : null),
+            endedAt: (payload.status === 'running' ? null : value2?.endedAt) ?? (payload.status === 'completed' || payload.status === 'failed' || payload.status === 'stopped' ? arg2.ts : null),
             outputFile: payload.outputFile ?? value2?.outputFile ?? null,
             toolUseId: payload.toolUseId ?? value2?.toolUseId ?? null,
             parentTaskId: payload.parentTaskId ?? value2?.parentTaskId ?? null
@@ -601,6 +762,9 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
           compaction: 'idle'
         };
         arg.context.compaction = arg2.payload.phase === 'started' ? 'running' : arg2.payload.phase === 'failed' ? 'failed' : 'idle';
+        if (arg2.payload.phase !== 'started') {
+          fn_compactionNotice(arg, arg2);
+        }
         break;
       }
     case 'prompt.suggestion':
@@ -608,7 +772,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
       break;
     case 'error':
       {
-        delete arg.rateLimitQueued;
+        fn_clearRetry(arg);
         arg.preparingWsl = false;
         const payload = arg2.payload,
           lastError = {
@@ -626,12 +790,18 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         break;
       }
     case 'notification':
+      // Bookkeeping of the backend: the turn goes on when the session is opened (resumed_after_restart).
+      if (arg2.payload.key === 'interrupted_by_quit') break;
       arg.transcript.push({
         type: 'notice',
         id: arg2.id,
         level: arg2.payload.level,
         key: arg2.payload.key || null,
         text: arg2.payload.text,
+        ...(arg2.payload.params ? {
+          params: arg2.payload.params
+        } : {}),
+        ...(arg2.payload.memories ? { memories: arg2.payload.memories } : {}),
         ts: arg2.ts
       });
       break;
@@ -640,6 +810,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         const payload = arg2.payload;
         arg.diff = {
           baseRef: payload.baseRef,
+          branch: payload.branch ?? null,
           files: payload.totals.files,
           additions: payload.totals.additions,
           deletions: payload.totals.deletions,
@@ -648,6 +819,12 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         };
         break;
       }
+    case 'page.opened':
+      (arg.openedPages ??= []).push({
+        ...arg2.payload,
+        ts: arg2.ts
+      });
+      break;
     case 'preview.server':
       {
         const payload = arg2.payload,

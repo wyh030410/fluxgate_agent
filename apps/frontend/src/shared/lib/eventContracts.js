@@ -106,19 +106,19 @@ const const_m8 = ['added', 'modified', 'deleted', 'renamed', 'binary'];
 
 const const_g8 = ['starting', 'running', 'stopped', 'failed'];
 
-const const_b8 = ['not_git_repository', 'repo_has_no_commits', 'repo_untrusted'];
+const const_b8 = ['not_git_repository', 'repo_has_no_commits', 'repo_untrusted', 'git_unavailable'];
 
-const const_v8 = ['unapproved_site', 'classifier_fallback'];
+const const_v8 = ['unapproved_site', 'classifier_fallback', 'external_write'];
 
 const const_nv = ['idle', 'running', 'closed'];
 
 const const_y8 = ['user', 'app_exit', 'main_archived', 'engine_failed'];
 
-export const const_turnStarted = ['turn.started', 'turn.completed', 'assistant.delta', 'assistant.message', 'thinking.delta', 'thinking.message', 'tool.started', 'tool.input', 'tool.result', 'error', 'notification', 'engine.retry'];
+export const const_turnStarted = ['turn.started', 'turn.completed', 'assistant.delta', 'assistant.message', 'thinking.delta', 'thinking.message', 'tool.started', 'tool.input', 'tool.result', 'message.retracted', 'error', 'notification', 'engine.retry'];
 
 const const_w8 = ['end_turn', 'interrupted', 'error', 'max_turns', 'max_budget', 'max_tokens', 'refusal', 'other'];
 
-const const_k8 = ['model', 'effort', 'permissionMode', 'authMode', 'thinking', 'additionalDirectories', 'collabConfig'];
+const const_k8 = ['model', 'effort', 'permissionMode', 'authMode', 'thinking', 'ultracode', 'additionalDirectories', 'collabConfig'];
 
 const const_sessionCreated = {
   ...const_computerUseActivity,
@@ -136,6 +136,10 @@ const const_sessionCreated = {
     durable: true,
     fromRunner: false
   },
+  'conversation.reset': {
+    durable: true,
+    fromRunner: false
+  },
   'session.config': {
     durable: true,
     fromRunner: false
@@ -144,11 +148,31 @@ const const_sessionCreated = {
     durable: true,
     fromRunner: true
   },
+  'engine.commands': {
+    durable: true,
+    fromRunner: true
+  },
+  'mcp.status': {
+    durable: false,
+    fromRunner: true
+  },
   'engine.retry': {
     durable: false,
     fromRunner: true
   },
   'engine.exited': {
+    durable: true,
+    fromRunner: true
+  },
+  'message.retracted': {
+    durable: true,
+    fromRunner: true
+  },
+  'loop.updated': {
+    durable: true,
+    fromRunner: false
+  },
+  'goal.updated': {
     durable: true,
     fromRunner: true
   },
@@ -204,6 +228,10 @@ const const_sessionCreated = {
     durable: true,
     fromRunner: true
   },
+  'tool.denied': {
+    durable: true,
+    fromRunner: true
+  },
   'permission.requested': {
     durable: true,
     fromRunner: true
@@ -253,6 +281,10 @@ const const_sessionCreated = {
     fromRunner: false
   },
   'preview.server': {
+    durable: true,
+    fromRunner: false
+  },
+  'page.opened': {
     durable: true,
     fromRunner: false
   },
@@ -437,6 +469,7 @@ export const const_sessionCreated2 = {
       sessionId: schema.uuid(),
       messageId: schema.uuid()
     })),
+    agent: schema.optional(parentToolUseId),
     additionalDirectories: schema.optional(schema.array(schema.string({
       min: 1
     }), {
@@ -457,6 +490,21 @@ export const const_sessionCreated2 = {
   'session.renamed': schema.object({
     title: cwd,
     source: schema.literal('user', 'auto')
+  }),
+  'conversation.reset': schema.object({
+    resetId: schema.uuid(),
+    action: schema.literal('clear', 'rewind', 'summarize', 'undo', 'redo'),
+    direction: schema.optional(schema.literal('from', 'up_to')),
+    summary: schema.optional(schema.string()),
+    messageId: schema.nullable(schema.uuid()),
+    trigger: parentToolUseId,
+    files: schema.nullable(schema.object({
+      changed: schema.number({
+        int: true,
+        min: 0
+      })
+    })),
+    previousTitle: parentToolUseId
   }),
   'session.config': schema.object({
     field: schema.oneOf(const_k8),
@@ -489,6 +537,45 @@ export const const_sessionCreated2 = {
       loadReason: cwd
     })))
   }),
+  'mcp.status': schema.object({
+    servers: schema.array(schema.object({
+      name: cwd,
+      status: cwd,
+      error: parentToolUseId,
+      tools: schema.array(schema.object({
+        name: cwd,
+        description: parentToolUseId,
+        readOnly: schema.optional(schema.boolean()),
+        destructive: schema.optional(schema.boolean())
+      }), {
+        max: 500
+      })
+    }), {
+      max: 200
+    })
+  }),
+  'engine.commands': schema.object({
+    commands: schema.array(schema.object({
+      name: schema.string({
+        min: 1,
+        max: 200
+      }),
+      description: schema.string({
+        max: 400
+      }),
+      argumentHint: schema.string({
+        max: 200
+      }),
+      aliases: schema.array(schema.string({
+        max: 200
+      }), {
+        max: 20
+      }),
+      builtin: schema.boolean()
+    }), {
+      max: 500
+    })
+  }),
   'engine.retry': schema.object({
     attempt: schema.number({
       int: true,
@@ -502,7 +589,55 @@ export const const_sessionCreated2 = {
       min: 0
     }),
     httpStatus,
-    code: schema.oneOf(const_rl)
+    code: schema.oneOf(const_rl),
+    noResponse: schema.optional(schema.boolean())
+  }),
+  'message.retracted': schema.object({
+    blocks: schema.array(schema.object({
+      messageId: schema.uuid(),
+      blockIndex: schema.number({
+        int: true,
+        min: 0
+      })
+    }), {
+      max: 5000
+    }),
+    toolUseIds: schema.array(schema.string({
+      min: 1
+    }), {
+      max: 5000
+    })
+  }),
+  'loop.updated': schema.object({
+    loop: schema.nullable(schema.object({
+      prompt: schema.string(),
+      everyMinutes: schema.nullable(schema.number({
+        int: true,
+        min: 1
+      })),
+      rounds: schema.number({
+        int: true,
+        min: 0
+      }),
+      nextAt: parentToolUseId,
+      note: parentToolUseId
+    })),
+    reason: schema.string()
+  }),
+  'goal.updated': schema.object({
+    goal: schema.nullable(schema.object({
+      condition: schema.string({
+        min: 1,
+        max: 2000
+      }),
+      iterations: schema.number({
+        int: true,
+        min: 0
+      }),
+      lastReason: schema.nullable(schema.string({
+        max: 2000
+      }))
+    }))
   }),
   'engine.exited': schema.object({
     reason: schema.literal('closed', 'crashed', 'killed'),
@@ -633,7 +768,41 @@ export const const_sessionCreated2 = {
     isError: schema.boolean(),
     content: cwd,
     truncated: schema.boolean(),
-    parentToolUseId
+    parentToolUseId,
+    diff: schema.optional(schema.array(schema.object({
+      oldStart: schema.number({
+        min: 0
+      }),
+      newStart: schema.number({
+        min: 0
+      }),
+      lines: schema.array(cwd)
+    }))),
+    images: schema.optional(schema.array(schema.object({
+      attachmentId: schema.uuid(),
+      name: cwd,
+      mimeType: cwd,
+      size: schema.number({
+        min: 0
+      })
+    })))
+  }),
+  'tool.denied': schema.object({
+    toolUseId: schema.string({
+      min: 1
+    }),
+    toolName: cwd,
+    reasonType: parentToolUseId,
+    reasonCode: parentToolUseId,
+    reason: schema.nullable(schema.string({
+      max: 2000
+    })),
+    message: schema.string({
+      max: 4000
+    }),
+    agentId: parentToolUseId,
+    cwd: schema.optional(schema.string()),
+    allowedBy: schema.optional(schema.uuid())
   }),
   'permission.requested': schema.object({
     requestId: schema.uuid(),
@@ -657,20 +826,38 @@ export const const_sessionCreated2 = {
       max: 255
     })),
     siteReason: schema.optional(schema.oneOf(const_v8)),
-    alwaysRules: schema.optional(schema.nullable(slashCommands))
+    siteScopes: schema.optional(schema.array(schema.literal('once', 'session', 'always'), {
+      max: 2
+    })),
+    alwaysRules: schema.optional(schema.nullable(slashCommands)),
+    sessionGrant: schema.optional(schema.nullable(schema.oneOf(['acceptEdits']))),
+    folderGrant: schema.optional(parentToolUseId),
+    sessionMode: schema.optional(schema.nullable(schema.oneOf(['acceptEdits']))),
+    suppressAlways: schema.optional(schema.boolean()),
+    defaultToNo: schema.optional(schema.boolean()),
+    askRule: schema.optional(parentToolUseId),
+    decisionReasonType: schema.optional(parentToolUseId),
+    agentId: schema.optional(parentToolUseId),
+    mcpServer: schema.optional(schema.nullable(schema.object({
+      name: cwd,
+      source: cwd
+    })))
   }),
   'permission.resolved': schema.object({
     requestId: schema.uuid(),
     decision: schema.literal('allow', 'deny', 'cancelled'),
-    scope: schema.literal('once', 'always', null),
+    scope: schema.literal('once', 'session', 'always', null),
     resolvedBy: client,
     resolvedAt: schema.iso(),
-    reason: schema.literal('answered', 'rule', 'interrupted', 'session_closed', 'engine_cancelled'),
+    reason: schema.literal('answered', 'rule', 'mode', 'interrupted', 'session_closed', 'engine_cancelled'),
     rules: slashCommands,
     message: parentToolUseId,
     answers: schema.optional(schema.record(schema.string({
       max: 10000
-    })))
+    }))),
+    response: schema.optional(schema.string({
+      max: 10000
+    }))
   }),
   'tasks.updated': schema.object({
     items: schema.array(schema.object({
@@ -771,6 +958,7 @@ export const const_sessionCreated2 = {
   }),
   'diff.stats': schema.object({
     baseRef: parentToolUseId,
+    branch: schema.optional(parentToolUseId),
     files: schema.array(schema.object({
       path: schema.string({
         min: 1
@@ -843,6 +1031,24 @@ export const const_sessionCreated2 = {
     attached: schema.optional(schema.boolean()),
     toolUseId: schema.optional(parentToolUseId)
   }),
+  'page.opened': schema.object({
+    toolUseId: parentToolUseId,
+    url: schema.string({
+      min: 1,
+      max: 4000
+    }),
+    title: schema.nullable(schema.string({
+      max: 300
+    })),
+    image: schema.nullable(schema.object({
+      attachmentId: schema.uuid(),
+      name: cwd,
+      mimeType: cwd,
+      size: schema.number({
+        min: 0
+      })
+    }))
+  }),
   'side.created': schema.object({
     sideId: schema.uuid(),
     atMessageId: schema.uuid(),
@@ -885,7 +1091,15 @@ export const const_sessionCreated2 = {
     level: schema.literal('info', 'warning', 'error'),
     key: cwd,
     text: cwd,
-    source: schema.literal('engine', 'host')
+    source: schema.literal('engine', 'host'),
+    params: schema.optional(schema.record(schema.string({
+      max: 200
+    }))),
+    memories: schema.optional(schema.array(schema.object({
+      path: schema.nullable(schema.string({ max: 1000 })),
+      scope: schema.literal('personal', 'team', 'organization'),
+      text: schema.optional(schema.string({ max: 2000 }))
+    }), { max: 20 }))
   }),
   'shell.command': schema.object({
     sessionId: schema.uuid(),

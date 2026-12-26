@@ -5,11 +5,12 @@
       "sections": {
         "mcp": "MCP servers",
         "skills": "Skills",
-        "plugins": "Plugins"
+        "plugins": "Plugins",
+        "hooks": "Hooks"
       },
       "mcp": {
         "title": "MCP servers",
-        "desc": "The workbench connects only to servers you add and confirm here. Changes apply the next time the engine starts.",
+        "desc": "The workbench connects only to servers you add and confirm here. Running sessions on this computer take changes over by themselves.",
         "add": "Add",
         "importFromDesktop": "Import from Claude Desktop",
         "empty": "No MCP servers yet",
@@ -109,7 +110,7 @@
           "npxNote": "This command downloads an npm package every time it starts. After saving, install it in the workbench first (domestic mirror by default); the engine then starts it without downloading.",
           "save": "Save",
           "cancel": "Cancel",
-          "restartNote": "Applies the next time the engine starts.",
+          "restartNote": "Running sessions on this computer take the change over by themselves.",
           "removeRow": "Remove"
         },
         "import": {
@@ -230,9 +231,9 @@
         "requestFailed": "Could not complete ({code})"
       },
       "skills": {
-        "title": "Skills",
-        "desc": "Import skills, agents, memory, and permissions from your Claude config directory. Import is read-only on the source directory.",
-        "empty": "No skills imported yet",
+        "title": "Claude configuration",
+        "desc": "Copy skills, commands, agents, instructions, output styles, rules and hooks from a Claude config folder. The folder itself is never changed.",
+        "empty": "Nothing imported yet",
         "recordTitle": "From {dir}",
         "recordSummary": "{skills} skills · {agents} agents · {hooks} hooks",
         "scope": {
@@ -240,7 +241,7 @@
           "project": "This project"
         },
         "hooks": "Enabled hooks",
-        "removeTitle": "Remove skill import",
+        "removeTitle": "Remove import",
         "removeMessage": "Remove import from \"{dir}\"?",
         "hook": {
           "risk": {
@@ -250,11 +251,12 @@
           }
         },
         "import": {
-          "title": "Import skills",
-          "note": "Only reads the directory you name; never modifies it. Credentials and env vars are not imported.",
+          "title": "Import configuration",
+          "note": "Only reads the folder you choose and makes a copy. Credentials, environment variables and helper scripts are not copied.",
           "sourceDirLabel": "Source directory",
           "sourceDirPlaceholder": "e.g. C:\\Users\\you\\.claude",
           "scan": "Scan",
+          "scanBlocked": "Choose a folder first",
           "scanFailed": "Scan failed — check that the path is correct",
           "back": "Back",
           "run": "Import selected",
@@ -263,15 +265,54 @@
           "skillsLabel": "Skills",
           "agentsLabel": "Agents",
           "memoryLabel": "Memory (CLAUDE.md)",
-          "permissionsLabel": "Permissions (allowedTools / blockedTools)",
-          "allowedBlocked": "{a} allowed · {b} blocked",
+          "permissionsLabel": "Permission rules",
           "hooksLabel": "Hooks (require separate confirmation)",
-          "hooksNote": "Hooks run commands on session events. Off by default — only tick ones you trust."
+          "hooksNote": "Hooks run commands on session events. Off by default — only tick ones you trust.",
+          "commandsLabel": "Commands",
+          "outputStylesLabel": "Output styles",
+          "rulesLabel": "Rule files",
+          "permissionsNote": "Rules that allow something are off until you tick them.",
+          "rule": {
+            "allow": "Allow",
+            "deny": "Forbid",
+            "ask": "Ask"
+          },
+          "files": "{n} file | {n} files",
+          "hasHooks": "Not copied: it starts hooks or MCP servers by itself",
+          "folderFrom": "From {dir}",
+          "warning": {
+            "env_vars_stripped": "Environment variables, keys and MCP servers in settings.json are not copied.",
+            "addresses_stripped": "Server addresses in settings.json are not copied.",
+            "links_skipped": "Links to other places were left out.",
+            "invalid_names_skipped": "Files with unusual names were left out.",
+            "too_large_skipped": "Skill folders that are too large were left out.",
+            "hook_command_sensitive": "Hooks whose command contains an address or a key were left out.",
+            "hook_type_skipped": "Hooks of kinds that cannot be imported were left out.",
+            "rules_skipped": "Permission rules that look like they contain a key were left out."
+          }
+        },
+        "importedAt": "Copied on {date}",
+        "changed": "The folder has changed since",
+        "update": "Update…",
+        "home": {
+          "title": "Your Claude Code setup",
+          "found": "{dir} was found on this computer.",
+          "use": "Use my Claude Code setup…"
+        },
+        "count": {
+          "skills": "{n} skill | {n} skills",
+          "commands": "{n} command | {n} commands",
+          "agents": "{n} agent | {n} agents",
+          "outputStyles": "{n} output style | {n} output styles",
+          "rules": "{n} rule file | {n} rule files",
+          "memory": "CLAUDE.md",
+          "permissions": "{n} permission rule | {n} permission rules",
+          "hooks": "{n} hook | {n} hooks"
         }
       },
       "plugins": {
         "title": "Plugins",
-        "desc": "Install and manage skill, agent, MCP server, or hook plugins. Hooks are off by default and must be enabled explicitly.",
+        "desc": "Install and manage plugins with skills, agents, output styles, MCP servers, hooks or language servers. What runs by itself is off until you turn it on.",
         "empty": "No plugins installed yet",
         "scopeUser": "All projects",
         "scopeProject": "This project",
@@ -289,7 +330,10 @@
           "skill": "{n} skill | {n} skills",
           "agent": "{n} agent | {n} agents",
           "mcp": "{n} MCP",
-          "hook": "{n} hook | {n} hooks"
+          "hook": "{n} hook | {n} hooks",
+          "command": "{n} command | {n} commands",
+          "style": "{n} output style | {n} output styles",
+          "lsp": "{n} language server | {n} language servers"
         },
         "removeTitle": "Uninstall plugin",
         "removeMessage": "Uninstall \"{name}\"?",
@@ -299,6 +343,7 @@
           "sourceLabel": "Source (local directory)",
           "sourcePlaceholder": "e.g. F:\\Plugins\\my-plugin",
           "preview": "Preview",
+          "previewBlocked": "Choose or enter the plugin folder first",
           "previewFailed": "Preview failed — check that the path is correct",
           "confirm": "Install",
           "failed": "Install failed",
@@ -306,15 +351,55 @@
           "permissions": "Declared permissions",
           "unsupported": "Not supported by this workbench version",
           "warning": {
-            "lsp_not_supported": "Contains LSP components — not supported in this version; they will be skipped",
             "hooks_require_enablement": "Contains hook components — off by default; enable them manually after install",
             "mcp_requires_approval": "Contains MCP servers — they are not started with the plugin; review and add them in MCP servers",
-            "commands_not_supported": "Contains slash commands — not supported in this version; they will be skipped",
             "unsupported_components": "Some components are not recognised or not allowed — they are listed and will not be loaded",
-            "duplicate_hook_ids": "The same hook is declared more than once — this plugin cannot be installed"
+            "duplicate_hook_ids": "The same hook is declared more than once — this plugin cannot be installed",
+            "lsp_requires_enablement": "Contains language servers — off by default; turn them on after install"
           }
         }
-      }
+      },
+      "hooks": {
+        "title": "Hooks",
+        "desc": "They run by themselves on session events: commands, web requests or questions to the model. They come from trusted folders, imported configuration and plugins.",
+        "switch": "Run hooks",
+        "locked": "Your organization's policy turns these hooks off.",
+        "headers": "Headers: {names}",
+        "sends": "Sends from your environment: {names}",
+        "empty": "No hooks are active.",
+        "skipped": "Not run",
+        "skippedDesc": "These hooks come with your folders, imports or plugins, but do not run here.",
+        "reason": {
+          "event": "Event not supported",
+          "type": "Type \"{type}\" not supported",
+          "args": "Separate arguments not supported",
+          "powershell": "PowerShell not supported",
+          "if": "Condition not supported",
+          "credential": "Would receive your access key",
+          "neighbour": "Off because of another hook of this folder",
+          "url": "This address is not allowed: use https, or a server on this computer",
+          "prompt": "It has no question for the model",
+          "user_config": "It would put plugin settings into a command",
+          "mcp_tool": "Would run an MCP tool without asking you",
+          "worktree": "The workbench creates and removes worktrees itself"
+        },
+        "source": {
+          "project": "Folder {name}",
+          "import": "Imported from {name}",
+          "plugin": "Plugin {name}"
+        },
+        "folders": "Trusted folders",
+        "trustedAt": "Trusted on {date}",
+        "forget": "Stop trusting",
+        "type": {
+          "command": "Command",
+          "http": "Web request",
+          "prompt": "Asks the model",
+          "agent": "Asks an agent",
+          "mcp_tool": "MCP tool"
+        }
+      },
+      "withoutFolder": "Chats without a folder"
     }
   }
 }

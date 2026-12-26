@@ -4,6 +4,8 @@ import { newUuid, nowIso } from "../contracts/common";
 import { SIDE_OUTPUT_KINDS } from "../contracts/events";
 import { engineDirectories } from "../contracts/runner";
 import { WorkbenchError } from "../errors";
+import { SAID_KINDS, newestOf, visibleHistory } from "../history";
+import { engineSourceOf, forkOrigin, storedEvents } from "../rewind";
 
 import { EventEmitter as EventEmitter8 } from "node:events";
 function createSideQuestionService(deps) {
@@ -18,8 +20,7 @@ function sideQuestionHandler(side2, store2) {
       } else {
         let at2 = cmd.atMessageId;
         if (!at2) {
-          let last2 = store2.listEvents(accountId, main.id, { afterSeq: 0, limit: 2e4, kinds: ["message.user", "assistant.message"] }).at(-1);
-          at2 = last2 ? last2.payload.messageId : void 0;
+          at2 = endOf(visibleHistory(storedEvents(store2, accountId, main.id, SAID_KINDS)));
         }
         if (!at2) throw new WorkbenchError("INVALID_COMMAND", "nothing to ask about yet", { hint: "empty_session" });
         sideId = (await side2.open(accountId, main.id, at2, cmd.title)).sideId;
@@ -35,6 +36,12 @@ function sideQuestionHandler(side2, store2) {
     closeForSession: (accountId, sessionId2) => side2.closeForSession(accountId, sessionId2)
   };
 }
+/** Where a side question about the whole conversation stands; a conversation that is only a summary has no message. */
+function endOf(history) {
+  let { messageId, summary } = newestOf(history);
+  return messageId ?? summary?.payload.messageId ?? summary?.payload.resetId;
+}
+const GOAL_CLEAR_MS = 60_000;
 let SIDE_APPROVAL_DENIED, SideQuestionService;
 
 
@@ -52,17 +59,20 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
        * Returns sideId immediately; no runner is started yet (lazy start on first send).
        */
       async open(accountId, mainSessionId, atMessageId, title2) {
-        let allEvents = this.deps.store.listEvents(accountId, mainSessionId, { afterSeq: 0, limit: 2e4 }), cutIndex = allEvents.findIndex(
+        let allEvents = visibleHistory(storedEvents(this.deps.store, accountId, mainSessionId)), cutIndex = allEvents.findIndex(
           (e10) => (e10.kind === "message.user" || e10.kind === "assistant.message") && e10.payload.messageId === atMessageId
-        );
+        ), afterSummary = newestOf(allEvents).summary !== null && endOf(allEvents) === atMessageId;
+        if (afterSummary) cutIndex = allEvents.length - 1;
         if (cutIndex < 0)
           throw new WorkbenchError("INVALID_COMMAND", "message not found in this session", { hint: "message_not_found" });
         let contextSnapshot = allEvents.slice(0, cutIndex + 1), mainRecord = this.deps.store.getSession(accountId, mainSessionId), runnerMeta = null;
         if (mainRecord) {
-          let cut3 = allEvents[cutIndex], atEngineRef = cut3.kind === "assistant.message" ? cut3.payload.engineRef : cut3.payload.messageId;
+          let cut3 = allEvents[cutIndex], atEngineRef = afterSummary ? engineSourceOf(this.deps.store, mainRecord)?.atEngineRef : cut3.kind === "assistant.message" ? cut3.payload.engineRef : cut3.payload.messageId;
           runnerMeta = {
             cwd: mainRecord.cwd,
+            projectId: mainRecord.projectId ?? null,
             model: mainRecord.model,
+            agent: mainRecord.agent ?? null,
             effort: mainRecord.effort,
             permissionMode: mainRecord.permissionMode,
             authMode: mainRecord.authMode,
@@ -71,7 +81,7 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
             promptAppend: mainRecord.promptAppend,
             engineSessionId: newUuid(),
             // fresh engine session for the side question
-            fromEngineSessionId: mainRecord.engineSessionId && mainRecord.engineVersion ? mainRecord.engineSessionId : null,
+            fromEngineSessionId: forkOrigin(this.deps.store, mainRecord),
             atEngineRef: atEngineRef ?? null
           };
         }
@@ -88,6 +98,7 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
           runnerMeta,
           runner: null,
           pumpPromise: null,
+          starting: null,
           emitter: new EventEmitter8()
         };
         return this.sessions.set(sideId, session), this.emit(session, "side.created", {
@@ -103,7 +114,10 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
       async send(accountId, sideId, text9) {
         let session = this.getSession(accountId, sideId);
         if (session.state === "closed") throw new Error(`side session ${sideId} is already closed`);
-        session.runner || await this.startRunner(session), this.setState(session, "running");
+        // "Ask before switching models" was changed since the engine started: the next answer comes from one that knows it.
+        session.runner && !session.starting && (session.state !== "idle" || session.askSwitch === this.askSwitch(accountId)) || await (session.starting ??= this.startRunner(session).finally(() => {
+          session.starting = null;
+        })), this.setState(session, "running");
         let messageId = newUuid(), msg = {
           messageId,
           blocks: [{ type: "text", text: text9 }]
@@ -125,6 +139,10 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
       async closeForSession(accountId, mainSessionId) {
         let ids2 = [...this.sessions.values()].filter((s) => s.accountId === accountId && s.mainSessionId === mainSessionId).map((s) => s.sideId);
         await Promise.all(ids2.map((id) => this.close(accountId, id, "main_archived")));
+      }
+      /** A side question of this session is being answered. */
+      isAsking(accountId, mainSessionId) {
+        return [...this.sessions.values()].some((s) => s.accountId === accountId && s.mainSessionId === mainSessionId && s.state === "running");
       }
       /** Main session a side question belongs to (null = unknown / closed / other account). */
       mainOf(accountId, sideId) {
@@ -211,8 +229,18 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
           } catch {
           }
       }
-      /** Start a runner session for the side question (lazy, called on first send). */
+      askSwitch(accountId) {
+        return this.deps.askBeforeModelSwitch?.(accountId) === !0;
+      }
+      /** Start a runner session for the side question (lazy, called on first send, and again after a change of the setting). */
       async startRunner(session) {
+        if (session.runner) {
+          let old = session.runner;
+          session.runner = null, await old.close().catch(() => {
+          }), await session.pumpPromise?.catch(() => {
+          }), session.pumpPromise = null;
+        }
+        let askBeforeModelSwitch = this.askSwitch(session.accountId);
         let meta3 = session.runnerMeta;
         if (!meta3) throw new Error("side session has no runner metadata (main session record not found)");
         let kind = meta3.runnerKind || this.deps.defaultRunnerKind, runner = this.deps.runners[kind];
@@ -220,12 +248,13 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
         let auth = await this.deps.auth.resolve(meta3.authMode, {
           accountId: session.accountId,
           model: meta3.model
-        }), engineSession = meta3.fromEngineSessionId ? { mode: "fork", engineSessionId: meta3.engineSessionId, fromEngineSessionId: meta3.fromEngineSessionId, atEngineRef: meta3.atEngineRef } : { mode: "new", engineSessionId: meta3.engineSessionId }, spec = {
+        }), engineSession = session.asked ? { mode: "resume", engineSessionId: meta3.engineSessionId } : meta3.fromEngineSessionId ? { mode: "fork", engineSessionId: meta3.engineSessionId, fromEngineSessionId: meta3.fromEngineSessionId, atEngineRef: meta3.atEngineRef } : { mode: "new", engineSessionId: meta3.engineSessionId }, spec = {
           sessionId: session.sideId,
           accountId: session.accountId,
           cwd: meta3.cwd,
           additionalDirectories: engineDirectories(meta3.cwd, meta3.additionalDirectories, this.deps.platform).slice(1),
           model: meta3.model,
+          ...meta3.agent ? { agent: meta3.agent } : {},
           effort: meta3.effort,
           // Side questions never ask: manual mode, no saved rules, every approval request is refused below.
           permissionMode: "default",
@@ -234,19 +263,49 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
           // Same system prompt as the main session (forked transcript, warm prompt cache).
           promptAppend: meta3.promptAppend,
           allowRules: [],
+          projectId: meta3.projectId,
           engineSession,
           promptSuggestions: !1,
+          askBeforeModelSwitch,
           // The memory of the chat it was asked in.
           autoMemoryDirectory: this.deps.memoryDirectory?.(session.accountId, session.mainSessionId, runner.kind, auth.configDir)
-        }, rs = await runner.start(spec);
-        session.runner = rs, session.pumpPromise = this.pumpRunner(session, rs);
+        }, rs = await runner.start(spec), events = rs.events[Symbol.asyncIterator]();
+        session.runner = rs, session.askSwitch = askBeforeModelSwitch;
+        try {
+          engineSession.mode === "fork" && await this.dropGoal(session, rs, events);
+        } catch (err) {
+          throw session.runner = null, await rs.close().catch(() => {
+          }), err;
+        }
+        session.pumpPromise = this.pumpRunner(session, rs, events);
+      }
+      /** The copy may have a /goal open, also one that was met or cleared after its last message or came with a conversation from the terminal, and the engine would work towards it. The command makes no model call, with or without a goal. */
+      async dropGoal(session, rs, events) {
+        let timer, late = new Promise((_resolve, reject) => {
+          timer = setTimeout(() => reject(new WorkbenchError("ENGINE_START_FAILED", "the side question could not start", { hint: "side_engine_failed" })), GOAL_CLEAR_MS);
+        });
+        try {
+          await rs.send({ messageId: newUuid(), blocks: [{ type: "text", text: "/goal clear" }] });
+          for (;;) {
+            let { done, value: event } = await Promise.race([events.next(), late]);
+            if (done || event.kind === "engine.exited") throw new WorkbenchError("ENGINE_START_FAILED", "the side question could not start", { hint: "side_engine_failed" });
+            if (event.kind === "turn.completed") return;
+            /^(engine|mcp)\.|^notification$/.test(event.kind) && this.emit(session, `side.runner.${event.kind}`, event.payload);
+          }
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+      /** The model declined and the user wants to be asked before another one answers; nobody can be asked here, so it is said. */
+      noteDeclined(session, { input }) {
+        input?.mode === "model_switch" && this.emit(session, "side.runner.notification", { level: "warning", key: "refusal_no_fallback", text: "", source: "host", params: { from: input.from } });
       }
       /** Drain runner events into in-memory SideEvents. */
-      async pumpRunner(session, rs) {
+      async pumpRunner(session, rs, events) {
         try {
-          for await (let event of rs.events) {
+          for await (let event of { [Symbol.asyncIterator]: () => events }) {
             if (session.state === "closed") break;
-            this.emit(session, `side.runner.${event.kind}`, event.payload), event.kind === "permission.requested" && rs.respondPermission(event.payload.requestId, { decision: "deny", message: SIDE_APPROVAL_DENIED }).catch(() => !1), event.kind === "turn.started" ? session.state !== "running" && this.setState(session, "running") : (event.kind === "turn.completed" || event.kind === "engine.exited") && session.state === "running" && this.setState(session, "idle");
+            this.emit(session, `side.runner.${event.kind}`, event.payload), event.kind === "permission.requested" && this.noteDeclined(session, event.payload), event.kind === "permission.requested" && rs.respondPermission(event.payload.requestId, { decision: "deny", message: SIDE_APPROVAL_DENIED }).catch(() => !1), event.kind === "assistant.message" && (session.asked = !0), event.kind === "turn.started" ? session.state !== "running" && this.setState(session, "running") : (event.kind === "turn.completed" || event.kind === "engine.exited") && session.state === "running" && this.setState(session, "idle");
           }
         } catch {
         }

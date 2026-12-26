@@ -54,6 +54,7 @@
         "description": "预览发给 Fluxgate 支持的问题报告。报告包含应用与引擎版本、操作系统、已知错误代码和时间，日志可选。",
         "preview": "预览报告",
         "reviewed": "我已检查报告、文件名和用户名，确认后再分享。",
+        "reviewFirst": "勾选上面这一项后，才能导出或复制。",
         "copy": "复制报告",
         "open": "打开 Fluxgate 支持",
         "opened": "已打开 Fluxgate 支持渠道。是否粘贴报告、附加 ZIP，由你自行选择。"
@@ -70,9 +71,7 @@
         "configured": "已配置",
         "notConfigured": "支持，尚未配置",
         "direct": "直接连接",
-        "strictTls": "始终校验证书，仅使用应用审定的代理和 CA，不继承系统代理环境变量。",
-        "parityWarning": "此诊断配置尚未与引擎接线，结果不能代表引擎实际使用的网络配置。",
-        "overseas": "所在地区使用官方登录及官方 API 时，可能需要海外网络。",
+        "strictTls": "始终校验证书，仅使用应用审定的代理和 CA，不继承系统代理环境变量。",        "overseas": "所在地区使用官方登录及官方 API 时，可能需要海外网络。",
         "noAccountValidation": "HTTP 401、404 或 405 可说明网络通路可达，不代表账号鉴权成功。重定向只显示，不跟随。此域名清单为基础诊断，不表示应开放厂商的所有 CDN。",
         "modes": {
           "fluxgate": "Fluxgate 登录",

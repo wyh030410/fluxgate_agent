@@ -301,6 +301,9 @@ export function useSessionMarks() {
 
 export const const_sessionStatusEnabled = {
   'sessionStatus.enabled': true,
+  'hooks.enabled': true,
+  'sessionTitles.enabled': true,
+  'skills.overrides': {},
   'workflows.dynamic': true,
   'summaries.enabled': true,
   'unrelatedTask.mode': 'ask',
@@ -314,7 +317,9 @@ export const const_sessionStatusEnabled = {
   'browser.enabled': true,
   'computerUse.enabled': false,
   'keepAwake.enabled': true,
+  'keepAwake.schedules': false,
   'appearance.codeTheme': 'default',
+  'appearance.diffColors': 'default',
   'appearance.codeFontFamily': '',
   'appearance.codeFontSize': 14,
   'notifications.taskDone': true,
@@ -324,6 +329,7 @@ export const const_sessionStatusEnabled = {
   'wellbeing.lateNightReminder': false,
   'desktop.launchOnStartup': false,
   'desktop.minimizeToTray': true,
+  'desktop.globalShortcut': null,
   'desktop.autoUpdate': true
 };
 
@@ -334,9 +340,12 @@ export const const_promptAdditionsEnabled2 = {
   'defaults.effort': null,
   'defaults.permissionMode': 'default',
   'permissions.allowBypass': false,
-  'worktree.enabledByDefault': true,
+  'worktree.enabledByDefault': false,
   'worktree.branchPrefix': 'fluxgate/',
   'suggestions.enabled': false,
+  'agents.progressSummaries': false,
+  'models.askBeforeSwitch': false,
+  'defaults.fallbackModels': [],
   'transcript.viewMode': 'normal',
   locale: 'zh',
   'auth.mode': 'fluxgate',
@@ -344,5 +353,6 @@ export const const_promptAdditionsEnabled2 = {
   'notifications.enabled': true,
   'browser.keepCookies': false,
   'network.proxyUrl': null,
+  'webFetch.skipDomainCheck': false,
   'ui.mode': 'code'
 };

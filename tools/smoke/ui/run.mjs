@@ -55,6 +55,9 @@ const sqlite = packaged ? null : opt("--electron-sqlite");
 const gateway = args.includes("--gateway") ? await startMockGateway({ port: Number(opt("--gateway-port", "0")), mode: Object.fromEntries(new URLSearchParams(opt("--gateway-mode", ""))) }) : null;
 const site = loopbackSiteOrigin(gateway ? { FLUXGATE_SITE_ORIGIN: gateway.origin } : process.env);
 fs.mkdirSync(userData, { recursive: true });
+// Runs side by side would all try the app's first port at the same moment: a new profile gets one of its own.
+const portFile = path.join(userData, "app-port.json");
+if (!packaged && !fs.existsSync(portFile)) fs.writeFileSync(portFile, JSON.stringify({ port: 20000 + process.pid % 20000 }));
 fs.mkdirSync(work, { recursive: true });
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 const files = {

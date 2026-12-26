@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ChevronsUpDownIcon, XIcon } from "lucide-vue-next";
 import { computed, ref, unref } from "vue";
+import { overlayPadding } from "@/shared/lib/overlayPlace.js";
 import { createDialogStack } from "@/shared/lib/dialogStack.js";
 import { ComboboxAnchor, ComboboxContent, ComboboxGroup, ComboboxInput, ComboboxItem, ComboboxItemIndicator, ComboboxLabel, ComboboxPortal, ComboboxRoot, ComboboxSeparator, ComboboxTrigger, ComboboxViewport } from "@/vendor/reka-ui-combobox.js";
 
@@ -241,7 +242,7 @@ const {
         :side="side"
         :align="align"
         :side-offset="sideOffset"
-        :collision-padding="10"
+        :collision-padding="overlayPadding"
         :avoid-collisions="true"
         :data-testid="contentTestId"
         data-slot="combobox-popup"

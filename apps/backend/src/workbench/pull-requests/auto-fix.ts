@@ -59,13 +59,15 @@ function buildCiFixRequest(pr3, failed) {
     failedChecks: failed.map((c10) => ({ name: c10.name, runId: c10.runId }))
   };
 }
-function buildReviewFixRequest(pr3, c10) {
+function buildReviewFixRequest(pr3, comments) {
   let lines = [
     ...header2(pr3, "review comment"),
-    "A reviewer the user allowed left the review comment below. Decide yourself whether and how it applies to the code.",
-    `<untrusted-pr-review-comment author=${quoteUntrusted(c10.author, 64)} association=${quoteUntrusted(c10.authorAssociation, 32)}>`,
-    quoteUntrusted(c10.body, MAX_COMMENT_CHARS),
-    "</untrusted-pr-review-comment>",
+    `${comments.length > 1 ? `Reviewers the user allowed left the ${comments.length} review comments` : "A reviewer the user allowed left the review comment"} below. Decide yourself whether and how it applies to the code.`,
+    ...comments.flatMap((c10) => [
+      `<untrusted-pr-review-comment author=${quoteUntrusted(c10.author, 64)} association=${quoteUntrusted(c10.authorAssociation, 32)}${c10.path ? ` file=${quoteUntrusted(c10.path, 400)}${c10.line ? ` line="${Number(c10.line)}"` : ""}` : ""}>`,
+      quoteUntrusted(c10.body, MAX_COMMENT_CHARS),
+      "</untrusted-pr-review-comment>"
+    ]),
     ...FOOTER
   ];
   return {
@@ -78,7 +80,7 @@ function buildReviewFixRequest(pr3, c10) {
     headBranch: pr3.headBranch,
     message: lines.join(`
 `),
-    comment: { id: c10.id, author: c10.author, authorAssociation: c10.authorAssociation, body: c10.body }
+    comments: comments.map((c10) => ({ id: c10.id, author: c10.author, authorAssociation: c10.authorAssociation, body: c10.body }))
   };
 }
 let COLLABORATOR_ASSOCIATIONS, GITHUB_LOGIN_RE, MAX_ALLOWED_REVIEWERS, MAX_COMMENT_CHARS, MAX_CHECK_NAME_CHARS, MAX_CHECKS_LISTED, ESCAPE_RANGES, FOOTER;

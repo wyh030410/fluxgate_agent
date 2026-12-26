@@ -1,12 +1,21 @@
 {
   "workbench": {
     "notify": {
+      "auto_mode_reset": "Auto mode is not available for this model. Permissions are back to Manual.",
+      "files_rewound": "The files are back to how they were before the message.",
       "effort_reset": "The new model does not support the current thinking effort; it was reset to the model's default.",
       "approval_not_delivered": "The engine is no longer waiting for this approval.",
       "engine_settings_quarantined": "Settings that could change the endpoint or keys were found in the workbench's own config folder and moved aside before start (the original is backed up).",
       "project_local_memory_blocked": "The project's .claude/settings.local.json contains unsafe settings, so CLAUDE.local.md was not read this time.",
+      "hooks_need_git_bash": "Hooks were not run: this computer has no Git Bash. Install Git for Windows, then detect Git again in Settings.",
+      "resumed_after_restart": "Resumed after restart",
       "auth_switched": "Switched sign-in: replies in this session now use the new channel.",
-      "channel_switched": "Switched to {channel}; prompt cache will be rebuilt on this turn."
+      "channel_switched": "Switched to {channel}; prompt cache will be rebuilt on this turn.",
+      "folder_setup_blocked": "Part of the folder's Claude setup was not used because it contains settings the workbench does not allow.",
+      "folder_setup_changed": "The folder's Claude setup has changed. It is not used until you review it.",
+      "cli_imported": "Continued from a terminal session",
+      "cli_imported_partial": "Continued from a terminal session. Older messages are not shown.",
+      "queue_send_failed": "The queued message could not be sent. It is still in the queue; send it again when you are ready."
     },
     "modelReason": {
       "not_in_group": "Not available in the current sign-in's group",

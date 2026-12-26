@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ChevronRightIcon } from "lucide-vue-next";
-import { computed, onMounted, ref, unref, useId } from "vue";
+import { computed, onMounted, ref, unref, useId, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { request } from "@/shared/lib/api.js";
 import { const_Mk } from "@/shared/lib/deepReviewContracts.js";
 import { Class_Ps } from "@/shared/lib/workbenchClient.js";
+import { settingsTarget } from "@/shared/lib/settingsDialogState.js";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
 import WbButton from "@/shared/WbButton.vue";
 import WbFrame from "@/shared/WbFrame.vue";
@@ -88,6 +89,21 @@ const revokeSite = async site => fn2(await workbenchHost.command({
   kind: 'browser_site',
   site
 }));
+const addRule = async rule => fn2(await workbenchHost.command({
+  type: 'approval.add',
+  ...rule
+}));
+const rulesFrame = ref(null);
+watch([settingsTarget, rulesFrame], ([target, frame]) => {
+  if (target !== 'workbench-approval-rules' || !frame) return;
+  settingsTarget.value = null;
+  (frame.$el ?? frame).scrollIntoView({
+    block: 'start'
+  });
+}, {
+  flush: 'post',
+  immediate: true
+});
 const sitesGroupId = `wb-sites-${useId()}`;
 const siteCount = ref(null);
 const approvalRules = ref(null);
@@ -98,6 +114,21 @@ async function fn3(arg, arg2) {
   if (value) {
     authError.value = fn(new Class_Ps(0, value));
   }
+}
+const openSession = computed(() => {
+  const id = workbenchHost.activeSessionId.value,
+    session = id ? workbenchHost.session(id).value : null;
+  return session && session.state !== 'archived' ? { id, permissionMode: session.permissionMode ?? null } : null;
+});
+async function setSessionPermissionMode(mode) {
+  if (!openSession.value) return;
+  authError.value = null;
+  const answer = await workbenchHost.command({
+    type: 'session.set_permission_mode',
+    sessionId: openSession.value.id,
+    mode
+  });
+  if (!answer.ok) authError.value = fn(new Class_Ps(0, answer.error));
 }
 async function fn4(arg, arg2, arg3 = 'POST') {
   if (!busy.value) {
@@ -164,6 +195,7 @@ onMounted(() => {
       :default-effort="computedValue['defaults.effort'] ?? null"
       :fallback-efforts="workbenchHost.models.value?.runnerEfforts ?? []"
       :default-permission-mode="computedValue['defaults.permissionMode'] ?? 'default'"
+      :session-permission-mode="openSession?.permissionMode ?? null"
       :available-modes="availableModes"
       :allow-bypass="computedValue['permissions.allowBypass'] === true"
       :prompt-additions-enabled="computedValue['promptAdditions.enabled'] !== false"
@@ -181,6 +213,7 @@ onMounted(() => {
       @set-default-model="(arg, arg2) => { fn3('defaults.model', arg); fn3('defaults.effort', arg2); }"
       @set-default-effort="fn3('defaults.effort', $event)"
       @set-default-permission-mode="fn3('defaults.permissionMode', $event)"
+      @set-session-permission-mode="setSessionPermissionMode"
       @set-allow-bypass="fn3('permissions.allowBypass', $event)"
       @set-prompt-additions-enabled="fn3('promptAdditions.enabled', $event)"
       @set-suggestions-enabled="fn3('suggestions.enabled', $event)"
@@ -188,6 +221,7 @@ onMounted(() => {
     />
     <WbFrame
       v-if="!state6 &amp;&amp; (!state5 || workbenchHost.settings.value)"
+      ref="rulesFrame"
       panel-padding="md"
       class="wb-settings-host__frame"
       data-testid="workbench-approval-rules"
@@ -198,6 +232,8 @@ onMounted(() => {
         :sites-group-id="sitesGroupId"
         :load="load"
         :revoke="revoke"
+        :add="addRule"
+        :projects="workbenchHost.projects.value"
         :revoke-site="revokeSite"
         @site-count="siteCount = $event"
       />

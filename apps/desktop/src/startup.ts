@@ -38,15 +38,36 @@ async function waitForBackend(port, timeoutMs = 6e4, shouldStop = () => false) {
       lastError = error.message;
     }
     const remaining = deadline - Date.now();
-    if (remaining > 0) await new Promise((resolve4) => setTimeout(resolve4, Math.min(300, remaining)));
+    if (remaining > 0) await new Promise((resolve4) => setTimeout(resolve4, Math.min(50, remaining)));
   }
   throw new Error(`\u540E\u53F0\u670D\u52A1\u5728 ${Math.round(timeoutMs / 1e3)} \u79D2\u5185\u672A\u5C31\u7EEA\uFF1A${lastError}`);
 }
 function redactStartupLog(value) {
   return String(value instanceof Error ? value.stack || value.message : value).replace(/https?:\/\/[^\s"'<>]+/gi, "[URL omitted]").replace(/(Bearer\s+)\S+/gi, "$1[redacted]").replace(/((?:api[_-]?key|signature|token|secret)\s*["']?\s*[:=]\s*["']?)[^\s,"'}&]+/gi, "$1[redacted]").replace(/\bsk-[\w-]+/g, "[redacted]");
 }
+/** Up to 0.7 the backend printed the bodies of requests, which can hold secrets: they are taken out of logs that are still there. */
+function dropRequestBodies(file) {
+  try {
+    const text = fs5.readFileSync(file, "utf8");
+    if (!text.includes("body: ")) return;
+    // From the colour code before a body to the one after it, wherever its lines were cut.
+    const kept = text.replace(/\x1b\[2mbody: [\s\S]*?(?:\x1b\[0m[^\n]*|$)/g, "").split("\n").filter((line) => !line.includes("body: ")).join("\n");
+    fs5.writeFileSync(`${file}.new`, kept);
+    fs5.renameSync(`${file}.new`, file);
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    for (const leftover of [`${file}.new`, file]) {
+      try {
+        fs5.rmSync(leftover, { force: true });
+      } catch {
+      }
+    }
+  }
+}
 function createStartupLog(directory) {
   const file = path7.join(directory, "startup.log");
+  dropRequestBodies(file);
+  dropRequestBodies(`${file}.previous`);
   try {
     fs5.mkdirSync(directory, { recursive: true });
     if (fs5.existsSync(file) && fs5.statSync(file).size > 2 * 1024 * 1024) {

@@ -5,3 +5,6 @@ e3d7217366b6eb761f552b0b04a1b4f3ab4a2c3e:apps/frontend/src/quick/asset-picker/li
 e3d7217366b6eb761f552b0b04a1b4f3ab4a2c3e:apps/frontend/src/quick/asset-picker/lib/stage3dPoses.js:generic-api-key:197
 e3d7217366b6eb761f552b0b04a1b4f3ab4a2c3e:apps/frontend/src/quick/asset-picker/lib/stage3dPoses.js:generic-api-key:225
 e3d7217366b6eb761f552b0b04a1b4f3ab4a2c3e:apps/frontend/src/vendor/reka-ui-combobox.js:generic-api-key:480
+# Checked by hand 2026-12-25: made-up canary values of tests, which look for them in logs.
+8042adce7fb8f675f4ce4f8ab1d527511294f658:tools/smoke/ui/scenarios/ea-extension-approvals.cjs:generic-api-key:10
+8042adce7fb8f675f4ce4f8ab1d527511294f658:apps/backend/test/mcp-live.test.mjs:generic-api-key:374

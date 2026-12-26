@@ -19,7 +19,7 @@ function load() {
   return modPromise;
 }
 
-test.after(async () => rm(generated, { recursive: true, force: true }));
+test.after(async () => rm(generated, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 function quietConsole(fn) {
   const saved = { error: console.error, warn: console.warn, log: console.log };

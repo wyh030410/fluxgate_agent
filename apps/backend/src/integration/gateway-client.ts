@@ -1,6 +1,10 @@
 // Requests to the sub2api gateway made with the user's personal API key, and the classification of
 // the gateway's own "entry" errors (the key check in front of every /v1 route).
 import { FLUXGATE_SITE_ORIGIN } from "../workbench/contracts/site-urls";
+import { RoutedHttpAgent, RoutedHttpsAgent, isDirect, routeTo } from "../utils/outbound-proxy";
+import { certificatesVersion } from "../utils/own-certificates";
+import http from "node:http";
+import https from "node:https";
 import { getStudioClientHeaders } from "./client-identity";
 
 const REQUEST_TIMEOUT_MS = 3e4;
@@ -43,13 +47,41 @@ export interface GatewayResponse {
   entryError: string | null;
 }
 
+const MAX_ANSWER_BYTES = 32 * 1024 * 1024;
+/** The same request through the proxy of this computer, or with the certificates of its network. */
+function getThroughProxy(url: URL, headers: Record<string, string>, signal: AbortSignal): Promise<{ status: number; text: string }> {
+  return new Promise((resolve, reject) => {
+    const secure = url.protocol === "https:";
+    const agent = new (secure ? RoutedHttpsAgent : RoutedHttpAgent)();
+    const req = (secure ? https : http).request(url, { headers: { ...headers, "accept-encoding": "identity" }, agent, signal }, (res) => {
+      const status = res.statusCode ?? 0;
+      if (status >= 300 && status < 400) return void req.destroy(new Error("redirect refused"));
+      const chunks: Buffer[] = [];
+      let size = 0;
+      res.on("data", (c: Buffer) => ((size += c.length) > MAX_ANSWER_BYTES ? req.destroy(new Error("answer too large")) : chunks.push(c)));
+      res.on("error", reject);
+      res.on("end", () => resolve({ status, text: Buffer.concat(chunks).toString("utf8") }));
+    });
+    req.on("error", reject).end();
+  });
+}
+
 /** GET a JSON answer. Throws on a network failure or timeout. Redirects are refused: they would carry the key along. */
 async function gatewayGet(path: string, opts: { key?: string; timeoutMs?: number } = {}): Promise<GatewayResponse> {
-  const res = await fetch(`${FLUXGATE_SITE_ORIGIN}${path}`, {
-    headers: { Accept: "application/json", ...getStudioClientHeaders(), ...(opts.key ? { Authorization: `Bearer ${opts.key}` } : {}) },
-    redirect: "error",
-    signal: AbortSignal.timeout(opts.timeoutMs ?? REQUEST_TIMEOUT_MS)
-  });
+  const url = new URL(`${FLUXGATE_SITE_ORIGIN}${path}`);
+  const headers = { Accept: "application/json", ...getStudioClientHeaders(), ...(opts.key ? { Authorization: `Bearer ${opts.key}` } : {}) };
+  const signal = AbortSignal.timeout(opts.timeoutMs ?? REQUEST_TIMEOUT_MS);
+  // With own certificates also when direct: fetch shows none of ours, and it resumes a TLS session after the authority
+  // that made it valid was removed.
+  if (certificatesVersion() || !isDirect(routeTo(url.hostname, "gateway"))) {
+    const { status, text } = await getThroughProxy(url, headers, signal);
+    let body: any = null;
+    try {
+      body = JSON.parse(text);
+    } catch {}
+    return { status, ok: status >= 200 && status < 300, body, entryError: keyEntryError(status, body) };
+  }
+  const res = await fetch(url, { headers, redirect: "error", signal });
   let body: any = null;
   try {
     body = await res.json();

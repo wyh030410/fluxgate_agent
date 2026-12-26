@@ -3,6 +3,7 @@ import { PlusIcon, SettingsIcon } from "lucide-vue-next";
 import { computed, onMounted, ref, unref, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import { SelectGroup, SelectItem, SelectItemIndicator, SelectItemText, SelectLabel, SelectSeparator } from "@/vendor/reka-ui.js";
+import WbBlocked from "@/shared/WbBlocked.vue";
 import WbButton from "@/shared/WbButton.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import WbInput from "@/shared/WbInput.vue";
@@ -46,6 +47,8 @@ const open2 = ref(false);
 const ariaLabelledby = useId();
 const id = useId();
 const id2 = useId();
+// What an environment still needs before it can be saved.
+const blocked = computed(() => state2.value !== 'local' && state3.value && (!state3.value.name.trim() || !state3.value.folders.length) ? fn('blocked') : '');
 const computedValue = computed(() => saved.value.find(item => item.id === props.modelValue) ?? null);
 const computedValue2 = computed(() => computedValue.value?.name ?? (props.runners.length ? props.runners.find(runner2 => runner2.value === props.runner)?.label ?? props.runners[0]?.label ?? fn('machine') : fn('machine')));
 const modelValue2 = computed(() => computedValue.value ? `saved:${computedValue.value.id}` : props.runners.length ? `runner:${props.runner ?? props.runners[0]?.value ?? 'local'}` : 'machine');
@@ -427,13 +430,15 @@ defineExpose({
         <p class="env-note">{{ fn('mcp') }}</p>
         <p v-if="state2 === 'local'" class="env-note">{{ fn('restart') }}</p>
         <div class="actions">
-          <WbButton
-            type="submit"
-            variant="default"
-            size="sm"
-            :loading="disabled"
-            :disabled="state2 !== 'local' &amp;&amp; (!state3.name.trim() || !state3.folders.length)"
-          >{{ fn(state2 === 'new' ? 'create' : 'save') }}</WbButton>
+          <WbBlocked :reason="blocked">
+            <WbButton
+              type="submit"
+              variant="default"
+              size="sm"
+              :loading="disabled"
+              :disabled="!!blocked"
+            >{{ fn(state2 === 'new' ? 'create' : 'save') }}</WbButton>
+          </WbBlocked>
           <WbButton variant="outline" size="sm" @click="handleClick">{{ fn('cancel') }}</WbButton>
           <WbButton v-if="state3.id" variant="destructive-outline" size="sm" @click="fn5(fn10)">{{ fn('delete') }}</WbButton>
         </div>
@@ -653,7 +658,10 @@ fieldset {
 }
 
 .env-check label {
+  align-items: center;
   cursor: pointer;
+  display: flex;
+  min-height: 24px;
 }
 
 .env-note {

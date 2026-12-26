@@ -26,13 +26,19 @@ function selectPromptAdditions(input2) {
         return input2.behaviors?.unrelatedTask === "new_session";
       case "collab_on":
         return input2.behaviors?.collab === !0;
+      case "browser_tools":
+        return input2.browserTools === !0;
     }
   });
+}
+/** Without Git Bash the engine offers the PowerShell tool alone; the main process tells which shell there is. */
+function entryText(entry2, input2) {
+  return entry2.powershellText && (input2.powershellOnly ?? process.env.FLUXGATE_WORKBENCH_SHELL === "powershell") ? entry2.powershellText : entry2.text;
 }
 function buildPromptAppend(input2) {
   let parts = [], entries = input2.enabled ? selectPromptAdditions(input2) : [], roster = (input2.behaviors?.collabRoster ?? "").trim();
   for (let entry2 of entries) parts.push(entry2.id === "collab-mode" && roster ? `${entry2.text}
-${roster}` : entry2.text);
+${roster}` : entryText(entry2, input2));
   let role2 = (input2.memberRole ?? "").trim();
   role2 && parts.push(collabMemberRoleSection(role2));
   let custom4 = (input2.customInstructions ?? "").trim();
@@ -45,9 +51,13 @@ ${custom4}`), {
     entryIds: entries.map((e10) => e10.id)
   };
 }
+/** What an engine is told besides the stored prompt of its session, because it has the browser tools now. */
+function browserToolsPrompt() {
+  return PROMPT_ADDITIONS.find((e10) => e10.when === "browser_tools").text;
+}
 let PROMPT_ADDITIONS_VERSION, RELATED_RULE, PROMPT_ADDITIONS;
 
-    PROMPT_ADDITIONS_VERSION = 7, RELATED_RULE = "Only a request that comes after earlier work in this session can be unrelated: it is unrelated when it is a separate task that builds on nothing done, found or decided here. The first request of a session, follow-ups, fixes and questions about the current work are related; when unsure, treat the request as related.", PROMPT_ADDITIONS = [
+    PROMPT_ADDITIONS_VERSION = 9, RELATED_RULE = "Only a request that comes after earlier work in this session can be unrelated: it is unrelated when it is a separate task that builds on nothing done, found or decided here. The first request of a session, follow-ups, fixes and questions about the current work are related; when unsure, treat the request as related.", PROMPT_ADDITIONS = [
       {
         id: "reply-language",
         purpose: "\u9ED8\u8BA4\u7528\u7B80\u4F53\u4E2D\u6587\u56DE\u7B54\uFF1B\u7528\u6237\u7528\u522B\u7684\u8BED\u8A00\u63D0\u95EE\u65F6\u8DDF\u968F\u7528\u6237\u7684\u8BED\u8A00\u3002",
@@ -63,6 +73,12 @@ let PROMPT_ADDITIONS_VERSION, RELATED_RULE, PROMPT_ADDITIONS;
           "When you show file paths to the user, use Windows form (drive letter and backslashes).",
           "The Bash tool runs Git Bash: inside Bash commands use POSIX shell syntax and forward slashes, and quote paths that contain spaces or non-ASCII characters.",
           "Use PowerShell syntax only with the PowerShell tool. Text files are UTF-8 unless the project uses another encoding."
+        ].join(" "),
+        powershellText: [
+          "The user is on Windows.",
+          "When you show file paths to the user, use Windows form (drive letter and backslashes).",
+          "Git Bash is not installed on this computer, so there is no Bash tool: run commands with the PowerShell tool, in PowerShell syntax, and quote paths that contain spaces or non-ASCII characters.",
+          "Text files are UTF-8 unless the project uses another encoding."
         ].join(" ")
       },
       {
@@ -110,6 +126,13 @@ let PROMPT_ADDITIONS_VERSION, RELATED_RULE, PROMPT_ADDITIONS;
         reason: "A12-2 / B2: remind the model to visually and functionally verify web/UI edits in the Browser pane.",
         when: "always",
         text: "When you modify web or frontend UI files in a project that can run locally, use `preview_start` to open the app in the Browser pane and verify your changes with `preview_screenshot`, `preview_snapshot`, and `preview_console` before reporting completion."
+      },
+      {
+        id: "show-web-sources",
+        purpose: "联网查资料时，用 preview_navigate 在浏览器窗格里打开最重要的一两个原始来源（例如官方公告），让用户直接看到，而不是把每条搜索结果都打开；仍按网站审批规则执行。只在本会话有浏览器工具时加入。",
+        reason: "Owner feedback: the official app shows the page Claude read, ours only listed tool calls. Added when an engine starts (preview-servers/mcp-tools.ts), because the browser tools can be switched off at any time.",
+        when: "browser_tools",
+        text: "When you research something on the web for the user, also show the source: open the one or few pages your answer rests on most (for example the original announcement, the official documentation or the primary data) with `preview_navigate`, so that the user sees them in the Browser pane and as a card in the conversation. Choose them after searching; do not open every search result, and do not open pages for quick facts that need no source. External sites may ask the user for approval; if the user declines a site, go on without it and do not ask for it again."
       },
       {
         id: "untrusted-tool-content",
@@ -198,4 +221,4 @@ let PROMPT_ADDITIONS_VERSION, RELATED_RULE, PROMPT_ADDITIONS;
       }
     ];
 
-export { PROMPT_ADDITIONS, PROMPT_ADDITIONS_VERSION, RELATED_RULE, buildPromptAppend, collabMemberRoleSection, isClaudeModel, selectPromptAdditions };
+export { PROMPT_ADDITIONS, PROMPT_ADDITIONS_VERSION, RELATED_RULE, browserToolsPrompt, buildPromptAppend, collabMemberRoleSection, isClaudeModel, selectPromptAdditions };

@@ -54,15 +54,18 @@ export class SessionPrs {
   private readonly getPr: (url: string) => Promise<GhPr | null>;
   private readonly accountId: () => string;
   private readonly now: () => string;
+  /** The newest open pull request of a session, each time its state was read (the details panel manages it). */
+  private readonly onOpen: (accountId: string, sessionId: string, url: string) => unknown;
   private readonly calls = new Map<string, { creates: boolean; changes: boolean }>();
   private readonly timer: NodeJS.Timeout;
   private refreshing: Promise<void> | null = null;
 
-  constructor(opts: { db: Database; getPr: (url: string) => Promise<GhPr | null>; accountId: () => string; now?: () => string; intervalMs?: number }) {
+  constructor(opts: { db: Database; getPr: (url: string) => Promise<GhPr | null>; accountId: () => string; now?: () => string; intervalMs?: number; onOpen?: (accountId: string, sessionId: string, url: string) => unknown }) {
     this.db = opts.db;
     this.getPr = opts.getPr;
     this.accountId = opts.accountId;
     this.now = opts.now ?? (() => new Date().toISOString());
+    this.onOpen = opts.onOpen ?? (() => {});
     initPrSchema(this.db);
     this.db.exec(`CREATE TABLE IF NOT EXISTS ${SESSION_PR_TABLE} (
       account_id TEXT NOT NULL,
@@ -176,6 +179,18 @@ export class SessionPrs {
       this.db.prepare(
         `UPDATE ${SESSION_PR_TABLE} SET checked_at = ?, pr_state = COALESCE(?, pr_state), title = COALESCE(?, title) WHERE account_id = ? AND session_id = ? AND pr_url = ?`
       ).run(this.now(), state || null, pr?.title || null, row.account_id, row.session_id, row.pr_url);
+      if (state === "open" && this.newestOpen(row) === row.pr_url)
+        try {
+          await this.onOpen(row.account_id, row.session_id, row.pr_url);
+        } catch {
+          // Tried again next round.
+        }
     }
+  }
+
+  private newestOpen(row: Row): string | undefined {
+    return (this.db.prepare(
+      `SELECT pr_url FROM ${SESSION_PR_TABLE} WHERE account_id = ? AND session_id = ? AND pr_state = 'open' ORDER BY created_at DESC, pr_number DESC LIMIT 1`
+    ).all(row.account_id, row.session_id) as Row[])[0]?.pr_url;
   }
 }

@@ -20,13 +20,13 @@ const ACCOUNT = "fluxgate:4242";
 let mod;
 
 test.before(async () => {
-  await rm(generated, { recursive: true, force: true });
+  await rm(generated, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   await mkdir(generated, { recursive: true });
   const outfile = path.join(generated, "login-adoption.mjs");
   await build({ entryPoints: ["test/login-adoption-entry.ts"], bundle: true, platform: "node", format: "esm", outfile, target: "node20", logLevel: "error", packages: "external" });
   mod = await import(pathToFileURL(outfile).href);
 });
-test.after(() => rm(generated, { recursive: true, force: true }));
+test.after(() => rm(generated, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 function fixture(name) {
   const root = path.join(generated, name);

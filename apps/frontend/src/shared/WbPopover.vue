@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, unref } from "vue";
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from "@/vendor/reka-ui.js";
+import { overlayPadding } from "@/shared/lib/overlayPlace.js";
 import { createDialogStack } from "@/shared/lib/dialogStack.js";
 
 defineOptions({
@@ -24,7 +25,7 @@ const props = defineProps({
     default: 0
   },
   collisionPadding: {
-    default: 10
+    default: () => overlayPadding
   },
   tooltipStyle: {
     type: Boolean,

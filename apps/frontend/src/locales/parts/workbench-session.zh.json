@@ -1,5 +1,6 @@
 {
   "workbenchSession": {
+    "messageGone": "这条消息已不在会话里：它被清除或回退了。",
     "codingProject": "编程项目",
     "sessions": "编程会话",
     "session": "会话",
@@ -91,7 +92,7 @@
       "acceptEdits": "文件编辑自动接受，命令仍需审批。",
       "plan": "先阅读与规划，批准计划后再修改。",
       "auto": "由引擎按风险自动判断是否需要审批。",
-      "bypassPermissions": "所有操作都不再询问，风险自负。"
+      "bypassPermissions": "几乎所有操作都不再询问，风险自负。"
     },
     "manual": "自定义顺序",
     "orderFailed": "无法在本机保存顺序，请重试或撤销更改。",
@@ -135,6 +136,8 @@
     "markUnread": "标记为未读",
     "markRead": "标记为已读",
     "fork": "分叉",
+    "forkName": "{title}（分叉）",
+    "export": "导出…",
     "forkFailed": "无法分叉此会话",
     "openIn": "打开方式",
     "moveUp": "上移",
@@ -173,7 +176,8 @@
         "sessions": "会话",
         "projects": "项目",
         "collab": "协作",
-        "schedules": "定时任务"
+        "schedules": "定时任务",
+        "messages": "消息"
       },
       "recent": "最近使用",
       "actions": "操作",
@@ -193,6 +197,19 @@
       "relMinutes": "{n} 分钟前",
       "relHours": "{n} 小时前",
       "relDays": "{n} 天前"
+    },
+    "filter": {
+      "status": "状态",
+      "all": "全部",
+      "running": "运行中",
+      "waiting": "等待你处理",
+      "done": "已结束",
+      "local": "本机",
+      "wsl": "WSL",
+      "ssh": "SSH",
+      "active": "只显示符合筛选的会话。",
+      "none": "没有符合筛选的会话。",
+      "clear": "显示全部"
     }
   }
 }

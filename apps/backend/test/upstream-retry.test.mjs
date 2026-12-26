@@ -14,7 +14,7 @@ async function helper() {
   return import(`${pathToFileURL(output).href}?${Date.now()}`);
 }
 
-test.after(async () => rm(generated, { recursive: true, force: true }));
+test.after(async () => rm(generated, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 test("retries using Retry-After seconds and HTTP dates", async () => {
   const { retryUpstream } = await helper();

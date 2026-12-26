@@ -1,6 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
-import { createTool } from "@mastra/core/tools";
+import { createTool } from "../framework";
 import { getDramaId, notifyToolSaved } from "../context";
 import { db } from "../../db/index";
 import { schema_exports } from "../../db/schema";

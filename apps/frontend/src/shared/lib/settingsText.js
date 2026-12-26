@@ -1,14 +1,3 @@
-
-
-export function fn_Eoe(arg, arg2 = '') {
-  if (!arg) return '';
-  const value = String(arg.username ?? '').trim();
-  if (value) return value;
-  const value2 = String(arg.email_masked ?? '').trim(),
-    value3 = value2.indexOf('@');
-  return (value3 >= 0 ? value2.slice(0, value3) : value2).trim() || arg2;
-}
-
 export function fn_Aoe(arg) {
   return Array.from(String(arg || '').trim())[0]?.toUpperCase() || 'T';
 }
@@ -31,11 +20,17 @@ export function fn_Axe(arg, arg2) {
   }
 }
 
+/** claude-opus-5-6 -> Opus 5.6; null for anything else. */
+function claudeName(id) {
+  const match = /^claude-([a-z]+)-(\d+)-(\d{1,2})(?:-\d{8})?(?:\[\w+\])?$/.exec(id);
+  return match && `${match[1][0].toUpperCase()}${match[1].slice(1)} ${match[2]}.${match[3]}`;
+}
+
 export function fn_nh(arg, arg2, arg3) {
   const value = arg2.find(item => item.id === arg),
     value2 = (value?.baseModel || arg).replace(/@wb-[^@]+$/i, ''),
     value3 = arg2.find(item => (item.baseModel || item.id.replace(/@wb-[^@]+$/i, '')) === value2 && fn_xc(item));
-  return fn_xc(value) || arg3?.get(arg) || fn_xc(value3) || arg3?.get(value2) || map2.get(value2) || value2.split(/[-_]+/).map(item => item.toLowerCase() === 'gpt' ? 'GPT' : item.charAt(0).toUpperCase() + item.slice(1)).join(' ');
+  return fn_xc(value) || arg3?.get(arg) || fn_xc(value3) || arg3?.get(value2) || map2.get(value2) || claudeName(value2) || value2.split(/[-_]+/).map(item => item.toLowerCase() === 'gpt' ? 'GPT' : item.charAt(0).toUpperCase() + item.slice(1)).join(' ');
 }
 
 const const_xy3 = ['claude', 'gpt', 'gemini', 'other'];
