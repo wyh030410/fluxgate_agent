@@ -57,13 +57,13 @@ export function libraryRoutes(deps: any) {
       const id = OWN[i.kind]?.exec(i.source)?.[1] ?? null;
       add({ kind: i.kind, name: i.name, description: i.description, source: "project", from: i.source, id, editable: !!id, switchable: i.kind !== "agent" });
     }
-    const imports = deps.skills().forSession(accountId, projectId);
-    for (const [records, prefix] of [[imports.account, ""], [imports.project, "fluxgate-skills:"]]) for (const r of records) {
+    const imports = deps.skills().forSession(accountId, projectId), bundled = deps.library.restricted(accountId) ? null : deps.library.bundled();
+    for (const [records, prefix] of [[bundled ? [...imports.account, bundled] : imports.account, ""], [imports.project, "fluxgate-skills:"]]) for (const r of records) {
       const own = r.id === "library", dir = (k: any, n: any) => r.dir && path.join(r.dir, `${k}s`, ...(k === "skill" ? [n, "SKILL.md"] : [`${n.split(":").join("/")}.md`]));
       for (const k of ["skill", "command", "agent"]) for (const n of r[`${k}s`] ?? []) {
         // The first record that has an item is the one that counts (deliver.ts).
         if (items.some((x) => x.source !== "project" && x.kind === k && x.name === prefix + n)) continue;
-        add({ kind: k, name: prefix + n, description: describe(dir(k, n)), source: own ? "personal" : "import", from: own ? null : r.sourceDir, id: own ? n : null, editable: own, switchable: k !== "agent" && !prefix });
+        add({ kind: k, name: prefix + n, description: describe(dir(k, n)), source: own ? "personal" : r === bundled ? "bundled" : "import", from: own || r === bundled ? null : r.sourceDir, id: own ? n : null, editable: own, switchable: k !== "agent" && !prefix });
       }
     }
     for (const p of deps.plugins().list(accountId, projectId)) if (p.enabled) for (const c of p.components) if (c.supported && ["skill", "command", "agent"].includes(c.kind)) add({ kind: c.kind, name: `${p.name}:${c.name}`, description: c.description ?? null, source: "plugin", from: p.name });

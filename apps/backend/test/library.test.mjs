@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
@@ -126,4 +127,45 @@ test("an import names the hooks it cannot take, and why", () => {
   assert.deepEqual(scan.hooks.map((h) => h.spec?.type ?? "command"), ["http", "command"]);
   assert.ok(scan.warnings.includes("hook_command_sensitive") && !JSON.stringify(scan).includes("sk-ant-"));
   assert.deepEqual(manager.import(ACC, { sourceDir: s.at("hooks"), scope: "user" }).skippedHooks.length, 1);
+});
+
+test("the skills that come with the app: complete, last in line, usable by name, honest about what the computer lacks", async () => {
+  const dir = path.resolve("../../resources/builtin-skills"), own = lib.bundledRecord(dir), names = ["docx", "pdf", "pptx", "skill-creator", "xlsx"];
+  assert.deepEqual([...own.skills].sort(), names);
+  assert.equal(lib.bundledRecord(undefined), null);
+  assert.equal(lib.bundledRecord(s.at("nothing")), null);
+  for (const name of names) {
+    const text = fs.readFileSync(path.join(dir, "skills", name, "SKILL.md"), "utf8"), item = lib.readLibraryItem({ base: dir, root: dir }, "skill", name);
+    assert.match(fs.readFileSync(path.join(dir, "skills", name, "LICENSE.txt"), "utf8"), /Apache License\s+Version 2\.0/);
+    assert.ok(item.description.length > 50 && item.description.length <= 1536, name);
+    assert.ok(item.body.startsWith("## On this computer (added by Fluxgate)") && /ask before you install/.test(text), name);
+  }
+  // A skill of the user with the same name counts, the shipped one does not mix with it.
+  const mine = { base: s.at("data"), root: manager.libraryDir("local:docs") }, config = s.at("bundled-config");
+  lib.saveLibraryItem(mine, "skill", skill("pdf"), false);
+  lib.syncEngineConfig(config, [...manager.forSession("local:docs", null).account, own]);
+  assert.deepEqual(fs.readdirSync(path.join(config, "skills", "pdf")), ["SKILL.md"]);
+  assert.match(fs.readFileSync(path.join(config, "skills", "pdf", "SKILL.md"), "utf8"), /BODY_pdf/);
+  assert.ok(fs.existsSync(path.join(config, "skills/docx/scripts/office/schemas/mce/mc.xsd")));
+  lib.removeLibraryItem(mine, "skill", "pdf");
+  lib.syncEngineConfig(config, [...manager.forSession("local:docs", null).account, own]);
+  assert.ok(fs.existsSync(path.join(config, "skills/pdf/FORMS.md")), "back to the shipped one");
+  const cwd = s.at("bundled-work");
+  fs.mkdirSync(cwd, { recursive: true });
+  fs.cpSync(config, s.at("engine-config"), { recursive: true });
+  const run = await engineRun(lib, s, { cwd, messages: ["one", "/docx a letter"] });
+  assert.ok(run.bodies[0].includes("Word documents (.docx)") && !run.bodies[0].includes("On this computer (added by Fluxgate)"), "named at first, read when used");
+  assert.ok(run.bodies.at(-1).includes("On this computer (added by Fluxgate)") && run.bodies.at(-1).includes("a letter"));
+});
+
+test("the scripts of the shipped skills: what a computer without LibreOffice says", (t) => {
+  const python = ["python", "python3"].find((name) => spawnSync(name, ["-c", "import openpyxl, defusedxml"], { windowsHide: true }).status === 0);
+  if (!python) return t.skip("no Python with openpyxl here");
+  const work = s.at("scripts"), scripts = path.resolve("../../resources/builtin-skills/skills/xlsx/scripts");
+  fs.mkdirSync(work, { recursive: true });
+  const run = (args) => spawnSync(python, args, { cwd: work, encoding: "utf8", windowsHide: true, env: { ...process.env, PYTHONUTF8: "1", PYTHONDONTWRITEBYTECODE: "1" } });
+  assert.equal(run(["-c", "import openpyxl; w=openpyxl.Workbook(); w.active['A1']='=1+1'; w.save('t.xlsx')"]).status, 0);
+  const out = run([path.join(scripts, "recalc.py"), "t.xlsx"]);
+  assert.ok(!/AF_UNIX|Traceback/.test(out.stdout + out.stderr), out.stdout + out.stderr);
+  assert.ok(/soffice not found/.test(out.stdout) || out.status === 0, out.stdout);
 });

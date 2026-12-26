@@ -532,6 +532,8 @@ function startBackend() {
     FLUXGATE_WORKBENCH_MACHINE_POLICY_PATH: machinePolicyFile,
     FLUXGATE_WORKBENCH_CU_HELPER_PATH: import_electron2.app.isPackaged ? path24.join(resources, "workbench-w5", "fluxgate-cu-helper.ps1") : path24.join(REPO_ROOT, "resources", "workbench-w5", "fluxgate-cu-helper.ps1"),
     FLUXGATE_WORKBENCH_VOICE_HELPER_PATH: import_electron2.app.isPackaged ? path24.join(resources, "workbench-w5", "recognize-windows.ps1") : path24.join(REPO_ROOT, "resources", "workbench-w5", "recognize-windows.ps1"),
+    // Skills that come with the app (resources/builtin-skills).
+    FLUXGATE_WORKBENCH_SKILLS_DIR: import_electron2.app.isPackaged ? path24.join(resources, "builtin-skills") : path24.join(REPO_ROOT, "resources", "builtin-skills"),
     // W6-SSH-REMOTE: the remote helper bundle (built next to backend.mjs; packaged: extraResources fluxgate-remote-host).
     FLUXGATE_WORKBENCH_REMOTE_HELPER: import_electron2.app.isPackaged ? path24.join(resources, "fluxgate-remote-host", "host.mjs") : path24.join(REPO_ROOT, "apps", "remote-host", "host.mjs"),
     FLUXGATE_WORKBENCH_SSH_ASKPASS_PATH: import_electron2.app.isPackaged && process.platform === "win32" ? path24.join(resources, "workbench-w5", "fluxgate-ssh-askpass.exe") : ""

@@ -45,7 +45,7 @@ import { startUpdateChecks, updateCheckEvery } from "./extensions/plugins/update
 import { listStyleFiles } from "./settings-behaviors/style-files";
 import { createSkillsService } from "./extensions/skills/index";
 import { FolderSetupService, restrictionsOnly } from "./folder-setup/service";
-import { BuiltinSkills } from "./extensions/skills/library";
+import { BuiltinSkills, bundledRecord } from "./extensions/skills/library";
 import { createPermissionGuard } from "./guards";
 import { createDomainCommandHandler, engineHookCommands, environmentHook, sessionOf, thinkingCheck, withSessionExtras } from "./integration-w4";
 import { createWave5CommandHandler } from "./integration-w5";
@@ -454,12 +454,18 @@ function getSkillsService() {
 const importsOff = (policy) => !!(policy?.strictPluginOnlyCustomization || policy?.disableSideload);
 /** Account-wide imports and the user's own skills and sub-agents, as files of the engine's config folder. */
 function syncSkillFiles(accountId, configDir) {
-  syncEngineConfig(configDir, importsOff(managedPolicy(accountId)) ? [] : getSkillsService().forSession(accountId, null).account, log("workbench-skills"));
+  syncEngineConfig(configDir, importsOff(managedPolicy(accountId)) ? [] : withBundled(getSkillsService().forSession(accountId, null).account), log("workbench-skills"));
+}
+/** The skills that come with the app count last: one of the user with the same name replaces them. */
+function withBundled(records) {
+  let own = bundledRecord(process.env.FLUXGATE_WORKBENCH_SKILLS_DIR);
+  return own ? [...records, own] : records;
 }
 const builtinSkills = new BuiltinSkills(path98.join(DATA_ROOT, "workbench", "skills", "builtin.json"));
 /** What the library page needs of the running workbench (routes/workbench/library.ts). */
 const library = {
   builtin: builtinSkills,
+  bundled: () => bundledRecord(process.env.FLUXGATE_WORKBENCH_SKILLS_DIR),
   base: () => DATA_ROOT,
   root: (accountId) => getSkillsService().libraryDir(accountId),
   overrides: (accountId) => getWorkbenchService().getSettings(accountId).account["skills.overrides"] ?? {},
@@ -700,7 +706,7 @@ function getWorkbenchService() {
     try {
       imports = getSkillsService().forSession(spec.accountId, record4.projectId);
       let off = importsOff(policy);
-      syncEngineConfig(spec.auth.configDir, off ? [] : imports.account, log("workbench-skills"));
+      syncEngineConfig(spec.auth.configDir, off ? [] : withBundled(imports.account), log("workbench-skills"));
       let dir = off ? null : projectPluginDir(path98.join(DATA_ROOT, "workbench", "skills", "engine"), imports.project), notes = off ? "" : projectInstructions(imports.project);
       dir && pluginDirs.push({ type: "local", path: dir }), notes && (out2.promptAppend = [spec.promptAppend, notes].filter(Boolean).join("\n\n"));
     } catch (err) {

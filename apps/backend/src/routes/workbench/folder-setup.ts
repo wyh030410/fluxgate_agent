@@ -26,7 +26,8 @@ export function folderSetupRoutes(deps: any) {
   };
   /** What a new session will offer after "/", before its engine runs. */
   const names = (accountId: any, projectId: any, setup: any) => {
-    const out: Record<string, string[]> = { commands: [], skills: [], agents: [] }, imports = deps.skills().forSession(accountId, projectId);
+    const out: Record<string, string[]> = { commands: [], skills: [], agents: [] }, imports = deps.skills().forSession(accountId, projectId), bundled = deps.library && !deps.library.restricted?.(accountId) ? deps.library.bundled?.() : null;
+    if (bundled) out.skills.push(...bundled.skills);
     for (const [records, prefix] of [[imports.account, ""], [imports.project, "fluxgate-skills:"]]) for (const r of records) for (const kind of ["commands", "skills", "agents"]) out[kind].push(...(r[kind] ?? []).map((n: any) => prefix + n));
     for (const p of deps.plugins().list(accountId, projectId)) if (p.enabled) for (const c of p.components) if (c.supported && out[`${c.kind}s`]) out[`${c.kind}s`].push(`${p.name}:${c.name}`);
     if (setup?.trusted) for (const i of setup.items) out[`${i.kind}s`].push(i.name);

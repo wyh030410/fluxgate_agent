@@ -30,8 +30,10 @@ const {
 } = useI18n();
 const router = useRouter();
 const workbenchHost = useWorkbenchHost();
+// The files describe themselves to Claude, in English and at length; the user gets one line of his language.
+const describe = item => item.source === 'bundled' ? t(`slash.desc.${item.name}`) : item.description;
 const text = (key, params) => t(`wbLibrary.${props.kind}.${key}`, params ?? {});
-const GROUPS = ['personal', 'project', 'import', 'plugin', 'builtin', 'other'];
+const GROUPS = ['personal', 'project', 'import', 'plugin', 'bundled', 'builtin', 'other'];
 const VISIBILITIES = ['on', 'name-only', 'user-invocable-only', 'off'];
 
 const state = ref(null);
@@ -186,7 +188,7 @@ async function createWithClaude() {
               <span class="wb-mcp-name">{{ kind === 'agent' ? item.name : `/${item.name}` }}</span>
               <WbBadge v-if="item.kind === 'command'" variant="secondary" size="sm">{{ t('wbLibrary.command') }}</WbBadge>
             </div>
-            <div v-if="item.description" class="wb-library-desc wb-mcp-note" :title="item.description">{{ item.description }}</div>
+            <div v-if="describe(item)" class="wb-library-desc wb-mcp-note" :title="describe(item)">{{ describe(item) }}</div>
             <div v-if="item.from" class="wb-mcp-target wb-mcp-mono" :title="item.from">{{ item.from }}</div>
           </div>
           <div class="wb-mcp-row-actions">

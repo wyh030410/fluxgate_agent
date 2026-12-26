@@ -24,6 +24,7 @@
       "project": "This project",
       "import": "Imported",
       "plugin": "From plugins",
+      "bundled": "Comes with Fluxgate",
       "builtin": "Built in",
       "other": "Changed, not in this project"
     },
