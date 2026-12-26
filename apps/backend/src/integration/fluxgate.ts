@@ -7,7 +7,7 @@ import { FLUXGATE_SITE_ORIGIN } from "../workbench/contracts/site-urls";
 import { gatewayGet, isKeyDead, type GatewayResponse } from "./gateway-client";
 import type { StudioServiceError } from "./gateway-errors";
 import { runAccountReadyHooks } from "./login-hooks";
-import { compactDatabase, currentKey, currentOwner, deleteSetting, forgetRefusedKey, isApiKey, keyStorage, localAccounts, ownerOfKey, readSetting, reconnectReason, removeRetiredCredentials, signOutLocally, storeKey, writeSetting } from "./personal-key";
+import { compactDatabase, currentKey, currentOwner, deleteSetting, forgetRefusedKey, isApiKey, keyStorage, localAccounts, ownerOfKey, ownerOfUser, readSetting, reconnectReason, removeRetiredCredentials, signOutLocally, storeKey, writeSetting } from "./personal-key";
 import { clearStoredRowKeys, disablePlatformRows, parseModels, syncPlatformRows, type PlatformModel } from "./platform-models";
 import { isUsageAnswer, usageLimits, usageModels, usageOverview, usagePath, usageSummary, usageTrend, type UsageRange } from "./usage";
 
@@ -156,9 +156,11 @@ const NEW_ACCOUNT = "new";
 /**
  * Connect with the key the user pasted. The gateway checks it first; a key that fails is not stored, and
  * no answer or log line repeats it. `account` is the user's answer to CHOOSE_ACCOUNT and always counts, also
- * for a key that belongs to another account here; `choose` asks that question again for a known key.
+ * for a key that belongs to another account here; `choose` asks that question again for a known key. `user` is the id on
+ * the website when the key came from there: then the website says who it is, and the question is only asked when one of
+ * the accounts here has never signed in that way.
  */
-async function connectWithKey(raw: unknown, { account, choose = false }: { account?: string; choose?: boolean } = {}): Promise<ConnectResult> {
+async function connectWithKey(raw: unknown, { account, choose = false, user }: { account?: string; choose?: boolean; user?: string } = {}): Promise<ConnectResult> {
   const key = typeof raw === "string" ? raw.trim() : "";
   if (!isApiKey(key)) return { ok: false, code: "FORMAT" };
   const before = epoch;
@@ -178,7 +180,11 @@ async function connectWithKey(raw: unknown, { account, choose = false }: { accou
   if (before !== epoch) return superseded;
 
   const accounts = localAccounts();
-  const known = ownerOfKey(key);
+  const byKey = ownerOfKey(key);
+  const byUser = user ? ownerOfUser(user) : null;
+  // The key of an account that signed in as somebody else on the website does not say that it is the same person.
+  const known = byUser ?? (user && accounts.find((a) => a.owner === byKey)?.user ? null : byKey);
+  if (user && !known && account === undefined && accounts.every((a) => a.user)) account = NEW_ACCOUNT;
   const chosen = accounts.find((a) => a.owner === account)?.owner ?? null;
   if (accounts.length > 0 && !chosen && account !== NEW_ACCOUNT && (!known || choose || account !== undefined))
     return {
@@ -188,7 +194,7 @@ async function connectWithKey(raw: unknown, { account, choose = false }: { accou
     };
   let owner = account === NEW_ACCOUNT ? null : chosen ?? known;
   const mine = startEpoch();
-  owner = storeKey(key, owner);
+  owner = storeKey(key, owner, user);
   await refreshModels();
   if (mine !== epoch) return superseded;
   await runAccountReadyHooks("login");

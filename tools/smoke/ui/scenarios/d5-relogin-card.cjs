@@ -22,7 +22,7 @@ module.exports = async (ui) => {
   await ui.click('[data-testid="workbench-error-recover"]');
   await ui.waitFor(`!!document.querySelector('${D("dialog")}')`, { timeout: 8000 }).catch(() => {});
   ui.check("the card opens the key dialog, not Settings", (await dialogOpen(ui)) && !(await ui.js(`!!document.querySelector('[data-testid="settings-dialog"]')?.getClientRects().length`)));
-  ui.check("it says that the old key stopped working", await ui.js(`!!document.querySelector('${D("reconnect")}')?.getClientRects().length`));
+  ui.check("it says that signing in is needed again", await ui.js(`!!document.querySelector('[data-testid="web-login-reconnect"]')?.getClientRects().length`));
   await setKey("A", "");
   ui.check("connected again: same account", (await connect(ui, "A")) === A);
   ui.check("still in the session", (await ui.js("location.pathname")) === session);

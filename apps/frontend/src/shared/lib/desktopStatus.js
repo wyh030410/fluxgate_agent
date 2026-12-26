@@ -228,6 +228,7 @@ async function startLogin() {
         site: fluxgate,
         status: status2,
         openUrl,
+        get: arg => api.get(arg),
         post: async (arg, arg2) => {
           const answer = await api.post(arg, arg2, {
             timeoutMs: 60000

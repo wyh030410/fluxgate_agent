@@ -20,7 +20,13 @@ async function splashGone(ui) {
 const dialogOpen = (ui) => ui.js(seen(D("dialog")));
 const dialogError = (ui) => ui.js(`document.querySelector('${D("error")}')?.textContent || null`);
 /** Paste `text` into the open dialog and press Enter. */
+/** The sign-in window offers the browser first; pasting a key is behind a link. The prebuilt interface has the key only. */
+async function useKey(ui) {
+  await ui.waitFor(seen(D("dialog")), { timeout: 15000 });
+  if (!(await ui.js(seen(D("input")))) && await ui.js(seen('[data-testid="web-login"]'))) await ui.click(D("other-way"));
+}
 async function submitKey(ui, text) {
+  await useKey(ui);
   await ui.waitFor(seen(D("input")), { timeout: 15000 });
   await ui.click(D("input"));
   await ui.js(`document.querySelector('${D("input")}').select()`);
@@ -144,4 +150,4 @@ async function firstTurn(ui, text = "first") {
 const errorCard = (ui, timeout = 60000) => ui.waitFor(`document.querySelector('[data-testid="workbench-error-card"]')?.innerText`, { timeout, every: 300 }).catch(() => null);
 const goTo = (ui, path) => ui.js(`document.getElementById("__nuxt").__vue_app__.config.globalProperties.$router.push(${JSON.stringify(path)}).then(() => true)`);
 const workbenchAccount = async (ui) => (await ui.api("/api/v1/workbench/info")).body?.data?.accountId ?? null;
-module.exports = { D, arrangePanel, chooseNoFolder, connect, dialogError, dialogOpen, errorCard, firstTurn, goTo, gw, gwRequests, laidOut, loginFromWelcome, loginInApp, logoutFromMenu, mockKeys, openLoginDialog, openPanel, seen, send, setKey, skipTour, splashGone, status, submitKey, workbenchAccount };
+module.exports = { D, arrangePanel, chooseNoFolder, connect, dialogError, dialogOpen, errorCard, firstTurn, goTo, gw, gwRequests, laidOut, loginFromWelcome, loginInApp, logoutFromMenu, mockKeys, openLoginDialog, openPanel, seen, send, setKey, skipTour, splashGone, status, submitKey, useKey, workbenchAccount };

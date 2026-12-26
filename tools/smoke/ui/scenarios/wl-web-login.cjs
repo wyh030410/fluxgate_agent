@@ -1,0 +1,96 @@
+// Signing in through the website: the browser is opened with a request, the page's answer connects the app, the window
+// closes by itself; errors, "use a key" and back, cancelling, and the question whose sessions these are.
+// The page itself is tested in fluxgate-server; here its answer is made the same way. No browser is started.
+const { webcrypto } = require("node:crypto");
+const path = require("node:path");
+const { D, dialogOpen, goTo, logoutFromMenu, mockKeys, openLoginDialog, seen, splashGone, status, submitKey } = require("./lib.cjs");
+
+const T = (id) => `[data-testid="${id}"]`;
+const enc = (bytes) => Buffer.from(bytes).toString("base64url");
+async function answer(link, content) {
+  const { subtle } = webcrypto, q = new URLSearchParams(new URL(link).hash.slice(1)), salt = Buffer.from(q.get("s"), "base64url"), curve = { name: "ECDH", namedCurve: "P-256" };
+  const theirs = await subtle.importKey("raw", Buffer.from(q.get("k"), "base64url"), curve, false, []);
+  const mine = await subtle.generateKey(curve, false, ["deriveBits"]);
+  const shared = await subtle.importKey("raw", await subtle.deriveBits({ name: "ECDH", public: theirs }, mine.privateKey, 256), "HKDF", false, ["deriveKey"]);
+  const key = await subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt, info: Buffer.from("fluxgate-login-1") }, shared, { name: "AES-GCM", length: 256 }, false, ["encrypt"]);
+  const iv = webcrypto.getRandomValues(new Uint8Array(12));
+  const data = Buffer.from(await subtle.encrypt({ name: "AES-GCM", iv, additionalData: salt }, key, Buffer.from(JSON.stringify(content))));
+  const r = await fetch(`http://127.0.0.1:${q.get("p")}/login?s=${q.get("s")}&e=${enc(await subtle.exportKey("raw", mine.publicKey))}&d=${enc(Buffer.concat([iv, data]))}`, { redirect: "manual" });
+  return r.headers.get("location")?.split("#")[1];
+}
+
+module.exports = async (ui) => {
+  const RUN = `${process.env.FLUXGATE_STUDIO_USER_DATA}-run`, keys = await mockKeys();
+  const shot = async (name) => { for (let i = 0; i < 2; i++) { await ui.screenshot(path.join(RUN, name)); await ui.sleep(300); } };
+  const wait = (expression, timeout = 10000) => ui.waitFor(expression, { timeout, every: 200 }).then(() => true, () => false);
+  const text = (selector) => ui.js(`document.querySelector(${JSON.stringify(selector)})?.innerText ?? null`);
+  const closed = () => wait(`!document.querySelector('${D("dialog")}')`, 25000);
+  /** Press the button; the address the browser was asked to open. */
+  const start = async () => { const n = ui.opened.length; await ui.click(T("web-login-start")); for (let i = 0; i < 40 && ui.opened.length === n; i++) await ui.sleep(150); return ui.opened[n]; };
+
+  await ui.waitFor(seen('.splash-actions-slot.is-visible [data-testid="splash-login-btn"]'), { timeout: 30000 });
+  await ui.click(T("splash-login-btn"));
+  ui.check("the window offers the browser, not a key", await wait(seen(T("web-login-start"))) && !(await ui.js(seen(D("input")))) && !(await ui.js(seen(D("submit")))));
+  await shot("wl-1-start.png");
+  await ui.click(D("other-way"));
+  ui.check("a key can still be pasted", await wait(seen(D("input"))) && await ui.js(seen(D("submit"))));
+  await shot("wl-2-key.png");
+  await ui.click(D("other-way"));
+  ui.check("and back", await wait(seen(T("web-login-start"))));
+
+  let link = await start();
+  ui.check("the browser is asked for the page of the site, with the request behind the #", /^http:\/\/127\.0\.0\.1:\d+\/connect\.html#p=\d+&k=[\w-]{87}&s=[\w-]{22}$/.test(link ?? ""), link);
+  ui.check("the window says that it waits", await wait(`/允许/.test(document.querySelector('${T("web-login-note")}').innerText)`));
+  await shot("wl-3-waiting.png");
+  await answer(link, { key: "sk-unknown-key-000000000000", user: 7 });
+  ui.check("a refused key is an error, and it can be tried again", await wait(`document.querySelector('${D("error")}').innerText.includes("重新登录")`) && await ui.js(seen(T("web-login-start"))), await text(D("error")));
+  const old = await start();
+  link = await start();
+  ui.check("opening the browser again makes a new request", old !== link && await answer(old, { key: keys.A, user: 7 }).then(() => false, () => true));
+  ui.check("the page is told that it worked", (await answer(link, { key: keys.A, user: 7 })) === "done");
+  ui.check("the window closes by itself and the app is signed in", await closed() && (await status(ui)).logged_in);
+  await splashGone(ui);
+  const mine = (await status(ui)).account.id;
+
+  await logoutFromMenu(ui);
+  await openLoginDialog(ui);
+  link = await start();
+  await ui.click(D("cancel"));
+  ui.check("cancelling ends the attempt", await closed() && await answer(link, { key: keys.A, user: 7 }).then(() => false, () => true) && !(await status(ui)).logged_in);
+
+  await openLoginDialog(ui);
+  await answer(await start(), { key: keys.B, user: 8 });
+  ui.check("another person signs in without a question and gets other sessions", await closed() && (await status(ui)).account.id !== mine);
+  await logoutFromMenu(ui);
+  await openLoginDialog(ui);
+  await answer(await start(), { key: keys.A, user: 7 });
+  ui.check("the first person is recognised", await closed() && (await status(ui)).account.id === mine);
+
+  // Someone who has always pasted a key signs in with the browser for the first time.
+  await logoutFromMenu(ui);
+  await openLoginDialog(ui);
+  await submitKey(ui, keys.CANARY);
+  await wait(seen(D("accounts")), 15000);
+  await ui.click(`${D("account")}[value="new"]`);
+  await ui.click(D("submit"));
+  await wait(seen(D("confirm")));
+  await ui.click(D("submit"));
+  await closed();
+  const pasted = (await status(ui)).account.id;
+  await logoutFromMenu(ui);
+  await openLoginDialog(ui);
+  await answer(await start(), { key: keys.A2, user: 9 });
+  ui.check("then the app asks whose sessions to use", await wait(seen(D("accounts"))) && pasted !== mine);
+  await shot("wl-4-whose.png");
+  await ui.click(D("cancel"));
+  ui.check("back leads to the browser button", await wait(seen(T("web-login-start"))) && !(await status(ui)).logged_in);
+  await answer(await start(), { key: keys.A2, user: 9 });
+  await wait(seen(D("accounts")));
+  await ui.click(`${D("account")}[value="${pasted}"]`);
+  await ui.click(D("submit"));
+  await wait(seen(D("confirm")));
+  await ui.click(D("submit"));
+  ui.check("the answer counts", await closed() && (await status(ui)).account?.id === pasted);
+  const page = await ui.js("document.documentElement.outerHTML");
+  ui.check("no key in the page", Object.values(keys).every((k) => !page.includes(k)));
+};

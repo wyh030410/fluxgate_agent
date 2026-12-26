@@ -3,6 +3,7 @@ import {
   connectWithKey, fetchLimits, fetchOverview, fetchSupport, fetchUsageModels, fetchUsageSummary, fetchUsageTrend, getFluxgateStatus,
   logout, probeGatewayReachable
 } from "../integration/fluxgate";
+import { cancelWebLogin, chooseWebLoginAccount, startWebLogin, webLoginState } from "../integration/web-login";
 import { isUsageRange, type UsageRange } from "../integration/usage";
 import { badRequest, success } from "../utils/response";
 
@@ -14,6 +15,17 @@ app.get("/reachability", async (c) => success(c, await probeGatewayReachable()))
 app.post("/connect", async (c) => {
   const body = await c.req.json().catch(() => null);
   return success(c, await connectWithKey(body?.key, { account: typeof body?.account === "string" ? body.account : undefined, choose: body?.choose === true }));
+});
+/** Signing in through the website; the key stays in the backend (integration/web-login.ts). */
+app.post("/login", async (c) => success(c, await startWebLogin()));
+app.get("/login/:id", (c) => success(c, webLoginState(c.req.param("id"))));
+app.post("/login/:id/account", async (c) => {
+  const body = await c.req.json().catch(() => null);
+  return success(c, await chooseWebLoginAccount(c.req.param("id"), String(body?.account ?? "")));
+});
+app.post("/login/:id/cancel", (c) => {
+  cancelWebLogin(c.req.param("id"));
+  return success(c);
 });
 app.post("/logout", async (c) => {
   await logout();

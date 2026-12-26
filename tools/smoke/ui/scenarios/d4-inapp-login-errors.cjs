@@ -1,6 +1,6 @@
 // Connecting with a personal key (the dialog behind every sign-in entry): what it says, that a key that
 // fails is not kept and not repeated, the choice of whose key it is, and no request to the website.
-const { D, connect, dialogError, dialogOpen, gw, gwRequests, loginFromWelcome, logoutFromMenu, mockKeys, openLoginDialog, setKey, status, submitKey } = require("./lib.cjs");
+const { D, connect, dialogError, dialogOpen, gw, gwRequests, loginFromWelcome, logoutFromMenu, mockKeys, openLoginDialog, setKey, status, submitKey, useKey } = require("./lib.cjs");
 
 module.exports = async (ui) => {
   const KEYS = await mockKeys();
@@ -9,6 +9,7 @@ module.exports = async (ui) => {
   const A = await loginFromWelcome(ui, "A");
   await logoutFromMenu(ui);
   await openLoginDialog(ui);
+  await useKey(ui);
 
   const guide = await text();
   ui.check("one screen says where to sign in, which page has the key and where to paste it", [`${site}/keys`, "登录", "注册", "API 密钥", "Fluxgate Agent", "粘贴", "连接"].every((s) => guide.includes(s)), guide);
@@ -47,6 +48,7 @@ module.exports = async (ui) => {
 
   // A key this computer does not know: whose is it?
   await openLoginDialog(ui);
+  await useKey(ui);
   ui.check("reopened: the field is empty and no old error shows", (await ui.js(`document.querySelector('${D("input")}').value`)) === "" && !(await dialogError(ui)));
   await submitKey(ui, KEYS.A2);
   await ui.waitFor(`document.querySelectorAll('${D("account")}').length`, { timeout: 15000 });
@@ -61,6 +63,7 @@ module.exports = async (ui) => {
   // The answer was wrong: the same key again, now for a new user, after a confirmation.
   await logoutFromMenu(ui);
   await openLoginDialog(ui);
+  await useKey(ui);
   await ui.click(D("choose-again"));
   await submitKey(ui, KEYS.A2);
   await ui.waitFor(`document.querySelectorAll('${D("account")}').length`, { timeout: 15000 });

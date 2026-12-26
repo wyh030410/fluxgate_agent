@@ -3,7 +3,7 @@
 // nothing is clicked): the controls of the key dialog must be clickable over the start screen and in the app.
 const { execFile } = require("node:child_process");
 const { screen } = require("electron");
-const { D, connect, logoutFromMenu, openLoginDialog, seen, skipTour, splashGone } = require("./lib.cjs");
+const { D, connect, logoutFromMenu, openLoginDialog, seen, skipTour, splashGone, useKey } = require("./lib.cjs");
 
 const DRAG = 2; // HTCAPTION
 const CLICK = 1; // HTCLIENT
@@ -38,6 +38,9 @@ module.exports = async (ui) => {
   const centre = (id) => centreOf(D(id));
   const controls = ["open", "input", "cancel", "submit"];
   const checkDialog = async (where) => {
+    const first = await hits(await Promise.all(['[data-testid="web-login-start"]', D("other-way"), D("cancel")].map(centreOf)));
+    ui.check(`${where}: the browser button, the link and cancel can be clicked`, first.length === 3 && first.every((h) => h === CLICK), first);
+    await useKey(ui);
     const got = await hits(await Promise.all(controls.map(centre)));
     ui.check(`${where}: ${controls.join(", ")} can be clicked`, got.length === controls.length && got.every((h) => h === CLICK), got);
   };
