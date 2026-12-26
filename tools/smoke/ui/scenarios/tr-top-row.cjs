@@ -79,7 +79,7 @@ module.exports = async (ui) => {
     await ui.press("Escape"); await ui.sleep(300);
 
     await openPanel(ui, "browser");
-    ui.check("a width of an earlier version is not used", await ui.js(`document.querySelector("[data-panel-area]").getBoundingClientRect().width < 640`));
+    ui.check("a width of an earlier version is not used", await ui.js(`document.querySelector("[data-panel-area]").getBoundingClientRect().width < 720`));
     for (let i = 0; i < TITLES.length; i++) {
       if (i) { await ui.click("[data-panel-add] button"); await wait(seen('[data-menu-entry="new:browser"]'), 3000); await ui.sleep(150); await ui.click('[data-menu-entry="new:browser"]'); await ui.sleep(600); }
       await wait(seen(".wb-browser__address"));

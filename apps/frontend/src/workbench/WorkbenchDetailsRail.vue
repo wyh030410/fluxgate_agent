@@ -13,7 +13,7 @@ import { fn_Kr } from "@/workbench/lib/newSessionDraft.js";
 import { createWorkbenchFetch } from "@/ssh/lib/sshApi.js";
 import { absolutePath, finishedFiles, pathInside } from "@/workbench/lib/fileLinks.js";
 import McpSessionNotice from "@/workbench/McpSessionNotice.vue";
-import MemoryFiles from "@/workbench/MemoryFiles.vue";
+import MemoryFiles, { memoryFilesOf } from "@/workbench/MemoryFiles.vue";
 import WorkbenchBackgroundTasks from "@/workbench/WorkbenchBackgroundTasks.vue";
 
 const fn_Zs = arg => typeof arg == 'number' && Number.isSafeInteger(arg) && arg >= 0 ? arg : null;
@@ -151,7 +151,7 @@ const props = defineProps({
     default: null
   }
 });
-const emit = defineEmits(['close', 'open', 'context', 'openPath', 'openMemory', 'initMemory']);
+const emit = defineEmits(['close', 'open', 'context', 'openPath', 'openMemory', 'initMemory', 'memory']);
 const {
   t,
   n: value
@@ -193,6 +193,9 @@ const state2 = ref(false);
 const computedValue3 = computed(() => state2.value ? computedValue2.value : computedValue2.value.slice(0, props.outputLimit));
 const computedValue4 = computed(() => props.session.subagents.length > 0 || props.session.backgroundTasks.length > 0);
 const open = ref(false);
+// The files that tell Claude how to work here. Unknown until the engine has said which it loaded.
+const instructions = computed(() => Array.isArray(props.session.engine?.memoryFiles) ? memoryFilesOf(props.session).length : null);
+const instructionsOpen = ref(false);
 const open2 = ref(true);
 const open3 = ref(true);
 const state3 = ref(null);
@@ -315,10 +318,6 @@ onBeforeUnmount(() => {
               :title="title"
             >{{ title }}</span>
             <p v-if="state3" role="status" class="note">{{ t(`workbenchPanels.${state3 === 'ok' ? 'copied' : 'copyFailed'}`) }}</p>
-            <div v-if="session.engine?.memoryFiles" class="wb-env-memory">
-              <span class="wb-env-label">{{ t('wbMemoryFiles.title') }}</span>
-              <MemoryFiles :session="session" @open="emit('openMemory', $event)" @init="emit('initMemory')" />
-            </div>
             <slot name="environment" :session="session" />
           </div>
           <template #trigger="{ open: open4, toggle, panelId }">
@@ -346,6 +345,36 @@ onBeforeUnmount(() => {
             </button>
           </template>
         </WbCollapsible>
+      </div>
+      <div v-if="instructions !== null" class="wb-section" data-detail-section="instructions">
+        <WbCollapsible v-model:open="instructionsOpen">
+          <div v-if="instructionsOpen" class="wb-env" data-detail-instructions="">
+            <MemoryFiles :session="session" @open="emit('openMemory', $event)" @init="emit('initMemory')" />
+          </div>
+          <template #trigger="{ open: open4, toggle, panelId }">
+            <button
+              type="button"
+              class="wb-head"
+              :aria-expanded="open4"
+              :aria-controls="panelId"
+              data-detail-toggle="instructions"
+              @click="toggle"
+            >
+              <span class="wb-label">{{ t('workbenchPanels.instructions') }}</span>
+              <span class="wb-env-summary">
+                <span class="wb-value">{{ instructions ? t('workbenchPanels.fileCount', { count: value(instructions) }) : t('workbenchPanels.noInstructions') }}</span>
+                <ChevronRightIcon class="wb-chevron" :class="{ 'is-open': open4 }" :size="14" :stroke-width="1.75" aria-hidden="true" />
+              </span>
+            </button>
+          </template>
+        </WbCollapsible>
+      </div>
+      <div v-if="session.projectId || session.noFolder" class="wb-section" data-detail-section="memory">
+        <WbTooltip :text="t('workbenchPanels.openMemory')">
+          <button type="button" class="wb-head wb-head-action" data-detail-toggle="memory" @click="emit('memory')">
+            <span class="wb-label">{{ t('workbenchPanels.memory') }} <ArrowUpRightIcon class="wb-action-icon" :size="13" :stroke-width="1.75" aria-hidden="true" /></span>
+          </button>
+        </WbTooltip>
       </div>
       <McpSessionNotice
         class="wb-section"
@@ -724,18 +753,6 @@ onBeforeUnmount(() => {
   gap: 6px;
   grid-template-columns: minmax(0,1fr);
   margin-top: 10px;
-}
-
-.wb-env-memory {
-  display: grid;
-  gap: 4px;
-  grid-template-columns: minmax(0,1fr);
-  margin-top: 4px;
-}
-
-.wb-env-label {
-  color: var(--wb-fg-3);
-  font-size: var(--wb-text-xs);
 }
 
 .wb-path-row {
