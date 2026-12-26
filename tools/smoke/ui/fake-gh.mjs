@@ -27,6 +27,10 @@ else if (cmd === "repo view") out({ url: "https://github.com/acme/shop", default
 else if (cmd === "pr create") { save({ created: true }); out(state.pr.url + "\\n"); }
 else if (cmd === "pr checks") out(state.checks);
 else if (cmd === "pr merge") save({ pr: { ...state.pr, autoMergeRequest: args.includes("--disable-auto") ? null : { mergeMethod: "SQUASH" } } });
+else if (cmd === "issue list") out([
+  { number: 12, title: "Cards overlap", url: "https://github.com/acme/shop/issues/12", body: "On small screens." },
+  { number: 15, title: "Wrong total", url: "https://github.com/acme/shop/issues/15", body: "The total leaves out the tax." }
+]);
 else if (cmd === "pr view") out(args.includes("reviews") ? { reviews: [] } : state.pr);
 else { process.stderr.write("fake gh: unknown command"); process.exit(1); }
 `;

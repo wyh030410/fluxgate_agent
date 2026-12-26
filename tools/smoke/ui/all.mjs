@@ -147,6 +147,7 @@ const plan = [
   }],
   ["np", () => run("np", "np-network-powershell.cjs", { extra: E })],
   ["sp", () => run("sp", "sp-split-panels.cjs", { extra: E, env: fakeGh(path.join(work, "gh-sp")) })],
+  ["gb", () => run("gb", "gb-github-buttons.cjs", { extra: E, env: fakeGh(path.join(work, "gh-gb")) })],
   // Panels beside each other, and minimised; the second start finds them again and reads the arrangement of an older version.
   ["pg", () => {
     const opts = { extra: [...E, "--gateway-port", "47995"], env: fakePty(path.join(work, "pty")) };

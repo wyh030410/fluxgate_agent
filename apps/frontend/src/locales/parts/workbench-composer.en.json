@@ -11,7 +11,7 @@
     "folderAddFailed": "Failed to add folder: {reason}",
     "folderHandleRequired": "Adding a folder to an existing session requires the desktop app",
     "importGithubIssue": "Import GitHub issue",
-    "githubIssueUnavailable": "Connect GitHub in Settings or run gh auth login",
+    "githubIssueUnavailable": "Needs the GitHub CLI: install it and run gh auth login",
     "githubIssueSearchPlaceholder": "Search open issues (number or title)…",
     "githubIssueLoading": "Loading issues…",
     "githubIssueEmpty": "No matching open issues found",

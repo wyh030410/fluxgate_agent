@@ -253,6 +253,8 @@ module.exports = async (ui) => {
       await goTo(ui, `/workbench/${sessionId}?splitSession=${otherId}`);
       ui.check(`${w} px: two sessions side by side`, await wait(`document.querySelectorAll(".wb-split.paired .wb-session").length === 2`, 8000));
       await ui.sleep(900);
+      // A hidden window draws about one frame a second, and only a frame tells the layout its new width (panels beside: from 920 px).
+      ui.check(`${w} px: the layout knows its new width`, await wait(`[...document.querySelectorAll(".wb-split.paired .wb-session")].every((e) => !!e.querySelector(".narrow") === (e.getBoundingClientRect().width < 920 || !e.querySelector("[data-panels-inline]")))`, 8000));
       if (!(await box("[data-panel-area]"))) await openPanel(ui, "diff");
       await ui.sleep(900);
       const pair = await ui.js(`(() => { const covered = [...document.querySelectorAll("[data-panels-hide], [data-split-close]")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && !e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }).length, details = document.querySelectorAll("[data-details-toggle]").length, area = [...document.querySelectorAll("[data-panel-area]")].find((e) => e.getBoundingClientRect().width), own = area?.closest("[data-wb-session]") ?? document.querySelector(".wb-split"), a = area?.getBoundingClientRect(), o = own.getBoundingClientRect(); return { covered, details, openers: document.querySelectorAll("[data-panels-open]").length, top: a?.top, inside: !!a && a.left >= o.left - 1 && a.right <= o.right + 1 && a.bottom > a.top && [...area.querySelectorAll('.wb-tabbar')].every((e) => e.getBoundingClientRect().top >= 47), raised: !!document.querySelector(".wb-pane.is-top") }; })()`);
