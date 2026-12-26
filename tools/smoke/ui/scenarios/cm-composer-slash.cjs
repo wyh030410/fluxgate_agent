@@ -98,7 +98,9 @@ module.exports = async (ui) => {
   await run("/tasks");
   await shot("cm-tasks.png");
   await run("/memory");
-  ui.check("/memory without a folder says so", await ui.js(`/没有项目文件夹|no project folder/.test(document.body.innerText)`));
+  ui.check("/memory without a folder opens the memory of the chats", await shown(id("wb-chat-memory")));
+  await ui.press("Escape");
+  await gone(id("wb-chat-memory"));
   for (const [text, title] of [["/mcp", "插件|Plugins"], ["/skills", "插件|Plugins"], ["/permissions", "默认值与权限|permissions"], ["/config", "默认值与权限|permissions"]]) {
     await run(text);
     ui.check(`${text} opens settings`, await ui.js(`/(设置|Settings)[\\s\\S]*(${title})/i.test([...document.querySelectorAll('[role="dialog"]')].map((e) => e.innerText).join(" "))`));

@@ -11,6 +11,14 @@ module.exports = async (ui) => {
   const memory = path.join(process.env.FLUXGATE_STUDIO_USER_DATA, "data", "workbench", "projects", project.id, "memory");
   ui.check("the first chat made the shared memory folder", fs.existsSync(path.join(memory, "MEMORY.md")), memory);
   fs.writeFileSync(path.join(memory, "tea.md"), "likes tea");
+  const row = '[data-detail-toggle="memory"]', frame = '[data-testid="wb-chat-memory"]';
+  await ui.waitFor(seen(row), { timeout: 8000 });
+  await ui.click(row);
+  await ui.waitFor(seen(frame), { timeout: 8000 });
+  await ui.sleep(600);
+  ui.check("记忆 in the details goes to the memory of the chats", await ui.js(`(() => { const r = document.querySelector('${frame}').getBoundingClientRect(); return document.querySelector('${frame}').contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })()`));
+  await ui.press("Escape");
+  await ui.sleep(600);
   for (let i = 0; i < 3 && !(await ui.js(seen('[data-testid="settings-tab-wb-assistant"]'))); i++) {
     await ui.click('[data-testid="sidebar-account-btn"]');
     await ui.click('[data-testid="account-menu-settings"]').catch(() => {});

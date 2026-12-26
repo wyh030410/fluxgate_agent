@@ -837,7 +837,12 @@ function openShortcuts() {
 }
 function openMemory() {
   const view = computedValue.value.view;
-  if (!computedValue5.value && view?.projectId) {
+  // Chats without a folder share one memory; it is in the settings.
+  if (computedValue5.value) {
+    emit('openSettings', 'wb-assistant', 'wb-chat-memory');
+    return;
+  }
+  if (view?.projectId) {
     memoryOpen.value = true;
     return;
   }
@@ -845,10 +850,10 @@ function openMemory() {
     computedValue.value.sendError = t('wbCompose.memory.noProject');
     return;
   }
-  // No project, but instruction files: they are listed with the environment of the session.
+  // No project, but instruction files: they are listed in the details of the session.
   if (!layoutRef.value?.focusPane('details')) layoutRef.value?.toggleDetails();
   nextTick(() => {
-    const toggle = document.querySelector('[data-detail-toggle="environment"]');
+    const toggle = document.querySelector('[data-detail-toggle="instructions"]');
     if (toggle?.getAttribute('aria-expanded') === 'false') toggle.click();
   });
 }
@@ -2098,6 +2103,7 @@ defineExpose({
     @open-path="openPath"
     @open-memory="openMemoryFile"
     @init-memory="initMemory"
+    @memory="openMemory"
     @release="handleRelease"
     @layout-change="handleLayoutChange"
   >

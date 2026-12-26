@@ -275,7 +275,7 @@ const props = defineProps({
     default: null
   }
 });
-const emit = defineEmits(['layoutChange', 'openContext', 'openPath', 'openMemory', 'initMemory', 'release']);
+const emit = defineEmits(['layoutChange', 'openContext', 'openPath', 'openMemory', 'initMemory', 'memory', 'release']);
 const {
   t
 } = useI18n();
@@ -1219,6 +1219,7 @@ defineExpose({
             @open-path="emit('openPath', $event)"
             @open-memory="emit('openMemory', $event)"
             @init-memory="emit('initMemory')"
+            @memory="emit('memory')"
           >
             <template #environment>
               <slot name="details-environment" :session="session" />
