@@ -83,26 +83,6 @@ export function fn_uc(arg, arg2 = 'en') {
   }).format(new Date(arg)) : '--';
 }
 
-export function fn_ype(arg, arg2 = Date.now()) {
-  return !!arg?.review && Date.parse(arg.review.reviewedAt) <= arg2 && Date.parse(arg.review.expiresAt) > arg2;
-}
-
-export function fn__pe(arg, arg2 = Date.now()) {
-  if (!arg || arg.available === false || !fn_ype(arg, arg2)) return ['default'];
-  const thinking2 = arg.capabilities.thinking,
-    list = ['default'];
-  return (thinking2.kind === 'fixed' || thinking2.kind === 'adaptive') && (thinking2.canDisable === true && list.push('off'), list.push(thinking2.kind === 'fixed' ? 'budget' : 'adaptive')), list;
-}
-
-export function fn_eEe(arg, arg2, arg3 = Date.now()) {
-  if (!fn__pe(arg, arg3).includes(arg2.mode)) return 'optionUnavailable';
-  if (arg2.mode === 'budget') {
-    const thinking2 = arg?.capabilities.thinking;
-    if (thinking2?.kind !== 'fixed' || !Number.isSafeInteger(arg2.budgetTokens) || arg2.budgetTokens < thinking2.minBudget || arg2.budgetTokens > thinking2.maxBudget) return 'budgetInvalid';
-  }
-  return null;
-}
-
 export function fn_lC2(arg) {
   let count = 0;
   return {

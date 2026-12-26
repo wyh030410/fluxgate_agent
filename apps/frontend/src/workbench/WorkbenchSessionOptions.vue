@@ -1,14 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, unref } from "vue";
+import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
 import WbCollapsible from "@/shared/WbCollapsible.vue";
-import ThinkingChoice from "@/workbench/ThinkingChoice.vue";
-import { canSwitchThinking } from "@/workbench/lib/thinkingChoices.js";
-import ThinkingSettings from "@/workbench/ThinkingSettings.vue";
-import ModelCapabilities from "@/workbench/ModelCapabilities.vue";
-import { fn__pe } from "@/shared/lib/usageApi.js";
-import { fn_Tr } from "@/workbench/lib/sessionCreate.js";
 import { fn_nd } from "@/workbench/lib/fileMenu.js";
 import AddSessionFolder from "@/workbench/AddSessionFolder.vue";
 import WorkbenchContextMenu from "@/workbench/WorkbenchContextMenu.vue";
@@ -22,44 +16,14 @@ const {
 const workbenchHost = useWorkbenchHost();
 const workbench = globalThis.window?.studioDesktop?.workbench;
 const bridge = workbench?.openIn ? fn_nd(workbench.openIn) : undefined;
-const model = computed(() => {
-  const value2 = workbenchHost.models.value?.models?.find(arg => arg.id === props.session.model);
-  return value2?.capabilities ? {
-    ...value2,
-    capabilities: value2.capabilities,
-    review: value2.review ?? null
-  } : null;
-});
-// Without a reviewed list of thinking modes the engine takes only the default: nothing to choose here.
-const reviewClock = fn_Tr(() => model.value?.review?.expiresAt);
-const canChooseThinking = computed(() => fn__pe(model.value, reviewClock.value).length > 1);
 const state2 = ref(null);
-const open = ref(false);
 const open2 = ref(false);
-const restarting = ref(false);
 const error = ref('');
 const value = {
   system: 'workbench.env.system_source',
   saved: 'workbench.env.saved_source',
   settings: 'workbench.env.settings_source'
 };
-async function fn(arg) {
-  if (!restarting.value) {
-    restarting.value = true;
-    error.value = '';
-    try {
-      const value2 = await workbenchHost.command({
-        ...arg,
-        sessionId: props.session.id
-      });
-      if (!value2.ok) {
-        error.value = value2.error.hint ?? value2.error.message;
-      }
-    } finally {
-      restarting.value = false;
-    }
-  }
-}
 async function fn2(arg, arg2) {
   if (arg2) try {
     state2.value = await workbenchHost.api.get('/environments/sessions/' + encodeURIComponent(props.session.id) + '/sources');
@@ -70,31 +34,6 @@ async function fn2(arg, arg2) {
 </script>
 
 <template>
-  <WbCollapsible v-model:open="open" :title="t('workbench.usage.thinkingTitle')" class="wb-opt-sec">
-    <div class="wb-opt-body">
-      <ModelCapabilities v-if="!canSwitchThinking(model)" :model="model" />
-      <ThinkingChoice
-        v-if="canSwitchThinking(model)"
-        :model="model"
-        :selection="session.thinking"
-        :disabled="session.state === 'archived'"
-        :pending="restarting"
-        :error="error ? t('workbench.usage.changeFailed') : null"
-        @request-change="fn({ type: 'session.set_thinking', thinking: $event })"
-      />
-      <p v-else-if="!canChooseThinking" class="wb-opt-hint" data-testid="thinking-effort-hint">{{ t('workbenchMsg.effortHint') }}</p>
-      <ThinkingSettings
-        v-else
-        :model="model"
-        :selection="session.thinking ?? { mode: 'default' }"
-        :readonly="session.state === 'archived'"
-        :pending="restarting"
-        :error="error"
-        :engine-started="session.engine.ready"
-        @request-change="fn({ type: 'session.set_thinking', thinking: $event })"
-      />
-    </div>
-  </WbCollapsible>
   <WbCollapsible
     v-model:open="open2"
     @update:open="fn2('sources', $event)"
@@ -122,13 +61,6 @@ async function fn2(arg, arg2) {
 .wb-opt-sec,
 .wb-opt-summary {
   font-family: var(--font-body,system-ui,sans-serif);
-}
-
-.wb-opt-hint {
-  color: var(--wb-fg-2);
-  font-size: var(--wb-text-sm);
-  line-height: 1.5;
-  margin: 10px 0 0;
 }
 
 .wb-opt-summary {

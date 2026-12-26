@@ -139,7 +139,6 @@ const plan = [
     return a.ok ? run("ag", "ag-session-agent.cjs", { phase: "2", extra: E, fresh: false }) : a;
   }],
   ["ms", () => run("ms", "ms-model-switch.cjs", { extra: [...E, "--gateway-mode", "models=many"] })],
-  ["th", () => run("th", "th-thinking-choice.cjs", { extra: [...E, "--gateway-mode", "models=many"] })],
   ["sn", () => run("sn", "sn-shell-native.cjs", { extra: E })],
   ["ds", () => {
     const a = run("ds", "ds-desktop-settings.cjs", { phase: "1", extra: E });

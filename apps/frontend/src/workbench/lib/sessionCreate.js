@@ -1,24 +1,3 @@
-import { onBeforeUnmount, onMounted, ref, watch } from "vue";
-
-export function fn_Tr(arg) {
-  const state2 = ref(Date.now());
-  let value;
-  function fn() {
-    clearTimeout(value);
-    state2.value = Date.now();
-    const value2 = Date.parse(arg() ?? '') - state2.value;
-    if (value2 > 0) {
-      value = setTimeout(fn, Math.min(value2, 2147483647));
-    }
-  }
-  return watch(arg, fn, {
-    immediate: true
-  }), onMounted(() => globalThis.window?.addEventListener?.('focus', fn)), onBeforeUnmount(() => {
-    clearTimeout(value);
-    globalThis.window?.removeEventListener?.('focus', fn);
-  }), state2;
-}
-
 export const maxlength = 60;
 
 export function fn_Al(arg) {

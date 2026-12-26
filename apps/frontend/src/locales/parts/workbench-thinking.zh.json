@@ -1,9 +1,0 @@
-{
-  "workbenchThinking": {
-    "label": "思考",
-    "default": "开启（默认）",
-    "off": "关闭",
-    "budget": "开启，最多 {n} 个 token",
-    "hint": "关闭后回答更快、花费更少，但复杂任务更容易出错。从下一条消息起生效。"
-  }
-}
