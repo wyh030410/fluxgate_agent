@@ -157,6 +157,10 @@
         }
       },
       "page": {
+        "sendFile": {
+          "done": "Sent files",
+          "active": "Sending files"
+        },
         "open": {
           "done": "Opened page",
           "active": "Opening page"
@@ -366,6 +370,15 @@
         "in_progress": "In progress",
         "completed": "Completed"
       }
+    },
+    "sentFiles": {
+      "label": "Files from Claude",
+      "open": "Open",
+      "reveal": "Show in folder",
+      "more": "More actions for {name}",
+      "copyPath": "Copy path",
+      "gone": "This file is no longer there",
+      "revealFailed": "The folder did not open: the file may have been moved or deleted"
     },
     "webPage": {
       "label": "Web page Claude opened: {title}",

@@ -85,6 +85,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       "diff.stats": { durable: !0, fromRunner: !1 },
       "preview.server": { durable: !0, fromRunner: !1 },
       "page.opened": { durable: !0, fromRunner: !1 },
+      "file.shown": { durable: !0, fromRunner: !1 },
       "side.created": { durable: !1, fromRunner: !1 },
       "side.state": { durable: !1, fromRunner: !1 },
       "side.message": { durable: !1, fromRunner: !1 },
@@ -412,6 +413,17 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
         preferredPort: c3.optional(c3.nullable(c3.number({ int: !0, min: 1, max: 65535 }))),
         attached: c3.optional(c3.boolean()),
         toolUseId: c3.optional(nstr3)
+      }),
+      // Files Claude put in front of the user (files/mcp.ts); the bytes of a picture are in the attachment store only.
+      "file.shown": c3.object({
+        toolUseId: nstr3,
+        caption: c3.nullable(c3.string({ max: 500 })),
+        files: c3.array(c3.object({
+          path: c3.string({ min: 1, max: 4e3 }),
+          name: c3.string({ min: 1, max: 260 }),
+          size: c3.number({ int: !0, min: 0 }),
+          image: c3.nullable(c3.object({ attachmentId: c3.uuid(), name: c3.string({ max: 200 }), mimeType: c3.string({ max: 100 }), size: c3.number({ int: !0, min: 0 }) }))
+        }), { max: 10 })
       }),
       "page.opened": c3.object({
         toolUseId: nstr3,

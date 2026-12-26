@@ -122,7 +122,7 @@ const state3 = ref(false);
 const state4 = ref(null);
 let value4 = null;
 const computedValue = computed(() => fn_L2e(props.item));
-const computedValue2 = computed(() => computedValue.value.pageVerb ? GlobeIcon : value[computedValue.value.kind]);
+const computedValue2 = computed(() => computedValue.value.pageVerb === "sendFile" ? FileTextIcon : computedValue.value.pageVerb ? GlobeIcon : value[computedValue.value.kind]);
 const computedValue3 = computed(() => fn_D2e(props.item.status));
 const computedValue4 = computed(() => props.item.status === 'running' || props.item.status === 'pending_input');
 const computedValue5 = computed(() => {

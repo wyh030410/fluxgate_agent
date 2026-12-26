@@ -30,7 +30,8 @@ function renderConversation(record: any, events: any) {
     else if (e.kind === "tool.input") {
       const target = toolTarget(p.name, p.input), result = results.get(p.toolUseId);
       say("Claude", `**${p.name}**${target ? `\n\n${fence(target)}` : ""}${result?.content ? `\n\n${result.isError ? "Error" : "Result"}:\n\n${fence(clip(result.content))}` : ""}`);
-    } else if (e.kind === "shell.command" && p.command) say("User", fence(`! ${p.command}`));
+    } else if (e.kind === "file.shown") say("Claude", [p.caption, ...p.files.map((f: any) => `[${f.name}]`)].filter(Boolean).join("\n\n"));
+    else if (e.kind === "shell.command" && p.command) say("User", fence(`! ${p.command}`));
     else if (e.kind === "conversation.reset" && p.summary) speaker = null, say("Summary", p.summary), speaker = null;
     else if (e.kind === "error") say("Claude", `Error: ${p.message}`);
   }

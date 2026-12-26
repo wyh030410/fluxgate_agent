@@ -116,6 +116,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         // Rows that settings made (a failed change, another sign-in) belong to the old conversation too.
         arg.transcript = [];
         arg.openedPages = [];
+        arg.shownFiles = [];
         arg.lastError = null;
       }
       arg.transcript.push({
@@ -459,6 +460,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
           blocks = new Set(payload.blocks.map(block => `${block.messageId}:${block.blockIndex}`)),
           tools = new Set(payload.toolUseIds),
           gone = item => (item.type === 'assistant' || item.type === 'thinking') && blocks.has(item.id) || item.type === 'tool' && tools.has(item.id) || item.type === 'permission' && !!item.toolUseId && tools.has(item.toolUseId);
+        for (const cards of ['openedPages', 'shownFiles']) if (arg[cards]) arg[cards] = arg[cards].filter(card => !tools.has(card.toolUseId));
         const removed = arg.transcript.filter(gone);
         if (!removed.length) break;
         arg.transcript = arg.transcript.filter(item => !gone(item));
@@ -829,6 +831,12 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         };
         break;
       }
+    case 'file.shown':
+      (arg.shownFiles ??= []).push({
+        ...arg2.payload,
+        ts: arg2.ts
+      });
+      break;
     case 'page.opened':
       (arg.openedPages ??= []).push({
         ...arg2.payload,

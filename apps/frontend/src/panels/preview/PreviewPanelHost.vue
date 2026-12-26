@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pathInside } from "@/workbench/lib/fileLinks.js";
 import { computed, ref, watch } from "vue";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
 import { fn_ed } from "@/ssh/lib/sshRemoteApi.js";
@@ -42,7 +43,7 @@ watch(() => [computedValue.value, props.sessionId, props.target?.path], async ([
 }, {
   immediate: true
 });
-const workspaceRoot = computed(() => computedValue.value ? workbenchHost.projects.value.find(project => project.id === props.session?.projectId)?.rootPath ?? null : props.session?.cwd ?? props.session?.ownFolder ?? null);
+const workspaceRoot = computed(() => computedValue.value ? workbenchHost.projects.value.find(project => project.id === props.session?.projectId)?.rootPath ?? null : (props.session?.additionalDirectories ?? []).find(folder => pathInside(folder, props.target?.path)) ?? props.session?.cwd ?? props.session?.ownFolder ?? null);
 const target2 = computed(() => props.target ? {
   ...props.target,
   // Another click on the same file opens it anew: it may have been written again.

@@ -32,7 +32,7 @@ module.exports = async (ui) => {
   await chooseNoFolder(ui);
   await say("first", 1);
   await open();
-  await shot("cx-panel.png");
+  await shot("ct-panel.png");
   const rows = () => ui.js(`[...document.querySelectorAll('${PANEL} [data-context-row]')].map((e) => [e.dataset.contextRow, e.innerText.replace(/\\s+/g, " ").trim()])`);
   const first = await rows();
   ui.check("the rows are named in the user's language", first.length >= 4 && first.every(([, t]) => !/System|Messages|Free space|tools|Memory/i.test(t)), first);
@@ -43,7 +43,7 @@ module.exports = async (ui) => {
   await ui.click(`${PANEL} [data-context-group]`);
   await ui.sleep(400);
   ui.check("a group shows what it holds", !!group && (await ui.js(`document.querySelectorAll('${PANEL} .wb-ctxpanel-items li').length`)) > 0, group);
-  await shot("cx-group.png");
+  await shot("ct-group.png");
   ui.check("the balance is below, in one line", /12\.50/.test(await text(id("usage-account-balance")) ?? ""), await text(id("usage-account")));
   await ui.click(`${id("usage-account")} summary`);
   await ui.sleep(400);
@@ -71,7 +71,7 @@ module.exports = async (ui) => {
   const ring = await ui.js(`document.querySelector('${id("usage-ring")}').getAttribute("aria-label")`);
   ui.check("after a turn the ring still counts against the chosen threshold", /6\d/.test(ring), ring);
   await open();
-  await shot("cx-soon.png");
+  await shot("ct-soon.png");
   ui.check("close to the threshold the panel says that it compacts soon", await ui.js(seen(`${PANEL} [data-context-state=soon]`)), await text(PANEL));
   ui.check("not yet compacted", !(await ui.js(seen(id("context-compacted")))) && (await compacted()) === 0);
   await close();
@@ -79,7 +79,7 @@ module.exports = async (ui) => {
   await say("third", 3);
   await say("fourth", 4);
   await open();
-  await shot("cx-compacted.png");
+  await shot("ct-compacted.png");
   ui.check("over the threshold the engine compacted by itself", await ui.waitFor(seen(id("context-compacted")), { timeout: 15000 }).catch(() => false), await text(PANEL));
   ui.check("and the context is small again", Number(/已使用 (\d+)%/.exec(await text(id("context-total")))?.[1]) < 60, await text(id("context-total")));
 
@@ -101,6 +101,6 @@ module.exports = async (ui) => {
     await open();
     const fits = await ui.js(`(() => { const p = document.querySelector('.wb-popover-popup').getBoundingClientRect(), v = document.querySelector('${PANEL}'); return { inside: p.left >= 0 && p.top >= 0 && p.right <= innerWidth && p.bottom <= innerHeight, wide: v.scrollWidth <= v.clientWidth + 1 }; })()`);
     ui.check(`${w}: the panel stays inside the window`, fits.inside && fits.wide, fits);
-    await shot(`cx-${w}.png`);
+    await shot(`ct-${w}.png`);
   }
 };

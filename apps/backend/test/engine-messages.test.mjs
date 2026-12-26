@@ -38,6 +38,7 @@ const front = load(`
   export * from "@/workbench/lib/engineMessages.js";
   export * from "@/workbench/lib/contextUsage.js";
   export * from "@/workbench/lib/contextRows.js";
+  export * from "@/workbench/lib/shownFiles.js";
 `, { packages: "bundle", platform: "browser", alias: { "@": path.join(FRONT, "src") }, nodePaths: [path.join(FRONT, "node_modules")], loader: { ".vue": "empty", ".css": "empty", ".svg": "empty", ".png": "empty" },
   // Only the modules' top level touches the page.
   define: { "import.meta.glob": "noGlob" }, banner: { js: "const noGlob = () => ({}); const stub = new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => \"\" : k === \"then\" ? undefined : stub), apply: () => stub, construct: () => stub }); const window = stub, document = stub, localStorage = stub, location = stub;" } });
@@ -428,4 +429,26 @@ test("the threshold of the panel: kept with the other advanced settings, only al
   for (const bad of [{ enabled: true, window: 5 }, { enabled: true, window: "x" }, { window: 200_000 }, null]) assert.notEqual((await post(bad)).ok, true, JSON.stringify(bad));
   await post({ enabled: true, window: null });
   assert.deepEqual(stored, { language: "chinese" });
+});
+
+test("files Claude sent: once per question, gone with their call or with /clear", async () => {
+  const { checkEventPayload } = await back, { reduce, checks, newView, shownFiles, shownFileEntries, sentPaths, fileKind, sizeText } = await front, state = view(newView);
+  let seq = 0;
+  const event = (kind, payload) => reduce(state, { id: randomUUID(), kind, payload, ts: `2026-01-01T00:00:${String(++seq).padStart(2, "0")}.000Z`, turnId: null, seq }, new Set());
+  const file = (name) => ({ path: `C:\\w\\${name}`, name, size: 1, image: null });
+  const sent = (toolUseId, ...names) => {
+    const payload = { toolUseId, caption: null, files: names.map(file) };
+    for (const check of [checkEventPayload("file.shown", payload), checks["file.shown"](payload, "payload")]) assert.ok(check == null || check.ok !== false, JSON.stringify(check));
+    event("file.shown", payload);
+  };
+  sent("t1", "a.pdf", "b.pdf"), sent("t2", "A.pdf");
+  assert.deepEqual(shownFiles(state).map((x) => x.files.map((f) => f.name)), [["b.pdf"], ["A.pdf"]]);
+  assert.deepEqual(shownFileEntries(state).map((x) => [x.aboveToolId, x.data.kind]), [["t1", "shown_files"], ["t2", "shown_files"]]);
+  assert.deepEqual(sentPaths(state), ["C:\\w\\A.pdf", "C:\\w\\b.pdf"]);
+  event("message.retracted", { blocks: [], toolUseIds: ["t2"] });
+  assert.deepEqual(shownFiles(state).map((x) => x.files.length), [2]);
+  event("conversation.reset", { action: "clear", resetId: ID(6), files: null });
+  assert.deepEqual(shownFiles(state), []);
+  assert.deepEqual([fileKind("a.DOCX"), fileKind("b.pdf").inFolder, fileKind("none").type], [{ type: "DOCX", inFolder: true }, false, ""]);
+  assert.deepEqual([sizeText(1500, "en"), sizeText(240_000, "en"), sizeText(2_500_000, "en")], ["1.5 kB", "240 kB", "2.5 MB"]);
 });

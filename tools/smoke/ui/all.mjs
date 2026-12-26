@@ -108,6 +108,11 @@ const plan = [
     return run("ap", "ap-approvals-more.cjs", { phase: "2", extra: E, fresh: false, env: { APPDATA: appData } });
   }],
   ["fl", () => run("fl", "fl-file-links.cjs", { extra: E })],
+  // Files Claude puts into the conversation; the second start finds them again.
+  ["sf", () => {
+    const a = run("sf", "sf-send-file.cjs", { extra: E, phase: "1" });
+    return a.ok ? run("sf", "sf-send-file.cjs", { extra: E, phase: "2", fresh: false }) : a;
+  }],
   ["cm-send", () => run("cm-send", "cm-composer-send.cjs", { extra: E })],
   ["cm-restart", () => {
     const a = run("cm-restart", "cm-composer-restart.cjs", { phase: "1", extra: E });
@@ -214,7 +219,7 @@ const plan = [
   ["ea", () => run("ea", "ea-extension-approvals.cjs", { extra: E })],
   ["mm", () => run("mm", "mm-model-menu.cjs", { extra: [...E, "--gateway-mode", "models=many"] })],
   // The context panel: what fills it, the threshold, and the engine compacting by itself once that is reached.
-  ["cx", () => run("cx", "cx-context-panel.cjs", { extra: [...E, "--gateway-mode", "models=many"] })],
+  ["ct", () => run("ct", "ct-context-panel.cjs", { extra: [...E, "--gateway-mode", "models=many"] })],
   // Panels of a project session, with a fake gh; the second start finds them again.
   ["pn", () => {
     const opts = { extra: [...E, "--gateway-port", "47993"], env: fakeGh(path.join(work, "gh-pn")) };

@@ -70,6 +70,7 @@ import { SqliteReviewStore } from "./review/schema";
 import { WorkbenchReviewService } from "./review/service";
 import { workbenchRunners } from "./runner-table";
 import { LocalClaudeRunner } from "./runners/local-claude";
+import { FILES_AUTO_ALLOWED_TOOLS, FILES_MCP_SERVER, createFilesMcpServer } from "./files/mcp";
 import { SCHED_AUTO_ALLOWED_TOOLS, SCHED_MCP_SERVER, createSchedulerMcpServer } from "./scheduler/mcp";
 import { sharedProcessSnapshotter, shutdownProcessSnapshotter } from "./runners/process-snapshot";
 import { guardedExecutableResolver, readPackagedRuntime } from "./runtime-package";
@@ -326,6 +327,18 @@ function browserEnabled() {
     return !0;
   }
 }
+/** What Claude may read in this session now, for tools that give a file to a page or to the user. */
+function readAccess({ accountId, sessionId: sessionId2 }) {
+  let s = getWorkbenchService().getSession(accountId, sessionId2);
+  return { directories: [...s.additionalDirectories ?? []], deny: [...engineRestrictions.rulesFor(accountId, s.projectId ?? null).denyRules, ...restrictionsOnly(s.cwd).restrict.deny] };
+}
+function filesHost({ accountId, sessionId: sessionId2, cwd }) {
+  return {
+    cwd, readAccess: () => readAccess({ accountId, sessionId: sessionId2 }), log: log("workbench-files"),
+    storePicture: (data) => getWorkbenchAttachments().storeToolImage(accountId, sessionId2, data, "file"),
+    shown: (payload) => getWorkbenchService().emitHostEvent(accountId, sessionId2, "file.shown", payload)
+  };
+}
 function getBrowserGate() {
   return browserGate ??= createBrowserToolGate({
     store: getBrowserSites(),
@@ -355,10 +368,7 @@ function getPreviewServers() {
       permissionMode: (ctx) => getWorkbenchService().permissionModeOf(ctx)
     },
     // What Claude may read in this session now, for tools that give a file to a page.
-    readAccess: ({ accountId, sessionId: sessionId2 }) => {
-      let s = getWorkbenchService().getSession(accountId, sessionId2);
-      return { directories: [...s.additionalDirectories ?? []], deny: [...engineRestrictions.rulesFor(accountId, s.projectId ?? null).denyRules, ...restrictionsOnly(s.cwd).restrict.deny] };
-    },
+    readAccess,
     hostOwnedPorts,
     // The card of a website Claude opened. The event names the picture; its bytes are in the attachment store only.
     pageOpened: ({ accountId, sessionId: sessionId2 }, card, picture) => {
@@ -658,11 +668,11 @@ function getWorkbenchService() {
             return !1;
           }
         }
-      }), await collabEngineBinding.loadSdk(), Object.assign(merged, collabEngineBinding.mcpServers(spec) ?? {}), merged[SCHED_MCP_SERVER] = createSchedulerMcpServer(await previewServers.toolkit.loadSdk(), getScheduler(), { accountId: spec.accountId, projectId: () => getWorkbenchService().getSession(spec.accountId, spec.sessionId).projectId, permissionMode: () => getWorkbenchService().getSession(spec.accountId, spec.sessionId).permissionMode, loopPace: (answer) => getWorkbenchService().loops.pace(spec.accountId, spec.sessionId, answer) }), Object.keys(merged).length > 0 ? merged : void 0;
+      }), await collabEngineBinding.loadSdk(), Object.assign(merged, collabEngineBinding.mcpServers(spec) ?? {}), merged[SCHED_MCP_SERVER] = createSchedulerMcpServer(await previewServers.toolkit.loadSdk(), getScheduler(), { accountId: spec.accountId, projectId: () => getWorkbenchService().getSession(spec.accountId, spec.sessionId).projectId, permissionMode: () => getWorkbenchService().getSession(spec.accountId, spec.sessionId).permissionMode, loopPace: (answer) => getWorkbenchService().loops.pace(spec.accountId, spec.sessionId, answer) }), sessionOf(getWorkbenchService, spec.accountId, spec.sessionId) && (merged[FILES_MCP_SERVER] = createFilesMcpServer(await previewServers.toolkit.loadSdk(), filesHost(spec))), Object.keys(merged).length > 0 ? merged : void 0;
     },
     allowedTools: (spec, servers) => {
       let browser = servers["fluxgate-browser"], writes = browser?.type === "sdk" && browser.instance instanceof BrowserMcpServer ? ["navigate", "click", "fill"].map((tool4) => "mcp__fluxgate-browser__" + tool4) : [], orchestrationTools = getWorkbenchService().getSettings(spec.accountId).account["orchestrator.enabled"] === !1 || !servers.fluxgate_sessions ? [] : [...ORCH_AUTO_ALLOWED_TOOLS].filter((name40) => !spec.confirmOrchestratorStart || !name40.endsWith("__start_session")), collabTools = servers.fluxgate_collab ? [...COLLAB_AUTO_ALLOWED_TOOLS] : [];
-      return [...writes, ...orchestrationTools, ...collabTools, ...servers[SCHED_MCP_SERVER] ? SCHED_AUTO_ALLOWED_TOOLS : []];
+      return [...writes, ...orchestrationTools, ...collabTools, ...servers[SCHED_MCP_SERVER] ? SCHED_AUTO_ALLOWED_TOOLS : [], ...servers[FILES_MCP_SERVER] ? FILES_AUTO_ALLOWED_TOOLS : []];
     }
   }), extras = async (spec) => {
     let policy = managedPolicy(spec.accountId), out2 = { confirmOrchestratorStart: getWorkbenchService().getSettings(spec.accountId).account["orchestrator.confirmStart"] === !0 };

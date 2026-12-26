@@ -9,7 +9,8 @@ import WbTooltip from "@/shared/WbTooltip.vue";
 import { fn_Js as release, fn_jr as load } from "@/workbench/lib/attachments.js";
 import WorkbenchImageLightbox from "@/workbench/WorkbenchImageLightbox.vue";
 
-const props = defineProps<{ images: any[] }>();
+const props = defineProps<{ images: any[]; /** Pictures that are the answer, not a step. */ large?: boolean }>();
+const emit = defineEmits<{ missing: [attachmentId: string] }>();
 const { t } = useI18n();
 const toast = useAnchoredToast();
 const sources = reactive<Record<string, string>>({});
@@ -20,7 +21,7 @@ watch(() => props.images, (images) => {
     if (sources[attachmentId] !== undefined) continue;
     sources[attachmentId] = "";
     load(attachmentId, controller.signal).then((src: string | null) => {
-      if (controller.signal.aborted) release(src); else if (src) sources[attachmentId] = src;
+      if (controller.signal.aborted) release(src); else if (src) sources[attachmentId] = src; else emit("missing", attachmentId);
     });
   }
 }, { immediate: true });
@@ -28,7 +29,7 @@ onBeforeUnmount(() => {
   controller.abort();
   Object.values(sources).forEach((src) => release(src));
 });
-const label = (index: number) => t("workbenchChat.message.toolImage", { n: index + 1 });
+const label = (index: number) => props.images[index]?.label ?? t("workbenchChat.message.toolImage", { n: index + 1 });
 
 async function copy(src: string, event: Event) {
   const button = event.currentTarget as HTMLElement;
@@ -56,7 +57,7 @@ function save(src: string, name: string) {
 </script>
 
 <template>
-  <div class="wb-tool-images" data-testid="workbench-tool-images">
+  <div class="wb-tool-images" :class="{ 'is-large': large }" data-testid="workbench-tool-images">
     <template v-for="(image, index) in images" :key="image.attachmentId">
       <figure v-if="sources[image.attachmentId]" class="wb-tool-image">
         <button type="button" class="wb-tool-image__open" :aria-label="t('workbenchChat.message.openImage', { name: label(index) })" data-testid="workbench-tool-image" @click="opened = { src: sources[image.attachmentId], alt: label(index) }">
@@ -123,6 +124,11 @@ function save(src: string, name: string) {
   max-width: min(100%, 420px);
   min-height: 24px;
   object-fit: contain;
+}
+
+.is-large .wb-tool-image__open img {
+  max-height: 480px;
+  max-width: 100%;
 }
 
 .wb-tool-image__actions {

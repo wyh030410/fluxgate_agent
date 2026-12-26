@@ -288,6 +288,10 @@ const const_sessionCreated = {
     durable: true,
     fromRunner: false
   },
+  'file.shown': {
+    durable: true,
+    fromRunner: false
+  },
   'side.created': {
     durable: false,
     fromRunner: false
@@ -1039,6 +1043,23 @@ export const const_sessionCreated2 = {
     }))),
     attached: schema.optional(schema.boolean()),
     toolUseId: schema.optional(parentToolUseId)
+  }),
+  'file.shown': schema.object({
+    toolUseId: parentToolUseId,
+    caption: schema.nullable(schema.string({ max: 500 })),
+    files: schema.array(schema.object({
+      path: schema.string({ min: 1, max: 4000 }),
+      name: schema.string({ min: 1, max: 260 }),
+      size: schema.number({ int: true, min: 0 }),
+      image: schema.nullable(schema.object({
+        attachmentId: schema.uuid(),
+        name: cwd,
+        mimeType: cwd,
+        size: schema.number({
+          min: 0
+        })
+      }))
+    }), { max: 10 })
   }),
   'page.opened': schema.object({
     toolUseId: parentToolUseId,

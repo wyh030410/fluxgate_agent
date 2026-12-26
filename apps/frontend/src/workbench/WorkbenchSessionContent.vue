@@ -46,6 +46,8 @@ import WorkbenchDecisionCard from "@/workbench/WorkbenchDecisionCard.vue";
 import WorkbenchOfferedTaskCard from "@/workbench/WorkbenchOfferedTaskCard.vue";
 import WorkbenchHostEvents from "@/workbench/WorkbenchHostEvents.vue";
 import WorkbenchPreviewCard from "@/workbench/WorkbenchPreviewCard.vue";
+import ShownFiles from "@/workbench/ShownFiles.vue";
+import { shownFileEntries } from "@/workbench/lib/shownFiles.js";
 import WebPageCard from "@/workbench/WebPageCard.vue";
 import { pageCardEntries, tabOfPage } from "@/workbench/lib/pageCards.js";
 import { createWorkbenchToolsApi } from "@/workbench/lib/sessionFolders.js";
@@ -83,7 +85,7 @@ import { const_workbenchSplitCopyDiagnostics as toast } from "@/shared/lib/diagn
 import { useFileDrop } from "@/workbench/lib/fileDrop.js";
 import WorkbenchRepoTrustCard from "@/workbench/WorkbenchRepoTrustCard.vue";
 import { const_Ad2 } from "@/workbench/lib/shortcuts.js";
-import { fileOfLink, opensInFolder } from "@/workbench/lib/fileLinks.js";
+import { fileOfLink, opensInFolder, pathInside } from "@/workbench/lib/fileLinks.js";
 import ProjectPauseBanner from "@/workbench/ProjectPauseBanner.vue";
 import ProjectLeadRail from "@/workbench/ProjectLeadRail.vue";
 import CrossSessionMessageCard from "@/workbench/CrossSessionMessageCard.vue";
@@ -1046,6 +1048,16 @@ function openPath(path) {
   }
   openInFiles(sessionId2, path);
 }
+// Sent files: whether they are still there, in whichever folder of the session, and their folder.
+const canReveal = typeof globalThis.window?.studioDesktop?.workbench?.openIn == 'function';
+async function revealFile(path) {
+  return !!(await globalThis.window.studioDesktop.workbench.openIn({ action: 'reveal', sessionId: props.sessionId, path }).catch(() => null))?.ok;
+}
+async function fileExists(path) {
+  const query = `sessionId=${encodeURIComponent(props.sessionId)}`, { roots } = await request('GET', `/workbench/files/roots?${query}`);
+  const root = roots.find(item => pathInside(item.path, path));
+  return root ? (await request('GET', `/workbench/files/probe?${query}&root=${encodeURIComponent(root.id)}&path=${encodeURIComponent(pathInside(root.path, path))}`)).exists : null;
+}
 function openInFiles(sessionId2, path) {
   if (sessionId2 !== props.sessionId) return;
   const value24 = map2.get(sessionId2);
@@ -1656,7 +1668,7 @@ const anchoredEntries = computed(() => {
       }
     });
   }
-  value24.push(...pageCardEntries(view));
+  value24.push(...pageCardEntries(view), ...shownFileEntries(view));
   for (const call of view?.collabCalls ?? []) {
     const createdAt2 = (call.toolUseId ? map3.get(call.toolUseId) : undefined) ?? call.createdAt ?? call.startedAt ?? createdAt;
     value24.push({
@@ -2377,6 +2389,13 @@ defineExpose({
                 :available="computerUse.available"
                 :show="showPage"
                 :open-external="computerUse.openExternal"
+              />
+              <ShownFiles
+                v-else-if="entry.data.kind === 'shown_files'"
+                :sent="entry.data.sent"
+                :open="openPath"
+                :reveal="canReveal ? revealFile : undefined"
+                :exists="fileExists"
               />
               <CollabCallCard
                 v-else-if="entry.data.kind === 'collab_call'"
