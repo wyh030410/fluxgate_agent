@@ -11,12 +11,7 @@ import PermissionModeMenu from "@/shared/PermissionModeMenu.vue";
 import WbTextarea from "@/shared/WbTextarea.vue";
 import ProjectDefaultsForm from "@/ssh/ProjectDefaultsForm.vue";
 import EnvironmentPicker from "@/workbench/EnvironmentPicker.vue";
-import { fn__pe } from "@/shared/lib/usageApi.js";
-import { fn_Al, fn_Tr, maxlength } from "@/workbench/lib/sessionCreate.js";
-import ThinkingChoice from "@/workbench/ThinkingChoice.vue";
-import { canSwitchThinking } from "@/workbench/lib/thinkingChoices.js";
-import ThinkingSettings from "@/workbench/ThinkingSettings.vue";
-import ModelCapabilities from "@/workbench/ModelCapabilities.vue";
+import { fn_Al, maxlength } from "@/workbench/lib/sessionCreate.js";
 import RunnerPicker from "@/workbench/RunnerPicker.vue";
 
 function fn_Fr(arg, arg2) {
@@ -126,16 +121,6 @@ function fn(arg, arg2 = {}) {
     }
   });
 }
-const model = computed(() => {
-  const value = models.value.find(model2 => model2.id === props.draft.model);
-  return value?.capabilities ? {
-    ...value,
-    capabilities: value.capabilities,
-    review: value.review ?? null
-  } : null;
-});
-const reviewClock = fn_Tr(() => model.value?.review?.expiresAt);
-const canChooseThinking = computed(() => fn__pe(model.value, reviewClock.value).length > 1);
 function handleSelect(arg) {
   fn({
     environmentId: arg?.id ?? null,
@@ -155,8 +140,7 @@ function handleSetPermissionMode(arg) {
 function handleSetModel(arg) {
   fn({
     model: arg.model,
-    effort: arg.effort,
-    thinking: undefined
+    effort: arg.effort
   }, {
     model: true,
     effort: true
@@ -392,19 +376,6 @@ function handleClick2() {
                 @set-effort="handleSetEffort"
               />
             </div>
-            <ModelCapabilities v-if="!canSwitchThinking(model)" :model="model" />
-            <ThinkingChoice
-              v-if="canSwitchThinking(model)"
-              :model="model"
-              :selection="draft.thinking"
-              @request-change="fn({ thinking: $event })"
-            />
-            <ThinkingSettings
-              v-else-if="canChooseThinking"
-              :model="model"
-              :selection="draft.thinking ?? { mode: 'default' }"
-              @request-change="fn({ thinking: $event })"
-            />
             <label class="wb-wizard__text">
               <span class="wb-wizard__label">{{ t('workbenchSession.firstMessage') }}</span>
               <WbTextarea

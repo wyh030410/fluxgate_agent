@@ -1,9 +1,0 @@
-{
-  "workbenchThinking": {
-    "label": "Thinking",
-    "default": "On (default)",
-    "off": "Off",
-    "budget": "On, up to {n} tokens",
-    "hint": "Off answers faster and costs less, but Claude makes more mistakes on hard tasks. Applies from the next message."
-  }
-}

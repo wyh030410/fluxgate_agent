@@ -485,7 +485,8 @@ Measured in the hidden harness on one Windows 11 PC, medians, milliseconds after
   run with `systemPrompt.snapshot: false`: the engine would otherwise replay the first system prompt, with the text of a subagent that was
   since changed or removed. A subagent whose tool list lacks `set_loop_pace` needs an interval for `/loop`. Test `session-agent.test.mjs`, UI `ag`.
 - Thinking off or with a budget (`models/engine-thinking.ts`): a list read from engine 2.1.337, only for models that really follow
-  `MAX_THINKING_TOKENS`. Check it when the engine is updated: `session-thinking.test.mjs` compares it with the requests. UI scenario `th`.
+  `MAX_THINKING_TOKENS`. Check it when the engine is updated: `session-thinking.test.mjs` compares it with the requests.
+  The interface no longer offers the choice (owner decision, as in the official app); only the effort in the model menu stays.
 - `models.askBeforeSwitch` (off by default, account): the engine's dialog `refusal_fallback_prompt` as a card (`runners/model-switch.ts`, kind
   `elicitation`, mode `model_switch`). Off, the engine switches by itself as before.
   A side question cannot ask: it stays with the model and says so. The engine's compaction switches without its dialog, so the rewind summary

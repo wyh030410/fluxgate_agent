@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import { buildBackend } from "./helpers/backend-process.mjs";
 import { A, engineApp, until } from "./helpers/engine-app.mjs";
 import { startEngineGateway } from "./helpers/engine-gateway.mjs";
-import { canSwitchThinking, thinkingChoices } from "../../frontend/src/workbench/lib/thinkingChoices.js";
+const canSwitchThinking = (m) => m?.available !== false && m?.capabilities?.thinking?.builtin === true;
 
 const DECLINES = "claude-opus-5-5";
 // The engine has Bash, or PowerShell on a Windows computer where it finds no Git.
@@ -55,8 +55,6 @@ test("the list of models is the engine's: off is really off, a budget is kept, t
   for (const model of ALWAYS) await assert.rejects(a.create({ model, thinking: { mode: "off" } }), model);
   await assert.rejects(a.create({ model: "claude-opus-4-6", thinking: { mode: "budget", budgetTokens: 4000 } }), "no budget where thinking is adaptive");
   await assert.rejects(a.create({ model: "claude-haiku-4-5", thinking: { mode: "budget", budgetTokens: 32000 } }));
-  assert.deepEqual(thinkingChoices(models.find((m) => m.id === "claude-haiku-4-5"), { mode: "budget", budgetTokens: 5000 }), ["default", "off", "4000", "5000", "10000", "20000", "31999"]);
-  assert.deepEqual([thinkingChoices(models.find((m) => m.id === "claude-opus-4-6")), thinkingChoices(models.find((m) => m.id === "claude-opus-5-5"))], [["default", "off"], ["default"]]);
 });
 
 test("a change in an open session counts from the next message, also during a turn and after a restart", async (t) => {
