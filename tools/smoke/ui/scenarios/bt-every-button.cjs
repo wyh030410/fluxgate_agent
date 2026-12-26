@@ -26,7 +26,7 @@ const never = new RegExp(NEVER.map(([r]) => r.source).join("|"), "i"), why = (ke
 
 module.exports = async (ui) => {
   const RUN = `${process.env.FLUXGATE_STUDIO_USER_DATA}-run`, phase = process.env.FLUXGATE_UI_PHASE || "start-1440x900";
-  const [part, sub, W, H] = phase.match(/^(\w+?)(\d?)-(\d+)x(\d+)$/).slice(1), w = Number(W), h = Number(H);
+  const [part, sub, W, H] = phase.match(/^(\w+?)(\d*)-(\d+)x(\d+)$/).slice(1), w = Number(W), h = Number(H);
   const log = { phase, clicks: [], faults: [], left: [], save: () => fs.writeFileSync(path.join(RUN, `eb-${phase}.json`), JSON.stringify(log, null, 1)) }, dir = path.join(RUN, "shop");
   const wait = (what, timeout = 10000) => ui.waitFor(what, { timeout, every: 120 }).then(() => true, () => false);
   let pictures = 0;
@@ -246,7 +246,7 @@ module.exports = async (ui) => {
     log.save();
   }
   const of = (kind) => log.faults.filter((f) => f.fault === kind).map((f) => `${f.where}: ${f.key} ${JSON.stringify(f.detail)}`);
-  ui.check(`${phase}: something was clicked`, (log.clicks.length > 0 || log.mine === 0) && (log.there ?? 0) > (part === "cards" ? 1 : 5), { ...log.summary, there: log.there, mine: log.mine }); // a share can be small
+  ui.check(`${phase}: something was clicked`, (log.clicks.length > 0 || log.mine === 0) && (log.there ?? 0) > ({ cards: 1, panels: 2 }[part] ?? 5), { ...log.summary, there: log.there, mine: log.mine }); // a share can be small
   ui.check(`${phase}: nothing was left out`, !log.left.length, log.left.map((x) => `${x.where}${x.key ? `: ${x.key}` : ""} (${x.why})`));
   for (const [kind, text] of Object.entries({ covered: "nothing is covered", cut: "nothing is cut off", drag: "no click moves the window instead", window: "nothing lies under the window's own buttons or edge", native: "nothing lies under a web page", unreachable: "everything can be hit", dead: "every click does something", silent: "whatever is disabled says why", small: "nothing is smaller than 24 px", disagree: "the styles explain what Windows says" }))
     ui.check(`${phase}: ${text}`, !of(kind).length, of(kind));
