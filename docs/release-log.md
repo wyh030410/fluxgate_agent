@@ -22,8 +22,13 @@ Status values: `building` → `out` → `verified` (or `rolled back`). The newes
 
 ## 2026-12-26 agent 0.8.0
 
-- Status: building
+- Status: out
+- Agent commit: 4c18e9c, merged as 50b4797 (pull request 51, same tree)
 - Agent version: 0.8.0
+- Contract: contracts/gateway-api.json as of this commit (written for sub2api v0.2.26)
+- Installer: Fluxgate-Setup-0.8.0-x64.exe, sha256 9648f2b140538c2848a4d064e909d99445c7ab0cfc4edad5b3c6393b6ecf7a8e, 264294976 bytes, on the site; 0.7.0 is kept for a rollback
+- Gateway: sub2api 0.2.31
+- Verification (§2): smoke:backend ok, all 92 UI scenarios ok against the mock, the packaged app started once. Not checked: signing in and a conversation with the packaged app and a real key.
 - Update feed: none (users download the installer again; it installs over 0.7.0)
 - Notes: closer to the official desktop app (docs/RECONSTRUCTION-NOTES.md, "Pass 13"). For users:
   - "Bypass permissions" runs dangerous commands, writes outside the project and actions on websites without asking. Keep backups.
