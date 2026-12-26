@@ -325,7 +325,7 @@ Owner decision: the gateway serves Claude Code only, and nothing in the app may 
   `workbench/lib/tabFit.js` shares the row out: shorter page names first, then panels as icons, then whole tabs left out, which the list of
   all tabs has. The search opens panels through `workbench/lib/panelOpener.js`. UI scenario `tr`.
 - Room for the panels: `workbench/lib/paneRoom.js` (by default two thirds of the space beside the sidebar while the conversation keeps
-  520 px, at least 560 px, no largest width; widths dragged before that rule are not taken over; the details make way and stand beside the panels only when asked for; panels lie in a
+  420 px, at least 560 px, no largest width; widths dragged before that rule are not taken over; the details make way and stand beside the panels only when asked for; panels lie in a
   drawer below 920 px beside the sidebar). Pixel drawings: `workbench/lib/paneArt.js`. The page widths above a page (`setSize`) use Electron's own
   device emulation, not the debugger, so that Claude's page tools stay free to attach. While panels are open,
   the notice that stays until it is closed is a line above the message box (`workbench/lib/toastPlace.js`), so it covers no button. UI scenario `pw`.

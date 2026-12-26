@@ -193,7 +193,7 @@ module.exports = async (ui) => {
         if (panel === "browser" || panel === "diff") {
           const t = await topIsFree(`${panel} ${w}x${h}`), side = m.layout;
           if (!m.drawer) ui.check(`${panel} ${w}x${h}: the tabs stand in the top row`, t.bars[0] === 0, t.bars);
-          if (!m.drawer) ui.check(`${panel} ${w}x${h}: the conversation keeps its room`, m.chat >= Math.min(519, side - 561) && m.pane + m.chat >= side - 1 && m.pane + m.chat <= side + 1, m);
+          if (!m.drawer) ui.check(`${panel} ${w}x${h}: the conversation keeps its room`, m.chat >= Math.min(419, side - 561) && m.pane + m.chat >= side - 1 && m.pane + m.chat <= side + 1, m);
         }
       }
       if (panel === "browser" || panel === "diff") {
@@ -201,7 +201,7 @@ module.exports = async (ui) => {
           await large(w, h);
           const m = await measure(), share = m.pane / m.layout, where = `${panel} ${w}x${h}`;
           verdict(where, m);
-          ui.check(`${where}: the conversation has a third, but not less than 520`, m.chat >= 519 && Math.abs(m.pane - Math.min(m.layout * 2 / 3, m.layout - 520)) <= 3 && (w < 2000 || Math.abs(share - 2 / 3) < 0.005), { ...m, share });
+          ui.check(`${where}: the conversation has a third, but not less than 420`, m.chat >= 419 && Math.abs(m.pane - Math.min(m.layout * 2 / 3, m.layout - 420)) <= 3 && (w < 2000 || Math.abs(share - 2 / 3) < 0.005), { ...m, share });
           await topIsFree(where);
           await shot(`pw-${panel}-${w}.png`);
         }
@@ -276,8 +276,8 @@ module.exports = async (ui) => {
     const grip = await ui.js(`(() => { const s = getComputedStyle(document.querySelector("[data-panel-resizer] .wb-grip"), "::after"); return [Number(s.opacity), parseFloat(s.height), parseFloat(s.width)]; })()`);
     ui.check("the strip has a grip that is always there", grip[0] >= 0.5 && grip[1] >= 24 && grip[2] >= 3, grip);
     for (const [edge, x] of [["left", start.left + 1], ["right", start.right - 2]]) {
-      const p = await pull(x, start.y, -100), at = await p.letGo();
-      ui.check(`the strip can be taken by its ${edge} edge`, Math.abs(at.pane - start.pane - 100) <= 2 && Number(at.saved) === at.pane, { start, at });
+      const p = await pull(x, start.y, -50), at = await p.letGo();
+      ui.check(`the strip can be taken by its ${edge} edge`, Math.abs(at.pane - start.pane - 50) <= 2 && Number(at.saved) === at.pane, { start, at });
       await ui.sleep(600);
       const over = views()[0].getBounds(), q = await pull(at.left + 4, at.y, 160);
       if (edge === "left") await shot("pw-dragging-1440.png");

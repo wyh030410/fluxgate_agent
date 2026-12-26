@@ -165,7 +165,7 @@ module.exports = async (ui) => {
   ui.check("switched on again it runs", r.marks.includes("MARK_BODY three"), r);
   ui.check("the engine was not restarted for it", (await engineStarts()) === exits, { exits, now: await engineStarts() });
 
-  // Instruction files: listed with the environment, opened in the files panel, a change reaches the model.
+  // Instruction files: listed in the details, opened in the files panel, a change reaches the model.
   await typed("/memory");
   await ui.press("Enter");
   await ui.waitFor(`!!document.querySelector('[role="dialog"] [data-memory-file="CLAUDE.md"]')`, { timeout: 15000 });
@@ -173,18 +173,22 @@ module.exports = async (ui) => {
   await ui.press("Escape");
   await ui.sleep(600);
   const details = async () => {
-    if (!(await ui.js(seen('[data-detail-toggle="environment"]')))) {
+    if (!(await ui.js(seen('[data-detail-toggle="instructions"]')))) {
       await ui.js(`[...document.querySelectorAll('button')].find((e) => /^(显示详情|Show details)$/.test(e.getAttribute("aria-label") ?? ""))?.setAttribute("data-sk-details", "")`);
       await ui.click("[data-sk-details]");
       await ui.sleep(700);
     }
-    if ((await ui.js(`document.querySelector('[data-detail-toggle="environment"]').getAttribute("aria-expanded")`)) === "false") await ui.click('[data-detail-toggle="environment"]');
+    if ((await ui.js(`document.querySelector('[data-detail-toggle="instructions"]').getAttribute("aria-expanded")`)) === "false") await ui.click('[data-detail-toggle="instructions"]');
     await ui.sleep(500);
   };
   await details();
   await shot("sk-10-rail.png");
+  await ui.click('[data-detail-toggle="memory"]');
+  ui.check("记忆 in the details opens the memory of the project", await ui.waitFor(`!!document.querySelector('[role="dialog"] [data-memory-file="CLAUDE.md"]')`, { timeout: 8000 }).then(() => true, () => false));
+  await ui.press("Escape");
+  await ui.sleep(600);
   ui.check("no /init offer where there is a CLAUDE.md", !(await ui.js(seen(id("wb-memory-init")))));
-  await ui.click('[data-detail-environment] [data-memory-file="CLAUDE.md"]');
+  await ui.click('[data-detail-instructions] [data-memory-file="CLAUDE.md"]');
   await ui.waitFor(`[...document.querySelectorAll('.cm-content')].some((e) => e.innerText.includes("MARK_OLD"))`, { timeout: 15000 });
   await ui.sleep(500);
   await ui.click(".cm-content");

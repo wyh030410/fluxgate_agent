@@ -3,7 +3,7 @@ import { COLUMN_MIN, LAST_EXTRA } from "./paneGroups.js";
 
 export const CHAT_MIN = 360;
 /** What the conversation keeps by itself where there is room; the user can drag it narrower. */
-export const CHAT_GOOD = 520;
+export const CHAT_GOOD = 420;
 export const RAIL = 360;
 /** What a panel needs for its bars, a web page or two versions of a file. The details make way for it. */
 export const PANE_ROOM = 560;

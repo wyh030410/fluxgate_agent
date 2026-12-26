@@ -192,7 +192,7 @@ test("an opened panel gets its room and the details make way", async () => {
   assert.deepEqual([1100, 940, 760].map((w) => r.isNarrow(w, true)), [false, false, true]);
   assert.equal(r.isNarrow(940, false), true);
   // Two thirds for the panels, as long as the conversation keeps 520; without a largest width.
-  assert.deepEqual([940, 1100, 1367, 1600, 2220, 4000].map((w) => r.paneWidth(null, w)), [560, 580, 847, 1067, 1480, 2667]);
+  assert.deepEqual([940, 1100, 1367, 1600, 2220, 4000].map((w) => r.paneWidth(null, w)), [560, 680, 911, 1067, 1480, 2667]);
   for (const chosen of [null, 100, 700, 5000]) for (let w = 920; w < 3000; w += 70) {
     const pane = r.paneWidth(chosen, w);
     assert.ok(pane >= r.PANE_MIN && w - pane >= r.CHAT_MIN, `${chosen} ${w} ${pane}`);
