@@ -34,7 +34,8 @@ const props = defineProps<{
 const emit = defineEmits<{ select: [path: string]; openLink: [href: string]; dismissWriting: [toolUseId: string] }>();
 const { t } = useI18n(), toast = useAnchoredToast();
 const client = fn_vs({ sessionId: props.sessionId, projectId: props.projectId });
-const doc = fn_xs(client, { observe: (state: any) => reactive(state), scope: props.sessionId, drafts, merge: mergeText });
+// An open table cell would go when the table is drawn anew.
+const doc = fn_xs(client, { settle: () => takeCell(pane.value), observe: (state: any) => reactive(state), scope: props.sessionId, drafts, merge: mergeText });
 doc.setAutoSave(true);
 const state = doc.state, editor = useTemplateRef<any>("editor"), pane = useTemplateRef<HTMLElement>("pane"), listOpen = ref(false);
 const place = shallowRef<{ root: string; base: string; path: string } | null>(null), failed = ref(false);
@@ -63,6 +64,7 @@ async function open(path: string | null) {
     if (!root) throw new Error("outside of the session's folders");
     place.value = { root: root.id, base: root.path, path: pathInside(root.path, path)! };
   } catch {
+    await leave();
     if (turn === opening) failed.value = true, place.value = null, doc.close();
     return;
   }

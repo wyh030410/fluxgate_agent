@@ -95,8 +95,9 @@ class Table extends Class_xi {
     box.append(table);
     box.addEventListener('mousedown', event => {
       if (event.target.closest?.('input')) return;
-      if ((event.ctrlKey || event.metaKey) && event.target.closest?.('a')) return;
+      // Also for a link: an open cell keeps the focus, else the table is drawn anew before the click arrives.
       event.preventDefault();
+      if ((event.ctrlKey || event.metaKey) && event.target.closest?.('a')) return;
       const cell = event.target.closest?.('[data-at]');
       if (cell && !view.state.readOnly) this.edit(view, box, cell);
     });

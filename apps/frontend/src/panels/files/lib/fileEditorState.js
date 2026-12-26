@@ -214,6 +214,7 @@ export function fn_xs(arg, arg2 = {}) {
             signal: fn5()
           });
           if (!fn7(value6)) return false;
+          arg2.settle?.();
           if (external.sha256 === state.sha256) {
             state.state = 'error';
             state.error = fn_me(error, 'write');
@@ -306,6 +307,8 @@ export function fn_xs(arg, arg2 = {}) {
   }
   function fn10(external) {
     if (external.sha256 === state.sha256 && state.state !== 'deleted') return state.mtimeMs = external.mtimeMs, state.size = external.size ?? state.size, state.state !== 'conflict' ? false : (state.external = null, state.state = fn_pe(state) ? 'dirty' : 'clean', fn(), state.state === 'dirty' && state.autoSave && fn3(), true);
+    // What is still being typed somewhere else than in the text becomes part of it before the text changes.
+    arg2.settle?.();
     const value6 = fn_pe(state);
     return state.state === 'deleted' && external.content === state.content || !value6 && state.state !== 'conflict' && state.state !== 'deleted' ? fn8(external, state.root) : state.state !== 'conflict' && state.state !== 'deleted' && merge(external) || (state.external = external, state.state = 'conflict', state.error = null), fn(), true;
   }

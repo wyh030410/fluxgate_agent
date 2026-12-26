@@ -30,6 +30,12 @@ function withoutRetracted(events) {
   if (!blocks.size && !tools.size) return events;
   return events.filter(({ kind, payload: p }) => !(/^(assistant|thinking)\./.test(kind) && blocks.has(`${p.messageId}:${p.blockIndex}`) || (kind.startsWith("tool.") || kind === "permission.requested" || kind === "page.opened" || kind === "file.shown") && tools.has(p.toolUseId)));
 }
+/** Without "Claude has read the document" when the reading itself is no longer part of the conversation. */
+function withoutUnread(events) {
+  const results = new Set();
+  for (const e of events) if (e.kind === "tool.result") results.add(e.payload.toolUseId);
+  return events.filter(({ kind, payload: p }) => !(kind === "file.edited" && p.seen && p.toolUseId && !results.has(p.toolUseId)));
+}
 const isCopiedSummary = (e) => e.kind === "conversation.reset" && e.payload.action === "summarize" && e.payload.messageId === null;
 function visibleHistory(events) {
   let branch = [], other = new Map(), hiddenTurn = null;
@@ -78,7 +84,7 @@ function visibleHistory(events) {
     // The rest of the turn that ran /clear itself says nothing to the new conversation.
     if (action === "clear" && trigger === "clear") hiddenTurn = e.turnId;
   }
-  return withoutRetracted(branch);
+  return withoutUnread(withoutRetracted(branch));
 }
 
 export { isCopiedSummary, visibleHistory };

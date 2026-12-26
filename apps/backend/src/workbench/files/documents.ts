@@ -23,7 +23,8 @@ export function documentName(title: string, asked?: string) {
   return DEVICE.test(name) || OBEYED.test(`${name}.md`) ? `document ${name}` : name;
 }
 
-interface Doc { path: string; unseen: boolean; told: boolean }
+/** `noted`: the last thing the log says is that the user edited it. After a rewind that can differ from `unseen`. */
+interface Doc { path: string; unseen: boolean; told: boolean; noted: boolean }
 
 export class SessionDocuments {
   private sessions = new Map<string, Map<string, Doc>>();
@@ -40,12 +41,12 @@ export class SessionDocuments {
     if (docs) return docs;
     docs = new Map();
     if (this.svc.store.lastEvent(accountId, sessionId, ["file.shown"])) {
-      const history = visibleHistory(storedEvents(this.svc.store, accountId, sessionId)), results = new Set(history.filter((e: any) => e.kind === "tool.result").map((e: any) => e.payload.toolUseId));
-      for (const { kind, payload } of history) {
-        if (kind === "file.shown" && payload.as === "document") docs.set(keyOf(payload.files[0].path), { path: payload.files[0].path, unseen: false, told: false });
-        // After a rewind Claude no longer knows what it read behind that place.
-        else if (kind === "file.edited" && !(payload.seen && payload.toolUseId && !results.has(payload.toolUseId))) { const doc = docs.get(keyOf(payload.path)); if (doc) doc.unseen = !payload.seen; }
+      const log = storedEvents(this.svc.store, accountId, sessionId);
+      for (const { kind, payload } of visibleHistory(log)) {
+        if (kind === "file.shown" && payload.as === "document") docs.set(keyOf(payload.files[0].path), { path: payload.files[0].path, unseen: false, told: false, noted: false });
+        else if (kind === "file.edited") { const doc = docs.get(keyOf(payload.path)); if (doc) doc.unseen = !payload.seen; }
       }
+      for (const { kind, payload } of log) if (kind === "file.edited") { const doc = docs.get(keyOf(payload.path)); if (doc) doc.noted = !payload.seen; }
     }
     this.sessions.set(sessionId, docs);
     return docs;
@@ -60,7 +61,7 @@ export class SessionDocuments {
       if (path.dirname(canonicalizeLocalPath(next)).toLowerCase() !== root.toLowerCase()) throw new WorkbenchError("WORKSPACE_PATH_OUTSIDE", "the document would be outside of the session folder");
       file = next;
     }
-    docs.set(keyOf(file), { path: file, unseen: false, told: false });
+    docs.set(keyOf(file), { path: file, unseen: false, told: false, noted: false });
     this.svc.emitHostEvent(accountId, sessionId, "file.shown", { toolUseId, as: "document", title, caption: null, files: [{ path: file, name: path.basename(file), size: null, image: null }] });
     return file;
   }
@@ -75,7 +76,8 @@ export class SessionDocuments {
       const doc = this.of(accountId, id).get(keyOf(file));
       if (!doc) continue;
       doc.told = false;
-      if (!doc.unseen) doc.unseen = true, this.svc.emitHostEvent(accountId, id, "file.edited", { path: doc.path, seen: false });
+      // Said again when a reading came after it that counts once more if the rewind is undone.
+      if (!doc.unseen || !doc.noted) doc.unseen = doc.noted = true, this.svc.emitHostEvent(accountId, id, "file.edited", { path: doc.path, seen: false });
     }
   }
   /** What the engine did: a whole Read or a Write means that Claude knows the text. */
@@ -87,7 +89,7 @@ export class SessionDocuments {
       const call = this.calls.get(p.toolUseId);
       if (!this.calls.delete(p.toolUseId) || !call?.whole || p.isError) return;
       const doc = this.of(live.accountId, live.id).get(keyOf(call.path));
-      if (doc?.unseen) doc.unseen = doc.told = false, this.svc.emitHostEvent(live.accountId, live.id, "file.edited", { path: doc.path, seen: true, toolUseId: p.toolUseId });
+      if (doc?.unseen) doc.unseen = doc.told = doc.noted = false, this.svc.emitHostEvent(live.accountId, live.id, "file.edited", { path: doc.path, seen: true, toolUseId: p.toolUseId });
     }
   }
   /** For the next message to Claude; `sent` is called when the engine has it. */

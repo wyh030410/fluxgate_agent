@@ -102,3 +102,22 @@ test("a text put aside comes back once, also when its file is gone", async () =>
   assert.equal(await doc.resolveConflict("recreate"), true);
   assert.equal(disk.text, "still mine\n");
 });
+
+test("a table cell that is being typed in is part of the text before a change on disk comes in", async () => {
+  for (const way of ["save", "look"]) {
+    const disk = { text: "one\n\n| a |\n| b |\n\nend\n", n: 1 };
+    const read = async () => ({ path: "a.md", content: disk.text, sha256: `h${disk.n}`, mtimeMs: disk.n, size: 1, readOnly: false });
+    const write = async (path, content, expected) => { if (expected !== `h${disk.n}`) throw Object.assign(new Error("changed"), { status: 409, hint: "conflict" }); Object.assign(disk, { text: content, n: disk.n + 1 }); return { sha256: `h${disk.n}`, mtimeMs: disk.n, size: 1 }; };
+    let cell = false;
+    const doc = lib.fn_xs({ read, write }, { merge: lib.mergeText, debounceMs: 60_000, settle: () => { if (cell) cell = false, doc.edit(doc.state.content.replace("| a |", "| a, typed |")); } });
+    doc.setAutoSave(true);
+    await doc.open("a.md");
+    if (way === "save") doc.edit(disk.text.replace("one", "one!"));
+    cell = true;
+    Object.assign(disk, { text: disk.text.replace("end", "END"), n: 2 });
+    await (way === "save" ? doc.save() : doc.checkExternalChange({ force: true }));
+    assert.equal(await doc.flush(), true);
+    assert.equal(disk.text, `one${way === "save" ? "!" : ""}\n\n| a, typed |\n| b |\n\nEND\n`, way);
+    doc.dispose();
+  }
+});

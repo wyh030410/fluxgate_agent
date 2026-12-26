@@ -129,9 +129,15 @@ test("a rewind and a fork: what Claude no longer knows it is told again; a file 
   const [first, second] = w.events("message.user").map((e) => e.payload.messageId), reply = w.events("assistant.message").filter((e) => e.seq < w.events("message.user")[1].seq).at(-1).payload.messageId;
   const fork = (await w.command("session.fork", { sessionId: w.id, fromMessageId: reply })).sessionId;
   assert.equal(at(fork).unseen, true, "the fork ends before the user's change");
+  assert.deepEqual(w.service.listEvents(A, fork, 0, 5000).filter((e) => e.kind === "file.edited").map((e) => e.payload.seen), [false], "and does not say that Claude has read it");
   await w.command("session.rewind", { sessionId: w.id, messageId: second, scope: "conversation" });
   assert.equal(at(w.id).unseen, true, "the Read is no longer in the conversation");
   assert.ok(first && w.service.documents.note(A, w.id));
+  // Edited after the rewind: still unknown to Claude when the rewind is undone and its Read counts again.
+  await w.save(doc, "Mine, later.\n");
+  const { resetId } = w.events("conversation.reset").at(-1).payload;
+  await w.command("conversation.restore", { sessionId: w.id, resetId });
+  assert.equal(at(w.id).unseen, true, "the later edit is not forgotten");
   fs.rmSync(doc);
   const r = await w.say("anew", ["Write", { file_path: doc, content: "New.\n" }]);
   assert.deepEqual([r.results[0][0], fs.readFileSync(doc, "utf8"), at(w.id).unseen], [false, "New.\n", false], JSON.stringify(r.results));

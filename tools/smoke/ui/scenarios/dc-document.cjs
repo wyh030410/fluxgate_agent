@@ -128,6 +128,14 @@ module.exports = async (ui) => {
   ui.check("the open cell stays", await ui.js(`document.activeElement?.classList.contains("wb-doc-cell") && document.activeElement.value === "老客户"`));
   await ui.press("S", { modifiers: ["control"] });
   ui.check("Ctrl+S in a cell saves it, and the other change is kept", await onDisk((t) => t.includes("| 九月 | 160 | 老客户 |") && t.includes("核对所有发票")), disk());
+  // The save of a sentence meets a change of the same table while a cell is being typed in: all three are kept.
+  await into("数据到 9 月");
+  await type("请核对。");
+  fs.writeFileSync(file, disk().replace("| 七月 | 120 |", "| 七月 | 121 |"));
+  await ui.js(`document.querySelector('${E} .wb-doc-table [data-at="3:2"]').setAttribute("data-cell", "d")`);
+  await ui.click('[data-cell="d"]', { settle: 40 });
+  await type("回头客");
+  ui.check("typed in a cell while the text is merged: nothing is lost", await onDisk((t) => t.includes("请核对。") && t.includes("| 七月 | 121 |") && t.includes("| 九月 | 160 | 回头客 |")), disk());
   await into("先看");
   await ui.click('[data-tool="heading"]');
   ui.check("a button formats the line", await onDisk((t) => /^# 1\. 先看/m.test(t)), disk());

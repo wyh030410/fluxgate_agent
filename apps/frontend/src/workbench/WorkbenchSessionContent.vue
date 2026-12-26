@@ -1003,8 +1003,9 @@ function openDocument(path) {
 // Claude opened a document: it comes up beside the conversation, but not for a history that is only shown again.
 // Once for each: the view is a new object with every event, and the user may have closed the panel since.
 const newestDocument = () => computedValue.value?.view?.shownFiles?.findLast(call => call.as === 'document'), broughtUp = new Set();
-watch(() => newestDocument()?.files[0].path, () => {
-  const call = newestDocument(), key = `${props.sessionId}\0${call?.files[0].path}`;
+const callKey = call => call && `${props.sessionId}\0${call.toolUseId ?? call.ts}`;
+watch(() => callKey(newestDocument()), key => {
+  const call = newestDocument();
   if (!call || broughtUp.has(key)) return;
   broughtUp.add(key);
   if (Date.now() - Date.parse(call.ts) > 15000) return;

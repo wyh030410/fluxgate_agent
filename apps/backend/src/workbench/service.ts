@@ -2213,7 +2213,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         // What the user changed in a document later counts too: the file is the same one, and this Claude has not read it.
         // The card of a website comes a moment after its tool call, so it may stand behind the chosen message.
         let upTo = afterSummary ? history.length : cutIndex + 1, calls = new Set(history.slice(0, upTo).filter((e10) => e10.kind.startsWith("tool.")).map((e10) => e10.payload.toolUseId));
-        for (let e10 of history.filter((e11, i) => i < upTo || (e11.kind === "page.opened" || e11.kind === "file.shown") && calls.has(e11.payload.toolUseId) || e11.kind === "file.edited"))
+        for (let e10 of history.filter((e11, i) => i < upTo || (e11.kind === "page.opened" || e11.kind === "file.shown") && calls.has(e11.payload.toolUseId) || e11.kind === "file.edited" && !(e11.payload.seen && e11.payload.toolUseId && !calls.has(e11.payload.toolUseId))))
           (COPY.has(e10.kind) || isSummary(e10)) && (live.seq += 1, copied.push({ ...e10, id: newUuid(), sessionId: id, seq: live.seq, ...withPictures(e10), ...isSummary(e10) ? { payload: { ...e10.payload, messageId: null, engine: position, previous: position, previousTitle: null } } : {} }));
         return copied.length > 0 && (this.store.insertEvents(copied), this.updateRecord(live, { lastSeq: live.seq }), live.ring.push(...copied)), this.engineChoseModel(parent.record) && this.emit(live, "session.config", { field: "model", value: record4.model, previous: null, phase: "applied", commandId: null, error: null }), afterSummary && this.emit(live, "goal.updated", { goal: null }), this.emit(live, "session.state", { state: "idle", previous: null, reason: "forked" }), { sessionId: id };
       }
