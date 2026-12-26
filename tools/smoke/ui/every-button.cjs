@@ -101,6 +101,8 @@ const PAGE = `(() => {
         (i && !!at && e.getAttribute("aria-expanded") === "true" && !!document.getElementById(e.getAttribute("aria-controls"))?.contains(at)) || (off && at?.contains(e)) ||
         // A short message lies there for a few seconds and has its own cross.
         !!at?.closest('[data-sonner-toaster],[data-testid^="site-open-"]') ||
+        // While a list is open the page behind takes no clicks: one click beside the list closes it. Without a list this is a fault.
+        (at === document.documentElement && getComputedStyle(document.body).pointerEvents === "none" && !e.closest('[role="listbox"],[role="menu"]') && [...document.querySelectorAll('[role="listbox"],[role="menu"]')].some(shown)) ||
         // An open popover lies over what is behind it; one click beside it closes it.
         (!!at?.closest('.wb-popover-popup,[role="menu"]') && !e.closest('.wb-popover-popup,[role="menu"]')) || (drawer && !!inDrawer(at) && !inDrawer(e)) || (i && !!at && (
           // The cross of a tab stands in the end of the tab, as in every browser.
