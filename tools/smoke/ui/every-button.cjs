@@ -176,7 +176,7 @@ const PAGE = `(() => {
         if (!c || c === e || !e.contains(c)) return { ...q, own: true, asleep: asleep(e), has: document.activeElement === e };
       }
       const at = document.elementFromPoint(pts[0].x, pts[0].y);
-      return { ...pts[0], own: false, asleep: asleep(e), by: word(at), toast: !!at?.closest("[data-sonner-toast]"), behind: (!e.closest('.wb-popover-popup') && !!at?.closest('.wb-popover-popup')) || (drawerClosable() && !!inDrawer(at) && !inDrawer(e)) };
+      return { ...pts[0], own: false, asleep: asleep(e), by: word(at), toast: !!at?.closest("[data-sonner-toast]"), popup: !!at?.closest('.wb-popover-popup,[role="menu"]') && !e.closest('.wb-popover-popup,[role="menu"]'), behind: (!e.closest('.wb-popover-popup') && !!at?.closest('.wb-popover-popup')) || (drawerClosable() && !!inDrawer(at) && !inDrawer(e)) };
     }
   };
   return true;
@@ -340,6 +340,8 @@ function crawler(ui, log) {
     let at = await aim(item.key);
     // A short message goes away by itself.
     for (let i = 0; i < 12 && at?.toast; i++) { await away(); await ui.sleep(450); at = await aim(item.key); }
+    // Behind an open menu (a notice that came later, say): the menu is closed first, as a person does.
+    if (at && !at.own && at.popup) { await ui.press("Escape"); await ui.sleep(350); await arm(); at = await aim(item.key); }
     if (!at) return { outcome: "gone" };
     if (!at.own) return { outcome: at.behind ? BEHIND : "unreachable", by: at.by };
     wc().sendInputEvent({ type: "mouseMove", x: Math.round(at.x), y: Math.round(at.y) });
@@ -408,8 +410,10 @@ function crawler(ui, log) {
       const faults = await look(screen.title, l, fresh);
       if (shot) await shot(screen.title, faults);
       for (const i of l.items) known.add(i.key);
+      if (screen.path.length === start.length) log.there = l.items.filter(fresh).length;
       const todo = l.items.filter((i) => fresh(i) && (!l.modal || i.modal) && !done.has(i.key));
-      if (share && screen.path.length === start.length) todo.splice(0, todo.length, ...todo.filter((i) => shareOf(i.key, share[1]) === share[0]));
+      if (share && screen.path.length === start.length) todo.splice(0, todo.length, ...todo.filter((i) => (share[2] ? share[2](i.key) : shareOf(i.key, share[1])) === share[0]));
+      if (screen.path.length === start.length) log.mine = todo.length;
       for (const item of todo) {
         done.add(item.key);
         const note = (outcome, more = {}) => log.clicks.push({ where: screen.title, key: item.key, name: item.name, outcome, at: Math.round((Date.now() - started) / 100) / 10, ...more });
@@ -430,12 +434,14 @@ function crawler(ui, log) {
         await arm();
         let l2 = await list(), r = await press(item);
         if (r.outcome === "gone" || r.outcome === "dead" || r.outcome === "unreachable") {
-          // Once more from the very start: only then it is dead.
-          await go(screen.path);
-          await settle();
-          await arm();
+          // Once more from the very start: only then it is dead. The screen itself may need a second try.
           let again = null;
-          for (let i = 0; i < 25 && !again; i++) { if (i) await ui.sleep(160); l2 = await list(); again = l2.items.find((x) => x.key === item.key); }
+          for (let n = 0; n < 2 && !again; n++) {
+            await go(screen.path);
+            await settle();
+            await arm();
+            for (let i = 0; i < 25 && !again; i++) { if (i) await ui.sleep(160); l2 = await list(); again = l2.items.find((x) => x.key === item.key); }
+          }
           r = again ? again.disabled ? { outcome: "disabled" } : { ...(await press(again)), second: true } : { outcome: "gone" };
         }
         // Pressed on another screen, where it is free.

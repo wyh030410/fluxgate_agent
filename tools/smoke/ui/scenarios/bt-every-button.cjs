@@ -163,7 +163,7 @@ module.exports = async (ui) => {
       // Below 900 px the sidebar is a drawer over the page, header included.
       if (part === "narrow") {
         if (run < 2) await go("drawer", async () => { await open(); await ui.click(T("sidebar-expand-btn")); await ui.sleep(500); }, { share: [run, 2] });
-        else await go("narrow session", () => open(), { share: [run - 2, 4] });
+        else await go("narrow session", () => open(), { share: [run - 2, RUNS.narrow - 2] });
       }
       if (part === "settings") {
         await go("settings", async () => {
@@ -188,8 +188,8 @@ module.exports = async (ui) => {
         const panels = await ui.js(`[...document.querySelectorAll("[data-menu-entry]")].map((e) => e.dataset.menuEntry)`);
         ui.check(`${phase}: every panel of the menu has a run`, panels.length + 1 === RUNS.panels, panels);
         log.panels = panels;
-        // The browser has the most buttons: two runs.
-        const twice = panels.indexOf("browser"), panel = panels[run] ?? "browser", half = panel === "browser" ? [run === twice ? 0 : 1, 2] : null;
+        // The browser has the most buttons: two runs, one for those that lead to the other panels.
+        const twice = panels.indexOf("browser"), panel = panels[run] ?? "browser", half = panel === "browser" ? [run === twice ? 0 : 1, 2, (key) => (/\|(打开面板或网页|关闭标签页|隐藏面板)$/.test(key) ? 0 : 1)] : null;
         await go(`panel ${panel}`, async () => {
           await open();
           await openPanel(ui, panel);
@@ -212,6 +212,10 @@ module.exports = async (ui) => {
           question: ["AskUserQuestion", { questions: [{ question: "Which color should the shop have?", header: "Color", multiSelect: false, options: [{ label: "Red", description: "Red walls" }, { label: "Green", description: "Green walls" }] }] }],
           plan: ["ExitPlanMode", { plan: "# Plan\n\n1. Read the notes\n2. Write the page" }]
         };
+        // What an answered card leaves is the plain session again, which the parts "session" go through.
+        await open();
+        const plain = new Set((await c.list()).items.filter((i) => i.inside).map((i) => i.key));
+        const skip = { has: (key) => plain.has(key) || /^(workbench-tool-summary|usage-ring)\|/.test(key) };
         for (const [name, call] of [Object.entries(cards)[run]]) {
           const card = '.wb-approval:has([data-testid="workbench-approval-deny"]), .wb-plan-card:has(.wb-prompt-card__actions), .wb-approval-host[data-kind="question"] .wb-action-card:has([role="radio"])';
           let id = null;
@@ -225,7 +229,7 @@ module.exports = async (ui) => {
             await send(ui, "go on");
             await wait(seen(card), 30000);
             await ui.sleep(900);
-          }, { within: ".wb-approval, .wb-plan-card, .wb-approval-host" });
+          }, { within: ".wb-approval, .wb-plan-card, .wb-approval-host", skip });
         }
       }
     }
@@ -242,7 +246,7 @@ module.exports = async (ui) => {
     log.save();
   }
   const of = (kind) => log.faults.filter((f) => f.fault === kind).map((f) => `${f.where}: ${f.key} ${JSON.stringify(f.detail)}`);
-  ui.check(`${phase}: something was clicked`, log.clicks.filter((x) => x.outcome === "works").length > 5, log.summary);
+  ui.check(`${phase}: something was clicked`, (log.clicks.length > 0 || log.mine === 0) && (log.there ?? 0) > (part === "cards" ? 1 : 5), { ...log.summary, there: log.there, mine: log.mine }); // a share can be small
   ui.check(`${phase}: nothing was left out`, !log.left.length, log.left.map((x) => `${x.where}${x.key ? `: ${x.key}` : ""} (${x.why})`));
   for (const [kind, text] of Object.entries({ covered: "nothing is covered", cut: "nothing is cut off", drag: "no click moves the window instead", window: "nothing lies under the window's own buttons or edge", native: "nothing lies under a web page", unreachable: "everything can be hit", dead: "every click does something", silent: "whatever is disabled says why", small: "nothing is smaller than 24 px", disagree: "the styles explain what Windows says" }))
     ui.check(`${phase}: ${text}`, !of(kind).length, of(kind));
