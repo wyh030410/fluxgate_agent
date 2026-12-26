@@ -79,7 +79,7 @@ const mark = { add: '+', remove: '-' };
 
 .wb-line-diff__no {
   font-variant-numeric: tabular-nums;
-  min-width: 3ch;
+  min-width: 1.8em;
   text-align: right;
 }
 

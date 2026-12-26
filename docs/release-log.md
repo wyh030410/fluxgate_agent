@@ -20,6 +20,13 @@ Status values: `building` → `out` → `verified` (or `rolled back`). The newes
 
 -->
 
+## agent 0.9.0
+
+- Status: building
+- Agent version: 0.9.0
+- Update feed: none
+- Notes: signing in through the website instead of pasting a key (docs/LOGIN-FLOW.md); needs `/connect.html` on the site, there since 2026-12-26.
+
 ## 2026-12-26 agent 0.8.0
 
 - Status: out
