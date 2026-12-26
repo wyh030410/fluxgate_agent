@@ -113,6 +113,10 @@ const plan = [
     const a = run("sf", "sf-send-file.cjs", { extra: E, phase: "1" });
     return a.ok ? run("sf", "sf-send-file.cjs", { extra: E, phase: "2", fresh: false }) : a;
   }],
+  ["dc", () => {
+    const a = run("dc", "dc-document.cjs", { extra: E, phase: "1" });
+    return a.ok ? run("dc", "dc-document.cjs", { extra: E, phase: "2", fresh: false }) : a;
+  }],
   ["cm-send", () => run("cm-send", "cm-composer-send.cjs", { extra: E })],
   ["cm-restart", () => {
     const a = run("cm-restart", "cm-composer-restart.cjs", { phase: "1", extra: E });

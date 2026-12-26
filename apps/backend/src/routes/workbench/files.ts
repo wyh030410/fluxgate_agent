@@ -123,6 +123,8 @@ function filesRoutes(deps) {
         root: root2.id,
         path: filePath,
         content,
+        // The decoder drops it; who saves the text gives it back.
+        bom: bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf,
         sha256: data.sha256,
         mtimeMs: data.mtimeMs,
         size: data.size,
@@ -146,17 +148,17 @@ function filesRoutes(deps) {
       if (!filePath) throw new WorkbenchError("INVALID_COMMAND", "path is required");
       let reason = await readOnlyReason(resolved, root2, filePath);
       if (reason) throw new WorkbenchError("FORBIDDEN", "this file is read-only in the workbench", { hint: `read_only_${reason}` });
-      let bytes = Buffer.from(body6.content, "utf8");
+      let text = (body6.bom === !0 && !body6.content.startsWith("\uFEFF") ? "\uFEFF" : "") + body6.content, bytes = Buffer.from(text, "utf8");
       if (bytes.length > MAX_TEXT_BYTES) throw tooLarge();
       if (bytes.includes(0)) throw new WorkbenchError("INVALID_COMMAND", "binary content cannot be saved from the text editor", { hint: "binary" });
       let expectedSha256 = body6.expectedSha256, workspace = await root2.open(), result2;
       try {
-        result2 = await workspace.write(filePath, body6.content, { expectedSha256, createDirs: expectedSha256 === null });
+        result2 = await workspace.write(filePath, text, { expectedSha256, createDirs: expectedSha256 === null });
       } catch (err) {
         if (err instanceof WorkbenchError && err.hint === "conflict") return c10.json({ ok: !1, error: err.toBody() }, 409);
         throw err;
       }
-      await deps.saved?.(deps.accountId(), path105.join(root2.path, filePath));
+      await deps.saved?.(deps.accountId(), path105.join(root2.path, filePath), resolved.sessionId);
       return c10.json({ ok: !0, data: { root: root2.id, path: filePath, sha256: result2.sha256, mtimeMs: result2.mtimeMs, size: result2.size } });
     } catch (err) {
       return errorResponse(c10, err);

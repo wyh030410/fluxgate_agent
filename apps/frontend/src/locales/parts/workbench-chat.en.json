@@ -161,6 +161,10 @@
           "done": "Sent files",
           "active": "Sending files"
         },
+        "openDocument": {
+          "done": "Opened a document",
+          "active": "Opening a document"
+        },
         "open": {
           "done": "Opened page",
           "active": "Opening page"
@@ -378,7 +382,9 @@
       "more": "More actions for {name}",
       "copyPath": "Copy path",
       "gone": "This file is no longer there",
-      "revealFailed": "The folder did not open: the file may have been moved or deleted"
+      "revealFailed": "The folder did not open: the file may have been moved or deleted",
+      "writing": "Claude is writing…",
+      "edited": "You changed it"
     },
     "webPage": {
       "label": "Web page Claude opened: {title}",

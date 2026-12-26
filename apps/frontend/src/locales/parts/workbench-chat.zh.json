@@ -161,6 +161,10 @@
           "done": "发送文件",
           "active": "正在发送文件"
         },
+        "openDocument": {
+          "done": "打开文档",
+          "active": "正在打开文档"
+        },
         "open": {
           "done": "打开网页",
           "active": "正在打开网页"
@@ -378,7 +382,9 @@
       "more": "{name} 的更多操作",
       "copyPath": "复制路径",
       "gone": "文件已不在原处",
-      "revealFailed": "没能打开文件夹：文件可能已移动或删除"
+      "revealFailed": "没能打开文件夹：文件可能已移动或删除",
+      "writing": "Claude 正在写…",
+      "edited": "你有改动"
     },
     "webPage": {
       "label": "Claude 打开的网页：{title}",

@@ -111,6 +111,17 @@ export function fn_xs(arg, arg2 = {}) {
       external: null
     });
   }
+  /** What changed on disk and what the user wrote meanwhile, as one text; it still has to be saved. */
+  function merge(external, base = state.savedContent) {
+    const content = !state.readOnly && arg2.merge?.(base, state.content, external.content);
+    if (typeof content != 'string') return false;
+    fn8(external, state.root);
+    if (content === external.content) return true;
+    state.content = content;
+    state.state = 'dirty';
+    if (state.autoSave && !value2) fn3();
+    return true;
+  }
   function fn9(external) {
     const value6 = fn4(state.root, state.path),
       value7 = value6 ? arg2.drafts.get(value6) : undefined;
@@ -125,7 +136,7 @@ export function fn_xs(arg, arg2 = {}) {
         if (state.autoSave) {
           fn3();
         }
-      } else {
+      } else if (!merge(external, value7.savedContent)) {
         state.sha256 = value7.baseSha256;
         state.external = external;
         state.state = 'conflict';
@@ -195,7 +206,7 @@ export function fn_xs(arg, arg2 = {}) {
           if (external.sha256 === state.sha256) {
             state.state = 'error';
             state.error = fn_me(error, 'write');
-          } else {
+          } else if (!merge(external)) {
             state.external = external;
             state.state = 'conflict';
             state.error = null;
@@ -254,7 +265,9 @@ export function fn_xs(arg, arg2 = {}) {
     if (state.state === 'conflict' || state.state === 'deleted') return false;
     if (value2 && (await value2), !fn_pe(state)) return true;
     const state2 = state.state;
-    return state2 === 'conflict' || state2 === 'deleted' ? false : save();
+    if (state2 === 'conflict' || state2 === 'deleted') return false;
+    // Merged with a change on disk: what came out is saved too.
+    return (await save()) || state.state === 'dirty' && save();
   }
   async function checkExternalChange(arg3 = {}) {
     if (!state.path || state.loading || state.state === 'saving' || value2 || value5 || state.state === 'error' && state.error?.kind === 'read') return false;
@@ -283,7 +296,7 @@ export function fn_xs(arg, arg2 = {}) {
   function fn10(external) {
     if (external.sha256 === state.sha256 && state.state !== 'deleted') return state.mtimeMs = external.mtimeMs, state.size = external.size ?? state.size, state.state !== 'conflict' ? false : (state.external = null, state.state = fn_pe(state) ? 'dirty' : 'clean', fn(), state.state === 'dirty' && state.autoSave && fn3(), true);
     const value6 = fn_pe(state);
-    return state.state === 'deleted' && external.content === state.content || !value6 && state.state !== 'conflict' && state.state !== 'deleted' ? fn8(external, state.root) : (state.external = external, state.state = 'conflict', state.error = null), fn(), true;
+    return state.state === 'deleted' && external.content === state.content || !value6 && state.state !== 'conflict' && state.state !== 'deleted' ? fn8(external, state.root) : state.state !== 'conflict' && state.state !== 'deleted' && merge(external) || (state.external = external, state.state = 'conflict', state.error = null), fn(), true;
   }
   function fn11() {
     return state.state === 'deleted' ? false : (fn2(), state.state = 'deleted', state.external = null, state.error = null, fn(), true);

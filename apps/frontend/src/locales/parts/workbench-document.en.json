@@ -1,0 +1,40 @@
+{
+  "workbenchDocument": {
+    "none": "No document is open",
+    "empty": "Nothing written yet. Claude's text will appear here",
+    "others": "Documents of this session",
+    "unreadable": "This document could not be read",
+    "cell": "Cell",
+    "task": "Task",
+    "copied": "Copied",
+    "status": {
+      "writing": "Claude is writing…",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "conflict": "Conflict",
+      "deleted": "File deleted",
+      "error": "Not saved",
+      "readOnly": "Read-only"
+    },
+    "tools": {
+      "label": "Format",
+      "heading": "Heading",
+      "bold": "Bold (Ctrl+B)",
+      "italic": "Italic (Ctrl+I)",
+      "bullets": "List",
+      "tasks": "To-do list",
+      "link": "Link (Ctrl+K)"
+    },
+    "unsaved": "This text by Claude did not get into the file.",
+    "saveIt": "Save it",
+    "copyText": "Copy",
+    "dropIt": "Discard",
+    "conflict": "You and Claude changed the same place. Choose the version to keep; the other one is not saved.",
+    "keepMine": "Keep mine",
+    "takeTheirs": "Take Claude's",
+    "copyMine": "Copy mine",
+    "deleted": "This file is gone. Your text is still here.",
+    "recreate": "Save it again",
+    "saveFailed": "Saving failed. Your text is still here."
+  }
+}

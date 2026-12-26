@@ -164,6 +164,7 @@ async function endEngine(svc: any, live: any) {
 function moveTo(svc: any, live: any, engine: any, payload: any, title?: any) {
   const previous = positionOf(svc.store, live.record), previousTitle = live.record.titleSource === "auto" ? live.record.title ?? "" : null;
   svc.updateRecord(live, { engineSessionId: engine.engineSessionId, engineVersion: engine.engineVersion, lastErrorCode: null });
+  svc.documents.forget(live.id);
   svc.emit(live, "conversation.reset", { messageId: null, trigger: null, files: null, ...payload, engine, previous, previousTitle });
   if (previousTitle !== null && typeof title == "string" && title !== previousTitle) svc.updateRecord(live, { title }), svc.emit(live, "session.renamed", { title, source: "auto" });
   if (live.state === "error") svc.setState(live, "idle", "conversation_reset");

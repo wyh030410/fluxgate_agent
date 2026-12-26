@@ -46,6 +46,23 @@ export function sentPaths(view) {
   return [...paths.values()].reverse();
 }
 
+/** What the document panel offers, { path, title }: the documents Claude opened and other Markdown files it sent, the newest first. */
+export function sessionDocuments(view) {
+  const found = new Map();
+  for (const call of view?.shownFiles ?? []) for (const file of call.files) if (call.as === 'document' || /\.(md|markdown)$/i.test(file.name)) {
+    const key = keyOf(file.path), title = call.title || found.get(key)?.title || file.name;
+    found.delete(key);
+    found.set(key, { path: file.path, title });
+  }
+  return [...found.values()].reverse();
+}
+export const documentAt = (view, path) => sessionDocuments(view).find(one => keyOf(one.path) === keyOf(path)) ?? null;
+/** 'writing', 'edited' (the user changed it and Claude has not seen it yet) or null. */
+export function documentState(view, path) {
+  if (view?.writing?.state === 'writing' && keyOf(view.writing.path) === keyOf(path)) return 'writing';
+  return Object.entries(view?.editedFiles ?? {}).some(([file, edited]) => edited && keyOf(file) === keyOf(path)) ? 'edited' : null;
+}
+
 export function fileKind(name) {
   const type = /\.([a-z0-9]+)$/i.exec(name)?.[1].toUpperCase() ?? '';
   return { type, inFolder: opensInFolder(name) };

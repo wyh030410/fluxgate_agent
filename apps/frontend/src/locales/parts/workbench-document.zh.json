@@ -1,0 +1,40 @@
+{
+  "workbenchDocument": {
+    "none": "还没有打开的文档",
+    "empty": "文档还没有内容，Claude 写的时候会出现在这里",
+    "others": "这个会话的文档",
+    "unreadable": "无法读取这份文档",
+    "cell": "单元格",
+    "task": "待办",
+    "copied": "已复制",
+    "status": {
+      "writing": "Claude 正在写…",
+      "saving": "正在保存…",
+      "saved": "已保存",
+      "conflict": "有冲突",
+      "deleted": "文件已删除",
+      "error": "没有保存",
+      "readOnly": "只读"
+    },
+    "tools": {
+      "label": "格式",
+      "heading": "标题",
+      "bold": "粗体（Ctrl+B）",
+      "italic": "斜体（Ctrl+I）",
+      "bullets": "列表",
+      "tasks": "待办清单",
+      "link": "链接（Ctrl+K）"
+    },
+    "unsaved": "Claude 写的这份内容没有存进文件。",
+    "saveIt": "保存这份",
+    "copyText": "复制",
+    "dropIt": "不要了",
+    "conflict": "你和 Claude 同时改了同一处。选一个版本留下，另一个不会自动保存。",
+    "keepMine": "保留我的",
+    "takeTheirs": "用 Claude 的",
+    "copyMine": "复制我的",
+    "deleted": "这个文件已经不在了，你的内容还在这里。",
+    "recreate": "重新保存",
+    "saveFailed": "保存失败，你的内容还在这里。"
+  }
+}

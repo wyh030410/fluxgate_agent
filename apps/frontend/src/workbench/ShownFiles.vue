@@ -11,7 +11,9 @@ import { fileKind, sizeText } from "@/workbench/lib/shownFiles.js";
 import WorkbenchToolImages from "@/workbench/WorkbenchToolImages.vue";
 
 const props = defineProps<{
-  sent: { caption: string | null; files: any[] };
+  sent: { as?: string; title?: string | null; caption: string | null; files: any[] };
+  /** Of a document: 'writing', 'edited' or null. */
+  stateOf?: (path: string) => string | null;
   /** Left out where files cannot be opened. */
   open?: (path: string) => void;
   reveal?: (path: string) => Promise<boolean>;
@@ -22,7 +24,7 @@ const { t, locale } = useI18n();
 const toast = useAnchoredToast(), box = useTemplateRef<HTMLElement>("box");
 const lost = ref(new Set<string>()), gone = ref(new Set<string>()), menu = ref<string | null>(null);
 const pictures = computed(() => props.sent.files.filter((file) => file.image && !lost.value.has(file.image.attachmentId)));
-const cards = computed(() => props.sent.files.filter((file) => !pictures.value.includes(file)).map((file) => ({ ...file, ...fileKind(file.name) })));
+const cards = computed(() => props.sent.files.filter((file) => !pictures.value.includes(file)).map((file) => ({ ...file, ...fileKind(file.name), document: props.sent.as === 'document', shown: props.sent.as === 'document' && props.sent.title || file.name })));
 const ICONS: Record<string, any> = {
   PDF: FileTextIcon, DOC: FileTextIcon, DOCX: FileTextIcon, MD: FileTextIcon, TXT: FileTextIcon, XLS: FileSpreadsheetIcon, XLSX: FileSpreadsheetIcon, CSV: FileSpreadsheetIcon,
   PPT: PresentationIcon, PPTX: PresentationIcon, HTML: FileCodeIcon, HTM: FileCodeIcon, ZIP: FileArchiveIcon, "7Z": FileArchiveIcon, RAR: FileArchiveIcon,
@@ -35,10 +37,17 @@ async function look(path: string) {
   gone.value = next;
   return there !== false;
 }
-onMounted(() => { for (const { path } of cards.value) look(path); });
+// A document has a card before it has a file.
+onMounted(() => { if (props.sent.as !== "document") for (const { path } of cards.value) look(path); });
+const about = (file: any) => {
+  if (gone.value.has(file.path)) return t("workbenchChat.sentFiles.gone");
+  if (!file.document) return [file.type, sizeText(file.size, locale.value)].filter(Boolean).join(" · ");
+  const state = props.stateOf?.(file.path);
+  return state ? t(`workbenchChat.sentFiles.${state}`) : file.name;
+};
 
 async function openFile(path: string) {
-  if (await look(path)) props.open?.(path);
+  if (props.sent.as === "document" || await look(path)) props.open?.(path);
 }
 async function revealFile(path: string, button?: EventTarget | null) {
   if (!(await props.reveal?.(path))) toast.show(button ?? box.value, t("workbenchChat.sentFiles.revealFailed"));
@@ -52,11 +61,11 @@ async function copy(path: string) {
   <section ref="box" class="wb-sent" :aria-label="t('workbenchChat.sentFiles.label')" data-testid="shown-files">
     <p v-if="sent.caption" class="wb-sent__caption" data-testid="shown-files-caption">{{ sent.caption }}</p>
     <WorkbenchToolImages v-if="pictures.length" large :images="pictures.map((file) => ({ ...file.image, label: file.name }))" @missing="lost = new Set([...lost, $event])" />
-    <div v-for="file in cards" :key="file.path" class="wb-sent__card" :class="{ 'is-gone': gone.has(file.path) }" data-testid="shown-file" :data-gone="gone.has(file.path) || undefined">
+    <div v-for="file in cards" :key="file.path" class="wb-sent__card" :class="{ 'is-gone': gone.has(file.path) }" data-testid="shown-file" :data-document="file.document || undefined" :data-gone="gone.has(file.path) || undefined">
       <component :is="ICONS[file.type] ?? FileIcon" class="wb-sent__icon" :size="26" :stroke-width="1.5" aria-hidden="true" />
       <div class="wb-sent__names">
-        <span class="wb-sent__name" :title="file.path" data-testid="shown-file-name">{{ file.name }}</span>
-        <span class="wb-sent__about">{{ gone.has(file.path) ? t('workbenchChat.sentFiles.gone') : [file.type, sizeText(file.size, locale)].filter(Boolean).join(' · ') }}</span>
+        <span class="wb-sent__name" :title="file.path" data-testid="shown-file-name">{{ file.shown }}</span>
+        <span class="wb-sent__about" data-testid="shown-file-about">{{ about(file) }}</span>
       </div>
       <template v-if="open && !gone.has(file.path)">
         <WbButton v-if="file.inFolder && reveal" variant="secondary" size="lg" data-testid="shown-file-open" @click="revealFile(file.path, $event.currentTarget)">{{ t('workbenchChat.sentFiles.reveal') }}</WbButton>

@@ -1,5 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { SessionDocuments } from "./files/documents";
 import { collectEvidence, matchesAll, terms } from "./orchestrator/transcript";
 import { alwaysRulesFor, previewAlwaysRules } from "./always-rules";
 import { answeredByMode, askRuleFor, sessionGrantOf } from "./approvals/edit-grants";
@@ -213,6 +214,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       "preview.server",
       "page.opened",
       "file.shown",
+      "file.edited",
       "notification",
       // C4 (wave 4): ! commands, local review, status labels, turn summaries, unrelated-task cards
       "shell.command",
@@ -223,6 +225,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
     ];
     SessionService = class {
       automation = /* @__PURE__ */ new Map();
+      documents = new SessionDocuments(this);
       scheduleTriggers = /* @__PURE__ */ new Map();
       /** 0.6.2 (review L6): keyed by `${accountId}\0${commandId}` (childPlacementKey). */
       childPlacements = /* @__PURE__ */ new Map();
@@ -1437,16 +1440,17 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         this.hooks.mcpResources && text9.includes("@") && !this.automation.has(sessionId2) && !this.hooks.runnerOriginForClient?.(accountId, client) && blocks.push(...await this.hooks.mcpResources(live.record, text9).catch((err) => (this.logger.warn("[workbench] MCP resources of a message not read", err?.code ?? err?.name ?? "failed"), [])));
         let messageId = newUuid();
         if (live.closing || this.automation.has(sessionId2) && this.automation.get(sessionId2) !== automationToken) throw new WorkbenchError("SESSION_BUSY", "session is reserved");
-        let origin = this.automation.get(sessionId2)?.ready ? { kind: "automation" } : this.hooks.runnerOriginForClient?.(accountId, client) ?? void 0, leaderNote = this.collabPrompt?.takeLeaderNote(accountId, sessionId2) ?? null, runnerMessage = { messageId, blocks: [...leaderNote ? [{ type: "text", text: leaderNote }] : [], ...note ? [{ type: "text", text: note }] : [], ...text9 ? [{ type: "text", text: text9 }] : [], ...blocks], ...origin ? { origin } : {} }, steer = live.busy || BUSY_STATES.has(live.state), priority = steerPriority ?? "next";
+        let origin = this.automation.get(sessionId2)?.ready ? { kind: "automation" } : this.hooks.runnerOriginForClient?.(accountId, client) ?? void 0, leaderNote = this.collabPrompt?.takeLeaderNote(accountId, sessionId2) ?? null, edits = origin || text9.startsWith("/") ? null : this.documents.note(accountId, sessionId2), runnerMessage = { messageId, blocks: [...leaderNote ? [{ type: "text", text: leaderNote }] : [], ...note ? [{ type: "text", text: note }] : [], ...edits ? [{ type: "text", text: edits.text }] : [], ...text9 ? [{ type: "text", text: text9 }] : [], ...blocks], ...origin ? { origin } : {} }, steer = live.busy || BUSY_STATES.has(live.state), priority = steerPriority ?? "next";
         if (steer) {
           if (onBusy === "reject") throw new WorkbenchError("SESSION_BUSY", "target session is busy", { hint: "session_busy" });
-          return this.emit(live, "message.user", { messageId, text: text9, attachments: refs, mentions: cleanMentions, delivery: "steer", priority, status: "queued", client, queueItemId, ...extra }), await (await this.ensureRunner(live)).steer(runnerMessage, priority), { messageId, delivery: "steer" };
+          return this.emit(live, "message.user", { messageId, text: text9, attachments: refs, mentions: cleanMentions, delivery: "steer", priority, status: "queued", client, queueItemId, ...extra }), await (await this.ensureRunner(live)).steer(runnerMessage, priority), edits?.sent(), { messageId, delivery: "steer" };
         }
         if (live.busy = !0, this.emit(live, "message.user", { messageId, text: text9, attachments: refs, mentions: cleanMentions, delivery: "turn", priority: null, status: "sent", client, queueItemId, ...extra }), live.record.titleSource === "auto" && !live.record.title && text9.trim()) {
           let title2 = this.autoTitle(text9);
           title2 && this.rename(live, title2, "auto");
         }
         await this.openTurn(live, runnerMessage);
+        edits?.sent();
         return { messageId, delivery: "turn" };
       }
       /** Give a message to the engine as a new turn (`live.busy` is set). A stop pressed on the way there is carried out as soon as the engine has it. */
@@ -2015,7 +2019,8 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
        * A file saved in the files panel: sessions that read it as instructions get the new text with the next message, or,
        * when the engine still has work of its own or a goal, after the turn that ends it.
        */
-      async instructionsSaved(accountId, file) {
+      async instructionsSaved(accountId, file, sessionId2) {
+        this.documents.saved(accountId, file, sessionId2);
         for (let live of [...this.live.values()])
           live.accountId === accountId && live.runner?.needsRestartFor?.(file) && (live.oldInstructions = live.runner, await this.applyInstructions(live));
       }
@@ -2200,7 +2205,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
           agent: record4.agent,
           ...noFolder ? { noFolder: !0 } : {}
         });
-        let COPY = /* @__PURE__ */ new Set(["turn.started", "turn.completed", "message.user", "assistant.message", "thinking.message", "tool.denied", "tool.started", "tool.input", "tool.result", "tasks.updated", "subagent.started", "subagent.ended", "background.task", "context.usage", "context.compaction", "error", "notification", "message.retracted", "page.opened", "file.shown"]), copied = [];
+        let COPY = /* @__PURE__ */ new Set(["turn.started", "turn.completed", "message.user", "assistant.message", "thinking.message", "tool.denied", "tool.started", "tool.input", "tool.result", "tasks.updated", "subagent.started", "subagent.ended", "background.task", "context.usage", "context.compaction", "error", "notification", "message.retracted", "page.opened", "file.shown", "file.edited"]), copied = [];
         // A summary comes along as a line of the conversation, without the way back: that belongs to the parent.
         let position = { engineSessionId: record4.engineSessionId, engineVersion: null, source: { engineSessionId: from, atEngineRef: engineRef ?? null } }, isSummary = (e10) => e10.kind === "conversation.reset" && e10.payload.action === "summarize";
         // The card of a website comes a moment after its tool call, so it may stand behind the chosen message.
@@ -2639,6 +2644,7 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         live.runner === rs && (live.runner = null), ownsTurn && this.automation.get(live.id)?.ready && (this.automation.delete(live.id), this.cancelHostRequests(live, "session_closed"), this.closeOpenTools(live, "The automation engine stopped before this tool completed.")), ownsTurn && live.busy && (live.busy = !1, live.state !== "archived" && this.setState(live, "error", "engine_stream_ended"));
       }
       onRunnerEvent(live, event, rs) {
+        (event.kind === "tool.input" || event.kind === "tool.result") && this.automation.has(live.id) === !1 && this.documents.observe(live, event);
         switch (event.kind) {
           case "turn.started":
             live.turnId = newUuid(), live.busy = !0, live.openTools.clear(), this.emit(live, "turn.started", event.payload), live.state !== "running" && live.state !== "stopping" && this.setState(live, "running", "turn_started");

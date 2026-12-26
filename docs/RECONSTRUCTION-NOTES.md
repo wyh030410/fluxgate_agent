@@ -577,6 +577,8 @@ Owner decisions:
 - A project settings file with `env`, a helper command or an unknown key switches off that project's skills, commands and agents.
 
 Not built or not possible here:
+- The document beside the conversation is Markdown, not Word: marks show while the cursor is inside a formatted span. Its text can arrive in bursts:
+  the engine's switch for fine-grained tool streaming is off, because no real gateway was asked yet whether it takes `eager_input_streaming`.
 - Rewind and summaries in WSL and SSH sessions, a fork over SSH (no such machine to test with). SSH and WSL were tested with stand-ins only.
 - The command sandbox for macOS and WSL. Spell check (needs dictionary downloads). A status line script. A preview of Office files.
 - Attachments such as xlsx, pptx and zip are refused with a reason. A client certificate with a password is not used by Claude's own web fetching.

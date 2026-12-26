@@ -69,6 +69,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       "tool.started": { durable: !0, fromRunner: !0 },
       "tool.input": { durable: !0, fromRunner: !0 },
       "tool.progress": { durable: !1, fromRunner: !0 },
+      "tool.writing": { durable: !1, fromRunner: !0 },
       "tool.result": { durable: !0, fromRunner: !0 },
       "tool.denied": { durable: !0, fromRunner: !0 },
       "permission.requested": { durable: !0, fromRunner: !0 },
@@ -86,6 +87,7 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
       "preview.server": { durable: !0, fromRunner: !1 },
       "page.opened": { durable: !0, fromRunner: !1 },
       "file.shown": { durable: !0, fromRunner: !1 },
+      "file.edited": { durable: !0, fromRunner: !1 },
       "side.created": { durable: !1, fromRunner: !1 },
       "side.state": { durable: !1, fromRunner: !1 },
       "side.message": { durable: !1, fromRunner: !1 },
@@ -414,14 +416,21 @@ let SESSION_STATES, CLIENT_KINDS, DIFF_COMMENTS_MAX, WORKSPACE_CHANGES_MAX, WORK
         attached: c3.optional(c3.boolean()),
         toolUseId: c3.optional(nstr3)
       }),
+      // A document the user changed in the app, and when Claude has read it again (files/documents.ts).
+      "file.edited": c3.object({ path: c3.string({ min: 1, max: 4e3 }), seen: c3.boolean() }),
+      // The next piece of a text that is being written; `offset` tells a reader that came late.
+      "tool.writing": c3.object({ toolUseId: c3.string({ min: 1, max: 200 }), path: c3.string({ min: 1, max: 4e3 }), offset: c3.number({ int: !0, min: 0 }), text: c3.string() }),
       // Files Claude put in front of the user (files/mcp.ts); the bytes of a picture are in the attachment store only.
       "file.shown": c3.object({
         toolUseId: nstr3,
+        // A document has no bytes yet when it is opened.
+        as: c3.oneOf(["files", "document"]),
+        title: c3.nullable(c3.string({ max: 200 })),
         caption: c3.nullable(c3.string({ max: 500 })),
         files: c3.array(c3.object({
           path: c3.string({ min: 1, max: 4e3 }),
           name: c3.string({ min: 1, max: 260 }),
-          size: c3.number({ int: !0, min: 0 }),
+          size: c3.nullable(c3.number({ int: !0, min: 0 })),
           image: c3.nullable(c3.object({ attachmentId: c3.uuid(), name: c3.string({ max: 200 }), mimeType: c3.string({ max: 100 }), size: c3.number({ int: !0, min: 0 }) }))
         }), { max: 10 })
       }),

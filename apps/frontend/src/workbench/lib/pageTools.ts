@@ -21,6 +21,7 @@ const DETAILS: Record<string, string[]> = {
 /** What a call of such a tool does, and with what; null for every other tool. */
 export function pageTool(name: string | null | undefined, input?: Input): { verb: string; detail: string } | null {
   if (name === "mcp__fluxgate_files__send_file") return { verb: "sendFile", detail: (Array.isArray(input?.files) ? input.files : [input?.files]).filter((f) => typeof f === "string").join(", ") };
+  if (name === "mcp__fluxgate_files__create_document") return { verb: "openDocument", detail: typeof input?.title === "string" ? input.title.trim() : "" };
   const own = /^mcp__(?:fluxgate_preview__preview_|fluxgate-browser__)(\w+)$/.exec(name ?? "")?.[1];
   let verb = own && Object.hasOwn(NAMES, own) ? NAMES[own] : null;
   if (!verb) return null;
