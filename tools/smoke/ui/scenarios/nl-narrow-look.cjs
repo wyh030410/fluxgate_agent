@@ -50,6 +50,8 @@ module.exports = async (ui) => {
   await size(1400);
   await ui.waitFor(seen(T("splash-login-btn")), { timeout: 30000 });
   await ui.click(T("splash-login-btn"));
+  await ui.waitFor(seen(T("personal-key-other-way")));
+  await ui.click(T("personal-key-other-way"));
   await ui.waitFor(seen(T("personal-key-submit")));
   await ui.click(T("personal-key-submit"));
   await ui.sleep(300);

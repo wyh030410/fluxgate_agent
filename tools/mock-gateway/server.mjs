@@ -165,7 +165,7 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     if (redirect) { res.writeHead(Number(redirect[1]), { location: redirect[2] }); return res.end(); }
     if (mode.messages === "401-relay") return json(401, { type: "error", error: { type: "authentication_error", message: "upstream rejected" } });
     if (mode.messages === "404-model") return json(404, { type: "error", error: { type: "model_not_found", message: `Model "${body?.model}" is not supported by any configured account in this group` } });
-    // "play <json>": { main: [step, ...], agent: [...], goal: [...] }, one step per request: { wait (seconds), status, thinking, text, tool: { name, input } }.
+    // "play <json>": { main: [step, ...], agent: [...], goal: [...] }, one step per request: { wait (seconds), status, thinking, text, tool: { name, input, chunks, delay } }; chunks: the input arrives in that many parts, `delay` ms apart.
     // "agent" answers conversations that begin with a text containing SUBAGENT, "goal" the check of a /goal. Used up: the usual reply.
     if (mode.messages.startsWith("play ") && play.source !== mode.messages) play = { source: mode.messages, ...JSON.parse(mode.messages.slice(5)) };
     const opening = JSON.stringify(body?.messages?.[0]?.content ?? "");
@@ -201,7 +201,9 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     // summary=<text>: what a compaction gets as its summary, in every mode.
     // "say <text>": the model answers with this text (Markdown).
     const text = mode.summary && /<summary>/.test(prompts().at(-1) ?? "") ? `<analysis>mock</analysis>\n<summary>\n${mode.summary}\n</summary>` : entry.kind === "title" ? mode.title ?? "" : grade ?? step?.text ?? reply ?? (mode.messages === "context" && entry.kind === "main" ? `CONTEXT ${prompts().join(" / ")} END` : null) ?? (/^say (.+)$/s.exec(mode.messages)?.[1] || `MOCK-REPLY #${n}`);
-    const usageOf = { input_tokens: 12, output_tokens: 9 };
+    // input=<n>: how long the conversation is said to be, until it was compacted.
+    const long = entry.kind === "main" && mode.input && !JSON.stringify(body?.messages ?? "").includes(mode.summary ?? "\0") && !/<summary>/.test(prompts().at(-1) ?? "");
+    const usageOf = { input_tokens: long ? Number(mode.input) : 12, output_tokens: 9 };
     const message = { id: `msg_mock_${n}`, type: "message", role: "assistant", model: body?.model ?? MOCK_MODELS[0].id, stop_sequence: null };
     const failure = inStream?.[2] && { type: "error", error: { type: inStream[2], message: `${STREAM_ERRORS[inStream[2]] ?? `mock ${inStream[2]}`}${inStream[3] ? ` for ${sent}` : ""}` } };
     if (!body?.stream && failure) return json(inStream[2] === "billing_error" ? 403 : 503, failure);
@@ -211,14 +213,18 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     if (step) {
       const blocks = [step.thinking && { type: "thinking", thinking: step.thinking }, step.text && { type: "text", text: step.text }, step.tool && { type: "tool_use", ...step.tool }].filter(Boolean);
       ev("message_start", { message: { ...message, content: [], stop_reason: null, usage: { ...usageOf, output_tokens: 1 } } });
-      blocks.forEach((b, index) => {
+      for (const [index, b] of blocks.entries()) {
+        const input = JSON.stringify(b.input ?? {}), part = Math.ceil(input.length / (b.chunks ?? 1));
         const [start, deltas] = b.type === "thinking" ? [{ type: "thinking", thinking: "", signature: "" }, [{ type: "thinking_delta", thinking: b.thinking }, { type: "signature_delta", signature: "bW9jaw==" }]]
           : b.type === "text" ? [{ type: "text", text: "" }, [{ type: "text_delta", text: b.text }]]
-            : [{ type: "tool_use", id: `toolu_mock_${n}`, name: b.name, input: {} }, [{ type: "input_json_delta", partial_json: JSON.stringify(b.input ?? {}) }]];
+            : [{ type: "tool_use", id: `toolu_mock_${n}`, name: b.name, input: {} }, Array.from({ length: Math.ceil(input.length / part) }, (_, i) => ({ type: "input_json_delta", partial_json: input.slice(i * part, (i + 1) * part) }))];
         ev("content_block_start", { index, content_block: start });
-        for (const delta of deltas) ev("content_block_delta", { index, delta });
+        for (const delta of deltas) {
+          ev("content_block_delta", { index, delta });
+          if (b.delay) await new Promise((r) => setTimeout(r, b.delay));
+        }
         ev("content_block_stop", { index });
-      });
+      }
       ev("message_delta", { delta: { stop_reason: step.tool ? "tool_use" : "end_turn", stop_sequence: null }, usage: { output_tokens: 9 } });
       ev("message_stop", {});
       return res.end();
@@ -226,7 +232,7 @@ export async function startMockGateway({ port = 0, logFile = null, reply = null,
     if (inStream) res.write('data: {"type": "ping"}\n\ndata: {"type": "ping"}\n\n');
     const fail = () => res.end(`data: ${JSON.stringify(failure)}\n\n`);
     if (inStream?.[1] === "ping") return fail();
-    ev("message_start", { message: { ...message, content: [], stop_reason: null, usage: { input_tokens: 12, output_tokens: 1 } } });
+    ev("message_start", { message: { ...message, content: [], stop_reason: null, usage: { ...usageOf, output_tokens: 1 } } });
     if (call) {
       ev("content_block_start", { index: 0, content_block: { type: "tool_use", id: `toolu_mock_${n}`, name: call[0], input: {} } });
       ev("content_block_delta", { index: 0, delta: { type: "input_json_delta", partial_json: JSON.stringify(call[1]) } });

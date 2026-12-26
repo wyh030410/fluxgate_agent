@@ -15,6 +15,8 @@ import WorkbenchComposer from "@/workbench/WorkbenchComposer.vue";
 import { fn_ao } from "@/workbench/lib/newSessionDraft.js";
 import WorkbenchTranscript from "@/workbench/WorkbenchTranscript.vue";
 import WorkbenchApprovalCard from "@/workbench/WorkbenchApprovalCard.vue";
+import ShownFiles from "@/workbench/ShownFiles.vue";
+import { shownFileEntries } from "@/workbench/lib/shownFiles.js";
 import WebPageCard from "@/workbench/WebPageCard.vue";
 import { pageCardEntries } from "@/workbench/lib/pageCards.js";
 import { useComputerUse } from "@/shared/lib/computerUseApi.js";
@@ -190,7 +192,7 @@ const items = computed(() => fn_oE(fn_rE(computedValue.value?.transcript ?? []),
 })));
 // The browser panel beside this view belongs to the lead session, so a card opens its page the way a link here does.
 const browser = useComputerUse();
-const pageEntries = computed(() => pageCardEntries(computedValue.value));
+const pageEntries = computed(() => [...pageCardEntries(computedValue.value), ...shownFileEntries(computedValue.value)]);
 async function showPage(page) {
   emit('openLink', page.url);
   return { ok: true };
@@ -372,14 +374,20 @@ function handleSetPermissionMode(arg) {
 const open = ref(false);
 const requestStatus = ref('idle');
 const requestError = ref(null);
-async function handleRequestContext() {
-  if (requestStatus.value !== 'loading') {
+let askAgain = null;
+async function handleRequestContext(arg) {
+  if (requestStatus.value === 'loading') {
+    // A new threshold waits for the request that runs.
+    if (arg?.destination === 'threshold') askAgain = arg;
+  } else {
     requestStatus.value = 'loading';
     requestError.value = null;
     try {
       const value8 = await value4.command({
         type: 'context.request',
-        sessionId: props.sessionId
+        sessionId: props.sessionId,
+        // A new threshold ended the engine.
+        start: arg?.destination === 'threshold'
       });
       if (!value8.ok) {
         requestStatus.value = 'error';
@@ -390,6 +398,10 @@ async function handleRequestContext() {
     } catch (error2) {
       requestStatus.value = 'error';
       requestError.value = error2 instanceof Error ? error2.message : 'REQUEST_FAILED';
+    } finally {
+      const next = askAgain;
+      askAgain = null;
+      if (next) handleRequestContext(next);
     }
   }
 }
@@ -518,7 +530,9 @@ defineExpose({
         @open-link="emit('openLink', $event)"
       >
         <template #anchor="{ entry }">
+          <ShownFiles v-if="entry.data.kind === 'shown_files'" :sent="entry.data.sent" />
           <WebPageCard
+            v-else
             :page="entry.data.page"
             :state="null"
             :available="browser.available"

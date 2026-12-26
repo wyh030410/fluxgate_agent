@@ -45,7 +45,7 @@ import { startUpdateChecks, updateCheckEvery } from "./extensions/plugins/update
 import { listStyleFiles } from "./settings-behaviors/style-files";
 import { createSkillsService } from "./extensions/skills/index";
 import { FolderSetupService, restrictionsOnly } from "./folder-setup/service";
-import { BuiltinSkills } from "./extensions/skills/library";
+import { BuiltinSkills, bundledRecord } from "./extensions/skills/library";
 import { createPermissionGuard } from "./guards";
 import { createDomainCommandHandler, engineHookCommands, environmentHook, sessionOf, thinkingCheck, withSessionExtras } from "./integration-w4";
 import { createWave5CommandHandler } from "./integration-w5";
@@ -60,7 +60,7 @@ import { createAccountUsageReader } from "./models/usage";
 import { createOrchestrator } from "./orchestrator/index";
 import { ORCH_AUTO_ALLOWED_TOOLS, sessionId } from "./orchestrator/mcp";
 import { createPreviewServers } from "./preview-servers/index";
-import { browserToolsPrompt } from "./prompt-additions";
+import { browserToolsPrompt, filesPrompt } from "./prompt-additions";
 import { withPreviewAllowRules } from "./preview-servers/mcp-tools";
 import { toC2Payload } from "./preview-servers/types";
 import { ProjectSessionService } from "./projects/session-service";
@@ -70,6 +70,7 @@ import { SqliteReviewStore } from "./review/schema";
 import { WorkbenchReviewService } from "./review/service";
 import { workbenchRunners } from "./runner-table";
 import { LocalClaudeRunner } from "./runners/local-claude";
+import { FILES_AUTO_ALLOWED_TOOLS, FILES_MCP_SERVER, createFilesMcpServer } from "./files/mcp";
 import { SCHED_AUTO_ALLOWED_TOOLS, SCHED_MCP_SERVER, createSchedulerMcpServer } from "./scheduler/mcp";
 import { sharedProcessSnapshotter, shutdownProcessSnapshotter } from "./runners/process-snapshot";
 import { guardedExecutableResolver, readPackagedRuntime } from "./runtime-package";
@@ -326,6 +327,20 @@ function browserEnabled() {
     return !0;
   }
 }
+/** What Claude may read in this session now, for tools that give a file to a page or to the user. */
+function readAccess({ accountId, sessionId: sessionId2 }) {
+  let s = getWorkbenchService().getSession(accountId, sessionId2);
+  return { directories: [...s.additionalDirectories ?? []], deny: [...engineRestrictions.rulesFor(accountId, s.projectId ?? null).denyRules, ...restrictionsOnly(s.cwd).restrict.deny] };
+}
+function filesHost({ accountId, sessionId: sessionId2, cwd }) {
+  return {
+    cwd, readAccess: () => readAccess({ accountId, sessionId: sessionId2 }), log: log("workbench-files"),
+    storePicture: (data) => getWorkbenchAttachments().storeToolImage(accountId, sessionId2, data, "file"),
+    shown: (payload) => getWorkbenchService().emitHostEvent(accountId, sessionId2, "file.shown", payload),
+    planMode: () => getWorkbenchService().permissionModeOf({ accountId, sessionId: sessionId2 }) === "plan",
+    createDocument: (input, toolUseId) => getWorkbenchService().documents.create(accountId, sessionId2, cwd, input, toolUseId)
+  };
+}
 function getBrowserGate() {
   return browserGate ??= createBrowserToolGate({
     store: getBrowserSites(),
@@ -355,10 +370,7 @@ function getPreviewServers() {
       permissionMode: (ctx) => getWorkbenchService().permissionModeOf(ctx)
     },
     // What Claude may read in this session now, for tools that give a file to a page.
-    readAccess: ({ accountId, sessionId: sessionId2 }) => {
-      let s = getWorkbenchService().getSession(accountId, sessionId2);
-      return { directories: [...s.additionalDirectories ?? []], deny: [...engineRestrictions.rulesFor(accountId, s.projectId ?? null).denyRules, ...restrictionsOnly(s.cwd).restrict.deny] };
-    },
+    readAccess,
     hostOwnedPorts,
     // The card of a website Claude opened. The event names the picture; its bytes are in the attachment store only.
     pageOpened: ({ accountId, sessionId: sessionId2 }, card, picture) => {
@@ -442,12 +454,18 @@ function getSkillsService() {
 const importsOff = (policy) => !!(policy?.strictPluginOnlyCustomization || policy?.disableSideload);
 /** Account-wide imports and the user's own skills and sub-agents, as files of the engine's config folder. */
 function syncSkillFiles(accountId, configDir) {
-  syncEngineConfig(configDir, importsOff(managedPolicy(accountId)) ? [] : getSkillsService().forSession(accountId, null).account, log("workbench-skills"));
+  syncEngineConfig(configDir, importsOff(managedPolicy(accountId)) ? [] : withBundled(getSkillsService().forSession(accountId, null).account), log("workbench-skills"));
+}
+/** The skills that come with the app count last: one of the user with the same name replaces them. */
+function withBundled(records) {
+  let own = bundledRecord(process.env.FLUXGATE_WORKBENCH_SKILLS_DIR);
+  return own ? [...records, own] : records;
 }
 const builtinSkills = new BuiltinSkills(path98.join(DATA_ROOT, "workbench", "skills", "builtin.json"));
 /** What the library page needs of the running workbench (routes/workbench/library.ts). */
 const library = {
   builtin: builtinSkills,
+  bundled: () => bundledRecord(process.env.FLUXGATE_WORKBENCH_SKILLS_DIR),
   base: () => DATA_ROOT,
   root: (accountId) => getSkillsService().libraryDir(accountId),
   overrides: (accountId) => getWorkbenchService().getSettings(accountId).account["skills.overrides"] ?? {},
@@ -636,6 +654,7 @@ function getWorkbenchService() {
     loadSdk: () => previewServers.toolkit.loadSdk()
   }, local = new LocalClaudeRunner({
     ...localOptions,
+    documents: { has: (...a) => getWorkbenchService().documents.has(...a), decide: (...a) => getWorkbenchService().documents.decide(...a) },
     shellPrefixDir: path98.join(DATA_ROOT, "workbench", "bin"),
     mcpRuleHolds: mcpRuleCheck(getMcpService(), { projectOf: (accountId, sessionId2) => sessionOf(getWorkbenchService, accountId, sessionId2)?.projectId ?? null, rules: (accountId, projectId, sessionId2) => [...workbenchStore().listApprovalRules(accountId, projectId), ...workbenchStore().scheduleRules.of(sessionOf(getWorkbenchService, accountId, sessionId2))], log: log("workbench-mcp") }),
     folderSetup: (spec, { restrictOnly = !1, ...how } = {}) => {
@@ -658,11 +677,11 @@ function getWorkbenchService() {
             return !1;
           }
         }
-      }), await collabEngineBinding.loadSdk(), Object.assign(merged, collabEngineBinding.mcpServers(spec) ?? {}), merged[SCHED_MCP_SERVER] = createSchedulerMcpServer(await previewServers.toolkit.loadSdk(), getScheduler(), { accountId: spec.accountId, projectId: () => getWorkbenchService().getSession(spec.accountId, spec.sessionId).projectId, permissionMode: () => getWorkbenchService().getSession(spec.accountId, spec.sessionId).permissionMode, loopPace: (answer) => getWorkbenchService().loops.pace(spec.accountId, spec.sessionId, answer) }), Object.keys(merged).length > 0 ? merged : void 0;
+      }), await collabEngineBinding.loadSdk(), Object.assign(merged, collabEngineBinding.mcpServers(spec) ?? {}), merged[SCHED_MCP_SERVER] = createSchedulerMcpServer(await previewServers.toolkit.loadSdk(), getScheduler(), { accountId: spec.accountId, projectId: () => getWorkbenchService().getSession(spec.accountId, spec.sessionId).projectId, permissionMode: () => getWorkbenchService().getSession(spec.accountId, spec.sessionId).permissionMode, loopPace: (answer) => getWorkbenchService().loops.pace(spec.accountId, spec.sessionId, answer) }), sessionOf(getWorkbenchService, spec.accountId, spec.sessionId) && (merged[FILES_MCP_SERVER] = createFilesMcpServer(await previewServers.toolkit.loadSdk(), filesHost(spec))), Object.keys(merged).length > 0 ? merged : void 0;
     },
     allowedTools: (spec, servers) => {
       let browser = servers["fluxgate-browser"], writes = browser?.type === "sdk" && browser.instance instanceof BrowserMcpServer ? ["navigate", "click", "fill"].map((tool4) => "mcp__fluxgate-browser__" + tool4) : [], orchestrationTools = getWorkbenchService().getSettings(spec.accountId).account["orchestrator.enabled"] === !1 || !servers.fluxgate_sessions ? [] : [...ORCH_AUTO_ALLOWED_TOOLS].filter((name40) => !spec.confirmOrchestratorStart || !name40.endsWith("__start_session")), collabTools = servers.fluxgate_collab ? [...COLLAB_AUTO_ALLOWED_TOOLS] : [];
-      return [...writes, ...orchestrationTools, ...collabTools, ...servers[SCHED_MCP_SERVER] ? SCHED_AUTO_ALLOWED_TOOLS : []];
+      return [...writes, ...orchestrationTools, ...collabTools, ...servers[SCHED_MCP_SERVER] ? SCHED_AUTO_ALLOWED_TOOLS : [], ...servers[FILES_MCP_SERVER] ? FILES_AUTO_ALLOWED_TOOLS : []];
     }
   }), extras = async (spec) => {
     let policy = managedPolicy(spec.accountId), out2 = { confirmOrchestratorStart: getWorkbenchService().getSettings(spec.accountId).account["orchestrator.confirmStart"] === !0 };
@@ -687,7 +706,7 @@ function getWorkbenchService() {
     try {
       imports = getSkillsService().forSession(spec.accountId, record4.projectId);
       let off = importsOff(policy);
-      syncEngineConfig(spec.auth.configDir, off ? [] : imports.account, log("workbench-skills"));
+      syncEngineConfig(spec.auth.configDir, off ? [] : withBundled(imports.account), log("workbench-skills"));
       let dir = off ? null : projectPluginDir(path98.join(DATA_ROOT, "workbench", "skills", "engine"), imports.project), notes = off ? "" : projectInstructions(imports.project);
       dir && pluginDirs.push({ type: "local", path: dir }), notes && (out2.promptAppend = [spec.promptAppend, notes].filter(Boolean).join("\n\n"));
     } catch (err) {
@@ -699,6 +718,7 @@ function getWorkbenchService() {
     let hooks2 = engineHookCommands(pluginEntries.flatMap((e10) => e10.hookCommands), imports.hooks), hooksOff = !hooksEnabled(spec.accountId) || !!policy?.disableAllHooks || !!policy?.allowManagedHooksOnly || !!policy?.strictPluginCategories?.includes("hooks");
     let configs = Object.fromEntries(pluginEntries.filter((e10) => Object.keys(e10.optionValues).length).map((e10) => [`${e10.engineName}@inline`, { options: e10.optionValues }])), hooksDir = hooksOff ? null : modelHooksDir(path98.join(DATA_ROOT, "workbench", "plugins", ".hooks"), hooks2);
     Object.keys(configs).length && (out2.pluginConfigs = configs), hooksDir && (out2.plugins = [...out2.plugins ?? [], { type: "local", path: hooksDir }]), out2.advancedSettings = getWorkbenchService().getSettings(spec.accountId).account["engine.advanced"] ?? {};
+    record4.promptAdditionsEnabled && record4.runnerKind === "local-claude" && (out2.promptAppend = [out2.promptAppend ?? spec.promptAppend, filesPrompt()].filter(Boolean).join("\n\n"));
     return out2.disableAllHooks = hooksOff, hooks2.length > 0 && !hooksOff && (out2.hooks = hooks2), (policy?.strictPluginOnlyCustomization || policy?.disableSideload) && (out2.plugins = []), out2;
   }, packaged = isPackagedRelease(), table = workbenchRunners(withPreviewAllowRules(local, {
     enabled: (spec) => previewServers.exposed(spec),
@@ -726,7 +746,7 @@ function getWorkbenchService() {
     wsl: { kind: "wsl", capabilities: () => wslRunner.capabilities(), async start(spec) {
       wslStarting.set(spec.sessionId, spec.accountId);
       try {
-        return await wslRunner.start(spec);
+        return await wslRunner.start({ ...spec, advancedSettings: getWorkbenchService().getSettings(spec.accountId).account["engine.advanced"] ?? {} });
       } finally {
         wslStarting.delete(spec.sessionId);
       }

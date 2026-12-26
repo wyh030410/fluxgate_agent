@@ -3,7 +3,7 @@ import { XIcon } from "lucide-vue-next";
 import { computed, nextTick, onBeforeUnmount, provide, readonly, ref, unref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import WbTooltip from "@/shared/WbTooltip.vue";
-import { fn_Zxe2, fn_lC2, fn_qy, fn_vpe } from "@/shared/lib/usageApi.js";
+import { fn_Zxe2, fn_ih2, fn_jm, fn_lC2, fn_qy, fn_vpe } from "@/shared/lib/usageApi.js";
 import AccountUsagePanel from "@/shared/AccountUsagePanel.vue";
 import WbPopover from "@/shared/WbPopover.vue";
 import WbContextRing from "@/workbench/WbContextRing.vue";
@@ -41,6 +41,7 @@ const percent2 = computed(() => fn_vpe(props.percent));
 const label = computed(() => t('workbench.usage.openUsage', {
   percent: fn_Zxe2(props.percent, locale.value)
 }));
+const balance = computed(() => props.context.authMode === 'fluxgate' && snapshot.value?.status === 'ready' && fn_jm(snapshot.value, props.context) ? fn_ih2(snapshot.value.balance) : null);
 const valueText = computed(() => fn_Zxe2(props.percent, locale.value));
 // The figures stay while they are read again; the panel shows them only for the connection they belong to.
 async function handleRefresh() {
@@ -157,14 +158,17 @@ onBeforeUnmount(() => value.cancel());
             </button>
           </WbTooltip>
         </div>
-        <AccountUsagePanel
-          :context="context"
-          :snapshot="snapshot"
-          :loading="loading"
-          :error="error"
-          @refresh="handleRefresh"
-        />
         <slot name="context" />
+        <details class="wb-usage-account" data-testid="usage-account">
+          <summary><span>{{ t('workbench.usage.accountTitle') }}</span><strong v-if="balance != null" data-testid="usage-account-balance">{{ balance }}</strong></summary>
+          <AccountUsagePanel
+            :context="context"
+            :snapshot="snapshot"
+            :loading="loading"
+            :error="error"
+            @refresh="handleRefresh"
+          />
+        </details>
       </div>
       <template #trigger>
         <WbContextRing
@@ -198,13 +202,38 @@ onBeforeUnmount(() => value.cancel());
 }
 
 .wb-usage-popover-shell .wb-popover-viewport {
-  max-height: min(var(--reka-popover-content-available-height,600px),600px);
+  max-height: min(var(--reka-popover-content-available-height,720px),720px);
 }
 
 .wb-usage-popover-body {
   color: var(--wb-fg-1);
   outline: none;
   position: relative;
+}
+
+.wb-usage-account {
+  border-top: 1px solid var(--wb-border);
+  margin-top: 14px;
+  padding-top: 10px;
+}
+
+.wb-usage-account>summary {
+  border-radius: var(--wb-radius-xs);
+  color: var(--wb-fg-2);
+  cursor: pointer;
+  font-size: var(--wb-text-sm);
+  line-height: 28px;
+  outline: none;
+}
+
+.wb-usage-account>summary:focus-visible {
+  box-shadow: var(--wb-ring);
+}
+
+.wb-usage-account>summary strong {
+  color: var(--wb-fg-0);
+  float: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .wb-usage-popover-bar {

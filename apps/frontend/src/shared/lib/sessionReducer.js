@@ -29,6 +29,8 @@ const fn_vv = arg => arg.map(item => ({
 }));
 
 // The engine is answering again (or stopped): nothing is being retried any more.
+const samePath = (a, b) => typeof a === 'string' && a.replace(/\\/g, '/').toLowerCase() === b.replace(/\\/g, '/').toLowerCase();
+
 function fn_clearRetry(arg) {
   delete arg.rateLimitQueued;
   delete arg.retry;
@@ -116,6 +118,8 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         // Rows that settings made (a failed change, another sign-in) belong to the old conversation too.
         arg.transcript = [];
         arg.openedPages = [];
+        arg.shownFiles = [];
+        arg.writing = null;
         arg.lastError = null;
       }
       arg.transcript.push({
@@ -174,6 +178,8 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
           }
           if (payload.field === 'model') {
             arg.model = payload.value;
+            // Another model has another limit.
+            if (arg.context) arg.context = { ...arg.context, limit: null, modelWindow: null, compactAt: null };
           }
           if (payload.field === 'effort' && (payload.value === null || EFFORT_LEVELS.includes(payload.value))) {
             arg.effort = payload.value;
@@ -268,6 +274,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
     case 'engine.exited':
       fn_clearRetry(arg);
       arg.engine.ready = false;
+      if (arg.writing) arg.writing = { ...arg.writing, state: 'unsaved' };
       // An open goal stays: the next engine goes on with it.
       if (arg.context?.compaction === 'running') {
         arg.context.compaction = 'idle';
@@ -290,6 +297,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
     case 'turn.completed':
       {
         fn_clearRetry(arg);
+        if (arg.writing) arg.writing = { ...arg.writing, state: 'unsaved' };
         const payload = arg2.payload;
         if (arg.context?.compaction === 'running') {
           arg.context.compaction = 'idle';
@@ -457,6 +465,8 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
           blocks = new Set(payload.blocks.map(block => `${block.messageId}:${block.blockIndex}`)),
           tools = new Set(payload.toolUseIds),
           gone = item => (item.type === 'assistant' || item.type === 'thinking') && blocks.has(item.id) || item.type === 'tool' && tools.has(item.id) || item.type === 'permission' && !!item.toolUseId && tools.has(item.toolUseId);
+        for (const cards of ['openedPages', 'shownFiles']) if (arg[cards]) arg[cards] = arg[cards].filter(card => !tools.has(card.toolUseId));
+        if (arg.writing && tools.has(arg.writing.toolUseId)) arg.writing = null;
         const removed = arg.transcript.filter(gone);
         if (!removed.length) break;
         arg.transcript = arg.transcript.filter(item => !gone(item));
@@ -489,6 +499,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
           value2 = fn_ui(arg, payload.toolUseId, arg2.ts, payload.name);
         value2.input = isPlainObject(payload.input) ? payload.input : null;
         value2.parentToolUseId = payload.parentToolUseId;
+        if (arg.writing?.toolUseId === payload.toolUseId && typeof payload.input?.content === 'string') arg.writing = { ...arg.writing, text: payload.input.content, partial: false };
         if (value2.status === 'pending_input') {
           value2.status = 'running';
         }
@@ -524,6 +535,12 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         if (value2.status !== 'denied' && value2.status !== 'interrupted') {
           value2.status = payload.isError ? 'error' : 'ok';
         }
+        if (arg.writing) {
+          const own = arg.writing.toolUseId === payload.toolUseId;
+          // Another way that worked replaces a text that did not get into the file.
+          if (!payload.isError && (own || ['Write', 'Edit', 'MultiEdit'].includes(value2.name) && samePath(value2.input?.file_path, arg.writing.path))) arg.writing = null;
+          else if (own) arg.writing = { ...arg.writing, state: 'failed' };
+        }
         value2.parentToolUseId = payload.parentToolUseId;
         fn_Fs(arg, value2);
         break;
@@ -538,6 +555,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
           value2 = fn_ui(arg, toolUseId, arg2.ts, toolName);
         value2.denial = denial;
         value2.status = 'denied';
+        if (arg.writing?.toolUseId === toolUseId) arg.writing = { ...arg.writing, state: 'failed' };
         fn_Fs(arg, value2);
         break;
       }
@@ -737,17 +755,24 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
       }
     case 'context.usage':
       {
-        const payload = arg2.payload;
+        const payload = arg2.payload, before = arg.context, turn = payload.source === 'turn';
+        // A turn reports its total against all the model can hold; what counts is the limit the engine compacts for.
+        const limit = turn && before?.limit ? Math.min(before.limit, payload.contextWindow ?? Infinity) : payload.contextWindow;
         arg.context = {
           usedTokens: payload.usedTokens,
-          contextWindow: payload.contextWindow,
-          percent: payload.percent,
-          categories: payload.categories.map(category => ({
-            name: category.name,
-            tokens: category.tokens
-          })),
+          contextWindow: limit,
+          percent: limit === payload.contextWindow || !limit || payload.usedTokens === null ? payload.percent : Math.round(payload.usedTokens / limit * 1000) / 10,
+          categories: turn && !payload.categories.length ? before?.categories ?? [] : payload.categories.map(category => ({ ...category })),
           source: payload.source,
-          compaction: arg.context?.compaction ?? 'idle'
+          compaction: arg.context?.compaction ?? 'idle',
+          compactedAt: arg.context?.compactedAt ?? null,
+          modelWindow: (turn ? payload.contextWindow : null) ?? before?.modelWindow ?? null,
+          // These stay as the last report said.
+          limit: turn ? before?.limit ?? null : payload.contextWindow,
+          reportId: turn ? before?.reportId ?? null : arg2.id,
+          autoCompact: turn ? before?.autoCompact ?? null : payload.autoCompact ?? null,
+          compactAt: turn ? before?.compactAt ?? null : payload.compactAt ?? null,
+          groups: turn ? before?.groups ?? [] : payload.groups ?? []
         };
         break;
       }
@@ -762,6 +787,7 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
           compaction: 'idle'
         };
         arg.context.compaction = arg2.payload.phase === 'started' ? 'running' : arg2.payload.phase === 'failed' ? 'failed' : 'idle';
+        if (arg2.payload.phase === 'completed') arg.context.compactedAt = arg2.ts;
         if (arg2.payload.phase !== 'started') {
           fn_compactionNotice(arg, arg2);
         }
@@ -819,6 +845,23 @@ export function fn_deepReviewUpdated(arg, arg2, arg3) {
         };
         break;
       }
+    // The text of a document while Claude writes it: `text` begins at the beginning unless `partial`.
+    case 'tool.writing':
+      {
+        const { toolUseId, path, offset, text } = arg2.payload, before = arg.writing?.toolUseId === toolUseId ? arg.writing : null;
+        if (before && (before.partial || offset !== before.text.length) || !before && offset) arg.writing = { toolUseId, path, text: '', partial: true, state: 'writing' };
+        else arg.writing = { toolUseId, path, text: (before?.text ?? '') + text, partial: false, state: 'writing' };
+        break;
+      }
+    case 'file.edited':
+      arg.editedFiles = { ...arg.editedFiles, [arg2.payload.path]: !arg2.payload.seen };
+      break;
+    case 'file.shown':
+      (arg.shownFiles ??= []).push({
+        ...arg2.payload,
+        ts: arg2.ts
+      });
+      break;
     case 'page.opened':
       (arg.openedPages ??= []).push({
         ...arg2.payload,

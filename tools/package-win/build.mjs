@@ -111,6 +111,7 @@ const pkg = {
       { from: packagedFrontendDir(root), to: "frontend" },
       { from: path.join(root, "resources/workspace-template"), to: "workspace-template" },
       { from: path.join(root, "resources/workbench-w5"), to: "workbench-w5" },
+      { from: path.join(root, "resources/builtin-skills"), to: "builtin-skills" },
       { from: path.join(root, "resources/licenses"), to: "licenses" },
       { from: path.join(root, "apps/extension"), to: "extension" },
       { from: path.join(root, "apps/remote-host"), to: "fluxgate-remote-host" }

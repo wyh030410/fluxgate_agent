@@ -1,23 +1,47 @@
-# Connecting with a personal API key
+# Signing in
 
 The gateway is an unpatched [sub2api](https://github.com/Wei-Shaw/sub2api) (checked against v0.2.26). The app
-has no account session with it: **signed in = a personal API key is stored on this computer.** The user makes
-the key on the website and pastes it into the app; every feature uses that one key.
+has no account session with it: **signed in = a personal API key is stored on this computer.** The user signs in on
+the website and allows the app there, or pastes a key; every feature uses that one key.
 
 `contracts/gateway-api.json` is the machine-readable list of what the app needs from the gateway
 (`npm run check:contract`); this page explains the behaviour.
 
-## What the user does
+## Signing in through the website
 
-Every sign-in entry opens one dialog (`apps/frontend/prebuilt/personal-key.js`, which also holds all of its
-texts in Chinese and English):
+Every sign-in entry opens one dialog (`apps/frontend/public/personal-key.js`, which also holds all of its texts in
+Chinese and English). Its first screen has one button:
+
+1. The app listens on a random port of 127.0.0.1 and makes a P-256 key pair and a random state for this one attempt
+   (`integration/web-login.ts`). The browser opens `<site>/connect.html#p=<port>&k=<public key>&s=<state>&x=<expiry, seconds>`
+   (`&l=en` for English); what is behind
+   the `#` is never sent to a server.
+2. The page (fluxgate-server, `site/src/pages/connect.tsx`) uses the session of the website; a signed-out visitor signs
+   in or registers first and comes back by itself. It shows the account and its balance and asks. After "允许" it takes
+   the user's active key named `Fluxgate Agent` if its group is still open to them, or creates one in the Claude group.
+3. The page encrypts `{ key, user }` for the public key (ECDH, HKDF-SHA256 with the state as salt, AES-256-GCM with the
+   state as additional data) and opens `http://127.0.0.1:<port>/login?s=&e=&d=`. History and logs hold ciphertext only,
+   and the private key is gone when the attempt ends. A login is never handed to `fluxgate://`: any program can register it.
+4. The app checks state, host and content, then connects as with a pasted key and sends the browser to
+   `<site>/connect.html#done` or `#failed`.
+
+An attempt ends after one answer, after 10 minutes, when it is cancelled or when another one starts. `user` is the id on
+the website. A salted digest of it is kept with the local account, so the same person finds their sessions with a new
+key and another person starts empty. The question below is only asked when an account here has never signed in this way,
+or when the user ticks "重新选择本机会话的使用者" to correct an earlier answer. It never offers, and the backend never
+accepts, an account of another website user. A cancelled or replaced attempt stores nothing, also while its key is checked.
+
+## Pasting a key
+
+"改用 API 密钥" in the same dialog leads to the other way:
 
 1. open `<site>/keys` in the browser and sign in or register (sub2api sends a signed-out visitor to `/login` and
    back; after an e-mail registration it lands on `/dashboard`, so the dialog says to click "API 密钥" there);
 2. create an ordinary key named `Fluxgate Agent`, or use the existing one, and copy it;
 3. paste it and click "连接".
 
-The app never creates, changes, disables or deletes a key. Signing out forgets the local copy only.
+The app itself never creates, changes, disables or deletes a key; only the page of the website creates one, after the
+user allowed it. Signing out forgets the local copy only.
 
 ## What the app requests
 
@@ -44,6 +68,9 @@ the app: "打开网页用量页" opens `<site>/usage`.
   `accounts: [{ owner, hint, last_used_at, has_key }]`. Nothing is stored unless `ok` is true. No answer repeats the key.
   `account` (an owner or `"new"`) is the answer to that question and always counts; `choose: true` asks it again for a
   known key.
+- `POST /api/v1/integration/login` → `{ id, url }` starts an attempt; `GET …/login/:id` → `{ state: "waiting" | "checking" |
+  "expired" }` or `{ state: "finished", result }` with `result` as above; `POST …/login/:id/account` `{ account }` answers
+  `CHOOSE_ACCOUNT`; `POST …/login/:id/cancel`. None of them ever shows the key.
 - `GET /api/v1/integration/status` → `{ logged_in, account, reconnect, reconnect_reason, key_storage, local_accounts }`.
   `reconnect`: the user has not signed out, but there is no usable key. `reconnect_reason`: `refused` by the gateway,
   `not_saved` (no safe storage, the app was restarted) or `unreadable`. `key_storage`: `disk` or `session`.

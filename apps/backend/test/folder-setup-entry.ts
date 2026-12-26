@@ -10,4 +10,4 @@ export { PluginsManager } from "../src/workbench/extensions/plugins/manager";
 export { engineHookCommands } from "../src/workbench/integration-w4";
 export { listStyleFiles } from "../src/workbench/settings-behaviors/style-files";
 export { engineOptionsFor, isOutputStyleChoice } from "../src/workbench/settings-behaviors/engine-options";
-export { BuiltinSkills, projectRoot, readLibraryItem, removeLibraryItem, saveLibraryItem } from "../src/workbench/extensions/skills/library";
+export { BuiltinSkills, bundledRecord, projectRoot, readLibraryItem, removeLibraryItem, saveLibraryItem } from "../src/workbench/extensions/skills/library";

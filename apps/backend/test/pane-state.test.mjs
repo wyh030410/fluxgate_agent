@@ -11,7 +11,7 @@ test("the open panels of a session come back; the last 100 sessions are kept", a
   assert.equal(loadPanes("a"), null);
   savePanes("a", { opened: ["files", "diff"], active: "diff", panelsVisible: true });
   assert.deepEqual(loadPanes("a"), {
-    opened: ["files", "diff"], active: "diff", panelsVisible: true, preview: null, minimized: [],
+    opened: ["files", "diff"], active: "diff", panelsVisible: true, preview: null, document: null, minimized: [],
     recent: ["diff", "files"], grid: [{ w: 1, groups: [{ h: 1, panels: ["files", "diff"] }] }]
   });
   // A preview without its file would be empty.

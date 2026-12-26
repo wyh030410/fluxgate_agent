@@ -46,6 +46,8 @@ import WorkbenchDecisionCard from "@/workbench/WorkbenchDecisionCard.vue";
 import WorkbenchOfferedTaskCard from "@/workbench/WorkbenchOfferedTaskCard.vue";
 import WorkbenchHostEvents from "@/workbench/WorkbenchHostEvents.vue";
 import WorkbenchPreviewCard from "@/workbench/WorkbenchPreviewCard.vue";
+import ShownFiles from "@/workbench/ShownFiles.vue";
+import { documentAt, documentState, sessionDocuments, shownFileEntries } from "@/workbench/lib/shownFiles.js";
 import WebPageCard from "@/workbench/WebPageCard.vue";
 import { pageCardEntries, tabOfPage } from "@/workbench/lib/pageCards.js";
 import { createWorkbenchToolsApi } from "@/workbench/lib/sessionFolders.js";
@@ -83,7 +85,7 @@ import { const_workbenchSplitCopyDiagnostics as toast } from "@/shared/lib/diagn
 import { useFileDrop } from "@/workbench/lib/fileDrop.js";
 import WorkbenchRepoTrustCard from "@/workbench/WorkbenchRepoTrustCard.vue";
 import { const_Ad2 } from "@/workbench/lib/shortcuts.js";
-import { fileOfLink, opensInFolder } from "@/workbench/lib/fileLinks.js";
+import { fileOfLink, opensInFolder, pathInside } from "@/workbench/lib/fileLinks.js";
 import ProjectPauseBanner from "@/workbench/ProjectPauseBanner.vue";
 import ProjectLeadRail from "@/workbench/ProjectLeadRail.vue";
 import CrossSessionMessageCard from "@/workbench/CrossSessionMessageCard.vue";
@@ -528,8 +530,8 @@ const value2 = fn_contextUsage({
     const value24 = await workbenchHost.command({
       type: 'context.request',
       sessionId: sessionId2,
-      // /context starts an engine that has ended (after a restart, say); a look at the ring does not.
-      start: destination2 === 'transcript'
+      // /context and a new threshold start an engine that has ended (after a restart, say); a look at the ring does not.
+      start: destination2 !== 'popover'
     });
     if (!value24.ok) throw new Error(value24.error.code);
     return {
@@ -987,9 +989,39 @@ const diffBadge = computed(() => {
 });
 // The plan panel is offered once there is a plan.
 const hasPlan = computed(() => !!latestPlan(session.value));
-const availablePanels = computed(() => const_Ko.filter(panel => panel !== 'plan' || hasPlan.value));
+const hasDocuments = computed(() => sessionDocuments(session.value).length > 0);
+const availablePanels = computed(() => const_Ko.filter(panel => (panel !== 'plan' || hasPlan.value) && (panel !== 'document' || hasDocuments.value)));
+// The document in the panel of each session, and the panels themselves.
+const documentPaths = reactive({}), documentPanes = new Map(), droppedWriting = ref(new Set());
+const documentOf = view => documentPaths[view?.id] ?? sessionDocuments(view)[0]?.path ?? null;
+const writingOf = view => view?.writing && !droppedWriting.value.has(view.writing.toolUseId) ? view.writing : null;
+function openDocument(path) {
+  documentPaths[props.sessionId] = path;
+  savePanes(props.sessionId, { document: path });
+  layoutRef.value?.openPanel('document');
+}
+// Claude opened a document: it comes up beside the conversation, but not for a history that is only shown again.
+// Once for each: the view is a new object with every event, and the user may have closed the panel since.
+const newestDocument = () => computedValue.value?.view?.shownFiles?.findLast(call => call.as === 'document'), broughtUp = new Set();
+const callKey = call => call && `${props.sessionId}\0${call.toolUseId ?? call.ts}`;
+watch(() => callKey(newestDocument()), key => {
+  const call = newestDocument();
+  if (!call || broughtUp.has(key)) return;
+  broughtUp.add(key);
+  if (Date.now() - Date.parse(call.ts) > 15000) return;
+  documentPaths[props.sessionId] = call.files[0].path;
+  savePanes(props.sessionId, { document: call.files[0].path });
+  layoutRef.value?.revealPanel('document');
+}, { flush: 'post' });
+// What the user has written in a document is on disk before Claude gets the next message.
+async function deliverSaved(type, message) {
+  const documents = documentPanes.get(props.sessionId), { deliver } = computedValue.value;
+  if (documents) await Promise.race([documents.flush().catch(() => {}), new Promise(resolve => setTimeout(resolve, 1500))]);
+  return deliver(type, message);
+}
 watch(() => props.sessionId, id => {
-  const preview = state4[id] ? null : loadPanes(id)?.preview;
+  const saved = loadPanes(id), preview = state4[id] ? null : saved?.preview;
+  if (saved?.document) documentPaths[id] ??= saved.document;
   if (preview) state4[id] = { path: preview, source: 'tool' };
 }, {
   immediate: true
@@ -1009,6 +1041,7 @@ function fn6(arg, arg2) {
   }
 }
 async function canRelease(arg, arg2, arg3) {
+  if (arg2.includes('document')) await documentPanes.get(arg)?.canClose();
   if (!arg2.includes('files')) return true;
   const value24 = map2.get(arg);
   return value24 ? value24.canClose() : true;
@@ -1027,6 +1060,8 @@ function handleRelease({
 }
 function openPath(path) {
   const sessionId2 = props.sessionId;
+  const written = computedValue.value?.view?.sshEnvironmentId ? null : documentAt(computedValue.value?.view, path);
+  if (written) return openDocument(written.path);
   const openIn = globalThis.window?.studioDesktop?.workbench?.openIn;
   if (typeof openIn == 'function' && !computedValue.value?.view?.sshEnvironmentId && opensInFolder(path)) {
     // The desktop side refuses files outside the session's folders; the files panel then says why.
@@ -1045,6 +1080,16 @@ function openPath(path) {
     return;
   }
   openInFiles(sessionId2, path);
+}
+// Sent files: whether they are still there, in whichever folder of the session, and their folder.
+const canReveal = typeof globalThis.window?.studioDesktop?.workbench?.openIn == 'function';
+async function revealFile(path) {
+  return !!(await globalThis.window.studioDesktop.workbench.openIn({ action: 'reveal', sessionId: props.sessionId, path }).catch(() => null))?.ok;
+}
+async function fileExists(path) {
+  const query = `sessionId=${encodeURIComponent(props.sessionId)}`, { roots } = await request('GET', `/workbench/files/roots?${query}`);
+  const root = roots.find(item => pathInside(item.path, path));
+  return root ? (await request('GET', `/workbench/files/probe?${query}&root=${encodeURIComponent(root.id)}&path=${encodeURIComponent(pathInside(root.path, path))}`)).exists : null;
 }
 function openInFiles(sessionId2, path) {
   if (sessionId2 !== props.sessionId) return;
@@ -1144,6 +1189,7 @@ const value11 = workbenchHost.onEvents((arg, arg2) => {
   for (const item of fn_p8(arg2, value10 - 60000)) {
     computerUse.showTakeover(arg, item);
   }
+  if (arg2.some(item => item.kind === 'tool.result')) documentPanes.get(arg)?.look();
   const value24 = fn_workspaceChanged(arg2);
   if (value24.length) {
     map2.get(arg)?.notifyWorkspaceChanged(value24);
@@ -1156,9 +1202,9 @@ function handleRequestContext(arg) {
   }
   value2.request({
     sessionId: arg.sessionId,
-    destination: 'popover',
+    destination: arg.destination,
     afterSeq: computedValue.value.view?.lastSeq ?? 0
-  });
+  }).catch(() => {});
 }
 function handleOpenContext(arg) {
   if (arg === props.sessionId) {
@@ -1656,7 +1702,7 @@ const anchoredEntries = computed(() => {
       }
     });
   }
-  value24.push(...pageCardEntries(view));
+  value24.push(...pageCardEntries(view), ...shownFileEntries(view));
   for (const call of view?.collabCalls ?? []) {
     const createdAt2 = (call.toolUseId ? map3.get(call.toolUseId) : undefined) ?? call.createdAt ?? call.startedAt ?? createdAt;
     value24.push({
@@ -2378,6 +2424,14 @@ defineExpose({
                 :show="showPage"
                 :open-external="computerUse.openExternal"
               />
+              <ShownFiles
+                v-else-if="entry.data.kind === 'shown_files'"
+                :sent="entry.data.sent"
+                :open="openPath"
+                :reveal="canReveal ? revealFile : undefined"
+                :exists="fileExists"
+                :state-of="path => documentState(computedValue.view, path)"
+              />
               <CollabCallCard
                 v-else-if="entry.data.kind === 'collab_call'"
                 :call="entry.data.call"
@@ -2576,9 +2630,9 @@ defineExpose({
           :github-issues-status="githubIssuesStatus"
           :load-github-issues="loadGithubIssues"
           :plugin-menu-items="props.pluginMenuItems ?? []"
-          @send="computedValue.deliver('message.send', $event)"
-          @steer="computedValue.deliver('message.steer', $event)"
-          @queue-add="computedValue.deliver('queue.add', $event)"
+          @send="deliverSaved('message.send', $event)"
+          @steer="deliverSaved('message.steer', $event)"
+          @queue-add="deliverSaved('queue.add', $event)"
           @queue-update="computedValue.simple('queue.update', $event)"
           @queue-remove="computedValue.simple('queue.remove', $event)"
           @queue-send="computedValue.sendQueued"
@@ -2872,6 +2926,22 @@ defineExpose({
         embedded=""
         :tools-target="toolsTarget"
         @close="handleClose"
+      />
+    </template>
+    <template #document="{ sessionId: sessionId2, session: session2, active }">
+      <component
+        :is="value.document"
+        :ref="pane => pane?.flush ? documentPanes.set(sessionId2, pane) : pane || documentPanes.delete(sessionId2)"
+        :session-id="sessionId2"
+        :project-id="session2?.projectId || null"
+        :path="documentOf(session2)"
+        :documents="sessionDocuments(session2)"
+        :writing="writingOf(session2)"
+        :active="active"
+        :reveal="canReveal ? revealFile : undefined"
+        @select="openDocument"
+        @open-link="handleCardLink"
+        @dismiss-writing="droppedWriting = new Set([...droppedWriting, $event])"
       />
     </template>
     <template #plan="{ sessionId: sessionId2, session: session2 }">

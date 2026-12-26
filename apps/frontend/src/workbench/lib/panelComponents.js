@@ -9,6 +9,7 @@ export function fn_Sd2() {
     diff: defineAsyncComponent(() => import('@/panels/diff/DiffPanelHost.vue')),
     browser: defineAsyncComponent(() => import('@/panels/browser/BrowserPanelHost.vue')),
     preview: defineAsyncComponent(() => import('@/panels/preview/PreviewPanelHost.vue')),
+    document: defineAsyncComponent(() => import('@/panels/document/WorkbenchDocumentPane.vue')),
     plan: defineAsyncComponent(() => import('@/panels/plan/WorkbenchPlanPane.vue')),
     decisions: defineAsyncComponent(() => import('@/panels/collab-decisions/CollabDecisionsPane.vue')),
     tasks: defineAsyncComponent(() => import('@/panels/tasks/TasksPane.vue'))

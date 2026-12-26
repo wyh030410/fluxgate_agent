@@ -33,6 +33,7 @@ module.exports = async (ui) => {
   await openImports();
   await ui.waitFor(seen('[data-testid="wb-skills-home"]'), { timeout: 10000 });
   await shot("ci-1-offer.png");
+  ui.check("the offer is in sight without scrolling", await ui.js(`(() => { const e = document.querySelector('[data-testid="wb-skills-home-use"]'), r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })()`));
   await ui.click('[data-testid="wb-skills-home-use"]');
   await ui.waitFor(seen('[data-testid="wb-import-preview"]'), { timeout: 10000 });
   await ui.sleep(500);
@@ -111,7 +112,7 @@ module.exports = async (ui) => {
     await ui.click(`[data-ci="${mark}"]`);
     await ui.sleep(500);
   };
-  await ui.js(`[...document.querySelectorAll('[data-testid="settings-pane-wb-plugins"] [role="tab"]')].at(-1).setAttribute("data-ci", "plugins")`);
+  await ui.js(`(() => { const e = [...document.querySelectorAll('[data-testid="settings-pane-wb-plugins"] [role="tab"]')].at(-1); e.scrollIntoView({ block: "center" }); e.setAttribute("data-ci", "plugins"); })()`);
   await ui.click('[data-ci="plugins"]');
   await button("/^安装插件|^Install/", "install");
   ui.pickFolder(plugin);

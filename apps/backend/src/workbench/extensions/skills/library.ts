@@ -10,7 +10,7 @@ const WorkbenchError = (errors as Record<string, any>).WorkbenchError as new (co
 export type LibraryKind = "skill" | "agent";
 export type LibraryItem = { name: string; description: string; body: string; tools: string | null; model: string | null };
 export type LibraryInput = { name: string; description: string; body: string; tools?: string | null; model?: string | null };
-export const LIBRARY_ID = "library", LIBRARY_NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/, MAX_BODY = 200_000;
+export const BUNDLED_ID = "bundled", LIBRARY_ID = "library", LIBRARY_NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/, MAX_BODY = 200_000;
 /** Names that are already on disk may be freer than those the app gives. */
 const FILE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/, RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
 const FRONT = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/, OURS = ["name", "description", "tools", "model"];
@@ -113,6 +113,14 @@ export function libraryRecord(root: string): (ImportRecord & { skills: string[];
 }
 
 /** Skills that come with the engine, as running engines report them. One that is switched off is no longer reported. */
+/** The skills shipped in resources/builtin-skills, delivered like an account-wide import; null without the folder. */
+export function bundledRecord(dir: string | undefined): (ImportRecord & { skills: string[] }) | null {
+  if (!dir || !path.isAbsolute(dir)) return null;
+  let names: string[];
+  try { names = fs.readdirSync(path.join(dir, "skills")).filter((n) => lstat(path.join(dir, "skills", n, "SKILL.md"))?.isFile()); } catch { return null; }
+  return names.length ? { id: BUNDLED_ID, scope: "user", projectId: null, importedAt: "", sourceDir: dir, dir, skills: names } : null;
+}
+
 export class BuiltinSkills {
   private readonly file: string;
   private readonly ready = new Map<string, { version: string; skills: Set<string> }>();

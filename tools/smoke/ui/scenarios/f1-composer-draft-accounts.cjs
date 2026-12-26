@@ -30,6 +30,8 @@ module.exports = async (ui) => {
   };
   // An older build left a draft under the unscoped key; the next load of the app removes it (N5).
   const seedLegacy = async () => {
+    // The first page writes the mark that it was shown; removed before that, it would be there again after the reload.
+    await ui.waitFor(`sessionStorage.getItem("studio:splash-done") === "1"`, { timeout: 30000 });
     await ui.js(`localStorage.setItem(${JSON.stringify(LEGACY_KEY)}, ${JSON.stringify(LEGACY_TEXT)}); sessionStorage.removeItem("studio:splash-done"); location.reload()`).catch(() => {});
     await ui.sleep(3000);
     await ui.waitFor(`document.readyState === "complete" && !!document.getElementById("__nuxt")`, { timeout: 30000 });

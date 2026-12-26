@@ -24,6 +24,7 @@
       "project": "此项目",
       "import": "已导入",
       "plugin": "来自插件",
+      "bundled": "随 Fluxgate 附带",
       "builtin": "内置",
       "other": "已更改，不在此项目中"
     },

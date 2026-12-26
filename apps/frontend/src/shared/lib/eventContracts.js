@@ -288,6 +288,18 @@ const const_sessionCreated = {
     durable: true,
     fromRunner: false
   },
+  'file.shown': {
+    durable: true,
+    fromRunner: false
+  },
+  'file.edited': {
+    durable: true,
+    fromRunner: false
+  },
+  'tool.writing': {
+    durable: false,
+    fromRunner: true
+  },
   'side.created': {
     durable: false,
     fromRunner: false
@@ -925,9 +937,18 @@ export const const_sessionCreated2 = {
       name: cwd,
       tokens: schema.number({
         min: 0
-      })
+      }),
+      id: schema.optional(cwd),
+      kind: schema.optional(cwd)
     })),
-    source: schema.literal('turn', 'engine_report')
+    source: schema.literal('turn', 'engine_report'),
+    autoCompact: schema.optional(schema.boolean()),
+    compactAt: schema.optional(schema.nullable(schema.number({ min: 0 }))),
+    groups: schema.optional(schema.array(schema.object({
+      id: cwd,
+      count: schema.number({ min: 0 }),
+      items: schema.array(schema.object({ name: cwd, tokens: schema.number({ min: 0 }), count: schema.optional(schema.number({ min: 0 })) }))
+    })))
   }),
   'context.compaction': schema.object({
     phase: schema.literal('started', 'completed', 'failed'),
@@ -1030,6 +1051,32 @@ export const const_sessionCreated2 = {
     }))),
     attached: schema.optional(schema.boolean()),
     toolUseId: schema.optional(parentToolUseId)
+  }),
+  'file.edited': schema.object({ path: schema.string({ min: 1, max: 4000 }), seen: schema.boolean(), toolUseId: schema.optional(parentToolUseId) }),
+  'tool.writing': schema.object({
+    toolUseId: schema.string({ min: 1, max: 200 }),
+    path: schema.string({ min: 1, max: 4000 }),
+    offset: schema.number({ int: true, min: 0 }),
+    text: schema.string()
+  }),
+  'file.shown': schema.object({
+    toolUseId: parentToolUseId,
+    as: schema.oneOf(['files', 'document']),
+    title: schema.nullable(schema.string({ max: 200 })),
+    caption: schema.nullable(schema.string({ max: 500 })),
+    files: schema.array(schema.object({
+      path: schema.string({ min: 1, max: 4000 }),
+      name: schema.string({ min: 1, max: 260 }),
+      size: schema.nullable(schema.number({ int: true, min: 0 })),
+      image: schema.nullable(schema.object({
+        attachmentId: schema.uuid(),
+        name: cwd,
+        mimeType: cwd,
+        size: schema.number({
+          min: 0
+        })
+      }))
+    }), { max: 10 })
   }),
   'page.opened': schema.object({
     toolUseId: parentToolUseId,

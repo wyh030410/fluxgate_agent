@@ -5,3 +5,4 @@ export { withPlatformKey } from "../src/integration/platform-models.js";
 export { extractStudioServiceError, parseGatewayError } from "../src/integration/gateway-errors.js";
 export { db } from "../src/db/index.js";
 export { schema_exports } from "../src/db/schema.js";
+export * from "../src/integration/web-login.js";

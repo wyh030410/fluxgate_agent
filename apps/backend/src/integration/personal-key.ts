@@ -1,7 +1,8 @@
 // The user's personal API key: the only credential of the Fluxgate account on this machine.
 //
 // Signed in = a key is stored. There is no account session. The key is an ordinary key the user made on
-// the website; this app never creates, changes or deletes keys, and signing out only forgets the local copy.
+// the website, or that the website's connect page made for this app when they allowed it (web-login.ts); the app itself
+// never creates, changes or deletes keys, and signing out only forgets the local copy.
 //
 // Whose local data is it? Every workbench row belongs to an owner, a random id made here. The gateway
 // does not say which user a key belongs to, so the owner cannot be derived:
@@ -44,6 +45,8 @@ export interface LocalAccount {
   /** The keys used by this owner, newest last; empty when its keys were moved to other owners. */
   keys: { digest: string; hint: string }[];
   lastUsedAt: string;
+  /** Salted digest of the user id on the website; only known after signing in there (web-login.ts). */
+  user?: string;
 }
 /** Why the connected account has no usable key: the gateway refused it, it was never written, it cannot be read. */
 export type ReconnectReason = "refused" | "not_saved" | "unreadable";
@@ -152,19 +155,31 @@ function ownerOfKey(key: string): string | null {
   return accounts.find((a) => a.keys.some((k) => k.digest === d))?.owner ?? null;
 }
 
-/** Make `key` the current key of `owner` (null: a new owner). A key belongs to one owner at a time. */
-function storeKey(key: string, owner: string | null): string {
+const userDigest = (user: string) => digest(`user:${user}`, state().owners.salt);
+/** The owner this website user signed in as here before, or null. */
+function ownerOfUser(user: string): string | null {
+  const d = userDigest(user);
+  return localAccounts().find((a) => a.user === d)?.owner ?? null;
+}
+
+/**
+ * Make `key` the current key of `owner` (null: a new owner). A key belongs to one owner at a time, and so does a user of
+ * the website (`user`, when the key came from there).
+ */
+function storeKey(key: string, owner: string | null, user?: string): string {
   const { salt, accounts, current } = state().owners;
   const known = accounts.find((a) => a.owner === owner);
   const id = known?.owner ?? randomBytes(16).toString("hex");
   const entry = { digest: digest(key, salt), hint: key.slice(-4) };
   const others = (keys: LocalAccount["keys"]) => keys.filter((k) => k.digest !== entry.digest);
   const account: LocalAccount = { owner: id, keys: [...others(known?.keys ?? []), entry].slice(-MAX_KEYS_PER_ACCOUNT), lastUsedAt: new Date().toISOString() };
+  const who = user ? userDigest(user) : known?.user;
+  if (who) account.user = who;
   // Another account takes over while the previous one never signed out: see supersededOwners().
   if (current && current.owner !== id) writeSetting(KEY_SUPERSEDED_OWNERS, JSON.stringify([...new Set([...supersededOwners(), current.owner])]));
   save({
     salt,
-    accounts: [...accounts.filter((a) => a.owner !== id).map((a) => ({ ...a, keys: others(a.keys) })), account],
+    accounts: [...accounts.filter((a) => a.owner !== id).map(({ user: theirs, ...a }) => ({ ...a, keys: others(a.keys), ...(theirs && theirs !== who ? { user: theirs } : {}) })), account],
     current: { owner: id, key: keyStorage() === "disk" ? "saved" : "not_saved" }
   }, key);
   return id;
@@ -232,6 +247,6 @@ function reloadAccountsForTest(): void {
 }
 
 export {
-  clearSupersededOwner, currentKey, currentOwner, deleteSetting, forgetRefusedKey, isApiKey, keyStorage, localAccounts, ownerOfKey, readSetting,
+  clearSupersededOwner, currentKey, currentOwner, deleteSetting, forgetRefusedKey, isApiKey, keyStorage, localAccounts, ownerOfKey, ownerOfUser, readSetting,
   compactDatabase, reconnectReason, reloadAccountsForTest, removeRetiredCredentials, signOutLocally, storeKey, supersededOwners, writeSetting
 };

@@ -95,7 +95,17 @@ let import_mammoth, WorkbenchAttachmentService, DOCX_MIME, ALLOWED_IMAGE_READ_MI
         }
         return { attachmentId: id, name: info2.name, mimeType: info2.mimeType, size: info2.size };
       }
-      /** The sessions are deleted: the pictures of the websites they showed go too. */
+      /** A fork shows the same pictures and keeps them when the first conversation is deleted. The old one if it is gone. */
+      copyPicture(accountId, image, sessionId2) {
+        if (!image?.attachmentId) return image;
+        try {
+          let { purpose } = JSON.parse(syncFs.readFileSync(this.metaPath(accountId, image.attachmentId), "utf8"));
+          return { ...image, attachmentId: this.storeToolImage(accountId, sessionId2, syncFs.readFileSync(this.filePath(accountId, image.attachmentId)), purpose).attachmentId };
+        } catch {
+          return image;
+        }
+      }
+      /** The sessions are deleted: the pictures of the websites and files they showed go too. */
       removePagePictures(accountId, ...sessionIds) {
         let dir = path56.dirname(this.filePath(accountId, "x")), names = [];
         try {
@@ -105,7 +115,7 @@ let import_mammoth, WorkbenchAttachmentService, DOCX_MIME, ALLOWED_IMAGE_READ_MI
         for (let name40 of names)
           try {
             let meta3 = JSON.parse(syncFs.readFileSync(path56.join(dir, name40), "utf8"));
-            if (meta3.purpose !== "page" || !sessionIds.includes(meta3.sessionId)) continue;
+            if (!["page", "file"].includes(meta3.purpose) || !sessionIds.includes(meta3.sessionId)) continue;
             this.records.delete(name40.slice(0, -5)), syncFs.rmSync(path56.join(dir, name40.replace(/\.json$/, ".bin")), { force: !0 }), syncFs.rmSync(path56.join(dir, name40), { force: !0 });
           } catch {
           }
@@ -132,7 +142,7 @@ let import_mammoth, WorkbenchAttachmentService, DOCX_MIME, ALLOWED_IMAGE_READ_MI
         let refs = [], blocks = [];
         for (let id of ids2) {
           let item = await this.getStored(accountId, id);
-          if (!item || item.purpose === "page" || item.sessionId && item.sessionId !== sessionId2 || !this.ownsBoundSession(accountId, item.sessionId))
+          if (!item || ["page", "file"].includes(item.purpose) || item.sessionId && item.sessionId !== sessionId2 || !this.ownsBoundSession(accountId, item.sessionId))
             throw new WorkbenchError("ATTACHMENT_NOT_FOUND", "attachment was not found for this account");
           let { info: info2, data } = item;
           if (refs.push(info2), info2.kind === "image") blocks.push({ type: "image", mediaType: info2.mimeType, dataBase64: data.toString("base64") });

@@ -30,7 +30,8 @@ export function loadPanes(sessionId) {
     saved = Object.hasOwn(all, sessionId) ? all[sessionId] : null;
   if (!saved || !Array.isArray(saved.opened)) return null;
   const preview = typeof saved.preview == 'string' && saved.preview ? saved.preview : null,
-    opened = [...new Set(saved.opened)].filter(panel => typeof panel == 'string' && NAME.test(panel) && (panel !== 'preview' || preview)),
+    document = typeof saved.document == 'string' && saved.document ? saved.document : null,
+    opened = [...new Set(saved.opened)].filter(panel => typeof panel == 'string' && NAME.test(panel) && (panel !== 'preview' || preview) && (panel !== 'document' || document)),
     active = opened.includes(saved.active) ? saved.active : opened[0] ?? null,
     known = panel => opened.includes(panel),
     list = value => Array.isArray(value) ? [...new Set(value)].filter(known) : [],
@@ -40,6 +41,7 @@ export function loadPanes(sessionId) {
     active,
     panelsVisible: saved.panelsVisible === true && opened.length > 0,
     preview,
+    document,
     minimized: list(saved.minimized),
     // Only when the user closed the details himself.
     ...(saved.details === false ? { details: false } : {}),
@@ -49,7 +51,7 @@ export function loadPanes(sessionId) {
   };
 }
 
-/** `patch`: opened, active, panelsVisible, grid, recent, minimized, details, beside or preview (path of the file in the preview panel). */
+/** `patch`: opened, active, panelsVisible, grid, recent, minimized, details, beside, preview or document (paths of the files in these panels). */
 export function savePanes(sessionId, patch) {
   const all = readAll(),
     { [sessionId]: { lower: _lower, shown: _shown, ...before } = {}, ...others } = all,

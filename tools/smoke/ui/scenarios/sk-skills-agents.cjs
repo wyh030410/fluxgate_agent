@@ -120,15 +120,24 @@ module.exports = async (ui) => {
   let r = await say("/tidy-notes one");
   ui.check("the skill runs by its name", r.marks.includes("MARK_BODY one"), r);
 
+  const menu = await slash("/docx");
+  ui.check("the / menu describes a shipped skill in the language of the app", /docx/.test(menu) && /Word 文档/.test(menu) && !/Use this skill/.test(menu), menu);
+
   // Off and on again while the session's engine keeps running.
   const exits = await engineStarts();
   await settings(SKILLS);
   await ui.waitFor(seen('[data-library-group="builtin"]'), { timeout: 15000 });
   await shot("sk-19-closed-group.png");
+  await ui.js(`document.querySelector('${id("wb-library-builtin")}').scrollIntoView({ block: "center" })`);
+  await ui.sleep(300);
   await ui.click(id("wb-library-builtin"));
   await ui.waitFor(seen('[data-library-group="builtin"] [data-library-item]'), { timeout: 5000 });
   const builtin = await ui.js(`document.querySelector('[data-library-group="builtin"]').innerText`);
   ui.check("skills that come with Claude Code are listed, without those that do not work here", /\/simplify/.test(builtin) && !/\/loop\b|\/design/.test(builtin), builtin);
+  const bundled = await ui.js(`document.querySelector('[data-library-group="bundled"]')?.innerText ?? ""`);
+  ui.check("the five document skills that come with the app are listed", ["/docx", "/pdf", "/pptx", "/xlsx", "/skill-creator"].every((n) => bundled.includes(n)) && /Word/.test(bundled) && !/desc\./.test(bundled), bundled);
+  await ui.js(`document.querySelector('[data-library-group="bundled"]').scrollIntoView({ block: "center" })`);
+  await shot("sk-20-bundled.png");
   const choose = async (name, value) => {
     await ui.click(`${row(name)} ${id("wb-library-visibility")}`);
     await ui.sleep(500);

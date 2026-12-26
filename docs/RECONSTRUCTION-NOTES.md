@@ -526,6 +526,22 @@ Measured in the hidden harness on one Windows 11 PC, medians, milliseconds after
 - The hidden UI harness draws about one frame a second. Scrolling and size changes are seen after `capturePage()`; for a terminal the wheel event
   needs `wheelTicksY`.
 
+## Pass 14: signing in through the website, the context panel (0.9.0)
+
+- **Sign-in.** The first screen of `personal-key.js` opens `/connect.html` of the site in the browser; the page hands over the
+  key of the account, encrypted for this one attempt. Protocol and tests: docs/LOGIN-FLOW.md, `web-login.test.mjs`, scenario `wl`.
+- **No units that measure a glyph** (`ch`, `ex`, ...) in the interface: once one was used, Chromium styles the whole page anew for
+  every change, and a long diff became slow (scenario `dp`). `apps/desktop/test/style-units.test.mjs` guards it.
+- **Context panel.** `contextReportEvent` passes on the kind and id of each row, what the rows hold (MCP tools by server) and
+  from how many tokens the engine compacts. The engine's `rawMaxTokens` is the limit in force, not the model's: that one comes from
+  the totals of a turn (`modelUsage`), which in turn do not know the threshold; the reducer keeps both apart. The threshold is `autoCompactWindow` / `autoCompactEnabled`
+  of the advanced settings (`/settings-behaviors/auto-compact`), for all sessions of the account: an idle engine starts again
+  with it at once, a busy one after its turn, one with work in the
+  background once that has ended (changing it in a running engine was tried: `applyFlagSettings` accepts it without effect). WSL gets
+  it too; SSH hosts do not, so the menu is not shown there. The account's balance is one line below. Scenario `cx` drives a conversation over
+  the threshold and checks that the engine compacts by itself, and that it does not with "off".
+- Not known: which sizes the official menu offers; ours are 100k to 1M, up to what the model can hold.
+
 ## Parity: what still differs (Claude Code)
 
 Owner decisions:
@@ -561,6 +577,8 @@ Owner decisions:
 - A project settings file with `env`, a helper command or an unknown key switches off that project's skills, commands and agents.
 
 Not built or not possible here:
+- The document beside the conversation is Markdown, not Word: marks show while the cursor is inside a formatted span. Its text can arrive in bursts:
+  the engine's switch for fine-grained tool streaming is off, because no real gateway was asked yet whether it takes `eager_input_streaming`.
 - Rewind and summaries in WSL and SSH sessions, a fork over SSH (no such machine to test with). SSH and WSL were tested with stand-ins only.
 - The command sandbox for macOS and WSL. Spell check (needs dictionary downloads). A status line script. A preview of Office files.
 - Attachments such as xlsx, pptx and zip are refused with a reason. A client certificate with a password is not used by Claude's own web fetching.

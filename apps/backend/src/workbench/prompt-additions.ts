@@ -26,6 +26,8 @@ function selectPromptAdditions(input2) {
         return input2.behaviors?.unrelatedTask === "new_session";
       case "collab_on":
         return input2.behaviors?.collab === !0;
+      case "file_tools":
+        return input2.fileTools === !0;
       case "browser_tools":
         return input2.browserTools === !0;
     }
@@ -55,9 +57,13 @@ ${custom4}`), {
 function browserToolsPrompt() {
   return PROMPT_ADDITIONS.find((e10) => e10.when === "browser_tools").text;
 }
+/** The same for the tools that show files and documents. */
+function filesPrompt() {
+  return PROMPT_ADDITIONS.find((e10) => e10.when === "file_tools").text;
+}
 let PROMPT_ADDITIONS_VERSION, RELATED_RULE, PROMPT_ADDITIONS;
 
-    PROMPT_ADDITIONS_VERSION = 9, RELATED_RULE = "Only a request that comes after earlier work in this session can be unrelated: it is unrelated when it is a separate task that builds on nothing done, found or decided here. The first request of a session, follow-ups, fixes and questions about the current work are related; when unsure, treat the request as related.", PROMPT_ADDITIONS = [
+    PROMPT_ADDITIONS_VERSION = 10, RELATED_RULE = "Only a request that comes after earlier work in this session can be unrelated: it is unrelated when it is a separate task that builds on nothing done, found or decided here. The first request of a session, follow-ups, fixes and questions about the current work are related; when unsure, treat the request as related.", PROMPT_ADDITIONS = [
       {
         id: "reply-language",
         purpose: "\u9ED8\u8BA4\u7528\u7B80\u4F53\u4E2D\u6587\u56DE\u7B54\uFF1B\u7528\u6237\u7528\u522B\u7684\u8BED\u8A00\u63D0\u95EE\u65F6\u8DDF\u968F\u7528\u6237\u7684\u8BED\u8A00\u3002",
@@ -133,6 +139,13 @@ let PROMPT_ADDITIONS_VERSION, RELATED_RULE, PROMPT_ADDITIONS;
         reason: "Owner feedback: the official app shows the page Claude read, ours only listed tool calls. Added when an engine starts (preview-servers/mcp-tools.ts), because the browser tools can be switched off at any time.",
         when: "browser_tools",
         text: "When you research something on the web for the user, also show the source: open the one or few pages your answer rests on most (for example the original announcement, the official documentation or the primary data) with `preview_navigate`, so that the user sees them in the Browser pane and as a card in the conversation. Choose them after searching; do not open every search result, and do not open pages for quick facts that need no source. External sites may ask the user for approval; if the user declines a site, go on without it and do not ask for it again."
+      },
+      {
+        id: "files-and-documents",
+        purpose: "做好的图片和文件用 send_file 发到对话里；用户要保留、阅读或修改的文章先用 create_document 打开，再写进去。只在本机会话启动引擎时加入。",
+        reason: "Owner request: the official app shows finished files in the conversation and opens a document the user can edit. The details stand in the descriptions of the tools (files/mcp.ts).",
+        when: "file_tools",
+        text: "When you have made a picture, a report or another finished file for the user, show it with `send_file` instead of only naming its path. For a text the user will keep, read or edit (a report, plan, letter, article), call `create_document` first and write the text into that file; do not repeat it in your reply. Short answers stay in the conversation, and a file format the user named is made as that file."
       },
       {
         id: "untrusted-tool-content",
@@ -221,4 +234,4 @@ let PROMPT_ADDITIONS_VERSION, RELATED_RULE, PROMPT_ADDITIONS;
       }
     ];
 
-export { PROMPT_ADDITIONS, PROMPT_ADDITIONS_VERSION, RELATED_RULE, browserToolsPrompt, buildPromptAppend, collabMemberRoleSection, isClaudeModel, selectPromptAdditions };
+export { PROMPT_ADDITIONS, PROMPT_ADDITIONS_VERSION, RELATED_RULE, browserToolsPrompt, filesPrompt, buildPromptAppend, collabMemberRoleSection, isClaudeModel, selectPromptAdditions };

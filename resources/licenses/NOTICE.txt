@@ -90,3 +90,15 @@ SOFTWARE.
 
 The marks are trademarks of Anthropic, OpenAI, and Google, used solely to
 identify the model provider a role or session runs on.
+
+================================================================================
+4. Skills docx, pdf, pptx, xlsx and skill-creator of Anthropic (Apache License 2.0)
+================================================================================
+
+The folder builtin-skills/skills (in the source tree resources/builtin-skills/skills)
+holds copies of five skills by Anthropic, PBC, https://github.com/anthropics/skills.
+Each folder keeps its own LICENSE.txt; the text is also in LICENSE-Apache-2.0.txt
+next to this file. Changes made for Fluxgate (2026-12-26): a section "On this
+computer" in each SKILL.md; soffice.py (docx, pptx, xlsx) and accept_changes.py
+(docx) work on Windows, noted at the top of these files. All else is unchanged.
+Fluxgate is not made or endorsed by Anthropic.

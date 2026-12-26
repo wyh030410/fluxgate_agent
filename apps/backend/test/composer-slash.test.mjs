@@ -93,6 +93,13 @@ test("built-in commands have a description in both languages; others keep the en
   const te = (key) => key.slice("slash.desc.".length) in zh, t = (key) => zh[key.slice("slash.desc.".length)];
   assert.equal(commandText({ ...c("init"), source: "builtin" }, t, te), zh.init);
   assert.equal(commandText({ ...c("init", { description: "mine" }), source: "skill" }, t, te), "mine");
+  for (const name of ["docx", "pdf", "pptx", "xlsx", "skill-creator"]) {
+    const text = fs.readFileSync(new URL(`../../../resources/builtin-skills/skills/${name}/SKILL.md`, import.meta.url), "utf8");
+    const description = /^description: "?(.*)$/m.exec(text)[1];
+    assert.ok(zh[name]);
+    assert.equal(commandText({ ...c(name, { description }), source: "skill" }, t, te), zh[name]);
+    assert.equal(commandText({ ...c(name, { description: "mine" }), source: "skill" }, t, te), "mine");
+  }
   assert.deepEqual(Object.keys(locale("workbench-compose.zh").wbCompose), Object.keys(locale("workbench-compose.en").wbCompose));
 });
 

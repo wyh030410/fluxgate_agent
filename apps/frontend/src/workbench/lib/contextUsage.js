@@ -11,16 +11,16 @@ function fn_B2(arg) {
   const value = arg;
   if (value.source !== 'engine_report' || !Array.isArray(value.categories)) return null;
   const fn = arg2 => typeof arg2 == 'number' && Number.isFinite(arg2) && arg2 >= 0 ? arg2 : null,
-    categories = value.categories.filter(category => !!category && typeof category == 'object' && typeof category.name == 'string' && fn(category.tokens) !== null).map(item => ({
-      name: item.name,
-      tokens: item.tokens
-    }));
+    categories = value.categories.filter(category => !!category && typeof category == 'object' && typeof category.name == 'string' && fn(category.tokens) !== null).map(item => ({ ...item }));
   return {
     usedTokens: fn(value.usedTokens),
     contextWindow: fn(value.contextWindow),
     percent: fn(value.percent),
     categories,
     source: 'engine_report',
+    autoCompact: value.autoCompact ?? null,
+    compactAt: fn(value.compactAt),
+    groups: Array.isArray(value.groups) ? value.groups : [],
     compaction: 'idle'
   };
 }
@@ -60,78 +60,85 @@ export function fn_contextUsage(arg) {
       }
     }
   }
-  return {
-    request(arg2) {
-      if (value) return Promise.reject(new Error('disposed'));
-      const value2 = map2.get(arg2.sessionId);
-      if (value2) return value2.destinations.add(arg2.destination), typeof arg2.afterSeq == 'number' && (value2.afterSeq = Math.max(value2.afterSeq, arg2.afterSeq)), fn(arg2.sessionId, {
-        status: 'loading',
-        error: null,
-        destinations: [...value2.destinations]
-      }), value2.promise;
-      let resolve, reject;
-      const promise = new Promise((resolve2, reject2) => {
-        resolve = resolve2;
-        reject = reject2;
-      });
-      promise.catch(() => {});
-      const value3 = {
-        destinations: new Set([arg2.destination]),
-        afterSeq: typeof arg2.afterSeq == 'number' ? arg2.afterSeq : -1,
-        promise,
-        resolve,
-        reject,
-        timer: null
-      };
-      map2.set(arg2.sessionId, value3);
-      value3.timer = timers.set(() => fn2(arg2.sessionId, value3, {
-        error: 'timeout'
-      }), timeoutMs);
-      fn(arg2.sessionId, {
-        status: 'loading',
-        error: null,
-        destinations: [arg2.destination]
-      });
-      let value4;
-      try {
-        value4 = Promise.resolve(arg.send(arg2.sessionId, arg2.destination));
-      } catch (error) {
-        value4 = Promise.reject(error);
-      }
-      return value4.then(result => {
-        if (result) {
-          if (result.seq === null) {
-            // No engine runs, so no report will come. The last one counts, marked as such; without one, say so now.
-            fn2(arg2.sessionId, value3, result.stored ? {
-              report: {
-                sessionId: arg2.sessionId,
-                context: { ...result.stored, stale: true },
-                seq: null
-              }
-            } : {
-              error: 'engine_not_running'
-            });
-            return;
-          }
-          if (typeof result.seq == 'number') {
-            value3.afterSeq = Math.max(value3.afterSeq, result.seq - 1);
-          }
-          if (result.context && result.context.source === 'engine_report') {
-            fn2(arg2.sessionId, value3, {
-              report: {
-                sessionId: arg2.sessionId,
-                context: result.context,
-                seq: typeof result.seq == 'number' ? result.seq : null
-              }
-            });
-          }
+  function request(arg2) {
+    if (value) return Promise.reject(new Error('disposed'));
+    const value2 = map2.get(arg2.sessionId);
+    // A new threshold needs a report of its own, from an engine that knows it.
+    if (value2 && arg2.destination === 'threshold') {
+      const after = value2.promise.catch(() => {}).then(() => request(arg2));
+      after.catch(() => {});
+      return after;
+    }
+    if (value2) return value2.destinations.add(arg2.destination), typeof arg2.afterSeq == 'number' && (value2.afterSeq = Math.max(value2.afterSeq, arg2.afterSeq)), fn(arg2.sessionId, {
+      status: 'loading',
+      error: null,
+      destinations: [...value2.destinations]
+    }), value2.promise;
+    let resolve, reject;
+    const promise = new Promise((resolve2, reject2) => {
+      resolve = resolve2;
+      reject = reject2;
+    });
+    promise.catch(() => {});
+    const value3 = {
+      destinations: new Set([arg2.destination]),
+      afterSeq: typeof arg2.afterSeq == 'number' ? arg2.afterSeq : -1,
+      promise,
+      resolve,
+      reject,
+      timer: null
+    };
+    map2.set(arg2.sessionId, value3);
+    value3.timer = timers.set(() => fn2(arg2.sessionId, value3, {
+      error: 'timeout'
+    }), timeoutMs);
+    fn(arg2.sessionId, {
+      status: 'loading',
+      error: null,
+      destinations: [arg2.destination]
+    });
+    let value4;
+    try {
+      value4 = Promise.resolve(arg.send(arg2.sessionId, arg2.destination));
+    } catch (error) {
+      value4 = Promise.reject(error);
+    }
+    return value4.then(result => {
+      if (result) {
+        if (result.seq === null) {
+          // No engine runs, so no report will come. The last one counts, marked as such; without one, say so now.
+          fn2(arg2.sessionId, value3, result.stored ? {
+            report: {
+              sessionId: arg2.sessionId,
+              context: { ...result.stored, stale: true },
+              seq: null
+            }
+          } : {
+            error: 'engine_not_running'
+          });
+          return;
         }
-      }, result => {
-        fn2(arg2.sessionId, value3, {
-          error: result instanceof Error && result.message ? result.message : String(result ?? 'request_failed')
-        });
-      }), promise;
-    },
+        if (typeof result.seq == 'number') {
+          value3.afterSeq = Math.max(value3.afterSeq, result.seq - 1);
+        }
+        if (result.context && result.context.source === 'engine_report') {
+          fn2(arg2.sessionId, value3, {
+            report: {
+              sessionId: arg2.sessionId,
+              context: result.context,
+              seq: typeof result.seq == 'number' ? result.seq : null
+            }
+          });
+        }
+      }
+    }, result => {
+      fn2(arg2.sessionId, value3, {
+        error: result instanceof Error && result.message ? result.message : String(result ?? 'request_failed')
+      });
+    }), promise;
+  }
+  return {
+    request,
     handleEvents(sessionId, arg2) {
       const value2 = map2.get(sessionId);
       if (value2) for (const item of arg2) {

@@ -1,5 +1,6 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { PartialWrite } from "./partial-write";
 import { engineCommands } from "./engine-commands";
 import { EngineMessageIndex, goalFromEngineText, goalFromFeedback, goalFromMessage, isQuiet, messageName, retractedPayload, skillOffNotice, systemNotice, webSearchNotice } from "./engine-notices";
 import { isUuid, newUuid } from "../contracts/common";
@@ -62,11 +63,32 @@ function taskUsage2(raw2) {
   let u2 = raw2;
   return !u2 || typeof u2 != "object" ? null : { totalTokens: Number(u2.total_tokens) || 0, toolUses: Number(u2.tool_uses) || 0, durationMs: Number(u2.duration_ms) || 0 };
 }
+/** What a row of the context report holds, largest first. MCP tools by server: there can be hundreds. */
+function contextGroups(r) {
+  let list = (v) => Array.isArray(v) ? v : [], entry = (name, tokens, count) => ({ name: String(name ?? "").slice(0, 500), tokens: Math.max(0, Number(tokens) || 0), ...count ? { count } : {} });
+  let servers = (tools) => {
+    let by = /* @__PURE__ */ new Map();
+    for (let t2 of tools) {
+      let at = by.get(t2.serverName) ?? { tokens: 0, count: 0 };
+      at.tokens += Number(t2.tokens) || 0, at.count++, by.set(t2.serverName, at);
+    }
+    return [...by].map(([name, v]) => entry(name, v.tokens, v.count));
+  };
+  let mcp = list(r.mcpTools), rows = [
+    ["mcp_tools", servers(mcp.filter((t2) => t2?.isLoaded !== !1))],
+    ["memory_files", list(r.memoryFiles).map((f) => entry(f?.path, f?.tokens))],
+    ["skills", list(r.skills?.skillFrontmatter).map((s) => entry(s?.name, s?.tokens))],
+    ["custom_agents", list(r.agents).map((a) => entry(a?.agentType, a?.tokens))],
+    ["mcp_tools_deferred", servers(mcp.filter((t2) => t2?.isLoaded === !1))]
+  ];
+  return rows.map(([id, items]: any) => ({ id, count: items.reduce((n, x2) => n + (x2.count ?? 1), 0), items: items.filter((x2) => x2.name).sort((a, b) => b.tokens - a.tokens).slice(0, 100) })).filter((g) => g.items.length);
+}
 function contextReportEvent(raw2) {
   let r = raw2;
   if (!r || typeof r != "object") return null;
-  let categories = Array.isArray(r.categories) ? r.categories.map((cat) => ({ name: String(cat?.name ?? ""), tokens: Number(cat?.tokens) || 0 })).filter((x2) => x2.name) : [], used = typeof r.totalTokens == "number" ? r.totalTokens : null, window2 = typeof r.maxTokens == "number" ? r.maxTokens : typeof r.rawMaxTokens == "number" ? r.rawMaxTokens : null, percent = typeof r.percentage == "number" ? r.percentage : used !== null && window2 ? Math.round(used / window2 * 1e3) / 10 : null;
-  return ev2("context.usage", { usedTokens: used, contextWindow: window2, percent, categories, source: "engine_report" });
+  let positive = (v) => typeof v == "number" && v > 0 ? v : null;
+  let categories = Array.isArray(r.categories) ? r.categories.map((cat) => ({ name: String(cat?.name ?? ""), tokens: Number(cat?.tokens) || 0, ...typeof cat?.id == "string" ? { id: cat.id } : {}, ...typeof cat?.kind == "string" ? { kind: cat.kind } : {} })).filter((x2) => x2.name) : [], used = typeof r.totalTokens == "number" ? r.totalTokens : null, window2 = typeof r.maxTokens == "number" ? r.maxTokens : typeof r.rawMaxTokens == "number" ? r.rawMaxTokens : null, percent = typeof r.percentage == "number" ? r.percentage : used !== null && window2 ? Math.round(used / window2 * 1e3) / 10 : null;
+  return ev2("context.usage", { usedTokens: used, contextWindow: window2, percent, categories, source: "engine_report", autoCompact: r.isAutoCompactEnabled === !0, compactAt: positive(r.autoCompactThreshold), groups: contextGroups(r) });
 }
 let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper: any;
 
@@ -126,7 +148,7 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper: any;
       conversationSessionId = null;
       pendingReset = null;
       constructor(opts = {}) {
-        this.authMode = opts.authMode ?? null, this.newId = opts.newId ?? newUuid, this.log = opts.log ?? null, this.conversationSessionId = opts.engineSessionId ?? null, this.goal = opts.goal ?? null;
+        this.writes = opts.writes ?? null, this.blank = opts.blank, this.authMode = opts.authMode ?? null, this.newId = opts.newId ?? newUuid, this.log = opts.log ?? null, this.conversationSessionId = opts.engineSessionId ?? null, this.goal = opts.goal ?? null;
         for (let item of opts.tasks ?? []) this.todoOrder.push(item.id), this.todoItems.set(item.id, { ...item }), this.nextTaskSeq = Math.max(this.nextTaskSeq, Number(item.id) || 0);
         this.turnEndedSinceTask = this.todoOrder.length > 0;
       }
@@ -489,6 +511,7 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper: any;
         let e10 = m.event ?? {};
         switch (e10.type) {
           case "message_start": {
+            this.writing.clear();
             let apiId = e10.message?.id;
             this.messageIdFor(apiId), this.currentApiId = apiId ?? null, typeof e10.message?.model == "string" && (this.lastModel = e10.message.model), this.pendingSteers.length > 0 && this.toolResultSinceSteer && this.flushDeliveredSteers(out2);
             break;
@@ -496,9 +519,20 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper: any;
           case "content_block_start": {
             let block = e10.content_block ?? {};
             block.type === "tool_use" && typeof block.id == "string" && !this.startedTools.has(block.id) && (this.startedTools.add(block.id), block.name === "WebSearch" && this.webSearches.add(block.id), out2.push(ev2("tool.started", { toolUseId: block.id, name: String(block.name ?? ""), messageId: this.messageIdFor(this.currentApiId ?? void 0), parentToolUseId: null })));
+            this.writes && block.type === "tool_use" && block.name === "Write" && this.writing.set(e10.index, new PartialWrite(String(block.id), this.writes, this.blank));
+            break;
+          }
+          case "content_block_stop": {
+            let part = this.writing.get(e10.index)?.end();
+            this.writing.delete(e10.index), part && out2.push(ev2("tool.writing", part));
             break;
           }
           case "content_block_delta": {
+            if (e10.delta?.type === "input_json_delta") {
+              let part = this.writing.get(e10.index)?.push(String(e10.delta.partial_json ?? ""));
+              part && out2.push(ev2("tool.writing", part));
+              break;
+            }
             let d = e10.delta ?? {}, messageId = this.messageIdFor(this.currentApiId ?? void 0), blockIndex = typeof e10.index == "number" ? e10.index : 0;
             (d.type === "text_delta" && d.text || d.type === "thinking_delta" && d.thinking) && this.openBlocks.set(`${messageId}:${blockIndex}`, { messageId, blockIndex }), d.type === "text_delta" && typeof d.text == "string" && d.text ? out2.push(ev2("assistant.delta", { messageId, blockIndex, text: d.text })) : d.type === "thinking_delta" && typeof d.thinking == "string" && d.thinking && out2.push(ev2("thinking.delta", { messageId, blockIndex, text: d.thinking }));
             break;
@@ -508,6 +542,11 @@ let TOOL_RESULT_EVENT_LIMIT, SdkEventMapper: any;
         }
       }
       currentApiId = null;
+      /** Which files are shown while they are written; null = none. */
+      writes;
+      blank;
+      /** Write calls whose input is still coming, by block. */
+      writing = /* @__PURE__ */ new Map();
       mapAssistant(m, mainThread, out2) {
         let msg = m.message ?? {}, apiId = typeof msg.id == "string" ? msg.id : void 0, messageId = this.messageIdFor(apiId), parentToolUseId = mainThread ? null : String(m.parent_tool_use_id), synthetic = msg.model === "<synthetic>", model = typeof msg.model == "string" && !synthetic ? msg.model : this.lastModel;
         if (mainThread && msg.usage && !synthetic) {

@@ -37,6 +37,7 @@ async function fakeService({ queue = [], busy = false, resolveFails = false, run
     hooks: {},
     logger: { warn() {} },
     collabPrompt: null,
+    documents: { note: () => null },
     attachments: {
       resolve: async (_a, _s, ids) => {
         if (resolveFails) throw Object.assign(new Error("gone"), { code: "ATTACHMENT_NOT_FOUND" });

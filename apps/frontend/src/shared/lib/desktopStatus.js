@@ -223,11 +223,14 @@ async function startLogin() {
   if (!const__o.value) {
     const__o.value = true;
     try {
-      if (await refreshStatus(), const_pd.value = false, !(await window.__fluxgateConnect({
+      await refreshStatus();
+      const_pd.value = false;
+      const connected = await window.__fluxgateConnect({
         locale: i18n.global.locale.value,
         site: fluxgate,
         status: status2,
         openUrl,
+        get: arg => api.get(arg),
         post: async (arg, arg2) => {
           const answer = await api.post(arg, arg2, {
             timeoutMs: 60000
@@ -235,9 +238,11 @@ async function startLogin() {
           if (answer?.code === 'UNREACHABLE') checkGatewayReachability();
           return answer;
         }
-      }))) return;
-      const_Kf = false;
+      });
+      if (connected) const_Kf = false;
+      // Also after a cancelled sign-in: it may have been completed a moment before.
       await refreshStatus();
+      if (!connected) return;
       await Promise.all([fn_integrationOverview(true), loadSubscriptions()]);
     } finally {
       const__o.value = false;

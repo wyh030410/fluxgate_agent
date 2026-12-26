@@ -273,3 +273,33 @@ test("/context after a restart: the engine comes back for the report, without as
   await w.command("session.archive", { sessionId: w.id });
   assert.deepEqual([(await ask({ start: true })).seq, w.pid()], [null, null]);
 });
+
+test("a new compaction threshold restarts an idle engine, but never one that has work in the background", real, async () => {
+  const w = await workbench();
+  await w.say("hi");
+  const first = w.pid();
+  w.service.setAutoCompact(A, { autoCompactWindow: 200_000 });
+  await until("the idle engine ended", () => w.pid() === null);
+  w.script.length = w.srv.bodies.length;
+  w.script.push(["Bash", { command: "for i in $(seq 1 600); do echo tick; sleep 1; done", description: "dev server", run_in_background: true }]);
+  await w.command("message.send", { sessionId: w.id, text: "start it" });
+  await w.command("permission.respond", { sessionId: w.id, requestId: await until("the card", () => [...w.live().pending.keys()][0]), decision: "allow", scope: "once" });
+  const second = w.pid();
+  assert.ok(second && second !== first);
+  await until("it runs in the background", () => w.live().runner.backgroundCount() > 0);
+  w.service.setAutoCompact(A, { autoCompactWindow: 100_000 });
+  await w.still();
+  assert.deepEqual([w.pid(), w.live().compactBehind], [second, true]);
+  await w.say("and on");
+  await w.still();
+  assert.equal(w.pid(), second, "nor at the end of a later turn, while it runs");
+  // A look at the ring must not end it either.
+  await w.command("context.request", { sessionId: w.id });
+  assert.equal(w.pid(), second);
+  // Nothing runs any more: the next look brings the new threshold.
+  await w.live().runner.stopTask(w.events(["background.task"]).at(-1).payload.taskId);
+  await until("it stopped", () => w.live().runner.backgroundCount() === 0);
+  await w.still();
+  await w.command("context.request", { sessionId: w.id });
+  assert.ok(w.pid() && w.pid() !== second, JSON.stringify([w.pid(), second, w.live().compactBehind, w.live().busy, w.live().state, w.live().runner?.turnAhead?.(), w.live().runner?.backgroundCount(), w.logs.slice(-4)]));
+});

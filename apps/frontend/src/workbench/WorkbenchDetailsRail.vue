@@ -12,6 +12,7 @@ import WbMeter from "@/shared/WbMeter.vue";
 import { fn_Kr } from "@/workbench/lib/newSessionDraft.js";
 import { createWorkbenchFetch } from "@/ssh/lib/sshApi.js";
 import { absolutePath, finishedFiles, pathInside } from "@/workbench/lib/fileLinks.js";
+import { sentPaths } from "@/workbench/lib/shownFiles.js";
 import McpSessionNotice from "@/workbench/McpSessionNotice.vue";
 import MemoryFiles, { memoryFilesOf } from "@/workbench/MemoryFiles.vue";
 import WorkbenchBackgroundTasks from "@/workbench/WorkbenchBackgroundTasks.vue";
@@ -182,8 +183,9 @@ const computedValue2 = computed(() => {
     const inside = pathInside(cwd, path);
     return (inside === null ? path : absolutePath(cwd, inside)).replace(/\\/g, '/').toLowerCase();
   };
-  const listed = new Set(finished.value.map(key));
-  return [...finished.value.map(path => ({
+  const paths = [...new Map([...sentPaths(props.session), ...finished.value].map(path => [key(path), path])).values()];
+  const listed = new Set(paths.map(key));
+  return [...paths.map(path => ({
     path,
     name: fn_zl(path),
     kind: fn_Ew(path)

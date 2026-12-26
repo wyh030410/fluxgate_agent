@@ -19,7 +19,8 @@ async function load(contents, options = {}) {
 test.after(() => fs.rmSync(generated, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const back = load(`
-  export { SdkEventMapper } from "./src/workbench/runners/sdk-mapping";
+  export { SdkEventMapper, contextReportEvent } from "./src/workbench/runners/sdk-mapping";
+  export { advancedSettingsRoutes } from "./src/routes/workbench/advanced-settings";
   export { hostHookCallbacks } from "./src/workbench/runners/host-hooks";
   export { checkEventPayload, EVENT_KINDS } from "./src/workbench/contracts/events";
   export { WORKBENCH_SETTINGS } from "./src/workbench/contracts/settings";
@@ -36,6 +37,8 @@ const front = load(`
   export { fn_nh as unlisted } from "@/shared/lib/settingsText.js";
   export * from "@/workbench/lib/engineMessages.js";
   export * from "@/workbench/lib/contextUsage.js";
+  export * from "@/workbench/lib/contextRows.js";
+  export * from "@/workbench/lib/shownFiles.js";
 `, { packages: "bundle", platform: "browser", alias: { "@": path.join(FRONT, "src") }, nodePaths: [path.join(FRONT, "node_modules")], loader: { ".vue": "empty", ".css": "empty", ".svg": "empty", ".png": "empty" },
   // Only the modules' top level touches the page.
   define: { "import.meta.glob": "noGlob" }, banner: { js: "const noGlob = () => ({}); const stub = new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => \"\" : k === \"then\" ? undefined : stub), apply: () => stub, construct: () => stub }); const window = stub, document = stub, localStorage = stub, location = stub;" } });
@@ -362,4 +365,90 @@ test("recalled memories become one row with the files, distilled ones with their
   assert.equal(distilled.memories[0].path, null);
   assert.match(distilled.memories[0].text, /^Uses pnpm\./);
   assert.ok(!JSON.stringify(distilled).includes("abcdefghijklmnop"), "secrets are taken out");
+});
+
+test("the context report: rows, what they hold and the threshold reach the panel", async () => {
+  const { contextReportEvent, checkEventPayload } = await back, { reduce, checks, newView, contextRows, rowLabel, notInEffect, compactsSoon, thresholds, tokenText, agoText } = await front;
+  const row = (id, kind, tokens) => ({ id, kind, tokens, name: id, color: "x" });
+  const report = { totalTokens: 356_000, maxTokens: 400_000, rawMaxTokens: 400_000, percentage: 89, isAutoCompactEnabled: true, autoCompactThreshold: 367_000,
+    categories: [row("skills", "used", 7135), row("messages", "used", 285_000), row("free_space", "free", 10_000), row("autocompact_buffer", "buffer", 33_000), row("mcp_tools_deferred", "deferred", 268_000), row("custom_agents", "used", 0)],
+    mcpTools: [{ name: "a", serverName: "one", tokens: 5, isLoaded: true }, { name: "b", serverName: "two", tokens: 9 }, { name: "c", serverName: "two", tokens: 1 }, { name: "d", serverName: "three", tokens: 7, isLoaded: false }],
+    memoryFiles: [{ path: "C:/p/CLAUDE.md", type: "Project", tokens: 4521 }], skills: { skillFrontmatter: [{ name: "pdf", source: "user", tokens: 40 }] }, agents: [] };
+  const { kind, payload } = contextReportEvent(report), state = view(newView);
+  assert.equal(kind, "context.usage");
+  const refused = checkEventPayload(kind, payload);
+  assert.ok(refused == null || refused.ok === true, JSON.stringify(refused));
+  assert.equal(checks[kind](payload, "payload") ?? null, null);
+  assert.deepEqual(payload.groups.map((g) => [g.id, g.count, g.items.map((i) => i.name)]), [["mcp_tools", 3, ["two", "one"]], ["memory_files", 1, ["C:/p/CLAUDE.md"]], ["skills", 1, ["pdf"]], ["mcp_tools_deferred", 1, ["three"]]]);
+  const apply = (k, p, ts = "2026-01-01T00:00:00.000Z") => reduce(state, { id: randomUUID(), kind: k, payload: p, ts, turnId: null, seq: 1 }, new Set());
+  apply("context.compaction", { phase: "completed", trigger: "auto", preTokens: 9, postTokens: 1, error: null });
+  apply(kind, payload);
+  const rows = contextRows(state.context);
+  assert.deepEqual([rows.used, rows.rest, rows.deferred].map((part) => part.map((r) => r.id)), [["messages", "skills"], ["autocompact_buffer", "free_space"], ["mcp_tools_deferred"]]);
+  assert.equal(compactsSoon(state.context), true);
+  assert.equal(compactsSoon({ ...state.context, autoCompact: false }), false);
+  assert.equal(compactsSoon({ ...state.context, usedTokens: 200_000 }), false);
+  assert.equal(state.context.compactedAt, "2026-01-01T00:00:00.000Z");
+  assert.equal(agoText(state.context.compactedAt, "zh", Date.parse("2026-01-01T01:10:00.000Z")), "1小时前");
+  assert.equal(agoText(state.context.compactedAt, "zh", Date.parse("2026-01-01T00:00:20.000Z")), null);
+  // A turn reports only totals, against all the model can hold: rows, limit and threshold stay.
+  apply(kind, { usedTokens: 300_000, contextWindow: 1_000_000, percent: 30, categories: [], source: "turn" });
+  assert.deepEqual([state.context.contextWindow, state.context.percent, state.context.categories.length, state.context.groups.length], [400_000, 75, 6, 4]);
+  const { context } = state;
+  assert.equal(notInEffect({ enabled: true, window: 400_000 }, context), false);
+  assert.equal(notInEffect({ enabled: true, window: null }, context), false);
+  assert.equal(notInEffect({ enabled: true, window: 200_000 }, context), true);
+  assert.equal(notInEffect({ enabled: true, window: 700_000 }, context), true, "raised, but the engine still has the old one");
+  assert.equal(notInEffect({ enabled: true, window: 700_000 }, { ...context, modelWindow: 400_000 }), false, "the model holds no more");
+  assert.equal(notInEffect({ enabled: false, window: null }, context), true);
+  assert.deepEqual([state.context.compactAt, state.context.autoCompact, state.context.modelWindow], [367_000, true, 1_000_000]);
+  assert.deepEqual(thresholds(200_000, null), [100_000, 200_000]);
+  assert.deepEqual(thresholds(200_000, 250_000), [100_000, 200_000, 250_000]);
+  assert.deepEqual([tokenText(356_000, "zh"), tokenText(7135, "zh"), tokenText(356_400, "en"), tokenText(null, "zh")], ["35.6万", "7,135", "356.4k", "--"]);
+  // An older engine names neither kind nor id, and holds nothing back.
+  const old = contextReportEvent({ categories: [{ name: "Messages", tokens: 5 }], totalTokens: 5, maxTokens: 100 }).payload;
+  assert.equal(contextRows(old).used.length, 1);
+  // As earlier versions stored it and SSH hosts send it: names only.
+  const named = { categories: [["Messages", 5], ["Free space", 90], ["Autocompact buffer", 3], ["MCP tools (deferred)", 7]].map(([name, tokens]) => ({ name, tokens })) }, parts = contextRows(named);
+  assert.deepEqual([parts.used.length, parts.rest.map((r) => r.id), parts.deferred.length, rowLabel({ name: "Free space" }, (k) => k)], [1, ["autocompact_buffer", "free_space"], 1, "workbench.tasks.contextRow.free_space"]);
+  assert.equal(checks[kind](old, "payload") ?? null, null);
+});
+
+test("the threshold of the panel: kept with the other advanced settings, only allowed values", async () => {
+  const { advancedSettingsRoutes } = await back;
+  let stored = { language: "chinese" }, writes = 0;
+  const app = advancedSettingsRoutes({ accountId: () => "a", service: () => ({ getSettings: () => ({ account: { "engine.advanced": stored } }), setAutoCompact: (_a, value) => { stored = value; writes++; } }) });
+  const path_ = "/settings-behaviors/auto-compact", post = async (body) => (await app.request(path_, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
+  assert.deepEqual((await (await app.request(path_)).json()).data, { enabled: true, window: null });
+  assert.deepEqual((await post({ enabled: true, window: 200_000 })).data, { enabled: true, window: 200_000 });
+  assert.deepEqual(stored, { language: "chinese", autoCompactWindow: 200_000 });
+  await post({ enabled: true, window: 200_000 });
+  assert.equal(writes, 1, "the same choice again ends no engine");
+  await post({ enabled: false, window: null });
+  assert.deepEqual(stored, { language: "chinese", autoCompactEnabled: false });
+  for (const bad of [{ enabled: true, window: 5 }, { enabled: true, window: "x" }, { window: 200_000 }, null]) assert.notEqual((await post(bad)).ok, true, JSON.stringify(bad));
+  await post({ enabled: true, window: null });
+  assert.deepEqual(stored, { language: "chinese" });
+});
+
+test("files Claude sent: once per question, gone with their call or with /clear", async () => {
+  const { checkEventPayload } = await back, { reduce, checks, newView, shownFiles, shownFileEntries, sentPaths, fileKind, sizeText } = await front, state = view(newView);
+  let seq = 0;
+  const event = (kind, payload) => reduce(state, { id: randomUUID(), kind, payload, ts: `2026-01-01T00:00:${String(++seq).padStart(2, "0")}.000Z`, turnId: null, seq }, new Set());
+  const file = (name) => ({ path: `C:\\w\\${name}`, name, size: 1, image: null });
+  const sent = (toolUseId, ...names) => {
+    const payload = { toolUseId, caption: null, files: names.map(file) };
+    for (const check of [checkEventPayload("file.shown", payload), checks["file.shown"](payload, "payload")]) assert.ok(check == null || check.ok !== false, JSON.stringify(check));
+    event("file.shown", payload);
+  };
+  sent("t1", "a.pdf", "b.pdf"), sent("t2", "A.pdf");
+  assert.deepEqual(shownFiles(state).map((x) => x.files.map((f) => f.name)), [["b.pdf"], ["A.pdf"]]);
+  assert.deepEqual(shownFileEntries(state).map((x) => [x.aboveToolId, x.data.kind]), [["t1", "shown_files"], ["t2", "shown_files"]]);
+  assert.deepEqual(sentPaths(state), ["C:\\w\\A.pdf", "C:\\w\\b.pdf"]);
+  event("message.retracted", { blocks: [], toolUseIds: ["t2"] });
+  assert.deepEqual(shownFiles(state).map((x) => x.files.length), [2]);
+  event("conversation.reset", { action: "clear", resetId: ID(6), files: null });
+  assert.deepEqual(shownFiles(state), []);
+  assert.deepEqual([fileKind("a.DOCX"), fileKind("b.pdf").inFolder, fileKind("none").type], [{ type: "DOCX", inFolder: true }, false, ""]);
+  assert.deepEqual([sizeText(1500, "en"), sizeText(240_000, "en"), sizeText(2_500_000, "en")], ["1.5 kB", "240 kB", "2.5 MB"]);
 });

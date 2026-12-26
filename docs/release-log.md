@@ -20,10 +20,38 @@ Status values: `building` → `out` → `verified` (or `rolled back`). The newes
 
 -->
 
-## 2026-12-26 agent 0.8.0
+## agent 0.9.0
 
 - Status: building
+- Agent version: 0.9.0
+- Update feed: none
+- Notes: signing in through the website instead of pasting a key (docs/LOGIN-FLOW.md); needs `/connect.html` on the site, there since 2026-12-26. The context panel shows what fills the context and sets the threshold of automatic compaction. Claude can put pictures and files into the conversation and write documents that the user edits at the same time. The Files panel keeps the line ends of a file. Five skills for Word, PDF, PowerPoint, Excel and for writing skills come with the app; they need Python (and partly Node.js, LibreOffice) on the computer.
+
+## 2026-12-26 agent 0.9.0
+
+- Status: building
+- Agent commit: a2b3639 (the installer was built from it; this entry came after)
+- Agent version: 0.9.0
+- Contract: contracts/gateway-api.json as of this commit (written for sub2api v0.2.26)
+- Installer: Fluxgate-Setup-0.9.0-x64.exe, sha256 66b106096a21b66666ff0ee22bd8dc6544a6c46fa6cd6c1c3b899123e9a19827, 264913225 bytes
+- Gateway: sub2api 0.2.31; the sign-in page of the site (/connect.html) is needed and in place
+- Verification (§2): unit tests ok (852), smoke:backend ok, all 97 UI scenarios ok against the mock. The owner signed in and had a conversation with an earlier build of this version. Not checked: send_file, documents and the shipped skills with a real model.
+- Update feed: none (users download the installer again; it installs over 0.8.0)
+- Notes, for users:
+  - Signing in with the account of the website; no key to copy. Pasting a key still works.
+  - Claude shows pictures and files in the conversation, and opens a document beside it that both can edit.
+  - Skills for Word, PDF, PowerPoint, Excel and for writing skills come with the app. They may need Python or other programs, which are not included.
+  - The context panel shows what fills the context and when it is compacted.
+
+## 2026-12-26 agent 0.8.0
+
+- Status: out
+- Agent commit: 4c18e9c, merged as 50b4797 (pull request 51, same tree)
 - Agent version: 0.8.0
+- Contract: contracts/gateway-api.json as of this commit (written for sub2api v0.2.26)
+- Installer: Fluxgate-Setup-0.8.0-x64.exe, sha256 9648f2b140538c2848a4d064e909d99445c7ab0cfc4edad5b3c6393b6ecf7a8e, 264294976 bytes, on the site; 0.7.0 is kept for a rollback
+- Gateway: sub2api 0.2.31
+- Verification (§2): smoke:backend ok, all 92 UI scenarios ok against the mock, the packaged app started once. Not checked: signing in and a conversation with the packaged app and a real key.
 - Update feed: none (users download the installer again; it installs over 0.7.0)
 - Notes: closer to the official desktop app (docs/RECONSTRUCTION-NOTES.md, "Pass 13"). For users:
   - "Bypass permissions" runs dangerous commands, writes outside the project and actions on websites without asking. Keep backups.
