@@ -50,7 +50,8 @@ module.exports = async (ui) => {
     await ui.click(id(`settings-ui-lang-${lang}`));
     await ui.sleep(500);
     await ui.click(id("settings-dialog-close"));
-    await ui.sleep(700);
+    await ui.waitFor(`!document.querySelector('${id("settings-dialog")}')`, { timeout: 8000 });
+    await ui.sleep(300);
   };
   await ui.dropFiles(".wb-draft", [zip, note]);
   await ui.waitFor(seen(id("workbench-attachment-error")), { timeout: 8000 });
@@ -72,6 +73,7 @@ module.exports = async (ui) => {
   zipped.file("[Content_Types].xml", '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>');
   fs.writeFileSync(sheet, await zipped.generateAsync({ type: "nodebuffer" }));
   await ui.dropFiles(".wb-draft", [sheet]);
+  await ui.sleep(500), await shot("cm-excel.png", 1);
   ui.check("an Excel file is attached", !!(await ui.waitFor(`[...document.querySelectorAll('${id("workbench-attachment-ready")}')].some((e) => e.innerText.includes("prices"))`, { timeout: 10000 }).catch(() => false)), await ui.js(`document.querySelector('${id("workbench-attachments")}')?.innerText`));
   while (await ui.js(`!!document.querySelector('${id("workbench-attachments")} button')`)) { await ui.click(`${id("workbench-attachments")} button`); await ui.sleep(400); }
   ui.win().setContentSize(...wide);
