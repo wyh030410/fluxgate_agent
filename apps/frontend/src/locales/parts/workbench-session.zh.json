@@ -106,19 +106,33 @@
     "draftFolderAria": "选择工作文件夹",
     "draftRecentFolders": "最近使用的文件夹",
     "draftWorktree": "工作树",
-    "draftWorktreeNotGit": "当前文件夹不是 Git 仓库",
-    "draftWorktreeNeedFolder": "请先选择 Git 仓库文件夹",
     "draftWslUnavailable": "WSL 仅在 Windows 上可用",
     "draftNoSsh": "暂无已保存的 SSH 环境",
     "draftManageSsh": "在创建向导中配置 SSH…",
-    "draftSelectFolderFirst": "请先选择一个工作文件夹再发送消息",
+    "draftAskFolder": "还没有选择文件夹，这条消息怎么发？",
+    "draftChatInstead": "直接聊天（不需要文件夹）",
+    "draftAskChoose": "选择文件夹",
     "draftNoFolder": "无文件夹",
     "draftNoFolderDesc": "不绑定项目文件夹，直接开始对话",
     "draftNoFolderSshDisabled": "无文件夹模式仅支持本机运行",
-    "draftNoFolderMessagePlaceholder": "提问、查资料或直接开始对话…",
+    "draftNoFolderMessagePlaceholder": "想问什么，直接说…",
     "draftFolderMessagePlaceholder": "描述你的任务，使用 {'@'} 引用文件或 / 调用指令",
-    "draftWelcomeHint": "选择项目文件夹开始编程",
-    "draftChatHint": "直接聊天，不需要选文件夹",
+    "draftWelcomeHint": "选一个文件夹，让 Claude 帮你处理里面的文件",
+    "draftChatHint": "想问什么直接说，也可以把文件拖进来",
+    "examples": {
+      "summarize": {
+        "label": "总结一份文件",
+        "text": "请用简单的话总结这份文件，列出最重要的几点。"
+      },
+      "report": {
+        "label": "写工作周报",
+        "text": "帮我写一份工作周报。先问我这周做了什么，再整理成条理清楚的文字。"
+      },
+      "improve": {
+        "label": "把一段话改好",
+        "text": "帮我把下面这段话改得更清楚、更礼貌：\n"
+      }
+    },
     "archiveScratchFilesTitle": "保留还是删除临时目录中的文件？",
     "deleteScratchFilesTitle": "删除无文件夹会话及其中文件？",
     "archiveScratchFilesDesc": "会话「{title}」的无文件夹临时目录中存有已创建的文件。",

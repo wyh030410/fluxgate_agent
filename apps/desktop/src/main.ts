@@ -1109,6 +1109,24 @@ import_electron2.ipcMain.handle("studio:restart-app", (event) => {
   void restartApplication("restart");
   return { ok: true };
 });
+/** Signing in was completed in the browser: the window that asked comes back to the front. */
+import_electron2.ipcMain.handle("studio:show-window", (event) => {
+  if (!isAppWindowSender(event)) return { ok: false, error: "FORBIDDEN" };
+  const win = import_electron2.BrowserWindow.fromWebContents(event.sender);
+  if (!win || win.isFocused()) return { ok: true };
+  if (win === mainWindow2) showMainWindow();
+  else {
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+  }
+  // Windows may keep the browser in front; then the button in the taskbar blinks until the window is opened.
+  if (!win.isFocused()) {
+    win.flashFrame(true);
+    win.once("focus", () => win.flashFrame(false));
+  }
+  return { ok: true };
+});
 import_electron2.ipcMain.handle("studio:set-zoom-factor", (event, factor) => {
   let allowed = false;
   try {

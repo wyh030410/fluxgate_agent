@@ -11,7 +11,6 @@
     "folderAddFailed": "Failed to add folder: {reason}",
     "folderHandleRequired": "Adding a folder to an existing session requires the desktop app",
     "importGithubIssue": "Import GitHub issue",
-    "githubIssueUnavailable": "Needs the GitHub CLI: install it and run gh auth login",
     "githubIssueSearchPlaceholder": "Search open issues (number or title)…",
     "githubIssueLoading": "Loading issues…",
     "githubIssueEmpty": "No matching open issues found",
@@ -54,10 +53,10 @@
     "contextPercent": "Context {percent}%",
     "sendFailed": "Send failed: {reason}. Your draft is kept, try again.",
     "attachmentErrors": {
-      "ATTACHMENT_TOO_LARGE": "Larger than 20 MB",
+      "ATTACHMENT_TOO_LARGE": "Larger than 20 MB, or too much in it to read. Put it in a folder and choose that folder in Code",
       "ATTACHMENT_LIMIT": "At most 10 attachments per message",
-      "ATTACHMENT_UNSUPPORTED": "File type not supported",
-      "ATTACHMENT_CORRUPT": "File is damaged or unreadable",
+      "ATTACHMENT_UNSUPPORTED": "This file cannot be added. Put it in a folder and choose that folder in Code",
+      "ATTACHMENT_CORRUPT": "The file cannot be read. Open it in its own program and save a copy",
       "ATTACHMENT_NOT_FOUND": "Attachment expired, add it again",
       "NETWORK_ERROR": "Upload failed, try again",
       "generic": "Upload failed ({code})"

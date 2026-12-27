@@ -23,8 +23,7 @@ module.exports = async (ui) => {
   await skipTour(ui);
   await gw(toolMode("PowerShell", { command: "gh pr create --title 'Add order cards' --body ''", description: "Open the pull request" }));
   await send(ui, "open a pull request");
-  await ui.click(`${T("workbench-approval-allow-once")}, ${T("workbench-approval-always-allow")}`, { timeout: 20000 });
-  await ui.click(T("workbench-approval-confirm-accept"), { timeout: 3000 }).catch(() => {});
+  await ui.click(T("workbench-approval-allow-once"), { timeout: 20000 });
   ui.check("the card is there", await wait(seen(".pr-card"), 40000));
   await gw({ messages: "ok" });
 

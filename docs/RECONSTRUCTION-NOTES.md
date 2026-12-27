@@ -177,7 +177,7 @@ Owner findings on Windows r3 (built from d225358 = main e2a64b0 + the pass 7 com
 - "生图/视频/短剧" mode buttons removed (header/rail switch not rendered, no "new drama"); the sidebar/rail entry is
   "历史作品" only for profiles with past create-mode work (media-retired.js checks dramas / quick sessions / director
   projects), so existing dramas, sessions and assets stay reachable.
-- Top-up: every entry (account menu 充值 / 查看所有套餐, account page, billing 打开充值页面 / 购买, insufficient-balance
+- Top-up: every entry (account menu 充值 / 查看所有套餐, account page, billing 充值（联系开发者微信） / 购买, insufficient-balance
   dialog, workbench recharge action) shows the dismissible "请联系开发者 微信：wyh17808353591" (contact-developer.js).
   Root cause of "no reaction": the SPA's site constant was https://fluxgate.com (rebrand slip), rejected by the
   open-external allowlist. The site is now https://fluxgate.tech everywhere, "Sign up" opens /sign-up, and

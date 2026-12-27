@@ -109,8 +109,7 @@
       "appLicenseDesc": "第三方依赖与开放源代码许可详见项目根目录 NOTICE.md"
     },
     "splash": {
-      "signUp": "Sign up",
-      "logIn": "Log in",
+      "logIn": "登录 / 注册",
       "openWebsite": "打开官网",
       "pendingHint": "请在登录窗口中完成登录",
       "copyLoginLink": "复制登录链接",

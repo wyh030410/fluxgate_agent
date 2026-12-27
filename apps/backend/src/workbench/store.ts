@@ -327,6 +327,53 @@ let str8, nstr4, nnum3, SESSION_COLUMNS, JSON_SESSION_COLUMNS, SqliteWorkbenchSt
         return this.db.prepare(`SELECT * FROM workbench_events WHERE account_id = ? AND kind IN ('message.user', 'assistant.message') AND ${like}
       ORDER BY ts DESC LIMIT ${limit}`).all(accountId, ...terms2.map((t2) => JSON.stringify(t2).slice(1, -1).replace(/[A-Z]/g, (c10) => c10.toLowerCase()))).map(eventFromRow);
       }
+      /** What the sessions that are left name: themselves, the ones they were forked from, and every engine session in their records. */
+      idsInUse() {
+        let ids = this.db.prepare("SELECT id, engine_session_id, CASE WHEN fork_from_message_id IS NULL THEN NULL ELSE parent_session_id END FROM workbench_sessions").raw().all().flat();
+        for (let [json] of this.db.prepare("SELECT payload_json FROM workbench_events WHERE kind IN ('session.created', 'conversation.reset')").raw().iterate())
+          for (let [, id] of json.matchAll(/"engineSessionId":"([^"]+)"/g)) ids.push(id);
+        return new Set(ids.filter(Boolean));
+      }
+      hasSession(id) {
+        return !!this.db.prepare("SELECT 1 FROM workbench_sessions WHERE id = ?").get(id);
+      }
+      /** The deleted sessions that still have files. */
+      deletedSessions() {
+        return this.db.prepare("SELECT * FROM workbench_deleted_sessions").all().map((r) => ({ id: r.id, ownerId: r.owner_id, parentIds: JSON.parse(r.parent_ids_json), runnerKind: r.runner_kind, sshEnvironmentId: r.ssh_environment_id, engineIds: JSON.parse(r.engine_ids_json) }));
+      }
+      noteDeletedSession(row) {
+        this.db.prepare("INSERT OR REPLACE INTO workbench_deleted_sessions (id, owner_id, parent_ids_json, runner_kind, ssh_environment_id, engine_ids_json) VALUES (?, ?, ?, ?, ?, ?)").run(row.id, row.ownerId, JSON.stringify(row.parentIds), row.runnerKind, row.sshEnvironmentId ?? null, JSON.stringify(row.engineIds));
+      }
+      forgetDeletedSession(id) {
+        this.db.prepare("DELETE FROM workbench_deleted_sessions WHERE id = ?").run(id);
+      }
+      /**
+       * Forks whose parent was deleted before deleted sessions were noted. Nothing says what that parent came from, but a
+       * fork has copies of the messages before it: every session that shares one with its forks counts as its parent,
+       * and so do the deleted ones, whose messages are gone. Looked up once for each missing parent.
+       */
+      closeFamilyGaps() {
+        let said = "COALESCE(json_extract(e.payload_json, '$.resetId'), json_extract(e.payload_json, '$.messageId'))", kinds = "e.kind IN ('message.user', 'assistant.message', 'conversation.reset')", deleted = this.deletedSessions();
+        for (let gap of this.db.prepare(`SELECT parent_session_id AS id, account_id, runner_kind, ssh_environment_id FROM workbench_sessions s WHERE parent_session_id IS NOT NULL AND fork_from_message_id IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM workbench_sessions p WHERE p.id = s.parent_session_id) AND NOT EXISTS (SELECT 1 FROM workbench_deleted_sessions d WHERE d.id = s.parent_session_id) GROUP BY parent_session_id`).all()) {
+          let kin = this.db.prepare(`SELECT DISTINCT s.id FROM workbench_events e JOIN workbench_sessions s ON s.id = e.session_id WHERE s.account_id = ? AND s.parent_session_id IS NOT ? AND ${kinds}
+      AND ${said} IN (SELECT ${said} FROM workbench_events e JOIN workbench_sessions f ON f.id = e.session_id WHERE f.parent_session_id = ? AND ${kinds})`).all(gap.account_id, gap.id, gap.id);
+          // Its forks say which engine sessions it had.
+          let engineIds = this.db.prepare(`SELECT DISTINCT json_extract(e.payload_json, '$.engineSource.engineSessionId') FROM workbench_events e JOIN workbench_sessions f ON f.id = e.session_id WHERE f.parent_session_id = ? AND e.kind = 'session.created'`).raw().all(gap.id).flat().filter(Boolean);
+          this.noteDeletedSession({ id: gap.id, ownerId: gap.account_id, parentIds: [...kin, ...deleted].map((s) => s.id), runnerKind: gap.runner_kind, sshEnvironmentId: gap.ssh_environment_id, engineIds });
+        }
+      }
+      /**
+       * Attachments that sessions name (all of the account without `sessionIds`), each with one of these sessions. Only a
+       * fork shows results of tools that another session got.
+       */
+      attachmentUses(accountId, sessionIds = null) {
+        let uses = /* @__PURE__ */ new Map(), rows = this.db.prepare(`SELECT e.session_id, e.payload_json FROM workbench_sessions s JOIN workbench_events e ON e.session_id = s.id
+      WHERE s.account_id = ? AND ${sessionIds ? `s.id IN (${sessionIds.map(() => "?").join(", ")})` : "(e.kind IN ('message.user', 'queue.updated') OR s.parent_session_id IS NOT NULL)"} AND instr(e.payload_json, '"attachmentId"') > 0`);
+        for (let row of rows.iterate(accountId, ...sessionIds ?? []))
+          for (let [, id] of row.payload_json.matchAll(/"attachmentId":"([0-9a-f-]{36})"/gi)) uses.set(id, row.session_id);
+        return uses;
+      }
       lastEvent(accountId, sessionId2, kinds, opts = {}) {
         if (kinds.length === 0) return null;
         let row = this.db.prepare(`SELECT * FROM workbench_events WHERE account_id = ? AND session_id = ? AND kind IN (${kinds.map(() => "?").join(", ")})${opts.mainThread ? " AND json_extract(payload_json, '$.parentToolUseId') IS NULL" : ""}

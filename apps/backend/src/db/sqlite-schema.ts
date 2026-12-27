@@ -1036,6 +1036,15 @@ END`
     payload_json TEXT NOT NULL
   )`,
       "CREATE UNIQUE INDEX IF NOT EXISTS idx_workbench_events_seq ON workbench_events (session_id, seq)",
+      // Deleted sessions whose engine files are still there (workbench/session-leftovers.ts). No account_id: files do not move with an account.
+      `CREATE TABLE IF NOT EXISTS workbench_deleted_sessions (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL,
+    parent_ids_json TEXT NOT NULL,
+    runner_kind TEXT NOT NULL,
+    ssh_environment_id TEXT,
+    engine_ids_json TEXT NOT NULL
+  )`,
       `CREATE TABLE IF NOT EXISTS workbench_approvals (
     id TEXT PRIMARY KEY,
     account_id TEXT NOT NULL,

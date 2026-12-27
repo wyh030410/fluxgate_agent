@@ -2,6 +2,7 @@ import { computed, readonly, ref, watch } from "vue";
 import { i18n } from "@/shared/lib/i18n.js";
 import { api } from "@/shared/lib/api.js";
 import { fluxgate } from "@/shared/lib/collabConfig.js";
+import { spaced } from "@/shared/lib/lowBalance.js";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
 
 function fn_hW(arg) {
@@ -94,6 +95,8 @@ const const_pd = ref(false);
 
 const const_zf = ref(false);
 
+const supportOpen = ref(false);
+
 let const_Kf = false;
 
 let const___fgLost = false;
@@ -176,6 +179,7 @@ typeof window < 'u' && window.addEventListener('focus', () => {
   if (const_sy && Date.now() - const___fgSeen > 5000) {
     refreshStatus();
   }
+  if (const_sy) balanceRefresh.ask();
 });
 
 async function checkGatewayReachability() {
@@ -191,6 +195,7 @@ async function checkGatewayReachability() {
 
 async function fn_integrationOverview(arg = false) {
   if (const_pa.value) try {
+    balanceRefresh.note();
     const id = const_Tm2.value?.id,
       value = arg ? '/integration/overview?fresh=1' : '/integration/overview',
       value2 = await api.get(value);
@@ -199,6 +204,9 @@ async function fn_integrationOverview(arg = false) {
     }
   } catch {}
 }
+
+/** After a turn and when the window gets the focus: once a minute at most. */
+const balanceRefresh = spaced(() => fn_integrationOverview(true));
 
 async function loadSubscriptions() {
   if (!const_pa.value) {
@@ -217,6 +225,11 @@ async function loadSupport() {
     const_TS.value = value || {};
     const_Kf = true;
   } catch {}
+}
+
+async function showSupport() {
+  await loadSupport();
+  supportOpen.value = true;
 }
 
 async function startLogin() {
@@ -333,17 +346,23 @@ export function useDesktopStatus() {
     showInsufficientBalanceDialog: readonly(const_Wf),
     showSessionExpiredDialog: readonly(const_pd),
     showLoginRequiredDialog: readonly(const_zf),
+    showSupportDialog: readonly(supportOpen),
     startLogin,
     logout,
     refreshStatus,
     checkGatewayReachability,
     loadSupport,
     refreshOverview: notifyUsageChanged,
+    refreshBalance: balanceRefresh.ask,
     notifyUsageChanged,
     openUrl,
     showInsufficientBalance,
     showSessionExpired,
     showLoginRequired,
+    showSupport,
+    closeSupport: () => {
+      supportOpen.value = false;
+    },
     closeInsufficientBalance: () => {
       const_Wf.value = false;
     },

@@ -1988,6 +1988,7 @@ onBeforeUnmount(() => {
 
 .sh-sidebar-head {
   align-items: center;
+  container: sh-head / inline-size;
   display: flex;
   flex-shrink: 0;
   gap: 6px;
@@ -2047,6 +2048,13 @@ onBeforeUnmount(() => {
   font-size: 18px;
   font-weight: 600;
   letter-spacing: 0;
+}
+
+/* Too narrow for the words of the switch: the sign of the brand is enough then. */
+@container sh-head (max-width: 267.98px) {
+  .sh-brand-name {
+    display: none;
+  }
 }
 
 .sh-sidebar-head-end {

@@ -767,7 +767,7 @@ function getWorkbenchService() {
     auth,
     subagentRunners: { "local-claude": engineRestrictions.guard(createDeepReviewSubagentRunner({ ...localOptions, folderSetup: (spec) => folderSetupFor(spec, !0) })) }
   }), deepReview.onDeepReviewUpdated((e10) => service?.emitHostEvent(e10.accountId, e10.sessionId, "deep_review.updated", e10.payload));
-  let titleRunner = new LocalClaudeRunner({ ...localOptions, loadSdk: titleSdk(localOptions.loadSdk) }), worktreeHooks = () => createWorktreeHooks(getWorktreeService()), st2 = workbenchStore(), catalog = createModelCatalog({
+  let titleRunner = new LocalClaudeRunner({ ...localOptions, loadSdk: titleSdk(localOptions.loadSdk) }), worktreeHooks = () => createWorktreeHooks(getWorktreeService()), st2 = workbenchStore(), engineFilesElsewhere = async (row) => row.runnerKind === "wsl" ? wslRunner.removeEngineSessions(row.ownerId, row.engineIds) : getSshRemote().removeEngineSessions(row.ownerId, row.sshEnvironmentId, row.engineIds), catalog = createModelCatalog({
     fluxgateCatalog: () => fluxgate.catalog(),
     refreshFluxgateCatalog: () => fluxgate.refreshCatalog(),
     engineModels: (accountId, authMode) => getWorkbenchService().engineModels(accountId, authMode)
@@ -783,6 +783,7 @@ function getWorkbenchService() {
     }
   }).list, thinking = thinkingCheck(reviewedCatalog), side = createSideQuestionService({
     store: st2,
+    engineFilesElsewhere,
     runners: baseRunners,
     defaultRunnerKind,
     auth,
@@ -824,6 +825,7 @@ function getWorkbenchService() {
         if (!environment || !environment.folderTrusted) throw new WorkbenchError("FORBIDDEN", "SSH folder is not authorized");
         return { rootPath: environment.remoteFolder };
       },
+      engineFilesElsewhere,
       async beforeDelete(record4) {
         wslPaths.delete(record4.id), extensionSites.reset(record4.id), await getTerminalService().closeForSession(record4.id), await previewServers.beforeArchive({ id: record4.id }), getComputerUse().service.forgetSession(record4.id), getPullRequests().onSessionClosed(record4.id), await side?.closeForSession(record4.accountId, record4.id);
       },

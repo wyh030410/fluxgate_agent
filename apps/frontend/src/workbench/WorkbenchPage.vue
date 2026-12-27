@@ -29,7 +29,7 @@ import { fn_Xs } from "@/workbench/lib/sessionCreate.js";
 import WorkbenchNewProjectDialog from "@/workbench/WorkbenchNewProjectDialog.vue";
 import { fn_Ml } from "@/workbench/lib/attachments.js";
 import { fn_la } from "@/workbench/lib/newSessionDraft.js";
-import { appMode, modeOfSession, setAppMode } from "@/sidebar/lib/appMode.js";
+import { appMode, modeOfSession, setAppMode, settleAppMode } from "@/sidebar/lib/appMode.js";
 import NewSessionComposer from "@/workbench/NewSessionComposer.vue";
 import WorkbenchArchiveDialog from "@/workbench/WorkbenchArchiveDialog.vue";
 import WorkbenchInitRepoDialog from "@/workbench/WorkbenchInitRepoDialog.vue";
@@ -429,6 +429,17 @@ function fn_Gs(arg) {
       value3.rootPath = arg.rootPath;
     }
     value.setItem(value2, JSON.stringify(value3));
+  } catch {}
+}
+// A folder from the folder dialog has no id until its first session makes a project of it. With that id it is still
+// chosen after the next start.
+function rememberProject(projects) {
+  try {
+    const key = fn___fgDraftKey(fluxgateWorkbenchLastFolderText),
+      stored = key && JSON.parse(fn_lo()?.getItem(key) ?? 'null');
+    if (typeof stored?.displayPath != 'string' || !stored.displayPath || stored.projectId || stored.sshEnvironmentId || stored.rootPath) return;
+    const project = projects.find(item => fn_Xs(item.rootPath, stored.displayPath));
+    if (project) fn_Gs({ displayPath: stored.displayPath, projectId: project.id });
   } catch {}
 }
 function fn_Ud(arg) {
@@ -1017,6 +1028,11 @@ watch(() => draft.value.text, arg => fn_Wi2(arg));
 watch(() => workbenchHost.accountId.value, (arg, arg2) => {
   if (arg !== arg2) {
     fn___fgDraftClaim(arg);
+    // What was found out about the folder of the account before says nothing about this one.
+    count++;
+    probed = null;
+    isRepo.value = false;
+    worktreeChecked.value = false;
     draft.value = {
       ...draft.value,
       text: arg ? fn__M() : '',
@@ -1062,6 +1078,36 @@ watch(() => workbenchHost.accountId.value, (() => {
 })(), {
   flush: 'sync'
 });
+// Set when the lists of this account have arrived, so that nothing for newcomers flashes for the others.
+const listsReadFor = ref(null);
+let listsRead = 0;
+watch(() => workbenchHost.accountId.value, accountId => {
+  const read = ++listsRead;
+  listsReadFor.value = null;
+  if (accountId) workbenchHost.refreshLists().then(() => {
+    if (read !== listsRead) return;
+    listsReadFor.value = accountId;
+    forgetGoneFolder();
+    // A folder that came back with the account has not been looked at yet: is it a repository, what are its defaults?
+    const folder = draft.value.folder;
+    if (folder && !folder.noFolder && !folder.sshEnvironmentId && !sending.value && probed !== fn11(folder)) fn13(folder);
+  }).catch(() => {});
+}, {
+  immediate: true,
+  flush: 'sync'
+});
+function forgetGoneFolder() {
+  const gone = folder => folder && !folder.noFolder && (fn_la(folder.displayPath) || folder.projectId && !workbenchHost.projects.value.some(project => project.id === folder.projectId));
+  if (gone(draft.value.folder)) {
+    draft.value.folder = null;
+    fn_Gs(null);
+  }
+  if (gone(codeFolder?.folder)) {
+    codeFolder = null;
+    fn_Gs(null);
+  }
+}
+const firstVisit = computed(() => loggedIn.value && !!listsReadFor.value && !workbenchHost.sessions.value.length);
 async function fn9() {
   try {
     const environments = await fn_sshClient(createWorkbenchFetch()).listEnvironments();
@@ -1077,6 +1123,8 @@ function fn10(arg, arg2) {
 const map4 = new Map();
 const map5 = new Map();
 let count = 0;
+// The folder that was looked at last (fn11).
+let probed = null;
 function fn11(arg) {
   return arg.projectId ? `p:${arg.projectId}` : arg.parentProjectId && arg.childDir ? `c:${arg.parentProjectId}:${arg.childDir}` : arg.folderHandle && !arg.childDir ? `h:${arg.folderHandle}` : arg.rootPath ? `r:${arg.rootPath}` : null;
 }
@@ -1086,7 +1134,7 @@ async function fn12(parent, arg = false, arg2 = count) {
     worktreeChecked.value = false;
     return;
   }
-  const value13 = fn11(parent),
+  const value13 = probed = fn11(parent),
     value14 = value13 ? map5.get(value13) : undefined;
   if (value14) {
     isRepo.value = value14.isRepo;
@@ -1098,6 +1146,10 @@ async function fn12(parent, arg = false, arg2 = count) {
         truncated: value14.truncated
       };
     }
+  } else {
+    // Not known yet: what the folder before was says nothing about this one.
+    isRepo.value = false;
+    worktreeChecked.value = false;
   }
   const value15 = parent.projectId ? {
     projectId: parent.projectId
@@ -1187,14 +1239,22 @@ async function handleSelect(childDir) {
     };
   await fn13(value15, false);
   fn_Gs(draft.value.folder);
+  sendWaiting();
+}
+function handleKeep() {
+  state4.value = null;
+  sendWaiting();
 }
 function handleCancel() {
   state4.value = null;
+  sendWithFolder = false;
 }
 function fn14(arg = null) {
   dialogOpen.value = false;
   newComposer.value?.greet();
   error2.value = null;
+  folderAsked.value = false;
+  sendWithFolder = false;
   const value13 = fn17();
   draft.value = {
     ...draft.value,
@@ -1327,6 +1387,10 @@ watch(() => {
   if (arg) setAppMode(arg.split(' ')[1]);
 }, {
   immediate: true
+});
+watch([() => workbenchHost.sessions.value, () => workbenchHost.projects.value], ([sessions, projects]) => {
+  settleAppMode(sessions, projects);
+  rememberProject(projects);
 });
 function handleSelectSsh(arg) {
   const folder = {
@@ -1603,14 +1667,40 @@ function handleUseRawPath(displayPath) {
     rootPath: displayPath
   }, true);
 }
+// A message sent in Code without a folder waits in the box until the user says how it should go out.
+const folderAsked = ref(false);
+const hasMessage = computed(() => !!(draft.value.text.trim() || attachments.value.length));
+const askFolder = computed(() => folderAsked.value && !draft.value.folder && hasMessage.value);
+watch(() => !draft.value.folder && hasMessage.value, waiting => {
+  if (!waiting) folderAsked.value = false;
+});
+// The folder is chosen for the waiting message, which then goes out by itself, once.
+let sendWithFolder = false;
+function sendWaiting() {
+  if (!sendWithFolder || state4.value) return;
+  sendWithFolder = false;
+  if (draft.value.folder) newComposer.value?.send();
+}
+async function handleChooseAndSend() {
+  if (sending.value || picking.value) return;
+  sendWithFolder = true;
+  if (await handleChooseFolder()) sendWaiting();else sendWithFolder = false;
+}
+async function handleChatInstead() {
+  if (sending.value || draft.value.folder) return;
+  setAppMode('chat');
+  applyAppMode();
+  await nextTick();
+  newComposer.value?.send();
+}
 async function handleSend(arg) {
   if (!sending.value) {
-    if (draft.value.text = arg.text, !draft.value.folder) if (nativePicker.value) {
-      if (!(await handleChooseFolder()) || !draft.value.folder || state4.value) return;
-    } else {
-      error2.value = t('workbenchSession.draftSelectFolderFirst');
+    draft.value.text = arg.text;
+    if (!draft.value.folder) {
+      folderAsked.value = true;
       return;
     }
+    sendWithFolder = false;
     sending.value = true;
     error2.value = null;
     try {
@@ -1650,6 +1740,7 @@ async function handleSend(arg) {
       value.reset();
       if (folder && !folder.noFolder) {
         fn_Gs(folder);
+        rememberProject(workbenchHost.projects.value);
       }
       sending.value = false;
       await router.push(`/workbench/${value15}`);
@@ -2164,15 +2255,8 @@ onMounted(() => {
     subscribe: arg => value3?.projectUnread?.onChanged?.(arg)
   });
   workbenchHost.refreshLists().then(() => {
-    const gone = folder => folder && !folder.noFolder && (fn_la(folder.displayPath) || folder.projectId && !workbenchHost.projects.value.some(project => project.id === folder.projectId));
-    if (gone(draft.value.folder)) {
-      draft.value.folder = null;
-      fn_Gs(null);
-    }
-    if (gone(codeFolder?.folder)) {
-      codeFolder = null;
-      fn_Gs(null);
-    }
+    settleAppMode(workbenchHost.sessions.value, workbenchHost.projects.value);
+    forgetGoneFolder();
   }).catch(() => {});
   workbenchHost.refreshSettings();
   fn_browserEnabled2(workbenchHost, useComputerUse());
@@ -2343,7 +2427,11 @@ onBeforeUnmount(() => {
         :picking="picking"
         :sending="sending"
         :error="error2"
+        :ask-folder="askFolder"
+        @chat-instead="handleChatInstead"
+        @choose-and-send="handleChooseAndSend"
         :is-git-repo="isRepo"
+        :first-visit="firstVisit"
         :worktree-checked="worktreeChecked"
         :ultracode="draftUltracode"
         @set-ultracode="draft.ultracode = $event"
@@ -2407,7 +2495,7 @@ onBeforeUnmount(() => {
       :repos="state4.repos"
       :truncated="state4.truncated"
       @select="handleSelect"
-      @keep="handleCancel"
+      @keep="handleKeep"
       @cancel="handleCancel"
     />
     <ScheduleDialog

@@ -14,6 +14,8 @@ import { appMode } from "@/sidebar/lib/appMode.js";
 import SnowFall from "@/workbench/SnowFall.vue";
 import SunShine from "@/workbench/SunShine.vue";
 import GitMissingNotice from "@/workbench/GitMissingNotice.vue";
+import LowBalanceNotice from "@/workbench/LowBalanceNotice.vue";
+import { isUploading } from "@/workbench/lib/attachments.js";
 import { useFolderSetup } from "@/workbench/lib/folderSetup.js";
 import WorkbenchProjectMcpCard from "@/workbench/WorkbenchProjectMcpCard.vue";
 import WorkbenchFolderTrustCard from "@/workbench/WorkbenchFolderTrustCard.vue";
@@ -84,6 +86,10 @@ const props = defineProps({
   error: {
     default: null
   },
+  askFolder: {
+    type: Boolean,
+    default: false
+  },
   isGitRepo: {
     type: Boolean,
     default: false
@@ -113,9 +119,13 @@ const props = defineProps({
   },
   pluginMenuItems: {
     default: () => []
+  },
+  firstVisit: {
+    type: Boolean,
+    default: false
   }
 });
-const emit = defineEmits(['update:text', 'send', 'selectRunner', 'selectSsh', 'openWizard', 'chooseFolder', 'selectNoFolder', 'selectProject', 'useRawPath', 'toggleWorktree', 'setModel', 'setEffort', 'setUltracode', 'setPermissionMode', 'openBypassSettings', 'addFolder', 'removeAdditionalFolder', 'openPluginsSettings', 'filesSelected', 'removeAttachment', 'retryAttachment', 'dismissDeprecatedNotice', 'setAgent']);
+const emit = defineEmits(['update:text', 'send', 'selectRunner', 'selectSsh', 'openWizard', 'chooseFolder', 'chatInstead', 'chooseAndSend', 'selectNoFolder', 'selectProject', 'useRawPath', 'toggleWorktree', 'setModel', 'setEffort', 'setUltracode', 'setPermissionMode', 'openBypassSettings', 'addFolder', 'removeAdditionalFolder', 'openPluginsSettings', 'filesSelected', 'removeAttachment', 'retryAttachment', 'dismissDeprecatedNotice', 'setAgent']);
 const {
   t
 } = useI18n();
@@ -222,7 +232,15 @@ watch([() => props.draft.folder?.displayPath, () => disabled.value, open2], ([,,
 });
 const placeholder = computed(() => disabled.value ? t('workbenchSession.draftNoFolderMessagePlaceholder') : props.draft.folder ? t('workbenchSession.draftFolderMessagePlaceholder') : t('workbenchSession.messagePlaceholder'));
 const computedValue4 = computed(() => !disabled.value && (props.draft.runner ?? 'local') !== 'ssh' && !!props.draft.folder && props.isGitRepo);
-const text = computed(() => props.draft.folder ? !props.isGitRepo && (props.draft.runner ?? 'local') !== 'ssh' ? t('workbenchSession.draftWorktreeNotGit') : t('workbenchSession.draftWorktree') : t('workbenchSession.draftWorktreeNeedFolder'));
+// Until the first conversation: something to click for people who do not know what to write.
+const EXAMPLES = ['summarize', 'report', 'improve'];
+const showExamples = computed(() => props.firstVisit && appMode.value === 'chat' && !props.draft.text && !props.attachments.length && !props.sending && !props.askFolder && !props.error);
+function useExample(name) {
+  // The file picker opens only during the click itself.
+  if (name === 'summarize') composerRef.value?.pickFiles();
+  emit('update:text', t(`workbenchSession.examples.${name}.text`));
+  nextTick(() => composerRef.value?.focusEnd());
+}
 let count = 0;
 function handlePointerup() {
   count = Date.now();
@@ -260,6 +278,14 @@ function handleUpdateModelValue2(arg) {
     open2.value = false;
   }
 }
+function chooseFolderFirst() {
+  if (props.nativePicker) {
+    emit('chooseAndSend');
+    return;
+  }
+  open2.value = true;
+  handleClick();
+}
 function handleClick() {
   if (props.nativePicker) {
     open2.value = false;
@@ -278,7 +304,7 @@ function handleClick2() {
   }
 }
 function fn2() {
-  !computedValue4.value || props.sending || emit('toggleWorktree', !props.worktreeChecked);
+  props.sending || emit('toggleWorktree', !props.worktreeChecked);
 }
 const host = useWorkbenchHost();
 const shortcuts = inject(const_Ad2, null);
@@ -352,6 +378,7 @@ const dropping = useFileDrop(() => draftEl.value, {
 });
 defineExpose({
   focus: () => composerRef.value?.focus(),
+  send: () => composerRef.value?.send(),
   greet: () => {
     greeting.value = pickGreeting();
     visit.value++;
@@ -398,7 +425,7 @@ defineExpose({
           >{{ t('workbenchSession.dismiss') }}</WbButton>
         </template>
       </WbAlert>
-      <GitMissingNotice v-if="isWindows" class="wb-draft__notice" />
+      <GitMissingNotice v-if="isWindows &amp;&amp; appMode === 'code' &amp;&amp; computedValue4" :key="draft.folder.displayPath" class="wb-draft__notice" />
       <WorkbenchFolderTrustCard
         v-if="folderSetup.visible.value"
         class="wb-draft__notice"
@@ -408,6 +435,22 @@ defineExpose({
         @decide="folderSetup.decide"
       />
       <WorkbenchProjectMcpCard v-if="mcpProject" class="wb-draft__notice" :project-id="mcpProject" />
+      <LowBalanceNotice class="wb-draft__notice" />
+      <WbAlert
+        v-if="askFolder"
+        variant="default"
+        role="status"
+        class="wb-draft__notice"
+        data-testid="workbench-draft-ask-folder"
+      >
+        <div class="wb-draft__ask">
+          <span>{{ t('workbenchSession.draftAskFolder') }}</span>
+          <div class="wb-draft__ask-actions">
+            <WbButton size="xs" :disabled="sending || picking || isUploading(attachments)" data-testid="workbench-draft-chat-instead" @click="emit('chatInstead')">{{ t('workbenchSession.draftChatInstead') }}</WbButton>
+            <WbButton variant="outline" size="xs" :disabled="sending || picking || isUploading(attachments)" data-testid="workbench-draft-ask-choose" @click="chooseFolderFirst">{{ t('workbenchSession.draftAskChoose') }}</WbButton>
+          </div>
+        </div>
+      </WbAlert>
       <WorkbenchComposer
         ref_key="composerRef"
         ref="composerRef"
@@ -647,16 +690,16 @@ defineExpose({
                 </WbCombobox>
               </span>
             </WbTooltip>
-            <WbTooltip v-if="!disabled" :text="text" side="top">
+            <WbTooltip v-if="computedValue4" :text="t('workbenchSession.draftWorktree')" side="top">
               <div
                 class="wb-draft__worktree"
-                :class="{ 'is-disabled': !computedValue4 || sending }"
+                :class="{ 'is-disabled': sending }"
                 data-testid="workbench-draft-worktree"
               >
                 <WbCheckbox
                   :id="id"
-                  :model-value="computedValue4 &amp;&amp; worktreeChecked"
-                  :disabled="!computedValue4 || sending"
+                  :model-value="worktreeChecked"
+                  :disabled="sending"
                   data-testid="workbench-draft-worktree-input"
                   @update:modelValue="emit('toggleWorktree', $event)"
                 />
@@ -669,6 +712,16 @@ defineExpose({
           <slot name="collab-bar" />
         </template>
       </WorkbenchComposer>
+      <div v-if="showExamples" class="wb-draft__examples" data-testid="workbench-draft-examples">
+        <WbButton
+          v-for="example in EXAMPLES"
+          :key="example"
+          variant="outline"
+          size="sm"
+          :data-testid="`workbench-draft-example-${example}`"
+          @click="useExample(example)"
+        >{{ t(`workbenchSession.examples.${example}.label`) }}</WbButton>
+      </div>
     </div>
   </section>
 </template>
@@ -718,8 +771,34 @@ defineExpose({
   width: min(880px,100%);
 }
 
+/* Out of the flow, so that nothing moves when it goes. */
+.wb-draft__examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  left: 24px;
+  position: absolute;
+  right: 24px;
+  top: calc(100% + 12px);
+}
+
 .wb-draft__notice {
   margin-bottom: 10px;
+}
+
+.wb-draft__ask {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  justify-content: space-between;
+}
+
+.wb-draft__ask-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .wb-draft__left {

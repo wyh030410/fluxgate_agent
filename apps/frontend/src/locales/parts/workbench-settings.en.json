@@ -79,7 +79,7 @@
       "balanceDesc": "Available balance for pay-as-you-go service (USD).",
       "topUp": "Top up",
       "topUpDesc": "Go to the Fluxgate website to top up.",
-      "openWebsite": "Open top-up page"
+      "openWebsite": "Top up (developer's WeChat)"
     },
     "usage": {
       "title": "Usage",

@@ -23,8 +23,8 @@
     var en = false; // the language chosen in the app (src/shared/lib/i18n.js)
     try { en = localStorage.getItem("fluxgate-agent:locale") === "en"; } catch (e) { /* Chinese */ }
     return en
-      ? { title: "Contact the developer", hello: "Top-ups and plans: just add the developer on WeChat!", thanks: "Copied! Talk to you soon!", kind: "WeChat", copy: "Copy", copied: "Copied", close: "Close" }
-      : { title: "联系开发者", hello: "充值和套餐，加开发者的微信就好！", thanks: "复制好啦，等你来找我！", kind: "微信", copy: "复制", copied: "已复制", close: CLOSE };
+      ? { title: "Contact the developer", hello: "Add me on WeChat, then send me your sign-in email and how much to top up!", thanks: "Copied! Talk to you soon!", kind: "WeChat", copy: "Copy", copied: "Copied", close: "Close" }
+      : { title: "联系开发者", hello: "加我微信，把登录邮箱和要充多少发给我就行！", thanks: "复制好啦，等你来找我！", kind: "微信", copy: "复制", copied: "已复制", close: CLOSE };
   }
   var open = null;
 

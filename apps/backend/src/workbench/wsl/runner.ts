@@ -47,6 +47,10 @@ let WSL_UNAVAILABLE, WslRunner, WslRunnerSession;
         let distro = await this.resolveDistro(), inner = this.getOrCreateInner(distro), wslSpec = this.opts.specTranslator ? this.opts.specTranslator(spec, distro) : this.translateSpec(spec, distro), innerSession = await inner.start(wslSpec);
         return new WslRunnerSession(this.kind, innerSession);
       }
+      /** Only in the distribution that sessions start in now. */
+      async removeEngineSessions(accountId, ids) {
+        await this.getOrCreateInner(await this.resolveDistro()).removeEngineSessions(accountId, ids);
+      }
       // ── private helpers ───────────────────────────────────────────────────────
       async resolveDistro() {
         this.distros || (this.distros = await detectWslDistros(this.opts.detectExecFn));

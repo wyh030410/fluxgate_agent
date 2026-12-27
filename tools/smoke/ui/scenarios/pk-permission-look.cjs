@@ -110,16 +110,38 @@ module.exports = async (ui) => {
       if (name === "command") {
         for (const w of [1440, 1100, 900]) {
           await size(w);
-          ui.check(`${lang}, ${w} px: the buttons show their keys`, await ui.js(`getComputedStyle(document.querySelector('${T("workbench-approval-always-shortcut")}')).display !== "none"`));
+          ui.check(`${lang}, ${w} px: the buttons show their keys`, await ui.js(`getComputedStyle(document.querySelector('${T("workbench-approval-once-shortcut")}')).display !== "none"`));
         }
-        const said = await text(T("workbench-approval-remember"));
-        ui.check(`${lang}: the card says what "always allow" remembers`, /一字不差.*稍有不同就会再问|Only this exact command.*slightly different|开头的命令|commands that start with/i.test(said ?? ""), said);
+        const rules = async () => JSON.stringify((await ui.api(`/api/v1/workbench/approvals?projectId=${projectId}`)).body.data.rules);
+        const more = async () => { await ui.click(T("workbench-approval-always-more")); await until(seen(T("workbench-approval-always-allow")), 5000); await ui.sleep(300); };
+        const before = await rules();
+        await more();
+        await widths(`more-${lang}`, '[role="menu"]');
+        ui.check(`${lang}: the menu has the lasting permission with its keys, and not a second "once"`, /^(始终允许…|Always allow…)\s*Ctrl Shift/.test((await text(T("workbench-approval-always-allow"))) ?? "") && (await ui.js(`document.querySelectorAll('[role="menuitem"]').length`)) === 1, await text('[role="menu"]'));
         await ui.click(T("workbench-approval-always-allow"));
         await until(seen(T("workbench-approval-confirm")), 5000);
         await ui.sleep(400);
+        const said = await text(T("workbench-approval-rules"));
+        ui.check(`${lang}: the question says what "always allow" remembers`, /一字不差.*稍有不同就会再问|Only this exact command.*slightly different|开头的命令|commands that start with/is.test(said ?? ""), said);
         await widths(`always-${lang}`, T("workbench-approval-confirm"));
         await ui.click(T("workbench-approval-confirm-cancel"));
         await ui.sleep(400);
+        ui.check(`${lang}: cancel changes nothing, the card still asks`, (await rules()) === before && await ui.js(seen(T("workbench-approval-allow-once"))));
+        if (lang === "en") {
+          // The rules shown are the rules saved.
+          await size(1440);
+          await more();
+          await ui.click(T("workbench-approval-always-allow"));
+          await until(seen(T("workbench-approval-confirm")), 5000);
+          await ui.sleep(400);
+          const shown = await ui.js(`[...document.querySelectorAll('${T("workbench-approval-rules")} code')].map((e) => e.textContent)`);
+          await ui.click(T("workbench-approval-confirm-accept"));
+          await idle();
+          const now = JSON.parse(await rules()), had = JSON.parse(before), list = (all) => all.map((r) => r.rule), added = list(now).filter((r) => !list(had).includes(r));
+          ui.check("accepted: exactly the rules shown are saved", shown.length > 0 && added.sort().join("|") === shown.sort().join("|"), { shown, added });
+          await size(900);
+          continue;
+        }
       }
       if (name === "danger") {
         await ui.click(T("workbench-approval-expand"));
@@ -138,6 +160,7 @@ module.exports = async (ui) => {
         await ui.sleep(400);
         ui.check(`${lang}: the last question shows it again`, (await text(T("workbench-approval-confirm-subject")))?.includes("Remove-Item"));
         await widths(`risk-${lang}`, T("workbench-approval-confirm"));
+        ui.check(`${lang}: nothing ran before the second answer`, !!(await ui.js(seen(T("workbench-approval-deny")))));
         await ui.click(T("workbench-approval-confirm-cancel"));
         await ui.sleep(400);
       }

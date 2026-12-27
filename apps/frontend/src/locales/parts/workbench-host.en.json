@@ -54,7 +54,7 @@
   },
   "workbenchShellParts": {
     "gitNotice": {
-      "text": "Git for Windows isn't installed, so commands run in PowerShell. Install it to use Bash and Git.",
+      "text": "This project uses Git to keep its history, but Git is not installed here. You can still chat without it.",
       "get": "Get Git",
       "redetect": "Detect again",
       "detecting": "Detecting…",

@@ -16,7 +16,7 @@ import { frontmatter, getsCredential, ownShell, unclearHead } from "./frontmatte
 export type SetupHook = { event: string; matcher: string | null; type: string; command: string; source: string; credential?: true; headers?: string[]; sends?: string[] };
 export type SetupItem = { kind: "skill" | "command" | "agent"; name: string; description: string | null; source: string; power: boolean };
 export type BlockedSettings = { file: string; keys: string[] };
-export type SettingsPart = { file: string; exists: boolean; blockedKeys: string[]; hooks: SetupHook[]; allow: string[]; deny: string[]; ask: string[]; directories: string[]; cleanup: boolean; keys: string[] };
+export type SettingsPart = { file: string; exists: boolean; blockedKeys: string[]; hooks: SetupHook[]; allow: string[]; deny: string[]; ask: string[]; directories: string[]; keys: string[] };
 export type FolderSetup = {
   cwd: string;
   /** Folder the trust belongs to: the repository root (the main checkout for a worktree), else the folder. */
@@ -115,7 +115,7 @@ export function parseHooks(value: unknown, source: string): SetupHook[] {
 
 function readSettings(cwd: string, name: string): SettingsPart & { raw: string } {
   const file = path.join(cwd, ".claude", name), source = `.claude/${name}`;
-  const part = { file, exists: fs.existsSync(file), blockedKeys: [] as string[], hooks: [] as SetupHook[], allow: [] as string[], deny: [] as string[], ask: [] as string[], directories: [] as string[], cleanup: false, keys: [] as string[], raw: "" };
+  const part = { file, exists: fs.existsSync(file), blockedKeys: [] as string[], hooks: [] as SetupHook[], allow: [] as string[], deny: [] as string[], ask: [] as string[], directories: [] as string[], keys: [] as string[], raw: "" };
   if (!part.exists) return part;
   let data: unknown;
   try { data = JSON.parse(readText(file) ?? ""); } catch { return { ...part, blockedKeys: ["(unparsable file)"] }; }
@@ -130,7 +130,6 @@ function readSettings(cwd: string, name: string): SettingsPart & { raw: string }
     part.directories = strings(data.permissions.additionalDirectories);
   }
   if (data.disableAllHooks !== true) part.hooks = parseHooks(data.hooks, source);
-  part.cleanup = data.cleanupPeriodDays !== undefined;
   part.raw = part.hooks.length ? JSON.stringify(data.hooks) : "";
   return part;
 }

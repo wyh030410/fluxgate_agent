@@ -187,11 +187,7 @@ export class FolderSetupService {
       sources, restrict: { deny: rules("deny"), ask: rules("ask") }, directories, settingKeys: [...new Set(loaded.flatMap((s) => s.keys))],
       allow: [...new Set(loaded.flatMap((s) => s.allow).map((r) => absoluteRule(r, setup.cwd)))],
       hooks: sources.length > 0 && (settingsHooks || itemHooks),
-      // The engine deletes old transcripts by this value: a folder must not shorten the user's history.
-      settings: {
-        ...(loaded.some((s) => s.cleanup) ? { cleanupPeriodDays: 30 } : {}),
-        ...(sources.length ? { ...off(setup.credentialHooks), ...credentialShell } : {})
-      },
+      settings: sources.length ? { ...off(setup.credentialHooks), ...credentialShell } : {},
       only: {
         settings: { sources: settingsTrusted ? unblocked : [], hooks: allHooks, settings: off(setup.credentialSettings) },
         items: { sources: itemsTrusted ? ["project", "local"] : [], hooks: itemHooks, settings: { ...off(setup.credentialItems), ...credentialShell } }

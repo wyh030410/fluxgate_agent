@@ -158,6 +158,11 @@ function checkProjectLocalSettings(cwd) {
   }
   return { safe: findings.every((f) => f.disallowedKeys.length === 0), findings };
 }
+/**
+ * Days without use after which the engine deletes a transcript (`cleanupPeriodDays`, by itself 30): the conversation could
+ * not be continued then. Given with every start, where it counts before the settings files of user and project.
+ */
+const ENGINE_TRANSCRIPT_DAYS = 3650;
 let STRIP_ENV_PATTERNS, ENGINE_API_TIMEOUT_MS, NONESSENTIAL_TRAFFIC_SWITCHES, SECRET_ENV_KEYS, ENGINE_SETTINGS_ALLOWED_KEYS, GLOBAL_CONFIG_DENIED_KEYS, PROJECT_LOCAL_SETTINGS_ALLOWED_KEYS;
 
 
@@ -197,4 +202,4 @@ let STRIP_ENV_PATTERNS, ENGINE_API_TIMEOUT_MS, NONESSENTIAL_TRAFFIC_SWITCHES, SE
     ENGINE_SETTINGS_ALLOWED_KEYS = ["$schema", "cleanupPeriodDays", "outputStyle", "spinnerTipsEnabled", "feedbackSurveyState"], GLOBAL_CONFIG_DENIED_KEYS = ["primaryApiKey", "apiKeyHelper", "customApiKeyResponses", "env"];
     PROJECT_LOCAL_SETTINGS_ALLOWED_KEYS = ["$schema", "outputStyle", "spinnerTipsEnabled", "cleanupPeriodDays"];
 
-export { ENGINE_API_TIMEOUT_MS, ENGINE_SETTINGS_ALLOWED_KEYS, GLOBAL_CONFIG_DENIED_KEYS, NONESSENTIAL_TRAFFIC_SWITCHES, PROJECT_LOCAL_SETTINGS_ALLOWED_KEYS, SECRET_ENV_KEYS, STRIP_ENV_PATTERNS, assertModelEndpoint, buildEngineEnv, checkProjectLocalSettings, childProcessEnv, engineEnvPins, fixedEngineEnv, gitRoot, isClaudeModelName, isLoopbackUrl, safeOrigin, sanitizeEngineConfigDir, sanitizeJsonFile, stripEngineEnv };
+export { ENGINE_API_TIMEOUT_MS, ENGINE_SETTINGS_ALLOWED_KEYS, ENGINE_TRANSCRIPT_DAYS, GLOBAL_CONFIG_DENIED_KEYS, NONESSENTIAL_TRAFFIC_SWITCHES, PROJECT_LOCAL_SETTINGS_ALLOWED_KEYS, SECRET_ENV_KEYS, STRIP_ENV_PATTERNS, assertModelEndpoint, buildEngineEnv, checkProjectLocalSettings, childProcessEnv, engineEnvPins, fixedEngineEnv, gitRoot, isClaudeModelName, isLoopbackUrl, safeOrigin, sanitizeEngineConfigDir, sanitizeJsonFile, stripEngineEnv };

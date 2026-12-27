@@ -1,5 +1,5 @@
 // "@" over a whole project (more than 5000 files, folders, subagents), files dropped anywhere on the chat or the start
-// page, and /memory of a project.
+// page, a file that cannot be added, and /memory of a project.
 const fs = require("node:fs");
 const path = require("node:path");
 const { gw, gwRequests, loginFromWelcome, seen, send, skipTour } = require("./lib.cjs");
@@ -31,6 +31,53 @@ module.exports = async (ui) => {
 
   await loginFromWelcome(ui, "A");
   await gw({ record: "1" });
+
+  // A file that cannot be added says what to do instead, readable to the last word.
+  const zip = path.join(dir, "the files of the whole quarter and more.zip"), wide = ui.win().getContentSize();
+  fs.writeFileSync(zip, Buffer.from([0x50, 0x4b, 3, 4, 20, 0, 0, 0, 0, 0, 0, 0]));
+  ui.win().setContentSize(900, 640);
+  await ui.sleep(700);
+  const language = async (lang) => {
+    await ui.click(id("sidebar-account-btn"));
+    await ui.sleep(800);
+    await ui.click(id("account-menu-settings"));
+    await ui.waitFor(seen(id("settings-dialog")), { timeout: 8000 });
+    await ui.js(`document.querySelector('${id("settings-tab-general")}').scrollIntoView({ block: "center" })`);
+    await ui.sleep(300);
+    await ui.click(id("settings-tab-general"));
+    await ui.sleep(500);
+    await ui.js(`document.querySelector('${id(`settings-ui-lang-${lang}`)}').scrollIntoView({ block: "center" })`);
+    await ui.click(id(`settings-ui-lang-${lang}`));
+    await ui.sleep(500);
+    await ui.click(id("settings-dialog-close"));
+    await ui.waitFor(`!document.querySelector('${id("settings-dialog")}')`, { timeout: 8000 });
+    await ui.sleep(300);
+  };
+  await ui.dropFiles(".wb-draft", [zip, note]);
+  await ui.waitFor(seen(id("workbench-attachment-error")), { timeout: 8000 });
+  for (const [lang, want] of [["zh", "这种文件不能直接添加。把它放进一个文件夹，在 Code 里选这个文件夹"], ["en", "This file cannot be added. Put it in a folder and choose that folder in Code"]]) {
+    if (lang === "en") await language("en");
+    const chip = await ui.js(`(() => {
+      const e = document.querySelector('${id("workbench-attachment-error")} .wb-composer__chip-error'), list = document.querySelector('${id("workbench-attachments")}'), l = list.getBoundingClientRect(), r = document.createRange();
+      r.selectNodeContents(e);
+      return { text: e.textContent, whole: [...r.getClientRects()].every((b) => b.left >= l.left - 1 && b.right <= l.right + 1 && b.top >= l.top - 1 && b.bottom <= l.bottom + 1), over: list.scrollWidth - list.clientWidth, page: document.documentElement.scrollWidth - innerWidth };
+    })()`);
+    await shot(`cm-refused-${lang}.png`);
+    ui.check(`a refused file says what to do, in full (${lang}, 900 px)`, chip.text === want && chip.whole && chip.over <= 0 && chip.page <= 0, chip);
+  }
+  await language("zh");
+  const sheet = path.join(dir, "prices.xlsx"), zipped = new (require("jszip"))();
+  zipped.file("xl/workbook.xml", '<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="One" sheetId="1" r:id="rId1"/></sheets></workbook>');
+  zipped.file("xl/_rels/workbook.xml.rels", '<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>');
+  zipped.file("xl/worksheets/sheet1.xml", '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>SHEET-CELL</t></is></c><c r="B1"><v>42</v></c></row></sheetData></worksheet>');
+  zipped.file("[Content_Types].xml", '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>');
+  fs.writeFileSync(sheet, await zipped.generateAsync({ type: "nodebuffer" }));
+  await ui.dropFiles(".wb-draft", [sheet]);
+  await ui.sleep(500), await shot("cm-excel.png", 1);
+  ui.check("an Excel file is attached", !!(await ui.waitFor(`[...document.querySelectorAll('${id("workbench-attachment-ready")}')].some((e) => e.innerText.includes("prices"))`, { timeout: 10000 }).catch(() => false)), await ui.js(`document.querySelector('${id("workbench-attachments")}')?.innerText`));
+  while (await ui.js(`!!document.querySelector('${id("workbench-attachments")} button')`)) { await ui.click(`${id("workbench-attachments")} button`); await ui.sleep(400); }
+  ui.win().setContentSize(...wide);
+  await ui.sleep(700);
   await ui.click(id("shell-mode-code"));
   await ui.sleep(500);
   ui.pickFolder(project);
@@ -43,8 +90,9 @@ module.exports = async (ui) => {
   await shot("cm-mention-start.png");
   await clear();
   await ui.dropFiles(".wb-draft", [note], { drop: false });
-  await shot("cm-drop-start.png", 1);
+  // Looked at before the picture: the sign goes 600 ms after the last movement of the file.
   ui.check("the start page shows where files land", await ui.js(seen(id("workbench-drop-overlay"))));
+  await shot("cm-drop-start.png", 1);
   await ui.dropFiles(".wb-draft", [note]);
   ui.check("a file dropped beside the box is attached", !!(await ui.waitFor(`document.querySelector('${id("workbench-composer")}').innerText.includes("note.txt")`, { timeout: 8000 }).catch(() => false)));
   await send(ui, "start here");
@@ -89,8 +137,8 @@ module.exports = async (ui) => {
 
   await ui.js(`document.querySelector('${id("workbench-message-assistant")}').scrollIntoView({ block: "center" })`), await ui.sleep(500);
   await ui.dropFiles(id("workbench-message-assistant"), [note], { drop: false });
-  await shot("cm-drop.png", 1);
   ui.check("the chat shows where files land", await ui.js(seen(id("workbench-drop-overlay"))));
+  await shot("cm-drop.png", 1);
   await ui.dropFiles(id("workbench-message-assistant"), [note]);
   ui.check("a file dropped on the conversation is attached", !!(await ui.waitFor(seen(id("workbench-attachment-ready")), { timeout: 8000 }).catch(() => false)));
   ui.check("and the overlay goes away", !(await ui.js(seen(id("workbench-drop-overlay")))));

@@ -31,7 +31,7 @@ import WbContextRing from "@/workbench/WbContextRing.vue";
 import ComposerPet from "@/workbench/ComposerPet.vue";
 import { useModeLimits } from "@/workbench/lib/modeLimits.js";
 import { petEnabled } from "@/workbench/lib/composerPet.js";
-import { errorCode, fn_Js, fn_jr, isImageFile } from "@/workbench/lib/attachments.js";
+import { errorCode, fn_Js, fn_jr, isImageFile, isUploading } from "@/workbench/lib/attachments.js";
 
 function fn_zh(arg) {
   return isImageFile({
@@ -49,9 +49,6 @@ function fn_Oh(arg) {
 }
 function fn_Bh2(arg) {
   return arg.filter(item => item.status === 'ready' && item.attachmentId).map(item => item.attachmentId);
-}
-function fn_jh(arg) {
-  return arg.some(item => item.status === 'uploading' || item.status === 'staged');
 }
 </script>
 
@@ -292,7 +289,7 @@ const state9 = ref(0);
 const isDragging = computed(() => state9.value > 0 && !disabled3.value);
 const disabled3 = computed(() => props.disabled || props.archived);
 const computedValue = computed(() => fn_Bh2(props.attachments));
-const computedValue2 = computed(() => fn_jh(props.attachments));
+const computedValue2 = computed(() => isUploading(props.attachments));
 const computedValue3 = computed(() => props.modelValue.trim().length > 0 || computedValue.value.length > 0 || props.elementRefs.length > 0);
 const isReady = computed(() => !disabled3.value && !props.sending && !computedValue2.value && computedValue3.value);
 const resources = ref([]);
@@ -1043,6 +1040,15 @@ defineExpose({
   focus() {
     textarea.value?.focus();
   },
+  focusEnd() {
+    const length = textarea.value?.value.length ?? 0;
+    textarea.value?.focus();
+    textarea.value?.setSelectionRange(length, length);
+  },
+  pickFiles() {
+    fileInput.value?.click();
+  },
+  send: () => fn8('send'),
   openMenu(arg) {
     nextTick(() => {
       if (arg === 'permission') {
@@ -1242,26 +1248,13 @@ onBeforeUnmount(() => {
               <FolderPlusIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
             </template> {{ t('workbenchComposer.addFolder') }}</WbMenuItem>
           <WbMenuItem
+            v-if="computedValue8"
             data-add-item=""
-            :disabled="!computedValue8"
-            :aria-disabled="computedValue8 ? undefined : 'true'"
-            class="wb-composer__github-item"
-            :class="{ 'is-disabled': !computedValue8 }"
             data-testid="workbench-add-github-issue"
             @select="handleSelect4"
-          >
-            <span class="wb-composer__menu-copy">
-              <span>{{ t('workbenchComposer.importGithubIssue') }}</span>
-              <small
-                v-if="!computedValue8"
-                class="wb-composer__menu-sub"
-                data-testid="workbench-github-issue-unavailable"
-              >{{ t('workbenchComposer.githubIssueUnavailable') }}</small>
-            </span>
-            <template #icon>
+          ><template #icon>
               <CircleDotIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
-            </template>
-          </WbMenuItem>
+            </template> {{ t('workbenchComposer.importGithubIssue') }}</WbMenuItem>
           <WbMenuItem data-add-item="" data-testid="workbench-add-slash" @select="handleSelect5"><template #icon>
               <SlashIcon :size="15" :stroke-width="1.75" aria-hidden="true" />
             </template> {{ t('workbenchComposer.slashCommands') }}</WbMenuItem>
@@ -1548,9 +1541,11 @@ onBeforeUnmount(() => {
                 class="wb-composer__thumb-overlay is-error"
                 role="alert"
               >
-                <span class="wb-composer__thumb-err-badge" aria-hidden="true">
-                  <CircleAlertIcon :size="14" :stroke-width="2" />
-                </span>
+                <WbTooltip :text="fn(attachment)" side="top">
+                  <span class="wb-composer__thumb-err-badge" aria-hidden="true">
+                    <CircleAlertIcon :size="14" :stroke-width="2" />
+                  </span>
+                </WbTooltip>
                 <WbTooltip
                   v-if="attachment.errorCode === 'NETWORK_ERROR' || attachment.errorCode === errorCode"
                   :text="fn(attachment)"
@@ -2291,8 +2286,21 @@ onBeforeUnmount(() => {
   color: var(--wb-fg-3);
 }
 
+/* The reason is a sentence: it wraps instead of running out of the box. */
+.wb-composer__chips:has(.wb-composer__chip.is-error) {
+  flex-wrap: wrap;
+}
+
 .wb-composer__chip.is-error {
   border-color: var(--wb-danger);
+  max-width: 100%;
+  white-space: normal;
+}
+
+.wb-composer__chip.is-error .wb-composer__chip-name {
+  flex: 0 1 auto;
+  max-width: 180px;
+  white-space: nowrap;
 }
 
 .wb-composer__chip-name {
@@ -2303,6 +2311,8 @@ onBeforeUnmount(() => {
 
 .wb-composer__chip-error {
   color: var(--wb-danger-fg);
+  flex: 1;
+  min-width: 0;
 }
 
 .wb-composer__voice-slot {
@@ -2424,24 +2434,6 @@ onBeforeUnmount(() => {
 
 .wb-composer__add-menu {
   min-width: 268px;
-}
-
-.wb-composer__github-item .wb-menu-text {
-  white-space: normal;
-}
-
-.wb-composer__menu-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.wb-composer__menu-sub {
-  color: var(--wb-fg-3);
-  font-size: var(--wb-text-xs);
-  line-height: 1.35;
-  white-space: normal;
 }
 
 .wb-composer__plugin-row {

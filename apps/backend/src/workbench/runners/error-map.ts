@@ -27,8 +27,11 @@ function localizedRateLimitMessage(text9) {
 function codeForStatus(status2, text9) {
   return status2 === 401 ? { code: "AUTH_INVALID", hint: null } : status2 === 402 ? { code: "INSUFFICIENT_BALANCE", hint: null } : status2 === 403 ? /messages dispatch/i.test(text9) ? { code: "GATEWAY_FORBIDDEN", hint: "group_dispatch_disabled" } : /balance|余额|quota|额度/i.test(text9) ? { code: "INSUFFICIENT_BALANCE", hint: null } : { code: "GATEWAY_FORBIDDEN", hint: null } : status2 === 404 ? { code: "MODEL_NOT_AVAILABLE", hint: null } : status2 === 413 ? { code: "CONTEXT_TOO_LONG", hint: "request_too_large" } : status2 === 429 ? /额度已用完|API_KEY_QUOTA_EXHAUSTED/i.test(text9) ? { code: "INSUFFICIENT_BALANCE", hint: null } : { code: "RATE_LIMITED", hint: null } : status2 === 529 ? { code: "UPSTREAM_OVERLOADED", hint: null } : status2 === 400 ? /prompt is too long|context length|too many tokens/i.test(text9) ? { code: "CONTEXT_TOO_LONG", hint: null } : /model/i.test(text9) && /not (found|supported|available|allowed)/i.test(text9) ? { code: "MODEL_NOT_AVAILABLE", hint: null } : { code: "TURN_FAILED", hint: "bad_request" } : status2 >= 500 ? { code: "UPSTREAM_ERROR", hint: null } : { code: "TURN_FAILED", hint: null };
 }
+/** What the engine says when it is to continue a conversation whose transcript is gone. */
+const recordMissing = (text9) => /No conversation found with session ID/i.test(text9 ?? "");
 function mapEngineError(input2) {
   let text9 = input2.text ?? "", status2 = input2.httpStatus ?? statusFromText(text9), code = "TURN_FAILED", hint = null;
+  if (status2 === null && recordMissing(text9)) return makeErrorBody("CONVERSATION_RECORD_MISSING", "the engine has no record of this conversation any more", { detail: cleanEngineDetail(text9) });
   // The key proxy's own words (keyproxy/proxy.ts): the proxy of this computer, not the service behind it.
   let proxyCode = /\((PROXY_(?:UNREACHABLE|AUTH_REQUIRED|REFUSED)|SERVER_CERTIFICATE_UNKNOWN|CLIENT_CERTIFICATE_REFUSED)\)/.exec(text9)?.[1];
   if (proxyCode)
@@ -86,4 +89,4 @@ let STATUS_RE, STATUS_PAREN_RE;
 
     STATUS_RE = /API Error:\s*(\d{3})/i, STATUS_PAREN_RE = /API Error:[^\n(]*\((\d{3})\)/i;
 
-export { STATUS_PAREN_RE, STATUS_RE, cleanEngineDetail, codeForStatus, localizedRateLimitMessage, mapEngineError, statusFromText };
+export { STATUS_PAREN_RE, STATUS_RE, cleanEngineDetail, codeForStatus, localizedRateLimitMessage, mapEngineError, recordMissing, statusFromText };

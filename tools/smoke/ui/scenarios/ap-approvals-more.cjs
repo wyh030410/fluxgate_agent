@@ -71,6 +71,30 @@ module.exports = async (ui) => {
   ui.check("the conversation keeps the note", (await ui.js(`document.querySelector('${T("workbench-tool-approval-comment")}')?.textContent ?? document.body.innerText`)).includes("keep the old names"));
   await shot("ap-comment-sent.png");
 
+  // One click on the main button, and Ctrl+Enter: each time this once, no rule.
+  const rules = async () => (await api(`/approvals?projectId=${projectId}`)).rules;
+  const resolved = async () => (await events(sessionId, "permission.resolved")).at(-1)?.payload;
+  const before = JSON.stringify(await rules());
+  for (const how of ["click", "keys"]) {
+    fs.rmSync(path.join(dir, "one.txt"), { force: true });
+    await ask(`the same, ${how}`, [note("one")]);
+    ui.check(`${how}: allowed before, the same command asks again`, await until(CARD) && !has("one"));
+    await ui.sleep(500);
+    if (how === "click") {
+      ui.check("the main button is the one for this time, the arrow has the rest", (await ui.js(`document.querySelector('.wb-approval-split .wb-btn').dataset.testid`)) === "workbench-approval-allow-once" && await ui.js(seen(T("workbench-approval-always-more"))) && !(await ui.js(seen(T("workbench-approval-remember")))));
+      // The second half of a double click belongs to the card before this one.
+      const r = await ui.rect(T("workbench-approval-allow-once")), at = { x: Math.round(r.x + r.w / 2), y: Math.round(r.y + r.h / 2), button: "left", clickCount: 2 };
+      for (const type of ["mouseDown", "mouseUp"]) ui.win().webContents.sendInputEvent({ type, ...at });
+      await ui.sleep(1500);
+      ui.check("the second half of a double click allows nothing", !has("one") && await ui.js(seen(T("workbench-approval-allow-once"))));
+      await ui.click(T("workbench-approval-allow-once"));
+    } else await ui.press("Enter", { modifiers: ["control"] });
+    ui.check(`${how}: it runs at once, without a second question`, !!(await waitFor(() => has("one"), 20000)) && !(await ui.js(seen(T("workbench-approval-confirm")))));
+    await idle();
+    const answer = await resolved();
+    ui.check(`${how}: only this once, no rule is saved`, answer?.scope === "once" && JSON.stringify(await rules()) === before, { answer, before, now: await rules() });
+  }
+
   // perm-20
   await ui.click(T("workbench-permission-mode-trigger"));
   await until(seen(T("workbench-permission-mode-auto")), 5000);
@@ -171,8 +195,11 @@ module.exports = async (ui) => {
   ui.check("the group folds and opens", folded > 0 && await height() > folded + 20, folded);
 
   await goTo(ui, `/workbench/${taskSession}`);
-  await until(seen(T("workbench-approval-always-allow")), 15000);
+  await until(seen(T("workbench-approval-always-more")), 15000);
   await ui.sleep(500);
+  await ui.click(T("workbench-approval-always-more"));
+  await until(seen(T("workbench-approval-always-allow")), 5000);
+  await ui.sleep(300);
   await ui.click(T("workbench-approval-always-allow"));
   await until(seen(T("workbench-approval-confirm")), 5000);
   await ui.sleep(400);

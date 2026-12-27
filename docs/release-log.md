@@ -20,20 +20,37 @@ Status values: `building` → `out` → `verified` (or `rolled back`). The newes
 
 -->
 
-## agent 0.9.0
+## 2026-12-27 agent 0.9.1
 
-- Status: building
-- Agent version: 0.9.0
-- Update feed: none
-- Notes: signing in through the website instead of pasting a key (docs/LOGIN-FLOW.md); needs `/connect.html` on the site, there since 2026-12-26. The context panel shows what fills the context and sets the threshold of automatic compaction. Claude can put pictures and files into the conversation and write documents that the user edits at the same time. The Files panel keeps the line ends of a file. Five skills for Word, PDF, PowerPoint, Excel and for writing skills come with the app; they need Python (and partly Node.js, LibreOffice) on the computer.
+- Status: out
+- Agent commit: 88ece66 (after it only this file and one test changed)
+- Agent version: 0.9.1
+- Contract: contracts/gateway-api.json as of this commit (written for sub2api v0.2.26)
+- Installer: Fluxgate-Setup-0.9.1-x64.exe, sha256 7ab8d524717a5bcee04c7214b261d3919b9d2705c055d263d432c19476369f1a, 264923216 bytes, on the site; 0.9.0 is kept for a rollback
+- Gateway: sub2api 0.2.31; the new pages of the site (console-6) go out together with it
+- Verification: unit tests ok (911), smoke:backend ok, all 98 UI scenarios and all 67 every-button checks ok against the mock. The owner tried this installer and approved it. Not checked: Word, Excel and PowerPoint files opened in the real programs by us, other Windows versions.
+- Update feed: none (users download the installer again; it installs over 0.9.0)
+- Notes, for users:
+  - A conversation that was not used for 30 days can still be continued. This does not bring back what an earlier version already removed.
+  - When the network fails or the balance is used up, the error has a button to send the message again.
+  - A line above the message box says when less than $2 is left.
+  - In Code, a message without a folder can go out as a plain chat; no Windows dialog opens by itself.
+  - One button to get in, Log in or sign up; the first time the browser opens at once, and the client comes back by itself.
+  - New users start in Chat, with three examples to click. The folder chosen last is still chosen after a restart.
+  - Excel and PowerPoint files and older Chinese text files can be attached.
+  - Allowing something once is the main button; the lasting permission is behind the arrow.
+  - A finished Word, Excel or PowerPoint file opens in its program with one click.
+  - Error messages say in plain words what to do.
+  - Contact support shows the contact; a sign-in that ended says how to sign in again.
+  - Deleting a session also deletes its uploads and Claude's record of it, unless a fork still needs them.
 
 ## 2026-12-26 agent 0.9.0
 
-- Status: building
-- Agent commit: a2b3639 (the installer was built from it; this entry came after)
+- Status: out
+- Agent commit: a2b3639, merged with cdbc189 (pull request 52; after a2b3639 only this file and one test changed)
 - Agent version: 0.9.0
 - Contract: contracts/gateway-api.json as of this commit (written for sub2api v0.2.26)
-- Installer: Fluxgate-Setup-0.9.0-x64.exe, sha256 66b106096a21b66666ff0ee22bd8dc6544a6c46fa6cd6c1c3b899123e9a19827, 264913225 bytes
+- Installer: Fluxgate-Setup-0.9.0-x64.exe, sha256 66b106096a21b66666ff0ee22bd8dc6544a6c46fa6cd6c1c3b899123e9a19827, 264913225 bytes, on the site; 0.8.0 is kept for a rollback
 - Gateway: sub2api 0.2.31; the sign-in page of the site (/connect.html) is needed and in place
 - Verification (§2): unit tests ok (852), smoke:backend ok, all 97 UI scenarios ok against the mock. The owner signed in and had a conversation with an earlier build of this version. Not checked: send_file, documents and the shipped skills with a real model.
 - Update feed: none (users download the installer again; it installs over 0.8.0)

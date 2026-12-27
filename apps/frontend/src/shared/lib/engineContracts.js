@@ -69,7 +69,7 @@ const const_Yd = {
   NETWORK_ERROR: {
     http: 502,
     retryable: true,
-    action: 'diagnose',
+    action: 'retry',
     category: 'network'
   },
   ENGINE_BINARY_MISSING: {
@@ -142,6 +142,13 @@ const const_Yd = {
     http: 409,
     retryable: true,
     action: 'retry',
+    category: 'session'
+  },
+  /** The engine no longer has the record of this conversation: it can be read, not continued. */
+  CONVERSATION_RECORD_MISSING: {
+    http: 409,
+    retryable: false,
+    action: 'none',
     category: 'session'
   },
   SESSION_LOAD_FAILED: {
@@ -225,7 +232,7 @@ const const_Yd = {
   GIT_UNAVAILABLE: {
     http: 400,
     retryable: false,
-    action: 'diagnose',
+    action: 'none',
     category: 'workspace'
   },
   GIT_LFS_MISSING: {

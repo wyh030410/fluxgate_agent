@@ -383,6 +383,7 @@
       "copyPath": "Copy path",
       "gone": "This file is no longer there",
       "revealFailed": "The folder did not open: the file may have been moved or deleted",
+      "noProgram": "No program could open it. It is shown in its folder; install WPS or Office, then double-click it",
       "writing": "Claude is writing…",
       "edited": "You changed it"
     },
@@ -470,9 +471,9 @@
       "open_billing": "Open settings",
       "recharge": "Top up",
       "contact_support": "Contact support",
-      "reinstall": "Repair installation",
+      "reinstall": "Download the app again",
       "choose_folder": "Choose folder",
-      "diagnose": "Diagnose network",
+      "network_settings": "Network settings",
       "review_changes": "Review changes",
       "install_lfs": "Install Git LFS",
       "choose_worktree_mode": "Choose what to do"
@@ -491,9 +492,9 @@
         "next": "Sign in and try again"
       },
       "AUTH_INVALID": {
-        "title": "Authentication failed",
-        "reason": "the sign-in has expired or was revoked",
-        "next": "Sign in again"
+        "title": "Please sign in again",
+        "reason": "you have been signed out",
+        "next": "Click \"Sign in again\", then \"Sign in with the browser\", then \"Allow\" on the web page; the sessions on this computer are still here"
       },
       "SUBSCRIPTION_EXHAUSTED": {
         "title": "Subscription quota exhausted",
@@ -516,24 +517,26 @@
         "next": "Choose another model"
       },
       "RATE_LIMITED": {
-        "title": "Too many requests",
-        "reason": "the rate limit was reached",
-        "next": "Wait a moment and try again"
+        "title": "Too fast",
+        "reason": "too many requests in a short time",
+        "next": "Wait a moment, then try again"
       },
       "UPSTREAM_OVERLOADED": {
-        "title": "Service busy",
-        "reason": "the upstream service is overloaded",
-        "next": "Try again shortly"
+        "title": "Busy right now",
+        "reason": "the service cannot keep up at the moment",
+        "next": "Wait a moment, then try again",
+        "nextRetry": "Wait a moment, then click \"Try again\""
       },
       "UPSTREAM_ERROR": {
-        "title": "Upstream error",
-        "reason": "the upstream service returned an error",
-        "next": "Try again shortly"
+        "title": "Something went wrong",
+        "reason": "this did not work",
+        "next": "Wait a moment, then try again",
+        "nextRetry": "Wait a moment, then click \"Try again\""
       },
       "CONTEXT_TOO_LONG": {
-        "title": "Context window is full",
-        "reason": "the conversation exceeds the model's context limit",
-        "next": "Compact the context to continue"
+        "title": "This conversation is too long",
+        "reason": "it is longer than the model can read at once",
+        "next": "Compact it to go on"
       },
       "NETWORK_ERROR": {
         "title": "Network error",
@@ -543,17 +546,18 @@
       "ENGINE_BINARY_MISSING": {
         "title": "Engine missing",
         "reason": "the bundled engine is missing or damaged",
-        "next": "Repair the installation"
+        "next": "Install it over this one; your conversations are kept"
       },
       "ENGINE_START_FAILED": {
-        "title": "Engine failed to start",
-        "reason": "the engine did not start",
-        "next": "Try again"
+        "title": "Claude did not start",
+        "reason": "the built-in Claude Code did not start",
+        "next": "Try again",
+        "nextRetry": "Click \"Try again\""
       },
       "ENGINE_CRASHED": {
-        "title": "Engine stopped",
-        "reason": "the engine exited unexpectedly; output so far is kept",
-        "next": "Resume the session"
+        "title": "Claude stopped unexpectedly",
+        "reason": "what is already done is still here",
+        "next": "You can continue"
       },
       "ENGINE_PROTOCOL_ERROR": {
         "title": "Engine communication failed",
@@ -589,6 +593,11 @@
         "title": "Session busy",
         "reason": "the session is still handling the previous request",
         "next": "Try again shortly"
+      },
+      "CONVERSATION_RECORD_MISSING": {
+        "title": "Cannot continue",
+        "reason": "the record of this conversation is gone, so it cannot be continued",
+        "next": "You can still read it; please start a new session"
       },
       "SESSION_LOAD_FAILED": {
         "title": "Failed to load session",
@@ -641,9 +650,9 @@
         "next": "Compress or split it, then add it again"
       },
       "ATTACHMENT_UNSUPPORTED": {
-        "title": "Attachment type not supported",
-        "reason": "this file cannot be sent to the current model",
-        "next": "Convert it or choose another model"
+        "title": "This file cannot be added",
+        "reason": "Claude cannot read this kind of attachment",
+        "next": "Put it in a folder and choose that folder in Code"
       },
       "ATTACHMENT_CORRUPT": {
         "title": "Attachment unreadable",
@@ -758,7 +767,7 @@
       "ENGINE_INTEGRITY_FAILED": {
         "title": "Engine check failed",
         "reason": "the bundled engine or portable Git does not match the locked version, or was not verified at start-up",
-        "next": "Reinstall the app"
+        "next": "Install it over this one; your conversations are kept"
       },
       "EXTENSION_NOT_FOUND": {
         "title": "Extension not found",
@@ -789,7 +798,7 @@
       "request_too_large": "the request is too large",
       "cwd_missing": "the working directory does not exist",
       "key_missing": "no API key is configured",
-      "personal_key_refused": "there is no working API key; reconnect",
+      "personal_key_refused": "you have been signed out",
       "workbench_disconnected": "the workbench is disconnected from Fluxgate",
       "network_error": "Fluxgate could not be reached; send again once you are online",
       "allow_bypass_setting": "Turn on \"Allow bypass permissions mode\" in Settings first",

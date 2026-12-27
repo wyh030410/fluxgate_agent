@@ -85,8 +85,7 @@ module.exports = async (ui) => {
   // Pull request opened in the chat
   await gw(toolMode("PowerShell", { command: "gh pr create --title 'Add order cards' --body ''", description: "Open the pull request" }));
   await send(ui, "open a pull request");
-  await ui.click('[data-testid="workbench-approval-always-allow"], [data-testid="workbench-approval-allow-once"]', { timeout: 20000 });
-  await ui.click('[data-testid="workbench-approval-confirm-accept"]', { timeout: 5000 });
+  await ui.click('[data-testid="workbench-approval-allow-once"]', { timeout: 20000 });
   const pr = '[data-detail-section="pull-request"] .pr-card';
   await ui.waitFor(seen(pr), { timeout: 30000 }).catch(() => {});
   await gw({ messages: "ok" });

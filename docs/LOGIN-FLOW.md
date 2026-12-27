@@ -10,7 +10,9 @@ the website and allows the app there, or pastes a key; every feature uses that o
 ## Signing in through the website
 
 Every sign-in entry opens one dialog (`apps/frontend/public/personal-key.js`, which also holds all of its texts in
-Chinese and English). Its first screen has one button:
+Chinese and English). Its first screen has one button. When no account has ever connected on this computer, there is
+nothing to read or choose first and the browser opens at once. Otherwise, with a `reconnect_reason` and without network
+the dialog waits for the click:
 
 1. The app listens on a random port of 127.0.0.1 and makes a P-256 key pair and a random state for this one attempt
    (`integration/web-login.ts`). The browser opens `<site>/connect.html#p=<port>&k=<public key>&s=<state>&x=<expiry, seconds>`
@@ -23,7 +25,8 @@ Chinese and English). Its first screen has one button:
    state as additional data) and opens `http://127.0.0.1:<port>/login?s=&e=&d=`. History and logs hold ciphertext only,
    and the private key is gone when the attempt ends. A login is never handed to `fluxgate://`: any program can register it.
 4. The app checks state, host and content, then connects as with a pasted key and sends the browser to
-   `<site>/connect.html#done` or `#failed`.
+   `<site>/connect.html#done` or `#failed`. The window that asked comes to the front (`studio:show-window`), also for the
+   question below; not after an error. Windows may only let its button in the taskbar blink.
 
 An attempt ends after one answer, after 10 minutes, when it is cancelled or when another one starts. `user` is the id on
 the website. A salted digest of it is kept with the local account, so the same person finds their sessions with a new

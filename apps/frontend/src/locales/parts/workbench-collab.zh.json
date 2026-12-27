@@ -1,6 +1,7 @@
 {
   "workbenchCollab": {
     "entry": {
+      "menu": "让多个 Claude 一起做…",
       "label": "协作模式",
       "openConfig": "配置协作模式",
       "off": "协作模式",

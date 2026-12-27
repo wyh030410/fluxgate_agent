@@ -231,7 +231,7 @@ defineExpose({ focus: () => heading.value?.focus() });
 
 .wb-ctxpanel .wb-ctxpanel-rows {
   display: grid;
-  gap: 6px;
+  gap: 4px;
   padding: 4px 0;
 }
 
@@ -240,6 +240,7 @@ defineExpose({ focus: () => heading.value?.focus() });
   display: grid;
   gap: 10px;
   grid-template-columns: 9px minmax(0,1fr) auto 3.6em;
+  min-height: 24px;
 }
 
 .wb-ctxpanel-rows li>i {
@@ -274,6 +275,7 @@ defineExpose({ focus: () => heading.value?.focus() });
 }
 
 .wb-ctxpanel-rows button {
+  min-height: 24px;
   text-decoration: underline dotted;
   text-underline-offset: 3px;
 }

@@ -42,14 +42,19 @@
     },
     "insufficientBalance": {
       "title": "Insufficient balance",
-      "desc": "Your balance is too low to complete this generation. Please top up and try again.",
+      "desc": "This request was not completed. You can retry after topping up.",
       "recharge": "Top up",
       "later": "Later"
     },
+    "lowBalance": {
+      "left": "{amount} left in your balance",
+      "topUp": "Top up",
+      "dismiss": "Hide for a day"
+    },
     "sessionExpired": {
-      "title": "API key no longer works",
-      "desc": "This key was deleted, disabled or has expired. Paste a working key to reconnect. The sessions on this computer are still here.",
-      "relogin": "Reconnect",
+      "title": "Please sign in again",
+      "desc": "You have been signed out. Click \"Sign in again\", then \"Sign in with the browser\", then \"Allow\" on the web page. The sessions on this computer are still here.",
+      "relogin": "Sign in again",
       "later": "Later"
     },
     "supportDialog": {

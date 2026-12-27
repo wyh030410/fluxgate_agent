@@ -157,10 +157,11 @@ test("the store: a page picture is read by the card, never sent as an attachment
   const page = store.storeToolImage(A, SESSION, picture, "page"), other = store.storeToolImage(A, randomUUID(), picture, "page"), read = store.storeToolImage(A, SESSION, picture);
   assert.deepEqual((await store.readImage(A, page.attachmentId)).data, picture);
   await assert.rejects(store.resolve(A, SESSION, [page.attachmentId]), (e) => e.code === "ATTACHMENT_NOT_FOUND");
-  store.removePagePictures(A, SESSION);
+  store.removeOfSessions(A, [SESSION], [], () => new Map());
   await assert.rejects(store.readImage(A, page.attachmentId), (e) => e.code === "ATTACHMENT_NOT_FOUND");
   assert.ok(!fs.readdirSync(path.join(storageDir, Buffer.from(A).toString("hex"))).some((f) => f.startsWith(page.attachmentId)));
-  assert.ok(await store.readImage(A, other.attachmentId) && await store.readImage(A, read.attachmentId), "only the pictures of this session's pages");
+  await assert.rejects(store.readImage(A, read.attachmentId), (e) => e.code === "ATTACHMENT_NOT_FOUND");
+  assert.ok(await store.readImage(A, other.attachmentId), "only what belongs to this session");
 });
 
 test("in a conversation: the model and the export get nothing of the card; deleting the session deletes the picture", async (t) => {
@@ -214,7 +215,7 @@ test("deleting a project deletes the pictures of all its sessions, and no others
   const session = (projectId) => { const id = randomUUID(); db.prepare("INSERT INTO workbench_sessions (id, account_id, project_id, runner_kind, auth_mode, cwd, created_at, updated_at) VALUES (?, ?, ?, 'local-claude', 'x', ?, 't', 't')").run(id, A, projectId, root); return id; };
   const [gone, stays] = [project("gone"), project("stays")], picture = await mod.cardPicture(shot), keep = (id) => attachments.storeToolImage(A, id, picture, "page").attachmentId;
   const lost = [keep(session(gone)), keep(session(gone))], kept = keep(session(stays));
-  new mod.ProjectOperations(store, { attachments }).erase(A, gone);
+  new mod.ProjectOperations(store, { attachments, store, logger: console, leftoversOf: mod.SessionService.prototype.leftoversOf }).erase(A, gone);
   assert.equal(store.getProject(A, gone), null);
   for (const id of lost) await assert.rejects(attachments.readImage(A, id), (e) => e.code === "ATTACHMENT_NOT_FOUND");
   assert.deepEqual((await attachments.readImage(A, kept)).data, picture);

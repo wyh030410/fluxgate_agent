@@ -79,7 +79,7 @@
       "balanceDesc": "按量服务可用余额（美元）。",
       "topUp": "充值",
       "topUpDesc": "前往 Fluxgate 网站充值。",
-      "openWebsite": "打开充值页面"
+      "openWebsite": "充值（联系开发者微信）"
     },
     "usage": {
       "title": "使用情况",

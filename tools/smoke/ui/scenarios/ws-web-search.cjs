@@ -20,7 +20,6 @@ module.exports = async (ui) => {
       const fresh = (await gwRequests()).slice(before.length), told = fresh.find((r) => r.kind === "main" && r.toolResult);
       if (told) { await ui.sleep(1200); return { told: told.told, ms: Date.now() - t0, asked: fresh.filter((r) => r.kind === "search").length }; }
       if (await ui.js(seen(T("workbench-approval-deny")))) {
-        if (!(await ui.js(seen(T("workbench-approval-allow-once"))))) await ui.click(T("workbench-approval-always-more"));
         await ui.click(T("workbench-approval-allow-once"));
         await ui.sleep(800);
       }

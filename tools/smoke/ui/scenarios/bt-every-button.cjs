@@ -71,12 +71,15 @@ module.exports = async (ui) => {
       if (ui.win().getContentSize()[0] !== w) ui.win().setContentSize(w, h);
       await ui.sleep(500);
     };
-    const until = Date.now() + (Number(process.env.FLUXGATE_UI_SECONDS) || 690) * 1000, run = Number(sub || 1) - 1, share = [run, RUNS[part]];
+    // Signed out, one button (the collapsed sidebar) leads to nearly everything: more runs do not make that one shorter.
+    // The + menu of a session holds the settings for several Claudes with all their lists: twice as much as the other screens.
+    const limit = part === "welcome" ? 790 : ["session", "narrow"].includes(part) ? 1290 : 690;
+    const until = Date.now() + (Number(process.env.FLUXGATE_UI_SECONDS) || limit) * 1000, run = Number(sub || 1) - 1, share = [run, RUNS[part]];
     // Settings and panels have runs of their own, at 900 px in the layout of 760 too: what their buttons open is pressed there.
     // The scheduled tasks have theirs in bs-settings-buttons.cjs. The usage and the way back open from the first screen as well.
     const SETTINGS = T("settings-dialog"), PANELS = `[data-panel-area], ${T("usage-popover")}, ${T("workbench-rewind-dialog")}:not(:has(${T("workbench-summarize-stop")}))`;
     const other = part === "settings" ? null : `${SETTINGS}, [data-schedules-dialog]`, later = ["panels", "settings"].includes(part) ? null : PANELS;
-    const go = (where, home, more = {}) => c.crawl({ where, home, never, why, shot, done, clicked, pages: /^\/workbench(\/[^/]*)?$/, other, later, brief: BRIEF, same: /\|menuitem(radio)?\|English$/, ...more, seconds: Math.max(1, Math.min(more.seconds ?? 690, (until - Date.now()) / 1000)) });
+    const go = (where, home, more = {}) => c.crawl({ where, home, never, why, shot, done, clicked, pages: /^\/workbench(\/[^/]*)?$/, other, later, brief: BRIEF, same: /\|menuitem(radio)?\|English$/, ...more, seconds: Math.max(1, Math.min(more.seconds ?? limit, (until - Date.now()) / 1000)) });
     const done = new Set(), clicked = new Map();
     const composer = seen(T("workbench-composer-input"));
 
