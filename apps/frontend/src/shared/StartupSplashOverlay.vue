@@ -10,9 +10,6 @@ import { openSettings, revealSetting } from "@/shared/lib/settingsDialogState.js
 import FluxgateSplash from "@/shared/FluxgateSplash.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 
-const const_V62 = `${fluxgate}/register`;
-const SignUpText = 'Sign up';
-const LogInText = 'Log in';
 const const_TW2 = 320;
 const const_xW = 1500;
 const studioSplashDoneKey = 'studio:splash-done';
@@ -57,7 +54,6 @@ const welcomeVisible = ref(false);
 const statusWaitTimedOut = ref(false);
 const welcomeDismissed = ref(false);
 const browserOffline = ref(typeof navigator < 'u' ? navigator.onLine === false : false);
-const signupBtnRef = ref(null);
 const loginBtnRef = ref(null);
 const websiteBtnRef = ref(null);
 const certificateBtnRef = ref(null);
@@ -203,9 +199,6 @@ function fn10() {
     }, const_TW2);
   }
 }
-function handleClick() {
-  openUrl2(const_V62);
-}
 function handleClick2() {
   if (window.__fluxgateOpenOfficialSite) {
     window.__fluxgateOpenOfficialSite(() => openUrl2(fluxgate));
@@ -234,7 +227,7 @@ function fn11(arg) {
 }
 function fn12() {
   const list = [];
-  for (const item of [signupBtnRef.value, loginBtnRef.value, websiteBtnRef.value, certificateBtnRef.value, offlineBtnRef.value]) {
+  for (const item of [loginBtnRef.value, websiteBtnRef.value, certificateBtnRef.value, offlineBtnRef.value]) {
     const value5 = fn11(item);
     if (value5) {
       list.push(value5);
@@ -331,20 +324,6 @@ onUnmounted(() => {
           data-testid="splash-welcome-actions"
         >
           <div class="splash-pill-row" data-testid="splash-pill-row">
-            <WbButton
-              ref_key="signupBtnRef"
-              ref="signupBtnRef"
-              variant="ghost"
-              class="splash-pill-btn splash-signup-btn app-no-drag sh-no-lite-anim"
-              :tabindex="welcomeVisible ? 0 : -1"
-              data-testid="splash-signup-btn"
-              @click="handleClick"
-            >
-              <span class="splash-pill-label">{{ SignUpText }}</span>
-              <span class="splash-pill-circle sh-no-lite-anim" aria-hidden="true">
-                <ArrowRightIcon :size="17" :stroke-width="2" />
-              </span>
-            </WbButton>
             <WbTooltip text="">
               <WbButton
                 ref_key="loginBtnRef"
@@ -357,7 +336,7 @@ onUnmounted(() => {
                 data-testid="splash-login-btn"
                 @click="handleClick3"
               >
-                <span class="splash-pill-label">{{ LogInText }}</span>
+                <span class="splash-pill-label">{{ t('shell.splash.logIn') }}</span>
                 <span class="splash-pill-circle sh-no-lite-anim" aria-hidden="true">
                   <span v-if="loggingIn" class="splash-pill-spinner" data-testid="splash-login-spinner" />
                   <ArrowRightIcon v-else :size="17" :stroke-width="2" />
@@ -496,8 +475,6 @@ onUnmounted(() => {
 
 .splash-pill-row {
   display: flex;
-  flex-direction: row;
-  gap: 16px;
 }
 
 .splash-pill-btn,
@@ -519,10 +496,10 @@ onUnmounted(() => {
   display: inline-flex;
   flex-shrink: 0;
   height: 56px;
-  padding: 0 54px;
+  padding: 0 60px;
   position: relative;
   transition: border-color .16s var(--sh-ease),box-shadow .16s var(--sh-ease),transform .14s var(--sh-ease);
-  width: min(220px,calc(100vw - 48px));
+  min-width: 200px;
 }
 
 .splash-pill-btn :deep(.wb-btn__content) {
@@ -558,12 +535,13 @@ onUnmounted(() => {
 
 .splash-pill-label {
   color: var(--sh-splash-pill-fg);
-  font-family: var(--font-serif);
+  font-family: var(--font-body);
   font-size: 16px;
   font-weight: 500;
   letter-spacing: .01em;
   line-height: 1;
   text-align: center;
+  white-space: nowrap;
   width: 100%;
 }
 
@@ -616,28 +594,27 @@ onUnmounted(() => {
   -moz-appearance: none;
   appearance: none;
   background: transparent;
-  border: 1px solid var(--sh-splash-pill-border);
+  border: none;
   border-radius: 999px;
   box-shadow: none;
-  color: var(--sh-splash-pill-fg);
+  color: var(--text-3);
   cursor: pointer;
   display: inline-flex;
   font-family: var(--font-body);
-  font-size: 15px;
-  font-weight: 500;
-  height: 44px;
+  font-size: 14px;
+  font-weight: 400;
+  height: 36px;
   justify-content: center;
   line-height: 1;
   margin-top: 12px;
   padding: 0 20px;
   text-align: center;
-  transition: border-color .16s var(--sh-ease),background-color .16s var(--sh-ease);
-  width: min(456px,calc(100vw - 48px));
+  transition: color .16s var(--sh-ease),background-color .16s var(--sh-ease);
 }
 
 .splash-website-btn:hover {
   background: color-mix(in srgb,var(--sh-splash-fg) 4%,transparent);
-  border-color: var(--sh-splash-pill-border-hover);
+  color: var(--sh-splash-pill-fg);
 }
 
 .splash-website-btn:active {
@@ -647,16 +624,6 @@ onUnmounted(() => {
 .splash-website-btn:focus-visible {
   box-shadow: 0 0 0 2px var(--border-focus);
   outline: none;
-}
-
-@media (max-width:520px) {
-  .splash-pill-row {
-    flex-direction: column;
-    gap: 12px;
-  }
-  .splash-website-btn {
-    width: min(220px,calc(100vw - 48px));
-  }
 }
 
 .splash-aux-slot {

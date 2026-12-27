@@ -103,6 +103,8 @@ import_electron.contextBridge.exposeInMainWorld("studioDesktop", {
   setUiLocale: (locale) => import_electron.ipcRenderer.send("studio:ui-locale", locale),
   /** 正常结束会话后重新启动应用 */
   restartApp: () => import_electron.ipcRenderer.invoke("studio:restart-app"),
+  /** Brings the window of this page to the front (signing in was completed in the browser) */
+  showWindow: () => import_electron.ipcRenderer.invoke("studio:show-window"),
   /** 设置窗口界面缩放比例（0.5–2.0，经主进程 webContents.setZoomFactor 应用） */
   setZoomFactor: (factor) => import_electron.ipcRenderer.invoke("studio:set-zoom-factor", factor),
   /** 在系统浏览器中打开外链（主进程白名单：https + 官网域名或子域名） */
