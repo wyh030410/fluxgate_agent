@@ -197,6 +197,19 @@ test("the balance is read once a minute at most, and the last wish is not lost",
   assert.equal(runs, 3);
 });
 
+test("the errors people meet most are said in plain words", () => {
+  const codes = ["UPSTREAM_ERROR", "UPSTREAM_OVERLOADED", "RATE_LIMITED", "CONTEXT_TOO_LONG", "ENGINE_START_FAILED", "ENGINE_CRASHED", "ATTACHMENT_UNSUPPORTED"];
+  for (const lang of ["zh", "en"]) for (const code of codes) {
+    const { title, reason, next } = locale(`workbench-chat.${lang}`).workbenchChat.errors[code];
+    for (const text of [title, reason, next]) {
+      assert.ok(text, `${lang} ${code}`);
+      assert.doesNotMatch(text, /上游|引擎|速率|upstream|engine|rate limit/i, `${lang} ${code}`);
+    }
+    // A button is named only where the card has it.
+    if (next.includes("「重试」")) assert.ok(lib.errorActions({ code, retryable: true }).includes("retry"), code);
+  }
+});
+
 test("the words", () => {
   const zh = locale("workbench-chat.zh").workbenchChat, account = locale("account.zh").account, e = zh.errors.CONVERSATION_RECORD_MISSING;
   assert.equal(`${e.reason}。${e.next}。`, "这个对话的记录已经不在，不能接着聊。内容还可以查看，请新建会话。");
@@ -204,5 +217,5 @@ test("the words", () => {
   assert.deepEqual([account.sessionExpired.title, account.sessionExpired.desc, account.sessionExpired.relogin], ["需要重新登录", "登录已失效。点「重新登录」，在浏览器里点一次「允许」就好，本机的会话都还在。", "重新登录"]);
   assert.equal(locale("workbench-settings.zh").wbSettings.billing.openWebsite, "充值（联系开发者微信）");
   const keys = (o, at = "") => Object.entries(o).flatMap(([k, v]) => v && typeof v === "object" ? keys(v, `${at}${k}.`) : [at + k]).sort();
-  for (const part of ["account", "workbench-chat", "workbench-session", "workbench-settings", "workbench-perm"]) assert.deepEqual(keys(locale(`${part}.zh`)), keys(locale(`${part}.en`)), part);
+  for (const part of ["account", "workbench-chat", "workbench-session", "workbench-settings", "workbench-perm", "workbench-approval", "workbench-collab"]) assert.deepEqual(keys(locale(`${part}.zh`)), keys(locale(`${part}.en`)), part);
 });

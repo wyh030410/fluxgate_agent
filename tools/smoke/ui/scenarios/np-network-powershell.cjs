@@ -67,8 +67,6 @@ module.exports = async (ui) => {
     for (let i = 0; i < 160 && (await replies()) === before; i++) {
       if (await ui.js(seen(T("workbench-approval-deny")))) {
         if (!asked++) await shot(`asked-${mode.split(" ")[1]}-${button.endsWith("deny") ? "deny" : "allow"}`);
-        // "Once" is in the menu beside "always" where a rule can be made.
-        if (!(await ui.js(seen(T(button))))) await ui.click(T("workbench-approval-always-more")).catch(() => {});
         await ui.click(T(button)).catch(() => {});
         await ui.waitFor(`!${seen(T("workbench-approval-deny")).replace(/^!!/, "")}`, { timeout: 5000 }).catch(() => {});
       }

@@ -651,6 +651,18 @@ watch(() => [props.sessionId, computedValue.value?.view?.id ?? null, !!computedV
 }, {
   immediate: true
 });
+// Collaboration stands above the message box only while it is on or proposed; else it is an entry of the + menu.
+const collabBar = computed(() => config.value?.enabled === true || !!config.value?.recommendedCollaborator);
+const composerExtensions = computed(() => config.value && !collabBar.value && !computedValue.value.archived ? [{ id: 'collab', label: t('workbenchCollab.entry.menu') }] : []);
+function handleExtension(extension) {
+  // Switches of plugins come the same way, with their kind.
+  if (extension.id === 'collab' && !extension.kind) open.value = true;
+}
+function handleCollabOpen(value24) {
+  open.value = value24;
+  // After the dialog has given the focus back to where it was.
+  if (!value24) setTimeout(() => computedValue.value.composer?.focus());
+}
 const collabDefaults = computed(() => workbenchHost.models.value?.collabDefaults ?? null);
 const workbenchConfig = computed(() => workbenchHost.models.value?.workbenchConfig ?? null);
 const sessionMarks = useSessionMarks();
@@ -1087,6 +1099,10 @@ function openPath(path) {
 const canReveal = typeof globalThis.window?.studioDesktop?.workbench?.openIn == 'function';
 async function revealFile(path) {
   return !!(await globalThis.window.studioDesktop.workbench.openIn({ action: 'reveal', sessionId: props.sessionId, path }).catch(() => null))?.ok;
+}
+// An Office file in its own program, only from its card (open-in.ts lets nothing else through).
+async function launchFile(path) {
+  return globalThis.window.studioDesktop.workbench.openIn({ action: 'launch', sessionId: props.sessionId, path }).catch(() => null);
 }
 async function fileExists(path) {
   const query = `sessionId=${encodeURIComponent(props.sessionId)}`, { roots } = await request('GET', `/workbench/files/roots?${query}`);
@@ -2431,6 +2447,7 @@ defineExpose({
                 :sent="entry.data.sent"
                 :open="openPath"
                 :reveal="canReveal ? revealFile : undefined"
+                :launch="canReveal && isLocalSession ? launchFile : undefined"
                 :exists="fileExists"
                 :state-of="path => documentState(computedValue.view, path)"
               />
@@ -2655,6 +2672,8 @@ defineExpose({
           @retry-attachment="computedValue.retryAttachment"
           @mention-query="computedValue.loadMentions"
           @remove-element-ref="computedValue.removeElement"
+          :extensions="composerExtensions"
+          @extension-selected="handleExtension"
         >
           <template #context="{ running }">
             <UsageRing
@@ -2701,7 +2720,7 @@ defineExpose({
               @confirm="handleCompact"
             />
           </template>
-          <template v-if="computedValue.view" #collab-bar>
+          <template v-if="computedValue.view &amp;&amp; collabBar" #collab-bar>
             <CollabEntryBar
               :config="config"
               :models="models"
@@ -2779,7 +2798,7 @@ defineExpose({
           :fallback-efforts="fallbackEfforts"
           :disabled="computedValue.archived"
           :error="error"
-          @update:open="open = $event"
+          @update:open="handleCollabOpen"
           @update-config="handleUpdateConfig"
           @set-leader-model="handleSetLeaderModel"
           @set-leader-effort="handleSetLeaderEffort"

@@ -29,6 +29,8 @@ const resultFile = process.env.FLUXGATE_UI_RESULT;
 const scenarioFile = process.env.FLUXGATE_UI_SCENARIO;
 const opened = [];
 const revealed = [];
+// What openPath was called with; `pick.openPath` is the text it fails with.
+const launched = [];
 const dialogs = [];
 // What a dialog said: { name, options }.
 const dialogCalls = [];
@@ -36,7 +38,7 @@ const menus = [];
 /** The folder the next folder dialog answers with (ui.pickFolder); without one it is cancelled. */
 let nextFolder = null;
 // What dialogs answer: ui.pick.path, the chosen folder from now on; ui.pick.button, the number of the button.
-const ui_pick = { path: null, button: 0, notifications: false };
+const ui_pick = { openPath: "", path: null, button: 0, notifications: false };
 /** Tray icons and system notifications the app asked for (none is ever shown). */
 const trays = [], notifications = [];
 /** System-wide key combinations of the app: never registered here. ui.shortcuts.press runs one; `taken` belong to "another program". */
@@ -78,7 +80,7 @@ Module._load = function (request, ...rest) {
       if (k === "openExternal") return async (url) => { opened.push(String(url)); if (openFails) throw new Error("ui harness: openExternal set to fail"); };
       // Would open an Explorer / Finder window on the desktop: only recorded.
       if (k === "showItemInFolder") return (file) => { revealed.push(String(file)); };
-      if (k === "openPath") return async (file) => { revealed.push(String(file)); return ""; };
+      if (k === "openPath") return async (file) => { launched.push(String(file)); if (!ui_pick.openPath) revealed.push(String(file)); return ui_pick.openPath; };
       const v = t[k];
       return typeof v === "function" ? v.bind(t) : v;
     }
@@ -206,6 +208,7 @@ function driver() {
   const ui = {
     opened,
     revealed,
+    launched,
     dialogs,
     dialogCalls,
     menus,

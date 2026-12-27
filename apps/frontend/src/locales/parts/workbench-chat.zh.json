@@ -383,6 +383,7 @@
       "copyPath": "复制路径",
       "gone": "文件已不在原处",
       "revealFailed": "没能打开文件夹：文件可能已移动或删除",
+      "noProgram": "没有软件能打开它。已在文件夹里显示，装好 WPS 或 Office 后双击它",
       "writing": "Claude 正在写…",
       "edited": "你有改动"
     },
@@ -516,24 +517,24 @@
         "next": "换一个模型"
       },
       "RATE_LIMITED": {
-        "title": "请求过于频繁",
-        "reason": "已达到速率限制",
-        "next": "稍等片刻后重试"
+        "title": "发得太快了",
+        "reason": "短时间内的请求太多",
+        "next": "稍等一会儿再试"
       },
       "UPSTREAM_OVERLOADED": {
-        "title": "服务繁忙",
-        "reason": "上游服务暂时过载",
-        "next": "稍后重试"
+        "title": "现在有点忙",
+        "reason": "服务暂时忙不过来",
+        "next": "稍等一会儿，再点「重试」"
       },
       "UPSTREAM_ERROR": {
-        "title": "上游出错",
-        "reason": "上游服务返回了错误",
-        "next": "稍后重试"
+        "title": "服务出了点问题",
+        "reason": "这次没有成功",
+        "next": "稍等一会儿，再点「重试」"
       },
       "CONTEXT_TOO_LONG": {
-        "title": "上下文已满",
-        "reason": "对话内容超过了模型的上下文上限",
-        "next": "压缩上下文后继续"
+        "title": "这段对话太长了",
+        "reason": "超过了模型一次能读的长度",
+        "next": "压缩一下就能接着聊"
       },
       "NETWORK_ERROR": {
         "title": "网络连接失败",
@@ -546,14 +547,14 @@
         "next": "覆盖安装，对话会保留"
       },
       "ENGINE_START_FAILED": {
-        "title": "引擎启动失败",
-        "reason": "引擎没有正常启动",
-        "next": "重试"
+        "title": "Claude 没有启动成功",
+        "reason": "内置的 Claude Code 没有正常启动",
+        "next": "点「重试」"
       },
       "ENGINE_CRASHED": {
-        "title": "引擎意外退出",
-        "reason": "引擎进程意外结束，已产生的内容会保留",
-        "next": "继续会话"
+        "title": "Claude 意外停了",
+        "reason": "已经做好的内容还在",
+        "next": "可以继续会话"
       },
       "ENGINE_PROTOCOL_ERROR": {
         "title": "引擎通信异常",
@@ -646,9 +647,9 @@
         "next": "压缩或拆分后再添加"
       },
       "ATTACHMENT_UNSUPPORTED": {
-        "title": "附件类型不支持",
-        "reason": "这种文件不能发送给当前模型",
-        "next": "换一种格式或换一个模型"
+        "title": "这种文件不能直接添加",
+        "reason": "Claude 读不了这种附件",
+        "next": "把它放进一个文件夹，在 Code 里选这个文件夹"
       },
       "ATTACHMENT_CORRUPT": {
         "title": "附件无法读取",

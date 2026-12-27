@@ -140,11 +140,6 @@ const computedValue6 = computed(() => fn_Oxe2(props.item));
 const computedValue7 = computed(() => !computedValue3.value && computedValue6.value.length > 0);
 const computedValue8 = computed(() => !disabled.value && !clickOnly.value && !props.composerHasDraft);
 const assistant = computed(() => props.assistantName?.trim() || (te('workbenchPerm.defaultAssistantName') ? t('workbenchPerm.defaultAssistantName') : 'AI'));
-const computedValue9 = computed(() => {
-  if (computedValue6.value.length) return computedValue5.value ? t('workbenchW3.previewStart.alwaysNote') : t('workbenchPerm.alwaysAllowTooltip', {
-    rules: computedValue6.value.join(', ')
-  });
-});
 const computedValue10 = computed(() => !!props.item.toolName?.startsWith('mcp__') && props.item.suggestions.length === 0 && computedValue6.value.length === 2);
 const computedValue11 = computed(() => {
   const alwaysScope = state3.value?.extra.alwaysScope;
@@ -155,19 +150,6 @@ const describe = rule => {
   return t(`workbenchApproval.what.${words.key}`, words);
 };
 const isExact = rule => ruleWords(rule).key === 'exact';
-// What "always allow" would remember, said on the card itself: one exact command is not what people expect.
-const remembered = computed(() => {
-  if (!needsInput.value || !computedValue7.value) return null;
-  if (computedValue5.value) return t('workbenchW3.previewStart.alwaysNote');
-  const rules = computedValue6.value;
-  if (computedValue10.value) return t('workbenchApproval.remember.either', {
-    what: describe(rules[0]),
-    more: describe(rules[1])
-  });
-  return t('workbenchApproval.remember.rule', {
-    what: rules.map(describe).join(t('workbenchApproval.remember.join'))
-  }) + (rules.some(isExact) ? t('workbenchApproval.remember.exact') : '');
-});
 const mark = computed(() => clickOnly.value && !computedValue3.value ? null : riskMark(props.item));
 const tone = computed(() => !needsInput.value ? dataStatus.value === 'allowed' ? 'done' : 'off' : props.item.risk === 'dangerous' ? 'danger' : props.item.risk === 'outside_workspace' ? 'warning' : null);
 // The name of the file is what people look for; the whole path stands below it.
@@ -196,16 +178,6 @@ const lineCount = computed(() => Math.max(...[computedValue4.value.command, comp
 const items = computed(() => {
   if (!computedValue7.value) return [];
   const list = [{
-    kind: 'item',
-    id: 'allow-once',
-    label: t('workbenchPerm.allowOnce'),
-    shortcut: computedValue.value ? '⌘ ↵' : 'Ctrl ↵',
-    testId: 'workbench-approval-allow-once',
-    onSelect: () => fn4('allow', 'once')
-  }, {
-    kind: 'separator',
-    id: 'sep-once'
-  }, {
     kind: 'group-label',
     id: 'rules-label',
     label: t('workbenchPerm.suggestedRules')
@@ -238,10 +210,11 @@ const items = computed(() => {
     id: 'sep'
   }, {
     kind: 'item',
-    id: 'confirm-always',
-    label: t('workbenchPerm.alwaysAllowRule'),
-    testId: 'workbench-approval-scope-confirm',
-    onSelect: () => fn3()
+    id: 'always-allow',
+    label: t(computedValue5.value ? 'workbenchPerm.alwaysAllowPreview' : 'workbenchPerm.alwaysAllowMore'),
+    shortcut: clickOnly.value ? undefined : computedValue.value ? '⌘ ⇧ ↵' : 'Ctrl Shift ↵',
+    testId: 'workbench-approval-always-allow',
+    onSelect: () => fn4('allow', 'always')
   }), list);
 });
 const computedValue12 = computed(() => JSON.stringify(props.item.input, null, 2));
@@ -278,12 +251,8 @@ const computedValue16 = computed(() => {
   const known = value4 ? guardReason(value4, t) : null, { command, target } = computedValue4.value;
   // The path stands in full right above.
   if (known) return command === null && target && known.endsWith(target) ? known.slice(0, -target.length).replace(/[\s:：]+$/, '') : known;
-  if (value4) return (/^this command requires approval\.?$/i.test(value4) && te('workbenchPerm.commandRequiresApproval') ? t('workbenchPerm.commandRequiresApproval') : value4);
-  if (needsInput.value && !computedValue5.value) {
-    const value5 = computedValue4.value.command !== null ? 'workbenchPerm.commandRequiresApproval' : 'workbenchPerm.toolRequiresApproval';
-    return te(value5) ? t(value5) : null;
-  }
-  return null;
+  // "This command requires approval" only says again what the title asks.
+  return value4 && !/^this command requires approval\.?$/i.test(value4) ? value4 : null;
 });
 const request2 = computed(() => ({
   requestId: props.item.id,
@@ -331,7 +300,7 @@ function fn2(arg, arg2, arg3 = {}) {
     emit('respond', value4);
   }
 }
-// A tool of a server can be remembered alone or with its whole server; the button itself takes the narrow one.
+// A tool of a server can be remembered alone or with its whole server; the keys take the narrow one.
 function fn3(alwaysScope = computedValue10.value ? 'mcp_tool' : undefined) {
   disabled.value || !needsInput.value || !computedValue7.value || (state3.value = {
     kind: 'always',
@@ -694,10 +663,6 @@ watch(needsInput, arg => {
             data-testid="workbench-approval-expand"
             @click="isOpen = !isOpen"
           >{{ isOpen ? t('workbenchPerm.collapseDetails') : lineCount > const_Io ? t('workbenchApproval.showAllLines', { n: lineCount }) : t('workbenchPerm.expandDetails') }}</WbButton>
-          <p v-if="remembered &amp;&amp; !commenting" class="px-remark" data-testid="workbench-approval-remember">
-            <PermissionMark name="star" size="bare" />
-            <span>{{ remembered }}</span>
-          </p>
           <div v-if="computedValue3" class="wb-approval-risk" :class="item.risk === 'dangerous' ? 'is-danger' : 'is-warning'">
             <PermissionMark :name="item.risk" size="bare" />
             <div>
@@ -807,32 +772,28 @@ watch(needsInput, arg => {
             @click="askFolder"
           >{{ t('workbenchApproval.folderSession') }}</WbButton>
         </WbTooltip>
-        <WbGroup v-if="computedValue7" class="wb-approval-split">
-          <WbTooltip :text="computedValue9 || ''" :disabled="!computedValue9">
-            <WbButton
-              variant="default"
-              size="md"
-              class="wb-approval-always-main"
-              :loading="disabled &amp;&amp; !state3"
-              :disabled="disabled"
-              data-testid="workbench-approval-always-allow"
-              @click="fn4('allow', 'always')"
+        <WbGroup class="wb-approval-split">
+          <WbButton
+            variant="default"
+            size="md"
+            :loading="disabled &amp;&amp; !state3"
+            :disabled="disabled"
+            data-testid="workbench-approval-allow-once"
+            @click="fn4('allow', 'once')"
+          >
+            <span>{{ t('workbenchPerm.allowOnce') }}</span>
+            <span
+              v-if="!clickOnly"
+              class="wb-approval-keys"
+              :class="{ 'is-muted': !computedValue8 }"
+              aria-hidden="true"
+              data-testid="workbench-approval-once-shortcut"
             >
-              <span>{{ t(computedValue5 ? 'workbenchPerm.alwaysAllowPreview' : 'workbenchPerm.alwaysAllow') }}</span>
-              <span
-                v-if="!clickOnly"
-                class="wb-approval-keys"
-                :class="{ 'is-muted': !computedValue8 }"
-                aria-hidden="true"
-                data-testid="workbench-approval-always-shortcut"
-              >
-                <WbKbd variant="inverted" size="xs">{{ computedValue2 }}</WbKbd>
-                <WbKbd variant="inverted" size="xs">Shift</WbKbd>
-                <WbKbd variant="inverted" size="xs">↵</WbKbd>
-              </span>
-            </WbButton>
-          </WbTooltip>
-          <WbMenu :items="items" side="top" align="end" data-testid="workbench-approval-always-menu">
+              <WbKbd variant="inverted" size="xs">{{ computedValue2 }}</WbKbd>
+              <WbKbd variant="inverted" size="xs">↵</WbKbd>
+            </span>
+          </WbButton>
+          <WbMenu v-if="computedValue7" :items="items" side="top" align="end" data-testid="workbench-approval-always-menu">
             <template #trigger>
               <WbTooltip :text="t('workbenchPerm.allowOptionsMenu')">
                 <WbButton
@@ -849,27 +810,6 @@ watch(needsInput, arg => {
             </template>
           </WbMenu>
         </WbGroup>
-        <WbButton
-          v-else
-          variant="default"
-          size="md"
-          :loading="disabled &amp;&amp; !state3"
-          :disabled="disabled"
-          data-testid="workbench-approval-allow-once"
-          @click="fn4('allow', 'once')"
-        >
-          <span>{{ t('workbenchPerm.allowOnce') }}</span>
-          <span
-            v-if="!clickOnly"
-            class="wb-approval-keys"
-            :class="{ 'is-muted': !computedValue8 }"
-            aria-hidden="true"
-            data-testid="workbench-approval-once-shortcut"
-          >
-            <WbKbd variant="inverted" size="xs">{{ computedValue2 }}</WbKbd>
-            <WbKbd variant="inverted" size="xs">↵</WbKbd>
-          </span>
-        </WbButton>
       </template>
     </WbActionCard>
     <WbAlertDialog
