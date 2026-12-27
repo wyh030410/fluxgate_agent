@@ -1,6 +1,7 @@
 /* Fluxgate Agent: signing in. Every "log in" entry of the app calls window.__fluxgateConnect(options).
- * The first screen opens the website, where the user signs in and allows this app; the backend receives the key
- * (integration/web-login.ts) and this window only asks how far it is. "Use an API key" is the other way: where to
+ * On a computer that knows nobody yet the website opens at once, otherwise with the button of the first screen. The user
+ * signs in there and allows this app; the backend receives the key (integration/web-login.ts) and this window only asks
+ * how far it is, then comes back to the front. "Use an API key" is the other way: where to
  * copy a key and where to paste it; the backend checks the key with the gateway before it keeps anything
  * (POST /integration/connect). When this computer already knows other keys,
  * a second step asks whose key it is and a third one to confirm, so local sessions go to the right person
@@ -20,7 +21,7 @@
         intro: "用浏览器登录你的 Fluxgate 账号，然后点「允许」。客户端会自动连上，直接用你账号里的余额。",
         start: "在浏览器中登录",
         again: "重新打开浏览器",
-        waiting: "浏览器已打开。登录并点「允许」后，这里会自动继续。",
+        waiting: "浏览器已打开。在网页上登录或注册，再点「允许」，这里会自动继续。",
         checking: "正在连接你的账号…",
         openFailed: "浏览器没有打开，请把下面的网址复制到浏览器：",
         useKey: "改用 API 密钥",
@@ -86,7 +87,7 @@
         intro: "Sign in to your Fluxgate account in the browser, then click “Allow”. The app connects by itself and uses the balance of your account.",
         start: "Sign in with the browser",
         again: "Open the browser again",
-        waiting: "The browser is open. After you sign in and click “Allow”, this continues by itself.",
+        waiting: "The browser is open. Sign in or register there, then click “Allow”. This continues by itself.",
         checking: "Connecting your account…",
         openFailed: "The browser did not open. Copy this address into your browser:",
         useKey: "Use an API key instead",
@@ -228,6 +229,7 @@
     // ---- Signing in with the browser
     var attempt = null; // the id of the running attempt; its key stays in the backend
     var timer = null;
+    var turn = 0; // counts the starts and ends: an answer to an earlier start is late and only gives its attempt up
     var webStart = el("button", { type: "button", class: "fx-key-primary", text: t.web.start, "data-testid": "web-login-start", onclick: startWeb });
     var webNote = el("p", { class: "fx-key-muted", role: "status", "data-testid": "web-login-note" });
     var webFailed = el("p", { text: t.web.openFailed });
@@ -243,6 +245,7 @@
 
     /** Resolves once the backend has given up the attempt. */
     function stopWeb() {
+      turn += 1;
       clearTimeout(timer);
       var gone = attempt ? options.post("/integration/login/" + attempt + "/cancel").catch(function () {}) : Promise.resolve();
       attempt = null;
@@ -260,10 +263,11 @@
     }
     function startWeb() {
       stopWeb();
+      var mine = turn;
       error.textContent = "";
       webStart.disabled = true;
       options.post("/integration/login", { choose: webAgain.checked, locale: locale }).then(function (r) {
-        if (current !== self || web.hidden) { options.post("/integration/login/" + r.id + "/cancel").catch(function () {}); return; }
+        if (turn !== mine) { options.post("/integration/login/" + r.id + "/cancel").catch(function () {}); return; }
         attempt = r.id;
         webStart.disabled = false;
         webStart.textContent = t.web.again;
@@ -275,7 +279,7 @@
           webUrl.textContent = r.url;
           webCopy.hidden = false;
         });
-      }).catch(function () { if (current === self) webError("FAILED"); });
+      }).catch(function () { if (turn === mine) webError("FAILED"); });
     }
     /** How far the attempt is, every second until it ends or another one starts. */
     function ask(id) {
@@ -283,12 +287,16 @@
         options.get("/integration/login/" + id).then(function (r) { if (attempt === id) webAnswer(id, r); }, function () { if (attempt === id) ask(id); });
       }, 1000);
     }
+    /** The browser is in front now: the app comes back when there is something to see here. */
+    function comeForward() {
+      try { Promise.resolve(window.studioDesktop.showWindow()).catch(function () {}); } catch (e) { /* not in the desktop app */ }
+    }
     function webAnswer(id, r) {
       if (r.state === "waiting") { ask(id); return; }
       if (r.state === "checking") { webCopy.hidden = true; webStart.disabled = true; webNote.textContent = t.web.checking; ask(id); return; }
       if (r.state !== "finished") { webError("EXPIRED"); return; }
-      if (r.result.ok) { attempt = null; close(true); return; }
-      if (r.result.code === "CHOOSE_ACCOUNT") { fromWeb = true; showChoices(r.result.accounts); return; }
+      if (r.result.ok) { attempt = null; close(true); comeForward(); return; }
+      if (r.result.code === "CHOOSE_ACCOUNT") { comeForward(); fromWeb = true; showChoices(r.result.accounts); return; }
       webError(r.result.code);
     }
 
@@ -383,6 +391,8 @@
     dialog.showModal();
     var self = current = { focus: function () { (web.hidden ? input : webStart).focus(); }, done: done };
     show(web);
+    // Nobody has connected here before, so there is nothing to read or to choose first.
+    if (!status.local_accounts && !status.reconnect_reason && navigator.onLine !== false) startWeb();
     return done;
   }
   window.__fluxgateConnect = connect;

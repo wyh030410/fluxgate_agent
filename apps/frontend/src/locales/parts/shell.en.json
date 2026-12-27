@@ -109,8 +109,7 @@
       "appLicenseDesc": "Third-party notices and licenses are listed in NOTICE.md"
     },
     "splash": {
-      "signUp": "Sign up",
-      "logIn": "Log in",
+      "logIn": "Log in or sign up",
       "openWebsite": "Open website",
       "pendingHint": "Complete sign-in in the sign-in window",
       "copyLoginLink": "Copy login link",

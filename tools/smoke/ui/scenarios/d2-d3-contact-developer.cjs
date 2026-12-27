@@ -43,7 +43,11 @@ module.exports = async (ui) => {
   ui.check("account-menu-recharge: mouse click opens the dialog", s.open && s.text === TEXT, s);
   const pets = await ui.js(`[...document.querySelectorAll(".wb-pixel-pet, .wb-pet")].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden").length`);
   ui.check("one pet on the screen with the dialog", pets === 1, pets);
-  for (let i = 0; i < 2; i++) { await ui.screenshot(require("node:path").join(`${process.env.FLUXGATE_STUDIO_USER_DATA}-run`, "contact.png")); await ui.sleep(300); }
+  const picture = async (name) => { for (let i = 0; i < 2; i++) { await ui.screenshot(require("node:path").join(`${process.env.FLUXGATE_STUDIO_USER_DATA}-run`, name)); await ui.sleep(300); } };
+  const bubble = () => ui.js(`(() => { const e = document.querySelector(".fx-contact-dialog .px-bubble"), b = e.getBoundingClientRect(), d = e.closest(".fx-contact-dialog").getBoundingClientRect(); return { text: e.textContent, inside: b.left >= d.left && b.right <= d.right && b.top >= d.top && b.bottom <= d.bottom && e.scrollWidth <= e.clientWidth }; })()`);
+  let b = await bubble();
+  ui.check("the bubble says what to send", b.inside && /登录邮箱.*充多少/.test(b.text), b);
+  await picture("contact.png");
   await ui.press("Tab");
   s = await dlg();
   ui.check("Tab goes to 复制", s.focus === "contact-developer-copy", s.focus);
@@ -88,6 +92,15 @@ module.exports = async (ui) => {
   await ui.sleep(400);
   s = await dlg();
   ui.check("D-3: a second backdrop click (top edge) also closes only the dialog", !s.open && s.settings, s);
+
+  // The words follow the language of the app each time the dialog opens.
+  await ui.js(`(localStorage.setItem("fluxgate-agent:locale", "en"), true)`);
+  await ui.click('[data-testid="wb-billing-topup-btn"]');
+  await ui.sleep(300);
+  b = await bubble();
+  ui.check("the same in English", b.inside && /sign-in email.*how much/.test(b.text), b);
+  await picture("contact-en.png");
+  await ui.press("Escape");
 
   // Nothing was opened or requested for a top-up.
   ui.check("no external page opened", ui.opened.length === 0, ui.opened);
