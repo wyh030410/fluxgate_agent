@@ -106,8 +106,6 @@
     "draftFolderAria": "Choose working folder",
     "draftRecentFolders": "Recent folders",
     "draftWorktree": "Worktree",
-    "draftWorktreeNotGit": "This folder is not a Git repository",
-    "draftWorktreeNeedFolder": "Choose a Git repository folder first",
     "draftWslUnavailable": "WSL is only available on Windows",
     "draftNoSsh": "No saved SSH environments",
     "draftManageSsh": "Configure SSH in wizard…",
@@ -117,10 +115,24 @@
     "draftNoFolder": "No folder",
     "draftNoFolderDesc": "Start chatting without a project folder",
     "draftNoFolderSshDisabled": "No-folder mode runs locally only",
-    "draftNoFolderMessagePlaceholder": "Ask a question, brainstorm, or start chatting…",
+    "draftNoFolderMessagePlaceholder": "Ask anything…",
     "draftFolderMessagePlaceholder": "Describe a task, use {'@'} to mention files or / for commands",
-    "draftWelcomeHint": "Pick a project folder to start coding",
-    "draftChatHint": "Just chat, no folder needed",
+    "draftWelcomeHint": "Choose a folder and Claude works with the files in it",
+    "draftChatHint": "Just ask, or drop a file here",
+    "examples": {
+      "summarize": {
+        "label": "Summarize a file",
+        "text": "Summarize this file in simple words and list the most important points."
+      },
+      "report": {
+        "label": "Write a weekly report",
+        "text": "Help me write my weekly report. First ask me what I did this week, then put it in order."
+      },
+      "improve": {
+        "label": "Improve a text",
+        "text": "Make the following text clearer and more polite:\n"
+      }
+    },
     "archiveScratchFilesTitle": "Keep or delete files in temporary folder?",
     "deleteScratchFilesTitle": "Delete no-folder session and its files?",
     "archiveScratchFilesDesc": "The temporary workspace for “{title}” contains created files.",

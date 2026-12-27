@@ -11,7 +11,6 @@
     "folderAddFailed": "添加文件夹失败：{reason}",
     "folderHandleRequired": "仅在桌面客户端可向已有会话添加文件夹",
     "importGithubIssue": "导入 GitHub 议题",
-    "githubIssueUnavailable": "需要安装 GitHub CLI 并运行 gh auth login",
     "githubIssueSearchPlaceholder": "搜索开放议题（编号或标题）…",
     "githubIssueLoading": "正在加载议题…",
     "githubIssueEmpty": "未找到匹配的开放议题",
@@ -56,8 +55,8 @@
     "attachmentErrors": {
       "ATTACHMENT_TOO_LARGE": "超过 20 MB",
       "ATTACHMENT_LIMIT": "每条消息最多 10 个附件",
-      "ATTACHMENT_UNSUPPORTED": "不支持的文件类型",
-      "ATTACHMENT_CORRUPT": "文件已损坏或无法读取",
+      "ATTACHMENT_UNSUPPORTED": "这种文件不能直接添加。把它放进一个文件夹，在 Code 里选这个文件夹",
+      "ATTACHMENT_CORRUPT": "文件读不出来。先用原来的软件打开看看，再另存一份",
       "ATTACHMENT_NOT_FOUND": "附件已失效，请重新添加",
       "NETWORK_ERROR": "上传失败，请重试",
       "generic": "上传失败（{code}）"

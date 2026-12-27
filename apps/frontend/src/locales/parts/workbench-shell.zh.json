@@ -2,11 +2,13 @@
   "workbenchShell": {
     "mode": {
       "label": "模式",
-      "chat": "普通聊天",
-      "code": "Code：项目和合并请求",
+      "chat": "聊天：问问题、写东西",
+      "code": "Code：读写你文件夹里的文件",
+      "chatShort": "聊天",
+      "codeShort": "Code",
       "create": "创作",
       "enterCreate": "历史作品",
-      "backToCode": "返回Code/任务"
+      "backToCode": "返回"
     },
     "title": {
       "empty": "新会话",
