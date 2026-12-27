@@ -54,7 +54,7 @@
   },
   "workbenchShellParts": {
     "gitNotice": {
-      "text": "没有安装 Git for Windows，命令会在 PowerShell 里运行。安装后可以使用 Bash 和 Git。",
+      "text": "这个项目用 Git 记录改动，但电脑上还没装 Git。不装也能对话。",
       "get": "获取 Git",
       "redetect": "重新检测",
       "detecting": "检测中…",

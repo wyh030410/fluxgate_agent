@@ -37,7 +37,27 @@ async function scenario(ui, exits) {
   await ui.waitFor(seen(T("workbench-composer-input")));
 
   // ── no Git ──
-  ui.check("without Git the new session page says so", await ui.waitFor(seen(T("workbench-git-notice")), { timeout: 10000 }).then(() => true, () => false));
+  const NOTICE = T("workbench-git-notice"), choose = async (dir) => {
+    ui.pickFolder(dir);
+    await ui.click(T("workbench-draft-folder"));
+    await ui.sleep(300);
+    await ui.click(T("workbench-draft-choose-folder"));
+    await ui.waitFor(`document.querySelector(".wb-draft__folder-wrap input")?.value.includes(${JSON.stringify(path.basename(dir))})`, { timeout: 10000 });
+    await ui.sleep(1500);
+  };
+  const plain = path.join(profile, "projects", "plain"), repo = path.join(profile, "projects", "repo");
+  for (const dir of [plain, path.join(repo, ".git", "objects"), path.join(repo, ".git", "refs", "heads")]) fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(repo, ".git", "HEAD"), "ref: refs/heads/main\n");
+  fs.writeFileSync(path.join(repo, ".git", "config"), "[core]\n\trepositoryformatversion = 0\n\tbare = false\n");
+  await ui.sleep(1500);
+  ui.check("without Git a chat says nothing about it", !(await ui.js(seen(NOTICE))));
+  await ui.click(T("shell-mode-code"));
+  await ui.sleep(1000);
+  ui.check("nor does Code without a folder", !(await ui.js(seen(NOTICE))));
+  await choose(plain);
+  ui.check("nor an ordinary folder", !(await ui.js(seen(NOTICE))));
+  await choose(repo);
+  ui.check("a project with a Git history says so", await ui.waitFor(seen(T("workbench-git-notice")), { timeout: 10000 }).then(() => true, () => false));
   await shot("git-notice");
   await ui.click(T("workbench-git-notice-get"));
   ui.check("'Get Git' opens git-scm.com in the browser", ui.opened.some((u) => /^https:\/\/git-scm\.com\//.test(u)), ui.opened);
@@ -53,6 +73,7 @@ async function scenario(ui, exits) {
   const labels = () => ui.menus.at(-1)?.items.filter((i) => i.label).map((i) => i.label);
   await ui.waitFor(seen(T("workbench-composer-input")), { timeout: 30000 });
   await ui.sleep(1000);
+  await choose(repo);
   ui.check("dismissed: the notice does not come back", !(await ui.js(seen(T("workbench-git-notice")))));
   await ui.click(T("workbench-composer-input"));
   await ui.type("hello world");

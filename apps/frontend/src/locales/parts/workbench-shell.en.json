@@ -2,11 +2,13 @@
   "workbenchShell": {
     "mode": {
       "label": "Mode",
-      "chat": "Chat",
-      "code": "Code: projects and pull requests",
+      "chat": "Chat: ask and write",
+      "code": "Code: work with files in your folder",
+      "chatShort": "Chat",
+      "codeShort": "Code",
       "create": "Create",
       "enterCreate": "Past work",
-      "backToCode": "Back to Code / Tasks"
+      "backToCode": "Back"
     },
     "title": {
       "empty": "New session",

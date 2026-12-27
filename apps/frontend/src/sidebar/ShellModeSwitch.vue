@@ -22,10 +22,12 @@ const host = useWorkbenchHost();
 const items = computed(() => [{
   value: 'chat',
   icon: MessagesSquareIcon,
+  short: t('workbenchShell.mode.chatShort'),
   label: t('workbenchShell.mode.chat')
 }, {
   value: 'code',
   icon: CodeIcon,
+  short: t('workbenchShell.mode.codeShort'),
   label: t('workbenchShell.mode.code')
 }]);
 // 另一个模式的会话看不见，所以有等批准或没读的内容时在按钮上点一个点。
@@ -35,8 +37,10 @@ const waiting = computed(() => {
 });
 function choose(mode) {
   // On the old works pages neither mode is open, so both buttons lead back.
-  if (mode === appMode.value && route.path.startsWith('/workbench')) return;
+  const already = mode === appMode.value && route.path.startsWith('/workbench');
+  // Also the open one: a click on it is a choice that the lists arriving later must not undo.
   setAppMode(mode);
+  if (already) return;
   const open = host.sessions.value.find(session => session.id === route.params.sessionId);
   // 正打开的会话不属于这个模式：回到新会话页。
   if (route.path !== '/workbench' && (!open || modeOfSession(open) !== mode)) router.push('/workbench');
@@ -59,7 +63,8 @@ function choose(mode) {
         :data-testid="`shell-mode-${item.value}`"
         @click="choose(item.value)"
       >
-        <component :is="item.icon" :size="15" :stroke-width="1.75" aria-hidden="true" />
+        <span v-if="!vertical" class="sh-mode-switch__word">{{ item.short }}</span>
+        <component :is="item.icon" class="sh-mode-switch__icon" :size="15" :stroke-width="1.75" aria-hidden="true" />
         <span v-if="appMode !== item.value &amp;&amp; waiting" class="sh-mode-switch__dot" :class="`is-${waiting}`" />
       </button>
     </WbTooltip>
@@ -90,6 +95,28 @@ function choose(mode) {
   place-items: center;
   position: relative;
   width: 30px;
+}
+
+/* Beside the brand the words are shown; the icons only when the sidebar is too narrow for them. */
+.sh-mode-switch__word {
+  font-size: var(--wb-text-sm);
+  white-space: nowrap;
+}
+
+@container sh-head (min-width: 268px) {
+  .sh-mode-switch:not(.is-vertical) .sh-mode-switch__item {
+    padding: 0 10px;
+    width: auto;
+  }
+  .sh-mode-switch:not(.is-vertical) .sh-mode-switch__icon {
+    display: none;
+  }
+}
+
+@container sh-head (max-width: 267.98px) {
+  .sh-mode-switch__word {
+    display: none;
+  }
 }
 
 .sh-mode-switch.is-vertical .sh-mode-switch__item {

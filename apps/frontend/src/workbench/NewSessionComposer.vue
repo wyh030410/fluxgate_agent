@@ -119,6 +119,10 @@ const props = defineProps({
   },
   pluginMenuItems: {
     default: () => []
+  },
+  firstVisit: {
+    type: Boolean,
+    default: false
   }
 });
 const emit = defineEmits(['update:text', 'send', 'selectRunner', 'selectSsh', 'openWizard', 'chooseFolder', 'chatInstead', 'chooseAndSend', 'selectNoFolder', 'selectProject', 'useRawPath', 'toggleWorktree', 'setModel', 'setEffort', 'setUltracode', 'setPermissionMode', 'openBypassSettings', 'addFolder', 'removeAdditionalFolder', 'openPluginsSettings', 'filesSelected', 'removeAttachment', 'retryAttachment', 'dismissDeprecatedNotice', 'setAgent']);
@@ -228,7 +232,15 @@ watch([() => props.draft.folder?.displayPath, () => disabled.value, open2], ([,,
 });
 const placeholder = computed(() => disabled.value ? t('workbenchSession.draftNoFolderMessagePlaceholder') : props.draft.folder ? t('workbenchSession.draftFolderMessagePlaceholder') : t('workbenchSession.messagePlaceholder'));
 const computedValue4 = computed(() => !disabled.value && (props.draft.runner ?? 'local') !== 'ssh' && !!props.draft.folder && props.isGitRepo);
-const text = computed(() => props.draft.folder ? !props.isGitRepo && (props.draft.runner ?? 'local') !== 'ssh' ? t('workbenchSession.draftWorktreeNotGit') : t('workbenchSession.draftWorktree') : t('workbenchSession.draftWorktreeNeedFolder'));
+// Until the first conversation: something to click for people who do not know what to write.
+const EXAMPLES = ['summarize', 'report', 'improve'];
+const showExamples = computed(() => props.firstVisit && appMode.value === 'chat' && !props.draft.text && !props.attachments.length && !props.sending && !props.askFolder && !props.error);
+function useExample(name) {
+  // The file picker opens only during the click itself.
+  if (name === 'summarize') composerRef.value?.pickFiles();
+  emit('update:text', t(`workbenchSession.examples.${name}.text`));
+  nextTick(() => composerRef.value?.focusEnd());
+}
 let count = 0;
 function handlePointerup() {
   count = Date.now();
@@ -292,7 +304,7 @@ function handleClick2() {
   }
 }
 function fn2() {
-  !computedValue4.value || props.sending || emit('toggleWorktree', !props.worktreeChecked);
+  props.sending || emit('toggleWorktree', !props.worktreeChecked);
 }
 const host = useWorkbenchHost();
 const shortcuts = inject(const_Ad2, null);
@@ -413,7 +425,7 @@ defineExpose({
           >{{ t('workbenchSession.dismiss') }}</WbButton>
         </template>
       </WbAlert>
-      <GitMissingNotice v-if="isWindows" class="wb-draft__notice" />
+      <GitMissingNotice v-if="isWindows &amp;&amp; appMode === 'code' &amp;&amp; computedValue4" :key="draft.folder.displayPath" class="wb-draft__notice" />
       <WorkbenchFolderTrustCard
         v-if="folderSetup.visible.value"
         class="wb-draft__notice"
@@ -678,16 +690,16 @@ defineExpose({
                 </WbCombobox>
               </span>
             </WbTooltip>
-            <WbTooltip v-if="!disabled" :text="text" side="top">
+            <WbTooltip v-if="computedValue4" :text="t('workbenchSession.draftWorktree')" side="top">
               <div
                 class="wb-draft__worktree"
-                :class="{ 'is-disabled': !computedValue4 || sending }"
+                :class="{ 'is-disabled': sending }"
                 data-testid="workbench-draft-worktree"
               >
                 <WbCheckbox
                   :id="id"
-                  :model-value="computedValue4 &amp;&amp; worktreeChecked"
-                  :disabled="!computedValue4 || sending"
+                  :model-value="worktreeChecked"
+                  :disabled="sending"
                   data-testid="workbench-draft-worktree-input"
                   @update:modelValue="emit('toggleWorktree', $event)"
                 />
@@ -700,6 +712,16 @@ defineExpose({
           <slot name="collab-bar" />
         </template>
       </WorkbenchComposer>
+      <div v-if="showExamples" class="wb-draft__examples" data-testid="workbench-draft-examples">
+        <WbButton
+          v-for="example in EXAMPLES"
+          :key="example"
+          variant="outline"
+          size="sm"
+          :data-testid="`workbench-draft-example-${example}`"
+          @click="useExample(example)"
+        >{{ t(`workbenchSession.examples.${example}.label`) }}</WbButton>
+      </div>
     </div>
   </section>
 </template>
@@ -747,6 +769,18 @@ defineExpose({
   padding: 0 24px;
   position: relative;
   width: min(880px,100%);
+}
+
+/* Out of the flow, so that nothing moves when it goes. */
+.wb-draft__examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  left: 24px;
+  position: absolute;
+  right: 24px;
+  top: calc(100% + 12px);
 }
 
 .wb-draft__notice {

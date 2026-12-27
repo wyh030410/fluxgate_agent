@@ -29,7 +29,7 @@ import { fn_Xs } from "@/workbench/lib/sessionCreate.js";
 import WorkbenchNewProjectDialog from "@/workbench/WorkbenchNewProjectDialog.vue";
 import { fn_Ml } from "@/workbench/lib/attachments.js";
 import { fn_la } from "@/workbench/lib/newSessionDraft.js";
-import { appMode, modeOfSession, setAppMode } from "@/sidebar/lib/appMode.js";
+import { appMode, modeOfSession, setAppMode, settleAppMode } from "@/sidebar/lib/appMode.js";
 import NewSessionComposer from "@/workbench/NewSessionComposer.vue";
 import WorkbenchArchiveDialog from "@/workbench/WorkbenchArchiveDialog.vue";
 import WorkbenchInitRepoDialog from "@/workbench/WorkbenchInitRepoDialog.vue";
@@ -1062,6 +1062,20 @@ watch(() => workbenchHost.accountId.value, (() => {
 })(), {
   flush: 'sync'
 });
+// Set when the lists of this account have arrived, so that nothing for newcomers flashes for the others.
+const listsReadFor = ref(null);
+let listsRead = 0;
+watch(() => workbenchHost.accountId.value, accountId => {
+  const read = ++listsRead;
+  listsReadFor.value = null;
+  if (accountId) workbenchHost.refreshLists().then(() => {
+    if (read === listsRead) listsReadFor.value = accountId;
+  }).catch(() => {});
+}, {
+  immediate: true,
+  flush: 'sync'
+});
+const firstVisit = computed(() => loggedIn.value && !!listsReadFor.value && !workbenchHost.sessions.value.length);
 async function fn9() {
   try {
     const environments = await fn_sshClient(createWorkbenchFetch()).listEnvironments();
@@ -1098,6 +1112,10 @@ async function fn12(parent, arg = false, arg2 = count) {
         truncated: value14.truncated
       };
     }
+  } else {
+    // Not known yet: what the folder before was says nothing about this one.
+    isRepo.value = false;
+    worktreeChecked.value = false;
   }
   const value15 = parent.projectId ? {
     projectId: parent.projectId
@@ -1336,6 +1354,7 @@ watch(() => {
 }, {
   immediate: true
 });
+watch([() => workbenchHost.sessions.value, () => workbenchHost.projects.value], ([sessions, projects]) => settleAppMode(sessions, projects));
 function handleSelectSsh(arg) {
   const folder = {
     displayPath: `${arg.name}:${arg.remoteFolder}`,
@@ -2198,6 +2217,7 @@ onMounted(() => {
     subscribe: arg => value3?.projectUnread?.onChanged?.(arg)
   });
   workbenchHost.refreshLists().then(() => {
+    settleAppMode(workbenchHost.sessions.value, workbenchHost.projects.value);
     const gone = folder => folder && !folder.noFolder && (fn_la(folder.displayPath) || folder.projectId && !workbenchHost.projects.value.some(project => project.id === folder.projectId));
     if (gone(draft.value.folder)) {
       draft.value.folder = null;
@@ -2381,6 +2401,7 @@ onBeforeUnmount(() => {
         @chat-instead="handleChatInstead"
         @choose-and-send="handleChooseAndSend"
         :is-git-repo="isRepo"
+        :first-visit="firstVisit"
         :worktree-checked="worktreeChecked"
         :ultracode="draftUltracode"
         @set-ultracode="draft.ultracode = $event"
