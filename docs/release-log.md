@@ -20,12 +20,18 @@ Status values: `building` → `out` → `verified` (or `rolled back`). The newes
 
 -->
 
-## agent 0.9.0
+## agent 0.9.1
 
 - Status: building
-- Agent version: 0.9.0
-- Update feed: none
-- Notes: signing in through the website instead of pasting a key (docs/LOGIN-FLOW.md); needs `/connect.html` on the site, there since 2026-12-26. The context panel shows what fills the context and sets the threshold of automatic compaction. Claude can put pictures and files into the conversation and write documents that the user edits at the same time. The Files panel keeps the line ends of a file. Five skills for Word, PDF, PowerPoint, Excel and for writing skills come with the app; they need Python (and partly Node.js, LibreOffice) on the computer.
+- Agent version: 0.9.1
+- Update feed: none (users download the installer again; it installs over 0.9.0)
+- Notes, for users:
+  - A conversation that was not used for 30 days can still be continued. This does not bring back what an earlier version already removed.
+  - When the network fails or the balance is used up, the error has a button to send the message again.
+  - A line above the message box says when less than $2 is left.
+  - In Code, a message without a folder can go out as a plain chat; no Windows dialog opens by itself.
+  - Contact support shows the contact; a sign-in that ended says how to sign in again.
+  - Deleting a session also deletes its uploads and Claude's record of it, unless a fork still needs them.
 
 ## 2026-12-26 agent 0.9.0
 
