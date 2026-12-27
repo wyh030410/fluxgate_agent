@@ -1,19 +1,15 @@
 <script lang="ts">
 import { CheckIcon, CopyIcon } from "lucide-vue-next";
-import { computed, onBeforeUnmount, ref, unref } from "vue";
+import { computed, inject, onBeforeUnmount, ref, unref } from "vue";
 import { useI18n } from "vue-i18n";
-import { fn_w2e, fn_zN2 } from "@/shared/lib/engineContracts.js";
+import { errorActions } from "@/workbench/lib/errorActions.js";
 import { useAnchoredToast } from "@/shared/lib/anchoredToast.js";
 import WbButton from "@/shared/WbButton.vue";
 import { fn_SW } from "@/shared/lib/desktopStatus.js";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import { fn_mn, fn_vn } from "@/ssh/lib/provisionApi.js";
+import { RETRY_KEY } from "@/ssh/lib/workbenchUiState.js";
 
-function fn_H1(arg) {
-  if (!fn_zN2(arg.code)) return 'none';
-  const action = fn_w2e(arg.code).action;
-  return action === 'retry' && !arg.retryable ? 'none' : action;
-}
 function fn_K1(arg) {
   const {
     code,
@@ -63,7 +59,10 @@ const computedValue4 = computed(() => {
 });
 const computedValue5 = computed(() => computedValue2.value && te(`${computedValue.value}.next`) ? fn_Co(t(`${computedValue.value}.next`)) : '');
 const computedValue6 = computed(() => props.item.hint && !fn_mn(props.item.hint, te) ? props.item.hint : '');
-const dataAction = computed(() => fn_H1(props.item));
+// 'ready', 'busy' (a turn runs) or 'gone' (the conversation went on after this message).
+const retryStateOf = inject(RETRY_KEY, null);
+const retryState = computed(() => retryStateOf?.value?.(props.item) ?? 'ready');
+const actions = computed(() => errorActions(props.item).filter(action => action !== 'retry' || retryState.value !== 'gone'));
 async function handleClick(arg) {
   const value2 = fn_K1(props.item);
   emit('copy', value2);
@@ -106,20 +105,15 @@ onBeforeUnmount(() => {
     </div>
     <div class="wb-error__actions">
       <WbButton
-        v-if="dataAction === 'recharge'"
-        variant="outline"
+        v-for="(action, index) in actions"
+        :key="action"
+        :variant="index ? 'ghost' : 'outline'"
         size="xs"
-        data-action="open_billing"
-        @click="emit('recover', 'open_billing')"
-      >{{ t('workbenchChat.recovery.open_billing') }}</WbButton>
-      <WbButton
-        v-if="dataAction !== 'none'"
-        variant="outline"
-        size="xs"
-        :data-action="dataAction"
-        data-testid="workbench-error-recover"
-        @click="emit('recover', dataAction)"
-      >{{ t(`workbenchChat.recovery.${dataAction}`) }}</WbButton>
+        :disabled="action === 'retry' &amp;&amp; retryState === 'busy'"
+        :data-action="action"
+        :data-testid="index ? 'workbench-error-recover-more' : 'workbench-error-recover'"
+        @click="emit('recover', action)"
+      >{{ t(`workbenchChat.recovery.${action}`) }}</WbButton>
       <WbTooltip :text="state2 ? t('workbenchChat.error.copied') : t('workbenchChat.error.copyDiagnostics')">
         <WbButton
           variant="ghost"

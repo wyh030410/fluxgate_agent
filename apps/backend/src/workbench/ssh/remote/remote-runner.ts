@@ -6,6 +6,7 @@ import { EFFORT_LEVELS } from "../../contracts/permissions";
 import { WorkbenchError } from "../../errors";
 import { leaseEngineAuth } from "../../keyproxy/engine-auth";
 import { AsyncChannel } from "../../runners/channel";
+import { mapEngineError, recordMissing } from "../../runners/error-map";
 import { helperSupports } from "./protocol";
 import { remoteSpecFor } from "../runner";
 
@@ -158,6 +159,7 @@ let RemoteSshRunner, RemoteSshSession;
       /** 0.6.2 (B1): closing an engine that ran under another tool policy (closeMismatchedEngine). */
       replacingEngine = !1;
       endSeen = null;
+      recordGone = !1;
       /** Replayed events that arrive before the attach answer is handled (so notices come first). */
       attachBuffer = null;
       get link() {
@@ -225,7 +227,15 @@ let RemoteSshRunner, RemoteSshSession;
           }
           this.seenRequested.add(e10.payload.requestId);
         } else e10.kind === "permission.resolved" && afterSnapshot ? this.pending.delete(e10.payload.requestId) : e10.kind === "turn.started" && afterSnapshot ? this.turnRunning = !0 : e10.kind === "turn.completed" && afterSnapshot ? this.turnRunning = !1 : e10.kind === "engine.ready" ? this.alive = !0 : e10.kind === "engine.exited" && (this.alive = !1, this.lease?.revoke());
-        this.events.push(e10), this.persist(), this.needsRenewal && this.renewWhenIdle();
+        let told = this.withRecordMissing(e10);
+        told && this.events.push(told), this.persist(), this.needsRenewal && this.renewWhenIdle();
+      }
+      /** The helper over there does not know this code: a transcript that is gone comes as a failed turn and a crash. */
+      withRecordMissing(e10) {
+        if (e10.kind === "error" && recordMissing(e10.payload.detail)) return e10.payload.scope === "engine" ? null : (this.recordGone = !0, { ...e10, payload: { ...mapEngineError({ text: e10.payload.detail }), scope: e10.payload.scope } });
+        if (e10.kind !== "turn.completed" || !this.recordGone) return e10;
+        this.recordGone = !1;
+        return { ...e10, payload: { ...e10.payload, errorCode: "CONVERSATION_RECORD_MISSING" } };
       }
       /** A fresh runner object joined an existing process. Link-only reconnects never come here. */
       rejoined(unused) {

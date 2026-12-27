@@ -470,9 +470,9 @@
       "open_billing": "打开设置",
       "recharge": "去充值",
       "contact_support": "联系支持",
-      "reinstall": "修复安装",
+      "reinstall": "重新下载客户端",
       "choose_folder": "选择文件夹",
-      "diagnose": "网络诊断",
+      "network_settings": "网络设置",
       "review_changes": "查看改动",
       "install_lfs": "安装 Git LFS",
       "choose_worktree_mode": "选择处理方式"
@@ -491,9 +491,9 @@
         "next": "登录后再试"
       },
       "AUTH_INVALID": {
-        "title": "认证失败",
-        "reason": "登录状态已失效或被撤销",
-        "next": "重新登录"
+        "title": "需要重新登录",
+        "reason": "登录已失效",
+        "next": "点「重新登录」，在浏览器里点一次「允许」就好，本机的会话都还在"
       },
       "SUBSCRIPTION_EXHAUSTED": {
         "title": "订阅额度已用完",
@@ -543,7 +543,7 @@
       "ENGINE_BINARY_MISSING": {
         "title": "找不到引擎",
         "reason": "内置引擎文件缺失或已损坏",
-        "next": "修复安装"
+        "next": "覆盖安装，对话会保留"
       },
       "ENGINE_START_FAILED": {
         "title": "引擎启动失败",
@@ -589,6 +589,11 @@
         "title": "会话正忙",
         "reason": "会话还在处理上一条请求",
         "next": "稍后重试"
+      },
+      "CONVERSATION_RECORD_MISSING": {
+        "title": "无法继续",
+        "reason": "这个对话的记录已经不在，不能接着聊",
+        "next": "内容还可以查看，请新建会话"
       },
       "SESSION_LOAD_FAILED": {
         "title": "加载会话失败",
@@ -758,7 +763,7 @@
       "ENGINE_INTEGRITY_FAILED": {
         "title": "引擎校验未通过",
         "reason": "随附的引擎或便携 Git 与安装时锁定的版本不一致，或没有经过启动校验",
-        "next": "重新安装应用"
+        "next": "覆盖安装，对话会保留"
       },
       "EXTENSION_NOT_FOUND": {
         "title": "扩展不存在",
@@ -789,7 +794,7 @@
       "request_too_large": "请求内容过大",
       "cwd_missing": "工作目录不存在",
       "key_missing": "没有配置 API Key",
-      "personal_key_refused": "没有可用的 API 密钥，请重新连接",
+      "personal_key_refused": "登录已失效",
       "workbench_disconnected": "工作台已断开 Fluxgate 接入",
       "network_error": "暂时连不上 Fluxgate，联网后重新发送即可",
       "allow_bypass_setting": "先在 设置 > 默认值与权限 里打开「允许跳过权限模式」",

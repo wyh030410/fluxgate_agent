@@ -1,4 +1,5 @@
 import { computed, reactive, ref, shallowRef, watch } from "vue";
+import { fluxgate } from "@/shared/lib/collabConfig.js";
 import { fn_zN2 } from "@/shared/lib/engineContracts.js";
 import { const_turnStarted } from "@/shared/lib/eventContracts.js";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
@@ -12,6 +13,7 @@ import { promptEntries } from "@/workbench/lib/promptHistory.js";
 import { assistantReplies } from "@/workbench/lib/sessionText.js";
 import { elementRefKey, fn__h, fn_gh, fn_previewServersElementRefStaleNavigated, fn_ti } from "@/workbench/lib/previewServers.js";
 import { errorCode, fn_Dl, fn_Ml } from "@/workbench/lib/attachments.js";
+import { failedMessage } from "@/workbench/lib/errorActions.js";
 import { fn_ao } from "@/workbench/lib/newSessionDraft.js";
 import { useFolderSetup } from "@/workbench/lib/folderSetup.js";
 import { fn_oC } from "@/workbench/lib/deepReviewModel.js";
@@ -822,15 +824,19 @@ export function fn_compact(sessionId, arg) {
   function resend(item) {
     if (!item || !item.text && !item.attachments?.length) return;
     return deliver('message.send', {
-      text: item.text,
+      // The message of a review also holds the files of that time; only its first line was typed.
+      text: /^\/code-review(\s|$)/.test(item.text ?? '') ? item.text.split('\n', 1)[0] : item.text,
       attachmentIds: (item.attachments ?? []).map(file => file.attachmentId).filter(Boolean),
       mentions: (item.mentions ?? []).map(({
         path
       }) => ({
         path
-      }))
+      })),
+      // The page elements picked for the next message are not part of this one.
+      again: true
     });
   }
+  /** True: a message went out. Commands of the app and answers to a card are not messages. */
   async function deliver(arg2, arg3) {
     if (sending.value || archived.value) return;
     if (pickingElement.value) {
@@ -946,7 +952,7 @@ export function fn_compact(sessionId, arg) {
     if (taken) draft.text = '';
     try {
       let text2 = arg3.text;
-      const value18 = elementRefs.value;
+      const value18 = arg3.again ? [] : elementRefs.value;
       if (value18.length) {
         const value20 = fn6(),
           value21 = await fn__h(text2, value18, arg4 => value20 ? value20.validateElement(sessionId, arg4) : Promise.resolve({
@@ -999,6 +1005,7 @@ export function fn_compact(sessionId, arg) {
         }
       }
     }
+    return delivered;
   }
   async function simple(type, arg2 = {}) {
     const value16 = await runtime.command({
@@ -1531,6 +1538,38 @@ export function fn_compact(sessionId, arg) {
   }, {
     immediate: true
   });
+  // Messages that Retry has sent again: the new one may take a moment to show up in the conversation. From then on the
+  // old one can be sent again only after a rewind to it.
+  const retried = ref(new Set());
+  const stopRetried = watch(() => fn11()?.id, () => retried.value.clear());
+  // The sign-in was refused: the bar that offers signing in again comes at once.
+  const stopSignInCheck = watch(() => {
+    const last = view.value?.transcript.findLast(item => item.type === 'error' || item.type === 'user');
+    return last?.type === 'error' && last.code === 'AUTH_INVALID' ? last.id : null;
+  }, id => {
+    if (id) useDesktopStatus().refreshStatus();
+  }, {
+    immediate: true
+  });
+  async function retryMessage(message) {
+    if (!message || running.value || sending.value || archived.value || retried.value.has(message.id)) return;
+    retried.value.add(message.id);
+    let sent = false;
+    try {
+      // Only a message shows up as a new one. After a command, such as a review, nothing would end the guard;
+      // `sending` covers it while it runs.
+      sent = (await resend(message)) === true;
+    } finally {
+      if (!sent) retried.value.delete(message.id);
+    }
+  }
+  function retryState(error) {
+    if (archived.value) return 'gone';
+    const busy = running.value || sending.value;
+    if (optimistic.value?.status === 'failed') return busy ? 'busy' : 'ready';
+    const message = failedMessage(view.value?.transcript, error.id);
+    return !message ? 'gone' : busy || retried.value.has(message.id) ? 'busy' : 'ready';
+  }
   function recover(arg2, arg3) {
     if (arg3 === 'resume') {
       simple('session.resume');
@@ -1539,7 +1578,7 @@ export function fn_compact(sessionId, arg) {
         retryOptimisticSend();
         return;
       }
-      resend(fn11());
+      retryMessage(failedMessage(view.value?.transcript, arg2.id));
     } else {
       if (arg3 === 'switch_model') {
         composer.value?.openMenu?.('model');
@@ -1554,8 +1593,8 @@ export function fn_compact(sessionId, arg) {
           if (arg3 === 'login' || arg3 === 'relogin') {
             useDesktopStatus().startLogin();
           } else {
-            if (arg3 === 'diagnose') {
-              hooks.openSettings('workbench');
+            if (arg3 === 'network_settings') {
+              hooks.openSettings('wb-desktop', 'wb-network-proxy-row');
             } else {
               if (arg3 === 'open_billing') {
                 hooks.openSettings('wb-billing');
@@ -1579,8 +1618,10 @@ export function fn_compact(sessionId, arg) {
                         if (arg3 === 'choose_worktree_mode') {
                           hooks.chooseWorktreeMode(view.value?.projectId ?? row.value?.projectId ?? null);
                         } else {
-                          if (arg3 === 'contact_support' || arg3 === 'reinstall') {
-                            hooks.openSettings('about');
+                          if (arg3 === 'contact_support') {
+                            useDesktopStatus().showSupport();
+                          } else if (arg3 === 'reinstall') {
+                            hooks.openLink(`${fluxgate}/#client`);
                           }
                         }
                       }
@@ -1602,7 +1643,7 @@ export function fn_compact(sessionId, arg) {
         mentions: []
       });
     } else {
-      resend(fn11());
+      retryMessage(fn11());
     }
   }
   function fn12() {
@@ -1704,6 +1745,7 @@ export function fn_compact(sessionId, arg) {
     expired,
     recreateWorktree,
     recover,
+    retryState,
     turnAction,
     retryLoad,
     retryOptimisticSend,
@@ -1732,6 +1774,8 @@ export function fn_compact(sessionId, arg) {
       folderSetup.dispose();
       stopSetupReload();
       stopNamesAtReport();
+      stopRetried();
+      stopSignInCheck();
       if (value8) {
         clearTimeout(value8);
       }

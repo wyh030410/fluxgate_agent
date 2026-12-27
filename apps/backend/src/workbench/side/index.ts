@@ -6,6 +6,7 @@ import { engineDirectories } from "../contracts/runner";
 import { WorkbenchError } from "../errors";
 import { SAID_KINDS, newestOf, visibleHistory } from "../history";
 import { engineSourceOf, forkOrigin, storedEvents } from "../rewind";
+import { removeEngineFiles } from "../session-leftovers";
 
 import { EventEmitter as EventEmitter8 } from "node:events";
 function createSideQuestionService(deps) {
@@ -114,10 +115,11 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
       async send(accountId, sideId, text9) {
         let session = this.getSession(accountId, sideId);
         if (session.state === "closed") throw new Error(`side session ${sideId} is already closed`);
+        this.assertOpen(session);
         // "Ask before switching models" was changed since the engine started: the next answer comes from one that knows it.
         session.runner && !session.starting && (session.state !== "idle" || session.askSwitch === this.askSwitch(accountId)) || await (session.starting ??= this.startRunner(session).finally(() => {
           session.starting = null;
-        })), this.setState(session, "running");
+        })), this.assertOpen(session), this.setState(session, "running");
         let messageId = newUuid(), msg = {
           messageId,
           blocks: [{ type: "text", text: text9 }]
@@ -130,10 +132,28 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
        */
       async close(accountId, sideId, reason = "user") {
         let session = this.sessions.get(sideId);
-        return !session || session.accountId !== accountId || session.state === "closed" ? !1 : (session.runner && (await session.runner.interrupt().catch(() => {
-        }), await session.runner.close().catch(() => {
-        }), session.runner = null), session.pumpPromise && (await session.pumpPromise.catch(() => {
-        }), session.pumpPromise = null), this.emit(session, "side.closed", { reason }), session.state = "closed", this.sessions.delete(sideId), !0);
+        if (!session || session.accountId !== accountId) return !1;
+        return session.closing ??= this.stop(session).then(() => (this.emit(session, "side.closed", { reason }), session.state = "closed", this.sessions.delete(sideId), !0));
+      }
+      /** Ends the engine, also one that is still starting, and then removes its copy of the main conversation: nobody can go back to it. */
+      async stop(session) {
+        let end = async () => {
+          let rs = session.runner;
+          rs && (await rs.interrupt().catch(() => {
+          }), await rs.close().catch(() => {
+          }));
+        };
+        await end(), session.starting && (await session.starting.catch(() => {
+        }), await end()), session.runner = null, await session.pumpPromise?.catch(() => {
+        }), session.pumpPromise = null;
+        let { accountId, sideId, runnerMeta } = session;
+        if (!session.engineStarted) return;
+        let row = { id: sideId, ownerId: accountId, parentIds: [], runnerKind: runnerMeta.runnerKind || this.deps.defaultRunnerKind, engineIds: [runnerMeta.engineSessionId] };
+        try {
+          this.deps.store.noteDeletedSession(row);
+        } catch {
+        }
+        await removeEngineFiles({ store: this.deps.store, auth: this.deps.auth, logger: console, elsewhere: this.deps.engineFilesElsewhere }, row);
       }
       /** C3: the main session was archived — its side questions end (`main_archived`). */
       async closeForSession(accountId, mainSessionId) {
@@ -178,16 +198,15 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
        */
       async shutdown() {
         let all = [...this.sessions.values()];
-        for (let s of all) this.publishContract(s, "side.closed", { sideId: s.sideId, reason: "app_exit" });
-        this.sessions.clear(), await Promise.all(all.map(async (s) => {
-          s.runner && (await s.runner.interrupt().catch(() => {
-          }), await s.runner.close().catch(() => {
-          }));
-        }));
+        for (let s of all) s.closing || this.publishContract(s, "side.closed", { sideId: s.sideId, reason: "app_exit" });
+        this.sessions.clear(), await Promise.all(all.map((s) => s.closing ??= this.stop(s)));
       }
       // ---------------------------------------------------------------------------
       // Private helpers
       // ---------------------------------------------------------------------------
+      assertOpen(session) {
+        if (session.closing) throw new WorkbenchError("SESSION_NOT_FOUND", "side question not found", { hint: "side_not_found" });
+      }
       getSession(accountId, sideId) {
         let session = this.sessions.get(sideId);
         if (!session) throw new Error(`side session not found: ${sideId}`);
@@ -244,7 +263,8 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
         let meta3 = session.runnerMeta;
         if (!meta3) throw new Error("side session has no runner metadata (main session record not found)");
         let kind = meta3.runnerKind || this.deps.defaultRunnerKind, runner = this.deps.runners[kind];
-        if (!runner) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", `runner ${kind} not available`, { hint: "side_unavailable" });
+        // The engine on an SSH machine is only started for sessions with records.
+        if (!runner || kind === "ssh") throw new WorkbenchError("CAPABILITY_UNAVAILABLE", `runner ${kind} not available`, { hint: "side_unavailable" });
         let auth = await this.deps.auth.resolve(meta3.authMode, {
           accountId: session.accountId,
           model: meta3.model
@@ -269,10 +289,12 @@ let SIDE_APPROVAL_DENIED, SideQuestionService;
           askBeforeModelSwitch,
           // The memory of the chat it was asked in.
           autoMemoryDirectory: this.deps.memoryDirectory?.(session.accountId, session.mainSessionId, runner.kind, auth.configDir)
-        }, rs = await runner.start(spec), events = rs.events[Symbol.asyncIterator]();
+        };
+        this.assertOpen(session), session.engineStarted = !0;
+        let rs = await runner.start(spec), events = rs.events[Symbol.asyncIterator]();
         session.runner = rs, session.askSwitch = askBeforeModelSwitch;
         try {
-          engineSession.mode === "fork" && await this.dropGoal(session, rs, events);
+          this.assertOpen(session), engineSession.mode === "fork" && await this.dropGoal(session, rs, events);
         } catch (err) {
           throw session.runner = null, await rs.close().catch(() => {
           }), err;

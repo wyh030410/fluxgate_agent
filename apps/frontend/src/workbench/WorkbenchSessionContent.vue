@@ -23,7 +23,7 @@ import { const_a } from "@/ui/topbar-slot/lib/topbarPanels.js";
 import { offerPanelOpener } from "@/workbench/lib/panelOpener.js";
 import { const_ce, fn_ed as fn_ed2 } from "@/ssh/lib/sshRemoteApi.js";
 import SshRemoteHost from "@/ssh/SshRemoteHost.vue";
-import { RESEND_KEY, const_ad as const_ad2, const_nd, const_sd, fn_od, useTranscriptViewMode } from "@/ssh/lib/workbenchUiState.js";
+import { RESEND_KEY, RETRY_KEY, const_ad as const_ad2, const_nd, const_sd, fn_od, useTranscriptViewMode } from "@/ssh/lib/workbenchUiState.js";
 import { fn_taskStart } from "@/ssh/lib/orchestratorApi.js";
 import CollabEntryBar from "@/collab/CollabEntryBar.vue";
 import CollabConfigDialog from "@/collab/CollabConfigDialog.vue";
@@ -99,6 +99,7 @@ import { MEMORY_READER } from "@/workbench/lib/memoryRecall.js";
 import { modesOfRunner } from "@/workbench/lib/runnerModes.js";
 import WorkbenchOutsideWriteNotice from "@/workbench/WorkbenchOutsideWriteNotice.vue";
 import SessionExpiredStatusBar from "@/workbench/SessionExpiredStatusBar.vue";
+import LowBalanceNotice from "@/workbench/LowBalanceNotice.vue";
 import { const_Bd, fn_Vd2, fn_al2, fn_jd } from "@/workbench/lib/splitWindow.js";
 
 function fn_oi(arg) {
@@ -820,6 +821,7 @@ provide(const_nd, arg => {
 const layoutRef = shallowRef(null);
 const transcriptRef = shallowRef(null);
 provide(RESEND_KEY, computed(() => computedValue.value.archived || computedValue.value.running || computedValue.value.sending ? null : computedValue.value.resend));
+provide(RETRY_KEY, computed(() => computedValue.value.retryState));
 const slashInfo = ref(null);
 const memoryOpen = ref(false);
 const statusRows = computed(() => {
@@ -2584,6 +2586,7 @@ defineExpose({
           :readonly="computedValue.archived"
           @clear="computedValue.deliver('message.send', { text: '/goal clear', attachmentIds: [], mentions: [] })"
         />
+        <LowBalanceNotice v-if="!computedValue.archived" class="wb-session__denied" />
         <WorkbenchComposer
           :ref="fn9"
           v-model="computedValue.draft.text"

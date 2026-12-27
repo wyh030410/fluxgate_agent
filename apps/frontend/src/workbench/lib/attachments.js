@@ -47,6 +47,11 @@ export function fn_Dl() {
   return const_ai += 1, `att-${Date.now().toString(36)}-${const_ai}`;
 }
 
+/** A message cannot go out until its files have arrived. */
+export function isUploading(files) {
+  return files.some(file => file.status === 'uploading' || file.status === 'staged');
+}
+
 export function fn_Vr(arg) {
   return arg.filter(item => item.status !== 'error').length;
 }

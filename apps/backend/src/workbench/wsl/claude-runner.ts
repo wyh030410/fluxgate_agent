@@ -1,5 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { AUTH_MODES } from "../contracts/auth";
+import { removeEngineSessionsScript, removedCount } from "../engine-files";
 import { checkProjectLocalSettings } from "../env";
 import { WorkbenchError } from "../errors";
 import { NO_FOLDER_SETUP, restrictionsOnly } from "../folder-setup/service";
@@ -48,6 +50,11 @@ let WslClaudeRunner, WslClaudeSession;
       }
       capabilities() {
         return new LocalClaudeRunner().capabilities();
+      }
+      /** What the engine in the distribution kept of these conversations; the engine is not needed for it. */
+      async removeEngineSessions(accountId, ids) {
+        let { distro, host } = this.opts, script = removeEngineSessionsScript(AUTH_MODES.map((mode) => wslConfigDir("", accountId, mode).slice(1)), ids);
+        removedCount((await host.exec(distro.name, ["/bin/sh", "-s"], { stdin: script, timeoutMs: 6e4 })).stdout) || this.opts.log?.(`wsl ${distro.name}: no engine files of a deleted session found`);
       }
       async start(spec) {
         let { distro, host, preparer } = this.opts;

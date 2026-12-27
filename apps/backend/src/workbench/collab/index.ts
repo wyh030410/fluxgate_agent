@@ -395,6 +395,6 @@ let CHILD_BUSY_STATES, RESUME_FAILURE_CODES;
 
 
 
-    CHILD_BUSY_STATES = /* @__PURE__ */ new Set(["starting", "running", "waiting_approval", "stopping"]), RESUME_FAILURE_CODES = /* @__PURE__ */ new Set(["ENGINE_CRASHED", "ENGINE_START_FAILED", "ENGINE_PROTOCOL_ERROR", "SESSION_LOAD_FAILED"]);
+    CHILD_BUSY_STATES = /* @__PURE__ */ new Set(["starting", "running", "waiting_approval", "stopping"]), RESUME_FAILURE_CODES = /* @__PURE__ */ new Set(["ENGINE_CRASHED", "ENGINE_START_FAILED", "ENGINE_PROTOCOL_ERROR", "SESSION_LOAD_FAILED", "CONVERSATION_RECORD_MISSING"]);
 
 export { CHILD_BUSY_STATES, RESUME_FAILURE_CODES, createCollab, isResumeFailure, permissionLevelToSessionMode, samePath5 };

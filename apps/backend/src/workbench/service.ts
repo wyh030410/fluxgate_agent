@@ -21,6 +21,7 @@ import { SAID_KINDS, isCopiedSummary, newestOf, visibleHistory } from "./history
 import { engineSessionChanged, engineSessionIds, engineSourceOf, forkOrigin, openGoal, previewRewind, restoreConversation, rewindSession, storedEvents } from "./rewind";
 import { LOOP_PACE_TOOL, SessionLoops } from "./loop";
 import { SCHED_MCP_SERVER } from "./scheduler/mcp";
+import { sessionLeftovers } from "./session-leftovers";
 import { lastEntry, summarizeConversation } from "./summarize";
 import { carryTasks, currentTasks } from "./engine-tasks";
 import { EVENT_KINDS, WORKTREE_NOTICES, checkEventPayload } from "./contracts/events";
@@ -742,8 +743,8 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
               }), await this.hooks.beforeDelete?.(live.record);
               let scratchCwd = live.record.cwd;
               this.emit(live, "session.deleted", { sessionId: live.id });
-              let deleted = this.store.deleteSession(accountId, live.id);
-              deleted && this.attachments?.removePagePictures?.(accountId, live.id);
+              let removeLeftovers = this.leftoversOf(accountId, [live.id]), deleted = this.store.deleteSession(accountId, live.id);
+              deleted && removeLeftovers();
               return deleted && noFolder && this.scratchRoot && hasScratch && removeScratchDir(this.scratchRoot, scratchCwd, live.id, this.platform), this.cleanupSidebarOrganization(accountId, live.id), this.hooks.environments?.forget(accountId, live.id), live.listeners.clear(), this.live.delete(live.id), { deleted };
             } finally {
               live.closing = !1;
@@ -2820,6 +2821,10 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
         } catch (err) {
           this.logger.warn("[workbench] auto-deny could not be delivered to the engine", err);
         }
+      }
+      /** Before the records of sessions go: what removes their files afterwards. */
+      leftoversOf(accountId, sessionIds) {
+        return sessionLeftovers(this, accountId, sessionIds);
       }
       async closeRunner(live) {
         let rs = live.runner;

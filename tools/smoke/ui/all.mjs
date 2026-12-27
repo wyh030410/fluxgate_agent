@@ -281,6 +281,8 @@ const plan = [
     for (const d of [home, appData]) { fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); }
     return run(name, "bs-settings-buttons.cjs", { phase: `${part}-${size}`, extra: ["--timeout", "880", ...(["keys", "nokey", "empty"].includes(part) ? G : E)], env: { ...fakePty(path.join(work, "pty-bs")), ...fakeGh(path.join(work, "gh-bs")), CLAUDE_CONFIG_DIR: home, APPDATA: appData, FLUXGATE_WORKBENCH_GIT_BASH_PATH: gitBash() } });
   }])),
+  // Without a folder, with little or no balance, without a connection, without access, signed out: what is shown and its buttons.
+  ["fb", () => run("fb", "fb-first-steps.cjs", { extra: ["--timeout", "850", ...E] })],
   ["rq", () => {
     const a = run("rq", "rq-resume-after-quit.cjs", { phase: "1", extra: [...E, "--gateway-mode", "messages=slow 60"] });
     return a.ok ? run("rq", "rq-resume-after-quit.cjs", { phase: "2", extra: E, fresh: false }) : a;

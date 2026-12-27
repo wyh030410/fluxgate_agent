@@ -7,6 +7,7 @@ import WbSettingsCertificateRows from "@/shared/WbSettingsCertificateRows.vue";
 import WbSegmentedControl from "@/shared/WbSegmentedControl.vue";
 import WbSwitch from "@/shared/WbSwitch.vue";
 import { isProxyAddress } from "@/shared/lib/proxyAddress.js";
+import { settingsTarget } from "@/shared/lib/settingsDialogState.js";
 import { useSettingValue } from "@/shared/lib/usageApi.js";
 
 const { t } = useI18n();
@@ -41,11 +42,17 @@ function saveAddress() {
   address.value = url;
   if (url !== proxyUrl.value) setProxyUrl(url);
 }
+const proxyRow = ref(null);
+watch([settingsTarget, proxyRow], ([target, row]) => {
+  if (target !== 'wb-network-proxy-row' || !row) return;
+  settingsTarget.value = null;
+  row.scrollIntoView({ block: 'center' });
+}, { flush: 'post', immediate: true });
 </script>
 
 <template>
   <WbFrame :title="t('wbSettings.network.title')" panel-padding="none">
-    <div class="wb-network-row" data-testid="wb-network-proxy-row">
+    <div ref="proxyRow" class="wb-network-row" data-testid="wb-network-proxy-row">
       <div class="wb-network-main">
         <span class="wb-network-name">{{ t('wbSettings.network.proxy') }}</span>
         <p class="wb-network-sub">{{ t(`wbSettings.network.proxyDesc.${mode}`) }}</p>

@@ -1,5 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
+import { AUTH_MODES } from "../../contracts/auth";
+import { removeEngineSessionsScript, removedCount } from "../../engine-files";
 import { isPackagedRelease } from "../../../utils/provider-lock";
 import { WorkbenchError } from "../../errors";
 import { buildNativeAskpass } from "../askpass-native";
@@ -251,6 +253,12 @@ function createSshRemoteService(opts) {
     async runnerFor(accountId, environmentId) {
       let { h, env: e10 } = hostByEnvironment(accountId, environmentId);
       return await assertFolderAllowed(h, e10.remoteFolder, { connect: !1 }), h.runner;
+    },
+    /** What the engine over there kept of these conversations. Never connects for it. */
+    async removeEngineSessions(accountId, environmentId, ids) {
+      let { h } = hostByEnvironment(accountId, environmentId);
+      if (!h.link.connected) throw new WorkbenchError("CAPABILITY_UNAVAILABLE", "the SSH machine is not connected", { hint: "ssh_not_connected" });
+      removedCount(await remoteExec(h, removeEngineSessionsScript(AUTH_MODES.map((mode) => remoteConfigDir(accountId, mode).slice(2)), ids)));
     },
     hostStatus: (accountId, connectionId) => status2(host(accountId, connectionId)),
     waitHostStatus(accountId, connectionId, afterRev, timeoutMs) {

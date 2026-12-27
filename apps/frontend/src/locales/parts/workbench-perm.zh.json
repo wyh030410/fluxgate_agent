@@ -150,7 +150,7 @@
     },
     "providerStatus": {
       "signedOut": "未连接",
-      "personal_key_refused": "没有可用的 API 密钥，请重新连接",
+      "personal_key_refused": "登录已失效，请重新登录",
       "workbench_disconnected": "已断开",
       "not_signed_in": "未登录",
       "key_missing": "尚未保存 Key",

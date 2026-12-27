@@ -1187,14 +1187,22 @@ async function handleSelect(childDir) {
     };
   await fn13(value15, false);
   fn_Gs(draft.value.folder);
+  sendWaiting();
+}
+function handleKeep() {
+  state4.value = null;
+  sendWaiting();
 }
 function handleCancel() {
   state4.value = null;
+  sendWithFolder = false;
 }
 function fn14(arg = null) {
   dialogOpen.value = false;
   newComposer.value?.greet();
   error2.value = null;
+  folderAsked.value = false;
+  sendWithFolder = false;
   const value13 = fn17();
   draft.value = {
     ...draft.value,
@@ -1603,14 +1611,40 @@ function handleUseRawPath(displayPath) {
     rootPath: displayPath
   }, true);
 }
+// A message sent in Code without a folder waits in the box until the user says how it should go out.
+const folderAsked = ref(false);
+const hasMessage = computed(() => !!(draft.value.text.trim() || attachments.value.length));
+const askFolder = computed(() => folderAsked.value && !draft.value.folder && hasMessage.value);
+watch(() => !draft.value.folder && hasMessage.value, waiting => {
+  if (!waiting) folderAsked.value = false;
+});
+// The folder is chosen for the waiting message, which then goes out by itself, once.
+let sendWithFolder = false;
+function sendWaiting() {
+  if (!sendWithFolder || state4.value) return;
+  sendWithFolder = false;
+  if (draft.value.folder) newComposer.value?.send();
+}
+async function handleChooseAndSend() {
+  if (sending.value || picking.value) return;
+  sendWithFolder = true;
+  if (await handleChooseFolder()) sendWaiting();else sendWithFolder = false;
+}
+async function handleChatInstead() {
+  if (sending.value || draft.value.folder) return;
+  setAppMode('chat');
+  applyAppMode();
+  await nextTick();
+  newComposer.value?.send();
+}
 async function handleSend(arg) {
   if (!sending.value) {
-    if (draft.value.text = arg.text, !draft.value.folder) if (nativePicker.value) {
-      if (!(await handleChooseFolder()) || !draft.value.folder || state4.value) return;
-    } else {
-      error2.value = t('workbenchSession.draftSelectFolderFirst');
+    draft.value.text = arg.text;
+    if (!draft.value.folder) {
+      folderAsked.value = true;
       return;
     }
+    sendWithFolder = false;
     sending.value = true;
     error2.value = null;
     try {
@@ -2343,6 +2377,9 @@ onBeforeUnmount(() => {
         :picking="picking"
         :sending="sending"
         :error="error2"
+        :ask-folder="askFolder"
+        @chat-instead="handleChatInstead"
+        @choose-and-send="handleChooseAndSend"
         :is-git-repo="isRepo"
         :worktree-checked="worktreeChecked"
         :ultracode="draftUltracode"
@@ -2407,7 +2444,7 @@ onBeforeUnmount(() => {
       :repos="state4.repos"
       :truncated="state4.truncated"
       @select="handleSelect"
-      @keep="handleCancel"
+      @keep="handleKeep"
       @cancel="handleCancel"
     />
     <ScheduleDialog

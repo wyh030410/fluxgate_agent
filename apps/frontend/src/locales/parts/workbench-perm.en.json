@@ -150,7 +150,7 @@
     },
     "providerStatus": {
       "signedOut": "Not connected",
-      "personal_key_refused": "No working API key. Reconnect.",
+      "personal_key_refused": "You have been signed out. Please sign in again.",
       "workbench_disconnected": "Disconnected",
       "not_signed_in": "Signed out",
       "key_missing": "No key saved",

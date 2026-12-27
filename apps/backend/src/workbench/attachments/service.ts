@@ -105,18 +105,25 @@ let import_mammoth, WorkbenchAttachmentService, DOCX_MIME, ALLOWED_IMAGE_READ_MI
           return image;
         }
       }
-      /** The sessions are deleted: the pictures of the websites and files they showed go too. */
-      removePagePictures(accountId, ...sessionIds) {
-        let dir = path56.dirname(this.filePath(accountId, "x")), names = [];
+      /**
+       * These sessions are deleted: their attachments go too, and uploads without a session that they named. `uses` tells
+       * which attachments the sessions that are left name (id -> session): those stay, and belong to that session now.
+       */
+      removeOfSessions(accountId, sessionIds, named, uses) {
+        let dir = path56.dirname(this.filePath(accountId, "x")), names = [], used = null;
         try {
           names = syncFs.readdirSync(dir).filter((name40) => name40.endsWith(".json"));
         } catch {
         }
         for (let name40 of names)
           try {
-            let meta3 = JSON.parse(syncFs.readFileSync(path56.join(dir, name40), "utf8"));
-            if (!["page", "file"].includes(meta3.purpose) || !sessionIds.includes(meta3.sessionId)) continue;
-            this.records.delete(name40.slice(0, -5)), syncFs.rmSync(path56.join(dir, name40.replace(/\.json$/, ".bin")), { force: !0 }), syncFs.rmSync(path56.join(dir, name40), { force: !0 });
+            let id = name40.slice(0, -5), file4 = path56.join(dir, name40), meta3 = JSON.parse(syncFs.readFileSync(file4, "utf8"));
+            if (!(meta3.sessionId ? sessionIds.includes(meta3.sessionId) : named.includes(id))) continue;
+            let heir = (used ??= uses()).get(id);
+            if (heir && !meta3.sessionId) continue;
+            this.records.delete(id);
+            if (heir) syncFs.writeFileSync(file4, JSON.stringify({ ...meta3, sessionId: heir }));
+            else syncFs.rmSync(file4.replace(/\.json$/, ".bin"), { force: !0 }), syncFs.rmSync(file4, { force: !0 });
           } catch {
           }
       }

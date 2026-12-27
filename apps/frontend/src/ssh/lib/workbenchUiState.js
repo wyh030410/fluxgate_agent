@@ -6,6 +6,8 @@ export const const_sd = Symbol('workbench-open-path');
 
 export const RESEND_KEY = Symbol('workbench-resend');
 
+export const RETRY_KEY = Symbol('workbench-retry');
+
 export const const_ad = Symbol('workbench-fork-message');
 
 export const const_nd = Symbol('workbench-session-title');

@@ -31,7 +31,7 @@ import WbContextRing from "@/workbench/WbContextRing.vue";
 import ComposerPet from "@/workbench/ComposerPet.vue";
 import { useModeLimits } from "@/workbench/lib/modeLimits.js";
 import { petEnabled } from "@/workbench/lib/composerPet.js";
-import { errorCode, fn_Js, fn_jr, isImageFile } from "@/workbench/lib/attachments.js";
+import { errorCode, fn_Js, fn_jr, isImageFile, isUploading } from "@/workbench/lib/attachments.js";
 
 function fn_zh(arg) {
   return isImageFile({
@@ -49,9 +49,6 @@ function fn_Oh(arg) {
 }
 function fn_Bh2(arg) {
   return arg.filter(item => item.status === 'ready' && item.attachmentId).map(item => item.attachmentId);
-}
-function fn_jh(arg) {
-  return arg.some(item => item.status === 'uploading' || item.status === 'staged');
 }
 </script>
 
@@ -292,7 +289,7 @@ const state9 = ref(0);
 const isDragging = computed(() => state9.value > 0 && !disabled3.value);
 const disabled3 = computed(() => props.disabled || props.archived);
 const computedValue = computed(() => fn_Bh2(props.attachments));
-const computedValue2 = computed(() => fn_jh(props.attachments));
+const computedValue2 = computed(() => isUploading(props.attachments));
 const computedValue3 = computed(() => props.modelValue.trim().length > 0 || computedValue.value.length > 0 || props.elementRefs.length > 0);
 const isReady = computed(() => !disabled3.value && !props.sending && !computedValue2.value && computedValue3.value);
 const resources = ref([]);
@@ -1043,6 +1040,7 @@ defineExpose({
   focus() {
     textarea.value?.focus();
   },
+  send: () => fn8('send'),
   openMenu(arg) {
     nextTick(() => {
       if (arg === 'permission') {

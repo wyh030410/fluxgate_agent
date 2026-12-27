@@ -25,7 +25,7 @@ let WORKBENCH_ERRORS, WORKBENCH_ERROR_CODES, WORKTREE_ERROR_REASONS;
       UPSTREAM_OVERLOADED: { http: 503, retryable: !0, action: "retry", category: "upstream" },
       UPSTREAM_ERROR: { http: 502, retryable: !0, action: "retry", category: "upstream" },
       CONTEXT_TOO_LONG: { http: 400, retryable: !1, action: "compact", category: "upstream" },
-      NETWORK_ERROR: { http: 502, retryable: !0, action: "diagnose", category: "network" },
+      NETWORK_ERROR: { http: 502, retryable: !0, action: "retry", category: "network" },
       // engine
       ENGINE_BINARY_MISSING: { http: 500, retryable: !1, action: "reinstall", category: "engine" },
       /** C3 (W3-PACKAGE INSTALL-05, security S-07): bundled engine / portable Git differ from the locked hashes, or were not checked in a packaged build. detail = problem code. */
@@ -42,6 +42,8 @@ let WORKBENCH_ERRORS, WORKBENCH_ERROR_CODES, WORKTREE_ERROR_REASONS;
       SESSION_NOT_FOUND: { http: 404, retryable: !1, action: "none", category: "session" },
       SESSION_ARCHIVED: { http: 409, retryable: !1, action: "none", category: "session" },
       SESSION_BUSY: { http: 409, retryable: !0, action: "retry", category: "session" },
+      /** The engine has no transcript of this conversation any more: it can be read here, not continued. */
+      CONVERSATION_RECORD_MISSING: { http: 409, retryable: !1, action: "none", category: "session" },
       SESSION_LOAD_FAILED: { http: 409, retryable: !1, action: "choose_folder", category: "session" },
       PERMISSION_REQUEST_NOT_FOUND: { http: 404, retryable: !1, action: "none", category: "session" },
       PERMISSION_ALREADY_RESOLVED: { http: 409, retryable: !1, action: "none", category: "session" },
@@ -58,7 +60,7 @@ let WORKBENCH_ERRORS, WORKBENCH_ERROR_CODES, WORKTREE_ERROR_REASONS;
       ATTACHMENT_CORRUPT: { http: 422, retryable: !1, action: "none", category: "request" },
       ATTACHMENT_NOT_FOUND: { http: 404, retryable: !1, action: "none", category: "request" },
       // git and per-session worktrees (W2-WORKTREE; `hint` = the reason, see WORKTREE_ERROR_REASONS)
-      GIT_UNAVAILABLE: { http: 400, retryable: !1, action: "diagnose", category: "workspace" },
+      GIT_UNAVAILABLE: { http: 400, retryable: !1, action: "none", category: "workspace" },
       GIT_LFS_MISSING: { http: 409, retryable: !1, action: "install_lfs", category: "workspace" },
       GIT_REPO_UNTRUSTED: { http: 400, retryable: !1, action: "none", category: "workspace" },
       GIT_REPO_LOCKED: { http: 409, retryable: !0, action: "retry", category: "workspace" },

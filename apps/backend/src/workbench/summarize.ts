@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { newUuid } from "./contracts/common";
 import { engineDirectories } from "./contracts/runner";
+import { removeEngineSession } from "./engine-files";
 import { carryTasks, currentTasks } from "./engine-tasks";
 import { WorkbenchError } from "./errors";
 import { assertIdle, assertSupported, endEngine, engineSourceOf, forkOrigin, moveTo, openGoal, targetOf, transcriptFile } from "./rewind";
@@ -144,9 +145,6 @@ function previewSummary(svc: any, live: any, messageId: any) {
 }
 /** The last entry of the conversation, for a copy of it that is only made later. */
 const lastEntry = (svc: any, live: any) => originOf(svc, live)?.entries().findLast((e: any) => isMessage(e) && !e.isSidechain)?.uuid ?? null;
-const removeSession = (configDir: any, file: any, id: any) => {
-  for (const p of [file, file && path.join(path.dirname(file), id), path.join(configDir, "file-history", id)]) if (p) fs.rmSync(p, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-};
 
 async function summarizeConversation(svc: any, accountId: any, cmd: any) {
   const live = svc.liveFor(accountId, cmd.sessionId);
@@ -186,7 +184,7 @@ async function summarizeConversation(svc: any, accountId: any, cmd: any) {
     // Like in Claude Code: "from here" folds the prompt too, so it comes back to be sent again or changed.
     return { prompt: cmd.direction === "from" ? { text: target.payload.text, attachments: target.payload.attachments } : null };
   } finally {
-    if (helper) try { removeSession(helper.configDir, transcriptFile(helper.configDir, helper.id), helper.id); } catch (err: any) { svc.logger.warn("[workbench] a summary copy was not removed", err?.code ?? "unknown"); }
+    if (helper) try { removeEngineSession(helper.configDir, helper.id); } catch (err: any) { svc.logger.warn("[workbench] a summary copy was not removed", err?.code ?? "unknown"); }
     live.closing = false, live.summarizing = null, settle();
   }
 }

@@ -14,6 +14,8 @@ import { appMode } from "@/sidebar/lib/appMode.js";
 import SnowFall from "@/workbench/SnowFall.vue";
 import SunShine from "@/workbench/SunShine.vue";
 import GitMissingNotice from "@/workbench/GitMissingNotice.vue";
+import LowBalanceNotice from "@/workbench/LowBalanceNotice.vue";
+import { isUploading } from "@/workbench/lib/attachments.js";
 import { useFolderSetup } from "@/workbench/lib/folderSetup.js";
 import WorkbenchProjectMcpCard from "@/workbench/WorkbenchProjectMcpCard.vue";
 import WorkbenchFolderTrustCard from "@/workbench/WorkbenchFolderTrustCard.vue";
@@ -84,6 +86,10 @@ const props = defineProps({
   error: {
     default: null
   },
+  askFolder: {
+    type: Boolean,
+    default: false
+  },
   isGitRepo: {
     type: Boolean,
     default: false
@@ -115,7 +121,7 @@ const props = defineProps({
     default: () => []
   }
 });
-const emit = defineEmits(['update:text', 'send', 'selectRunner', 'selectSsh', 'openWizard', 'chooseFolder', 'selectNoFolder', 'selectProject', 'useRawPath', 'toggleWorktree', 'setModel', 'setEffort', 'setUltracode', 'setPermissionMode', 'openBypassSettings', 'addFolder', 'removeAdditionalFolder', 'openPluginsSettings', 'filesSelected', 'removeAttachment', 'retryAttachment', 'dismissDeprecatedNotice', 'setAgent']);
+const emit = defineEmits(['update:text', 'send', 'selectRunner', 'selectSsh', 'openWizard', 'chooseFolder', 'chatInstead', 'chooseAndSend', 'selectNoFolder', 'selectProject', 'useRawPath', 'toggleWorktree', 'setModel', 'setEffort', 'setUltracode', 'setPermissionMode', 'openBypassSettings', 'addFolder', 'removeAdditionalFolder', 'openPluginsSettings', 'filesSelected', 'removeAttachment', 'retryAttachment', 'dismissDeprecatedNotice', 'setAgent']);
 const {
   t
 } = useI18n();
@@ -260,6 +266,14 @@ function handleUpdateModelValue2(arg) {
     open2.value = false;
   }
 }
+function chooseFolderFirst() {
+  if (props.nativePicker) {
+    emit('chooseAndSend');
+    return;
+  }
+  open2.value = true;
+  handleClick();
+}
 function handleClick() {
   if (props.nativePicker) {
     open2.value = false;
@@ -352,6 +366,7 @@ const dropping = useFileDrop(() => draftEl.value, {
 });
 defineExpose({
   focus: () => composerRef.value?.focus(),
+  send: () => composerRef.value?.send(),
   greet: () => {
     greeting.value = pickGreeting();
     visit.value++;
@@ -408,6 +423,22 @@ defineExpose({
         @decide="folderSetup.decide"
       />
       <WorkbenchProjectMcpCard v-if="mcpProject" class="wb-draft__notice" :project-id="mcpProject" />
+      <LowBalanceNotice class="wb-draft__notice" />
+      <WbAlert
+        v-if="askFolder"
+        variant="default"
+        role="status"
+        class="wb-draft__notice"
+        data-testid="workbench-draft-ask-folder"
+      >
+        <div class="wb-draft__ask">
+          <span>{{ t('workbenchSession.draftAskFolder') }}</span>
+          <div class="wb-draft__ask-actions">
+            <WbButton size="xs" :disabled="sending || picking || isUploading(attachments)" data-testid="workbench-draft-chat-instead" @click="emit('chatInstead')">{{ t('workbenchSession.draftChatInstead') }}</WbButton>
+            <WbButton variant="outline" size="xs" :disabled="sending || picking || isUploading(attachments)" data-testid="workbench-draft-ask-choose" @click="chooseFolderFirst">{{ t('workbenchSession.draftAskChoose') }}</WbButton>
+          </div>
+        </div>
+      </WbAlert>
       <WorkbenchComposer
         ref_key="composerRef"
         ref="composerRef"
@@ -720,6 +751,20 @@ defineExpose({
 
 .wb-draft__notice {
   margin-bottom: 10px;
+}
+
+.wb-draft__ask {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  justify-content: space-between;
+}
+
+.wb-draft__ask-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .wb-draft__left {

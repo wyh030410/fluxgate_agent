@@ -43582,6 +43582,7 @@ var init_local_claude = __esm({
             permissions,
             ...this.spec.outputStyle ? { outputStyle: this.spec.outputStyle } : {},
             ...autoMemoryDirectory ? { autoMemoryDirectory } : {},
+            cleanupPeriodDays: 3650,
             crossSessionInbound: "refuse"
           },
           // S-27: the engine's own scheduler / wake-up / cloud trigger tools never reach the model; always
@@ -44180,7 +44181,7 @@ function socketModeProblems(input) {
 
 // ../backend/src/workbench/ssh/remote/protocol.ts
 var REMOTE_PROTOCOL = 2;
-var HELPER_VERSION = "1.2.5";
+var HELPER_VERSION = "1.2.6";
 var HELPER_FEATURES = ["tool_policy", "tool_policy_2", "restrictive_rules"];
 var OUTPUT_BUFFER_BYTES = 16 * 1024 * 1024;
 var LONG_ABSENCE_MS = 30 * 24 * 60 * 60 * 1e3;

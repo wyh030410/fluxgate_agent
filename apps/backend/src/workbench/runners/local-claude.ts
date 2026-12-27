@@ -4,7 +4,8 @@ import { mcpRuleCovers } from "../always-rules";
 import { newUuid } from "../contracts/common";
 import { EFFORT_LEVELS, parsePermissionRule } from "../contracts/permissions";
 import { ENGINE_ENV_OVERRIDE_KEYS, engineDirectories } from "../contracts/runner";
-import { buildEngineEnv, checkProjectLocalSettings, engineEnvPins, sanitizeEngineConfigDir } from "../env";
+import { ENGINE_TRANSCRIPT_DAYS, buildEngineEnv, checkProjectLocalSettings, engineEnvPins, sanitizeEngineConfigDir } from "../env";
+import { removeEngineSession } from "../engine-files";
 import { TOKEN_PATTERNS, WorkbenchError, redactSecrets } from "../errors";
 import { NO_FOLDER_SETUP, UNREAD_FOLDER_SETUP, restrictionsOnly } from "../folder-setup/service";
 import { repositoryOf, skillDirsAbove } from "../folder-setup/scan";
@@ -16,6 +17,7 @@ import { engineOwnedReadable, engineOwnedWritable } from "../read-boundary";
 import { AUTOMATION_TOOLS, automationToolAllowed } from "./automation";
 import { localAutoModeAvailability, noteEngineModels } from "./capabilities";
 import { AsyncChannel } from "./channel";
+import { recordMissing } from "./error-map";
 import { hostHookCallbacks } from "./host-hooks";
 import { postHook } from "./http-hook";
 import { killProcessTree2, resolveClaudeExecutable, waitForExit } from "./process-tree";
@@ -427,6 +429,7 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
             // What the user wrote under "Advanced", below what a trusted folder says itself.
             ...this.spec.automation ? {} : Object.fromEntries(Object.entries(this.spec.advancedSettings ?? {}).filter(([k2]) => !folder.settingKeys?.includes(k2))),
             ...folder.settings,
+            cleanupPeriodDays: ENGINE_TRANSCRIPT_DAYS,
             ...this.spec.pluginConfigs && !this.spec.automation ? { pluginConfigs: this.spec.pluginConfigs } : {},
             ...noBash ? { disableAllHooks: !0, disableSkillShellExecution: !0 } : {},
             // Hooks from settings files only; the callbacks below (our own guard) stay.
@@ -814,7 +817,8 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         this.releaseHeld(), engine.exited = !0, engine.lease?.revoke("engine_exited");
         let expected = engine.stopping || this.closed;
         for (let event of [...engine.mapper.abortOpenTurn(expected ? "ENGINE_PROTOCOL_ERROR" : "ENGINE_CRASHED"), ...engine.mapper.closeOpenTasks()]) this.emit(event);
-        if (this.cancelPending("session_closed"), failure2 && !expected) {
+        // A missing transcript was told with the turn that needed it.
+        if (this.cancelPending("session_closed"), failure2 && !expected && !recordMissing(String(failure2?.message))) {
           let detail = redactSecrets(String(failure2?.message ?? failure2)).slice(0, 300), enoent = /ENOENT/.test(detail);
           this.emit({
             kind: "error",
@@ -1273,6 +1277,13 @@ let TASK_OUTPUT_TAIL_BYTES, READY_HOLD_MAX_MS, STDERR_TAIL, DEFAULT_MEMORY_POLIC
         let engine = this.engine;
         engine && !engine.exited && (engine.stopping = !0, engine.mapper.busy && (engine.mapper.markInterruptRequested(), await Promise.race([engine.query.interrupt().catch(() => {
         }), new Promise((resolve10) => setTimeout(resolve10, 500))])), engine.input.close(), !await waitForExit(engine.child, this.opts.closeGraceMs ?? 1e3) && engine.pid && await killProcessTree2(engine.pid, { child: engine.child, log: (m) => this.log(m) }), await waitForExit(engine.child, 2e3), await Promise.race([engine.pump, new Promise((resolve10) => setTimeout(resolve10, 2e3))])), engine?.lease?.revoke("session_closed"), releaseWriteLeases(this.spec.sessionId), this.cancelPending("session_closed"), this.releaseHeld(), this.stopGuard?.dispose(), this.events.close();
+        // Nobody goes back to the conversation of an automation engine: every run has a new one.
+        if (this.spec.automation && !this.opts.configSanitizedInWsl)
+          try {
+            removeEngineSession(this.spec.auth.configDir, this.engineSessionId);
+          } catch (err) {
+            this.log(`the transcript of an automation run was not removed: ${err?.code ?? "unknown"}`);
+          }
       }
       /**
        * Why this engine should not be ended although no turn runs: work of its own, an answer it waits for, or a goal
