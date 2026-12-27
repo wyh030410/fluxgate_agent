@@ -20,10 +20,15 @@ Status values: `building` → `out` → `verified` (or `rolled back`). The newes
 
 -->
 
-## agent 0.9.1
+## 2026-12-27 agent 0.9.1
 
-- Status: building
+- Status: out
+- Agent commit: 88ece66 (after it only this file changed)
 - Agent version: 0.9.1
+- Contract: contracts/gateway-api.json as of this commit (written for sub2api v0.2.26)
+- Installer: Fluxgate-Setup-0.9.1-x64.exe, sha256 7ab8d524717a5bcee04c7214b261d3919b9d2705c055d263d432c19476369f1a, 264923216 bytes, on the site; 0.9.0 is kept for a rollback
+- Gateway: sub2api 0.2.31; the new pages of the site (console-6) go out together with it
+- Verification: unit tests ok (911), smoke:backend ok, all 98 UI scenarios and all 67 every-button checks ok against the mock. The owner tried this installer and approved it. Not checked: Word, Excel and PowerPoint files opened in the real programs by us, other Windows versions.
 - Update feed: none (users download the installer again; it installs over 0.9.0)
 - Notes, for users:
   - A conversation that was not used for 30 days can still be continued. This does not bring back what an earlier version already removed.
