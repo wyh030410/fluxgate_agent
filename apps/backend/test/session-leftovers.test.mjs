@@ -279,8 +279,8 @@ test("files that could not be removed go with the next deletion", async (t) => {
 });
 
 // A stand-in for wsl.exe: one distribution, whose shell is the one of this computer with a home folder made here.
-const shell = process.platform === "win32" ? gitBash : "/bin/sh";
-const posix = (p) => process.platform === "win32" ? p.replaceAll("\\", "/").replace(/^([A-Z]):/i, (_m, d) => `/${d.toLowerCase()}`) : p;
+const shell = gitBash;
+const posix = (p) => p.replaceAll("\\", "/").replace(/^([A-Z]):/i, (_m, d) => `/${d.toLowerCase()}`);
 function distribution(root) {
   const home = path.join(root, "home"), file = put(path.join(root, "wsl.mjs"), `import { spawnSync } from "node:child_process";
 const args = process.argv.slice(2);
@@ -291,7 +291,7 @@ else process.exit(spawnSync(${JSON.stringify(shell)}, args.slice(args.indexOf("-
   return { home, runner: mod.createWslRunner({ wslExecutable: { file: process.execPath, prefixArgs: [file] }, cacheDir: root }) };
 }
 
-test("WSL: the same files go inside the distribution, by the same rules", { skip: !shell && "no POSIX shell here" }, async () => {
+test("WSL: the same files go inside the distribution, by the same rules", { skip: process.platform !== "win32" ? "WSL is there on Windows only" : !shell && "no POSIX shell here" }, async () => {
   const root = fs.mkdtempSync(path.join(dir, "wsl-")), { home, runner } = distribution(root), id = randomUUID(), outside = path.join(root, "outside");
   const config = path.join(home, ".fluxgate", "claude-config", "fluxgate-a", "fluxgate"), link = (to, at) => { fs.mkdirSync(path.dirname(at), { recursive: true }); fs.symlinkSync(to, at, "junction"); };
   const files = () => [put(path.join(config, "projects", "-home-x y", `${id}.jsonl`)), put(path.join(config, "projects", "-home-x y", id, "tool-results", "a.txt")), put(path.join(config, "tasks", id, "1.json")), put(path.join(config, "session-env", id, "e.sh"))];

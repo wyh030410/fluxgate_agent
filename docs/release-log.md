@@ -23,7 +23,7 @@ Status values: `building` → `out` → `verified` (or `rolled back`). The newes
 ## 2026-12-27 agent 0.9.1
 
 - Status: out
-- Agent commit: 88ece66 (after it only this file changed)
+- Agent commit: 88ece66 (after it only this file and one test changed)
 - Agent version: 0.9.1
 - Contract: contracts/gateway-api.json as of this commit (written for sub2api v0.2.26)
 - Installer: Fluxgate-Setup-0.9.1-x64.exe, sha256 7ab8d524717a5bcee04c7214b261d3919b9d2705c055d263d432c19476369f1a, 264923216 bytes, on the site; 0.9.0 is kept for a rollback
