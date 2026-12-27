@@ -431,6 +431,17 @@ function fn_Gs(arg) {
     value.setItem(value2, JSON.stringify(value3));
   } catch {}
 }
+// A folder from the folder dialog has no id until its first session makes a project of it. With that id it is still
+// chosen after the next start.
+function rememberProject(projects) {
+  try {
+    const key = fn___fgDraftKey(fluxgateWorkbenchLastFolderText),
+      stored = key && JSON.parse(fn_lo()?.getItem(key) ?? 'null');
+    if (typeof stored?.displayPath != 'string' || !stored.displayPath || stored.projectId || stored.sshEnvironmentId || stored.rootPath) return;
+    const project = projects.find(item => fn_Xs(item.rootPath, stored.displayPath));
+    if (project) fn_Gs({ displayPath: stored.displayPath, projectId: project.id });
+  } catch {}
+}
 function fn_Ud(arg) {
   if (!arg) return null;
   const int = Number.parseInt(arg, 10);
@@ -1354,7 +1365,10 @@ watch(() => {
 }, {
   immediate: true
 });
-watch([() => workbenchHost.sessions.value, () => workbenchHost.projects.value], ([sessions, projects]) => settleAppMode(sessions, projects));
+watch([() => workbenchHost.sessions.value, () => workbenchHost.projects.value], ([sessions, projects]) => {
+  settleAppMode(sessions, projects);
+  rememberProject(projects);
+});
 function handleSelectSsh(arg) {
   const folder = {
     displayPath: `${arg.name}:${arg.remoteFolder}`,
@@ -1703,6 +1717,7 @@ async function handleSend(arg) {
       value.reset();
       if (folder && !folder.noFolder) {
         fn_Gs(folder);
+        rememberProject(workbenchHost.projects.value);
       }
       sending.value = false;
       await router.push(`/workbench/${value15}`);

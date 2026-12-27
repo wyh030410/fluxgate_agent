@@ -65,6 +65,14 @@ module.exports = async (ui) => {
     ui.check(`a refused file says what to do, in full (${lang}, 900 px)`, chip.text === want && chip.whole && chip.over <= 0 && chip.page <= 0, chip);
   }
   await language("zh");
+  const sheet = path.join(dir, "prices.xlsx"), zipped = new (require("jszip"))();
+  zipped.file("xl/workbook.xml", '<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="One" sheetId="1" r:id="rId1"/></sheets></workbook>');
+  zipped.file("xl/_rels/workbook.xml.rels", '<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>');
+  zipped.file("xl/worksheets/sheet1.xml", '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>SHEET-CELL</t></is></c><c r="B1"><v>42</v></c></row></sheetData></worksheet>');
+  zipped.file("[Content_Types].xml", '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>');
+  fs.writeFileSync(sheet, await zipped.generateAsync({ type: "nodebuffer" }));
+  await ui.dropFiles(".wb-draft", [sheet]);
+  ui.check("an Excel file is attached", !!(await ui.waitFor(`[...document.querySelectorAll('${id("workbench-attachment-ready")}')].some((e) => e.innerText.includes("prices"))`, { timeout: 10000 }).catch(() => false)), await ui.js(`document.querySelector('${id("workbench-attachments")}')?.innerText`));
   while (await ui.js(`!!document.querySelector('${id("workbench-attachments")} button')`)) { await ui.click(`${id("workbench-attachments")} button`); await ui.sleep(400); }
   ui.win().setContentSize(...wide);
   await ui.sleep(700);

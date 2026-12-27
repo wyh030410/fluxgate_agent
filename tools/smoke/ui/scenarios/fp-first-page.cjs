@@ -201,5 +201,7 @@ module.exports = async (ui) => {
   await ui.js(`localStorage.removeItem("fluxgate-agent:app-mode")`);
   await reload();
   ui.check("somebody with folder sessions starts in Code, and the text stays", await until(`document.querySelector('${CODE}')?.getAttribute("aria-pressed") === "true"`) && (await value()) === "half a thought" && (await ui.js(`localStorage.getItem("fluxgate-agent:app-mode")`)) === "code", [await mode(), await value()]);
+  const chosen = () => ui.js(`(() => { const e = document.querySelector('${T("workbench-draft-folder")}'); return e?.value || e?.innerText || ""; })()`);
+  ui.check("the folder of the last session is still chosen", /shop/.test(await chosen()), await chosen());
   await shot("older-profile");
 };

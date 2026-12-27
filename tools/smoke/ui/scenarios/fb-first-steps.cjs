@@ -31,6 +31,8 @@ module.exports = async (ui) => {
   const card = async (code, timeout = 60000) => {
     const found = await ui.waitFor(`(() => { const c = [...document.querySelectorAll('${CARD}')].at(-1); return c?.dataset.errorCode === "${code}" && [...c.querySelectorAll("[data-action]")].map((b) => b.dataset.action + (b.disabled ? " off" : "")); })()`, { timeout, every: 300 }).catch(() => null);
     await ui.sleep(500);
+    // The buttons are off for the moment in which the turn is still ending.
+    if (found?.some((name) => name.endsWith(" off"))) return (await ui.waitFor(`(() => { const c = [...document.querySelectorAll('${CARD}')].at(-1), all = [...c.querySelectorAll("[data-action]")]; return all.every((b) => !b.disabled) && all.map((b) => b.dataset.action); })()`, { timeout: 5000 }).catch(() => null)) ?? found;
     return found ?? ui.js(`[...document.querySelectorAll('${CARD}')].map((c) => c.dataset.errorCode + " " + c.innerText)`);
   };
   const action = (name) => ui.click(`${CARD} [data-action="${name}"]`);

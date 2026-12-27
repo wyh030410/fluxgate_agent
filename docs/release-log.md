@@ -30,6 +30,12 @@ Status values: `building` → `out` → `verified` (or `rolled back`). The newes
   - When the network fails or the balance is used up, the error has a button to send the message again.
   - A line above the message box says when less than $2 is left.
   - In Code, a message without a folder can go out as a plain chat; no Windows dialog opens by itself.
+  - One button to get in, Log in or sign up; the first time the browser opens at once, and the client comes back by itself.
+  - New users start in Chat, with three examples to click. The folder chosen last is still chosen after a restart.
+  - Excel and PowerPoint files and older Chinese text files can be attached.
+  - Allowing something once is the main button; the lasting permission is behind the arrow.
+  - A finished Word, Excel or PowerPoint file opens in its program with one click.
+  - Error messages say in plain words what to do.
   - Contact support shows the contact; a sign-in that ended says how to sign in again.
   - Deleting a session also deletes its uploads and Claude's record of it, unless a fork still needs them.
 
