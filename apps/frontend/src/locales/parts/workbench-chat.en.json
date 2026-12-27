@@ -383,6 +383,7 @@
       "copyPath": "Copy path",
       "gone": "This file is no longer there",
       "revealFailed": "The folder did not open: the file may have been moved or deleted",
+      "noProgram": "No program could open it. It is shown in its folder; install WPS or Office, then double-click it",
       "writing": "Claude is writing…",
       "edited": "You changed it"
     },
@@ -516,24 +517,26 @@
         "next": "Choose another model"
       },
       "RATE_LIMITED": {
-        "title": "Too many requests",
-        "reason": "the rate limit was reached",
-        "next": "Wait a moment and try again"
+        "title": "Too fast",
+        "reason": "too many requests in a short time",
+        "next": "Wait a moment, then try again"
       },
       "UPSTREAM_OVERLOADED": {
-        "title": "Service busy",
-        "reason": "the upstream service is overloaded",
-        "next": "Try again shortly"
+        "title": "Busy right now",
+        "reason": "the service cannot keep up at the moment",
+        "next": "Wait a moment, then try again",
+        "nextRetry": "Wait a moment, then click \"Try again\""
       },
       "UPSTREAM_ERROR": {
-        "title": "Upstream error",
-        "reason": "the upstream service returned an error",
-        "next": "Try again shortly"
+        "title": "Something went wrong",
+        "reason": "this did not work",
+        "next": "Wait a moment, then try again",
+        "nextRetry": "Wait a moment, then click \"Try again\""
       },
       "CONTEXT_TOO_LONG": {
-        "title": "Context window is full",
-        "reason": "the conversation exceeds the model's context limit",
-        "next": "Compact the context to continue"
+        "title": "This conversation is too long",
+        "reason": "it is longer than the model can read at once",
+        "next": "Compact it to go on"
       },
       "NETWORK_ERROR": {
         "title": "Network error",
@@ -546,14 +549,15 @@
         "next": "Install it over this one; your conversations are kept"
       },
       "ENGINE_START_FAILED": {
-        "title": "Engine failed to start",
-        "reason": "the engine did not start",
-        "next": "Try again"
+        "title": "Claude did not start",
+        "reason": "the built-in Claude Code did not start",
+        "next": "Try again",
+        "nextRetry": "Click \"Try again\""
       },
       "ENGINE_CRASHED": {
-        "title": "Engine stopped",
-        "reason": "the engine exited unexpectedly; output so far is kept",
-        "next": "Resume the session"
+        "title": "Claude stopped unexpectedly",
+        "reason": "what is already done is still here",
+        "next": "You can continue"
       },
       "ENGINE_PROTOCOL_ERROR": {
         "title": "Engine communication failed",
@@ -646,9 +650,9 @@
         "next": "Compress or split it, then add it again"
       },
       "ATTACHMENT_UNSUPPORTED": {
-        "title": "Attachment type not supported",
-        "reason": "this file cannot be sent to the current model",
-        "next": "Convert it or choose another model"
+        "title": "This file cannot be added",
+        "reason": "Claude cannot read this kind of attachment",
+        "next": "Put it in a folder and choose that folder in Code"
       },
       "ATTACHMENT_CORRUPT": {
         "title": "Attachment unreadable",

@@ -57,7 +57,11 @@ const computedValue4 = computed(() => {
   const hint = props.item.hint;
   return fn_vn(hint, t, te) || (computedValue2.value && te(`${computedValue.value}.reason`) ? t(`${computedValue.value}.reason`) : fn_Co(props.item.message));
 });
-const computedValue5 = computed(() => computedValue2.value && te(`${computedValue.value}.next`) ? fn_Co(t(`${computedValue.value}.next`)) : '');
+// `nextRetry` names the button, so it is said only while the button is there.
+const computedValue5 = computed(() => {
+  const key = `${computedValue.value}.${actions.value.includes('retry') && te(`${computedValue.value}.nextRetry`) ? 'nextRetry' : 'next'}`;
+  return computedValue2.value && te(key) ? fn_Co(t(key)) : '';
+});
 const computedValue6 = computed(() => props.item.hint && !fn_mn(props.item.hint, te) ? props.item.hint : '');
 // 'ready', 'busy' (a turn runs) or 'gone' (the conversation went on after this message).
 const retryStateOf = inject(RETRY_KEY, null);

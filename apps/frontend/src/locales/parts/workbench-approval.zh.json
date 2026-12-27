@@ -9,7 +9,7 @@
     "back": "返回",
     "arguments": "调用参数",
     "askRule": "按你的规则 {rule}，这项操作每次都会询问。",
-    "fromSubagent": "由子代理发起",
+    "fromSubagent": "由 Claude 的帮手发起",
     "newFile": "新文件",
     "unchangedLines": "{n} 行未改动",
     "noChanges": "文件内容与此相同，没有改动。",
@@ -64,7 +64,7 @@
       "tooBroad": "允许终端命令时必须写明具体命令，例如 Bash(npm test:*)。",
       "removed": "已撤销，这条规则不再生效。",
       "failed": "添加失败，请重试。",
-      "emptyHint": "在审批卡片上点「始终允许」，或在上面添加一条，规则就会出现在这里。",
+      "emptyHint": "在审批卡片上点按钮旁的箭头，选「始终允许…」，或在上面添加一条，规则就会出现在这里。",
       "noMatch": "没有符合搜索的规则。"
     },
     "guard": {
@@ -150,10 +150,6 @@
       "other": "{tool}（{text}）"
     },
     "remember": {
-      "rule": "「始终允许」会记住：{what}。",
-      "either": "「始终允许」会记住：{what}。按钮旁的箭头里可以改选：{more}。",
-      "join": "；",
-      "exact": "命令稍有不同就会再问。",
       "exactNote": "。命令稍有不同就会再问。"
     },
     "bypass": {

@@ -7,6 +7,7 @@ import { useAnchoredToast } from "@/shared/lib/anchoredToast.js";
 import WbButton from "@/shared/WbButton.vue";
 import WbMenu from "@/shared/WbMenu.vue";
 import WbMenuItem from "@/shared/WbMenuItem.vue";
+import { opensInProgram } from "@/workbench/lib/fileLinks.js";
 import { fileKind, sizeText } from "@/workbench/lib/shownFiles.js";
 import WorkbenchToolImages from "@/workbench/WorkbenchToolImages.vue";
 
@@ -17,14 +18,18 @@ const props = defineProps<{
   /** Left out where files cannot be opened. */
   open?: (path: string) => void;
   reveal?: (path: string) => Promise<boolean>;
+  /** Opens an Office file in its own program; left out where that is not possible. */
+  launch?: (path: string) => Promise<{ ok: boolean; error?: string } | null>;
   /** false: the file is gone; null: not known. */
   exists?: (path: string) => Promise<boolean | null>;
 }>();
 const { t, locale } = useI18n();
 const toast = useAnchoredToast(), box = useTemplateRef<HTMLElement>("box");
 const lost = ref(new Set<string>()), gone = ref(new Set<string>()), menu = ref<string | null>(null);
+// The file that no program could open: the way on stays below it until the next try.
+const stuck = ref<string | null>(null);
 const pictures = computed(() => props.sent.files.filter((file) => file.image && !lost.value.has(file.image.attachmentId)));
-const cards = computed(() => props.sent.files.filter((file) => !pictures.value.includes(file)).map((file) => ({ ...file, ...fileKind(file.name), document: props.sent.as === 'document', shown: props.sent.as === 'document' && props.sent.title || file.name })));
+const cards = computed(() => props.sent.files.filter((file) => !pictures.value.includes(file)).map((file) => ({ ...file, ...fileKind(file.name), inProgram: !!props.launch && opensInProgram(file.name), document: props.sent.as === 'document', shown: props.sent.as === 'document' && props.sent.title || file.name })));
 const ICONS: Record<string, any> = {
   PDF: FileTextIcon, DOC: FileTextIcon, DOCX: FileTextIcon, MD: FileTextIcon, TXT: FileTextIcon, XLS: FileSpreadsheetIcon, XLSX: FileSpreadsheetIcon, CSV: FileSpreadsheetIcon,
   PPT: PresentationIcon, PPTX: PresentationIcon, HTML: FileCodeIcon, HTM: FileCodeIcon, ZIP: FileArchiveIcon, "7Z": FileArchiveIcon, RAR: FileArchiveIcon,
@@ -52,6 +57,15 @@ async function openFile(path: string) {
 async function revealFile(path: string, button?: EventTarget | null) {
   if (!(await props.reveal?.(path))) toast.show(button ?? box.value, t("workbenchChat.sentFiles.revealFailed"));
 }
+async function launchFile(path: string, button: EventTarget | null) {
+  stuck.value = null;
+  if (!(await look(path))) return;
+  const result = await props.launch!(path);
+  if (result?.ok || !(await look(path))) return;
+  // Only a program that is missing has its own words; everything else ends at the folder, as before.
+  if (result?.error === "OPEN_FAILED" && await props.reveal?.(path)) stuck.value = path;
+  else await revealFile(path, button);
+}
 async function copy(path: string) {
   await navigator.clipboard.writeText(path).catch(() => {});
 }
@@ -68,7 +82,8 @@ async function copy(path: string) {
         <span class="wb-sent__about" data-testid="shown-file-about">{{ about(file) }}</span>
       </div>
       <template v-if="open && !gone.has(file.path)">
-        <WbButton v-if="file.inFolder && reveal" variant="secondary" size="lg" data-testid="shown-file-open" @click="revealFile(file.path, $event.currentTarget)">{{ t('workbenchChat.sentFiles.reveal') }}</WbButton>
+        <WbButton v-if="file.inProgram" variant="secondary" size="lg" data-testid="shown-file-open" @click="$event.detail > 1 || launchFile(file.path, $event.currentTarget)">{{ t('workbenchChat.sentFiles.open') }}</WbButton>
+        <WbButton v-else-if="file.inFolder && reveal" variant="secondary" size="lg" data-testid="shown-file-open" @click="revealFile(file.path, $event.currentTarget)">{{ t('workbenchChat.sentFiles.reveal') }}</WbButton>
         <WbButton v-else variant="secondary" size="lg" data-testid="shown-file-open" @click="openFile(file.path)">{{ t('workbenchChat.sentFiles.open') }}</WbButton>
         <WbMenu :open="menu === file.path" align="end" content-class="wb-sent-menu" @update:open="menu = $event ? file.path : null">
           <template #trigger>
@@ -76,7 +91,7 @@ async function copy(path: string) {
               <EllipsisIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
             </button>
           </template>
-          <WbMenuItem v-if="reveal && !file.inFolder" data-testid="shown-file-reveal" @select="revealFile(file.path)">
+          <WbMenuItem v-if="reveal && (!file.inFolder || file.inProgram)" data-testid="shown-file-reveal" @select="revealFile(file.path)">
             <template #icon><FolderOpenIcon :size="15" :stroke-width="1.75" /></template>
             {{ t('workbenchChat.sentFiles.reveal') }}
           </WbMenuItem>
@@ -86,6 +101,7 @@ async function copy(path: string) {
           </WbMenuItem>
         </WbMenu>
       </template>
+      <p v-if="stuck === file.path && !gone.has(file.path)" class="wb-sent__stuck" role="status" data-testid="shown-file-stuck">{{ t('workbenchChat.sentFiles.noProgram') }}</p>
     </div>
   </section>
 </template>
@@ -112,9 +128,19 @@ async function copy(path: string) {
   border-radius: var(--wb-radius-lg, 12px);
   box-shadow: var(--wb-shadow-xs);
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   min-width: 0;
   padding: 12px 12px 12px 16px;
+}
+
+.wb-sent__stuck {
+  color: var(--wb-fg-1);
+  flex: 1 0 100%;
+  font-size: var(--wb-text-sm, 13px);
+  line-height: 1.5;
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .wb-sent__icon {
@@ -129,7 +155,7 @@ async function copy(path: string) {
 
 .wb-sent__names {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   flex-direction: column;
   gap: 2px;
   min-width: 0;

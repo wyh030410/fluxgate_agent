@@ -184,25 +184,6 @@ code.px-chip {
   overflow-wrap: anywhere;
 }
 
-/* A short remark with a pixel object in front. */
-.px-remark {
-  align-items: flex-start;
-  color: var(--wb-fg-2);
-  display: flex;
-  font-size: var(--wb-text-xs,12px);
-  gap: 8px;
-  line-height: 1.55;
-  margin: 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.px-remark > div,
-.px-remark > span:last-child {
-  flex: 1;
-  min-width: 0;
-}
-
 /* The waiting card stands between the conversation and the composer. It may use all the room that is left there and no more:
    its header and its buttons stay, the middle scrolls. */
 .wb-session__dock:has(> .wb-approval-dock),

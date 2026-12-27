@@ -7,6 +7,8 @@ import * as import_promises11 from "node:fs/promises";
 import * as import_node_path20 from "node:path";
 var WORKBENCH_OPEN_IN = "studio:workbench:open-in";
 var editorIds = ["vscode", "cursor", "zed"];
+// What may be handed to its own program: Office files that cannot carry macros. The name is that of the file itself, behind links.
+var launchable = /\.(?:docx|xlsx|pptx)$/i;
 function validRequest(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const r = value;
@@ -15,6 +17,7 @@ function validRequest(value) {
     editors: [],
     open: ["editor", "path"],
     reveal: ["path"],
+    launch: ["path"],
     copy: ["path", "format"],
     branch: [],
     "copy-branch": []
@@ -245,6 +248,17 @@ function registerOpenIn(ctx) {
         } catch {
           throw new ActionError("OPEN_FAILED");
         }
+      } else if (request3.action === "launch") {
+        if (target.directory || !launchable.test(target.absolute)) throw new ActionError("TYPE_NOT_ALLOWED");
+        await revalidateTarget();
+        await active();
+        let failed;
+        try {
+          failed = await ctx.shell.openPath(target.absolute);
+        } catch {
+          failed = true;
+        }
+        if (failed) throw new ActionError("OPEN_FAILED");
       } else if (request3.action === "copy") {
         const copied = request3.format === "absolute" ? target.lexical : request3.format === "relative" ? target.relative : import_node_path20.default.basename(target.lexical);
         try {

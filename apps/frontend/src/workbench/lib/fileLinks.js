@@ -57,6 +57,10 @@ export function fileOfLink(href) {
 export function opensInFolder(path) {
   return IN_FOLDER.has(extension(path));
 }
+/** Office files without macros: the only ones that the card of a sent file opens in their own program (desktop: open-in.ts). */
+export function opensInProgram(path) {
+  return ['docx', 'xlsx', 'pptx'].includes(extension(path));
+}
 
 /** `path` below `cwd`, with forward slashes; null when it is elsewhere. */
 export function pathInside(cwd, path) {

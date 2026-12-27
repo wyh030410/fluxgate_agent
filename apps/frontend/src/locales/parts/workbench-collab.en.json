@@ -1,6 +1,7 @@
 {
   "workbenchCollab": {
     "entry": {
+      "menu": "Let several Claudes work together…",
       "label": "Collab Mode",
       "openConfig": "Configure collaboration mode",
       "off": "Collab Mode",

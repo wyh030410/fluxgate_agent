@@ -98,15 +98,12 @@ module.exports = async (ui) => {
   ui.pick.path = null;
   await gw({ messages: `tool mcp__fluxgate_schedules__create_scheduled_task ${JSON.stringify(input)}` });
   await send(ui, "run the tests every weekday at nine");
-  const asked = await ui.waitFor(seen(T("workbench-approval-always-more")), { timeout: 60000 }).catch(() => false);
+  const asked = await ui.waitFor(seen(T("workbench-approval-allow-once")), { timeout: 60000 }).catch(() => false);
   await ui.sleep(700);
   await shot("sc-tool-question.png");
   ui.check("creating a task from the chat asks first", asked && !items(await schedules()).some((s) => s.name === "Tests"));
   await gw({ messages: "ok" });
-  await ui.click(T("workbench-approval-always-more"));
-  await ui.waitFor(`[...document.querySelectorAll('[role="menuitem"]')].some((e) => e.innerText.includes("允许一次"))`, { timeout: 5000 });
-  await ui.js(`[...document.querySelectorAll('[role="menuitem"]')].find((e) => e.innerText.includes("允许一次")).setAttribute("data-t", "once")`);
-  await ui.click('[data-t="once"]');
+  await ui.click(T("workbench-approval-allow-once"));
   await ui.waitFor(`[...document.querySelectorAll(".wb-md")].some((e) => e.innerText.includes("MOCK-REPLY"))`, { timeout: 40000 }).catch(() => {});
   const made = items(await schedules()).find((s) => s.name === "Tests");
   ui.check("allowed, the task exists", made?.cronExpr === "0 9 * * 1-5" && made.task === "run the tests", made);

@@ -46,6 +46,42 @@ module.exports = async (ui) => {
   const session = (Array.isArray(sessions) ? sessions : sessions?.sessions ?? sessions?.items ?? [])[0];
   const file = (name) => path.join(session.cwd, name);
 
+  // Working with several Claudes is an entry of the + menu until it is on; then it stands above the message box.
+  const BAR = T("collab-entry-bar"), DIALOG = T("collab-config-dialog"), WORDS = "让多个 Claude 一起做…";
+  const add = async () => { await ui.click(".wb-composer__icon[aria-haspopup]"); await ui.waitFor(seen(T("workbench-add-files")), { timeout: 5000 }); await ui.sleep(300); };
+  const entry = () => ui.js(`(() => { const e = [...document.querySelectorAll('[role="menuitem"]')].find((e) => e.innerText.includes(${JSON.stringify(WORDS)})); e?.setAttribute("data-tx", "collab"); return !!e; })()`);
+  const flip = async () => {
+    await ui.waitFor(seen(DIALOG), { timeout: 5000 });
+    await ui.sleep(500);
+    await shot("tx-collab-dialog.png");
+    await ui.click(T("collab-enabled-switch"));
+    await ui.sleep(1200);
+    await ui.press("Escape");
+    await ui.waitFor(`!document.querySelector('${DIALOG}')`, { timeout: 5000 });
+    await ui.sleep(500);
+  };
+  const typing = () => ui.js(`document.activeElement === document.querySelector('${T("workbench-composer-input")}')`);
+  ui.check("no line about collaboration in a new conversation", !(await ui.js(seen(BAR))));
+  await add();
+  ui.check("the + menu has it", await entry());
+  await shot("tx-collab-menu.png");
+  await ui.click('[data-tx="collab"]');
+  await flip();
+  ui.check("turned on, it stands above the message box", await ui.js(seen(BAR)));
+  ui.check("the keyboard is back in the message box", await typing(), await ui.js(`document.activeElement?.outerHTML.slice(0, 200)`));
+  await shot("tx-collab-on.png");
+  await add();
+  ui.check("and the menu no longer has it", !(await entry()));
+  await ui.press("Escape");
+  await ui.sleep(300);
+  await ui.click(T("collab-entry-trigger"));
+  await flip();
+  ui.check("turned off, the line goes", !(await ui.js(seen(BAR))) && await typing());
+  await add();
+  ui.check("the menu has it again", await entry());
+  await ui.press("Escape");
+  await ui.sleep(300);
+
   await gw({ messages: `say ${REPLY}` });
   await send(ui, "show me");
   await ui.waitFor(`document.querySelectorAll(".wb-math.is-block").length === 2`, { timeout: 40000 });
@@ -158,4 +194,34 @@ module.exports = async (ui) => {
   const found = await ui.js(`(() => { const [r] = CSS.highlights.get("wb-find-active") ?? []; return r && { text: r.toString(), card: !!r.startContainer.parentElement.closest(".wb-tool"), h: r.getBoundingClientRect().height }; })()`);
   await shot("tx-find.png");
   ui.check("find opens the closed card with the match", found?.text === "value44 = 44" && found.card && found.h > 0, found);
+
+  // The card of a failed answer. The engine tries again for minutes after a server error, so the page is given another
+  // error under that code.
+  await ui.press("Escape");
+  await ui.js(`(() => {
+    const parse = JSON.parse;
+    JSON.parse = (...a) => {
+      const v = parse(...a);
+      (function walk(x) {
+        if (!x || typeof x !== "object") return;
+        if (x.code === "MODEL_NOT_AVAILABLE") Object.assign(x, { code: "UPSTREAM_ERROR", retryable: true, hint: null });
+        Object.values(x).forEach(walk);
+      })(v);
+      return v;
+    };
+  })()`);
+  await gw({ messages: "404-model" });
+  await send(ui, "one more");
+  await ui.waitFor(seen(T("workbench-error-card")), { timeout: 60000 });
+  await ui.sleep(1200);
+  const said = await ui.js(`(() => { const c = document.querySelector('${T("workbench-error-card")}'); return { text: c.querySelector('${T("workbench-error-text")}').innerText, code: c.dataset.errorCode, shown: c.querySelector('${T("workbench-error-code")}').innerText, button: c.querySelector('[data-action]')?.innerText }; })()`);
+  ui.check("the error is said in plain words, with its code and the button it names", said.text === "服务出了点问题：这次没有成功。稍等一会儿，再点「重试」。" && said.shown === "UPSTREAM_ERROR" && said.button === "重试", said);
+  await shot("tx-error.png");
+  ui.win().setContentSize(900, 700);
+  await ui.sleep(1200);
+  await ui.js(`document.querySelector('${T("workbench-error-card")}').scrollIntoView({ block: "center" })`);
+  await shot("tx-error-900.png");
+  await gw({ messages: "ok" });
+  await send(ui, "and on");
+  ui.check("once the conversation has gone on, the card no longer names a button it does not have", await ui.waitFor(`(() => { const c = document.querySelector('${T("workbench-error-card")}'); return !c.querySelector('[data-action="retry"]') && c.querySelector('${T("workbench-error-text")}').innerText.trim() === "服务出了点问题：这次没有成功。稍等一会儿再试。"; })()`, { timeout: 20000 }).catch(() => false));
 };

@@ -32,7 +32,6 @@ module.exports = async (ui) => {
         if (picture) await shot(picture);
         await ui.click(T(access));
       } else if (await ui.js(seen(T("workbench-approval-deny")))) {
-        if (!(await ui.js(seen(T("workbench-approval-allow-once"))))) await ui.click(T("workbench-approval-always-more")).catch(() => {});
         await ui.click(T("workbench-approval-allow-once")).catch(() => {});
       }
       await ui.sleep(100);
