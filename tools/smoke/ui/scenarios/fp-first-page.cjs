@@ -193,6 +193,11 @@ module.exports = async (ui) => {
   const list = (await ui.api("/api/v1/workbench/sessions")).body.data, id = await ui.js(`location.pathname.split("/").pop()`), made = list.find((s) => s.id === id);
   ui.check("ticked, the session gets a worktree of its own", !!made?.worktreePath && git("worktree", "list").toString().trim().split("\n").length === 2, [made?.cwd, made?.worktreePath]);
 
+  // ── the next start in Code: the repository is chosen again and looked at again
+  await newPage();
+  await reload();
+  ui.check("after a new start the repository still has the worktree control", await until(`!!document.querySelector('${WORKTREE}')`, 10000) && (await mode()) === "code", await mode());
+
   // ── an older profile: folders, and no mode was ever stored
   await newPage();
   await ui.click(INPUT);

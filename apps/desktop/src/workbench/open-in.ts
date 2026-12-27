@@ -51,7 +51,8 @@ function safeInput(value) {
   if (/[<>:"|?*]/.test(tail)) return false;
   return !tail.split(/[\\/]/).some((part) => part !== "." && (/[. ]$/.test(part) || /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part)));
 }
-async function resolveTarget(session2, input = ".") {
+// anyRoot: a full path may also lie in another folder of the session, such as one that was added to it.
+async function resolveTarget(session2, input = ".", anyRoot = false) {
   if (!localAbsolute(session2.cwd) || !safeInput(input)) throw new ActionError("FORBIDDEN");
   const cwd = await (0, import_promises11.realpath)(session2.cwd);
   if (!localAbsolute(cwd) || !(await (0, import_promises11.stat)(cwd)).isDirectory()) throw new ActionError("PATH_UNAVAILABLE");
@@ -63,9 +64,10 @@ async function resolveTarget(session2, input = ".") {
   }));
   if (!roots.some((root) => localAbsolute(root) && inside(root, cwd))) throw new ActionError("FORBIDDEN");
   const lexical = import_node_path20.default.resolve(cwd, input);
-  if (!inside(cwd, lexical)) throw new ActionError("FORBIDDEN");
+  const allowed = anyRoot && localAbsolute(input) ? [cwd, ...roots] : [cwd];
+  if (!allowed.some((root) => inside(root, lexical))) throw new ActionError("FORBIDDEN");
   const absolute = await (0, import_promises11.realpath)(lexical);
-  if (!localAbsolute(absolute) || !inside(cwd, absolute)) throw new ActionError("FORBIDDEN");
+  if (!localAbsolute(absolute) || !allowed.some((root) => inside(root, absolute))) throw new ActionError("FORBIDDEN");
   const info = await (0, import_promises11.stat)(absolute);
   if (!info.isFile() && !info.isDirectory()) throw new ActionError("PATH_UNAVAILABLE");
   return { cwd, absolute, lexical, directory: info.isDirectory(), relative: import_node_path20.default.relative(cwd, lexical).split(import_node_path20.default.sep).join("/") || "." };
@@ -214,10 +216,11 @@ function registerOpenIn(ctx) {
         if (!latest || JSON.stringify(latest) !== snapshot) throw new ActionError("FORBIDDEN");
         if (!await senderAllowed(event) || await ctx.getAccountId() !== account) throw new ActionError("FORBIDDEN");
       };
-      const target = request3.action === "copy" ? await resolveCopyTarget(session2, request3.path) : request3.action === "copy-branch" ? null : await resolveTarget(session2, "path" in request3 ? request3.path : void 0);
+      const anyRoot = request3.action === "launch" || request3.action === "reveal";
+      const target = request3.action === "copy" ? await resolveCopyTarget(session2, request3.path) : request3.action === "copy-branch" ? null : await resolveTarget(session2, "path" in request3 ? request3.path : void 0, anyRoot);
       const revalidateTarget = async () => {
         if (request3.action === "copy-branch") return;
-        const current2 = request3.action === "copy" ? await resolveCopyTarget(session2, request3.path) : await resolveTarget(session2, "path" in request3 ? request3.path : void 0);
+        const current2 = request3.action === "copy" ? await resolveCopyTarget(session2, request3.path) : await resolveTarget(session2, "path" in request3 ? request3.path : void 0, anyRoot);
         if (request3.action === "copy") {
           if (current2.cwd !== target.cwd || current2.lexical !== target.lexical) throw new ActionError("FORBIDDEN");
         } else {

@@ -26,14 +26,14 @@ const REFUSED = ["a.docm", "a.xlsm", "a.pptm", "a.doc", "a.xls", "a.exe", "a.lnk
 for (const name of ["a.docx", "b.XLSX", "c.pptx", "b.exe", ...REFUSED]) fs.writeFileSync(path.join(cwd, name), "");
 fs.writeFileSync(path.join(away, "secret.docx"), "");
 
-function bridge({ kind = "local", answer = "", sender = () => true } = {}) {
+function bridge({ kind = "local", roots = [cwd], answer = "", sender = () => true } = {}) {
   const calls = [];
   let handler;
   const dispose = registerOpenIn({
     ipcMain: { handle: (_, fn) => { handler = fn; }, removeHandler() {} },
     verifySender: async (event) => sender(event),
     getAccountId: async () => "account",
-    resolveSession: async (sessionId, accountId) => sessionId === "s" ? { sessionId, accountId, kind, cwd, authorizedRoots: [cwd], branch: null } : null,
+    resolveSession: async (sessionId, accountId) => sessionId === "s" ? { sessionId, accountId, kind, cwd, authorizedRoots: roots, branch: null } : null,
     shell: { openPath: async (file) => { calls.push(["openPath", file]); if (answer instanceof Error) throw answer; return answer; }, showItemInFolder: (file) => { calls.push(["reveal", file]); } },
     clipboard: { writeText() {} }
   });
@@ -64,6 +64,19 @@ test("nothing outside the session's folder, and a link counts as the file behind
   fs.symlinkSync(away, path.join(cwd, "linked"), "junction");
   assert.deepEqual(await b.launch("linked/secret.docx"), { ok: false, error: "FORBIDDEN" });
   assert.deepEqual(await b.launch("disguised.docx"), { ok: false, error: "TYPE_NOT_ALLOWED" });
+  assert.deepEqual(b.calls, []);
+});
+
+test("a file in a folder that was added to the session is opened and shown, by its full path only", async () => {
+  const added = path.join(dir, "added"), b = bridge({ roots: [cwd, added] });
+  fs.mkdirSync(added);
+  fs.writeFileSync(path.join(added, "sum.xlsx"), "");
+  fs.symlinkSync(away, path.join(added, "out"), "junction");
+  assert.deepEqual(await b.launch(path.join(added, "sum.xlsx")), { ok: true });
+  assert.deepEqual(await b.send({ action: "reveal", sessionId: "s", path: path.join(added, "sum.xlsx") }), { ok: true });
+  assert.deepEqual(b.calls.splice(0), [["openPath", path.join(added, "sum.xlsx")], ["reveal", path.join(added, "sum.xlsx")]]);
+  for (const file of [path.join(away, "secret.docx"), path.join(added, "out", "secret.docx"), "../added/sum.xlsx"]) assert.deepEqual(await b.launch(file), { ok: false, error: "FORBIDDEN" }, file);
+  assert.equal((await b.send({ action: "open", editor: "vscode", sessionId: "s", path: path.join(added, "sum.xlsx") })).error, "FORBIDDEN");
   assert.deepEqual(b.calls, []);
 });
 

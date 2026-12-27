@@ -1028,6 +1028,11 @@ watch(() => draft.value.text, arg => fn_Wi2(arg));
 watch(() => workbenchHost.accountId.value, (arg, arg2) => {
   if (arg !== arg2) {
     fn___fgDraftClaim(arg);
+    // What was found out about the folder of the account before says nothing about this one.
+    count++;
+    probed = null;
+    isRepo.value = false;
+    worktreeChecked.value = false;
     draft.value = {
       ...draft.value,
       text: arg ? fn__M() : '',
@@ -1080,12 +1085,28 @@ watch(() => workbenchHost.accountId.value, accountId => {
   const read = ++listsRead;
   listsReadFor.value = null;
   if (accountId) workbenchHost.refreshLists().then(() => {
-    if (read === listsRead) listsReadFor.value = accountId;
+    if (read !== listsRead) return;
+    listsReadFor.value = accountId;
+    forgetGoneFolder();
+    // A folder that came back with the account has not been looked at yet: is it a repository, what are its defaults?
+    const folder = draft.value.folder;
+    if (folder && !folder.noFolder && !folder.sshEnvironmentId && !sending.value && probed !== fn11(folder)) fn13(folder);
   }).catch(() => {});
 }, {
   immediate: true,
   flush: 'sync'
 });
+function forgetGoneFolder() {
+  const gone = folder => folder && !folder.noFolder && (fn_la(folder.displayPath) || folder.projectId && !workbenchHost.projects.value.some(project => project.id === folder.projectId));
+  if (gone(draft.value.folder)) {
+    draft.value.folder = null;
+    fn_Gs(null);
+  }
+  if (gone(codeFolder?.folder)) {
+    codeFolder = null;
+    fn_Gs(null);
+  }
+}
 const firstVisit = computed(() => loggedIn.value && !!listsReadFor.value && !workbenchHost.sessions.value.length);
 async function fn9() {
   try {
@@ -1102,6 +1123,8 @@ function fn10(arg, arg2) {
 const map4 = new Map();
 const map5 = new Map();
 let count = 0;
+// The folder that was looked at last (fn11).
+let probed = null;
 function fn11(arg) {
   return arg.projectId ? `p:${arg.projectId}` : arg.parentProjectId && arg.childDir ? `c:${arg.parentProjectId}:${arg.childDir}` : arg.folderHandle && !arg.childDir ? `h:${arg.folderHandle}` : arg.rootPath ? `r:${arg.rootPath}` : null;
 }
@@ -1111,7 +1134,7 @@ async function fn12(parent, arg = false, arg2 = count) {
     worktreeChecked.value = false;
     return;
   }
-  const value13 = fn11(parent),
+  const value13 = probed = fn11(parent),
     value14 = value13 ? map5.get(value13) : undefined;
   if (value14) {
     isRepo.value = value14.isRepo;
@@ -2233,15 +2256,7 @@ onMounted(() => {
   });
   workbenchHost.refreshLists().then(() => {
     settleAppMode(workbenchHost.sessions.value, workbenchHost.projects.value);
-    const gone = folder => folder && !folder.noFolder && (fn_la(folder.displayPath) || folder.projectId && !workbenchHost.projects.value.some(project => project.id === folder.projectId));
-    if (gone(draft.value.folder)) {
-      draft.value.folder = null;
-      fn_Gs(null);
-    }
-    if (gone(codeFolder?.folder)) {
-      codeFolder = null;
-      fn_Gs(null);
-    }
+    forgetGoneFolder();
   }).catch(() => {});
   workbenchHost.refreshSettings();
   fn_browserEnabled2(workbenchHost, useComputerUse());

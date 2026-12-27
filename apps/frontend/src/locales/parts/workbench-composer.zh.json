@@ -53,7 +53,7 @@
     "contextPercent": "上下文 {percent}%",
     "sendFailed": "发送失败：{reason}。草稿已保留，可重试。",
     "attachmentErrors": {
-      "ATTACHMENT_TOO_LARGE": "超过 20 MB",
+      "ATTACHMENT_TOO_LARGE": "超过 20 MB，或里面的内容太多。把它放进一个文件夹，在 Code 里选这个文件夹",
       "ATTACHMENT_LIMIT": "每条消息最多 10 个附件",
       "ATTACHMENT_UNSUPPORTED": "这种文件不能直接添加。把它放进一个文件夹，在 Code 里选这个文件夹",
       "ATTACHMENT_CORRUPT": "文件读不出来。先用原来的软件打开看看，再另存一份",

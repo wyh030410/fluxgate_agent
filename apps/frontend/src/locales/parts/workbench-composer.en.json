@@ -53,7 +53,7 @@
     "contextPercent": "Context {percent}%",
     "sendFailed": "Send failed: {reason}. Your draft is kept, try again.",
     "attachmentErrors": {
-      "ATTACHMENT_TOO_LARGE": "Larger than 20 MB",
+      "ATTACHMENT_TOO_LARGE": "Larger than 20 MB, or too much in it to read. Put it in a folder and choose that folder in Code",
       "ATTACHMENT_LIMIT": "At most 10 attachments per message",
       "ATTACHMENT_UNSUPPORTED": "This file cannot be added. Put it in a folder and choose that folder in Code",
       "ATTACHMENT_CORRUPT": "The file cannot be read. Open it in its own program and save a copy",

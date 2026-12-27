@@ -1054,7 +1054,7 @@
     },
     "sessionExpired": {
       "title": "Please sign in again",
-      "desc": "You have been signed out. Click \"Sign in again\" and then \"Allow\" once in the browser. The sessions on this computer are still here.",
+      "desc": "You have been signed out. Click \"Sign in again\", then \"Sign in with the browser\", then \"Allow\" on the web page. The sessions on this computer are still here.",
       "relogin": "Sign in again",
       "later": "Later"
     },

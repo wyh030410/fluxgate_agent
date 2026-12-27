@@ -30,7 +30,7 @@
     "riskConfirmBody": "只允许这一次。请确认命令、目标和影响范围。",
     "bypassTitle": "启用跳过权限",
     "bypassWarning": "跳过权限后，Claude 直接动手，删错了或被网页内容误导时也不会先问你。请只在重要文件都有备份时使用。",
-    "bypassSettingWarning": "开启后，权限菜单里会出现「跳过权限」。每次选择它时仍要再次确认，组织策略强制的审批不受影响。",
+    "bypassSettingWarning": "开启后，权限菜单里会出现「跳过权限确认」。每次选择它时仍要再次确认，组织策略强制的审批不受影响。",
     "confirmRisk": "我已了解风险",
     "cancel": "取消",
     "deny": "拒绝",

@@ -220,7 +220,7 @@ test("the words", () => {
   const zh = locale("workbench-chat.zh").workbenchChat, account = locale("account.zh").account, e = zh.errors.CONVERSATION_RECORD_MISSING;
   assert.equal(`${e.reason}。${e.next}。`, "这个对话的记录已经不在，不能接着聊。内容还可以查看，请新建会话。");
   assert.ok(!Object.values(zh.recovery).includes("网络诊断"));
-  assert.deepEqual([account.sessionExpired.title, account.sessionExpired.desc, account.sessionExpired.relogin], ["需要重新登录", "登录已失效。点「重新登录」，在浏览器里点一次「允许」就好，本机的会话都还在。", "重新登录"]);
+  assert.deepEqual([account.sessionExpired.title, account.sessionExpired.desc, account.sessionExpired.relogin], ["需要重新登录", "登录已失效。点「重新登录」，再点「在浏览器中登录」，在网页上点「允许」就好，本机的会话都还在。", "重新登录"]);
   assert.equal(locale("workbench-settings.zh").wbSettings.billing.openWebsite, "充值（联系开发者微信）");
   const keys = (o, at = "") => Object.entries(o).flatMap(([k, v]) => v && typeof v === "object" ? keys(v, `${at}${k}.`) : [at + k]).sort();
   for (const part of ["account", "workbench-chat", "workbench-session", "workbench-settings", "workbench-perm", "workbench-approval", "workbench-collab"]) assert.deepEqual(keys(locale(`${part}.zh`)), keys(locale(`${part}.en`)), part);

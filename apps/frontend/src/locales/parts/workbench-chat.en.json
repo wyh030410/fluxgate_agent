@@ -494,7 +494,7 @@
       "AUTH_INVALID": {
         "title": "Please sign in again",
         "reason": "you have been signed out",
-        "next": "Click \"Sign in again\" and then \"Allow\" once in the browser; the sessions on this computer are still here"
+        "next": "Click \"Sign in again\", then \"Sign in with the browser\", then \"Allow\" on the web page; the sessions on this computer are still here"
       },
       "SUBSCRIPTION_EXHAUSTED": {
         "title": "Subscription quota exhausted",
