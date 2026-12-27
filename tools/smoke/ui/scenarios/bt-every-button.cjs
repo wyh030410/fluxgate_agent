@@ -72,7 +72,8 @@ module.exports = async (ui) => {
       await ui.sleep(500);
     };
     // Signed out, one button (the collapsed sidebar) leads to nearly everything: more runs do not make that one shorter.
-    const limit = part === "welcome" ? 790 : 690;
+    // The + menu of a session holds the settings for several Claudes with all their lists: twice as much as the other screens.
+    const limit = part === "welcome" ? 790 : ["session", "narrow"].includes(part) ? 1290 : 690;
     const until = Date.now() + (Number(process.env.FLUXGATE_UI_SECONDS) || limit) * 1000, run = Number(sub || 1) - 1, share = [run, RUNS[part]];
     // Settings and panels have runs of their own, at 900 px in the layout of 760 too: what their buttons open is pressed there.
     // The scheduled tasks have theirs in bs-settings-buttons.cjs. The usage and the way back open from the first screen as well.

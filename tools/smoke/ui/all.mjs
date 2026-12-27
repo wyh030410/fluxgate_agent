@@ -273,7 +273,7 @@ const plan = [
   ...Object.entries(EVERY_BUTTON).flatMap(([part, n]) => Array.from({ length: n }, (_, i) => `${part}${i + 1}`)).flatMap((part) => (part.startsWith("narrow") ? ["760x700"] : ["1440x900", "900x640"]).map((size) => [`eb-${part}-${size.split("x")[0]}`, () => {
     const name = `eb-${part}-${size.split("x")[0]}`, home = path.join(work, "claude-home-eb");
     fs.mkdirSync(home, { recursive: true });
-    return run(name, "bt-every-button.cjs", { phase: `${part}-${size}`, extra: ["--timeout", "850", ...(part.startsWith("welcome") ? G : E)], env: { FLUXGATE_UI_SERVE_HTTPS: "1", ...fakePty(path.join(work, "pty-eb")), ...fakeGh(path.join(work, "gh-eb")), CLAUDE_CONFIG_DIR: home, FLUXGATE_WORKBENCH_GIT_BASH_PATH: gitBash() } });
+    return run(name, "bt-every-button.cjs", { phase: `${part}-${size}`, extra: ["--timeout", /^(session|narrow)/.test(part) ? "1500" : "850", ...(part.startsWith("welcome") ? G : E)], env: { FLUXGATE_UI_SERVE_HTTPS: "1", ...fakePty(path.join(work, "pty-eb")), ...fakeGh(path.join(work, "gh-eb")), CLAUDE_CONFIG_DIR: home, FLUXGATE_WORKBENCH_GIT_BASH_PATH: gitBash() } });
   }])),
   // The same for everything outside the session; only when named (PARTS in the scenario).
   ...["set1", "set2", "set3", "set4", "set5", "set6", "set7", "mcp", "skills", "plugins", "menu", "frame", "sched", "sched2", "proj", "lead", "side", "side2", "archive", "keys", "nokey", "empty", "nonet", "refused"].flatMap((part) => ["1440x900", "900x640"].map((size) => [`bs-${part}-${size.split("x")[0]}`, () => {

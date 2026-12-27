@@ -90,7 +90,7 @@ node tools/smoke/ui/all.mjs ... --only eb-start1-900,eb-session2-1440
 
 Parts: `welcome`, `start`, `session`, `cards`, `panels`, `settings` with `-900` or `-1440`, and `narrow` with `-760` (the
 sidebar as a drawer), each with the number of the run: `every-button-parts.cjs` says into how many runs a part is divided.
-They take up to twelve minutes each, so they run only when they are named. Every run folder holds `eb-<part>.json` with each
+They take up to twenty-two minutes each, so they run only when they are named. Every run folder holds `eb-<part>.json` with each
 click and its outcome, and a picture of every screen. Never pressed: signing out, quitting, what opens another program or
 drives the computer (the list `NEVER` in the scenario).
 
