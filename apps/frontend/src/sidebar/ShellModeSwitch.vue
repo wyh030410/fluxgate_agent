@@ -37,8 +37,10 @@ const waiting = computed(() => {
 });
 function choose(mode) {
   // On the old works pages neither mode is open, so both buttons lead back.
-  if (mode === appMode.value && route.path.startsWith('/workbench')) return;
+  const already = mode === appMode.value && route.path.startsWith('/workbench');
+  // Also the open one: a click on it is a choice that the lists arriving later must not undo.
   setAppMode(mode);
+  if (already) return;
   const open = host.sessions.value.find(session => session.id === route.params.sessionId);
   // 正打开的会话不属于这个模式：回到新会话页。
   if (route.path !== '/workbench' && (!open || modeOfSession(open) !== mode)) router.push('/workbench');
@@ -101,7 +103,7 @@ function choose(mode) {
   white-space: nowrap;
 }
 
-@container sh-head (min-width: 240px) {
+@container sh-head (min-width: 268px) {
   .sh-mode-switch:not(.is-vertical) .sh-mode-switch__item {
     padding: 0 10px;
     width: auto;
@@ -111,7 +113,7 @@ function choose(mode) {
   }
 }
 
-@container sh-head (max-width: 239.98px) {
+@container sh-head (max-width: 267.98px) {
   .sh-mode-switch__word {
     display: none;
   }

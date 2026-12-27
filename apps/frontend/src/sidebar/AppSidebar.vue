@@ -2051,7 +2051,7 @@ onBeforeUnmount(() => {
 }
 
 /* Too narrow for the words of the switch: the sign of the brand is enough then. */
-@container sh-head (max-width: 239.98px) {
+@container sh-head (max-width: 267.98px) {
   .sh-brand-name {
     display: none;
   }

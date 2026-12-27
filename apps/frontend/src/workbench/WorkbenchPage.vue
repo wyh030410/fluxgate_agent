@@ -1112,6 +1112,10 @@ async function fn12(parent, arg = false, arg2 = count) {
         truncated: value14.truncated
       };
     }
+  } else {
+    // Not known yet: what the folder before was says nothing about this one.
+    isRepo.value = false;
+    worktreeChecked.value = false;
   }
   const value15 = parent.projectId ? {
     projectId: parent.projectId

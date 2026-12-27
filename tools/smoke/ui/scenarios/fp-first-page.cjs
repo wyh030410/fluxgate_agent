@@ -87,6 +87,16 @@ module.exports = async (ui) => {
       ui.check(`${lang}, ${w} px: the examples stand whole below the box, away from the pet`, below.ok && below.free, below);
       await shot(`chat-${lang}-${w}`);
     }
+    // Every width between: the words come only where they have room.
+    const widths = [];
+    for (let w = 180; w <= 340; w += 4) {
+      await ui.js(`Object.assign(document.querySelector('${T("sidebar-panel")}').style, { transition: "none", minWidth: 0, width: "${w}px" })`);
+      await ui.sleep(60);
+      const h = await head();
+      if (!h.apart || h.words.length + h.icons !== 2) widths.push([w, h]);
+    }
+    ui.check(`${lang}: brand, switch and collapse button never meet, 180 to 340 px`, !widths.length, widths);
+    await ui.js(`Object.assign(document.querySelector('${T("sidebar-panel")}').style, { transition: "", minWidth: "", width: "" })`);
   }
   await language("zh");
   // Narrower than the user can make it by hand: only a small window does that.
@@ -126,6 +136,11 @@ module.exports = async (ui) => {
   ui.check("none beside an attachment", await until(seen(T("workbench-attachment-ready"))) && !(await is(EXAMPLES)));
   await ui.click(`${T("workbench-attachment-ready")} button:last-of-type`);
   ui.check("back without it", await until(seen(EXAMPLES), 3000));
+
+  // ── a click on the mode that is open already is a choice too
+  await ui.click(CHAT);
+  await ui.sleep(300);
+  ui.check("a click on the open mode is remembered", (await ui.js(`localStorage.getItem("fluxgate-agent:app-mode")`)) === "chat");
 
   // ── what cannot be used is not there
   await ui.click(CODE);
