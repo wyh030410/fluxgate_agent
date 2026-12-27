@@ -86,6 +86,7 @@ module.exports = async (ui) => {
   await until(seen('[data-testid="workbench-approval-scope-tool"]'), 5000);
   await ui.sleep(300);
   await shot("mc-2-scopes.png");
+  ui.check("and says that it lasts", /始终允许…/.test((await text('[role="menu"]')) ?? ""), await text('[role="menu"]'));
   const scopes = [await text('[data-testid="workbench-approval-scope-tool"]'), await text('[data-testid="workbench-approval-scope-server"]')];
   ui.check("the menu names the tool and the server", /mcp__std__echo/.test(scopes[0] ?? "") && /mcp__std\b(?!__)/.test(scopes[1] ?? "") && !(await ui.js(seen('[data-testid="workbench-approval-always-allow"]'))), scopes);
   await ui.click('[data-testid="workbench-approval-scope-tool"]');

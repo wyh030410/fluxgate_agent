@@ -82,6 +82,11 @@ module.exports = async (ui) => {
     await ui.sleep(500);
     if (how === "click") {
       ui.check("the main button is the one for this time, the arrow has the rest", (await ui.js(`document.querySelector('.wb-approval-split .wb-btn').dataset.testid`)) === "workbench-approval-allow-once" && await ui.js(seen(T("workbench-approval-always-more"))) && !(await ui.js(seen(T("workbench-approval-remember")))));
+      // The second half of a double click belongs to the card before this one.
+      const r = await ui.rect(T("workbench-approval-allow-once")), at = { x: Math.round(r.x + r.w / 2), y: Math.round(r.y + r.h / 2), button: "left", clickCount: 2 };
+      for (const type of ["mouseDown", "mouseUp"]) ui.win().webContents.sendInputEvent({ type, ...at });
+      await ui.sleep(1500);
+      ui.check("the second half of a double click allows nothing", !has("one") && await ui.js(seen(T("workbench-approval-allow-once"))));
       await ui.click(T("workbench-approval-allow-once"));
     } else await ui.press("Enter", { modifiers: ["control"] });
     ui.check(`${how}: it runs at once, without a second question`, !!(await waitFor(() => has("one"), 20000)) && !(await ui.js(seen(T("workbench-approval-confirm")))));

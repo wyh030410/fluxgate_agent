@@ -200,13 +200,19 @@ test("the balance is read once a minute at most, and the last wish is not lost",
 test("the errors people meet most are said in plain words", () => {
   const codes = ["UPSTREAM_ERROR", "UPSTREAM_OVERLOADED", "RATE_LIMITED", "CONTEXT_TOO_LONG", "ENGINE_START_FAILED", "ENGINE_CRASHED", "ATTACHMENT_UNSUPPORTED"];
   for (const lang of ["zh", "en"]) for (const code of codes) {
-    const { title, reason, next } = locale(`workbench-chat.${lang}`).workbenchChat.errors[code];
-    for (const text of [title, reason, next]) {
+    const { title, reason, next, nextRetry } = locale(`workbench-chat.${lang}`).workbenchChat.errors[code];
+    for (const text of [title, reason, next, nextRetry ?? next]) {
       assert.ok(text, `${lang} ${code}`);
       assert.doesNotMatch(text, /上游|引擎|速率|upstream|engine|rate limit/i, `${lang} ${code}`);
     }
-    // A button is named only where the card has it.
-    if (next.includes("「重试」")) assert.ok(lib.errorActions({ code, retryable: true }).includes("retry"), code);
+    // A button is named only where the card has it; `next` also stands where there are no buttons.
+    assert.doesNotMatch(next, /[「"]/, `${lang} ${code}`);
+    if (nextRetry) {
+      assert.ok(nextRetry.includes(locale(`workbench-chat.${lang}`).workbenchChat.recovery.retry), `${lang} ${code}`);
+      assert.ok(lib.errorActions({ code, retryable: true }).includes("retry"), code);
+    }
+    // The reason stands after "title: ".
+    if (lang === "en" && !reason.startsWith("Claude")) assert.match(reason, /^[a-z]/, code);
   }
 });
 

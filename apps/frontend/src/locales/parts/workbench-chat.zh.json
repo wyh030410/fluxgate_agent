@@ -524,12 +524,14 @@
       "UPSTREAM_OVERLOADED": {
         "title": "现在有点忙",
         "reason": "服务暂时忙不过来",
-        "next": "稍等一会儿，再点「重试」"
+        "next": "稍等一会儿再试",
+        "nextRetry": "稍等一会儿，再点「重试」"
       },
       "UPSTREAM_ERROR": {
         "title": "服务出了点问题",
         "reason": "这次没有成功",
-        "next": "稍等一会儿，再点「重试」"
+        "next": "稍等一会儿再试",
+        "nextRetry": "稍等一会儿，再点「重试」"
       },
       "CONTEXT_TOO_LONG": {
         "title": "这段对话太长了",
@@ -549,7 +551,8 @@
       "ENGINE_START_FAILED": {
         "title": "Claude 没有启动成功",
         "reason": "内置的 Claude Code 没有正常启动",
-        "next": "点「重试」"
+        "next": "再试一次",
+        "nextRetry": "点「重试」"
       },
       "ENGINE_CRASHED": {
         "title": "Claude 意外停了",

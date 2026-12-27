@@ -82,7 +82,7 @@ async function copy(path: string) {
         <span class="wb-sent__about" data-testid="shown-file-about">{{ about(file) }}</span>
       </div>
       <template v-if="open && !gone.has(file.path)">
-        <WbButton v-if="file.inProgram" variant="secondary" size="lg" data-testid="shown-file-open" @click="launchFile(file.path, $event.currentTarget)">{{ t('workbenchChat.sentFiles.open') }}</WbButton>
+        <WbButton v-if="file.inProgram" variant="secondary" size="lg" data-testid="shown-file-open" @click="$event.detail > 1 || launchFile(file.path, $event.currentTarget)">{{ t('workbenchChat.sentFiles.open') }}</WbButton>
         <WbButton v-else-if="file.inFolder && reveal" variant="secondary" size="lg" data-testid="shown-file-open" @click="revealFile(file.path, $event.currentTarget)">{{ t('workbenchChat.sentFiles.reveal') }}</WbButton>
         <WbButton v-else variant="secondary" size="lg" data-testid="shown-file-open" @click="openFile(file.path)">{{ t('workbenchChat.sentFiles.open') }}</WbButton>
         <WbMenu :open="menu === file.path" align="end" content-class="wb-sent-menu" @update:open="menu = $event ? file.path : null">

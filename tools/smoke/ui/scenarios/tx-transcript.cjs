@@ -221,4 +221,7 @@ module.exports = async (ui) => {
   await ui.sleep(1200);
   await ui.js(`document.querySelector('${T("workbench-error-card")}').scrollIntoView({ block: "center" })`);
   await shot("tx-error-900.png");
+  await gw({ messages: "ok" });
+  await send(ui, "and on");
+  ui.check("once the conversation has gone on, the card no longer names a button it does not have", await ui.waitFor(`(() => { const c = document.querySelector('${T("workbench-error-card")}'); return !c.querySelector('[data-action="retry"]') && c.querySelector('${T("workbench-error-text")}').innerText.trim() === "服务出了点问题：这次没有成功。稍等一会儿再试。"; })()`, { timeout: 20000 }).catch(() => false));
 };

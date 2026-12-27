@@ -518,22 +518,24 @@
       },
       "RATE_LIMITED": {
         "title": "Too fast",
-        "reason": "Too many requests in a short time",
+        "reason": "too many requests in a short time",
         "next": "Wait a moment, then try again"
       },
       "UPSTREAM_OVERLOADED": {
         "title": "Busy right now",
-        "reason": "The service cannot keep up at the moment",
-        "next": "Wait a moment, then try again"
+        "reason": "the service cannot keep up at the moment",
+        "next": "Wait a moment, then try again",
+        "nextRetry": "Wait a moment, then click \"Try again\""
       },
       "UPSTREAM_ERROR": {
         "title": "Something went wrong",
-        "reason": "This did not work",
-        "next": "Wait a moment, then try again"
+        "reason": "this did not work",
+        "next": "Wait a moment, then try again",
+        "nextRetry": "Wait a moment, then click \"Try again\""
       },
       "CONTEXT_TOO_LONG": {
         "title": "This conversation is too long",
-        "reason": "It is longer than the model can read at once",
+        "reason": "it is longer than the model can read at once",
         "next": "Compact it to go on"
       },
       "NETWORK_ERROR": {
@@ -548,12 +550,13 @@
       },
       "ENGINE_START_FAILED": {
         "title": "Claude did not start",
-        "reason": "The built-in Claude Code did not start",
-        "next": "Try again"
+        "reason": "the built-in Claude Code did not start",
+        "next": "Try again",
+        "nextRetry": "Click \"Try again\""
       },
       "ENGINE_CRASHED": {
         "title": "Claude stopped unexpectedly",
-        "reason": "What is already done is still here",
+        "reason": "what is already done is still here",
         "next": "You can continue"
       },
       "ENGINE_PROTOCOL_ERROR": {

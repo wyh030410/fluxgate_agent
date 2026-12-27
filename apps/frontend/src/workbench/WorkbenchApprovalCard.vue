@@ -180,7 +180,8 @@ const items = computed(() => {
   const list = [{
     kind: 'group-label',
     id: 'rules-label',
-    label: t('workbenchPerm.suggestedRules')
+    // The entries of a server's tool name only what they cover.
+    label: t(computedValue10.value ? 'workbenchPerm.alwaysAllowMore' : 'workbenchPerm.suggestedRules')
   }];
   return computedValue10.value ? (list.push({
     kind: 'item',
@@ -773,13 +774,14 @@ watch(needsInput, arg => {
           >{{ t('workbenchApproval.folderSession') }}</WbButton>
         </WbTooltip>
         <WbGroup class="wb-approval-split">
+          <!-- The next request takes the place of this one: the second half of a double click must not answer it. -->
           <WbButton
             variant="default"
             size="md"
             :loading="disabled &amp;&amp; !state3"
             :disabled="disabled"
             data-testid="workbench-approval-allow-once"
-            @click="fn4('allow', 'once')"
+            @click="$event.detail > 1 || fn4('allow', 'once')"
           >
             <span>{{ t('workbenchPerm.allowOnce') }}</span>
             <span
