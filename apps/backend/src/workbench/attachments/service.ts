@@ -29,6 +29,9 @@ function asUtf8(data) {
       return data;
     } catch {
     }
+    // Mostly good UTF-8 with a broken place (a log that was cut off): as GB18030 it would become other characters.
+    let loose = data.toString("utf8");
+    if ((loose.match(/[\u0800-\ufffc]/g)?.length ?? 0) > (loose.match(/\ufffd/g)?.length ?? 0)) throw new WorkbenchError("ATTACHMENT_CORRUPT", "text is broken UTF-8");
   }
   try {
     text = new TextDecoder(utf16 ?? "gb18030", { fatal: !0 }).decode(data).replace(/^\uFEFF/, "");

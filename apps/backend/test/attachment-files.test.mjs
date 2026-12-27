@@ -49,6 +49,7 @@ test("what is no text is refused, whatever its name says", async () => {
   await refused("a.txt", Buffer.from(Array.from({ length: 4000 }, (_, i) => 1 + (i * 7919 + (i >> 3)) % 255)), "ATTACHMENT_CORRUPT");
   await refused("a.txt", Buffer.concat([gbk, Buffer.alloc(5, 7)]), "ATTACHMENT_CORRUPT");
   await refused("a.txt", Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("a\0b", "utf16le")]), "ATTACHMENT_CORRUPT");
+  await refused("a.txt", Buffer.from("你好世界，").subarray(0, 14), "ATTACHMENT_CORRUPT"); // cut off; as GB18030 it would be other characters
   await refused("a.txt", Buffer.from([0, 1, 2, 200]), "ATTACHMENT_UNSUPPORTED");
   await refused("a.unknown", gbk, "ATTACHMENT_UNSUPPORTED"); // an ending we do not know: UTF-8 only, as before
 });
@@ -95,7 +96,14 @@ Sheet: 一月
 张三 李四\t2\t2024-03-05\t2024-03-05 12:00:00\t45356\t36:00:00\tTRUE\t#DIV/0!\t0.3\ta < b
 
 Sheet: Second
-FALSE\t1900-01-01 06:00:00`);
+FALSE\t1900-01-01 06:00:00
+[Only a part of this file is included: hidden sheets not included: "geheim".]`);
+});
+
+test("a time of day without its date, and formulas without a result", async () => {
+  const styles = `${XML}<styleSheet><numFmts><numFmt numFmtId="164" formatCode="hh:mm"/></numFmts><cellXfs><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="46"/><xf numFmtId="20"/></cellXfs></styleSheet>`;
+  const { text } = await textOf("t.xlsx", await book([["S", '<row r="1"><c r="A1" s="1"><v>45356.5</v></c><c r="B1" s="2"><v>1.25</v></c><c r="C1" s="3"><v>0.9999999</v></c><c r="D1"><f>SUM(A1:A2)</f><v/></c><c r="E1"><f>A1</f></c><c r="F1" t="str"><f>""</f><v></v></c></row>']], { files: { "xl/styles.xml": styles } }));
+  assert.equal(text.split("Sheet: S\n")[1], '12:00:00\t30:00:00\t00:00:00\n[Only a part of this file is included: sheet "S": 2 empty cell(s) with a formula whose result is not in the file.]');
 });
 
 test("an Excel file that counts its days from 1904", async () => {

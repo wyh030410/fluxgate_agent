@@ -156,10 +156,11 @@ const oneLine = (text: string) => text.replace(/[\t\r\n\u2028\u2029]+/g, " ");
 const listed = (names: string[]) => names.slice(0, 20).map((n) => JSON.stringify(n.slice(0, 60))).join(", ") + (names.length > 20 ? ` and ${names.length - 20} more` : "");
 
 // ── Excel ──
-type DateStyle = "date" | "time" | null;
+/** "elapsed": hours that go on after 24. */
+type DateStyle = "date" | "time" | "elapsed" | null;
 function dateStyle(id: number, code: string | undefined): DateStyle {
-  if (code === undefined) return (id >= 18 && id <= 21) || (id >= 45 && id <= 47) ? "time" : (id >= 14 && id <= 22) || (id >= 27 && id <= 36) || (id >= 50 && id <= 58) ? "date" : null;
-  if (/\[[hms]+\]/i.test(code)) return "time";
+  if (code === undefined) return id === 46 ? "elapsed" : (id >= 18 && id <= 21) || id === 45 || id === 47 ? "time" : (id >= 14 && id <= 22) || (id >= 27 && id <= 36) || (id >= 50 && id <= 58) ? "date" : null;
+  if (/\[[hms]+\]/i.test(code)) return "elapsed";
   const bare = code.replace(/"[^"]*"|\[[^\]]*\]|\\.|_.|\*./g, "").split(";")[0]!.toLowerCase();
   if (/general/.test(bare) || !/[ymdhs]/.test(bare)) return null;
   return !/[yd]/.test(bare) && /[hs]/.test(bare) ? "time" : "date";
@@ -167,9 +168,9 @@ function dateStyle(id: number, code: string | undefined): DateStyle {
 /** A date as Excel counts it: days, with the time as the fraction. */
 function dateText(value: number, style: DateStyle, from1904: boolean): string | null {
   if (!style || !(value >= 0) || value >= 2_958_466) return null;
-  const seconds = Math.round(value * 86_400), two = (n: number) => String(n).padStart(2, "0");
-  // A duration can be longer than a day.
-  if (style === "time" || seconds < 86_400) return `${two(Math.floor(seconds / 3600))}:${two(Math.floor(seconds / 60) % 60)}:${two(seconds % 60)}`;
+  // A time of day is often stored with its date, which Excel does not show then.
+  const seconds = style === "time" ? Math.round(value * 86_400) % 86_400 : Math.round(value * 86_400), two = (n: number) => String(n).padStart(2, "0");
+  if (style !== "date" || seconds < 86_400) return `${two(Math.floor(seconds / 3600))}:${two(Math.floor(seconds / 60) % 60)}:${two(seconds % 60)}`;
   // Excel has a 29 February 1900, which there was not: from March on the days are one less.
   const start = from1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, value < 60 ? 31 : 30);
   const [day, time] = new Date(start + seconds * 1000).toISOString().split(/[TZ.]/);
@@ -205,12 +206,16 @@ async function cellStyles(xml: string): Promise<DateStyle[]> {
 }
 
 async function workbookText(parts: Parts, out: Output): Promise<void> {
-  const sheets: { name: string; id: string }[] = [];
+  const sheets: { name: string; id: string }[] = [], hidden: string[] = [];
   let from1904 = false;
   await walk(await parts.need("xl/workbook.xml"), {
     open(name, raw) {
       if (name === "workbookPr") from1904 = /^(1|true|on)$/.test(attribute(raw, "date1904") ?? "");
-      else if (name === "sheet" && /^(visible)?$/.test(attribute(raw, "state") ?? "")) sheets.push({ name: oneLine(attribute(raw, "name") ?? ""), id: attribute(raw, REL_ID) ?? "" });
+      else if (name === "sheet") {
+        const title = oneLine(attribute(raw, "name") ?? "");
+        if (/^(visible)?$/.test(attribute(raw, "state") ?? "")) sheets.push({ name: title, id: attribute(raw, REL_ID) ?? "" });
+        else hidden.push(title);
+      }
     }
   });
   const targets = await relations(parts, "xl", "xl/_rels/workbook.xml.rels");
@@ -228,10 +233,11 @@ async function workbookText(parts: Parts, out: Output): Promise<void> {
     await sheetText(xml, name, out);
   }
   if (missing.length) out.left.push(`sheets not included: ${listed(missing)}`);
+  if (hidden.length) out.left.push(`hidden sheets not included: ${listed(hidden)}`);
 
   async function sheetText(sheet: string, name: string, to: Output): Promise<void> {
     let row = 0, column = 0, written = 0, cells: string[] = [], cut = 0, wide = false;
-    let type = "", style = 0, value = "", reading = false, phonetic = false;
+    let type = "", style = 0, value = "", reading = false, phonetic = false, formula = false, unsaved = 0;
     const show = () => {
       if (type === "s") return strings[Number(value)] ?? "";
       if (type === "b") return value.trim() ? (value.trim() === "1" ? "TRUE" : "FALSE") : "";
@@ -249,7 +255,9 @@ async function workbookText(parts: Parts, out: Output): Promise<void> {
           type = attribute(raw, "t") ?? "n";
           style = Number(attribute(raw, "s") ?? 0);
           value = "";
-        } else if (tag === "v" || tag === "t") reading = true;
+          formula = false;
+        } else if (tag === "f") formula = true;
+        else if (tag === "v" || tag === "t") reading = true;
         else if (tag === "rPh") phonetic = true;
       },
       text(text) { if (reading && !phonetic) value += text; },
@@ -257,6 +265,8 @@ async function workbookText(parts: Parts, out: Output): Promise<void> {
         if (tag === "v" || tag === "t") reading = false;
         else if (tag === "rPh") phonetic = false;
         else if (tag === "c") {
+          // Programs that write files without calculating leave the result out; Excel puts it in when it saves the file.
+          if (formula && !value && type !== "str" && row <= MAX_ROWS) unsaved++;
           const shown = value ? oneLine(show()) : "";
           if (!shown) return;
           if (row > MAX_ROWS) cut ||= MAX_ROWS;
@@ -274,6 +284,7 @@ async function workbookText(parts: Parts, out: Output): Promise<void> {
     }, () => cut > 0);
     if (cut) to.left.push(`sheet ${listed([name])}: nothing after row ${cut}${to.full ? ", which may be cut off" : ""}`);
     if (wide) to.left.push(`sheet ${listed([name])}: only the first ${MAX_COLUMNS} columns`);
+    if (unsaved) to.left.push(`sheet ${listed([name])}: ${unsaved} empty cell(s) with a formula whose result is not in the file`);
   }
 }
 
