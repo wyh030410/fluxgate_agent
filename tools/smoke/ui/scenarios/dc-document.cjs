@@ -182,7 +182,7 @@ module.exports = async (ui) => {
   await into("别的内容");
   for (const type of ["keyDown", "keyUp"]) ui.win().webContents.sendInputEvent({ type, keyCode: "Z", modifiers: [process.platform === "darwin" ? "meta" : "control"] });
   ui.check("Ctrl+Z brings back what was there before", await onDisk((t) => t === kept), disk());
-  for (const type of ["keyDown", "keyUp"]) ui.win().webContents.sendInputEvent({ type, keyCode: "Y", modifiers: ["control"] });
+  for (const type of ["keyDown", "keyUp"]) ui.win().webContents.sendInputEvent({ type, ...(process.platform === "darwin" ? { keyCode: "Z", modifiers: ["meta", "shift"] } : { keyCode: "Y", modifiers: ["control"] }) });
   await onDisk((t) => t.startsWith("# 全新"));
   ui.check("the offer is gone", await until(`!document.querySelector('${T("document-unsaved")}')`, 4000));
 
