@@ -1,7 +1,7 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { STRIP_ENV_PATTERNS } from "../env";
-import { sanitizeGitRepositoryEnv } from "../worktree/git";
+import { gitCommand, sanitizeGitRepositoryEnv } from "../worktree/git";
 import { createdPullRequests } from "./session-prs";
 
 import { execFile as execFile5 } from "node:child_process";
@@ -68,7 +68,7 @@ let PUSH_TIMEOUT_MS = 12e4, OFFLINE_RE = /could not (?:resolve|connect)|failed t
         if (this.remoteExec)
           return this.remoteExec([file, ...args], { cwd: workDir, env: ghChildEnv({}, this.extraEnv) });
         try {
-          let result2 = await execFileAsync2(file, args, {
+          let result2 = await execFileAsync2(file === "git" ? await gitCommand() : file, args, {
             cwd: workDir,
             // S-06: explicit sanitized environment, never the inherited backend environment.
             env: ghChildEnv(process.env, this.extraEnv),

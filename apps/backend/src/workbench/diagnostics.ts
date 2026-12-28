@@ -2,6 +2,7 @@
 // @ts-nocheck
 import { isPlainObject5 } from "./contracts/common";
 import { WorkbenchError } from "./errors";
+import { APPLE_GIT, appleGitReady } from "./worktree/git";
 
 import { constants as constants3 } from "node:fs";
 import { access as access2, realpath as realpath2, stat as stat2 } from "node:fs/promises";
@@ -40,6 +41,8 @@ function createWorkbenchDiagnostics(options4 = {}) {
       let blocked = !1;
       for (let candidate of candidates) {
         let status2 = await usableFile(candidate.file, platform2);
+        // Without the command line tools this file only opens Apple's installer.
+        if (platform2 === "darwin" && candidate.file === APPLE_GIT && status2 === "available" && !await (options4.appleGitReady ?? appleGitReady)(process.env)) continue;
         if (status2 === "available") return { name: name40, status: status2, path: candidate.file, source: candidate.source, messageKey: "workbench.desktop.toolAvailable" };
         status2 === "not_executable" && (blocked = !0);
       }

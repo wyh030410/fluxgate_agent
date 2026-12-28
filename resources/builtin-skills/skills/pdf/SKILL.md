@@ -8,11 +8,12 @@ license: Complete terms in LICENSE.txt
 
 This is the user's own computer, often Windows, not a prepared sandbox. Where this skill says "preinstalled", check first.
 
+- On a Mac this replaces `python`, `pip install --user` and `winget` below. Run `xcode-select -p` before any Python: if it fails, do not start `/usr/bin/python3`, which would only open a system dialog about developer tools; use another one that `which -a python3` shows, by its full path, and if there is none, Python is missing. The command is `python3`, and 3.9 is enough. Packages go into an environment in a temporary folder: `python3 -m venv <folder>/venv`, then `<folder>/venv/bin/python -m pip install <name>`; run the scripts with that `python` too. Missing programs come from their own installers, which the user downloads and opens: Python from python.org. `pdftoppm` and the other Poppler tools are usually missing: draw PDF pages with the `pypdfium2` package, also in place of `convert_pdf_to_images.py`. Homebrew is often not there; use it only if `command -v brew` finds it. Ask before anything is downloaded, packages too.
 - Look once at the start: `python --version` (or `python3`) and an import of the packages you need. On Windows a "Python was not found" text that points to the Microsoft Store means there is no Python.
-- Something missing? Say in one plain sentence what and what for, and ask before you install it. Python: `winget install -e --id Python.Python.3.13` (macOS `brew install python`); packages: `python -m pip install --user <name>`. If the user does not want that, offer an HTML page that the user prints to PDF from the browser.
+- Something missing? Say in one plain sentence what and what for, and ask before you install it. Python: `winget install -e --id Python.Python.3.13`; packages: `python -m pip install --user <name>`. If the user does not want that, offer an HTML page that the user prints to PDF from the browser.
 - On Windows start the Python scripts with `PYTHONUTF8=1` in front (Git Bash) or they misread text that is not English. `zip`, `unzip` and `/tmp` may be missing: use Python's `zipfile` and a temporary folder.
 - Keep scripts, `node_modules` and unpacked files in a temporary folder, not in the user's project.
-- For a new PDF with Chinese text register a font of the system first (Windows: `C:/Windows/Fonts/msyh.ttc`, `simhei.ttf`); the built-in PDF fonts have no Chinese characters.
+- For a new PDF with Chinese text register a font of the system first (Windows: `C:/Windows/Fonts/msyh.ttc`, `simhei.ttf`; macOS: look in `/System/Library/Fonts` and its folder `Supplemental`); the built-in PDF fonts have no Chinese characters.
 
 # PDF Processing Guide
 

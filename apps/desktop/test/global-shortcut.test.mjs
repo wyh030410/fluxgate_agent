@@ -91,3 +91,13 @@ test("downloads trust this computer's authorities and the company's copy, and on
   assert.deepEqual(sets, [["NODE", "SYS"], ["NODE", "SYS", own], ["NODE", "SYS"]]);
   createOwnAuthorities({ dataDir: () => root, api: {} })();
 });
+
+test("a Mac has its own default and signs, and its chords of the app are known in any order", () => {
+  assert.deepEqual(["win", "mac"].map(page.defaultShortcut), ["Ctrl+Alt+Space", "Alt+Shift+Space"]);
+  assert.ok(page.isGlobalShortcut(page.defaultShortcut("mac")));
+  assert.deepEqual(["win", "mac"].map((p) => ["Ctrl", "Alt", "Shift", "Cmd", "K"].map((k) => page.keyLabel(k, p)).join("")), ["CtrlAltShiftCmdK", "⌃⌥⇧⌘K"]);
+  const press = (platform, code, key, ...mods) => page.readShortcut({ code, key, ctrlKey: mods.includes("c"), altKey: mods.includes("a"), shiftKey: mods.includes("s"), metaKey: mods.includes("m") }, platform);
+  assert.deepEqual(press("mac", "Space", "\u00a0", "a", "s"), { value: "Alt+Shift+Space" });
+  for (const taken of [press("mac", "KeyD", "D", "s", "m"), press("mac", "KeyW", "w", "c", "m"), press("win", "KeyD", "D", "c", "s"), press("win", "KeyW", "w", "c", "a")]) assert.deepEqual(taken, { problem: "inUse" });
+  assert.deepEqual([press("mac", "KeyD", "D", "c", "s"), press("win", "KeyJ", "j", "c", "a")], [{ value: "Ctrl+Shift+D" }, { value: "Ctrl+Alt+J" }]);
+});

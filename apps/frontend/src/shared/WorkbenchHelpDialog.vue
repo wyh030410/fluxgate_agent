@@ -13,6 +13,7 @@ import WbScrollArea from "@/shared/WbScrollArea.vue";
 import { Class_cn } from "@/shared/lib/guideAndTour.js";
 import HelpDialogShell from "@/shared/HelpDialogShell.vue";
 import LegacyLayoutMigration from "@/shared/LegacyLayoutMigration.vue";
+import { isMac } from "@/ui/groups/lib/composerFocus.js";
 
 function fn_n_(arg) {
   return `workbench.help.errors.${arg instanceof Class_cn ? arg.reason : 'unavailable'}`;
@@ -272,7 +273,7 @@ function handleClick8() {
           </dl>
         </WbFrame>
         <p>{{ t('workbench.help.about.bundled') }}</p>
-        <p v-if="computedValue.disabled">{{ t(`workbench.help.updates.${computedValue.reason === 'administrator' ? 'administrator' : 'unavailable'}`) }}</p>
+        <p v-if="computedValue.disabled">{{ t(`workbench.help.updates.${computedValue.reason === 'administrator' ? 'administrator' : isMac() ? 'unavailableMac' : 'unavailable'}`) }}</p>
         <div class="wb-help-actions">
           <WbButton
             variant="default"

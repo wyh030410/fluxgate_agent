@@ -32,7 +32,7 @@
     "retryAttachment": "重新上传 {name}",
     "inputLabel": "输入消息",
     "placeholder": "输入消息，{'@'} 引用文件，/ 使用命令",
-    "runningPlaceholder": "按 Enter 发送，按 Ctrl+Enter 加入队列稍后发送",
+    "runningPlaceholder": "按 Enter 发送，按 {mod}Enter 加入队列稍后发送",
     "mentions": "提及文件",
     "commands": "斜杠命令",
     "completionGroupFiles": "文件",

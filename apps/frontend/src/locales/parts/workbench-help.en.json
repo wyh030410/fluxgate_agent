@@ -26,6 +26,7 @@
         "check": "Check for updates",
         "administrator": "Your administrator manages Fluxgate updates. Ask them for the approved application package or deployment channel.",
         "unavailable": "Automatic updates are off in this package, so it cannot tell whether a newer version exists. See the current release on https://fluxgate.tech/ and install the new package over this one.",
+        "unavailableMac": "This is a test version for macOS and does not update itself. The developer sends you new versions directly.",
         "states": {
           "idle": "Ready",
           "checking": "Checking Fluxgate updates…",
@@ -38,7 +39,7 @@
       },
       "logs": {
         "description": "Reveal local application logs or export a redacted support ZIP.",
-        "reveal": "Show logs in Explorer",
+        "reveal": "Show logs in the file manager",
         "revealUnavailable": "This host has not connected the local log reveal action.",
         "privacy": "Nothing is uploaded automatically. Only operational metadata is retained; log messages, tool inputs, credentials and project contents are omitted.",
         "optional": "Optional local logs (off by default)",

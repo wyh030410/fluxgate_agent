@@ -22,6 +22,10 @@ After running, add markers to word/document.xml so the comment is visible:
   <w:r><w:rPr><w:rStyle w:val="CommentReference"/></w:rPr><w:commentReference w:id="N"/></w:r>
 """
 
+# Changed by Fluxgate (2026-12-27): runs on Python 3.9, which is the python3 of macOS.
+
+from __future__ import annotations
+
 import argparse
 import random
 import shutil

@@ -1,5 +1,6 @@
 import { i18n } from "@/shared/lib/i18n.js";
 import { toast2 } from "@/vendor/reka-ui.js";
+import { isMac } from "@/ui/groups/lib/composerFocus.js";
 import { const_JW2, const_ZW, const_ez, const_nz, const_tz, fn_SS3, fn_yn } from "@/shared/lib/desktopStatus.js";
 
 const const_oz = /(^|\D)429(\D|$)|rate[\s_-]?limit|too many requests|quota|额度不足|insufficient/i;
@@ -356,7 +357,9 @@ export function fn_settingsAboutFound(arg) {
             fn3(arg2);
           } else {
             if (arg2.disabled || arg2.status === 'disabled' || arg2.status === 'unavailable') {
-              fn2('info', arg2.message || t('settings.about.checkFailedToast'), arg2.disabled && typeof window < 'u' && window.studioDesktop?.openUpdateDownloadPage ? 30000 : undefined, arg2.disabled && typeof window < 'u' && window.studioDesktop?.openUpdateDownloadPage ? {
+              // The website has no package for the Mac yet.
+              const site = arg2.disabled && typeof window < 'u' && !isMac() && window.studioDesktop?.openUpdateDownloadPage;
+              fn2('info', arg2.message || t('settings.about.checkFailedToast'), site ? 30000 : undefined, site ? {
                 label: t('settings.about.openSite'),
                 onClick: () => {
                   if (window.__fluxgateOpenOfficialSite) {

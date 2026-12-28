@@ -50,7 +50,6 @@ let KNOWN_APPS_MAX, DEFAULT_SHOT, Cancelled, DRIVER_TEXT, ComputerUseService;
       platform;
       driverInstance = null;
       system;
-      reported = {};
       checking = null;
       grants = /* @__PURE__ */ new Map();
       known = /* @__PURE__ */ new Map();
@@ -97,14 +96,14 @@ let KNOWN_APPS_MAX, DEFAULT_SHOT, Cancelled, DRIVER_TEXT, ComputerUseService;
       systemStatus() {
         return structuredClone(this.system);
       }
-      /** Run the wizard check (helper start + capability probe, or the reported macOS permissions). */
+      /** Run the wizard check (helper start + capability probe). */
       checkSystem() {
         return this.checking ? this.checking : (this.checking = (async () => {
           try {
             let probe = this.platform === "win32" ? await this.driver().probe() : null;
-            this.system = systemStatus(this.platform, probe, this.reported);
+            this.system = systemStatus(this.platform, probe);
           } catch {
-            this.system = systemStatus(this.platform, { platform: this.platform, available: !1, reason: "helper_failed", canCapture: !1, canInput: !1, desktopLocked: !1 }, this.reported);
+            this.system = systemStatus(this.platform, { platform: this.platform, available: !1, reason: "helper_failed", canCapture: !1, canInput: !1, desktopLocked: !1 });
           } finally {
             this.checking = null;
           }
@@ -112,9 +111,9 @@ let KNOWN_APPS_MAX, DEFAULT_SHOT, Cancelled, DRIVER_TEXT, ComputerUseService;
           return this.log(`computer use system check: ${this.system.ready ? "ready" : `not ready (${missing.map((p) => `${p}=${this.system.permissions[p].state}:${this.system.permissions[p].reason ?? "-"}`).join(", ")})`}`), this.systemStatus();
         })(), this.checking);
       }
-      /** macOS: permissions read by the desktop main process (systemPreferences). */
-      reportSystemPermissions(reported) {
-        return this.reported = { ...this.reported, ...reported }, this.platform !== "win32" && (this.system = systemStatus(this.platform, null, this.reported)), this.systemStatus();
+      /** macOS permissions read by the desktop main process; they change nothing while there is no driver for the Mac. */
+      reportSystemPermissions() {
+        return this.systemStatus();
       }
       /** CU-01 / CU-03: tools are offered only when enabled and every required permission is granted. */
       toolsAvailable() {

@@ -333,7 +333,12 @@ export const const_FP2 = fn_zn(() => {
     documentElement.classList.add('is-panel-window');
   }
   installWindowButtons(platform);
-  documentElement.style.setProperty('--titlebar-controls-left', platform === 'darwin' ? '78px' : '0px');
+  // The buttons of a Mac window keep their size on the screen while the app is zoomed.
+  watch(zoomLevel, zoom => {
+    documentElement.style.setProperty('--titlebar-controls-left', platform === 'darwin' ? `${Math.ceil(78 / zoom)}px` : '0px');
+  }, {
+    immediate: true
+  });
   watch([resolvedTheme, const_Wd], ([arg, arg2]) => {
     try {
       studioDesktop2.setTitleBarTheme?.(arg, arg2);

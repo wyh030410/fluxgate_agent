@@ -16,6 +16,7 @@ callers that build their own argv (they must pass -env:UserInstallation too).
 """
 
 # Changed by Fluxgate (2026-12-26): works on Windows, which has no AF_UNIX and does not put LibreOffice on PATH.
+# Changed by Fluxgate (2026-12-27): finds LibreOffice.app on macOS and runs on Python 3.9, which is the python3 of macOS.
 
 from __future__ import annotations
 
@@ -32,6 +33,16 @@ from collections.abc import Iterable
 from pathlib import Path
 
 
+def _find_on_mac() -> None:
+    if sys.platform != "darwin" or shutil.which("soffice"):
+        return
+    for root in ("/Applications", os.path.expanduser("~/Applications")):
+        folder = Path(root, "LibreOffice.app", "Contents", "MacOS")
+        if (folder / "soffice").is_file():
+            os.environ["PATH"] = f"{folder}{os.pathsep}{os.environ.get('PATH', '')}"
+            return
+
+
 def _find_on_windows() -> None:
     if sys.platform != "win32" or shutil.which("soffice"):
         return
@@ -43,7 +54,22 @@ def _find_on_windows() -> None:
             return
 
 
+_find_on_mac()
 _find_on_windows()
+
+
+@contextlib.contextmanager
+def temp_folder(prefix: str):
+    if sys.version_info >= (3, 10):
+        with tempfile.TemporaryDirectory(prefix=prefix, ignore_cleanup_errors=True) as folder:
+            yield folder
+        return
+    # Python 3.9 has no ignore_cleanup_errors.
+    folder = tempfile.mkdtemp(prefix=prefix)
+    try:
+        yield folder
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def get_soffice_env() -> dict:
@@ -63,14 +89,10 @@ def run_soffice(args: Iterable[str], **kwargs) -> subprocess.CompletedProcess:
     args = list(args)
     with contextlib.ExitStack() as stack:
         if not any(str(a).startswith("-env:UserInstallation") for a in args):
-            profile = stack.enter_context(
-                tempfile.TemporaryDirectory(prefix="lo_profile_", ignore_cleanup_errors=True)
-            )
+            profile = stack.enter_context(temp_folder("lo_profile_"))
             args = [f"-env:UserInstallation={Path(profile).as_uri()}"] + args
         if _draws_the_document(args):
-            copies = Path(stack.enter_context(
-                tempfile.TemporaryDirectory(prefix="lo_input_", ignore_cleanup_errors=True)
-            ))
+            copies = Path(stack.enter_context(temp_folder("lo_input_")))
             args = [_without_outside_links(str(a), copies / str(i)) for i, a in enumerate(args)]
         return subprocess.run(["soffice"] + args, env=get_soffice_env(), **kwargs)
 

@@ -39,7 +39,8 @@
       "redetect": "重新检测",
       "restart": "立即重启",
       "ready": "已检测到 Git，重启应用后生效",
-      "notFound": "未检测到 Git，请从 git-scm.com 安装 Git 2.30 或更高版本，然后点重新检测"
+      "notFound": "未检测到 Git，请从 git-scm.com 安装 Git 2.30 或更高版本，然后点重新检测",
+      "notFoundMac": "未检测到 Git。请打开「终端」，输入 xcode-select --install 并按回车，装好后点重新检测"
     }
   }
 }

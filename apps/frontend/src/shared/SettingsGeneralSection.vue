@@ -8,6 +8,7 @@ import { settingsAPI } from "@/shared/lib/api.js";
 import { toast2 } from "@/vendor/reka-ui.js";
 import { showError } from "@/shared/lib/diagnostics.js";
 import { fn_UK } from "@/shared/lib/dramasStore.js";
+import { isMac } from "@/ui/groups/lib/composerFocus.js";
 
 const gitStatus = ref(null);
 function fn_Ir2() {
@@ -76,6 +77,7 @@ const {
 } = fn_qK();
 const disabled = ref(false);
 const restartNeeded = ref(false);
+const gitMissing = isMac() ? 'settings.git.notFoundMac' : 'settings.git.notFound';
 async function handleClick() {
   if (!disabled.value) {
     disabled.value = true;
@@ -85,10 +87,10 @@ async function handleClick() {
       if (found.ok) {
         toast2.success(t(restartNeeded.value ? 'settings.git.ready' : 'settings.git.okHint'));
       } else {
-        toast2.error(t('settings.git.notFound'));
+        toast2.error(t(gitMissing));
       }
     } catch {
-      toast2.error(t('settings.git.notFound'));
+      toast2.error(t(gitMissing));
     } finally {
       disabled.value = false;
     }
@@ -218,7 +220,7 @@ onMounted(async () => {
           </div>
           <div class="config-sub">
             <template v-if="gitStatus2?.path">{{ t('settings.git.path', { p: gitStatus2.path }) }}</template>
-            <template v-else-if="!disabled &amp;&amp; gitStatus2?.source === 'none'">{{ t('settings.git.notFound') }}</template>
+            <template v-else-if="!disabled &amp;&amp; gitStatus2?.source === 'none'">{{ t(gitMissing) }}</template>
           </div>
         </div>
         <div class="git-actions">

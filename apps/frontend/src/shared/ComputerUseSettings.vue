@@ -79,7 +79,8 @@ const state6 = ref(null);
 const fn = () => typeof window < 'u' ? window.studioDesktop : undefined;
 const computedValue = computed(() => typeof fn()?.workbench?.computerUse?.openSystemSettings == 'function');
 const dataStatus = computed(() => stateResult.value ? fn_Tce(stateResult.value) : 'off');
-const variant = computed(() => dataStatus.value === 'ready' ? 'success' : dataStatus.value === 'needs_permission' || dataStatus.value === 'unsupported' ? 'danger' : 'secondary');
+const unsupported = computed(() => dataStatus.value === 'unsupported');
+const variant = computed(() => dataStatus.value === 'ready' ? 'success' : dataStatus.value === 'needs_permission' ? 'danger' : 'secondary');
 const computedValue2 = computed(() => stateResult.value ? fn_Ace(stateResult.value.system) : []);
 const computedValue3 = computed(() => fn_Oce(stateResult.value?.apps ?? []));
 const computedValue4 = computed(() => [{
@@ -278,14 +279,14 @@ onMounted(handleCancel);
   <div class="cu-settings" data-testid="workbench-cu-settings">
     <div class="cu-head">
       <h2 class="cu-h">{{ t('workbench.computerUse.title') }}</h2>
-      <p class="cu-desc">{{ t('workbench.computerUse.desc') }}</p>
+      <p class="cu-desc" :data-testid="unsupported ? 'workbench-cu-unsupported' : undefined">{{ t(unsupported ? 'workbench.computerUse.reason.unsupported_platform' : 'workbench.computerUse.desc') }}</p>
     </div>
     <WbAlert v-if="state4" variant="danger" :description="t('workbench.computerUse.loadFailed')">
       <template #action>
         <WbButton variant="outline" size="xs" @click="handleCancel">{{ t('workbench.computerUse.retry') }}</WbButton>
       </template>
     </WbAlert>
-    <template v-else-if="stateResult">
+    <template v-else-if="stateResult &amp;&amp; !unsupported">
       <WbFrame panel-padding="none">
         <div class="cu-row">
           <span class="cu-row-main">
@@ -295,7 +296,7 @@ onMounted(handleCancel);
           <WbBadge :variant="variant" size="sm" :data-status="dataStatus">{{ t(`workbench.computerUse.status.${dataStatus}`) }}</WbBadge>
           <WbSwitch
             :model-value="stateResult.settings.enabled"
-            :disabled="disabled || !stateResult.system.supported"
+            :disabled="disabled"
             :aria-label="t('workbench.computerUse.enable')"
             data-testid="workbench-cu-enable"
             @update:modelValue="handleUpdateModelValue"
@@ -303,7 +304,7 @@ onMounted(handleCancel);
         </div>
       </WbFrame>
       <WbFrame
-        v-if="stateResult.settings.enabled || !stateResult.system.supported"
+        v-if="stateResult.settings.enabled"
         :title="t('workbench.computerUse.system.title')"
         panel-padding="none"
       >
@@ -351,7 +352,6 @@ onMounted(handleCancel);
               <WbButton
                 variant="outline"
                 size="sm"
-                :disabled="!stateResult.system.supported"
                 data-testid="workbench-cu-add"
               >{{ t('workbench.computerUse.apps.add') }}</WbButton>
             </template>

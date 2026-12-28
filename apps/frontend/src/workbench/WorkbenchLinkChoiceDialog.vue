@@ -6,6 +6,7 @@ import WbButton from "@/shared/WbButton.vue";
 import WbTooltip from "@/shared/WbTooltip.vue";
 import WbDialog from "@/shared/WbDialog.vue";
 import { useComputerUse } from "@/shared/lib/computerUseApi.js";
+import { isMac } from "@/ui/groups/lib/composerFocus.js";
 
 const {
   t
@@ -58,7 +59,7 @@ function handleUpdateOpen(arg) {
           <span>{{ t('workbench.browser.links.system') }}</span>
         </button>
       </div>
-      <p class="wb-link-dialog__note">{{ t('workbench.browser.links.note') }}</p>
+      <p class="wb-link-dialog__note">{{ t('workbench.browser.links.note', { key: isMac() ? '⌘' : 'Ctrl' }) }}</p>
     </template>
     <template #footer>
       <WbButton variant="ghost" size="sm" @click="fn(null)">{{ t('workbench.browser.links.cancel') }}</WbButton>

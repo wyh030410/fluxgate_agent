@@ -119,6 +119,20 @@ function choose(mode) {
   }
 }
 
+/* The window buttons of a Mac stand in this row, and the name of the brand has gone: the words still fit. */
+@container sh-head (min-width: 196px) {
+  html.os-darwin .sh-mode-switch:not(.is-vertical) .sh-mode-switch__item {
+    padding: 0 10px;
+    width: auto;
+  }
+  html.os-darwin .sh-mode-switch:not(.is-vertical) .sh-mode-switch__word {
+    display: inline;
+  }
+  html.os-darwin .sh-mode-switch:not(.is-vertical) .sh-mode-switch__icon {
+    display: none;
+  }
+}
+
 .sh-mode-switch.is-vertical .sh-mode-switch__item {
   height: 26px;
   width: 26px;

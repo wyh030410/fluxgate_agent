@@ -62,6 +62,7 @@
       "changeFolder": "更换文件夹",
       "devPath": "文件夹路径（开发模式）",
       "devPathPlaceholder": "例如 F:\\项目\\我的仓库",
+      "devPathPlaceholderMac": "例如 /Users/你的名字/项目/我的仓库",
       "devPathHint": "浏览器开发模式没有系统选择器；需要后端以 FLUXGATE_WORKBENCH_ALLOW_RAW_PATHS=1 启动。",
       "usePath": "使用此路径",
       "pickFailed": "无法使用这个文件夹（{code}）。",

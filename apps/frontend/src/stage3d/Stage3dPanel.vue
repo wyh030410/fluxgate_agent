@@ -378,7 +378,7 @@ onBeforeUnmount(() => {
   height: var(--titlebar-h,48px);
   justify-content: space-between;
   min-height: var(--titlebar-h,48px);
-  padding: 0 calc(var(--titlebar-controls-w, 0px) + var(--sp-3)) 0 var(--sp-4);
+  padding: 0 calc(var(--titlebar-controls-w, 0px) + var(--sp-3)) 0 calc(var(--titlebar-controls-left, 0px) + var(--sp-4));
 }
 
 .s3d-title {

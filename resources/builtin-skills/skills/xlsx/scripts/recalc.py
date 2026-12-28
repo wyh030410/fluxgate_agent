@@ -6,6 +6,8 @@ LibreOffice recalculates a copy of the workbook. Only the values it computed are
 into the workbook itself, so nothing else in the file is rewritten.
 """
 
+# Changed by Fluxgate (2026-12-27): runs on Python 3.9, which is the python3 of macOS.
+
 import contextlib
 import copy
 import html
@@ -26,7 +28,7 @@ import zipfile
 from pathlib import Path
 from xml.parsers import expat
 
-from office.soffice import get_soffice_env, run_soffice
+from office.soffice import get_soffice_env, run_soffice, temp_folder
 
 MACRO_FILENAME = "Module1.xba"
 SOFFICE_MISSING = "soffice not found on PATH; LibreOffice is required to recalculate"
@@ -157,7 +159,7 @@ def recalc(filename, timeout=30, force=False):
     except Exception as e:  
         return {"error": f"Could not prepare the LibreOffice environment: {e}"}
 
-    with tempfile.TemporaryDirectory(prefix="recalc-lo-", ignore_cleanup_errors=True) as work:
+    with temp_folder("recalc-lo-") as work:
         copy = os.path.join(work, "copy", os.path.basename(abs_path))
         profile_dir = Path(work) / "profile"
         try:

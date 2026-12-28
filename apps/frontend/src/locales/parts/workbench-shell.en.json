@@ -62,6 +62,7 @@
       "changeFolder": "Change folder",
       "devPath": "Folder path (dev mode)",
       "devPathPlaceholder": "e.g. F:\\projects\\my-repo",
+      "devPathPlaceholderMac": "e.g. /Users/you/projects/my-repo",
       "devPathHint": "Browser dev mode has no system picker; the backend must run with FLUXGATE_WORKBENCH_ALLOW_RAW_PATHS=1.",
       "usePath": "Use this path",
       "pickFailed": "This folder cannot be used ({code}).",

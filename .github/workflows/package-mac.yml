@@ -88,6 +88,9 @@ jobs:
           { echo "built: $BUILT"; echo "failed: ${FAILED:-none}"; } > DIST-STATUS.txt
           shasum -a 256 Fluxgate-*-mac-*.dmg Fluxgate-*-mac-*.zip | tee SHA256SUMS.candidate.txt
           ls -l Fluxgate-*-mac-*.dmg Fluxgate-*-mac-*.zip | tee SIZES.txt
+      - name: installer script
+        if: ${{ matrix.kind == 'release' && steps.dist.outputs.built == 'arm64 x64' }}
+        run: node tools/package-mac/installer.mjs --dir release/mac/release
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && steps.dist.outputs.built != '' && matrix.kind == 'release' }}
         with:
@@ -96,9 +99,25 @@ jobs:
             release/mac/release/Fluxgate-*-mac-*.dmg
             release/mac/release/Fluxgate-*-mac-*.zip
             release/mac/release/*.txt
+            release/mac/release/install-mac.sh
           retention-days: 14
           if-no-files-found: error
           compression-level: 0
+
+      - name: one-line install and first start
+        if: ${{ matrix.kind == 'release' && steps.dist.outputs.built == 'arm64 x64' }}
+        timeout-minutes: 10
+        run: |
+          echo "127.0.0.1 fluxgate.tech www.fluxgate.tech" | sudo tee -a /etc/hosts
+          sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder || true
+          bash tools/package-mac/qa/install-test.sh release/mac/release install-evidence
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() && matrix.kind == 'release' }}
+        with:
+          name: fluxgate-mac-install-evidence
+          path: install-evidence/
+          retention-days: 14
+          if-no-files-found: warn
 
       - name: QA prep (pin the production host to loopback, AX helper)
         if: ${{ !cancelled() && matrix.kind == 'qa' && contains(steps.dist.outputs.built, 'arm64') }}

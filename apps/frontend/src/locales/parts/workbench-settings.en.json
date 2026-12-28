@@ -320,6 +320,8 @@
       "launchOnStartupDesc": "Automatically start the workbench after you log into the system.",
       "minimizeToTray": "Minimize to tray on close",
       "minimizeToTrayDesc": "Clicking the close button minimizes to the system tray instead of quitting.",
+      "keepInMenuBar": "Stay in the menu bar on close",
+      "keepInMenuBarDesc": "Clicking the close button does not quit; the app stays in the menu bar at the top of the screen.",
       "updateSection": "Updates",
       "autoUpdate": "Automatic updates",
       "autoUpdateDesc": "Looks for a new version at start and every few hours. You are told when there is one; downloading and installing stay up to you.",
@@ -332,6 +334,7 @@
       "openShortcuts": "Open keyboard shortcuts",
       "manualUpdate": "Update by hand",
       "manualUpdateDesc": "This is version {version}. This package does not update itself and cannot tell whether there is a newer one. Check the website and install the new package over this one; sessions and projects are kept.",
+      "manualUpdateDescMac": "This is version {version}, a test version for macOS that does not update itself. The developer sends you new versions directly; sessions and projects are kept.",
       "openSite": "Open website",
       "shortcut": {
         "name": "Global shortcut",
@@ -340,10 +343,12 @@
         "press": "Press the keys…",
         "change": "Change the global shortcut, now {keys}",
         "recordHint": "Hold two of Ctrl, Alt and Shift and press a letter, a digit, F1–F12 or Space. Esc cancels.",
+        "recordHintMac": "Hold two of Control ⌃, Option ⌥, Shift ⇧ and Command ⌘ and press a letter, a digit, F1–F12 or Space. Esc cancels.",
         "taken": "Another program already uses these keys, so they do nothing here. Click them to choose others.",
         "problem": {
           "key": "That key cannot be used. Use a letter, a digit, F1–F12 or Space.",
           "modifiers": "Hold at least two of Ctrl, Alt and Shift.",
+          "modifiersMac": "Hold at least two of Control ⌃, Option ⌥, Shift ⇧ and Command ⌘.",
           "inUse": "The app already uses these keys for something else. Choose others."
         }
       }

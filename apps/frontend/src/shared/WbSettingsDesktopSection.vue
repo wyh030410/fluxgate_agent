@@ -8,6 +8,7 @@ import WbSettingsNetworkFrame from "@/shared/WbSettingsNetworkFrame.vue";
 import WbSettingsShortcutRow from "@/shared/WbSettingsShortcutRow.vue";
 import WbSettingsUpdateFrame from "@/shared/WbSettingsUpdateFrame.vue";
 import { const_Nm, useSettingValue } from "@/shared/lib/usageApi.js";
+import { isMac } from "@/ui/groups/lib/composerFocus.js";
 
 defineEmits(['action']);
 const {
@@ -20,6 +21,7 @@ const {
   value: modelValue3
 } = useSettingValue('desktop.minimizeToTray');
 const value = inject(const_Nm, null);
+const tray = isMac() ? 'keepInMenuBar' : 'minimizeToTray';
 async function fn(arg, arg2) {
   await value?.(arg, arg2);
   applyPrefs();
@@ -57,14 +59,14 @@ function applyPrefs() {
       <div class="wb-settings-row" data-testid="wb-desktop-minimize-to-tray-row">
         <div class="wb-settings-row-main">
           <div class="wb-settings-row-line">
-            <span class="wb-settings-row-name">{{ t('wbSettings.desktop.minimizeToTray') }}</span>
+            <span class="wb-settings-row-name">{{ t(`wbSettings.desktop.${tray}`) }}</span>
           </div>
-          <p class="wb-settings-row-sub">{{ t('wbSettings.desktop.minimizeToTrayDesc') }}</p>
+          <p class="wb-settings-row-sub">{{ t(`wbSettings.desktop.${tray}Desc`) }}</p>
         </div>
         <div class="wb-settings-row-control">
           <WbSwitch
             :model-value="modelValue3"
-            :aria-label="t('wbSettings.desktop.minimizeToTray')"
+            :aria-label="t(`wbSettings.desktop.${tray}`)"
             data-testid="wb-desktop-minimize-to-tray-toggle"
             @update:modelValue="fn('desktop.minimizeToTray', $event)"
           />

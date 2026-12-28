@@ -36,6 +36,59 @@ function taskkillRoot(pid) {
     execFile4(exe2, ["/PID", String(pid), "/F"], { windowsHide: !0, timeout: 5e3, encoding: "buffer", env: { SystemRoot: root2 } }, () => resolve10());
   });
 }
+/** The processes of this computer (macOS, Linux), or null. One `-o` per column: BSD reads "pid=,ppid=" as one heading. */
+function posixProcesses() {
+  return new Promise((resolve10) => {
+    execFile4("/bin/ps", ["-ax", "-o", "pid=", "-o", "ppid=", "-o", "pgid=", "-o", "stat=", "-o", "lstart="], { timeout: 2e3, encoding: "utf8", maxBuffer: 8 * 1024 * 1024, env: { LC_ALL: "C", TZ: "UTC" } }, (err, stdout) => resolve10(err ? null : parsePosixProcesses(String(stdout))));
+  });
+}
+/** Processes that ended and only wait to be collected (state Z) are left out. */
+function parsePosixProcesses(text9) {
+  let out2 = [];
+  for (let line of text9.split("\n")) {
+    let m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(\S.*?)\s*$/.exec(line);
+    m && !m[4].startsWith("Z") && out2.push({ pid: Number(m[1]), ppid: Number(m[2]), pgid: Number(m[3]), start: m[5] });
+  }
+  return out2;
+}
+/** `roots` and everything below them. */
+function posixTree(procs, roots) {
+  let out2 = [...roots], seen = new Set(roots.map((p) => p.pid));
+  for (let parent of out2)
+    for (let p of procs) p.ppid === parent.pid && !seen.has(p.pid) && (seen.add(p.pid), out2.push(p));
+  return out2;
+}
+/**
+ * End a process we started and everything below it. The root goes first: an engine that lives on would answer the end
+ * of its command with another step. The others get SIGTERM and, after a short wait, SIGKILL. A process is signalled
+ * only straight after a list that shows it below the root, or shows the same pid with the same start time.
+ */
+async function killPosixTree(pid, opts, log2) {
+  let list = opts.processes ?? posixProcesses, child = opts.child ?? null, left = [], tree = [], signal = (target, name40) => {
+    try {
+      opts.signal ? opts.signal(target, name40) : process.kill(target, name40);
+    } catch {
+    }
+  }, signalAll = (procs2, name40) => {
+    // The engine gives every command a process group; a group is signalled once, and only when its leader is in the tree.
+    for (let target of new Set(procs2.map((p) => procs2.some((q) => q.pid === p.pgid) ? -p.pgid : p.pid))) signal(target, name40);
+  }, exited = () => child !== null && (child.exitCode !== null || child.signalCode !== null), skipped = (reason) => (log2(`process tree ${pid}: ${reason}; nothing killed`), { mode: "skipped", killed: [], leftAlone: [], reason });
+  if (exited()) return skipped("root exited");
+  let procs = await list();
+  if (exited()) return skipped("root exited");
+  if (!procs) return log2(`process tree ${pid}: no process list; ending the root only`), signal(pid, "SIGKILL"), { mode: "root_only", killed: [], leftAlone: [], reason: "no process list" };
+  // Not our child (any more): the pid may belong to someone else by now.
+  let root2 = procs.find((p) => p.pid === pid && p.ppid === (opts.ownPid ?? process.pid));
+  if (!root2) return skipped("root gone");
+  left = tree = posixTree(procs, [root2]).slice(1), signal(pid, "SIGKILL"), signalAll(left, "SIGTERM");
+  for (let i = 0; i < 5 && left.length > 0; i++) {
+    await new Promise((resolve10) => setTimeout(resolve10, opts.waitMs ?? 100));
+    let now5 = await list();
+    if (!now5) return log2(`process tree ${pid}: no second process list; ${left.length} process(es) got SIGTERM only`), { mode: "verified", killed: [pid], leftAlone: left.map((p) => p.pid), reason: null };
+    left = posixTree(now5, now5.filter((p) => left.some((q) => q.pid === p.pid && q.start === p.start)));
+  }
+  return signalAll(left, "SIGKILL"), { mode: "verified", killed: [...tree.map((p) => p.pid), pid], leftAlone: [], reason: null };
+}
 async function killProcessTree2(pid, opts = {}) {
   let log2 = (m) => {
     try {
@@ -44,13 +97,7 @@ async function killProcessTree2(pid, opts = {}) {
     }
   };
   if (!Number.isInteger(pid) || pid <= 0) return { mode: "skipped", killed: [], leftAlone: [], reason: "invalid pid" };
-  if ((opts.platform ?? process.platform) !== "win32") {
-    try {
-      process.kill(pid, "SIGKILL");
-    } catch {
-    }
-    return { mode: "signal", killed: [], leftAlone: [], reason: null };
-  }
+  if ((opts.platform ?? process.platform) !== "win32") return killPosixTree(pid, opts, log2);
   let child = opts.child ?? null;
   if (child && (child.exitCode !== null || child.signalCode !== null))
     return log2(`process tree ${pid}: root already exited; nothing killed by pid (its orphans, if any, are left alone)`), { mode: "skipped", killed: [], leftAlone: [], reason: "root exited" };
@@ -110,4 +157,4 @@ let withTimeout2;
       });
     });
 
-export { isProcessAlive, killProcessTree2, nativePackageSpecifier, resolveClaudeExecutable, taskkillRoot, toAsarUnpackedPath, waitForExit, withTimeout2 };
+export { isProcessAlive, killProcessTree2, nativePackageSpecifier, parsePosixProcesses, resolveClaudeExecutable, taskkillRoot, toAsarUnpackedPath, waitForExit, withTimeout2 };

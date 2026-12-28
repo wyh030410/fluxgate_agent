@@ -253,7 +253,7 @@
       selectUrl();
     });
     function selectUrl() {
-      try { var r = document.createRange(); r.selectNodeContents(code); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); copy.textContent = "已选中，按 Ctrl+C 复制"; } catch (e) { /* ignore */ }
+      try { var r = document.createRange(); r.selectNodeContents(code); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); copy.textContent = /Mac/i.test(navigator.platform) ? "已选中，按 ⌘C 复制" : "已选中，按 Ctrl+C 复制"; } catch (e) { /* ignore */ }
     }
     var x = document.createElement("button");
     x.type = "button";

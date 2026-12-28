@@ -1293,7 +1293,7 @@ onBeforeUnmount(() => {
                 <SearchIcon :size="16" :stroke-width="1.75" />
               </span>
               <span class="sh-row-title">{{ t('shell.sidebar.search') }}</span>
-              <kbd class="sh-kbd" aria-hidden="true">Ctrl K</kbd>
+              <kbd class="sh-kbd" aria-hidden="true">{{ value4 }}</kbd>
             </button>
             <button type="button" class="sh-row sh-nav-row" data-testid="sidebar-switch-code" @click="fn5()">
               <span class="sh-row-icon">
@@ -1669,6 +1669,14 @@ onBeforeUnmount(() => {
   </aside>
 </template>
 
+<style>
+/* The rail is narrower than the window buttons of a Mac: its own buttons start below them. */
+html.os-darwin .sh-rail-top {
+  height: auto;
+  padding-top: var(--titlebar-h,48px);
+}
+</style>
+
 <style scoped>
 .sh-sidebar {
   background: var(--sh-bg-sidebar);
@@ -1995,14 +2003,9 @@ onBeforeUnmount(() => {
   height: var(--titlebar-h,48px);
   justify-content: space-between;
   min-height: var(--titlebar-h,48px);
-  padding: 0 10px 0 12px;
+  padding: 0 10px 0 max(12px,calc(var(--titlebar-controls-left, 0px) + 4px));
   position: relative;
   z-index: 1;
-}
-
-:global(html.os-darwin) {
-  height: calc(var(--titlebar-h, 48px) + 24px);
-  padding-top: 28px;
 }
 
 .sh-brand {

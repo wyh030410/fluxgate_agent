@@ -12,7 +12,7 @@ function status(state2, reason, settingsUrl) {
 function windowsReason(_reason) {
   return { url: null };
 }
-function systemStatus(platform2, probe, reported = {}) {
+function systemStatus(platform2, probe) {
   let perms = {}, supported = !1;
   if (platform2 === "win32")
     if (supported = !0, probe)
@@ -23,15 +23,11 @@ function systemStatus(platform2, probe, reported = {}) {
         for (let p of CU_SYSTEM_PERMISSIONS) perms[p] = status("denied", probe.reason ?? "helper_unavailable", url2);
       }
     else for (let p of CU_SYSTEM_PERMISSIONS) perms[p] = status("not_determined", null, null);
-  else if (platform2 === "darwin")
-    for (let p of CU_SYSTEM_PERMISSIONS) {
-      let state2 = reported[p] ?? "not_determined";
-      perms[p] = status(state2, state2 === "granted" ? null : "macos_permission", CU_SETTINGS_URLS.darwin[p]);
-    }
   else
+    // There is a driver for Windows only: on a Mac no permission of the system would help.
     for (let p of CU_SYSTEM_PERMISSIONS) perms[p] = status("unsupported", "unsupported_platform", null);
   let ready = supported && CU_SYSTEM_PERMISSIONS.every((p) => perms[p].state === "granted");
-  return { platform: platform2, supported, checkedAt: probe || platform2 === "darwin" ? nowIso() : null, permissions: perms, ready };
+  return { platform: platform2, supported, checkedAt: probe ? nowIso() : null, permissions: perms, ready };
 }
 let CU_SETTINGS_URLS, CU_ALLOWED_SETTINGS_URLS;
 

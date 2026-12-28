@@ -14,6 +14,8 @@ import { pathToFileURL } from "node:url";
 const generated = path.resolve("test/.generated/updater-state");
 const BASE = "https://updates.fluxgate.test/download/";
 const SITE = "https://fluxgate.tech/";
+// The site has no Mac package: there the page is not offered.
+const OFFERED = process.platform === "darwin" ? undefined : SITE;
 let n = 0;
 const keyPair = crypto.generateKeyPairSync("ed25519");
 const spki = keyPair.publicKey.export({ format: "der", type: "spki" }).toString("base64");
@@ -51,9 +53,9 @@ async function start(file, { version = "0.6.4", online = true, opts = {} } = {})
   return { stub, mod, check: () => stub.handlers["studio:update-check"](), download: () => stub.handlers["studio:update-download"](), openPage: () => stub.handlers["studio:update-open-download-page"](), userData };
 }
 
-function signedFeed(version, asset) {
+function signedFeed(version, asset, platform = `${process.platform}-${process.arch}`) {
   const sources = [{ id: "fluxgate", baseUrl: BASE, feedUrl: `${BASE}latest.json` }];
-  const raw = { version, platforms: { [`${process.platform}-${process.arch}`]: asset } };
+  const raw = { version, platforms: { [platform]: asset } };
   const payload = us.feedSignaturePayload(us.feedFromObject(raw, sources), sources);
   const keyId = us.updateKeyId(keyPair.publicKey.export({ format: "der", type: "spki" }));
   return JSON.stringify({ ...raw, signatures: [{ alg: "ed25519", keyId, sig: crypto.sign(null, Buffer.from(payload), keyPair.privateKey).toString("base64") }] });
@@ -81,10 +83,30 @@ test("configuration 2 (no update channel): explains it cannot tell, links the do
     assert.equal(s.disabled, true);
     assert.match(s.message, /无法在本机自动判断是否有新版本/);
     assert.equal(s.error, s.message);
-    assert.equal(s.manualDownloadUrl, SITE);
+    assert.equal(s.manualDownloadUrl, OFFERED);
     assert.notEqual(s.status, "up-to-date");
   }
   assert.equal(fetched, false, "no network request without a configured channel");
+});
+
+test("on a Mac no message leads to the site and its Windows installer", async () => {
+  const real = Object.getOwnPropertyDescriptor(process, "platform");
+  Object.defineProperty(process, "platform", { ...real, value: "darwin" });
+  try {
+    const off = await (await start(unconfigured)).check();
+    assert.match(off.message, /无法在本机自动判断是否有新版本.*Mac 版本/);
+    serve({});
+    const failed = await (await start(configured)).check();
+    serve({ [`${BASE}latest.json`]: signedFeed("0.6.5", ASSET, "win32-x64") });
+    const windowsOnly = await (await start(configured)).check();
+    assert.match(windowsOnly.error, /发现新版本 v0\.6\.5/);
+    for (const s of [off, failed, windowsOnly]) {
+      assert.equal(s.manualDownloadUrl, undefined);
+      assert.doesNotMatch(s.error ?? "", /fluxgate\.tech|undefined/);
+    }
+  } finally {
+    Object.defineProperty(process, "platform", real);
+  }
 });
 
 test("configuration 1: failures are errors with their own cause, never up to date", async () => {
@@ -105,7 +127,7 @@ test("configuration 1: failures are errors with their own cause, never up to dat
     assert.equal(s.status, "error", name);
     assert.match(s.error, msg, name);
     assert.doesNotMatch(s.error, name === "dns" || name === "timeout" ? /签名|404/ : /无法连接|超时/, `${name}: not mixed with another cause`);
-    assert.equal(s.manualDownloadUrl, SITE, name);
+    assert.equal(s.manualDownloadUrl, OFFERED, name);
   }
   const offline = await start(configured, { online: false });
   globalThis.fetch = async () => { throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ENOTFOUND" } }); };
@@ -149,7 +171,7 @@ test("the official download page is opened by the main process at a fixed https 
   process.env.FLUXGATE_SITE_ORIGIN = "https://evil.example";
   try {
     const run = await start(unconfigured);
-    assert.equal((await run.check()).manualDownloadUrl, SITE, "not taken from FLUXGATE_SITE_ORIGIN");
+    assert.equal((await run.check()).manualDownloadUrl, OFFERED, "not taken from FLUXGATE_SITE_ORIGIN");
     assert.deepEqual(await run.openPage("https://evil.example/"), { ok: true });
     assert.deepEqual(run.stub.opened, [SITE], "the renderer cannot choose the URL");
   } finally {

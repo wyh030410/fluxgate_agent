@@ -9,6 +9,7 @@ import { createWorkbenchFetch, fn_sshClient } from "@/ssh/lib/sshApi.js";
 import SshEnvironmentFlow from "@/ssh/SshEnvironmentFlow.vue";
 import SshRemoteHost from "@/ssh/SshRemoteHost.vue";
 import SshProvisionPanel from "@/ssh/SshProvisionPanel.vue";
+import { isWindows } from "@/ui/groups/lib/composerFocus.js";
 
 const props = defineProps({
   modelValue: {},
@@ -27,7 +28,7 @@ const {
   t
 } = useI18n();
 const api2 = props.api ?? fn_sshClient(createWorkbenchFetch());
-const list = ['local', 'wsl', 'ssh'];
+const list = ['local', ...(isWindows() ? ['wsl'] : []), 'ssh'];
 const options = computed(() => list.map(value => ({
   value,
   label: t(`workbenchW5.runner.${value}`)

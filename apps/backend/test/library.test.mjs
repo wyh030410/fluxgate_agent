@@ -169,3 +169,49 @@ test("the scripts of the shipped skills: what a computer without LibreOffice say
   assert.ok(!/AF_UNIX|Traceback/.test(out.stdout + out.stderr), out.stdout + out.stderr);
   assert.ok(/soffice not found/.test(out.stdout) || out.status === 0, out.stdout);
 });
+
+test("the scripts of the shipped skills on a Mac: Python 3.9 reads them, LibreOffice.app is found", (t) => {
+  const python = ["python", "python3"].find((name) => spawnSync(name, ["-c", ""], { windowsHide: true }).status === 0);
+  if (!python) return t.skip("no Python here");
+  const skills = path.resolve("../../resources/builtin-skills/skills"), home = s.at("mac-home"), app = path.join(home, "Applications/LibreOffice.app/Contents/MacOS");
+  const run = (code, args) => {
+    const out = spawnSync(python, ["-c", code, ...args], { encoding: "utf8", windowsHide: true, env: { ...process.env, HOME: home, USERPROFILE: home, PYTHONUTF8: "1", PYTHONDONTWRITEBYTECODE: "1" } });
+    assert.equal(out.status, 0, out.stderr);
+    return out.stdout.trim();
+  };
+  // Without the __future__ line, "str | None" in an annotation is an error on 3.9 when the file is loaded.
+  assert.equal(run(`
+import ast, pathlib, sys
+for file in pathlib.Path(sys.argv[1]).rglob("*.py"):
+    text = file.read_text("utf-8")
+    try:
+        tree = ast.parse(text, feature_version=(3, 9))
+    except SyntaxError as e:
+        print(file, e)
+        continue
+    if "from __future__ import annotations" in text:
+        continue
+    for node in ast.walk(tree):
+        for note in (getattr(node, "annotation", None), getattr(node, "returns", None)):
+            if isinstance(note, ast.AST) and any(isinstance(n, ast.BitOr) for n in ast.walk(note)):
+                print(file, note.lineno)
+`, [skills]), "");
+  fs.mkdirSync(app, { recursive: true });
+  fs.writeFileSync(path.join(app, "soffice"), "", { mode: 0o755 });
+  for (const name of ["docx", "pptx", "xlsx"]) {
+    const [first, kept, gone] = run(`
+import os, subprocess, sys, tempfile
+sys.path.insert(0, sys.argv[1])
+sys.platform, sys.version_info, os.environ["PATH"] = "darwin", (3, 9, 6), "nothing"
+from office import soffice
+print(os.environ["PATH"].split(os.pathsep)[0])
+with soffice.temp_folder("fluxgate-test-") as folder:
+    open(os.path.join(folder, "a"), "w").close()
+    print(os.path.isdir(folder))
+print(os.path.exists(folder))
+`, [path.join(skills, name, "scripts")]).split(/\r?\n/);
+    // A Mac that has LibreOffice in /Applications finds that one first.
+    assert.ok([path.normalize(app), "/Applications/LibreOffice.app/Contents/MacOS"].includes(first), `${name}: ${first}`);
+    assert.deepEqual([kept, gone], ["True", "False"], name);
+  }
+});

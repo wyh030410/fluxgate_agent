@@ -141,6 +141,10 @@ async function sameVolume(a, b) {
     return false;
   }
 }
+/** What Finder leaves in a folder it has shown; people do not see these files. */
+function isFinderFile(name, platform = process.platform) {
+  return platform === "darwin" && (name === ".DS_Store" || name === ".localized");
+}
 async function checkTarget(i) {
   const locale = i.locale ?? "zh";
   const bad = (pr) => new DataDirError("target_invalid", TEXT[locale].problems[pr], locale);
@@ -155,7 +159,7 @@ async function checkTarget(i) {
     throw bad("not_writable");
   });
   else if (!st.isDirectory()) throw bad("not_directory");
-  else if ((await import_promises6.default.readdir(target)).length > 0) throw bad("not_empty");
+  else if ((await import_promises6.default.readdir(target)).some((name) => !isFinderFile(name))) throw bad("not_empty");
   const again = realTargetPath(target);
   if ("problem" in again || normPath(again.path) !== normPath(target)) throw bad("not_writable");
   const probe = import_node_path12.default.join(target, `.fluxgate-probe-${process.pid}-${Date.now()}`);
@@ -194,6 +198,7 @@ async function listTree(dir, locale = "zh") {
       throw e;
     }
     for (const e of entries) {
+      if (isFinderFile(e.name)) continue;
       const a = import_node_path12.default.join(abs, e.name);
       const r = rel ? import_node_path12.default.join(rel, e.name) : e.name;
       const ls = await import_promises6.default.lstat(a);
@@ -721,4 +726,4 @@ function registerDataDir(ctx) {
   };
 }
 
-export { ADOPT_DATA_DIR, DATA_MARKER_FILE, DATA_POINTER_FILE, DataDirError, LIST_RETAINED, REPAIR_SKIP_DIRS, SPACE_MARGIN_BYTES, SQLITE_FILE, START_MIGRATION, TEXT, USER_FOLDER_NAMES, adoptDataDir, buildManifest2, checkTarget, commonDirOf, compareManifests, copyHashed, defaultExec, emptyDir, ensureDataMarker, fill, findRetainedDataDirs, formatBytes, isInside, listKey, listTree, markerRefusal, migrateDataDir, normPath, parseGitdirFile, readMarker, readUninstallPointer, realOrResolved, realTargetPath, realTargetProblem, registerDataDir, repairMovedWorktrees, sameVolume, sha256File, targetPathProblem, throttled, writeMarker, writeUninstallPointer };
+export { ADOPT_DATA_DIR, DATA_MARKER_FILE, DATA_POINTER_FILE, DataDirError, LIST_RETAINED, REPAIR_SKIP_DIRS, SPACE_MARGIN_BYTES, SQLITE_FILE, START_MIGRATION, TEXT, USER_FOLDER_NAMES, adoptDataDir, buildManifest2, checkTarget, commonDirOf, compareManifests, copyHashed, defaultExec, emptyDir, ensureDataMarker, fill, findRetainedDataDirs, formatBytes, isFinderFile, isInside, listKey, listTree, markerRefusal, migrateDataDir, normPath, parseGitdirFile, readMarker, readUninstallPointer, realOrResolved, realTargetPath, realTargetProblem, registerDataDir, repairMovedWorktrees, sameVolume, sha256File, targetPathProblem, throttled, writeMarker, writeUninstallPointer };

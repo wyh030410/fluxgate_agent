@@ -13,6 +13,7 @@ import ProjectDefaultsForm from "@/ssh/ProjectDefaultsForm.vue";
 import EnvironmentPicker from "@/workbench/EnvironmentPicker.vue";
 import { fn_Al, maxlength } from "@/workbench/lib/sessionCreate.js";
 import RunnerPicker from "@/workbench/RunnerPicker.vue";
+import { isMac, isWindows } from "@/ui/groups/lib/composerFocus.js";
 
 function fn_Fr(arg, arg2) {
   if (arg2.models && arg !== null) return arg2.models.find(model => model.id === arg)?.efforts ?? [];
@@ -178,7 +179,7 @@ function handleUpdateModelValue(runner) {
     } : {})
   });
 }
-const runners = computed(() => ['local', 'wsl', 'ssh'].map(value => ({
+const runners = computed(() => ['local', ...(isWindows() ? ['wsl'] : []), 'ssh'].map(value => ({
   value,
   label: t(`workbenchW5.runner.${value}`)
 })));
@@ -328,7 +329,7 @@ function handleClick2() {
                         id="wb-wizard-raw"
                         v-model="modelValue"
                         size="sm"
-                        :placeholder="t('workbenchShell.wizard.devPathPlaceholder')"
+                        :placeholder="t(isMac() ? 'workbenchShell.wizard.devPathPlaceholderMac' : 'workbenchShell.wizard.devPathPlaceholder')"
                         data-testid="workbench-wizard-raw-path"
                         @keydown.enter.prevent="handleClick2"
                       />

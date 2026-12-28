@@ -2,6 +2,7 @@
 // @ts-nocheck
 import "./tls-env"; // stays first: it has to run before every other module
 import { buildMenuTemplate, resolveShortcut } from "./app-menu";
+import { mergeMacPath, readLoginShellPath } from "./login-path";
 import { nativeText } from "./native-texts";
 import { createRuntimeErrors } from "./runtime-errors";
 import { SYSTEM_PROXY_CHANNEL, createSystemProxy } from "./system-proxy";
@@ -27,10 +28,10 @@ import { registerDeepLinks } from "./workbench/deeplink";
 import { createGlobalShortcut } from "./workbench/global-shortcut";
 import { createOwnAuthorities } from "./workbench/own-authorities";
 import { SHORTCUT_APPLY_CHANNEL, SHORTCUT_CONSUME_CHANNEL, SHORTCUT_PAUSE_CHANNEL, SHORTCUT_PRESSED_CHANNEL, SHORTCUT_STATUS_CHANNEL } from "./workbench/preload-global-shortcut";
-import { applyLaunchOnStartup, closeAction, createTrayController, createTrayHint, parseDesktopPrefs } from "./workbench/desktop-prefs";
+import { applyLaunchOnStartup, closeAction, createTrayController, createTrayHint, hideWindow, macTrayImage, parseDesktopPrefs } from "./workbench/desktop-prefs";
 import { registerDiagnostics, registerRevealLogs } from "./workbench/diagnostics";
 import { QUIT_CANCEL_CHANNEL, QUIT_PENDING_CHANNEL, QUIT_PENDING_GET_CHANNEL, createExitCoordinator, decideQuit, exitGuidance, openTaskManager } from "./workbench/exit";
-import { registerExtensionBridge, resolveExtensionDir } from "./workbench/extension-bridge";
+import { extensionOutsideApp, registerExtensionBridge, resolveExtensionDir } from "./workbench/extension-bridge";
 import { createFolderHandleIssuer, isWorkbenchSender, registerFolders } from "./workbench/folders";
 import { FRONTEND_INTEGRITY_CACHE_FILE, checkFrontendIntegrity } from "./workbench/frontend-integrity";
 import { startHostEventStream } from "./workbench/host-events";
@@ -100,6 +101,7 @@ var WORKBENCH_RUNTIME_ENV_KEYS = [
   "FLUXGATE_WORKBENCH_SHELL"
 ];
 var toolsState = { schema: 1 };
+var loginShellPath = null;
 var GIT_ENV_KEYS = ["FLUXGATE_WORKBENCH_GIT_EXE", "FLUXGATE_WORKBENCH_GIT_BASH_PATH"];
 var backendGitEnv = null;
 var activeDownloads = /* @__PURE__ */ new Map();
@@ -300,7 +302,7 @@ function trayIconPath() {
   return path24.join(__dirname, process.platform === "win32" ? "tray-icon.ico" : "tray-icon.png");
 }
 var trayController = createTrayController({
-  createTray: () => new import_electron2.Tray(trayIconPath()),
+  createTray: () => new import_electron2.Tray(process.platform === "darwin" ? macTrayImage(import_electron2.nativeImage, trayIconPath()) : trayIconPath()),
   buildMenu: (template) => import_electron2.Menu.buildFromTemplate(template),
   locale: uiLocale,
   show: showMainWindow,
@@ -321,7 +323,7 @@ function closeMainWindow() {
   const win = mainWindow2;
   if (win && !win.isDestroyed() && closeAction({ prefs: desktopPrefs, sessionEnding }) === "tray" && trayController.ensure()) {
     startupLog.write("window close: hidden to the tray");
-    win.hide();
+    hideWindow(win);
     tellAboutTray();
     return;
   }
@@ -394,6 +396,8 @@ if (debugLaunchRefused) {
     receiveDeepLinkArgv(argv);
   });
   import_electron2.app.on("activate", showMainWindow);
+  // Asked for now, needed when the backend starts.
+  if (process.platform === "darwin") loginShellPath = readLoginShellPath();
   // The app is dark only: start screen, title bar, menus and pages that follow the system.
   if (import_electron2.nativeTheme) import_electron2.nativeTheme.themeSource = "dark";
   import_electron2.app.whenReady().then(() => {
@@ -659,7 +663,7 @@ function createWindow() {
     // 自定义标题栏（§19.1）：
     // macOS: hiddenInset（保留交通灯按钮，向右留 inset 空间）
     // Windows/Linux: hidden + titleBarOverlay（系统绘制控制按钮，高度 48px）
-    ...process.platform === "darwin" ? { titleBarStyle: "hiddenInset" } : {
+    ...process.platform === "darwin" ? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 16, y: 16 } } : {
       titleBarStyle: "hidden",
       titleBarOverlay: { color: initialColors.titleBarColor, symbolColor: initialColors.symbolColor, height: initialColors.height }
     },
@@ -875,6 +879,11 @@ async function bootstrap() {
       gitPolicy: "degrade"
     });
     workbenchRuntimeEnv = runtimeEnvForBackend(workbenchRuntime);
+    if (loginShellPath) {
+      const shellPath = await loginShellPath;
+      process.env.PATH = mergeMacPath(process.env.PATH, shellPath, import_electron2.app.getPath("home"));
+      startupLog.write(`login shell: search path ${shellPath === null ? "not read" : "read"}`);
+    }
     toolsState = loadToolsState(userData);
     if (gitRecordStale(toolsState)) {
       const { changed, found: sysGit, usable } = refreshGitRecord(toolsState);
@@ -1336,13 +1345,18 @@ function receiveDeepLinkArgv(argv) {
 }
 import_electron2.app.on("open-url", (event, url) => {
   event.preventDefault();
+  showMainWindow();
   deepLinkInbox.receive(url);
 });
 var disposeExtension = registerExtensionBridge({
   ...workbenchSender,
   ipcMain: import_electron2.ipcMain,
   shell: import_electron2.shell,
-  extensionDir: () => resolveExtensionDir({ isPackaged: import_electron2.app.isPackaged, resourcesPath: process.resourcesPath, appPath: import_electron2.app.getAppPath() })
+  extensionDir: () => {
+    const dir = resolveExtensionDir({ isPackaged: import_electron2.app.isPackaged, resourcesPath: process.resourcesPath, appPath: import_electron2.app.getAppPath() });
+    if (!dir || process.platform !== "darwin" || !import_electron2.app.isPackaged) return dir;
+    return extensionOutsideApp(dir, path24.join(import_electron2.app.getPath("userData"), "extension"), import_electron2.app.getVersion());
+  }
 });
 registerFolders({
   ...workbenchSender,
@@ -2124,7 +2138,7 @@ async function runQuitSequence(source, opts = {}) {
   quitting = true;
   markQuitting();
   try {
-    if (win && !win.isDestroyed()) win.hide();
+    if (win && !win.isDestroyed()) hideWindow(win);
   } catch {
   }
   closeWorkbenchWindows();

@@ -68,6 +68,27 @@ function createTrayHint(ctx) {
     }
   };
 }
+/** The menu bar shows a picture in its own size: 18 pt, and twice the pixels for Retina screens. */
+function macTrayImage(nativeImage, file) {
+  const full = nativeImage.createFromPath(file);
+  const icon = nativeImage.createEmpty();
+  for (const scaleFactor of [1, 2]) {
+    const size = 18 * scaleFactor;
+    icon.addRepresentation({ scaleFactor, buffer: full.resize({ width: size, height: size, quality: "best" }).toPNG() });
+  }
+  return icon;
+}
+/** macOS: a window that is hidden in full screen leaves its black screen behind, so it leaves full screen first. */
+function hideWindow(win, platform = process.platform) {
+  if (platform !== "darwin" || !win.isFullScreen()) {
+    win.hide();
+    return;
+  }
+  win.once("leave-full-screen", () => {
+    if (!win.isDestroyed()) win.hide();
+  });
+  win.setFullScreen(false);
+}
 function createTrayController(ctx) {
   let tray = null;
   const alive = () => !!tray && !(tray.isDestroyed?.() ?? false);
@@ -106,4 +127,4 @@ function createTrayController(ctx) {
   };
 }
 
-export { TRAY_TEXT, applyLaunchOnStartup, closeAction, createTrayController, createTrayHint, parseDesktopPrefs };
+export { TRAY_TEXT, applyLaunchOnStartup, closeAction, createTrayController, createTrayHint, hideWindow, macTrayImage, parseDesktopPrefs };

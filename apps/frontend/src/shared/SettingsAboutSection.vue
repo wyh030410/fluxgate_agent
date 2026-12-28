@@ -5,6 +5,7 @@ import { useI18n } from "vue-i18n";
 import { studioDesktop } from "@/shared/lib/theme.js";
 import { serverUpdateAPI } from "@/shared/lib/api.js";
 import { toast2 } from "@/vendor/reka-ui.js";
+import { isMac } from "@/ui/groups/lib/composerFocus.js";
 import { fn__S } from "@/shared/lib/anchoredToast.js";
 import UpdateNotes from "@/shared/UpdateNotes.vue";
 import { fn_errorsLocalAuth } from "@/shared/lib/diagnostics.js";
@@ -212,7 +213,7 @@ onUnmounted(() => {
           <div class="config-sub">{{ state4.error }}</div>
         </div>
         <button
-          v-if="state4.manualDownloadUrl &amp;&amp; typeof $window < 'u' &amp;&amp; $window.studioDesktop?.openUpdateDownloadPage"
+          v-if="state4.manualDownloadUrl &amp;&amp; !isMac() &amp;&amp; typeof $window < 'u' &amp;&amp; $window.studioDesktop?.openUpdateDownloadPage"
           type="button"
           class="btn btn-ghost btn-sm"
           data-testid="settings-about-open-site"

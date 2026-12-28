@@ -380,7 +380,7 @@ onBeforeUnmount(() => {
   height: 56px;
   justify-content: space-between;
   left: 0;
-  padding: 0 calc(var(--titlebar-controls-w, 0px) + 12px) 0 20px;
+  padding: 0 calc(var(--titlebar-controls-w, 0px) + 12px) 0 calc(var(--titlebar-controls-left, 0px) + 20px);
   pointer-events: none;
   position: absolute;
   right: 0;

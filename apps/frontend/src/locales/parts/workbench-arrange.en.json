@@ -11,7 +11,7 @@
     "sideQuestion": "Side question",
     "preview": "Desktop preview",
     "drop": "Drop tab here",
-    "splitHint": "Drag to another panel or an edge to rearrange; Alt+arrow keys move it",
+    "splitHint": "Drag to another panel or an edge to rearrange; {alt}+arrow keys move it",
     "splitResize": "Resize the upper and lower panels",
     "moveHint": "Drag to move; Alt+Left/Right moves between groups",
     "position": "Floating panel position",

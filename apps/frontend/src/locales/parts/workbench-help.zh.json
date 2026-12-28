@@ -26,6 +26,7 @@
         "check": "检查更新",
         "administrator": "Fluxgate 更新由管理员管理。请向管理员获取审定的应用安装包或部署渠道。",
         "unavailable": "此安装包未启用自动更新，无法在本机自动判断是否有新版本。请到官网 https://fluxgate.tech/ 查看当前发布的版本号，下载安装包覆盖安装即可。",
+        "unavailableMac": "这是 macOS 测试版，不会自动更新。有新版本时，开发者会直接发给你。",
         "states": {
           "idle": "已就绪",
           "checking": "正在检查 Fluxgate 更新…",
@@ -37,8 +38,8 @@
         }
       },
       "logs": {
-        "description": "在资源管理器查看本机应用日志，或导出脱敏排错 ZIP。",
-        "reveal": "在资源管理器显示日志",
+        "description": "在文件管理器中查看本机应用日志，或导出脱敏排错 ZIP。",
+        "reveal": "在文件管理器中显示日志",
         "revealUnavailable": "此宿主尚未接入本机日志定位功能。",
         "privacy": "默认不上传任何内容。日志仅保留运行元数据；消息、工具参数、凭据与项目正文均被省略。",
         "optional": "可选本机日志（默认不选）",

@@ -28,6 +28,7 @@ import { const_Ad2 } from "@/workbench/lib/shortcuts.js";
 import { buildSlashCommands, resolveSlash } from "@/workbench/lib/slashCommands.js";
 import { openSettings, revealSetting } from "@/shared/lib/settingsDialogState.js";
 import { openResume } from "@/workbench/lib/sessionJumps.js";
+import { isMac } from "@/ui/groups/lib/composerFocus.js";
 import { useWorkbenchHost } from "@/shared/lib/uiMode.js";
 
 const noFolderText = '__no_folder__';
@@ -545,13 +546,13 @@ defineExpose({
                   </span>
                 </SelectItem>
                 <SelectItem
+                  v-if="isWindows"
                   class="wb-select-item"
                   value="wsl"
-                  :disabled="!isWindows"
                   :text-value="t('workbenchSession.draftRunnerWsl')"
                   data-slot="select-item"
                   @pointerup="handlePointerup"
-                  @click="fn('wsl', !isWindows)"
+                  @click="fn('wsl')"
                 >
                   <SelectItemIndicator class="wb-select-indicator">
                     <svg
@@ -570,7 +571,6 @@ defineExpose({
                     <TerminalIcon :size="14" :stroke-width="1.75" aria-hidden="true" />
                     <span class="wb-draft__opt-body">
                       <SelectItemText class="wb-select-item-text">{{ t('workbenchSession.draftRunnerWsl') }}</SelectItemText>
-                      <span v-if="!isWindows" class="wb-draft__opt-hint">{{ t('workbenchSession.draftWslUnavailable') }}</span>
                     </span>
                   </span>
                 </SelectItem>
@@ -674,7 +674,7 @@ defineExpose({
                       <WbInput
                         v-model="modelValue"
                         size="sm"
-                        :placeholder="t('workbenchShell.wizard.devPathPlaceholder')"
+                        :placeholder="t(isMac() ? 'workbenchShell.wizard.devPathPlaceholderMac' : 'workbenchShell.wizard.devPathPlaceholder')"
                         data-testid="workbench-draft-raw-path"
                         @keydown.enter.prevent="handleClick2"
                       />

@@ -5,8 +5,8 @@ import { STRIP_ENV_PATTERNS, childProcessEnv } from "../env";
 import { spawn as spawn14 } from "node:child_process";
 import fs69 from "node:fs";
 import path85 from "node:path";
-function isBlockedCommand(cmd) {
-  return BLOCKED_CMD_PATTERNS.some((p) => p.test(cmd));
+function isBlockedCommand(cmd, platform2 = process.platform) {
+  return (platform2 === "win32" ? BLOCKED_CMD_PATTERNS : BLOCKED_POSIX_CMD_PATTERNS).some((p) => p.test(cmd));
 }
 function buildShellEnv(cwd) {
   let env2 = {};
@@ -32,10 +32,21 @@ function taskkillPath() {
 function powershellArgs2(command) {
   return ["-NoProfile", "-NonInteractive", "-Command", command];
 }
+/** The user's own shell; one that takes no `-lc`, like tcsh, is replaced by zsh or sh. */
+function posixShell(env2 = process.env, exists2 = fs69.existsSync) {
+  let own = env2.SHELL;
+  return own && /^\/(?:.*\/)?(?:zsh|bash|sh|dash|ksh|fish)$/.test(own) && exists2(own) ? own : exists2("/bin/zsh") ? "/bin/zsh" : "/bin/sh";
+}
+/** The program and arguments of a `!` command. Off Windows it gets a process group, so that the time limit ends all of it. */
+function shellLaunch(command, platform2 = process.platform, env2 = process.env, exists2) {
+  if (platform2 === "win32") return { name: "PowerShell", file: powershellPath(), args: powershellArgs2(command), detached: !1 };
+  let file4 = posixShell(env2, exists2);
+  return { name: file4, file: file4, args: ["-lc", command], detached: !0 };
+}
 function killTree(pid) {
   if (process.platform !== "win32") {
     try {
-      process.kill(pid, "SIGKILL");
+      process.kill(-pid, "SIGKILL");
     } catch {
     }
     return;
@@ -61,7 +72,7 @@ function killTree(pid) {
     }
   }
 }
-let SHELL_CMD_TIMEOUT_MS, SHELL_CMD_MAX_OUTPUT, BLOCKED_CMD_PATTERNS, ShellCmdRunner;
+let SHELL_CMD_TIMEOUT_MS, SHELL_CMD_MAX_OUTPUT, BLOCKED_CMD_PATTERNS, BLOCKED_POSIX_CMD_PATTERNS, ShellCmdRunner;
 
     SHELL_CMD_TIMEOUT_MS = 3e4, SHELL_CMD_MAX_OUTPUT = 1e5, BLOCKED_CMD_PATTERNS = [
       // Block reading process environment via WMI or Get-Process
@@ -69,6 +80,12 @@ let SHELL_CMD_TIMEOUT_MS, SHELL_CMD_MAX_OUTPUT, BLOCKED_CMD_PATTERNS, ShellCmdRu
       /\b(gwmi|Get-WmiObject|Get-CimInstance)\b.*Win32_Process/i,
       // Block reading the Node.js parent process environment
       /\[System\.Environment\]::GetEnvironmentVariables\(\)/i
+    ];
+    // The same for a POSIX shell: `ps e`, `ps -E` and /proc show the environment of other processes.
+    BLOCKED_POSIX_CMD_PATTERNS = [
+      /(?:^|[|;&(\n])\s*(?:\/bin\/)?ps\s+[a-z]*e[a-z]*(?:\s|$)/,
+      /(?:^|[|;&(\n])\s*(?:\/bin\/)?ps\s(?:[^|;&\n]*\s)?-[A-Za-z]*E/,
+      /\/proc\/[^\s/]+\/environ\b/
     ];
     ShellCmdRunner = class {
       constructor(timeoutMs = SHELL_CMD_TIMEOUT_MS, maxOutput = SHELL_CMD_MAX_OUTPUT) {
@@ -91,19 +108,22 @@ let SHELL_CMD_TIMEOUT_MS, SHELL_CMD_MAX_OUTPUT, BLOCKED_CMD_PATTERNS, ShellCmdRu
             durationMs: 0,
             cwd
           };
-        let env2 = buildShellEnv(cwd), start = Date.now();
+        let env2 = buildShellEnv(cwd), start = Date.now(), launch = shellLaunch(command);
         return new Promise((resolve10) => {
           let stdout = "", stderr = "", totalBytes = 0, truncated = !1, timedOut = !1, child = spawn14(
-            powershellPath(),
-            powershellArgs2(command),
+            launch.file,
+            launch.args,
             {
               cwd,
               env: env2,
+              detached: launch.detached,
               stdio: ["ignore", "pipe", "pipe"],
               windowsHide: !0
             }
           ), timer = setTimeout(() => {
             timedOut = !0, child.pid !== void 0 && killTree(child.pid);
+            // A process that left the group could hold the pipes open for ever.
+            launch.detached && (child.stdout?.destroy(), child.stderr?.destroy());
           }, this.timeoutMs), handleData = (chunk2, dest) => {
             if (truncated) return;
             let str16 = typeof chunk2 == "string" ? chunk2 : chunk2.toString("utf8"), remaining = this.maxOutput - totalBytes;
@@ -121,7 +141,7 @@ let SHELL_CMD_TIMEOUT_MS, SHELL_CMD_MAX_OUTPUT, BLOCKED_CMD_PATTERNS, ShellCmdRu
 [output truncated at ${this.maxOutput} bytes]`), resolve10({ output, exitCode: timedOut ? null : code, timedOut, durationMs, cwd });
           }), child.on("error", (err) => {
             clearTimeout(timer), resolve10({
-              output: `[error] Failed to start PowerShell: ${err.message}`,
+              output: `[error] Failed to start ${launch.name}: ${err.message}`,
               exitCode: null,
               timedOut: !1,
               durationMs: Date.now() - start,
@@ -132,4 +152,4 @@ let SHELL_CMD_TIMEOUT_MS, SHELL_CMD_MAX_OUTPUT, BLOCKED_CMD_PATTERNS, ShellCmdRu
       }
     };
 
-export { BLOCKED_CMD_PATTERNS, SHELL_CMD_MAX_OUTPUT, SHELL_CMD_TIMEOUT_MS, ShellCmdRunner, buildShellEnv, isBlockedCommand, killTree, powershellArgs2, powershellPath, system32Tool, systemRoot2, taskkillPath };
+export { BLOCKED_CMD_PATTERNS, BLOCKED_POSIX_CMD_PATTERNS, SHELL_CMD_MAX_OUTPUT, SHELL_CMD_TIMEOUT_MS, ShellCmdRunner, buildShellEnv, isBlockedCommand, killTree, posixShell, powershellArgs2, powershellPath, shellLaunch, system32Tool, systemRoot2, taskkillPath };

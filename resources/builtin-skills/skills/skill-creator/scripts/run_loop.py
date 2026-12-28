@@ -6,6 +6,10 @@ and returning the best description found. Supports train/test split to prevent
 overfitting.
 """
 
+# Changed by Fluxgate (2026-12-27): runs on Python 3.9, which is the python3 of macOS.
+
+from __future__ import annotations
+
 import argparse
 import json
 import random

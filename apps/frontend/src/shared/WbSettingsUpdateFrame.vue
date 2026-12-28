@@ -6,11 +6,14 @@ import WbFrame from "@/shared/WbFrame.vue";
 import WbSwitch from "@/shared/WbSwitch.vue";
 import { studioDesktop } from "@/shared/lib/theme.js";
 import { useSettingValue } from "@/shared/lib/usageApi.js";
+import { isMac } from "@/ui/groups/lib/composerFocus.js";
 
 const emit = defineEmits(['check', 'changed']);
 const { t } = useI18n();
 const { value: autoUpdate, setValue } = useSettingValue('desktop.autoUpdate');
 const desktop = studioDesktop();
+// The website has no package for the Mac yet.
+const mac = isMac();
 const update = ref(null);
 onMounted(async () => {
   update.value = await desktop?.getUpdateState?.().catch(() => null) ?? null;
@@ -30,9 +33,9 @@ function openSite() {
     <div v-if="update.disabled" class="wb-own-row" data-testid="wb-desktop-update-manual-row">
       <div class="wb-own-main">
         <span class="wb-own-name">{{ t('wbSettings.desktop.manualUpdate') }}</span>
-        <p class="wb-own-sub">{{ t('wbSettings.desktop.manualUpdateDesc', { version: update.currentVersion }) }}</p>
+        <p class="wb-own-sub">{{ t(mac ? 'wbSettings.desktop.manualUpdateDescMac' : 'wbSettings.desktop.manualUpdateDesc', { version: update.currentVersion }) }}</p>
       </div>
-      <div class="wb-own-control">
+      <div v-if="!mac" class="wb-own-control">
         <WbButton variant="outline" size="sm" data-testid="wb-desktop-open-site-btn" @click="openSite">{{ t('wbSettings.desktop.openSite') }}</WbButton>
       </div>
     </div>

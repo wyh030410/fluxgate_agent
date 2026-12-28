@@ -106,7 +106,6 @@
     "draftFolderAria": "Choose working folder",
     "draftRecentFolders": "Recent folders",
     "draftWorktree": "Worktree",
-    "draftWslUnavailable": "WSL is only available on Windows",
     "draftNoSsh": "No saved SSH environments",
     "draftManageSsh": "Configure SSH in wizard…",
     "draftAskFolder": "No folder is chosen yet. How should this message go out?",

@@ -47,6 +47,8 @@ function isExecutableFile(file4, win) {
 function findSystemGit(env2, opts = {}) {
   let win = (opts.platform ?? process.platform) === "win32", P2 = win ? path24.win32 : path24.posix, pathValue = win ? Object.entries(env2).find(([k2, v10]) => k2.toUpperCase() === "PATH" && typeof v10 == "string")?.[1] : env2.PATH;
   if (!pathValue) return null;
+  // The usual places on a Mac, for an app whose PATH does not name them.
+  (opts.platform ?? process.platform) === "darwin" && (pathValue += ":/opt/homebrew/bin:/usr/local/bin");
   let norm3 = (p) => {
     let r = P2.resolve(p).replace(/[\\/]+$/, "");
     return win ? r.toLowerCase() : r;
@@ -58,9 +60,31 @@ function findSystemGit(env2, opts = {}) {
     if (key === own || seen.has(key)) continue;
     seen.add(key);
     let file4 = P2.join(P2.resolve(dir), win ? "git.exe" : "git");
-    if (isFile4(file4)) return file4;
+    if (file4 !== opts.skip && isFile4(file4)) return file4;
   }
   return null;
+}
+/** Whether Apple's command line tools are there. `xcode-select -p` only prints the folder and never opens a dialog. */
+function appleGitReady(env2) {
+  return new Promise((resolve10) => {
+    execFile2("/usr/bin/xcode-select", ["-p"], { cwd: os2.tmpdir(), env: env2, timeout: 5e3, encoding: "utf8" }, (err, stdout) => {
+      let dir = String(stdout ?? "").trim();
+      resolve10(!err && dir.startsWith("/") && isExecutableFile(path24.posix.join(dir, "usr/bin/git"), !1));
+    });
+  });
+}
+/** findSystemGit without the /usr/bin/git of a Mac that has no command line tools: starting it opens Apple's installer. */
+async function findWorkingGit(env2, opts = {}) {
+  let found = findSystemGit(env2, opts);
+  if ((opts.platform ?? process.platform) !== "darwin" || found !== APPLE_GIT || await (opts.appleGitReady ?? appleGitReady)(env2)) return found;
+  return findSystemGit(env2, { ...opts, skip: APPLE_GIT });
+}
+/** What to start where plain "git" is meant: that name, on a Mac the file of a git that works. */
+async function gitCommand(env2 = process.env, opts = {}) {
+  if ((opts.platform ?? process.platform) !== "darwin") return "git";
+  let file4 = await findWorkingGit(env2, opts);
+  if (!file4) throw Object.assign(new Error("git is not installed"), { code: "ENOENT" });
+  return file4;
 }
 function isEmptyRealDir(dir) {
   try {
@@ -103,7 +127,7 @@ function gitFailureToError(err, fallback, message) {
 function isValidBranchName(name40) {
   return isValidGitBranchName(name40);
 }
-let GIT_REPOSITORY_ENV_KEYS, GitCommandError, GIT_FIXED_ENV, GIT_NO_EXTERNAL_DIFF, DEFAULT_EMPTY_HOOKS_DIR, DEFAULT_TIMEOUT_MS, GitClient;
+let APPLE_GIT = "/usr/bin/git", GIT_REPOSITORY_ENV_KEYS, GitCommandError, GIT_FIXED_ENV, GIT_NO_EXTERNAL_DIFF, DEFAULT_EMPTY_HOOKS_DIR, DEFAULT_TIMEOUT_MS, GitClient;
 
 
 
@@ -201,7 +225,7 @@ let GIT_REPOSITORY_ENV_KEYS, GitCommandError, GIT_FIXED_ENV, GIT_NO_EXTERNAL_DIF
         let candidates = [];
         this.opts.gitPath && path24.isAbsolute(this.opts.gitPath) && candidates.push({ path: this.opts.gitPath, source: "configured" });
         for (let p of this.opts.bundledCandidates ?? []) p && path24.isAbsolute(p) && fs21.existsSync(p) && candidates.push({ path: p, source: "bundled" });
-        let system = findSystemGit(this.opts.env ?? process.env);
+        let system = await findWorkingGit(this.opts.env ?? process.env);
         system && candidates.push({ path: system, source: "system" });
         let found = null;
         for (let cand of candidates) {
@@ -274,4 +298,4 @@ let GIT_REPOSITORY_ENV_KEYS, GitCommandError, GIT_FIXED_ENV, GIT_NO_EXTERNAL_DIF
       }
     };
 
-export { DEFAULT_EMPTY_HOOKS_DIR, DEFAULT_TIMEOUT_MS, GIT_FIXED_ENV, GIT_NO_EXTERNAL_DIFF, GIT_REPOSITORY_ENV_KEYS, GitClient, GitCommandError, buildGitEnv, classifyGitFailure, findSystemGit, gitDetail, gitFailureToError, gitLfsAvailable, isEmptyRealDir, isExecutableFile, isRepositorySelector, isValidBranchName, packagedGitOptions, sanitizeGitRepositoryEnv };
+export { APPLE_GIT, DEFAULT_EMPTY_HOOKS_DIR, DEFAULT_TIMEOUT_MS, GIT_FIXED_ENV, GIT_NO_EXTERNAL_DIFF, GIT_REPOSITORY_ENV_KEYS, GitClient, GitCommandError, appleGitReady, buildGitEnv, classifyGitFailure, findSystemGit, findWorkingGit, gitCommand, gitDetail, gitFailureToError, gitLfsAvailable, isEmptyRealDir, isExecutableFile, isRepositorySelector, isValidBranchName, packagedGitOptions, sanitizeGitRepositoryEnv };

@@ -94,7 +94,7 @@
         "title": "Where should links open?",
         "builtin": "Built-in browser",
         "system": "Default browser",
-        "note": "You can change this later in the Browser pane's More menu (top right). Ctrl-click a link to always use the default browser.",
+        "note": "You can change this later in the Browser pane's More menu (top right). {key}-click a link to always use the default browser.",
         "cancel": "Cancel"
       },
       "approval": {

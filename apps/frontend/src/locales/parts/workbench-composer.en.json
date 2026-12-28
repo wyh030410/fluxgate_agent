@@ -32,7 +32,7 @@
     "retryAttachment": "Upload {name} again",
     "inputLabel": "Message",
     "placeholder": "Type a message, {'@'} to mention files, / for commands",
-    "runningPlaceholder": "Enter to send now, Ctrl+Enter to queue for later",
+    "runningPlaceholder": "Enter to send now, {mod}Enter to queue for later",
     "mentions": "Mention file",
     "commands": "Slash commands",
     "completionGroupFiles": "Files",

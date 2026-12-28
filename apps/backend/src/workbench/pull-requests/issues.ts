@@ -1,12 +1,13 @@
 // Recovered mechanically from the shipped esbuild artifact.
 // @ts-nocheck
 import { WorkbenchError } from "../errors";
+import { gitCommand } from "../worktree/git";
 import { ghChildEnv } from "./gh";
 
 import { execFile as execFile7 } from "node:child_process";
 import { promisify as promisify4 } from "node:util";
 async function defaultIssuesExec(cmd, args, cwd, timeoutMs, maxBuffer) {
-  let { stdout, stderr } = await execFileAsync4(cmd, [...args], {
+  let { stdout, stderr } = await execFileAsync4(cmd === "git" ? await gitCommand() : cmd, [...args], {
     cwd,
     timeout: timeoutMs,
     maxBuffer,

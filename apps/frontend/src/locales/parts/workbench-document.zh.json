@@ -19,11 +19,11 @@
     "tools": {
       "label": "格式",
       "heading": "标题",
-      "bold": "粗体（Ctrl+B）",
-      "italic": "斜体（Ctrl+I）",
+      "bold": "粗体（{mod}B）",
+      "italic": "斜体（{mod}I）",
       "bullets": "列表",
       "tasks": "待办清单",
-      "link": "链接（Ctrl+K）"
+      "link": "链接（{mod}K）"
     },
     "unsaved": "Claude 写的这份内容没有存进文件。",
     "saveIt": "保存这份",

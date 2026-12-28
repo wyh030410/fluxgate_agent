@@ -39,7 +39,8 @@
       "redetect": "Detect again",
       "restart": "Restart now",
       "ready": "Git detected. Restart the app to use it.",
-      "notFound": "Git was not detected. Install Git 2.30 or later from git-scm.com, then click Detect again."
+      "notFound": "Git was not detected. Install Git 2.30 or later from git-scm.com, then click Detect again.",
+      "notFoundMac": "Git was not detected. Open Terminal, enter xcode-select --install and press Return. Once it is installed, click Detect again."
     }
   }
 }

@@ -18,6 +18,7 @@ function sessionResolverFromService2(service2) {
       return {
         accountId: view.accountId,
         cwd: view.cwd,
+        runnerKind: view.runnerKind,
         authMode: view.authMode,
         archived: view.archivedAt !== null || view.live?.state === "archived"
       };
@@ -120,7 +121,8 @@ let SHELL_COMMAND_TEXT_MAX, IDEMPOTENCY_MAX, CliImportService;
         let { result: result2, duplicate } = await this.once(accountId, payload.commandId, "shell.run", async () => {
           let session = await this.resolveSession(accountId, payload.sessionId), cwd = assertLocalAbsolutePath(session.cwd, "session folder"), isDir2 = !1;
           try {
-            isDir2 = fs70.statSync(cwd).isDirectory();
+            // The folder of an SSH session is on the server. On a Mac the same path can exist here too, and the command would run in it.
+            isDir2 = !(session.runnerKind === "ssh" && (this.opts.platform ?? process.platform) !== "win32") && fs70.statSync(cwd).isDirectory();
           } catch {
           }
           if (!isDir2)

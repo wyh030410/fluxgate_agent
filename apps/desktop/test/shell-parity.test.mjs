@@ -42,7 +42,7 @@ test("a Git that was removed or moved is looked for again; what it left in the e
 
 test("a downloaded Git that is still there stays; one that is too old is not taken", () => {
   const bash = file("dl", "bin", "bash.exe"), git = file("dl", "cmd", "git.exe"), state = { schema: 1, git: { source: "downloaded", primaryExe: bash, secondaryExe: git } };
-  assert.equal(m.gitRecordStale(state), false);
+  assert.equal(m.gitRecordStale(state, "win32"), false);
   const old = { schema: 1 };
   assert.equal(m.refreshGitRecord(old, () => ({ found: true, gitExe: git, bashExe: bash, version: "2.20.1" })).usable, false);
   assert.equal(old.git, undefined);

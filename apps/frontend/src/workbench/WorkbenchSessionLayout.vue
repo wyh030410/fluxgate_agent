@@ -23,6 +23,7 @@ import PanelsOpenButton from "@/workbench/PanelsOpenButton.vue";
 import { loadPanes, savePanes } from "@/workbench/lib/paneLayoutStore.js";
 import { BAR_ROW, CHAT_MIN, GUTTER, RAIL, TITLE_ROW, TOP_BAR, barRows, drawerWidth, insetOf, isNarrow, isTight, loadPaneWidth, needOf, paneMin, paneWidth, paneWidthKey, railFits, topRowNeeds, widthClass } from "@/workbench/lib/paneRoom.js";
 import { offerNoticeDock, reserveToastPlace } from "@/workbench/lib/toastPlace.js";
+import { isMac } from "@/ui/groups/lib/composerFocus.js";
 import PixelPanelIcon from "@/workbench/PixelPanelIcon.vue";
 import PaneEmpty from "@/workbench/PaneEmpty.vue";
 import WorkbenchPanelToolbar from "@/workbench/WorkbenchPanelToolbar.vue";
@@ -479,7 +480,7 @@ const tabOf = dataPanelTab => ({
   tabAttrs: {
     id: `wb-tab-${hostId}-${props.session.id}-${dataPanelTab}`,
     'data-panel-tab': dataPanelTab,
-    title: [t(`workbenchPanels.${dataPanelTab}`), DIRECTIONS.some(direction => canArrange(dataPanelTab, direction)) ? t('wbArrange.splitHint') : ''].filter(Boolean).join('\n'),
+    title: [t(`workbenchPanels.${dataPanelTab}`), DIRECTIONS.some(direction => canArrange(dataPanelTab, direction)) ? t('wbArrange.splitHint', { alt: isMac() ? 'Option' : 'Alt' }) : ''].filter(Boolean).join('\n'),
     'data-pane-heading': computedValue.value.active === dataPanelTab ? '' : undefined,
     'aria-controls': `wb-panel-${hostId}-${props.session.id}-${dataPanelTab}`
   }

@@ -11,6 +11,7 @@ import WbSelect from "@/shared/WbSelect.vue";
 import { const_sessionAddDirectory } from "@/workbench-api/lib/workbenchApi.js";
 import { pluginError } from "@/settings/plugins/lib/pluginBrowser.js";
 import { const_pluginAdoptMcp } from "@/settings/plugins/lib/pluginsApi.js";
+import { isMac } from "@/ui/groups/lib/composerFocus.js";
 import PluginPreview from "@/settings/plugins/PluginPreview.vue";
 
 const props = defineProps({
@@ -126,7 +127,7 @@ function handleClick4() {
           <WbInput
             v-model="modelValue"
             type="text"
-            :placeholder="t('workbench.ext.plugins.install.sourcePlaceholder')"
+            :placeholder="t(isMac() ? 'workbench.ext.plugins.install.sourcePlaceholderMac' : 'workbench.ext.plugins.install.sourcePlaceholder')"
             @input="folderHandle = null"
             @keydown.enter="handleClick2"
           />

@@ -4,6 +4,7 @@ import { isWorkbenchSender } from "./folders";
 
 import * as import_node_crypto3 from "node:crypto";
 import * as import_node_fs from "node:fs";
+import * as import_node_os from "node:os";
 import * as import_node_path3 from "node:path";
 var EXTENSION_INFO = "studio:workbench:extension:info";
 var EXTENSION_REVEAL = "studio:workbench:extension:reveal";
@@ -11,6 +12,25 @@ function resolveExtensionDir(opts) {
   const exists2 = opts.exists ?? import_node_fs.default.existsSync;
   const dir = opts.isPackaged ? import_node_path3.default.join(opts.resourcesPath, "extension") : import_node_path3.default.resolve(opts.appPath, "..", "extension");
   return exists2(import_node_path3.default.join(dir, "manifest.json")) ? dir : null;
+}
+/** macOS: a browser cannot choose a folder inside an .app, so it gets a copy, made anew with each version of the app. */
+function extensionOutsideApp(source, target, appVersion) {
+  const stamp = `${target}-version.txt`;
+  try {
+    if (import_node_fs.default.readFileSync(stamp, "utf8") === appVersion && readExtensionManifest(target)) return target;
+  } catch {
+  }
+  const next = `${target}.new`;
+  try {
+    import_node_fs.default.rmSync(next, { recursive: true, force: true });
+    import_node_fs.default.cpSync(source, next, { recursive: true });
+    import_node_fs.default.rmSync(target, { recursive: true, force: true });
+    import_node_fs.default.renameSync(next, target);
+    import_node_fs.default.writeFileSync(stamp, appVersion);
+    return target;
+  } catch {
+    return source;
+  }
 }
 function extensionIdFromKey(keyBase64) {
   try {
@@ -30,8 +50,12 @@ function readExtensionManifest(dir) {
     return null;
   }
 }
-function detectInstalledBrowsers(env = process.env, exists2 = import_node_fs.default.existsSync) {
-  if (process.platform !== "win32") return { chrome: false, edge: false };
+function detectInstalledBrowsers(env = process.env, exists2 = import_node_fs.default.existsSync, platform = process.platform) {
+  if (platform === "darwin") {
+    const installed = (name) => ["/Applications", import_node_path3.default.posix.join(env.HOME || import_node_os.default.homedir(), "Applications")].some((dir) => exists2(`${dir}/${name}.app`));
+    return { chrome: installed("Google Chrome"), edge: installed("Microsoft Edge") };
+  }
+  if (platform !== "win32") return { chrome: false, edge: false };
   const pf = env["ProgramFiles"] ?? "C:\\Program Files";
   const pf86 = env["ProgramFiles(x86)"] ?? "C:\\Program Files (x86)";
   const local = env.LOCALAPPDATA ?? "";
@@ -58,7 +82,8 @@ function registerExtensionBridge(ctx) {
     if (args.length) return { ok: false, error: "INVALID_ARGUMENT" };
     const folder = ctx.extensionDir();
     if (!folder || !readExtensionManifest(folder)) return { ok: false, error: "UNAVAILABLE" };
-    ctx.shell.showItemInFolder(import_node_path3.default.join(folder, "manifest.json"));
+    // On a Mac the folder itself is selected, to be dragged into the browser: the copy lies in the hidden Library folder.
+    ctx.shell.showItemInFolder((ctx.platform ?? process.platform) === "darwin" ? folder : import_node_path3.default.join(folder, "manifest.json"));
     return { ok: true };
   });
   return () => {
@@ -68,4 +93,4 @@ function registerExtensionBridge(ctx) {
   };
 }
 
-export { EXTENSION_INFO, EXTENSION_REVEAL, detectInstalledBrowsers, extensionIdFromKey, readExtensionManifest, registerExtensionBridge, resolveExtensionDir };
+export { EXTENSION_INFO, EXTENSION_REVEAL, detectInstalledBrowsers, extensionIdFromKey, extensionOutsideApp, readExtensionManifest, registerExtensionBridge, resolveExtensionDir };

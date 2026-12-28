@@ -9,7 +9,7 @@
         "custom": "自定义"
       },
       "proxyDesc": {
-        "system": "使用 Windows 里设置的代理，改动后会自动生效。",
+        "system": "使用系统里设置的代理，改动后会自动生效。",
         "direct": "不经过代理。",
         "custom": "请求经过这个地址的 HTTP 代理。"
       },

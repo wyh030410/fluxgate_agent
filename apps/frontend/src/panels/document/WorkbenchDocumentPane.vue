@@ -17,6 +17,7 @@ import { absolutePath, pathInside } from "@/workbench/lib/fileLinks.js";
 import DocumentEditor from "@/panels/document/DocumentEditor.vue";
 import { openCell, takeCell } from "@/panels/document/lib/livePreview.js";
 import { mergeText } from "@/panels/document/lib/textChange.js";
+import { isMac } from "@/ui/groups/lib/composerFocus.js";
 import PaneEmpty from "@/workbench/PaneEmpty.vue";
 
 const LOOK_MS = 2000;
@@ -197,8 +198,8 @@ const TOOLS = [["heading", HeadingIcon], ["bold", BoldIcon], ["italic", ItalicIc
         </div>
         <div class="wb-docpane__tools" role="toolbar" :aria-label="t('workbenchDocument.tools.label')">
           <template v-if="state.path && !state.readOnly && !coming">
-            <WbTooltip v-for="[kind, icon] in TOOLS" :key="kind" :text="t(`workbenchDocument.tools.${kind}`)" side="bottom">
-              <button type="button" class="wb-docpane__tool" :aria-label="t(`workbenchDocument.tools.${kind}`)" :data-tool="kind" @mousedown.prevent="" @click="editor?.format(kind)">
+            <WbTooltip v-for="[kind, icon] in TOOLS" :key="kind" :text="t(`workbenchDocument.tools.${kind}`, { mod: isMac() ? '⌘' : 'Ctrl+' })" side="bottom">
+              <button type="button" class="wb-docpane__tool" :aria-label="t(`workbenchDocument.tools.${kind}`, { mod: isMac() ? '⌘' : 'Ctrl+' })" :data-tool="kind" @mousedown.prevent="" @click="editor?.format(kind)">
                 <component :is="icon" :size="18" :stroke-width="1.75" aria-hidden="true" />
               </button>
             </WbTooltip>

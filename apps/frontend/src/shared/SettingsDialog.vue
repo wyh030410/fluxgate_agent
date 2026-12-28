@@ -694,6 +694,11 @@ onBeforeUnmount(() => {
   width: min(1120px,92vw);
 }
 
+/* In a low window it would reach under the window buttons at the top left. */
+html.os-darwin .wb-dialog-popup.wb-sd-popup {
+  max-height: calc(100vh - 2 * var(--titlebar-h, 48px));
+}
+
 .wb-dialog-popup.wb-sd-popup>.wb-dialog-header {
   padding: 0;
 }

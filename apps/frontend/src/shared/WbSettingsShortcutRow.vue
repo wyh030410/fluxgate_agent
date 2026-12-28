@@ -4,7 +4,8 @@ import { useI18n } from "vue-i18n";
 import WbButton from "@/shared/WbButton.vue";
 import WbSwitch from "@/shared/WbSwitch.vue";
 import WbKbd from "@/ui/kbd/WbKbd.vue";
-import { DEFAULT_GLOBAL_SHORTCUT, readShortcut, shortcutBridge } from "@/shared/lib/globalShortcut.js";
+import { shortcutBridge } from "@/shared/lib/globalShortcut.js";
+import { defaultShortcut, keyLabel, readShortcut } from "@/shared/lib/globalShortcutRule.js";
 import { const_Nm, useSettingValue } from "@/shared/lib/usageApi.js";
 
 const { t } = useI18n();
@@ -15,9 +16,10 @@ const setSetting = inject(const_Nm, null);
 const status = ref(null);
 const recording = ref(false);
 const problem = ref(null);
-let last = DEFAULT_GLOBAL_SHORTCUT;
-const keys = computed(() => (saved.value ?? '').split('+').filter(Boolean).map(key => key === 'Space' ? t('wbSettings.desktop.shortcut.space') : key));
-const line = computed(() => problem.value ? t(`wbSettings.desktop.shortcut.problem.${problem.value}`) : recording.value ? t('wbSettings.desktop.shortcut.recordHint') : status.value?.state === 'taken' && status.value.accelerator === saved.value ? t('wbSettings.desktop.shortcut.taken') : t('wbSettings.desktop.shortcut.desc'));
+let last = defaultShortcut(platform);
+const mac = platform === 'mac' ? 'Mac' : '';
+const keys = computed(() => (saved.value ?? '').split('+').filter(Boolean).map(key => key === 'Space' ? t('wbSettings.desktop.shortcut.space') : keyLabel(key, platform)));
+const line = computed(() => problem.value ? t(`wbSettings.desktop.shortcut.problem.${problem.value}${problem.value === 'modifiers' ? mac : ''}`) : recording.value ? t(`wbSettings.desktop.shortcut.recordHint${mac}`) : status.value?.state === 'taken' && status.value.accelerator === saved.value ? t('wbSettings.desktop.shortcut.taken') : t('wbSettings.desktop.shortcut.desc'));
 const isError = computed(() => !!problem.value || !recording.value && status.value?.state === 'taken' && status.value.accelerator === saved.value);
 async function save(value) {
   if (saved.value) last = saved.value;

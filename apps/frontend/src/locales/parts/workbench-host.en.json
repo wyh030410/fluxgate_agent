@@ -9,7 +9,7 @@
         "custom": "Custom"
       },
       "proxyDesc": {
-        "system": "Uses the proxy set in Windows. Changes are picked up on their own.",
+        "system": "Uses the proxy set in the system settings. Changes are picked up on their own.",
         "direct": "Connects without a proxy.",
         "custom": "Requests go through the HTTP proxy at this address."
       },

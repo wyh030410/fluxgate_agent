@@ -106,12 +106,14 @@ function artifactFileName(version, url) {
 // change); the main process opens it itself (studio:update-open-download-page takes no URL).
 var OFFICIAL_SITE_HOST = "fluxgate.tech";
 var OFFICIAL_DOWNLOAD_PAGE = `https://${OFFICIAL_SITE_HOST}/`;
-var MANUAL_DOWNLOAD_URL = OFFICIAL_DOWNLOAD_PAGE;
-var MANUAL_HINT = `也可以到 ${MANUAL_DOWNLOAD_URL} 下载最新安装包覆盖安装（会话、项目和素材都会保留）。`;
+// The site has the Windows installer only: on a Mac no text and no button leads there.
+var MAC = process.platform === "darwin";
+var MANUAL_DOWNLOAD_URL = MAC ? void 0 : OFFICIAL_DOWNLOAD_PAGE;
+var MANUAL_HINT = MAC ? "也可以用获取当前版本的同一方式获取新的 Mac 版本并安装（会话、项目和素材都会保留）。" : `也可以到 ${MANUAL_DOWNLOAD_URL} 下载最新安装包覆盖安装（会话、项目和素材都会保留）。`;
 // The build has no approved update source or no feed signing key compiled in
 // (FLUXGATE_UPDATE_SOURCES_JSON / FLUXGATE_UPDATE_PUBLIC_KEYS_JSON were not set at build time), so
 // nothing can be checked or verified in the app.
-var NOT_CONFIGURED_MESSAGE = `此安装包未启用自动更新，无法在本机自动判断是否有新版本。请打开官网下载页（${MANUAL_DOWNLOAD_URL}）查看当前发布的版本号；如有新版本，下载安装包覆盖安装即可，会话、项目和素材都会保留。`;
+var NOT_CONFIGURED_MESSAGE = MAC ? "这个 Mac 版本未启用自动更新，无法在本机自动判断是否有新版本。新的 Mac 版本请用获取当前版本的同一方式获取并安装，会话、项目和素材都会保留。" : `此安装包未启用自动更新，无法在本机自动判断是否有新版本。请打开官网下载页（${MANUAL_DOWNLOAD_URL}）查看当前发布的版本号；如有新版本，下载安装包覆盖安装即可，会话、项目和素材都会保留。`;
 var TLS_CODES = /^(CERT_|UNABLE_TO_|SELF_SIGNED|DEPTH_ZERO|ERR_TLS|ERR_SSL)/;
 function updateHost() {
   try {
@@ -287,7 +289,7 @@ async function checkFeed(run) {
     if (newer && !feed.platforms[platformKey()]) {
       // A newer version exists but the feed has no installer for this platform yet: say so now,
       // instead of offering a download that can only fail.
-      const message = `发现新版本 v${latestVersion}，但更新源暂未提供 ${platformKey()} 平台的安装包。请到 ${MANUAL_DOWNLOAD_URL} 下载，或稍后再试。`;
+      const message = `发现新版本 v${latestVersion}，但更新源暂未提供 ${platformKey()} 平台的安装包。${MAC ? `请稍后再试；${MANUAL_HINT}` : `请到 ${MANUAL_DOWNLOAD_URL} 下载，或稍后再试。`}`;
       logLine(`update: check ok but no ${platformKey()} asset current=${import_electron.app.getVersion()} latest=${latestVersion}`);
       setState({ status: "error", latestVersion, notes: feed.notes, error: message, manualDownloadUrl: MANUAL_DOWNLOAD_URL, checkId, checkSource: run.source });
       return state;

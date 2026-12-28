@@ -20,11 +20,12 @@ function saveToolsState(userDataDir2, state2) {
   const p = toolsStatePath(userDataDir2);
   import_node_fs11.default.writeFileSync(p, JSON.stringify({ ...state2, schema: 1 }, null, 2), "utf8");
 }
-function envFromToolsState(state2) {
+function envFromToolsState(state2, platform = process.platform) {
   const env = {};
   if (state2.git?.primaryExe && import_node_fs11.default.existsSync(state2.git.primaryExe)) {
     const p = state2.git.primaryExe;
-    if (/git\.exe$/i.test(p)) {
+    if (platform === "darwin") env.FLUXGATE_WORKBENCH_GIT_EXE = p;
+    else if (/git\.exe$/i.test(p)) {
       env.FLUXGATE_WORKBENCH_GIT_EXE = p;
       // Hooks and the engine's Bash tool need Git Bash itself, not only git.exe.
       const bash = state2.git.secondaryExe;
@@ -84,7 +85,30 @@ function readGitRegistryPath() {
   }
   return null;
 }
+/** /usr/bin/git only leads to Apple's developer tools; started without them it opens an installation dialog. */
+function appleGitReady() {
+  try {
+    const tools = (0, import_node_child_process7.execFileSync)("/usr/bin/xcode-select", ["-p"], { encoding: "utf8", timeout: 5e3, stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return exists(import_node_path18.default.posix.join(tools, "usr/bin/git"));
+  } catch {
+    return false;
+  }
+}
+function detectMacGit(pathEnv = process.env.PATH ?? "", { isFile = exists, appleReady = appleGitReady, versionOf = probeGitVersion } = {}) {
+  let old = null;
+  // The usual folders too: Homebrew installed while the app runs is not in PATH yet.
+  for (const dir of new Set([...pathEnv.split(":"), "/opt/homebrew/bin", "/usr/local/bin"])) {
+    if (!import_node_path18.default.posix.isAbsolute(dir)) continue;
+    const gitExe = import_node_path18.default.posix.join(dir, "git");
+    if (!isFile(gitExe) || gitExe === "/usr/bin/git" && !appleReady()) continue;
+    const found = { found: true, gitExe, bashExe: null, version: versionOf(gitExe), source: "path" };
+    if (gitVersionOk(found.version)) return found;
+    old ??= found;
+  }
+  return old ?? { found: false, gitExe: null, bashExe: null, version: null, source: null };
+}
 function detectSystemGit() {
+  if (process.platform === "darwin") return detectMacGit();
   const none = { found: false, gitExe: null, bashExe: null, version: null, source: null };
   const pathEnv = process.env.PATH ?? process.env.Path ?? "";
   for (const raw of pathEnv.split(";")) {
@@ -140,18 +164,20 @@ function bashBeside(gitExe) {
  * or it is a system Git whose Git Bash is missing from the record (older records, a repaired installation).
  * A downloaded Git that is still there is never replaced.
  */
-function gitRecordStale(state2) {
+function gitRecordStale(state2, platform = process.platform) {
+  // /usr/bin/git is there on every Mac, with or without the tools behind it.
+  if (platform === "darwin") return true;
   const git = state2.git;
   if (!git?.primaryExe || !exists(git.primaryExe)) return true;
   return git.source === "system" && !(git.secondaryExe && exists(git.secondaryExe));
 }
 /** Looks for Git again and updates the record. Returns { changed, found } (found: what detection said). */
-function refreshGitRecord(state2, detect = detectSystemGit) {
+function refreshGitRecord(state2, detect = detectSystemGit, platform = process.platform) {
   const before = JSON.stringify(state2.git ?? null);
   const found = detect();
   const usable = found.found && found.gitExe && gitVersionOk(found.version);
   if (usable) state2.git = { source: "system", primaryExe: found.gitExe, secondaryExe: found.bashExe ?? void 0, version: found.version ?? void 0 };
-  else if (!state2.git?.primaryExe || !exists(state2.git.primaryExe)) state2.git = void 0;
+  else if (platform === "darwin" || !state2.git?.primaryExe || !exists(state2.git.primaryExe)) state2.git = void 0;
   return { changed: JSON.stringify(state2.git ?? null) !== before, found, usable: Boolean(usable) };
 }
 /** Puts the Git of the record into the backend's environment; what an earlier record left there goes away. */
@@ -178,4 +204,4 @@ function currentGitStatus(toolsState2) {
   return { source: "none", version: null, path: null, ok: false };
 }
 
-export { TOOLS_STATE_FILE, applyToolsEnv, bashBeside, currentGitStatus, gitRecordStale, refreshGitRecord, detectSystemGit, envFromToolsState, exists, gitVersionOk, loadToolsState, probeGitVersion, readGitRegistryPath, saveToolsState, toolsStatePath };
+export { TOOLS_STATE_FILE, applyToolsEnv, bashBeside, currentGitStatus, gitRecordStale, refreshGitRecord, detectMacGit, detectSystemGit, envFromToolsState, exists, gitVersionOk, loadToolsState, probeGitVersion, readGitRegistryPath, saveToolsState, toolsStatePath };

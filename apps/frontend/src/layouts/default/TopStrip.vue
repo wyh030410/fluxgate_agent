@@ -50,16 +50,15 @@ const {
 .sh-topstrip.is-rail-collapsed {
   padding-left: calc(var(--sp-3) + max(0px,var(--titlebar-controls-left, 0px) - var(--sh-sidebar-collapsed-w, 52px)));
 }
+
+/* A window of its own has no sidebar beside it. */
+.sh-shell.is-child-window .sh-topstrip {
+  padding-left: calc(var(--sp-3) + var(--titlebar-controls-left, 0px));
+}
 </style>
 
 <style>
 html[data-wb-mode=code] {
   background: var(--wb-bg-canvas);
-}
-
-html.os-darwin[data-wb-mode=code] {
-  height: calc(var(--titlebar-h, 48px) + 24px);
-  min-height: calc(var(--titlebar-h, 48px) + 24px);
-  padding-top: 28px;
 }
 </style>

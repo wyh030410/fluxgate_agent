@@ -82,7 +82,7 @@ function registerWindows(ctx) {
         width: 1080,
         height: 800,
         backgroundColor: "#ffffff",
-        ...process.platform === "darwin" ? { titleBarStyle: "hiddenInset" } : {
+        ...process.platform === "darwin" ? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 16, y: 16 } } : {
           titleBarStyle: "hidden",
           titleBarOverlay: { color: "#ffffff", symbolColor: "#171717", height: 48 }
         },

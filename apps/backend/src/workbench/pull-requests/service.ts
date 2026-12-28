@@ -2,6 +2,7 @@
 // @ts-nocheck
 import { buildCiFixRequest, buildReviewFixRequest, normalizeAllowedReviewers, reviewCommentQualifies } from "./auto-fix";
 import { GhError, ghChildEnv } from "./gh";
+import { gitCommand } from "../worktree/git";
 import { PrStore } from "./store";
 
 import { execFile as execFile6 } from "node:child_process";
@@ -141,7 +142,7 @@ const REVIEW_OVERLAP_MS = 12e4;
       }
       async checkGitInCwd(cwd) {
         try {
-          await execFileAsync3("git", ["rev-parse", "--git-dir"], {
+          await execFileAsync3(await gitCommand(), ["rev-parse", "--git-dir"], {
             cwd,
             // S-06: explicit sanitized environment (no host secrets, no repository redirection).
             env: ghChildEnv(process.env),

@@ -342,6 +342,7 @@
           "title": "安装插件",
           "sourceLabel": "插件来源（本地目录）",
           "sourcePlaceholder": "例如 F:\\Plugins\\my-plugin",
+          "sourcePlaceholderMac": "例如 /Users/你的名字/Plugins/my-plugin",
           "preview": "预览",
           "previewBlocked": "请先选择或填写插件文件夹",
           "previewFailed": "预览失败，请检查路径是否正确",

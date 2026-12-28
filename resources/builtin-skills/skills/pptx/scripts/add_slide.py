@@ -25,6 +25,10 @@ A duplicated slide still holds the source's content: edit ppt/slides/slideN.xml
 (printed on success) to change it. To list layouts: ls <dir>/ppt/slideLayouts/
 """
 
+# Changed by Fluxgate (2026-12-27): runs on Python 3.9, which is the python3 of macOS.
+
+from __future__ import annotations
+
 import argparse
 import posixpath
 import re

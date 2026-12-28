@@ -12,6 +12,10 @@ Usage:
 No dependencies beyond the Python stdlib are required.
 """
 
+# Changed by Fluxgate (2026-12-27): runs on Python 3.9, which is the python3 of macOS.
+
+from __future__ import annotations
+
 import argparse
 import base64
 import json

@@ -28,6 +28,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { assertEngineBinary, buildRuntimeManifest, checkPackageLock, tarballUrl, unpackVerifiedTarball, verifyDist } from "../package-win/engine.mjs";
 import { embeddedMacLockProblems, engineSignIgnore, extractEmbeddedMacLock, readMacEngineLock, stagedEngineDependency, stagedInstallArgs } from "./engine.mjs";
+import { MINIMUM_MACOS } from "./installer.mjs";
 import { packagedFrontendDir } from "../frontend-dist.mjs";
 import { assertPackagedKind } from "../build-kind.mjs";
 import { assertDeclaredUpdateChannel, assertPatchedFrontend, assertStagedMain } from "../update-channel-check.mjs";
@@ -127,6 +128,8 @@ for (const arch of arches) {
       asar: true,
       asarUnpack: ["node_modules/better-sqlite3/**", "node_modules/sharp/**", "node_modules/@img/**", `node_modules/${engineLock.package}/**`],
       npmRebuild: false,
+      // fluxgate:// links; a qa build must not take them over from an installed Fluxgate.
+      ...(kind === "qa" ? {} : { protocols: [{ name: "Fluxgate", schemes: ["fluxgate"] }] }),
       extraResources: [
         { from: packagedFrontendDir(root), to: "frontend" },
         { from: path.join(root, "resources/workspace-template"), to: "workspace-template" },
@@ -149,7 +152,7 @@ for (const arch of arches) {
         // Keep Anthropic's signature on the engine: re-signing would change the pinned sha256.
         signIgnore: [engineSignIgnore(engineLock)],
         notarize,
-        minimumSystemVersion: "11.0",
+        minimumSystemVersion: `${MINIMUM_MACOS}.0`,
         extendInfo: {
           NSMicrophoneUsageDescription: "Fluxgate Agent uses the microphone for voice input.",
           NSAppleEventsUsageDescription: "Fluxgate Agent controls other apps when you use computer use."

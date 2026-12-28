@@ -8,6 +8,7 @@ import WbAlert from "@/shared/WbAlert.vue";
 import WbBadge from "@/shared/WbBadge.vue";
 import WbTextarea from "@/shared/WbTextarea.vue";
 import { fn_Xx, fn_Yx } from "@/workbench/lib/usagePopover.js";
+import { isMac } from "@/ui/groups/lib/composerFocus.js";
 
 const props = defineProps({
   comments: {},
@@ -144,8 +145,8 @@ watch(() => props.activeEditor, async arg => {
         :model-value="activeEditor.text"
         size="sm"
         :rows="2"
-        :placeholder="t('workbench.diff.commentPlaceholder')"
-        :aria-label="t('workbench.diff.commentPlaceholder')"
+        :placeholder="t('workbench.diff.commentPlaceholder', { mod: isMac() ? '⌘' : 'Ctrl+' })"
+        :aria-label="t('workbench.diff.commentPlaceholder', { mod: isMac() ? '⌘' : 'Ctrl+' })"
         data-testid="diff-comment-textarea"
         @update:modelValue="$emit('update-text', $event)"
         @keydown="handleKeydown"

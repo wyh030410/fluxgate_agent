@@ -19,11 +19,11 @@
     "tools": {
       "label": "Format",
       "heading": "Heading",
-      "bold": "Bold (Ctrl+B)",
-      "italic": "Italic (Ctrl+I)",
+      "bold": "Bold ({mod}B)",
+      "italic": "Italic ({mod}I)",
       "bullets": "List",
       "tasks": "To-do list",
-      "link": "Link (Ctrl+K)"
+      "link": "Link ({mod}K)"
     },
     "unsaved": "This text by Claude did not get into the file.",
     "saveIt": "Save it",

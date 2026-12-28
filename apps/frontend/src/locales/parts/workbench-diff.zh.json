@@ -26,7 +26,7 @@
         "untracked": "未跟踪"
       },
       "addComment": "在此行添加评论",
-      "commentPlaceholder": "输入行评论，按 Enter 保存草稿，按 Ctrl+Enter 提交全部评论…",
+      "commentPlaceholder": "输入行评论，按 Enter 保存草稿，按 {mod}Enter 提交全部评论…",
       "saveComment": "保存评论",
       "cancelComment": "取消",
       "editComment": "编辑评论",

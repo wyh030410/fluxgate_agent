@@ -2,6 +2,10 @@
 Validator for Word document XML files against XSD schemas.
 """
 
+# Changed by Fluxgate (2026-12-27): runs on Python 3.9, which is the python3 of macOS.
+
+from __future__ import annotations
+
 import random
 import re
 import tempfile

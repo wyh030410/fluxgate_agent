@@ -342,6 +342,7 @@
           "title": "Install plugin",
           "sourceLabel": "Source (local directory)",
           "sourcePlaceholder": "e.g. F:\\Plugins\\my-plugin",
+          "sourcePlaceholderMac": "e.g. /Users/you/Plugins/my-plugin",
           "preview": "Preview",
           "previewBlocked": "Choose or enter the plugin folder first",
           "previewFailed": "Preview failed — check that the path is correct",
