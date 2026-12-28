@@ -15,7 +15,7 @@ import WbTooltip from "@/shared/WbTooltip.vue";
 import { fn_xs } from "@/panels/files/lib/fileEditorState.js";
 import { absolutePath, pathInside } from "@/workbench/lib/fileLinks.js";
 import DocumentEditor from "@/panels/document/DocumentEditor.vue";
-import { openCell, takeCell } from "@/panels/document/lib/livePreview.js";
+import { openCell, settleCell, takeCell } from "@/panels/document/lib/livePreview.js";
 import { mergeText } from "@/panels/document/lib/textChange.js";
 import { isMac } from "@/ui/groups/lib/composerFocus.js";
 import PaneEmpty from "@/workbench/PaneEmpty.vue";
@@ -36,7 +36,7 @@ const emit = defineEmits<{ select: [path: string]; openLink: [href: string]; dis
 const { t } = useI18n(), toast = useAnchoredToast();
 const client = fn_vs({ sessionId: props.sessionId, projectId: props.projectId });
 // An open table cell would go when the table is drawn anew.
-const doc = fn_xs(client, { settle: () => takeCell(pane.value), observe: (state: any) => reactive(state), scope: props.sessionId, drafts, merge: mergeText });
+const doc = fn_xs(client, { settle: () => settleCell(pane.value), observe: (state: any) => reactive(state), scope: props.sessionId, drafts, merge: mergeText });
 doc.setAutoSave(true);
 const state = doc.state, editor = useTemplateRef<any>("editor"), pane = useTemplateRef<HTMLElement>("pane"), listOpen = ref(false);
 const place = shallowRef<{ root: string; base: string; path: string } | null>(null), failed = ref(false);

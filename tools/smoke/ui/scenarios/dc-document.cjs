@@ -115,14 +115,12 @@ module.exports = async (ui) => {
   ui.check("Tab goes to the next cell", await until(`document.activeElement?.classList.contains("wb-doc-cell") && document.activeElement.value === "促销"`, 4000), await ui.js("document.activeElement?.value ?? document.activeElement?.className"));
   await ui.press("Escape");
   ui.check("only the cell changed on disk", await onDisk((t) => t.includes("| 八月 | 140\\|x | 促销 |")), disk());
-  await ui.js(`document.querySelector('${E} .wb-doc-table [data-at="1:2"]').setAttribute("data-cell", "b")`);
-  await ui.click('[data-cell="b"]');
+  await ui.click(`${E} .wb-doc-table [data-at="1:2"]`);
   await type("空格也能写");
   await ui.press("Enter");
   ui.check("an empty cell can be filled", await onDisk((t) => /\| 七月 \| 120 \|\s+空格也能写\s+\|/.test(t)), disk());
   // A change on disk while a cell is open does not take the cell away; Ctrl+S in it saves both.
-  await ui.js(`document.querySelector('${E} .wb-doc-table [data-at="3:2"]').setAttribute("data-cell", "c")`);
-  await ui.click('[data-cell="c"]');
+  await ui.click(`${E} .wb-doc-table [data-at="3:2"]`);
   await type("老客户");
   fs.writeFileSync(file, disk().replace("核对发票", "核对所有发票"));
   await ui.sleep(4500);
@@ -133,10 +131,17 @@ module.exports = async (ui) => {
   await into("数据到 9 月");
   await type("请核对。");
   fs.writeFileSync(file, disk().replace("| 七月 | 120 |", "| 七月 | 121 |"));
-  await ui.js(`document.querySelector('${E} .wb-doc-table [data-at="3:2"]').setAttribute("data-cell", "d")`);
-  await ui.click('[data-cell="d"]', { settle: 40 });
+  await ui.click(`${E} .wb-doc-table [data-at="3:2"]`, { settle: 40 });
   await type("回头客");
   ui.check("typed in a cell while the text is merged: nothing is lost", await onDisk((t) => t.includes("请核对。") && t.includes("| 七月 | 121 |") && t.includes("| 九月 | 160 | 回头客 |")), disk());
+  // Letter by letter in a cell while the sentence written just before saves itself, first alone, then with a change of the same table.
+  for (const [words, cell, theirs] of [["abcdefghijklmnop", "2:2", null], ["qrstuvwxyzabcdef", "3:2", ["| 121 |", "| 122 |"]]]) {
+    await into("数据到 9 月");
+    await type("好。");
+    await ui.click(`${E} .wb-doc-table [data-at="${cell}"]`, { settle: 40 });
+    for (const [n, letter] of [...words].entries()) { await type(letter); if (n === 1 && theirs) fs.writeFileSync(file, disk().replace(...theirs)); await ui.sleep(150); } await ui.press("Enter");
+    ui.check(`slow typing in a cell goes on while the text is saved${theirs ? " and merged" : ""}`, await onDisk((t) => new RegExp(`^\\|.*\\| +${words} *\\|$`, "m").test(t) && (!theirs || t.includes(theirs[1]))), disk());
+  }
   await into("先看");
   await ui.click('[data-tool="heading"]');
   ui.check("a button formats the line", await onDisk((t) => /^# 1\. 先看/m.test(t)), disk());
