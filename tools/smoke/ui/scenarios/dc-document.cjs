@@ -133,6 +133,10 @@ module.exports = async (ui) => {
   fs.writeFileSync(file, disk().replace("| 七月 | 120 |", "| 七月 | 121 |"));
   await ui.click(`${E} .wb-doc-table [data-at="3:2"]`, { settle: 40 });
   await type("回头客");
+  // The cell stays open now, whether the merge came before or after the words: they are in the text once it is left.
+  await ui.sleep(2500);
+  ui.check("the cell is still open after the merge", await ui.js(`document.activeElement?.classList.contains("wb-doc-cell") && document.activeElement.value === "回头客"`), await ui.js("document.activeElement?.value ?? document.activeElement?.className"));
+  await ui.press("Enter");
   ui.check("typed in a cell while the text is merged: nothing is lost", await onDisk((t) => t.includes("请核对。") && t.includes("| 七月 | 121 |") && t.includes("| 九月 | 160 | 回头客 |")), disk());
   // Letter by letter in a cell while the sentence written just before saves itself, first alone, then with a change of the same table.
   for (const [words, cell, theirs] of [["abcdefghijklmnop", "2:2", null], ["qrstuvwxyzabcdef", "3:2", ["| 121 |", "| 122 |"]]]) {
