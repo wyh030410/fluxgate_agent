@@ -45,7 +45,10 @@ fluxgate_install() {
   app=$target/$app_name
 
   running() { ps -axww -o command= | grep -F "$app/$binary" | grep -qvF 'grep -F'; }
-  if running; then stop 'Fluxgate 正在运行。请先退出它（按 Command + Q），再运行一次。' 'Fluxgate is running. Quit it (Command + Q) and run this again.'; fi
+  not_while_running() {
+    if running; then stop 'Fluxgate 正在运行。请先退出它（按 Command + Q），再运行一次。' 'Fluxgate is running. Quit it (Command + Q) and run this again.'; fi
+  }
+  not_while_running
 
   # In the target folder, so that the last step is a rename on the same disk.
   work=$(mktemp -d "$target/.fluxgate-install.XXXXXX")
@@ -53,14 +56,14 @@ fluxgate_install() {
   finish() {
     # Broken off between the two renames: the older copy goes back.
     if [ -n "$old" ] && [ -e "$old" ] && [ ! -e "$app" ]; then mv "$old" "$app"; fi
-    rm -rf "$work"
+    rm -rf "$work" 2>/dev/null || true
   }
   trap finish EXIT
   trap 'exit 130' INT TERM HUP
 
   file="Fluxgate-$version-mac-$arch.zip"
   say "正在下载 Fluxgate ${version}……" "Downloading Fluxgate ${version}…"
-  curl --fail --location --proto "$protocols" --proto-redir "$protocols" --retry 3 --connect-timeout 20 --progress-bar --output "$work/$file" "$base/$file" \
+  curl --fail --location --proto "$protocols" --proto-redir "$protocols" --retry 3 --connect-timeout 20 --speed-limit 1000 --speed-time 60 --progress-bar --output "$work/$file" "$base/$file" \
     || stop '下载失败，请检查网络后再运行一次。' 'the download failed. Check the network and run it again.'
 
   actual=$(shasum -a 256 "$work/$file" | cut -d ' ' -f 1)
@@ -71,8 +74,12 @@ fluxgate_install() {
   ditto -x -k "$work/$file" "$work/new" || stop '解压失败，可能是磁盘空间不够。' 'unpacking failed; the disk may be full.'
   codesign --verify --deep --strict "$work/new/$app_name" 2>/dev/null || stop '安装包不完整。' 'the app in the package is damaged.'
 
-  if [ -e "$app" ]; then old=$work/old.app; mv "$app" "$old"; fi
-  mv "$work/new/$app_name" "$app"
+  # Again: it may have been opened during the download.
+  not_while_running
+  # macOS may ask whether Terminal may change another app (App Management).
+  refused() { stop '系统不允许「终端」更换应用。请打开「系统设置 → 隐私与安全性 → App 管理」，允许「终端」，退出并重新打开终端，再运行一次。' 'macOS did not let Terminal change the app. Allow Terminal in System Settings > Privacy & Security > App Management, reopen Terminal and run this again.'; }
+  if [ -e "$app" ]; then old=$work/old.app; mv "$app" "$old" || refused; fi
+  mv "$work/new/$app_name" "$app" || refused
   old=''
 
   say "装好了：$app" "Installed: $app"

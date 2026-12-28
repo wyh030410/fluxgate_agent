@@ -291,6 +291,8 @@ const plan = [
     return a.ok ? run("rq", "rq-resume-after-quit.cjs", { phase: "2", extra: E, fresh: false }) : a;
   }]
 ];
+const unknown = only?.filter((name) => !plan.some(([known]) => known === name)) ?? [];
+if (unknown.length) { console.error(`no such scenario: ${unknown.join(", ")}`); process.exit(2); }
 fs.mkdirSync(work, { recursive: true });
 let bad = 0;
 for (const [name, fn] of plan) {

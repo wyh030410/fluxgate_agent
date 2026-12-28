@@ -21,6 +21,7 @@ import AdvancedSettingsSection from "@/shared/AdvancedSettingsSection.vue";
 import WbSettingsCloudBadge from "@/shared/WbSettingsCloudBadge.vue";
 import CollabDefaultsSection from "@/shared/CollabDefaultsSection.vue";
 import { fn_commands } from "@/shared/lib/guideAndTour.js";
+import { isMac } from "@/ui/groups/lib/composerFocus.js";
 
 const NO_FALLBACK = '__none';
 
@@ -809,7 +810,7 @@ onMounted(() => {
           />
         </div>
       </div>
-      <div class="wb-settings-row" data-testid="wb-code-computer-control-row">
+      <div v-if="!isMac()" class="wb-settings-row" data-testid="wb-code-computer-control-row">
         <div class="wb-settings-row-main">
           <div class="wb-settings-row-line">
             <span class="wb-settings-row-name">{{ t('wbSettings.code.computerControl') }}</span>

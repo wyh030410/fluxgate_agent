@@ -106,11 +106,13 @@ try {
   const listing = installFromDmg(dmg, apps);
   app = path.join(apps, "FluxgateAgent.app");
   const zipDir = path.join(work, "fromzip");
-  let zipNote = "zip not given";
+  let zipNote = "zip not given", zipOk = true;
   if (opt("--zip")) {
     fs.mkdirSync(zipDir);
     const z = sh("ditto", ["-x", "-k", path.resolve(opt("--zip")), zipDir]);
-    zipNote = z.status === 0 && fs.existsSync(path.join(zipDir, "FluxgateAgent.app/Contents/MacOS/FluxgateAgent")) ? "zip extracts to FluxgateAgent.app" : `zip extract failed: ${z.stderr}`;
+    const zv = sh("codesign", ["--verify", "--deep", "--strict", path.join(zipDir, "FluxgateAgent.app")]);
+    zipOk = z.status === 0 && fs.existsSync(path.join(zipDir, "FluxgateAgent.app/Contents/MacOS/FluxgateAgent")) && zv.status === 0;
+    zipNote = zipOk ? "zip extracts to an intact FluxgateAgent.app" : `zip failed: ${z.stderr}${zv.stderr}`;
   }
   const plist = sh("plutil", ["-p", path.join(app, "Contents/Info.plist")]).stdout;
   fs.writeFileSync(path.join(evidence, "Info.plist.txt"), plist);
@@ -122,7 +124,7 @@ try {
   const natives = sh("bash", ["-c", 'find "$1/Contents/Resources/app.asar.unpacked" \\( -name "*.node" -o -name "*.dylib" \\) | while read -r f; do echo "$(lipo -archs "$f" 2>/dev/null) ${f#$1/}"; done', "bash", app]).stdout;
   fs.writeFileSync(path.join(evidence, "native-archs.txt"), natives);
   const version = /CFBundleShortVersionString" => "([^"]+)"/.exec(plist)?.[1];
-  item("install", "tested-pass", `dmg mounted (contents: ${listing.join(", ")}), FluxgateAgent.app copied to a temp Applications folder; version ${version}; main binary archs ${lipo}; ${zipNote}; codesign verify exit ${verify.status}`, ["Info.plist.txt", "codesign.txt", "native-archs.txt"]);
+  item("install", verify.status === 0 && zipOk && lipo.split(/\s+/).includes("arm64") && version ? "tested-pass" : "tested-fail", `dmg mounted (contents: ${listing.join(", ")}), FluxgateAgent.app copied to a temp Applications folder; version ${version}; main binary archs ${lipo}; ${zipNote}; codesign verify exit ${verify.status}`, ["Info.plist.txt", "codesign.txt", "native-archs.txt"]);
   results.appVersion = version;
 } catch (err) {
   item("install", "tested-fail", String(err.message));
