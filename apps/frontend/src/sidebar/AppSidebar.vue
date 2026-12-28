@@ -2065,6 +2065,20 @@ html.os-darwin .sh-rail-top {
   display: inline-flex;
   flex-shrink: 0;
   gap: 4px;
+  margin-left: auto;
+}
+
+/* The window buttons of a Mac take 78 px of this row: a narrow sidebar gives up the sign, then the collapse button. */
+@container sh-head (max-width: 139.98px) {
+  html.os-darwin .sh-brand {
+    display: none;
+  }
+}
+
+@container sh-head (max-width: 97.98px) {
+  html.os-darwin .sh-sidebar-head .sh-collapse-btn {
+    display: none;
+  }
 }
 
 .sh-rail-mode {

@@ -58,8 +58,8 @@ module.exports = async (ui) => {
   const head = () => ui.js(`(() => {
     const box = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.right].map(Math.round); };
     const drawn = (e) => !!e.getClientRects().length, all = (s) => [...document.querySelectorAll(".sh-sidebar-head " + s)];
-    const at = [box(".sh-brand"), box(".sh-sidebar-head .sh-mode-switch"), box('${T("sidebar-collapse-btn")}')], frame = box(".sh-sidebar-head");
-    return { at, frame, apart: at[0][1] <= at[1][0] && at[1][1] <= at[2][0] && at[2][1] <= frame[1], words: all(".sh-mode-switch__word").filter(drawn).map((e) => e.textContent), icons: all(".sh-mode-switch__icon").filter(drawn).length,
+    const at = [box(".sh-brand"), box(".sh-sidebar-head .sh-mode-switch"), box('${T("sidebar-collapse-btn")}')], frame = box(".sh-sidebar-head"), controls = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--titlebar-controls-left")) || 0;
+    return { at, frame, apart: at[1][1] > at[1][0] && at.filter(([l, r]) => r > l).every(([l, r], i, row) => l >= (row[i - 1]?.[1] ?? controls) && r <= frame[1]), words: all(".sh-mode-switch__word").filter(drawn).map((e) => e.textContent), icons: all(".sh-mode-switch__icon").filter(drawn).length,
       height: Math.round(document.querySelector(".sh-sidebar-head .sh-mode-switch__item").getBoundingClientRect().height), names: all(".sh-mode-switch__item").map((e) => e.getAttribute("aria-label")) };
   })()`);
   /** The row of examples is whole, inside the window, below the box and away from the pet. */
@@ -105,6 +105,17 @@ module.exports = async (ui) => {
   const narrow = await head();
   ui.check("a sidebar of 156 px shows icons", narrow.apart && narrow.icons === 2 && !narrow.words.length && narrow.names[0] === "聊天：问问题、写东西", narrow);
   await shot("sidebar-156");
+  // The same row beside the window buttons of a Mac, on every system.
+  const root = "document.documentElement", before = await ui.js(`(() => { const e = ${root}, was = [e.className, e.style.cssText]; e.classList.add("os-darwin"); e.style.setProperty("--titlebar-controls-left", "78px"); return was; })()`), mac = [];
+  for (let w = 156; w <= 340; w += 4) {
+    await ui.js(`Object.assign(document.querySelector('${T("sidebar-panel")}').style, { transition: "none", minWidth: 0, width: "${w}px" })`);
+    await ui.sleep(60);
+    const h = await head();
+    if (!h.apart || h.words.length + h.icons !== 2 || (w >= 300 && h.words.length !== 2)) mac.push([w, h]);
+    if (w === 156 || w === 220 || w === 300) await shot(`mac-sidebar-${w}`);
+  }
+  ui.check("beside the window buttons of a Mac nothing meets, 156 to 340 px", !mac.length, mac);
+  await ui.js(`(() => { const e = ${root}, was = ${JSON.stringify(before)}; e.className = was[0]; e.style.cssText = was[1]; Object.assign(document.querySelector('${T("sidebar-panel")}').style, { transition: "", minWidth: "" }); })()`);
   await ui.js(`document.querySelector('${T("sidebar-panel")}').style.width = ""`);
   await size(1400, 860);
   await ui.click(T("sidebar-collapse-btn"));
