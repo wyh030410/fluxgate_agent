@@ -41,7 +41,8 @@ module.exports = async (ui) => {
   const status = () => ui.js(`document.querySelector('${T("document-status")}')?.textContent ?? null`);
   const line = (text) => `[...document.querySelectorAll('${E} .cm-line')].find((l) => l.textContent.includes(${JSON.stringify(text)}))`;
   /** A click at the end of the line with this text. */
-  const into = async (text) => { await ui.js(`(() => { document.querySelectorAll("[data-dc]").forEach((e) => e.removeAttribute("data-dc")); (${line(text)}).setAttribute("data-dc", "1"); })()`); await ui.click('[data-dc="1"]'); await ui.press("End"); await ui.sleep(250); };
+  // The editor may draw its lines anew right after it was opened: then the mark is set again.
+  const into = async (text) => { for (let i = 0; i < 10 && !(await ui.js(`!!document.querySelector('[data-dc="1"]')?.textContent.includes(${JSON.stringify(text)})`)); i++) { await ui.js(`(() => { document.querySelectorAll("[data-dc]").forEach((e) => e.removeAttribute("data-dc")); (${line(text)}).setAttribute("data-dc", "1"); })()`); await ui.sleep(250); } await ui.click('[data-dc="1"]'); await ui.press("End"); await ui.sleep(250); };
   const type = (text) => ui.win().webContents.insertText(text);
 
   if (process.env.FLUXGATE_UI_PHASE === "2") {

@@ -98,7 +98,7 @@ module.exports = async (ui) => {
     { name: "build", bucket: "pass", state: "SUCCESS", link: "https://github.com/acme/shop/actions/runs/1/job/2" },
     { name: "unit tests (windows)", bucket: "fail", state: "FAILURE", link: "https://github.com/acme/shop/actions/runs/1/job/3" }
   ] }));
-  await gw(toolMode("PowerShell", { command: "gh pr create --title 'Add order cards' --body ''", description: "Open the pull request" }));
+  await gw(toolMode(process.platform === "win32" ? "PowerShell" : "Bash", { command: "gh pr create --title 'Add order cards' --body ''", description: "Open the pull request" }));
   await send(ui, "open a pull request");
   await ui.click(T("workbench-approval-allow-once"), { timeout: 20000 });
   if (!(await wait(seen("[data-pr-checks-toggle]"), 8000))) { await ui.click("[data-panels-hide]").catch(() => {}); }

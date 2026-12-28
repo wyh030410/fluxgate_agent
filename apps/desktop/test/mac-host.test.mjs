@@ -151,3 +151,10 @@ test("the package declares fluxgate:// except in a qa build, and the oldest macO
   assert.match(text, /minimumSystemVersion: `\$\{MINIMUM_MACOS\}\.0`/);
   assert.match(text, /\.\.\.\(kind === "qa" \? \{\} : \{ protocols: \[\{ name: "Fluxgate", schemes: \["fluxgate"\] \}\] \}\)/);
 });
+
+test("the installer never puts a letter outside ASCII right after $name: the shell of macOS takes it for a part of the name", () => {
+  for (const name of ["install.sh", "qa/install-test.sh"]) {
+    const text = fs.readFileSync(path.resolve(import.meta.dirname, "../../../tools/package-mac", name), "utf8");
+    assert.deepEqual(text.match(/\$\w+[^\x00-\x7f]/g) ?? [], [], name);
+  }
+});

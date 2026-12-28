@@ -8,6 +8,7 @@
 # password and touches neither security settings nor the data of the app (~/Library/Application Support).
 #
 # Everything is in a function that is called in the last line, so a download that breaks off runs nothing.
+# The shell of macOS takes a letter outside ASCII right after $name for a part of the name: write ${name} there.
 set -eu
 
 fluxgate_install() {
@@ -31,7 +32,7 @@ fluxgate_install() {
   [ "$(uname -s)" = Darwin ] || stop '这行命令只用于 Mac 电脑。' 'this command is for Mac computers.'
   [ "$(id -u)" != 0 ] || stop '请不要加 sudo，直接运行。' 'run it without sudo.'
   system=$(sw_vers -productVersion)
-  [ "${system%%.*}" -ge "$minimum" ] || stop "你的系统是 macOS $system，需要 macOS $minimum 或更新的版本。" "this Mac has macOS $system; macOS $minimum or later is needed."
+  [ "${system%%.*}" -ge "$minimum" ] || stop "你的系统是 macOS ${system}，需要 macOS $minimum 或更新的版本。" "this Mac has macOS $system; macOS $minimum or later is needed."
 
   # uname says x86_64 in a Terminal that runs under Rosetta; this tells what the Mac is.
   if [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" = 1 ]; then arch=arm64 expected=$sha_arm64; else arch=x64 expected=$sha_x64; fi
@@ -58,7 +59,7 @@ fluxgate_install() {
   trap 'exit 130' INT TERM HUP
 
   file="Fluxgate-$version-mac-$arch.zip"
-  say "正在下载 Fluxgate $version……" "Downloading Fluxgate $version…"
+  say "正在下载 Fluxgate ${version}……" "Downloading Fluxgate ${version}…"
   curl --fail --location --proto "$protocols" --proto-redir "$protocols" --retry 3 --connect-timeout 20 --progress-bar --output "$work/$file" "$base/$file" \
     || stop '下载失败，请检查网络后再运行一次。' 'the download failed. Check the network and run it again.'
 

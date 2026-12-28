@@ -21,7 +21,7 @@ module.exports = async (ui) => {
   await send(ui, "make the cards");
   await wait(`document.body.innerText.includes("MOCK-REPLY")`, 60000);
   await skipTour(ui);
-  await gw(toolMode("PowerShell", { command: "gh pr create --title 'Add order cards' --body ''", description: "Open the pull request" }));
+  await gw(toolMode(process.platform === "win32" ? "PowerShell" : "Bash", { command: "gh pr create --title 'Add order cards' --body ''", description: "Open the pull request" }));
   await send(ui, "open a pull request");
   await ui.click(T("workbench-approval-allow-once"), { timeout: 20000 });
   ui.check("the card is there", await wait(seen(".pr-card"), 40000));
