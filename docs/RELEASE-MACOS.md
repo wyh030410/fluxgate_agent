@@ -21,6 +21,19 @@ Use these placeholders throughout:
 
 ---
 
+## 0. Without an Apple certificate (ad-hoc signed packages)
+
+The workflow `package-mac` builds these; sections 1 to 6 are for signed and notarized packages only.
+
+- `node tools/package-mac/installer.mjs --dir <release dir>` writes `install-mac.sh` with the version and the SHA-256 of
+  both zips. It belongs to exactly these zips: publish the three files together under `/client/`, the script last.
+- People install and update with `curl -fsSL https://fluxgate.tech/client/install-mac.sh | sh`. A file fetched by curl
+  has no quarantine mark, so macOS does not stop the first start. A dmg from a browser is stopped: System Settings >
+  Privacy & Security > Open Anyway.
+- Every new build has another signature, so macOS asks once more for the keychain. There is no automatic update.
+- Not there on a Mac: computer use.
+- `tools/package-mac/qa/install-test.sh` tests the line on a GitHub runner, not on a Mac somebody uses.
+
 ## 1. Preconditions
 
 - [ ] **Release Mac:** Apple Silicon, macOS 13 or later.
@@ -207,7 +220,7 @@ ssh lightsail
    <a class="btn plain" href="/download/Fluxgate-latest-mac-arm64.dmg" download>下载 macOS 版（Apple 芯片）</a>
    <a class="btn plain" href="/download/Fluxgate-latest-mac-x64.dmg" download>下载 macOS 版（Intel 芯片）</a>
    ```
-2. **`os-line`:** keep `Windows 10/11 64 位 · v0.6.3 · 123 MB` and replace `macOS 版 <span class="soon-tag">即将推出</span>` with `macOS 11 或更高 · v<ver> · Apple 芯片 <arm64 MB> MB / Intel 芯片 <x64 MB> MB`. Add a short hint: 不确定是哪种芯片？点屏幕左上角苹果菜单 → 关于本机，查看“芯片”或“处理器”。
+2. **`os-line`:** keep `Windows 10/11 64 位 · v0.6.3 · 123 MB` and replace `macOS 版 <span class="soon-tag">即将推出</span>` with `macOS 13 或更高 · v<ver> · Apple 芯片 <arm64 MB> MB / Intel 芯片 <x64 MB> MB`. Add a short hint: 不确定是哪种芯片？点屏幕左上角苹果菜单 → 关于本机，查看“芯片”或“处理器”。
 3. **Step 1 (下载客户端), the feature card "Windows 已支持，macOS 即将推出", and the FAQ "客户端支持哪些系统？":**
    - Replace "macOS 版即将推出" with the same two links (Apple 芯片 / Intel 芯片) and the version.
    - Add the first-launch note: macOS asks "是否确定要打开" for downloaded apps → click 打开.
