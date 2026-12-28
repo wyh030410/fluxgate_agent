@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -187,4 +188,41 @@ $form.Close()
   const run = `& ([scriptblock]::Create([IO.File]::ReadAllText($env:CU_SCRIPT)))`;
   const out = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Sta", "-Command", run], { env: { ...process.env, CU_HELPER: HELPER, CU_SCRIPT: script }, encoding: "utf8", windowsHide: true });
   assert.deepEqual(out.trim().split(/\r?\n/).slice(3), ["400x200 of 400x200 ff0000ff ff0000ff", "100x60 of 400x200 ffff0000 ffff0000", "40x60 of 400x200 ff0000ff ffff0000", "point_outside"]);
+});
+
+test("the switch counts at once, also when another page only stored it; an engine that starts meanwhile waits", async () => {
+  const applied = [], store = new mod.MemoryComputerUseStore({ settings: { enabled: false } }), driver = new mod.FakeDesktopDriver({ apps: APPS });
+  const probe = driver.probe.bind(driver);
+  driver.probe = async () => { await new Promise((r) => setTimeout(r, 60)); return probe(); };
+  const cu = mod.createComputerUse({ store, driver, platform: "win32", sdk: { tool: (name) => ({ name }), createSdkMcpServer: (s) => s }, onApplied: (on) => applied.push([on, cu.service.toolsAvailable()]) });
+  assert.deepEqual(await cu.mcpServersForAsync(CTX), {});
+  store.setSettings({ enabled: true });
+  const turning = cu.service.applyEnabled();
+  assert.equal(cu.service.toolsAvailable(), false, "the helper is still starting");
+  assert.deepEqual(Object.keys(await cu.mcpServersForAsync(CTX)), ["fluxgate-computer"]);
+  await turning;
+  await cu.service.applyEnabled();
+  assert.deepEqual(applied, [[true, true]], "once, and only when the tools are there");
+  store.setSettings({ enabled: false });
+  await cu.service.applyEnabled();
+  assert.deepEqual([applied.at(-1), await cu.mcpServersForAsync(CTX)], [[false, false], {}]);
+  await cu.service.updateSettings({ enabled: true });
+  assert.deepEqual(applied.at(-1), [true, true], "the switch of its own page does the same");
+  // On and off again before the helper answered: no engine is told about the first.
+  await cu.service.updateSettings({ enabled: false });
+  applied.length = 0;
+  const on = cu.service.updateSettings({ enabled: true });
+  await cu.service.updateSettings({ enabled: false });
+  await on;
+  assert.deepEqual(applied, [[false, false]]);
+  await cu.shutdown();
+});
+
+test("the model knows that it can control the computer, when, and where that is turned on", () => {
+  const text = mod.computerUsePrompt();
+  assert.match(text, /do not say it is impossible/);
+  assert.match(text, /say yes: ordinary apps after the user allows each one/);
+  // The names as the settings show them.
+  const part = (name) => JSON.parse(readFileSync(path.resolve(`../frontend/src/locales/parts/${name}.zh.json`), "utf8"));
+  assert.ok(text.includes(part("workbench-settings").wbSettings.nav.defaults) && text.includes(part("workbench-computer-use").workbench.computerUse.title));
 });

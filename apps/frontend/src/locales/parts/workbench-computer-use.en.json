@@ -5,7 +5,7 @@
       "desc": "Let the workbench take screenshots, click and type in apps you allow. Only single windows are captured; screenshots stay on this computer and go to the current model only.",
       "enable": "Enable computer use",
       "enableDesc": "Off by default. While off, the model gets no computer-use tools.",
-      "restartHint": "Changes apply the next time the engine starts.",
+      "restartHint": "It takes effect from your next message; no restart is needed.",
       "status": {
         "off": "Off",
         "unsupported": "Not supported on this system",

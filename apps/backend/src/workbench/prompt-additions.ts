@@ -61,6 +61,16 @@ function browserToolsPrompt() {
 function filesPrompt() {
   return PROMPT_ADDITIONS.find((e10) => e10.when === "file_tools").text;
 }
+/**
+ * What the model says about controlling the computer; without it, it says that it cannot be done. The same text whether the
+ * switch is on or off: a conversation keeps the instructions of its first engine, while the tools come and go with the switch.
+ */
+function computerUsePrompt() {
+  return `# Controlling this computer
+This app can look at and operate the desktop apps of this computer with mouse and keyboard, through tools named mcp__fluxgate-computer__* (list_windows, screenshot, open_application, mouse, keyboard). They are there only while the user has the switch on: Settings (\u8BBE\u7F6E) > Defaults & permissions (\u9ED8\u8BA4\u503C\u4E0E\u6743\u9650) > Computer use (\u7535\u8111\u64CD\u63A7). That can change during the conversation, so go by the tools you have now.
+- You have them: if the user asks whether you can control the computer, say yes: ordinary apps after the user allows each one; browsers and terminals can only be looked at unless the user raises their level in the settings. For web pages use the browser tools, for files and commands your other tools.
+- You do not have them, or they answer that they are turned off: if the user asks whether you can control the computer, or for something that needs it, do not say it is impossible. Say that they can turn it on there and that it works from their next message; if it is already on, that page shows why it is not ready. You cannot turn it on yourself. Do not bring it up otherwise.`;
+}
 let PROMPT_ADDITIONS_VERSION, RELATED_RULE, PROMPT_ADDITIONS;
 
     PROMPT_ADDITIONS_VERSION = 10, RELATED_RULE = "Only a request that comes after earlier work in this session can be unrelated: it is unrelated when it is a separate task that builds on nothing done, found or decided here. The first request of a session, follow-ups, fixes and questions about the current work are related; when unsure, treat the request as related.", PROMPT_ADDITIONS = [
@@ -234,4 +244,4 @@ let PROMPT_ADDITIONS_VERSION, RELATED_RULE, PROMPT_ADDITIONS;
       }
     ];
 
-export { PROMPT_ADDITIONS, PROMPT_ADDITIONS_VERSION, RELATED_RULE, browserToolsPrompt, filesPrompt, buildPromptAppend, collabMemberRoleSection, isClaudeModel, selectPromptAdditions };
+export { PROMPT_ADDITIONS, PROMPT_ADDITIONS_VERSION, RELATED_RULE, browserToolsPrompt, computerUsePrompt, filesPrompt, buildPromptAppend, collabMemberRoleSection, isClaudeModel, selectPromptAdditions };
