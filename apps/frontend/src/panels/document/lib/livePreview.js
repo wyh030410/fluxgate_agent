@@ -75,7 +75,7 @@ export const openCell = root => root?.querySelector('.wb-doc-cell') ?? null;
 export const takeCell = root => openCell(root)?.dispatchEvent(new Event(COMMIT));
 /** Takes it over because the text is about to change; the user goes on typing in the same cell of the table drawn anew. */
 export function settleCell(root) {
-  const input = openCell(root), inCell = !!input && document.activeElement === input, at = input?.closest('[data-at]')?.dataset.at;
+  const input = openCell(root), inCell = !!input && document.activeElement === input, at = input?.closest('[data-at]')?.dataset.at, chosen = [input?.selectionStart, input?.selectionEnd];
   const tables = () => [...root.querySelectorAll('.wb-doc-table')], index = input ? tables().indexOf(input.closest('.wb-doc-table')) : -1;
   takeCell(root);
   if (!inCell || !at) return;
@@ -84,7 +84,8 @@ export function settleCell(root) {
     if (openCell(root) || now && now !== document.body && !root.contains(now)) return;
     tables()[index]?.querySelector(`[data-at="${at}"]`)?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
     const next = openCell(root);
-    next?.setSelectionRange(next.value.length, next.value.length);
+    // All of it is chosen right after the click: then the first letter replaces it, as before.
+    next?.setSelectionRange(...chosen);
   });
 }
 
