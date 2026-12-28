@@ -83,7 +83,7 @@ module.exports = async (ui) => {
   await shot("pn-2-diff.png");
 
   // Pull request opened in the chat
-  await gw(toolMode(process.platform === "win32" ? "PowerShell" : "Bash", { command: "gh pr create --title 'Add order cards' --body ''", description: "Open the pull request" }));
+  await gw(toolMode(process.platform === "win32" ? "PowerShell" : "Bash", { command: `${process.platform === "win32" ? "gh" : `"${process.env.FLUXGATE_UI_FAKE_GH}/gh"`} pr create --title 'Add order cards' --body ''`, description: "Open the pull request" }));
   await send(ui, "open a pull request");
   await ui.click('[data-testid="workbench-approval-allow-once"]', { timeout: 20000 });
   const pr = '[data-detail-section="pull-request"] .pr-card';

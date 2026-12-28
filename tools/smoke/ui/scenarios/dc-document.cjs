@@ -140,7 +140,7 @@ module.exports = async (ui) => {
   await into("先看");
   await ui.click('[data-tool="heading"]');
   ui.check("a button formats the line", await onDisk((t) => /^# 1\. 先看/m.test(t)), disk());
-  for (const type of ["keyDown", "keyUp"]) ui.win().webContents.sendInputEvent({ type, keyCode: "Z", modifiers: ["control"] });
+  for (const type of ["keyDown", "keyUp"]) ui.win().webContents.sendInputEvent({ type, keyCode: "Z", modifiers: [process.platform === "darwin" ? "meta" : "control"] });
   ui.check("and Ctrl+Z takes it back", await onDisk((t) => /^1\. 先看/m.test(t)));
   ui.check("the card says that the user changed it", await until(`document.querySelector('${T("shown-file-about")}').textContent === "你有改动"`, 4000));
 
@@ -175,7 +175,7 @@ module.exports = async (ui) => {
   await ui.click(T("document-keep-text"));
   ui.check("and saved on request", await onDisk((t) => t === "# 全新\n\n别的内容。\n") && await until(`(${shown}).includes("别的内容")`), disk());
   await into("别的内容");
-  for (const type of ["keyDown", "keyUp"]) ui.win().webContents.sendInputEvent({ type, keyCode: "Z", modifiers: ["control"] });
+  for (const type of ["keyDown", "keyUp"]) ui.win().webContents.sendInputEvent({ type, keyCode: "Z", modifiers: [process.platform === "darwin" ? "meta" : "control"] });
   ui.check("Ctrl+Z brings back what was there before", await onDisk((t) => t === kept), disk());
   for (const type of ["keyDown", "keyUp"]) ui.win().webContents.sendInputEvent({ type, keyCode: "Y", modifiers: ["control"] });
   await onDisk((t) => t.startsWith("# 全新"));

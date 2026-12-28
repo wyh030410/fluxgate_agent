@@ -51,5 +51,10 @@ export function fakeGh(dir) {
   const env = { ...process.env, FLUXGATE_UI_FAKE_GH: dir };
   const name = Object.keys(env).find((k) => k.toUpperCase() === "PATH") ?? "PATH";
   env[name] = `${dir}${path.delimiter}${env[name]}`;
+  if (process.platform !== "win32") {
+    // The app asks the login shell for its PATH, and that shell puts the folder of a real gh in front again.
+    for (const file of [".zprofile", ".zshrc"]) fs.writeFileSync(path.join(dir, file), `export PATH="${dir}:$PATH"\n`);
+    Object.assign(env, { SHELL: "/bin/zsh", ZDOTDIR: dir });
+  }
   return env;
 }
