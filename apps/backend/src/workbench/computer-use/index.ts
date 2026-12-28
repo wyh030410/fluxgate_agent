@@ -52,7 +52,7 @@ function createComputerUse(opts = {}) {
       return service2.toolsAvailable() ? (service2.refreshSystemIfStale(), sdk ? build({ accountId: spec.accountId, sessionId: spec.sessionId }, sdk) : (loadSdk(), log2("computer use: tools not offered to this engine start (SDK still loading)"), {})) : {};
     },
     async mcpServersForAsync(spec) {
-      if (!service2.toolsAvailable()) return {};
+      if (await service2.settled(), !service2.toolsAvailable()) return {};
       let m = await loadSdk();
       return !m || !service2.toolsAvailable() ? {} : build({ accountId: spec.accountId, sessionId: spec.sessionId }, m);
     },

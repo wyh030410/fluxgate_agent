@@ -60,7 +60,7 @@ import { createAccountUsageReader } from "./models/usage";
 import { createOrchestrator } from "./orchestrator/index";
 import { ORCH_AUTO_ALLOWED_TOOLS, sessionId } from "./orchestrator/mcp";
 import { createPreviewServers } from "./preview-servers/index";
-import { browserToolsPrompt, filesPrompt } from "./prompt-additions";
+import { browserToolsPrompt, computerUsePrompt, filesPrompt } from "./prompt-additions";
 import { withPreviewAllowRules } from "./preview-servers/mcp-tools";
 import { toC2Payload } from "./preview-servers/types";
 import { ProjectSessionService } from "./projects/session-service";
@@ -718,7 +718,7 @@ function getWorkbenchService() {
     let hooks2 = engineHookCommands(pluginEntries.flatMap((e10) => e10.hookCommands), imports.hooks), hooksOff = !hooksEnabled(spec.accountId) || !!policy?.disableAllHooks || !!policy?.allowManagedHooksOnly || !!policy?.strictPluginCategories?.includes("hooks");
     let configs = Object.fromEntries(pluginEntries.filter((e10) => Object.keys(e10.optionValues).length).map((e10) => [`${e10.engineName}@inline`, { options: e10.optionValues }])), hooksDir = hooksOff ? null : modelHooksDir(path98.join(DATA_ROOT, "workbench", "plugins", ".hooks"), hooks2);
     Object.keys(configs).length && (out2.pluginConfigs = configs), hooksDir && (out2.plugins = [...out2.plugins ?? [], { type: "local", path: hooksDir }]), out2.advancedSettings = getWorkbenchService().getSettings(spec.accountId).account["engine.advanced"] ?? {};
-    record4.promptAdditionsEnabled && record4.runnerKind === "local-claude" && (out2.promptAppend = [out2.promptAppend ?? spec.promptAppend, filesPrompt()].filter(Boolean).join("\n\n"));
+    record4.promptAdditionsEnabled && record4.runnerKind === "local-claude" && (out2.promptAppend = [out2.promptAppend ?? spec.promptAppend, filesPrompt(), getComputerUse().service.systemStatus().supported ? computerUsePrompt() : null].filter(Boolean).join("\n\n"));
     return out2.disableAllHooks = hooksOff, hooks2.length > 0 && !hooksOff && (out2.hooks = hooks2), (policy?.strictPluginOnlyCustomization || policy?.disableSideload) && (out2.plugins = []), out2;
   }, packaged = isPackagedRelease(), table = workbenchRunners(withPreviewAllowRules(local, {
     enabled: (spec) => previewServers.exposed(spec),
@@ -817,6 +817,8 @@ function getWorkbenchService() {
       // C6: the Browser tools switch also opens / closes the extension bridge port (S-43).
       settingChanged: async (key) => {
         key === "browser.enabled" && await getChrome().sync();
+        // Not awaited: the first start of the helper takes seconds, and the switch must not look stuck.
+        key === "computerUse.enabled" && getComputerUse().service.applyEnabled().catch((err) => console.warn("[workbench-cu] switch not applied", err));
         key === "skills.overrides" && await library.changed(currentAccountId(), "skill");
         key === "hooks.enabled" && await getWorkbenchService().refreshApprovalRules({ accountId: currentAccountId(), projectId: null });
       },

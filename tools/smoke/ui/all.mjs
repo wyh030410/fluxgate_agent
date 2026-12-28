@@ -238,6 +238,7 @@ const plan = [
     return a.ok ? run("wc", "wc-web-card.cjs", { ...opts, phase: "2", fresh: false }) : a;
   }],
   ["ca", () => run("ca", "ca-computer-apps.cjs", { extra: E })],
+  ["cu", () => run("cu", "cu-computer-switch.cjs", { extra: E })],
   ["cx", () => run("cx", "cx-extension-sites.cjs", { extra: E })],
   ["ws", () => run("ws", "ws-web-search.cjs", { extra: E })],
   ["bt", () => run("bt", "bt-browser-tools.cjs", { extra: E })],

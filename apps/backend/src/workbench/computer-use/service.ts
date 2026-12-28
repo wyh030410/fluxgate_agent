@@ -51,6 +51,8 @@ let KNOWN_APPS_MAX, DEFAULT_SHOT, Cancelled, DRIVER_TEXT, ComputerUseService;
       driverInstance = null;
       system;
       checking = null;
+      /** The value of the switch that is in effect. */
+      applied = !1;
       grants = /* @__PURE__ */ new Map();
       known = /* @__PURE__ */ new Map();
       geometry = /* @__PURE__ */ new Map();
@@ -64,7 +66,7 @@ let KNOWN_APPS_MAX, DEFAULT_SHOT, Cancelled, DRIVER_TEXT, ComputerUseService;
       /** Counters for tests / diagnostics (never contents). */
       stats = { calls: 0, driverCalls: 0, refused: 0 };
       constructor(opts) {
-        this.opts = opts, this.store = opts.store, this.platform = opts.platform ?? process.platform, this.system = systemStatus(this.platform, null), this.activity.setEnabled(this.store.getSettings().enabled), this.activity.setHidden(this.store.getHidden());
+        this.opts = opts, this.store = opts.store, this.platform = opts.platform ?? process.platform, this.system = systemStatus(this.platform, null), this.applied = this.store.getSettings().enabled, this.activity.setEnabled(this.applied), this.activity.setHidden(this.store.getHidden());
       }
       log(line) {
         try {
@@ -82,16 +84,37 @@ let KNOWN_APPS_MAX, DEFAULT_SHOT, Cancelled, DRIVER_TEXT, ComputerUseService;
         return this.store.getSettings();
       }
       async updateSettings(patch) {
-        let before2 = this.store.getSettings(), next = this.store.setSettings(patch);
-        if (this.activity.setEnabled(next.enabled), next.enabled && !before2.enabled) {
+        let next = this.store.setSettings(patch);
+        return await this.applyEnabled(), next;
+      }
+      /**
+       * Make the stored switch count now. The settings have two switches: the one of this page comes through
+       * updateSettings, the one of the Code page is only stored, so the workbench calls this after a change.
+       */
+      async applyEnabled() {
+        let enabled = this.store.getSettings().enabled;
+        if (this.closed || enabled === this.applied) return;
+        this.applied = enabled, this.activity.setEnabled(enabled);
+        if (enabled) {
           this.log("computer use enabled");
           try {
             this.opts.onEnabled?.();
           } catch {
           }
           await this.checkSystem();
+        } else
+          this.log("computer use disabled"), this.stop({ source: "disabled" }), await this.restoreHidden();
+        // Switched back while this one was waiting: the later call tells the engines.
+        if (this.closed || this.applied !== enabled) return;
+        try {
+          this.opts.onApplied?.(enabled);
+        } catch {
         }
-        return !next.enabled && before2.enabled && (this.log("computer use disabled"), this.stop({ source: "disabled" }), await this.restoreHidden()), next;
+      }
+      /** An engine that starts while the check is running waits for it, or its session would have no tools. */
+      async settled() {
+        this.store.getSettings().enabled && this.checking && await this.checking.catch(() => {
+        });
       }
       systemStatus() {
         return structuredClone(this.system);

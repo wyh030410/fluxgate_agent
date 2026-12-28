@@ -147,6 +147,8 @@ function getComputerUse() {
       let result2 = await getWorkbenchService().dispatch(ctx.accountId, { v: 1, commandId: newUuid(), clientId: "computer-use-stop", clientKind: "desktop", type: "turn.interrupt", sessionId: ctx.sessionId });
       if (!result2.ok) throw new WorkbenchError(result2.error.code, result2.error.message);
     },
+    // Conversations that are open get the tools (or lose them) with their next message.
+    onApplied: () => getWorkbenchService().renewEngines(currentAccountId()),
     onAccess: (request, phase) => publishWave5(request.accountId, "computer_use.access", { request, phase, resolvedBy: phase === "allowed" || phase === "denied" ? "user" : null }, [request.sessionId]),
     onStop: (ctx, source) => publishWave5(ctx.accountId, "computer_use.activity", { activity: null, phase: "stopped", stopSource: source }, [ctx.sessionId])
   });

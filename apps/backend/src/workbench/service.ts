@@ -2396,7 +2396,10 @@ let SEQ_RESTART_GAP, TITLE_MAX, RING_SIZE, RESOLVED_MEMORY, BUSY_STATES, SUGGEST
       }
       /** The threshold of automatic compaction: read at the start of an engine, but no reason to end what runs in the background. */
       setAutoCompact(accountId, value) {
-        this.store.setSetting("account", accountId, "engine.advanced", value);
+        this.store.setSetting("account", accountId, "engine.advanced", value), this.renewEngines(accountId);
+      }
+      /** New engines for what is only read at their start; one with work in the background keeps running until that is done. */
+      renewEngines(accountId) {
         for (let live of this.live.values()) live.accountId === accountId && (live.runner || live.starting) && this.restartForCompact(live);
       }
       async restartForCompact(live) {
