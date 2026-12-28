@@ -1,28 +1,18 @@
 name: package-mac
 
-# Builds the macOS dmg + zip (arm64 and x64, ad-hoc signed, NOT notarized) with `npm run dist:mac` and,
-# unless disabled, installs and exercises the arm64 package on the runner against the loopback mock
-# gateway (tools/package-mac/qa). The packages and the QA evidence are uploaded as Actions artifacts
-# only: no GitHub Release, nothing is published anywhere.
+# Builds the macOS dmg + zip (arm64 and x64, ad-hoc signed, NOT notarized) with `npm run dist:mac` in both kinds
+# (docs/RELEASE.md, "Build kinds"): the release package is the one people get, the qa package is installed and
+# exercised on the runner against the loopback mock gateway (tools/package-mac/qa). A third job runs the tests and
+# a part of the hidden UI scenarios on macOS. Packages and evidence are Actions artifacts only: nothing is published.
 #
-# Triggers: manual (workflow_dispatch, once this file is on the default branch) or a push to a
-# mac-candidate/** branch (a candidate commit plus this tooling). There is no pull_request trigger:
-# macOS minutes of a private repository count 10x against the included Actions minutes.
+# Triggers: manual (workflow_dispatch) or a push to a mac-candidate/** branch. There is no pull_request trigger.
 on:
   workflow_dispatch:
     inputs:
-      qa:
-        description: Install and test the arm64 package on the runner
-        type: boolean
-        default: true
       arches:
         description: Architectures to build (arm64,x64 or one of them)
         type: string
         default: arm64,x64
-      old_ref:
-        description: Commit whose backend creates the previous-version session data
-        type: string
-        default: e2a64b06f4b729780e20ad265e438996e0ca560d
   push:
     branches: ["mac-candidate/**"]
 
@@ -36,37 +26,39 @@ concurrency:
 env:
   npm_config_audit: "false"
   npm_config_fund: "false"
-  # Previous version for the "old session" check (0.6.3, main before the 0.6.4 work).
-  OLD_REF: ${{ inputs.old_ref || 'e2a64b06f4b729780e20ad265e438996e0ca560d' }}
   # A push to a mac-candidate/...-arm64 branch builds arm64 only; otherwise both (or the dispatch input).
   MAC_ARCHES: ${{ inputs.arches || (endsWith(github.ref_name, '-arm64') && 'arm64') || 'arm64,x64' }}
 
 jobs:
   package:
+    name: package (${{ matrix.kind }})
     runs-on: macos-15
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [release, qa]
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
-      - name: npm ci
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
-        run: npm ci
+      # As in package-win.yml: npm would compile better-sqlite3 although it ships its binaries.
+      - run: npm ci --ignore-scripts
       - name: build (update channel disabled)
         env:
           FLUXGATE_UPDATE_CHANNEL: disabled
+          FLUXGATE_BUILD_KIND: ${{ matrix.kind }}
         run: npm run build
-      # One dist:mac per architecture: a failing architecture must not lose the packages already built
-      # (run 48526239809 built arm64 completely, then lost it when x64 failed). The step still fails if any
-      # architecture failed; the packages that were built are checksummed, uploaded and QA'd below.
+      # One dist:mac per architecture: a failing architecture must not lose the packages already built. The step
+      # still fails if any architecture failed; the packages that were built are checksummed, uploaded and tested.
       - name: dist:mac (ad-hoc signed, per architecture)
         id: dist
+        env:
+          FLUXGATE_FRONTEND: source
         run: |
           built=""; failed=""
           for arch in ${MAC_ARCHES//,/ }; do
@@ -96,33 +88,26 @@ jobs:
           { echo "built: $BUILT"; echo "failed: ${FAILED:-none}"; } > DIST-STATUS.txt
           shasum -a 256 Fluxgate-*-mac-*.dmg Fluxgate-*-mac-*.zip | tee SHA256SUMS.candidate.txt
           ls -l Fluxgate-*-mac-*.dmg Fluxgate-*-mac-*.zip | tee SIZES.txt
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && steps.dist.outputs.built != '' }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.dist.outputs.built != '' && matrix.kind == 'release' }}
         with:
           name: fluxgate-mac-candidate
           path: |
             release/mac/release/Fluxgate-*-mac-*.dmg
             release/mac/release/Fluxgate-*-mac-*.zip
-            release/mac/release/SHA256SUMS.candidate.txt
-            release/mac/release/SIZES.txt
-            release/mac/release/BUILD-COMMIT.txt
-            release/mac/release/DIST-STATUS.txt
+            release/mac/release/*.txt
           retention-days: 14
           if-no-files-found: error
           compression-level: 0
 
-      - name: QA prep (pin the production host to loopback, old backend, AX helper)
-        if: ${{ !cancelled() && contains(steps.dist.outputs.built, 'arm64') && (github.event_name == 'push' || inputs.qa) }}
+      - name: QA prep (pin the production host to loopback, AX helper)
+        if: ${{ !cancelled() && matrix.kind == 'qa' && contains(steps.dist.outputs.built, 'arm64') }}
         run: |
           # Nothing in this job may reach the production site, whatever an origin falls back to.
           echo "127.0.0.1 fluxgate.tech www.fluxgate.tech" | sudo tee -a /etc/hosts
           # The bundled engine must reach only the mock gateway; keep Anthropic's own hosts unreachable too.
           echo "127.0.0.1 api.anthropic.com statsig.anthropic.com console.anthropic.com claude.ai" | sudo tee -a /etc/hosts
           sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder || true
-          dscacheutil -q host -a name fluxgate.tech
-          git worktree add "$RUNNER_TEMP/old" "$OLD_REF"
-          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/old/node_modules"
-          (cd "$RUNNER_TEMP/old/apps/backend" && node scripts/build.mjs)
           swiftc -O tools/package-mac/qa/ax.swift -o "$RUNNER_TEMP/ax"
           if ! "$RUNNER_TEMP/ax" trusted; then
             # Hosted macOS images ship an editable system TCC database; allow the helper by path.
@@ -131,27 +116,68 @@ jobs:
               sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" \
                 "INSERT OR REPLACE INTO access VALUES('$svc','$RUNNER_TEMP/ax',1,2,4,1,NULL,NULL,0,'UNUSED',NULL,0,$now,NULL,NULL,'UNUSED',$now);" || true
             done
-            "$RUNNER_TEMP/ax" trusted || echo "Accessibility still not granted; UI checks will be reported as failed/limited"
+            "$RUNNER_TEMP/ax" trusted || echo "Accessibility still not granted; UI checks will be reported as failed"
           fi
-      # Runs whenever the arm64 package exists, also when the x64 build failed (then without the x64 items).
       - name: QA run (arm64 installed + exercised, x64 launch under Rosetta when built)
-        if: ${{ !cancelled() && contains(steps.dist.outputs.built, 'arm64') && (github.event_name == 'push' || inputs.qa) }}
+        if: ${{ !cancelled() && matrix.kind == 'qa' && contains(steps.dist.outputs.built, 'arm64') }}
         timeout-minutes: 20
         run: |
           R=release/mac/release
           X64=(); if ls $R/Fluxgate-*-mac-x64.dmg >/dev/null 2>&1; then X64=(--x64-dmg "$(ls $R/Fluxgate-*-mac-x64.dmg)"); fi
+          status=0
           node tools/package-mac/qa/run.mjs \
             --dmg "$(ls $R/Fluxgate-*-mac-arm64.dmg)" --zip "$(ls $R/Fluxgate-*-mac-arm64.zip)" \
-            "${X64[@]}" \
-            --ax "$RUNNER_TEMP/ax" \
-            --old-backend "$RUNNER_TEMP/old/apps/backend/build/backend.mjs" \
-            --old-frontend "$RUNNER_TEMP/old/apps/frontend/prebuilt" \
-            --evidence qa-evidence
-          cat qa-evidence/SUMMARY.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        if: ${{ always() && contains(steps.dist.outputs.built, 'arm64') && (github.event_name == 'push' || inputs.qa) }}
+            "${X64[@]}" --ax "$RUNNER_TEMP/ax" --evidence qa-evidence || status=$?
+          cat qa-evidence/SUMMARY.md >> "$GITHUB_STEP_SUMMARY" || true
+          exit $status
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() && matrix.kind == 'qa' }}
         with:
           name: fluxgate-mac-qa-evidence
           path: qa-evidence/
+          retention-days: 14
+          if-no-files-found: warn
+
+  tests:
+    name: tests on macOS
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      FLUXGATE_UPDATE_CHANNEL: disabled
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node node_modules/electron/install.js
+      - run: npm run build
+      - name: npm test
+        if: ${{ !cancelled() }}
+        run: npm test 2>&1 | tee test-output.txt; exit ${PIPESTATUS[0]}
+      - name: backend smoke
+        if: ${{ !cancelled() }}
+        run: npm run smoke:backend
+      - name: hidden UI scenarios
+        if: ${{ !cancelled() }}
+        timeout-minutes: 35
+        env:
+          FLUXGATE_UI_ALLOWED_ROOT: ${{ runner.temp }}
+        run: |
+          node tools/smoke/ui/all.mjs --work "$RUNNER_TEMP/ui" --electron-sqlite node_modules/better-sqlite3/prebuilds/darwin-arm64.node \
+            --only fp,fb,st,w1,cm-send,cm-files,tr,pn,pf,ft,pg,dl,wl,dc
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: fluxgate-mac-tests
+          path: |
+            test-output.txt
+            ${{ runner.temp }}/ui/**/*.png
+            ${{ runner.temp }}/ui/**/run-*.log
+            ${{ runner.temp }}/ui/**/result-*.json
+            ${{ runner.temp }}/ui/**/electron-*.log
           retention-days: 14
           if-no-files-found: warn

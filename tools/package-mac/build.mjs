@@ -34,7 +34,7 @@ import { assertDeclaredUpdateChannel, assertPatchedFrontend, assertStagedMain } 
 
 const argv = process.argv.slice(2);
 // --stage-only: everything up to electron-builder (engine download + verification, staging, the cross-arch
-// npm install, better-sqlite3 prebuild, runtime manifest), so the staging can be checked before a macOS run.
+// npm install, runtime manifest), so the staging can be checked before a macOS run.
 const stageOnly = argv.includes("--stage-only");
 if (process.platform !== "darwin" && !stageOnly) throw new Error("dist:mac must run on macOS (hdiutil, codesign)");
 const root = path.resolve(import.meta.dirname, "..", "..");
@@ -161,17 +161,16 @@ for (const arch of arches) {
   fs.writeFileSync(path.join(stage, "package.json"), JSON.stringify(pkg, null, 2));
 
   // --os/--cpu pull sharp's @img/sharp-darwin-<arch> + libvips for the target arch, not the host's.
-  // --ignore-scripts: better-sqlite3's own install would fetch a Node-ABI build (or run node-gyp);
-  // it is replaced by the Electron-ABI prebuild right below.
+  // --ignore-scripts: npm would compile better-sqlite3 (it has a binding.gyp) for Node instead of using the
+  // binary it ships.
   run("npm", stagedInstallArgs(arch), {
     cwd: stage,
     shell: process.platform === "win32", // npm.cmd (--stage-only on Windows)
     env: { ...process.env, ELECTRON_SKIP_BINARY_DOWNLOAD: "1", npm_config_arch: arch }
   });
-  // better-sqlite3 must be the Electron-ABI build for the target arch (backend utilityProcess).
-  run("node", [path.join("..", "prebuild-install", "bin.js"), "--runtime", "electron", "--target", electronVersion, "--arch", arch, "--platform", "darwin"], {
-    cwd: path.join(stage, "node_modules", "better-sqlite3")
-  }, 3); // downloads from GitHub releases
+  // better-sqlite3 ships one Node-API binary per platform, which Electron loads as it is (natives.cjs proves it below).
+  const sqliteBinary = path.join(stage, "node_modules", "better-sqlite3", "prebuilds", `darwin-${arch}.node`);
+  if (!fs.existsSync(sqliteBinary)) throw new Error(`better-sqlite3 has no binary for darwin-${arch}: ${sqliteBinary}`);
   // Re-check the installed engine and generate the start-up integrity manifest from it.
   const stagedEngine = path.join(stage, "node_modules", ...engineLock.package.split("/"));
   assertEngineBinary(path.join(stagedEngine, engineLock.engine.file), engineLock);
@@ -188,5 +187,12 @@ for (const arch of stageOnly ? [] : arches) {
   const problems = verifyDist(path.join(app, "Contents", "Resources"), engineLocks[arch], { extractEmbedded: (text) => extractEmbeddedMacLock(text, arch) });
   if (problems.length) throw new Error(`darwin-${arch} packaged engine check failed:\n  ${problems.join("\n  ")}`);
   console.log(`darwin-${arch} packaged engine check: ok`);
+  // The packaged executable, as plain Node (no window), opens a database and an image through app.asar.
+  // The x64 app runs under Rosetta on an Apple Silicon Mac.
+  const natives = spawnSync(path.join(app, "Contents", "MacOS", "FluxgateAgent"), [path.join(root, "tools", "package-win", "natives.cjs"), path.join(app, "Contents", "Resources", "app.asar")], {
+    encoding: "utf8", timeout: 180_000, env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }
+  });
+  process.stdout.write(`${natives.stdout ?? ""}${natives.stderr ?? ""}`);
+  if (natives.status !== 0) throw new Error(`darwin-${arch}: the packaged app cannot load its native modules (exit ${natives.status ?? natives.error?.message ?? natives.signal})`);
 }
 console.log(`\nArtifacts in ${releaseDir}`);

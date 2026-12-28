@@ -116,7 +116,7 @@ if (sqliteBinary) env.FLUXGATE_UI_SQLITE_BINARY = sqliteBinary; else delete env.
 // start the bundled engine (ENGINE_INTEGRITY_FAILED runtime_unchecked). Like the backend repro scripts,
 // declare it verified for scenarios that run real turns (against the loopback mock only).
 if (args.includes("--engine-verified")) env.FLUXGATE_WORKBENCH_RUNTIME_STATE = "verified";
-const electron = packaged ? path.join(packaged, EXE) : path.join(repo, "node_modules/electron/dist/electron.exe");
+const electron = packaged ? path.join(packaged, EXE) : path.join(repo, "node_modules/electron/dist", process.platform === "win32" ? "electron.exe" : process.platform === "darwin" ? "Electron.app/Contents/MacOS/Electron" : "electron");
 // Chromium's own network activity stays off, so "loopback only" covers the network layer too: no background
 // networking or component updates, no proxy auto-discovery (wpad), no DNS prefetch. On the command line, so that it
 // does not depend on the hidden entry.
@@ -124,7 +124,11 @@ const switches = [`--log-net-log=${files.netlog}`, "--net-log-capture-mode=Defau
 let linksChanged = () => false;
 let child = null;
 // Only the process started here and its children, never by name.
-const killTree = () => { try { execFileSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" }); } catch {} };
+const killTree = () => {
+  // Elsewhere the app is started as the leader of a process group of its own.
+  if (process.platform !== "win32") { try { process.kill(-child.pid, "SIGKILL"); } catch { /* already gone */ } return; }
+  try { execFileSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" }); } catch {}
+};
 if (packaged) {
   const refuse = (why) => { console.log(`refusing to start: ${why}`); process.exit(2); };
   const running = runningApps();
@@ -139,7 +143,7 @@ if (packaged) {
   console.log(`package: ${JSON.stringify(evidence)}`);
   if (problems.length) refuse(problems.join("; "));
 }
-child = spawn(electron, [...switches, ...(packaged ? [] : [appDir])], { cwd: repo, env, stdio: ["ignore", "pipe", "pipe"] });
+child = spawn(electron, [...switches, ...(packaged ? [] : [appDir])], { cwd: repo, env, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"] });
 const out = fs.createWriteStream(files.log);
 child.stdout.pipe(out);
 child.stderr.pipe(out);

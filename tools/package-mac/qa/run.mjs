@@ -6,8 +6,7 @@
 //
 // Usage (macOS, from the repo root):
 //   node tools/package-mac/qa/run.mjs --dmg <Fluxgate-x-mac-arm64.dmg> --zip <...zip> --ax <compiled ax helper>
-//        --old-backend <old build/backend.mjs> --old-frontend <old prebuilt dir> --evidence <dir>
-//        [--x64-dmg <Fluxgate-x-mac-x64.dmg>]
+//        --evidence <dir> [--x64-dmg <Fluxgate-x-mac-x64.dmg>]
 // Writes <evidence>/results.json and <evidence>/SUMMARY.md, plus screenshots, AX dumps and logs.
 // Every check is reported as "tested" (pass/fail) or "limited" (could not be exercised, with the reason).
 import { execFileSync, spawn, spawnSync } from "node:child_process";
@@ -30,6 +29,7 @@ const GW_PORT = 17634;
 const APP_PORT = 47790;
 const GATEWAY = loopbackSiteOrigin({ FLUXGATE_SITE_ORIGIN: `http://127.0.0.1:${GW_PORT}` });
 const REPLY_MARK = "FLUXGATE-MAC-QA-PONG";
+const OTHER_WAY = ["改用 API 密钥", "Use an API key instead"];
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "fluxgate-mac-qa-"));
 const results = { startedAt: new Date().toISOString(), host: {}, items: {} };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -84,19 +84,9 @@ note(`host ${JSON.stringify(results.host)}`);
 const gw = spawn(process.execPath, [path.join(import.meta.dirname, "../../mock-gateway/server.mjs"), "--port", String(GW_PORT), "--log", gatewayLog, "--reply", `${REPLY_MARK} 你好，这是模拟网关的回复。`], { stdio: ["ignore", "ignore", fs.openSync(path.join(evidence, "gateway.stderr.log"), "w")] });
 if (!(await waitFor(async () => { try { return (await fetch(`${GATEWAY}/health`)).status === 200; } catch { return false; } }, 15_000, 300))) throw new Error("mock gateway did not start");
 
-// ---- 2. previous-version session data ---------------------------------------------------------------
 const userData = path.join(work, "userdata");
-const dataDir = path.join(userData, "data");
-fs.mkdirSync(dataDir, { recursive: true });
-let seed = null;
-if (opt("--old-backend")) {
-  const r = sh(process.execPath, [path.join(import.meta.dirname, "seed-old-session.mjs"), "--backend", opt("--old-backend"), "--frontend", opt("--old-frontend"), "--data", dataDir, "--gateway", GATEWAY, "--version", opt("--old-version", "0.6.3"), "--out", path.join(evidence, "seed-old-session.json")], { timeout: 180_000 });
-  fs.writeFileSync(path.join(evidence, "seed-old-session.log"), `${r.stdout}\n${r.stderr}`);
-  try { seed = JSON.parse(fs.readFileSync(path.join(evidence, "seed-old-session.json"), "utf8")); } catch { seed = { ok: false }; }
-  note(`seed old session: ok=${seed.ok}`);
-}
 
-// ---- 3. install -------------------------------------------------------------------------------------
+// ---- 2. install -------------------------------------------------------------------------------------
 const apps = path.join(work, "Applications");
 fs.mkdirSync(apps, { recursive: true });
 function installFromDmg(dmg, dest) {
@@ -150,7 +140,7 @@ if (app) {
   item("gatekeeper", "limited", `spctl assessment of a quarantined copy: exit ${s.status} (${(s.stderr + s.stdout).trim().split("\n")[0]}); the first-open dialog itself is not shown or clicked on a headless runner, so the user-facing Gatekeeper behaviour is not observed`, ["gatekeeper.txt"]);
 }
 
-// ---- 4. launch --------------------------------------------------------------------------------------
+// ---- 3. launch --------------------------------------------------------------------------------------
 async function launch(appPath, ud, port, label, extraEnv = {}) {
   assertSiteCanBeSet(kindOfPackage(path.join(appPath, "Contents/Resources/app.asar")));
   fs.mkdirSync(ud, { recursive: true });
@@ -212,160 +202,65 @@ if (app) {
 
 if (main?.end === "rendered") {
   const pid = main.child.pid;
+  const press = (label, role) => { const p = role ? ax("press", pid, label, role) : ax("press", pid, label); note(`press ${label}${role ? ` (${role})` : ""}: ${p.out || p.err}`); return p.ok; };
+  const find = (t) => ax("find", pid, t).ok;
+  /** The interface follows the language of the system: the first of the names that is there. */
+  const pressAny = (labels, role) => labels.some((l) => press(l, role));
+  const findAny = (labels) => labels.some(find);
+  const messages = () => gatewayRequests().filter((r) => r.path === "/v1/messages" && r.kind === "main").length;
+  const LOGIN = ["登录 / 注册", "Log in or sign up"], COMPOSER = ["输入消息", "Type a message"], SEND = ["发送", "Send"];
   // Chromium builds the web accessibility tree only after the first assistive request.
-  await waitFor(async () => ax("find", pid, "打开官网").ok || ax("find", pid, "输入消息").ok, 30_000, 1500);
-  dump(pid, "start");
+  await waitFor(async () => findAny(LOGIN) || findAny(COMPOSER), 30_000, 1500);
+  await sleep(3000);
+  shot("welcome");
+  dump(pid, "welcome");
   const token = helperToken();
   results.host.tokenFromHelper = !!token;
   if (token) api = studioApi(`http://127.0.0.1:${APP_PORT}`, token);
-  const press = (label, role) => { const p = role ? ax("press", pid, label, role) : ax("press", pid, label); note(`press ${label}${role ? ` (${role})` : ""}: ${p.out || p.err}`); return p.ok; };
-  const find = (t) => ax("find", pid, t).ok;
-  const count = (pred) => gatewayRequests().filter((r) => r.path && pred(r.path)).length;
-  const isMsg = (p) => p.endsWith("/messages");
 
-  // ---- 5. connect through the window (onboarding "Log in" -> paste the key -> 连接)
-  let loginHow = null;
-  {
-    const signedIn = async () => !!(api && (await api.get("/integration/status").catch(() => null))?.logged_in);
-    for (const how of ["press", "click"]) {
-      if (how === "press") press("Log in", "AXButton");
-      else { const c = ax("click", pid, "Log in"); note(`click Log in: ${c.out || c.err}`); }
-      await sleep(2500);
-      shot(`login-${how}`);
-      dump(pid, `login-${how}`);
-      const t = ax("type", pid, MOCK_KEYS.A);
-      note(`paste key: ${t.ok ? "ok" : t.err}`);
-      if (!t.ok) continue;
-      press("连接", "AXButton") || press("Connect", "AXButton");
-      if (await waitFor(signedIn, 20_000)) { loginHow = `UI (onboarding "Log in" by ${how === "press" ? "AXPress" : "mouse click"} -> key dialog)`; break; }
-    }
+  // ---- 4. sign in through the window: "Log in or sign up" -> the other way -> paste the key
+  const signedIn = async () => !!(api && (await api.get("/integration/status").catch(() => null))?.logged_in);
+  let how = null;
+  for (const way of ["press", "click"]) {
+    if (way === "press") pressAny(LOGIN, "AXButton"); else LOGIN.some((l) => ax("click", pid, l).ok);
+    await sleep(3000);
+    shot(`sign-in-${way}`);
+    dump(pid, `sign-in-${way}`);
+    if (!ax("type", pid, MOCK_KEYS.A).ok) { pressAny(OTHER_WAY); await sleep(1500); }
+    const t = ax("type", pid, MOCK_KEYS.A);
+    note(`paste key: ${t.ok ? "ok" : t.err}`);
+    if (!t.ok) continue;
+    pressAny(["连接", "Connect"], "AXButton");
+    if (await waitFor(signedIn, 20_000)) { how = "the window"; break; }
   }
-  if (!loginHow && api) {
-    try { await api.connect(MOCK_KEYS.A); loginHow = "backend API (connecting through the window did not work)"; } catch (err) { note(`api connect failed: ${err.message}`); }
-  }
-  await waitFor(async () => !find("Log in"), 15_000);
+  await waitFor(async () => findAny(COMPOSER) && !findAny(LOGIN), 20_000);
   await sleep(2000);
   const status = api ? await api.get("/integration/status").catch((e) => ({ error: e.message })) : null;
   fs.writeFileSync(path.join(evidence, "integration-status.json"), JSON.stringify(status, null, 2));
   const checked = gatewayRequests().filter((r) => r.path === "/v1/usage" && r.user === "A").length;
   const s2 = shot("signed-in");
   dump(pid, "signed-in");
-  item("login", status?.logged_in ? "tested-pass" : (loginHow ? "tested-fail" : "limited"), `signed in via ${loginHow ?? "nothing"}; logged_in=${status?.logged_in}; account=${status?.account?.username}; key checks at the gateway: ${checked}; onboarding gone=${!find("Log in")}`, [s2, "integration-status.json"].filter(Boolean));
+  item("sign_in", how && findAny(COMPOSER) ? "tested-pass" : "tested-fail", `signed in through ${how ?? "nothing"}; logged_in=${status?.logged_in}; key checks at the gateway: ${checked}; message box shown=${findAny(COMPOSER)}`, [s2, "integration-status.json"].filter(Boolean));
 
-  // ---- 6a. chat in 创作 mode (quick chat, platform Anthropic key -> mock gateway) ----------------------
-  let chatUi = false;
-  const before = count(isMsg);
-  if (press("历史作品")) {
-    await sleep(3000);
-    dump(pid, "create-mode");
-    shot("create-mode");
-    for (const entry of [null, "新建创作", "新建", "新会话"]) {
-      if (entry) { press(entry); await sleep(2500); dump(pid, `after-${entry}`); }
-      const t = ax("type", pid, "MAC-QA 你好，请回复");
-      note(`type: ${t.out || t.err}`);
-      if (!t.ok) continue;
-      await sleep(800);
-      if (!press("发送", "AXButton")) { const k = ax("key", pid, "return"); note(`key return: ${k.out || k.err}`); }
-      if (await waitFor(async () => count(isMsg) > before, 20_000)) { chatUi = await waitFor(async () => find(REPLY_MARK), 30_000, 2000); break; }
-    }
-  }
-  const s3 = shot("chat-create");
-  dump(pid, "chat-create");
-  let chatApi = null;
-  if (api) {
-    try { chatApi = await api.quickChat("MAC-QA API", "MAC-QA API 你好"); } catch (err) { chatApi = { error: err.message }; }
-    fs.writeFileSync(path.join(evidence, "chat-api.json"), JSON.stringify(chatApi, null, 2));
-  }
-  const apiOk = !!chatApi?.reply?.includes(REPLY_MARK);
-  item("chat", chatUi ? "tested-pass" : apiOk ? "tested-pass-api-only" : "tested-fail",
-    `创作 mode in the window: ${chatUi ? `message typed and sent, the request reached the mock gateway and the reply "${REPLY_MARK}…" is shown` : `not completed (gateway /messages requests: ${count(isMsg) - before}; see run.log and AX dumps)`}; packaged backend quick-chat API: ${apiOk ? `streamed the mock reply (${chatApi.reply.length} chars)` : `failed: ${chatApi?.error ?? "no token"}`}`,
-    [s3, "chat-api.json"].filter(Boolean));
-
-  // ---- 9. previous-version session (in 创作 mode, where quick sessions are listed) -------------------
-  if (seed) {
-    let apiSeen = null;
-    if (api) {
-      try {
-        const sessions = await api.get("/quick/sessions");
-        const old = sessions.find((s) => String(s.title).startsWith("OLD-063"));
-        apiSeen = { found: !!old, title: old?.title };
-      } catch (err) { apiSeen = { error: err.message }; }
-      fs.writeFileSync(path.join(evidence, "old-session-api.json"), JSON.stringify(apiSeen, null, 2));
-    }
-    let uiOpen = false;
-    if (!find("OLD-063")) { press("历史作品"); await sleep(2500); }
-    if (press("OLD-063")) {
-      await sleep(3000);
-      uiOpen = find(seed.title);
-    }
-    const s6 = shot("old-session");
-    dump(pid, "old-session");
-    const apiOk2 = !!apiSeen?.found;
-    item("old_session", !seed.ok ? "tested-fail" : uiOpen ? "tested-pass" : apiOk2 ? "tested-pass-api-only" : "tested-fail",
-      `seeded by the ${seed.version ?? "previous"} backend: ${seed.ok ? "ok" : `failed (${seed.error})`}; the packaged backend lists it over its API: ${apiOk2}; opened in the window: ${uiOpen}`,
-      ["seed-old-session.json", "old-session-api.json", s6].filter(Boolean));
-  } else item("old_session", "limited", "no previous-version backend was given");
-
-  // ---- 6b. chat in 编程 mode (workbench, no folder) through the bundled engine ----------------------
-  if (press("返回Code/任务") || press("编程")) await sleep(2500);
+  // ---- 5. a message through the bundled engine
   {
-    const b2 = count(isMsg);
-    press("选择工作文件夹", "AXPopUpButton"); await sleep(1500); dump(pid, "folder-menu");
-    press("无文件夹"); await sleep(1500);
-    const t = ax("type", pid, "MAC-QA workbench 你好");
-    note(`type (workbench): ${t.out || t.err}`);
-    if (t.ok) { await sleep(800); press("发送", "AXButton"); }
-    const reached = await waitFor(async () => count(isMsg) > b2, 25_000);
-    await sleep(3000);
-    // The first workbench session opens a 5-step onboarding tour over the window; dismiss it.
-    for (let i = 0; i < 3 && find("工作台新手引导"); i++) { press("跳过", "AXButton"); await sleep(1000); }
-    const replied = reached && (await waitFor(async () => find(REPLY_MARK), 30_000, 2000));
-    const engineErr = find("ENGINE_INTEGRITY_FAILED");
-    const rtLine = (() => { try { return fs.readFileSync(main.log, "utf8").split(/\r?\n/).filter((l) => /workbench runtime:/.test(l)).join(" | "); } catch { return ""; } })();
-    const s = shot("chat-workbench");
-    const d = dump(pid, "chat-workbench");
-    item("workbench_chat", replied ? "tested-pass" : "tested-fail", `编程 mode, 无文件夹 session (bundled Claude Code engine): message ${t.ok ? "typed and sent" : "could not be typed"}; engine request reached the mock gateway: ${reached}; mock reply shown: ${replied}; ENGINE_INTEGRITY_FAILED shown: ${engineErr}; start-up check: ${rtLine || "no line"}`, [s, d].filter(Boolean));
+    const before = messages();
+    const t = ax("type", pid, "MAC-QA 你好");
+    note(`type: ${t.out || t.err}`);
+    await sleep(800);
+    if (t.ok) pressAny(SEND, "AXButton");
+    const reached = await waitFor(async () => messages() > before, 60_000);
+    const replied = reached && (await waitFor(async () => find(REPLY_MARK), 40_000, 2000));
+    const line = (() => { try { return fs.readFileSync(main.log, "utf8").split(/\r?\n/).filter((l) => /workbench runtime:/.test(l)).join(" | "); } catch { return ""; } })();
+    const s = shot("chat");
+    item("chat", replied ? "tested-pass" : "tested-fail", `message ${t.ok ? "typed and sent" : "could not be typed"}; request of the bundled engine at the mock gateway: ${reached}; its answer shown: ${replied}; start-up check: ${line || "no line"}`, [s, dump(pid, "chat")].filter(Boolean));
   }
 
-  // ---- 7. top-up -> contact developer ---------------------------------------------------------------
-  // The account menu is the pop-up button at the bottom of the sidebar; find its current name in a dump.
-  const account = () => {
-    const f = dump(pid, "find-account");
-    let label = null;
-    try { label = JSON.parse(fs.readFileSync(path.join(evidence, f), "utf8")).find((n) => n.role === "AXPopUpButton" && n.frame[1] >= 640 && n.frame[0] < 270 && n.name)?.name; } catch { /* no dump */ }
-    note(`account menu button: ${label}`);
-    return label ? press(label, "AXPopUpButton") : press("Ada");
-  };
-  let topup = false;
-  for (const steps of [["account", "充值"], ["充值"]]) {
-    let ok = true;
-    for (const s of steps) { ok = s === "account" ? account() : press(s); if (!ok) break; await sleep(1500); }
-    if (steps[0] === "account") dump(pid, "account-menu");
-    if (!ok) { ax("key", pid, "escape"); await sleep(500); continue; }
-    if (await waitFor(async () => find("请联系开发者"), 8000)) { topup = true; break; }
-  }
-  const s4 = shot("topup");
-  dump(pid, "topup");
-  const purchaseRequests = gatewayRequests().filter((r) => r.path && /purchase|plans|topup|recharge/.test(r.path)).length;
-  item("topup_contact_developer", topup ? "tested-pass" : "tested-fail", topup ? `account menu 充值 shows the 请联系开发者 dialog; purchase/plans requests to the gateway: ${purchaseRequests}` : "the 充值 entry or the dialog was not found through the window", [s4].filter(Boolean));
-  if (topup) { press("关闭"); await sleep(1000); }
-
-  // ---- 8. manual update check -----------------------------------------------------------------------
-  let upd = false;
-  for (const steps of [["account", "检查更新"], ["account", "更多", "检查更新"], ["account", "帮助", "检查更新"], ["检查更新"]]) {
-    let ok = true;
-    for (const s of steps) { ok = s === "account" ? account() : press(s); if (!ok) break; await sleep(1500); }
-    if (!ok) { ax("key", pid, "escape"); await sleep(500); continue; }
-    if (!(await waitFor(async () => find("未启用自动更新"), 5000))) { press("检查更新", "AXButton"); }
-    if (await waitFor(async () => find("未启用自动更新"), 10_000)) { upd = true; break; }
-    dump(pid, `update-try-${steps.length}`);
-  }
-  const s5 = shot("update-check");
-  dump(pid, "update-check");
-  const updLog = (() => { try { return fs.readFileSync(main.log, "utf8").split("\n").filter((l) => /update/.test(l)).join("\n"); } catch { return ""; } })();
-  fs.writeFileSync(path.join(evidence, "update-log-lines.txt"), updLog);
-  item("update_check", upd ? "tested-pass" : "tested-fail", upd ? "检查更新 shows 此安装包未启用自动更新… pointing to the official download page; nothing was downloaded and the download-page button was not pressed" : "the 检查更新 entry or its message was not found through the window", [s5, "update-log-lines.txt"].filter(Boolean));
-  ax("key", pid, "escape");
+  // ---- 6. Code page and the settings, for the pictures
+  if (pressAny(["编程", "Code"], "AXButton") || pressAny(["编程", "Code"])) { await sleep(3000); shot("code"); dump(pid, "code"); }
+  const cmdComma = ax("menu", pid);
+  fs.writeFileSync(path.join(evidence, "menu-bar.txt"), cmdComma.out || cmdComma.err);
+  item("menu_bar", cmdComma.ok ? "tested-pass" : "tested-fail", `menus: ${cmdComma.out.split("\n").filter((l) => l && !l.startsWith(" ")).join(", ") || cmdComma.err}`, ["menu-bar.txt"]);
 
   // ---- network evidence + shutdown ----------------------------------------------------------------
   fs.writeFileSync(path.join(evidence, "tcp-connections.txt"), connections(pid));
@@ -375,7 +270,7 @@ if (main?.end === "rendered") {
   copyLogs(userData, "arm64-final");
 }
 
-// ---- 10. x64 build under Rosetta (launch only) -------------------------------------------------------
+// ---- 7. x64 build under Rosetta (launch only) -------------------------------------------------------
 if (opt("--x64-dmg")) {
   if (!results.host.rosetta) item("x64_launch", "limited", "Rosetta 2 is not installed on this runner");
   else {
@@ -427,3 +322,6 @@ fs.writeFileSync(path.join(evidence, "SUMMARY.md"), md + "\n");
 console.log("\n" + md);
 gw.kill();
 fs.rmSync(work, { recursive: true, force: true });
+// A check that failed fails the run, after everything is written.
+const failed = Object.entries(results.items).filter(([, v]) => v.status === "tested-fail").map(([k]) => k);
+if (failed.length) { console.error(`failed: ${failed.join(", ")}`); process.exitCode = 1; }

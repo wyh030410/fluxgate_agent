@@ -8,6 +8,7 @@
 //   swift ax.swift press <pid> <text> [role]     AXPress the first element (or its nearest pressable
 //                                               ancestor) whose name contains text; exact name first
 //   swift ax.swift type  <pid> <text>            focus the first editable text area/field, set its value
+//   swift ax.swift menu  <pid>                   the menu bar: titles, and the items of each with their shortcut
 //   swift ax.swift key   <pid> return|escape     post a key press to the app
 // Exit codes: 0 ok, 1 not found / failed, 2 usage, 3 not trusted.
 import ApplicationServices
@@ -155,6 +156,12 @@ case "key":
     usleep(30000)
   }
   print("key \(args[3]) posted")
+case "menu":
+  guard let bar = attr(app, kAXMenuBarAttribute) else { fail("no menu bar") }
+  for top in children(bar as! AXUIElement) {
+    print(name(top))
+    for menu in children(top) { for it in children(menu) where !name(it).isEmpty { print("  \(name(it))\t\(str(it, kAXMenuItemCmdCharAttribute as String))") } }
+  }
 default:
   fail("unknown command \(cmd)", 2)
 }
