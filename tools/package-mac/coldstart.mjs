@@ -47,8 +47,8 @@ const root = path.resolve(import.meta.dirname, "..", "..");
 const out = path.resolve(opt("--out", path.join(root, "release", "mac", "coldstart")));
 const entitlements = path.join(import.meta.dirname, "entitlements.mac.plist");
 if (!fs.existsSync(path.join(appSrc, "Contents/MacOS/FluxgateAgent"))) throw new Error(`not a FluxgateAgent.app: ${appSrc}`);
-assertSiteCanBeSet(kindOfPackage(path.join(appSrc, "Contents/Resources/app.asar")));
 if (!(port >= 47760 && port <= 47799)) throw new Error("--port must be in the app's range 47760-47799");
+assertSiteCanBeSet(kindOfPackage(path.join(appSrc, "Contents/Resources/app.asar")));
 if (!["after-first", "all", "none"].includes(resign)) throw new Error("--resign after-first|all|none");
 fs.mkdirSync(out, { recursive: true });
 

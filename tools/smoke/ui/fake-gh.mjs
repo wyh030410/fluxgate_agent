@@ -37,10 +37,8 @@ else { process.stderr.write("fake gh: unknown command"); process.exit(1); }
 
 /** Returns the environment for the run. */
 export function fakeGh(dir) {
-  if (process.platform !== "win32") throw new Error("the fake gh is made for Windows");
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, "gh.cs"), LAUNCHER);
   fs.writeFileSync(path.join(dir, "gh.cjs"), GH);
   fs.writeFileSync(path.join(dir, "node.txt"), process.execPath);
   fs.writeFileSync(path.join(dir, "calls.log"), "");
@@ -48,7 +46,8 @@ export function fakeGh(dir) {
     pr: { url: "https://github.com/acme/shop/pull/7", number: 7, title: "Add order cards", state: "OPEN", headRefName: "feat/cards", baseRefName: "main", isDraft: false, autoMergeRequest: null, author: { login: "me" } },
     checks: [{ name: "ci", bucket: "pass", state: "SUCCESS", link: "https://github.com/acme/shop/actions/runs/1/job/2" }]
   }));
-  execFileSync(path.join(process.env.windir, "Microsoft.NET/Framework64/v4.0.30319/csc.exe"), ["/nologo", `/out:${path.join(dir, "gh.exe")}`, path.join(dir, "gh.cs")], { windowsHide: true });
+  if (process.platform !== "win32") fs.writeFileSync(path.join(dir, "gh"), `#!/bin/sh\nexec "${process.execPath}" "${path.join(dir, "gh.cjs")}" "$@"\n`, { mode: 0o755 });
+  else fs.writeFileSync(path.join(dir, "gh.cs"), LAUNCHER), execFileSync(path.join(process.env.windir, "Microsoft.NET/Framework64/v4.0.30319/csc.exe"), ["/nologo", `/out:${path.join(dir, "gh.exe")}`, path.join(dir, "gh.cs")], { windowsHide: true });
   const env = { ...process.env, FLUXGATE_UI_FAKE_GH: dir };
   const name = Object.keys(env).find((k) => k.toUpperCase() === "PATH") ?? "PATH";
   env[name] = `${dir}${path.delimiter}${env[name]}`;

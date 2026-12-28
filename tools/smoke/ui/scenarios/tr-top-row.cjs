@@ -16,7 +16,7 @@ module.exports = async (ui) => {
   const settle = async (w) => { await wait(`Math.abs(innerWidth - ${w}) < 4`, 5000); await laidOut(ui); await ui.sleep(800); };
   const size = async (w, h = 900) => { wc.setZoomFactor(1); ui.win().setContentSize(w, h); await settle(w); };
   /** Wider than the screen: with a smaller app. */
-  const large = async (w, h) => { const { width } = require("electron").screen.getPrimaryDisplay().workAreaSize, zoom = Math.min(1, width / w); wc.setZoomFactor(zoom); ui.win().setContentSize(Math.round(w * zoom), Math.round(h * zoom)); await settle(w); };
+  const large = async (w, h) => { const { width } = require("electron").screen.getPrimaryDisplay().workAreaSize, zoom = process.platform === "darwin" ? 1 : Math.min(1, width / w); wc.setZoomFactor(zoom); ui.win().setContentSize(Math.round(w * zoom), Math.round(h * zoom)); await settle(w); };
   const picture = async () => { await wc.capturePage(); await ui.sleep(300); return wc.capturePage(); };
   const shot = async (name) => fs.writeFileSync(path.join(RUN, name), (await picture()).toPNG());
   const pages = () => ui.js(`[...document.querySelectorAll("[data-page-tab]")].map((e) => e.dataset.pageTab)`);

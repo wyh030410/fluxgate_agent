@@ -60,7 +60,7 @@ Module._load = function (request, ...rest) {
   // Named BrowserWindow: Electron's getAllWindows() keeps only windows whose constructor has that name.
   const HiddenWindow = class BrowserWindow extends mod.BrowserWindow {
     constructor(opts = {}) {
-      super({ ...opts, show: false, paintWhenInitiallyHidden: true, webPreferences: { ...(opts.webPreferences || {}), backgroundThrottling: false } });
+      super({ ...opts, ...(process.platform === "darwin" ? { enableLargerThanScreen: true } : {}), show: false, paintWhenInitiallyHidden: true, webPreferences: { ...(opts.webPreferences || {}), backgroundThrottling: false } });
       // A hidden window produces no frames, so CSS animations / transitions never end and closing
       // dialogs stay in the DOM (animationend never fires). Animations are not under test: zero them.
       this.webContents.on("did-finish-load", () => {
@@ -254,6 +254,16 @@ function driver() {
     // One physical key press as Windows delivers it: keyDown, char (Enter, Space, printable), keyUp.
     async press(keyCode, { w = ui.win(), modifiers = [], gap = 15 } = {}) {
       const wc = w.webContents;
+      if (process.platform === "darwin" && modifiers.includes("control") && keyCode !== "Tab") {
+        // The same combination on a Mac. Selecting and undoing are done by the Edit menu there, unless the page did it.
+        const menu = { a: "selectAll", z: "undo" }[keyCode.toLowerCase()], keys = modifiers.map((m) => (m === "control" ? "meta" : m));
+        if (menu) await ui.js(`(window.__uiKey = null, addEventListener("keydown", (e) => { window.__uiKey = e; }, { once: true, capture: true }), true)`, w);
+        wc.sendInputEvent({ type: "keyDown", keyCode, modifiers: keys });
+        await sleep(gap * 4);
+        if (menu && !(await ui.js(`!!window.__uiKey?.defaultPrevented`, w))) wc[menu]();
+        wc.sendInputEvent({ type: "keyUp", keyCode, modifiers: keys });
+        return sleep(gap * 4);
+      }
       wc.sendInputEvent({ type: "keyDown", keyCode, modifiers });
       await sleep(gap);
       const ch = keyCode === "Enter" || keyCode === "Return" ? "\r" : keyCode === "Space" ? " " : keyCode.length === 1 ? keyCode : null;

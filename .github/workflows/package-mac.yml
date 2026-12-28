@@ -158,9 +158,20 @@ jobs:
           if-no-files-found: warn
 
   tests:
-    name: tests on macOS
+    name: tests on macOS (${{ matrix.part }})
     runs-on: macos-15
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: unit
+          - part: ui-1
+            only: fp,fb,st,w1,cm-send,cm-files,wl
+          - part: ui-2
+            only: tr,ft,pg,dl,dc
+          - part: ui-3
+            only: pn,pf,sp,gb
     env:
       FLUXGATE_UPDATE_CHANNEL: disabled
     steps:
@@ -175,23 +186,23 @@ jobs:
       - run: node node_modules/electron/install.js
       - run: npm run build
       - name: npm test
-        if: ${{ !cancelled() }}
+        if: ${{ matrix.part == 'unit' }}
         run: npm test 2>&1 | tee test-output.txt; exit ${PIPESTATUS[0]}
       - name: backend smoke
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 'unit' }}
         run: npm run smoke:backend
       - name: hidden UI scenarios
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.only }}
         timeout-minutes: 35
         env:
           FLUXGATE_UI_ALLOWED_ROOT: ${{ runner.temp }}
         run: |
           node tools/smoke/ui/all.mjs --work "$RUNNER_TEMP/ui" --electron-sqlite node_modules/better-sqlite3/prebuilds/darwin-arm64.node \
-            --only fp,fb,st,w1,cm-send,cm-files,tr,pn,pf,ft,pg,dl,wl,dc
+            --only ${{ matrix.only }}
       - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
-          name: fluxgate-mac-tests
+          name: fluxgate-mac-tests-${{ matrix.part }}
           path: |
             test-output.txt
             ${{ runner.temp }}/ui/**/*.png
