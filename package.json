@@ -20,8 +20,8 @@
     "check:contract": "node tools/contract/check-gateway-contract.mjs"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
-    "acorn": "^8.14.1",
+    "@types/node": "^26.6.12",
+    "acorn": "^8.19.2",
     "acorn-walk": "^8.3.4",
     "esbuild": "^0.28.2",
     "typescript": "^5.7.0"
