@@ -96,7 +96,7 @@ jobs:
           { echo "built: $BUILT"; echo "failed: ${FAILED:-none}"; } > DIST-STATUS.txt
           shasum -a 256 Fluxgate-*-mac-*.dmg Fluxgate-*-mac-*.zip | tee SHA256SUMS.candidate.txt
           ls -l Fluxgate-*-mac-*.dmg Fluxgate-*-mac-*.zip | tee SIZES.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && steps.dist.outputs.built != '' }}
         with:
           name: fluxgate-mac-candidate
@@ -148,7 +148,7 @@ jobs:
             --old-frontend "$RUNNER_TEMP/old/apps/frontend/prebuilt" \
             --evidence qa-evidence
           cat qa-evidence/SUMMARY.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ always() && contains(steps.dist.outputs.built, 'arm64') && (github.event_name == 'push' || inputs.qa) }}
         with:
           name: fluxgate-mac-qa-evidence
